@@ -17,6 +17,7 @@ pub enum Action {
     Apps,
     Center,
     Weather,
+    Clock,
     Pinned(u32),
 }
 pub fn primary(i: usize) -> Option<Action> {
@@ -45,6 +46,11 @@ pub fn execute(
             .map(|_| ()),
         Appearance => Err("外观菜单需要窗口".into()),
         Edge(p) => crate::edge::launch(p),
+        Clock => Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
+            .arg("--clock")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("时钟未能打开：{e}")),
         Weather => Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
             .arg("--weather")
             .spawn()

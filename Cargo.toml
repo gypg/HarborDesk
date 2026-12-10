@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/browser-pin",
+    "crates/clock-widget",
     "crates/control-center",
     "crates/dock-core",
     "crates/dock-optics",

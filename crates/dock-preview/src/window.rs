@@ -237,16 +237,13 @@ unsafe fn advance(h: HWND) {
     UpdateWindow(h);
 }
 unsafe fn command(h: HWND, id: u32) {
-    if id == 151 || id == 152 {
-        input::dispatch(
-            h,
-            6,
-            if id == 151 {
-                crate::actions::Action::Weather
-            } else {
-                crate::actions::Action::Center
-            },
-        );
+    if let Some(action) = match id {
+        151 => Some(crate::actions::Action::Weather),
+        152 => Some(crate::actions::Action::Center),
+        153 => Some(crate::actions::Action::Clock),
+        _ => None,
+    } {
+        input::dispatch(h, 6, action);
         return;
     }
     if id == 140 {
@@ -301,6 +298,7 @@ unsafe fn make_menu() -> HMENU {
     let panels = CreatePopupMenu();
     AppendMenuW(panels, MF_STRING, 151, wide("天气与地点").as_ptr());
     AppendMenuW(panels, MF_STRING, 152, wide("控制中心").as_ptr());
+    AppendMenuW(panels, MF_STRING, 153, wide("时钟与倒计时").as_ptr());
     AppendMenuW(menu, MF_POPUP, panels as usize, wide("面板(&P)").as_ptr());
     menu
 }

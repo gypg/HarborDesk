@@ -10,6 +10,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "harbor-clock-widget"
+version = "0.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "windows-sys",
+]
+
+[[package]]
 name = "harbor-control-center"
 version = "0.4.0"
 dependencies = [
@@ -42,9 +51,10 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.7"
+version = "0.6.0-preview.8"
 dependencies = [
  "harbor-browser-pin",
+ "harbor-clock-widget",
  "harbor-control-center",
  "harbor-dock-core",
  "harbor-dock-optics",

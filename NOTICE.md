@@ -6,7 +6,7 @@ HarborDesk 是独立的 Rust 项目。公开发行包对应各自的 Git 标签�
 - **悬停回放夹具** · `crates/dock-preview/tests/fixtures/lume-motion.tsv` 是上述 Lume 快照在合成轨迹上的数值输出。可用 `tools/p7_motion/generate.py` 从上游源码重建；这个 C++ 对照工具不随 Rust 程序运行。
 - **可见桌面对照** · `tools/p7_visible` 的参考窗口在开发机上链接同一 Lume 快照的原生 Dock，不启动 Lume Shell。可选的原版液态对照单独从上游源码构建 `LumeGlass.dll`。这些 QA 二进制不进入 HarborDock 便携包。
 - **玻璃与图形** · 材质公式来自 [ybouane/liquidglass](https://github.com/ybouane/liquidglass) 与 [iyinchao/liquid-glass-studio](https://github.com/iyinchao/liquid-glass-studio)；原作者及 MIT 许可见 [LumeGlass.NOTICE](licenses/LumeGlass.NOTICE)。Lume 图标与默认音乐图形来自上述 Lume 快照，见[图标来源](licenses/Lume-icons-SOURCES.md)。Dock 使用内置合成背景；示例 Edge 图形由项目生成。
-- **GlassBoard** · [llm147369/GlassBoard-Source](https://github.com/llm147369/GlassBoard-Source) 是控制中心从总览进入详情等交互的设计参考。公开构建使用 Rust/Win32 控件，不分发 GlassBoard 的 C# 程序、二进制或壁纸。旧 Studio、直接移植的固定项排序辅助代码及读取快捷方式 AUMID 的模块均不属于本次公开构建。
+- **GlassBoard** · [llm147369/GlassBoard-Source](https://github.com/llm147369/GlassBoard-Source) 是控制中心交互的参考。时钟沿用 HarborDesk 交接包中按 `src/GlassBoard/ClockRules.cs` 移植的倒计时规则；本次加入 Windows 单实例、持久化、恢复和 Dock 入口。[Rust 实现与来源](crates/clock-widget/README.md)。不分发 GlassBoard 的 C# 程序、二进制或壁纸。
 - **Windows 绑定** · [Microsoft/windows-rs](https://github.com/microsoft/windows-rs)，MIT 或 Apache-2.0。随包保留[依赖版本和原始许可证](licenses/cargo/INDEX.md)。
 - **离线地名** · [GeoNames](https://www.geonames.org/) 中国地名数据，按 [CC BY 4.0](licenses/GeoNames-CC-BY-4.0.txt) 授权。项目筛选行政记录，联接省市并生成中文检索别名；[快照、摘要和转换说明](crates/places/README.md)。
 - **在线地名** · Nominatim，地名数据 [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，按 ODbL 授权。本地索引没有匹配时才发送搜索词。

@@ -1,0 +1,27 @@
+[package]
+name = "harbor-clock-widget"
+version = "0.4.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Standalone native Win32 clock and countdown widget ported from GlassBoard ClockRules"
+
+[lib]
+name = "harbor_clock_widget"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.52.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
