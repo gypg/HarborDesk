@@ -1,0 +1,154 @@
+#![cfg(windows)]
+//! Visual position is ephemeral. A built-in key or persisted pin ID selects the action.
+pub mod gesture;
+mod program;
+pub mod store;
+pub use program::Program;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+
+pub const MAX_PINS: usize = 4;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Builtin {
+    Start,
+    Appearance,
+    Edge,
+    Music,
+    Divider,
+    Apps,
+    Center,
+}
+impl Builtin {
+    pub const ALL: [Self; 7] = [
+        Self::Start,
+        Self::Appearance,
+        Self::Edge,
+        Self::Music,
+        Self::Divider,
+        Self::Apps,
+        Self::Center,
+    ];
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Key {
+    Builtin(Builtin),
+    App(u32),
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pin {
+    id: u32,
+    program: Program,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Layout {
+    version: u32,
+    next_id: u32,
+    order: Vec<Key>,
+    pins: Vec<Pin>,
+}
+impl Default for Layout {
+    fn default() -> Self {
+        Self {
+            version: 3,
+            next_id: 1,
+            order: Builtin::ALL.into_iter().map(Key::Builtin).collect(),
+            pins: Vec::new(),
+        }
+    }
+}
+impl Layout {
+    pub fn order(&self) -> &[Key] {
+        &self.order
+    }
+    pub fn program(&self, key: Key) -> Option<&Program> {
+        let Key::App(id) = key else {
+            return None;
+        };
+        self.pins.iter().find(|p| p.id == id).map(|p| &p.program)
+    }
+    pub fn position(&self, key: Key) -> Option<usize> {
+        self.order.iter().position(|k| *k == key)
+    }
+    /// Position is the final visible index, even when moving toward the right.
+    pub fn move_to(&mut self, key: Key, to: usize) -> bool {
+        if key == Key::Builtin(Builtin::Divider) {
+            return false;
+        }
+        let Some(from) = self.position(key) else {
+            return false;
+        };
+        if from == to || to >= self.order.len() {
+            return false;
+        }
+        // `to` denotes the final occupied position, not a pre-removal gap.
+        let key = self.order.remove(from);
+        self.order.insert(to, key);
+        true
+    }
+    pub fn pin(&mut self, program: Program, at: usize) -> Result<Key, String> {
+        program.validate()?;
+        if let Some(p) = self.pins.iter().find(|p| p.program.same_source(&program)) {
+            if !p.program.same_launch(&program) {
+                return Err("这个快捷方式的启动目标已改变，请先移除旧固定项。".into());
+            }
+            let key = Key::App(p.id);
+            self.move_to(key, at.min(self.order.len() - 1));
+            return Ok(key);
+        }
+        if self.pins.len() >= MAX_PINS {
+            return Err(format!(
+                "Dock 最多固定 {MAX_PINS} 个自选应用，请先移除一项。"
+            ));
+        }
+        let id = self.next_id;
+        self.next_id = id.checked_add(1).ok_or("应用 ID 已用尽")?;
+        let key = Key::App(id);
+        self.pins.push(Pin { id, program });
+        self.order.insert(at.min(self.order.len()), key);
+        Ok(key)
+    }
+    pub fn remove(&mut self, key: Key) -> bool {
+        let Key::App(id) = key else {
+            return false;
+        };
+        let Some(at) = self.position(key) else {
+            return false;
+        };
+        self.order.remove(at);
+        self.pins.retain(|p| p.id != id);
+        true
+    }
+    /// Validate stored structure without touching any executable. Offline/missing pins remain removable.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.version != 3 {
+            return Err(format!("不支持的固定项配置版本 {}。", self.version));
+        }
+        if self.next_id == 0
+            || self.pins.len() > MAX_PINS
+            || self.order.len() != 7 + self.pins.len()
+        {
+            return Err("固定项配置数量或编号异常。".into());
+        }
+        let mut keys: HashSet<_> = Builtin::ALL.into_iter().map(Key::Builtin).collect();
+        for (i, p) in self.pins.iter().enumerate() {
+            p.program.validate()?;
+            if p.id == 0
+                || p.id >= self.next_id
+                || !keys.insert(Key::App(p.id))
+                || self.pins[..i]
+                    .iter()
+                    .any(|q| q.program.same_source(&p.program))
+            {
+                return Err("固定项配置中存在重复或无效的身份。".into());
+            }
+        }
+        if !self.order.iter().all(|k| keys.remove(k)) || !keys.is_empty() {
+            return Err("固定项顺序与已保存的身份不一致。".into());
+        }
+        Ok(())
+    }
+}

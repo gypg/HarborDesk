@@ -3,7 +3,6 @@ use crate::{
     chrome::{Chrome, View, BUTTONS},
     foreground::{EDGE_BGRA, LUME_BGRA, MUSIC_BGRA},
     render::{wh, Backdrop},
-    scene::NAMES,
 };
 use harbor_dock_core::reflection::{reflect, Edge};
 use harbor_dock_optics::Mode;
@@ -45,6 +44,7 @@ pub(super) struct Painter {
     fonts: Vec<IDWriteTextFormat>,
     labels: RefCell<Vec<Label>>,
     images: Vec<(ID2D1Bitmap1, ID2D1Bitmap1)>,
+    pins: RefCell<std::collections::HashMap<u64, (ID2D1Bitmap1, ID2D1Bitmap1)>>,
 }
 impl Painter {
     pub unsafe fn new(ctx: ID2D1DeviceContext) -> Result<Self> {
@@ -100,6 +100,7 @@ impl Painter {
             fonts,
             labels: Default::default(),
             images,
+            pins: Default::default(),
         })
     }
     pub(super) unsafe fn fill(&self, r: D2D_RECT_F, c: u32, a: f32) {
@@ -130,6 +131,33 @@ impl Painter {
     pub(super) unsafe fn icon(&self, n: usize, r: D2D_RECT_F, mirror: bool) {
         let (a, b) = &self.images[n];
         self.img(if mirror { b } else { a }, r, if mirror { 0.5 } else { 1. });
+    }
+    unsafe fn prepare_pins(&self, s: &crate::scene::Scene) -> Result<()> {
+        let mut cache = self.pins.borrow_mut();
+        cache.retain(|key, _| {
+            (7..s.slots.len()).any(|i| s.pin_art(i).is_some_and(|a| a.generation() == *key))
+        });
+        for i in 7..s.slots.len() {
+            if let Some(a) = s.pin_art(i) {
+                if let std::collections::hash_map::Entry::Vacant(e) = cache.entry(a.generation()) {
+                    let side = crate::pin_art::SIDE;
+                    e.insert((
+                        bitmap(&self.ctx, a.pixels(), side, side)?,
+                        bitmap(&self.ctx, a.mirror(), side, side)?,
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+    pub(super) unsafe fn pin(&self, generation: u64, r: D2D_RECT_F, reflection: bool) {
+        if let Some((icon, mirror)) = self.pins.borrow().get(&generation) {
+            self.img(
+                if reflection { mirror } else { icon },
+                r,
+                if reflection { 0.5 } else { 1. },
+            );
+        }
     }
     unsafe fn label(&self, r: D2D_RECT_F, text: &str, kind: usize, c: u32) -> Result<()> {
         let width = r.right - r.left;
@@ -170,6 +198,7 @@ impl Painter {
         Ok(())
     }
     pub(super) unsafe fn draw(&self, v: View, c: Chrome<'_>, back: &Back) -> Result<()> {
+        self.prepare_pins(c.scene)?;
         let scale = v.dpi as f32 / 96.;
         self.ctx.SetDpi(v.dpi as f32, v.dpi as f32);
         self.ctx.SetTransform(&Matrix3x2 {
@@ -209,10 +238,14 @@ impl Painter {
             let r = c.scene.slots[i];
             let x = r.x + r.width / 2.;
             let y = (r.y - 32.).max(0.);
-            let h = crate::chrome::tip_half(i);
+            let h = if i < 7 {
+                crate::chrome::tip_half(i)
+            } else {
+                (c.scene.name(i).chars().count() as f32 * 6.5 + 10.).clamp(35., 105.)
+            };
             let tip = rect(x - h, y, x + h, y + 24.);
             self.rounded(tip, 8., 0x282c32, 1.);
-            self.label(tip, NAMES[i], 1, 0xffffff)?;
+            self.label(tip, c.scene.name(i), 1, 0xffffff)?;
         }
         self.fill(rect(0., 260., 860., 261.), 0x49636c, 1.);
         self.label(rect(24., 268., 535., 298.), &c.title(), 2, 0xf3f3ec)?;

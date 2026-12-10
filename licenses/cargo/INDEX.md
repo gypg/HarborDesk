@@ -1,9 +1,15 @@
 # Cargo 依赖与许可
 
-以下版本取自本仓库 `Cargo.lock`，包括构建工具及 Windows 各目标架构的导入库。
+下面的版本来自 `Cargo.lock`，包括构建工具与架构导入库。
 
+- [itoa-1.0.19](itoa-1.0.19/) — MIT OR Apache-2.0
+- [memchr-2.8.4](memchr-2.8.4/) — Unlicense OR MIT
 - [proc-macro2-1.0.107](proc-macro2-1.0.107/) — MIT OR Apache-2.0
 - [quote-1.0.47](quote-1.0.47/) — MIT OR Apache-2.0
+- [serde-1.0.228](serde-1.0.228/) — MIT OR Apache-2.0
+- [serde_core-1.0.228](serde_core-1.0.228/) — MIT OR Apache-2.0
+- [serde_derive-1.0.228](serde_derive-1.0.228/) — MIT OR Apache-2.0
+- [serde_json-1.0.157](serde_json-1.0.157/) — MIT OR Apache-2.0
 - [syn-2.0.119](syn-2.0.119/) — MIT OR Apache-2.0
 - [unicode-ident-1.0.27](unicode-ident-1.0.27/) — (MIT OR Apache-2.0) AND Unicode-3.0
 - [windows-0.62.2](windows-0.62.2/) — MIT OR Apache-2.0
@@ -27,3 +33,4 @@
 - [windows_x86_64_gnu-0.52.6](windows_x86_64_gnu-0.52.6/) — MIT OR Apache-2.0
 - [windows_x86_64_gnullvm-0.52.6](windows_x86_64_gnullvm-0.52.6/) — MIT OR Apache-2.0
 - [windows_x86_64_msvc-0.52.6](windows_x86_64_msvc-0.52.6/) — MIT OR Apache-2.0
+- [zmij-1.0.23](zmij-1.0.23/) — MIT

@@ -15,7 +15,7 @@ try {
     if (!$cargoHome) { $cargoHome = Join-Path $env:USERPROFILE '.cargo' }
     $rustupHome = $env:RUSTUP_HOME
     if (!$rustupHome) { $rustupHome = Join-Path $env:USERPROFILE '.rustup' }
-    $flags = @('-Ctarget-feature=+crt-static', '-Clink-arg=/PDBALTPATH:%_PDB%',
+    $flags = @('-Ctarget-feature=+crt-static', '-Clink-arg=/Brepro', '-Clink-arg=/PDBALTPATH:%_PDB%',
         "--remap-path-prefix=$($env:USERPROFILE)=/build-user", "--remap-path-prefix=$root=/src/HarborDesk",
         "--remap-path-prefix=$cargoHome=/cargo", "--remap-path-prefix=$rustupHome=/rustup",
         "--remap-path-prefix=$targetDir=/target")

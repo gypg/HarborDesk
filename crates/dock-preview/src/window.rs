@@ -1,5 +1,7 @@
 //! Window lifecycle and paint scheduling. Modal input and shell actions live in distinct modules.
 mod input;
+mod pin_qa;
+mod pin_ui;
 use crate::{
     capture,
     chrome::{self, wide, Chrome, View, BUTTONS, CLIENT_H},
@@ -33,6 +35,7 @@ pub enum Run<'a> {
     Check,
     Shot(&'a Path),
     GpuFrames(&'a Path),
+    PinDrop(&'a Path),
 }
 struct Ui {
     engine: Option<Renderer>,
@@ -40,6 +43,9 @@ struct Ui {
     clock: Option<FrameClock>,
     tracking: bool,
     pressed: Option<input::Target>,
+    gesture: harbor_dock_pins::gesture::Gesture,
+    layout: harbor_dock_pins::Layout,
+    persist_dir: Option<std::path::PathBuf>,
     action_log: Option<Vec<crate::actions::Action>>,
     notice: Option<String>,
     scene: Scene,
@@ -233,7 +239,7 @@ unsafe fn command(h: HWND, id: u32) {
         return;
     }
     if id == 130 {
-        MessageBoxW(h,wide("单击图标打开，右键查看更多操作。Edge 支持新建窗口和 InPrivate，也可拖入配置快捷方式。\n\n1 / 2 / 3：透明、磨砂、液态\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出\n\n音乐打开音乐文件夹；启动台显示 Windows 的所有应用。").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
+        MessageBoxW(h,wide("把本地 .exe 或 .lnk 放到 Dock 上可以固定应用（最多 4 个）。Edge 图标专门接收 Edge 配置；普通应用请放在其他图标或间隙。\n\n按住图标拖动，以竖线为准松手排序。拖出或按 Esc 取消；右键自选图标可以移除。\n\n1 / 2 / 3：透明、磨砂、液态\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
         return;
     }
     with(|u| match id {
@@ -326,6 +332,9 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_MOUSEMOVE => {
+            if pin_ui::moved(h, l) {
+                return 0;
+            }
             let pos = view(h).pos(l as i16 as i32, ((l as usize) >> 16) as i16 as i32);
             let change = with(|u| u.scene.pointer(Some(pos))).unwrap_or(false);
             if telemetry::track_system_cursor() && with(|u| !u.tracking) == Some(true) {
@@ -363,10 +372,16 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_CANCELMODE | WM_CAPTURECHANGED => {
-            with(|u| u.pressed = None);
+            pin_ui::cancel(h);
             DefWindowProcW(h, msg, w, l)
         }
         WM_CONTEXTMENU => {
+            if pin_ui::cancel(h) {
+                if GetCapture() == h {
+                    ReleaseCapture();
+                }
+                return 0;
+            }
             input::context(h, l);
             0
         }
@@ -376,6 +391,17 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_KEYDOWN => {
             let key = w as u32;
+            if key == 27 && pin_ui::cancel(h) {
+                if GetCapture() == h {
+                    ReleaseCapture();
+                }
+                return 0;
+            }
+            // A key repeat while the mouse is held must not dispatch a second
+            // action. Esc above still cancels without closing the Dock.
+            if with(|u| u.pressed.is_some()).unwrap_or(false) {
+                return 0;
+            }
             let cmd = match key {
                 49..=51 => 101 + key - 49,
                 82 => 110,
@@ -400,13 +426,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             if matches!(key, 9 | 37 | 39) {
                 let backwards = key == 37 || (key == 9 && GetKeyState(VK_SHIFT as i32) < 0);
                 with(|u| {
-                    let ids = [0, 1, 2, 3, 5, 6];
-                    let idx = ids
-                        .iter()
-                        .position(|&i| Some(i) == u.selected)
-                        .map(|i| (i + if backwards { 5 } else { 1 }) % 6)
-                        .unwrap_or(if backwards { 5 } else { 0 });
-                    let i = ids[idx];
+                    let i = u.scene.navigate(u.selected, backwards);
                     u.selected = Some(i);
                     let r = u.scene.slots[i];
                     u.scene.pointer(Some((r.x + r.width / 2., 120.)));
@@ -659,15 +679,29 @@ unsafe fn hidden(h: HWND, shot: Option<&Path>) -> Result<(), String> {
 pub fn run(how: Run<'_>) -> Result<(), String> {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        if let Run::PinDrop(dir) = how {
+            std::fs::create_dir(dir).map_err(|e| format!("请提供尚不存在的验收目录：{e}"))?;
+            let local = std::path::absolute(dir)
+                .map_err(|e| e.to_string())?
+                .join("local");
+            std::fs::create_dir(&local).map_err(|e| e.to_string())?;
+            std::env::set_var("LOCALAPPDATA", local);
+        }
+        let (layout, persist_dir, notice) =
+            pin_ui::initial(matches!(how, Run::Interactive | Run::PinDrop(_)));
+        let scene = Scene::from_layout(&layout);
         let state = Ui {
             engine: None,
             live: None,
             clock: None,
             tracking: false,
             pressed: None,
+            gesture: Default::default(),
+            layout,
+            persist_dir,
             action_log: (!matches!(how, Run::Interactive)).then(Vec::new),
-            notice: None,
-            scene: Scene::default(),
+            notice,
+            scene,
             mode: Mode::Liquid,
             back: Backdrop::Harbor,
             reflection: true,
@@ -703,6 +737,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                 }
             }
             Run::GpuFrames(dir) => gpu_frames(dir),
+            Run::PinDrop(dir) => pin_qa::check(h, dir),
             Run::Check => hidden(h, None),
             Run::Shot(path) => hidden(h, Some(path)),
         };

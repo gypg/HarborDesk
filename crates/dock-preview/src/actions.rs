@@ -16,6 +16,7 @@ pub enum Action {
     MusicFolder,
     Apps,
     Center,
+    Pinned(u32),
 }
 pub fn primary(i: usize) -> Option<Action> {
     use Action::*;
@@ -33,9 +34,14 @@ pub fn execute(
     hwnd: HWND,
     a: Action,
     anchor: Option<harbor_control_center::Bounds>,
+    program: Option<&harbor_dock_pins::Program>,
 ) -> Result<(), String> {
     use Action::*;
     match a {
+        Pinned(_) => program
+            .ok_or("这项应用已从 Dock 移除。")?
+            .launch()
+            .map(|_| ()),
         Appearance => Err("外观菜单需要窗口".into()),
         Edge(p) => crate::edge::launch(p),
         Center => {
@@ -94,7 +100,7 @@ pub(super) unsafe fn drop_path(h: HDROP) -> Result<(POINT, PathBuf), String> {
     let mut pt = POINT { x: 0, y: 0 };
     if DragQueryPoint(h, &mut pt) == 0 || DragQueryFileW(h, u32::MAX, std::ptr::null_mut(), 0) != 1
     {
-        return Err("一次拖入一个 Edge 快捷方式，放到 Edge 图标上。".into());
+        return Err("请一次拖入一个本地应用程序（.exe）或快捷方式（.lnk）。".into());
     }
     let n = DragQueryFileW(h, 0, std::ptr::null_mut(), 0);
     if n == 0 || n > 32767 {

@@ -64,6 +64,26 @@ pub(super) unsafe fn dock(
             0.85,
         );
     }
+    for i in 7..s.slots.len() {
+        if let Some(art) = s.pin_art(i) {
+            let r = s.slots[i];
+            p.pin(
+                art.generation(),
+                rect(r.x, r.y, r.x + r.width, r.y + r.height),
+                false,
+            );
+            if mirror {
+                p.pin(
+                    art.generation(),
+                    rect(r.x, 152., r.x + r.width, 152. + r.height),
+                    true,
+                );
+            }
+        }
+    }
+    if let Some(x) = s.drag_marker {
+        p.rounded(rect(x - 1.5, 74., x + 1.5, 151.), 1.5, 0x8de6ff, 0.96);
+    }
     let Some(r) = selected.and_then(|i| s.slots.get(i)) else {
         return;
     };

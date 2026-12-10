@@ -6,6 +6,7 @@ mod edge;
 mod foreground;
 mod frame_clock;
 mod live;
+mod pin_art;
 mod render;
 mod scene;
 mod telemetry;
@@ -13,10 +14,11 @@ mod window;
 use harbor_dock_optics::Mode;
 use std::{ffi::OsString, path::Path};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const USAGE:&str="HarborDock [--version | --self-check | --tray-frames 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | --motion 新目录 | --window-shot 新文件.bmp | --snapshot 新文件.bmp rest/hover/return transparent/frosted/liquid DPI]";
+const USAGE:&str="HarborDock [--version | --self-check | --tray-frames 新目录 | --pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | --motion 新目录 | --window-shot 新文件.bmp | --snapshot 新文件.bmp rest/hover/return transparent/frosted/liquid DPI]";
 fn run(args: &[OsString]) -> Result<(), String> {
     match args {
         [] => window::run(window::Run::Interactive),
+        [a, d] if a == "--pin-drop-check" => window::run(window::Run::PinDrop(Path::new(d))),
         [a, d] if a == "--tray-frames" => harbor_control_center::tray_frames(Path::new(d)),
         [a] if a == "--control-center" => harbor_control_center::run_visual(None),
         [a, b] if a == "--control-center" => {

@@ -49,6 +49,7 @@ pub struct Foreground {
     mirrors: [Vec<u32>; 3],
     scaled: HashMap<CacheKey, Vec<u32>>,
     scaled_order: VecDeque<CacheKey>,
+    pins: VecDeque<((u64, usize, usize, bool), Vec<u32>)>,
 }
 
 impl Foreground {
@@ -71,6 +72,7 @@ impl Foreground {
             mirrors,
             scaled: HashMap::new(),
             scaled_order: VecDeque::new(),
+            pins: VecDeque::new(),
         })
     }
 
@@ -79,7 +81,7 @@ impl Foreground {
         pixels: &mut [u32],
         wh: [usize; 2],
         dpi: u32,
-        slots: &[Rect; 7],
+        slots: &[Rect],
         reflection: bool,
     ) -> Result<(), String> {
         let [width, height] = wh;
@@ -177,6 +179,67 @@ impl Foreground {
             y,
             0.5,
         );
+    }
+    pub fn paint_pins(
+        &mut self,
+        pixels: &mut [u32],
+        wh: [usize; 2],
+        dpi: u32,
+        scene: &crate::scene::Scene,
+        mirror: bool,
+    ) {
+        for i in 7..scene.slots.len() {
+            let Some(a) = scene.pin_art(i) else { continue };
+            let Some((x, y, w, h)) = image_rect(scene.slots[i], dpi, wh) else {
+                continue;
+            };
+            for refl in [false, true] {
+                if refl && !mirror {
+                    continue;
+                }
+                let key = (a.generation(), w, h, refl);
+                let idx = if let Some(j) = self.pins.iter().position(|(k, _)| *k == key) {
+                    j
+                } else {
+                    if self.pins.len() >= MAX_SCALED_IMAGES {
+                        self.pins.pop_front();
+                    }
+                    self.pins.push_back((
+                        key,
+                        scale_image(
+                            if refl { a.mirror() } else { a.pixels() },
+                            crate::pin_art::SIDE,
+                            w,
+                            h,
+                        ),
+                    ));
+                    self.pins.len() - 1
+                };
+                composite(
+                    pixels,
+                    wh,
+                    &self.pins[idx].1,
+                    w,
+                    h,
+                    x,
+                    if refl {
+                        (MIRROR_TOP * dpi as f32 / 96.).round() as i32
+                    } else {
+                        y
+                    },
+                    if refl { 0.5 } else { 1. },
+                );
+            }
+        }
+        if let Some(x) = scene.drag_marker {
+            let sc = dpi as f32 / 96.;
+            let x = (x * sc).round() as i32;
+            for yy in (74. * sc) as usize..((151. * sc) as usize).min(wh[1]) {
+                for xx in (x - 1).max(0)..(x + 2).min(wh[0] as i32) {
+                    pixels[yy * wh[0] + xx as usize] = 0xff8de6ff;
+                }
+            }
+        }
     }
     fn scaled(&mut self, kind: ImageKind, width: usize, height: usize, reflected: bool) -> &[u32] {
         let key = CacheKey {

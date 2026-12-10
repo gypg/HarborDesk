@@ -131,6 +131,7 @@ impl Renderer {
             );
             self.icons
                 .paint(&mut out, size, dpi, &s.slots, reflection)?;
+            self.icons.paint_pins(&mut out, size, dpi, s, reflection);
         }
         Ok(out)
     }

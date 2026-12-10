@@ -5,6 +5,7 @@ members = [
     "crates/control-center",
     "crates/dock-core",
     "crates/dock-optics",
+    "crates/dock-pins",
     "crates/dock-preview",
     "crates/radio-panel",
     "crates/tray-bridge",

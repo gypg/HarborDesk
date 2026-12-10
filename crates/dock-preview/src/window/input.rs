@@ -1,6 +1,7 @@
 //! Input capture, popup choices, and dispatch. All modal Win32 calls run outside a Ui borrow.
 use super::*;
 use crate::actions::{self, Action};
+use harbor_dock_pins::{gesture::End, Key};
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Target {
     Item(usize),
@@ -18,8 +19,16 @@ unsafe fn target(h: HWND, x: i32, y: i32) -> Option<Target> {
     }
 }
 pub(super) unsafe fn down(h: HWND, l: LPARAM) {
+    // A new press replaces a lost/incomplete press. Never carry an old
+    // item's gesture over to a toolbar button or an empty patch of window.
+    if pin_ui::cancel(h) && GetCapture() == h {
+        ReleaseCapture();
+    }
     let t = target(h, l as i16 as i32, (l >> 16) as i16 as i32);
     with(|u| u.pressed = t);
+    if let Some(Target::Item(id)) = t {
+        pin_ui::arm(h, id, l);
+    }
     if t.is_some() {
         SetCapture(h);
     }
@@ -27,20 +36,47 @@ pub(super) unsafe fn down(h: HWND, l: LPARAM) {
 pub(super) unsafe fn up(h: HWND, l: LPARAM) {
     let hit = target(h, l as i16 as i32, (l >> 16) as i16 as i32);
     let down = with(|u| u.pressed.take()).flatten();
+    let result = pin_ui::finish(
+        h,
+        l,
+        match hit {
+            Some(Target::Item(id)) => Some(id),
+            _ => None,
+        },
+    );
     if GetCapture() == h {
         ReleaseCapture();
     }
-    if down != hit {
-        return;
-    }
-    match hit {
-        Some(Target::Item(i)) => activate(h, i),
-        Some(Target::Button(id)) => command(h, id),
-        None => {}
+    match result {
+        End::Move { key, to } => pin_ui::apply_move(h, key, to),
+        End::Click(k) => {
+            if let Some(id) = with(|u| u.scene.handle(k)).flatten() {
+                activate(h, id);
+            }
+        }
+        End::Cancel => {
+            if let (Some(Target::Button(a)), Some(Target::Button(b))) = (down, hit) {
+                if a == b {
+                    command(h, a);
+                    return;
+                }
+            }
+            if down.is_some() {
+                refresh(h);
+                animate(h);
+            }
+        }
     }
 }
 pub(super) unsafe fn activate(h: HWND, i: usize) {
-    if let Some(a) = actions::primary(i) {
+    let local = with(|u| u.scene.key(i)).flatten().and_then(|k| {
+        if let Key::App(id) = k {
+            Some(Action::Pinned(id))
+        } else {
+            None
+        }
+    });
+    if let Some(a) = local.or_else(|| actions::primary(i)) {
         dispatch(h, i, a);
     }
 }
@@ -96,7 +132,12 @@ unsafe fn dispatch(h: HWND, i: usize, a: Action) {
         }
         return;
     }
-    if let Err(e) = actions::execute(h, a, r) {
+    let program = if let Action::Pinned(id) = a {
+        with(|u| u.layout.program(Key::App(id)).cloned()).flatten()
+    } else {
+        None
+    };
+    if let Err(e) = actions::execute(h, a, r, program.as_ref()) {
         with(|u| u.notice = Some(e));
         refresh(h);
     }
@@ -145,6 +186,18 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
             AppendMenuW(m.0, MF_SEPARATOR, 0, null());
             item(203, "恢复默认 Edge 配置", 0);
         }
+        7.. => {
+            let Some(title) = with(|u| {
+                let name=u.scene.name(i);
+                if u.scene.pin_art(i).is_some_and(|art|art.is_badge()) { format!("{name} · 通用图标") } else { name.to_owned() }
+            }) else {
+                return;
+            };
+            item(0, &title.replace('&', "&&"), MF_GRAYED);
+            item(201, "打开应用", 0);
+            AppendMenuW(m.0, MF_SEPARATOR, 0, null());
+            item(204, "从 Dock 移除", 0);
+        }
         _ => {
             let name = match i {
                 0 => "打开 Windows 开始菜单",
@@ -171,6 +224,13 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
     match (i, id) {
         (1, 101..=103 | 110..=112) => command(h, id),
         (_, 201) => activate(h, i),
+        (7.., 204) => {
+            if let Some(k) = with(|u| u.scene.key(i)).flatten() {
+                let note = pin_ui::remove(k).unwrap_or_else(|e| e);
+                with(|u| u.notice = Some(note));
+                refresh(h);
+            }
+        }
         (2, 202) => dispatch(h, 2, Action::Edge(true)),
         (2, 203) => {
             let msg = crate::edge::reset()
@@ -216,10 +276,15 @@ pub(super) unsafe fn context(h: HWND, l: LPARAM) {
 pub(super) unsafe fn drop_file(h: HWND, w: WPARAM) {
     let msg = actions::drop_path(w as isize)
         .and_then(|(p, file)| {
-            if target(h, p.x, p.y) != Some(Target::Item(2)) {
-                return Err("请把 Edge 程序或它的快捷方式放到 Edge 图标上。".into());
+            if target(h, p.x, p.y) == Some(Target::Item(2)) {
+                return crate::edge::bind(&file)
+                    .map_err(|e| format!("{e} 普通应用请放到其他图标或间隙。"));
             }
-            crate::edge::bind(&file)
+            let (x, y) = view(h).pos(p.x, p.y);
+            let at = with(|u| u.scene.insertion(x, y, None))
+                .flatten()
+                .ok_or("请把应用放到 Dock 图标或间隙上。")?;
+            pin_ui::pin(&file, at)
         })
         .unwrap_or_else(|e| e);
     with(|u| u.notice = Some(msg));

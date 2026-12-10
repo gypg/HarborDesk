@@ -1,7 +1,7 @@
 //! Window chrome and blitting. Rendering and hit tests share this mapping.
 use crate::{
     render::{wh, Backdrop},
-    scene::{Scene, HEIGHT, NAMES, WIDTH},
+    scene::{Scene, HEIGHT, WIDTH},
 };
 use harbor_dock_optics::Mode;
 use std::mem::zeroed;
@@ -134,7 +134,7 @@ pub fn tip_half(i: usize) -> f32 {
 impl Chrome<'_> {
     pub fn title(&self) -> String {
         self.selection
-            .map(|i| format!("当前图标：{}", NAMES[i]))
+            .map(|i| format!("当前图标：{}", self.scene.name(i)))
             .unwrap_or_else(|| "HarborDesk · 交互 Dock".into())
     }
     pub fn hint(&self) -> String {
@@ -184,10 +184,14 @@ pub unsafe fn paint(dc: HDC, v: View, frame: &[u32], c: Chrome<'_>) {
         let r = c.scene.slots[i];
         let x = r.x + r.width / 2.;
         let y = (r.y - 32.).max(0.);
-        let half = tip_half(i);
+        let half = if i < 7 {
+            tip_half(i)
+        } else {
+            (c.scene.name(i).chars().count() as f32 * 6.5 + 10.).clamp(35., 105.)
+        };
         let tip = v.rect(x - half, y, x + half, y + 24.);
         rounded(dc, tip, v.px(8.), 0x282c32);
-        text(dc, v, tip, NAMES[i], (12, 400, 0xffffff), DT_CENTER);
+        text(dc, v, tip, c.scene.name(i), (12, 400, 0xffffff), DT_CENTER);
     }
     fill(dc, v.rect(0., HEIGHT as f32, 860., 261.), 0x49636c);
     let title = c.title();

@@ -1,66 +1,48 @@
 {
-  "binary_sha256": "fc655b1499dc1f83e83824bec8cace9a08d98b822d193e4b664820c8cc8d64d3",
-  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
-  "version": "HarborDesk Dock 0.6.0-preview.3",
-  "self_check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
-  "gpu_frames_identical": 12,
-  "tray_frames_identical": 12,
   "workspace_tests": {
-    "passed": 105,
+    "passed": 120,
     "failed": 0,
     "ignored": 1
   },
-  "actions": {
-    "actual_control_center_open_close": true,
-    "cross_slot_and_missing_pin_no_recorder_launch": true
-  },
-  "pacing": {
+  "binary_sha256": "178deedcbc5fc0c3365567920731af0862b81f4162e0beb86cf5dee7ab99364c",
+  "version": "HarborDesk Dock 0.6.0-preview.4",
+  "self_check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+  "gpu_frames_matching_preview3": 12,
+  "tray_frames_matching_preview3": 12,
+  "edge_and_control_center_actions": "passed",
+  "pin_e2e": "passed",
+  "normal_processes_same_saved_layout": 2,
+  "full_dock": {
     "96": {
-      "updates_per_second": 59.98,
-      "p95_ms": 17.628,
+      "updates_per_second": 59.99,
+      "p95_ms": 17.374,
       "over_25_ms": 0,
       "settled_updates": 0,
+      "hit_count": 10,
       "backend": [
         "dxgi"
       ]
     },
     "144": {
       "updates_per_second": 59.99,
-      "p95_ms": 17.619,
+      "p95_ms": 17.316,
       "over_25_ms": 0,
       "settled_updates": 0,
+      "hit_count": 10,
       "backend": [
         "dxgi"
       ]
     }
   },
-  "imports": [
-    "advapi32.dll",
-    "api-ms-win-core-synch-l1-2-0.dll",
-    "api-ms-win-shcore-scaling-l1-1-1.dll",
-    "bcryptprimitives.dll",
-    "bluetoothapis.dll",
-    "d2d1.dll",
-    "d3d11.dll",
-    "dwmapi.dll",
-    "dwrite.dll",
-    "dxgi.dll",
-    "gdi32.dll",
-    "kernel32.dll",
-    "ntdll.dll",
-    "ole32.dll",
-    "oleacc.dll",
-    "oleaut32.dll",
-    "propsys.dll",
-    "shell32.dll",
-    "user32.dll",
-    "wlanapi.dll"
-  ],
   "os_tested": {
-    "family": "Windows 10",
-    "build": "19045.6466",
+    "family": "Windows",
+    "build": 19045,
     "architecture": "x64",
-    "display_hz": 60
+    "attached_displays": 1
   },
-  "collected_on": "2026-12-10"
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "clean_source_gpu_frames_equal": 12,
+  "clean_source_tray_frames_equal": 12,
+  "clean_source_binary_identical": false,
+  "clean_source_build": "locked, offline"
 }
