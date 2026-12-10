@@ -1,6 +1,6 @@
-//! Cross-process single-instance ownership for the clock widget.
+//! Profile-local single-instance ownership for native widget windows.
 //!
-//! Pass the shared `%LOCALAPPDATA%/HarborDesk/Clock` directory to [`acquire`].
+//! Pass the widget's absolute data directory and a stable filename to [`acquire`].
 //! The lock file is intentionally persistent: exclusivity comes from the open
 //! handle's Windows share mode, so closing the handle (including process exit
 //! or a crash) releases ownership without deleting the file.
@@ -8,22 +8,34 @@
 use std::{fs::File, path::Path};
 
 /// The caller either owns the process-wide writer lock or found another owner.
-pub(crate) enum Instance {
+pub enum Instance {
     /// Keep this file alive for as long as the widget owns its window/state.
     Owner(File),
     /// Another process already owns the lock; no state was written by this call.
     Existing,
 }
 
-#[cfg(windows)]
-pub(crate) fn acquire(dir: &Path) -> Result<Instance, String> {
+/// Claim the instance, or bring the existing owner's window on this desktop
+/// forward. Two profiles may run the same widget at once. The OS releases the
+/// lock after a process crash; an existing file does not imply a live owner.
+pub fn acquire(dir: &Path, filename: &str, class: &str) -> Result<Instance, String> {
     use std::{fs::OpenOptions, io::Write, os::windows::fs::OpenOptionsExt};
     use windows_sys::Win32::{
         Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION},
         Storage::FileSystem::FILE_SHARE_READ,
     };
 
-    let lock_path = dir.join("clock-widget.instance.lock");
+    if !dir.is_absolute()
+        || !filename.ends_with(".lock")
+        || !filename.starts_with(|c: char| c.is_ascii_alphanumeric())
+        || !filename
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        || class.is_empty()
+    {
+        return Err("无效的组件单实例目录、文件名或窗口类".into());
+    }
+    let lock_path = dir.join(filename);
     std::fs::create_dir_all(dir)
         .map_err(|error| format!("创建单实例目录 {} 失败: {error}", dir.display()))?;
 
@@ -62,8 +74,7 @@ pub(crate) fn acquire(dir: &Path) -> Result<Instance, String> {
             {
                 // The owner may be starting *or leaving*. Retry the lock as well as
                 // looking for the HWND: a closing process must not swallow a reopen.
-                if read_owner_pid(&lock_path)
-                    .is_some_and(|pid| activate_window_for_pid(pid, "HarborDesk.ClockWidget.v4"))
+                if read_owner_pid(&lock_path).is_some_and(|pid| activate_window_for_pid(pid, class))
                     || std::time::Instant::now() >= until
                 {
                     return Ok(Instance::Existing);
@@ -78,11 +89,6 @@ pub(crate) fn acquire(dir: &Path) -> Result<Instance, String> {
             }
         }
     }
-}
-
-#[cfg(not(windows))]
-pub(crate) fn acquire(_dir: &Path) -> Result<Instance, String> {
-    Err("时钟窗口单实例锁仅支持 Windows".to_owned())
 }
 
 #[cfg(windows)]
@@ -152,8 +158,35 @@ fn activate_window_for_pid(pid: u32, class_name: &str) -> bool {
 
 #[cfg(all(test, windows))]
 mod tests {
-    use super::{acquire, Instance};
+    use super::Instance;
     use std::path::{Path, PathBuf};
+
+    fn acquire(dir: &Path) -> Result<Instance, String> {
+        super::acquire(
+            dir,
+            "clock-widget.instance.lock",
+            "HarborDesk.Test.Instance",
+        )
+    }
+
+    #[test]
+    fn unrelated_components_can_share_a_directory_without_sharing_ownership() {
+        let dir = TempDir::new();
+        let a = super::acquire(dir.path(), "one.lock", "HarborDesk.Test.One").unwrap();
+        let b = super::acquire(dir.path(), "two.lock", "HarborDesk.Test.Two").unwrap();
+        assert!(matches!((a, b), (Instance::Owner(_), Instance::Owner(_))));
+    }
+
+    #[test]
+    fn invalid_inputs_never_create_an_instance_file() {
+        let dir = TempDir::new();
+        for name in ["", "..", "../bad.lock", "bad:stream.lock", ".lock"] {
+            assert!(super::acquire(dir.path(), name, "Valid.Class").is_err());
+        }
+        assert!(super::acquire(dir.path(), "valid.lock", "").is_err());
+        assert!(super::acquire(Path::new("relative"), "valid.lock", "Valid.Class").is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
 
     struct TempDir(PathBuf);
 

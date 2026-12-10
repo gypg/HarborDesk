@@ -19,7 +19,30 @@ pub enum Action {
     Center,
     Weather,
     Clock,
+    Calendar,
     Pinned(u32),
+}
+
+/// The panel menu and the edge Dock's Control Center context menu share these
+/// command IDs. Never renumber existing items: native keyboard clients and
+/// the process-restart tests use them to open panels through the real Dock.
+pub const PANELS: &[(u32, &str, Action)] = &[
+    (151, "天气与地点", Action::Weather),
+    (152, "控制中心", Action::Center),
+    (153, "时钟与倒计时", Action::Clock),
+    (154, "日历", Action::Calendar),
+];
+
+pub fn panel(id: u32) -> Option<Action> {
+    PANELS.iter().find(|p| p.0 == id).map(|p| p.2)
+}
+
+fn launch_child(flag: &str, name: &str) -> Result<(), String> {
+    Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
+        .arg(flag)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("{name}未能打开：{e}"))
 }
 pub fn primary(i: usize) -> Option<Action> {
     use Action::*;
@@ -47,21 +70,10 @@ pub fn execute(
             .map(|_| ()),
         Appearance => Err("外观菜单需要窗口".into()),
         Edge(p) => crate::edge::launch(p),
-        Apps => Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
-            .arg("--launcher")
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("应用搜索未能打开：{e}")),
-        Clock => Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
-            .arg("--clock")
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("时钟未能打开：{e}")),
-        Weather => Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
-            .arg("--weather")
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("天气面板未能打开：{e}")),
+        Apps => launch_child("--launcher", "应用搜索"),
+        Clock => launch_child("--clock", "时钟"),
+        Calendar => launch_child("--calendar", "日历"),
+        Weather => launch_child("--weather", "天气面板"),
         Center => {
             let mut cmd = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
             cmd.arg("--control-center");
@@ -134,6 +146,26 @@ pub(super) unsafe fn drop_path(h: HDROP) -> Result<(POINT, PathBuf), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_panels_have_unique_stable_commands() {
+        use std::collections::HashSet;
+        let mut ids = HashSet::new();
+        for &(id, label, action) in PANELS {
+            assert!(ids.insert(id) && !label.is_empty());
+            assert_eq!(panel(id), Some(action));
+        }
+        assert_eq!(
+            [151, 152, 153, 154].map(panel),
+            [
+                Action::Weather,
+                Action::Center,
+                Action::Clock,
+                Action::Calendar
+            ]
+            .map(Some)
+        );
+        assert_eq!(panel(113), None);
+    }
     #[test]
     fn every_live_slot_has_one_action() {
         use Action::*;

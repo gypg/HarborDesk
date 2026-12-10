@@ -1,5 +1,8 @@
 //! Shared window behaviour for standalone widgets. Scaling changes the client
 //! layout, not Windows' text-size settings or the monitor's DPI.
+mod fonts;
+pub use fonts::{ControlFonts, FontRole};
+
 use crate::{Prefs, SCALES};
 use std::{
     mem::{size_of, zeroed},
@@ -278,6 +281,61 @@ pub fn client_scale(h: HWND, base: [i32; 2]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn locking_intercepts_caption_drag_and_corrects_a_move_rect_in_the_owning_process() {
+        struct PrivateWindow(HWND);
+        impl Drop for PrivateWindow {
+            fn drop(&mut self) {
+                unsafe {
+                    DestroyWindow(self.0);
+                }
+            }
+        }
+
+        unsafe {
+            let h = CreateWindowExW(
+                WS_EX_NOACTIVATE,
+                wide("STATIC").as_ptr(),
+                null(),
+                WS_POPUP,
+                35,
+                45,
+                200,
+                90,
+                0,
+                0,
+                0,
+                null(),
+            );
+            assert_ne!(h, 0, "{}", std::io::Error::last_os_error());
+            let _owner = PrivateWindow(h);
+            assert_eq!(
+                locked_move(h, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0),
+                Some(0)
+            );
+            assert_eq!(locked_move(h, WM_SYSCOMMAND, SC_MOVE as usize, 0), Some(0));
+            assert_eq!(locked_move(h, WM_SYSCOMMAND, SC_CLOSE as usize, 0), None);
+            assert_eq!(locked_move(h, WM_MOVING, 0, 0), None);
+            let mut old: RECT = zeroed();
+            assert_ne!(GetWindowRect(h, &mut old), 0);
+            let mut proposed = RECT {
+                left: 5,
+                top: 15,
+                right: 205,
+                bottom: 105,
+            };
+            assert_eq!(
+                locked_move(h, WM_MOVING, 0, &mut proposed as *mut RECT as LPARAM),
+                Some(1)
+            );
+            assert_eq!(
+                [proposed.left, proposed.top, proposed.right, proposed.bottom],
+                [old.left, old.top, old.right, old.bottom]
+            );
+            assert_eq!(IsWindowVisible(h), 0);
+        }
+    }
     #[test]
     fn fit_keeps_aspect_and_nonclient_on_a_small_negative_monitor() {
         let a = RECT {

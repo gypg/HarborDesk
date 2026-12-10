@@ -22,9 +22,6 @@ pub mod rules;
 mod store;
 
 #[cfg(windows)]
-mod instance;
-
-#[cfg(windows)]
 mod win32;
 
 pub use rules::{Phase, TimerState};

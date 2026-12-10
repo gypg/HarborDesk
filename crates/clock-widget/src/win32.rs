@@ -4,10 +4,8 @@
 use crate::config::Config;
 use crate::format::{format_clock, format_date, format_duration_ms};
 use crate::rules::{Phase, TimerState};
-use crate::{
-    instance::{acquire, Instance},
-    store::{self, Record, Store},
-};
+use crate::store::{self, Record, Store};
+use harbor_widget_layout::instance::{acquire, Instance};
 use harbor_widget_layout::{native as frame, Kind, Prefs, Store as LayoutStore};
 use std::cell::{Cell, RefCell};
 use std::mem::zeroed;
@@ -1125,7 +1123,7 @@ pub fn run(cfg: Config) -> Result<(), String> {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
     let dir = store::directory()?;
-    let _owner = match acquire(&dir)? {
+    let _owner = match acquire(&dir, "clock-widget.instance.lock", CLASS)? {
         Instance::Existing => return Ok(()),
         Instance::Owner(file) => file,
     };

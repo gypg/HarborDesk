@@ -15,13 +15,19 @@ mod window;
 use harbor_dock_optics::Mode;
 use std::{ffi::OsString, path::Path};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const USAGE:&str="HarborDock [--version | --edge-dock | --launcher | --clock | --clock-check | --weather | --weather-check | --weather-provider-check | --self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | --pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | --motion 新目录 | --window-shot 新文件.bmp | --snapshot 新文件.bmp rest/hover/return transparent/frosted/liquid DPI]";
+const USAGE:&str="HarborDock [--version | --edge-dock | --launcher | --clock | --clock-check | --calendar | --calendar-check | --weather | --weather-check | --weather-provider-check | --self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | --pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | --motion 新目录 | --window-shot 新文件.bmp | --snapshot 新文件.bmp rest/hover/return transparent/frosted/liquid DPI]";
 fn run(args: &[OsString]) -> Result<(), String> {
     match args {
         [] => window::run(window::Run::Interactive),
         [a] if a == "--launcher" => launcher::run(),
         [a] if a == "--edge-dock" => window::run(window::Run::EdgeDock),
         [a] if a == "--clock" => harbor_clock_widget::run(),
+        [a] if a == "--calendar" => harbor_calendar_widget::run(),
+        [a] if a == "--calendar-check" => {
+            harbor_calendar_widget::self_check()?;
+            println!("PASS calendar rules and hidden native controls");
+            Ok(())
+        }
         [a] if a == "--clock-check" => {
             harbor_clock_widget::self_check()?;
             println!("PASS clock rules, native controls and in-window expiry");
@@ -104,7 +110,7 @@ fn main() {
         eprintln!("{e}");
         if args.is_empty()
             || (args.len() == 1
-                && ["--clock", "--launcher", "--edge-dock"]
+                && ["--clock", "--calendar", "--launcher", "--edge-dock"]
                     .iter()
                     .any(|s| args[0].to_str() == Some(*s)))
         {

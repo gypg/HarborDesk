@@ -215,7 +215,11 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
                 item(206, "打开系统应用文件夹", 0);
             }
             if i == 6 {
-                item(205, "天气与地点", 0);
+                for &(id, label, action) in actions::PANELS {
+                    if action != Action::Center {
+                        item(id as usize, label, 0);
+                    }
+                }
             }
         }
     }
@@ -248,6 +252,7 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
 pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
     match (i, id) {
         (_, 113 | 140) => command(h, id),
+        (6, id) if actions::panel(id).is_some() => command(h, id),
         (5, 206) => dispatch(h, i, Action::SystemApps),
         (1, 101..=103 | 110..=112) => command(h, id),
         (_, 201) => activate(h, i),

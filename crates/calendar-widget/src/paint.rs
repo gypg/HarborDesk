@@ -1,0 +1,128 @@
+//! Draw a light month grid while retaining native, focusable BUTTONs, hit
+//! testing, accessible names and high-contrast system colours. No GDI object
+//! is created in the draw path.
+use crate::{control_ids as ids, Date};
+use windows_sys::Win32::{
+    Foundation::{LPARAM, LRESULT, RECT},
+    Graphics::Gdi::*,
+    UI::{Controls::*, WindowsAndMessaging::*},
+};
+
+pub fn static_background(dc: HDC) -> LRESULT {
+    unsafe {
+        SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+        SetBkMode(dc, TRANSPARENT as i32);
+        GetSysColorBrush(COLOR_WINDOW)
+    }
+}
+
+fn date_at(selected: Date, index: usize) -> Option<Date> {
+    let first = selected.first_of_month()?;
+    first.add_days(index as i32 - first.weekday_mon0() as i32)
+}
+
+unsafe fn rounded(dc: HDC, r: RECT, color: u32, radius: i32) {
+    SelectObject(dc, GetStockObject(DC_BRUSH));
+    SelectObject(dc, GetStockObject(DC_PEN));
+    SetDCBrushColor(dc, color);
+    SetDCPenColor(dc, color);
+    RoundRect(dc, r.left, r.top, r.right, r.bottom, radius, radius);
+}
+
+/// # Safety
+/// `l` must be the application's WM_DRAWITEM LPARAM, used only inside its WndProc.
+pub unsafe fn draw_day(l: LPARAM, selected: Date, today: Date) -> bool {
+    if l == 0 {
+        return false;
+    }
+    let d = &*(l as *const DRAWITEMSTRUCT);
+    if d.CtlType != ODT_BUTTON
+        || d.CtlID < ids::DAY_FIRST
+        || d.CtlID >= ids::DAY_FIRST + ids::DAY_COUNT as u32
+        || d.hDC == 0
+    {
+        return false;
+    }
+    let saved = SaveDC(d.hDC);
+    if saved == 0 {
+        return false;
+    }
+    let dc = d.hDC;
+    let mut r = d.rcItem;
+    FillRect(dc, &r, GetSysColorBrush(COLOR_WINDOW));
+    if let Some(day) = date_at(selected, (d.CtlID - ids::DAY_FIRST) as usize) {
+        let height = (r.bottom - r.top).max(1);
+        let inset = (height / 13).clamp(1, 7);
+        r.left += inset;
+        r.right -= inset;
+        r.top += inset;
+        r.bottom -= inset;
+        let picked = day == selected;
+        let pressing = d.itemState & ODS_SELECTED != 0;
+        let text = if picked || pressing {
+            rounded(dc, r, GetSysColor(COLOR_HIGHLIGHT), (height / 3).max(4));
+            GetSysColor(COLOR_HIGHLIGHTTEXT)
+        } else if day.month != selected.month || day.year != selected.year {
+            GetSysColor(COLOR_GRAYTEXT)
+        } else {
+            GetSysColor(COLOR_WINDOWTEXT)
+        };
+        let font = SendMessageW(d.hwndItem, WM_GETFONT, 0, 0);
+        if font != 0 {
+            SelectObject(dc, font);
+        }
+        SetBkMode(dc, TRANSPARENT as i32);
+        SetTextColor(dc, text);
+        let digits: Vec<u16> = day.day.to_string().encode_utf16().collect();
+        DrawTextW(
+            dc,
+            digits.as_ptr(),
+            digits.len() as i32,
+            &mut r,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+        );
+        if day == today {
+            let x = (r.left + r.right) / 2;
+            let dot = (height / 13).clamp(2, 6);
+            let mark = RECT {
+                left: x - dot,
+                top: r.bottom - dot * 2 - 1,
+                right: x + dot,
+                bottom: r.bottom - 1,
+            };
+            rounded(
+                dc,
+                mark,
+                if picked || pressing {
+                    text
+                } else {
+                    GetSysColor(COLOR_HIGHLIGHT)
+                },
+                dot * 2,
+            );
+        }
+        if d.itemState & ODS_FOCUS != 0 && d.itemState & ODS_NOFOCUSRECT == 0 {
+            DrawFocusRect(dc, &d.rcItem);
+        }
+    }
+    RestoreDC(dc, saved);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn painted_cells_always_describe_the_same_days_as_the_buttons() {
+        for day in [
+            Date::MIN,
+            Date::MAX,
+            Date::new(2024, 2, 29).unwrap(),
+            Date::new(2023, 1, 1).unwrap(),
+        ] {
+            for (i, date) in day.grid().into_iter().enumerate() {
+                assert_eq!(date_at(day, i), date);
+            }
+        }
+    }
+}

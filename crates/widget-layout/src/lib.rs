@@ -4,8 +4,10 @@
 //! missing sidecar returns defaults without creating it; callers persist only
 //! deliberate user changes through [`Store::save`].
 
-mod store;
+#[cfg(windows)]
+pub mod instance;
 #[cfg(windows)]
 pub mod native;
+mod store;
 
 pub use store::{open_in, Kind, Prefs, Store, SCALES};
