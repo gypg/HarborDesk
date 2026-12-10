@@ -4,15 +4,13 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
-**`.8` Win10 试用候选：** 在 Dock 菜单「面板 → 时钟与倒计时」打开本地时钟。关窗后重开，正在计时的保留截止时间，已暂停的保留剩余时间。[试用与跨进程验收](docs/preview-8.md)。`.8` 包含 [`.7` 的托盘改进](docs/preview-7.md)；[Dock 与原版 Lume 的同屏对照](docs/performance/preview-7-visible.md)单列记录。
+**最新 Win10 候选：[`.13` 番茄钟](docs/preview-13.md)。** 从 Dock 打开专注、短休和长休计时，暂停、关窗再开仍能继续。番茄钟独立保存窗口位置、锁定和缩放。
 
-**[`.9` Win10 候选](docs/preview-9.md)：** F8 可在普通窗口和贴边 Dock 之间往返，前台应用全屏时自动让位。点九宫格按名称搜索，用方向键和 Enter 打开所选应用。贴边液态 Dock 满载实测，100% / 150% 布局每秒可见图像变化为 60.00 / 59.99 次。
+这个候选还包括：
 
-**[`.10` Win10 候选](docs/preview-10.md)：** 在时钟的「组件」菜单锁定位置，或在 75% 到 200% 之间选择缩放。关闭再开保留设置；回到 `.9` 改过的计时也能在 `.10` 继续使用。
-
-**[`.11` Win10 候选](docs/preview-11.md)：** 加入独立公历月视图。方向键按天或周移动，PgUp/PgDn 换月，Home 回今天。普通 Dock 和贴边右键都能打开，日历独立记住选中的日期、位置、缩放和锁定。
-
-**[`.12` Win10 候选](docs/preview-12.md)：** 倒数日支持同名事件、自然日计数和五档缩放；重开恢复事件和位置，跨日更新时保留手头的草稿。
+- [贴边 Dock 与应用搜索（`.9`）](docs/preview-9.md)：F8 还原窗口，全屏时自动让位；键盘可搜索和启动应用。满载贴边液态画面在 100% / 150% 布局下实测每秒变化 60.00 / 59.99 次。
+- [桌面时钟（`.8`）](docs/preview-8.md)、[位置锁定与五档缩放（`.10`）](docs/preview-10.md)、[键盘日历（`.11`）](docs/preview-11.md) 和 [倒数日（`.12`）](docs/preview-12.md)。
+- [系统托盘改进（`.7`）](docs/preview-7.md)与 [Dock 对照 Lume 的同屏测量](docs/performance/preview-7-visible.md)。
 
 **从 `.6` 切到 `.8`：** 两版解压到不同文件夹，关闭旧版窗口后打开另一版。Win10 已实测升级、重启、回退和再次升版；在 `.6` 改动的固定项顺序可由 `.8` 继续使用，暂停的倒计时也保留。[升级与回退](docs/upgrade-rollback.md) · [目标机离线验收包](docs/field-kit.md)。
 

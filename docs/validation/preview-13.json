@@ -1,0 +1,540 @@
+{
+  "distribution": "candidate",
+  "version": "HarborDesk Dock 0.6.0-preview.13",
+  "product_source_commit": "da5e6cf5ff8b3bf37c4063d4fabc8016740f14be",
+  "binary_sha256": "24f25c0fe95803ec3a1fa132178bcf352c7b27aeb5edc0a2fb1b135b51669559",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "clean_source_binary_identical": true,
+  "source_archive_sha256": "a6b28793820d84c207a756830d567d38db4ea69bbb43fbbd48ba90cbf4837016",
+  "workspace_tests": {
+    "passed": 354,
+    "failed": 0,
+    "ignored": 1
+  },
+  "os_tested": {
+    "family": "Windows 10",
+    "build": 19045,
+    "architecture": "x64",
+    "attached_displays": 1,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "refresh_hz": 60,
+    "system_dpi": 96
+  },
+  "pomodoro": {
+    "schema_version": 1,
+    "status": "PASS",
+    "windows_build": 19045,
+    "builds": {
+      ".13": {
+        "version": "HarborDesk Dock 0.6.0-preview.13",
+        "sha256": "24f25c0fe95803ec3a1fa132178bcf352c7b27aeb5edc0a2fb1b135b51669559"
+      },
+      ".12": {
+        "version": "HarborDesk Dock 0.6.0-preview.12",
+        "sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47"
+      }
+    },
+    "class": "HarborDesk.Pomodoro.v1",
+    "config_relative_path": "HarborDesk/Pomodoro/pomodoro-v1.json",
+    "layout_relative_path": "HarborDesk/WidgetLayout/pomodoro-v1.json",
+    "control_ids": [
+      4201,
+      4202,
+      4203,
+      4204,
+      4205,
+      4206,
+      4207,
+      4208,
+      4209,
+      4210,
+      4211,
+      4212,
+      4213,
+      4214,
+      4215,
+      4216,
+      4217,
+      4218,
+      4219
+    ],
+    "ui_driver": "Win32 messages and native controls on isolated private desktops",
+    "ui_notice_contract": {
+      "mode": "localized_chinese",
+      "qualification_eligible": true,
+      "persisted_phase_enum_values": [
+        "focus",
+        "short_break",
+        "long_break"
+      ]
+    },
+    "timing_evidence": {
+      "real_timer": {
+        "classification": "real_elapsed_phase",
+        "phase_started_utc_ms": 1796938093515,
+        "phase_finished_utc_ms": 1796938153677,
+        "phase_started_uptime_ms": 129101421,
+        "phase_finished_uptime_ms": 129161578,
+        "start_deadline_unix_ms": 1796938153518,
+        "elapsed_uptime_ms": 60157,
+        "elapsed_awake_ms": 60161,
+        "physical_sleep_ms_estimate": 0,
+        "phase_after_natural_expiry": "short_break",
+        "completed_focus": 1,
+        "finished_naturally": true,
+        "parallel_fixture_work": {
+          "started_while_phase_running": true,
+          "started_uptime_ms": 129101453,
+          "finished_uptime_ms": 129108437
+        }
+      },
+      "preseeded_expired_fixture": {
+        "classification": "preseeded_overdue_fixture",
+        "due_age_ms": 3600000,
+        "first_restore": {
+          "phase": "short_break",
+          "completed_focus": 1,
+          "notice": "专注结束，下一阶段：专注。",
+          "settled_one_stage": true
+        },
+        "second_restart": {
+          "phase": "short_break",
+          "completed_focus": 1,
+          "notice": "",
+          "transition_repeated": false
+        },
+        "fixture_sha256_before_restore": "3bcc66430fdf52a8792f69fad8fb0e687c0749d11394c4050621e8e14b1c9cf8",
+        "final_record": {
+          "version": 1,
+          "settings": {
+            "focus_minutes": 1,
+            "short_break_minutes": 1,
+            "long_break_minutes": 1,
+            "rounds": 2,
+            "auto_start": true
+          },
+          "session": {
+            "phase": "short_break",
+            "round": 1,
+            "completed_focus": 1,
+            "status": "running",
+            "remaining_ms": 60000,
+            "due_unix_ms": 1796938155203
+          }
+        },
+        "only_one_expired_stage_settled": true
+      },
+      "physical_sleep": {
+        "classification": "not_observed",
+        "estimated_sleep_ms_during_real_phase": 0,
+        "method": "GetTickCount64 delta minus QueryUnbiasedInterruptTime delta"
+      }
+    },
+    "cli_pomodoro": {
+      "window_class": "HarborDesk.Pomodoro.v1",
+      "single_window_for_profile": true,
+      "controls": [
+        4201,
+        4202,
+        4203,
+        4204,
+        4205,
+        4206,
+        4207,
+        4208,
+        4209,
+        4210,
+        4211,
+        4212,
+        4213,
+        4214,
+        4215,
+        4216,
+        4217,
+        4218,
+        4219
+      ],
+      "defaults": {
+        "phase": "专注",
+        "round": "第 1 / 4 轮",
+        "completed": "已完成专注：0",
+        "remaining": "25:00",
+        "focus_minutes": "25",
+        "short_break_minutes": "5",
+        "long_break_minutes": "15",
+        "rounds": "4",
+        "auto_start_checked": true,
+        "notice": ""
+      },
+      "default_record_remains_unwritten": true
+    },
+    "edge_right_click": {
+      "entry": "Dock edge right-click menu",
+      "command_id": 156,
+      "window_class": "HarborDesk.Pomodoro.v1",
+      "independent_process": true,
+      "one_window": true
+    },
+    "dock_menu_156": true,
+    "real_timer_suite": {
+      "entry": "Dock native panel menu",
+      "command_id": 156,
+      "class": "HarborDesk.Pomodoro.v1",
+      "independent_process": true,
+      "default_settings_before_edit": {
+        "phase": "专注",
+        "round": "第 1 / 4 轮",
+        "completed": "已完成专注：0",
+        "remaining": "25:00",
+        "focus_minutes": "25",
+        "short_break_minutes": "5",
+        "long_break_minutes": "15",
+        "rounds": "4",
+        "auto_start_checked": true,
+        "notice": ""
+      },
+      "changed_settings": {
+        "focus_minutes": 1,
+        "short_break_minutes": 1,
+        "long_break_minutes": 1,
+        "rounds": 2,
+        "auto_start": true
+      },
+      "pause_close_restart_restore_resume": {
+        "paused_remaining_ms": 59922,
+        "restored_remaining_ms": 59922,
+        "resumed_status": "running"
+      },
+      "real_phase": {
+        "classification": "real_elapsed_phase",
+        "phase_started_utc_ms": 1796938093515,
+        "phase_finished_utc_ms": 1796938153677,
+        "phase_started_uptime_ms": 129101421,
+        "phase_finished_uptime_ms": 129161578,
+        "start_deadline_unix_ms": 1796938153518,
+        "elapsed_uptime_ms": 60157,
+        "elapsed_awake_ms": 60161,
+        "physical_sleep_ms_estimate": 0,
+        "phase_after_natural_expiry": "short_break",
+        "completed_focus": 1,
+        "finished_naturally": true
+      },
+      "skip_does_not_count_focus": {
+        "ui_notices": {
+          "short_break": "已跳过短休。",
+          "focus": "已跳过专注。"
+        },
+        "persisted_phase_enums": {
+          "after_short_break_skip": "focus",
+          "after_focus_skip": "long_break"
+        },
+        "after_break_skip_completed": 1,
+        "after_focus_skip_completed": 1
+      },
+      "reset_current": {
+        "phase": "long_break",
+        "round": 2,
+        "completed_focus_preserved": 1
+      },
+      "reset_all": {
+        "phase": "focus",
+        "round": 1,
+        "completed_focus": 0,
+        "settings_preserved": true
+      }
+    },
+    "parallel_fixture_suite": {
+      "started_while_real_phase_running": true,
+      "work_started_uptime_ms": 129101453,
+      "overdue_expiry": {
+        "classification": "preseeded_overdue_fixture",
+        "due_age_ms": 3600000,
+        "first_restore": {
+          "phase": "short_break",
+          "completed_focus": 1,
+          "notice": "专注结束，下一阶段：专注。",
+          "settled_one_stage": true
+        },
+        "second_restart": {
+          "phase": "short_break",
+          "completed_focus": 1,
+          "notice": "",
+          "transition_repeated": false
+        },
+        "fixture_sha256_before_restore": "3bcc66430fdf52a8792f69fad8fb0e687c0749d11394c4050621e8e14b1c9cf8",
+        "final_record": {
+          "version": 1,
+          "settings": {
+            "focus_minutes": 1,
+            "short_break_minutes": 1,
+            "long_break_minutes": 1,
+            "rounds": 2,
+            "auto_start": true
+          },
+          "session": {
+            "phase": "short_break",
+            "round": 1,
+            "completed_focus": 1,
+            "status": "running",
+            "remaining_ms": 60000,
+            "due_unix_ms": 1796938155203
+          }
+        },
+        "only_one_expired_stage_settled": true
+      },
+      "corrupt_file": {
+        "classification": "corrupt_record_read_only",
+        "read_only_notice": "番茄钟记录只读：番茄钟记录损坏或包含未知字段：key must be a string at line 1 column 2；原文件保持不变。",
+        "original_sha256": "670b35c422de3951c44d6c50e3721ddeb6b5b4df71fd3ea363caac86ed254adb",
+        "file_stamp_preserved": true
+      },
+      "future_version_file": {
+        "classification": "future_schema_read_only",
+        "read_only_notice": "番茄钟记录只读：尚不支持番茄钟记录版本 2；原文件保持不变。",
+        "original_sha256": "ded162b0d2acc3a88f6609ac0ece2a4c975d85ac8e26395f7453386e3e3ec12b",
+        "file_stamp_preserved": true
+      },
+      "rollback_dot12": {
+        "version": ".12",
+        "pomodoro_window_opened": false,
+        "config_sha256": "3a8b576a1cb396bf7a10974d838fe975ba7e133510708a3753e31d3634aadc47",
+        "config_bytes_mtime_inode_preserved": true
+      },
+      "work_finished_uptime_ms": 129108437
+    }
+  },
+  "position_and_rollback": {
+    "exe_sha256": "24f25c0fe95803ec3a1fa132178bcf352c7b27aeb5edc0a2fb1b135b51669559",
+    "previous_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
+    "locked_input": {
+      "titlebar_down_and_doubleclick_rejected": true,
+      "alt_space_move_disabled": true
+    },
+    "before_zoom": [
+      169,
+      400,
+      785,
+      909
+    ],
+    "after_zoom": [
+      169,
+      81,
+      1385,
+      1040
+    ],
+    "after_unlock_move": [
+      158,
+      81,
+      1374,
+      1040
+    ],
+    "rollback_and_reopen_preserved_locked_clamped_geometry": true,
+    "broken_position_preserved_layout_independent": true,
+    "future_position_preserved_layout_independent": true
+  },
+  "geometry": {
+    "exe_sha256": "24f25c0fe95803ec3a1fa132178bcf352c7b27aeb5edc0a2fb1b135b51669559",
+    "panel": "pomodoro",
+    "scales": [
+      {
+        "percent": 75,
+        "client": [
+          450,
+          338
+        ],
+        "visible_controls": 19,
+        "enabled_nonstatic_center_hits": 9,
+        "sample_font_em_px": 11,
+        "heading_line_heights": {
+          "4201": 17,
+          "4204": 23
+        }
+      },
+      {
+        "percent": 100,
+        "client": [
+          600,
+          450
+        ],
+        "visible_controls": 19,
+        "enabled_nonstatic_center_hits": 9,
+        "sample_font_em_px": 14,
+        "heading_line_heights": {
+          "4201": 21,
+          "4204": 30
+        }
+      },
+      {
+        "percent": 125,
+        "client": [
+          750,
+          563
+        ],
+        "visible_controls": 19,
+        "enabled_nonstatic_center_hits": 9,
+        "sample_font_em_px": 18,
+        "heading_line_heights": {
+          "4201": 27,
+          "4204": 36
+        }
+      },
+      {
+        "percent": 150,
+        "client": [
+          900,
+          675
+        ],
+        "visible_controls": 19,
+        "enabled_nonstatic_center_hits": 9,
+        "sample_font_em_px": 21,
+        "heading_line_heights": {
+          "4201": 31,
+          "4204": 43
+        }
+      },
+      {
+        "percent": 200,
+        "client": [
+          1200,
+          900
+        ],
+        "visible_controls": 19,
+        "enabled_nonstatic_center_hits": 9,
+        "sample_font_em_px": 28,
+        "heading_line_heights": {
+          "4201": 41,
+          "4204": 57
+        }
+      }
+    ]
+  },
+  "gui_resources": {
+    "widget": "pomodoro",
+    "exe_sha256": "24f25c0fe95803ec3a1fa132178bcf352c7b27aeb5edc0a2fb1b135b51669559",
+    "windows_build": 19045,
+    "zoom_menu_actions": 60,
+    "measure_at_percent": 100,
+    "handles_per_round": [
+      [
+        17,
+        38
+      ],
+      [
+        17,
+        38
+      ],
+      [
+        17,
+        38
+      ],
+      [
+        17,
+        38
+      ],
+      [
+        17,
+        38
+      ],
+      [
+        17,
+        38
+      ],
+      [
+        17,
+        38
+      ],
+      [
+        17,
+        38
+      ],
+      [
+        17,
+        38
+      ],
+      [
+        17,
+        38
+      ]
+    ],
+    "columns": [
+      "GDI",
+      "USER"
+    ],
+    "idle_sample_seconds": 2.0,
+    "process_cpu_seconds": 0.0
+  },
+  "native_text_activity": {
+    "exe_sha256": "24f25c0fe95803ec3a1fa132178bcf352c7b27aeb5edc0a2fb1b135b51669559",
+    "events": "MSAA NAMECHANGE/VALUECHANGE on native child HWNDs",
+    "calibration_edit_events": 2,
+    "states": {
+      "idle": {
+        "wall_seconds": 4.251,
+        "process_cpu_seconds": 0.0,
+        "displayed_times": [
+          "25:00"
+        ],
+        "text_events_by_control_id": {}
+      },
+      "running": {
+        "wall_seconds": 4.25,
+        "process_cpu_seconds": 0.0,
+        "displayed_times": [
+          "25:00",
+          "24:59",
+          "24:58",
+          "24:57",
+          "24:56"
+        ],
+        "text_events_by_control_id": {}
+      },
+      "paused": {
+        "wall_seconds": 4.251,
+        "process_cpu_seconds": 0.0,
+        "displayed_times": [
+          "24:56"
+        ],
+        "text_events_by_control_id": {}
+      }
+    },
+    "stationary_quiet": true,
+    "running_only_seconds_changed": true
+  },
+  "screenshot": {
+    "time": "24:59",
+    "pixels": [
+      750,
+      563
+    ],
+    "session": {
+      "phase": "focus",
+      "round": 1,
+      "completed_focus": 0,
+      "status": "paused",
+      "remaining_ms": 1498859,
+      "due_unix_ms": null
+    },
+    "exe_sha256": "24f25c0fe95803ec3a1fa132178bcf352c7b27aeb5edc0a2fb1b135b51669559"
+  },
+  "cli_checks": {
+    "--version": "HarborDesk Dock 0.6.0-preview.13",
+    "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+    "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
+    "--calendar-check": "PASS calendar rules and hidden native controls",
+    "--clock-check": "PASS clock rules, native controls and in-window expiry",
+    "--countdown-days-check": "PASS countdown-days rules, storage and hidden native controls",
+    "--pomodoro-check": "PASS pomodoro rules and hidden native controls",
+    "--weather-check": "PASS weather offline and hidden-window checks"
+  },
+  "previous_edge_pacing_and_fullscreen_record": "docs/validation/preview-9.json",
+  "field_checks_pending": [
+    "Win11 clean-machine setup and removal",
+    "physical mixed-DPI displays and high refresh",
+    "physical sleep/wake",
+    "real third-party notification area menu",
+    "wireless hardware success paths"
+  ]
+}
