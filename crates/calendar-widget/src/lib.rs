@@ -8,6 +8,7 @@ mod settings;
 mod state;
 
 pub mod civil;
+pub mod task_link;
 pub use civil::Date;
 pub use state::{CalendarAction, CalendarState};
 
@@ -28,6 +29,8 @@ pub mod control_ids {
     pub const STATUS: u32 = 0x1105;
     /// Keyboard-gesture hint.
     pub const KEY_HINT: u32 = 0x1106;
+    /// Open the shared todo view for the selected date.
+    pub const DAY_TODOS: u32 = 0x1107;
     /// Monday-first weekday heading controls start here, in Monday-to-Sunday order.
     pub const WEEKDAY_FIRST: u32 = 0x1120;
     /// 42 consecutive day buttons start here, row-major in Monday-first order.
@@ -75,6 +78,7 @@ mod tests {
             crate::control_ids::MONTH_TITLE,
             crate::control_ids::STATUS,
             crate::control_ids::KEY_HINT,
+            crate::control_ids::DAY_TODOS,
         ] {
             assert!(ids.insert(id));
         }

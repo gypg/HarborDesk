@@ -6,6 +6,7 @@ use crate::{
     control_ids as ids,
     settings::{Restored, SettingsStore},
     state::{CalendarAction, CalendarState},
+    task_link::{DayCounts, TaskLink, TaskLinkError, TaskLinkView, VISIBLE_DAY_COUNT},
     Date,
 };
 use harbor_widget_layout::{
@@ -31,7 +32,8 @@ use windows_sys::Win32::{
             DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
         },
         Input::KeyboardAndMouse::{
-            EnableWindow, SetFocus, VK_DOWN, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RIGHT, VK_UP,
+            EnableWindow, SetFocus, VK_DOWN, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN,
+            VK_RIGHT, VK_SPACE, VK_UP,
         },
         WindowsAndMessaging::*,
     },
@@ -40,7 +42,7 @@ use windows_sys::Win32::{
 const CLASS: &str = "HarborDesk.Calendar.v1";
 const TITLE: &str = "HarborDesk · 日历";
 const TIMER_ID: usize = 1;
-const REFRESH_MS: u32 = 60_000;
+const REFRESH_MS: u32 = 1_000;
 const BASE: [i32; 2] = [560, 472];
 const HEADER_Y: i32 = 12;
 const HEADER_H: i32 = 32;
@@ -74,6 +76,8 @@ struct Widget {
     prefs: Prefs,
     position: Option<(i32, i32)>,
     notice: String,
+    task_link: Option<TaskLink>,
+    task_view: TaskLinkView,
     fonts: Option<ControlFonts>,
     font_scale: Option<f32>,
     post_quit: bool,
@@ -100,6 +104,13 @@ impl Widget {
         let selected = restored.map_or(today, |saved| saved.selected);
         let position = restored.and_then(|saved| saved.position);
         let state = CalendarState::new(today, selected)?;
+        let (task_link, task_view) = match TaskLink::open_default() {
+            Ok(mut task_link) => {
+                let view = task_link.refresh(&state.grid());
+                (Some(task_link), view)
+            }
+            Err(error) => (None, TaskLinkView::unavailable(TaskLinkError::Store(error))),
+        };
         Ok(Self {
             state,
             settings,
@@ -107,6 +118,8 @@ impl Widget {
             prefs,
             position,
             notice,
+            task_link,
+            task_view,
             fonts: None,
             font_scale: None,
             post_quit: true,
@@ -114,13 +127,17 @@ impl Widget {
     }
 
     fn for_self_check(today: Date, selected: Date) -> Result<Self, String> {
+        let state = CalendarState::new(today, selected)?;
+        let task_view = empty_task_view(&state.grid());
         Ok(Self {
-            state: CalendarState::new(today, selected)?,
+            state,
             settings: None,
             layout: None,
             prefs: Prefs::default(),
             position: None,
             notice: String::new(),
+            task_link: None,
+            task_view,
             fonts: None,
             font_scale: None,
             post_quit: false,
@@ -177,6 +194,19 @@ fn append_notice(target: &mut String, text: String) {
 thread_local! {
     static WIDGET: RefCell<Option<Widget>> = const { RefCell::new(None) };
     static TEST_TODAY: Cell<Option<Date>> = const { Cell::new(None) };
+    static TEST_OPEN_REQUEST: Cell<Option<Date>> = const { Cell::new(None) };
+}
+
+fn empty_task_view(visible_days: &[Option<Date>; VISIBLE_DAY_COUNT]) -> TaskLinkView {
+    TaskLinkView {
+        days: Some(std::array::from_fn(|index| DayCounts {
+            date: visible_days[index],
+            pending: 0,
+            completed: 0,
+        })),
+        stale: false,
+        error: None,
+    }
 }
 
 fn with_widget<R>(f: impl FnOnce(&mut Widget) -> R) -> Option<R> {
@@ -268,6 +298,7 @@ fn rebuild_fonts(hwnd: HWND) {
         ids::PREVIOUS_MONTH,
         ids::NEXT_MONTH,
         ids::TODAY,
+        ids::DAY_TODOS,
         ids::STATUS,
     ] {
         next.apply(unsafe { GetDlgItem(hwnd, id(control_id)) }, FontRole::Body);
@@ -303,7 +334,14 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
     let heading = add_centered_static(hwnd, "", ids::MONTH_TITLE)?;
     let next = add_button(hwnd, "下月", ids::NEXT_MONTH)?;
     let today = add_button(hwnd, "今天", ids::TODAY)?;
-    let mut controls = vec![previous, heading, next, today];
+    let day_todos = create_control(
+        hwnd,
+        "BUTTON",
+        "当日待办",
+        ids::DAY_TODOS,
+        (BS_DEFPUSHBUTTON | BS_NOTIFY) as u32 | WS_TABSTOP,
+    )?;
+    let mut controls = vec![previous, heading, next, today, day_todos];
     for (index, weekday) in ["一", "二", "三", "四", "五", "六", "日"]
         .into_iter()
         .enumerate()
@@ -342,9 +380,46 @@ fn set_caption(hwnd: HWND, control_id: u32, value: &str) {
     }
 }
 
+fn task_status(state: &CalendarState, task_view: TaskLinkView, notice: &str) -> String {
+    let selected = state.selected();
+    let (selected_line, today_line) = state
+        .status()
+        .split_once("；本地今天：")
+        .map(|(selected, today)| (selected.to_owned(), today.to_owned()))
+        .unwrap_or_else(|| {
+            (
+                format!("已选日期：{}", crate::state::format_date(selected)),
+                format!("{}。", crate::state::format_date(state.today())),
+            )
+        });
+    let mut status = selected_line;
+    if let Some(counts) = task_view.counts_for(selected) {
+        status.push_str(&format!(
+            "；此日待办 {} 项；已完成 {} 项",
+            counts.pending, counts.completed
+        ));
+    }
+    status.push_str("。\r\n本地今天：");
+    status.push_str(&today_line);
+    if let Some(error) = task_view.error_message() {
+        status.push_str("  ·  ");
+        status.push_str(&error);
+    }
+    if !notice.is_empty() {
+        status.push_str("  ·  ");
+        status.push_str(notice);
+    }
+    status
+}
+
 fn update_controls(hwnd: HWND) {
-    let Some((state, notice)) = with_widget(|widget| (widget.state.clone(), widget.notice.clone()))
-    else {
+    let Some((state, task_view, notice)) = with_widget(|widget| {
+        (
+            widget.state.clone(),
+            widget.task_view,
+            widget.notice.clone(),
+        )
+    }) else {
         return;
     };
     let selected = state.selected();
@@ -353,11 +428,7 @@ fn update_controls(hwnd: HWND) {
         ids::MONTH_TITLE,
         &format!("{}年{}月", selected.year, selected.month),
     );
-    let mut status = state.status().to_owned();
-    if !notice.is_empty() {
-        status.push_str("  ·  ");
-        status.push_str(&notice);
-    }
+    let status = task_status(&state, task_view, &notice);
     set_caption(hwnd, ids::STATUS, &status);
     for (index, cell) in state.grid().into_iter().enumerate() {
         let control = unsafe { GetDlgItem(hwnd, date_id(index)) };
@@ -375,13 +446,23 @@ fn update_controls(hwnd: HWND) {
                 } else {
                     ""
                 };
+                let counts = task_view.counts_for(date);
+                let task_name = counts
+                    .map(|counts| {
+                        format!(
+                            "；此日待办 {} 项；已完成 {} 项",
+                            counts.pending, counts.completed
+                        )
+                    })
+                    .unwrap_or_default();
                 let caption = format!(
-                    "{}年{}月{}日，星期{}{}",
+                    "{}年{}月{}日，星期{}{}{}",
                     date.year,
                     date.month,
                     date.day,
                     ["一", "二", "三", "四", "五", "六", "日"][usize::from(date.weekday_mon0())],
-                    marker
+                    marker,
+                    task_name
                 );
                 set_control_text(control, &caption);
                 if date == selected {
@@ -436,10 +517,11 @@ fn place(hwnd: HWND, control_id: u32, x: i32, y: i32, width: i32, height: i32, s
 
 fn layout_controls(hwnd: HWND) {
     let scale = native::client_scale(hwnd, BASE);
-    place(hwnd, ids::PREVIOUS_MONTH, 16, HEADER_Y, 68, HEADER_H, scale);
-    place(hwnd, ids::MONTH_TITLE, 92, HEADER_Y, 290, HEADER_H, scale);
-    place(hwnd, ids::NEXT_MONTH, 392, HEADER_Y, 68, HEADER_H, scale);
-    place(hwnd, ids::TODAY, 468, HEADER_Y, 76, HEADER_H, scale);
+    place(hwnd, ids::PREVIOUS_MONTH, 16, HEADER_Y, 64, HEADER_H, scale);
+    place(hwnd, ids::MONTH_TITLE, 88, HEADER_Y, 172, HEADER_H, scale);
+    place(hwnd, ids::NEXT_MONTH, 268, HEADER_Y, 64, HEADER_H, scale);
+    place(hwnd, ids::TODAY, 340, HEADER_Y, 72, HEADER_H, scale);
+    place(hwnd, ids::DAY_TODOS, 420, HEADER_Y, 124, HEADER_H, scale);
     for column in 0..7 {
         place(
             hwnd,
@@ -521,6 +603,7 @@ fn rescale_for_user_choice(hwnd: HWND, prefs: Prefs, dpi: u32) -> Result<(), Str
 fn apply_action(hwnd: HWND, action: CalendarAction) {
     let changed = with_widget(|widget| widget.state.apply(action)).unwrap_or(false);
     if changed {
+        refresh_task_view();
         if let Some(position) = origin(hwnd) {
             with_widget(|widget| {
                 widget.position = Some(position);
@@ -546,6 +629,7 @@ fn select_grid_cell(hwnd: HWND, index: usize) {
     })
     .unwrap_or(false);
     if changed {
+        refresh_task_view();
         if let Some(position) = origin(hwnd) {
             with_widget(|widget| {
                 widget.position = Some(position);
@@ -557,6 +641,72 @@ fn select_grid_cell(hwnd: HWND, index: usize) {
         update_controls(hwnd);
         focus_selected(hwnd);
     }
+}
+
+fn refresh_task_view() -> bool {
+    with_widget(|widget| {
+        let visible_days = widget.state.grid();
+        if !widget.post_quit {
+            let next = empty_task_view(&visible_days);
+            let changed = next != widget.task_view;
+            widget.task_view = next;
+            return changed;
+        }
+        if widget.task_link.is_none() {
+            match TaskLink::open_default() {
+                Ok(mut task_link) => {
+                    widget.task_view = task_link.refresh(&visible_days);
+                    widget.task_link = Some(task_link);
+                    return true;
+                }
+                Err(error) => {
+                    let next = TaskLinkView::unavailable(TaskLinkError::Store(error));
+                    let changed = widget.task_view != next;
+                    widget.task_view = next;
+                    return changed;
+                }
+            }
+        }
+
+        let next = widget
+            .task_link
+            .as_mut()
+            .expect("task link was initialized above")
+            .refresh(&visible_days);
+        if next == widget.task_view {
+            false
+        } else {
+            widget.task_view = next;
+            true
+        }
+    })
+    .unwrap_or(false)
+}
+
+fn invalidate_day_grid(hwnd: HWND) {
+    for index in 0..ids::DAY_COUNT {
+        let control = unsafe { GetDlgItem(hwnd, date_id(index)) };
+        if control != 0 {
+            unsafe { InvalidateRect(control, null(), 1) };
+        }
+    }
+}
+
+fn open_selected_day(hwnd: HWND) {
+    let selected = with_widget(|widget| widget.state.selected());
+    let Some(selected) = selected else { return };
+    if TEST_TODAY.with(Cell::get).is_some() {
+        TEST_OPEN_REQUEST.with(|request| request.set(Some(selected)));
+        return;
+    }
+    if let Err(error) = crate::task_link::open_day(selected) {
+        with_widget(|widget| widget.notice = format!("打开当日待办失败：{error}"));
+        update_controls(hwnd);
+    }
+}
+
+fn is_day_todos_command(control_id: u32, notification: u32) -> bool {
+    control_id == ids::DAY_TODOS && notification == 0
 }
 
 fn message_targets_calendar(hwnd: HWND, target: HWND) -> bool {
@@ -592,6 +742,19 @@ fn action_for_message(hwnd: HWND, target: HWND, key: WPARAM) -> Option<CalendarA
     message_targets_calendar(hwnd, target)
         .then(|| action_for_key(key))
         .flatten()
+}
+
+fn day_todos_key(target: HWND, day_todos: HWND, key: WPARAM) -> bool {
+    target == day_todos && matches!(key as u16, VK_RETURN | VK_SPACE)
+}
+
+fn handle_day_todos_key(hwnd: HWND, target: HWND, key: WPARAM) -> bool {
+    let button = unsafe { GetDlgItem(hwnd, id(ids::DAY_TODOS)) };
+    if !day_todos_key(target, button, key) {
+        return false;
+    }
+    open_selected_day(hwnd);
+    true
 }
 
 #[cfg(test)]
@@ -636,6 +799,48 @@ mod native_tests {
         );
         assert_eq!(action_for_message(1, 0, VK_RIGHT.into()), None);
         assert_eq!(action_for_message(1, 2, VK_RIGHT.into()), None);
+    }
+
+    #[test]
+    fn day_todos_uses_the_stable_button_command_id() {
+        assert_eq!(ids::DAY_TODOS, 0x1107);
+        assert!(is_day_todos_command(ids::DAY_TODOS, 0));
+        assert!(!is_day_todos_command(ids::DAY_TODOS, 1));
+        assert!(!is_day_todos_command(ids::TODAY, 0));
+        assert!(day_todos_key(2, 2, VK_RETURN.into()));
+        assert!(day_todos_key(2, 2, VK_SPACE.into()));
+        assert!(!day_todos_key(2, 3, VK_RETURN.into()));
+    }
+
+    #[test]
+    fn selected_task_status_reports_counts_and_stale_errors_without_faking_zero() {
+        let date = Date::new(2024, 2, 28).unwrap();
+        let state = CalendarState::new(date, date).unwrap();
+        let mut days = empty_task_view(&state.grid()).days.unwrap();
+        let index = days
+            .iter()
+            .position(|counts| counts.date == Some(date))
+            .unwrap();
+        days[index].pending = 4;
+        let view = TaskLinkView {
+            days: Some(days),
+            stale: false,
+            error: None,
+        };
+        let status = task_status(&state, view, "");
+        let mut lines = status.split("\r\n");
+        let selected_line = lines.next().unwrap();
+        let today_line = lines.next().unwrap();
+        assert!(selected_line.starts_with("已选日期：2024年2月28日，星期三"));
+        assert!(selected_line.contains("此日待办 4 项"));
+        assert!(today_line.starts_with("本地今天：2024年2月28日，星期三"));
+
+        let corrupt =
+            TaskLinkView::unavailable(TaskLinkError::Store(harbor_todo_core::Error::CorruptStore));
+        let status = task_status(&state, corrupt, "");
+        assert!(status.contains("共享待办数据损坏或格式无效"));
+        assert!(status.contains("当前没有可用的待办计数"));
+        assert!(!status.contains("此日待办 0 项"));
     }
 
     #[test]
@@ -717,10 +922,36 @@ unsafe extern "system" fn wnd_proc(
     }
     match message {
         WM_DRAWITEM if lparam != 0 => {
-            let (selected, today) =
-                with_widget(|widget| (widget.state.selected(), widget.state.today()))
-                    .unwrap_or((Date::MIN, Date::MIN));
-            if unsafe { paint::draw_day(lparam, selected, today) } {
+            let (selected, today, task_view) = with_widget(|widget| {
+                (
+                    widget.state.selected(),
+                    widget.state.today(),
+                    widget.task_view,
+                )
+            })
+            .unwrap_or((
+                Date::MIN,
+                Date::MIN,
+                TaskLinkView {
+                    days: None,
+                    stale: false,
+                    error: None,
+                },
+            ));
+            let item =
+                unsafe { &*(lparam as *const windows_sys::Win32::UI::Controls::DRAWITEMSTRUCT) };
+            let day_counts =
+                if (ids::DAY_FIRST..ids::DAY_FIRST + ids::DAY_COUNT as u32).contains(&item.CtlID) {
+                    selected
+                        .grid()
+                        .get((item.CtlID - ids::DAY_FIRST) as usize)
+                        .copied()
+                        .flatten()
+                        .and_then(|date| task_view.counts_for(date))
+                } else {
+                    None
+                };
+            if unsafe { paint::draw_day(lparam, selected, today, day_counts) } {
                 1
             } else {
                 unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
@@ -778,6 +1009,10 @@ unsafe extern "system" fn wnd_proc(
             let notification = ((wparam as u32) >> 16) & 0xffff;
             if notification == 0 {
                 let day = ids::DAY_FIRST..ids::DAY_FIRST + ids::DAY_COUNT as u32;
+                if is_day_todos_command(command_id, notification) {
+                    open_selected_day(hwnd);
+                    return 0;
+                }
                 match command_id {
                     id if id == ids::PREVIOUS_MONTH => {
                         apply_action(hwnd, CalendarAction::PreviousMonth);
@@ -809,12 +1044,13 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         WM_TIMER if wparam == TIMER_ID => {
+            let mut changed = refresh_task_view();
             if let Ok(today) = local_today() {
-                let changed =
-                    with_widget(|widget| widget.state.refresh_today(today)).unwrap_or(false);
-                if changed {
-                    update_controls(hwnd);
-                }
+                changed |= with_widget(|widget| widget.state.refresh_today(today)).unwrap_or(false);
+            }
+            if changed {
+                update_controls(hwnd);
+                invalidate_day_grid(hwnd);
             }
             0
         }
@@ -964,6 +1200,9 @@ fn loop_messages(hwnd: HWND) -> Result<(), String> {
                 return Ok(());
             }
             if message.message == WM_KEYDOWN {
+                if handle_day_todos_key(hwnd, message.hwnd, message.wParam) {
+                    continue;
+                }
                 if let Some(action) = action_for_message(hwnd, message.hwnd, message.wParam) {
                     apply_action(hwnd, action);
                     continue;
@@ -1022,7 +1261,18 @@ pub(super) fn self_check() -> Result<(), String> {
     let today = Date::new(2024, 2, 29).expect("known leap day");
     TEST_TODAY.with(|slot| slot.set(Some(today)));
     let initial = Date::new(2024, 1, 31).expect("known date");
-    let hwnd = match create_window(Widget::for_self_check(today, initial)?, false) {
+    let mut widget = Widget::for_self_check(today, initial)?;
+    let initial_index = widget
+        .state
+        .grid()
+        .iter()
+        .position(|cell| *cell == Some(initial))
+        .expect("selected date is in its grid");
+    let mut initial_counts = widget.task_view.days.expect("self-check empty view");
+    initial_counts[initial_index].pending = 3;
+    initial_counts[initial_index].completed = 1;
+    widget.task_view.days = Some(initial_counts);
+    let hwnd = match create_window(widget, false) {
         Ok(hwnd) => hwnd,
         Err(error) => {
             TEST_TODAY.with(|slot| slot.set(None));
@@ -1034,12 +1284,32 @@ pub(super) fn self_check() -> Result<(), String> {
             ids::PREVIOUS_MONTH,
             ids::NEXT_MONTH,
             ids::TODAY,
+            ids::DAY_TODOS,
             ids::MONTH_TITLE,
             ids::STATUS,
         ] {
             if unsafe { GetDlgItem(hwnd, id(control_id)) } == 0 {
                 return Err(format!("日历自检缺少控件 {control_id:#x}"));
             }
+        }
+        let task_button = unsafe { GetDlgItem(hwnd, id(ids::DAY_TODOS)) };
+        let task_style = unsafe { GetWindowLongW(task_button, GWL_STYLE) as u32 };
+        if task_style & WS_TABSTOP == 0
+            || task_style & BS_TYPEMASK as u32 != BS_DEFPUSHBUTTON as u32
+        {
+            return Err("当日待办按钮必须是可聚焦的原生默认按钮".into());
+        }
+        let mut button_name = [0u16; 80];
+        let button_name_len = unsafe {
+            GetWindowTextW(
+                task_button,
+                button_name.as_mut_ptr(),
+                button_name.len() as i32,
+            )
+        };
+        if String::from_utf16_lossy(&button_name[..button_name_len.max(0) as usize]) != "当日待办"
+        {
+            return Err("当日待办按钮的可访问名称不正确".into());
         }
         for index in 0..ids::DAY_COUNT {
             let control = unsafe { GetDlgItem(hwnd, date_id(index)) };
@@ -1067,9 +1337,25 @@ pub(super) fn self_check() -> Result<(), String> {
             )
         };
         let name = String::from_utf16_lossy(&accessible_name[..length.max(0) as usize]);
-        if !name.contains("2024年1月31日") || !name.contains("星期三") || !name.contains("已选")
+        if !name.contains("2024年1月31日")
+            || !name.contains("星期三")
+            || !name.contains("已选")
+            || !name.contains("此日待办 3 项")
+            || !name.contains("已完成 1 项")
         {
             return Err(format!("日期按钮的可读名称不完整：{name}"));
+        }
+        let mut text = [0u16; 160];
+        let copied = unsafe {
+            GetWindowTextW(
+                GetDlgItem(hwnd, id(ids::STATUS)),
+                text.as_mut_ptr(),
+                text.len() as i32,
+            )
+        };
+        let status = String::from_utf16_lossy(&text[..copied.max(0) as usize]);
+        if !status.contains("此日待办 3 项") {
+            return Err(format!("选中日期状态缺少待办数量：{status}"));
         }
         click(hwnd, ids::PREVIOUS_MONTH);
         if with_widget(|widget| widget.state.selected()) != Date::new(2023, 12, 31) {
@@ -1107,7 +1393,10 @@ pub(super) fn self_check() -> Result<(), String> {
             )
         };
         let name = String::from_utf16_lossy(&accessible_name[..length.max(0) as usize]);
-        if !name.contains("2024年3月1日") || !name.contains("星期五") || !name.contains("已选")
+        if !name.contains("2024年3月1日")
+            || !name.contains("星期五")
+            || !name.contains("已选")
+            || !name.contains("此日待办 0 项")
         {
             return Err(format!("相邻月日期按钮名称未随选择更新：{name}"));
         }
@@ -1123,12 +1412,40 @@ pub(super) fn self_check() -> Result<(), String> {
             )
         };
         let status = String::from_utf16_lossy(&text[..copied.max(0) as usize]);
-        if !status.contains("2024年3月1日") || !status.contains("星期五") {
+        if !status.contains("已选日期：2024年3月1日，星期五")
+            || !status.contains("此日待办 0 项")
+            || !status.contains("本地今天：2024年2月29日，星期四")
+        {
             return Err(format!("日历状态不可读：{status}"));
+        }
+
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_COMMAND,
+                ids::DAY_TODOS as WPARAM,
+                task_button as LPARAM,
+            );
+        }
+        if TEST_OPEN_REQUEST.with(Cell::get) != Some(march_first) {
+            return Err("当日待办按钮没有将当前选择日期送入打开请求".into());
+        }
+        TEST_OPEN_REQUEST.with(|slot| slot.set(None));
+        if !handle_day_todos_key(hwnd, task_button, VK_RETURN.into())
+            || TEST_OPEN_REQUEST.with(Cell::get) != Some(march_first)
+        {
+            return Err("Enter 没有从当日待办按钮打开当前选择日期".into());
+        }
+        TEST_OPEN_REQUEST.with(|slot| slot.set(None));
+        if !handle_day_todos_key(hwnd, task_button, VK_SPACE.into())
+            || TEST_OPEN_REQUEST.with(Cell::get) != Some(march_first)
+        {
+            return Err("Space 没有从当日待办按钮打开当前选择日期".into());
         }
         Ok(())
     })();
     unsafe { DestroyWindow(hwnd) };
     TEST_TODAY.with(|slot| slot.set(None));
+    TEST_OPEN_REQUEST.with(|slot| slot.set(None));
     result
 }

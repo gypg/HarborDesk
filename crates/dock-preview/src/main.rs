@@ -18,6 +18,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const USAGE: &str = concat!(
     "HarborDock [--version | --edge-dock | --launcher | --clock | --clock-check | ",
     "--calendar | --calendar-check | --countdown-days | --countdown-days-check | ",
+    "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | ",
     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
     "--self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | ",
     "--pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | ",
@@ -33,6 +34,16 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a] if a == "--calendar" => harbor_calendar_widget::run(),
         [a] if a == "--countdown-days" => harbor_countdown_days::run(),
         [a] if a == "--pomodoro" => harbor_pomodoro_widget::run(),
+        [a] if a == "--todo" => harbor_todo_widget::run_all(),
+        [a] if a == "--todo-today" => harbor_todo_widget::run_today(),
+        [a, day] if a == "--todo-date" => {
+            harbor_todo_widget::run_date(day.to_str().ok_or("日期必须是 YYYY-MM-DD 文本")?)
+        }
+        [a] if a == "--todo-check" => {
+            harbor_todo_widget::self_check()?;
+            println!("PASS shared task rules, native views and reminder claims");
+            Ok(())
+        }
         [a] if a == "--pomodoro-check" => {
             harbor_pomodoro_widget::self_check()?;
             println!("PASS pomodoro rules and hidden native controls");
@@ -132,7 +143,7 @@ fn main() {
             || (args.len() == 1
                 && matches!(
                     args[0].to_str(),
-                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--launcher" | "--edge-dock")
+                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--todo" | "--todo-today" | "--launcher" | "--edge-dock")
                 ))
         {
             window::error(&e);

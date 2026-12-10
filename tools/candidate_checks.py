@@ -17,6 +17,7 @@ LOCAL_PROBES = {
     "harbor-clock-widget": "--clock-check",
     "harbor-countdown-days": "--countdown-days-check",
     "harbor-pomodoro-widget": "--pomodoro-check",
+    "harbor-todo-widget": "--todo-check",
     "harbor-weather-panel": "--weather-check",
 }
 

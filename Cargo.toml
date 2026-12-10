@@ -14,6 +14,8 @@ members = [
     "crates/tray-bridge",
     "crates/places",
     "crates/pomodoro-widget",
+    "crates/todo-core",
+    "crates/todo-widget",
     "crates/location-provider",
     "crates/weather-panel",
     "crates/widget-layout",

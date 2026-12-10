@@ -13,6 +13,7 @@ dependencies = [
 name = "harbor-calendar-widget"
 version = "0.1.0"
 dependencies = [
+ "harbor-todo-core",
  "harbor-widget-layout",
  "serde",
  "serde_json",
@@ -73,7 +74,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.13"
+version = "0.6.0-preview.14"
 dependencies = [
  "harbor-browser-pin",
  "harbor-calendar-widget",
@@ -84,6 +85,7 @@ dependencies = [
  "harbor-dock-optics",
  "harbor-dock-pins",
  "harbor-pomodoro-widget",
+ "harbor-todo-widget",
  "harbor-weather-panel",
  "windows",
  "windows-numerics",
@@ -115,6 +117,23 @@ dependencies = [
 name = "harbor-radio-panel"
 version = "0.4.0"
 dependencies = [
+ "windows-sys",
+]
+
+[[package]]
+name = "harbor-todo-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "harbor-todo-widget"
+version = "0.1.0"
+dependencies = [
+ "harbor-todo-core",
+ "harbor-widget-layout",
  "windows-sys",
 ]
 

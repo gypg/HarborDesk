@@ -1,7 +1,7 @@
 //! Draw a light month grid while retaining native, focusable BUTTONs, hit
 //! testing, accessible names and high-contrast system colours. No GDI object
 //! is created in the draw path.
-use crate::{control_ids as ids, Date};
+use crate::{control_ids as ids, task_link::DayCounts, Date};
 use windows_sys::Win32::{
     Foundation::{LPARAM, LRESULT, RECT},
     Graphics::Gdi::*,
@@ -29,9 +29,29 @@ unsafe fn rounded(dc: HDC, r: RECT, color: u32, radius: i32) {
     RoundRect(dc, r.left, r.top, r.right, r.bottom, radius, radius);
 }
 
+unsafe fn marker(dc: HDC, r: RECT, color: u32, rounded_shape: bool) {
+    SelectObject(dc, GetStockObject(DC_BRUSH));
+    SelectObject(dc, GetStockObject(DC_PEN));
+    SetDCBrushColor(dc, color);
+    SetDCPenColor(dc, color);
+    if rounded_shape {
+        RoundRect(
+            dc,
+            r.left,
+            r.top,
+            r.right,
+            r.bottom,
+            r.right - r.left,
+            r.bottom - r.top,
+        );
+    } else {
+        Rectangle(dc, r.left, r.top, r.right, r.bottom);
+    }
+}
+
 /// # Safety
 /// `l` must be the application's WM_DRAWITEM LPARAM, used only inside its WndProc.
-pub unsafe fn draw_day(l: LPARAM, selected: Date, today: Date) -> bool {
+pub unsafe fn draw_day(l: LPARAM, selected: Date, today: Date, counts: Option<DayCounts>) -> bool {
     if l == 0 {
         return false;
     }
@@ -100,6 +120,38 @@ pub unsafe fn draw_day(l: LPARAM, selected: Date, today: Date) -> bool {
                 },
                 dot * 2,
             );
+        }
+        if counts.is_some_and(|counts| counts.pending > 0 || counts.completed > 0) {
+            let mark_size = (height / 13).clamp(2, 5);
+            let center_y = r.bottom - mark_size - 1;
+            if counts.is_some_and(|counts| counts.pending > 0) {
+                let center_x = r.left + (r.right - r.left) / 4;
+                marker(
+                    dc,
+                    RECT {
+                        left: center_x - mark_size,
+                        top: center_y - mark_size,
+                        right: center_x + mark_size,
+                        bottom: center_y + mark_size,
+                    },
+                    text,
+                    true,
+                );
+            }
+            if counts.is_some_and(|counts| counts.completed > 0) {
+                let center_x = r.right - (r.right - r.left) / 4;
+                marker(
+                    dc,
+                    RECT {
+                        left: center_x - mark_size,
+                        top: center_y - mark_size,
+                        right: center_x + mark_size,
+                        bottom: center_y + mark_size,
+                    },
+                    text,
+                    false,
+                );
+            }
         }
         if d.itemState & ODS_FOCUS != 0 && d.itemState & ODS_NOFOCUSRECT == 0 {
             DrawFocusRect(dc, &d.rcItem);

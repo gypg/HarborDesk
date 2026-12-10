@@ -1,0 +1,289 @@
+//! Native shared todo windows and their stable automation control identifiers.
+
+use harbor_todo_core::{CivilDate, Store};
+use std::path::PathBuf;
+
+pub mod control_ids;
+mod model;
+
+#[cfg(windows)]
+mod keyboard;
+
+#[cfg(windows)]
+mod win32;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum View {
+    All,
+    Today(CivilDate),
+    Date(CivilDate),
+}
+
+impl View {
+    fn label(self) -> String {
+        match self {
+            Self::All => "全部待办".to_owned(),
+            Self::Today(_) => "今日待办".to_owned(),
+            Self::Date(date) => format!("{} 待办", date),
+        }
+    }
+
+    fn class(self) -> &'static str {
+        match self {
+            Self::All => "HarborDesk.Todo.v1",
+            Self::Today(_) => "HarborDesk.TodayTodo.v1",
+            Self::Date(_) => "HarborDesk.DayTodo.v1",
+        }
+    }
+
+    fn instance_lock(self) -> String {
+        match self {
+            Self::All => "todo-all.instance.lock".to_owned(),
+            Self::Today(_) => "todo-today.instance.lock".to_owned(),
+            // The window class is intentionally shared by all date views.  The
+            // lock is date-qualified so an A window does not suppress a request
+            // for B, while a second request for A still activates A's owner.
+            Self::Date(date) => format!("todo-date-{}.instance.lock", date.as_iso()),
+        }
+    }
+}
+
+pub(crate) fn profile_directory() -> Result<PathBuf, String> {
+    let Some(path) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else {
+        return Err("HarborDesk 用户配置目录不可用".to_owned());
+    };
+    if !path.is_absolute() {
+        return Err("HarborDesk 用户配置目录不可用".to_owned());
+    }
+    Ok(path.join("HarborDesk").join("Todo"))
+}
+
+fn run(view: View) -> Result<(), String> {
+    let store = Store::open_default().map_err(|error| error.to_string())?;
+    #[cfg(windows)]
+    {
+        win32::run(view, store, profile_directory()?)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (view, store);
+        Err("HarborDesk Todo 窗口需要 Windows 桌面环境".to_owned())
+    }
+}
+
+/// Open the process-shared, profile-local all-todos window.
+pub fn run_all() -> Result<(), String> {
+    run(View::All)
+}
+
+/// Open the local-calendar-day todo view. New tasks default to today's date.
+pub fn run_today() -> Result<(), String> {
+    let date = model::local_today()?;
+    run(View::Today(date))
+}
+
+/// Open the todo view for one strictly validated `YYYY-MM-DD` Gregorian date.
+pub fn run_date(date: &str) -> Result<(), String> {
+    let date: CivilDate = date
+        .parse()
+        .map_err(|_| "日期必须是有效的 YYYY-MM-DD 公历日期".to_owned())?;
+    run(View::Date(date))
+}
+
+/// Check deterministic workflow, profile isolation, and stable native IDs
+/// without touching the user's Todo profile or creating an instance lock.
+pub fn self_check() -> Result<(), String> {
+    model::self_check()?;
+    #[cfg(windows)]
+    win32::self_check()?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn public_view_window_classes_and_instance_locks_are_independent() {
+        let all = View::All;
+        let today = View::Today("2026-12-11".parse().unwrap());
+        let date = View::Date("2026-12-11".parse().unwrap());
+        assert_eq!(all.class(), "HarborDesk.Todo.v1");
+        assert_eq!(today.class(), "HarborDesk.TodayTodo.v1");
+        assert_eq!(date.class(), "HarborDesk.DayTodo.v1");
+        let classes = [all.class(), today.class(), date.class()];
+        let mut unique = HashSet::new();
+        assert!(classes.into_iter().all(|value| unique.insert(value)));
+        let locks = [
+            all.instance_lock(),
+            today.instance_lock(),
+            date.instance_lock(),
+        ];
+        assert!(locks.iter().all(|value| unique.insert(value.as_str())));
+        assert_eq!(
+            View::Date("2026-12-11".parse().unwrap()).instance_lock(),
+            "todo-date-2026-12-11.instance.lock"
+        );
+        assert_ne!(
+            View::Date("2026-12-11".parse().unwrap()).instance_lock(),
+            View::Date("2026-12-12".parse().unwrap()).instance_lock()
+        );
+    }
+
+    #[test]
+    fn exported_control_ids_are_unique_and_within_native_command_range() {
+        let values = control_ids::ALL;
+        let unique: HashSet<u32> = values.iter().copied().collect();
+        assert_eq!(unique.len(), values.len());
+        assert!(values.iter().all(|id| (0x5100..=0x51ff).contains(id)));
+    }
+
+    #[cfg(windows)]
+    mod cross_process_date_instance_contract {
+        use super::*;
+        use harbor_widget_layout::instance::{acquire, Instance};
+        use std::{
+            fs,
+            path::{Path, PathBuf},
+            process::{Child, Command},
+            thread,
+            time::{Duration, Instant},
+        };
+
+        const DIR: &str = "HARBOR_TODO_WIDGET_DATE_LOCK_DIR";
+        const LOCK: &str = "HARBOR_TODO_WIDGET_DATE_LOCK_NAME";
+        const READY: &str = "HARBOR_TODO_WIDGET_DATE_LOCK_READY";
+        const RELEASE: &str = "HARBOR_TODO_WIDGET_DATE_LOCK_RELEASE";
+
+        fn temp_dir() -> PathBuf {
+            let root = std::env::temp_dir();
+            let prefix = format!("harbordesk-todo-date-lock-{}", std::process::id());
+            for attempt in 0_u64.. {
+                let path = root.join(format!("{prefix}-{attempt}"));
+                match fs::create_dir(&path) {
+                    Ok(()) => return path,
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(error) => panic!("create date lock test directory: {error}"),
+                }
+            }
+            unreachable!()
+        }
+
+        fn spawn_owner(dir: &Path, lock: &str) -> (Child, PathBuf, PathBuf) {
+            let ready = dir.join(format!("{lock}.ready"));
+            let release = dir.join(format!("{lock}.release"));
+            let child = Command::new(std::env::current_exe().expect("current test executable"))
+                .arg("--exact")
+                .arg("tests::cross_process_date_instance_contract::date_lock_child")
+                .arg("--nocapture")
+                // Keep the child harness's own test-count line out of the parent
+                // workspace report. Its exit status and stderr remain observable.
+                .stdout(std::process::Stdio::null())
+                .env(DIR, dir)
+                .env(LOCK, lock)
+                .env(READY, &ready)
+                .env(RELEASE, &release)
+                .spawn()
+                .expect("spawn date lock owner");
+            (child, ready, release)
+        }
+
+        struct ChildOwner {
+            child: Option<Child>,
+            ready: PathBuf,
+            release: PathBuf,
+        }
+
+        impl ChildOwner {
+            fn spawn(dir: &Path, lock: &str) -> Self {
+                let (child, ready, release) = spawn_owner(dir, lock);
+                Self {
+                    child: Some(child),
+                    ready,
+                    release,
+                }
+            }
+
+            fn wait_ready(&self) {
+                wait_for(&self.ready);
+            }
+
+            fn finish(mut self) {
+                fs::write(&self.release, b"release").expect("release child lock owner");
+                let mut child = self.child.take().expect("live child handle");
+                let status = child.wait().expect("wait for date lock owner");
+                assert!(status.success(), "date lock owner exited with {status}");
+                // `wait` reaps the process; dropping Child also closes the
+                // retained process handle before callers remove its directory.
+                drop(child);
+            }
+        }
+
+        impl Drop for ChildOwner {
+            fn drop(&mut self) {
+                if let Some(mut child) = self.child.take() {
+                    let _ = fs::write(&self.release, b"release");
+                    let _ = child.wait();
+                    drop(child);
+                }
+            }
+        }
+
+        fn wait_for(path: &Path) {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !path.is_file() {
+                assert!(
+                    Instant::now() < deadline,
+                    "date lock child did not become ready"
+                );
+                thread::sleep(Duration::from_millis(10));
+            }
+        }
+
+        #[test]
+        fn date_lock_child() {
+            let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) else {
+                return;
+            };
+            let lock = std::env::var(LOCK).expect("child lock name");
+            let ready = PathBuf::from(std::env::var(READY).expect("child ready path"));
+            let release = PathBuf::from(std::env::var(RELEASE).expect("child release path"));
+            let owner = acquire(&dir, &lock, "HarborDesk.DayTodo.v1").expect("child acquire");
+            assert!(matches!(owner, Instance::Owner(_)));
+            fs::write(&ready, b"ready").expect("signal child ownership");
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !release.is_file() {
+                assert!(
+                    Instant::now() < deadline,
+                    "parent did not release date lock test"
+                );
+                thread::sleep(Duration::from_millis(10));
+            }
+        }
+
+        #[test]
+        fn different_dates_can_run_while_same_date_stays_single_instance() {
+            let dir = temp_dir();
+            let first = View::Date("2026-12-11".parse().unwrap()).instance_lock();
+            let second = View::Date("2026-12-12".parse().unwrap()).instance_lock();
+            let child = ChildOwner::spawn(&dir, &first);
+            child.wait_ready();
+
+            let same_date = acquire(&dir, &first, "HarborDesk.DayTodo.v1").unwrap();
+            assert!(matches!(same_date, Instance::Existing));
+            let other_date = acquire(&dir, &second, "HarborDesk.DayTodo.v1").unwrap();
+            assert!(matches!(other_date, Instance::Owner(_)));
+
+            drop(other_date);
+            child.finish();
+            fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn hidden_native_controls_and_shared_core_self_check() {
+        self_check().unwrap();
+    }
+}

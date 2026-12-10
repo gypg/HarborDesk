@@ -49,8 +49,8 @@ _DESK_INFO = bind(
 )
 
 
-def visible_pid(desk, pid):
-    for h in windows(desk, CAL):
+def visible_pid(desk, pid, cls=CAL):
+    for h in windows(desk, cls):
         owner = w.DWORD()
         getpid(h, c.byref(owner))
         if owner.value == pid:
@@ -59,7 +59,7 @@ def visible_pid(desk, pid):
 
 
 @contextlib.contextmanager
-def direct(exe, desk, local):
+def direct(exe, desk, local, *, args=("--calendar",), cls=CAL):
     name = c.create_unicode_buffer(256)
     used = w.DWORD()
     assert _DESK_INFO(desk, 2, name, c.sizeof(name), c.byref(used))
@@ -71,7 +71,7 @@ def direct(exe, desk, local):
         )
         + "\0\0"
     )
-    cmd = c.create_unicode_buffer(subprocess.list2cmdline([str(exe), "--calendar"]))
+    cmd = c.create_unicode_buffer(subprocess.list2cmdline([str(exe), *args]))
     start = Startup()
     start.cb = c.sizeof(start)
     start.lpDesktop = name.value
@@ -93,7 +93,7 @@ def direct(exe, desk, local):
     finally:
         try:
             if wait(process.hProcess, 0) == 258:
-                h = visible_pid(desk, process.pid)
+                h = visible_pid(desk, process.pid, cls)
                 if h:
                     message(h, CLOSE)
             if wait(process.hProcess, 6000) != 0:

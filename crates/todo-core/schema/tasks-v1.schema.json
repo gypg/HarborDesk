@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harbordesk.invalid/schemas/todo/tasks-v1.schema.json",
+  "title": "HarborDesk shared todos, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "tasks"],
+  "properties": {
+    "version": { "const": 1 },
+    "tasks": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/task" }
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+      "format": "date",
+      "description": "Strict YYYY-MM-DD proleptic Gregorian date, years 0001..9999; the Rust parser also validates month lengths and leap years."
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision", "fields", "completed", "deleted", "reminder_claimed_at_ms"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+        "revision": { "type": "integer", "minimum": 1 },
+        "fields": { "$ref": "#/$defs/fields" },
+        "completed": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "reminder_claimed_at_ms": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] }
+      }
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "notes", "due_date", "reminder_at_ms"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 256, "description": "Trimmed value must be nonempty; NUL is forbidden." },
+        "notes": { "type": "string", "maxLength": 16384, "description": "UTF-8 byte limit is enforced by the Rust implementation; NUL is forbidden." },
+        "due_date": { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+        "reminder_at_ms": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }], "description": "Absolute Unix UTC milliseconds." }
+      }
+    }
+  }
+}

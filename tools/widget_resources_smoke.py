@@ -21,6 +21,8 @@ PANELS = {
     "calendar": (154, "HarborDesk.Calendar.v1"),
     "countdown-days": (155, "HarborDesk.CountdownDays.v1"),
     "pomodoro": (156, "HarborDesk.Pomodoro.v1"),
+    "todo": (157, "HarborDesk.Todo.v1"),
+    "todo-today": (158, "HarborDesk.TodayTodo.v1"),
 }
 
 

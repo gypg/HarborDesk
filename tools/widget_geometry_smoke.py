@@ -26,6 +26,8 @@ PANELS = {
     "calendar": (154, "HarborDesk.Calendar.v1", 0x1200, [0x1104]),
     "countdown-days": (155, "HarborDesk.CountdownDays.v1", 4801, [4808]),
     "pomodoro": (156, "HarborDesk.Pomodoro.v1", 4205, [4201, 4204]),
+    "todo": (157, "HarborDesk.Todo.v1", 0x5102, [0x5107]),
+    "todo-today": (158, "HarborDesk.TodayTodo.v1", 0x5102, [0x5107]),
 }
 _ENUM = bind(U, "EnumChildWindows", w.BOOL, w.HWND, CB, w.LPARAM)
 _PARENT = bind(U, "GetParent", w.HWND, w.HWND)
@@ -163,9 +165,13 @@ def check(exe, panel):
     with tempfile.TemporaryDirectory(prefix="Harbor-Geometry-") as tmp:
         run_dock(exe, Path(tmp), exercise)
     rows = proof["scales"]
-    assert all(
-        x["sample_font_em_px"] < y["sample_font_em_px"] for x, y in zip(rows, rows[1:])
-    ), rows
+    for x, y in zip(rows, rows[1:]):
+        # The shared work-area fitter may cap two requested zooms at exactly
+        # the same physical client. Equal fonts are valid only at that cap.
+        if x["client"] == y["client"]:
+            assert x["sample_font_em_px"] == y["sample_font_em_px"], (x, y)
+        else:
+            assert x["sample_font_em_px"] < y["sample_font_em_px"], (x, y)
     return proof
 
 

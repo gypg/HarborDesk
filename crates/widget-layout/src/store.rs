@@ -16,6 +16,9 @@ pub enum Kind {
     Calendar,
     CountdownDays,
     Pomodoro,
+    TodoAll,
+    TodoToday,
+    TodoDate,
 }
 
 impl Kind {
@@ -25,6 +28,9 @@ impl Kind {
             Self::Calendar => "calendar-v1.json",
             Self::CountdownDays => "countdown-days-v1.json",
             Self::Pomodoro => "pomodoro-v1.json",
+            Self::TodoAll => "todo-all-v1.json",
+            Self::TodoToday => "todo-today-v1.json",
+            Self::TodoDate => "todo-date-v1.json",
         }
     }
 
@@ -34,6 +40,9 @@ impl Kind {
             Self::Calendar => ".calendar-v1.lock",
             Self::CountdownDays => ".countdown-days-v1.lock",
             Self::Pomodoro => ".pomodoro-v1.lock",
+            Self::TodoAll => ".todo-all-v1.lock",
+            Self::TodoToday => ".todo-today-v1.lock",
+            Self::TodoDate => ".todo-date-v1.lock",
         }
     }
 }
