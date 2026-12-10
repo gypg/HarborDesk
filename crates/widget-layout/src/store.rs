@@ -20,6 +20,7 @@ pub enum Kind {
     TodoToday,
     TodoDate,
     Almanac,
+    Moments,
 }
 
 impl Kind {
@@ -33,6 +34,7 @@ impl Kind {
             Self::TodoToday => "todo-today-v1.json",
             Self::TodoDate => "todo-date-v1.json",
             Self::Almanac => "almanac-v1.json",
+            Self::Moments => "moments-v1.json",
         }
     }
 
@@ -46,6 +48,7 @@ impl Kind {
             Self::TodoToday => ".todo-today-v1.lock",
             Self::TodoDate => ".todo-date-v1.lock",
             Self::Almanac => ".almanac-v1.lock",
+            Self::Moments => ".moments-v1.lock",
         }
     }
 }

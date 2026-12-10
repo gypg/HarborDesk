@@ -14,6 +14,7 @@ from rebuild_candidate import rebuild
 COUNTS = re.compile(r"^test result: ok\. (\d+) passed; (\d+) failed; (\d+) ignored;", re.M)
 LOCAL_PROBES = {
     "harbor-almanac-widget": "--almanac-check",
+    "harbor-moments-widget": "--moments-check",
     "harbor-calendar-widget": "--calendar-check",
     "harbor-clock-widget": "--clock-check",
     "harbor-countdown-days": "--countdown-days-check",

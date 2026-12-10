@@ -25,6 +25,7 @@ pub enum Action {
     TodoAll,
     TodoToday,
     Almanac,
+    Moments,
     Pinned(u32),
 }
 
@@ -41,6 +42,7 @@ pub const PANELS: &[(u32, &str, Action)] = &[
     (157, "全部待办", Action::TodoAll),
     (158, "今日待办", Action::TodoToday),
     (159, "黄历", Action::Almanac),
+    (160, "时光 · 照片与视频", Action::Moments),
 ];
 
 pub fn panel(id: u32) -> Option<Action> {
@@ -88,6 +90,7 @@ pub fn execute(
         TodoAll => launch_child("--todo", "全部待办"),
         TodoToday => launch_child("--todo-today", "今日待办"),
         Almanac => launch_child("--almanac", "黄历"),
+        Moments => launch_child("--moments", "时光"),
         Weather => launch_child("--weather", "天气面板"),
         Center => {
             let mut cmd = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
@@ -170,7 +173,7 @@ mod tests {
             assert_eq!(panel(id), Some(action));
         }
         assert_eq!(
-            [151, 152, 153, 154, 155, 156, 157, 158, 159].map(panel),
+            [151, 152, 153, 154, 155, 156, 157, 158, 159, 160].map(panel),
             [
                 Action::Weather,
                 Action::Center,
@@ -181,6 +184,7 @@ mod tests {
                 Action::TodoAll,
                 Action::TodoToday,
                 Action::Almanac,
+                Action::Moments,
             ]
             .map(Some)
         );

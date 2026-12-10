@@ -20,6 +20,7 @@ const USAGE: &str = concat!(
     "--calendar | --calendar-check | --countdown-days | --countdown-days-check | ",
     "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | ",
     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
+    "--moments [本地媒体路径 ...] | --moments-check | ",
     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
     "--self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | ",
     "--pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | ",
@@ -38,6 +39,17 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a] if a == "--todo" => harbor_todo_widget::run_all(),
         [a] if a == "--todo-today" => harbor_todo_widget::run_today(),
         [a] if a == "--almanac" => harbor_almanac_widget::run(),
+        [a] if a == "--moments" => harbor_moments_widget::run(),
+        [a, files @ ..] if a == "--moments" => {
+            if files.len() > 60 { return Err("每次最多可向时光添加 60 个本地媒体文件。".into()); }
+            let paths: Vec<_> = files.iter().map(std::path::PathBuf::from).collect();
+            harbor_moments_widget::run_with_files(&paths)
+        }
+        [a] if a == "--moments-check" => {
+            harbor_moments_widget::self_check()?;
+            println!("PASS local moments library and native playback window checks");
+            Ok(())
+        }
         [a, day] if a == "--almanac-date" => {
             harbor_almanac_widget::run_date(day.to_str().ok_or("黄历日期必须是 YYYY-MM-DD 文本")?)
         }
@@ -153,7 +165,7 @@ fn main() {
             || (args.len() == 1
                 && matches!(
                     args[0].to_str(),
-                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--todo" | "--todo-today" | "--almanac" | "--launcher" | "--edge-dock")
+                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--todo" | "--todo-today" | "--almanac" | "--moments" | "--launcher" | "--edge-dock")
                 ))
         {
             window::error(&e);

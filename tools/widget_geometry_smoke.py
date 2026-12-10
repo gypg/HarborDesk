@@ -22,6 +22,7 @@ from p1_window_smoke import CB, U, bind, getclass, visible
 from p2_frame_probe import client
 
 PANELS = {
+    "moments": (160, "HarborDesk.Moments.v1", 5606, []),
     "almanac": (159, "HarborDesk.Almanac.v1", 4906, [4901, 4902]),
     "clock": (153, "HarborDesk.ClockWidget.v4", 2001, []),
     "calendar": (154, "HarborDesk.Calendar.v1", 0x1200, [0x1104]),
@@ -166,6 +167,15 @@ def check(exe, panel):
     with tempfile.TemporaryDirectory(prefix="Harbor-Geometry-") as tmp:
         run_dock(exe, Path(tmp), exercise)
     rows = proof["scales"]
+    if panel == "moments":
+        # The 900x640 design nearly fills a 1080p work area at 150%. At the
+        # clamped 200% size a fractional increase can round to the same HFONT.
+        # Check every physical font against its *actual* unrounded client scale.
+        for row in rows:
+            width, height = row["client"]
+            expected = int(14 * min(width / 900, height / 640) + 0.5)
+            assert row["sample_font_em_px"] == expected, (row, expected)
+        return proof
     for x, y in zip(rows, rows[1:]):
         # The shared work-area fitter may cap two requested zooms at exactly
         # the same physical client. Equal fonts are valid only at that cap.

@@ -1,6 +1,7 @@
 """Exercise the normal Dock and launcher in an unactivated Win32 desktop with owned shortcuts."""
 
 import argparse
+import contextlib
 import concurrent.futures
 import ctypes as c
 import hashlib
@@ -380,7 +381,8 @@ def check(exe, snapshot=None):
             APPDATA=str(roaming),
             PROGRAMDATA=str(common),
         ):
-            verify(exe, exercise, DOCK)
+            with contextlib.redirect_stdout(sys.stderr):
+                verify(exe, exercise, DOCK)
         assert cfg.read_bytes() == old_bytes
     return proof
 

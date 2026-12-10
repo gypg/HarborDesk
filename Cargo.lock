@@ -87,7 +87,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.15"
+version = "0.6.0-preview.16"
 dependencies = [
  "harbor-almanac-widget",
  "harbor-browser-pin",
@@ -98,6 +98,7 @@ dependencies = [
  "harbor-dock-core",
  "harbor-dock-optics",
  "harbor-dock-pins",
+ "harbor-moments-widget",
  "harbor-pomodoro-widget",
  "harbor-todo-widget",
  "harbor-weather-panel",
@@ -110,6 +111,38 @@ dependencies = [
 name = "harbor-location-provider"
 version = "0.1.0"
 dependencies = [
+ "windows-sys",
+]
+
+[[package]]
+name = "harbor-moments-library"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "harbor-moments-media"
+version = "0.1.0"
+dependencies = [
+ "windows",
+]
+
+[[package]]
+name = "harbor-moments-playback"
+version = "0.1.0"
+dependencies = [
+ "harbor-moments-media",
+]
+
+[[package]]
+name = "harbor-moments-widget"
+version = "0.1.0"
+dependencies = [
+ "harbor-moments-library",
+ "harbor-moments-playback",
+ "harbor-widget-layout",
  "windows-sys",
 ]
 

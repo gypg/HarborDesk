@@ -1,0 +1,15 @@
+[package]
+name = "harbor-moments-library"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Profile-scoped local photo and video path library for Moments"
+
+[lib]
+name = "harbor_moments_library"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"

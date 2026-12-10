@@ -1,6 +1,8 @@
 * text=auto eol=lf
 *.ico binary
 *.png binary
+crates/moments-media/tests/fixtures/*.jpg binary
+crates/moments-media/tests/fixtures/*.avi binary
 *.bgra binary
 *.bgr binary
 desktop/lume/** -text
