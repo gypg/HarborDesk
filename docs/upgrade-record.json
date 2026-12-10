@@ -1,0 +1,599 @@
+{
+  "schema_version": 1,
+  "host": {
+    "windows_build": 19045,
+    "architecture": "AMD64"
+  },
+  "packages": [
+    {
+      "version": "0.6.0-preview.6",
+      "zip_sha256": "53aadf6530bf4e8d87f358fbeb866c7fee6c42ece3f28b146aebf262b5b91f64",
+      "exe_sha256": "620f7358693f768e528c1176e66f7fadf492fc4957a0def2b688b35bbe84d3a6"
+    },
+    {
+      "version": "0.6.0-preview.8",
+      "zip_sha256": "983adfadca9f11d255abf504f4e2f170b1334f8432c02f03336a6aec667cacfd",
+      "exe_sha256": "b3dcb8e86a04372d4c574738daf151cba325391daefd04e919286e6b74ba2a06"
+    }
+  ],
+  "normal_dock_processes": 5,
+  "same_profile": true,
+  "stages": [
+    {
+      "stage": "seed-.6",
+      "checks": {
+        "edge_seed": {
+          "bind_method": "upgrade_drop.drop_file",
+          "profile": "QA Edge Profile",
+          "shortcut_has_spaces": true,
+          "edge_menu_title": "Edge · QA Edge Profile",
+          "menu_confirmed": true
+        },
+        "pin_seed": {
+          "shell_drops": 3,
+          "reordered_last_to_first": true
+        },
+        "weather_seed": {
+          "interactive_nonfirst_namesake_selected": true,
+          "weather_menu_item_id": 151,
+          "selected_geonames_id": 6587793,
+          "selected_native_label": "朝阳区 · 吉林省 · 长春市",
+          "system_location_used": false
+        },
+        "no_clock": {
+          "panel_menu_item_ids": [
+            151,
+            152
+          ],
+          "clock_menu_entry_absent": true,
+          "clock_window_absent": true
+        },
+        "pins": {
+          "visible_order": [
+            3,
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2
+          ],
+          "launched": [
+            {
+              "id": 1,
+              "source": "升级 Recorder.exe",
+              "exe": "升级 Recorder.exe",
+              "argv": [],
+              "cwd": "Pin fixtures"
+            },
+            {
+              "id": 2,
+              "source": "工作 Alpha.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Work Alpha",
+                "--session=one"
+              ],
+              "cwd": "工作区 Alpha"
+            },
+            {
+              "id": 3,
+              "source": "独立 Beta.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Lab Beta",
+                "--session=第二组"
+              ],
+              "cwd": "工作区 Beta"
+            }
+          ]
+        },
+        "edge": {
+          "visible_order": [
+            3,
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2
+          ],
+          "binding": {
+            "saved": true,
+            "profile": "QA Edge Profile"
+          },
+          "normal": {
+            "pid": 7620,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "inprivate": {
+            "pid": 35896,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--inprivate",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "menu_confirmed_before_each_launch": true,
+          "os_process_image_verified": true
+        },
+        "weather": {
+          "weather_menu_item_id": 151,
+          "native_label_matches_saved_record": true,
+          "native_weather_label": "朝阳区 · 吉林省 · 长春市",
+          "saved_geonames_id": 6587793
+        }
+      },
+      "profile_sha256": {
+        "pins": "5e77218723639b927aee603832093ed0070eae48d841e01dfaa462ccd741e90f",
+        "edge": "cce67e017fa934ab0d15b356d1cada1c3250ff731b373b6e98987eecf4727096",
+        "weather": "53ad1067eafb8accfe4c88ca0c9b591c1924e86dcbbaefd6bf5ecdd7770fc3bd"
+      }
+    },
+    {
+      "stage": "upgrade-.8",
+      "checks": {
+        "pins": {
+          "visible_order": [
+            3,
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2
+          ],
+          "launched": [
+            {
+              "id": 1,
+              "source": "升级 Recorder.exe",
+              "exe": "升级 Recorder.exe",
+              "argv": [],
+              "cwd": "Pin fixtures"
+            },
+            {
+              "id": 2,
+              "source": "工作 Alpha.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Work Alpha",
+                "--session=one"
+              ],
+              "cwd": "工作区 Alpha"
+            },
+            {
+              "id": 3,
+              "source": "独立 Beta.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Lab Beta",
+                "--session=第二组"
+              ],
+              "cwd": "工作区 Beta"
+            }
+          ]
+        },
+        "edge": {
+          "visible_order": [
+            3,
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2
+          ],
+          "binding": {
+            "saved": true,
+            "profile": "QA Edge Profile"
+          },
+          "normal": {
+            "pid": 14424,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "inprivate": {
+            "pid": 20684,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--inprivate",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "menu_confirmed_before_each_launch": true,
+          "os_process_image_verified": true
+        },
+        "weather": {
+          "weather_menu_item_id": 151,
+          "native_label_matches_saved_record": true,
+          "native_weather_label": "朝阳区 · 吉林省 · 长春市",
+          "saved_geonames_id": 6587793
+        },
+        "created_clock": {
+          "clock_menu_item_id": 153,
+          "native_duration_seconds": 90,
+          "native_pause_clicked": true,
+          "paused_remaining_ms": 89736,
+          "running_deadline_was_created": true
+        }
+      },
+      "profile_sha256": {
+        "pins": "5e77218723639b927aee603832093ed0070eae48d841e01dfaa462ccd741e90f",
+        "edge": "cce67e017fa934ab0d15b356d1cada1c3250ff731b373b6e98987eecf4727096",
+        "weather": "53ad1067eafb8accfe4c88ca0c9b591c1924e86dcbbaefd6bf5ecdd7770fc3bd",
+        "clock": "e02b246754bb22cac769e444a0fca08e960172a1ed949bcd78e1163a85fa1a36"
+      }
+    },
+    {
+      "stage": "restart-.8",
+      "checks": {
+        "pins": {
+          "visible_order": [
+            3,
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2
+          ],
+          "launched": [
+            {
+              "id": 1,
+              "source": "升级 Recorder.exe",
+              "exe": "升级 Recorder.exe",
+              "argv": [],
+              "cwd": "Pin fixtures"
+            },
+            {
+              "id": 2,
+              "source": "工作 Alpha.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Work Alpha",
+                "--session=one"
+              ],
+              "cwd": "工作区 Alpha"
+            },
+            {
+              "id": 3,
+              "source": "独立 Beta.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Lab Beta",
+                "--session=第二组"
+              ],
+              "cwd": "工作区 Beta"
+            }
+          ]
+        },
+        "edge": {
+          "visible_order": [
+            3,
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2
+          ],
+          "binding": {
+            "saved": true,
+            "profile": "QA Edge Profile"
+          },
+          "normal": {
+            "pid": 3012,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "inprivate": {
+            "pid": 18800,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--inprivate",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "menu_confirmed_before_each_launch": true,
+          "os_process_image_verified": true
+        },
+        "weather": {
+          "weather_menu_item_id": 151,
+          "native_label_matches_saved_record": true,
+          "native_weather_label": "朝阳区 · 吉林省 · 长春市",
+          "saved_geonames_id": 6587793
+        },
+        "clock": {
+          "clock_menu_item_id": 153,
+          "native_duration_seconds": 90,
+          "native_resume_button": "恢复",
+          "native_resume_enabled": true,
+          "native_pause_disabled": true,
+          "native_start_disabled": true,
+          "restored_paused_remaining_ms": 89736,
+          "paused_remainder_restored_exactly": true
+        }
+      },
+      "profile_sha256": {
+        "pins": "5e77218723639b927aee603832093ed0070eae48d841e01dfaa462ccd741e90f",
+        "edge": "cce67e017fa934ab0d15b356d1cada1c3250ff731b373b6e98987eecf4727096",
+        "weather": "53ad1067eafb8accfe4c88ca0c9b591c1924e86dcbbaefd6bf5ecdd7770fc3bd",
+        "clock": "e02b246754bb22cac769e444a0fca08e960172a1ed949bcd78e1163a85fa1a36"
+      }
+    },
+    {
+      "stage": "rollback-.6",
+      "checks": {
+        "pins": {
+          "visible_order": [
+            3,
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2
+          ],
+          "launched": [
+            {
+              "id": 1,
+              "source": "升级 Recorder.exe",
+              "exe": "升级 Recorder.exe",
+              "argv": [],
+              "cwd": "Pin fixtures"
+            },
+            {
+              "id": 2,
+              "source": "工作 Alpha.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Work Alpha",
+                "--session=one"
+              ],
+              "cwd": "工作区 Alpha"
+            },
+            {
+              "id": 3,
+              "source": "独立 Beta.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Lab Beta",
+                "--session=第二组"
+              ],
+              "cwd": "工作区 Beta"
+            }
+          ]
+        },
+        "edge": {
+          "visible_order": [
+            3,
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2
+          ],
+          "binding": {
+            "saved": true,
+            "profile": "QA Edge Profile"
+          },
+          "normal": {
+            "pid": 5296,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "inprivate": {
+            "pid": 3016,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--inprivate",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "menu_confirmed_before_each_launch": true,
+          "os_process_image_verified": true
+        },
+        "weather": {
+          "weather_menu_item_id": 151,
+          "native_label_matches_saved_record": true,
+          "native_weather_label": "朝阳区 · 吉林省 · 长春市",
+          "saved_geonames_id": 6587793
+        },
+        "no_clock": {
+          "panel_menu_item_ids": [
+            151,
+            152
+          ],
+          "clock_menu_entry_absent": true,
+          "clock_window_absent": true
+        },
+        "original_profile_unchanged_before_edit": true,
+        "user_edit": {
+          "moved_first_pin_to_end": true,
+          "saved_order": [
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "profile_sha256": {
+        "pins": "6cf5a1db880d79ce889b06c2355f7eadd1c976e1ac806b7c50c69bd25d775ced",
+        "edge": "cce67e017fa934ab0d15b356d1cada1c3250ff731b373b6e98987eecf4727096",
+        "weather": "53ad1067eafb8accfe4c88ca0c9b591c1924e86dcbbaefd6bf5ecdd7770fc3bd",
+        "clock": "e02b246754bb22cac769e444a0fca08e960172a1ed949bcd78e1163a85fa1a36"
+      }
+    },
+    {
+      "stage": "return-.8",
+      "checks": {
+        "pins": {
+          "visible_order": [
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2,
+            3
+          ],
+          "launched": [
+            {
+              "id": 1,
+              "source": "升级 Recorder.exe",
+              "exe": "升级 Recorder.exe",
+              "argv": [],
+              "cwd": "Pin fixtures"
+            },
+            {
+              "id": 2,
+              "source": "工作 Alpha.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Work Alpha",
+                "--session=one"
+              ],
+              "cwd": "工作区 Alpha"
+            },
+            {
+              "id": 3,
+              "source": "独立 Beta.lnk",
+              "exe": "升级 Recorder.exe",
+              "argv": [
+                "--profile=Lab Beta",
+                "--session=第二组"
+              ],
+              "cwd": "工作区 Beta"
+            }
+          ]
+        },
+        "edge": {
+          "visible_order": [
+            "start",
+            "appearance",
+            "edge",
+            "music",
+            "divider",
+            "apps",
+            "center",
+            1,
+            2,
+            3
+          ],
+          "binding": {
+            "saved": true,
+            "profile": "QA Edge Profile"
+          },
+          "normal": {
+            "pid": 30400,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "inprivate": {
+            "pid": 11272,
+            "image": "msedge.exe",
+            "argv": [
+              "--profile-directory=QA Edge Profile",
+              "--inprivate",
+              "--new-window",
+              "about:blank"
+            ]
+          },
+          "menu_confirmed_before_each_launch": true,
+          "os_process_image_verified": true
+        },
+        "weather": {
+          "weather_menu_item_id": 151,
+          "native_label_matches_saved_record": true,
+          "native_weather_label": "朝阳区 · 吉林省 · 长春市",
+          "saved_geonames_id": 6587793
+        },
+        "clock": {
+          "clock_menu_item_id": 153,
+          "native_duration_seconds": 90,
+          "native_resume_button": "恢复",
+          "native_resume_enabled": true,
+          "native_pause_disabled": true,
+          "native_start_disabled": true,
+          "restored_paused_remaining_ms": 89736,
+          "paused_remainder_restored_exactly": true
+        }
+      },
+      "profile_sha256": {
+        "pins": "6cf5a1db880d79ce889b06c2355f7eadd1c976e1ac806b7c50c69bd25d775ced",
+        "edge": "cce67e017fa934ab0d15b356d1cada1c3250ff731b373b6e98987eecf4727096",
+        "weather": "53ad1067eafb8accfe4c88ca0c9b591c1924e86dcbbaefd6bf5ecdd7770fc3bd",
+        "clock": "e02b246754bb22cac769e444a0fca08e960172a1ed949bcd78e1163a85fa1a36"
+      }
+    }
+  ],
+  "rollback_clock": {
+    "same_bytes": true,
+    "same_file_id": true,
+    "same_last_write_time": true
+  }
+}

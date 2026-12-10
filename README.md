@@ -6,6 +6,8 @@
 
 **`.8` Win10 试用候选：** 在 Dock 菜单「面板 → 时钟与倒计时」打开本地时钟。关窗后重开，正在计时的保留截止时间，已暂停的保留剩余时间。[试用与跨进程验收](docs/preview-8.md)。`.8` 包含 [`.7` 的托盘改进](docs/preview-7.md)；[Dock 与原版 Lume 的同屏对照](docs/performance/preview-7-visible.md)单列记录。
 
+**从 `.6` 切到 `.8`：** 两版解压到不同文件夹，关闭旧版窗口后打开另一版。Win10 已实测升级、重启、回退和再次升版；在 `.6` 改动的固定项顺序可由 `.8` 继续使用，暂停的倒计时也保留。[升级与回退](docs/upgrade-rollback.md) · [目标机离线验收包](docs/field-kit.md)。
+
 ![Dock 悬停画面](docs/images/dock.png)
 
 ## 使用

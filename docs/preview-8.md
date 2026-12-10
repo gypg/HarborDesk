@@ -24,4 +24,4 @@ $exe = (& .\tools\build-public.ps1 -Offline | Select-Object -Last 1)
 python -B -X utf8 tools/clock_restart_smoke.py $exe
 ```
 
-候选包、源码 ZIP 的校验值见同目录的 `SHA256SUMS.txt`。GitHub Releases 的公开预览仍是 [`.6`](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6)；升级与回退是[稳定版的下一项验收](../ROADMAP.md)。
+候选包、源码 ZIP 的校验值见同目录的 `SHA256SUMS.txt`。GitHub Releases 的公开预览仍是 [`.6`](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6)。同一份 `.8` 便携包已完成 [Win10 升级与回退验收](upgrade-rollback.md)；稳定版剩余项见[开发计划](../ROADMAP.md)。

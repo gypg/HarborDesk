@@ -1,0 +1,85 @@
+{
+  "artifact": "HarborDock-preview8-field-kit-1.zip",
+  "artifact_sha256": "743985a0967f92e04f5b8270e140fc1ccf172ec99760fb679ea21abb1052bf46",
+  "bytes": 7201014,
+  "artifact_commit": "0f733ce371189ef422f50ca15d44f9d1366ed6e3",
+  "test_input": "The field script and preview.8 portable were extracted from this field kit.",
+  "field_check": {
+    "schema_version": 1,
+    "tool": "HarborDesk portable field check",
+    "package_version_expected": "HarborDesk Dock 0.6.0-preview.8",
+    "package_sha256_expected": "b3dcb8e86a04372d4c574738daf151cba325391daefd04e919286e6b74ba2a06",
+    "generated_at_utc": "2026-12-10T17:17:02.2339632Z",
+    "host": {
+      "os_family": "Windows",
+      "build": 19045,
+      "architecture": "x64",
+      "product_type": "workstation",
+      "elevated": false
+    },
+    "target_host": "Windows 10 x64 development baseline; not Win11 field acceptance",
+    "field_eligible": false,
+    "development_baseline": true,
+    "timeout_seconds_per_check": 60,
+    "status": "PASS",
+    "preflight": {
+      "status": "PASS",
+      "version_matched": true,
+      "sha256_matched": true,
+      "reason": "sealed_version_sha256_and_isolated_staging_verified"
+    },
+    "checks": [
+      {
+        "name": "version",
+        "argument": "--version",
+        "status": "PASS",
+        "exit_code": 0,
+        "timed_out": false,
+        "output_matched": true,
+        "duration_ms": 265
+      },
+      {
+        "name": "self_check",
+        "argument": "--self-check",
+        "status": "PASS",
+        "exit_code": 0,
+        "timed_out": false,
+        "output_matched": true,
+        "duration_ms": 2383
+      },
+      {
+        "name": "display_check",
+        "argument": "--display-check",
+        "status": "PASS",
+        "exit_code": 0,
+        "timed_out": false,
+        "output_matched": true,
+        "duration_ms": 6855
+      },
+      {
+        "name": "weather_check",
+        "argument": "--weather-check",
+        "status": "PASS",
+        "exit_code": 0,
+        "timed_out": false,
+        "output_matched": true,
+        "duration_ms": 143
+      },
+      {
+        "name": "clock_check",
+        "argument": "--clock-check",
+        "status": "PASS",
+        "exit_code": 0,
+        "timed_out": false,
+        "output_matched": true,
+        "duration_ms": 181
+      }
+    ],
+    "field_observations": {
+      "mixed_dpi_physical_displays": "NOT_TESTED",
+      "high_refresh_hardware": "NOT_TESTED",
+      "real_system_sleep_wake": "NOT_TESTED",
+      "third_party_notification_area_apps": "NOT_TESTED"
+    }
+  }
+}
