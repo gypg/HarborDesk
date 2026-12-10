@@ -6,14 +6,14 @@ import numpy as np
 from PIL import Image
 
 
-def inspect(src: Path, out: Path):
+def inspect(src: Path, out: Path, dpis=(96, 144)):
     states = ("initial", "list", "filter", "stale", "empty", "unavailable")
     assert {p.name for p in src.glob("*.bmp")} == {
-        f"tray-{s}-{d}.bmp" for d in (96, 144) for s in states
+        f"tray-{s}-{d}.bmp" for d in dpis for s in states
     }
     out.mkdir(parents=True, exist_ok=True)
     results = {}
-    for d in (96, 144):
+    for d in dpis:
         imgs = {s: Image.open(src / f"tray-{s}-{d}.bmp").convert("RGB") for s in states}
         w, h = imgs["list"].size
         assert (
@@ -59,5 +59,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("frames", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--display", action="store_true", help="check the 120/192 DPI display capture")
     args = parser.parse_args()
-    print(json.dumps(inspect(args.frames, args.out), indent=2))
+    print(json.dumps(inspect(args.frames, args.out,(120,192) if args.display else (96,144)), indent=2))

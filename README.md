@@ -2,20 +2,21 @@
 
 **HarborDock** 是 Windows x64 上用 Rust 实现的独立 Dock 和控制中心，使用 Direct3D、Direct2D 和显示器的帧时钟，保留 Windows 原任务栏。
 
-**当前预览 `0.6.0-preview.4`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.4/HarborDock-0.6.0-preview.4-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.4) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
+**当前预览 `0.6.0-preview.5`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.5/HarborDock-0.6.0-preview.5-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.5) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
 ![Dock 悬停画面](docs/images/dock.png)
 
 ## 使用
 
 1. 把本地 `.exe` 或 `.lnk` 拖到 Dock 的图标或间隙，最多固定四个自选应用。Edge 图标专门接收 Edge 配置快捷方式。拖动图标到竖线处松开即可重排，按 Esc 取消；右键自选应用可移除。重开后保留顺序、目标、参数和工作目录。
-2. 打开最右侧「控制中心 → 系统托盘 → 刷新列表」。`Ctrl+F` 筛选，`F5` 再刷新；失败时保留上次成功的列表。「转到系统托盘」会把操作交给 Windows，方向键选择图标，Enter 或 Shift+F10 操作。
+2. 打开最右侧「控制中心 → 系统托盘 → 刷新列表」。`Ctrl+F` 筛选，`F5` 再刷新；失败时保留上次成功的列表。「转到系统托盘」会把操作交给 Windows，方向键选择图标，Enter 或 Shift+F10 操作。 本版改进长名称和重复名称的选择、显示变化与休眠通知后的恢复。
 3. 鼠标扫过图标体验放大；`1/2/3` 切透明、磨砂、液态材质，`A` 切减少动态，`Esc` 关闭 Dock。
 
 ## 本版验收
 
-公开工作区 120 项测试通过、0 失败、1 项忽略。本机 60 Hz，四个自选应用满载，100% / 150% 缩放分别为 59.99 / 59.99 次更新每秒，帧间隔 P95 为 17.37 / 17.32 ms；超过 25 ms 的间隔数为 0 / 0，静止后更新数为 0 / 0。 [验收数据](docs/verification.json)。
+公开工作区 124 项测试通过、0 失败、1 项忽略。本机 60 Hz，四个自选应用满载，100% / 150% 缩放分别为 60.00 / 60.00 次更新每秒，帧间隔 P95 为 17.39 / 17.45 ms；超过 25 ms 的间隔数为 0 / 0，静止后更新数为 0 / 0。 [验收数据](docs/verification.json)。
 
+显示恢复测试使用 Windows 窗口消息与离屏 DXGI 绘制；测试机只接一块 60 Hz 显示器。真实跨屏、物理休眠和用户从 Windows 通知区域打开菜单分别记录在 [任务 #2](https://github.com/gypg/HarborDesk/issues/2)。
 
 ## 从源码构建
 

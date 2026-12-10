@@ -134,7 +134,8 @@ pub(super) fn render(h: HWND) {
 }
 fn field(h: HWND, id: i32) -> String {
     unsafe {
-        let mut b = [0u16; 300];
+        // A 256-character MSAA name can use 512 UTF-16 code units.
+        let mut b = [0u16; 640];
         let n = GetWindowTextW(GetDlgItem(h, id), b.as_mut_ptr(), b.len() as i32);
         String::from_utf16_lossy(&b[..n.max(0) as usize])
     }

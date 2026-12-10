@@ -44,4 +44,6 @@ mod tests {
 #[cfg(windows)]
 mod win;
 #[cfg(windows)]
-pub use win::{run, run_visual, self_check, snapshot, snapshot_visual, tray_frames};
+pub use win::{
+    run, run_visual, self_check, snapshot, snapshot_visual, tray_display_frames, tray_frames,
+};

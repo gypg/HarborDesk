@@ -85,6 +85,10 @@ impl Center {
     }
 }
 pub(crate) fn name(raw: &str) -> String {
+    display_name(raw, 120)
+}
+/// Radio labels keep their 120-character provider budget; MSAA tray names allow 256.
+pub(crate) fn display_name(raw: &str, max_chars: usize) -> String {
     raw.chars()
         .map(|c| {
             if c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}') {
@@ -93,13 +97,21 @@ pub(crate) fn name(raw: &str) -> String {
                 c
             }
         })
-        .take(120)
+        .take(max_chars)
         .collect()
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     use harbor_radio_panel::model::{BtDevice, Outcome, Problem, FETCH_TIMEOUT};
+    #[test]
+    fn display_name_limits_unicode_scalars_and_removes_controls_and_bidi_overrides() {
+        let source = format!("{}\u{202e}hidden\r\n", "🎵".repeat(260));
+        let got = display_name(&source, 256);
+        assert_eq!(got.chars().count(), 256);
+        assert_eq!(got, "🎵".repeat(256));
+        assert_eq!(name("line\nname\u{2066}x\u{2069}"), "line name x ");
+    }
     #[test]
     fn browsing_tabs_is_read_free_and_only_radio_pages_have_refresh() {
         let mut c = Center::new();

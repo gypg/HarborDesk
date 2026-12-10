@@ -112,7 +112,7 @@ impl TrayRead {
                 let had_entries = !input.is_empty();
                 let rows: Vec<_> = input
                     .iter()
-                    .map(|s| crate::model::name(s).trim().to_owned())
+                    .map(|s| crate::model::display_name(s, 256).trim().to_owned())
                     .filter(|s| !s.is_empty())
                     .take(64)
                     .collect();
@@ -224,5 +224,13 @@ mod tests {
         t.finish(Ok((0..128).map(|i| format!("item-{i}")).collect()));
         assert_eq!(t.items().len(), 64);
         assert_eq!(t.items()[63], "item-63");
+    }
+    #[test]
+    fn tray_names_keep_up_to_256_unicode_scalars_including_surrogate_pairs() {
+        let raw = format!("{}suffix", "🎵".repeat(260));
+        let expected = "🎵".repeat(256);
+        let mut t = TrayRead::default();
+        t.finish(Ok(vec![raw]));
+        assert_eq!(t.items(), [expected]);
     }
 }

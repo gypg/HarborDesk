@@ -16,6 +16,7 @@ pub const FRAME: u32 = 0x8511;
 #[derive(Default)]
 struct Gate {
     generation: usize,
+    output_epoch: usize,
     active: bool,
     pending: bool,
     quit: bool,
@@ -58,6 +59,7 @@ impl FrameClock {
             .spawn(move || {
                 let (lock, wake) = &*pair;
                 let mut sync = OutputClock::default();
+                let mut seen_epoch = 0;
                 loop {
                     let state = wake
                         .wait_while(lock.lock().unwrap(), |s| !s.active && !s.quit)
@@ -66,6 +68,10 @@ impl FrameClock {
                         break;
                     }
                     let generation = state.generation;
+                    if seen_epoch != state.output_epoch {
+                        seen_epoch = state.output_epoch;
+                        sync = OutputClock::default();
+                    }
                     drop(state);
                     sync.wait(hwnd);
                     let mut s = lock.lock().unwrap();
@@ -84,6 +90,12 @@ impl FrameClock {
     pub fn start(&self) {
         self.gate.0.lock().unwrap().start();
         self.gate.1.notify_one();
+    }
+    pub fn reset_output(&self) {
+        let mut s = self.gate.0.lock().unwrap();
+        s.output_epoch = s.output_epoch.wrapping_add(1);
+        s.generation = s.generation.wrapping_add(1);
+        s.pending = false;
     }
     pub fn pause(&self) {
         let mut s = self.gate.0.lock().unwrap();
@@ -114,6 +126,7 @@ struct OutputClock {
 impl OutputClock {
     unsafe fn resolve(&mut self, m: isize) {
         self.monitor = m;
+        self.fast_returns = 0;
         self.output = None;
         self.factory = CreateDXGIFactory1().ok();
         self.retry = Some(Instant::now() + Duration::from_secs(2));

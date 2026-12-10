@@ -2,6 +2,7 @@
 mod input;
 mod pin_qa;
 mod pin_ui;
+mod display;
 use crate::{
     capture,
     chrome::{self, wide, Chrome, View, BUTTONS, CLIENT_H},
@@ -32,12 +33,14 @@ const LEAVE: u32 = 0x02a3;
 const TICK: usize = 1;
 pub enum Run<'a> {
     Interactive,
+    DisplayCheck,
     Check,
     Shot(&'a Path),
     GpuFrames(&'a Path),
     PinDrop(&'a Path),
 }
 struct Ui {
+    display: display::State,
     engine: Option<Renderer>,
     live: Option<Live>,
     clock: Option<FrameClock>,
@@ -187,7 +190,7 @@ unsafe fn refresh(h: HWND) {
 }
 unsafe fn animate(h: HWND) {
     let start = with(|u| {
-        if u.ticking {
+        if u.ticking || u.display.suspended {
             return false;
         }
         u.ticking = true;
@@ -475,6 +478,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             animate(h);
             0
         }
+        display::RECOVER => { display::rebuild(h); 0 }
+        WM_DISPLAYCHANGE => { display::queue(h,false); 0 }
+        WM_POWERBROADCAST if w == PBT_APMSUSPEND as usize => { display::suspend(h); 1 }
+        WM_POWERBROADCAST if w == PBT_APMRESUMEAUTOMATIC as usize || w == PBT_APMRESUMESUSPEND as usize => { display::queue(h,true); 1 }
         WM_DPICHANGED => {
             if l != 0 {
                 let r = *(l as *const RECT);
@@ -691,6 +698,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             pin_ui::initial(matches!(how, Run::Interactive | Run::PinDrop(_)));
         let scene = Scene::from_layout(&layout);
         let state = Ui {
+            display: Default::default(),
             engine: None,
             live: None,
             clock: None,
@@ -739,6 +747,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             Run::GpuFrames(dir) => gpu_frames(dir),
             Run::PinDrop(dir) => pin_qa::check(h, dir),
             Run::Check => hidden(h, None),
+            Run::DisplayCheck => display::check(h),
             Run::Shot(path) => hidden(h, Some(path)),
         };
         if IsWindow(h) != 0 {

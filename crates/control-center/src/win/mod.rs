@@ -542,6 +542,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             layout(h);
             0
         }
+        WM_SHOWWINDOW if w != 0 => {
+            // Size and DPI changes have their own handlers. A move at the same DPI
+            // does not change child coordinates and should not relayout every row.
+            layout(h);
+            0
+        }
         WM_DPICHANGED => {
             if l != 0 {
                 let r = &*(l as *const RECT);
@@ -988,6 +994,11 @@ fn offline_mode(visual: bool, path: Option<&Path>) -> Result<(), String> {
 pub fn tray_frames(dir: &Path) -> Result<(), String> {
     std::fs::create_dir(dir).map_err(|e| e.to_string())?;
     tray_qa::capture_on_private_desktop(dir)
+}
+/// Capture the same tray states at 125% and 200% without changing `--tray-frames`.
+pub fn tray_display_frames(dir: &Path) -> Result<(), String> {
+    std::fs::create_dir(dir).map_err(|e| e.to_string())?;
+    tray_qa::capture_display_on_private_desktop(dir)
 }
 pub fn self_check() -> Result<(), String> {
     offline(None)?;

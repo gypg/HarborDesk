@@ -1,21 +1,76 @@
 {
   "workspace_tests": {
-    "passed": 120,
+    "passed": 124,
     "failed": 0,
     "ignored": 1
   },
-  "binary_sha256": "178deedcbc5fc0c3365567920731af0862b81f4162e0beb86cf5dee7ab99364c",
-  "version": "HarborDesk Dock 0.6.0-preview.4",
+  "binary_sha256": "8b9bd6c19d4ce02b63f1f360f3cb77e561bed0e734f0400df4e8ceb9a7b6893a",
+  "version": "HarborDesk Dock 0.6.0-preview.5",
   "self_check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
   "gpu_frames_matching_preview3": 12,
   "tray_frames_matching_preview3": 12,
   "edge_and_control_center_actions": "passed",
   "pin_e2e": "passed",
   "normal_processes_same_saved_layout": 2,
+  "display_check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
+  "tray_pixels": {
+    "96": {
+      "size": [
+        500,
+        405
+      ],
+      "query_changed_pixels": 204,
+      "row_text_pixels": [
+        500,
+        295,
+        504,
+        295
+      ]
+    },
+    "144": {
+      "size": [
+        756,
+        624
+      ],
+      "query_changed_pixels": 335,
+      "row_text_pixels": [
+        856,
+        538,
+        899,
+        538
+      ]
+    },
+    "120": {
+      "size": [
+        627,
+        514
+      ],
+      "query_changed_pixels": 228,
+      "row_text_pixels": [
+        653,
+        391,
+        657,
+        391
+      ]
+    },
+    "192": {
+      "size": [
+        1010,
+        842
+      ],
+      "query_changed_pixels": 699,
+      "row_text_pixels": [
+        1879,
+        1109,
+        1824,
+        1109
+      ]
+    }
+  },
   "full_dock": {
     "96": {
-      "updates_per_second": 59.99,
-      "p95_ms": 17.374,
+      "updates_per_second": 60.0,
+      "p95_ms": 17.389,
       "over_25_ms": 0,
       "settled_updates": 0,
       "hit_count": 10,
@@ -24,8 +79,8 @@
       ]
     },
     "144": {
-      "updates_per_second": 59.99,
-      "p95_ms": 17.316,
+      "updates_per_second": 60.0,
+      "p95_ms": 17.455,
       "over_25_ms": 0,
       "settled_updates": 0,
       "hit_count": 10,

@@ -3,11 +3,18 @@
 use super::*;
 use harbor_tray_bridge::TrayIssue;
 use tray_page::{CLEAR, DETAIL, EMPTY, FILTER, LIST};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetFocus;
 thread_local! {static DPI:std::cell::Cell<Option<u32>>=const{std::cell::Cell::new(None)};}
 pub(super) fn layout_dpi() -> Option<u32> {
     DPI.with(|v| v.get())
 }
 pub(super) fn capture_on_private_desktop(dir: &Path) -> Result<(), String> {
+    capture_on_private_desktop_at_dpis(dir, vec![96, 144])
+}
+pub(super) fn capture_display_on_private_desktop(dir: &Path) -> Result<(), String> {
+    capture_on_private_desktop_at_dpis(dir, vec![120, 192])
+}
+fn capture_on_private_desktop_at_dpis(dir: &Path, dpis: Vec<u32>) -> Result<(), String> {
     use windows_sys::Win32::System::StationsAndDesktops::*;
     let name = wide(&format!(
         "HarborTrayQA-{}-{}",
@@ -58,7 +65,7 @@ pub(super) fn capture_on_private_desktop(dir: &Path) -> Result<(), String> {
                 }
                 return Err(winerr("连接独立验收桌面"));
             }
-            let result = [96, 144].into_iter().try_for_each(|d| run(d, Some(dir)));
+            let result = dpis.into_iter().try_for_each(|d| run(d, Some(dir)));
             if unsafe { SetThreadDesktop(previous) } != 0 {
                 unsafe {
                     CloseDesktop(attached);
@@ -232,6 +239,37 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
         )?;
         click(CLEAR);
         check(count() == 6, "清除筛选失效")?;
+        msg(LIST, LB_SETCURSEL, 3, 0);
+        SetFocus(win(LIST));
+        check(
+            msg(LIST, LB_GETCURSEL, 0, 0) == 3 && GetFocus() == win(LIST),
+            "刷新前没有建立列表选中与焦点",
+        )?;
+        let (refresh_release, refresh_wait) = std::sync::mpsc::channel::<()>();
+        app(|a| {
+            a.tray.start(move || {
+                let _ = refresh_wait.recv();
+                Ok(base.iter().rev().map(|s| s.to_string()).collect())
+            })
+        })
+        .unwrap()?;
+        render(h);
+        check(
+            count() == 6 && msg(LIST, LB_GETCURSEL, 0, 0) == 3 && GetFocus() == win(LIST),
+            "在途刷新清掉了选中项或列表焦点",
+        )?;
+        refresh_release.send(()).map_err(|e| e.to_string())?;
+        let end = Instant::now() + std::time::Duration::from_secs(3);
+        while app(|a| a.tray.busy()) == Some(true) && Instant::now() < end {
+            poll(h);
+            std::thread::yield_now();
+        }
+        check(
+            msg(LIST, LB_GETCURSEL, 0, 0) == 4 // second occurrence in the reversed fixture
+                && GetFocus() == win(LIST)
+                && item(4) == "同步中心",
+            "刷新后的同名项没有按原 occurrence 保留选中与焦点",
+        )?;
         put(Ok(Vec::new()));
         check(
             count() == 0
@@ -248,6 +286,13 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
             "不支持的系统没有说明",
         )?;
         place("unavailable")?;
+        let long = format!("{} 🎧 监听输出", "🎵".repeat(210));
+        put(Ok(vec![long.clone()]));
+        check(
+            item(0) == long
+                && GetWindowTextLengthW(win(DETAIL)) as usize == long.encode_utf16().count(),
+            "完整名称或原生可访问文字被截断",
+        )?;
         put(Ok((0..64)
             .map(|i| format!("验收项目 {:02}", i + 1))
             .collect()));
@@ -294,6 +339,27 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
                 )?;
             }
         }
+        // Only screenshot runs live on our private desktop. Keep cargo tests hidden.
+        if out.is_some() {
+            ShowWindow(h, SW_HIDE);
+            ShowWindow(h, SW_SHOWNOACTIVATE);
+            UpdateWindow(h);
+        }
+        let host = client_rect(h);
+        let mut cr: RECT = zeroed();
+        for id in [11, FILTER, CLEAR, LIST, DETAIL, READ_TRAY, KICK, SETTINGS] {
+            GetWindowRect(win(id), &mut cr);
+            MapWindowPoints(0, h, (&mut cr as *mut RECT).cast(), 2);
+            check(
+                cr.left >= 0
+                    && cr.top >= 0
+                    && cr.right <= host.right + 1
+                    && cr.bottom <= host.bottom + 1
+                    && cr.right > cr.left
+                    && cr.bottom > cr.top,
+                "恢复显示后控件未重新布局",
+            )?;
+        }
         tray_page::key(
             h,
             windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_F5 as u32,
@@ -315,6 +381,12 @@ mod tests {
     #[test]
     fn hidden_native_tray_at_two_layout_dpis() {
         for d in [96, 144] {
+            super::run(d, None).unwrap();
+        }
+    }
+    #[test]
+    fn hidden_native_tray_at_125_and_200_percent_layout_dpis() {
+        for d in [120, 192] {
             super::run(d, None).unwrap();
         }
     }
