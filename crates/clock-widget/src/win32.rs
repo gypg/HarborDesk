@@ -109,7 +109,7 @@ impl Widget {
                     self.cfg.position = r.position.or(self.cfg.position);
                     match self.timer.phase() {
                         Phase::Running => self.status = "已恢复原来的截止时间。".into(),
-                        Phase::Paused => self.status = "倒计时已暂停，点“继续”恢复。".into(),
+                        Phase::Paused => self.status = "倒计时已暂停，点“恢复”继续计时。".into(),
                         Phase::Idle => {}
                     }
                 }

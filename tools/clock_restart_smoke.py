@@ -175,6 +175,7 @@ def check(exe):
             paused_again = wait_state(state_path, "paused")
             assert paused_again["timer"]["remaining_ms"] == frozen, (frozen, paused_again)
             assert enabled(get_dlg_item(clock, ID_RESUME)) and not enabled(get_dlg_item(clock, ID_PAUSE))
+            assert caption(get_dlg_item(clock, ID_RESUME)) == '恢复'
             proof["checks"]["paused_remainder_restored_exactly"] = True
 
             # Resume through the native button; the restored remainder becomes a fresh deadline.
