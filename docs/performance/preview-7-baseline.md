@@ -28,7 +28,7 @@ Get-FileHash -Algorithm SHA256 $gold
 
 ## 二、复测已发布的 `.6` 普通窗口
 
-使用[公开 `.6` 包](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6)中的 `HarborDock.exe`，SHA-256 与[版本验收记录](../verification.json)一致。给独立临时配置加满四个自选应用，在未切换到前台的 Win32 测试桌面正常启动进程。鼠标消息有一秒预热、六秒往返扫过，两个布局都命中十个可点项。以下是**本次复测**，不是覆盖 `.6` 的发行数据。
+使用[公开 `.6` 包](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6)中的 `HarborDock.exe`，SHA-256 与[`.6` 的验收记录](https://github.com/gypg/HarborDesk/blob/v0.6.0-preview.6/docs/verification.json)一致。给独立临时配置加满四个自选应用，在未切换到前台的 Win32 测试桌面正常启动进程。鼠标消息有一秒预热、六秒往返扫过，两个布局都命中十个可点项。以下是**本次复测**，不是覆盖 `.6` 的发行数据。
 
 | 应用布局缩放 | 活动更新 | 每秒更新 | 提交间隔 P95 | 最长间隔 | >25 ms | 静止更新 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

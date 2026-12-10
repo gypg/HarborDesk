@@ -4,7 +4,7 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
-`main` 正在开发 `.7`。已在 Win10 可见桌面对照 Lume 和 HarborDock 的快扫、反向与回落：[实际画面变化与满载数据](docs/performance/preview-7-visible.md) · [完整路线图](ROADMAP.md)。
+**`.7` Win10 试用候选：** 托盘列表现在分别显示鼠标悬停、选中项和键盘焦点；刷新时仍可浏览上次的列表。[候选验收与复现](docs/preview-7.md) · [Dock 与原版 Lume 的同屏对照](docs/performance/preview-7-visible.md)。GitHub Releases 的公开预览仍是上面的 `.6`。
 
 ![Dock 悬停画面](docs/images/dock.png)
 
@@ -15,9 +15,9 @@
 3. 在 Dock 菜单「面板 → 天气」打开天气；输入区县后选中带上级地区的候选并确认。重开恢复地点，定位拒绝或预报失败时保留已确认地点。Wi-Fi 和经典蓝牙在控制中心手动刷新。
 4. 鼠标扫过图标体验放大；`1/2/3` 切透明、磨砂、液态材质，`A` 切减少动态，`Esc` 关闭 Dock。
 
-## 本版验收
+## 已发布 `.6` 的验收
 
-公开工作区 218 项测试通过、0 失败、1 项忽略。本机 60 Hz，四个自选应用满载，100% / 150% 缩放分别为 60.00 / 59.99 次更新每秒，帧间隔 P95 为 17.45 / 17.61 ms；超过 25 ms 的间隔数为 0 / 0，静止后更新数为 0 / 0。 [验收数据](docs/verification.json)。
+公开工作区 218 项测试通过、0 失败、1 项忽略。本机 60 Hz，四个自选应用满载，100% / 150% 缩放分别为 60.00 / 59.99 次更新每秒，帧间隔 P95 为 17.45 / 17.61 ms；超过 25 ms 的间隔数为 0 / 0，静止后更新数为 0 / 0。[`.6` 封存数据](https://github.com/gypg/HarborDesk/blob/v0.6.0-preview.6/docs/verification.json)。
 
 显示恢复测试使用 Windows 窗口消息与离屏 DXGI 绘制；测试机只接一块 60 Hz 显示器。真实跨屏、物理休眠和用户从 Windows 通知区域打开菜单分别记录在 [任务 #2](https://github.com/gypg/HarborDesk/issues/2)。
 天气在两个独立进程间恢复了手选的长春市朝阳区。固定北京坐标的 Open-Meteo 请求成功。本机手动刷新：Wi-Fi「无线服务不可用」，经典蓝牙「未检测到适配器」。有适配器的电脑还需与 Windows 设置对照：[任务 #3](https://github.com/gypg/HarborDesk/issues/3)。
