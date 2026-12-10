@@ -1,13 +1,14 @@
 {
   "distribution": "candidate",
-  "version": "HarborDesk Dock 0.6.0-preview.11",
-  "product_source_commit": "6b24c5261d29c98299f87fe9cd946d6a2d7d5399",
-  "binary_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
+  "version": "HarborDesk Dock 0.6.0-preview.12",
+  "product_source_commit": "ffe52d449c8d3f632dc29854fab7d442e7d7735b",
+  "binary_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "clean_source_binary_identical": true,
-  "clean_source_build": "new git archive checkout and empty target; locked, offline, MSVC x64, Win10",
+  "clean_source_build": "git archive, empty target, offline locked MSVC build on Win10",
+  "source_archive_sha256": "7f42929fe9e56cdee51a256d0cac8d05a0fd4f0e867058abd8ebd9a0edc33e4d",
   "workspace_tests": {
-    "passed": 323,
+    "passed": 335,
     "failed": 0,
     "ignored": 1
   },
@@ -23,247 +24,230 @@
     "refresh_hz": 60,
     "system_dpi": 96
   },
-  "calendar": {
+  "countdown_days": {
     "windows_build": 19045,
-    "exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
-    "interaction": "native child mouse messages and queued keyboard messages on private desktop",
-    "snapshot_px": [
-      560,
-      472
-    ],
-    "keyboard_tab_stops": [
-      4638,
-      4353,
-      4354,
-      4355,
-      4638
-    ],
-    "keyboard_selected": [
-      "2024-02-29",
-      "2024-03-01",
-      "2024-02-29",
-      "2024-03-07",
-      "2024-02-29",
-      "2024-01-29",
-      "2024-02-29"
-    ],
-    "today_button": "2026-12-11",
-    "restart_selection": "2026-12-02",
-    "scale_percent_cell_width_height_dayfont_headingfont": [
-      [
-        75,
-        54,
-        36,
-        12,
-        17
-      ],
-      [
-        100,
-        72,
-        48,
-        16,
-        22
-      ],
-      [
-        125,
-        90,
-        60,
-        20,
-        28
-      ],
-      [
-        150,
-        108,
-        72,
-        24,
-        33
-      ],
-      [
-        200,
-        144,
-        96,
-        32,
-        44
-      ]
-    ],
-    "saved_rect": [
-      120,
-      37,
-      836,
-      686
-    ],
-    "rollback": {
-      "previous_exe_sha256": "91e9c1169737f0ed95a86c015d278a0e2533618ae5ed52851fcada213211eff0",
-      "calendar_files_bytes_id_mtime_preserved": true
+    "candidate_exe_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
+    "builds": {
+      ".12": {
+        "version": "HarborDesk Dock 0.6.0-preview.12",
+        "sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47"
+      },
+      ".11": {
+        "version": "HarborDesk Dock 0.6.0-preview.11",
+        "sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12"
+      }
     },
-    "distinct_calendars": 4,
-    "duplicate_open_keeps_one": true,
-    "roving_tabstop": true,
-    "adjacent_month_click": true,
-    "edge_popup_keyboard_launch": true,
-    "selected_position_and_zoom_restored": true,
-    "broken_and_future_state_preserved": true
+    "class": "HarborDesk.CountdownDays.v1",
+    "config_relative_path": "HarborDesk/CountdownDays/countdown-days-v1.json",
+    "ui": "public USER32 messages and native controls on a private desktop",
+    "dock_menu_id_155": true,
+    "native_control_ids": {
+      "list": 4800,
+      "title": 4801,
+      "date": 4802,
+      "add": 4803,
+      "save": 4804,
+      "delete": 4805,
+      "status": 4806,
+      "hint": 4807
+    },
+    "yesterday_today_future_status_rows": {
+      "yesterday": "倒数日回归-昨日 · 2026-12-10 · 已过 1 天",
+      "today": "倒数日回归-今天 · 2026-12-11 · 今天",
+      "tomorrow": "倒数日回归-明日 · 2026-12-12 · 还剩 1 天"
+    },
+    "duplicate_titles_remain_distinct_by_id_and_date": [
+      {
+        "id": 4,
+        "title": "同名事件",
+        "date": "2026-12-12"
+      },
+      {
+        "id": 6,
+        "title": "同名事件",
+        "date": "2026-12-10"
+      }
+    ],
+    "invalid_date_and_empty_title_leave_config_unchanged": true,
+    "layout_125_locked_saved": true,
+    "saved_rect": [
+      140,
+      110,
+      906,
+      707
+    ],
+    "calendar_opened_with_normal_dock_menu": true,
+    "calendar_native_key_input": "Right",
+    "calendar_preserved_countdown_bytes_mtime_inode": true,
+    "previous_exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
+    "restored_125_client_size": [
+      750,
+      538
+    ],
+    "snapshot_px": [
+      750,
+      538
+    ],
+    "delete_selected_namesake_by_id": {
+      "deleted_id": 6,
+      "remaining_id": 4
+    },
+    "next_id_not_reused_after_delete": {
+      "deleted_id": 6,
+      "next_allocated_id": 7,
+      "next_id": 8
+    },
+    "edit_save_delete_survive_restart": true,
+    "corrupt_file_preserved_bytes_mtime_inode": true,
+    "future_file_preserved_bytes_mtime_inode": true,
+    "countdown_child_processes_opened": 5,
+    "unique_countdown_pid_observations": 5,
+    "status": "PASS"
   },
-  "same_desktop_profiles": {
-    "exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
-    "same_desktop": true,
-    "distinct_profiles": 2,
-    "duplicate_returned_without_new_window": true,
-    "direct_calendar_cli": true,
-    "b_edit_preserved_a": true,
-    "a_edit_after_b_closed_preserved_b": true
+  "native_idle_scroll": {
+    "exe_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
+    "seed_events": 72,
+    "wall_seconds": 33.02,
+    "native_timer_interval_seconds": 30,
+    "top_index": 36,
+    "unchanged_samples": 33,
+    "draft_and_state_file_preserved": true
+  },
+  "geometry": {
+    "exe_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
+    "panel": "countdown-days",
+    "scales": [
+      {
+        "percent": 75,
+        "client": [
+          450,
+          323
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 11,
+        "heading_line_heights": {
+          "4808": 23
+        }
+      },
+      {
+        "percent": 100,
+        "client": [
+          600,
+          430
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 14,
+        "heading_line_heights": {
+          "4808": 30
+        }
+      },
+      {
+        "percent": 125,
+        "client": [
+          750,
+          538
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 18,
+        "heading_line_heights": {
+          "4808": 36
+        }
+      },
+      {
+        "percent": 150,
+        "client": [
+          900,
+          645
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 21,
+        "heading_line_heights": {
+          "4808": 43
+        }
+      },
+      {
+        "percent": 200,
+        "client": [
+          1200,
+          860
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 28,
+        "heading_line_heights": {
+          "4808": 57
+        }
+      }
+    ]
   },
   "gui_resources": {
-    "widget": "calendar",
-    "exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
+    "widget": "countdown-days",
+    "exe_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
     "windows_build": 19045,
     "zoom_menu_actions": 60,
     "measure_at_percent": 100,
     "handles_per_round": [
       [
-        17,
-        75
+        14,
+        21
       ],
       [
-        17,
-        75
+        14,
+        21
       ],
       [
-        17,
-        75
+        14,
+        21
       ],
       [
-        17,
-        75
+        14,
+        21
       ],
       [
-        17,
-        75
+        14,
+        21
       ],
       [
-        17,
-        75
+        14,
+        21
       ],
       [
-        17,
-        75
+        14,
+        21
       ],
       [
-        17,
-        75
+        14,
+        21
       ],
       [
-        17,
-        75
+        14,
+        21
       ],
       [
-        17,
-        75
+        15,
+        21
       ]
     ],
     "columns": [
       "GDI",
       "USER"
     ],
-    "idle_sample_seconds": 2.0,
-    "process_cpu_seconds": 0.0156
+    "idle_sample_seconds": 2.001,
+    "process_cpu_seconds": 0.0
   },
-  "clock_restart": {
-    "menu_item_ids": [
-      151,
-      152,
-      153
-    ],
-    "checks": {
-      "duplicate_menu_click_keeps_one_clock": true,
-      "running_deadline_restored_exactly": true,
-      "paused_remainder_restored_exactly": true,
-      "resume_sets_new_deadline": true,
-      "cancel_reopens_idle": true,
-      "position_restored": {
-        "position": [
-          120,
-          90
-        ],
-        "saved_position": [
-          120,
-          90
-        ]
-      },
-      "expired_title_observed_once": {
-        "title": "HarborDesk · 时钟 · 倒计时结束",
-        "transitions_to_done": 1
-      },
-      "expired_reopen_has_no_prompt": true,
-      "future_record_preserved_read_only": true
-    },
-    "distinct_clock_processes": 8
+  "cli_checks": {
+    "--version": "HarborDesk Dock 0.6.0-preview.12",
+    "--countdown-days-check": "PASS countdown-days rules, storage and hidden native controls",
+    "--calendar-check": "PASS calendar rules and hidden native controls",
+    "--clock-check": "PASS clock rules, native controls and in-window expiry",
+    "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
+    "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+    "--weather-check": "PASS weather offline and hidden-window checks"
   },
-  "edge_search_regression": {
-    "windows_build": 19045,
-    "exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
-    "edge_hit_tests": {
-      "toolbar_click_owner": "Dock",
-      "unused_points_received_by_fixture": 3
-    },
-    "launcher": {
-      "from_edge_click": true,
-      "normal_processes": 4,
-      "sources": [
-        "user Programs",
-        "common Programs",
-        "Dock pin"
-      ],
-      "direction_keys": [
-        "Down",
-        "Up"
-      ],
-      "keyboard_launch_order": [
-        "海湾验收 Beta",
-        "海湾验收 Alpha"
-      ],
-      "launch_counts_including_double_click": [
-        2,
-        1
-      ],
-      "child_argv": [
-        [
-          "--profile=Work Alpha",
-          "--session=one"
-        ],
-        [
-          "--profile=Lab Beta",
-          "--session=第二组"
-        ]
-      ],
-      "distinct_working_directories": true,
-      "held_enter_ignored": true,
-      "no_match_enter_keeps_window": true,
-      "escape_clears_then_closes": true,
-      "removed_shortcut_no_launch": true,
-      "double_click_other_result_once": true
-    },
-    "transitions": {
-      "restored_original_rect": [
-        115,
-        80,
-        991,
-        469
-      ],
-      "menu_handle_and_styles_identical": true,
-      "return_paths": [
-        "native context menu",
-        "F8"
-      ]
-    }
-  },
-  "cli": [
-    "PASS calendar rules and hidden native controls",
-    "PASS clock rules, native controls and in-window expiry",
-    "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
-    "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
-    "PASS weather offline and hidden-window checks"
-  ],
   "previous_edge_pacing_and_fullscreen_record": "docs/validation/preview-9.json",
   "field_checks_pending": [
     "Win11 clean-machine setup and removal",

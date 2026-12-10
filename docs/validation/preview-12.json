@@ -1,0 +1,259 @@
+{
+  "distribution": "candidate",
+  "version": "HarborDesk Dock 0.6.0-preview.12",
+  "product_source_commit": "ffe52d449c8d3f632dc29854fab7d442e7d7735b",
+  "binary_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "clean_source_binary_identical": true,
+  "clean_source_build": "git archive, empty target, offline locked MSVC build on Win10",
+  "source_archive_sha256": "7f42929fe9e56cdee51a256d0cac8d05a0fd4f0e867058abd8ebd9a0edc33e4d",
+  "workspace_tests": {
+    "passed": 335,
+    "failed": 0,
+    "ignored": 1
+  },
+  "os_tested": {
+    "family": "Windows 10",
+    "build": 19045,
+    "architecture": "x64",
+    "attached_displays": 1,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "refresh_hz": 60,
+    "system_dpi": 96
+  },
+  "countdown_days": {
+    "windows_build": 19045,
+    "candidate_exe_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
+    "builds": {
+      ".12": {
+        "version": "HarborDesk Dock 0.6.0-preview.12",
+        "sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47"
+      },
+      ".11": {
+        "version": "HarborDesk Dock 0.6.0-preview.11",
+        "sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12"
+      }
+    },
+    "class": "HarborDesk.CountdownDays.v1",
+    "config_relative_path": "HarborDesk/CountdownDays/countdown-days-v1.json",
+    "ui": "public USER32 messages and native controls on a private desktop",
+    "dock_menu_id_155": true,
+    "native_control_ids": {
+      "list": 4800,
+      "title": 4801,
+      "date": 4802,
+      "add": 4803,
+      "save": 4804,
+      "delete": 4805,
+      "status": 4806,
+      "hint": 4807
+    },
+    "yesterday_today_future_status_rows": {
+      "yesterday": "倒数日回归-昨日 · 2026-12-10 · 已过 1 天",
+      "today": "倒数日回归-今天 · 2026-12-11 · 今天",
+      "tomorrow": "倒数日回归-明日 · 2026-12-12 · 还剩 1 天"
+    },
+    "duplicate_titles_remain_distinct_by_id_and_date": [
+      {
+        "id": 4,
+        "title": "同名事件",
+        "date": "2026-12-12"
+      },
+      {
+        "id": 6,
+        "title": "同名事件",
+        "date": "2026-12-10"
+      }
+    ],
+    "invalid_date_and_empty_title_leave_config_unchanged": true,
+    "layout_125_locked_saved": true,
+    "saved_rect": [
+      140,
+      110,
+      906,
+      707
+    ],
+    "calendar_opened_with_normal_dock_menu": true,
+    "calendar_native_key_input": "Right",
+    "calendar_preserved_countdown_bytes_mtime_inode": true,
+    "previous_exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
+    "restored_125_client_size": [
+      750,
+      538
+    ],
+    "snapshot_px": [
+      750,
+      538
+    ],
+    "delete_selected_namesake_by_id": {
+      "deleted_id": 6,
+      "remaining_id": 4
+    },
+    "next_id_not_reused_after_delete": {
+      "deleted_id": 6,
+      "next_allocated_id": 7,
+      "next_id": 8
+    },
+    "edit_save_delete_survive_restart": true,
+    "corrupt_file_preserved_bytes_mtime_inode": true,
+    "future_file_preserved_bytes_mtime_inode": true,
+    "countdown_child_processes_opened": 5,
+    "unique_countdown_pid_observations": 5,
+    "status": "PASS"
+  },
+  "native_idle_scroll": {
+    "exe_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
+    "seed_events": 72,
+    "wall_seconds": 33.02,
+    "native_timer_interval_seconds": 30,
+    "top_index": 36,
+    "unchanged_samples": 33,
+    "draft_and_state_file_preserved": true
+  },
+  "geometry": {
+    "exe_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
+    "panel": "countdown-days",
+    "scales": [
+      {
+        "percent": 75,
+        "client": [
+          450,
+          323
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 11,
+        "heading_line_heights": {
+          "4808": 23
+        }
+      },
+      {
+        "percent": 100,
+        "client": [
+          600,
+          430
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 14,
+        "heading_line_heights": {
+          "4808": 30
+        }
+      },
+      {
+        "percent": 125,
+        "client": [
+          750,
+          538
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 18,
+        "heading_line_heights": {
+          "4808": 36
+        }
+      },
+      {
+        "percent": 150,
+        "client": [
+          900,
+          645
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 21,
+        "heading_line_heights": {
+          "4808": 43
+        }
+      },
+      {
+        "percent": 200,
+        "client": [
+          1200,
+          860
+        ],
+        "visible_controls": 11,
+        "enabled_nonstatic_center_hits": 4,
+        "sample_font_em_px": 28,
+        "heading_line_heights": {
+          "4808": 57
+        }
+      }
+    ]
+  },
+  "gui_resources": {
+    "widget": "countdown-days",
+    "exe_sha256": "12c68b31ed3be3ce5f2316b653b8178661d26f2cc8c95114d97361481f131f47",
+    "windows_build": 19045,
+    "zoom_menu_actions": 60,
+    "measure_at_percent": 100,
+    "handles_per_round": [
+      [
+        14,
+        21
+      ],
+      [
+        14,
+        21
+      ],
+      [
+        14,
+        21
+      ],
+      [
+        14,
+        21
+      ],
+      [
+        14,
+        21
+      ],
+      [
+        14,
+        21
+      ],
+      [
+        14,
+        21
+      ],
+      [
+        14,
+        21
+      ],
+      [
+        14,
+        21
+      ],
+      [
+        15,
+        21
+      ]
+    ],
+    "columns": [
+      "GDI",
+      "USER"
+    ],
+    "idle_sample_seconds": 2.001,
+    "process_cpu_seconds": 0.0
+  },
+  "cli_checks": {
+    "--version": "HarborDesk Dock 0.6.0-preview.12",
+    "--countdown-days-check": "PASS countdown-days rules, storage and hidden native controls",
+    "--calendar-check": "PASS calendar rules and hidden native controls",
+    "--clock-check": "PASS clock rules, native controls and in-window expiry",
+    "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
+    "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+    "--weather-check": "PASS weather offline and hidden-window checks"
+  },
+  "previous_edge_pacing_and_fullscreen_record": "docs/validation/preview-9.json",
+  "field_checks_pending": [
+    "Win11 clean-machine setup and removal",
+    "physical mixed-DPI displays and high refresh",
+    "physical sleep/wake",
+    "real third-party notification area menu",
+    "wireless hardware success paths"
+  ]
+}
