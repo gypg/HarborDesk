@@ -114,13 +114,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "harbor-moments-media"
-version = "0.1.0"
-dependencies = [
- "windows",
-]
-
-[[package]]
 name = "harbor-places"
 version = "0.2.0"
 

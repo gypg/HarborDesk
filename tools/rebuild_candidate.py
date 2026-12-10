@@ -10,6 +10,7 @@ import subprocess
 import tomllib
 import zipfile
 from pathlib import Path, PurePosixPath
+from workspace_members import require_members
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,6 +23,7 @@ def digest(path):
 def check_tree(z, commit):
     if z.comment.decode("ascii") != commit or z.testzip():
         raise ValueError("source archive does not match commit")
+    require_members(z.read("Cargo.toml"), z.namelist())
     for item in z.infolist():
         path = PurePosixPath(item.filename)
         if (
