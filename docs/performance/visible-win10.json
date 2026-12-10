@@ -1,0 +1,248 @@
+{
+  "os_build": "10.0.19045",
+  "primary_pixels": [
+    1920,
+    1080
+  ],
+  "refresh_hz": 60,
+  "system_dpi": 96,
+  "product_source": "15c24eeec8d0904723d7190929e98e5dbe5968d4",
+  "product_exe_sha256": "758114c4d0d985caaf0060b60b5d97fb574e37bfa6adafa0ea209300a2f8a429",
+  "lume_source": "a38f30bf86b495d70ab45ba488acd088090ac44e",
+  "sweep_seconds": 4.8,
+  "input_hz": 120,
+  "inputs_per_sweep": 576,
+  "normal_stage_dip": [
+    860,
+    330
+  ],
+  "paired_transparent": [
+    {
+      "subject": "lume",
+      "changes": 288,
+      "clean_intervals": 287,
+      "coalesced_intervals": 0,
+      "observed_changes_per_second": 60.0,
+      "p50_ms": 16.673,
+      "p95_ms": 17.491,
+      "max_ms": 18.796,
+      "over25_ms": 0,
+      "near_turn_intervals": 45,
+      "near_turn_p95_ms": 17.462,
+      "idle_changes": 0,
+      "idle_coalesced": 0,
+      "dpi": 96,
+      "physical_dpi": 96,
+      "input_p95_ms": 9.027,
+      "foreground_preserved": true,
+      "leave_changes": 27,
+      "leave_clean": true,
+      "leave_first_ms": 31.289,
+      "leave_last_ms": 463.243
+    },
+    {
+      "subject": "rust",
+      "changes": 288,
+      "clean_intervals": 287,
+      "coalesced_intervals": 0,
+      "observed_changes_per_second": 60.0,
+      "p50_ms": 16.653,
+      "p95_ms": 17.305,
+      "max_ms": 17.67,
+      "over25_ms": 0,
+      "near_turn_intervals": 45,
+      "near_turn_p95_ms": 17.548,
+      "idle_changes": 0,
+      "idle_coalesced": 0,
+      "dpi": 96,
+      "physical_dpi": 96,
+      "input_p95_ms": 9.047,
+      "foreground_preserved": true,
+      "leave_changes": 30,
+      "leave_clean": true,
+      "leave_first_ms": 31.079,
+      "leave_last_ms": 514.654,
+      "dxgi": {
+        "phase": 1,
+        "sampled_calls": 289,
+        "usable_counter_samples": 289,
+        "categories": {
+          "first_valid": 1,
+          "one_refresh": 288
+        },
+        "omitted_in_entire_file": 0
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "subject": "rust",
+      "changes": 288,
+      "clean_intervals": 287,
+      "coalesced_intervals": 0,
+      "observed_changes_per_second": 60.0,
+      "p50_ms": 16.628,
+      "p95_ms": 17.315,
+      "max_ms": 17.802,
+      "over25_ms": 0,
+      "near_turn_intervals": 45,
+      "near_turn_p95_ms": 17.438,
+      "idle_changes": 0,
+      "idle_coalesced": 0,
+      "dpi": 96,
+      "physical_dpi": 96,
+      "input_p95_ms": 9.075,
+      "foreground_preserved": true,
+      "leave_changes": 30,
+      "leave_clean": true,
+      "leave_first_ms": 21.527,
+      "leave_last_ms": 504.841,
+      "dxgi": {
+        "phase": 1,
+        "sampled_calls": 288,
+        "usable_counter_samples": 288,
+        "categories": {
+          "first_valid": 1,
+          "one_refresh": 287
+        },
+        "omitted_in_entire_file": 0
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "subject": "lume",
+      "changes": 289,
+      "clean_intervals": 288,
+      "coalesced_intervals": 0,
+      "observed_changes_per_second": 60.01,
+      "p50_ms": 16.691,
+      "p95_ms": 17.691,
+      "max_ms": 18.568,
+      "over25_ms": 0,
+      "near_turn_intervals": 44,
+      "near_turn_p95_ms": 17.653,
+      "idle_changes": 0,
+      "idle_coalesced": 0,
+      "dpi": 96,
+      "physical_dpi": 96,
+      "input_p95_ms": 9.109,
+      "foreground_preserved": true,
+      "leave_changes": 30,
+      "leave_clean": true,
+      "leave_first_ms": 33.912,
+      "leave_last_ms": 516.423
+    }
+  ],
+  "harbor_liquid_ten_icons": [
+    {
+      "subject": "rust",
+      "changes": 288,
+      "clean_intervals": 287,
+      "coalesced_intervals": 0,
+      "observed_changes_per_second": 60.0,
+      "p50_ms": 16.661,
+      "p95_ms": 17.184,
+      "max_ms": 17.684,
+      "over25_ms": 0,
+      "near_turn_intervals": 45,
+      "near_turn_p95_ms": 17.267,
+      "idle_changes": 0,
+      "idle_coalesced": 0,
+      "dpi": 96,
+      "physical_dpi": 96,
+      "input_p95_ms": 9.078,
+      "foreground_preserved": true,
+      "leave_changes": 31,
+      "leave_clean": true,
+      "leave_first_ms": 29.489,
+      "leave_last_ms": 529.697,
+      "dxgi": {
+        "phase": 1,
+        "sampled_calls": 288,
+        "usable_counter_samples": 288,
+        "categories": {
+          "first_valid": 1,
+          "one_refresh": 287
+        },
+        "omitted_in_entire_file": 0
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "subject": "rust",
+      "changes": 288,
+      "clean_intervals": 287,
+      "coalesced_intervals": 0,
+      "observed_changes_per_second": 60.01,
+      "p50_ms": 16.679,
+      "p95_ms": 17.119,
+      "max_ms": 17.728,
+      "over25_ms": 0,
+      "near_turn_intervals": 45,
+      "near_turn_p95_ms": 17.124,
+      "idle_changes": 0,
+      "idle_coalesced": 0,
+      "dpi": 144,
+      "physical_dpi": 96,
+      "input_p95_ms": 9.046,
+      "foreground_preserved": true,
+      "leave_changes": 31,
+      "leave_clean": true,
+      "leave_first_ms": 27.838,
+      "leave_last_ms": 527.625,
+      "dxgi": {
+        "phase": 1,
+        "sampled_calls": 288,
+        "usable_counter_samples": 288,
+        "categories": {
+          "first_valid": 1,
+          "one_refresh": 287
+        },
+        "omitted_in_entire_file": 0
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "lume_liquid": {
+    "status": "transparent_fallback",
+    "hresult": "0x80070032",
+    "event": "CaptureBorderControlUnavailable",
+    "material_ready_frames": 0,
+    "eligible_for_comparison": false
+  }
+}
