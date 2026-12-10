@@ -1,13 +1,13 @@
 {
   "distribution": "candidate",
-  "version": "HarborDesk Dock 0.6.0-preview.10",
-  "product_source_commit": "ab935266cbb8e1f07c950fbf012283f3fe22f368",
-  "binary_sha256": "91e9c1169737f0ed95a86c015d278a0e2533618ae5ed52851fcada213211eff0",
+  "version": "HarborDesk Dock 0.6.0-preview.11",
+  "product_source_commit": "6b24c5261d29c98299f87fe9cd946d6a2d7d5399",
+  "binary_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "clean_source_binary_identical": true,
   "clean_source_build": "new git archive checkout and empty target; locked, offline, MSVC x64, Win10",
   "workspace_tests": {
-    "passed": 269,
+    "passed": 323,
     "failed": 0,
     "ignored": 1
   },
@@ -23,625 +23,150 @@
     "refresh_hz": 60,
     "system_dpi": 96
   },
-  "clock_layout": {
-    "schema_version": 1,
-    "host": {
-      "windows_build": 19045,
-      "architecture": "AMD64"
-    },
-    "builds": {
-      ".10": {
-        "version": "HarborDesk Dock 0.6.0-preview.10",
-        "sha256": "91e9c1169737f0ed95a86c015d278a0e2533618ae5ed52851fcada213211eff0"
-      },
-      ".9": {
-        "version": "HarborDesk Dock 0.6.0-preview.9",
-        "sha256": "22b2160d5d4f64544f79a5ed76ddc518b5affbd087b5ca5751ba24a5bbc09bf2"
-      },
-      ".8": {
-        "version": "HarborDesk Dock 0.6.0-preview.8",
-        "sha256": "b3dcb8e86a04372d4c574738daf151cba325391daefd04e919286e6b74ba2a06"
-      }
-    },
-    "sidecar": "LOCALAPPDATA/HarborDesk/WidgetLayout/clock-v1.json",
-    "actual_clock_component_menu": {
-      "parent_label": "缩放 200%",
-      "item_ids": [
-        4700,
-        0,
-        4710,
-        4711,
-        4712,
-        4713,
-        4714
-      ],
-      "items": [
-        {
-          "id": 4700,
-          "label": "锁定位置(&L)",
-          "separator": false
-        },
-        {
-          "id": 0,
-          "label": "<separator>",
-          "separator": true
-        },
-        {
-          "id": 4710,
-          "label": "缩放 75%",
-          "separator": false
-        },
-        {
-          "id": 4711,
-          "label": "缩放 100%",
-          "separator": false
-        },
-        {
-          "id": 4712,
-          "label": "缩放 125%",
-          "separator": false
-        },
-        {
-          "id": 4713,
-          "label": "缩放 150%",
-          "separator": false
-        },
-        {
-          "id": 4714,
-          "label": "缩放 200%",
-          "separator": false
-        }
-      ]
-    },
-    "scale_checks": [
-      {
-        "scale_percent": 75,
-        "dpi": 96,
-        "client_size": [
-          345,
-          270
-        ],
-        "outer_rect": [
-          120,
-          90,
-          481,
-          419
-        ],
-        "control_bounds": {
-          "2001": [
-            18,
-            209,
-            57,
-            21
-          ],
-          "1": [
-            83,
-            209,
-            57,
-            21
-          ],
-          "2003": [
-            146,
-            209,
-            50,
-            21
-          ],
-          "2004": [
-            201,
-            209,
-            50,
-            21
-          ],
-          "2005": [
-            257,
-            209,
-            56,
-            21
-          ]
-        },
-        "font": {
-          "face": "Segoe UI",
-          "height": -10
-        }
-      },
-      {
-        "scale_percent": 100,
-        "dpi": 96,
-        "client_size": [
-          460,
-          360
-        ],
-        "outer_rect": [
-          120,
-          90,
-          596,
-          509
-        ],
-        "control_bounds": {
-          "2001": [
-            24,
-            278,
-            76,
-            28
-          ],
-          "1": [
-            110,
-            278,
-            76,
-            28
-          ],
-          "2003": [
-            194,
-            278,
-            66,
-            28
-          ],
-          "2004": [
-            268,
-            278,
-            66,
-            28
-          ],
-          "2005": [
-            342,
-            278,
-            74,
-            28
-          ]
-        },
-        "font": {
-          "face": "Segoe UI",
-          "height": -13
-        }
-      },
-      {
-        "scale_percent": 125,
-        "dpi": 96,
-        "client_size": [
-          575,
-          450
-        ],
-        "outer_rect": [
-          120,
-          90,
-          711,
-          599
-        ],
-        "control_bounds": {
-          "2001": [
-            30,
-            348,
-            95,
-            35
-          ],
-          "1": [
-            138,
-            348,
-            95,
-            35
-          ],
-          "2003": [
-            243,
-            348,
-            83,
-            35
-          ],
-          "2004": [
-            335,
-            348,
-            83,
-            35
-          ],
-          "2005": [
-            428,
-            348,
-            93,
-            35
-          ]
-        },
-        "font": {
-          "face": "Segoe UI",
-          "height": -16
-        }
-      },
-      {
-        "scale_percent": 150,
-        "dpi": 96,
-        "client_size": [
-          690,
-          540
-        ],
-        "outer_rect": [
-          120,
-          90,
-          826,
-          689
-        ],
-        "control_bounds": {
-          "2001": [
-            36,
-            417,
-            114,
-            42
-          ],
-          "1": [
-            165,
-            417,
-            114,
-            42
-          ],
-          "2003": [
-            291,
-            417,
-            99,
-            42
-          ],
-          "2004": [
-            402,
-            417,
-            99,
-            42
-          ],
-          "2005": [
-            513,
-            417,
-            111,
-            42
-          ]
-        },
-        "font": {
-          "face": "Segoe UI",
-          "height": -20
-        }
-      },
-      {
-        "scale_percent": 200,
-        "dpi": 96,
-        "client_size": [
-          920,
-          720
-        ],
-        "outer_rect": [
-          120,
-          90,
-          1056,
-          869
-        ],
-        "control_bounds": {
-          "2001": [
-            48,
-            556,
-            152,
-            56
-          ],
-          "1": [
-            220,
-            556,
-            152,
-            56
-          ],
-          "2003": [
-            388,
-            556,
-            132,
-            56
-          ],
-          "2004": [
-            536,
-            556,
-            132,
-            56
-          ],
-          "2005": [
-            684,
-            556,
-            148,
-            56
-          ]
-        },
-        "font": {
-          "face": "Segoe UI",
-          "height": -26
-        }
-      }
+  "calendar": {
+    "windows_build": 19045,
+    "exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
+    "interaction": "native child mouse messages and queued keyboard messages on private desktop",
+    "snapshot_px": [
+      560,
+      472
     ],
-    "locked_move": {
-      "titlebar_down_and_doubleclick_rejected": true,
-      "alt_space_move_disabled": true
-    },
-    "timer_keeps_running_locked": {
-      "remaining_before_pause_ms": 599554,
-      "frozen_remaining_ms": 599552,
-      "pause_remained_frozen": true,
-      "resumed_with_future_deadline": true
-    },
-    "dock_panel_opens_and_closes_while_locked": true,
-    "locked_125_restored_after_restart": true,
-    "unlocked_native_move": {
-      "rect": [
-        109,
+    "keyboard_tab_stops": [
+      4638,
+      4353,
+      4354,
+      4355,
+      4638
+    ],
+    "keyboard_selected": [
+      "2024-02-29",
+      "2024-03-01",
+      "2024-02-29",
+      "2024-03-07",
+      "2024-02-29",
+      "2024-01-29",
+      "2024-02-29"
+    ],
+    "today_button": "2026-12-11",
+    "restart_selection": "2026-12-02",
+    "scale_percent_cell_width_height_dayfont_headingfont": [
+      [
+        75,
+        54,
+        36,
+        12,
+        17
+      ],
+      [
+        100,
+        72,
+        48,
+        16,
+        22
+      ],
+      [
+        125,
         90,
-        700,
-        599
+        60,
+        20,
+        28
       ],
-      "relocked": true
-    },
-    "clock_schema": {
-      "version": 1,
-      "keys": [
-        "last_seconds",
-        "position",
-        "timer",
-        "version"
+      [
+        150,
+        108,
+        72,
+        24,
+        33
       ],
-      "running_timer_schema": [
-        "due_unix_ms",
-        "phase"
+      [
+        200,
+        144,
+        96,
+        32,
+        44
       ]
-    },
-    "layout_pref_bytes_unchanged_across_restart_and_moves": true,
-    ".9": {
-      "independent_clock_process": true,
-      "clock_v1_schema_version": 1,
-      "clock_v1_schema_keys": [
-        "last_seconds",
-        "position",
-        "timer",
-        "version"
-      ],
-      "clock_v1_bytes_unchanged": true,
-      "layout_sidecar_bytes_unchanged": true
-    },
-    ".8": {
-      "independent_clock_process": true,
-      "clock_v1_schema_version": 1,
-      "clock_v1_schema_keys": [
-        "last_seconds",
-        "position",
-        "timer",
-        "version"
-      ],
-      "clock_v1_bytes_unchanged": true,
-      "layout_sidecar_bytes_unchanged": true
-    },
-    ".10_after_.9_.8_rollback": {
-      "layout_125_locked_restored": true,
-      "layout_sidecar_preserved": true,
-      "clock_v1_schema_version": 1
-    },
-    "corrupt_layout_sidecar": {
-      "sidecar_bytes_preserved": true,
-      "clock_timer_started_paused_and_resumed": true,
-      "clock_data_schema_version": 1
-    },
-    "future_layout_sidecar": {
-      "sidecar_bytes_preserved": true,
-      "clock_timer_started_paused_and_resumed": true,
-      "clock_data_schema_version": 1
-    },
-    "distinct_candidate_clock_child_processes": 3,
-    "status": "PASS"
-  },
-  "rollback_9_10": {
-    "schema_version": 1,
-    "host": {
-      "windows_build": 19045,
-      "architecture": "AMD64"
-    },
-    "versions_and_hashes": {
-      "preview_9": {
-        "version": "0.6.0-preview.9",
-        "version_output": "HarborDesk Dock 0.6.0-preview.9",
-        "zip_sha256": "32648f5f0ab218da8ce4d7277bd22d4ce54dbcdc665f18ff8961b3a38a62859d",
-        "zip_sha256_expected": "32648f5f0ab218da8ce4d7277bd22d4ce54dbcdc665f18ff8961b3a38a62859d",
-        "exe_sha256": "22b2160d5d4f64544f79a5ed76ddc518b5affbd087b5ca5751ba24a5bbc09bf2"
-      },
-      "preview_10": {
-        "version": "0.6.0-preview.10",
-        "version_output": "HarborDesk Dock 0.6.0-preview.10",
-        "exe_sha256": "91e9c1169737f0ed95a86c015d278a0e2533618ae5ed52851fcada213211eff0",
-        "exe_sha256_expected": "91e9c1169737f0ed95a86c015d278a0e2533618ae5ed52851fcada213211eff0"
-      }
-    },
-    "same_isolated_profile": true,
-    "normal_dock_stages": 4,
-    "distinct_normal_dock_processes": 4,
-    "stages": [
-      {
-        "stage": ".9-seed",
-        "checks": {
-          "normal_dock_menu_id": 153,
-          "timer": {
-            "phase": "running",
-            "last_seconds": 1800
-          }
-        }
-      },
-      {
-        "stage": ".10-upgrade",
-        "checks": {
-          "layout": {
-            "scale_percent": 125,
-            "locked": true
-          },
-          "clock_client_size_100_percent": [
-            460,
-            360
-          ],
-          "clock_client_size_125_percent": [
-            575,
-            450
-          ],
-          "timer_restored_unchanged": true,
-          "visible_controls": {
-            "duration": {
-              "visible": true,
-              "enabled": false
-            },
-            "start": {
-              "visible": true,
-              "enabled": false
-            },
-            "pause": {
-              "visible": true,
-              "enabled": true
-            },
-            "resume": {
-              "visible": true,
-              "enabled": false
-            },
-            "reset": {
-              "visible": true,
-              "enabled": true
-            }
-          }
-        }
-      },
-      {
-        "stage": ".9-rollback",
-        "checks": {
-          "timer_restored_from_10": {
-            "phase": "running",
-            "last_seconds": 1800
-          },
-          "timer_modified_by_old_version": {
-            "pause_freeze_resume": true,
-            "old_version_changed_duration": 3600,
-            "old_version_timer_phase": "running",
-            "visible_controls": {
-              "duration": {
-                "visible": true,
-                "enabled": false
-              },
-              "start": {
-                "visible": true,
-                "enabled": false
-              },
-              "pause": {
-                "visible": true,
-                "enabled": true
-              },
-              "resume": {
-                "visible": true,
-                "enabled": false
-              },
-              "reset": {
-                "visible": true,
-                "enabled": true
-              }
-            }
-          },
-          "layout_sidecar_unchanged": true
-        }
-      },
-      {
-        "stage": ".10-return",
-        "checks": {
-          "legacy_timer_modification_visible": {
-            "phase": "running",
-            "last_seconds": 3600
-          },
-          "layout_restored": {
-            "scale_percent": 125,
-            "locked": true
-          },
-          "125_percent_radio_checked": true,
-          "lock_menu_checked": true,
-          "visible_controls": {
-            "duration": {
-              "visible": true,
-              "enabled": false
-            },
-            "start": {
-              "visible": true,
-              "enabled": false
-            },
-            "pause": {
-              "visible": true,
-              "enabled": true
-            },
-            "resume": {
-              "visible": true,
-              "enabled": false
-            },
-            "reset": {
-              "visible": true,
-              "enabled": true
-            }
-          }
-        }
-      }
     ],
-    "layout_sidecar": {
-      "final_preferences": {
-        "locked": true,
-        "scale": 125
-      },
-      "bytes_unchanged_during_rollback": true,
-      "same_file_id_during_rollback": true,
-      "same_mtime_during_rollback": true,
-      "same_file_id_after_return": true,
-      "same_mtime_after_return": true
+    "saved_rect": [
+      120,
+      37,
+      836,
+      686
+    ],
+    "rollback": {
+      "previous_exe_sha256": "91e9c1169737f0ed95a86c015d278a0e2533618ae5ed52851fcada213211eff0",
+      "calendar_files_bytes_id_mtime_preserved": true
     },
-    "final_timer": {
-      "phase": "running",
-      "last_seconds": 3600
-    }
+    "distinct_calendars": 4,
+    "duplicate_open_keeps_one": true,
+    "roving_tabstop": true,
+    "adjacent_month_click": true,
+    "edge_popup_keyboard_launch": true,
+    "selected_position_and_zoom_restored": true,
+    "broken_and_future_state_preserved": true
+  },
+  "same_desktop_profiles": {
+    "exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
+    "same_desktop": true,
+    "distinct_profiles": 2,
+    "duplicate_returned_without_new_window": true,
+    "direct_calendar_cli": true,
+    "b_edit_preserved_a": true,
+    "a_edit_after_b_closed_preserved_b": true
   },
   "gui_resources": {
-    "widget": "clock",
-    "exe_sha256": "91e9c1169737f0ed95a86c015d278a0e2533618ae5ed52851fcada213211eff0",
+    "widget": "calendar",
+    "exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
     "windows_build": 19045,
     "zoom_menu_actions": 60,
     "measure_at_percent": 100,
     "handles_per_round": [
       [
-        16,
-        14
+        17,
+        75
       ],
       [
         17,
-        14
+        75
       ],
       [
-        16,
-        14
+        17,
+        75
       ],
       [
-        16,
-        14
+        17,
+        75
       ],
       [
-        16,
-        14
+        17,
+        75
       ],
       [
-        16,
-        14
+        17,
+        75
       ],
       [
-        16,
-        14
+        17,
+        75
       ],
       [
-        16,
-        14
+        17,
+        75
       ],
       [
-        16,
-        14
+        17,
+        75
       ],
       [
-        16,
-        14
+        17,
+        75
       ]
     ],
     "columns": [
       "GDI",
       "USER"
     ],
-    "idle_sample_seconds": 2.001,
-    "process_cpu_seconds": 0.0312
+    "idle_sample_seconds": 2.0,
+    "process_cpu_seconds": 0.0156
   },
   "clock_restart": {
     "menu_item_ids": [
@@ -676,7 +201,7 @@
   },
   "edge_search_regression": {
     "windows_build": 19045,
-    "exe_sha256": "91e9c1169737f0ed95a86c015d278a0e2533618ae5ed52851fcada213211eff0",
+    "exe_sha256": "05af7b5db82726214f7b10eb4aa10d55aa4a25f1d9c59bf1928abce61eb66a12",
     "edge_hit_tests": {
       "toolbar_click_owner": "Dock",
       "unused_points_received_by_fixture": 3
@@ -733,6 +258,7 @@
     }
   },
   "cli": [
+    "PASS calendar rules and hidden native controls",
     "PASS clock rules, native controls and in-window expiry",
     "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
     "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",

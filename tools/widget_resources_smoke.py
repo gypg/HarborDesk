@@ -18,6 +18,7 @@ COUNTS = bind(U, "GetGuiResources", w.DWORD, w.HANDLE, w.DWORD)
 TIMES = bind(K, "GetProcessTimes", w.BOOL, w.HANDLE, *([c.POINTER(w.FILETIME)] * 4))
 PANELS = {
     "clock": (153, "HarborDesk.ClockWidget.v4"),
+    "calendar": (154, "HarborDesk.Calendar.v1"),
 }
 
 

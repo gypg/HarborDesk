@@ -37,6 +37,43 @@ MENU_STATE = bind(U, "GetMenuState", w.UINT, w.HMENU, w.UINT, w.UINT)
 SET_DESK = bind(U, "SetThreadDesktop", w.BOOL, w.HANDLE)
 
 
+class _GuiThread(c.Structure):
+    _fields_ = (
+        [("size", w.DWORD), ("flags", w.DWORD)]
+        + [(n, w.HWND) for n in ("active", "focus", "capture", "menu", "move", "caret")]
+        + [("caret_rect", w.RECT)]
+    )
+
+
+_GUI_THREAD = bind(U, "GetGUIThreadInfo", w.BOOL, w.DWORD, c.POINTER(_GuiThread))
+_GDI = c.WinDLL("gdi32", use_last_error=True)
+_OBJECT = bind(_GDI, "GetObjectW", c.c_int, w.HANDLE, c.c_int, c.c_void_p)
+
+
+def font_height(control_hwnd):
+    font = message(control_hwnd, 0x0031)  # WM_GETFONT
+    size = _OBJECT(font, 0, None)
+    assert 4 < size < 1024
+    data = c.create_string_buffer(size)
+    assert _OBJECT(font, size, data) == size
+    return abs(c.c_int32.from_buffer(data).value)
+
+
+def keyboard_focus(desk, h):
+    """Query the widget thread from its own desktop; never activate the QA desktop."""
+    tid = getpid(h, None)
+
+    def query():
+        assert SET_DESK(desk)
+        info = _GuiThread()
+        info.size = c.sizeof(info)
+        assert _GUI_THREAD(tid, c.byref(info)), c.WinError(c.get_last_error())
+        return info.focus
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(query).result(timeout=5)
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
