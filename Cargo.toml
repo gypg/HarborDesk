@@ -13,6 +13,7 @@ members = [
     "crates/places",
     "crates/location-provider",
     "crates/weather-panel",
+    "crates/widget-layout",
 ]
 default-members = ["crates/dock-preview"]
 

@@ -13,6 +13,7 @@ dependencies = [
 name = "harbor-clock-widget"
 version = "0.4.0"
 dependencies = [
+ "harbor-widget-layout",
  "serde",
  "serde_json",
  "windows-sys",
@@ -51,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.9"
+version = "0.6.0-preview.10"
 dependencies = [
  "harbor-browser-pin",
  "harbor-clock-widget",
@@ -97,6 +98,15 @@ version = "0.1.0"
 dependencies = [
  "harbor-location-provider",
  "harbor-places",
+ "serde_json",
+ "windows-sys",
+]
+
+[[package]]
+name = "harbor-widget-layout"
+version = "0.1.0"
+dependencies = [
+ "serde",
  "serde_json",
  "windows-sys",
 ]

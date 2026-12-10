@@ -8,8 +8,8 @@ use crate::{
     instance::{acquire, Instance},
     store::{self, Record, Store},
 };
+use harbor_widget_layout::{native as frame, Kind, Prefs, Store as LayoutStore};
 use std::cell::{Cell, RefCell};
-use std::ffi::c_void;
 use std::mem::zeroed;
 use std::ptr::null;
 use windows_sys::Win32::{
@@ -21,8 +21,8 @@ use windows_sys::Win32::{
     },
     UI::{
         HiDpi::{
-            AdjustWindowRectExForDpi, GetDpiForSystem, GetDpiForWindow,
-            SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+            GetDpiForSystem, GetDpiForWindow, SetProcessDpiAwarenessContext,
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
         },
         Input::KeyboardAndMouse::{EnableWindow, GetFocus, IsWindowEnabled},
         WindowsAndMessaging::*,
@@ -55,12 +55,11 @@ fn px(value: i32, scale: f32) -> i32 {
 }
 
 fn dpi_of(hwnd: HWND) -> f32 {
-    let dpi = unsafe { GetDpiForWindow(hwnd) };
-    if dpi == 0 {
-        1.0
-    } else {
-        dpi as f32 / 96.0
-    }
+    frame::client_scale(hwnd, base_size())
+}
+
+fn base_size() -> [i32; 2] {
+    with(|widget| [widget.cfg.client_w, widget.cfg.client_h]).unwrap_or([460, 360])
 }
 
 /// FILETIME is 100 ns ticks since 1601-01-01. Unix epoch offset is fixed.
@@ -76,6 +75,8 @@ fn now_unix_ms() -> i64 {
 
 struct Widget {
     cfg: Config,
+    prefs: Prefs,
+    layout_store: Option<LayoutStore>,
     timer: TimerState,
     finished: bool,
     status: String,
@@ -89,6 +90,8 @@ impl Widget {
     fn new(cfg: Config) -> Self {
         Self {
             cfg,
+            prefs: Prefs::default(),
+            layout_store: None,
             timer: TimerState::new(),
             finished: false,
             status: DEFAULT_STATUS.to_owned(),
@@ -118,6 +121,15 @@ impl Widget {
             Err(e) => {
                 self.read_only = true;
                 self.status = format!("只读时钟：{e}。原配置已保留。");
+            }
+        }
+        match LayoutStore::open(Kind::Clock) {
+            Ok(store) => {
+                self.prefs = store.prefs();
+                self.layout_store = Some(store);
+            }
+            Err(e) => {
+                self.status = format!("{}　布局只读：{e}", self.status);
             }
         }
         self
@@ -206,23 +218,25 @@ fn rebuild_fonts(hwnd: HWND) -> [HFONT; 5] {
         make_font(scale, 30, FW_SEMIBOLD as i32, "Segoe UI"),
         make_font(scale, 13, FW_NORMAL as i32, "Segoe UI"),
     ];
-    FONTS.with(|slot| {
-        let mut slot = slot.borrow_mut();
-        for old in slot.drain(..) {
-            if old != 0 {
-                unsafe {
-                    DeleteObject(old as HGDIOBJ);
-                }
-            }
-        }
-        slot.extend(fonts.iter().copied().filter(|f| *f != 0));
-    });
+    // Controls may still have the previous HFONT selected. Install replacements
+    // before deleting old handles, and preserve slot numbers if one font fails.
+    let old = FONTS.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), fonts.to_vec()));
+    let control_font = if fonts[4] != 0 {
+        fonts[4]
+    } else {
+        unsafe { GetStockObject(DEFAULT_GUI_FONT) }
+    };
     for id in [ID_EDIT, ID_START, ID_PAUSE, ID_RESUME, ID_RESET] {
         unsafe {
             let control = GetDlgItem(hwnd, id);
-            if control != 0 && fonts[4] != 0 {
-                SendMessageW(control, WM_SETFONT, fonts[4] as usize, 1);
+            if control != 0 {
+                SendMessageW(control, WM_SETFONT, control_font as usize, 1);
             }
+        }
+    }
+    for f in old.into_iter().filter(|&f| f != 0) {
+        unsafe {
+            DeleteObject(f);
         }
     }
     fonts
@@ -836,7 +850,64 @@ fn remember_position(hwnd: HWND) {
     });
 }
 
+fn sync_layout_menu(hwnd: HWND) {
+    if let Some((p, writable)) = with(|s| (s.prefs, s.layout_store.is_some())) {
+        frame::sync_menu(hwnd, p, writable);
+    }
+}
+
+fn apply_scale(hwnd: HWND, anchor: Option<(i32, i32)>, dpi: u32) {
+    let p = with(|s| s.prefs).unwrap_or_default();
+    if let Err(e) = frame::rescale(hwnd, base_size(), p, anchor, dpi) {
+        with(|s| s.status = e);
+    }
+    rebuild_fonts(hwnd);
+    layout(hwnd);
+    invalidate(hwnd);
+}
+
+fn layout_choice(hwnd: HWND, id: u32) -> bool {
+    let Some((old, next)) = with(|s| frame::choice(s.prefs, id).map(|n| (s.prefs, n))).flatten()
+    else {
+        return false;
+    };
+    if old == next {
+        return true;
+    }
+    let ok = with(|s| {
+        let Some(store) = s.layout_store.as_mut() else {
+            return false;
+        };
+        match store.save(next) {
+            Ok(()) => {
+                s.prefs = next;
+                true
+            }
+            Err(e) => {
+                s.status = format!("布局未保存：{e}");
+                false
+            }
+        }
+    })
+    .unwrap_or(false);
+    if ok && old.scale != next.scale {
+        apply_scale(hwnd, None, unsafe { GetDpiForWindow(hwnd) });
+    }
+    sync_layout_menu(hwnd);
+    invalidate(hwnd);
+    true
+}
+
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if matches!(
+        msg,
+        WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK | WM_SYSCOMMAND | WM_MOVING
+    ) && with(|s| s.prefs.locked) == Some(true)
+    {
+        if let Some(result) = frame::locked_move(hwnd, msg, wp, lp) {
+            return result;
+        }
+    }
     match msg {
         WM_CREATE => {
             if let Err(error) = create_controls(hwnd) {
@@ -859,23 +930,23 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_DPICHANGED => {
-            if lp != 0 {
-                let suggested = unsafe { &*(lp as *const RECT) };
-                unsafe {
-                    SetWindowPos(
-                        hwnd,
-                        0,
-                        suggested.left,
-                        suggested.top,
-                        suggested.right - suggested.left,
-                        suggested.bottom - suggested.top,
-                        SWP_NOZORDER | SWP_NOACTIVATE,
-                    );
-                }
-            }
-            rebuild_fonts(hwnd);
-            layout(hwnd);
-            invalidate(hwnd);
+            let anchor = if lp != 0 {
+                let r = &*(lp as *const RECT);
+                Some((r.left, r.top))
+            } else {
+                None
+            };
+            apply_scale(hwnd, anchor, (wp as u32 & 0xffff).max(48));
+            0
+        }
+        WM_DISPLAYCHANGE | WM_SETTINGCHANGE
+            if msg == WM_DISPLAYCHANGE || wp == SPI_SETWORKAREA as usize =>
+        {
+            apply_scale(hwnd, None, GetDpiForWindow(hwnd));
+            0
+        }
+        WM_INITMENUPOPUP => {
+            sync_layout_menu(hwnd);
             0
         }
         WM_TIMER if wp == TIMER_ID => {
@@ -892,6 +963,9 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         WM_COMMAND => {
             let id = (wp & 0xffff) as i32;
+            if lp == 0 && layout_choice(hwnd, id as u32) {
+                return 0;
+            }
             let code = ((wp >> 16) & 0xffff) as u32;
             if code == BN_CLICKED && unsafe { IsWindowEnabled(GetDlgItem(hwnd, id)) } != 0 {
                 match id {
@@ -966,22 +1040,6 @@ fn register() -> Result<(), String> {
     Ok(())
 }
 
-fn work_area() -> RECT {
-    let mut rect: RECT = unsafe { zeroed() };
-    let ok = unsafe {
-        SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut rect as *mut RECT as *mut c_void, 0)
-    };
-    if ok == 0 || rect.right <= rect.left || rect.bottom <= rect.top {
-        rect = RECT {
-            left: 0,
-            top: 0,
-            right: 1024,
-            bottom: 768,
-        };
-    }
-    rect
-}
-
 fn build(visible: bool) -> Result<HWND, String> {
     register()?;
     let (client_w, client_h, margin, configured_pos) = with(|widget| {
@@ -999,61 +1057,45 @@ fn build(visible: bool) -> Result<HWND, String> {
         // No WS_EX_TOOLWINDOW: a standalone run keeps a taskbar entry so the
         // window can be found again. Launch still uses SW_SHOWNOACTIVATE.
         let ex_style = WS_EX_CONTROLPARENT;
-        let dpi = GetDpiForSystem().max(96) as i32;
-        let mut rect = RECT {
-            left: 0,
-            top: 0,
-            right: client_w * dpi / 96,
-            bottom: client_h * dpi / 96,
-        };
-        if AdjustWindowRectExForDpi(&mut rect, style, 0, ex_style, dpi as u32) == 0 {
-            return Err(format!(
-                "计算窗口尺寸失败：{}",
-                std::io::Error::last_os_error()
-            ));
-        }
-        let outer_w = rect.right - rect.left;
-        let outer_h = rect.bottom - rect.top;
-        let (x, y) = match configured_pos {
-            Some((x, y)) => {
-                let monitor = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
-                let mut info: MONITORINFO = zeroed();
-                info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-                let area = if GetMonitorInfoW(monitor, &mut info) != 0 {
-                    info.rcWork
-                } else {
-                    work_area()
-                };
-                (
-                    x.clamp(area.left, area.right.saturating_sub(outer_w).max(area.left)),
-                    y.clamp(area.top, area.bottom.saturating_sub(outer_h).max(area.top)),
-                )
-            }
-            None => {
-                let area = work_area();
-                (
-                    (area.right - outer_w - px(margin, dpi as f32 / 96.0)).max(area.left),
-                    (area.bottom - outer_h - px(margin, dpi as f32 / 96.0)).max(area.top),
-                )
-            }
-        };
+        let dpi = GetDpiForSystem().max(96);
+        let prefs = with(|s| s.prefs).unwrap_or_default();
+        let area = frame::work_area(configured_pos)?;
+        let rect = frame::placement(
+            [client_w, client_h],
+            prefs,
+            dpi,
+            style,
+            ex_style,
+            area,
+            configured_pos,
+            margin,
+        )?;
+        let menu = frame::menu()?;
         let hwnd = CreateWindowExW(
             ex_style,
             wide(CLASS).as_ptr(),
             wide(TITLE).as_ptr(),
             style,
-            x,
-            y,
-            outer_w,
-            outer_h,
+            rect.left,
+            rect.top,
+            rect.right - rect.left,
+            rect.bottom - rect.top,
             0,
-            0,
+            menu,
             GetModuleHandleW(null()),
             null(),
         );
         if hwnd == 0 {
-            return Err(format!("创建窗口失败：{}", std::io::Error::last_os_error()));
+            let e = std::io::Error::last_os_error();
+            DestroyMenu(menu);
+            return Err(format!("创建窗口失败：{e}"));
         }
+        sync_layout_menu(hwnd);
+        let actual = GetDpiForWindow(hwnd);
+        if actual != 0 && actual != dpi {
+            apply_scale(hwnd, configured_pos, actual);
+        }
+
         if visible {
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             UpdateWindow(hwnd);

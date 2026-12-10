@@ -1,0 +1,11 @@
+//! Shared, independently stored lock and scale preferences for native widgets.
+//!
+//! Each widget uses its own versioned JSON sidecar and writer lock. Opening a
+//! missing sidecar returns defaults without creating it; callers persist only
+//! deliberate user changes through [`Store::save`].
+
+mod store;
+#[cfg(windows)]
+pub mod native;
+
+pub use store::{open_in, Kind, Prefs, Store, SCALES};
