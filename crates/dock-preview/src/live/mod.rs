@@ -129,6 +129,8 @@ impl Live {
             )?;
             ctx.SetTarget(&b);
             self.size = size;
+            // Includes the first resize of every new swap chain (display recovery).
+            crate::telemetry::present::new_epoch();
         }
         Ok(())
     }
@@ -174,7 +176,9 @@ impl Live {
             }
             self.painter.draw(v, c, back).map_err(fail)?;
             if submit {
-                self.swap.Present(0, DXGI_PRESENT(0)).ok().map_err(fail)?;
+                let hr = self.swap.Present(0, DXGI_PRESENT(0));
+                crate::telemetry::present::sample(&self.swap, hr);
+                hr.ok().map_err(fail)?;
             }
             Ok(())
         }

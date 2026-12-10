@@ -99,7 +99,7 @@ def exercise(h, dpi):
     time.sleep(0.65)
 
 
-def measure(exe, out):
+def measure(exe, out, present=False):
     if not __debug__:
         raise RuntimeError("Run without Python -O.")
     exe = exe.resolve(strict=True)
@@ -110,11 +110,13 @@ def measure(exe, out):
         local = seed(Path(tmp).resolve(), exe)
         for dpi in (96, 144):
             trace = out / f"full-{dpi}.csv"
+            present_path = out / f"present-{dpi}.csv"
             with patch.dict(
                 os.environ,
                 LOCALAPPDATA=str(local),
                 HARBORDOCK_FRAME_TRACE=str(trace),
                 HARBORDOCK_REPLAY_INPUT="1",
+                **({"HARBORDOCK_PRESENT_TRACE": str(present_path)} if present else {}),
             ):
                 verify(
                     exe,
@@ -124,6 +126,12 @@ def measure(exe, out):
             with trace.open(encoding="utf8") as f:
                 r = stats(f)
             r["dpi"] = dpi
+            if present:
+                from p7_motion.present_report import report
+
+                if not present_path.is_file():
+                    raise RuntimeError(f"No presentation trace at {present_path}; use a build with the .7 diagnostic.")
+                r["presentation"] = report(present_path, phase=1)
             trace.with_suffix(".json").write_text(
                 json.dumps(r, indent=2) + "\n", encoding="utf8"
             )
@@ -153,5 +161,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("exe", type=Path)
     ap.add_argument("out", type=Path)
+    ap.add_argument("--present", action="store_true", help="also query DXGI presentation statistics; development builds after .6")
     args = ap.parse_args()
-    measure(args.exe, args.out)
+    measure(args.exe, args.out, args.present)

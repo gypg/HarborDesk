@@ -197,6 +197,8 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
         msg(LIST, LB_SETCURSEL, 1, 0);
         text(h, FILTER, "");
         check(msg(LIST, LB_GETCURSEL, 0, 0) == 3, "清掉筛选后选错同名项")?;
+        SetFocus(win(READ_TRAY));
+        check(GetFocus() == win(READ_TRAY), "刷新按钮没有获得焦点")?;
         let (release, wait) = std::sync::mpsc::channel::<()>();
         app(|a| {
             a.tray.start(move || {
@@ -209,6 +211,10 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
         check(
             count() == 6 && caption(STATUS).contains("保留上次 6 项"),
             "刷新清掉了列表",
+        )?;
+        check(
+            GetFocus() == win(LIST),
+            "刷新按钮禁用时未将焦点交给可浏览的旧列表",
         )?;
         app(|a| {
             a.tray
@@ -226,10 +232,23 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
             std::thread::yield_now();
         }
         check(
-            caption(STATUS).contains("刷新失败")
-                && count() == 6
-                && caption(DETAIL).contains("请重新刷新"),
-            "错误没有保留上次列表",
+            caption(STATUS).contains("刷新失败") && count() == 6 && GetFocus() == win(LIST),
+            "错误没有保留上次列表与浏览焦点",
+        )?;
+        msg(
+            LIST,
+            WM_KEYDOWN,
+            windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_END as usize,
+            0,
+        );
+        check(
+            caption(DETAIL) == base[5] && caption(STATUS).contains("刷新失败"),
+            "浏览旧列表时错误详情遮住了所选全名",
+        )?;
+        SetFocus(win(FILTER));
+        check(
+            caption(DETAIL).contains("请重新刷新"),
+            "离开列表后没有恢复错误详情",
         )?;
         place("stale")?;
         text(h, FILTER, "没有这项");
@@ -378,6 +397,40 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pending_first_read_keeps_an_operable_focus_on_return_and_completion() {
+        use super::*;
+        unsafe {
+            let window = Window(create_mode(true, None, true).unwrap());
+            let h = window.0;
+            let filter = GetDlgItem(h, FILTER);
+            action(h, 14);
+            assert_eq!(GetFocus(), GetDlgItem(h, READ_TRAY));
+            let (release, hold) = std::sync::mpsc::channel::<()>();
+            app(|a| {
+                a.tray.start(move || {
+                    let _ = hold.recv();
+                    Ok(vec!["后台完成的项目".into()])
+                })
+            })
+            .unwrap()
+            .unwrap();
+            render(h);
+            assert_eq!(GetFocus(), filter);
+            action(h, 11);
+            action(h, 14);
+            assert_eq!(GetFocus(), filter);
+            release.send(()).unwrap();
+            let end = Instant::now() + std::time::Duration::from_secs(3);
+            while app(|a| a.tray.busy()) == Some(true) && Instant::now() < end {
+                poll(h);
+                std::thread::yield_now();
+            }
+            assert_eq!(SendMessageW(GetDlgItem(h, LIST), LB_GETCOUNT, 0, 0), 1);
+            assert_eq!(GetFocus(), filter);
+        }
+    }
+
     #[test]
     fn hidden_native_tray_at_two_layout_dpis() {
         for d in [96, 144] {

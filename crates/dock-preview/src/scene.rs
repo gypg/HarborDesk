@@ -288,6 +288,9 @@ pub fn recording(p: Pose) -> Scene {
     s
 }
 #[cfg(test)]
+mod motion_parity;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]

@@ -1,5 +1,6 @@
 //! Opt-in QA trace of distinct animation updates completed by the normal window.
 //! Values are buffered until window close; the normal path performs no file IO.
+pub(crate) mod present;
 use std::{
     cell::RefCell,
     fs::OpenOptions,
@@ -18,6 +19,7 @@ struct Trace {
 }
 thread_local! {static TRACE:RefCell<Option<Trace>>=RefCell::new(std::env::var_os("HARBORDOCK_FRAME_TRACE").map(|p|Trace{ path:p.into(),origin:Instant::now(), start:None,phase:0,width:0.,hot:-1,rows:Vec::new()}));}
 pub fn phase(n: usize) {
+    present::phase(n);
     TRACE.with(|t| {
         if let Some(t) = t.borrow_mut().as_mut() {
             t.phase = n;
@@ -51,6 +53,7 @@ pub fn finish(backend: &'static str) {
     });
 }
 pub fn save() {
+    present::save();
     TRACE.with(|t| {
         if let Some(t) = t.borrow_mut().take() {
             if let Ok(f) = OpenOptions::new().write(true).create_new(true).open(t.path) {

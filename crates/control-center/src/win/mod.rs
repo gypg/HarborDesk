@@ -408,14 +408,7 @@ fn action(h: HWND, id: i32) {
         render(h);
         if tray_page::active() {
             unsafe {
-                SetFocus(GetDlgItem(
-                    h,
-                    if app(|a| a.tray.items().is_empty()) == Some(true) {
-                        READ_TRAY
-                    } else {
-                        tray_page::LIST
-                    },
-                ));
+                tray_page::focus_on_entry(h);
             }
         }
         if visual_home {

@@ -17,6 +17,19 @@ pub(super) const OWN: [i32; 6] = [LABEL, FILTER, CLEAR, LIST, EMPTY, DETAIL];
 pub(super) fn active() -> bool {
     app(|a| a.visual && a.model.tab == Tab::Tray).unwrap_or(false)
 }
+pub(super) unsafe fn focus_on_entry(h: HWND) {
+    let id = app(|a| {
+        if !a.rows.visible.is_empty() {
+            LIST
+        } else if a.tray.busy() || !a.tray.items().is_empty() {
+            FILTER
+        } else {
+            READ_TRAY
+        }
+    })
+    .unwrap_or(FILTER);
+    SetFocus(GetDlgItem(h, id));
+}
 pub(super) fn dark() -> bool {
     app(|a| a.visual && a.model.tab == Tab::Tray && !a.high_contrast).unwrap_or(false)
 }
@@ -210,19 +223,31 @@ unsafe fn sync(h: HWND) {
             "刷新列表"
         },
     );
-    EnableWindow(GetDlgItem(h, READ_TRAY), (!busy) as i32);
+    let refresh = GetDlgItem(h, READ_TRAY);
+    if busy && GetFocus() == refresh {
+        // Move before disabling the focused button. A completed read must not steal focus back.
+        SetFocus(if count > 0 {
+            list
+        } else {
+            GetDlgItem(h, FILTER)
+        });
+    }
+    EnableWindow(refresh, (!busy) as i32);
     EnableWindow(GetDlgItem(h, CLEAR), (!query.is_empty()) as i32);
-    detail(h);
+    detail(h, GetFocus() == list);
 }
 fn selected(h: HWND) -> Option<String> {
     let i = unsafe { index(SendMessageW(GetDlgItem(h, LIST), LB_GETCURSEL, 0, 0)) }?;
     app(|a| a.rows.visible.get(i).map(|r| r.name.clone())).flatten()
 }
-fn detail(h: HWND) {
-    let hint = app(|a| a.tray.stale_detail().map(str::to_owned))
-        .flatten()
-        .or_else(|| selected(h))
-        .unwrap_or_else(|| "要操作应用图标，点「转到系统托盘」，再用方向键选择。".into());
+fn detail(h: HWND, browsing: bool) {
+    let stale = || app(|a| a.tray.stale_detail().map(str::to_owned)).flatten();
+    let hint = if browsing {
+        selected(h).or_else(stale)
+    } else {
+        stale().or_else(|| selected(h))
+    }
+    .unwrap_or_else(|| "要操作应用图标，点「转到系统托盘」，再用方向键选择。".into());
     label(h, DETAIL, &hint);
 }
 fn full_name(h: HWND) {
@@ -246,7 +271,9 @@ pub(super) unsafe fn notify(h: HWND, id: i32, notification: u32) {
         (FILTER, EN_SETFOCUS | EN_KILLFOCUS) => {
             InvalidateRect(h, null(), 1);
         }
-        (LIST, LBN_SELCHANGE) => detail(h),
+        (LIST, LBN_SELCHANGE) => detail(h, GetFocus() == GetDlgItem(h, LIST)),
+        (LIST, LBN_SETFOCUS) => detail(h, true),
+        (LIST, LBN_KILLFOCUS) => detail(h, false),
         (LIST, LBN_DBLCLK) => full_name(h),
         (CLEAR, 0) => {
             text(h, FILTER, "");

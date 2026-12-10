@@ -1,0 +1,62 @@
+// Only built by generate.py against Lume's pinned C++ source, never linked into HarborDock.
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <numeric>
+#include "platform/windows/dock/dock_window.h"
+#include "platform/windows/dock/dock_spring.h"
+
+namespace lume::platform::windows {
+namespace dock = ::lume::dock;
+@FREE_FUNCTIONS@
+
+struct Replay {
+    static constexpr auto None=DockWindow::None, NoSlot=DockWindow::None;
+    static constexpr float Padding=DockWindow::Padding, IconSize=DockWindow::IconSize;
+    static constexpr auto Magnification=&DockWindow::Magnification;
+    static constexpr auto Slot=&DockWindow::Slot;
+    struct { int iconSpacing=10, positionOffset=0, positionMode=dock::PositionCenter; } look;
+    struct Motion { DockSpring scale{1,0}, offset{}, lift{}; };
+    std::map<std::string,Motion> motion;
+    std::vector<dock::Item> items={{dock::Kind::StartMenu,"start"},{dock::Kind::Lume,"appearance"},
+        {dock::Kind::Running,"edge"},{dock::Kind::Pinned,"music"},{dock::Kind::Separator,"divider"},
+        {dock::Kind::Launchpad,"apps"},{dock::Kind::SystemTray,"center"}};
+    std::vector<std::size_t> order{0,1,2,3,4,5,6};
+    std::vector<float> layoutX;
+    std::size_t dragged=None, gapSlot=NoSlot, lastGapSlot=NoSlot;
+    DockSpring gap{}, anchor{};
+    float barLeft=0, barWidth=0, overlayWidth=860, pointerX=0;
+    bool hovering=false, removing=false, reducedMotion=false;
+    double now=0, lastFrame=0;
+    double AnimationSeconds() const { return now; } // Both implementations receive the same input clock.
+    static const std::string& Key(const dock::Item& i) { return i.path; } // Unique fixture keys.
+    @METHODS@
+    Replay() { Layout(); anchor={RestAnchor(),0}; Anchor(); }
+};
+
+void record(int hz) {
+    Replay model;
+    for(int frame=0;frame<144*hz/60;++frame) {
+        const float t=frame*60.f/hz;
+        const char* phase=t<12?"rest":t<48?"sweep":t<78?"reverse":t<98?"hold":"leave";
+        model.hovering=t>=12 && t<98;
+        model.pointerX=t<48?246.f+(t-12)*10.f:t<78?606.f-(t-48)*7.f:396.f;
+        model.now=(frame+1.0)/hz;
+        model.Step();
+        std::cout<<hz<<'\t'<<frame<<'\t'<<phase<<'\t'<<(model.hovering?model.pointerX:-1.f)
+                 <<'\t'<<model.barLeft<<'\t'<<model.barWidth;
+        for(auto i:model.order) std::cout<<'\t'<<model.barLeft+model.Visual(i)<<'\t'
+            <<ItemWidth(model.items[i],model.motion[model.Key(model.items[i])].scale.value);
+        std::cout<<'\n';
+    }
+}
+} // namespace lume::platform::windows
+
+int main() {
+    std::cout<<std::setprecision(9)<<"hz\tframe\tphase\tx\tleft\twidth";
+    for(int i=0;i<7;++i) std::cout<<"\tx"<<i<<"\tw"<<i;
+    std::cout<<'\n';
+    for(int hz:{60,120}) lume::platform::windows::record(hz);
+}

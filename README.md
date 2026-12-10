@@ -4,6 +4,8 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
+`main` 已开始 `.7` 的 Dock 流畅度与托盘开发。[运动、应用提交与 Windows 呈现的分项实测](docs/performance/preview-7-baseline.md) · [从当前版本到完整桌面产品的路线图](ROADMAP.md)。
+
 ![Dock 悬停画面](docs/images/dock.png)
 
 ## 使用
