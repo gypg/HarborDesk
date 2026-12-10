@@ -5,7 +5,7 @@ param(
     [Parameter(Position=1)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedSHA256
 )
 
-# Check the .6/.7 layout in place. Never extract or execute archive entries.
+# Check the HarborDock portable layout in place. Never extract or execute archive entries.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 

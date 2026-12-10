@@ -25,7 +25,7 @@
 
 - 产品改动固定在 [051aed7](https://github.com/gypg/HarborDesk/commit/051aed76a65cd5fe008a11374d94a9abf8131731)；[候选包对应的完整源码 dd68db4](https://github.com/gypg/HarborDesk/tree/dd68db461e12ae15389d8ae37c7044abfc636926)另含本次验收记录和打包脚本。两个候选 ZIP 的注释都保存了这个打包提交号。
 - 从干净源码归档、空构建目录离线重建，得到与整包验收**逐字节一致**的 `HarborDock.exe`，SHA-256：`8a3b69d4782e6fff29463ae7cfbd35f0287dc4d37fef2269ee54a8edb6bd7334`。两个构建的 12 张 Dock、24 张托盘验收图也逐张一致。
-- 全仓 Rust 测试 221 项通过，1 项手工截图测试按标记忽略。用候选 EXE 另验了 Edge 启动参数、控制中心开关、固定项拖排和重启、天气地点跨进程恢复，以及两项无线刷新。[整包验收数据](verification.json)。
+- 全仓 Rust 测试 221 项通过，1 项手工截图测试按标记忽略。用候选 EXE 另验了 Edge 启动参数、控制中心开关、固定项拖排和重启、天气地点跨进程恢复，以及两项无线刷新。[`.7` 封存的整包验收数据](https://github.com/gypg/HarborDesk/blob/dd68db461e12ae15389d8ae37c7044abfc636926/docs/verification.json)。
 
 Windows 开发机按 [README](../README.md) 准备 Rust 与缓存。在对应的 Git 检出中运行以下命令，可重新生成便携包和源码包；打包器只接受验收记录中的 EXE，输出到新目录，不创建发行标签。
 

@@ -4,7 +4,7 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
-**`.7` Win10 试用候选：** 托盘列表现在分别显示鼠标悬停、选中项和键盘焦点；刷新时仍可浏览上次的列表。[候选验收与复现](docs/preview-7.md) · [Dock 与原版 Lume 的同屏对照](docs/performance/preview-7-visible.md)。GitHub Releases 的公开预览仍是上面的 `.6`。
+**`.8` Win10 试用候选：** 在 Dock 菜单「面板 → 时钟与倒计时」打开本地时钟。关窗后重开，正在计时的保留截止时间，已暂停的保留剩余时间。[试用与跨进程验收](docs/preview-8.md)。`.8` 包含 [`.7` 的托盘改进](docs/preview-7.md)；[Dock 与原版 Lume 的同屏对照](docs/performance/preview-7-visible.md)单列记录。
 
 ![Dock 悬停画面](docs/images/dock.png)
 

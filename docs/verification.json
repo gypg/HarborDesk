@@ -1,13 +1,13 @@
 {
   "distribution": "candidate",
-  "product_source_commit": "051aed76a65cd5fe008a11374d94a9abf8131731",
+  "product_source_commit": "791b1f46e18967e202d7d2320b6970bb85e6620d",
   "workspace_tests": {
-    "passed": 221,
+    "passed": 239,
     "failed": 0,
     "ignored": 1
   },
-  "binary_sha256": "8a3b69d4782e6fff29463ae7cfbd35f0287dc4d37fef2269ee54a8edb6bd7334",
-  "version": "HarborDesk Dock 0.6.0-preview.7",
+  "binary_sha256": "b3dcb8e86a04372d4c574738daf151cba325391daefd04e919286e6b74ba2a06",
+  "version": "HarborDesk Dock 0.6.0-preview.8",
   "self_check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
   "gpu_frames_matching_preview3": 12,
   "tray_frames_matching_preview3": 6,
@@ -103,14 +103,14 @@
   "open_meteo_probe": {
     "place": "Beijing (fixed public coordinates)",
     "result": "success",
-    "reply": "weather-provider-check ok: Beijing 39.90420,116.40740; temperature=-4.5C; humidity=57%",
-    "checked_utc": "2026-12-10T13:58:28+00:00",
+    "reply": "weather-provider-check ok: Beijing 39.90420,116.40740; temperature=-5.8C; humidity=58%",
+    "checked_utc": "2026-12-10T16:07:47+00:00",
     "wrote_local_config": false
   },
   "full_dock": {
     "96": {
       "updates_per_second": 59.99,
-      "p95_ms": 18.139,
+      "p95_ms": 17.248,
       "over_25_ms": 0,
       "settled_updates": 0,
       "hit_count": 10,
@@ -119,8 +119,8 @@
       ]
     },
     "144": {
-      "updates_per_second": 59.99,
-      "p95_ms": 18.45,
+      "updates_per_second": 60.0,
+      "p95_ms": 17.281,
       "over_25_ms": 0,
       "settled_updates": 0,
       "hit_count": 10,
@@ -136,39 +136,47 @@
     "attached_displays": 1
   },
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "clean_source_build": "git archive; locked, offline, empty target; Win10 x64, same toolchain",
   "clean_source_binary_identical": true,
-  "clean_source_build": "git archive; locked, offline, fresh target; Win10 x64, same toolchain",
-  "clean_source_gpu_frames_equal": 12,
-  "clean_source_tray_frames_equal": 12,
-  "clean_source_extra_tray_frames_equal": 12,
-  "clean_source_weather_and_display_self_checks": "passed",
-  "tray_hover": {
-    "layout_dpi": [
-      96,
-      120,
-      144,
-      192
+  "clock_check": "PASS clock rules, native controls and in-window expiry",
+  "clock_check_wrote_profile": false,
+  "clock_processes": {
+    "menu_item_ids": [
+      151,
+      152,
+      153
     ],
-    "high_contrast": "system-colour rendering branch in native ListBox fixture",
-    "assertions": [
-      "distinct normal, hover, selected and keyboard focus pixels",
-      "hover retains keyboard focus and selection",
-      "clear after leave, scroll or filter; blank space has no hot row"
-    ]
+    "checks": {
+      "duplicate_menu_click_keeps_one_clock": true,
+      "running_deadline_restored_exactly": true,
+      "paused_remainder_restored_exactly": true,
+      "resume_sets_new_deadline": true,
+      "cancel_reopens_idle": true,
+      "position_restored": {
+        "position": [
+          120,
+          90
+        ],
+        "saved_position": [
+          120,
+          90
+        ]
+      },
+      "expired_title_observed_once": {
+        "title": "HarborDesk · 时钟 · 倒计时结束",
+        "transitions_to_done": 1
+      },
+      "expired_reopen_has_no_prompt": true,
+      "future_record_preserved_read_only": true
+    },
+    "distinct_clock_processes": 8
   },
-  "tray_changed_from_preview3": [
-    "tray-filter-144.bmp",
-    "tray-filter-96.bmp",
-    "tray-list-144.bmp",
-    "tray-list-96.bmp",
-    "tray-stale-144.bmp",
-    "tray-stale-96.bmp"
-  ],
-  "visible_desktop_baseline": "docs/performance/visible-win10.json (earlier identified Dock build)",
+  "clock_expiry_while_closed": "real elapsed time with no clock process; native menu, isolated profile and inactive desktop",
+  "clock_resume": "hidden native window received PBT_APMRESUMEAUTOMATIC and PBT_APMRESUMESUSPEND with synthetic UTC",
   "field_checks_pending": [
-    "Win11 original liquid material comparison",
-    "physical high refresh / mixed DPI displays",
-    "hardware suspend and resume",
-    "third-party tray menu handoff"
+    "physical sleep/wake",
+    "mixed-DPI physical displays and high refresh",
+    "Windows notification area third-party menus",
+    "Win11 clean-device qualification"
   ]
 }
