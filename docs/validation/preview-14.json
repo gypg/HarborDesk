@@ -1,0 +1,517 @@
+{
+  "distribution": "candidate",
+  "version": "HarborDesk Dock 0.6.0-preview.14",
+  "product_source_commit": "bb3d88846863b0aa13cdd883e6132cdd9e6a3e12",
+  "binary_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "clean_source_binary_identical": true,
+  "source_archive_sha256": "c69b83c71ccf40445234e9776bca6d98a7964703d00b8fd253bfcd4ebca2ad22",
+  "workspace_tests": {
+    "passed": 396,
+    "failed": 0,
+    "ignored": 1
+  },
+  "os_tested": {
+    "family": "Windows 10",
+    "build": 19045,
+    "architecture": "x64",
+    "attached_displays": 1,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "refresh_hz": 60,
+    "system_dpi": 96
+  },
+  "task_views": {
+    "all_geometry": {
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "panel": "todo",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            690,
+            525
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 11,
+          "heading_line_heights": {
+            "20743": 23
+          }
+        },
+        {
+          "percent": 100,
+          "client": [
+            920,
+            700
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 14,
+          "heading_line_heights": {
+            "20743": 30
+          }
+        },
+        {
+          "percent": 125,
+          "client": [
+            1150,
+            875
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 18,
+          "heading_line_heights": {
+            "20743": 36
+          }
+        },
+        {
+          "percent": 150,
+          "client": [
+            1289,
+            981
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "20743": 40
+          }
+        },
+        {
+          "percent": 200,
+          "client": [
+            1289,
+            981
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "20743": 40
+          }
+        }
+      ]
+    },
+    "calendar": {
+      "windows_build": 19045,
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "interaction": "native child mouse messages and queued keyboard messages on private desktop",
+      "keyboard_tab_stops": [
+        4638,
+        4353,
+        4354,
+        4355,
+        4359,
+        4638
+      ],
+      "keyboard_selected": [
+        "2024-02-29",
+        "2024-03-01",
+        "2024-02-29",
+        "2024-03-07",
+        "2024-02-29",
+        "2024-01-29",
+        "2024-02-29"
+      ],
+      "today_button": "2026-12-11",
+      "restart_selection": "2026-12-02",
+      "scale_percent_cell_width_height_dayfont_headingfont": [
+        [
+          75,
+          54,
+          36,
+          12,
+          17
+        ],
+        [
+          100,
+          72,
+          48,
+          16,
+          22
+        ],
+        [
+          125,
+          90,
+          60,
+          20,
+          28
+        ],
+        [
+          150,
+          108,
+          72,
+          24,
+          33
+        ],
+        [
+          200,
+          144,
+          96,
+          32,
+          44
+        ]
+      ],
+      "saved_rect": [
+        120,
+        37,
+        836,
+        686
+      ],
+      "distinct_calendars": 4,
+      "duplicate_open_keeps_one": true,
+      "roving_tabstop": true,
+      "adjacent_month_click": true,
+      "edge_popup_keyboard_launch": true,
+      "selected_position_and_zoom_restored": true,
+      "broken_and_future_state_preserved": true
+    },
+    "calendar_geometry": {
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "panel": "calendar",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            420,
+            354
+          ],
+          "visible_controls": 56,
+          "enabled_nonstatic_center_hits": 46,
+          "sample_font_em_px": 12,
+          "heading_line_heights": {
+            "4356": 23
+          }
+        },
+        {
+          "percent": 100,
+          "client": [
+            560,
+            472
+          ],
+          "visible_controls": 56,
+          "enabled_nonstatic_center_hits": 46,
+          "sample_font_em_px": 16,
+          "heading_line_heights": {
+            "4356": 30
+          }
+        },
+        {
+          "percent": 125,
+          "client": [
+            700,
+            590
+          ],
+          "visible_controls": 56,
+          "enabled_nonstatic_center_hits": 46,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "4356": 36
+          }
+        },
+        {
+          "percent": 150,
+          "client": [
+            840,
+            708
+          ],
+          "visible_controls": 56,
+          "enabled_nonstatic_center_hits": 46,
+          "sample_font_em_px": 24,
+          "heading_line_heights": {
+            "4356": 43
+          }
+        },
+        {
+          "percent": 200,
+          "client": [
+            1120,
+            944
+          ],
+          "visible_controls": 56,
+          "enabled_nonstatic_center_hits": 46,
+          "sample_font_em_px": 32,
+          "heading_line_heights": {
+            "4356": 57
+          }
+        }
+      ]
+    },
+    "calendar_link": {
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "dates": [
+        "2024-02-28",
+        "2024-02-29"
+      ],
+      "distinct_owner_processes": 3,
+      "same_date_cli_reused": true,
+      "a_draft_unchanged_while_opening_b": true,
+      "same_store_distinct_ids": true,
+      "malformed_and_future_replacement_kept_last_good_then_recovered": true,
+      "selected_accessible_name": "2024年2月29日，星期四，已选；此日待办 1 项；已完成 0 项",
+      "cold_unknown_counts_are_not_reported_as_zero": true
+    },
+    "keyboard": {
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "input": "focused native control on private desktop; private queue modifiers",
+      "snapshot_px": [
+        920,
+        700
+      ],
+      "forward_ring_on_empty": [
+        20737,
+        20738,
+        20739,
+        20740,
+        20741,
+        20752,
+        20753,
+        20756,
+        20758
+      ],
+      "reverse_wrap": true,
+      "multiline_enter_did_not_save": true,
+      "ctrl_s_created_one_task": true,
+      "enter_on_focused_button_toggled_once": true,
+      "ctrl_n_started_fresh_draft_in_title": true
+    },
+    "placement": {
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "previous_sha256": "24f25c0fe95803ec3a1fa132178bcf352c7b27aeb5edc0a2fb1b135b51669559",
+      "edge_popup_keyboard_opened": [
+        157,
+        158
+      ],
+      "restored_outer_rects": {
+        "TodoAll": [
+          231,
+          0,
+          1536,
+          1040
+        ],
+        "TodoToday": [
+          288,
+          344,
+          994,
+          928
+        ],
+        "TodoDate-2024-02-28": [
+          345,
+          106,
+          1511,
+          1040
+        ],
+        "TodoDate-2024-02-29": [
+          402,
+          278,
+          1338,
+          1037
+        ]
+      },
+      "independent_profiles_on_one_desktop": 2,
+      "separate_placement_records": 4,
+      "old_version_preserved_all_eight_sidecars": true,
+      "layout_only_did_not_write_tasks": true
+    },
+    "recovery": {
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "new_file_id_observed_at_identical_size_and_mtime": true,
+      "damaged_read_only_preserved_and_recovered": true,
+      "future_read_only_preserved_and_recovered": true,
+      "cold_future_file_preserved_on_open_and_close": true
+    },
+    "reminder": {
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "windows_build": 19045,
+      "suite": "reminder",
+      "checks": {
+        "elapsed_seconds": 60.229,
+        "due_to_claim_ms": 80,
+        "open_views": 2,
+        "visible_claims": {
+          "today": "已领取 1 条到期提醒：实际一分钟提醒。打开待办即可查看。"
+        },
+        "revision_after_claim": 2,
+        "closed_and_reopened_no_repeat": true
+      }
+    },
+    "resources": {
+      "widget": "todo",
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "windows_build": 19045,
+      "zoom_menu_actions": 60,
+      "measure_at_percent": 100,
+      "handles_per_round": [
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          37
+        ],
+        [
+          14,
+          37
+        ]
+      ],
+      "columns": [
+        "GDI",
+        "USER"
+      ],
+      "idle_sample_seconds": 2.001,
+      "process_cpu_seconds": 0.0156
+    },
+    "today_geometry": {
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "panel": "todo-today",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            690,
+            525
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 11,
+          "heading_line_heights": {
+            "20743": 23
+          }
+        },
+        {
+          "percent": 100,
+          "client": [
+            920,
+            700
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 14,
+          "heading_line_heights": {
+            "20743": 30
+          }
+        },
+        {
+          "percent": 125,
+          "client": [
+            1150,
+            875
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 18,
+          "heading_line_heights": {
+            "20743": 36
+          }
+        },
+        {
+          "percent": 150,
+          "client": [
+            1289,
+            981
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "20743": 40
+          }
+        },
+        {
+          "percent": 200,
+          "client": [
+            1289,
+            981
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 9,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "20743": 40
+          }
+        }
+      ]
+    },
+    "workflow": {
+      "exe_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "windows_build": 19045,
+      "suite": "workflow",
+      "checks": {
+        "local_date": "2026-12-11",
+        "observed_revisions": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "stable_uuid": "1c202029-57ec-4e8e-854c-795d0d528173",
+        "distinct_processes": 3,
+        "stale_write_notice": "任务已由另一窗口更新：当前 revision 为 2，草稿仍基于 revision 1 并已完整保留。点击“重新加载”取得最新内容。",
+        "dirty_draft_survived_refresh_and_conflict": true,
+        "day_move_changed_today_filter": true,
+        "calendar_followed_all_updates": true,
+        "soft_delete_and_restore_used_same_id": true,
+        "rollback_exe_sha256": "24f25c0fe95803ec3a1fa132178bcf352c7b27aeb5edc0a2fb1b135b51669559",
+        "previous_calendar_preserved_task_file": true
+      }
+    }
+  },
+  "cli_checks": {
+    "--version": "HarborDesk Dock 0.6.0-preview.14",
+    "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+    "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
+    "--calendar-check": "PASS calendar rules and hidden native controls",
+    "--clock-check": "PASS clock rules, native controls and in-window expiry",
+    "--countdown-days-check": "PASS countdown-days rules, storage and hidden native controls",
+    "--pomodoro-check": "PASS pomodoro rules and hidden native controls",
+    "--todo-check": "PASS shared task rules, native views and reminder claims",
+    "--weather-check": "PASS weather offline and hidden-window checks"
+  },
+  "previous_edge_pacing_and_fullscreen_record": "docs/validation/preview-9.json",
+  "field_checks_pending": [
+    "Win11 clean-machine setup and removal",
+    "physical mixed-DPI displays and high refresh",
+    "physical sleep/wake",
+    "real third-party notification area menu",
+    "wireless hardware success paths"
+  ],
+  "screenshot_sha256": {
+    "tasks-14.png": "79c451104370fadb9fa3e9954cf976d536e269c09f6602d7574fcb7546b08957",
+    "calendar-tasks-14.png": "974ed37f8363a992952788c99bb2d6d2ed06d919c054edd7c1d11180a72c6cfb"
+  }
+}

@@ -4,12 +4,12 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
-**最新 Win10 候选：[`.13` 番茄钟](docs/preview-13.md)。** 从 Dock 打开专注、短休和长休计时，暂停、关窗再开仍能继续。番茄钟独立保存窗口位置、锁定和缩放。
+**最新 Win10 候选：[`.14` 待办与日历](docs/preview-14.md)。** 从 Dock 打开全部或今日待办，也可以选中日历上的某一天，直接编辑当天的任务。几个窗口共用同一份列表；未保存的草稿不会被另一窗口的更新覆盖。
 
 这个候选还包括：
 
 - [贴边 Dock 与应用搜索（`.9`）](docs/preview-9.md)：F8 还原窗口，全屏时自动让位；键盘可搜索和启动应用。满载贴边液态画面在 100% / 150% 布局下实测每秒变化 60.00 / 59.99 次。
-- [桌面时钟（`.8`）](docs/preview-8.md)、[位置锁定与五档缩放（`.10`）](docs/preview-10.md)、[键盘日历（`.11`）](docs/preview-11.md) 和 [倒数日（`.12`）](docs/preview-12.md)。
+- [桌面时钟（`.8`）](docs/preview-8.md)、[位置锁定与五档缩放（`.10`）](docs/preview-10.md)、[键盘日历（`.11`）](docs/preview-11.md)、[倒数日（`.12`）](docs/preview-12.md) 和 [番茄钟（`.13`）](docs/preview-13.md)。
 - [系统托盘改进（`.7`）](docs/preview-7.md)与 [Dock 对照 Lume 的同屏测量](docs/performance/preview-7-visible.md)。
 
 **从 `.6` 切到 `.8`：** 两版解压到不同文件夹，关闭旧版窗口后打开另一版。Win10 已实测升级、重启、回退和再次升版；在 `.6` 改动的固定项顺序可由 `.8` 继续使用，暂停的倒计时也保留。[升级与回退](docs/upgrade-rollback.md) · [目标机离线验收包](docs/field-kit.md)。
