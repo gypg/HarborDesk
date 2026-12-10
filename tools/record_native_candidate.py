@@ -1,0 +1,117 @@
+"""Join immutable build, native UI, fullscreen and visible-series evidence into a portable verification record."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(path):
+    return json.loads(path.read_bytes())
+
+
+def replace(path, data):
+    tmp = path.with_suffix(path.suffix + ".new")
+    with tmp.open("xb") as f:
+        f.write(data)
+    os.replace(tmp, path)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def record(build, frozen, cases, shots, measurements):
+    base = load(build / "qualification.json")
+    sha = digest((frozen / "HarborDock.exe").read_bytes())
+    version = re.fullmatch(r"HarborDesk Dock 0\.6\.0-preview\.(\d+)", base["version"])
+    assert (
+        version
+        and sha == base["binary_sha256"]
+        and base["clean_source_binary_identical"]
+    )
+    check = load(frozen / "ui/summary.json")
+    assert check["passed"] and check["exe_sha256"] == sha and check["cases"]
+    assert all(c["passed"] and c["exit_code"] == 0 for c in check["cases"].values())
+    suite = {}
+    for name in cases:
+        assert name in check["cases"]
+        report = load(frozen / "ui" / f"{name}.json")
+        assert report["exe_sha256"] == sha
+        suite[name] = report
+    full = load(frozen / "fullscreen.json")
+    assert full["result"] == "PASS" and full["build"]["sha256"] == sha
+    full_result = {
+        k: full[k]
+        for k in (
+            "shell_visibility_unchanged",
+            "taskbar_state_unchanged",
+            "original_foreground_hwnd_restored",
+            "input_desktop_name_restored",
+        )
+    }
+    assert all(full_result.values())
+    full_result["stages"] = {r["stage"]: r["dock_visible"] for r in full["stages"]}
+    perf = []
+    for measurement in measurements:
+        observed = load(frozen / measurement / "summary.json")
+        assert observed["exe_sha256"] == sha and observed["complete"]
+        assert len(observed["runs"]) == 2 * observed["planned_pairs"]
+        perf.append(dict(label=measurement, **observed))
+    assert perf and perf[-1]["passed"]
+    source = perf[-1]["device"]
+    evidence = dict(
+        distribution="candidate",
+        version=base["version"],
+        product_source_commit=base["source_commit"],
+        binary_sha256=sha,
+        rustc=base["rustc"],
+        clean_source_binary_identical=True,
+        source_archive_sha256=base["source_archive_sha256"],
+        workspace_tests=base["workspace_tests"],
+        os_tested=dict(
+            family="Windows 10",
+            build=base["windows_build"],
+            architecture="x64",
+            resolution=[source["width"], source["height"]],
+            attached_displays=source["displays"],
+            refresh_hz=source["refresh_hz"],
+            system_dpi=source["system_dpi"],
+        ),
+        native_suite=check,
+        cases=suite,
+        fullscreen=full_result,
+        visible_dock=perf,
+        cli_checks=base["cli_checks"],
+        field_checks_pending=load(ROOT / "docs/validation/preview-15.json")[
+            "field_checks_pending"
+        ],
+    )
+    evidence["screenshot_sha256"] = {}
+    for pair in shots:
+        src, dest = pair.split("=", 1)
+        assert Path(dest).name == dest and dest.endswith(".png")
+        raw = (frozen / "ui" / src).read_bytes()
+        assert raw.startswith(b"\x89PNG\r\n\x1a\n")
+        evidence["screenshot_sha256"][dest] = digest(raw)
+        replace(ROOT / "docs/images" / dest, raw)
+    data = (json.dumps(evidence, ensure_ascii=False, indent=2) + "\n").encode("utf8")
+    assert len(data) < 256 * 1024
+    replace(ROOT / "docs/validation" / f"preview-{version[1]}.json", data)
+    replace(ROOT / "docs/verification.json", data)
+    print(f"{base['version']}: {sha}, {len(data)} verification bytes")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("build", type=Path)
+    p.add_argument("frozen", type=Path)
+    p.add_argument("--case", action="append", required=True)
+    p.add_argument("--image", action="append", default=[])
+    p.add_argument("--measurement", action="append", required=True)
+    a = p.parse_args()
+    record(a.build, a.frozen, a.case, a.image, a.measurement)
