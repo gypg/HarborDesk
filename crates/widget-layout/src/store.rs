@@ -1,4 +1,7 @@
 use serde::{Deserialize, Serialize};
+#[path = "position.rs"]
+mod position;
+pub use position::PositionStore;
 use std::{
     fs::{self, File, OpenOptions},
     io::{ErrorKind, Read, Write},
@@ -12,6 +15,7 @@ pub enum Kind {
     Clock,
     Calendar,
     CountdownDays,
+    Pomodoro,
 }
 
 impl Kind {
@@ -20,6 +24,7 @@ impl Kind {
             Self::Clock => "clock-v1.json",
             Self::Calendar => "calendar-v1.json",
             Self::CountdownDays => "countdown-days-v1.json",
+            Self::Pomodoro => "pomodoro-v1.json",
         }
     }
 
@@ -28,6 +33,7 @@ impl Kind {
             Self::Clock => ".clock-v1.lock",
             Self::Calendar => ".calendar-v1.lock",
             Self::CountdownDays => ".countdown-days-v1.lock",
+            Self::Pomodoro => ".pomodoro-v1.lock",
         }
     }
 }
@@ -185,7 +191,9 @@ impl Store {
     }
 }
 
-/// Read a bounded, ordinary-file snapshot, distinguishing absence from damage.
+/// Read the exact bytes of a bounded, ordinary file. Its caller validates the
+/// appropriate schema at open. Both stores compare that validated snapshot
+/// byte-for-byte under the writer lock and again at atomic replacement.
 fn read_snapshot(path: &Path) -> Result<Option<Vec<u8>>, String> {
     let metadata = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
@@ -213,9 +221,6 @@ fn read_snapshot(path: &Path) -> Result<Option<Vec<u8>>, String> {
     if bytes.len() as u64 > MAX_SIDECAR_BYTES {
         return Err("组件布局文件超过大小限制".to_owned());
     }
-    // Reject damaged or unsupported data at open and before every commit. No
-    // ordinary UI preference update can repair or replace a damaged file.
-    Record::decode(&bytes)?;
     Ok(Some(bytes))
 }
 

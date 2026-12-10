@@ -25,6 +25,7 @@ PANELS = {
     "clock": (153, "HarborDesk.ClockWidget.v4", 2001, []),
     "calendar": (154, "HarborDesk.Calendar.v1", 0x1200, [0x1104]),
     "countdown-days": (155, "HarborDesk.CountdownDays.v1", 4801, [4808]),
+    "pomodoro": (156, "HarborDesk.Pomodoro.v1", 4205, [4201, 4204]),
 }
 _ENUM = bind(U, "EnumChildWindows", w.BOOL, w.HWND, CB, w.LPARAM)
 _PARENT = bind(U, "GetParent", w.HWND, w.HWND)

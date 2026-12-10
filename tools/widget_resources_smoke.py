@@ -20,6 +20,7 @@ PANELS = {
     "clock": (153, "HarborDesk.ClockWidget.v4"),
     "calendar": (154, "HarborDesk.Calendar.v1"),
     "countdown-days": (155, "HarborDesk.CountdownDays.v1"),
+    "pomodoro": (156, "HarborDesk.Pomodoro.v1"),
 }
 
 

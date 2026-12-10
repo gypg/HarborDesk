@@ -15,7 +15,15 @@ mod window;
 use harbor_dock_optics::Mode;
 use std::{ffi::OsString, path::Path};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const USAGE:&str="HarborDock [--version | --edge-dock | --launcher | --clock | --clock-check | --calendar | --calendar-check | --countdown-days | --countdown-days-check | --weather | --weather-check | --weather-provider-check | --self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | --pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | --motion 新目录 | --window-shot 新文件.bmp | --snapshot 新文件.bmp rest/hover/return transparent/frosted/liquid DPI]";
+const USAGE: &str = concat!(
+    "HarborDock [--version | --edge-dock | --launcher | --clock | --clock-check | ",
+    "--calendar | --calendar-check | --countdown-days | --countdown-days-check | ",
+    "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
+    "--self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | ",
+    "--pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | ",
+    "--motion 新目录 | --window-shot 新文件.bmp | ",
+    "--snapshot 新文件.bmp rest/hover/return transparent/frosted/liquid DPI]"
+);
 fn run(args: &[OsString]) -> Result<(), String> {
     match args {
         [] => window::run(window::Run::Interactive),
@@ -24,6 +32,12 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a] if a == "--clock" => harbor_clock_widget::run(),
         [a] if a == "--calendar" => harbor_calendar_widget::run(),
         [a] if a == "--countdown-days" => harbor_countdown_days::run(),
+        [a] if a == "--pomodoro" => harbor_pomodoro_widget::run(),
+        [a] if a == "--pomodoro-check" => {
+            harbor_pomodoro_widget::self_check()?;
+            println!("PASS pomodoro rules and hidden native controls");
+            Ok(())
+        }
         [a] if a == "--countdown-days-check" => {
             harbor_countdown_days::self_check()?;
             println!("PASS countdown-days rules, storage and hidden native controls");
@@ -116,9 +130,10 @@ fn main() {
         eprintln!("{e}");
         if args.is_empty()
             || (args.len() == 1
-                && ["--clock", "--calendar", "--countdown-days", "--launcher", "--edge-dock"]
-                    .iter()
-                    .any(|s| args[0].to_str() == Some(*s)))
+                && matches!(
+                    args[0].to_str(),
+                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--launcher" | "--edge-dock")
+                ))
         {
             window::error(&e);
         }

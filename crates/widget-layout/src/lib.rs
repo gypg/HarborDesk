@@ -10,4 +10,4 @@ pub mod instance;
 pub mod native;
 mod store;
 
-pub use store::{open_in, Kind, Prefs, Store, SCALES};
+pub use store::{open_in, Kind, PositionStore, Prefs, Store, SCALES};

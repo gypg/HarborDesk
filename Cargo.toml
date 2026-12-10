@@ -13,6 +13,7 @@ members = [
     "crates/radio-panel",
     "crates/tray-bridge",
     "crates/places",
+    "crates/pomodoro-widget",
     "crates/location-provider",
     "crates/weather-panel",
     "crates/widget-layout",

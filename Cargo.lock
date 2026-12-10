@@ -73,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.12"
+version = "0.6.0-preview.13"
 dependencies = [
  "harbor-browser-pin",
  "harbor-calendar-widget",
@@ -83,6 +83,7 @@ dependencies = [
  "harbor-dock-core",
  "harbor-dock-optics",
  "harbor-dock-pins",
+ "harbor-pomodoro-widget",
  "harbor-weather-panel",
  "windows",
  "windows-numerics",
@@ -99,6 +100,16 @@ dependencies = [
 [[package]]
 name = "harbor-places"
 version = "0.2.0"
+
+[[package]]
+name = "harbor-pomodoro-widget"
+version = "0.1.0"
+dependencies = [
+ "harbor-widget-layout",
+ "serde",
+ "serde_json",
+ "windows-sys",
+]
 
 [[package]]
 name = "harbor-radio-panel"
