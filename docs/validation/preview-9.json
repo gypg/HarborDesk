@@ -1,0 +1,397 @@
+{
+  "distribution": "candidate",
+  "version": "HarborDesk Dock 0.6.0-preview.9",
+  "product_source_commit": "7c1f0b9b0022f4b6f5ad7b6ff349d4492f36a952",
+  "binary_sha256": "22b2160d5d4f64544f79a5ed76ddc518b5affbd087b5ca5751ba24a5bbc09bf2",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "clean_source_binary_identical": true,
+  "clean_source_build": "new git archive checkout and empty target; locked, offline, MSVC x64, Win10",
+  "workspace_tests": {
+    "passed": 250,
+    "failed": 0,
+    "ignored": 1
+  },
+  "os_tested": {
+    "family": "Windows 10",
+    "build": 19045,
+    "architecture": "x64",
+    "attached_displays": 1,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "refresh_hz": 60,
+    "system_dpi": 96
+  },
+  "edge_and_launcher": {
+    "edge_hit_tests": {
+      "toolbar_click_owner": "Dock",
+      "unused_points_received_by_fixture": 3
+    },
+    "launcher": {
+      "from_edge_click": true,
+      "normal_processes": 4,
+      "sources": [
+        "user Programs",
+        "common Programs",
+        "Dock pin"
+      ],
+      "direction_keys": [
+        "Down",
+        "Up"
+      ],
+      "keyboard_launch_order": [
+        "海湾验收 Beta",
+        "海湾验收 Alpha"
+      ],
+      "launch_counts_including_double_click": [
+        2,
+        1
+      ],
+      "child_argv": [
+        [
+          "--profile=Work Alpha",
+          "--session=one"
+        ],
+        [
+          "--profile=Lab Beta",
+          "--session=第二组"
+        ]
+      ],
+      "distinct_working_directories": true,
+      "held_enter_ignored": true,
+      "no_match_enter_keeps_window": true,
+      "escape_clears_then_closes": true,
+      "removed_shortcut_no_launch": true,
+      "double_click_other_result_once": true
+    },
+    "transitions": {
+      "restored_original_rect": [
+        115,
+        80,
+        991,
+        469
+      ],
+      "menu_handle_and_styles_identical": true,
+      "return_paths": [
+        "native context menu",
+        "F8"
+      ]
+    }
+  },
+  "fullscreen": {
+    "desktop_activated": true,
+    "stages": [
+      {
+        "stage": "ready",
+        "dock_visible": true
+      },
+      {
+        "stage": "fullscreen_hidden",
+        "dock_visible": false
+      },
+      {
+        "stage": "ordinary_restored",
+        "dock_visible": true
+      },
+      {
+        "stage": "ordinary_maximized_visible",
+        "dock_visible": true
+      },
+      {
+        "stage": "edge_mode_left",
+        "dock_visible": true
+      },
+      {
+        "stage": "fullscreen_after_unhook",
+        "dock_visible": true
+      },
+      {
+        "stage": "ordinary_after_unhook",
+        "dock_visible": true
+      }
+    ],
+    "input_desktop_restored": true,
+    "original_foreground_restored": true,
+    "shell_visibility_unchanged": true,
+    "taskbar_unchanged": true,
+    "direct_recheck_injection": false
+  },
+  "full_dock_submit": [
+    {
+      "mode": "normal",
+      "requested_layout_dpi": 96,
+      "screen_effective_dpi_before_synthetic_sizing": 96,
+      "updates_per_second": 60.0,
+      "interval_ms": {
+        "p50": 16.663,
+        "p95": 17.569,
+        "p99": 18.637,
+        "p100": 21.126
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "backend": [
+        "dxgi"
+      ],
+      "longer_than_25ms": 0,
+      "settled_updates": 0
+    },
+    {
+      "mode": "edge",
+      "requested_layout_dpi": 96,
+      "screen_effective_dpi_before_synthetic_sizing": 96,
+      "updates_per_second": 60.0,
+      "interval_ms": {
+        "p50": 16.657,
+        "p95": 17.573,
+        "p99": 18.788,
+        "p100": 19.947
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "backend": [
+        "dxgi"
+      ],
+      "longer_than_25ms": 0,
+      "settled_updates": 0
+    },
+    {
+      "mode": "normal",
+      "requested_layout_dpi": 144,
+      "screen_effective_dpi_before_synthetic_sizing": 96,
+      "updates_per_second": 60.0,
+      "interval_ms": {
+        "p50": 16.648,
+        "p95": 17.36,
+        "p99": 17.997,
+        "p100": 18.613
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "backend": [
+        "dxgi"
+      ],
+      "longer_than_25ms": 0,
+      "settled_updates": 0
+    },
+    {
+      "mode": "edge",
+      "requested_layout_dpi": 144,
+      "screen_effective_dpi_before_synthetic_sizing": 96,
+      "updates_per_second": 60.0,
+      "interval_ms": {
+        "p50": 16.663,
+        "p95": 17.199,
+        "p99": 17.883,
+        "p100": 18.667
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "backend": [
+        "dxgi"
+      ],
+      "longer_than_25ms": 0,
+      "settled_updates": 0
+    }
+  ],
+  "full_dock_composed_edge": [
+    {
+      "subject": "rust",
+      "changes": 289,
+      "clean_intervals": 288,
+      "coalesced_intervals": 0,
+      "observed_changes_per_second": 60.0,
+      "p50_ms": 16.655,
+      "p95_ms": 17.363,
+      "max_ms": 17.837,
+      "over25_ms": 0,
+      "near_turn_intervals": 47,
+      "near_turn_p95_ms": 17.636,
+      "idle_changes": 0,
+      "idle_coalesced": 0,
+      "dpi": 96,
+      "physical_dpi": 96,
+      "input_p95_ms": 9.023,
+      "foreground_preserved": true,
+      "leave_changes": 31,
+      "leave_clean": true,
+      "leave_first_ms": 31.42,
+      "leave_last_ms": 532.254,
+      "dxgi": {
+        "phase": 1,
+        "sampled_calls": 288,
+        "usable_counter_samples": 288,
+        "categories": {
+          "first_valid": 1,
+          "one_refresh": 287
+        },
+        "omitted_in_entire_file": 0
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "subject": "rust",
+      "changes": 288,
+      "clean_intervals": 287,
+      "coalesced_intervals": 0,
+      "observed_changes_per_second": 59.99,
+      "p50_ms": 16.668,
+      "p95_ms": 17.302,
+      "max_ms": 18.774,
+      "over25_ms": 0,
+      "near_turn_intervals": 47,
+      "near_turn_p95_ms": 17.504,
+      "idle_changes": 0,
+      "idle_coalesced": 0,
+      "dpi": 144,
+      "physical_dpi": 96,
+      "input_p95_ms": 9.033,
+      "foreground_preserved": true,
+      "leave_changes": 31,
+      "leave_clean": true,
+      "leave_first_ms": 32.8,
+      "leave_last_ms": 532.333,
+      "dxgi": {
+        "phase": 1,
+        "sampled_calls": 288,
+        "usable_counter_samples": 288,
+        "categories": {
+          "first_valid": 1,
+          "one_refresh": 287
+        },
+        "omitted_in_entire_file": 0
+      },
+      "hot_slots": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "rollback_from_sealed_8": {
+    "normal_processes": 5,
+    "same_isolated_profile": true,
+    "clock": {
+      "sha256_unchanged_during_rollback": true,
+      "same_file_id": true,
+      "same_last_write_time": true
+    },
+    "artifacts": {
+      "sealed_8": {
+        "version": "0.6.0-preview.8",
+        "version_output": "HarborDesk Dock 0.6.0-preview.8",
+        "zip_sha256": "983adfadca9f11d255abf504f4e2f170b1334f8432c02f03336a6aec667cacfd",
+        "exe_sha256": "b3dcb8e86a04372d4c574738daf151cba325391daefd04e919286e6b74ba2a06",
+        "zip_sha256_expected": "983adfadca9f11d255abf504f4e2f170b1334f8432c02f03336a6aec667cacfd",
+        "input_mode": "sealed_preview8_zip"
+      },
+      "candidate_9": {
+        "version": "0.6.0-preview.9",
+        "version_output": "HarborDesk Dock 0.6.0-preview.9",
+        "exe_sha256": "22b2160d5d4f64544f79a5ed76ddc518b5affbd087b5ca5751ba24a5bbc09bf2",
+        "exe_sha256_expected": "22b2160d5d4f64544f79a5ed76ddc518b5affbd087b5ca5751ba24a5bbc09bf2",
+        "zip_sha256": null,
+        "zip_sha256_expected": null,
+        "input_modes": [
+          "prepackage_exe"
+        ]
+      }
+    },
+    "stages": [
+      "seed-.8",
+      "upgrade-.9",
+      "restart-.9",
+      "rollback-.8-edit",
+      "return-.9"
+    ]
+  },
+  "regressions": {
+    "cli": [
+      "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+      "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
+      "PASS clock rules, native controls and in-window expiry",
+      "PASS weather offline and hidden-window checks"
+    ],
+    "native_clock_processes": 8,
+    "weather": {
+      "confirmed_nonfirst_namesake": true,
+      "fixture_geonames_id": 6587793,
+      "distinct_processes": 2,
+      "restored_native_label": true,
+      "saved_record_unchanged": true
+    },
+    "panel_menu": {
+      "native_menu_ids": true,
+      "weather_open_close": true,
+      "control_center_open_close": true
+    },
+    "pin_drop_and_restart": "passed",
+    "tray_snapshots": 24
+  },
+  "field_checks_pending": [
+    "Win11 clean-machine setup and removal",
+    "physical mixed-DPI displays and high refresh",
+    "physical sleep/wake",
+    "real third-party notification area menu",
+    "wireless hardware success paths"
+  ]
+}

@@ -106,12 +106,14 @@ def setup_rust(h, left, top, percent):
     return origin.x, origin.y, width, dpi
 
 
-def drive(h, ref, dpi, width, frequency, full):
+def drive(h, ref, dpi, width, frequency, full, edge=False):
     unit = dpi / 96
     event = 0x8580 if ref else 0x200
 
     def move(x):
-        pos = round(width / 2 + (x - 430) * unit) | (round(120 * unit) << 16)
+        pos = round(width / 2 + (x - 430) * unit) | (
+            round((92 if edge else 120) * unit) << 16
+        )
         if not post(h, event, 0, pos):
             raise OSError("post replay input")
 
@@ -169,7 +171,7 @@ def kill_own(p):
         p.wait(timeout=4)
 
 
-def one(rust, helpers, folder, kind, mode, left, top, full, percent):
+def one(rust, helpers, folder, kind, mode, left, top, full, percent, edge=False):
     folder.mkdir()
     env = dict(
         os.environ, LOCALAPPDATA=str(folder / "local"), APPDATA=str(folder / "roaming")
@@ -198,7 +200,7 @@ def one(rust, helpers, folder, kind, mode, left, top, full, percent):
             mode,
         ]
         if ref
-        else [rust]
+        else ([rust, "--edge-dock"] if edge else [rust])
     )
     log = folder / "window.log"
     observed = folder / "composed.csv"
@@ -218,7 +220,36 @@ def one(rust, helpers, folder, kind, mode, left, top, full, percent):
             width = right - x
         else:
             h = back = rust_hwnd(child)
-            x, y, width, dpi = setup_rust(h, left, top, percent)
+            if edge:
+                # The candidate itself attaches to the real monitor work area.
+                # For the optional larger layout, size only our private test HWND.
+                dpi = round(get_dpi(h) * percent / 100)
+                width, height = round(860 * dpi / 96), round(144 * dpi / 96)
+                work, outer, origin = w.RECT(), w.RECT(), w.POINT()
+                if (
+                    not U.SystemParametersInfoW(0x30, 0, c.byref(work), 0)
+                    or not getwindow(h, c.byref(outer))
+                    or U.GetMenu(h)
+                ):
+                    raise RuntimeError("Dock did not attach as a compact window")
+                natural = round(860 * get_dpi(h) / 96), round(144 * get_dpi(h) / 96)
+                if (outer.right - outer.left, outer.bottom - outer.top) != natural:
+                    raise RuntimeError("unexpected native edge size")
+                if percent != 100 and not setpos(
+                    h,
+                    0,
+                    (work.left + work.right - width) // 2,
+                    work.bottom - height - round(8 * dpi / 96),
+                    width,
+                    height,
+                    0x14,
+                ):
+                    raise OSError("resize isolated edge layout")
+                if not to_screen(h, c.byref(origin)):
+                    raise OSError("edge client origin")
+                x, y = origin.x, origin.y
+            else:
+                x, y, width, dpi = setup_rust(h, left, top, percent)
             msg(h, 0x111, 103 if mode == "liquid" else 101)
         if not (check_pid(h, child.pid) and check_pid(back, child.pid)):
             raise RuntimeError("fixture window changed ownership")
@@ -233,13 +264,23 @@ def one(rust, helpers, folder, kind, mode, left, top, full, percent):
         if get_fg() != fg:
             raise RuntimeError("foreground changed before measurement")
         unit = dpi / 96
-        half = 400 if full else 270
+        # The cropped HWND is shaped. Keep the DXGI ROI fully inside the
+        # painted bar (including at rest), not the bounding rectangle's holes.
+        half = 250 if edge else (400 if full else 270)
         area = [
             x + round(width / 2 - half * unit),
-            y + round(92 * unit),
+            y + round((64 if edge else 92) * unit),
             round(2 * half * unit),
             round(48 * unit),
         ]
+        if edge:
+            at = bind(U, "WindowFromPoint", w.HWND, w.POINT)
+            for dx in (0, area[2] - 1):
+                for dy in (0, area[3] - 1):
+                    if at(w.POINT(area[0] + dx, area[1] + dy)) != h:
+                        raise RuntimeError(
+                            "composition ROI not entirely on the visible Dock"
+                        )
         with observed.open("xb") as f:
             probe = sp.Popen(
                 [
@@ -254,7 +295,7 @@ def one(rust, helpers, folder, kind, mode, left, top, full, percent):
                 creationflags=sp.CREATE_NO_WINDOW,
             )
         (frequency,) = ready(probe, observed)
-        marks = drive(h, ref, dpi, width, frequency, full)
+        marks = drive(h, ref, dpi, width, frequency, full, edge)
         if probe.wait(timeout=5):
             raise RuntimeError(
                 "observation stopped: " + observed.read_text(errors="replace")[-160:]
@@ -327,6 +368,11 @@ if __name__ == "__main__":
     p.add_argument("--mode", choices=["transparent", "liquid"], default="transparent")
     p.add_argument("--order", choices=["lr", "lrrl", "rust", "lume"], default="lrrl")
     p.add_argument(
+        "--edge",
+        action="store_true",
+        help="test the visible bottom strip; requires --full --order rust",
+    )
+    p.add_argument(
         "--full",
         action="store_true",
         help="Rust-only: populate all four custom slots and sweep across all ten icons",
@@ -339,6 +385,8 @@ if __name__ == "__main__":
         help="in-window zoom, not system DPI",
     )
     args = p.parse_args()
+    if args.edge and (not args.full or args.order != "rust"):
+        p.error("--edge requires --full --order rust")
     if (args.full or args.layout_percent != 100) and args.order != "rust":
         p.error("zoom/full runs require --order rust")
     out = args.out.resolve()
@@ -374,18 +422,22 @@ if __name__ == "__main__":
         result = one(
             args.rust.resolve(),
             args.helpers.resolve(),
-            out / f"{i+1}-{name}",
+            out / f"{i + 1}-{name}",
             name,
             args.mode,
             left,
             top,
             args.full,
             args.layout_percent,
+            args.edge,
         )
         results.append(dict(subject=name, **result))
         print(name, json.dumps(result), flush=True)
     (out / "summary.json").write_text(
-        json.dumps({"mode": args.mode, "full": args.full, "runs": results}, indent=2)
+        json.dumps(
+            {"mode": args.mode, "full": args.full, "edge": args.edge, "runs": results},
+            indent=2,
+        )
         + "\n",
         encoding="utf8",
     )

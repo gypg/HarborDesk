@@ -15,7 +15,7 @@
 
 验收在 Windows 10 19045 x64 的隔离桌面上完成，使用同一份临时配置和 **8 个独立时钟进程**。隐藏窗口另用合成时间回放 Windows 唤醒消息，检查过期处理与横幅像素；真实系统睡眠、物理双屏和 Win11 单列到[实机步骤](field-validation.md)。
 
-全仓 Rust 测试 **239 项通过，0 项失败，1 项手工截图测试忽略**。候选 EXE 同时通过 Dock 点击与固定项重启、控制中心、天气地点和托盘回归。从产品源码离线重建并用 SHA-256 对照；可查阅[候选验收数据](verification.json)和[对应的产品改动](https://github.com/gypg/HarborDesk/commit/791b1f46e18967e202d7d2320b6970bb85e6620d)。配套源码 ZIP 另含本次验收记录。
+全仓 Rust 测试 **239 项通过，0 项失败，1 项手工截图测试忽略**。候选 EXE 同时通过 Dock 点击与固定项重启、控制中心、天气地点和托盘回归。从产品源码离线重建并用 SHA-256 对照；可查阅[`.8` 封存验收数据](https://github.com/gypg/HarborDesk/blob/e5837ed31644b08ee97805f94c9376e06a3fb14e/docs/verification.json)和[对应的产品改动](https://github.com/gypg/HarborDesk/commit/791b1f46e18967e202d7d2320b6970bb85e6620d)。配套源码 ZIP 另含本次验收记录。
 
 ```powershell
 cargo test --workspace --locked --offline
