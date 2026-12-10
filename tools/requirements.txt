@@ -1,0 +1,4 @@
+# Reference image-generation environment recorded by generate_studio_art.py.
+Pillow==12.3.0
+# Native tray visual checks
+numpy==2.5.5

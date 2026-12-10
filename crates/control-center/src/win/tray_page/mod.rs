@@ -1,0 +1,322 @@
+//! A native named ListBox and filter edit. Native selection, scrolling, and accessible strings are retained.
+use super::*;
+use windows_sys::Win32::UI::{
+    Controls::{EM_SETCUEBANNER, EM_SETLIMITTEXT, EM_SETSEL},
+    Input::KeyboardAndMouse::{GetFocus, GetKeyState, VK_CONTROL, VK_F5, VK_RETURN},
+};
+mod paint;
+mod rows;
+pub(super) use rows::Rows;
+pub(super) const LABEL: i32 = 74;
+pub(super) const FILTER: i32 = 75;
+pub(super) const CLEAR: i32 = 76;
+pub(super) const LIST: i32 = 77;
+pub(super) const EMPTY: i32 = 78;
+pub(super) const DETAIL: i32 = 79;
+pub(super) const OWN: [i32; 6] = [LABEL, FILTER, CLEAR, LIST, EMPTY, DETAIL];
+pub(super) fn active() -> bool {
+    app(|a| a.visual && a.model.tab == Tab::Tray).unwrap_or(false)
+}
+pub(super) fn dark() -> bool {
+    app(|a| a.visual && a.model.tab == Tab::Tray && !a.high_contrast).unwrap_or(false)
+}
+pub(super) fn high_contrast() -> bool {
+    use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+    unsafe {
+        let mut hc: HIGHCONTRASTW = zeroed();
+        hc.cbSize = size_of::<HIGHCONTRASTW>() as u32;
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            hc.cbSize,
+            (&mut hc as *mut HIGHCONTRASTW).cast(),
+            0,
+        ) != 0
+            && hc.dwFlags & HCF_HIGHCONTRASTON != 0
+    }
+}
+pub(super) fn extra(id: i32) -> Option<(&'static str, &'static str, u32, u32)> {
+    use windows_sys::Win32::System::SystemServices::{SS_ENDELLIPSIS, SS_NOPREFIX, SS_OWNERDRAW};
+    Some(match id {
+        LABEL => ("STATIC", "筛选", SS_NOPREFIX, 0),
+        FILTER => ("EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32, 0),
+        CLEAR => ("BUTTON", "清除", WS_TABSTOP | BS_OWNERDRAW as u32, 0),
+        LIST => (
+            "LISTBOX",
+            "通知区域项目",
+            WS_TABSTOP
+                | WS_VSCROLL
+                | (LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT) as u32,
+            0,
+        ),
+        EMPTY => ("STATIC", "", SS_OWNERDRAW, 0),
+        DETAIL => ("STATIC", "", SS_NOPREFIX | SS_ENDELLIPSIS, 0),
+        _ => return None,
+    })
+}
+pub(super) unsafe fn init(h: HWND) {
+    let e = GetDlgItem(h, FILTER);
+    SendMessageW(e, EM_SETLIMITTEXT, 96, 0);
+    SendMessageW(
+        e,
+        EM_SETCUEBANNER,
+        1,
+        wide("输入名称查找").as_ptr() as isize,
+    );
+    for id in OWN {
+        ShowWindow(GetDlgItem(h, id), SW_HIDE);
+    }
+}
+unsafe fn show(h: HWND, id: i32, on: bool) {
+    let child = GetDlgItem(h, id);
+    if child != 0 && (GetWindowLongW(child, GWL_STYLE) as u32 & WS_VISIBLE != 0) != on {
+        ShowWindow(child, if on { SW_SHOWNA } else { SW_HIDE });
+    }
+}
+unsafe fn button(h: HWND, id: i32, owner: bool) {
+    let c = GetDlgItem(h, id);
+    if c == 0 {
+        return;
+    }
+    let style = GetWindowLongW(c, GWL_STYLE) as u32;
+    let next =
+        (style & !(BS_TYPEMASK as u32)) | if owner { BS_OWNERDRAW } else { BS_PUSHBUTTON } as u32;
+    if next != style {
+        SetWindowLongW(c, GWL_STYLE, next as i32);
+        SetWindowPos(
+            c,
+            0,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOMOVE | SWP_FRAMECHANGED,
+        );
+    }
+}
+pub(super) fn leave(h: HWND) {
+    if app(|a| std::mem::take(&mut a.showing_tray)) != Some(true) {
+        return;
+    }
+    unsafe {
+        for id in OWN {
+            show(h, id, false);
+        }
+        for id in [11, KICK, SETTINGS, READ_TRAY] {
+            button(h, id, false);
+        }
+        InvalidateRect(h, null(), 1);
+    }
+}
+pub(super) fn render(h: HWND) {
+    let enter = app(|a| !std::mem::replace(&mut a.showing_tray, true)).unwrap_or(false);
+    unsafe {
+        if enter {
+            for id in [12, 13, 14, BODY] {
+                show(h, id, false);
+            }
+            for id in [11, KICK, SETTINGS, READ_TRAY] {
+                button(h, id, true);
+            }
+            for id in [
+                BRAND, 11, TITLE, STATUS, LABEL, FILTER, CLEAR, DETAIL, READ_TRAY, KICK, SETTINGS,
+            ] {
+                show(h, id, true);
+            }
+            text(h, 11, "返回总览");
+            text(h, TITLE, "系统托盘");
+            text(h, KICK, "转到系统托盘");
+            text(h, SETTINGS, "任务栏设置");
+            layout(h);
+            InvalidateRect(h, null(), 1);
+        }
+        sync(h);
+    }
+}
+fn field(h: HWND, id: i32) -> String {
+    unsafe {
+        let mut b = [0u16; 300];
+        let n = GetWindowTextW(GetDlgItem(h, id), b.as_mut_ptr(), b.len() as i32);
+        String::from_utf16_lossy(&b[..n.max(0) as usize])
+    }
+}
+fn label(h: HWND, id: i32, s: &str) {
+    if field(h, id) != s {
+        text(h, id, s);
+    }
+}
+fn index(v: isize) -> Option<usize> {
+    usize::try_from(v).ok()
+}
+unsafe fn sync(h: HWND) {
+    let list = GetDlgItem(h, LIST);
+    let query = field(h, FILTER);
+    let sel = index(SendMessageW(list, LB_GETCURSEL, 0, 0));
+    let top = index(SendMessageW(list, LB_GETTOPINDEX, 0, 0)).unwrap_or(0);
+    let Some((patch, d, total, count, busy, note)) = app(|a| {
+        let p = a.rows.project(a.tray.items(), &query, sel, top);
+        (
+            p,
+            a.tray.describe(),
+            a.tray.items().len(),
+            a.rows.visible.len(),
+            a.tray.busy(),
+            a.note.clone(),
+        )
+    }) else {
+        return;
+    };
+    if let Some(p) = patch {
+        SendMessageW(list, WM_SETREDRAW, 0, 0);
+        SendMessageW(list, LB_RESETCONTENT, 0, 0);
+        for s in &p.labels {
+            SendMessageW(list, LB_ADDSTRING, 0, wide(s).as_ptr() as isize);
+        }
+        if let Some(s) = p.selected {
+            SendMessageW(list, LB_SETCURSEL, s, 0);
+            SendMessageW(list, LB_SETTOPINDEX, p.top, 0);
+        }
+        SendMessageW(list, WM_SETREDRAW, 1, 0);
+        InvalidateRect(list, null(), 1);
+    }
+    let empty = if total > 0 && count == 0 && !query.trim().is_empty() {
+        (
+            "没有匹配的项目".to_owned(),
+            "换个关键词，或点「清除」显示全部项目。".to_string(),
+        )
+    } else {
+        (d.heading.to_string(), d.detail.clone())
+    };
+    label(h, EMPTY, &format!("{}\n{}", empty.0, empty.1));
+    if count == 0 && GetFocus() == list {
+        SetFocus(GetDlgItem(h, FILTER));
+    }
+    show(h, LIST, count > 0);
+    show(h, EMPTY, count == 0);
+    let status = if let Some(s) = note {
+        s
+    } else if !query.trim().is_empty() && total > 0 {
+        format!("{}　/　匹配 {count} 项", d.status)
+    } else {
+        d.status
+    };
+    label(h, STATUS, &status);
+    label(
+        h,
+        READ_TRAY,
+        if busy {
+            "正在刷新…"
+        } else {
+            "刷新列表"
+        },
+    );
+    EnableWindow(GetDlgItem(h, READ_TRAY), (!busy) as i32);
+    EnableWindow(GetDlgItem(h, CLEAR), (!query.is_empty()) as i32);
+    detail(h);
+}
+fn selected(h: HWND) -> Option<String> {
+    let i = unsafe { index(SendMessageW(GetDlgItem(h, LIST), LB_GETCURSEL, 0, 0)) }?;
+    app(|a| a.rows.visible.get(i).map(|r| r.name.clone())).flatten()
+}
+fn detail(h: HWND) {
+    let hint = app(|a| a.tray.stale_detail().map(str::to_owned))
+        .flatten()
+        .or_else(|| selected(h))
+        .unwrap_or_else(|| "要操作应用图标，点「转到系统托盘」，再用方向键选择。".into());
+    label(h, DETAIL, &hint);
+}
+fn full_name(h: HWND) {
+    if let Some(s) = selected(h) {
+        if app(|a| a.fixture) == Some(true) {
+            return;
+        }
+        unsafe {
+            MessageBoxW(
+                h,
+                wide(&s).as_ptr(),
+                wide("托盘项目名称").as_ptr(),
+                MB_OK | MB_ICONINFORMATION,
+            );
+        }
+    }
+}
+pub(super) unsafe fn notify(h: HWND, id: i32, notification: u32) {
+    match (id, notification) {
+        (FILTER, EN_CHANGE) => sync(h),
+        (FILTER, EN_SETFOCUS | EN_KILLFOCUS) => {
+            InvalidateRect(h, null(), 1);
+        }
+        (LIST, LBN_SELCHANGE) => detail(h),
+        (LIST, LBN_DBLCLK) => full_name(h),
+        (CLEAR, 0) => {
+            text(h, FILTER, "");
+            SetFocus(GetDlgItem(h, FILTER));
+        }
+        _ => {}
+    }
+}
+pub(super) unsafe fn key(h: HWND, key: u32) -> bool {
+    if !active() {
+        return false;
+    }
+    match key {
+        v if v == VK_F5 as u32 => {
+            if app(|a| !a.tray.busy()) == Some(true) {
+                action(h, READ_TRAY);
+            }
+        }
+        70 if GetKeyState(VK_CONTROL as i32) < 0 => {
+            let e = GetDlgItem(h, FILTER);
+            SetFocus(e);
+            SendMessageW(e, EM_SETSEL, 0, -1);
+        }
+        v if v == VK_RETURN as u32 && GetFocus() == GetDlgItem(h, LIST) => full_name(h),
+        v if v == VK_ESCAPE as u32 => {
+            if !field(h, FILTER).is_empty() {
+                text(h, FILTER, "");
+                SetFocus(GetDlgItem(h, FILTER));
+            } else {
+                action(h, 11);
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+pub(super) unsafe fn geometry(h: HWND, d: u32, inner: i32, height: i32) {
+    let mv = |id, x, y, w: i32, v: i32| {
+        let c = GetDlgItem(h, id);
+        if c != 0 {
+            MoveWindow(c, px(x, d), px(y, d), px(w.max(1), d), px(v.max(1), d), 1);
+        }
+    };
+    mv(BRAND, 20, 12, inner - 100, 20);
+    mv(11, inner - 70, 8, 90, 27);
+    mv(TITLE, 20, 41, inner, 32);
+    mv(STATUS, 21, 79, inner, 26);
+    mv(LABEL, 21, 118, 40, 24);
+    mv(FILTER, 69, 117, inner - 117, 21);
+    mv(CLEAR, inner - 34, 112, 54, 30);
+    for id in [LIST, EMPTY] {
+        mv(id, 20, 151, inner, height - 245);
+    }
+    mv(DETAIL, 21, height - 86, inner, 35);
+    let third = (inner - 16) / 3;
+    for (i, id) in [READ_TRAY, KICK, SETTINGS].into_iter().enumerate() {
+        mv(
+            id,
+            20 + (third + 8) * i as i32,
+            height - 47,
+            if i == 2 {
+                inner - 2 * (third + 8)
+            } else {
+                third
+            },
+            33,
+        );
+    }
+    let list = GetDlgItem(h, LIST);
+    if list != 0 {
+        SendMessageW(list, LB_SETITEMHEIGHT, 0, px(34, d) as isize);
+    }
+}
+pub(super) use paint::{background, colors, draw, owner};

@@ -1,0 +1,715 @@
+//! Window lifecycle and paint scheduling. Modal input and shell actions live in distinct modules.
+mod input;
+use crate::{
+    capture,
+    chrome::{self, wide, Chrome, View, BUTTONS, CLIENT_H},
+    render::{Backdrop, Renderer},
+    scene::{recording, Pose, Scene, WIDTH},
+};
+use crate::{
+    frame_clock::{FrameClock, FRAME},
+    live::Live,
+    telemetry,
+};
+use harbor_dock_optics::Mode;
+use std::{
+    cell::RefCell,
+    mem::{size_of, zeroed},
+    path::Path,
+    ptr::null,
+    time::Instant,
+};
+use windows_sys::Win32::{
+    Foundation::*,
+    Graphics::Gdi::*,
+    System::LibraryLoader::GetModuleHandleW,
+    UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+};
+const STYLE: u32 = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+const LEAVE: u32 = 0x02a3;
+const TICK: usize = 1;
+pub enum Run<'a> {
+    Interactive,
+    Check,
+    Shot(&'a Path),
+    GpuFrames(&'a Path),
+}
+struct Ui {
+    engine: Option<Renderer>,
+    live: Option<Live>,
+    clock: Option<FrameClock>,
+    tracking: bool,
+    pressed: Option<input::Target>,
+    action_log: Option<Vec<crate::actions::Action>>,
+    notice: Option<String>,
+    scene: Scene,
+    mode: Mode,
+    back: Backdrop,
+    reflection: bool,
+    reduced: bool,
+    selected: Option<usize>,
+    warning: Option<String>,
+    last: Instant,
+    ticking: bool,
+}
+thread_local! {static UI:RefCell<Option<Ui>>=const{RefCell::new(None)};}
+fn with<T>(f: impl FnOnce(&mut Ui) -> T) -> Option<T> {
+    UI.with(|s| s.try_borrow_mut().ok()?.as_mut().map(f))
+}
+unsafe fn system_reduced() -> bool {
+    let mut anim: i32 = 1;
+    SystemParametersInfoW(
+        SPI_GETCLIENTAREAANIMATION,
+        0,
+        (&mut anim as *mut i32).cast(),
+        0,
+    );
+    anim == 0
+}
+unsafe fn view(h: HWND) -> View {
+    let mut r = zeroed();
+    GetClientRect(h, &mut r);
+    View::new(r.right, r.bottom)
+}
+fn paint(dc: HDC, v: View, strict: bool) -> Result<(), String> {
+    with(|u| {
+        if u.engine.is_none() {
+            u.engine = Some(Renderer::new()?);
+        }
+        u.engine.as_mut().unwrap().selection(u.selected);
+        let frame = match u.engine.as_mut().unwrap().frame(
+            &u.scene,
+            v.dpi,
+            u.mode,
+            u.back,
+            u.reflection,
+            true,
+        ) {
+            Ok(p) => p,
+            Err(e) if !strict && u.mode != Mode::Transparent => {
+                u.mode = Mode::Transparent;
+                u.warning = Some(format!("已切到透明：{e}"));
+                u.engine.as_mut().unwrap().frame(
+                    &u.scene,
+                    v.dpi,
+                    u.mode,
+                    u.back,
+                    u.reflection,
+                    true,
+                )?
+            }
+            Err(e) => return Err(e),
+        };
+        unsafe {
+            chrome::paint(
+                dc,
+                v,
+                &frame,
+                Chrome {
+                    scene: &u.scene,
+                    mode: u.mode,
+                    backdrop: u.back,
+                    reflection: u.reflection,
+                    selection: u.selected,
+                    warning: u.notice.as_deref().or(u.warning.as_deref()),
+                },
+            );
+        }
+        Ok(())
+    })
+    .unwrap_or_else(|| Err("窗口状态尚未就绪".into()))
+}
+fn live_paint(v: View, submit: bool) -> Option<Result<(), String>> {
+    with(|u| {
+        u.live.as_mut().map(|l| {
+            l.draw(
+                v,
+                Chrome {
+                    scene: &u.scene,
+                    mode: u.mode,
+                    backdrop: u.back,
+                    reflection: u.reflection,
+                    selection: u.selected,
+                    warning: u.notice.as_deref().or(u.warning.as_deref()),
+                },
+                submit,
+            )
+        })
+    })
+    .flatten()
+}
+unsafe fn render_to(dc: HDC, v: View) -> Result<(), String> {
+    if let Some(res) = live_paint(v, true) {
+        match res {
+            Ok(()) => {
+                telemetry::finish("dxgi");
+                return Ok(());
+            }
+            Err(e) => {
+                with(|u| {
+                    u.live = None;
+                    u.warning = Some(format!("兼容绘制：{e}"));
+                });
+            }
+        }
+    }
+
+    if v.w < 1 || v.h < 1 {
+        return Ok(());
+    }
+    let mem = CreateCompatibleDC(dc);
+    if mem == 0 {
+        return paint(dc, v, false);
+    }
+    let bmp = CreateCompatibleBitmap(dc, v.w, v.h);
+    if bmp == 0 {
+        DeleteDC(mem);
+        return paint(dc, v, false);
+    }
+    let old = SelectObject(mem, bmp);
+    let res = paint(mem, v, false);
+    if res.is_ok() {
+        BitBlt(dc, 0, 0, v.w, v.h, mem, 0, 0, SRCCOPY);
+    }
+    SelectObject(mem, old);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    res
+}
+unsafe fn refresh(h: HWND) {
+    InvalidateRect(h, null(), 0);
+}
+unsafe fn animate(h: HWND) {
+    let start = with(|u| {
+        if u.ticking {
+            return false;
+        }
+        u.ticking = true;
+        u.last = Instant::now();
+        if let Some(c) = &u.clock {
+            c.start();
+            false
+        } else {
+            true
+        }
+    })
+    .unwrap_or(false);
+    if start && SetTimer(h, TICK, 16, None) == 0 {
+        with(|u| {
+            u.ticking = false;
+            u.scene.step(1. / 60., true);
+        });
+        refresh(h);
+    }
+}
+unsafe fn advance(h: HWND) {
+    let more = with(|u| {
+        if !u.ticking {
+            return false;
+        }
+        let now = Instant::now();
+        let dt = (now - u.last).as_secs_f32();
+        u.last = now;
+        telemetry::step();
+        u.ticking = u.scene.step(dt, u.reduced);
+        telemetry::pose(u.scene.width, u.scene.hot);
+        if !u.ticking {
+            if let Some(c) = &u.clock {
+                c.pause();
+            }
+        }
+        u.ticking
+    })
+    .unwrap_or(false);
+    if !more {
+        KillTimer(h, TICK);
+    }
+    refresh(h);
+    UpdateWindow(h);
+}
+unsafe fn command(h: HWND, id: u32) {
+    if id == 140 {
+        DestroyWindow(h);
+        return;
+    }
+    if id == 130 {
+        MessageBoxW(h,wide("单击图标打开，右键查看更多操作。Edge 支持新建窗口和 InPrivate，也可拖入配置快捷方式。\n\n1 / 2 / 3：透明、磨砂、液态\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出\n\n音乐打开音乐文件夹；启动台显示 Windows 的所有应用。").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
+        return;
+    }
+    with(|u| match id {
+        101 | 102 | 103 => {
+            u.mode = match id {
+                101 => Mode::Transparent,
+                102 => Mode::Frosted,
+                _ => Mode::Liquid,
+            };
+            u.warning = None;
+        }
+        110 => u.reflection = !u.reflection,
+        111 => u.reduced = !u.reduced,
+        112 => {
+            u.back = if u.back == Backdrop::Harbor {
+                Backdrop::Grid
+            } else {
+                Backdrop::Harbor
+            }
+        }
+        _ => {}
+    });
+    refresh(h);
+    animate(h);
+}
+unsafe fn make_menu() -> HMENU {
+    let menu = CreateMenu();
+    let modes = CreatePopupMenu();
+    let opts = CreatePopupMenu();
+    for (id, s) in [(101, "透明\t1"), (102, "磨砂\t2"), (103, "液态\t3")] {
+        AppendMenuW(modes, MF_STRING, id, wide(s).as_ptr());
+    }
+    for (id, s) in [
+        (110, "显示倒影\tR"),
+        (111, "减少动态效果\tA"),
+        (112, "使用折射网格\tB"),
+        (130, "操作说明\tF1"),
+        (140, "退出\tEsc"),
+    ] {
+        AppendMenuW(opts, MF_STRING, id, wide(s).as_ptr());
+    }
+    AppendMenuW(menu, MF_POPUP, modes as usize, wide("材质(&M)").as_ptr());
+    AppendMenuW(menu, MF_POPUP, opts as usize, wide("选项(&V)").as_ptr());
+    menu
+}
+unsafe fn update_menu(h: HWND) {
+    let menu = GetMenu(h);
+    if menu == 0 {
+        return;
+    }
+    with(|u| {
+        let m = GetSubMenu(menu, 0);
+        let o = GetSubMenu(menu, 1);
+        CheckMenuRadioItem(
+            m,
+            101,
+            103,
+            match u.mode {
+                Mode::Transparent => 101,
+                Mode::Frosted => 102,
+                Mode::Liquid => 103,
+            },
+            MF_BYCOMMAND,
+        );
+        for (id, on) in [
+            (110, u.reflection),
+            (111, u.reduced),
+            (112, u.back == Backdrop::Grid),
+        ] {
+            CheckMenuItem(
+                o,
+                id,
+                MF_BYCOMMAND | if on { MF_CHECKED } else { MF_UNCHECKED },
+            );
+        }
+    });
+}
+unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    match msg {
+        WM_ERASEBKGND => 1,
+        WM_PAINT => {
+            let mut ps = zeroed();
+            let dc = BeginPaint(h, &mut ps);
+            if let Err(e) = render_to(dc, view(h)) {
+                let mut r = ps.rcPaint;
+                DrawTextW(dc, wide(&e).as_ptr(), -1, &mut r, DT_LEFT | DT_WORDBREAK);
+            }
+            EndPaint(h, &ps);
+            telemetry::finish("gdi");
+            0
+        }
+        WM_MOUSEMOVE => {
+            let pos = view(h).pos(l as i16 as i32, ((l as usize) >> 16) as i16 as i32);
+            let change = with(|u| u.scene.pointer(Some(pos))).unwrap_or(false);
+            if telemetry::track_system_cursor() && with(|u| !u.tracking) == Some(true) {
+                let mut track = TRACKMOUSEEVENT {
+                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE,
+                    hwndTrack: h,
+                    dwHoverTime: 0,
+                };
+                if TrackMouseEvent(&mut track) != 0 {
+                    with(|u| u.tracking = true);
+                }
+            }
+            if change {
+                animate(h);
+            }
+            0
+        }
+        LEAVE => {
+            if with(|u| {
+                u.tracking = false;
+                u.scene.pointer(None)
+            }) == Some(true)
+            {
+                animate(h);
+            }
+            0
+        }
+        WM_LBUTTONDOWN => {
+            input::down(h, l);
+            0
+        }
+        WM_LBUTTONUP => {
+            input::up(h, l);
+            0
+        }
+        WM_CANCELMODE | WM_CAPTURECHANGED => {
+            with(|u| u.pressed = None);
+            DefWindowProcW(h, msg, w, l)
+        }
+        WM_CONTEXTMENU => {
+            input::context(h, l);
+            0
+        }
+        WM_DROPFILES => {
+            input::drop_file(h, w);
+            0
+        }
+        WM_KEYDOWN => {
+            let key = w as u32;
+            let cmd = match key {
+                49..=51 => 101 + key - 49,
+                82 => 110,
+                65 => 111,
+                66 => 112,
+                112 => 130,
+                27 => 140,
+                _ => 0,
+            };
+            if cmd != 0 {
+                if l & (1 << 30) == 0 {
+                    command(h, cmd);
+                }
+                return 0;
+            }
+            if matches!(key, 13 | 32) && l & (1 << 30) == 0 {
+                if let Some(i) = with(|u| u.selected).flatten() {
+                    input::activate(h, i);
+                }
+                return 0;
+            }
+            if matches!(key, 9 | 37 | 39) {
+                let backwards = key == 37 || (key == 9 && GetKeyState(VK_SHIFT as i32) < 0);
+                with(|u| {
+                    let ids = [0, 1, 2, 3, 5, 6];
+                    let idx = ids
+                        .iter()
+                        .position(|&i| Some(i) == u.selected)
+                        .map(|i| (i + if backwards { 5 } else { 1 }) % 6)
+                        .unwrap_or(if backwards { 5 } else { 0 });
+                    let i = ids[idx];
+                    u.selected = Some(i);
+                    let r = u.scene.slots[i];
+                    u.scene.pointer(Some((r.x + r.width / 2., 120.)));
+                });
+                animate(h);
+            }
+            0
+        }
+        WM_COMMAND => {
+            command(h, (w & 0xffff) as u32);
+            0
+        }
+        WM_INITMENUPOPUP => {
+            update_menu(h);
+            0
+        }
+        FRAME => {
+            if with(|u| u.clock.as_ref().is_some_and(|c| c.consume(w))) == Some(true) {
+                advance(h);
+            }
+            0
+        }
+        WM_TIMER if w == TICK => {
+            advance(h);
+            0
+        }
+        0x85e1 => {
+            telemetry::phase(w);
+            0
+        }
+        WM_SIZE if w == SIZE_MINIMIZED as usize => {
+            with(|u| {
+                u.ticking = false;
+                u.scene.pointer(None);
+                u.scene.step(1. / 60., true);
+                if let Some(c) = &u.clock {
+                    c.pause();
+                }
+            });
+            KillTimer(h, TICK);
+            0
+        }
+        WM_SETTINGCHANGE if w == SPI_SETCLIENTAREAANIMATION as usize => {
+            let r = system_reduced();
+            with(|u| u.reduced = r);
+            animate(h);
+            0
+        }
+        WM_DPICHANGED => {
+            if l != 0 {
+                let r = *(l as *const RECT);
+                SetWindowPos(
+                    h,
+                    0,
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
+            refresh(h);
+            0
+        }
+        WM_DESTROY => {
+            with(|u| {
+                u.clock.take();
+            });
+            telemetry::save();
+            KillTimer(h, TICK);
+            PostQuitMessage(0);
+            0
+        }
+        _ => DefWindowProcW(h, msg, w, l),
+    }
+}
+pub fn error(s: &str) {
+    unsafe {
+        MessageBoxW(
+            0,
+            wide(s).as_ptr(),
+            wide("HarborDesk Dock").as_ptr(),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+unsafe fn create() -> Result<HWND, String> {
+    let inst = GetModuleHandleW(null());
+    let cls = wide("HarborDesk.IndependentDock.Interactive");
+    let wc = WNDCLASSW {
+        style: CS_HREDRAW | CS_VREDRAW,
+        lpfnWndProc: Some(proc_),
+        hInstance: inst,
+        lpszClassName: cls.as_ptr(),
+        hCursor: LoadCursorW(0, IDC_ARROW),
+        hIcon: LoadIconW(inst, 1usize as *const u16),
+        ..zeroed()
+    };
+    if RegisterClassW(&wc) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS {
+        return Err(format!("注册窗口：{}", std::io::Error::last_os_error()));
+    }
+    let menu = make_menu();
+    let dpi = GetDpiForSystem().max(96);
+    let mut r = RECT {
+        left: 0,
+        top: 0,
+        right: (WIDTH as u32 * dpi / 96) as i32,
+        bottom: CLIENT_H * dpi as i32 / 96,
+    };
+    AdjustWindowRectExForDpi(&mut r, STYLE, 1, 0, dpi);
+    let mut work: RECT = zeroed();
+    let mut w = r.right - r.left;
+    let mut ht = r.bottom - r.top;
+    if SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut work as *mut RECT).cast(), 0) != 0 {
+        let ratio = ((work.right - work.left) as f64 / w as f64)
+            .min((work.bottom - work.top) as f64 / ht as f64)
+            .min(1.);
+        w = (w as f64 * ratio) as i32;
+        ht = (ht as f64 * ratio) as i32;
+    }
+    let h = CreateWindowExW(
+        0,
+        cls.as_ptr(),
+        wide("HarborDesk · 交互 Dock").as_ptr(),
+        STYLE,
+        CW_USEDEFAULT,
+        CW_USEDEFAULT,
+        w,
+        ht,
+        0,
+        menu,
+        inst,
+        null(),
+    );
+    if h == 0 {
+        DestroyMenu(menu);
+        Err(format!("创建窗口：{}", std::io::Error::last_os_error()))
+    } else {
+        Ok(h)
+    }
+}
+fn gpu_pixels(v: View) -> Result<Vec<u32>, String> {
+    live_paint(v, false).ok_or_else(|| {
+        with(|u| u.warning.clone())
+            .flatten()
+            .unwrap_or_else(|| "DXGI 未启用".into())
+    })??;
+    with(|u| u.live.as_ref().unwrap().capture()).unwrap()
+}
+fn gpu_frames(dir: &Path) -> Result<(), String> {
+    std::fs::create_dir(dir).map_err(|e| e.to_string())?;
+    for dpi in [96, 120, 144] {
+        let [w, _] = crate::render::wh(dpi);
+        let h = (CLIENT_H * dpi as i32 + 48) / 96;
+        let v = View::new(w as i32, h);
+        for (name, pose) in [
+            ("rest", Pose::Rest),
+            ("hover", Pose::Hover),
+            ("return", Pose::Return),
+        ] {
+            with(|u| {
+                u.scene = recording(pose);
+                u.mode = Mode::Liquid;
+                u.back = Backdrop::Harbor;
+            });
+            capture::bmp(
+                &dir.join(format!("{name}-{dpi}.bmp")),
+                &gpu_pixels(v)?,
+                [w, h as usize],
+            )?;
+        }
+        if dpi == 96 {
+            for (name, mode) in [
+                ("liquid", Mode::Liquid),
+                ("frosted", Mode::Frosted),
+                ("transparent", Mode::Transparent),
+            ] {
+                with(|u| {
+                    u.scene = Scene::default();
+                    u.mode = mode;
+                    u.back = Backdrop::Grid;
+                });
+                capture::bmp(
+                    &dir.join(format!("grid-{name}.bmp")),
+                    &gpu_pixels(v)?,
+                    [w, h as usize],
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+unsafe fn hidden(h: HWND, shot: Option<&Path>) -> Result<(), String> {
+    if IsWindowVisible(h) != 0 {
+        return Err("自检窗口出现在桌面".into());
+    }
+    let v = view(h);
+    if let Some(path) = shot {
+        with(|u| u.scene = recording(Pose::Hover));
+        let pix = if with(|u| u.live.is_some()) == Some(true) {
+            gpu_pixels(v)?
+        } else {
+            chrome::offline(v.w, v.h, |dc| paint(dc, v, true))?
+        };
+        return capture::bmp(path, &pix, [v.w as usize, v.h as usize]);
+    }
+    let lp = |x: f32, y: f32| {
+        ((v.px(x) + v.ox) as isize & 65535) | (((v.px(y) + v.oy) as isize & 65535) << 16)
+    };
+    SendMessageW(h, WM_MOUSEMOVE, 0, lp(390.5, 120.));
+    SendMessageW(h, WM_LBUTTONDOWN, 0, lp(390.5, 120.));
+    SendMessageW(h, WM_LBUTTONUP, 0, lp(390.5, 120.));
+    if with(|u| u.selected) != Some(Some(2)) {
+        return Err("点中 Edge 的路由错误".into());
+    }
+    SendMessageW(h, WM_LBUTTONDOWN, 0, lp(390., 120.));
+    SendMessageW(h, WM_LBUTTONUP, 0, lp(454., 120.));
+    SendMessageW(h, WM_KEYDOWN, 13, 0);
+    SendMessageW(h, WM_KEYDOWN, 13, 1 << 30);
+    input::choice(h, 2, 202);
+    if with(|u| u.action_log.clone()).flatten()
+        != Some(vec![
+            crate::actions::Action::Edge(false),
+            crate::actions::Action::Edge(false),
+            crate::actions::Action::Edge(true),
+        ])
+    {
+        return Err("点击、取消、Enter 或隐私窗口路由错误".into());
+    }
+    let mut frames = Vec::new();
+    for id in [101, 102, 103] {
+        SendMessageW(h, WM_COMMAND, id, 0);
+        frames.push(chrome::offline(v.w, v.h, |dc| paint(dc, v, true))?);
+    }
+    if frames.windows(2).any(|w| w[0] == w[1]) {
+        return Err("切换材质未改变窗口输出".into());
+    }
+    SendMessageW(h, WM_KEYDOWN, 82, 0);
+    SendMessageW(h, WM_KEYDOWN, 66, 0);
+    if with(|u| (!u.reflection, u.back)) != Some((true, Backdrop::Grid)) {
+        return Err("背景/倒影快捷键未生效".into());
+    }
+    SendMessageW(h, LEAVE, 0, 0);
+    if with(|u| u.scene.hot) != Some(None) {
+        return Err("移出后仍悬停".into());
+    }
+    println!("PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave");
+    Ok(())
+}
+pub fn run(how: Run<'_>) -> Result<(), String> {
+    unsafe {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let state = Ui {
+            engine: None,
+            live: None,
+            clock: None,
+            tracking: false,
+            pressed: None,
+            action_log: (!matches!(how, Run::Interactive)).then(Vec::new),
+            notice: None,
+            scene: Scene::default(),
+            mode: Mode::Liquid,
+            back: Backdrop::Harbor,
+            reflection: true,
+            reduced: system_reduced(),
+            selected: None,
+            warning: None,
+            last: Instant::now(),
+            ticking: false,
+        };
+        UI.with(|s| *s.borrow_mut() = Some(state));
+        let h = create()?;
+        let live = Live::new(h);
+        with(|u| match live {
+            Ok(l) => u.live = Some(l),
+            Err(e) => u.warning = Some(format!("兼容绘制：{e}")),
+        });
+        let result = match how {
+            Run::Interactive => {
+                with(|u| u.clock = FrameClock::new(h).ok());
+                windows_sys::Win32::UI::Shell::DragAcceptFiles(h, 1);
+                ShowWindow(h, SW_SHOWNORMAL);
+                UpdateWindow(h);
+                let mut m = zeroed();
+                loop {
+                    match GetMessageW(&mut m, 0, 0, 0) {
+                        -1 => break Err(format!("消息循环：{}", std::io::Error::last_os_error())),
+                        0 => break Ok(()),
+                        _ => {
+                            TranslateMessage(&m);
+                            DispatchMessageW(&m);
+                        }
+                    }
+                }
+            }
+            Run::GpuFrames(dir) => gpu_frames(dir),
+            Run::Check => hidden(h, None),
+            Run::Shot(path) => hidden(h, Some(path)),
+        };
+        if IsWindow(h) != 0 {
+            DestroyWindow(h);
+        }
+        UI.with(|s| s.borrow_mut().take());
+        result
+    }
+}

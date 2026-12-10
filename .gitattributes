@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.ico binary
+*.png binary
+*.bgra binary
+*.bgr binary
+desktop/lume/** -text
+handoff/evidence/** -text
+licenses/** -text

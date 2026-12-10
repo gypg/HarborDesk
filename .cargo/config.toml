@@ -1,0 +1,5 @@
+# Bundled GNU ld on Windows may interpret UTF-8 paths using the active ANSI code page.
+# rust-lld is part of the Rust toolchain; no global compiler override is needed.
+[target.x86_64-pc-windows-gnu]
+linker = "rust-lld"
+rustflags = ["-C", "linker-flavor=ld.lld"]

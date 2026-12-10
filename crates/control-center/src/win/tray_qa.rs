@@ -1,0 +1,321 @@
+//! Tests use hidden controls; captures expose them on a private, never-activated desktop.
+//! Provider replies and application layout DPI are fixtures.
+use super::*;
+use harbor_tray_bridge::TrayIssue;
+use tray_page::{CLEAR, DETAIL, EMPTY, FILTER, LIST};
+thread_local! {static DPI:std::cell::Cell<Option<u32>>=const{std::cell::Cell::new(None)};}
+pub(super) fn layout_dpi() -> Option<u32> {
+    DPI.with(|v| v.get())
+}
+pub(super) fn capture_on_private_desktop(dir: &Path) -> Result<(), String> {
+    use windows_sys::Win32::System::StationsAndDesktops::*;
+    let name = wide(&format!(
+        "HarborTrayQA-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_nanos()
+    ));
+    let desk = unsafe {
+        CreateDesktopW(
+            name.as_ptr(),
+            null(),
+            null(),
+            0,
+            DESKTOP_CREATEWINDOW | DESKTOP_CREATEMENU | DESKTOP_READOBJECTS | DESKTOP_WRITEOBJECTS,
+            null(),
+        )
+    };
+    if desk == 0 {
+        return Err(winerr("创建独立验收桌面"));
+    }
+    // No SWITCHDESKTOP right, and no change to the user's input desktop.
+    // Keep the owned creation handle separate from the handle USER associates
+    // with the worker. Windows does not allow CloseDesktop on that thread handle.
+    let result = std::thread::scope(|s| {
+        s.spawn(move || -> Result<(), String> {
+            let previous = unsafe {
+                GetThreadDesktop(windows_sys::Win32::System::Threading::GetCurrentThreadId())
+            };
+            let attached = unsafe {
+                OpenDesktopW(
+                    name.as_ptr(),
+                    0,
+                    0,
+                    DESKTOP_CREATEWINDOW
+                        | DESKTOP_CREATEMENU
+                        | DESKTOP_READOBJECTS
+                        | DESKTOP_WRITEOBJECTS,
+                )
+            };
+            if attached == 0 {
+                return Err(winerr("打开验收桌面"));
+            }
+            if unsafe { SetThreadDesktop(attached) } == 0 {
+                unsafe {
+                    CloseDesktop(attached);
+                }
+                return Err(winerr("连接独立验收桌面"));
+            }
+            let result = [96, 144].into_iter().try_for_each(|d| run(d, Some(dir)));
+            if unsafe { SetThreadDesktop(previous) } != 0 {
+                unsafe {
+                    CloseDesktop(attached);
+                }
+            }
+            result
+        })
+        .join()
+    });
+    let closed = unsafe { CloseDesktop(desk) };
+    let result = result.map_err(|_| "托盘截图线程意外退出".to_string())?;
+    result?;
+    if closed == 0 {
+        return Err(winerr("关闭独立验收桌面"));
+    }
+    Ok(())
+}
+struct Window(HWND);
+impl Drop for Window {
+    fn drop(&mut self) {
+        unsafe {
+            DestroyWindow(self.0);
+        }
+        APP.with(|a| a.borrow_mut().take());
+    }
+}
+struct Reset(Option<u32>);
+impl Drop for Reset {
+    fn drop(&mut self) {
+        DPI.with(|v| v.set(self.0));
+    }
+}
+fn check(ok: bool, why: &str) -> Result<(), String> {
+    if ok {
+        Ok(())
+    } else {
+        Err(format!("托盘验收：{why}"))
+    }
+}
+pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
+    unsafe {
+        let _reset = Reset(DPI.with(|v| v.replace(Some(d))));
+        let window = Window(create_mode(true, None, true)?);
+        let h = window.0;
+        let win = |id| GetDlgItem(h, id);
+        let msg = |id, m, w, l| SendMessageW(win(id), m, w, l);
+        let click = |id| {
+            msg(id, BM_CLICK, 0, 0);
+        };
+        let caption = |id| {
+            let mut b = [0; 360];
+            let n = GetWindowTextW(win(id), b.as_mut_ptr(), 360);
+            String::from_utf16_lossy(&b[..n.max(0) as usize])
+        };
+        let shown = |id| GetWindowLongW(win(id), GWL_STYLE) as u32 & WS_VISIBLE != 0;
+        let count = || msg(LIST, LB_GETCOUNT, 0, 0);
+        let item = |i| {
+            let mut b = [0; 520];
+            let n = msg(LIST, LB_GETTEXT, i, b.as_mut_ptr() as isize);
+            String::from_utf16_lossy(&b[..n.max(0) as usize])
+        };
+        let place = |state: &str| -> Result<(), String> {
+            if let Some(dir) = out {
+                capture::save(h, &dir.join(format!("tray-{state}-{d}.bmp")))?;
+            }
+            Ok(())
+        };
+        check(IsWindowVisible(h) == 0, "验收窗口可见")?;
+        if out.is_some() {
+            ShowWindow(h, SW_SHOWNOACTIVATE);
+            UpdateWindow(h);
+        }
+        click(14);
+        check(
+            tray_page::active() && shown(EMPTY) && !shown(LIST) && count() == 0,
+            "进入时没有显示未读页",
+        )?;
+        check(app(|a| a.tray_reads) == Some(0), "打开页面意外读取了托盘")?;
+        place("initial")?;
+        // Loading, timeout, and failure must never turn the last successful snapshot into an empty list.
+        let base = [
+            "音量控制器",
+            "同步中心",
+            "耳机管理器",
+            "同步中心",
+            "更新服务",
+            "演示用长名称 / 测试显示器色彩与音频设置面板（工作室输出设备）",
+        ];
+        let put = |res| {
+            app(|a| a.tray.finish(res));
+            render(h);
+        };
+        put(Ok(base.iter().map(|s| s.to_string()).collect()));
+        check(
+            count() == 6 && shown(LIST) && !shown(EMPTY),
+            "成功快照未显示六行",
+        )?;
+        check(
+            item(0) == base[0] && item(5) == base[5],
+            "原生列表文字不正确",
+        )?;
+        place("list")?;
+        text(h, FILTER, "同步");
+        let mut edit_rect: RECT = zeroed();
+        msg(
+            FILTER,
+            windows_sys::Win32::UI::Controls::EM_GETRECT,
+            0,
+            (&mut edit_rect as *mut RECT) as isize,
+        );
+        check(
+            shown(FILTER)
+                && edit_rect.right - edit_rect.left >= px(35, d)
+                && edit_rect.bottom - edit_rect.top > 0,
+            &format!(
+                "筛选输入区异常: visible={} format=({}, {}, {}, {})",
+                shown(FILTER),
+                edit_rect.left,
+                edit_rect.top,
+                edit_rect.right,
+                edit_rect.bottom
+            ),
+        )?;
+        check(
+            count() == 2 && item(1) == "同步中心" && caption(STATUS).contains("匹配 2 项"),
+            "筛选或同名项丢失",
+        )?;
+        place("filter")?;
+        msg(LIST, LB_SETCURSEL, 1, 0);
+        text(h, FILTER, "");
+        check(msg(LIST, LB_GETCURSEL, 0, 0) == 3, "清掉筛选后选错同名项")?;
+        let (release, wait) = std::sync::mpsc::channel::<()>();
+        app(|a| {
+            a.tray.start(move || {
+                let _ = wait.recv();
+                Err(TrayIssue::Failed("测试读取没有完成，请重新刷新。".into()))
+            })
+        })
+        .unwrap()?;
+        render(h);
+        check(
+            count() == 6 && caption(STATUS).contains("保留上次 6 项"),
+            "刷新清掉了列表",
+        )?;
+        app(|a| {
+            a.tray
+                .poll(Instant::now() + std::time::Duration::from_secs(5))
+        });
+        render(h);
+        check(
+            count() == 6 && caption(STATUS).contains("超时"),
+            "超时被当成空项",
+        )?;
+        release.send(()).map_err(|e| e.to_string())?;
+        let end = Instant::now() + std::time::Duration::from_secs(3);
+        while app(|a| a.tray.busy()) == Some(true) && Instant::now() < end {
+            poll(h);
+            std::thread::yield_now();
+        }
+        check(
+            caption(STATUS).contains("刷新失败")
+                && count() == 6
+                && caption(DETAIL).contains("请重新刷新"),
+            "错误没有保留上次列表",
+        )?;
+        place("stale")?;
+        text(h, FILTER, "没有这项");
+        check(
+            count() == 0 && shown(EMPTY) && caption(EMPTY).contains("没有匹配"),
+            "无匹配与成功空结果混淆",
+        )?;
+        click(CLEAR);
+        check(count() == 6, "清除筛选失效")?;
+        put(Ok(Vec::new()));
+        check(
+            count() == 0
+                && caption(STATUS).contains("0 项")
+                && caption(EMPTY).contains("本次没有返回"),
+            "成功空结果未清理旧项",
+        )?;
+        place("empty")?;
+        put(Err(TrayIssue::Unavailable(
+            "Windows 没有公开此通知区域的列表。".into(),
+        )));
+        check(
+            caption(STATUS).contains("系统未提供") && !shown(LIST),
+            "不支持的系统没有说明",
+        )?;
+        place("unavailable")?;
+        put(Ok((0..64)
+            .map(|i| format!("验收项目 {:02}", i + 1))
+            .collect()));
+        msg(
+            LIST,
+            WM_KEYDOWN,
+            windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_END as usize,
+            0,
+        );
+        check(
+            msg(LIST, LB_GETCURSEL, 0, 0) == 63 && caption(DETAIL).contains("64"),
+            "键盘无法浏览最后一项",
+        )?;
+        check(
+            app(|a| (a.tray_reads, a.requests, a.shell_actions)) == Some((0, 0, 0)),
+            "筛选或浏览触发了外部动作",
+        )?;
+        let original = client_rect(h);
+        let mut wr: RECT = zeroed();
+        GetWindowRect(h, &mut wr);
+        for (w, height) in [(500, 405), (380, 320)] {
+            SetWindowPos(
+                h,
+                0,
+                0,
+                0,
+                px(w, d) + wr.right - wr.left - original.right,
+                px(height, d) + wr.bottom - wr.top - original.bottom,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+            let host = client_rect(h);
+            let mut cr: RECT = zeroed();
+            for id in [11, FILTER, CLEAR, LIST, DETAIL, READ_TRAY, KICK, SETTINGS] {
+                GetWindowRect(win(id), &mut cr);
+                MapWindowPoints(0, h, (&mut cr as *mut RECT).cast(), 2);
+                check(
+                    cr.left >= 0
+                        && cr.top >= 0
+                        && cr.right <= host.right + 1
+                        && cr.bottom <= host.bottom + 1
+                        && cr.right > cr.left
+                        && cr.bottom > cr.top,
+                    "最小尺寸有控件被裁掉",
+                )?;
+            }
+        }
+        tray_page::key(
+            h,
+            windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_F5 as u32,
+        );
+        check(app(|a| a.tray_reads) == Some(1), "F5 没有触发一次显式刷新")?;
+        text(h, FILTER, "x");
+        tray_page::key(h, VK_ESCAPE as u32);
+        check(
+            caption(FILTER).is_empty() && tray_page::active(),
+            "Esc 未先清除筛选",
+        )?;
+        tray_page::key(h, VK_ESCAPE as u32);
+        check(app(|a| a.model.tab) == Some(Tab::Home), "Esc 未返回总览")?;
+        Ok(())
+    }
+}
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn hidden_native_tray_at_two_layout_dpis() {
+        for d in [96, 144] {
+            super::run(d, None).unwrap();
+        }
+    }
+}

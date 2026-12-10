@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/browser-pin",
+    "crates/control-center",
+    "crates/dock-core",
+    "crates/dock-optics",
+    "crates/dock-preview",
+    "crates/radio-panel",
+    "crates/tray-bridge",
+]
+default-members = ["crates/dock-preview"]
+
+[profile.release]
+strip = true
+lto = "thin"

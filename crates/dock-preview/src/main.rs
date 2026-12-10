@@ -1,0 +1,78 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+mod actions;
+mod capture;
+mod chrome;
+mod edge;
+mod foreground;
+mod frame_clock;
+mod live;
+mod render;
+mod scene;
+mod telemetry;
+mod window;
+use harbor_dock_optics::Mode;
+use std::{ffi::OsString, path::Path};
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const USAGE:&str="HarborDock [--version | --self-check | --tray-frames 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | --motion 新目录 | --window-shot 新文件.bmp | --snapshot 新文件.bmp rest/hover/return transparent/frosted/liquid DPI]";
+fn run(args: &[OsString]) -> Result<(), String> {
+    match args {
+        [] => window::run(window::Run::Interactive),
+        [a, d] if a == "--tray-frames" => harbor_control_center::tray_frames(Path::new(d)),
+        [a] if a == "--control-center" => harbor_control_center::run_visual(None),
+        [a, b] if a == "--control-center" => {
+            let r = b
+                .to_str()
+                .and_then(harbor_control_center::parse_anchor)
+                .ok_or(USAGE)?;
+            harbor_control_center::run_visual(Some(r))
+        }
+        [a] if a == "--version" => {
+            println!("HarborDesk Dock {VERSION}");
+            Ok(())
+        }
+        [a] if a == "--self-check" => window::run(window::Run::Check),
+        [a, p] if a == "--gpu-frames" => window::run(window::Run::GpuFrames(Path::new(p))),
+        [a, p] if a == "--capture" => capture::capture(Path::new(p)),
+        [a, p] if a == "--motion" => capture::motion(Path::new(p)),
+        [a, p] if a == "--window-shot" => window::run(window::Run::Shot(Path::new(p))),
+        [a, p, pose, mode, dpi] if a == "--snapshot" => {
+            let pose = match pose.to_str() {
+                Some("rest") => scene::Pose::Rest,
+                Some("hover") => scene::Pose::Hover,
+                Some("return") => scene::Pose::Return,
+                _ => return Err(USAGE.into()),
+            };
+            let mode = match mode.to_str() {
+                Some("transparent") => Mode::Transparent,
+                Some("frosted") => Mode::Frosted,
+                Some("liquid") => Mode::Liquid,
+                _ => return Err(USAGE.into()),
+            };
+            let dpi = dpi
+                .to_str()
+                .and_then(|x| x.parse::<u32>().ok())
+                .filter(|d| (48..=384).contains(d))
+                .ok_or(USAGE)?;
+            let pixels = render::Renderer::new()?.frame(
+                &scene::recording(pose),
+                dpi,
+                mode,
+                render::Backdrop::Harbor,
+                true,
+                true,
+            )?;
+            capture::bmp(Path::new(p), &pixels, render::wh(dpi))
+        }
+        _ => Err(USAGE.into()),
+    }
+}
+fn main() {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let Err(e) = run(&args) {
+        eprintln!("{e}");
+        if args.is_empty() {
+            window::error(&e);
+        }
+        std::process::exit(1);
+    }
+}

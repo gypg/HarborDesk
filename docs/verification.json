@@ -1,0 +1,66 @@
+{
+  "binary_sha256": "fc655b1499dc1f83e83824bec8cace9a08d98b822d193e4b664820c8cc8d64d3",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "version": "HarborDesk Dock 0.6.0-preview.3",
+  "self_check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+  "gpu_frames_identical": 12,
+  "tray_frames_identical": 12,
+  "workspace_tests": {
+    "passed": 105,
+    "failed": 0,
+    "ignored": 1
+  },
+  "actions": {
+    "actual_control_center_open_close": true,
+    "cross_slot_and_missing_pin_no_recorder_launch": true
+  },
+  "pacing": {
+    "96": {
+      "updates_per_second": 59.98,
+      "p95_ms": 17.628,
+      "over_25_ms": 0,
+      "settled_updates": 0,
+      "backend": [
+        "dxgi"
+      ]
+    },
+    "144": {
+      "updates_per_second": 59.99,
+      "p95_ms": 17.619,
+      "over_25_ms": 0,
+      "settled_updates": 0,
+      "backend": [
+        "dxgi"
+      ]
+    }
+  },
+  "imports": [
+    "advapi32.dll",
+    "api-ms-win-core-synch-l1-2-0.dll",
+    "api-ms-win-shcore-scaling-l1-1-1.dll",
+    "bcryptprimitives.dll",
+    "bluetoothapis.dll",
+    "d2d1.dll",
+    "d3d11.dll",
+    "dwmapi.dll",
+    "dwrite.dll",
+    "dxgi.dll",
+    "gdi32.dll",
+    "kernel32.dll",
+    "ntdll.dll",
+    "ole32.dll",
+    "oleacc.dll",
+    "oleaut32.dll",
+    "propsys.dll",
+    "shell32.dll",
+    "user32.dll",
+    "wlanapi.dll"
+  ],
+  "os_tested": {
+    "family": "Windows 10",
+    "build": "19045.6466",
+    "architecture": "x64",
+    "display_hz": 60
+  },
+  "collected_on": "2026-12-10"
+}
