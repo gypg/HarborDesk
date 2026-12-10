@@ -15,6 +15,7 @@ pub enum Action {
     Edge(bool),
     MusicFolder,
     Apps,
+    SystemApps,
     Center,
     Weather,
     Clock,
@@ -46,6 +47,11 @@ pub fn execute(
             .map(|_| ()),
         Appearance => Err("外观菜单需要窗口".into()),
         Edge(p) => crate::edge::launch(p),
+        Apps => Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
+            .arg("--launcher")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("应用搜索未能打开：{e}")),
         Clock => Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
             .arg("--clock")
             .spawn()
@@ -77,7 +83,7 @@ pub fn execute(
                 Ok(())
             }
         },
-        MusicFolder | Apps => {
+        MusicFolder | SystemApps => {
             let target = if a == MusicFolder {
                 "shell:My Music"
             } else {

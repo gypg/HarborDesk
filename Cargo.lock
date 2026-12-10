@@ -51,7 +51,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.8"
+version = "0.6.0-preview.9"
 dependencies = [
  "harbor-browser-pin",
  "harbor-clock-widget",

@@ -160,8 +160,8 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
     match i {
         1 => {
             update_menu(h);
-            let src = GetSubMenu(GetMenu(h), 0);
-            let opt = GetSubMenu(GetMenu(h), 1);
+            let src = GetSubMenu(edge_host::menu(h), 0);
+            let opt = GetSubMenu(edge_host::menu(h), 1);
             for (id, name) in [
                 (101, "透明"),
                 (102, "磨砂"),
@@ -206,14 +206,32 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
             let name = match i {
                 0 => "打开 Windows 开始菜单",
                 3 => "打开音乐文件夹",
-                5 => "显示所有应用",
+                5 => "搜索应用",
                 6 => "打开控制中心",
                 _ => return,
             };
             item(201, name, 0);
+            if i == 5 {
+                item(206, "打开系统应用文件夹", 0);
+            }
             if i == 6 {
                 item(205, "天气与地点", 0);
             }
+        }
+    }
+    if edge_host::active() || i == 1 {
+        AppendMenuW(m.0, MF_SEPARATOR, 0, null());
+        item(
+            113,
+            if edge_host::active() {
+                "还原为窗口\tF8"
+            } else {
+                "切换为贴边 Dock\tF8"
+            },
+            0,
+        );
+        if edge_host::active() {
+            item(140, "退出 Dock", 0);
         }
     }
     let id = TrackPopupMenu(
@@ -229,6 +247,8 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
 }
 pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
     match (i, id) {
+        (_, 113 | 140) => command(h, id),
+        (5, 206) => dispatch(h, i, Action::SystemApps),
         (1, 101..=103 | 110..=112) => command(h, id),
         (_, 201) => activate(h, i),
         (6, 205) => dispatch(h, i, Action::Weather),
@@ -252,7 +272,12 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
 }
 pub(super) unsafe fn context(h: HWND, l: LPARAM) {
     let (i, pt) = if l == -1 {
-        let Some(i) = with(|u| u.selected.or(u.scene.hot)).flatten() else {
+        let Some(i) = with(|u| {
+            u.selected
+                .or(u.scene.hot)
+                .or_else(|| u.edge.as_ref().map(|_| 1))
+        })
+        .flatten() else {
             return;
         };
         let Some(r) = anchor(h, i) else { return };
@@ -272,8 +297,10 @@ pub(super) unsafe fn context(h: HWND, l: LPARAM) {
         if ScreenToClient(h, &mut p) == 0 {
             return;
         }
-        let Some(Target::Item(i)) = target(h, p.x, p.y) else {
-            return;
+        let i = match target(h, p.x, p.y) {
+            Some(Target::Item(i)) => i,
+            _ if edge_host::active() => 1,
+            _ => return,
         };
         (i, pt)
     };

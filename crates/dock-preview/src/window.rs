@@ -1,5 +1,7 @@
 //! Window lifecycle and paint scheduling. Modal input and shell actions live in distinct modules.
 mod display;
+mod edge_host;
+mod fullscreen;
 mod input;
 mod pin_qa;
 mod pin_ui;
@@ -33,6 +35,7 @@ const LEAVE: u32 = 0x02a3;
 const TICK: usize = 1;
 pub enum Run<'a> {
     Interactive,
+    EdgeDock,
     DisplayCheck,
     Check,
     Shot(&'a Path),
@@ -40,6 +43,7 @@ pub enum Run<'a> {
     PinDrop(&'a Path),
 }
 struct Ui {
+    edge: Option<edge_host::State>,
     display: display::State,
     engine: Option<Renderer>,
     live: Option<Live>,
@@ -78,7 +82,11 @@ unsafe fn system_reduced() -> bool {
 unsafe fn view(h: HWND) -> View {
     let mut r = zeroed();
     GetClientRect(h, &mut r);
-    View::new(r.right, r.bottom)
+    if edge_host::active() {
+        View::strip(r.right, r.bottom)
+    } else {
+        View::new(r.right, r.bottom)
+    }
 }
 fn paint(dc: HDC, v: View, strict: bool) -> Result<(), String> {
     with(|u| {
@@ -186,11 +194,14 @@ unsafe fn render_to(dc: HDC, v: View) -> Result<(), String> {
     res
 }
 unsafe fn refresh(h: HWND) {
+    if let Err(e) = edge_host::reshape(h) {
+        edge_host::fallback(h, e);
+    }
     InvalidateRect(h, null(), 0);
 }
 unsafe fn animate(h: HWND) {
     let start = with(|u| {
-        if u.ticking || u.display.suspended {
+        if u.ticking || u.display.suspended || u.edge.as_ref().is_some_and(|s| s.yielded) {
             return false;
         }
         u.ticking = true;
@@ -250,8 +261,15 @@ unsafe fn command(h: HWND, id: u32) {
         DestroyWindow(h);
         return;
     }
+    if id == 113 {
+        if let Err(e) = edge_host::toggle(h) {
+            with(|u| u.notice = Some(e));
+            refresh(h);
+        }
+        return;
+    }
     if id == 130 {
-        MessageBoxW(h,wide("把本地 .exe 或 .lnk 放到 Dock 上可以固定应用（最多 4 个）。Edge 图标专门接收 Edge 配置；普通应用请放在其他图标或间隙。\n\n按住图标拖动，以竖线为准松手排序。拖出或按 Esc 取消；右键自选图标可以移除。\n\n1 / 2 / 3：透明、磨砂、液态\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
+        MessageBoxW(h,wide("F8：贴到屏幕底部，再按一次还原。贴边时右键也能返回窗口；前台应用全屏时 Dock 会让位。\n\n点九宫格搜索应用：输入名称，用 ↑/↓ 选择，Enter 打开。Esc 清空输入，再按关闭。\n\n把本地 .exe 或 .lnk 放到 Dock 上可以固定应用（最多 4 个）。Edge 图标专门接收 Edge 配置。拖动图标到竖线处松开排序，Esc 取消；右键自选图标可移除。\n\n1 / 2 / 3：透明、磨砂、液态\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出 Dock").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
         return;
     }
     with(|u| match id {
@@ -288,6 +306,7 @@ unsafe fn make_menu() -> HMENU {
         (110, "显示倒影\tR"),
         (111, "减少动态效果\tA"),
         (112, "使用折射网格\tB"),
+        (113, "贴边 Dock\tF8"),
         (130, "操作说明\tF1"),
         (140, "退出\tEsc"),
     ] {
@@ -303,7 +322,7 @@ unsafe fn make_menu() -> HMENU {
     menu
 }
 unsafe fn update_menu(h: HWND) {
-    let menu = GetMenu(h);
+    let menu = edge_host::menu(h);
     if menu == 0 {
         return;
     }
@@ -325,6 +344,7 @@ unsafe fn update_menu(h: HWND) {
             (110, u.reflection),
             (111, u.reduced),
             (112, u.back == Backdrop::Grid),
+            (113, u.edge.is_some()),
         ] {
             CheckMenuItem(
                 o,
@@ -425,6 +445,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                 65 => 111,
                 66 => 112,
                 112 => 130,
+                119 => 113,
                 27 => 140,
                 _ => 0,
             };
@@ -458,6 +479,14 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_INITMENUPOPUP => {
             update_menu(h);
+            0
+        }
+        fullscreen::RECHECK => {
+            edge_host::recheck(h);
+            0
+        }
+        edge_host::REANCHOR => {
+            edge_host::reanchor(h);
             0
         }
         FRAME => {
@@ -500,6 +529,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             display::queue(h, false);
             0
         }
+        WM_SETTINGCHANGE if w == SPI_SETWORKAREA as usize && edge_host::active() => {
+            PostMessageW(h, edge_host::REANCHOR, 0, 0);
+            0
+        }
         WM_POWERBROADCAST if w == PBT_APMSUSPEND as usize => {
             display::suspend(h);
             1
@@ -523,10 +556,14 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 );
             }
+            if edge_host::active() {
+                PostMessageW(h, edge_host::REANCHOR, 0, 0);
+            }
             refresh(h);
             0
         }
         WM_DESTROY => {
+            edge_host::finish();
             with(|u| {
                 u.clock.take();
             });
@@ -722,10 +759,13 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             std::fs::create_dir(&local).map_err(|e| e.to_string())?;
             std::env::set_var("LOCALAPPDATA", local);
         }
-        let (layout, persist_dir, notice) =
-            pin_ui::initial(matches!(how, Run::Interactive | Run::PinDrop(_)));
+        let (layout, persist_dir, notice) = pin_ui::initial(matches!(
+            how,
+            Run::Interactive | Run::EdgeDock | Run::PinDrop(_)
+        ));
         let scene = Scene::from_layout(&layout);
         let state = Ui {
+            edge: None,
             display: Default::default(),
             engine: None,
             live: None,
@@ -735,7 +775,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             gesture: Default::default(),
             layout,
             persist_dir,
-            action_log: (!matches!(how, Run::Interactive)).then(Vec::new),
+            action_log: (!matches!(how, Run::Interactive | Run::EdgeDock)).then(Vec::new),
             notice,
             scene,
             mode: Mode::Liquid,
@@ -755,10 +795,19 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             Err(e) => u.warning = Some(format!("兼容绘制：{e}")),
         });
         let result = match how {
-            Run::Interactive => {
+            Run::Interactive | Run::EdgeDock => {
                 with(|u| u.clock = FrameClock::new(h).ok());
                 windows_sys::Win32::UI::Shell::DragAcceptFiles(h, 1);
-                ShowWindow(h, SW_SHOWNORMAL);
+                if matches!(how, Run::EdgeDock) {
+                    if let Err(e) = edge_host::toggle(h) {
+                        with(|u| u.notice = Some(e));
+                    }
+                    if with(|u| u.edge.as_ref().is_some_and(|s| s.yielded)) != Some(true) {
+                        ShowWindow(h, SW_SHOWNOACTIVATE);
+                    }
+                } else {
+                    ShowWindow(h, SW_SHOWNORMAL);
+                }
                 UpdateWindow(h);
                 let mut m = zeroed();
                 loop {

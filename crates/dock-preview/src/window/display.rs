@@ -28,7 +28,7 @@ fn fit(window: RECT, work: RECT) -> Option<[i32; 4]> {
     ])
 }
 
-unsafe fn restore_bounds(h: HWND) {
+pub(super) unsafe fn restore_bounds(h: HWND) {
     if IsIconic(h) != 0 {
         return;
     }
@@ -91,7 +91,11 @@ pub(super) unsafe fn rebuild(h: HWND) {
     if !active {
         return;
     }
-    restore_bounds(h);
+    if edge_host::active() {
+        edge_host::reanchor(h);
+    } else {
+        restore_bounds(h);
+    }
     // Release the old swap chain before binding another to the same window.
     drop(with(|u| (u.live.take(), u.engine.take())));
     let fresh = Live::new(h);

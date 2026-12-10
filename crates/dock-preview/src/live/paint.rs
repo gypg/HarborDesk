@@ -217,35 +217,36 @@ impl Painter {
             self.img(&back.material, whole, 1.);
         }
         super::artwork::dock(self, c.scene, scale, c.reflection, c.selection);
-        let result = self.chrome(c);
+        let result = self.chrome(c, v.edge);
         let end = self.ctx.EndDraw(None, None);
         result.and(end)
     }
-    unsafe fn chrome(&self, c: Chrome<'_>) -> Result<()> {
-        let badge = rect(20., 16., 169., 41.);
-        self.rounded(badge, 10., 0x274454, 1.);
-        self.label(
-            badge,
-            if c.backdrop == Backdrop::Harbor {
-                "HARBOR  /  01     海湾"
-            } else {
-                "HARBOR  /  02     折射网格"
-            },
-            0,
-            0xe7f0ed,
-        )?;
+    unsafe fn chrome(&self, c: Chrome<'_>, edge: bool) -> Result<()> {
+        if !edge {
+            let badge = rect(20., 16., 169., 41.);
+            self.rounded(badge, 10., 0x274454, 1.);
+            self.label(
+                badge,
+                if c.backdrop == Backdrop::Harbor {
+                    "HARBOR  /  01     海湾"
+                } else {
+                    "HARBOR  /  02     折射网格"
+                },
+                0,
+                0xe7f0ed,
+            )?;
+        }
         if let Some(i) = c.scene.hot {
             let r = c.scene.slots[i];
             let x = r.x + r.width / 2.;
             let y = (r.y - 32.).max(0.);
-            let h = if i < 7 {
-                crate::chrome::tip_half(i)
-            } else {
-                (c.scene.name(i).chars().count() as f32 * 6.5 + 10.).clamp(35., 105.)
-            };
+            let h = crate::chrome::label_half(c.scene, i);
             let tip = rect(x - h, y, x + h, y + 24.);
             self.rounded(tip, 8., 0x282c32, 1.);
             self.label(tip, c.scene.name(i), 1, 0xffffff)?;
+        }
+        if edge {
+            return Ok(());
         }
         self.fill(rect(0., 260., 860., 261.), 0x49636c, 1.);
         self.label(rect(24., 268., 535., 298.), &c.title(), 2, 0xf3f3ec)?;

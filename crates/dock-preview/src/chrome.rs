@@ -7,6 +7,9 @@ use harbor_dock_optics::Mode;
 use std::mem::zeroed;
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*};
 pub const CLIENT_H: i32 = 330;
+// The cropped viewport ends at the bar's lower edge. Its spare height is
+// reserved for magnification and labels; it is not a rectangular hit area.
+pub const EDGE_H: i32 = 144;
 pub const BUTTONS: [(i32, i32, u32, &str); 3] = [
     (555, 642, 101, "透明"),
     (649, 736, 102, "磨砂"),
@@ -19,11 +22,19 @@ pub struct View {
     pub dpi: u32,
     pub ox: i32,
     pub oy: i32,
+    pub edge: bool,
 }
 impl View {
     pub fn new(w: i32, h: i32) -> Self {
+        Self::make(w, h, false)
+    }
+    pub fn strip(w: i32, h: i32) -> Self {
+        Self::make(w, h, true)
+    }
+    fn make(w: i32, h: i32, edge: bool) -> Self {
+        let logical_h = if edge { EDGE_H } else { CLIENT_H };
         let dpi = ((96.0 * w as f64 / WIDTH as f64)
-            .min(96.0 * h as f64 / CLIENT_H as f64)
+            .min(96.0 * h as f64 / logical_h as f64)
             .round() as u32)
             .clamp(48, 384);
         let [sw, _] = wh(dpi);
@@ -32,7 +43,13 @@ impl View {
             h,
             dpi,
             ox: (w - sw as i32) / 2,
-            oy: (h - (CLIENT_H * dpi as i32 + 48) / 96) / 2,
+            oy: if edge {
+                let bottom = harbor_dock_core::surface::HEADROOM + harbor_dock_core::BAR_HEIGHT;
+                h - (bottom * dpi as f32 / 96.).round() as i32
+            } else {
+                (h - (CLIENT_H * dpi as i32 + 48) / 96) / 2
+            },
+            edge,
         }
     }
     pub fn px(self, d: f32) -> i32 {
@@ -131,6 +148,13 @@ pub fn tip_half(i: usize) -> f32 {
         _ => 27.,
     }
 }
+pub fn label_half(scene: &Scene, i: usize) -> f32 {
+    if i < 7 {
+        tip_half(i)
+    } else {
+        (scene.name(i).chars().count() as f32 * 6.5 + 10.).clamp(35., 105.)
+    }
+}
 impl Chrome<'_> {
     pub fn title(&self) -> String {
         self.selection
@@ -172,26 +196,27 @@ pub unsafe fn paint(dc: HDC, v: View, frame: &[u32], c: Chrome<'_>) {
         &dib(w, h),
         DIB_RGB_COLORS,
     );
-    let hdr = if c.backdrop == Backdrop::Harbor {
-        "HARBOR  /  01     海湾"
-    } else {
-        "HARBOR  /  02     折射网格"
-    };
-    let badge = v.rect(20., 16., 169., 41.);
-    rounded(dc, badge, v.px(10.), 0x274454);
-    text(dc, v, badge, hdr, (11, 600, 0xe7f0ed), DT_CENTER);
+    if !v.edge {
+        let hdr = if c.backdrop == Backdrop::Harbor {
+            "HARBOR  /  01     海湾"
+        } else {
+            "HARBOR  /  02     折射网格"
+        };
+        let badge = v.rect(20., 16., 169., 41.);
+        rounded(dc, badge, v.px(10.), 0x274454);
+        text(dc, v, badge, hdr, (11, 600, 0xe7f0ed), DT_CENTER);
+    }
     if let Some(i) = c.scene.hot {
         let r = c.scene.slots[i];
         let x = r.x + r.width / 2.;
         let y = (r.y - 32.).max(0.);
-        let half = if i < 7 {
-            tip_half(i)
-        } else {
-            (c.scene.name(i).chars().count() as f32 * 6.5 + 10.).clamp(35., 105.)
-        };
+        let half = label_half(c.scene, i);
         let tip = v.rect(x - half, y, x + half, y + 24.);
         rounded(dc, tip, v.px(8.), 0x282c32);
         text(dc, v, tip, c.scene.name(i), (12, 400, 0xffffff), DT_CENTER);
+    }
+    if v.edge {
+        return;
     }
     fill(dc, v.rect(0., HEIGHT as f32, 860., 261.), 0x49636c);
     let title = c.title();
