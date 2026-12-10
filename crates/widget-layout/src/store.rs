@@ -11,6 +11,7 @@ use std::{
 pub enum Kind {
     Clock,
     Calendar,
+    CountdownDays,
 }
 
 impl Kind {
@@ -18,6 +19,7 @@ impl Kind {
         match self {
             Self::Clock => "clock-v1.json",
             Self::Calendar => "calendar-v1.json",
+            Self::CountdownDays => "countdown-days-v1.json",
         }
     }
 
@@ -25,6 +27,7 @@ impl Kind {
         match self {
             Self::Clock => ".clock-v1.lock",
             Self::Calendar => ".calendar-v1.lock",
+            Self::CountdownDays => ".countdown-days-v1.lock",
         }
     }
 }

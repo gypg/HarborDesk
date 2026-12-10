@@ -1,6 +1,6 @@
 [package]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.11"
+version = "0.6.0-preview.12"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -10,6 +10,7 @@ name = "HarborDock"
 path = "src/main.rs"
 
 [dependencies]
+harbor-countdown-days = { path = "../countdown-days" }
 harbor-calendar-widget = { path = "../calendar-widget" }
 harbor-clock-widget = { path = "../clock-widget" }
 harbor-weather-panel = { path = "../weather-panel" }

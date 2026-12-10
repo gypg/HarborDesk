@@ -40,6 +40,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "harbor-countdown-days"
+version = "0.1.0"
+dependencies = [
+ "harbor-calendar-widget",
+ "harbor-widget-layout",
+ "serde",
+ "serde_json",
+ "windows-sys",
+]
+
+[[package]]
 name = "harbor-dock-core"
 version = "0.4.0"
 
@@ -62,12 +73,13 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.11"
+version = "0.6.0-preview.12"
 dependencies = [
  "harbor-browser-pin",
  "harbor-calendar-widget",
  "harbor-clock-widget",
  "harbor-control-center",
+ "harbor-countdown-days",
  "harbor-dock-core",
  "harbor-dock-optics",
  "harbor-dock-pins",

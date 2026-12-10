@@ -19,6 +19,7 @@ TIMES = bind(K, "GetProcessTimes", w.BOOL, w.HANDLE, *([c.POINTER(w.FILETIME)] *
 PANELS = {
     "clock": (153, "HarborDesk.ClockWidget.v4"),
     "calendar": (154, "HarborDesk.Calendar.v1"),
+    "countdown-days": (155, "HarborDesk.CountdownDays.v1"),
 }
 
 

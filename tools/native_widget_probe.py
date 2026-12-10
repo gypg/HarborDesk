@@ -35,6 +35,7 @@ ITEM_COUNT = bind(U, "GetMenuItemCount", c.c_int, w.HMENU)
 STYLE = bind(U, "GetWindowLongW", w.LONG, w.HWND, c.c_int)
 MENU_STATE = bind(U, "GetMenuState", w.UINT, w.HMENU, w.UINT, w.UINT)
 SET_DESK = bind(U, "SetThreadDesktop", w.BOOL, w.HANDLE)
+_REDRAW = bind(U, "RedrawWindow", w.BOOL, w.HWND, c.c_void_p, w.HANDLE, w.UINT)
 
 
 class _GuiThread(c.Structure):
@@ -118,6 +119,9 @@ def photograph(desk, h, path):
 
     def grab():
         assert SET_DESK(desk), c.WinError(c.get_last_error())
+        # Flush the parent and all child invalidations after a zoom/layout change;
+        # otherwise a PrintWindow capture may contain stale child positions.
+        assert _REDRAW(h, None, None, 0x0181)  # INVALIDATE | ALLCHILDREN | UPDATENOW
         return ImageGrab.grab(window=h).convert("RGB")
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
