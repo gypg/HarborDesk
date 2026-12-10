@@ -397,6 +397,7 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
 }
 #[cfg(test)]
 mod tests {
+    mod hover;
     #[test]
     fn pending_first_read_keeps_an_operable_focus_on_return_and_completion() {
         use super::*;

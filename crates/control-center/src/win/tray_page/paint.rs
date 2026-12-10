@@ -135,21 +135,31 @@ pub(in crate::win) unsafe fn draw(h: HWND, it: &DRAWITEMSTRUCT) -> bool {
     if id == LIST {
         let n = it.itemID as usize;
         let entry = app(|a| a.rows.visible.get(n).map(|r| r.name.clone())).flatten();
+        let hot = hover::index(it.hwndItem) == Some(n);
         let col = if on {
             p.selected
+        } else if hot && dark() {
+            bgr(0x304b59)
         } else if n % 2 == 0 {
             p.card
         } else {
             p.alt
         };
-        area(dc, r, col);
+        area(dc, r, p.bg);
+        let face = inset(r, k(2), k(2));
+        visual::round_fill(dc, face, k(7), col);
+        if hot && !on && !dark() {
+            visual::round_outline(dc, face, k(7), p.ink);
+        }
         if let Some(name) = entry {
             if on {
                 area(
                     dc,
                     RECT {
-                        right: r.left + k(3),
-                        ..r
+                        left: r.left + k(4),
+                        right: r.left + k(7),
+                        top: r.top + k(7),
+                        bottom: r.bottom - k(7),
                     },
                     p.accent,
                 );

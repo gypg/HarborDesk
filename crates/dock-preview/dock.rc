@@ -1,8 +1,8 @@
 1 ICON "assets/app.ico"
 1 24 "app.manifest"
 1 VERSIONINFO
-FILEVERSION 0,6,0,6
-PRODUCTVERSION 0,6,0,6
+FILEVERSION 0,6,0,7
+PRODUCTVERSION 0,6,0,7
 FILEOS 0x40004L
 FILETYPE 1L
 BEGIN
@@ -11,9 +11,9 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "FileDescription", "HarborDesk Interactive Dock\0"
-   VALUE "FileVersion", "0.6.0-preview.6\0"
+   VALUE "FileVersion", "0.6.0-preview.7\0"
    VALUE "ProductName", "HarborDesk\0"
-   VALUE "ProductVersion", "0.6.0-preview.6\0"
+   VALUE "ProductVersion", "0.6.0-preview.7\0"
    VALUE "OriginalFilename", "HarborDock.exe\0"
   END
  END

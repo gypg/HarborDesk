@@ -4,6 +4,7 @@ use windows_sys::Win32::UI::{
     Controls::{EM_SETCUEBANNER, EM_SETLIMITTEXT, EM_SETSEL},
     Input::KeyboardAndMouse::{GetFocus, GetKeyState, VK_CONTROL, VK_F5, VK_RETURN},
 };
+mod hover;
 mod paint;
 mod rows;
 pub(super) use rows::Rows;
@@ -67,6 +68,7 @@ pub(super) fn extra(id: i32) -> Option<(&'static str, &'static str, u32, u32)> {
     })
 }
 pub(super) unsafe fn init(h: HWND) {
+    hover::attach(GetDlgItem(h, LIST));
     let e = GetDlgItem(h, FILTER);
     SendMessageW(e, EM_SETLIMITTEXT, 96, 0);
     SendMessageW(
