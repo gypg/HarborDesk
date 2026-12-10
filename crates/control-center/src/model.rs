@@ -1,6 +1,4 @@
-use harbor_radio_panel::model::{
-    problem_detail, problem_title, LoadResult, Page, PanelModel, Request,
-};
+use harbor_radio_panel::model::{LoadResult, Page, PanelModel, Request};
 use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -43,20 +41,7 @@ impl Center {
         self.radio.apply(result)
     }
     fn status(&self, p: Page) -> String {
-        if self.radio.loading(p) {
-            return "正在读取…".into();
-        }
-        if let Some(problem) = self.radio.problem(p) {
-            return problem_title(problem).into();
-        }
-        if !self.radio.settled(p) {
-            return "尚未读取 · 点刷新后查询".into();
-        }
-        match (p, self.radio.row_count(p)) {
-            (Page::Wifi, 0) => "没有找到可用的 Wi-Fi 网络".into(),
-            (Page::Bluetooth, 0) => "没有找到已配对或已连接的经典蓝牙设备".into(),
-            (_, n) => format!("本次读取：{n} 项"),
-        }
+        self.radio.describe(p).status
     }
     pub fn view(&self) -> View {
         match self.tab {
@@ -70,16 +55,17 @@ impl Center {
             },
             tab => {
                 let p = tab.radio().expect("radio tab");
-                let summary=self.status(p);
-                let body=if let Some(err)=self.radio.problem(p) {problem_detail(p,err)}
-                    else if self.radio.loading(p) && !self.radio.settled(p){"已提交读取请求，正在等待 Windows 回复。".into()}
-                    else if !self.radio.settled(p){"选择此页不会开始扫描。需要时请点击下方刷新按钮。".into()}
-                    else if self.radio.is_empty_result(p){"读取已完成。没有条目与没有权限是不同的结果。".into()}
-                    else {let rows:Vec<_>=match p {
+                let state=self.radio.describe(p);
+                let rows:Vec<_>=match p {
                         Page::Wifi=>self.radio.wifi().items.iter().map(|n|format!("{}  ·  {}%  ·  {}{}",name(&n.ssid),n.signal,if n.secured{"加密"}else{"开放"},if n.connected{"  ·  已连接"}else{""})).collect(),
                         Page::Bluetooth=>self.radio.bluetooth().items.iter().map(|d|format!("{}  ·  {}",name(&d.name),if d.connected{"已连接"}else if d.paired{"已配对"}else{"可见"})).collect(),
-                    };rows.join("\r\n")};
-                View {title:if p==Page::Wifi {"Wi-Fi 网络"}else{"经典蓝牙设备"},summary,body}
+                    };
+                let body = if rows.is_empty() {
+                    format!("{}\r\n{}", state.heading, state.detail)
+                } else if state.retained_count.is_some() {
+                    format!("{}\r\n\r\n上次成功读取：\r\n{}", state.detail, rows.join("\r\n"))
+                } else { rows.join("\r\n") };
+                View {title:if p==Page::Wifi {"Wi-Fi 网络"}else{"经典蓝牙设备"},summary:state.status,body}
             }
         }
     }
@@ -104,6 +90,30 @@ pub(crate) fn display_name(raw: &str, max_chars: usize) -> String {
 mod tests {
     use super::*;
     use harbor_radio_panel::model::{BtDevice, Outcome, Problem, FETCH_TIMEOUT};
+    #[test]
+    fn failed_refresh_keeps_the_successful_rows_visible_and_marks_them_as_old() {
+        let mut c = Center::new();
+        c.tab = Tab::Bluetooth;
+        let request = c.refresh(Instant::now()).unwrap();
+        c.apply(LoadResult {
+            page: request.page,
+            generation: request.generation,
+            outcome: Outcome::Bluetooth(vec![BtDevice {
+                name: "测试耳机".into(),
+                connected: false,
+                paired: true,
+            }]),
+        });
+        let next = c.refresh(Instant::now()).unwrap();
+        c.apply(LoadResult {
+            page: next.page,
+            generation: next.generation,
+            outcome: Outcome::Problem(Problem::Denied),
+        });
+        let v = c.view();
+        assert!(v.summary.contains("没有读取权限") && v.summary.contains("保留上次 1 项"));
+        assert!(v.body.contains("上次成功读取") && v.body.contains("测试耳机"));
+    }
     #[test]
     fn display_name_limits_unicode_scalars_and_removes_controls_and_bidi_overrides() {
         let source = format!("{}\u{202e}hidden\r\n", "🎵".repeat(260));

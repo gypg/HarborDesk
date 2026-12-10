@@ -14,13 +14,32 @@ mod window;
 use harbor_dock_optics::Mode;
 use std::{ffi::OsString, path::Path};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const USAGE:&str="HarborDock [--version | --self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | --pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | --motion 新目录 | --window-shot 新文件.bmp | --snapshot 新文件.bmp rest/hover/return transparent/frosted/liquid DPI]";
+const USAGE:&str="HarborDock [--version | --weather | --weather-check | --weather-provider-check | --self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | --pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | --motion 新目录 | --window-shot 新文件.bmp | --snapshot 新文件.bmp rest/hover/return transparent/frosted/liquid DPI]";
 fn run(args: &[OsString]) -> Result<(), String> {
     match args {
         [] => window::run(window::Run::Interactive),
+        [a] if a == "--weather" => harbor_weather_panel::run(),
+        [a] if a == "--weather-provider-check" => {
+            let now = harbor_weather_panel::weather_provider_check().map_err(|err| {
+                format!(
+                    "weather-provider-check failed: category={}; detail={}",
+                    err.kind(),
+                    err.user_message()
+                )
+            })?;
+            println!("weather-provider-check ok: Beijing 39.90420,116.40740; temperature={:.1}C; humidity={}%", now.temperature_c, now.humidity_pct);
+            Ok(())
+        }
+        [a] if a == "--weather-check" => {
+            harbor_weather_panel::self_check()?;
+            println!("PASS weather offline and hidden-window checks");
+            Ok(())
+        }
         [a] if a == "--display-check" => window::run(window::Run::DisplayCheck),
         [a, d] if a == "--pin-drop-check" => window::run(window::Run::PinDrop(Path::new(d))),
-        [a, d] if a == "--tray-display-frames" => harbor_control_center::tray_display_frames(Path::new(d)),
+        [a, d] if a == "--tray-display-frames" => {
+            harbor_control_center::tray_display_frames(Path::new(d))
+        }
         [a, d] if a == "--tray-frames" => harbor_control_center::tray_frames(Path::new(d)),
         [a] if a == "--control-center" => harbor_control_center::run_visual(None),
         [a, b] if a == "--control-center" => {

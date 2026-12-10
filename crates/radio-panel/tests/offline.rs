@@ -227,13 +227,14 @@ fn wifi_normalization_merges_and_orders() {
 }
 
 #[test]
-fn bluetooth_normalization_merges_and_orders() {
+fn bluetooth_normalization_preserves_same_name_and_orders_connected_first() {
     let rows = normalize_bluetooth(vec![
         bt("键盘", false, true),
         bt("鼠标", true, true),
         bt("鼠标", false, false),
         bt("", false, false),
     ]);
+    assert_eq!(rows.iter().filter(|r| r.name == "鼠标").count(), 2);
     assert_eq!(rows[0].name, "鼠标");
     assert!(rows[0].connected);
     assert_eq!(rows[1].name, "键盘");
@@ -258,13 +259,14 @@ fn limits_are_enforced_without_system_calls() {
 fn error_codes_are_classified_without_opening_devices() {
     assert_eq!(classify_wlan_error(5), Problem::Denied);
     assert_eq!(classify_wlan_error(1244), Problem::Denied);
-    assert_eq!(classify_wlan_error(1062), Problem::NoAdapter);
+    assert_eq!(classify_wlan_error(1062), Problem::ServiceUnavailable); // ERROR_SERVICE_NOT_ACTIVE
     assert_eq!(classify_wlan_error(1168), Problem::NoAdapter);
-    assert_eq!(classify_wlan_error(5023), Problem::Disabled);
+    assert_eq!(classify_wlan_error(5023), Problem::NotReady); // ERROR_INVALID_STATE
+    assert_eq!(classify_wlan_error(0x80342002), Problem::Disabled); // ERROR_NDIS_DOT11_POWER_STATE_INVALID
     assert_eq!(classify_wlan_error(1234), Problem::Failed(1234));
 
     assert_eq!(classify_bluetooth_error(5), Problem::Denied);
-    assert_eq!(classify_bluetooth_error(21), Problem::Disabled);
+    assert_eq!(classify_bluetooth_error(21), Problem::NotReady); // ERROR_NOT_READY
     assert_eq!(classify_bluetooth_error(1168), Problem::NoAdapter);
 }
 
@@ -294,7 +296,7 @@ fn scan_wait_maps_success_empty_timeout_and_failure() {
     );
     assert_eq!(
         outcome_for_scan(ScanWait::Rejected(1062)),
-        Outcome::Problem(Problem::NoAdapter)
+        Outcome::Problem(Problem::ServiceUnavailable)
     );
     // A WLAN reason code is not a Win32 error and must not be classified as
     // denied/no-adapter by accident.

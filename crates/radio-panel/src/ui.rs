@@ -232,7 +232,7 @@ struct App {
 impl App {
     fn new(page: Page, hwnd: usize) -> Result<Self, String> {
         let worker = RadioWorker::start(hwnd)?;
-        let mut app = Self {
+        let app = Self {
             model: PanelModel::new(page),
             worker,
             scroll: 0.0,
@@ -242,7 +242,6 @@ impl App {
             pressed: None,
             dpi: 96,
         };
-        app.refresh(page);
         Ok(app)
     }
 
@@ -251,6 +250,9 @@ impl App {
     }
 
     fn refresh(&mut self, page: Page) {
+        if self.model.loading(page) {
+            return;
+        }
         let request = self.model.begin_load(page);
         if self.worker.request(page, request.generation).is_err() {
             self.model.worker_stopped(request);
@@ -279,6 +281,9 @@ impl App {
 
     fn status_line(&self) -> String {
         let page = self.page();
+        if !self.model.settled(page) && !self.model.loading(page) {
+            return self.model.describe(page).status;
+        }
         if self.model.loading(page) {
             return "正在读取…".into();
         }
@@ -1033,11 +1038,6 @@ fn activate(hwnd: HWND, hit: Hit) {
                     app.model.set_page(page);
                     app.scroll = 0.0;
                     app.hover_row = None;
-                    // The first time a page is opened, read it.  Later tab
-                    // switches reuse the result until the user refreshes.
-                    if !app.model.settled(page) {
-                        app.refresh(page);
-                    }
                 }
             });
             unsafe {
@@ -1306,9 +1306,6 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                         app.model.set_page(next);
                         app.scroll = 0.0;
                         app.hover_row = None;
-                        if !app.model.settled(next) {
-                            app.refresh(next);
-                        }
                         Some(())
                     });
                     if next.is_some() {

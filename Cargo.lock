@@ -42,17 +42,29 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.5"
+version = "0.6.0-preview.6"
 dependencies = [
  "harbor-browser-pin",
  "harbor-control-center",
  "harbor-dock-core",
  "harbor-dock-optics",
  "harbor-dock-pins",
+ "harbor-weather-panel",
  "windows",
  "windows-numerics",
  "windows-sys",
 ]
+
+[[package]]
+name = "harbor-location-provider"
+version = "0.1.0"
+dependencies = [
+ "windows-sys",
+]
+
+[[package]]
+name = "harbor-places"
+version = "0.2.0"
 
 [[package]]
 name = "harbor-radio-panel"
@@ -66,6 +78,16 @@ name = "harbor-tray-bridge"
 version = "0.4.0"
 dependencies = [
  "windows",
+ "windows-sys",
+]
+
+[[package]]
+name = "harbor-weather-panel"
+version = "0.1.0"
+dependencies = [
+ "harbor-location-provider",
+ "harbor-places",
+ "serde_json",
  "windows-sys",
 ]
 

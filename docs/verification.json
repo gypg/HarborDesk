@@ -1,11 +1,11 @@
 {
   "workspace_tests": {
-    "passed": 124,
+    "passed": 218,
     "failed": 0,
     "ignored": 1
   },
-  "binary_sha256": "8b9bd6c19d4ce02b63f1f360f3cb77e561bed0e734f0400df4e8ceb9a7b6893a",
-  "version": "HarborDesk Dock 0.6.0-preview.5",
+  "binary_sha256": "620f7358693f768e528c1176e66f7fadf492fc4957a0def2b688b35bbe84d3a6",
+  "version": "HarborDesk Dock 0.6.0-preview.6",
   "self_check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
   "gpu_frames_matching_preview3": 12,
   "tray_frames_matching_preview3": 12,
@@ -67,10 +67,48 @@
       ]
     }
   },
+  "weather_check": "PASS weather offline and hidden-window checks",
+  "daily_panel_menu": {
+    "native_menu_ids": true,
+    "weather_open_close": true,
+    "control_center_open_close": true
+  },
+  "radio_refresh_buttons": {
+    "windows_build": 19045,
+    "source": "explicit_refresh_buttons",
+    "wifi": {
+      "category": "service_unavailable",
+      "count": null
+    },
+    "classic_bluetooth": {
+      "category": "no_adapter",
+      "count": null
+    }
+  },
+  "radio_windows_inventory": {
+    "wlan_service": "Stopped",
+    "bluetooth_service": "Stopped",
+    "wlan_media_adapters": 0,
+    "present_bluetooth_class_nodes": 0
+  },
+  "weather_restart": {
+    "confirmed_nonfirst_namesake": true,
+    "fixture_geonames_id": 6587793,
+    "distinct_processes": 2,
+    "restored_native_label": true,
+    "saved_record_unchanged": true
+  },
+  "open_meteo_probe": {
+    "place": "Beijing (fixed public coordinates)",
+    "result": "success",
+    "reply": "weather-provider-check ok: Beijing 39.90420,116.40740; temperature=-4.9C; humidity=66%",
+    "checked_utc": "2026-12-10T11:29:39+00:00",
+    "wrote_local_config": false
+  },
   "full_dock": {
     "96": {
       "updates_per_second": 60.0,
-      "p95_ms": 17.389,
+      "p95_ms": 17.453,
       "over_25_ms": 0,
       "settled_updates": 0,
       "hit_count": 10,
@@ -79,8 +117,8 @@
       ]
     },
     "144": {
-      "updates_per_second": 60.0,
-      "p95_ms": 17.455,
+      "updates_per_second": 59.99,
+      "p95_ms": 17.61,
       "over_25_ms": 0,
       "settled_updates": 0,
       "hit_count": 10,
@@ -98,6 +136,18 @@
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "clean_source_gpu_frames_equal": 12,
   "clean_source_tray_frames_equal": 12,
+  "clean_source_extra_tray_frames_equal": 12,
+  "clean_source_weather_and_display_self_checks": "passed",
+  "selected_offline_cases_passing": [
+    "reader::tests::blocked_bluetooth_does_not_block_wifi_or_shutdown",
+    "genuine_empty_list_is_reported_as_empty",
+    "lost_worker_preserves_last_rows_and_never_reports_a_successful_empty_read",
+    "timeout_then_late_reply_updates_same_generation",
+    "wifi::radio_contract::rf_reports_distinguish_short_unknown_disabled_and_active_states",
+    "fixflow::tests::denial_cancel_timeout_and_bad_fix_all_preserve_the_place",
+    "ui::acceptance_tests::native_confirmation_and_saved_id_survive_denied_location_and_network_failure",
+    "tests::provider_probe_uses_one_forecast_for_the_documented_public_coordinates"
+  ],
   "clean_source_binary_identical": false,
   "clean_source_build": "locked, offline"
 }

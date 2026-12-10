@@ -1,8 +1,8 @@
 //! Window lifecycle and paint scheduling. Modal input and shell actions live in distinct modules.
+mod display;
 mod input;
 mod pin_qa;
 mod pin_ui;
-mod display;
 use crate::{
     capture,
     chrome::{self, wide, Chrome, View, BUTTONS, CLIENT_H},
@@ -237,6 +237,18 @@ unsafe fn advance(h: HWND) {
     UpdateWindow(h);
 }
 unsafe fn command(h: HWND, id: u32) {
+    if id == 151 || id == 152 {
+        input::dispatch(
+            h,
+            6,
+            if id == 151 {
+                crate::actions::Action::Weather
+            } else {
+                crate::actions::Action::Center
+            },
+        );
+        return;
+    }
     if id == 140 {
         DestroyWindow(h);
         return;
@@ -286,6 +298,10 @@ unsafe fn make_menu() -> HMENU {
     }
     AppendMenuW(menu, MF_POPUP, modes as usize, wide("材质(&M)").as_ptr());
     AppendMenuW(menu, MF_POPUP, opts as usize, wide("选项(&V)").as_ptr());
+    let panels = CreatePopupMenu();
+    AppendMenuW(panels, MF_STRING, 151, wide("天气与地点").as_ptr());
+    AppendMenuW(panels, MF_STRING, 152, wide("控制中心").as_ptr());
+    AppendMenuW(menu, MF_POPUP, panels as usize, wide("面板(&P)").as_ptr());
     menu
 }
 unsafe fn update_menu(h: HWND) {
@@ -478,10 +494,24 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             animate(h);
             0
         }
-        display::RECOVER => { display::rebuild(h); 0 }
-        WM_DISPLAYCHANGE => { display::queue(h,false); 0 }
-        WM_POWERBROADCAST if w == PBT_APMSUSPEND as usize => { display::suspend(h); 1 }
-        WM_POWERBROADCAST if w == PBT_APMRESUMEAUTOMATIC as usize || w == PBT_APMRESUMESUSPEND as usize => { display::queue(h,true); 1 }
+        display::RECOVER => {
+            display::rebuild(h);
+            0
+        }
+        WM_DISPLAYCHANGE => {
+            display::queue(h, false);
+            0
+        }
+        WM_POWERBROADCAST if w == PBT_APMSUSPEND as usize => {
+            display::suspend(h);
+            1
+        }
+        WM_POWERBROADCAST
+            if w == PBT_APMRESUMEAUTOMATIC as usize || w == PBT_APMRESUMESUSPEND as usize =>
+        {
+            display::queue(h, true);
+            1
+        }
         WM_DPICHANGED => {
             if l != 0 {
                 let r = *(l as *const RECT);

@@ -76,7 +76,8 @@ fn dpi(h: HWND) -> u32 {
 }
 struct App {
     model: Center,
-    workers: [Option<RadioWorker>; 2],
+    // The worker owns one independent lane for each radio page, created on the first refresh.
+    worker: Option<RadioWorker>,
     fixture: bool,
     visual: bool,
     requests: usize,
@@ -375,7 +376,7 @@ fn layout(h: HWND) {
 fn poll(h: HWND) {
     let changed = app(|a| {
         let mut changed = false;
-        for w in a.workers.iter().flatten() {
+        if let Some(w) = &a.worker {
             for r in w.try_results() {
                 changed |= a.model.apply(r);
             }
@@ -492,7 +493,7 @@ fn action(h: HWND, id: i32) {
                 a.model.radio.worker_stopped(r);
                 return;
             }
-            let slot = &mut a.workers[usize::from(r.page == Page::Bluetooth)];
+            let slot = &mut a.worker;
             let result = (|| {
                 if slot.is_none() {
                     *slot = Some(RadioWorker::start(h as usize)?);
@@ -770,7 +771,7 @@ fn create_mode(fixture: bool, anchor: Option<Bounds>, visual: bool) -> Result<HW
         APP.with(|slot| {
             *slot.borrow_mut() = Some(App {
                 model: Center::new(),
-                workers: [None, None],
+                worker: None,
                 fixture,
                 visual,
                 requests: 0,
@@ -935,7 +936,7 @@ fn offline_mode(visual: bool, path: Option<&Path>) -> Result<(), String> {
                 (
                     a.requests,
                     a.shell_actions,
-                    a.workers.iter().any(Option::is_some),
+                    a.worker.is_some(),
                 )
             }) != Some((0, 0, false))
             {

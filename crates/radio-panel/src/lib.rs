@@ -12,8 +12,8 @@
 //!
 //! The panel only reads: it does not open a connection, enable/disable a
 //! radio, pair a device, scan for unpaired devices, or persist identifiers.
-//! Wi-Fi reads happen when the window opens or the user clicks refresh.
-//! Bluetooth reads happen when that tab opens or the user clicks refresh.  The
+//! Wi-Fi and Bluetooth are read on explicit refresh; opening or switching
+//! tabs only displays the last state. The
 //! Bluetooth list is classic Bluetooth only, as the footer says.
 
 #![cfg_attr(not(test), deny(unsafe_op_in_unsafe_fn))]

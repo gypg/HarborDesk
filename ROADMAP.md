@@ -7,7 +7,7 @@ GitHub 跟踪：[固定应用与拖排 #1](https://github.com/gypg/HarborDesk/is
 | `0.6.0-preview.3` | 可下载 | 六个可点击的 Dock 入口；系统托盘可刷新、筛选和用键盘浏览；等待、超时和失败保留上次列表。 |
 | `0.6.0-preview.4` | 已通过整包验收（[版本与下载](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.4)） | 把自己的应用拖到 Dock，调整位置，重开后仍能打开原来的应用和配置。 |
 | `0.6.0-preview.5` | [版本与下载](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.5) · [实机验收项](https://github.com/gypg/HarborDesk/issues/2) | 托盘长名称可读；刷新时按名称和出现次序保留选择。显示配置改变或系统发出唤醒通知时重新绑定显示输出。 |
-| P3：日常面板 | 后续 | Wi-Fi、蓝牙与天气分别做成可日用的功能，再扩展时钟、倒计时等组件。 |
+| `0.6.0-preview.6` | [版本与下载](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [无线硬件验收](https://github.com/gypg/HarborDesk/issues/3) | 从 Dock 打开天气，手选并保存地区；在控制中心分别刷新 Wi-Fi 和经典蓝牙，读取失败时可查看上次成功的列表。 |
 
 ## 1 · 先把固定与拖排做完
 
@@ -26,4 +26,8 @@ GitHub 跟踪：[固定应用与拖排 #1](https://github.com/gypg/HarborDesk/is
 
 ## 3 · 最后接入日常面板
 
-先分别验证 Wi-Fi、经典蓝牙的手动刷新：能区分成功空列表、设备不可用与超时，切页不自动扫描。天气先完成手选区县、同名地区区分、重启恢复和离线保留，再接在线更新。时钟、倒计时等小组件在前两轮的主流程通过后逐项接入。
+**天气**：离线列出同名地区及上级行政区；只有点「使用所选地点」才保存。用 Dock 打开两个先后独立的天气进程，第二个恢复了第一次选中的长春市朝阳区。定位被拒或天气请求失败时保留原地点，固定公开坐标可单独检验在线提供方。
+
+**无线**：切页不扫描，Wi-Fi、经典蓝牙的刷新互不阻塞。实机点击两页刷新后分别得到「无线服务不可用」「未检测到适配器」，与本机服务和设备清单一致。有无线硬件时的设备列表、成功空列表和 Windows 设置对照仍在 [#3](https://github.com/gypg/HarborDesk/issues/3) 跟踪。
+
+**下一步**：先按[实机验收步骤](docs/field-validation.md)补齐双屏、唤醒和无线设备验证，再扩展时钟与倒计时。

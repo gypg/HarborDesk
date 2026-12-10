@@ -16,6 +16,7 @@ pub enum Action {
     MusicFolder,
     Apps,
     Center,
+    Weather,
     Pinned(u32),
 }
 pub fn primary(i: usize) -> Option<Action> {
@@ -44,6 +45,11 @@ pub fn execute(
             .map(|_| ()),
         Appearance => Err("外观菜单需要窗口".into()),
         Edge(p) => crate::edge::launch(p),
+        Weather => Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
+            .arg("--weather")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("天气面板未能打开：{e}")),
         Center => {
             let mut cmd = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
             cmd.arg("--control-center");

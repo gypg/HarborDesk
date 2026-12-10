@@ -102,7 +102,7 @@ unsafe fn anchor(h: HWND, i: usize) -> Option<harbor_control_center::Bounds> {
         bottom: b.y,
     })
 }
-unsafe fn dispatch(h: HWND, i: usize, a: Action) {
+pub(super) unsafe fn dispatch(h: HWND, i: usize, a: Action) {
     let fake = with(|u| {
         u.selected = Some(i);
         u.notice = None;
@@ -188,8 +188,12 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
         }
         7.. => {
             let Some(title) = with(|u| {
-                let name=u.scene.name(i);
-                if u.scene.pin_art(i).is_some_and(|art|art.is_badge()) { format!("{name} · 通用图标") } else { name.to_owned() }
+                let name = u.scene.name(i);
+                if u.scene.pin_art(i).is_some_and(|art| art.is_badge()) {
+                    format!("{name} · 通用图标")
+                } else {
+                    name.to_owned()
+                }
             }) else {
                 return;
             };
@@ -207,6 +211,9 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
                 _ => return,
             };
             item(201, name, 0);
+            if i == 6 {
+                item(205, "天气与地点", 0);
+            }
         }
     }
     let id = TrackPopupMenu(
@@ -224,6 +231,7 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
     match (i, id) {
         (1, 101..=103 | 110..=112) => command(h, id),
         (_, 201) => activate(h, i),
+        (6, 205) => dispatch(h, i, Action::Weather),
         (7.., 204) => {
             if let Some(k) = with(|u| u.scene.key(i)).flatten() {
                 let note = pin_ui::remove(k).unwrap_or_else(|e| e);

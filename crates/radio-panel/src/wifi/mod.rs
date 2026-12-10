@@ -147,16 +147,39 @@ impl WlanClient {
             // adapters' visible networks in a later iteration.
             let count = (*list).dwNumberOfItems as usize;
             let entries = std::slice::from_raw_parts((*list).InterfaceInfo.as_ptr(), count);
-            let mut chosen = entries[0].InterfaceGuid;
+            let mut chosen = None;
+            let mut radio_off = false;
+            let mut state_error = None;
             for entry in entries {
-                if entry.isState
-                    == windows_sys::Win32::NetworkManagement::WiFi::wlan_interface_state_connected
-                {
-                    chosen = entry.InterfaceGuid;
-                    break;
+                match radio_is_on(handle, &entry.InterfaceGuid) {
+                    Ok(true) => {
+                        let connected = entry.isState
+                            == windows_sys::Win32::NetworkManagement::WiFi::wlan_interface_state_connected;
+                        if chosen.is_none() || connected {
+                            chosen = Some(entry.InterfaceGuid);
+                        }
+                        if connected {
+                            break;
+                        }
+                    }
+                    Ok(false) => radio_off = true,
+                    Err(problem) => {
+                        state_error.get_or_insert(problem);
+                    }
                 }
             }
             windows_sys::Win32::NetworkManagement::WiFi::WlanFreeMemory(list.cast());
+            let Some(chosen) = chosen else {
+                windows_sys::Win32::NetworkManagement::WiFi::WlanCloseHandle(
+                    handle,
+                    std::ptr::null(),
+                );
+                return Err(state_error.unwrap_or(if radio_off {
+                    Problem::Disabled
+                } else {
+                    Problem::NotReady
+                }));
+            };
             let mut client = Self {
                 handle,
                 interface: chosen,
@@ -216,6 +239,10 @@ impl WlanClient {
     pub(super) fn scan_and_read(&mut self) -> Result<ScanWait, Problem> {
         unsafe {
             use windows_sys::Win32::NetworkManagement::WiFi::*;
+            // Passive query: classify RF-kill before the explicit refresh scan.
+            if !radio_is_on(self.handle, &self.interface)? {
+                return Err(Problem::Disabled);
+            }
             // `open` only succeeds after notification registration, so this
             // is an invariant check, not a degraded path.  Reading the cached
             // list here would mislabel old data as a completed refresh.
@@ -374,6 +401,77 @@ impl Drop for WlanClient {
     }
 }
 
+/// Read software/hardware RF state for one interface without starting a scan.
+fn radio_is_on(
+    handle: windows_sys::Win32::Foundation::HANDLE,
+    interface: &windows_sys::core::GUID,
+) -> Result<bool, Problem> {
+    unsafe {
+        use windows_sys::Win32::NetworkManagement::WiFi::*;
+        let mut size = 0u32;
+        let mut data: *mut c_void = std::ptr::null_mut();
+        let mut value_type = 0;
+        let status = WlanQueryInterface(
+            handle,
+            interface,
+            wlan_intf_opcode_radio_state,
+            std::ptr::null(),
+            &mut size,
+            &mut data,
+            &mut value_type,
+        );
+        if status != 0 {
+            return Err(classify_wlan_error(status));
+        }
+        if data.is_null() {
+            return Err(Problem::NotReady);
+        }
+        let data_bytes = std::slice::from_raw_parts(
+            data.cast::<u8>(),
+            (size as usize).min(std::mem::size_of::<WLAN_RADIO_STATE>()),
+        );
+        let answer = rf_state(data_bytes);
+        WlanFreeMemory(data);
+        answer
+    }
+}
+
+fn rf_state(bytes: &[u8]) -> Result<bool, Problem> {
+    use std::mem::{offset_of, size_of};
+    use windows_sys::Win32::NetworkManagement::WiFi::*;
+    let word = |i| {
+        bytes
+            .get(i..i + 4)
+            .and_then(|b| b.try_into().ok())
+            .map(i32::from_le_bytes)
+            .ok_or(Problem::NotReady)
+    };
+    let count = word(offset_of!(WLAN_RADIO_STATE, dwNumberOfPhys))?;
+    if !(1..=WLAN_MAX_PHY_INDEX as i32).contains(&count) {
+        return Err(Problem::NotReady);
+    }
+    let base = offset_of!(WLAN_RADIO_STATE, PhyRadioState);
+    let step = size_of::<WLAN_PHY_RADIO_STATE>();
+    if bytes.len() < base + step * count as usize {
+        return Err(Problem::NotReady);
+    }
+    let mut all_off = true;
+    for i in 0..count as usize {
+        let phy = base + i * step;
+        let sw = word(phy + offset_of!(WLAN_PHY_RADIO_STATE, dot11SoftwareRadioState))?;
+        let hw = word(phy + offset_of!(WLAN_PHY_RADIO_STATE, dot11HardwareRadioState))?;
+        if sw == dot11_radio_state_on && hw == dot11_radio_state_on {
+            return Ok(true);
+        }
+        all_off &= sw == dot11_radio_state_off || hw == dot11_radio_state_off;
+    }
+    if all_off {
+        Ok(false)
+    } else {
+        Err(Problem::NotReady)
+    }
+}
+
 /// SSIDs are raw 802.11 bytes, not guaranteed UTF-8.  Try strict UTF-8 first
 /// then the ANSI code page, so Chinese and legacy names both render.
 fn ssid_to_string(bytes: &[u8]) -> String {
@@ -416,6 +514,31 @@ fn ssid_to_string(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod radio_contract {
     use super::*;
+
+    #[test]
+    fn rf_reports_distinguish_short_unknown_disabled_and_active_states() {
+        use windows_sys::Win32::NetworkManagement::WiFi::{
+            dot11_radio_state_off as off, dot11_radio_state_on as on,
+            dot11_radio_state_unknown as unknown,
+        };
+        fn sample(phys: &[(i32, i32)]) -> Vec<u8> {
+            let mut b = (phys.len() as u32).to_le_bytes().to_vec();
+            for (i, (s, h)) in phys.iter().enumerate() {
+                b.extend_from_slice(&(i as u32).to_le_bytes());
+                b.extend_from_slice(&s.to_le_bytes());
+                b.extend_from_slice(&h.to_le_bytes());
+            }
+            b
+        }
+        assert_eq!(rf_state(&sample(&[(on, on)])), Ok(true));
+        assert_eq!(rf_state(&sample(&[(on, off), (off, on)])), Ok(false));
+        assert_eq!(
+            rf_state(&sample(&[(on, off), (unknown, on)])),
+            Err(Problem::NotReady)
+        );
+        assert_eq!(rf_state(&sample(&[(off, on), (on, on)])), Ok(true));
+        assert_eq!(rf_state(&sample(&[(on, on)])[..8]), Err(Problem::NotReady));
+    }
 
     #[test]
     fn two_identical_scan_completions_wake_two_refreshes() {

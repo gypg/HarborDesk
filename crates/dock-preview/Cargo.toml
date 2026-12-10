@@ -1,6 +1,6 @@
 [package]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.5"
+version = "0.6.0-preview.6"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -10,6 +10,7 @@ name = "HarborDock"
 path = "src/main.rs"
 
 [dependencies]
+harbor-weather-panel = { path = "../weather-panel" }
 harbor-dock-core = { path = "../dock-core" }
 harbor-dock-pins = { path = "../dock-pins" }
 harbor-dock-optics = { path = "../dock-optics" }

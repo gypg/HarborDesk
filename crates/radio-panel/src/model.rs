@@ -62,10 +62,14 @@ pub struct BtDevice {
 pub enum Problem {
     /// Access denied (policy, consent, or capability).
     Denied,
-    /// No radio/adapter, or the WLAN/Bluetooth service is unavailable.
+    /// The local adapter enumeration completed without an adapter.
     NoAdapter,
-    /// A radio is present but switched off or not ready.
+    /// The system radio state or PnP explicitly reports disabled.
     Disabled,
+    /// The system service is stopped, disabled, missing, or unreachable.
+    ServiceUnavailable,
+    /// Hardware exists but is not ready; this does not prove radio-off.
+    NotReady,
     /// A scan is already running (WlanScan returned ERROR_BUSY); this request
     /// did not produce the list.
     ScanBusy,
@@ -139,6 +143,8 @@ pub struct PageState<T> {
     pub items: Vec<T>,
     pub problem: Option<Problem>,
     started_at: Option<Instant>,
+    awaiting_reply: bool,
+    last_success_generation: Option<u64>,
 }
 
 impl<T> Default for PageState<T> {
@@ -150,6 +156,8 @@ impl<T> Default for PageState<T> {
             items: Vec::new(),
             problem: None,
             started_at: None,
+            awaiting_reply: false,
+            last_success_generation: None,
         }
     }
 }
@@ -168,6 +176,29 @@ impl<T> PageState<T> {
     pub fn started_at(&self) -> Option<Instant> {
         self.started_at
     }
+
+    /// Includes a successful zero-row snapshot.
+    pub fn has_snapshot(&self) -> bool {
+        self.last_success_generation.is_some()
+    }
+
+    pub fn is_stale(&self) -> bool {
+        self.has_snapshot() && (self.awaiting_reply || self.problem.is_some())
+    }
+
+    /// The UI watchdog does not cancel an OS call. A late reply may still arrive.
+    pub fn awaiting_reply(&self) -> bool {
+        self.awaiting_reply
+    }
+}
+
+/// Text and history semantics shared with the control center.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Description {
+    pub status: String,
+    pub heading: &'static str,
+    pub detail: String,
+    pub retained_count: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -196,6 +227,11 @@ impl PanelModel {
         self.page = page;
     }
 
+    /// Explicit refresh only. Navigation calls `set_page` and never this method.
+    pub fn refresh_active_at(&mut self, now: Instant) -> Option<Request> {
+        (!self.loading(self.page)).then(|| self.begin_load_at(self.page, now))
+    }
+
     pub fn wifi(&self) -> &PageState<WifiNetwork> {
         &self.wifi
     }
@@ -220,12 +256,14 @@ impl PanelModel {
                 self.wifi.loading = true;
                 self.wifi.problem = None;
                 self.wifi.started_at = Some(now);
+                self.wifi.awaiting_reply = true;
             }
             Page::Bluetooth => {
                 self.bluetooth.generation = generation;
                 self.bluetooth.loading = true;
                 self.bluetooth.problem = None;
                 self.bluetooth.started_at = Some(now);
+                self.bluetooth.awaiting_reply = true;
             }
         }
         Request { page, generation }
@@ -242,6 +280,7 @@ impl PanelModel {
                     Outcome::Wifi(items) => {
                         state.items = normalize_wifi(items);
                         state.problem = None;
+                        state.last_success_generation = Some(result.generation);
                         true
                     }
                     Outcome::Problem(problem) => {
@@ -260,6 +299,7 @@ impl PanelModel {
                         Outcome::Bluetooth(items) => {
                             state.items = normalize_bluetooth(items);
                             state.problem = None;
+                            state.last_success_generation = Some(result.generation);
                             true
                         }
                         Outcome::Problem(problem) => {
@@ -293,6 +333,59 @@ impl PanelModel {
 
     pub fn any_loading(&self) -> bool {
         self.wifi.loading || self.bluetooth.loading
+    }
+
+    pub fn any_pending(&self) -> bool {
+        self.wifi.awaiting_reply || self.bluetooth.awaiting_reply
+    }
+
+    pub fn describe(&self, page: Page) -> Description {
+        let (has_snapshot, stale) = match page {
+            Page::Wifi => (self.wifi.has_snapshot(), self.wifi.is_stale()),
+            Page::Bluetooth => (self.bluetooth.has_snapshot(), self.bluetooth.is_stale()),
+        };
+        let count = self.row_count(page);
+        let retained_count = (has_snapshot && stale).then_some(count);
+        let history = retained_count
+            .map(|n| format!(" · 保留上次 {n} 项"))
+            .unwrap_or_default();
+        let (status, heading, detail) = if self.loading(page) {
+            (
+                format!("正在读取{history}"),
+                "正在读取",
+                "可以切换页面，读取会在后台继续。".into(),
+            )
+        } else if let Some(problem) = self.problem(page) {
+            (
+                format!("{}{history}", problem_title(problem)),
+                problem_title(problem),
+                problem_detail(page, problem),
+            )
+        } else if !self.settled(page) {
+            (
+                "尚未读取 · 点刷新后查询".into(),
+                "尚未读取",
+                "点击刷新读取此页；切换页面只显示已有状态。".into(),
+            )
+        } else if self.is_empty_result(page) {
+            (
+                "读取成功 · 0 项".into(),
+                empty_title(page),
+                empty_detail(page).into(),
+            )
+        } else {
+            (
+                format!("读取成功 · {count} 项"),
+                page.title(),
+                footer_note(page).into(),
+            )
+        };
+        Description {
+            status,
+            heading,
+            detail,
+            retained_count,
+        }
     }
 
     pub fn loading(&self, page: Page) -> bool {
@@ -331,14 +424,20 @@ impl PanelModel {
     }
 
     pub fn clear(&mut self, page: Page) {
+        self.next_generation = self.next_generation.wrapping_add(1).max(1);
+        let generation = self.next_generation;
         match page {
             Page::Wifi => {
-                self.wifi.items.clear();
-                self.wifi.problem = None;
+                self.wifi = PageState {
+                    generation,
+                    ..PageState::default()
+                };
             }
             Page::Bluetooth => {
-                self.bluetooth.items.clear();
-                self.bluetooth.problem = None;
+                self.bluetooth = PageState {
+                    generation,
+                    ..PageState::default()
+                };
             }
         }
     }
@@ -352,13 +451,14 @@ fn apply_to<T>(
     if generation != state.generation {
         return false;
     }
-    if !state.loading && state.problem != Some(Problem::TimedOut) {
+    if !state.awaiting_reply {
         return false;
     }
     if !apply(state) {
         return false;
     }
     state.loading = false;
+    state.awaiting_reply = false;
     state.settled = true;
     state.started_at = None;
     true
@@ -410,48 +510,46 @@ pub fn normalize_wifi(mut items: Vec<WifiNetwork>) -> Vec<WifiNetwork> {
     merged
 }
 
-/// Merge duplicate names, connected first, then paired, and cap the list.
-pub fn normalize_bluetooth(items: Vec<BtDevice>) -> Vec<BtDevice> {
-    let mut merged: Vec<BtDevice> = Vec::new();
-    for mut device in items {
+/// Names are display labels, not identities. Keep distinct same-name devices.
+pub fn normalize_bluetooth(mut items: Vec<BtDevice>) -> Vec<BtDevice> {
+    for device in &mut items {
         if device.name.is_empty() {
             device.name = "未命名设备".to_string();
         }
-        if let Some(existing) = merged.iter_mut().find(|d| d.name == device.name) {
-            existing.connected |= device.connected;
-            existing.paired |= device.paired;
-        } else {
-            merged.push(device);
-        }
     }
-    merged.sort_by(|a, b| {
+    items.sort_by(|a, b| {
         b.connected
             .cmp(&a.connected)
             .then_with(|| b.paired.cmp(&a.paired))
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
-    merged.truncate(BLUETOOTH_LIMIT);
-    merged
+    items.truncate(BLUETOOTH_LIMIT);
+    items
 }
 
 /// Numeric-code mapping shared by the reader and the tests.
 pub fn classify_wlan_error(code: u32) -> Problem {
     match code {
-        5 | 1244 => Problem::Denied,
+        5 | 1244 | 1314 => Problem::Denied,
         170 => Problem::ScanBusy,
-        50 | 1058 | 1060 | 1062 | 1168 => Problem::NoAdapter,
-        21 | 5023 => Problem::Disabled,
+        1058 | 1060 | 1062 | 1722 => Problem::ServiceUnavailable,
+        1168 => Problem::NoAdapter,
+        2150899714 => Problem::Disabled,
+        21 | 5023 => Problem::NotReady,
+        121 | 258 | 1460 => Problem::TimedOut,
         other => Problem::Failed(other),
     }
 }
 
 pub fn classify_bluetooth_error(code: u32) -> Problem {
     match code {
-        5 | 1244 => Problem::Denied,
-        21 => Problem::Disabled,
+        5 | 1244 | 1314 => Problem::Denied,
+        21 | 5023 => Problem::NotReady,
+        1058 | 1060 | 1062 | 1722 => Problem::ServiceUnavailable,
+        121 | 258 | 1460 => Problem::TimedOut,
         // ERROR_NO_MORE_ITEMS is what BluetoothFindFirstRadio reports when no
         // radio is present, so it is an adapter absence, not a generic error.
-        50 | 259 | 1058 | 1060 | 1062 | 1168 => Problem::NoAdapter,
+        259 | 1168 => Problem::NoAdapter,
         other => Problem::Failed(other),
     }
 }
@@ -462,7 +560,7 @@ pub fn classify_bluetooth_error(code: u32) -> Problem {
 /// explicit access denial gets the dedicated permission copy.
 pub fn classify_scan_control_error(code: u32) -> Problem {
     match code {
-        5 | 1244 => Problem::Denied,
+        5 | 1244 | 1314 => Problem::Denied,
         other => Problem::ScanSetup(other),
     }
 }
@@ -471,7 +569,15 @@ pub fn classify_scan_control_error(code: u32) -> Problem {
 pub fn settings_uri_for(page: Page, problem: Option<Problem>) -> &'static str {
     match (page, problem) {
         (Page::Wifi, Some(Problem::Denied)) => "ms-settings:privacy-location",
-        (Page::Wifi, Some(Problem::NoAdapter | Problem::Disabled)) => "ms-settings:network-status",
+        (
+            Page::Wifi,
+            Some(
+                Problem::NoAdapter
+                | Problem::Disabled
+                | Problem::ServiceUnavailable
+                | Problem::NotReady,
+            ),
+        ) => "ms-settings:network-status",
         (Page::Wifi, _) => "ms-settings:network-wifi",
         (Page::Bluetooth, Some(Problem::Denied)) => "ms-settings:privacy-radios",
         (Page::Bluetooth, _) => "ms-settings:bluetooth",
@@ -481,8 +587,10 @@ pub fn settings_uri_for(page: Page, problem: Option<Problem>) -> &'static str {
 pub fn problem_title(problem: Problem) -> &'static str {
     match problem {
         Problem::Denied => "没有读取权限",
-        Problem::NoAdapter => "没有可用的适配器或服务",
+        Problem::NoAdapter => "未检测到适配器",
         Problem::Disabled => "无线功能已关闭",
+        Problem::ServiceUnavailable => "无线服务不可用",
+        Problem::NotReady => "适配器尚未就绪",
         Problem::ScanBusy => "已有扫描在进行中",
         Problem::ScanSetup(_) => "无法开始扫描",
         Problem::ScanFailed(_) => "扫描未完成",
@@ -499,13 +607,15 @@ pub fn problem_detail(page: Page, problem: Problem) -> String {
             Page::Bluetooth => "Windows 拒绝了蓝牙设备列表读取。请检查系统权限。".into(),
         },
         Problem::NoAdapter => match page {
-            Page::Wifi => "未检测到无线网卡，或 WLAN 服务未运行。".into(),
-            Page::Bluetooth => "未检测到蓝牙适配器，或蓝牙服务未运行。".into(),
+            Page::Wifi => "系统没有枚举到可用的无线网卡。".into(),
+            Page::Bluetooth => "系统没有枚举到本地经典蓝牙适配器。".into(),
         },
         Problem::Disabled => match page {
-            Page::Wifi => "Wi-Fi 无线电已关闭或适配器未就绪。".into(),
-            Page::Bluetooth => "蓝牙无线电未就绪。".into(),
+            Page::Wifi => "系统报告 Wi-Fi 软件或硬件无线电已关闭。".into(),
+            Page::Bluetooth => "系统报告蓝牙适配器已禁用。".into(),
         },
+        Problem::ServiceUnavailable => "Windows 无线服务未运行、已禁用或暂时不可访问。可稍后刷新。".into(),
+        Problem::NotReady => "系统报告适配器尚未就绪。保留上次读取结果，可稍后刷新。".into(),
         Problem::ScanBusy => match page {
             Page::Wifi => {
                 "上一次 Wi-Fi 扫描仍在进行。为避免把旧结果当作本次刷新，本次未读取列表；请稍后再刷新。"
@@ -551,7 +661,7 @@ pub fn empty_detail(page: Page) -> &'static str {
 
 pub fn footer_note(page: Page) -> &'static str {
     match page {
-        Page::Wifi => "只读：不连接、不断开、不修改网络。仅在打开或点击刷新时读取。",
+        Page::Wifi => "点击刷新才扫描 Wi-Fi。切页只显示已有状态。",
         Page::Bluetooth => "经典蓝牙：只列出已配对/已连接设备，不含 BLE。不配对、不连接、不断开。",
     }
 }
@@ -768,8 +878,9 @@ pub fn self_check() -> Result<(), String> {
         return Err("Bluetooth normalization is wrong".into());
     }
 
-    if classify_wlan_error(1062) != Problem::NoAdapter
-        || classify_wlan_error(5023) != Problem::Disabled
+    if classify_wlan_error(1062) != Problem::ServiceUnavailable
+        || classify_wlan_error(5023) != Problem::NotReady
+        || classify_wlan_error(0x80342002) != Problem::Disabled
         || classify_wlan_error(1234) != Problem::Failed(1234)
         || classify_bluetooth_error(5) != Problem::Denied
     {
