@@ -1,0 +1,465 @@
+{
+  "distribution": "candidate",
+  "version": "HarborDesk Dock 0.6.0-preview.15",
+  "product_source_commit": "fa8376e2c4513cff1229a7ac3ac38e3a6c805a31",
+  "binary_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "clean_source_binary_identical": true,
+  "source_archive_sha256": "babc9896fb725d8cc217ca2cbe9aa23849f4294273fb9e68e1c3c873565cfd7e",
+  "workspace_tests": {
+    "passed": 415,
+    "failed": 0,
+    "ignored": 1
+  },
+  "os_tested": {
+    "family": "Windows 10",
+    "build": 19045,
+    "architecture": "x64",
+    "attached_displays": 1,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "refresh_hz": 60,
+    "system_dpi": 96
+  },
+  "source_oracle": {
+    "passed": true,
+    "independentReference": "Python decoder of original Lume immutable native table arrays; independent of generator and Rust decoder",
+    "daysCompared": 73414,
+    "fieldComparisons": 954382,
+    "differences": 0,
+    "firstDate": "1900-01-01",
+    "lastDate": "2100-12-31",
+    "exportJsonlBytes": 33342587,
+    "exportJsonlSha256": "4373c78c11d23391c188b16c1a394f78bf13fdc2d90f7cca8ce46db197e098e2",
+    "tableBytes": 737995,
+    "tableSha256": "f5bc07cf02990a11ff15bdd711109cf64b9a8c5b3724a3b8613adbca108996ef",
+    "sourceInputsSha256": {
+      "almanac_data.inc": "311cd24cffbb3867911f870e1c513589b86e4df8838c77e9b9fb920d8f79ecb0",
+      "almanac_directions.inc": "d4050e3381e218b1a5999a5d68702d40355c9c440aa5de794088226159e39a00",
+      "lunar_data.inc": "5f1431ac8d9cb7680479b96b28dd1b95a5b0b3c7803d86bd1573c44de616f0e7"
+    },
+    "rustCheck": "ALMANAC_DUMP_PASS: 73414 dates"
+  },
+  "almanac": {
+    "geometry": {
+      "exe_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
+      "panel": "almanac",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            510,
+            540
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 6,
+          "sample_font_em_px": 11,
+          "heading_line_heights": {
+            "4901": 23,
+            "4902": 17
+          }
+        },
+        {
+          "percent": 100,
+          "client": [
+            680,
+            720
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 6,
+          "sample_font_em_px": 14,
+          "heading_line_heights": {
+            "4901": 30,
+            "4902": 21
+          }
+        },
+        {
+          "percent": 125,
+          "client": [
+            850,
+            900
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 6,
+          "sample_font_em_px": 18,
+          "heading_line_heights": {
+            "4901": 36,
+            "4902": 27
+          }
+        },
+        {
+          "percent": 150,
+          "client": [
+            927,
+            981
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 6,
+          "sample_font_em_px": 19,
+          "heading_line_heights": {
+            "4901": 39,
+            "4902": 30
+          }
+        },
+        {
+          "percent": 200,
+          "client": [
+            927,
+            981
+          ],
+          "visible_controls": 19,
+          "enabled_nonstatic_center_hits": 6,
+          "sample_font_em_px": 19,
+          "heading_line_heights": {
+            "4901": 39,
+            "4902": 30
+          }
+        }
+      ]
+    },
+    "almanac": {
+      "exe_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
+      "oracle_files_sha256": {
+        "core/almanac/almanac_data.inc": "311cd24cffbb3867911f870e1c513589b86e4df8838c77e9b9fb920d8f79ecb0",
+        "core/almanac/almanac_directions.inc": "d4050e3381e218b1a5999a5d68702d40355c9c440aa5de794088226159e39a00",
+        "core/calendar/lunar_data.inc": "5f1431ac8d9cb7680479b96b28dd1b95a5b0b3c7803d86bd1573c44de616f0e7"
+      },
+      "records": [
+        {
+          "date": "1900-01-01",
+          "lunar_date": "腊月初一",
+          "solar_term": null,
+          "source_ordered_yi_items": 23,
+          "source_ordered_ji_items": 10,
+          "displayed_holiday": "节假日：未收录放假安排"
+        },
+        {
+          "date": "2024-02-04",
+          "lunar_date": "腊月廿五",
+          "solar_term": "立春",
+          "source_ordered_yi_items": 8,
+          "source_ordered_ji_items": 4,
+          "displayed_holiday": "节假日：春节（调休工作日）"
+        },
+        {
+          "date": "2024-02-18",
+          "lunar_date": "正月初九",
+          "solar_term": null,
+          "source_ordered_yi_items": 13,
+          "source_ordered_ji_items": 7,
+          "displayed_holiday": "节假日：春节（调休工作日）"
+        },
+        {
+          "date": "2024-02-29",
+          "lunar_date": "正月二十",
+          "solar_term": null,
+          "source_ordered_yi_items": 6,
+          "source_ordered_ji_items": 10,
+          "displayed_holiday": "节假日：未收录放假安排"
+        },
+        {
+          "date": "2026-02-17",
+          "lunar_date": "正月初一",
+          "solar_term": null,
+          "source_ordered_yi_items": 10,
+          "source_ordered_ji_items": 2,
+          "displayed_holiday": "节假日：春节（放假）"
+        },
+        {
+          "date": "2100-12-31",
+          "lunar_date": "腊月初一",
+          "solar_term": null,
+          "source_ordered_yi_items": 15,
+          "source_ordered_ji_items": 6,
+          "displayed_holiday": "节假日：未收录放假安排"
+        }
+      ],
+      "snapshot_px": [
+        680,
+        720
+      ],
+      "tab_ring": [
+        4910,
+        4917,
+        4906,
+        4907,
+        4908,
+        4909
+      ],
+      "details_read_only": true,
+      "invalid_calendar_range_and_format_reported": true,
+      "two_day_leap_navigation_and_return_to_local_today": true,
+      "actual_edge_popup_command": 159,
+      "default_and_two_date_processes_reused_without_erasing_input": true
+    },
+    "calendar_geometry": {
+      "exe_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
+      "panel": "calendar",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            420,
+            354
+          ],
+          "visible_controls": 57,
+          "enabled_nonstatic_center_hits": 47,
+          "sample_font_em_px": 12,
+          "heading_line_heights": {
+            "4356": 23
+          }
+        },
+        {
+          "percent": 100,
+          "client": [
+            560,
+            472
+          ],
+          "visible_controls": 57,
+          "enabled_nonstatic_center_hits": 47,
+          "sample_font_em_px": 16,
+          "heading_line_heights": {
+            "4356": 30
+          }
+        },
+        {
+          "percent": 125,
+          "client": [
+            700,
+            590
+          ],
+          "visible_controls": 57,
+          "enabled_nonstatic_center_hits": 47,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "4356": 36
+          }
+        },
+        {
+          "percent": 150,
+          "client": [
+            840,
+            708
+          ],
+          "visible_controls": 57,
+          "enabled_nonstatic_center_hits": 47,
+          "sample_font_em_px": 24,
+          "heading_line_heights": {
+            "4356": 43
+          }
+        },
+        {
+          "percent": 200,
+          "client": [
+            1120,
+            944
+          ],
+          "visible_controls": 57,
+          "enabled_nonstatic_center_hits": 47,
+          "sample_font_em_px": 32,
+          "heading_line_heights": {
+            "4356": 57
+          }
+        }
+      ]
+    },
+    "routing": {
+      "exe_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
+      "previous_sha256": "7a62538ba4eec5f0b69a2c788b025518ead2c807102660295429dea5f5fe48b0",
+      "enter_and_space_open_selected_dates": true,
+      "other_profile_isolated": true,
+      "locked_rectangles": [
+        [
+          208,
+          0,
+          1151,
+          1040
+        ],
+        [
+          255,
+          81,
+          1121,
+          1040
+        ],
+        [
+          302,
+          324,
+          828,
+          923
+        ]
+      ],
+      "old_calendar_used_and_three_locked_instances_restored_with_six_unchanged_sidecars": true,
+      "damaged_prefs_preserved_while_date_navigation_works": true,
+      "future_prefs_preserved_while_date_navigation_works": true
+    },
+    "calendar": {
+      "windows_build": 19045,
+      "exe_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
+      "interaction": "native child mouse messages and queued keyboard messages on private desktop",
+      "keyboard_tab_stops": [
+        4638,
+        4353,
+        4354,
+        4355,
+        4359,
+        4360,
+        4638
+      ],
+      "keyboard_selected": [
+        "2024-02-29",
+        "2024-03-01",
+        "2024-02-29",
+        "2024-03-07",
+        "2024-02-29",
+        "2024-01-29",
+        "2024-02-29"
+      ],
+      "today_button": "2026-12-11",
+      "restart_selection": "2026-12-02",
+      "scale_percent_cell_width_height_dayfont_headingfont": [
+        [
+          75,
+          54,
+          36,
+          12,
+          17
+        ],
+        [
+          100,
+          72,
+          48,
+          16,
+          22
+        ],
+        [
+          125,
+          90,
+          60,
+          20,
+          28
+        ],
+        [
+          150,
+          108,
+          72,
+          24,
+          33
+        ],
+        [
+          200,
+          144,
+          96,
+          32,
+          44
+        ]
+      ],
+      "saved_rect": [
+        120,
+        37,
+        836,
+        686
+      ],
+      "distinct_calendars": 4,
+      "duplicate_open_keeps_one": true,
+      "roving_tabstop": true,
+      "adjacent_month_click": true,
+      "edge_popup_keyboard_launch": true,
+      "selected_position_and_zoom_restored": true,
+      "broken_and_future_state_preserved": true
+    },
+    "calendar_tasks": {
+      "exe_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
+      "dates": [
+        "2024-02-28",
+        "2024-02-29"
+      ],
+      "distinct_owner_processes": 3,
+      "same_date_cli_reused": true,
+      "a_draft_unchanged_while_opening_b": true,
+      "same_store_distinct_ids": true,
+      "malformed_and_future_replacement_kept_last_good_then_recovered": true,
+      "selected_accessible_name": "2024年2月29日，星期四，已选；此日待办 1 项；已完成 0 项",
+      "cold_unknown_counts_are_not_reported_as_zero": true
+    },
+    "resources": {
+      "widget": "almanac",
+      "exe_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
+      "windows_build": 19045,
+      "zoom_menu_actions": 60,
+      "measure_at_percent": 100,
+      "handles_per_round": [
+        [
+          19,
+          38
+        ],
+        [
+          19,
+          38
+        ],
+        [
+          19,
+          38
+        ],
+        [
+          19,
+          38
+        ],
+        [
+          19,
+          38
+        ],
+        [
+          19,
+          38
+        ],
+        [
+          19,
+          38
+        ],
+        [
+          19,
+          38
+        ],
+        [
+          19,
+          38
+        ],
+        [
+          19,
+          38
+        ]
+      ],
+      "columns": [
+        "GDI",
+        "USER"
+      ],
+      "idle_sample_seconds": 2.001,
+      "process_cpu_seconds": 0.0
+    }
+  },
+  "cli_checks": {
+    "--version": "HarborDesk Dock 0.6.0-preview.15",
+    "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+    "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
+    "--almanac-check": "PASS offline almanac rules, date bounds and native controls",
+    "--calendar-check": "PASS calendar rules and hidden native controls",
+    "--clock-check": "PASS clock rules, native controls and in-window expiry",
+    "--countdown-days-check": "PASS countdown-days rules, storage and hidden native controls",
+    "--pomodoro-check": "PASS pomodoro rules and hidden native controls",
+    "--todo-check": "PASS shared task rules, native views and reminder claims",
+    "--weather-check": "PASS weather offline and hidden-window checks"
+  },
+  "previous_edge_pacing_and_fullscreen_record": "docs/validation/preview-9.json",
+  "field_checks_pending": [
+    "Win11 clean-machine setup and removal",
+    "physical mixed-DPI displays and high refresh",
+    "physical sleep/wake",
+    "real third-party notification area menu",
+    "wireless hardware success paths"
+  ],
+  "screenshot_sha256": {
+    "almanac-15.png": "703916084d74e17c68dd7961d67f4c07eaceffc89e013f53b62e772050c8725d"
+  }
+}
