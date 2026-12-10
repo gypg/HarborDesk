@@ -22,6 +22,7 @@ from p1_window_smoke import CB, U, bind, getclass, visible
 from p2_frame_probe import client
 
 PANELS = {
+    "almanac": (159, "HarborDesk.Almanac.v1", 4906, [4901, 4902]),
     "clock": (153, "HarborDesk.ClockWidget.v4", 2001, []),
     "calendar": (154, "HarborDesk.Calendar.v1", 0x1200, [0x1104]),
     "countdown-days": (155, "HarborDesk.CountdownDays.v1", 4801, [4808]),

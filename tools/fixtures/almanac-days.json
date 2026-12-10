@@ -1,0 +1,269 @@
+{
+  "source": "Original immutable Lume native-rebuild tables; independently decoded by compare_all.py, not captured from HarborDock",
+  "sha256": {
+    "core/almanac/almanac_data.inc": "311cd24cffbb3867911f870e1c513589b86e4df8838c77e9b9fb920d8f79ecb0",
+    "core/almanac/almanac_directions.inc": "d4050e3381e218b1a5999a5d68702d40355c9c440aa5de794088226159e39a00",
+    "core/calendar/lunar_data.inc": "5f1431ac8d9cb7680479b96b28dd1b95a5b0b3c7803d86bd1573c44de616f0e7"
+  },
+  "days": [
+    {
+      "date": "1900-01-01",
+      "label": "元旦节",
+      "lunarDate": "腊月初一",
+      "festivals": [
+        "元旦节"
+      ],
+      "solarTerm": null,
+      "holiday": null,
+      "ganzhiYear": "己亥年(猪)",
+      "ganzhiMonth": "丙子",
+      "ganzhiDay": "甲戌",
+      "weekday": 1,
+      "yi": [
+        "纳采",
+        "订盟",
+        "祭祀",
+        "祈福",
+        "求嗣",
+        "塑绘",
+        "解除",
+        "拆卸",
+        "修造",
+        "动土",
+        "竖柱",
+        "上梁",
+        "安门",
+        "置产",
+        "开池",
+        "掘井",
+        "纳畜",
+        "安床",
+        "栽种",
+        "造畜稠",
+        "破土",
+        "移柩",
+        "立碑"
+      ],
+      "ji": [
+        "嫁娶",
+        "开市",
+        "出火",
+        "进人口",
+        "入殓",
+        "赴任",
+        "入宅",
+        "移徙",
+        "出行",
+        "安葬"
+      ],
+      "directions": {
+        "wealth": "东北",
+        "joy": "东北",
+        "fortune": "正北",
+        "yangNoble": "西南"
+      }
+    },
+    {
+      "date": "2024-02-04",
+      "label": "立春",
+      "lunarDate": "腊月廿五",
+      "festivals": [],
+      "solarTerm": "立春",
+      "holiday": {
+        "name": "春节",
+        "work": true
+      },
+      "ganzhiYear": "癸卯年(兔)",
+      "ganzhiMonth": "丙寅",
+      "ganzhiDay": "戊戌",
+      "weekday": 0,
+      "yi": [
+        "取渔",
+        "入殓",
+        "除服",
+        "成服",
+        "移柩",
+        "破土",
+        "安葬",
+        "立碑"
+      ],
+      "ji": [
+        "嫁娶",
+        "上梁",
+        "入宅",
+        "作灶"
+      ],
+      "directions": {
+        "wealth": "正北",
+        "joy": "东南",
+        "fortune": "东北",
+        "yangNoble": "东北"
+      }
+    },
+    {
+      "date": "2024-02-18",
+      "label": "初九",
+      "lunarDate": "正月初九",
+      "festivals": [],
+      "solarTerm": null,
+      "holiday": {
+        "name": "春节",
+        "work": true
+      },
+      "ganzhiYear": "甲辰年(龙)",
+      "ganzhiMonth": "丙寅",
+      "ganzhiDay": "壬子",
+      "weekday": 0,
+      "yi": [
+        "嫁娶",
+        "开光",
+        "祈福",
+        "求嗣",
+        "解除",
+        "动土",
+        "安床",
+        "栽种",
+        "开池",
+        "掘井",
+        "祭祀",
+        "破土",
+        "启钻"
+      ],
+      "ji": [
+        "入宅",
+        "作灶",
+        "伐木",
+        "安葬",
+        "出火",
+        "出行",
+        "纳畜"
+      ],
+      "directions": {
+        "wealth": "正南",
+        "joy": "正南",
+        "fortune": "东南",
+        "yangNoble": "正东"
+      }
+    },
+    {
+      "date": "2024-02-29",
+      "label": "二十",
+      "lunarDate": "正月二十",
+      "festivals": [],
+      "solarTerm": null,
+      "holiday": null,
+      "ganzhiYear": "甲辰年(龙)",
+      "ganzhiMonth": "丙寅",
+      "ganzhiDay": "癸亥",
+      "weekday": 4,
+      "yi": [
+        "祭祀",
+        "沐浴",
+        "理发",
+        "作灶",
+        "结网",
+        "栽种"
+      ],
+      "ji": [
+        "嫁娶",
+        "词讼",
+        "行丧",
+        "安葬",
+        "牧养",
+        "伐木",
+        "作梁",
+        "开市",
+        "纳畜",
+        "造畜稠"
+      ],
+      "directions": {
+        "wealth": "正南",
+        "joy": "东南",
+        "fortune": "东北",
+        "yangNoble": "东南"
+      }
+    },
+    {
+      "date": "2026-02-17",
+      "label": "春节",
+      "lunarDate": "正月初一",
+      "festivals": [
+        "春节"
+      ],
+      "solarTerm": null,
+      "holiday": {
+        "name": "春节",
+        "work": false
+      },
+      "ganzhiYear": "丙午年(马)",
+      "ganzhiMonth": "庚寅",
+      "ganzhiDay": "壬戌",
+      "weekday": 2,
+      "yi": [
+        "祭祀",
+        "塞穴",
+        "结网",
+        "破土",
+        "谢土",
+        "安葬",
+        "移柩",
+        "除服",
+        "成服",
+        "馀事勿取"
+      ],
+      "ji": [
+        "嫁娶",
+        "入宅"
+      ],
+      "directions": {
+        "wealth": "正南",
+        "joy": "正南",
+        "fortune": "东南",
+        "yangNoble": "正东"
+      }
+    },
+    {
+      "date": "2100-12-31",
+      "label": "腊月",
+      "lunarDate": "腊月初一",
+      "festivals": [],
+      "solarTerm": null,
+      "holiday": null,
+      "ganzhiYear": "庚申年(猴)",
+      "ganzhiMonth": "戊子",
+      "ganzhiDay": "丁未",
+      "weekday": 5,
+      "yi": [
+        "祭祀",
+        "祈福",
+        "求嗣",
+        "斋醮",
+        "开光",
+        "入学",
+        "订盟",
+        "冠笄",
+        "伐木",
+        "修造",
+        "动土",
+        "起基",
+        "放水",
+        "交易",
+        "开池"
+      ],
+      "ji": [
+        "造桥",
+        "安门",
+        "理发",
+        "造庙",
+        "栽种",
+        "作灶"
+      ],
+      "directions": {
+        "wealth": "西南",
+        "joy": "正南",
+        "fortune": "东南",
+        "yangNoble": "西北"
+      }
+    }
+  ]
+}

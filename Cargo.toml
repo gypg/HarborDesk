@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/almanac-core",
+    "crates/almanac-widget",
     "crates/browser-pin",
     "crates/calendar-widget",
     "crates/clock-widget",
@@ -10,6 +12,7 @@ members = [
     "crates/dock-optics",
     "crates/dock-pins",
     "crates/dock-preview",
+    "crates/moments-media",
     "crates/radio-panel",
     "crates/tray-bridge",
     "crates/places",

@@ -19,6 +19,7 @@ const USAGE: &str = concat!(
     "HarborDock [--version | --edge-dock | --launcher | --clock | --clock-check | ",
     "--calendar | --calendar-check | --countdown-days | --countdown-days-check | ",
     "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | ",
+    "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
     "--self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | ",
     "--pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | ",
@@ -36,6 +37,15 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a] if a == "--pomodoro" => harbor_pomodoro_widget::run(),
         [a] if a == "--todo" => harbor_todo_widget::run_all(),
         [a] if a == "--todo-today" => harbor_todo_widget::run_today(),
+        [a] if a == "--almanac" => harbor_almanac_widget::run(),
+        [a, day] if a == "--almanac-date" => {
+            harbor_almanac_widget::run_date(day.to_str().ok_or("黄历日期必须是 YYYY-MM-DD 文本")?)
+        }
+        [a] if a == "--almanac-check" => {
+            harbor_almanac_widget::self_check()?;
+            println!("PASS offline almanac rules, date bounds and native controls");
+            Ok(())
+        }
         [a, day] if a == "--todo-date" => {
             harbor_todo_widget::run_date(day.to_str().ok_or("日期必须是 YYYY-MM-DD 文本")?)
         }
@@ -143,7 +153,7 @@ fn main() {
             || (args.len() == 1
                 && matches!(
                     args[0].to_str(),
-                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--todo" | "--todo-today" | "--launcher" | "--edge-dock")
+                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--todo" | "--todo-today" | "--almanac" | "--launcher" | "--edge-dock")
                 ))
         {
             window::error(&e);

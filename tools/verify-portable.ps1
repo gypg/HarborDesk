@@ -16,6 +16,7 @@ function Read-Note($Entry) {
 }
 
 $guide = (-join [char[]](0x4f7f,0x7528,0x8bf4,0x660e)) + '.md'
+$lunarLicense = 'licenses/lunar-javascript-MIT.txt'
 $required = @('HarborDock.exe', $guide, 'LICENSE', 'NOTICE.md', 'docs/verification.json',
     'desktop/lume/LICENSE', 'desktop/lume/SOURCE-REVISION.txt', 'desktop/lume/THIRD-PARTY.md',
     'licenses/cargo/INDEX.md', 'licenses/GeoNames-CC-BY-4.0.txt', 'licenses/Lume-THIRD-PARTY.md',
@@ -59,7 +60,7 @@ try {
             if ($directory) { if ($e.Length -ne 0 -or $type -eq 0x8000) { throw "Invalid directory: $path" }; continue }
             if ($e.Length -le 0 -or $e.Length -gt (256MB - $bytes) -or $type -eq 0x4000) { throw "Invalid file size or type: $path" }
             $bytes += $e.Length
-            if ($required -cnotcontains $path) {
+            if ($required -cnotcontains $path -and $path -cne $lunarLicense) {
                 if ($path -cnotmatch '^licenses/cargo/([A-Za-z0-9._+-]+)/(?i:license|copying|notice)(?:[-._][A-Za-z0-9._-]+)?$') { throw "Unexpected file: $path" }
                 [void]$packages.Add($Matches[1])
             }
@@ -75,6 +76,16 @@ try {
         if (!$listed.Count -or !$listed.SetEquals($packages)) { throw 'Cargo license files and index differ' }
         $proof = (Read-Note $files['docs/verification.json']) | ConvertFrom-Json
         if ($proof.version -cnotmatch '^HarborDesk Dock \d+\.\d+\.\d+-preview\.\d+$' -or $proof.binary_sha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid EXE verification record' }
+        $v = [regex]::Match($proof.version, '^HarborDesk Dock (\d+\.\d+\.\d+)-preview\.(\d+)$')
+        $coreVersion = [version]$v.Groups[1].Value
+        $needsLunar = $coreVersion -gt [version]'0.6.0' -or ($coreVersion -eq [version]'0.6.0' -and [int]$v.Groups[2].Value -ge 15)
+        if ($needsLunar) {
+            if (!$files.ContainsKey($lunarLicense)) { throw "Missing: $lunarLicense" }
+            $note = (Read-Note $files[$lunarLicense]).Replace("`r`n", "`n")
+            $alg = [Security.Cryptography.SHA256]::Create()
+            try { $noticeHash = [BitConverter]::ToString($alg.ComputeHash([Text.Encoding]::UTF8.GetBytes($note))).Replace('-', '') } finally { $alg.Dispose() }
+            if ($noticeHash -cne 'D9210CAF1844DCF410095CEA464B79800AAD30DBD49DF092076B9F0DDC015404') { throw 'Invalid lunar-javascript license text' }
+        } elseif ($files.ContainsKey($lunarLicense)) { throw "Unexpected file for this version: $lunarLicense" }
         $stream = $files['HarborDock.exe'].Open()
         try { $exeHash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant() } finally { $stream.Dispose() }
         if ($exeHash -ne $proof.binary_sha256) { throw 'EXE SHA-256 mismatch' }

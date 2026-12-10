@@ -23,10 +23,14 @@ OPEN_DAY = 0x1107
 
 
 @contextlib.contextmanager
-def linked_window(desk, calendar):
-    before = set(windows(desk, DAY))
-    click(control(calendar, OPEN_DAY))
-    new = until(lambda: set(windows(desk, DAY)) - before)
+def linked_window(desk, calendar, *, cls=DAY, button=OPEN_DAY, vk=None):
+    before = set(windows(desk, cls))
+    target = control(calendar, button)
+    if vk is None:
+        click(target)
+    else:
+        key(target, vk)
+    new = until(lambda: set(windows(desk, cls)) - before)
     assert len(new) == 1, (new, before)
     h = new.pop()
     pid = w.DWORD()
@@ -44,7 +48,7 @@ def linked_window(desk, calendar):
             assert exitcode(proc, c.byref(status)) and status.value == 0
         finally:
             release(proc)
-        until(lambda: h not in windows(desk, DAY))
+        until(lambda: h not in windows(desk, cls))
 
 
 def replace_bytes(path, data):

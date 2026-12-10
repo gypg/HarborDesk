@@ -8,6 +8,7 @@ HarborDesk 是独立的 Rust 项目。公开发行包对应各自的 Git 标签�
 - **玻璃与图形** · 材质公式来自 [ybouane/liquidglass](https://github.com/ybouane/liquidglass) 与 [iyinchao/liquid-glass-studio](https://github.com/iyinchao/liquid-glass-studio)；原作者及 MIT 许可见 [LumeGlass.NOTICE](licenses/LumeGlass.NOTICE)。Lume 图标与默认音乐图形来自上述 Lume 快照，见[图标来源](licenses/Lume-icons-SOURCES.md)。Dock 使用内置合成背景；示例 Edge 图形由项目生成。
 - **GlassBoard** · [llm147369/GlassBoard-Source](https://github.com/llm147369/GlassBoard-Source) 是控制中心交互的参考。时钟沿用 HarborDesk 交接包中按 `src/GlassBoard/ClockRules.cs` 移植的倒计时规则；本次加入 Windows 单实例、持久化、恢复和 Dock 入口。[Rust 实现与来源](crates/clock-widget/README.md)。不分发 GlassBoard 的 C# 程序、二进制或壁纸。
 - **Windows 绑定** · [Microsoft/windows-rs](https://github.com/microsoft/windows-rs)，MIT 或 Apache-2.0。随包保留[依赖版本和原始许可证](licenses/cargo/INDEX.md)。
+- **离线黄历** · 1900–2100 年的历法、节日、宜忌与方位来自 Lume 原生重建快照，上游为 [lunar-javascript 1.7.7](https://github.com/6tail/lunar-javascript)，Copyright (c) 2018 6tail，[MIT 许可证](licenses/lunar-javascript-MIT.txt)。HarborDesk 将快照转为嵌入式索引表；[原始文件摘要与转换方法](crates/almanac-core/data/manifest.json)。法定假日只显示来源已收录的安排。
 - **离线地名** · [GeoNames](https://www.geonames.org/) 中国地名数据，按 [CC BY 4.0](licenses/GeoNames-CC-BY-4.0.txt) 授权。项目筛选行政记录，联接省市并生成中文检索别名；[快照、摘要和转换说明](crates/places/README.md)。
 - **在线地名** · Nominatim，地名数据 [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，按 ODbL 授权。本地索引没有匹配时才发送搜索词。
 - **天气** · [Open-Meteo](https://open-meteo.com/)，[天气数据来源、CC BY 4.0 与 API 使用条款](https://open-meteo.com/en/terms)。预报请求发送用户选定的坐标。

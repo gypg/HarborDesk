@@ -4,6 +4,7 @@
 //! [`run`], while [`self_check`] exercises deterministic calendar behavior and
 //! native child-control routing without showing a window or writing settings.
 
+mod almanac_link;
 mod settings;
 mod state;
 
@@ -31,6 +32,8 @@ pub mod control_ids {
     pub const KEY_HINT: u32 = 0x1106;
     /// Open the shared todo view for the selected date.
     pub const DAY_TODOS: u32 = 0x1107;
+    /// Open the standalone almanac view for the selected date.
+    pub const ALMANAC: u32 = 0x1108;
     /// Monday-first weekday heading controls start here, in Monday-to-Sunday order.
     pub const WEEKDAY_FIRST: u32 = 0x1120;
     /// 42 consecutive day buttons start here, row-major in Monday-first order.
@@ -79,6 +82,7 @@ mod tests {
             crate::control_ids::STATUS,
             crate::control_ids::KEY_HINT,
             crate::control_ids::DAY_TODOS,
+            crate::control_ids::ALMANAC,
         ] {
             assert!(ids.insert(id));
         }

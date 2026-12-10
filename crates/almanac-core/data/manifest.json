@@ -1,0 +1,143 @@
+{
+  "format": "HARBALM1",
+  "formatVersion": 1,
+  "sourceProject": "Lume native-rebuild compiled almanac/calendar snapshots",
+  "upstreamLibrary": "lunar-javascript 1.7.7",
+  "upstreamLicense": "MIT",
+  "copyright": "Copyright (c) 2018 6tail",
+  "range": {
+    "first": "1900-01-01",
+    "last": "2100-12-31",
+    "days": 73414
+  },
+  "sourceHashes": {
+    "almanac_data.inc": "311cd24cffbb3867911f870e1c513589b86e4df8838c77e9b9fb920d8f79ecb0",
+    "almanac_data.sources.json": "a54171e6379896df2262dc565dececa88f8acf3006dbe0d8dcff5b95fc0dbdc6",
+    "almanac_directions.inc": "d4050e3381e218b1a5999a5d68702d40355c9c440aa5de794088226159e39a00",
+    "almanac_directions.sources.json": "b8e97cb821b9324989ab13799971f43c00ca6a1fad8f0f3e454d0ee549a569f9",
+    "lunar_data.inc": "5f1431ac8d9cb7680479b96b28dd1b95a5b0b3c7803d86bd1573c44de616f0e7",
+    "lunar_data.sources.json": "3d008ec761cd67271be69b23d72e8553d019652f4853576029e9e16a61b8d056",
+    "upstreamInputs": [
+      {
+        "file": "lunar-calendar.js",
+        "sha256": "a20464beb83aebce31003f22ec6c0961e687836381c4d0b57d87b42c5da7dfec",
+        "bytes": 1804
+      },
+      {
+        "file": "vendor/lunar.js",
+        "sha256": "5e6f2c23c669235cdad68681cbb39775b5565e99854a215f843a8cd53db996f1",
+        "bytes": 444480
+      }
+    ]
+  },
+  "sourceManifestClaims": {
+    "almanac": {
+      "sourceProject": "lunar-javascript",
+      "sourceVersion": "1.7.7",
+      "license": "MIT",
+      "sourceFiles": [
+        {
+          "file": "lunar-calendar.js",
+          "sha256": "a20464beb83aebce31003f22ec6c0961e687836381c4d0b57d87b42c5da7dfec"
+        },
+        {
+          "file": "vendor/lunar.js",
+          "sha256": "5e6f2c23c669235cdad68681cbb39775b5565e99854a215f843a8cd53db996f1"
+        }
+      ],
+      "range": {
+        "first": "1900-01-01",
+        "last": "2100-12-31",
+        "days": 73414
+      },
+      "compiledArrayBytes": 549655,
+      "generatedSourceSha256": "311cd24cffbb3867911f870e1c513589b86e4df8838c77e9b9fb920d8f79ecb0",
+      "generatedSourceBytes": 1358501,
+      "counts": {
+        "activities": 234,
+        "years": 60,
+        "cycles": 60,
+        "lists": 1231
+      },
+      "policy": "Exact daily original algorithm outputs; lunar date reuses calendar data. No predictions or substitute yi/ji."
+    },
+    "lunar": {
+      "formatVersion": 1,
+      "sourceProject": "lunar-javascript",
+      "sourceVersion": "1.7.7",
+      "upstream": "https://github.com/6tail/lunar-javascript",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2018 6tail",
+      "range": {
+        "first": "1900-01-01",
+        "last": "2100-12-31",
+        "days": 73414
+      },
+      "sourceFiles": [
+        {
+          "file": "lunar-calendar.js",
+          "sha256": "a20464beb83aebce31003f22ec6c0961e687836381c4d0b57d87b42c5da7dfec",
+          "bytes": 1804
+        },
+        {
+          "file": "vendor/lunar.js",
+          "sha256": "5e6f2c23c669235cdad68681cbb39775b5565e99854a215f843a8cd53db996f1",
+          "bytes": 444480
+        }
+      ],
+      "generationCommand": "node native-rebuild/tools/generate-lunar-data.mjs --source <original-widgets-directory>",
+      "encoding": "UTF-8 strings; uint16 daily and dictionary indices; uint32 string offsets",
+      "counts": {
+        "strings": 766,
+        "details": 2717,
+        "festivalLists": 54,
+        "holidays": 19
+      },
+      "storage": {
+        "components": {
+          "dailyIndices": 146828,
+          "uniqueDetails": 27170,
+          "stringPool": 10376,
+          "stringOffsets": 3064,
+          "festivalItems": 148,
+          "festivalLists": 216,
+          "holidays": 76
+        },
+        "compiledArrayBytes": 187878,
+        "generatedSourceBytes": 492119,
+        "generatedSourceSha256": "5f1431ac8d9cb7680479b96b28dd1b95a5b0b3c7803d86bd1573c44de616f0e7"
+      },
+      "holidayPolicy": "Only the source snapshot schedules; missing dates remain null, including future years."
+    },
+    "directions": {
+      "sourceProject": "lunar-javascript",
+      "sourceVersion": "1.7.7",
+      "license": "MIT",
+      "upstream": "https://raw.githubusercontent.com/6tail/lunar-javascript/v1.7.7/lunar.js",
+      "sourceSha256": "9750324bfe1aa63c146f8c72b1143df924466c11c8a5277d7d9225c541a18aaa",
+      "methods": [
+        "getDayPositionCaiDesc",
+        "getDayPositionXiDesc",
+        "getDayPositionFuDesc(2)",
+        "getDayPositionYangGuiDesc"
+      ],
+      "policy": "Ten day-stem lookup rows; dates and activities continue to use the existing offline almanac data.",
+      "generatedSourceSha256": "d4050e3381e218b1a5999a5d68702d40355c9c440aa5de794088226159e39a00",
+      "rows": 10
+    }
+  },
+  "counts": {
+    "mergedStrings": 1018,
+    "lunarDetails": 2717,
+    "festivalLists": 54,
+    "holidays": 19,
+    "almanacLists": 1231,
+    "activityItems": 11277,
+    "directionStems": 10
+  },
+  "encoding": "little-endian section directory, UTF-8 NUL string pool, deduplicated daily detail indices and compact fixed-width references",
+  "bytes": 737995,
+  "sha256": "f5bc07cf02990a11ff15bdd711109cf64b9a8c5b3724a3b8613adbca108996ef",
+  "generator": "tools/generate.py; deterministic; no network or timestamps",
+  "holidayPolicy": "Only published holiday schedules in the source snapshot are returned; otherwise None."
+}

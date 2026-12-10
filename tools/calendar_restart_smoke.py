@@ -48,7 +48,7 @@ def cell(day):
     return DAY + calendar.monthrange(day.year, day.month)[0] + day.day - 1
 
 
-def check(exe, previous=None, snapshot=None, *, linked_tasks=False):
+def check(exe, previous=None, snapshot=None, *, linked_tasks=False, linked_almanac=False):
     proof = {
         "windows_build": sys.getwindowsversion().build,
         "exe_sha256": digest(exe),
@@ -107,6 +107,8 @@ def check(exe, previous=None, snapshot=None, *, linked_tasks=False):
                 stops = {control(h, i): i for i in (PREV, NEXT, TODAY, cell(start))}
                 if linked_tasks:
                     stops[control(h, 0x1107)] = 0x1107
+                if linked_almanac:
+                    stops[control(h, 0x1108)] = 0x1108
                 visited = []
                 for _ in range(14):
                     target = keyboard_focus(desk, h) or h
@@ -258,6 +260,7 @@ if __name__ == "__main__":
     p.add_argument("exe", type=Path)
     p.add_argument("--previous", type=Path)
     p.add_argument("--linked-tasks", action="store_true", help="also require the .14 dated-tasks button in the Tab cycle")
+    p.add_argument("--linked-almanac", action="store_true", help="also require the .15 almanac button in the Tab cycle")
     p.add_argument(
         "--snapshot",
         type=Path,
@@ -265,5 +268,5 @@ if __name__ == "__main__":
     )
     a = p.parse_args()
     print(
-        json.dumps(check(a.exe, a.previous, a.snapshot, linked_tasks=a.linked_tasks), ensure_ascii=False, indent=2)
+        json.dumps(check(a.exe, a.previous, a.snapshot, linked_tasks=a.linked_tasks, linked_almanac=a.linked_almanac), ensure_ascii=False, indent=2)
     )

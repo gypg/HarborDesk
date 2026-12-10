@@ -32,8 +32,8 @@ use windows_sys::Win32::{
             DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
         },
         Input::KeyboardAndMouse::{
-            EnableWindow, SetFocus, VK_DOWN, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN,
-            VK_RIGHT, VK_SPACE, VK_UP,
+            EnableWindow, GetKeyState, SetFocus, VK_A, VK_CONTROL, VK_DOWN, VK_HOME, VK_LEFT,
+            VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_UP,
         },
         WindowsAndMessaging::*,
     },
@@ -195,6 +195,7 @@ thread_local! {
     static WIDGET: RefCell<Option<Widget>> = const { RefCell::new(None) };
     static TEST_TODAY: Cell<Option<Date>> = const { Cell::new(None) };
     static TEST_OPEN_REQUEST: Cell<Option<Date>> = const { Cell::new(None) };
+    static TEST_ALMANAC_REQUEST: Cell<Option<Date>> = const { Cell::new(None) };
 }
 
 fn empty_task_view(visible_days: &[Option<Date>; VISIBLE_DAY_COUNT]) -> TaskLinkView {
@@ -299,6 +300,7 @@ fn rebuild_fonts(hwnd: HWND) {
         ids::NEXT_MONTH,
         ids::TODAY,
         ids::DAY_TODOS,
+        ids::ALMANAC,
         ids::STATUS,
     ] {
         next.apply(unsafe { GetDlgItem(hwnd, id(control_id)) }, FontRole::Body);
@@ -341,7 +343,8 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
         ids::DAY_TODOS,
         (BS_DEFPUSHBUTTON | BS_NOTIFY) as u32 | WS_TABSTOP,
     )?;
-    let mut controls = vec![previous, heading, next, today, day_todos];
+    let almanac = add_button(hwnd, "当日黄历", ids::ALMANAC)?;
+    let mut controls = vec![previous, heading, next, today, day_todos, almanac];
     for (index, weekday) in ["一", "二", "三", "四", "五", "六", "日"]
         .into_iter()
         .enumerate()
@@ -522,6 +525,7 @@ fn layout_controls(hwnd: HWND) {
     place(hwnd, ids::NEXT_MONTH, 268, HEADER_Y, 64, HEADER_H, scale);
     place(hwnd, ids::TODAY, 340, HEADER_Y, 72, HEADER_H, scale);
     place(hwnd, ids::DAY_TODOS, 420, HEADER_Y, 124, HEADER_H, scale);
+    place(hwnd, ids::ALMANAC, 420, 444, 124, 28, scale);
     for column in 0..7 {
         place(
             hwnd,
@@ -546,7 +550,7 @@ fn layout_controls(hwnd: HWND) {
         );
     }
     place(hwnd, ids::STATUS, 16, STATUS_Y, 528, STATUS_H, scale);
-    place(hwnd, ids::KEY_HINT, 16, HINT_Y, 528, HINT_H, scale);
+    place(hwnd, ids::KEY_HINT, 16, HINT_Y, 396, HINT_H, scale);
 }
 
 fn selected_control(hwnd: HWND) -> HWND {
@@ -705,8 +709,25 @@ fn open_selected_day(hwnd: HWND) {
     }
 }
 
+fn open_selected_almanac(hwnd: HWND) {
+    let selected = with_widget(|widget| widget.state.selected());
+    let Some(selected) = selected else { return };
+    if TEST_TODAY.with(Cell::get).is_some() {
+        TEST_ALMANAC_REQUEST.with(|request| request.set(Some(selected)));
+        return;
+    }
+    if let Err(error) = crate::almanac_link::open_day(selected) {
+        with_widget(|widget| widget.notice = format!("打开当日黄历失败：{error}"));
+        update_controls(hwnd);
+    }
+}
+
 fn is_day_todos_command(control_id: u32, notification: u32) -> bool {
     control_id == ids::DAY_TODOS && notification == 0
+}
+
+fn is_almanac_command(control_id: u32, notification: u32) -> bool {
+    control_id == ids::ALMANAC && notification == 0
 }
 
 fn message_targets_calendar(hwnd: HWND, target: HWND) -> bool {
@@ -754,6 +775,35 @@ fn handle_day_todos_key(hwnd: HWND, target: HWND, key: WPARAM) -> bool {
         return false;
     }
     open_selected_day(hwnd);
+    true
+}
+
+fn almanac_key(target: HWND, almanac: HWND, key: WPARAM) -> bool {
+    target == almanac && matches!(key as u16, VK_RETURN | VK_SPACE)
+}
+
+fn handle_almanac_key(hwnd: HWND, target: HWND, key: WPARAM) -> bool {
+    let button = unsafe { GetDlgItem(hwnd, id(ids::ALMANAC)) };
+    if !almanac_key(target, button, key) {
+        return false;
+    }
+    open_selected_almanac(hwnd);
+    true
+}
+
+fn is_almanac_shortcut(key: WPARAM, control: bool, shift: bool) -> bool {
+    key as u16 == VK_A && control && shift
+}
+
+fn handle_almanac_shortcut(hwnd: HWND, target: HWND, key: WPARAM) -> bool {
+    if !message_targets_calendar(hwnd, target)
+        || !is_almanac_shortcut(key, unsafe { GetKeyState(VK_CONTROL.into()) < 0 }, unsafe {
+            GetKeyState(VK_SHIFT.into()) < 0
+        })
+    {
+        return false;
+    }
+    open_selected_almanac(hwnd);
     true
 }
 
@@ -810,6 +860,20 @@ mod native_tests {
         assert!(day_todos_key(2, 2, VK_RETURN.into()));
         assert!(day_todos_key(2, 2, VK_SPACE.into()));
         assert!(!day_todos_key(2, 3, VK_RETURN.into()));
+    }
+
+    #[test]
+    fn almanac_uses_the_stable_button_command_id_and_keyboard_activation() {
+        assert_eq!(ids::ALMANAC, 0x1108);
+        assert!(is_almanac_command(ids::ALMANAC, 0));
+        assert!(!is_almanac_command(ids::ALMANAC, 1));
+        assert!(!is_almanac_command(ids::DAY_TODOS, 0));
+        assert!(almanac_key(2, 2, VK_RETURN.into()));
+        assert!(almanac_key(2, 2, VK_SPACE.into()));
+        assert!(!almanac_key(2, 3, VK_RETURN.into()));
+        assert!(is_almanac_shortcut(VK_A.into(), true, true));
+        assert!(!is_almanac_shortcut(VK_A.into(), true, false));
+        assert!(!is_almanac_shortcut(VK_A.into(), false, true));
     }
 
     #[test]
@@ -1013,6 +1077,10 @@ unsafe extern "system" fn wnd_proc(
                     open_selected_day(hwnd);
                     return 0;
                 }
+                if is_almanac_command(command_id, notification) {
+                    open_selected_almanac(hwnd);
+                    return 0;
+                }
                 match command_id {
                     id if id == ids::PREVIOUS_MONTH => {
                         apply_action(hwnd, CalendarAction::PreviousMonth);
@@ -1200,6 +1268,11 @@ fn loop_messages(hwnd: HWND) -> Result<(), String> {
                 return Ok(());
             }
             if message.message == WM_KEYDOWN {
+                if handle_almanac_key(hwnd, message.hwnd, message.wParam)
+                    || handle_almanac_shortcut(hwnd, message.hwnd, message.wParam)
+                {
+                    continue;
+                }
                 if handle_day_todos_key(hwnd, message.hwnd, message.wParam) {
                     continue;
                 }
@@ -1285,6 +1358,7 @@ pub(super) fn self_check() -> Result<(), String> {
             ids::NEXT_MONTH,
             ids::TODAY,
             ids::DAY_TODOS,
+            ids::ALMANAC,
             ids::MONTH_TITLE,
             ids::STATUS,
         ] {
@@ -1310,6 +1384,27 @@ pub(super) fn self_check() -> Result<(), String> {
         if String::from_utf16_lossy(&button_name[..button_name_len.max(0) as usize]) != "当日待办"
         {
             return Err("当日待办按钮的可访问名称不正确".into());
+        }
+        let almanac_button = unsafe { GetDlgItem(hwnd, id(ids::ALMANAC)) };
+        let almanac_style = unsafe { GetWindowLongW(almanac_button, GWL_STYLE) as u32 };
+        if almanac_style & WS_TABSTOP == 0
+            || almanac_style & BS_TYPEMASK as u32 != BS_PUSHBUTTON as u32
+        {
+            return Err("当日黄历按钮必须是可聚焦的原生按钮".into());
+        }
+        let almanac_name_len = unsafe {
+            GetWindowTextW(
+                almanac_button,
+                button_name.as_mut_ptr(),
+                button_name.len() as i32,
+            )
+        };
+        if String::from_utf16_lossy(&button_name[..almanac_name_len.max(0) as usize]) != "当日黄历"
+        {
+            return Err("当日黄历按钮的可访问名称不正确".into());
+        }
+        if unsafe { GetNextDlgTabItem(hwnd, task_button, 0) } != almanac_button {
+            return Err("当日黄历按钮未紧跟在当日待办之后".into());
         }
         for index in 0..ids::DAY_COUNT {
             let control = unsafe { GetDlgItem(hwnd, date_id(index)) };
@@ -1431,6 +1526,30 @@ pub(super) fn self_check() -> Result<(), String> {
             return Err("当日待办按钮没有将当前选择日期送入打开请求".into());
         }
         TEST_OPEN_REQUEST.with(|slot| slot.set(None));
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_COMMAND,
+                ids::ALMANAC as WPARAM,
+                almanac_button as LPARAM,
+            );
+        }
+        if TEST_ALMANAC_REQUEST.with(Cell::get) != Some(march_first) {
+            return Err("当日黄历按钮没有将当前选择日期送入打开请求".into());
+        }
+        TEST_ALMANAC_REQUEST.with(|slot| slot.set(None));
+        if !handle_almanac_key(hwnd, almanac_button, VK_RETURN.into())
+            || TEST_ALMANAC_REQUEST.with(Cell::get) != Some(march_first)
+        {
+            return Err("Enter 没有从当日黄历按钮打开当前选择日期".into());
+        }
+        TEST_ALMANAC_REQUEST.with(|slot| slot.set(None));
+        if !handle_almanac_key(hwnd, almanac_button, VK_SPACE.into())
+            || TEST_ALMANAC_REQUEST.with(Cell::get) != Some(march_first)
+        {
+            return Err("Space 没有从当日黄历按钮打开当前选择日期".into());
+        }
+        TEST_ALMANAC_REQUEST.with(|slot| slot.set(None));
         if !handle_day_todos_key(hwnd, task_button, VK_RETURN.into())
             || TEST_OPEN_REQUEST.with(Cell::get) != Some(march_first)
         {
@@ -1447,5 +1566,6 @@ pub(super) fn self_check() -> Result<(), String> {
     unsafe { DestroyWindow(hwnd) };
     TEST_TODAY.with(|slot| slot.set(None));
     TEST_OPEN_REQUEST.with(|slot| slot.set(None));
+    TEST_ALMANAC_REQUEST.with(|slot| slot.set(None));
     result
 }

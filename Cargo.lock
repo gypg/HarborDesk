@@ -3,6 +3,19 @@
 version = 4
 
 [[package]]
+name = "harbor-almanac-core"
+version = "0.1.0"
+
+[[package]]
+name = "harbor-almanac-widget"
+version = "0.1.0"
+dependencies = [
+ "harbor-almanac-core",
+ "harbor-widget-layout",
+ "windows-sys",
+]
+
+[[package]]
 name = "harbor-browser-pin"
 version = "0.3.0"
 dependencies = [
@@ -74,8 +87,9 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.14"
+version = "0.6.0-preview.15"
 dependencies = [
+ "harbor-almanac-widget",
  "harbor-browser-pin",
  "harbor-calendar-widget",
  "harbor-clock-widget",
@@ -97,6 +111,13 @@ name = "harbor-location-provider"
 version = "0.1.0"
 dependencies = [
  "windows-sys",
+]
+
+[[package]]
+name = "harbor-moments-media"
+version = "0.1.0"
+dependencies = [
+ "windows",
 ]
 
 [[package]]

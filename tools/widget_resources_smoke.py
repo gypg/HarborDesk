@@ -17,6 +17,7 @@ from p1_window_smoke import K, U, bind, release
 COUNTS = bind(U, "GetGuiResources", w.DWORD, w.HANDLE, w.DWORD)
 TIMES = bind(K, "GetProcessTimes", w.BOOL, w.HANDLE, *([c.POINTER(w.FILETIME)] * 4))
 PANELS = {
+    "almanac": (159, "HarborDesk.Almanac.v1"),
     "clock": (153, "HarborDesk.ClockWidget.v4"),
     "calendar": (154, "HarborDesk.Calendar.v1"),
     "countdown-days": (155, "HarborDesk.CountdownDays.v1"),

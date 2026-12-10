@@ -19,6 +19,7 @@ pub enum Kind {
     TodoAll,
     TodoToday,
     TodoDate,
+    Almanac,
 }
 
 impl Kind {
@@ -31,6 +32,7 @@ impl Kind {
             Self::TodoAll => "todo-all-v1.json",
             Self::TodoToday => "todo-today-v1.json",
             Self::TodoDate => "todo-date-v1.json",
+            Self::Almanac => "almanac-v1.json",
         }
     }
 
@@ -43,6 +45,7 @@ impl Kind {
             Self::TodoAll => ".todo-all-v1.lock",
             Self::TodoToday => ".todo-today-v1.lock",
             Self::TodoDate => ".todo-date-v1.lock",
+            Self::Almanac => ".almanac-v1.lock",
         }
     }
 }

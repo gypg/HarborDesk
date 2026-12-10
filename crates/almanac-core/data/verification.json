@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "independentReference": "Python decoder of original Lume immutable native table arrays; independent of generator and Rust decoder",
+  "daysCompared": 73414,
+  "fieldComparisons": 954382,
+  "differences": 0,
+  "firstDate": "1900-01-01",
+  "lastDate": "2100-12-31",
+  "exportJsonlBytes": 33342587,
+  "exportJsonlSha256": "4373c78c11d23391c188b16c1a394f78bf13fdc2d90f7cca8ce46db197e098e2",
+  "tableBytes": 737995,
+  "tableSha256": "f5bc07cf02990a11ff15bdd711109cf64b9a8c5b3724a3b8613adbca108996ef",
+  "sourceInputsSha256": {
+    "almanac_data.inc": "311cd24cffbb3867911f870e1c513589b86e4df8838c77e9b9fb920d8f79ecb0",
+    "almanac_directions.inc": "d4050e3381e218b1a5999a5d68702d40355c9c440aa5de794088226159e39a00",
+    "lunar_data.inc": "5f1431ac8d9cb7680479b96b28dd1b95a5b0b3c7803d86bd1573c44de616f0e7"
+  },
+  "rustCheck": "ALMANAC_DUMP_PASS: 73414 dates"
+}

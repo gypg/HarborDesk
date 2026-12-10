@@ -1,0 +1,15 @@
+[package]
+name = "harbor-almanac-core"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Offline compact Chinese almanac data core"
+
+[lib]
+name = "harbor_almanac_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "almanac-dump"
+path = "src/bin/dump.rs"
