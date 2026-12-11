@@ -1,13 +1,13 @@
 {
   "distribution": "candidate",
-  "version": "HarborDesk Dock 0.6.0-preview.16",
-  "product_source_commit": "bc2a8385b88c8aaae6a980ba3767757e96b24ceb",
-  "binary_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
+  "version": "HarborDesk Dock 0.6.0-preview.17",
+  "product_source_commit": "1eb105fad7ad252850f392a057b7e24085f34263",
+  "binary_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "clean_source_binary_identical": true,
-  "source_archive_sha256": "97763407188276b829ecefdf8e01fca1e47bd0b63b86ebc4095844fe87c24bac",
+  "source_archive_sha256": "59d2a22b42903d5814a969e4f6da76b9539a7cd9bfff39c96a82a24c534f5474",
   "workspace_tests": {
-    "passed": 454,
+    "passed": 491,
     "failed": 0,
     "ignored": 1
   },
@@ -24,163 +24,562 @@
     "system_dpi": 96
   },
   "native_suite": {
-    "exe_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
-    "previous_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
+    "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+    "previous_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
     "passed": true,
     "cases": {
+      "recovery": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 8.429
+      },
+      "routes": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 10.149
+      },
       "geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 1.719
+        "wall_seconds": 3.06
       },
-      "visual": {
+      "all_geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 7.013
+        "wall_seconds": 2.624
       },
-      "workflow": {
+      "today_geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 8.213
+        "wall_seconds": 2.334
       },
-      "almanac": {
+      "calendar_geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 4.238
+        "wall_seconds": 2.982
+      },
+      "series": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 15.845
       },
       "calendar": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 7.528
+        "wall_seconds": 11.37
+      },
+      "visual": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 9.351
+      },
+      "calendar_tasks": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 10.658
       },
       "edge_search": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 5.77
-      },
-      "rotation": {
-        "passed": true,
-        "exit_code": 0,
-        "wall_seconds": 27.723
+        "wall_seconds": 13.434
       },
       "resources": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 4.684
+        "wall_seconds": 9.7
       }
     }
   },
   "cases": {
-    "workflow": {
-      "exe_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
-      "previous_sha256": "a658792552a8574468bafd8c14ec7938af1abca5774396704661e9dc907beefc",
-      "restored_rect": [
-        169,
-        0,
-        1565,
-        1040
+    "series": {
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+      "previous_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
+      "sources_created_in_previous": 5,
+      "saved_rule_types": [
+        "Monthly",
+        "Weekly(2)",
+        "Daily(1)",
+        "Weekdays"
       ],
-      "namesakes_visible": true,
-      "native_multifile_drop": true,
-      "duplicates_preserve_selection_and_disk": true,
-      "distinct_same_desktop_profiles": 2,
-      "handoff_to_correct_profile_in_both_directions": true,
-      "refused_wrong_message": true,
-      "cap": 60,
-      "selected_index_before_close": 1,
-      "old_almanac_used_and_three_moments_sidecars_unchanged": true,
-      "edge_keyboard_popup_opened": true,
-      "source_files_byte_identity_and_mtime_unchanged": 65,
-      "damaged_library_preserved": true,
-      "future_library_preserved": true
+      "queried_dates": {
+        "2024-01-30": 0,
+        "2024-01-31": 2,
+        "2024-02-14": 1,
+        "2024-02-24": 0,
+        "2024-02-28": 3,
+        "2024-02-29": 3,
+        "2024-03-01": 2,
+        "2024-03-02": 0,
+        "2024-03-31": 1,
+        "2024-04-30": 0
+      },
+      "leap_calendar_pending": [
+        4,
+        3,
+        2,
+        3,
+        4
+      ],
+      "source_store_unmodified_by_projections_and_exceptions": true,
+      "duplicate_reopened_with_draft": true,
+      "independent_profile_on_same_desktop": true,
+      "rescheduled_first_occurrence_calendar_pending_done": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "previous_version_renamed_and_rescheduled_same_source_without_duplicating_v1_rows": true
+    },
+    "routes": {
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+      "previous_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
+      "routes": [
+        "all/Enter",
+        "today/Space reuses today",
+        "date/Space",
+        "edge/keyboard popup"
+      ],
+      "date_windows_restored": [
+        [
+          229,
+          0,
+          1506,
+          1040
+        ],
+        [
+          294,
+          330,
+          985,
+          914
+        ]
+      ],
+      "previous_kept_four_position_and_layout_sidecars": true,
+      "stale_writer_preserved_input_and_newer_rule": true,
+      "invalid_date_preserved_input_and_newer_rule": true,
+      "successful_resave_after_cancel": true,
+      "original_three_task_drafts_preserved": true
+    },
+    "recovery": {
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+      "hot_replacement": {
+        "damaged": {
+          "retained_selected_day_pending": 1,
+          "bad_bytes_unchanged_on_actions": true,
+          "edited_after_repair": "2024-03-04"
+        },
+        "future": {
+          "retained_selected_day_pending": 1,
+          "bad_bytes_unchanged_on_actions": true,
+          "edited_after_repair": "2024-03-05"
+        }
+      },
+      "stop_removed_only_sidecar_rule": true
     },
     "geometry": {
-      "exe_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
-      "panel": "moments",
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+      "panel": "recurring",
       "scales": [
         {
           "percent": 75,
           "client": [
             675,
-            480
+            525
           ],
-          "visible_controls": 7,
-          "enabled_nonstatic_center_hits": 6,
+          "visible_controls": 23,
+          "enabled_nonstatic_center_hits": 8,
           "sample_font_em_px": 11,
-          "heading_line_heights": {}
+          "heading_line_heights": {
+            "5701": 23,
+            "5716": 23
+          }
         },
         {
           "percent": 100,
           "client": [
             900,
-            640
+            700
           ],
-          "visible_controls": 7,
-          "enabled_nonstatic_center_hits": 6,
+          "visible_controls": 23,
+          "enabled_nonstatic_center_hits": 8,
           "sample_font_em_px": 14,
-          "heading_line_heights": {}
+          "heading_line_heights": {
+            "5701": 30,
+            "5716": 30
+          }
         },
         {
           "percent": 125,
           "client": [
             1125,
-            800
+            875
           ],
-          "visible_controls": 7,
-          "enabled_nonstatic_center_hits": 6,
+          "visible_controls": 23,
+          "enabled_nonstatic_center_hits": 8,
           "sample_font_em_px": 18,
-          "heading_line_heights": {}
+          "heading_line_heights": {
+            "5701": 36,
+            "5716": 36
+          }
         },
         {
           "percent": 150,
           "client": [
-            1350,
-            960
+            1261,
+            981
           ],
-          "visible_controls": 7,
-          "enabled_nonstatic_center_hits": 6,
-          "sample_font_em_px": 21,
-          "heading_line_heights": {}
+          "visible_controls": 23,
+          "enabled_nonstatic_center_hits": 8,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "5701": 40,
+            "5716": 40
+          }
         },
         {
           "percent": 200,
           "client": [
-            1380,
+            1261,
             981
           ],
-          "visible_controls": 7,
-          "enabled_nonstatic_center_hits": 6,
-          "sample_font_em_px": 21,
-          "heading_line_heights": {}
+          "visible_controls": 23,
+          "enabled_nonstatic_center_hits": 8,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "5701": 40,
+            "5716": 40
+          }
         }
       ]
     },
-    "rotation": {
-      "exe_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
-      "user_pause_seconds": 8.202,
-      "minimized_seconds": 8.201,
-      "video_to_photo_seconds": 1.783,
-      "after_restore_remaining_seconds": 4.61,
-      "paused_selection_record_unchanged": true,
-      "natural_next_photo": true
+    "all_geometry": {
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+      "panel": "todo",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            690,
+            525
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 11,
+          "heading_line_heights": {
+            "20743": 23
+          }
+        },
+        {
+          "percent": 100,
+          "client": [
+            920,
+            700
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 14,
+          "heading_line_heights": {
+            "20743": 30
+          }
+        },
+        {
+          "percent": 125,
+          "client": [
+            1150,
+            875
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 18,
+          "heading_line_heights": {
+            "20743": 36
+          }
+        },
+        {
+          "percent": 150,
+          "client": [
+            1289,
+            981
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "20743": 40
+          }
+        },
+        {
+          "percent": 200,
+          "client": [
+            1289,
+            981
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "20743": 40
+          }
+        }
+      ]
+    },
+    "today_geometry": {
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+      "panel": "todo-today",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            690,
+            525
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 11,
+          "heading_line_heights": {
+            "20743": 23
+          }
+        },
+        {
+          "percent": 100,
+          "client": [
+            920,
+            700
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 14,
+          "heading_line_heights": {
+            "20743": 30
+          }
+        },
+        {
+          "percent": 125,
+          "client": [
+            1150,
+            875
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 18,
+          "heading_line_heights": {
+            "20743": 36
+          }
+        },
+        {
+          "percent": 150,
+          "client": [
+            1289,
+            981
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "20743": 40
+          }
+        },
+        {
+          "percent": 200,
+          "client": [
+            1289,
+            981
+          ],
+          "visible_controls": 20,
+          "enabled_nonstatic_center_hits": 10,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "20743": 40
+          }
+        }
+      ]
+    },
+    "calendar_geometry": {
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+      "panel": "calendar",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            420,
+            384
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 12,
+          "heading_line_heights": {
+            "4356": 23
+          }
+        },
+        {
+          "percent": 100,
+          "client": [
+            560,
+            512
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 16,
+          "heading_line_heights": {
+            "4356": 30
+          }
+        },
+        {
+          "percent": 125,
+          "client": [
+            700,
+            640
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "4356": 36
+          }
+        },
+        {
+          "percent": 150,
+          "client": [
+            840,
+            768
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 24,
+          "heading_line_heights": {
+            "4356": 43
+          }
+        },
+        {
+          "percent": 200,
+          "client": [
+            1073,
+            981
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 31,
+          "heading_line_heights": {
+            "4356": 55
+          }
+        }
+      ]
+    },
+    "calendar": {
+      "windows_build": 19045,
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+      "interaction": "native child mouse messages and queued keyboard messages on private desktop",
+      "keyboard_tab_stops": [
+        4638,
+        4353,
+        4354,
+        4355,
+        4359,
+        4360,
+        4361,
+        4638
+      ],
+      "keyboard_selected": [
+        "2024-02-29",
+        "2024-03-01",
+        "2024-02-29",
+        "2024-03-07",
+        "2024-02-29",
+        "2024-01-29",
+        "2024-02-29"
+      ],
+      "today_button": "2026-12-11",
+      "restart_selection": "2026-12-02",
+      "scale_percent_cell_width_height_dayfont_headingfont": [
+        [
+          75,
+          54,
+          36,
+          12,
+          17
+        ],
+        [
+          100,
+          72,
+          48,
+          16,
+          22
+        ],
+        [
+          125,
+          90,
+          60,
+          20,
+          28
+        ],
+        [
+          150,
+          108,
+          72,
+          24,
+          33
+        ],
+        [
+          200,
+          138,
+          92,
+          31,
+          42
+        ]
+      ],
+      "saved_rect": [
+        120,
+        0,
+        836,
+        699
+      ],
+      "distinct_calendars": 4,
+      "duplicate_open_keeps_one": true,
+      "roving_tabstop": true,
+      "adjacent_month_click": true,
+      "edge_popup_keyboard_launch": true,
+      "selected_position_and_zoom_restored": true,
+      "broken_and_future_state_preserved": true
+    },
+    "calendar_tasks": {
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
+      "dates": [
+        "2024-02-28",
+        "2024-02-29"
+      ],
+      "distinct_owner_processes": 3,
+      "same_date_cli_reused": true,
+      "a_draft_unchanged_while_opening_b": true,
+      "same_store_distinct_ids": true,
+      "malformed_and_future_replacement_kept_last_good_then_recovered": true,
+      "selected_accessible_name": "2024年2月29日，星期四，已选；此日待办 1 项；已完成 0 项",
+      "cold_unknown_counts_are_not_reported_as_zero": true
     },
     "visual": {
       "schema": "harbordesk.moments.visual-smoke.v1",
-      "exe_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
       "fixture_sha256": {
         "quadrants.png": "2be7e207ac4e0b3726c458bc5d5b06535964ef093ad83005cb68e9d1ca24ef19",
         "oriented.jpg": "e88a3337b68d096f2fa7975fd22cf9457916489c73e925f6f417ff1b3984cf92",
         "color-bars.avi": "ff7c1f2e24893e547a94a90ffb9c3f3bb3872e8d7e502ff57b256bcaf37af820"
       },
-      "snapshot_files": [
-        "01-red-blue-png.png",
-        "02-exif-upright-jpeg.png",
-        "03-center-crop.png",
-        "04-after-error-skip.png",
-        "05-video-playing.png",
-        "06-video-paused.png",
-        "07-video-resumed.png"
-      ],
+      "snapshot_files": [],
       "photo_checks": {
         "red_blue_png_pixels": {
           "left": [
@@ -236,7 +635,7 @@
             24,
             30
           ],
-          "samples": 14
+          "samples": 10
         },
         "resumed_frame_cycle": [
           "red",
@@ -249,7 +648,7 @@
     },
     "edge_search": {
       "windows_build": 19045,
-      "exe_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
       "edge_hit_tests": {
         "toolbar_click_owner": "Dock",
         "unused_points_received_by_fixture": 3
@@ -306,58 +705,58 @@
       }
     },
     "resources": {
-      "widget": "moments",
-      "exe_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
+      "widget": "recurring",
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
       "windows_build": 19045,
       "zoom_menu_actions": 60,
       "measure_at_percent": 100,
       "handles_per_round": [
         [
-          14,
-          24
+          19,
+          45
         ],
         [
-          14,
-          24
+          19,
+          45
         ],
         [
-          14,
-          24
+          19,
+          45
         ],
         [
-          14,
-          24
+          19,
+          45
         ],
         [
-          14,
-          24
+          19,
+          45
         ],
         [
-          14,
-          24
+          19,
+          45
         ],
         [
-          14,
-          24
+          19,
+          45
         ],
         [
-          14,
-          24
+          19,
+          45
         ],
         [
-          14,
-          24
+          19,
+          45
         ],
         [
-          14,
-          24
+          19,
+          45
         ]
       ],
       "columns": [
         "GDI",
         "USER"
       ],
-      "idle_sample_seconds": 2.001,
+      "idle_sample_seconds": 2.0,
       "process_cpu_seconds": 0.0
     }
   },
@@ -378,8 +777,8 @@
   },
   "visible_dock": [
     {
-      "label": "visible",
-      "exe_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
+      "label": "visible-post-build",
+      "exe_sha256": "58798b407a90779dfe6d4936dbfe2e734593b256aa02e0f70bc08f9a81d4ca75",
       "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
       "device": {
         "build": 19045,
@@ -398,11 +797,11 @@
           "log": "1-100.log",
           "exit": 0,
           "measured": true,
-          "passed": false,
-          "wall_seconds": 13.301,
+          "passed": true,
+          "wall_seconds": 10.158,
           "checks": {
             "cadence_at_least_54": true,
-            "p95_below_22_ms": false,
+            "p95_below_22_ms": true,
             "idle_zero": true,
             "adequate_clean_sample": true,
             "foreground_preserved": true,
@@ -411,36 +810,33 @@
           },
           "values": {
             "subject": "rust",
-            "changes": 262,
-            "clean_intervals": 259,
-            "coalesced_intervals": 2,
-            "observed_changes_per_second": 54.54,
-            "p50_ms": 16.677,
-            "p95_ms": 32.931,
-            "max_ms": 83.213,
-            "over25_ms": 17,
-            "near_turn_intervals": 40,
-            "near_turn_p95_ms": 32.931,
+            "changes": 288,
+            "clean_intervals": 287,
+            "coalesced_intervals": 0,
+            "observed_changes_per_second": 60.05,
+            "p50_ms": 16.665,
+            "p95_ms": 17.717,
+            "max_ms": 19.061,
+            "over25_ms": 0,
+            "near_turn_intervals": 45,
+            "near_turn_p95_ms": 17.81,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 96,
             "physical_dpi": 96,
-            "input_p95_ms": 9.039,
+            "input_p95_ms": 9.079,
             "foreground_preserved": true,
-            "leave_changes": 27,
+            "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 27.512,
-            "leave_last_ms": 527.859,
+            "leave_first_ms": 26.758,
+            "leave_last_ms": 526.726,
             "dxgi": {
               "phase": 1,
-              "sampled_calls": 272,
-              "usable_counter_samples": 272,
+              "sampled_calls": 288,
+              "usable_counter_samples": 288,
               "categories": {
                 "first_valid": 1,
-                "one_refresh": 228,
-                "present_count_jump": 17,
-                "refresh_span": 7,
-                "repeat": 19
+                "one_refresh": 287
               },
               "omitted_in_entire_file": 0
             },
@@ -465,7 +861,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 11.357,
+          "wall_seconds": 10.195,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -480,23 +876,23 @@
             "changes": 288,
             "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 60.0,
-            "p50_ms": 16.674,
-            "p95_ms": 17.842,
-            "max_ms": 20.803,
+            "observed_changes_per_second": 59.99,
+            "p50_ms": 16.7,
+            "p95_ms": 17.966,
+            "max_ms": 20.951,
             "over25_ms": 0,
             "near_turn_intervals": 45,
-            "near_turn_p95_ms": 17.386,
+            "near_turn_p95_ms": 18.071,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 144,
             "physical_dpi": 96,
-            "input_p95_ms": 9.027,
+            "input_p95_ms": 9.033,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 29.711,
-            "leave_last_ms": 527.361,
+            "leave_first_ms": 27.439,
+            "leave_last_ms": 525.781,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -528,7 +924,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.533,
+          "wall_seconds": 10.431,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -543,23 +939,23 @@
             "changes": 288,
             "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 60.01,
-            "p50_ms": 16.601,
-            "p95_ms": 18.34,
-            "max_ms": 20.361,
+            "observed_changes_per_second": 60.03,
+            "p50_ms": 16.65,
+            "p95_ms": 17.633,
+            "max_ms": 18.451,
             "over25_ms": 0,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 18.277,
+            "near_turn_intervals": 44,
+            "near_turn_p95_ms": 17.625,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 144,
             "physical_dpi": 96,
-            "input_p95_ms": 9.03,
+            "input_p95_ms": 9.057,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 25.763,
-            "leave_last_ms": 525.146,
+            "leave_first_ms": 33.559,
+            "leave_last_ms": 532.604,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -591,7 +987,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.652,
+          "wall_seconds": 10.392,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -603,36 +999,33 @@
           },
           "values": {
             "subject": "rust",
-            "changes": 287,
-            "clean_intervals": 286,
+            "changes": 288,
+            "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.59,
-            "p50_ms": 16.697,
-            "p95_ms": 18.467,
-            "max_ms": 50.232,
-            "over25_ms": 1,
-            "near_turn_intervals": 40,
-            "near_turn_p95_ms": 18.856,
+            "observed_changes_per_second": 60.0,
+            "p50_ms": 16.664,
+            "p95_ms": 18.287,
+            "max_ms": 19.398,
+            "over25_ms": 0,
+            "near_turn_intervals": 45,
+            "near_turn_p95_ms": 18.412,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 96,
             "physical_dpi": 96,
-            "input_p95_ms": 9.023,
+            "input_p95_ms": 9.032,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 34.728,
-            "leave_last_ms": 532.168,
+            "leave_first_ms": 23.525,
+            "leave_last_ms": 526.554,
             "dxgi": {
               "phase": 1,
-              "sampled_calls": 287,
-              "usable_counter_samples": 287,
+              "sampled_calls": 288,
+              "usable_counter_samples": 288,
               "categories": {
                 "first_valid": 1,
-                "one_refresh": 281,
-                "present_count_jump": 2,
-                "refresh_span": 1,
-                "repeat": 2
+                "one_refresh": 287
               },
               "omitted_in_entire_file": 0
             },
@@ -657,7 +1050,70 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.51,
+          "wall_seconds": 10.304,
+          "checks": {
+            "cadence_at_least_54": true,
+            "p95_below_22_ms": true,
+            "idle_zero": true,
+            "adequate_clean_sample": true,
+            "foreground_preserved": true,
+            "all_ten_items": true,
+            "return_observed": true
+          },
+          "values": {
+            "subject": "rust",
+            "changes": 288,
+            "clean_intervals": 287,
+            "coalesced_intervals": 0,
+            "observed_changes_per_second": 60.01,
+            "p50_ms": 16.604,
+            "p95_ms": 18.228,
+            "max_ms": 18.855,
+            "over25_ms": 0,
+            "near_turn_intervals": 44,
+            "near_turn_p95_ms": 18.63,
+            "idle_changes": 0,
+            "idle_coalesced": 0,
+            "dpi": 96,
+            "physical_dpi": 96,
+            "input_p95_ms": 9.027,
+            "foreground_preserved": true,
+            "leave_changes": 31,
+            "leave_clean": true,
+            "leave_first_ms": 32.268,
+            "leave_last_ms": 533.158,
+            "dxgi": {
+              "phase": 1,
+              "sampled_calls": 288,
+              "usable_counter_samples": 288,
+              "categories": {
+                "first_valid": 1,
+                "one_refresh": 287
+              },
+              "omitted_in_entire_file": 0
+            },
+            "hot_slots": [
+              0,
+              1,
+              2,
+              3,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        },
+        {
+          "pair": 3,
+          "layout_percent": 150,
+          "log": "3-150.log",
+          "exit": 0,
+          "measured": true,
+          "passed": true,
+          "wall_seconds": 10.251,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -672,322 +1128,23 @@
             "changes": 289,
             "clean_intervals": 288,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 60.01,
-            "p50_ms": 16.643,
-            "p95_ms": 18.126,
-            "max_ms": 19.81,
-            "over25_ms": 0,
-            "near_turn_intervals": 42,
-            "near_turn_p95_ms": 17.878,
-            "idle_changes": 0,
-            "idle_coalesced": 0,
-            "dpi": 96,
-            "physical_dpi": 96,
-            "input_p95_ms": 9.031,
-            "foreground_preserved": true,
-            "leave_changes": 31,
-            "leave_clean": true,
-            "leave_first_ms": 32.306,
-            "leave_last_ms": 530.59,
-            "dxgi": {
-              "phase": 1,
-              "sampled_calls": 288,
-              "usable_counter_samples": 288,
-              "categories": {
-                "first_valid": 1,
-                "one_refresh": 287
-              },
-              "omitted_in_entire_file": 0
-            },
-            "hot_slots": [
-              0,
-              1,
-              2,
-              3,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10
-            ]
-          }
-        },
-        {
-          "pair": 3,
-          "layout_percent": 150,
-          "log": "3-150.log",
-          "exit": 0,
-          "measured": true,
-          "passed": true,
-          "wall_seconds": 10.68,
-          "checks": {
-            "cadence_at_least_54": true,
-            "p95_below_22_ms": true,
-            "idle_zero": true,
-            "adequate_clean_sample": true,
-            "foreground_preserved": true,
-            "all_ten_items": true,
-            "return_observed": true
-          },
-          "values": {
-            "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
-            "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.99,
-            "p50_ms": 16.663,
-            "p95_ms": 18.476,
-            "max_ms": 26.388,
-            "over25_ms": 1,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 20.565,
-            "idle_changes": 0,
-            "idle_coalesced": 0,
-            "dpi": 144,
-            "physical_dpi": 96,
-            "input_p95_ms": 9.02,
-            "foreground_preserved": true,
-            "leave_changes": 31,
-            "leave_clean": true,
-            "leave_first_ms": 34.076,
-            "leave_last_ms": 532.336,
-            "dxgi": {
-              "phase": 1,
-              "sampled_calls": 288,
-              "usable_counter_samples": 288,
-              "categories": {
-                "first_valid": 1,
-                "one_refresh": 287
-              },
-              "omitted_in_entire_file": 0
-            },
-            "hot_slots": [
-              0,
-              1,
-              2,
-              3,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10
-            ]
-          }
-        }
-      ],
-      "complete": true,
-      "passed": false,
-      "per_layout": {
-        "100": {
-          "measured_runs": 3,
-          "planned_runs": 3,
-          "cadence_range": [
-            54.54,
-            60.01
-          ],
-          "cadence_median": 59.59,
-          "largest_p95_ms": 32.931,
-          "intervals_above_25_ms": 18,
-          "idle_changes": 0
-        },
-        "150": {
-          "measured_runs": 3,
-          "planned_runs": 3,
-          "cadence_range": [
-            59.99,
-            60.01
-          ],
-          "cadence_median": 60.0,
-          "largest_p95_ms": 18.476,
-          "intervals_above_25_ms": 1,
-          "idle_changes": 0
-        }
-      }
-    },
-    {
-      "label": "visible-post-build",
-      "exe_sha256": "e7f25a4433edc8744085944566f71f3fc72ad68651db6628ccc22742d3006b2f",
-      "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
-      "device": {
-        "build": 19045,
-        "width": 1920,
-        "height": 1080,
-        "refresh_hz": 60,
-        "system_dpi": 96,
-        "displays": 1
-      },
-      "protocol": "DWM observed pixel changes, liquid edge Dock, 10 slots, 120 Hz input sweep; fresh isolated profile per run",
-      "planned_pairs": 3,
-      "runs": [
-        {
-          "pair": 1,
-          "layout_percent": 100,
-          "log": "1-100.log",
-          "exit": 0,
-          "measured": true,
-          "passed": true,
-          "wall_seconds": 10.288,
-          "checks": {
-            "cadence_at_least_54": true,
-            "p95_below_22_ms": true,
-            "idle_zero": true,
-            "adequate_clean_sample": true,
-            "foreground_preserved": true,
-            "all_ten_items": true,
-            "return_observed": true
-          },
-          "values": {
-            "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
-            "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.99,
-            "p50_ms": 16.624,
-            "p95_ms": 17.985,
-            "max_ms": 19.535,
-            "over25_ms": 0,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 17.327,
-            "idle_changes": 0,
-            "idle_coalesced": 0,
-            "dpi": 96,
-            "physical_dpi": 96,
-            "input_p95_ms": 9.093,
-            "foreground_preserved": true,
-            "leave_changes": 31,
-            "leave_clean": true,
-            "leave_first_ms": 35.332,
-            "leave_last_ms": 535.073,
-            "dxgi": {
-              "phase": 1,
-              "sampled_calls": 289,
-              "usable_counter_samples": 289,
-              "categories": {
-                "first_valid": 1,
-                "one_refresh": 288
-              },
-              "omitted_in_entire_file": 0
-            },
-            "hot_slots": [
-              0,
-              1,
-              2,
-              3,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10
-            ]
-          }
-        },
-        {
-          "pair": 1,
-          "layout_percent": 150,
-          "log": "1-150.log",
-          "exit": 0,
-          "measured": true,
-          "passed": true,
-          "wall_seconds": 10.746,
-          "checks": {
-            "cadence_at_least_54": true,
-            "p95_below_22_ms": true,
-            "idle_zero": true,
-            "adequate_clean_sample": true,
-            "foreground_preserved": true,
-            "all_ten_items": true,
-            "return_observed": true
-          },
-          "values": {
-            "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
-            "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.81,
-            "p50_ms": 16.631,
-            "p95_ms": 18.4,
-            "max_ms": 30.55,
-            "over25_ms": 2,
-            "near_turn_intervals": 41,
-            "near_turn_p95_ms": 18.123,
-            "idle_changes": 0,
-            "idle_coalesced": 0,
-            "dpi": 144,
-            "physical_dpi": 96,
-            "input_p95_ms": 9.043,
-            "foreground_preserved": true,
-            "leave_changes": 31,
-            "leave_clean": true,
-            "leave_first_ms": 33.498,
-            "leave_last_ms": 531.094,
-            "dxgi": {
-              "phase": 1,
-              "sampled_calls": 288,
-              "usable_counter_samples": 288,
-              "categories": {
-                "first_valid": 1,
-                "one_refresh": 285,
-                "present_count_jump": 1,
-                "repeat": 1
-              },
-              "omitted_in_entire_file": 0
-            },
-            "hot_slots": [
-              0,
-              1,
-              2,
-              3,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10
-            ]
-          }
-        },
-        {
-          "pair": 2,
-          "layout_percent": 150,
-          "log": "2-150.log",
-          "exit": 0,
-          "measured": true,
-          "passed": true,
-          "wall_seconds": 10.199,
-          "checks": {
-            "cadence_at_least_54": true,
-            "p95_below_22_ms": true,
-            "idle_zero": true,
-            "adequate_clean_sample": true,
-            "foreground_preserved": true,
-            "all_ten_items": true,
-            "return_observed": true
-          },
-          "values": {
-            "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
-            "coalesced_intervals": 0,
             "observed_changes_per_second": 60.0,
-            "p50_ms": 16.683,
-            "p95_ms": 17.68,
-            "max_ms": 19.281,
+            "p50_ms": 16.657,
+            "p95_ms": 17.508,
+            "max_ms": 19.108,
             "over25_ms": 0,
-            "near_turn_intervals": 42,
-            "near_turn_p95_ms": 17.657,
+            "near_turn_intervals": 43,
+            "near_turn_p95_ms": 17.418,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 144,
             "physical_dpi": 96,
-            "input_p95_ms": 9.048,
+            "input_p95_ms": 9.065,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 33.03,
-            "leave_last_ms": 533.187,
+            "leave_first_ms": 32.079,
+            "leave_last_ms": 531.109,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -995,197 +1152,6 @@
               "categories": {
                 "first_valid": 1,
                 "one_refresh": 287
-              },
-              "omitted_in_entire_file": 0
-            },
-            "hot_slots": [
-              0,
-              1,
-              2,
-              3,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10
-            ]
-          }
-        },
-        {
-          "pair": 2,
-          "layout_percent": 100,
-          "log": "2-100.log",
-          "exit": 0,
-          "measured": true,
-          "passed": true,
-          "wall_seconds": 10.135,
-          "checks": {
-            "cadence_at_least_54": true,
-            "p95_below_22_ms": true,
-            "idle_zero": true,
-            "adequate_clean_sample": true,
-            "foreground_preserved": true,
-            "all_ten_items": true,
-            "return_observed": true
-          },
-          "values": {
-            "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
-            "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.99,
-            "p50_ms": 16.659,
-            "p95_ms": 17.631,
-            "max_ms": 18.657,
-            "over25_ms": 0,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 17.581,
-            "idle_changes": 0,
-            "idle_coalesced": 0,
-            "dpi": 96,
-            "physical_dpi": 96,
-            "input_p95_ms": 9.028,
-            "foreground_preserved": true,
-            "leave_changes": 31,
-            "leave_clean": true,
-            "leave_first_ms": 22.905,
-            "leave_last_ms": 523.126,
-            "dxgi": {
-              "phase": 1,
-              "sampled_calls": 288,
-              "usable_counter_samples": 288,
-              "categories": {
-                "first_valid": 1,
-                "one_refresh": 287
-              },
-              "omitted_in_entire_file": 0
-            },
-            "hot_slots": [
-              0,
-              1,
-              2,
-              3,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10
-            ]
-          }
-        },
-        {
-          "pair": 3,
-          "layout_percent": 100,
-          "log": "3-100.log",
-          "exit": 0,
-          "measured": true,
-          "passed": true,
-          "wall_seconds": 10.268,
-          "checks": {
-            "cadence_at_least_54": true,
-            "p95_below_22_ms": true,
-            "idle_zero": true,
-            "adequate_clean_sample": true,
-            "foreground_preserved": true,
-            "all_ten_items": true,
-            "return_observed": true
-          },
-          "values": {
-            "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
-            "coalesced_intervals": 0,
-            "observed_changes_per_second": 60.01,
-            "p50_ms": 16.653,
-            "p95_ms": 17.495,
-            "max_ms": 19.68,
-            "over25_ms": 0,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 17.555,
-            "idle_changes": 0,
-            "idle_coalesced": 0,
-            "dpi": 96,
-            "physical_dpi": 96,
-            "input_p95_ms": 9.044,
-            "foreground_preserved": true,
-            "leave_changes": 31,
-            "leave_clean": true,
-            "leave_first_ms": 29.631,
-            "leave_last_ms": 531.127,
-            "dxgi": {
-              "phase": 1,
-              "sampled_calls": 288,
-              "usable_counter_samples": 288,
-              "categories": {
-                "first_valid": 1,
-                "one_refresh": 287
-              },
-              "omitted_in_entire_file": 0
-            },
-            "hot_slots": [
-              0,
-              1,
-              2,
-              3,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10
-            ]
-          }
-        },
-        {
-          "pair": 3,
-          "layout_percent": 150,
-          "log": "3-150.log",
-          "exit": 0,
-          "measured": true,
-          "passed": true,
-          "wall_seconds": 10.271,
-          "checks": {
-            "cadence_at_least_54": true,
-            "p95_below_22_ms": true,
-            "idle_zero": true,
-            "adequate_clean_sample": true,
-            "foreground_preserved": true,
-            "all_ten_items": true,
-            "return_observed": true
-          },
-          "values": {
-            "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
-            "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.97,
-            "p50_ms": 16.691,
-            "p95_ms": 18.156,
-            "max_ms": 33.54,
-            "over25_ms": 1,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 18.03,
-            "idle_changes": 0,
-            "idle_coalesced": 0,
-            "dpi": 144,
-            "physical_dpi": 96,
-            "input_p95_ms": 9.074,
-            "foreground_preserved": true,
-            "leave_changes": 31,
-            "leave_clean": true,
-            "leave_first_ms": 32.81,
-            "leave_last_ms": 532.203,
-            "dxgi": {
-              "phase": 1,
-              "sampled_calls": 289,
-              "usable_counter_samples": 289,
-              "categories": {
-                "first_valid": 1,
-                "one_refresh": 286,
-                "present_count_jump": 1,
-                "repeat": 1
               },
               "omitted_in_entire_file": 0
             },
@@ -1211,11 +1177,11 @@
           "measured_runs": 3,
           "planned_runs": 3,
           "cadence_range": [
-            59.99,
-            60.01
+            60.0,
+            60.05
           ],
-          "cadence_median": 59.99,
-          "largest_p95_ms": 17.985,
+          "cadence_median": 60.01,
+          "largest_p95_ms": 18.287,
           "intervals_above_25_ms": 0,
           "idle_changes": 0
         },
@@ -1223,23 +1189,24 @@
           "measured_runs": 3,
           "planned_runs": 3,
           "cadence_range": [
-            59.81,
-            60.0
+            59.99,
+            60.03
           ],
-          "cadence_median": 59.97,
-          "largest_p95_ms": 18.4,
-          "intervals_above_25_ms": 3,
+          "cadence_median": 60.0,
+          "largest_p95_ms": 17.966,
+          "intervals_above_25_ms": 0,
           "idle_changes": 0
         }
       }
     }
   ],
   "cli_checks": {
-    "--version": "HarborDesk Dock 0.6.0-preview.16",
+    "--version": "HarborDesk Dock 0.6.0-preview.17",
     "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
     "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
     "--almanac-check": "PASS offline almanac rules, date bounds and native controls",
     "--moments-check": "PASS local moments library and native playback window checks",
+    "--recurring-check": "PASS recurring task rule editor, date projections and native controls",
     "--calendar-check": "PASS calendar rules and hidden native controls",
     "--clock-check": "PASS clock rules, native controls and in-window expiry",
     "--countdown-days-check": "PASS countdown-days rules, storage and hidden native controls",
@@ -1255,6 +1222,53 @@
     "wireless hardware success paths"
   ],
   "screenshot_sha256": {
-    "moments-16.png": "64b4c75faeff61d3bb61441bad9c0130cd2a294f42da78490182f26e940efb2e"
+    "recurring-17.png": "5976612c4dbb930462e96c0ddae22ed0b4129396cd8ae14ce153cbc0a3316b79"
+  },
+  "recurrence_projection_comparison": {
+    "passed": true,
+    "date_windows": 1248,
+    "matched_windows": 1248,
+    "occurrences": 9444,
+    "fields_compared_per_row": 4,
+    "fields_compared": 37776,
+    "export_sha256": "da7ebe2427afae2eca43229c293b5363d01122a9d0d4274642be6d146f0749f0",
+    "oracle_sha256": "a60eee263a12e08ea23cda14db3e916585aa89818b3c20af53a0e7b0178c3666",
+    "exporter_sha256": "cbf40b83c5241079565e74a3b1b8c24622538bab040ae14d5dbdcbb80ac3cad5",
+    "case_frequencies": [
+      "daily",
+      "monthly",
+      "weekdays",
+      "weekly"
+    ],
+    "upstream_comparison": {
+      "comparison_basis": "static-source-reading",
+      "contract_differences": [
+        "The .17 oracle includes the rule start occurrence and marks it is_anchor=true; Lume NextInstance/ProjectOccurrences returns later projected rows.",
+        "The .17 monthly rule keeps an immutable start-day anchor (31 returns to 31 after February); Lume chains the clamped current instance (31 can become 29 or 28 permanently in the following month).",
+        "The .17 Weekdays rule has no interval and starts on the first weekday on or after start; Lume accepts interval 1..365 and computes the next occurrence after dueAt.",
+        "The .17 sidecar adds date-keyed Done/Skip exceptions and filters Skip; Lume recurrence has no equivalent metadata.",
+        "The .17 projection supplies stable occurrence_id and is_anchor fields and sorts ties by occurrence_id across rules; those fields are absent from the Lume recurrence API.",
+        "The .17 oracle is date-only. Lume daily/weekly fixed-millisecond behavior and local-time round-trip/DST gap handling require a time port and are not claimed here."
+      ],
+      "lume_policy": {
+        "anchor": "The stored TaskView is the source row; generated rows are marked projected, without an is_anchor field.",
+        "daily": "NextOccurrence adds interval * 86400000 milliseconds.",
+        "due": "NextInstance starts after the stored dueAt; scheduled tasks use schedule.endAt as dueAt; exact local midnight uses dueAt - 1ms then restores midnight.",
+        "exceptions": "No exception map or skip/done occurrence state exists in the referenced Lume recurrence model.",
+        "interval": "NextOccurrence rejects intervals outside 1..365.",
+        "monthly": "Advance interval months from the current instance date and clamp that current day to the destination month end.",
+        "ordering": "ProjectOccurrences advances chronologically per task; ProjectOccurrencesForDays sorts and de-duplicates requested days before walking.",
+        "weekdays": "Advance one local calendar day repeatedly and count weekdays; weekends are skipped.",
+        "weekly": "NextOccurrence adds interval * 7 * 86400000 milliseconds; source weekday is preserved."
+      },
+      "oracle": "harbordesk-series-contract-v1",
+      "runtime_upstream": "not_run",
+      "source_files": [
+        "01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/core/todo/todo_time.cpp",
+        "01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/core/todo/todo_model.cpp",
+        "01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/tests/unit/todo_core_test.cpp",
+        "01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/tests/unit/todo_repository_cases.h"
+      ]
+    }
   }
 }

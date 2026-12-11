@@ -4,9 +4,11 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
-**最新 Win10 候选：[`.16` 时光相册](docs/preview-16.md)。** 从 Dock 打开本地照片和视频，支持拖入多选、方向校正、静音循环、暂停及重开恢复。
+**最新 Win10 候选：[`.17` 重复待办](docs/preview-17.md)。** 从日历选一天，查看每天、工作日、每周或每月的重复任务；单次完成和跳过都能撤销。
 
 这个候选还包括：
+
+- [时光相册（`.16`）](docs/preview-16.md)：拖入本地照片或视频，支持方向校正、静音循环和重开恢复。
 
 - [贴边 Dock 与应用搜索（`.9`）](docs/preview-9.md)：F8 还原窗口，全屏时自动让位；键盘可搜索和启动应用。满载贴边液态画面在 100% / 150% 布局下实测每秒变化 60.00 / 59.99 次。
 - [桌面时钟（`.8`）](docs/preview-8.md)、[位置锁定与五档缩放（`.10`）](docs/preview-10.md)、[键盘日历（`.11`）](docs/preview-11.md)、[倒数日（`.12`）](docs/preview-12.md) 和 [番茄钟（`.13`）](docs/preview-13.md)。

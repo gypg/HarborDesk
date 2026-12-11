@@ -2,7 +2,7 @@
 
 **目标：** 做一套可在 Windows 上独立安装和退出的 Rust 桌面工具。Dock 的尺寸、排列、材质和鼠标手感以 Lume 1.1.6 为参照；控制中心与组件从 GlassBoard 挑选有用的交互。用户不必安装这两个项目。Win10 是开发环境，Win11 主力机只接收验收过的发布件。
 
-**当前可用：** [`.6` 公开便携版](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) 和 [`.16` Win10 候选](docs/preview-16.md)。[`.9`](docs/preview-9.md) 增加可切换的贴边 Dock、全屏让位及本地应用搜索；[`.10`](docs/preview-10.md) 在时钟加入位置锁定与五档缩放，`.11` 加入键盘可操作的月历，`.12` 可保存和跟踪公历倒数日事件，`.13` 加入可恢复的番茄钟，`.14` 加入全部/今日/指定日期待办、单次提醒和日历联动，`.15` 可离线查 1900–2100 年的黄历，`.16` 加入可恢复的本地时光相册和静音视频轮播。默认以普通窗口启动。音乐入口目前打开音乐文件夹。GitHub 跟踪：[固定应用与拖排 #1](https://github.com/gypg/HarborDesk/issues/1) · [托盘与显示适配 #2](https://github.com/gypg/HarborDesk/issues/2) · [日常面板 #3](https://github.com/gypg/HarborDesk/issues/3)。
+**当前可用：** [`.6` 公开便携版](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) 和 [`.17` Win10 候选](docs/preview-17.md)。[`.9`](docs/preview-9.md) 增加可切换的贴边 Dock、全屏让位及本地应用搜索；[`.10`](docs/preview-10.md) 在时钟加入位置锁定与五档缩放，`.11` 加入键盘可操作的月历，`.12` 可保存和跟踪公历倒数日事件，`.13` 加入可恢复的番茄钟，`.14` 加入全部/今日/指定日期待办、单次提醒和日历联动，`.15` 可离线查 1900–2100 年的黄历，`.16` 加入可恢复的本地时光相册和静音视频轮播，`.17` 增加四种重复待办和按日完成、跳过、撤销。默认以普通窗口启动。音乐入口目前打开音乐文件夹。GitHub 跟踪：[固定应用与拖排 #1](https://github.com/gypg/HarborDesk/issues/1) · [托盘与显示适配 #2](https://github.com/gypg/HarborDesk/issues/2) · [日常面板 #3](https://github.com/gypg/HarborDesk/issues/3)。
 
 ## 下一批交付：按 1 → 2 → 3 完成
 
