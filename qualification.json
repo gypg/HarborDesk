@@ -1,0 +1,91 @@
+{
+  "kit_sha256": "8683fc8be55bb372751d328e7b611d8813345515c8e9dd46637ba2d4373cc4a3",
+  "kit_bytes": 12439530,
+  "packaged_checker_sha256": "8308eac323b5c7e0b5cdf35d05430ae0876e55b9b92f92f5bf5faf790e0f2fe7",
+  "packaged_rebuild_byte_identical": true,
+  "pair_extracted_unchanged": true,
+  "hosts": {
+    "powershell": {
+      "host": {
+        "powershell_version": "5.1.19041.6456",
+        "powershell_edition": "Desktop",
+        "windows_build": 19045,
+        "process_64bit": true
+      },
+      "offline_checks_passed": 12,
+      "report_sha256": "50bf814214323d9df94ee75ed67af12700e8fb4ee3fd069bd8541230462c1425"
+    },
+    "pwsh": {
+      "host": {
+        "powershell_version": "7.7.0",
+        "powershell_edition": "Core",
+        "windows_build": 19045,
+        "process_64bit": true
+      },
+      "offline_checks_passed": 12,
+      "report_sha256": "9230a2b490a788cea25e2415d39b8000b6651220c2b7ab084d33c5d182084142"
+    }
+  },
+  "real_popup_disable": {
+    "live_popup_selection": {
+      "selected_from_live_popup": true,
+      "command_id": 114,
+      "label": "下次启动时贴边",
+      "index": 10,
+      "observed_highlight_ids": [
+        101,
+        102,
+        103,
+        110,
+        111,
+        112,
+        113,
+        140,
+        114
+      ]
+    },
+    "edge_session_remains_edge_after_disable": true,
+    "saved_mode_after_selection": "window",
+    "restart_uses_saved_window_mode": true,
+    "f8_temporary_toggle_keeps_config_bytes_mtime_size_identity": true
+  },
+  "rollback": {
+    "from_19_to_18_and_back": true,
+    "prior_exe_sha256": "3a22ccd85bdf43a1ef1a9c01a4d7169479eefde77f7164e24b723e7cb86a46fb",
+    "candidate_exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+    "two_profiles": true,
+    "native_report_sha256": "1b3acade8d4ba6b81d2f8bfae45d2c59a06da7a67018dae231303562b04e556d"
+  },
+  "manual_devices": "NOT_TESTED",
+  "passed": true,
+  "qualification_source_commit": "c76ee7788578f2473d2d6ceafc5c23139828ba27",
+  "qualification_source_archive_sha256": "6e3361f17bf95b5bf2840efb7b967299b67955deddf019b2e25fc8531097be3a",
+  "independent_build_byte_identical": true,
+  "zip_members": 168,
+  "archive_inputs": {
+    "packages/HarborDock-0.6.0-preview.18-source-candidate.zip": "fa2caa49c4187290b996ee5eb3af726e7889cbc4c17b24cd8814f8d4f5c0fd90",
+    "packages/HarborDock-0.6.0-preview.18-windows-x64-candidate.zip": "784b65f252ebd1cca9f7ed8ff1b2e7a0fc5f68c9ecb1e9bc712c103fa51db89f",
+    "packages/HarborDock-0.6.0-preview.19-source-candidate.zip": "cce4a2587d6a80a5d548d82d4234325c1098cb9eb9eeb0019faadd654b077a99",
+    "packages/HarborDock-0.6.0-preview.19-windows-x64-candidate.zip": "f53cc712f3bec5d1e2fc91efe19fedc2ef8da484e409067ed5be817f21db2ae4"
+  },
+  "packager_unit_tests_passed": 9,
+  "negative_cases_by_shell": {
+    "Windows PowerShell 5.1": [
+      "old_preview18",
+      "wrong_version",
+      "exe_proof_hash_mismatch",
+      "self_consistent_unsealed",
+      "existing_report_not_overwritten",
+      "report_inside_package_rejected"
+    ],
+    "pwsh": [
+      "old_preview18",
+      "wrong_version",
+      "exe_proof_hash_mismatch",
+      "self_consistent_unsealed",
+      "existing_report_not_overwritten",
+      "report_inside_package_rejected"
+    ]
+  },
+  "privacy_and_input_integrity_passed": true
+}
