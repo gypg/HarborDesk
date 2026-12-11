@@ -1,0 +1,27 @@
+[package]
+name = "harbor-performance-panel"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Standalone Windows system CPU and physical memory panel"
+
+[lib]
+name = "harbor_performance_panel"
+path = "src/lib.rs"
+
+[[bin]]
+name = "performance-panel-self-check"
+path = "src/bin/self_check.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.52.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }

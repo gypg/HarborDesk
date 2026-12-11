@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.24"
+version = "0.6.0-preview.25"
 dependencies = [
  "harbor-almanac-widget",
  "harbor-browser-pin",
@@ -115,6 +115,7 @@ dependencies = [
  "harbor-moments-widget",
  "harbor-music-library",
  "harbor-music-panel",
+ "harbor-performance-panel",
  "harbor-pomodoro-widget",
  "harbor-series-widget",
  "harbor-subtasks-widget",
@@ -232,6 +233,13 @@ name = "harbor-music-transport"
 version = "0.1.0"
 dependencies = [
  "windows",
+]
+
+[[package]]
+name = "harbor-performance-panel"
+version = "0.1.0"
+dependencies = [
+ "windows-sys",
 ]
 
 [[package]]

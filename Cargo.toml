@@ -33,6 +33,7 @@ members = [
     "crates/task-series",
     "crates/tray-bridge",
     "crates/tray-favorites",
+    "crates/performance-panel",
     "crates/places",
     "crates/pomodoro-widget",
     "crates/todo-core",

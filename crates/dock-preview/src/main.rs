@@ -24,7 +24,7 @@ const USAGE: &str = concat!(
     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
     "--moments [本地媒体路径 ...] | --moments-check | ",
     "--music | --music-add 本地音频路径 ... | --music-check | ",
-    "--wallpaper | --wallpaper-check | ",
+    "--wallpaper | --wallpaper-check | --performance | --performance-check | ",
     "--edge-documents | --edge-documents-check | ",
     "--recurring | --recurring-date YYYY-MM-DD | --recurring-check | ",
     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
@@ -53,6 +53,12 @@ fn run(args: &[OsString]) -> Result<(), String> {
             Ok(())
         }
         [a] if a == "--music" => harbor_music_panel::run(),
+        [a] if a == "--performance" => harbor_performance_panel::run(),
+        [a] if a == "--performance-check" => {
+            harbor_performance_panel::self_check()?;
+            println!("PASS hidden performance panel: system CPU and physical memory, pause and resume sampling");
+            Ok(())
+        }
         [a] if a == "--wallpaper" => harbor_wallpaper_panel::run(),
         [a] if a == "--wallpaper-check" => {
             harbor_wallpaper_panel::self_check()?;
@@ -229,6 +235,7 @@ fn main() {
                             | "--almanac"
                             | "--moments"
                             | "--music"
+                            | "--performance"
                             | "--wallpaper"
                             | "--edge-documents"
                             | "--recurring"
