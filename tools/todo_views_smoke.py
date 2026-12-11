@@ -24,19 +24,51 @@ NEW, SAVE, COMPLETE, DELETE, BIN, RESTORE, RELOAD = range(0x5110, 0x5117)
 ALL_MENU, TODAY_MENU, CAL_MENU = 157, 158, 154
 
 
+class ListChanged(AssertionError):
+    """An item disappeared or changed while the probe was enumerating the native control."""
+
+
 def row_text(listbox, i):
     size = message(listbox, 0x18A, i)  # LB_GETTEXTLEN
+    if size == -1:
+        raise ListChanged(i)
     assert 0 <= size <= 4096, (i, size)
-    buf = c.create_unicode_buffer(size + 1)
-    assert message(listbox, 0x189, i, c.addressof(buf)) == size
+    # A replacement row can be longer. Reserve the full supported control
+    # text bound, not the stale length from the preceding native message.
+    buf = c.create_unicode_buffer(4097)
+    copied = message(listbox, 0x189, i, c.addressof(buf))
+    if copied == -1 or copied != size:
+        raise ListChanged((i, size, copied))
     return buf.value
+
+
+def _once(lb):
+    n = message(lb, 0x18B)  # LB_GETCOUNT
+    assert n >= 0
+    result = [row_text(lb, i) for i in range(n)]
+    if message(lb, 0x18B) != n:
+        raise ListChanged('count changed')
+    return result
+
+
+def stable_rows(read_once, *, clock=time.monotonic, sleep=time.sleep):
+    deadline, previous = clock() + 1., None
+    while clock() < deadline:
+        try:
+            snapshot = read_once()
+        except ListChanged:
+            previous = None
+        else:
+            if snapshot == previous:
+                return snapshot
+            previous = snapshot
+        sleep(.01)
+    raise AssertionError('task list did not produce two matching snapshots within one second')
 
 
 def rows(h):
     lb = control(h, LIST)
-    n = message(lb, 0x18B)  # LB_GETCOUNT
-    assert n >= 0
-    return [row_text(lb, i) for i in range(n)]
+    return stable_rows(lambda: _once(lb))
 
 
 def choose(h, title):
