@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "result": "passed",
+  "kind": "actual CLI expected preflight refusals",
+  "recorded_utc": "2026-12-11T17:16:22.4319586Z",
+  "qa_tool_sha256": "9d5ae874b865cff601bb06b26d689d2dc38d7a56c71431872ae6bb8691f14adc",
+  "powershell_version": "7.7.0",
+  "cases": [
+    {
+      "name": "refuse-existing-report-before-download",
+      "result": "passed",
+      "actual_exit_code": 1,
+      "existing_receipt_byte_identical": true,
+      "stdout_empty": true
+    },
+    {
+      "name": "reject-actual-downloaded-preview23-manifest-with-wrong-trust-digest",
+      "result": "passed",
+      "actual_exit_code": 1,
+      "failed_stage": "download-release-two-manifest",
+      "reason": "pinned manifest SHA256 mismatch",
+      "no_success_receipt_created": true,
+      "no_host_install_flow_started": true,
+      "new_temp_tree_left": false
+    }
+  ],
+  "completed": 2,
+  "failed": 0,
+  "active_desktop_ui_launched": false
+}

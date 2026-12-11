@@ -1,0 +1,248 @@
+{
+  "schema_version": 2,
+  "result": "passed",
+  "recorded_utc": "2026-12-11T17:12:28.2925233Z",
+  "scope": "actual-public-download per-user-install upgrade rollback uninstall",
+  "requested_hosts": "Both",
+  "qa_tool_sha256": "9d5ae874b865cff601bb06b26d689d2dc38d7a56c71431872ae6bb8691f14adc",
+  "failures": [],
+  "source_check": {
+    "first_commit": "6419d504b35b29c879a1c8a42dbaa368404c1b51",
+    "first_manifest_sha256": "81921b689bf288ce0628a5dd899640c994767902b99aa004e429fc604b57d074",
+    "first_manifest_url": "https://raw.githubusercontent.com/gypg/HarborDesk/6419d504b35b29c879a1c8a42dbaa368404c1b51/SHA256SUMS.txt",
+    "second_commit": "00e14e01d7226a70e555e7d7cbd01bccfed8805e",
+    "second_manifest_sha256": "e40d5eb0cfe93d160b136796584e15f1285025e5f20d0733e20d78e2386644c1",
+    "second_manifest_url": "https://raw.githubusercontent.com/gypg/HarborDesk/00e14e01d7226a70e555e7d7cbd01bccfed8805e/SHA256SUMS.txt",
+    "original_installer_commit": "fddefca39c840f5c2f300d4b10eaa000c0bcbcdb",
+    "original_installer_url": "https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/HarborDock-user-install-20.1.zip",
+    "original_installer_sha256": "a396795852953c16fef571d905643185fd31c6117f66a6d978c6e07a7a76ae90",
+    "raw_artifact_downloads": true,
+    "package_hashes_matched_fixed_manifests": true,
+    "bundled_verifier_read_versions_and_original_exe_hashes": true,
+    "files_rechecked_unchanged_after_two_host_tests": true
+  },
+  "portable_pair": [
+    {
+      "version": "0.6.0-preview.22",
+      "distribution": "candidate",
+      "archive": "HarborDock-0.6.0-preview.22-windows-x64-candidate.zip",
+      "zip_sha256": "42b5d7ccf6b05579441d427a7317f28176584970aae4ad3a85d30b14aeff5c7a",
+      "exe_sha256": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713"
+    },
+    {
+      "version": "0.6.0-preview.23",
+      "distribution": "candidate",
+      "archive": "HarborDock-0.6.0-preview.23-windows-x64-candidate.zip",
+      "zip_sha256": "592e087b5f56addb8b52d176639939c75607486792612bfe777a66c8c9c184ce",
+      "exe_sha256": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95"
+    }
+  ],
+  "sequence": [
+    "install-first-and-Launch-VersionOnly",
+    "side-by-side-upgrade-second-and-Launch-VersionOnly",
+    "rollback-first-and-Launch-VersionOnly",
+    "rollback-return-second-and-Launch-VersionOnly",
+    "uninstall-check-empty-status-preserve-config"
+  ],
+  "hosts": [
+    {
+      "edition": "Desktop",
+      "powershell_version": "5.1.19041.6456",
+      "os_version": "10.0.19045.0",
+      "process_architecture": "x64",
+      "result": "passed",
+      "assertions": 357,
+      "installer_commands": 15,
+      "stages": [
+        {
+          "stage": "0.6.0-preview.22",
+          "action": "Install",
+          "active_version": "0.6.0-preview.22",
+          "installed_versions": [
+            "0.6.0-preview.22"
+          ],
+          "installed_exe_sha256": {
+            "0.6.0-preview.22": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713"
+          },
+          "launch_version_only": "HarborDesk Dock 0.6.0-preview.22",
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        },
+        {
+          "stage": "0.6.0-preview.23",
+          "action": "Upgrade",
+          "active_version": "0.6.0-preview.23",
+          "installed_versions": [
+            "0.6.0-preview.22",
+            "0.6.0-preview.23"
+          ],
+          "installed_exe_sha256": {
+            "0.6.0-preview.22": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713",
+            "0.6.0-preview.23": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95"
+          },
+          "launch_version_only": "HarborDesk Dock 0.6.0-preview.23",
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        },
+        {
+          "stage": "rollback-0.6.0-preview.22",
+          "action": "Rollback",
+          "active_version": "0.6.0-preview.22",
+          "installed_versions": [
+            "0.6.0-preview.22",
+            "0.6.0-preview.23"
+          ],
+          "installed_exe_sha256": {
+            "0.6.0-preview.22": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713",
+            "0.6.0-preview.23": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95"
+          },
+          "launch_version_only": "HarborDesk Dock 0.6.0-preview.22",
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        },
+        {
+          "stage": "return-0.6.0-preview.23",
+          "action": "Rollback",
+          "active_version": "0.6.0-preview.23",
+          "installed_versions": [
+            "0.6.0-preview.22",
+            "0.6.0-preview.23"
+          ],
+          "installed_exe_sha256": {
+            "0.6.0-preview.22": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713",
+            "0.6.0-preview.23": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95"
+          },
+          "launch_version_only": "HarborDesk Dock 0.6.0-preview.23",
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        },
+        {
+          "stage": "uninstall",
+          "action": "Uninstall",
+          "removed": true,
+          "install_tree_absent": true,
+          "status_empty": true,
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        }
+      ],
+      "isolated_profile": true,
+      "local_and_roaming_sentinels_preserved": true,
+      "downloaded_inputs_unchanged": true,
+      "temporary_tree_removed": true,
+      "elapsed_seconds": 96.407
+    },
+    {
+      "edition": "Core",
+      "powershell_version": "7.7.0",
+      "os_version": "10.0.19045.0",
+      "process_architecture": "x64",
+      "result": "passed",
+      "assertions": 357,
+      "installer_commands": 15,
+      "stages": [
+        {
+          "stage": "0.6.0-preview.22",
+          "action": "Install",
+          "active_version": "0.6.0-preview.22",
+          "installed_versions": [
+            "0.6.0-preview.22"
+          ],
+          "installed_exe_sha256": {
+            "0.6.0-preview.22": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713"
+          },
+          "launch_version_only": "HarborDesk Dock 0.6.0-preview.22",
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        },
+        {
+          "stage": "0.6.0-preview.23",
+          "action": "Upgrade",
+          "active_version": "0.6.0-preview.23",
+          "installed_versions": [
+            "0.6.0-preview.22",
+            "0.6.0-preview.23"
+          ],
+          "installed_exe_sha256": {
+            "0.6.0-preview.22": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713",
+            "0.6.0-preview.23": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95"
+          },
+          "launch_version_only": "HarborDesk Dock 0.6.0-preview.23",
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        },
+        {
+          "stage": "rollback-0.6.0-preview.22",
+          "action": "Rollback",
+          "active_version": "0.6.0-preview.22",
+          "installed_versions": [
+            "0.6.0-preview.22",
+            "0.6.0-preview.23"
+          ],
+          "installed_exe_sha256": {
+            "0.6.0-preview.22": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713",
+            "0.6.0-preview.23": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95"
+          },
+          "launch_version_only": "HarborDesk Dock 0.6.0-preview.22",
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        },
+        {
+          "stage": "return-0.6.0-preview.23",
+          "action": "Rollback",
+          "active_version": "0.6.0-preview.23",
+          "installed_versions": [
+            "0.6.0-preview.22",
+            "0.6.0-preview.23"
+          ],
+          "installed_exe_sha256": {
+            "0.6.0-preview.22": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713",
+            "0.6.0-preview.23": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95"
+          },
+          "launch_version_only": "HarborDesk Dock 0.6.0-preview.23",
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        },
+        {
+          "stage": "uninstall",
+          "action": "Uninstall",
+          "removed": true,
+          "install_tree_absent": true,
+          "status_empty": true,
+          "configuration_sentinels_byte_identical": true,
+          "configuration_sentinels_mtime_unchanged": true
+        }
+      ],
+      "isolated_profile": true,
+      "local_and_roaming_sentinels_preserved": true,
+      "downloaded_inputs_unchanged": true,
+      "temporary_tree_removed": true,
+      "elapsed_seconds": 145.462
+    }
+  ],
+  "preview23_acceptance": {
+    "included_in_pair": true,
+    "counted_complete": true,
+    "publication_evidence": "anonymous downloads at the operator-selected immutable Git commits",
+    "distribution": "candidate",
+    "status": "The exact .22/.23 publicly downloadable pair passed both hosts."
+  },
+  "constraints": {
+    "active_desktop_ui_launched": false,
+    "isolated_localappdata_and_appdata_per_host": true,
+    "caller_installation_modified": false,
+    "win11_acceptance": false,
+    "git_index_modified": false,
+    "committed": false
+  },
+  "totals": {
+    "host_count": 2,
+    "hosts_completed": 2,
+    "hosts_failed": 0,
+    "assertions_passed": 714,
+    "installer_commands_succeeded": 30,
+    "actual_version_only_checks": 8,
+    "stages_passed": 10
+  },
+  "cleanup_completed": true
+}

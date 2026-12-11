@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "result": "passed",
+  "recorded_utc": "2026-12-11T17:41:32.1360688Z",
+  "kind": "actual local original portable pair dual-host installation acceptance",
+  "qa_tool_sha256": "3c012ccee75951cd9f370736e632336c24d142ed7a96310cf378b867c62badcc",
+  "detailed_receipt": "QA/user-install-pair-24-25-local-20261212.json",
+  "detailed_receipt_sha256": "fcea0ee507884565527500ed4d99cde96817a8a4c46c1956aa64009637b39db1",
+  "portable_pair": [
+    {
+      "version": "0.6.0-preview.24",
+      "distribution": "candidate",
+      "archive": "HarborDock-0.6.0-preview.24-windows-x64-candidate.zip",
+      "zip_sha256": "ff2a1e0e3dcecf135faa8d0c2443cb106d0d87cad45c6022f392c2c936f22939",
+      "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1"
+    },
+    {
+      "version": "0.6.0-preview.25",
+      "distribution": "candidate",
+      "archive": "HarborDock-0.6.0-preview.25-windows-x64-candidate.zip",
+      "zip_sha256": "094c986517bd4ef88333efee556071a166033c68e04045579f26d4970c6e7068",
+      "exe_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773"
+    }
+  ],
+  "sequence": [
+    "install-first-and-Launch-VersionOnly",
+    "side-by-side-upgrade-second-and-Launch-VersionOnly",
+    "rollback-first-and-Launch-VersionOnly",
+    "rollback-return-second-and-Launch-VersionOnly",
+    "uninstall-check-empty-status-preserve-config"
+  ],
+  "hosts": [
+    {
+      "edition": "Desktop",
+      "powershell_version": "5.1.19041.6456",
+      "os_version": "10.0.19045.0",
+      "result": "passed",
+      "assertions": 357,
+      "installer_commands": 15,
+      "actual_versions": [
+        "HarborDesk Dock 0.6.0-preview.24",
+        "HarborDesk Dock 0.6.0-preview.25",
+        "HarborDesk Dock 0.6.0-preview.24",
+        "HarborDesk Dock 0.6.0-preview.25"
+      ],
+      "uninstall_tree_absent": true,
+      "configuration_sentinels_preserved": true,
+      "temporary_tree_removed": true
+    },
+    {
+      "edition": "Core",
+      "powershell_version": "7.7.0",
+      "os_version": "10.0.19045.0",
+      "result": "passed",
+      "assertions": 357,
+      "installer_commands": 15,
+      "actual_versions": [
+        "HarborDesk Dock 0.6.0-preview.24",
+        "HarborDesk Dock 0.6.0-preview.25",
+        "HarborDesk Dock 0.6.0-preview.24",
+        "HarborDesk Dock 0.6.0-preview.25"
+      ],
+      "uninstall_tree_absent": true,
+      "configuration_sentinels_preserved": true,
+      "temporary_tree_removed": true
+    }
+  ],
+  "totals": {
+    "host_count": 2,
+    "hosts_completed": 2,
+    "hosts_failed": 0,
+    "assertions_passed": 714,
+    "installer_commands_succeeded": 30,
+    "actual_version_only_checks": 8,
+    "stages_passed": 10
+  },
+  "explicit_local_trust_inputs_verified": true,
+  "original_installer_sha256": "a396795852953c16fef571d905643185fd31c6117f66a6d978c6e07a7a76ae90",
+  "local_original_bytes_and_mtime_unchanged": true,
+  "new_portable_network_downloads": false,
+  "active_desktop_ui_launched": false,
+  "configuration_sentinels_bytes_and_mtime_unchanged": true,
+  "cleanup_completed": true,
+  "historical_22_23_receipt_hashes": {
+    "user-install-pair-22-23.json": "9eff91c3710eddf63dc5a1600eaa57f8b76e6214bb07bd5f153369ca24a4d76a",
+    "user-install-22-23-summary.json": "203846c134460e8720b51815275402f21cf6ea6bfaeb53e07318c11c6fdf3199"
+  },
+  "final_script_tests": [
+    {
+      "receipt": "QA/guard-tests-adjacent-real-winps51-20261212.json",
+      "sha256": "b206d0279fbbbeec63213104aa75b72cf20f35e4ecb3fa529877fc462db2af77",
+      "edition": "Desktop",
+      "powershell_version": "5.1.19041.6456",
+      "completed": 74,
+      "failed": 0,
+      "actual_original_zip_cli_refusals": 12,
+      "temporary_tree_removed": true
+    },
+    {
+      "receipt": "QA/guard-tests-adjacent-real-pwsh-20261212.json",
+      "sha256": "952ba9c9ebb5ad5b3392a1b0849857ae1ba4463c44b44c54a2f26113b123ac5f",
+      "edition": "Core",
+      "powershell_version": "7.7.0",
+      "completed": 74,
+      "failed": 0,
+      "actual_original_zip_cli_refusals": 12,
+      "temporary_tree_removed": true
+    }
+  ],
+  "win11_installation_acceptance": false
+}

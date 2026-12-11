@@ -13,6 +13,8 @@
 
 ## Windows PowerShell 5.1 / PowerShell 7
 
+相同的用户级安装工具还验过 [`.22/.23`](../tools/user-install-qa/QA/user-install-22-23-summary.json)、[`.23/.24`](../tools/user-install-qa/QA/user-install-23-24-summary-20261212.json) 和 [`.24/.25`](../tools/user-install-qa/QA/user-install-24-25-summary-20261212.json)。每一对都在 Windows 10 19045 的两个 PowerShell 宿主中分别完成安装、并排升级、切回旧版、切回新版和卸载；每次切换都运行活动 EXE 读取版本。卸载后安装目录已移除，Local 和 Roaming 配置的原始字节、修改时间均保留。要用自己的两份发行 ZIP 和可信哈希复验，见[独立配置操作步骤](../tools/user-install-qa/README.md)。
+
 在解压目录准备两版便携 ZIP，以下命令下载固定提交的原件并校验 ZIP 散列：
 
 ```powershell

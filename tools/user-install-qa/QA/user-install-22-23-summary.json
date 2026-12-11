@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "result": "passed",
+  "recorded_utc": "2026-12-11T17:12:28.2925233Z",
+  "qa_tool_sha256": "9d5ae874b865cff601bb06b26d689d2dc38d7a56c71431872ae6bb8691f14adc",
+  "full_receipt": {
+    "file": "user-install-pair-22-23.json",
+    "sha256": "9eff91c3710eddf63dc5a1600eaa57f8b76e6214bb07bd5f153369ca24a4d76a"
+  },
+  "commits": {
+    "preview22": "6419d504b35b29c879a1c8a42dbaa368404c1b51",
+    "preview23": "00e14e01d7226a70e555e7d7cbd01bccfed8805e",
+    "installer": "fddefca39c840f5c2f300d4b10eaa000c0bcbcdb"
+  },
+  "packages": [
+    {
+      "version": "0.6.0-preview.22",
+      "distribution": "candidate",
+      "archive": "HarborDock-0.6.0-preview.22-windows-x64-candidate.zip",
+      "zip_sha256": "42b5d7ccf6b05579441d427a7317f28176584970aae4ad3a85d30b14aeff5c7a",
+      "exe_sha256": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713"
+    },
+    {
+      "version": "0.6.0-preview.23",
+      "distribution": "candidate",
+      "archive": "HarborDock-0.6.0-preview.23-windows-x64-candidate.zip",
+      "zip_sha256": "592e087b5f56addb8b52d176639939c75607486792612bfe777a66c8c9c184ce",
+      "exe_sha256": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95"
+    }
+  ],
+  "completed": {
+    "hosts": 2,
+    "stages": 10,
+    "installer_commands": 30,
+    "actual_version_only_checks": 8,
+    "assertions": 714,
+    "guard_cases": 72
+  },
+  "failed": {
+    "hosts": 0,
+    "stages": 0,
+    "guard_cases": 0
+  },
+  "sequence": [
+    ".22 install",
+    ".23 side-by-side upgrade",
+    ".22 rollback",
+    ".23 return",
+    "uninstall preserve configuration"
+  ],
+  "hosts": [
+    {
+      "edition": "Desktop",
+      "powershell_version": "5.1.19041.6456",
+      "os_version": "10.0.19045.0",
+      "result": "passed",
+      "stages_completed": 5,
+      "assertions": 357,
+      "local_and_roaming_sentinels_preserved": true,
+      "temporary_tree_removed": true
+    },
+    {
+      "edition": "Core",
+      "powershell_version": "7.7.0",
+      "os_version": "10.0.19045.0",
+      "result": "passed",
+      "stages_completed": 5,
+      "assertions": 357,
+      "local_and_roaming_sentinels_preserved": true,
+      "temporary_tree_removed": true
+    }
+  ],
+  "guard_receipts": [
+    {
+      "file": "guard-tests-winps51-final.json",
+      "sha256": "bbd1fb1d87044549c314656320d1919738e6d5dd5d37b13b22c4d858df9b4c67",
+      "host": "Desktop",
+      "powershell_version": "5.1.19041.6456",
+      "passed": 36,
+      "failed": 0
+    },
+    {
+      "file": "guard-tests-pwsh-final.json",
+      "sha256": "26ccdbb1f694a2a07e2dcf7dd78ce40a34233c67c8cf0637e13bbd46a73f7053",
+      "host": "Core",
+      "powershell_version": "7.7.0",
+      "passed": 36,
+      "failed": 0
+    }
+  ],
+  "preview23_counted_complete": true,
+  "active_desktop_ui_launched": false,
+  "win11_acceptance": false,
+  "cleanup_completed": true
+}

@@ -1,0 +1,160 @@
+{
+    "schema_version":  1,
+    "result":  "passed",
+    "recorded_utc":  "2026-12-11T17:08:58.1155090Z",
+    "kind":  "offline lightweight QA-entry guard regressions",
+    "qa_tool_sha256":  "9d5ae874b865cff601bb06b26d689d2dc38d7a56c71431872ae6bb8691f14adc",
+    "test_tool_sha256":  "9899920a90fa533f35803d9fab98b8cabcf0ef43d55fae092b88226c8f3d6ca9",
+    "edition":  "Desktop",
+    "powershell_version":  "5.1.19041.6456",
+    "cases":  [
+                  {
+                      "name":  "valid-original-manifest-derives-version-and-digest",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "future-version-is-derived-without-hardcoding",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "wrong-trusted-manifest-digest-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "changed-manifest-does-not-reset-trust",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "duplicate-manifest-name-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "case-alias-manifest-name-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "malformed-checksum-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "unsafe-manifest-path-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "missing-portable-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "two-portable-versions-are-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "numeric-preview-order-handles-nine-to-ten",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "same-version-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "downgrade-pair-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "unparseable-version-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "fixed-raw-url-contains-full-commit",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "mutable-source-ref-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "http-download-is-rejected-before-network",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "foreign-download-host-is-rejected-before-network",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "installer-missing-member-is-rejected-before-execution",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "installer-extra-member-is-rejected-before-execution",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "installer-duplicate-member-is-rejected-before-execution",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "installer-unsafe-member-is-rejected-before-execution",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "installer-symlink-member-is-rejected-before-execution",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "installer-tampered-member-is-rejected-before-execution",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "spoofed-portable-verifier-is-not-executed",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "changed-portable-is-rejected-before-verifier",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "report-outside-owned-directory-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "utf8-report-preserves-chinese-text",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "existing-report-is-preserved",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "private-path-in-report-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "public-download-url-is-preserved-with-short-name-overlap",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "identity-fields-in-nested-report-are-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "unc-path-in-nested-report-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "forward-slash-local-path-is-rejected",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "cleanup-refuses-wrong-guid-and-preserves-target",
+                      "result":  "passed"
+                  },
+                  {
+                      "name":  "report-and-cleanup-refuse-junction-without-following-it",
+                      "result":  "passed"
+                  }
+              ],
+    "completed":  36,
+    "failed":  0,
+    "temporary_tree_removed":  true,
+    "product_ui_launched":  false
+}
