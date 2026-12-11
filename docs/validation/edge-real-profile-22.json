@@ -1,0 +1,58 @@
+{
+  "format": "HarborDesk.EdgeRealProfile.Public.v1",
+  "status": "partial",
+  "versions": {
+    "candidate": "0.6.0-preview.22-candidate.2",
+    "dock": "0.6.0-preview.22",
+    "edge": "158.0.4370.61",
+    "webdriver": "158.0.4370.61"
+  },
+  "sha256": {
+    "candidate": "c66b12baee5b9991e574b1f38c132fdfb0288104136104bdebb2b9dafd7be713",
+    "edge": "a650903e4105d1524e5e71aa19a38879699a803e9393bb60be5a5238c5ed85bd",
+    "webdriver": "09cd6c6d566746efbe2b32413d22a499c9811095b687e71010f37a993fbaf60b",
+    "tested_script": "80f076372a4bfe0bf1958b05d7a071a2a1f2e89061be1536c7a7e3e700e4e144"
+  },
+  "synthetic_cases": {
+    "document_a": {
+      "loaded": true,
+      "history_title_matched": true,
+      "history_url_matched": true
+    },
+    "document_b": {
+      "loaded": true,
+      "history_title_matched": true,
+      "history_url_matched": true
+    },
+    "standalone_history_passed": true
+  },
+  "dock_actual_command": {
+    "command_dispatched": true,
+    "real_browser_launched": true,
+    "requested_history_observed": false,
+    "new_tab_observed": true,
+    "binding_unchanged": true
+  },
+  "matching": {
+    "candidate_hash_matches": true,
+    "driver_browser_versions_match": true,
+    "bound_profile_arguments_match": true,
+    "isolated_forwarding_arguments_match": true,
+    "standalone_history_closed_before_dock": true
+  },
+  "independent_reproduction": {
+    "history_request_failure_reproduced": true,
+    "same_browser_page_result": true,
+    "history_observed": false,
+    "local_document_cli_passed": true
+  },
+  "browser_restore": {
+    "passed": true,
+    "original_tab_closed": true,
+    "new_tab_handle_observed": true,
+    "original_url_matched": true,
+    "original_title_matched": true,
+    "original_content_matched": true,
+    "restored_without_navigation": true
+  }
+}

@@ -2,7 +2,7 @@
 
 [Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/6419d504b35b29c879a1c8a42dbaa368404c1b51/HarborDock-0.6.0-preview.22-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/6419d504b35b29c879a1c8a42dbaa368404c1b51/HarborDock-0.6.0-preview.22-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/6419d504b35b29c879a1c8a42dbaa368404c1b51/SHA256SUMS.txt) · [解压、匿名下载与复建回执](validation/portable-22.json)
 
-**Edge 历史记录。** 右键 Dock 的 Edge 图标，选「打开此配置的历史记录」。若图标已绑定配置快捷方式，Edge 使用原配置打开 `edge://history/`；没有绑定则打开默认配置。过期绑定会报错，不会悄悄换用另一配置。
+**Edge 历史记录。** 右键选「打开此配置的历史记录」，Dock 会把 `edge://history/` 和已绑定的配置参数交给 Edge；未绑定时使用默认配置。Win10 上实测 Edge `158.0.4370.61` 收到请求后打开了新标签页，没有直接显示历史。此时在刚打开的 Edge 窗口按 **Ctrl+H** 查看历史，或按 **Ctrl+Shift+T** 恢复刚关闭的标签页。独立测试配置中恢复的页面与关闭前的地址、标题、内容均一致。[实测记录](validation/edge-real-profile-22.json)
 
 **系统文档。** 将带系统列表标识的 Edge 快捷方式拖到该图标；右键选「查看系统最近和常用文档」。两个列表分别显示 Windows 返回的最近、常用文档。选中项目可按 Enter 或双击，在打开该文档窗口时绑定的配置中查看网页或支持的本地文档。没有系统标识时会说明如何绑定；成功查询但没有条目时显示「空列表」。Edge 自己的「最近关闭标签页」请在浏览器内查看。
 
