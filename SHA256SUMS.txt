@@ -1,0 +1,2 @@
+cce4a2587d6a80a5d548d82d4234325c1098cb9eb9eeb0019faadd654b077a99  HarborDock-0.6.0-preview.19-source-candidate.zip
+f53cc712f3bec5d1e2fc91efe19fedc2ef8da484e409067ed5be817f21db2ae4  HarborDock-0.6.0-preview.19-windows-x64-candidate.zip
