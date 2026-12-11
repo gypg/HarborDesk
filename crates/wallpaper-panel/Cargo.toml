@@ -1,0 +1,26 @@
+[package]
+name = "harbor-wallpaper-panel"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "User-operated Windows static wallpaper preview and restore panel"
+
+[lib]
+name = "harbor_wallpaper_panel"
+path = "src/lib.rs"
+
+[dependencies]
+harbor-wallpaper-core = { path = "../wallpaper-core" }
+harbor-wallpaper-windows = { path = "../wallpaper-windows" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.52.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }

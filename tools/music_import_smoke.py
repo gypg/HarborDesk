@@ -52,7 +52,7 @@ def music_popup(dock, desk):
         until(lambda: not window(desk, '#32768'))
 
 
-def check(exe, previous):
+def check(exe, previous, previous_has_queue=False):
     exe, previous = exe.resolve(strict=True), previous.resolve(strict=True)
     proof = {'exe_sha256': digest(exe), 'previous_sha256': digest(previous)}
     assert proof['exe_sha256'] != proof['previous_sha256']
@@ -82,7 +82,10 @@ def check(exe, previous):
 
         def legacy(dock, desk):
             choices = music_popup(dock, desk)
-            assert choices.get(201) == '打开音乐文件夹' and 207 not in choices, choices
+            if previous_has_queue:
+                assert choices.get(201) == '打开本地音乐队列' and choices.get(207) == '打开音乐文件夹', choices
+            else:
+                assert choices.get(201) == '打开音乐文件夹' and 207 not in choices, choices
 
         with patch.dict(os.environ, profile_env(a)):
             run_dock(previous, a, legacy)
@@ -101,7 +104,7 @@ def check(exe, previous):
     return dict(proof, selected_in_order=2, distinct_same_names=2, profiles=2,
                 duplicate_only_no_rewrite=True, invalid_selection_no_configuration=True,
                 bounded_cli=True, damaged_and_future_preserved=True,
-                previous_music_folder_menu_observed=True, adjacent_queue_roundtrip=True,
+                previous_has_queue=previous_has_queue, previous_music_folder_menu_observed=True, adjacent_queue_roundtrip=True,
                 media_unchanged=True)
 
 
@@ -109,5 +112,6 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('exe', type=Path)
     cli.add_argument('--previous', required=True, type=Path)
+    cli.add_argument('--previous-has-queue', action='store_true')
     args = cli.parse_args()
-    print(json.dumps(check(args.exe, args.previous), indent=2))
+    print(json.dumps(check(args.exe, args.previous, args.previous_has_queue), indent=2))

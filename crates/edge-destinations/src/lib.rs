@@ -7,6 +7,11 @@
 use std::ffi::OsStr;
 use std::process::Command;
 
+#[cfg(windows)]
+mod target;
+#[cfg(windows)]
+pub use target::document_url;
+
 /// A deliberately synthetic AUMID used only by the Windows read-only probe.
 /// It does not identify or launch a browser profile.
 pub const TEST_AUMID: &str = "HarborDesk.EdgeDestinations.ReadOnlyProbe.v1";
@@ -57,11 +62,25 @@ pub trait DocumentListFacade {
 
 /// Query the two Windows document-list categories through a facade.
 pub fn inspect(facade: &impl DocumentListFacade, app_id: &str) -> EdgeDestinationSnapshot {
+    if !valid_app_id(app_id) {
+        let state = ListResult::Unavailable {
+            reason: "快捷方式未提供有效的系统列表标识".into(),
+        };
+        return EdgeDestinationSnapshot {
+            recent: state.clone(),
+            frequent: state,
+            closed_tabs: ClosedTabsAvailability::NotExposedByApplicationDocumentLists,
+        };
+    }
     EdgeDestinationSnapshot {
         recent: classify(facade.read_documents(app_id, ListKind::Recent)),
         frequent: classify(facade.read_documents(app_id, ListKind::Frequent)),
         closed_tabs: ClosedTabsAvailability::NotExposedByApplicationDocumentLists,
     }
+}
+
+fn valid_app_id(id: &str) -> bool {
+    !id.trim().is_empty() && id.encode_utf16().count() <= 128 && !id.chars().any(char::is_control)
 }
 
 fn classify(result: Result<Vec<Destination>, String>) -> ListResult {
@@ -87,6 +106,10 @@ pub fn history_page_command(executable: &OsStr, profile_argv: &[&OsStr]) -> Comm
 
 #[cfg(windows)]
 mod shell;
+
+/// Read the identity of the shortcut itself, never of its executable or of a guessed browser profile.
+#[cfg(windows)]
+pub use shell::shortcut_app_id;
 
 /// Read Recent and Frequent for the synthetic test AUMID, without launching
 /// Edge or accessing any browser profile data.

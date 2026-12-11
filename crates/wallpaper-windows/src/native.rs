@@ -1,4 +1,7 @@
-use super::{classify_hresult, DesktopWallpaperFacade, ErrorKind, FacadeError, SetterResult};
+use super::{
+    classify_hresult, DesktopWallpaperFacade, ErrorKind, FacadeError, SetterResult,
+    SystemBackgroundMode, WallpaperServiceState,
+};
 use std::ffi::c_void;
 use std::marker::PhantomData;
 use std::ptr::{self, NonNull};
@@ -22,6 +25,8 @@ const CLSCTX_LOCAL_SERVER: u32 = 0x4;
 const CLSCTX_LOCAL: u32 = CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER;
 const COINIT_APARTMENTTHREADED: u32 = 0x2;
 const MAX_COM_STRING_UNITS: usize = 32_768;
+const BACKGROUND_MODE_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers";
+const BACKGROUND_MODE_VALUE: &str = "BackgroundType";
 #[cfg(test)]
 mod activation_tests {
     use super::{CLSCTX_LOCAL, CLSCTX_LOCAL_SERVER};
@@ -77,6 +82,15 @@ struct IDesktopWallpaperVTable {
     get_background_color: *const c_void,
     set_position: unsafe extern "system" fn(*mut IDesktopWallpaper, i32) -> i32,
     get_position: unsafe extern "system" fn(*mut IDesktopWallpaper, *mut i32) -> i32,
+    // Preserve the documented IDesktopWallpaper vtable slots between
+    // GetPosition and GetStatus; only GetStatus is invoked here.
+    set_slideshow: *const c_void,
+    get_slideshow: *const c_void,
+    set_slideshow_options: *const c_void,
+    get_slideshow_options: *const c_void,
+    advance_slideshow: *const c_void,
+    get_status: unsafe extern "system" fn(*mut IDesktopWallpaper, *mut u32) -> i32,
+    enable: *const c_void,
 }
 
 /// Native COM facade held on the thread whose apartment was initialized.
@@ -163,6 +177,27 @@ impl ComDesktopWallpaper {
 }
 
 impl DesktopWallpaperFacade for ComDesktopWallpaper {
+    fn wallpaper_service_state(&mut self) -> Result<WallpaperServiceState, FacadeError> {
+        let mut state = 0u32;
+        let result = unsafe { (self.vtable().get_status)(self.interface.as_ptr(), &mut state) };
+        if result != 0 {
+            return Err(FacadeError::with_hresult(
+                ErrorKind::WallpaperModeUnavailable,
+                result,
+            ));
+        }
+        Ok(match state {
+            0 => WallpaperServiceState::Normal,
+            1 => WallpaperServiceState::Slideshow,
+            2 => WallpaperServiceState::Disabled,
+            value => WallpaperServiceState::Unsupported(value),
+        })
+    }
+
+    fn system_background_mode(&mut self) -> Result<SystemBackgroundMode, FacadeError> {
+        read_system_background_mode()
+    }
+
     fn monitor_count(&mut self) -> Result<u32, FacadeError> {
         let mut count = 0;
         let result = unsafe {
@@ -230,6 +265,93 @@ impl DesktopWallpaperFacade for ComDesktopWallpaper {
         // SetPosition explicitly documents S_FALSE as "already set".
         setter_result(result, true)
     }
+}
+
+fn read_system_background_mode() -> Result<SystemBackgroundMode, FacadeError> {
+    type Hkey = *mut c_void;
+    const KEY_QUERY_VALUE: u32 = 0x0001;
+    const REG_DWORD: u32 = 4;
+    const ERROR_SUCCESS: i32 = 0;
+    const ERROR_FILE_NOT_FOUND: i32 = 2;
+    const ERROR_PATH_NOT_FOUND: i32 = 3;
+
+    #[link(name = "advapi32")]
+    unsafe extern "system" {
+        fn RegOpenKeyExW(
+            key: Hkey,
+            subkey: *const u16,
+            options: u32,
+            desired_access: u32,
+            result: *mut Hkey,
+        ) -> i32;
+        fn RegQueryValueExW(
+            key: Hkey,
+            value_name: *const u16,
+            reserved: *mut u32,
+            value_type: *mut u32,
+            data: *mut u8,
+            data_size: *mut u32,
+        ) -> i32;
+        fn RegCloseKey(key: Hkey) -> i32;
+    }
+
+    let key_path = to_wide(BACKGROUND_MODE_KEY);
+    let value_name = to_wide(BACKGROUND_MODE_VALUE);
+    let current_user = 0x8000_0001u32 as i32 as isize as Hkey;
+    let mut key = ptr::null_mut();
+    let opened = unsafe {
+        RegOpenKeyExW(
+            current_user,
+            key_path.as_ptr(),
+            0,
+            KEY_QUERY_VALUE,
+            &mut key,
+        )
+    };
+    if opened == ERROR_FILE_NOT_FOUND || opened == ERROR_PATH_NOT_FOUND {
+        return Ok(SystemBackgroundMode::Unavailable);
+    }
+    if opened != ERROR_SUCCESS {
+        return Err(FacadeError::with_hresult(
+            ErrorKind::WallpaperModeUnavailable,
+            opened,
+        ));
+    }
+
+    let mut value_type = 0u32;
+    let mut value = 0u32;
+    let mut value_size = std::mem::size_of::<u32>() as u32;
+    let queried = unsafe {
+        RegQueryValueExW(
+            key,
+            value_name.as_ptr(),
+            ptr::null_mut(),
+            &mut value_type,
+            (&mut value as *mut u32).cast(),
+            &mut value_size,
+        )
+    };
+    unsafe { RegCloseKey(key) };
+
+    if queried == ERROR_FILE_NOT_FOUND {
+        return Ok(SystemBackgroundMode::Unavailable);
+    }
+    if queried != ERROR_SUCCESS {
+        return Err(FacadeError::with_hresult(
+            ErrorKind::WallpaperModeUnavailable,
+            queried,
+        ));
+    }
+    if value_type != REG_DWORD || value_size != std::mem::size_of::<u32>() as u32 {
+        return Ok(SystemBackgroundMode::Unsupported(u32::MAX));
+    }
+    Ok(match value {
+        0 => SystemBackgroundMode::Picture,
+        1 => SystemBackgroundMode::SolidColor,
+        2 => SystemBackgroundMode::Slideshow,
+        3 => SystemBackgroundMode::Spotlight,
+        other => SystemBackgroundMode::Unsupported(other),
+    })
 }
 
 impl Drop for ComDesktopWallpaper {

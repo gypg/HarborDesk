@@ -12,6 +12,53 @@ use windows::Win32::UI::Shell::{
 
 const REQUESTED_DOCUMENTS: u32 = 100;
 
+pub fn shortcut_app_id(path: &std::path::Path) -> Result<Option<String>, String> {
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::{Component, Prefix};
+    use windows::core::{Interface, GUID};
+    use windows::Win32::Foundation::PROPERTYKEY;
+    use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
+    use windows::Win32::System::Com::{IPersistFile, STGM_READ};
+    use windows::Win32::System::Variant::VT_LPWSTR;
+    use windows::Win32::UI::Shell::{IShellLinkW, PropertiesSystem::IPropertyStore, ShellLink};
+    if !path.is_absolute()
+        || !matches!(path.components().next(),Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)))
+        || !path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
+    {
+        return Err("需要本地 Edge 快捷方式。".into());
+    }
+    let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if wide.contains(&0) {
+        return Err("快捷方式路径无效。".into());
+    }
+    wide.push(0);
+    let _apartment = ComApartment::initialize()?;
+    const APP_ID: PROPERTYKEY = PROPERTYKEY {
+        fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
+        pid: 5,
+    };
+    let read = || -> windows::core::Result<Option<String>> {
+        unsafe {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            link.cast::<IPersistFile>()?
+                .Load(PCWSTR(wide.as_ptr()), STGM_READ)?;
+            let value = link.cast::<IPropertyStore>()?.GetValue(&APP_ID)?;
+            if value.vt() != VT_LPWSTR {
+                return Ok(None);
+            }
+            let text = CoTaskString(PropVariantToStringAlloc(&value)?);
+            if text.0.is_null() {
+                return Ok(None);
+            }
+            let id = PCWSTR(text.0.as_ptr()).to_string()?;
+            Ok(super::valid_app_id(&id).then_some(id))
+        }
+    };
+    read().map_err(|e| format!("读取快捷方式的系统标识失败：{e}"))
+}
+
 pub(crate) struct SystemDocumentListFacade;
 
 impl DocumentListFacade for SystemDocumentListFacade {

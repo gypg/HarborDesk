@@ -9,6 +9,9 @@ use harbor_wallpaper_core::{
     WallpaperBackend,
 };
 use std::fmt;
+use std::fs::File;
+use std::io::Read;
+use std::path::Path;
 
 const MAX_DISPLAY_TARGETS: usize = 64;
 
@@ -33,7 +36,54 @@ pub enum ErrorKind {
     UnsupportedOperation,
     UnsupportedPlatform,
     MalformedResponse,
+    WallpaperModeUnavailable,
+    PreflightRejected,
     Other,
+}
+
+/// Windows desktop-wallpaper service state reported by `GetStatus`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WallpaperServiceState {
+    Normal,
+    Slideshow,
+    Disabled,
+    Unsupported(u32),
+}
+
+/// User background mode read from Explorer's per-user `BackgroundType` value.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SystemBackgroundMode {
+    Picture,
+    SolidColor,
+    Slideshow,
+    Spotlight,
+    Unsupported(u32),
+    Unavailable,
+}
+
+/// Stable, privacy-safe reason a preview or restoration preflight was refused.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PreviewRefusal {
+    WallpaperServiceNotStatic,
+    SystemModeNotStatic,
+    SystemModeUnavailable,
+    OriginalPathMissing,
+    OriginalFileUnavailable,
+    ExternalStateChanged,
+}
+
+impl PreviewRefusal {
+    /// Short user-facing explanation without wallpaper paths or display IDs.
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::WallpaperServiceNotStatic => "Windows 壁纸服务当前不是普通静态模式。",
+            Self::SystemModeNotStatic => "Windows 背景模式不是单张图片。",
+            Self::SystemModeUnavailable => "无法确认 Windows 背景模式。",
+            Self::OriginalPathMissing => "原壁纸没有可恢复的图片路径。",
+            Self::OriginalFileUnavailable => "原壁纸文件不存在、为空或不可读取。",
+            Self::ExternalStateChanged => "壁纸状态已被外部更改，未覆盖该更改。",
+        }
+    }
 }
 
 /// A privacy-safe error from the injectable COM facade.
@@ -43,6 +93,7 @@ pub enum ErrorKind {
 pub struct FacadeError {
     pub kind: ErrorKind,
     pub hresult: Option<i32>,
+    pub refusal: Option<PreviewRefusal>,
 }
 
 impl FacadeError {
@@ -50,6 +101,7 @@ impl FacadeError {
         Self {
             kind,
             hresult: None,
+            refusal: None,
         }
     }
 
@@ -57,15 +109,30 @@ impl FacadeError {
         Self {
             kind,
             hresult: Some(hresult),
+            refusal: None,
+        }
+    }
+
+    fn refused(reason: PreviewRefusal) -> Self {
+        Self {
+            kind: ErrorKind::PreflightRejected,
+            hresult: None,
+            refusal: Some(reason),
         }
     }
 }
 
 impl fmt::Display for FacadeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.hresult {
-            Some(hr) => write!(f, "{:?}:HRESULT=0x{:08X}", self.kind, hr as u32),
-            None => write!(f, "{:?}", self.kind),
+        match (self.hresult, self.refusal) {
+            (Some(hr), Some(reason)) => write!(
+                f,
+                "{:?}:{:?}:HRESULT=0x{:08X}",
+                self.kind, reason, hr as u32
+            ),
+            (Some(hr), None) => write!(f, "{:?}:HRESULT=0x{:08X}", self.kind, hr as u32),
+            (None, Some(reason)) => write!(f, "{:?}:{:?}", self.kind, reason),
+            (None, None) => write!(f, "{:?}", self.kind),
         }
     }
 }
@@ -77,6 +144,8 @@ impl std::error::Error for FacadeError {}
 /// Implementations return owned strings so COM-allocated buffers are released
 /// inside the native facade and never escape this boundary.
 pub trait DesktopWallpaperFacade {
+    fn wallpaper_service_state(&mut self) -> Result<WallpaperServiceState, FacadeError>;
+    fn system_background_mode(&mut self) -> Result<SystemBackgroundMode, FacadeError>;
     fn monitor_count(&mut self) -> Result<u32, FacadeError>;
     fn monitor_id(&mut self, index: u32) -> Result<String, FacadeError>;
     fn monitor_wallpaper(&mut self, monitor_id: &str) -> Result<Option<String>, FacadeError>;
@@ -105,27 +174,50 @@ pub struct SelfCheck {
     pub per_monitor_wallpaper_api: bool,
     /// The acquired interface exposes global placement methods.
     pub global_placement_api: bool,
+    /// Read-only state checks; neither field contains a path or monitor ID.
+    pub wallpaper_service_state: WallpaperServiceState,
+    pub system_background_mode: SystemBackgroundMode,
+    /// True only for the explicitly supported static picture configuration.
+    pub static_picture_mode_supported: bool,
 }
 
 /// Core-trait adapter backed by a replaceable `IDesktopWallpaper` facade.
 pub struct WindowsWallpaperBackend<F> {
     facade: F,
+    last_snapshot: Option<DesktopState>,
+    last_refusal: Option<PreviewRefusal>,
 }
 
 impl<F: DesktopWallpaperFacade> WindowsWallpaperBackend<F> {
     /// Build an adapter around a caller-provided facade.
     pub fn with_facade(facade: F) -> Self {
-        Self { facade }
+        Self {
+            facade,
+            last_snapshot: None,
+            last_refusal: None,
+        }
     }
 
     /// Probe the interface and active display count without reading wallpaper
     /// paths or display identifiers and without invoking any setter.
     pub fn self_check(&mut self) -> Result<SelfCheck, FacadeError> {
+        let wallpaper_service_state = self.facade.wallpaper_service_state()?;
+        let system_background_mode = self.facade.system_background_mode()?;
         Ok(SelfCheck {
             monitor_count: self.facade.monitor_count()?,
             per_monitor_wallpaper_api: true,
             global_placement_api: true,
+            wallpaper_service_state,
+            system_background_mode,
+            static_picture_mode_supported: wallpaper_service_state == WallpaperServiceState::Normal
+                && system_background_mode == SystemBackgroundMode::Picture,
         })
+    }
+
+    /// Last refusal category, if a preview or restore compare-and-set was
+    /// stopped by the recoverability preflight. It contains no private data.
+    pub fn last_refusal(&self) -> Option<PreviewRefusal> {
+        self.last_refusal
     }
 
     /// Return the injected facade, primarily useful to test harnesses.
@@ -174,6 +266,7 @@ impl<F: DesktopWallpaperFacade> WallpaperBackend for WindowsWallpaperBackend<F> 
         if ids_before != ids_after {
             return Err(backend_error(FacadeError::new(ErrorKind::TopologyChanged)));
         }
+        self.last_snapshot = Some(state.clone());
         Ok(state)
     }
 
@@ -183,6 +276,7 @@ impl<F: DesktopWallpaperFacade> WallpaperBackend for WindowsWallpaperBackend<F> 
         expected: &Option<String>,
         desired: &Option<String>,
     ) -> Result<CompareSet, BackendError> {
+        self.last_refusal = None;
         if monitor_id.is_empty()
             || monitor_id.chars().count() > 2048
             || monitor_id.chars().any(char::is_control)
@@ -196,34 +290,78 @@ impl<F: DesktopWallpaperFacade> WallpaperBackend for WindowsWallpaperBackend<F> 
         if let Some(path) = desired {
             validate_local_windows_path(path)
                 .map_err(|_| backend_error(FacadeError::new(ErrorKind::InvalidArgument)))?;
+        } else {
+            let error = FacadeError::refused(PreviewRefusal::OriginalPathMissing);
+            self.last_refusal = error.refusal;
+            return Err(backend_error(error));
         }
 
-        let current = match read_monitor(&mut self.facade, monitor_id) {
-            Ok(path) => path,
+        let live = match read_desktop_state(&mut self.facade) {
+            Ok(state) => state,
             Err(error)
                 if matches!(error.kind, ErrorKind::NotFound | ErrorKind::TopologyChanged) =>
             {
-                return Ok(CompareSet::Conflict)
+                self.last_refusal = Some(PreviewRefusal::ExternalStateChanged);
+                return Ok(CompareSet::Conflict);
             }
             Err(error) => return Err(backend_error(error)),
+        };
+        let Some(previous) = self.last_snapshot.as_ref() else {
+            self.last_refusal = Some(PreviewRefusal::ExternalStateChanged);
+            return Ok(CompareSet::Conflict);
+        };
+        if previous != &live {
+            self.last_refusal = Some(PreviewRefusal::ExternalStateChanged);
+            return Ok(CompareSet::Conflict);
+        }
+        let Some(current) = live
+            .monitors
+            .iter()
+            .find(|monitor| monitor.monitor_id == monitor_id)
+            .map(|monitor| monitor.path.clone())
+        else {
+            self.last_refusal = Some(PreviewRefusal::ExternalStateChanged);
+            return Ok(CompareSet::Conflict);
         };
         if &current == desired {
             return Ok(CompareSet::AlreadyDesired);
         }
         if &current != expected {
+            self.last_refusal = Some(PreviewRefusal::ExternalStateChanged);
             return Ok(CompareSet::Conflict);
+        }
+
+        if let Err(error) = self.check_preview_recoverability(&live) {
+            self.last_refusal = error.refusal;
+            return Err(backend_error(error));
+        }
+        if !readable_original_path(desired.as_deref().expect("None rejected above")) {
+            let error = FacadeError::refused(PreviewRefusal::OriginalFileUnavailable);
+            self.last_refusal = error.refusal;
+            return Err(backend_error(error));
         }
 
         // One explicit setter call, after the live-value comparison above.
         // This is best-effort compare-before-write, not an OS-atomic CAS.
-        match self
+        let result = match self
             .facade
             .set_monitor_wallpaper(monitor_id, desired.as_deref())
             .map_err(backend_error)?
         {
             SetterResult::Applied => Ok(CompareSet::Changed),
             SetterResult::AlreadyDesired => Ok(CompareSet::AlreadyDesired),
+        }?;
+        if let Some(snapshot) = self.last_snapshot.as_mut() {
+            if let Some(monitor) = snapshot
+                .monitors
+                .iter_mut()
+                .find(|entry| entry.monitor_id == monitor_id)
+            {
+                monitor.path.clone_from(desired);
+            }
         }
+        self.last_refusal = None;
+        Ok(result)
     }
 
     fn compare_exchange_placement(
@@ -250,6 +388,51 @@ impl<F: DesktopWallpaperFacade> WallpaperBackend for WindowsWallpaperBackend<F> 
     }
 }
 
+impl<F: DesktopWallpaperFacade> WindowsWallpaperBackend<F> {
+    fn check_preview_recoverability(&mut self, live: &DesktopState) -> Result<(), FacadeError> {
+        let service_state = self
+            .facade
+            .wallpaper_service_state()
+            .map_err(|_| FacadeError::refused(PreviewRefusal::SystemModeUnavailable))?;
+        if service_state != WallpaperServiceState::Normal {
+            return Err(FacadeError::refused(
+                PreviewRefusal::WallpaperServiceNotStatic,
+            ));
+        }
+        match self
+            .facade
+            .system_background_mode()
+            .map_err(|_| FacadeError::refused(PreviewRefusal::SystemModeUnavailable))?
+        {
+            SystemBackgroundMode::Picture => {}
+            SystemBackgroundMode::Unavailable => {
+                return Err(FacadeError::refused(PreviewRefusal::SystemModeUnavailable));
+            }
+            SystemBackgroundMode::SolidColor
+            | SystemBackgroundMode::Slideshow
+            | SystemBackgroundMode::Spotlight
+            | SystemBackgroundMode::Unsupported(_) => {
+                return Err(FacadeError::refused(PreviewRefusal::SystemModeNotStatic));
+            }
+        }
+        if live.monitors.iter().any(|monitor| {
+            monitor
+                .path
+                .as_deref()
+                .is_none_or(|path| !readable_original_path(path))
+        }) {
+            return Err(FacadeError::refused(
+                if live.monitors.iter().any(|monitor| monitor.path.is_none()) {
+                    PreviewRefusal::OriginalPathMissing
+                } else {
+                    PreviewRefusal::OriginalFileUnavailable
+                },
+            ));
+        }
+        Ok(())
+    }
+}
+
 fn enumerate_monitor_ids<F: DesktopWallpaperFacade>(
     facade: &mut F,
 ) -> Result<Vec<String>, FacadeError> {
@@ -268,18 +451,43 @@ fn enumerate_monitor_ids<F: DesktopWallpaperFacade>(
     Ok(ids)
 }
 
-fn read_monitor<F: DesktopWallpaperFacade>(
+fn read_desktop_state<F: DesktopWallpaperFacade>(
     facade: &mut F,
-    requested_id: &str,
-) -> Result<Option<String>, FacadeError> {
-    let ids = enumerate_monitor_ids(facade)?;
-    if ids
-        .binary_search_by(|id| id.as_str().cmp(requested_id))
-        .is_err()
-    {
-        return Err(FacadeError::new(ErrorKind::NotFound));
+) -> Result<DesktopState, FacadeError> {
+    let ids_before = enumerate_monitor_ids(facade)?;
+    let mut monitors = Vec::with_capacity(ids_before.len());
+    for monitor_id in &ids_before {
+        let path = facade.monitor_wallpaper(monitor_id)?;
+        monitors.push(MonitorWallpaper::new(
+            monitor_id.clone(),
+            path.filter(|value| !value.is_empty()),
+        ));
     }
-    facade.monitor_wallpaper(requested_id)
+    let placement = facade.placement()?;
+    let state = DesktopState::new(placement, monitors)
+        .map_err(|_| FacadeError::new(ErrorKind::InvalidState))?;
+    if ids_before != enumerate_monitor_ids(facade)? {
+        return Err(FacadeError::new(ErrorKind::TopologyChanged));
+    }
+    Ok(state)
+}
+
+fn readable_original_path(path: &str) -> bool {
+    if path.is_empty() || validate_local_windows_path(path).is_err() {
+        return false;
+    }
+    let path = Path::new(path);
+    let Ok(metadata) = path.metadata() else {
+        return false;
+    };
+    if !metadata.is_file() || metadata.len() == 0 {
+        return false;
+    }
+    let Ok(mut file) = File::open(path) else {
+        return false;
+    };
+    let mut first_byte = [0u8; 1];
+    matches!(file.read(&mut first_byte), Ok(1))
 }
 
 fn backend_error(error: FacadeError) -> BackendError {
@@ -302,6 +510,11 @@ fn classify_hresult(result: i32) -> ErrorKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static NEXT_FILES: AtomicU32 = AtomicU32::new(0);
 
     #[derive(Clone, Debug, Eq, PartialEq)]
     enum Call {
@@ -309,8 +522,48 @@ mod tests {
         Id(u32),
         Wallpaper(String),
         Placement,
+        WallpaperServiceState,
+        SystemBackgroundMode,
         SetWallpaper(String, Option<String>),
         SetPlacement(u32),
+    }
+
+    struct TestFiles {
+        root: PathBuf,
+        first: String,
+        second: String,
+    }
+
+    impl TestFiles {
+        fn new() -> Self {
+            let root = std::env::temp_dir().join(format!(
+                "harbor-wallpaper-adapter-{}-{}",
+                std::process::id(),
+                NEXT_FILES.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir_all(&root).unwrap();
+            let first = root.join("original-one.png");
+            let second = root.join("original-two.png");
+            fs::write(&first, b"\x89PNG\r\n\x1a\nfixture-one").unwrap();
+            fs::write(&second, b"\x89PNG\r\n\x1a\nfixture-two").unwrap();
+            Self {
+                root,
+                first: first.to_string_lossy().into_owned(),
+                second: second.to_string_lossy().into_owned(),
+            }
+        }
+
+        fn image(&self, name: &str) -> String {
+            let path = self.root.join(name);
+            fs::write(&path, b"\x89PNG\r\n\x1a\npreview").unwrap();
+            path.to_string_lossy().into_owned()
+        }
+    }
+
+    impl Drop for TestFiles {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.root);
+        }
     }
 
     struct FakeFacade {
@@ -319,19 +572,26 @@ mod tests {
         calls: Vec<Call>,
         fail_next: Option<FacadeError>,
         next_setter_result: Option<SetterResult>,
+        service_state: WallpaperServiceState,
+        background_mode: SystemBackgroundMode,
+        files: TestFiles,
     }
 
     impl FakeFacade {
         fn new() -> Self {
+            let files = TestFiles::new();
             Self {
                 monitors: vec![
-                    ("MONITOR-A".into(), Some(r"C:\壁纸\早 🌅.jpg".into())),
-                    ("MONITOR-B".into(), Some(r"D:\背景\夜.png".into())),
+                    ("MONITOR-A".into(), Some(files.first.clone())),
+                    ("MONITOR-B".into(), Some(files.second.clone())),
                 ],
                 placement: 4,
                 calls: Vec::new(),
                 fail_next: None,
                 next_setter_result: None,
+                service_state: WallpaperServiceState::Normal,
+                background_mode: SystemBackgroundMode::Picture,
+                files,
             }
         }
 
@@ -344,6 +604,18 @@ mod tests {
     }
 
     impl DesktopWallpaperFacade for FakeFacade {
+        fn wallpaper_service_state(&mut self) -> Result<WallpaperServiceState, FacadeError> {
+            self.calls.push(Call::WallpaperServiceState);
+            self.maybe_fail()?;
+            Ok(self.service_state)
+        }
+
+        fn system_background_mode(&mut self) -> Result<SystemBackgroundMode, FacadeError> {
+            self.calls.push(Call::SystemBackgroundMode);
+            self.maybe_fail()?;
+            Ok(self.background_mode)
+        }
+
         fn monitor_count(&mut self) -> Result<u32, FacadeError> {
             self.calls.push(Call::Count);
             self.maybe_fail()?;
@@ -418,6 +690,7 @@ mod tests {
         let state = backend.snapshot().unwrap();
         assert_eq!(state.placement, 4);
         assert_eq!(state.monitors.len(), 2);
+        let facade = backend.into_facade();
         assert_eq!(
             state
                 .monitors
@@ -426,7 +699,7 @@ mod tests {
                 .unwrap()
                 .path
                 .as_deref(),
-            Some(r"C:\壁纸\早 🌅.jpg")
+            Some(facade.files.first.as_str())
         );
         assert_eq!(
             state
@@ -436,12 +709,12 @@ mod tests {
                 .unwrap()
                 .path
                 .as_deref(),
-            Some(r"D:\背景\夜.png")
+            Some(facade.files.second.as_str())
         );
     }
 
     #[test]
-    fn self_check_reads_only_the_count_and_never_reads_personal_state() {
+    fn self_check_reads_only_status_mode_and_count_not_wallpaper_paths() {
         let mut backend = adapter();
         assert_eq!(
             backend.self_check().unwrap(),
@@ -449,21 +722,31 @@ mod tests {
                 monitor_count: 2,
                 per_monitor_wallpaper_api: true,
                 global_placement_api: true,
+                wallpaper_service_state: WallpaperServiceState::Normal,
+                system_background_mode: SystemBackgroundMode::Picture,
+                static_picture_mode_supported: true,
             }
         );
         let facade = backend.into_facade();
-        assert_eq!(facade.calls, vec![Call::Count]);
+        assert_eq!(
+            facade.calls,
+            vec![
+                Call::WallpaperServiceState,
+                Call::SystemBackgroundMode,
+                Call::Count
+            ]
+        );
     }
 
     #[test]
     fn matching_monitor_state_gets_exactly_one_explicit_setter_call() {
-        let mut backend = adapter();
+        let facade = FakeFacade::new();
+        let original = facade.monitors[0].1.clone().unwrap();
+        let candidate = facade.files.image("preview.png");
+        let mut backend = WindowsWallpaperBackend::with_facade(facade);
+        backend.snapshot().unwrap();
         let result = backend
-            .compare_exchange_monitor(
-                "MONITOR-A",
-                &Some(r"C:\壁纸\早 🌅.jpg".into()),
-                &Some(r"E:\New\新しい.png".into()),
-            )
+            .compare_exchange_monitor("MONITOR-A", &Some(original), &Some(candidate.clone()))
             .unwrap();
         assert_eq!(result, CompareSet::Changed);
         let facade = backend.into_facade();
@@ -475,25 +758,210 @@ mod tests {
                 .count(),
             1
         );
-        assert_eq!(facade.monitors[0].1.as_deref(), Some(r"E:\New\新しい.png"));
+        assert_eq!(facade.monitors[0].1.as_deref(), Some(candidate.as_str()));
+    }
+
+    #[test]
+    fn preview_preflight_rejects_every_non_explicitly_supported_mode() {
+        let rejected = [
+            (
+                WallpaperServiceState::Slideshow,
+                SystemBackgroundMode::Picture,
+                PreviewRefusal::WallpaperServiceNotStatic,
+            ),
+            (
+                WallpaperServiceState::Disabled,
+                SystemBackgroundMode::Picture,
+                PreviewRefusal::WallpaperServiceNotStatic,
+            ),
+            (
+                WallpaperServiceState::Unsupported(99),
+                SystemBackgroundMode::Picture,
+                PreviewRefusal::WallpaperServiceNotStatic,
+            ),
+            (
+                WallpaperServiceState::Normal,
+                SystemBackgroundMode::SolidColor,
+                PreviewRefusal::SystemModeNotStatic,
+            ),
+            (
+                WallpaperServiceState::Normal,
+                SystemBackgroundMode::Slideshow,
+                PreviewRefusal::SystemModeNotStatic,
+            ),
+            (
+                WallpaperServiceState::Normal,
+                SystemBackgroundMode::Spotlight,
+                PreviewRefusal::SystemModeNotStatic,
+            ),
+            (
+                WallpaperServiceState::Normal,
+                SystemBackgroundMode::Unsupported(99),
+                PreviewRefusal::SystemModeNotStatic,
+            ),
+            (
+                WallpaperServiceState::Normal,
+                SystemBackgroundMode::Unavailable,
+                PreviewRefusal::SystemModeUnavailable,
+            ),
+        ];
+
+        for (service_state, background_mode, refusal) in rejected {
+            let mut facade = FakeFacade::new();
+            facade.service_state = service_state;
+            facade.background_mode = background_mode;
+            let original = facade.monitors[0].1.clone().unwrap();
+            let candidate = facade.files.image("mode-preview.png");
+            let mut backend = WindowsWallpaperBackend::with_facade(facade);
+            backend.snapshot().unwrap();
+
+            let error = backend
+                .compare_exchange_monitor("MONITOR-A", &Some(original), &Some(candidate))
+                .unwrap_err();
+            assert!(error.to_string().contains("PreflightRejected"));
+            assert_eq!(backend.last_refusal(), Some(refusal));
+            assert!(!backend
+                .into_facade()
+                .calls
+                .iter()
+                .any(|call| matches!(call, Call::SetWallpaper(_, _))));
+        }
+    }
+
+    #[test]
+    fn missing_or_unreadable_path_on_any_target_blocks_before_first_setter() {
+        for invalid_original in 0..4 {
+            let mut facade = FakeFacade::new();
+            let second = facade.monitors[1].1.clone().unwrap();
+            match invalid_original {
+                0 => facade.monitors[1].1 = None,
+                1 => fs::remove_file(&second).unwrap(),
+                2 => fs::write(&second, []).unwrap(),
+                3 => {
+                    let directory = facade.files.root.join("not-a-file.png");
+                    fs::create_dir(&directory).unwrap();
+                    facade.monitors[1].1 = Some(directory.to_string_lossy().into_owned());
+                }
+                _ => unreachable!(),
+            }
+            let first = facade.monitors[0].1.clone().unwrap();
+            let candidate = facade.files.image("all-targets-preview.png");
+            let mut backend = WindowsWallpaperBackend::with_facade(facade);
+            backend.snapshot().unwrap();
+
+            let error = backend
+                .compare_exchange_monitor("MONITOR-A", &Some(first), &Some(candidate))
+                .unwrap_err();
+            assert!(error.to_string().contains("PreflightRejected"));
+            assert_eq!(
+                backend.last_refusal(),
+                Some(if invalid_original == 0 {
+                    PreviewRefusal::OriginalPathMissing
+                } else {
+                    PreviewRefusal::OriginalFileUnavailable
+                })
+            );
+            assert!(!backend
+                .into_facade()
+                .calls
+                .iter()
+                .any(|call| matches!(call, Call::SetWallpaper(_, _))));
+        }
+    }
+
+    #[test]
+    fn restoring_after_switch_to_slideshow_keeps_the_external_mode() {
+        let facade = FakeFacade::new();
+        let original = facade.monitors[0].1.clone().unwrap();
+        let candidate = facade.files.image("restore-preview.png");
+        let mut backend = WindowsWallpaperBackend::with_facade(facade);
+        backend.snapshot().unwrap();
+        assert_eq!(
+            backend
+                .compare_exchange_monitor(
+                    "MONITOR-A",
+                    &Some(original.clone()),
+                    &Some(candidate.clone()),
+                )
+                .unwrap(),
+            CompareSet::Changed
+        );
+        backend.facade.background_mode = SystemBackgroundMode::Slideshow;
+        let setters_before_restore = backend
+            .facade
+            .calls
+            .iter()
+            .filter(|call| matches!(call, Call::SetWallpaper(_, _)))
+            .count();
+
+        let error = backend
+            .compare_exchange_monitor("MONITOR-A", &Some(candidate.clone()), &Some(original))
+            .unwrap_err();
+        assert!(error.to_string().contains("SystemModeNotStatic"));
+        assert_eq!(
+            backend.last_refusal(),
+            Some(PreviewRefusal::SystemModeNotStatic)
+        );
+        assert_eq!(
+            backend
+                .facade
+                .calls
+                .iter()
+                .filter(|call| matches!(call, Call::SetWallpaper(_, _)))
+                .count(),
+            setters_before_restore
+        );
+        assert_eq!(
+            backend.facade.monitors[0].1.as_deref(),
+            Some(candidate.as_str())
+        );
+    }
+
+    #[test]
+    fn setting_none_is_rejected_before_the_native_facade() {
+        let mut backend = adapter();
+        backend.snapshot().unwrap();
+        let expected = backend
+            .last_snapshot
+            .as_ref()
+            .unwrap()
+            .monitors
+            .iter()
+            .find(|monitor| monitor.monitor_id == "MONITOR-A")
+            .unwrap()
+            .path
+            .clone();
+        let error = backend
+            .compare_exchange_monitor("MONITOR-A", &expected, &None)
+            .unwrap_err();
+        assert!(error.to_string().contains("OriginalPathMissing"));
+        assert_eq!(
+            backend.last_refusal(),
+            Some(PreviewRefusal::OriginalPathMissing)
+        );
+        assert!(!backend
+            .into_facade()
+            .calls
+            .iter()
+            .any(|call| matches!(call, Call::SetWallpaper(_, _))));
     }
 
     #[test]
     fn external_or_missing_monitor_state_is_not_written() {
-        let mut backend = adapter();
+        let facade = FakeFacade::new();
+        let old = facade.monitors[0].1.clone().unwrap();
+        let candidate = facade.files.image("other-preview.png");
+        let mut backend = WindowsWallpaperBackend::with_facade(facade);
+        backend.snapshot().unwrap();
         let changed = backend
             .compare_exchange_monitor(
                 "MONITOR-A",
                 &Some(r"C:\other.png".into()),
-                &Some(r"E:\new.png".into()),
+                &Some(candidate.clone()),
             )
             .unwrap();
         let missing = backend
-            .compare_exchange_monitor(
-                "REMOVED-MONITOR",
-                &Some(r"C:\other.png".into()),
-                &Some(r"E:\new.png".into()),
-            )
+            .compare_exchange_monitor("REMOVED-MONITOR", &Some(old), &Some(candidate))
             .unwrap();
         assert_eq!(changed, CompareSet::Conflict);
         assert_eq!(missing, CompareSet::Conflict);
@@ -507,12 +975,22 @@ mod tests {
     #[test]
     fn identical_desired_values_are_noops_and_invalid_paths_fail_before_com() {
         let mut backend = adapter();
+        let current = backend
+            .snapshot()
+            .unwrap()
+            .monitors
+            .iter()
+            .find(|monitor| monitor.monitor_id == "MONITOR-A")
+            .unwrap()
+            .path
+            .clone()
+            .unwrap();
         assert_eq!(
             backend
                 .compare_exchange_monitor(
                     "MONITOR-A",
                     &Some(r"C:\outdated.png".into()),
-                    &Some(r"C:\壁纸\早 🌅.jpg".into()),
+                    &Some(current.clone()),
                 )
                 .unwrap(),
             CompareSet::AlreadyDesired
@@ -520,7 +998,7 @@ mod tests {
         let error = backend
             .compare_exchange_monitor(
                 "MONITOR-A",
-                &Some(r"C:\壁纸\早 🌅.jpg".into()),
+                &Some(current),
                 &Some(r"\\server\share\x.png".into()),
             )
             .unwrap_err();
@@ -607,6 +1085,12 @@ mod tests {
     fn monitor_topology_change_during_snapshot_is_reported() {
         struct ChangingFacade(FakeFacade, bool);
         impl DesktopWallpaperFacade for ChangingFacade {
+            fn wallpaper_service_state(&mut self) -> Result<WallpaperServiceState, FacadeError> {
+                self.0.wallpaper_service_state()
+            }
+            fn system_background_mode(&mut self) -> Result<SystemBackgroundMode, FacadeError> {
+                self.0.system_background_mode()
+            }
             fn monitor_count(&mut self) -> Result<u32, FacadeError> {
                 Ok(2)
             }

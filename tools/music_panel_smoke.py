@@ -37,7 +37,7 @@ def observe_cursor(path):
         return json.load(stream)['cursor']
 
 
-def check(exe, previous, snapshot=None):
+def check(exe, previous, snapshot=None, previous_has_queue=False):
     exe, previous = exe.resolve(strict=True), previous.resolve(strict=True)
     proof = {'exe_sha256': digest(exe), 'previous_sha256': digest(previous)}
     assert proof['exe_sha256'] != proof['previous_sha256']
@@ -113,7 +113,14 @@ def check(exe, previous, snapshot=None):
             saved = stamp(a / QUEUE)
 
             def legacy(dock, desk):
-                assert music_popup(dock, desk).get(201) == '打开音乐文件夹'
+                choices = music_popup(dock, desk)
+                if previous_has_queue:
+                    assert choices.get(201) == '打开本地音乐队列' and choices.get(207) == '打开音乐文件夹'
+                    with from_menu(dock, desk, MENU, CLASS) as (h, _):
+                        assert message(control(h, LIST), 0x18B) == 3
+                        assert caption(control(h, NOW_PLAYING)) == '暂无播放'
+                else:
+                    assert choices.get(201) == '打开音乐文件夹'
 
             run_dock(previous, a, legacy)
             assert stamp(a / QUEUE) == saved
@@ -140,7 +147,7 @@ def check(exe, previous, snapshot=None):
                      profiles=2, namesakes_distinguishable=True, bad_file_skipped=True,
                      all_bad_queue_stopped=True, pause_across_track_duration=True, natural_next=True,
                      external_add_refresh=True, next_and_previous=True, remove_preserved_media=True,
-                     shutdown_released_files=True, adjacent_rollback_preserved_queue=True)
+                     shutdown_released_files=True, previous_has_queue=previous_has_queue, adjacent_rollback_preserved_queue=True)
     return proof
 
 
@@ -149,5 +156,6 @@ if __name__ == '__main__':
     cli.add_argument('exe', type=Path)
     cli.add_argument('--previous', required=True, type=Path)
     cli.add_argument('--snapshot', type=Path)
+    cli.add_argument('--previous-has-queue', action='store_true')
     args = cli.parse_args()
-    print(json.dumps(check(args.exe, args.previous, args.snapshot), indent=2))
+    print(json.dumps(check(args.exe, args.previous, args.snapshot, args.previous_has_queue), indent=2))

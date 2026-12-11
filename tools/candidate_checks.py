@@ -15,6 +15,8 @@ COUNTS = re.compile(r"^test result: ok\. (\d+) passed; (\d+) failed; (\d+) ignor
 LOCAL_PROBES = {
     "harbor-subtasks-widget": "--subtasks-check",
     "harbor-music-panel": "--music-check",
+    "harbor-wallpaper-panel": "--wallpaper-check",
+    "harbor-edge-document-panel": "--edge-documents-check",
     "harbor-almanac-widget": "--almanac-check",
     "harbor-moments-widget": "--moments-check",
     "harbor-series-widget": "--recurring-check",

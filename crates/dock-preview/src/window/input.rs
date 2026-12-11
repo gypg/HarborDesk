@@ -180,9 +180,13 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
         }
         2 => {
             let profile = crate::edge::current_label().unwrap_or_else(|e| e);
-            item(0, &format!("Edge · {profile}"), MF_GRAYED);
+            item(0, &format!("Edge · {}", profile.replace('&', "&&")), MF_GRAYED);
             item(201, "新建窗口", 0);
             item(202, "新建 InPrivate 窗口", 0);
+            AppendMenuW(m.0, MF_SEPARATOR, 0, null());
+            item(214, "打开此配置的历史记录", 0);
+            item(215, "最近关闭的标签页：请在 Edge 历史记录中查看", MF_GRAYED);
+            item(216, "查看系统最近和常用文档", 0);
             AppendMenuW(m.0, MF_SEPARATOR, 0, null());
             item(203, "恢复默认 Edge 配置", 0);
         }
@@ -276,6 +280,8 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
             }
         }
         (2, 202) => dispatch(h, 2, Action::Edge(true)),
+        (2, 214) => dispatch(h, 2, Action::EdgeHistory),
+        (2, 216) => dispatch(h, 2, Action::EdgeDocuments),
         (2, 203) => {
             let msg = crate::edge::reset()
                 .map(|_| "已恢复默认 Edge 配置".to_string())

@@ -24,6 +24,8 @@ const USAGE: &str = concat!(
     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
     "--moments [本地媒体路径 ...] | --moments-check | ",
     "--music | --music-add 本地音频路径 ... | --music-check | ",
+    "--wallpaper | --wallpaper-check | ",
+    "--edge-documents | --edge-documents-check | ",
     "--recurring | --recurring-date YYYY-MM-DD | --recurring-check | ",
     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
     "--self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | ",
@@ -35,7 +37,28 @@ fn run(args: &[OsString]) -> Result<(), String> {
     match args {
         [] => window::run(window::Run::Interactive),
         [a] if a == "--launcher" => launcher::run(),
+        [a] if a == "--edge-documents" => {
+            let edge::DocumentView {
+                label,
+                pin,
+                snapshot,
+            } = edge::document_view()?;
+            harbor_edge_document_panel::run(&label, snapshot, move |item| {
+                edge::open_document(pin.clone(), item)
+            })
+        }
+        [a] if a == "--edge-documents-check" => {
+            harbor_edge_document_panel::self_check()?;
+            println!("PASS isolated Shell document controls, separate Recent/Frequent lists and explicit open");
+            Ok(())
+        }
         [a] if a == "--music" => harbor_music_panel::run(),
+        [a] if a == "--wallpaper" => harbor_wallpaper_panel::run(),
+        [a] if a == "--wallpaper-check" => {
+            harbor_wallpaper_panel::self_check()?;
+            println!("PASS isolated static wallpaper preview and restore with native controls and an injected backend");
+            Ok(())
+        }
         [a] if a == "--music-check" => {
             harbor_music_panel::self_check()?;
             println!("PASS isolated local music queue and native controls");
@@ -206,6 +229,8 @@ fn main() {
                             | "--almanac"
                             | "--moments"
                             | "--music"
+                            | "--wallpaper"
+                            | "--edge-documents"
                             | "--recurring"
                             | "--launcher"
                             | "--edge-dock"

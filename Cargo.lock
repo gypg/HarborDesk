@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.21"
+version = "0.6.0-preview.22"
 dependencies = [
  "harbor-almanac-widget",
  "harbor-browser-pin",
@@ -101,6 +101,8 @@ dependencies = [
  "harbor-dock-optics",
  "harbor-dock-pins",
  "harbor-dock-startup",
+ "harbor-edge-destinations",
+ "harbor-edge-document-panel",
  "harbor-moments-widget",
  "harbor-music-library",
  "harbor-music-panel",
@@ -108,6 +110,7 @@ dependencies = [
  "harbor-series-widget",
  "harbor-subtasks-widget",
  "harbor-todo-widget",
+ "harbor-wallpaper-panel",
  "harbor-weather-panel",
  "windows",
  "windows-numerics",
@@ -127,6 +130,14 @@ name = "harbor-edge-destinations"
 version = "0.1.0"
 dependencies = [
  "windows",
+]
+
+[[package]]
+name = "harbor-edge-document-panel"
+version = "0.1.0"
+dependencies = [
+ "harbor-edge-destinations",
+ "windows-sys",
 ]
 
 [[package]]
@@ -287,6 +298,15 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "harbor-wallpaper-panel"
+version = "0.1.0"
+dependencies = [
+ "harbor-wallpaper-core",
+ "harbor-wallpaper-windows",
+ "windows-sys",
 ]
 
 [[package]]

@@ -99,6 +99,7 @@ if __name__ == "__main__":
             "qualify_edge_startup.py",
             "qualify_subtasks.py",
             "qualify_music.py",
+            "qualify_desktop.py",
         ),
         required=True,
     )
