@@ -25,3 +25,26 @@ Claims are durable at the store/claim boundary: data is flushed and atomically r
 ## Isolated offline test harness
 
 Run `pwsh -NoProfile -File crates/todo-core/tools/test-isolated.ps1` from any working directory. The harness copies this standalone crate into a fresh temporary directory, uses an isolated Cargo target directory, and invokes `cargo test --offline`; it changes no workspace manifests, lockfile, other crates, or repository build artifacts. Unit tests cover API semantics, schema, validation, query side effects, corruption/future-version preservation, and bounded locking. Integration tests launch independent OS processes to exercise independent-row updates, a same-row expected-revision race, and exactly-once reminder claims.
+
+## Ordered first-level subtasks
+
+`Store::subtasks()` returns a profile-matched `SubtaskStore` for the independent `subtasks-v1.json` sidecar. `SubtaskStore::open(path)` and `SubtaskStore::open_default()` are also available. The UI-facing API is:
+
+```rust
+let store = Store::open_default()?;
+let subtasks = store.subtasks();
+let rows = subtasks.list(&parent_task_id)?; // insertion order; absent parent is empty
+let created = subtasks.create(&parent_task_id, "Prepare materials")?;
+let renamed = subtasks.rename(&parent_task_id, &created.id, created.revision, "Gather materials")?;
+let done = subtasks.set_completed(&parent_task_id, &renamed.id, renamed.revision, true)?;
+let undone = subtasks.set_completed(&parent_task_id, &done.id, done.revision, false)?;
+let removed = subtasks.remove(&parent_task_id, &undone.id, undone.revision)?;
+```
+
+Each `Subtask` exposes a stable random UUID, a revision starting at 1, a title, and its completion state. Repeated titles are allowed; order is the insertion order returned by `list`, and removing a row closes its position without reordering other rows. Rename, completion changes, and removal compare the expected row revision against the latest record while holding the sidecar's OS lock. Stale writes return `Error::RevisionConflict`; a removed or wrong-parent ID returns `Error::NotFound`. Repeating an identical rename or completion state is a true no-op: it keeps the revision, file bytes, and modification time unchanged.
+
+The sidecar stores only parent UUIDs and child rows. Listing checks only the sidecar. Updating children checks the parent without editing `tasks-v1.json`, so the task document format is unchanged. Soft deletion/restoration and rollback/replacement of the task document preserve the UUID-keyed child relation; children are not automatically hidden or deleted when a parent task is deleted. Parent IDs must be valid lowercase UUID-v4 values. Titles are nonblank, NUL-free, and at most 256 Unicode scalar values. Limits are 1,000 children per parent, 10,000 parent records, 50,000 total children, and 8 MiB serialized JSON. `schema/subtasks-v1.schema.json` documents the version-1 envelope; Rust also enforces unique parent/child IDs and the global child limit.
+
+Every mutation requires an active parent task. The API first checks the parent read-only so an absent or soft-deleted parent does not create profile configuration; it then acquires locks in the fixed order `tasks-v1.json.lock` followed by `subtasks-v1.json.lock`, rereads the parent while holding its lock, and only then applies the subtask mutation. This serializes child writes with deletion/restoration in other processes: a child write either commits while the parent is active before a later deletion, or returns `Error::NotFound` after deletion. Subtask operations only read `tasks-v1.json`; they never write the parent record. Listing remains read-only and can retrieve retained children by UUID while the parent is soft-deleted.
+
+The subtask sidecar is reread under its dedicated lock, then serialized to a sibling temporary file, flushed, and atomically replaced using the shared core writer. Corrupt, oversized, or future-version sidecars cause an error and retain their original bytes. Reads and missing parents do not create directories or files. No-op mutations do not replace the JSON document. No path is serialized or logged. Since the sidecar is independent, task-store fallback continues to read its prior `tasks-v1.json` bytes while the subtask relationship remains available by the same parent UUID.

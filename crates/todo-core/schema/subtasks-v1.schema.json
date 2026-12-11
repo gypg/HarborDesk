@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harbordesk.invalid/schemas/todo/subtasks-v1.schema.json",
+  "title": "HarborDesk ordered first-level subtasks, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "parents"],
+  "properties": {
+    "version": { "const": 1 },
+    "parents": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/parent" }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "parent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parent_task_id", "subtasks"],
+      "properties": {
+        "parent_task_id": { "$ref": "#/$defs/uuid" },
+        "subtasks": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "#/$defs/subtask" }
+        }
+      }
+    },
+    "subtask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision", "title", "completed"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "revision": { "type": "integer", "minimum": 1 },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Trimmed value must be nonempty; NUL is forbidden. Rust enforces the Unicode-scalar limit."
+        },
+        "completed": { "type": "boolean" }
+      }
+    }
+  }
+}

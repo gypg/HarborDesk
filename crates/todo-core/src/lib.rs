@@ -12,6 +12,9 @@ use std::str::FromStr;
 use std::thread;
 use std::time::{Duration, Instant};
 
+pub mod subtasks;
+pub use subtasks::{Subtask, SubtaskStore};
+
 pub const STORE_FILE_NAME: &str = "tasks-v1.json";
 pub const STORE_VERSION: u64 = 1;
 pub const MAX_STORE_BYTES: u64 = 8 * 1024 * 1024;
@@ -569,43 +572,7 @@ impl Store {
 
     fn write_document(&self, document: &Document) -> Result<(), Error> {
         let bytes = serde_json::to_vec(document).map_err(|_| Error::CorruptStore)?;
-        if bytes.len() as u64 > MAX_STORE_BYTES {
-            return Err(Error::LimitExceeded);
-        }
-
-        let destination = self.data_path();
-        let mut temp_path = None;
-        let mut temp_file = None;
-        for _ in 0..TEMP_FILE_ATTEMPTS {
-            let candidate = self.directory.join(format!(
-                "{STORE_FILE_NAME}.tmp-{}-{}",
-                std::process::id(),
-                new_id()?
-            ));
-            match OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&candidate)
-            {
-                Ok(file) => {
-                    temp_path = Some(candidate);
-                    temp_file = Some(file);
-                    break;
-                }
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                Err(error) => return Err(io_error(error)),
-            }
-        }
-        let path = temp_path.ok_or(Error::Io)?;
-        let mut cleanup = TempFile(path.clone());
-        let mut file = temp_file.ok_or(Error::Io)?;
-        file.write_all(&bytes).map_err(io_error)?;
-        file.sync_all().map_err(io_error)?;
-        drop(file);
-        atomic_replace(&path, &destination)?;
-        cleanup.0 = PathBuf::new();
-        sync_parent_directory(&self.directory)?;
-        Ok(())
+        atomic_write_bytes(&self.directory, &self.data_path(), STORE_FILE_NAME, &bytes)
     }
 }
 
@@ -717,6 +684,49 @@ fn atomic_replace(source: &Path, destination: &Path) -> Result<(), Error> {
     {
         fs::rename(source, destination).map_err(io_error)
     }
+}
+
+fn atomic_write_bytes(
+    directory: &Path,
+    destination: &Path,
+    file_prefix: &str,
+    bytes: &[u8],
+) -> Result<(), Error> {
+    if bytes.len() as u64 > MAX_STORE_BYTES {
+        return Err(Error::LimitExceeded);
+    }
+    let mut temp_path = None;
+    let mut temp_file = None;
+    for _ in 0..TEMP_FILE_ATTEMPTS {
+        let candidate = directory.join(format!(
+            "{file_prefix}.tmp-{}-{}",
+            std::process::id(),
+            new_id()?
+        ));
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(file) => {
+                temp_path = Some(candidate);
+                temp_file = Some(file);
+                break;
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(io_error(error)),
+        }
+    }
+    let path = temp_path.ok_or(Error::Io)?;
+    let mut cleanup = TempFile(path.clone());
+    let mut file = temp_file.ok_or(Error::Io)?;
+    file.write_all(bytes).map_err(io_error)?;
+    file.sync_all().map_err(io_error)?;
+    drop(file);
+    atomic_replace(&path, destination)?;
+    cleanup.0 = PathBuf::new();
+    sync_parent_directory(directory)?;
+    Ok(())
 }
 
 fn sync_parent_directory(directory: &Path) -> Result<(), Error> {
