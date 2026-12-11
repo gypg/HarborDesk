@@ -1,0 +1,22 @@
+{
+  "qualification_commit": "cfb2713a60e84723e75ff4138a38ddbf1afbe1b8",
+  "download_commit": "9254e90f6fe808b4ab3103695f42522f968284f5",
+  "ref": "refs/heads/artifacts/preview19-field1",
+  "raw_url": "https://raw.githubusercontent.com/gypg/HarborDesk/9254e90f6fe808b4ab3103695f42522f968284f5/HarborDock-preview19-field-kit-1.zip",
+  "refs_verified_at": "2026-12-11T16:35:29.4323445+08:00",
+  "downloaded": {
+    "SHA256SUMS.txt": {
+      "sha256": "c2fcd569a51293dea22e0d88dfc7136a0e9c19e989c6a505f345fa8ceec6532b",
+      "bytes": 103
+    },
+    "HarborDock-preview19-field-kit-1.zip": {
+      "sha256": "8683fc8be55bb372751d328e7b611d8813345515c8e9dd46637ba2d4373cc4a3",
+      "bytes": 12439530
+    },
+    "qualification.json": {
+      "sha256": "a592505541fc96d217ab772ee6e6805b10b17c69f42b5a5cc6a2de9c81196925",
+      "bytes": 3305
+    }
+  },
+  "download_verified_at": "2026-12-11T16:35:47.0074216+08:00"
+}
