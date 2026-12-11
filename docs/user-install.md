@@ -1,0 +1,49 @@
+# HarborDock 用户级安装、升级与回退
+
+安装工具包：[HarborDock-user-install-20.1.zip](https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/HarborDock-user-install-20.1.zip)；SHA-256：`a396795852953c16fef571d905643185fd31c6117f66a6d978c6e07a7a76ae90`。包内含安装器、便携包校验器、许可证及隔离测试说明。旁路文件：[SHA256SUMS.txt](https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/SHA256SUMS.txt)、[README.md](https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/README.md)、[LICENSE](https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/LICENSE)。
+
+| 版本 | Windows x64 便携 ZIP | ZIP SHA-256 | EXE SHA-256 |
+| --- | --- | --- | --- |
+| .19 | [HarborDock-0.6.0-preview.19-windows-x64-candidate.zip](https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-windows-x64-candidate.zip) | `f53cc712f3bec5d1e2fc91efe19fedc2ef8da484e409067ed5be817f21db2ae4` | `8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0` |
+| .20 | [HarborDock-0.6.0-preview.20-windows-x64-candidate.zip](https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/HarborDock-0.6.0-preview.20-windows-x64-candidate.zip) | `8f952ece118a7f40dd17d9c367bf8ad25c1775c60a327849fa116531ad76bd9d` | `74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa` |
+
+下载页固定在提交 [`fddefca39c840f5c2f300d4b10eaa000c0bcbcdb`](https://github.com/gypg/HarborDesk/tree/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1)。安装工具来自[固定源码提交](https://github.com/gypg/HarborDesk/tree/04e0c395245fcfa17f288b6e334b34686627272f/tools/user-install)。所有文件均可匿名读取；安装包回读 SHA-256 与原始发行 ZIP 相同。
+
+## Windows PowerShell 5.1 / PowerShell 7
+
+在解压目录准备两版便携 ZIP，以下命令下载固定提交的原件并校验 ZIP 散列：
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$work = Join-Path $env:TEMP 'HarborDock-user-install-20.1'
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+$toolZip = Join-Path $work 'HarborDock-user-install-20.1.zip'
+Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/HarborDock-user-install-20.1.zip' -OutFile $toolZip
+$toolSha = 'a396795852953c16fef571d905643185fd31c6117f66a6d978c6e07a7a76ae90'
+if ((Get-FileHash -LiteralPath $toolZip -Algorithm SHA256).Hash -ine $toolSha) { throw 'Installer ZIP SHA-256 mismatch' }
+$toolDir = Join-Path $work 'tool'
+Expand-Archive -LiteralPath $toolZip -DestinationPath $toolDir -Force
+$tool = Join-Path $toolDir 'tools\user-install\HarborDock-UserInstall.ps1'
+
+$zip19 = Join-Path $work 'HarborDock-0.6.0-preview.19-windows-x64-candidate.zip'
+$sha19 = 'f53cc712f3bec5d1e2fc91efe19fedc2ef8da484e409067ed5be817f21db2ae4'
+Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-windows-x64-candidate.zip' -OutFile $zip19
+if ((Get-FileHash -LiteralPath $zip19 -Algorithm SHA256).Hash -ine $sha19) { throw '.19 ZIP SHA-256 mismatch' }
+& $tool Install -ZipPath $zip19 -ExpectedSHA256 $sha19
+& $tool Launch -VersionOnly
+
+$zip20 = Join-Path $work 'HarborDock-0.6.0-preview.20-windows-x64-candidate.zip'
+$sha20 = '8f952ece118a7f40dd17d9c367bf8ad25c1775c60a327849fa116531ad76bd9d'
+Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/HarborDock-0.6.0-preview.20-windows-x64-candidate.zip' -OutFile $zip20
+if ((Get-FileHash -LiteralPath $zip20 -Algorithm SHA256).Hash -ine $sha20) { throw '.20 ZIP SHA-256 mismatch' }
+& $tool Upgrade -ZipPath $zip20 -ExpectedSHA256 $sha20
+& $tool Launch -VersionOnly
+& $tool Rollback  # .20 → .19
+& $tool Rollback  # .19 → .20
+& $tool Rollback  # .20 → .19
+& $tool Uninstall
+```
+
+以上顺序在隔离 `LOCALAPPDATA` 中分别由 Windows PowerShell 5.1 和 PowerShell 7.7 实跑。两份原始回执：[5.1](https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/receipts/windows-powershell-5.1.json)、[7.7](https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/receipts/pwsh-7.7.json)。每个宿主均通过 38 项断言，覆盖坏 SHA 拒绝、失败升级保留活动版本、外来目录和 junction 拒绝、损坏状态保持原字节、回退往返及卸载后配置哨兵保留。完整验证摘要：[user-install-20.json](validation/user-install-20.json)。
+
+安装位置为 `%LOCALAPPDATA%\Programs\HarborDock`，应用配置保留在原位置。`Status` 查看活动版本；`Launch` 打开当前活动程序；`Rollback` 切换到历史版本；`Uninstall` 移除受保护清单核对过的安装文件。

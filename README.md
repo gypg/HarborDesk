@@ -14,6 +14,8 @@
 
 [下载 `.19/.18` 配对离线验收包](https://raw.githubusercontent.com/gypg/HarborDesk/9254e90f6fe808b4ab3103695f42522f968284f5/HarborDock-preview19-field-kit-1.zip) · [如何隔离试用及回退](docs/field-kit-19.md) · [现场检查结果](docs/validation/field-kit-19.json)。适合把两版程序、对应源码和检查工具一次带到另一台电脑。
 
+[`.19/.20` 用户级离线安装工具和操作步骤](docs/user-install.md)：两版并排保留，可以切换活动版本；卸载保留应用配置。
+
 这个候选还包括：
 
 - [托盘常用项（`.18`）](docs/preview-18.md)：点击星标或按 Ctrl+D 收藏；可按名称筛选，离线项目也可移除。

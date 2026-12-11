@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "result": "passed",
+  "installer_artifact": {
+    "commit": "fddefca39c840f5c2f300d4b10eaa000c0bcbcdb",
+    "ref": "refs/heads/artifacts/user-install20-1",
+    "path": "artifacts/user-install20-1/HarborDock-user-install-20.1.zip",
+    "sha256": "a396795852953c16fef571d905643185fd31c6117f66a6d978c6e07a7a76ae90",
+    "anonymous_raw_readback": {
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/HarborDock-user-install-20.1.zip",
+      "http_status": 200,
+      "bytes": 30654,
+      "sha256_matches": true,
+      "byte_identical_to_release_zip": true
+    },
+    "source_commit": "04e0c395245fcfa17f288b6e334b34686627272f"
+  },
+  "public_portable_downloads": {
+    "0.6.0-preview.19": {
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-windows-x64-candidate.zip",
+      "zip_sha256": "f53cc712f3bec5d1e2fc91efe19fedc2ef8da484e409067ed5be817f21db2ae4",
+      "exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+      "anonymous_readback": {
+        "http_status": 200,
+        "bytes": 2726619,
+        "sha256_matches": true
+      }
+    },
+    "0.6.0-preview.20": {
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/HarborDock-0.6.0-preview.20-windows-x64-candidate.zip",
+      "zip_sha256": "8f952ece118a7f40dd17d9c367bf8ad25c1775c60a327849fa116531ad76bd9d",
+      "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
+      "anonymous_readback": {
+        "http_status": 200,
+        "bytes": 2771300,
+        "sha256_matches": true
+      }
+    }
+  },
+  "installer_acceptance": {
+    "source": "extracted-installer20-20261211-191206",
+    "assertions_per_host": 38,
+    "scenarios": [
+      "install-version-check",
+      "side-by-side-upgrade",
+      "rollback-roundtrip",
+      "uninstall-config-preserved",
+      "bad-hash",
+      "failed-upgrade-keeps-active",
+      "foreign-directory",
+      "junction",
+      "tampered-state"
+    ],
+    "hosts": [
+      {
+        "name": "Windows PowerShell",
+        "version": "5.1.19041.6456",
+        "result": "passed"
+      },
+      {
+        "name": "PowerShell",
+        "version": "7.7.0",
+        "result": "passed"
+      }
+    ],
+    "tested_sequence": [
+      "install .19 and verify installed --version",
+      "reject bad-SHA install and upgrade while preserving active .19",
+      "upgrade side-by-side to .20 and verify installed --version",
+      "rollback to .19, switch back to .20, then roll back to .19",
+      "uninstall owned application files and verify configuration sentinel remains"
+    ]
+  },
+  "published_sidecars": {
+    "sha256sums": "https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/SHA256SUMS.txt",
+    "readme": "https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/README.md",
+    "license": "https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/LICENSE",
+    "windows_powershell_receipt": "https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/receipts/windows-powershell-5.1.json",
+    "pwsh_receipt": "https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/receipts/pwsh-7.7.json"
+  }
+}
