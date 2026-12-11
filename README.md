@@ -4,9 +4,11 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
-**最新 Win10 候选：[`.17` 重复待办](docs/preview-17.md)。** 从日历选一天，查看每天、工作日、每周或每月的重复任务；单次完成和跳过都能撤销。
+**最新 Win10 候选：[`.18` 托盘常用项](docs/preview-18.md)。** 在控制中心点星标，或选中一行按 Ctrl+D，把常用托盘项放进独立列表；下次打开仍然保留。
 
 这个候选还包括：
+
+- [重复待办（`.17`）](docs/preview-17.md)：从日历按日期查看每天、工作日、每周和每月的重复任务，支持单次完成、跳过和撤销。
 
 - [时光相册（`.16`）](docs/preview-16.md)：拖入本地照片或视频，支持方向校正、静音循环和重开恢复。
 
