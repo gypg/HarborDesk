@@ -1,6 +1,8 @@
+import ctypes
 import unittest
+from ctypes import wintypes as w
 
-from wait_edge_sample import crops, inside, wait_clear
+from wait_edge_sample import crops, cursor_ready, inside, wait_clear
 
 
 class Preflight(unittest.TestCase):
@@ -18,6 +20,17 @@ class Preflight(unittest.TestCase):
     def test_unsupported_workarea(self):
         with self.assertRaises(ValueError):
             crops((20, 0, 1020, 900), 96)
+
+    def test_inaccessible_input_desktop_is_unmeasured_and_can_recover(self):
+        point = w.POINT()
+        self.assertFalse(cursor_ready(lambda _: 0, lambda: 5, point))
+        self.assertTrue(cursor_ready(lambda _: 1, lambda: self.fail('stale error read'), point))
+
+    @unittest.skipUnless(hasattr(ctypes, 'WinError'), 'Windows error mapping')
+    def test_other_native_error_is_not_an_indefinite_wait(self):
+        with self.assertRaises(OSError) as result:
+            cursor_ready(lambda _: 0, lambda: 87, w.POINT())
+        self.assertEqual(result.exception.winerror, 87)
 
     def virtual_wait(self, states, timeout):
         t = [0.]

@@ -29,6 +29,17 @@ def inside(point, rectangles):
     return any(l <= x < r and t <= y < b for l, t, r, b in rectangles)
 
 
+def cursor_ready(get_cursor, last_error, point):
+    if get_cursor(ctypes.byref(point)):
+        return True
+    code = last_error()
+    # GetCursorPos can return ERROR_ACCESS_DENIED while a fullscreen test or
+    # the lock screen owns the input desktop. An unreadable position is not clear.
+    if code == 5:
+        return False
+    raise ctypes.WinError(code)
+
+
 def outside_sampler():
     user = ctypes.WinDLL('user32', use_last_error=True)
     user.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
@@ -40,7 +51,9 @@ def outside_sampler():
         if user.GetSystemMetrics(80) != 1:
             raise RuntimeError('the matched protocol requires one physical monitor')
         p, rect = w.POINT(), w.RECT()
-        if not user.GetCursorPos(ctypes.byref(p)) or not user.SystemParametersInfoW(0x30, 0, ctypes.byref(rect), 0):
+        if not cursor_ready(user.GetCursorPos, ctypes.get_last_error, p):
+            return False
+        if not user.SystemParametersInfoW(0x30, 0, ctypes.byref(rect), 0):
             raise ctypes.WinError(ctypes.get_last_error())
         dpi = user.GetDpiForSystem()
         if dpi <= 0:
@@ -83,7 +96,7 @@ def main():
         p.error('supply the observer directory and a new measurement path')
     print('PREFLIGHT: waiting for both cursor-free sampling regions; no test window is open.', flush=True)
     if not wait_clear(outside_sampler(), a.wait_seconds):
-        print('NOT MEASURED: cursor preflight expired; no run or frame data was created.', flush=True)
+        print('NOT MEASURED: no clear input desktop before timeout; no run or frame data was created.', flush=True)
         return 2
     print('PREFLIGHT CLEAR: starting the full six-run series. The observer still checks occlusion.', flush=True)
     return subprocess.run([sys.executable, '-B', '-X', 'utf8', driver, exe, helpers, a.new_output,
