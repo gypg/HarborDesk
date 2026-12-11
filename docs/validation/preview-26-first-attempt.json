@@ -1,0 +1,73 @@
+{
+  "product_source_commit": "76267e5d1ddd7e6876c03ade0de570b915190b04",
+  "binary_sha256": "f197efdc387ef77f850b7955d4e304a39ac23e3f56acc73ebbc008544dbd23bb",
+  "released": false,
+  "native_pass_count": 29,
+  "workspace_failure": {
+    "test": "weather_panel::ui::acceptance_tests::native_confirmation_and_saved_id_survive_denied_location_and_network_failure",
+    "win32_error": 170,
+    "isolated_fixture_reproduced": true
+  },
+  "repaired_weather_checks": {
+    "crate_tests_passed": 55,
+    "original_case_independent_processes_passed": 10
+  },
+  "visible_60hz": [
+    {
+      "pair": 1,
+      "layout": 100,
+      "passed": true,
+      "measured": true,
+      "p95_ms": 20.512,
+      "per_second": 59.97,
+      "failures": []
+    },
+    {
+      "pair": 1,
+      "layout": 150,
+      "passed": true,
+      "measured": true,
+      "p95_ms": 20.099,
+      "per_second": 60.0,
+      "failures": []
+    },
+    {
+      "pair": 2,
+      "layout": 150,
+      "passed": true,
+      "measured": true,
+      "p95_ms": 20.787,
+      "per_second": 60.02,
+      "failures": []
+    },
+    {
+      "pair": 2,
+      "layout": 100,
+      "passed": true,
+      "measured": true,
+      "p95_ms": 21.7,
+      "per_second": 59.2,
+      "failures": []
+    },
+    {
+      "pair": 3,
+      "layout": 100,
+      "passed": true,
+      "measured": true,
+      "p95_ms": 20.239,
+      "per_second": 60.0,
+      "failures": []
+    },
+    {
+      "pair": 3,
+      "layout": 150,
+      "passed": false,
+      "measured": true,
+      "p95_ms": 22.383,
+      "per_second": 59.45,
+      "failures": [
+        "p95_below_22_ms"
+      ]
+    }
+  ]
+}

@@ -9,6 +9,7 @@ use windows_sys::Win32::System::{
     },
     Threading::GetCurrentThreadId,
 };
+use windows_sys::Win32::UI::Input::Ime::ImmDisableIME;
 
 pub fn run<T: Send + 'static>(
     task: impl FnOnce() -> Result<T, String> + Send + 'static,
@@ -45,6 +46,12 @@ pub fn run<T: Send + 'static>(
                 "附加测试桌面失败：{}",
                 std::io::Error::last_os_error()
             ))
+        } else if ImmDisableIME(GetCurrentThreadId()) == 0 {
+            // This fresh private worker never takes keyboard input. Its first EDIT
+            // must not start a default IME window: destroying the last one can
+            // block in CtfImmLastEnabledWndDestroy waiting for a TSF COM server.
+            // Use the actual thread ID, never the process-wide -1.
+            Err("无法为隐藏天气检查隔离输入法窗口。".to_owned())
         } else {
             // Never switch the input desktop. Preserve the handle for the caller
             // even if the probe panics: USER32 releases thread-owned windows on exit.
@@ -76,7 +83,51 @@ pub fn run<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, IsWindow, WS_POPUP};
+    use windows_sys::Win32::UI::{
+        Input::Ime::ImmGetDefaultIMEWnd,
+        WindowsAndMessaging::{CreateWindowExW, DestroyWindow, GetWindowTextW, IsWindow, WS_POPUP},
+    };
+
+    #[test]
+    fn hidden_edit_roundtrips_unicode_without_starting_a_default_ime_window() {
+        let (readback, has_ime_window) = run(|| unsafe {
+            let class: Vec<_> = "EDIT\0".encode_utf16().collect();
+            let value: Vec<_> = "朝阳区\0".encode_utf16().collect();
+            let edit = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                value.as_ptr(),
+                WS_POPUP,
+                0,
+                0,
+                100,
+                30,
+                0,
+                0,
+                0,
+                null(),
+            );
+            if edit == 0 {
+                return Err(std::io::Error::last_os_error().to_string());
+            }
+            let has_ime_window = ImmGetDefaultIMEWnd(edit) != 0;
+            let mut text = [0u16; 16];
+            let n = GetWindowTextW(edit, text.as_mut_ptr(), text.len() as i32);
+            if DestroyWindow(edit) == 0 {
+                return Err(std::io::Error::last_os_error().to_string());
+            }
+            Ok((
+                String::from_utf16_lossy(&text[..n as usize]),
+                has_ime_window,
+            ))
+        })
+        .unwrap();
+        assert_eq!(readback, "朝阳区");
+        assert!(
+            !has_ime_window,
+            "noninteractive worker started a default IME window"
+        );
+    }
 
     #[test]
     fn thread_owned_window_is_released_before_closing_the_private_desktop() {

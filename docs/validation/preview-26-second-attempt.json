@@ -1,0 +1,25 @@
+{
+  "product_source_commit": "9818757d5ec05cc268a38fac0ef0478fb88c19b3",
+  "binary_sha256": "e43e0897514345c62ae7b0e703ccfd93c5ad7d388bdaa510c8729a4ed96a0130",
+  "released": false,
+  "native_pass_count": 27,
+  "native_failures": {
+    "update_panel": "private CLI timed out",
+    "frames": "--tray-frames timed out after the nine 96-DPI image fixtures"
+  },
+  "standalone_public_channel_passed": true,
+  "workspace_result": "Stopped the isolated weather test after recording its blocked native stack; this run did not complete.",
+  "weather_wait_chain": [
+    "test worker joins private window thread",
+    "DestroyWindow / CtfImmLastEnabledWndDestroy waits for the input method monitor",
+    "monitor waits for COM activation"
+  ],
+  "weather_targeted_repair": {
+    "default_ime_window_without_fix": true,
+    "default_ime_window_on_repaired_thread": false,
+    "unicode_edit_readback_on_both": "朝阳区",
+    "same_test_passes": 12,
+    "concurrent_processes": 3,
+    "weather_crate_passes": 56
+  }
+}
