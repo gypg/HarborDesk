@@ -1,8 +1,12 @@
 # `.25`：系统性能与 Edge 历史入口
 
+[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/HarborDock-0.6.0-preview.25-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/HarborDock-0.6.0-preview.25-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/SHA256SUMS.txt) · [解压及公开源码回执](validation/portable-25.json)
+
 从 Dock 的 **面板 → 系统性能** 打开 CPU 和物理内存用量，也可直接运行 `HarborDock.exe --performance`。打开时内存立即显示；CPU 使用率需要比较两次采样，约一秒后出现。最小化或隐藏窗口会停采；恢复时建立新的 CPU 基线，不把隐藏期间算作一个采样间隔。关闭面板可继续使用 Dock。
 
 要查看绑定的 Edge 配置的历史，右键 Edge 图标，点 **打开绑定 Edge 配置；按 Ctrl+H 查看历史记录**，然后在新窗口按 **Ctrl+H**。要恢复关闭的标签页，在该窗口按 **Ctrl+Shift+T**。[验证记录](edge-history-followup.md)区分 Dock 传递的配置参数、Edge 自己的历史界面和 Windows 的最近文档列表。
+
+在 [Edge 158 的真实独立配置](validation/edge-real-profile-25.json)中，Ctrl+H 打开的是历史浮层，能看到本次创建的页面；Ctrl+Shift+T 在同一配置恢复了已关闭页面，地址、标题和正文均吻合。
 
 **回退到 [`.24`](preview-24.md)：** 关闭 `.25` 的面板和 Dock，打开保留的 `.24` 目录中的 `HarborDock.exe`。两版都支持按配置保存启动材质；在 `.24` 改过的选择，回到 `.25` 仍然生效。系统性能面板不写配置。
 

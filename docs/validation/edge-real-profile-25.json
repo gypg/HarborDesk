@@ -1,0 +1,60 @@
+{
+  "format": "HarborDesk.EdgeGuidance25.Public.v1",
+  "status": "passed",
+  "versions": {
+    "dock": "0.6.0-preview.25",
+    "edge": "158.0.4370.61",
+    "webdriver": "158.0.4370.61"
+  },
+  "sha256": {
+    "candidate": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+    "edge": "a650903e4105d1524e5e71aa19a38879699a803e9393bb60be5a5238c5ed85bd",
+    "webdriver": "09cd6c6d566746efbe2b32413d22a499c9811095b687e71010f37a993fbaf60b",
+    "tested_script": "cfe30267bf4cd8fedf02c2e180374d96cd350d2c82bbedd601da6d4d503fb003"
+  },
+  "dock_actual_command": {
+    "passed": true,
+    "command_id": 214,
+    "profile_arguments_matched": true,
+    "bound_config_unchanged": true
+  },
+  "native_ctrl_h": {
+    "passed": true,
+    "surface_kind": "flyout",
+    "absent_before_shortcut": true,
+    "native_surface_observed": true,
+    "synthetic_entries_observed": true,
+    "uia_evidence_used": true,
+    "webdriver_navigation_counted": false,
+    "failure_reason": null
+  },
+  "native_restore": {
+    "passed": true,
+    "closed_tab_absent": true,
+    "new_handle_observed": true,
+    "url_matched": true,
+    "title_matched": true,
+    "content_matched": true,
+    "same_profile_verified": true,
+    "navigated_after_close": false,
+    "failure_reason": null
+  },
+  "isolation": {
+    "fresh_user_data_dir": true,
+    "private_desktop": true,
+    "input_desktop_unchanged": true,
+    "no_global_input": true,
+    "owned_profile_verified": true
+  },
+  "microsoft_signatures_valid": {
+    "edge": true,
+    "driver": true
+  },
+  "evidence_levels": {
+    "dock": "real_native_command_and_real_browser",
+    "history": "real_native_accessibility_surface",
+    "restore": "real_browser_shortcut_and_document_match"
+  },
+  "setup_failure": false,
+  "failure_stage": null
+}

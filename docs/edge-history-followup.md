@@ -47,3 +47,7 @@ python tools/edge_history_ui_smoke.py $candidate25 --previous $release24 --previ
 ```
 
 `--previous-edge-menu` 为必填项，可显式选择 `.22`、`.23` 或 `.24`，脚本会核对 EXE 自报版本及固定的整组旧文案。缺失 214/215、重复 ID、文案不符、启用状态错误或版本旗标与 EXE 不符均判失败。原始 JSON 及运行绝对路径保存在内部 Q 验收目录。
+
+## 冻结 `.25` 的真实 Edge 验收
+
+在 Windows 10 和 Edge 158.0.4370.61 上，Dock 的实际菜单 214 打开了绑定的临时配置；Ctrl+H 后，UI Automation 读到此前不存在的历史浮层及自建页面条目。关闭其中一个测试页后按 Ctrl+Shift+T，在同一配置的新标签中读回相同地址、标题和正文。两次快捷键仅送到测试窗口，输入桌面保持不变。见[分层回执](validation/edge-real-profile-25.json)。
