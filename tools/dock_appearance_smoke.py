@@ -5,6 +5,10 @@
       --report <新 JSON> [--snapshot <新 PNG>]
   python -B -X utf8 tools/dock_appearance_smoke.py <.25 EXE> --previous <真实 .24 EXE>
       --previous-has-appearance --report <新 JSON> [--snapshot <新 PNG>]
+  python -B -X utf8 tools/dock_appearance_smoke.py <.26 EXE> --previous <真实 .25 EXE>
+      --previous-has-appearance --previous-preview 25 --report <新 JSON>
+  python -B -X utf8 tools/dock_appearance_smoke.py <.27 EXE> --previous <真实 .26 EXE>
+       --previous-has-appearance --previous-preview 26 --report <新 JSON>
 独立验证脚本（不执行产品 EXE）：
   python -B -X utf8 tools/dock_appearance_smoke.py --self-test --report <新 JSON>
 
@@ -42,6 +46,7 @@ MATERIALS = {101: ("transparent", "透明"), 102: ("frosted", "磨砂"), 103: ("
 MATERIAL_IDS = {preset: ident for ident, (preset, _) in MATERIALS.items()}
 DEFAULT = "liquid"
 SAVE, CLEAR = 166, 167
+PREFERENCE_LABELS = {SAVE: "将当前材质用于下次启动", CLEAR: "清除启动材质"}
 MF_CHECKED, MF_DISABLED, MF_HILITE = 8, 3, 0x80
 WM_KEYDOWN, WM_KEYUP, WM_CANCELMODE = 0x100, 0x101, 0x1F
 WM_CONTEXTMENU, WM_SYSCOMMAND, SC_KEYMENU = 0x7B, 0x112, 0xF100
@@ -126,11 +131,21 @@ def checked_material(items: list[dict]) -> str:
     return MATERIALS[checked[0]][0]
 
 
-def preference_items(items: list[dict], has_appearance: bool) -> list[dict]:
+def preference_items(items: list[dict], has_appearance: bool, *, strict_labels=False) -> list[dict]:
     found = [item for item in items if item["id"] in (SAVE, CLEAR)]
     if has_appearance:
         require(sorted(item["id"] for item in found) == [SAVE, CLEAR], "缺少或重复外观菜单 166/167")
         require(all(item["label"].strip() for item in found), "外观保存/清除菜单标签为空")
+        if strict_labels:
+            for item in found:
+                label = item["label"].split("\t")[0].replace("&", "")
+                base = PREFERENCE_LABELS[item["id"]]
+                valid = label == base
+                if item.get("state", 0) & MF_DISABLED:
+                    valid = label.startswith(base + "（不可用：") and label.endswith("）")
+                elif item["id"] == CLEAR:
+                    valid |= label == base + "（尚未保存）"
+                require(valid, "外观保存/清除菜单标签与 .26/.25 契约不符")
     else:
         require(not found, "无外观偏好能力的回退件意外包含 166/167")
     return found
@@ -358,10 +373,12 @@ class NativeDock:
 
 
 class Scenario:
-    def __init__(self, ui, exe, previous, root, proof, snapshot=None, *, previous_has_appearance=False):
+    def __init__(self, ui, exe, previous, root, proof, snapshot=None, *, previous_has_appearance=False,
+                 strict_preference_labels=False):
         self.ui, self.exe, self.previous = ui, exe, previous
         self.root, self.proof, self.snapshot = root, proof, snapshot
         self.previous_has_appearance = previous_has_appearance
+        self.strict_preference_labels = strict_preference_labels
         self.a, self.b = root / "profile-a", root / "profile-b"
         self.ca, self.cb = self.a / CONFIG, self.b / CONFIG
 
@@ -383,6 +400,8 @@ class Scenario:
     def observe(self, dock, desk, row, expected=None, *, old=False):
         observed = self.ui.observe(dock, desk, not old or self.previous_has_appearance)
         row["observations"].append(observed)
+        if self.strict_preference_labels:
+            preference_items(observed["preference_menu"], True, strict_labels=True)
         if expected is not None:
             require(observed["material"] == expected,
                     f"预期 {expected} 材质菜单选中，实际 {observed['material']}")
@@ -600,13 +619,25 @@ class Scenario:
             self.reopen(f"{name}_return_and_restart", local, DEFAULT, before)
 
 
-def validate_versions(candidate: str, previous: str, *, previous_has_appearance=False):
+def expected_pair(*, previous_has_appearance=False, previous_preview=None):
+    if previous_preview is None:
+        return ("25", "24") if previous_has_appearance else ("24", "23")
+    require(type(previous_preview) is int and previous_preview in (24, 25, 26) and previous_has_appearance,
+            "--previous-preview 须为 24、25 或 26，并声明 --previous-has-appearance")
+    return str(previous_preview + 1), str(previous_preview)
+
+
+def validate_versions(candidate: str, previous: str, *, previous_has_appearance=False, previous_preview=None):
     pattern = r"HarborDesk Dock (\d+\.\d+\.\d+)-preview\.(\d+)"
     current, old = re.fullmatch(pattern, candidate), re.fullmatch(pattern, previous)
-    expected_pair = ("25", "24") if previous_has_appearance else ("24", "23")
+    pair = expected_pair(previous_has_appearance=previous_has_appearance, previous_preview=previous_preview)
+    description = (f"要求同主版本的 .{pair[0]}→真实 .{pair[1]}" if previous_preview is not None else
+                   "--previous-has-appearance 要求同主版本的 .25→真实 .24；省略时要求 .24→真实 .23")
     require(current is not None and old is not None
-            and current[1] == old[1] and (current[2], old[2]) == expected_pair,
-            "--previous-has-appearance 要求同主版本的 .25→真实 .24；省略时要求 .24→真实 .23")
+            and current[1] == old[1] and (current[2], old[2]) == pair,
+            description)
+    if previous_preview in (25, 26):
+        require(current[1] == "0.6.0", f".{pair[0]}→.{pair[1]} 要求实际 0.6.0 发行版本")
 
 
 def redact(error: Exception, paths=()) -> str:
@@ -617,7 +648,8 @@ def redact(error: Exception, paths=()) -> str:
     return text[:2000]
 
 
-def check(exe: Path, previous: Path, snapshot: Path | None = None, *, previous_has_appearance=False) -> dict:
+def check(exe: Path, previous: Path, snapshot: Path | None = None, *, previous_has_appearance=False,
+          previous_preview=None) -> dict:
     proof = {"status": "running", "execution_kind": "candidate_black_box",
              "config_relative_path": CONFIG.as_posix(), "expected_default": DEFAULT,
              "material_commands": {str(ident): preset for ident, (preset, _) in MATERIALS.items()},
@@ -629,6 +661,9 @@ def check(exe: Path, previous: Path, snapshot: Path | None = None, *, previous_h
     started = datetime.now(timezone.utc)
     private_root = None
     try:
+        pair = expected_pair(previous_has_appearance=previous_has_appearance, previous_preview=previous_preview)
+        if previous_preview is not None:
+            proof.update(candidate_preview=int(pair[0]), previous_preview=previous_preview)
         exe, previous = exe.resolve(strict=True), previous.resolve(strict=True)
         proof["exe_sha256"], proof["previous_sha256"] = sha256(exe), sha256(previous)
         require(proof["exe_sha256"] != proof["previous_sha256"], "候选件和回退件不能是同一 EXE")
@@ -643,9 +678,10 @@ def check(exe: Path, previous: Path, snapshot: Path | None = None, *, previous_h
             proof["exe_version"] = ui.version(exe, private_root / "version-candidate")
             proof["previous_version"] = ui.version(previous, private_root / "version-previous")
             validate_versions(proof["exe_version"], proof["previous_version"],
-                              previous_has_appearance=previous_has_appearance)
+                              previous_has_appearance=previous_has_appearance, previous_preview=previous_preview)
             Scenario(ui, exe, previous, private_root, proof, snapshot,
-                     previous_has_appearance=previous_has_appearance).run()
+                     previous_has_appearance=previous_has_appearance,
+                     strict_preference_labels=previous_preview in (25, 26)).run()
         proof["scenario_count"] = len(proof["checks"])
         require(proof["scenario_count"] == (25 if previous_has_appearance else 24), "材质场景缺失或重复")
         proof["status"] = "PASS"
@@ -993,18 +1029,23 @@ def write_report(path: Path, proof: dict):
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("exe", nargs="?", type=Path, help="主控提供的候选 EXE：.24，或带旗标的 .25")
-    parser.add_argument("--previous", type=Path, help="实际相邻发行 EXE：.23，或带旗标的 .24")
+    parser.add_argument("exe", nargs="?", type=Path, help="主控提供的候选 EXE：.24，或带旗标的 .25/.26/.27")
+    parser.add_argument("--previous", type=Path, help="实际相邻发行 EXE：.23，或带旗标的 .24/.25/.26")
     parser.add_argument("--previous-has-appearance", action="store_true",
                         help="严格验证 .25→.24：回退件有 166/167，双向读写保存的偏好")
+    parser.add_argument("--previous-preview", type=int, choices=(24, 25, 26),
+                        help="显式相邻版本契约；25/26 选择 .26→.25/.27→.26，须配合 --previous-has-appearance")
     parser.add_argument("--snapshot", type=Path, help="保存一次重开后的 Dock PNG；须为新文件")
     parser.add_argument("--report", type=Path, help="独立 JSON 证据；须为新文件，也会输出到 stdout")
     parser.add_argument("--self-test", action="store_true", help="运行模型和私有桌面原生菜单夹具测试")
     args = parser.parse_args(argv)
     if not __debug__:
         parser.error("请关闭 Python -O，以保留复用 helper 的验收断言")
-    if args.self_test and (args.exe or args.previous or args.snapshot or args.previous_has_appearance):
+    if args.self_test and (args.exe or args.previous or args.snapshot or args.previous_has_appearance
+                           or args.previous_preview is not None):
         parser.error("--self-test 不接受产品 EXE、截图或版本能力参数")
+    if args.previous_preview is not None and not args.previous_has_appearance:
+        parser.error("--previous-preview 需要 --previous-has-appearance")
     if not args.self_test and (args.exe is None or args.previous is None):
         parser.error("黑盒运行需要 exe 和 --previous")
     if args.report is not None and (args.report.exists() or not args.report.parent.is_dir()):
@@ -1030,8 +1071,9 @@ def main() -> int:
         print("HarborDesk Dock 0.6.0-preview.24")
         return 0
     args = parse_args()
+    contract = {} if args.previous_preview is None else {"previous_preview": args.previous_preview}
     proof = self_test() if args.self_test else check(
-        args.exe, args.previous, args.snapshot, previous_has_appearance=args.previous_has_appearance)
+        args.exe, args.previous, args.snapshot, previous_has_appearance=args.previous_has_appearance, **contract)
     if args.report is not None:
         write_report(args.report, proof)
     print(json.dumps(proof, ensure_ascii=False, indent=2))

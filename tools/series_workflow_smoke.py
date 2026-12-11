@@ -35,7 +35,7 @@ from todo_views_smoke import (
     choose,
     create,
     press,
-    row_text,
+    stable_listbox_rows,
     set_edit,
     text,
 )
@@ -87,8 +87,9 @@ def pick_source(h, title):
 
 
 def projections(h):
-    box = control(h, LIST)
-    return [row_text(box, i) for i in range(message(box, 0x18B))]
+    # The date query clears/repopulates this native list on another thread.
+    # A disappearing row is not an empty projection for the requested date.
+    return stable_listbox_rows(control(h, LIST))
 
 
 def pick_projection(h, title):

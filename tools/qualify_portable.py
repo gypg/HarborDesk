@@ -22,6 +22,7 @@ SUITES = (
     "qualify_lyrics.py",
     "qualify_appearance.py",
     "qualify_performance.py",
+    "qualify_updates.py",
 )
 
 

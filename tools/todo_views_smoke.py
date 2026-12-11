@@ -66,9 +66,13 @@ def stable_rows(read_once, *, clock=time.monotonic, sleep=time.sleep):
     raise AssertionError('task list did not produce two matching snapshots within one second')
 
 
-def rows(h):
-    lb = control(h, LIST)
+def stable_listbox_rows(lb):
+    """Read two matching snapshots of one bounded Win32 list, including an empty list."""
     return stable_rows(lambda: _once(lb))
+
+
+def rows(h):
+    return stable_listbox_rows(control(h, LIST))
 
 
 def choose(h, title):

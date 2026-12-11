@@ -29,6 +29,7 @@ if os.name != "nt":
 
 K = c.WinDLL("kernel32", use_last_error=True)
 U = c.WinDLL("user32", use_last_error=True)
+I = c.WinDLL("imm32", use_last_error=True)
 
 CREATE_NO_WINDOW = 0x08000000
 CREATE_UNICODE_ENVIRONMENT = 0x00000400
@@ -72,6 +73,7 @@ TASKBAR_CLASSES = {"Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 SHELL_CLASSES = TASKBAR_CLASSES | {"Progman", "WorkerW"}
 UOI_NAME = 2
 SKIP_EXIT = 77
+IACE_CHILDREN = 0x0001
 
 
 def bind(lib, name, result, *args):
@@ -161,6 +163,15 @@ wait_process = bind(K, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
 get_exit_code = bind(K, "GetExitCodeProcess", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))
 terminate_process = bind(K, "TerminateProcess", w.BOOL, w.HANDLE, w.UINT)
 close_handle = bind(K, "CloseHandle", w.BOOL, w.HANDLE)
+open_process = bind(K, "OpenProcess", w.HANDLE, w.DWORD, w.BOOL, w.DWORD)
+get_current_thread_id = bind(K, "GetCurrentThreadId", w.DWORD)
+disable_ime = bind(I, "ImmDisableIME", w.BOOL, w.DWORD)
+associate_context = bind(I, "ImmAssociateContextEx", w.BOOL, w.HWND, w.HANDLE, w.DWORD)
+get_input_context = bind(I, "ImmGetContext", w.HANDLE, w.HWND)
+release_input_context = bind(I, "ImmReleaseContext", w.BOOL, w.HWND, w.HANDLE)
+get_default_ime_window = bind(I, "ImmGetDefaultIMEWnd", w.HWND, w.HWND)
+
+
 class MONITORINFO(c.Structure):
     _fields_ = [("cbSize", w.DWORD), ("rcMonitor", w.RECT), ("rcWork", w.RECT), ("dwFlags", w.DWORD)]
 
@@ -506,7 +517,60 @@ def move_fixture(hwnd, insert_after, bounds, flags=SWP_SHOWWINDOW | SWP_NOOWNERZ
         raise RuntimeError(error_text("SetWindowPos 测试窗口失败"))
 
 
-def make_fixture_windows(dock):
+def prepare_fixture_thread():
+    # Called only by the fresh fixture process, before its first HWND. The
+    # fixture needs real foreground transitions, but has no keyboard/text input.
+    # Never use the process-wide -1 ID or alter the real Dock's input services.
+    thread_id = get_current_thread_id()
+    if not disable_ime(thread_id):
+        raise RuntimeError(error_text("隔离 paint-only fixture 线程输入法失败"))
+    return thread_id
+
+
+def isolate_fixture_input(hwnd):
+    # Disabling the default IME HWND alone leaves a context that can activate
+    # TSF on SetFocus. Detach before the paint-only fixture is shown/focused.
+    if not associate_context(hwnd, None, IACE_CHILDREN):
+        raise RuntimeError(error_text("隔离 paint-only fixture 输入上下文失败"))
+    context = get_input_context(hwnd)
+    if context:
+        release_input_context(hwnd, context)
+        raise RuntimeError("paint-only fixture 仍有关联输入上下文")
+    if get_default_ime_window(hwnd):
+        raise RuntimeError("paint-only fixture 仍有默认输入法窗口")
+
+
+def close_dock_under_fixture(dock_pid, dock, fixture, checkpoint):
+    # Keep a real independent foreground window and pump its messages until
+    # Dock has exited, then destroy/unregister the fixtures. The fixture-first
+    # diagnostic is retained separately: on this host's private desktop, Dock's
+    # close waited in IMM32/MSCTF teardown after the fixtures had exited. Neither
+    # the Dock's input services nor the shutdown deadline are changed here.
+    require_focus(fixture, "Dock 正常关闭前")
+    handle = open_process(0x00100000 | 0x1000, False, dock_pid)
+    if not handle:
+        raise RuntimeError(error_text("打开本次 Dock 退出观察句柄失败"))
+    process = ChildProcess(handle, dock_pid)
+    try:
+        checkpoint("dock_close_begin", foreground=foreground_snapshot())
+        if not post_message(dock, WM_CLOSE, 0, 0):
+            raise RuntimeError(error_text("fixture 发送 Dock WM_CLOSE 失败"))
+        wait_for(lambda: process.poll() is not None, 5, "Dock 通过 WM_CLOSE 正常退出")
+        code = process.poll()
+        if code != 0:
+            raise RuntimeError(f"Dock WM_CLOSE 后退出码异常：{code}")
+        require_focus(fixture, "Dock 正常关闭后")
+        checkpoint("dock_close_complete", exit_code=code, foreground=foreground_snapshot())
+        return {
+            "pid": dock_pid, "wm_close_posted": True, "forced": False,
+            "exit_code": code, "normal_exit": True,
+            "fixture_foreground_preserved": True,
+        }
+    finally:
+        process.close()
+
+
+def make_fixture_windows(dock, checkpoint=lambda *_args, **_kwargs: None):
     monitor = get_monitor(dock, MONITOR_DEFAULTTONEAREST)
     if not monitor:
         raise RuntimeError(error_text("读取 Dock 所在显示器失败"))
@@ -532,6 +596,7 @@ def make_fixture_windows(dock):
     if not atom:
         raise RuntimeError(error_text("注册测试窗口类失败"))
 
+    checkpoint("create_fullscreen_fixture")
     fullscreen = create_window(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         class_id,
@@ -549,10 +614,13 @@ def make_fixture_windows(dock):
     if not fullscreen:
         unregister_class(class_id, module)
         raise RuntimeError(error_text("创建无边框测试窗口失败"))
+    isolate_fixture_input(fullscreen)
+    checkpoint("fullscreen_fixture_input_isolated")
 
     width, height = 760, 520
     x = screen.left + max(0, (screen.right - screen.left - width) // 2)
     y = screen.top + max(0, (screen.bottom - screen.top - height) // 2)
+    checkpoint("create_ordinary_fixture")
     ordinary = create_window(
         0,
         class_id,
@@ -571,6 +639,8 @@ def make_fixture_windows(dock):
         destroy_window(fullscreen)
         unregister_class(class_id, module)
         raise RuntimeError(error_text("创建普通窗口测试窗口失败"))
+    isolate_fixture_input(ordinary)
+    checkpoint("ordinary_fixture_input_isolated")
 
     return {
         "class_id": class_id,
@@ -583,18 +653,32 @@ def make_fixture_windows(dock):
     }
 
 
-def write_worker_report(path, result, stages, reason=None):
-    payload = {"result": result, "stages": stages}
+def write_worker_report(path, result, stages, reason=None, **extra):
+    payload = {"result": result, "stages": stages, **extra}
     if reason:
         payload["reason"] = reason
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
 
 
 def worker_main(dock_pid, timeout, report_path):
     stages = []
+    progress = []
+    started = time.monotonic()
     result = "FAIL"
     reason = None
+    dock_shutdown = None
+
+    def checkpoint(phase, **extra):
+        progress.append({"phase": phase, "elapsed_seconds": round(time.monotonic() - started, 4), **extra})
+        if report_path:
+            write_worker_report(report_path, "RUNNING", stages, progress=progress, worker_pid=os.getpid())
+
     try:
+        checkpoint("worker_started")
+        thread_id = prepare_fixture_thread()
+        checkpoint("fixture_thread_input_isolated", thread_id=thread_id)
         if dock_pid == os.getpid():
             raise RuntimeError("测试前台窗口必须来自 Dock 进程之外的独立 fixture 进程")
         wait_for(
@@ -603,10 +687,12 @@ def worker_main(dock_pid, timeout, report_path):
             "edge Dock 窗口创建",
         )
         dock = windows_for_process(dock_pid, wanted_class=DOCK_CLASS)[0]
-        fixture = make_fixture_windows(dock)
+        checkpoint("dock_found", dock=hwnd_id(dock))
+        fixture = make_fixture_windows(dock, checkpoint)
         full = fixture["fullscreen"]
         ordinary = fixture["ordinary"]
         try:
+            checkpoint("ordinary_ready_begin")
             work = fixture["work_area"]
             ordinary_x = work[0] + max(0, (work[2] - work[0] - 760) // 2)
             ordinary_y = work[1] + max(0, (work[3] - work[1] - 520) // 2)
@@ -626,9 +712,11 @@ def worker_main(dock_pid, timeout, report_path):
                 fullscreen_fixture=hwnd_id(full),
                 ordinary_fixture=hwnd_id(ordinary),
             )
+            checkpoint("ordinary_ready_complete")
 
             # A true foreground, borderless, topmost fixture covers rcMonitor.
             screen = fixture["monitor"]
+            checkpoint("fullscreen_hide_begin")
             move_fixture(
                 full,
                 c.c_void_p(-1),
@@ -642,9 +730,11 @@ def worker_main(dock_pid, timeout, report_path):
             wait_for(lambda: not is_window_visible(dock), timeout, "全屏时 Dock 自动隐藏")
             require_focus(full, "Dock 自动隐藏后")
             report_stage("fullscreen_hidden", dock, full, events=stages, fixture_rect=rect)
+            checkpoint("fullscreen_hide_complete")
 
             # Returning to an ordinary-sized foreground window must restore the Dock
             # without activating it or stealing the fixture's foreground status.
+            checkpoint("ordinary_restore_begin")
             show_window(full, SW_HIDE)
             show_window(ordinary, SW_SHOWNORMAL)
             move_fixture(ordinary, 0, [ordinary_x, ordinary_y, 760, 520])
@@ -654,8 +744,10 @@ def worker_main(dock_pid, timeout, report_path):
             report_stage(
                 "ordinary_restored", dock, ordinary, events=stages, fixture_rect=rect_snapshot(ordinary)
             )
+            checkpoint("ordinary_restore_complete")
 
             # A conventional maximized window has a caption and uses the work area.
+            checkpoint("maximized_begin")
             show_window(ordinary, SW_SHOWMAXIMIZED)
             activate_fixture(ordinary, "maximized decorated fixture", timeout)
             wait_for(lambda: bool(is_window_visible(dock)), timeout, "普通最大化期间 Dock 保持显示")
@@ -672,10 +764,12 @@ def worker_main(dock_pid, timeout, report_path):
                 fixture_style=f"0x{get_window_long(ordinary, GWL_STYLE) & 0xffffffff:08x}",
                 has_caption=bool(get_window_long(ordinary, GWL_STYLE) & WS_CAPTION),
             )
+            checkpoint("maximized_complete")
 
             # Leave edge mode using the real Dock menu command. The following
             # foreground changes must not be acted on by the now-unhooked watcher.
-            result = c.c_size_t()
+            checkpoint("leave_edge_begin")
+            command_result = c.c_size_t()
             sent = send_message_timeout(
                 dock,
                 WM_COMMAND,
@@ -683,7 +777,7 @@ def worker_main(dock_pid, timeout, report_path):
                 0,
                 SMTO_BLOCK | SMTO_ABORTIFHUNG,
                 5000,
-                c.byref(result),
+                c.byref(command_result),
             )
             if not sent:
                 raise RuntimeError(error_text("退出贴边模式超时"))
@@ -693,9 +787,11 @@ def worker_main(dock_pid, timeout, report_path):
             wait_for(lambda: bool(is_window_visible(dock)), timeout, "Dock 退出贴边模式后保持可见")
             require_focus(ordinary, "Dock 退出贴边模式后")
             report_stage("edge_mode_left", dock, ordinary, events=stages, dock_style=f"0x{style:08x}")
+            checkpoint("leave_edge_complete")
 
             # With the WinEventHook dropped, a real fullscreen foreground transition
             # must not hide the restored normal Dock or change the focused fixture.
+            checkpoint("fullscreen_after_unhook_begin")
             show_window(full, SW_SHOW)
             move_fixture(
                 full,
@@ -710,7 +806,9 @@ def worker_main(dock_pid, timeout, report_path):
             report_stage(
                 "fullscreen_after_unhook", dock, full, events=stages, fixture_rect=rect_snapshot(full)
             )
+            checkpoint("fullscreen_after_unhook_complete")
 
+            checkpoint("ordinary_after_unhook_begin")
             show_window(full, SW_HIDE)
             show_window(ordinary, SW_RESTORE)
             activate_fixture(ordinary, "ordinary window after edge mode", timeout)
@@ -721,14 +819,22 @@ def worker_main(dock_pid, timeout, report_path):
             report_stage(
                 "ordinary_after_unhook", dock, ordinary, events=stages, fixture_rect=rect_snapshot(ordinary)
             )
-            print(json.dumps({"result": "PASS", "foreground_test": "real", "recheck_injected": False}), flush=True)
-            result = "PASS"
-            return 0
+            checkpoint("assertions_complete")
+            dock_shutdown = close_dock_under_fixture(dock_pid, dock, ordinary, checkpoint)
         finally:
-            for hwnd in (full, ordinary):
+            for label, hwnd in (("fullscreen", full), ("ordinary", ordinary)):
                 if hwnd and is_window(hwnd):
-                    destroy_window(hwnd)
-            unregister_class(fixture["class_id"], fixture["module"])
+                    checkpoint("fixture_destroy_begin", fixture=label, hwnd=hwnd_id(hwnd))
+                    if not destroy_window(hwnd) or is_window(hwnd):
+                        raise RuntimeError(error_text(f"销毁 {label} fixture 失败"))
+                    checkpoint("fixture_destroy_complete", fixture=label)
+            checkpoint("fixture_unregister_begin")
+            if not unregister_class(fixture["class_id"], fixture["module"]):
+                raise RuntimeError(error_text("注销 fixture 窗口类失败"))
+            checkpoint("fixture_unregister_complete")
+        result = "PASS"
+        print(json.dumps({"result": "PASS", "foreground_test": "real", "recheck_injected": False}), flush=True)
+        return 0
     except SkipSmoke as exc:
         reason = str(exc)
         print(json.dumps({"result": "SKIP", "reason": str(exc)}, ensure_ascii=False), flush=True)
@@ -741,7 +847,10 @@ def worker_main(dock_pid, timeout, report_path):
     finally:
         if report_path:
             try:
-                write_worker_report(report_path, result, stages, reason)
+                write_worker_report(
+                    report_path, result, stages, reason, progress=progress,
+                    worker_pid=os.getpid(), dock_shutdown=dock_shutdown,
+                )
             except Exception as exc:
                 print(
                     json.dumps(
@@ -828,23 +937,70 @@ def input_snapshot(desktop):
 
 def stop_process(process, dock_hwnd=None):
     if process is None:
-        return
-    if process.poll() is not None:
-        process.close()
-        return
-    if dock_hwnd and is_window(dock_hwnd):
-        post_message(dock_hwnd, WM_CLOSE, 0, 0)
+        return None
+    evidence = {"pid": process.pid, "wm_close_posted": False, "forced": False}
     try:
-        process.wait(timeout=5)
-    except TimeoutError:
-        process.terminate()
-        try:
+        code = process.poll()
+        if code is None:
+            if dock_hwnd and is_window(dock_hwnd):
+                evidence["wm_close_posted"] = bool(post_message(dock_hwnd, WM_CLOSE, 0, 0))
+                if not evidence["wm_close_posted"]:
+                    raise RuntimeError(error_text("发送 Dock WM_CLOSE 失败"))
+            try:
+                code = process.wait(timeout=5)
+            except TimeoutError:
+                evidence["forced"] = True
+                process.terminate()
+                code = process.wait(timeout=5)
+        evidence["exit_code"] = code
+        evidence["normal_exit"] = not evidence["forced"] and code == 0
+        return evidence
+    except Exception:
+        if process.poll() is None:
+            process.terminate()
             process.wait(timeout=5)
-        except TimeoutError:
-            if not terminate_process(process.handle, 1):
-                raise RuntimeError(error_text("强制终止子进程失败"))
-            process.wait(timeout=5)
-    process.close()
+        raise
+    finally:
+        process.close()
+
+
+def wait_for_child(process, timeout):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        code = process.poll()
+        if code is not None:
+            return code
+        time.sleep(min(0.1, max(0, deadline - time.monotonic())))
+    raise TimeoutError("等待子进程退出超时")
+
+
+def require_worker_pass(payload, exit_code):
+    expected_stages = [
+        "ready", "fullscreen_hidden", "ordinary_restored", "ordinary_maximized_visible",
+        "edge_mode_left", "fullscreen_after_unhook", "ordinary_after_unhook",
+    ]
+    if type(exit_code) is not int or exit_code != 0 or payload.get("result") != "PASS":
+        raise RuntimeError(f"worker 未正常通过：exit={exit_code}; result={payload.get('result')!r}")
+    if [stage.get("stage") for stage in payload.get("stages", [])] != expected_stages:
+        raise RuntimeError("worker 全屏断言阶段缺失或顺序错误")
+    if not payload.get("progress") or payload["progress"][-1].get("phase") != "fixture_unregister_complete":
+        raise RuntimeError("worker 未完成 fixture 的正常销毁和注销")
+    shutdown = payload.get("dock_shutdown") or {}
+    if (
+        shutdown.get("normal_exit") is not True or shutdown.get("forced") is not False
+        or type(shutdown.get("exit_code")) is not int or shutdown.get("exit_code") != 0
+        or shutdown.get("wm_close_posted") is not True
+        or shutdown.get("fixture_foreground_preserved") is not True
+    ):
+        raise RuntimeError("worker 未在 fixture 保持前台时观察到 Dock 正常退出")
+
+
+def write_final_report(path, report):
+    # Exclusive creation also protects against another runner winning the path
+    # after main() checked it. Original failures and PASS receipts stay immutable.
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(report, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
 
 
 def default_report_path():
@@ -989,12 +1145,22 @@ def run_driver(exe, timeout, report_path, *, persisted=False):
             desktop_name,
             isolated_env,
         )
+        report["worker_pid"] = worker.pid
+        worker_started = time.monotonic()
         try:
-            worker_exit = worker.wait(timeout=max(60, timeout * 10))
+            worker_exit = wait_for_child(worker, max(60, timeout * 10))
         except TimeoutError:
+            if worker_report_path.is_file():
+                report["worker_report"] = read_worker_report(worker_report_path)
+                report["stages"] = report["worker_report"].get("stages", [])
+            report["worker_forced_termination"] = True
             worker.terminate()
             worker.wait(timeout=10)
             raise TimeoutError("隔离桌面的前台窗口序列超过总时限")
+        finally:
+            report["worker_elapsed_seconds"] = round(time.monotonic() - worker_started, 4)
+        report["worker_exit_code"] = worker_exit
+        report["worker_forced_termination"] = False
         worker_payload = read_worker_report(worker_report_path)
         report["worker_report"] = worker_payload
         report["stages"] = worker_payload.get("stages", [])
@@ -1003,11 +1169,7 @@ def run_driver(exe, timeout, report_path, *, persisted=False):
             raise SkipSmoke(report.get("skip_reason", "OS blocked test foreground activation"))
         if worker_exit == SKIP_EXIT:
             raise SkipSmoke("worker blocked by isolated-desktop foreground policy")
-        if worker_exit != 0:
-            raise RuntimeError(
-                f"隔离桌面测试失败，worker exit={worker_exit}; "
-                + json.dumps(worker_payload, ensure_ascii=False)
-            )
+        require_worker_pass(worker_payload, worker_exit)
         report["result"] = "PASS"
         exit_code = 0
     except SkipSmoke as exc:
@@ -1023,8 +1185,10 @@ def run_driver(exe, timeout, report_path, *, persisted=False):
         if worker:
             try:
                 if worker.poll() is None:
+                    report["worker_forced_termination"] = True
                     worker.terminate()
                     worker.wait(timeout=5)
+                    cleanup_errors.append("worker 未正常退出，已终止本次测试子进程")
             except Exception as exc:
                 cleanup_errors.append(f"worker cleanup: {type(exc).__name__}: {exc}")
             finally:
@@ -1034,7 +1198,11 @@ def run_driver(exe, timeout, report_path, *, persisted=False):
                     cleanup_errors.append(f"worker handle close: {type(exc).__name__}: {exc}")
         if dock:
             try:
-                stop_process(dock, dock_hwnd)
+                observed = stop_process(dock, dock_hwnd)
+                report["dock_shutdown"] = (report.get("worker_report") or {}).get("dock_shutdown") or observed
+                report["dock_shutdown_observed"] = observed
+                if not observed["normal_exit"]:
+                    cleanup_errors.append("Dock 未通过 WM_CLOSE 正常退出")
             except Exception as exc:
                 cleanup_errors.append(f"Dock cleanup: {type(exc).__name__}: {exc}")
                 try:
@@ -1098,8 +1266,13 @@ def run_driver(exe, timeout, report_path, *, persisted=False):
                 "taskbar"
             )
             report["original_foreground_hwnd_restored"] = before.get("hwnd") == after.get("hwnd")
-            if not report["input_desktop_name_restored"] or not report["shell_visibility_unchanged"]:
-                cleanup_errors.append("原输入桌面名或 shell 可见性与测试前不一致")
+            for key in (
+                "input_desktop_name_restored", "captured_input_desktop_name_stable",
+                "shell_visibility_unchanged", "taskbar_state_unchanged",
+                "original_foreground_hwnd_restored",
+            ):
+                if not report[key]:
+                    cleanup_errors.append(f"恢复检查失败：{key}")
         if input_desktop:
             try:
                 close_desktop(input_desktop)
@@ -1131,7 +1304,7 @@ def run_driver(exe, timeout, report_path, *, persisted=False):
             exit_code = 1
         report["finished_utc"] = datetime.now(timezone.utc).isoformat()
         report_path.parent.mkdir(parents=True, exist_ok=True)
-        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        write_final_report(report_path, report)
 
     print(json.dumps(report, ensure_ascii=False, indent=2))
     print(f"REPORT={report_path}")

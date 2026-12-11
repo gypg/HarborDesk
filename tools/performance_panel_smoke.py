@@ -2,6 +2,10 @@
 
 Usage: python -B -X utf8 tools/performance_panel_smoke.py EXE --previous PREVIEW24
        [--report NEW_JSON]
+       python -B -X utf8 tools/performance_panel_smoke.py PREVIEW26 --previous PREVIEW25
+       --previous-preview 25 [--report NEW_JSON]
+       python -B -X utf8 tools/performance_panel_smoke.py PREVIEW27 --previous PREVIEW26
+       --previous-preview 26 [--report NEW_JSON]
 
 All CLI probes, Dock windows and child panels use never-activated private Win32
 desktops and temporary profiles. Reports contain neither paths nor readings.
@@ -73,6 +77,9 @@ REQUIRED_CHECKS = frozenset({
     "minimize_pauses", "minimize_resume", "hide_pauses", "hide_resume",
     "closed_process_and_windows", "preview24_menu_164_absent",
 })
+INHERITED_REQUIRED_CHECKS = (REQUIRED_CHECKS - {"preview24_menu_164_absent"}) | {
+    "previous_menu_164", "previous_panel_opened", "previous_closed_process_and_windows",
+}
 
 GET_MENU = bind(U, "GetMenu", w.HMENU, w.HWND)
 GET_SUBMENU = bind(U, "GetSubMenu", w.HMENU, w.HMENU, c.c_int)
@@ -86,7 +93,7 @@ IS_VISIBLE = bind(U, "IsWindowVisible", w.BOOL, w.HWND)
 IS_WINDOW = bind(U, "IsWindow", w.BOOL, w.HWND)
 SHOW_WINDOW = bind(U, "ShowWindow", w.BOOL, w.HWND, c.c_int)
 
-VERSION = re.compile(r"HarborDesk Dock (\d+\.\d+\.\d+)-preview\.(24|25)")
+VERSION = re.compile(r"HarborDesk Dock (\d+\.\d+\.\d+)-preview\.(24|25|26|27)")
 CPU_PERCENT = re.compile(r"(?:100|[1-9]?[0-9])%", re.ASCII)
 MEMORY_TEXT = re.compile(r"([0-9]+\.[0-9]) / ([0-9]+\.[0-9]) GB", re.ASCII)
 
@@ -117,12 +124,14 @@ def valid_memory_text(value: str) -> bool:
     return bool(match and 0 <= float(match[1]) <= float(match[2]) and float(match[2]) > 0)
 
 
-def validate_versions(candidate: str, previous: str) -> None:
+def validate_versions(candidate: str, previous: str, *, previous_preview=24) -> None:
+    require(type(previous_preview) is int and previous_preview in (24, 25, 26), "unsupported_previous_preview")
     current, old = VERSION.fullmatch(candidate), VERSION.fullmatch(previous)
     require(
         current is not None and old is not None and current[1] == old[1]
-        and current[2] == "25" and old[2] == "24",
-        "expected_adjacent_preview25_and_preview24",
+        and (current[2], old[2]) == (str(previous_preview + 1), str(previous_preview))
+        and (previous_preview == 24 or current[1] == "0.6.0"),
+        f"expected_adjacent_preview{previous_preview + 1}_and_preview{previous_preview}",
     )
 
 
@@ -382,13 +391,23 @@ def check_candidate(exe: Path, local: Path, proof: dict) -> None:
     checks["closed_process_and_windows"] = True
 
 
-def check_previous(exe: Path, local: Path, proof: dict) -> None:
-    def exercise(dock, _desktop):
-        verify_menu(menu_entries(dock), previous=True)
+def check_previous(exe: Path, local: Path, proof: dict, *, previous_preview=24) -> None:
+    require(type(previous_preview) is int and previous_preview in (24, 25, 26), "unsupported_previous_preview")
+
+    def exercise(dock, desktop):
+        verify_menu(menu_entries(dock), previous=previous_preview == 24)
+        if previous_preview != 24:
+            proof["checks"]["previous_menu_164"] = True
+            with opened_panel(dock, desktop) as hwnd:
+                wait_for(lambda: IS_VISIBLE(hwnd) and not IS_ICONIC(hwnd), "previous_panel_not_visible")
+                controls = Controls(hwnd)
+                observe_baseline(controls)
+                proof["checks"]["previous_panel_opened"] = True
 
     with patch.dict(os.environ, profile_environment(local)):
         run_dock(exe, local, ("--windowed",), exercise)
-    proof["checks"]["preview24_menu_164_absent"] = True
+    proof["checks"]["preview24_menu_164_absent" if previous_preview == 24
+                    else "previous_closed_process_and_windows"] = True
 
 
 def record_self_check(result: CliResult, proof: dict) -> None:
@@ -413,15 +432,20 @@ def attempt(proof: dict, stage: str, operation) -> bool:
         return False
 
 
-def is_complete(proof: dict) -> bool:
+def required_checks(previous_preview=24):
+    require(type(previous_preview) is int and previous_preview in (24, 25, 26), "unsupported_previous_preview")
+    return REQUIRED_CHECKS if previous_preview == 24 else INHERITED_REQUIRED_CHECKS
+
+
+def is_complete(proof: dict, *, previous_preview=24) -> bool:
     return (
-        all(proof["checks"].get(check) is True for check in REQUIRED_CHECKS)
+        all(proof["checks"].get(check) is True for check in required_checks(previous_preview))
         and not proof["errors"] and proof.get("binaries_unchanged") is True
         and proof.get("foreground_unchanged_at_checkpoints") is True
     )
 
 
-def qualify(candidate: Path, previous: Path) -> dict:
+def qualify(candidate: Path, previous: Path, *, previous_preview=24) -> dict:
     proof = {
         "ok": False, "checks": {}, "timing_ms": {}, "errors": [],
         "private_desktops": True, "temporary_profiles": True,
@@ -429,6 +453,9 @@ def qualify(candidate: Path, previous: Path) -> dict:
     foreground = GET_FOREGROUND_WINDOW()
 
     def run():
+        required_checks(previous_preview)
+        if previous_preview != 24:
+            proof.update(candidate_preview=previous_preview + 1, previous_preview=previous_preview)
         current, old = candidate.resolve(strict=True), previous.resolve(strict=True)
         hashes = sha256(current), sha256(old)
         require(hashes[0] != hashes[1], "candidate_and_previous_identical")
@@ -438,13 +465,14 @@ def qualify(candidate: Path, previous: Path) -> dict:
             cli_environment = profile_environment(root / "cli-profile")
             versions = [private_cli(exe, ("--version",), cli_environment) for exe in (current, old)]
             require(all(v.code == 0 and not v.stderr for v in versions), "version_probe_failed")
-            validate_versions(versions[0].stdout, versions[1].stdout)
+            validate_versions(versions[0].stdout, versions[1].stdout, previous_preview=previous_preview)
             proof["candidate_version"], proof["previous_version"] = (v.stdout for v in versions)
             attempt(proof, "native_self_check", lambda: record_self_check(
                 private_cli(current, ("--performance-check",), cli_environment), proof,
             ))
             attempt(proof, "candidate_ui", lambda: check_candidate(current, root / "candidate", proof))
-            attempt(proof, "previous_ui", lambda: check_previous(old, root / "previous", proof))
+            attempt(proof, "previous_ui", lambda: check_previous(
+                old, root / "previous", proof, previous_preview=previous_preview))
         proof["binaries_unchanged"] = (sha256(current), sha256(old)) == hashes
         require(proof["binaries_unchanged"], "binary_changed_during_run")
 
@@ -452,17 +480,20 @@ def qualify(candidate: Path, previous: Path) -> dict:
     proof["foreground_unchanged_at_checkpoints"] = GET_FOREGROUND_WINDOW() == foreground
     if not proof["foreground_unchanged_at_checkpoints"]:
         proof["errors"].append({"stage": "isolation", "reason": "foreground_changed_during_run"})
-    proof["missing_checks"] = sorted(check for check in REQUIRED_CHECKS if proof["checks"].get(check) is not True)
-    proof["ok"] = is_complete(proof)
+    checks = required_checks(previous_preview) if type(previous_preview) is int and previous_preview in (24, 25, 26) else ()
+    proof["missing_checks"] = sorted(check for check in checks if proof["checks"].get(check) is not True)
+    proof["ok"] = bool(checks) and is_complete(proof, previous_preview=previous_preview)
     return proof
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("exe", type=Path, help="Preview 25 HarborDock.exe")
-    parser.add_argument("previous_positional", nargs="?", type=Path, help="Preview 24 rollback")
+    parser.add_argument("exe", type=Path, help="Preview 25, or explicit Preview 26/27 HarborDock.exe")
+    parser.add_argument("previous_positional", nargs="?", type=Path, help="adjacent released rollback")
     parser.add_argument("report_positional", nargs="?", type=Path, help="new JSON report")
-    parser.add_argument("--previous", type=Path, help="Preview 24 rollback")
+    parser.add_argument("--previous", type=Path, help="adjacent released rollback")
+    parser.add_argument("--previous-preview", type=int, choices=(24, 25, 26), default=24,
+                        help="24 keeps .25/.24; 25/26 requires .26/.25 or .27/.26 with menu 164 on both")
     parser.add_argument("--report", type=Path, help="new JSON report (never overwritten)")
     args = parser.parse_args(argv)
     if args.previous is not None and args.previous_positional is not None:
@@ -472,7 +503,7 @@ def parse_args(argv=None):
     args.previous = args.previous if args.previous is not None else args.previous_positional
     args.report = args.report if args.report is not None else args.report_positional
     if args.previous is None:
-        parser.error("Preview 24 --previous or positional rollback is required")
+        parser.error("adjacent --previous or positional rollback is required")
     return args
 
 
@@ -483,7 +514,8 @@ def main(argv=None) -> int:
     try:
         if args.report is not None:
             report = args.report.open("x", encoding="utf-8", newline="\n")
-        result = qualify(args.exe, args.previous)
+        contract = {} if args.previous_preview == 24 else {"previous_preview": args.previous_preview}
+        result = qualify(args.exe, args.previous, **contract)
         text = json.dumps(result, ensure_ascii=True, sort_keys=True)
         if report is not None:
             report.write(text + "\n")

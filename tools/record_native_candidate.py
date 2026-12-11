@@ -44,7 +44,7 @@ def public_native_suite(report, sha):
     return {"exe_sha256": sha, "previous_sha256": report["previous_sha256"], "passed": True, "cases": rows}
 
 
-def edge_fullscreen_record(report, sha, source):
+def edge_fullscreen_record(report, sha, source, *, require_shutdown=False):
     """Keep both startup paths distinguishable without publishing HWNDs or local paths."""
     states = [
         ("ready", True),
@@ -60,9 +60,25 @@ def edge_fullscreen_record(report, sha, source):
     if (report["result"] != "PASS" or report["build"]["sha256"] != sha
             or report["startup_mode_source"] != source
             or not all(report[k] is True for k in checks)
-            or [(r["stage"], r["dock_visible"]) for r in report["stages"]] != states):
+            or [r['stage'] for r in report['stages']] != [name for name, _ in states]
+            or any(r.get('dock_visible') is not visible for r, (_, visible) in zip(report['stages'], states))):
         raise ValueError(f"Incomplete fullscreen evidence from {source}")
     out = dict(startup_mode_source=source, stages=dict(states), **{k: True for k in checks})
+    if require_shutdown:
+        worker = report.get('worker_report', {})
+        shutdown = report.get('dock_shutdown', {})
+        progress = worker.get('progress') or [{}]
+        if (report.get('test_desktop_activated') is not True or report.get('isolated_localappdata_removed') is not True
+                or report.get('captured_input_desktop_name_stable') is not True or report.get('cleanup_errors')
+                or type(report.get('worker_exit_code')) is not int or report['worker_exit_code'] != 0
+                or report.get('worker_forced_termination') is not False or worker.get('result') != 'PASS'
+                or worker.get('stages') != report['stages'] or progress[-1].get('phase') != 'fixture_unregister_complete'
+                or shutdown.get('wm_close_posted') is not True or shutdown.get('normal_exit') is not True
+                or shutdown.get('forced') is not False or type(shutdown.get('exit_code')) is not int
+                or shutdown['exit_code'] != 0):
+            raise ValueError(f'Incomplete fullscreen shutdown or restoration from {source}')
+        out.update(worker_exited_normally=True, dock_closed_normally=True, fixture_unregistered=True,
+                   isolated_profile_removed=True)
     if source != "--edge-dock":
         if report.get("saved_mode_file_preserved") is not True:
             raise ValueError("Saved startup preference was not preserved")
@@ -99,7 +115,8 @@ def appearance_record(report, sha, previous):
     return {'exe_sha256': sha, 'previous_sha256': previous, 'native_cases': states}
 
 
-def record(build, frozen, cases, shots, measurements, *, oracle=False, native_dir=None):
+def record(build, frozen, cases, shots, measurements, *, oracle=False, native_dir=None,
+           fullscreen_saved_report=None, fullscreen_explicit_report=None):
     base = load(build / "qualification.json")
     sha = digest((frozen / "HarborDock.exe").read_bytes())
     version = re.fullmatch(r"HarborDesk Dock 0\.6\.0-preview\.(\d+)", base["version"])
@@ -120,6 +137,15 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False, native_di
             raise ValueError('.25 uses the full native checklist and the released .24 binary')
         delta = summarize(sha, check['previous_sha256'], ui)
         suite = delta['cases']
+    elif version[1] == '26':
+        from qualify_updates import REQUIRED, PREVIOUS_PROOF
+        from qualify_update_channel import evidence as channel_evidence, validate
+
+        old = check['previous_sha256']
+        if cases or set(check['cases']) != REQUIRED or old != load(PREVIOUS_PROOF)['binary_sha256']:
+            raise ValueError('.26 requires the full 29 cases and the released .25 rollback')
+        suite['update_panel'] = validate(load(ui/'update_panel.json'), sha, old)
+        suite['update_channel_live'] = channel_evidence(frozen/'live-channel',sha,old)
     elif not cases:
         raise ValueError('specify the native cases to publish for this version')
     for name in cases:
@@ -127,7 +153,7 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False, native_di
         report = load(ui / f"{name}.json")
         assert report["exe_sha256"] == sha
         suite[name] = appearance_record(report, sha, check['previous_sha256']) if name == 'appearance' else report
-    full = load(frozen / "fullscreen.json")
+    full = load(fullscreen_saved_report or frozen / 'fullscreen.json')
     assert full["result"] == "PASS" and full["build"]["sha256"] == sha
     full_result = {
         k: full[k]
@@ -183,9 +209,11 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False, native_di
     if version[1] == '25':
         evidence['native_suite_browser_scope'] = delta['browser_verification']
     if int(version[1]) >= 19:
+        explicit = load(fullscreen_explicit_report or frozen / 'fullscreen-explicit.json')
+        strict_exit = int(version[1]) >= 26
         evidence["fullscreen_startup_paths"] = {
-            "saved_preference": edge_fullscreen_record(full, sha, "saved edge preference, no arguments"),
-            "explicit_flag": edge_fullscreen_record(load(frozen / "fullscreen-explicit.json"), sha, "--edge-dock"),
+            "saved_preference": edge_fullscreen_record(full, sha, "saved edge preference, no arguments", require_shutdown=strict_exit),
+            "explicit_flag": edge_fullscreen_record(explicit, sha, "--edge-dock", require_shutdown=strict_exit),
         }
     if int(version[1]) >= 20:
         evidence["field_checks_pending"] = ["clean Windows 11 x64 install, launch and removal",
@@ -233,6 +261,8 @@ if __name__ == "__main__":
     p.add_argument("--case", action="append", default=[], help='native evidence to publish; .25 selects four fixed contracts')
     p.add_argument("--image", action="append", default=[])
     p.add_argument("--ui-dir", type=Path, help="passing suite for the same EXE pair; leave earlier failed attempts intact")
+    p.add_argument('--fullscreen-saved-report', type=Path, help='saved-preference retest with the same EXE; preserves the initial report')
+    p.add_argument('--fullscreen-explicit-report', type=Path, help='explicit --edge-dock retest with the same EXE')
     p.add_argument("--measurement", action="append", required=True)
     p.add_argument(
         "--series-oracle",
@@ -240,4 +270,5 @@ if __name__ == "__main__":
         help="verify the recurrence oracle and exporter against the frozen source",
     )
     a = p.parse_args()
-    record(a.build, a.frozen, a.case, a.image, a.measurement, oracle=a.series_oracle, native_dir=a.ui_dir)
+    record(a.build, a.frozen, a.case, a.image, a.measurement, oracle=a.series_oracle, native_dir=a.ui_dir,
+           fullscreen_saved_report=a.fullscreen_saved_report, fullscreen_explicit_report=a.fullscreen_explicit_report)

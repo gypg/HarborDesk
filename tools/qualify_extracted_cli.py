@@ -49,7 +49,8 @@ def run(exe, out, source_zip=None):
         with (out / f'fullscreen-{name}.log').open('xb') as log:
             subprocess.run([sys.executable, '-B', '-X', 'utf8', ROOT/'tools/edge_fullscreen_smoke.py', '--exe', exe,
                             *flags, '--report', path], stdout=log, stderr=subprocess.STDOUT, timeout=120, check=True)
-        edge_fullscreen_record(load(path), rec['exe_sha256'], source)
+        edge_fullscreen_record(load(path), rec['exe_sha256'], source,
+                               require_shutdown=int(proof['version'].rsplit('.', 1)[1]) >= 26)
     print(f'{len(checks)} extracted CLI probes; both fullscreen paths passed')
 
 

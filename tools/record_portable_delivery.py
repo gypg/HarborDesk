@@ -60,10 +60,18 @@ def join(proof, extracted, public):
             and rebuilt['source_zip_sha256'] == rec['archives'][source]
             and sha(public / 'HarborDock.exe') == sha(public / 'offline-rebuild/rebuilt-HarborDock.exe') == rebuilt['rebuilt_exe_sha256'] == binary,
             'offline rebuild does not certify these public bytes')
-    fullscreen = {k: edge_fullscreen_record(load(extracted / f'fullscreen-{suffix}.json'), binary, src) for k, suffix, src in (
+    strict_exit = int(title.rsplit('.', 1)[1]) >= 26
+    fullscreen = {k: edge_fullscreen_record(load(extracted / f'fullscreen-{suffix}.json'), binary, src,
+                                             require_shutdown=strict_exit) for k, suffix, src in (
         ('saved_preference', 'saved', 'saved edge preference, no arguments'), ('explicit_flag', 'explicit', '--edge-dock'))}
-    return dict(extracted_portable=rec, extracted_cli=cli, extracted_fullscreen=fullscreen,
-                public_anonymous_readback=raw, rebuild_from_public_source_zip=rebuilt)
+    record = dict(extracted_portable=rec, extracted_cli=cli, extracted_fullscreen=fullscreen,
+                  public_anonymous_readback=raw, rebuild_from_public_source_zip=rebuilt)
+    if title == '0.6.0-preview.26':
+        from qualify_update_channel import evidence, validate
+        previous = rec['tested_previous_sha256']
+        record['extracted_update_actions'] = validate(load(extracted/'update_panel.json'), binary, previous)
+        record['extracted_live_update_channel'] = evidence(extracted/'live-channel',binary,previous)
+    return record
 
 
 if __name__ == '__main__':

@@ -1,0 +1,30 @@
+{
+  "product_source_commit": "523c23898bcda1ec49a48ffd1ec7777695782ebb",
+  "binary_sha256": "63fe8ee1eae7eedce3726cda13514712293c8b4ef30a52bdbd66c81f20a6ef0c",
+  "released": false,
+  "clean_source_binary_identical": true,
+  "workspace_tests": {
+    "passed": 753,
+    "failed": 0,
+    "ignored": 3
+  },
+  "cli_pass_count": 18,
+  "native_pass_count": 27,
+  "native_failures": {
+    "update_panel": "--updates-check on a private desktop timed out; version probes completed",
+    "frames": "--tray-frames timed out in the 96/144-DPI fixture"
+  },
+  "subsequent_targeted_repairs": {
+    "update_panel": {
+      "panel_tests": 25,
+      "crate_self_check_fresh_processes": 8
+    },
+    "tray": {
+      "isolated_native_harness": true,
+      "expected_images": 36,
+      "observed_images": 36,
+      "elapsed_seconds": 11.179,
+      "regular_filter_unicode_input_preserved": true
+    }
+  }
+}

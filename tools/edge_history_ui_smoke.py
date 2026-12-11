@@ -68,6 +68,7 @@ PREVIOUS_EDGE_MENUS = {
         "最近关闭的标签页：请在 Edge 历史记录中查看",
     ),
 }
+GUIDANCE_EDGE_MENUS = (".25", ".26", ".27")
 EDGE_PROFILE = "QA Edge Profile"
 EDGE_CONFIG = Path("HarborDesk/InteractiveDock/dock-layout-v2.json")
 EDGE_SLOT = "edge"
@@ -735,8 +736,26 @@ def _await_recorder(root: Path, recorder: Path, target: str) -> dict[str, object
 def menu_contract(version: str) -> dict:
     if version == '.21':
         return {'require_history': False}
-    titles = (EDGE_MENU_TITLE, CLOSED_TABS_TITLE) if version == '.25' else PREVIOUS_EDGE_MENUS[version]
+    titles = (EDGE_MENU_TITLE, CLOSED_TABS_TITLE) if version in GUIDANCE_EDGE_MENUS else PREVIOUS_EDGE_MENUS[version]
     return dict(require_history=True, expected_history_title=titles[0], expected_closed_title=titles[1])
+
+
+def history_target(version: str) -> str:
+    menu_contract(version)  # Reject unknown contracts before selecting an action.
+    return 'about:blank' if version in GUIDANCE_EDGE_MENUS else 'edge://history/'
+
+
+def validate_pair(candidate_menu: str, previous_edge_menu: str) -> None:
+    if candidate_menu in ('.26', '.27'):
+        expected_previous = f'.{int(candidate_menu[1:]) - 1}'
+        if previous_edge_menu != expected_previous:
+            raise ValueError(f'the {candidate_menu} candidate requires the actual {expected_previous} rollback')
+    elif candidate_menu == '.25':
+        if previous_edge_menu not in PREVIOUS_EDGE_MENUS:
+            raise ValueError('Select an exact --previous-edge-menu baseline')
+    elif (candidate_menu not in PREVIOUS_EDGE_MENUS
+          or previous_edge_menu != f'.{int(candidate_menu[1:]) - 1}'):
+        raise ValueError('historical suites require their original adjacent pair')
 
 
 def _bind_and_open_history(
@@ -791,8 +810,7 @@ def _bind_and_open_history(
         # its persisted executable is the temporary recorder verified above.
         receipt.unlink(missing_ok=True)
         _activate_menu_id(dock, desktop, menu, rows, 214)
-        target = 'about:blank' if candidate_menu == '.25' else 'edge://history/'
-        result["history_launch"] = _await_recorder(root, recorder, target)
+        result["history_launch"] = _await_recorder(root, recorder, history_target(candidate_menu))
         if receipt.exists():
             receipt.unlink()
 
@@ -826,7 +844,7 @@ def _verify_previous_menu(
         else:
             (root / "fixtures" / "history-argv.tsv").unlink(missing_ok=True)
             _activate_menu_id(dock, desktop, menu, rows, 214)
-            result["history_launch"] = _await_recorder(root, recorder, "edge://history/")
+            result["history_launch"] = _await_recorder(root, recorder, history_target(menu_version))
         if _edge_config(local).read_bytes() != config_before:
             raise AssertionError("rollback history action changed the stored binding")
         result["menu"] = rows
@@ -884,17 +902,17 @@ def check(
         raise RuntimeError("Run without Python -O; assertions are acceptance checks")
     if os.name != "nt":
         raise RuntimeError("Edge history UI smoke requires Windows")
+    validate_pair(candidate_menu, previous_edge_menu)
     exe = exe.resolve(strict=True)
     previous = previous.resolve(strict=True)
-    if candidate_menu == '.25' and previous_edge_menu not in PREVIOUS_EDGE_MENUS:
-        raise ValueError("Select an exact --previous-edge-menu baseline")
-    if candidate_menu != '.25' and (candidate_menu not in PREVIOUS_EDGE_MENUS
-                                    or previous_edge_menu != f'.{int(candidate_menu[1:]) - 1}'):
-        raise ValueError('historical suites require their original adjacent pair')
     exe_version = _version(exe)
     previous_version = _version(previous)
     _require_menu_version(exe_version, candidate_menu)
     _require_menu_version(previous_version, previous_edge_menu)
+    if candidate_menu in ('.26', '.27') and (exe_version, previous_version) != (
+        f'HarborDesk Dock 0.6.0-preview{candidate_menu}', f'HarborDesk Dock 0.6.0-preview{previous_edge_menu}',
+    ):
+        raise AssertionError(f'expected exact {candidate_menu} candidate and {previous_edge_menu} release versions')
     proof: dict[str, object] = {
         "status": "running",
         "script_sha256": _digest(Path(__file__)),
@@ -902,7 +920,7 @@ def check(
         "exe": str(exe),
         "exe_sha256": _digest(exe),
         "exe_version": exe_version,
-        "candidate_role": (".25 candidate with profile-bound Ctrl+H guidance" if candidate_menu == '.25'
+        "candidate_role": (f"{candidate_menu} candidate with profile-bound Ctrl+H guidance" if candidate_menu in GUIDANCE_EDGE_MENUS
                            else "candidate with profile-bound Edge history"),
         "candidate_edge_menu_version": candidate_menu,
         "previous": str(previous),
@@ -952,12 +970,16 @@ def check(
     return proof
 
 
-def main() -> int:
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path, help="candidate HarborDock.exe")
     parser.add_argument(
+        '--candidate-edge-menu', choices=(*PREVIOUS_EDGE_MENUS, *GUIDANCE_EDGE_MENUS), default='.25',
+        help='explicit candidate contract; .26/.25 or .27/.26 requires the exact adjacent rollback',
+    )
+    parser.add_argument(
         "--previous-edge-menu",
-        choices=tuple(PREVIOUS_EDGE_MENUS),
+        choices=('.21', *PREVIOUS_EDGE_MENUS, '.25', '.26'),
         required=True,
         help="required exact rollback menu baseline; checked against the EXE version",
     )
@@ -967,13 +989,23 @@ def main() -> int:
     parser.add_argument(
         "--report", type=Path, help="write evidence JSON to a new file"
     )
-    args = parser.parse_args()
-
+    args = parser.parse_args(argv)
     try:
+        validate_pair(args.candidate_edge_menu, args.previous_edge_menu)
+    except ValueError as error:
+        parser.error(str(error))
+    return args
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    try:
+        contract = {} if args.candidate_edge_menu == '.25' else {'candidate_menu': args.candidate_edge_menu}
         proof = check(
             args.exe,
             args.previous,
             args.previous_edge_menu,
+            **contract,
         )
     except Exception as error:
         proof = {

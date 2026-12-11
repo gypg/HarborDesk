@@ -1,0 +1,437 @@
+{
+  "product_source_commit": "876345d1ad51e91e0d53dcca6eb12c2ecc3acede",
+  "binary_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+  "rollback_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+  "win10_build": 19045,
+  "original_native": {
+    "failed_cases": [
+      "series",
+      "update_panel"
+    ],
+    "passed": 27,
+    "total": 29,
+    "summary_sha256": "c14a2b91841918ba1ee42af608f98177e49851bb5eab12c2eb4f50da48e617dd"
+  },
+  "native_retest": {
+    "passed": 29,
+    "total": 29,
+    "summary_sha256": "b8fdba60a5a3e2704b8cbc259aea38f33f5398b99f9a0f6fcf2065fc3cb8a507"
+  },
+  "fullscreen_retests": {
+    "saved edge preference, no arguments": {
+      "raw_sha256": "c2ce783139583d45472919e01e45a9380b6c141bfc5f9dbd39c91aab2fdfb01e",
+      "startup_mode_source": "saved edge preference, no arguments",
+      "stages": {
+        "ready": true,
+        "fullscreen_hidden": false,
+        "ordinary_restored": true,
+        "ordinary_maximized_visible": true,
+        "edge_mode_left": true,
+        "fullscreen_after_unhook": true,
+        "ordinary_after_unhook": true
+      },
+      "shell_visibility_unchanged": true,
+      "taskbar_state_unchanged": true,
+      "original_foreground_hwnd_restored": true,
+      "input_desktop_name_restored": true,
+      "worker_exited_normally": true,
+      "dock_closed_normally": true,
+      "fixture_unregistered": true,
+      "isolated_profile_removed": true,
+      "saved_mode_file_preserved": true
+    },
+    "--edge-dock": {
+      "raw_sha256": "c4860f40de37505b07720770134729993758f339c89acdd5dc9429f40f188532",
+      "startup_mode_source": "--edge-dock",
+      "stages": {
+        "ready": true,
+        "fullscreen_hidden": false,
+        "ordinary_restored": true,
+        "ordinary_maximized_visible": true,
+        "edge_mode_left": true,
+        "fullscreen_after_unhook": true,
+        "ordinary_after_unhook": true
+      },
+      "shell_visibility_unchanged": true,
+      "taskbar_state_unchanged": true,
+      "original_foreground_hwnd_restored": true,
+      "input_desktop_name_restored": true,
+      "worker_exited_normally": true,
+      "dock_closed_normally": true,
+      "fixture_unregistered": true,
+      "isolated_profile_removed": true
+    }
+  },
+  "fullscreen_first_failure_sha256": "4952fc1652a92291f202f83630aaa10aac5307a24a5f5c48c6f886967cbf5285",
+  "ordinary_desktop_protocol": {
+    "device": {
+      "build": 19045,
+      "width": 1920,
+      "height": 1080,
+      "refresh_hz": 60,
+      "system_dpi": 96,
+      "displays": 1
+    },
+    "driver_sha256": "01c238065e6fe1ed86c5c52184780a780010dd69bf307b185296d97ee3df2ec1",
+    "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+    "paired_quiet_preflight": false,
+    "cpu_percent_median": {
+      "control": 46.63,
+      "candidate": 49.715
+    },
+    "comparison_sha256": "a6f6ce3839f01e59a6e8ca18721da88ada7dbf57979f1de20f344cafa09c94a5"
+  },
+  "ordinary_desktop_series": {
+    "frozen_first": {
+      "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+      "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+      "raw_summary_sha256": "d0fb09319f297f061fd7c68c890e8d652a4c1865fbc099e87448970415c8caef",
+      "passed": false,
+      "runs": [
+        {
+          "pair": 1,
+          "layout": 100,
+          "changes_per_second": 59.68,
+          "p95_ms": 22.205,
+          "over25_ms": 3,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "781a0c5dceaa5036fe676e72312a2d3632bf3e1efb3b699c777061647f29ffc6"
+        },
+        {
+          "pair": 1,
+          "layout": 150,
+          "changes_per_second": 58.92,
+          "p95_ms": 22.088,
+          "over25_ms": 3,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "1d087532f633e3036a236a9f00db8f3448fc4ef1248f90e04dc3d42af320d2f4"
+        },
+        {
+          "pair": 2,
+          "layout": 150,
+          "changes_per_second": 60.12,
+          "p95_ms": 23.641,
+          "over25_ms": 7,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "8adf80c947bfedc08d28907ccc72005a8ddf7cf40f393fbbb1281a008ca9451f"
+        },
+        {
+          "pair": 2,
+          "layout": 100,
+          "changes_per_second": 59.27,
+          "p95_ms": 22.049,
+          "over25_ms": 4,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "271dabe9f41f09b289951057421af3071300477ac5a0f5dc6857c564f3fb706b"
+        },
+        {
+          "pair": 3,
+          "layout": 100,
+          "changes_per_second": 59.24,
+          "p95_ms": 23.36,
+          "over25_ms": 10,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "c29ddbf38d0ae153fa92e635eb2654397a220e2d29179a0a7e6049ce0ddebc9f"
+        },
+        {
+          "pair": 3,
+          "layout": 150,
+          "changes_per_second": 59.55,
+          "p95_ms": 21.008,
+          "over25_ms": 5,
+          "idle_changes": 0,
+          "failed_checks": [],
+          "composed_csv_sha256": "845dde8353e3060582828ace51f28a2db5e685d41dfe5939899d1b7093175f85"
+        }
+      ]
+    },
+    "paired_previous": {
+      "exe_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+      "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+      "raw_summary_sha256": "e73f20bf684814a4614f1582f4fc7e9578db6d4075a84a2e682c170a84f25370",
+      "passed": false,
+      "runs": [
+        {
+          "pair": 1,
+          "layout": 100,
+          "changes_per_second": 59.98,
+          "p95_ms": 19.959,
+          "over25_ms": 0,
+          "idle_changes": 0,
+          "failed_checks": [],
+          "composed_csv_sha256": "faaa75d05b344399c0ed94833d3d78fd6e9eedd97588f90a24faf5776cb88f2c"
+        },
+        {
+          "pair": 1,
+          "layout": 150,
+          "changes_per_second": 59.58,
+          "p95_ms": 22.809,
+          "over25_ms": 4,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "2f6adf2939cd673986768de0331f608787fefb5802e909d4cefd9af1cc69512c"
+        },
+        {
+          "pair": 2,
+          "layout": 150,
+          "changes_per_second": 60.01,
+          "p95_ms": 22.088,
+          "over25_ms": 4,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "fb043602713e9cda31743b4df1e0b44c45c8e02cbde00b1e8ddeb2471761e7b8"
+        },
+        {
+          "pair": 2,
+          "layout": 100,
+          "changes_per_second": 59.78,
+          "p95_ms": 23.068,
+          "over25_ms": 3,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "accb84b24a564dff7e77a395f6d2f4835c1dfb5ab6385e9b7e6b7206dd986b84"
+        },
+        {
+          "pair": 3,
+          "layout": 100,
+          "changes_per_second": 59.69,
+          "p95_ms": 21.943,
+          "over25_ms": 6,
+          "idle_changes": 0,
+          "failed_checks": [],
+          "composed_csv_sha256": "481fea77004ea4ec88953aa076925c4af24e12be7106e485d77ade7e96362338"
+        },
+        {
+          "pair": 3,
+          "layout": 150,
+          "changes_per_second": 60.0,
+          "p95_ms": 20.662,
+          "over25_ms": 2,
+          "idle_changes": 0,
+          "failed_checks": [],
+          "composed_csv_sha256": "b45798549b358a9e12d48b1c558fd0418177345f95d86d716e17b14f7d125b9b"
+        }
+      ]
+    },
+    "paired_candidate": {
+      "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+      "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+      "raw_summary_sha256": "cbc52560d87d108388c356d91e2ec8fc98cc70a06b5fbc2f66019d0797466940",
+      "passed": false,
+      "runs": [
+        {
+          "pair": 1,
+          "layout": 100,
+          "changes_per_second": 60.09,
+          "p95_ms": 22.65,
+          "over25_ms": 3,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "52ad5afb5f435df093d5aa102f248504ed23f36b225df38d11bc8f410e159d05"
+        },
+        {
+          "pair": 1,
+          "layout": 150,
+          "changes_per_second": 59.86,
+          "p95_ms": 22.376,
+          "over25_ms": 5,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "66c13b7a4e4138235009af6eca78ae22dc3e6fc3e48fce195a6069a8df284dd9"
+        },
+        {
+          "pair": 2,
+          "layout": 150,
+          "changes_per_second": 60.04,
+          "p95_ms": 22.054,
+          "over25_ms": 3,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "aa496dec45ccce3a387f7295da344ba647d22027d3feeda5f5e277d96af0704a"
+        },
+        {
+          "pair": 2,
+          "layout": 100,
+          "changes_per_second": 60.09,
+          "p95_ms": 22.598,
+          "over25_ms": 6,
+          "idle_changes": 0,
+          "failed_checks": [
+            "p95_below_22_ms"
+          ],
+          "composed_csv_sha256": "367c3167c350c710f0b31e559de9e029c949177f4b53e4878a565eba0d1bd59c"
+        },
+        {
+          "pair": 3,
+          "layout": 100,
+          "changes_per_second": 59.98,
+          "p95_ms": 19.803,
+          "over25_ms": 0,
+          "idle_changes": 0,
+          "failed_checks": [],
+          "composed_csv_sha256": "17069bca313096e0ca937046cfbbcbcb045a74d5320ef26167bfeef06693b27b"
+        },
+        {
+          "pair": 3,
+          "layout": 150,
+          "changes_per_second": 59.99,
+          "p95_ms": 20.422,
+          "over25_ms": 2,
+          "idle_changes": 0,
+          "failed_checks": [],
+          "composed_csv_sha256": "59477192ea233de3b6a90e6eb9969e6821c0d614ab7a7f25ca73167066600882"
+        }
+      ]
+    }
+  },
+  "fullscreen_failed_attempts": [
+    {
+      "raw_report": "fullscreen.json",
+      "sha256": "4952fc1652a92291f202f83630aaa10aac5307a24a5f5c48c6f886967cbf5285",
+      "stages_observed": 0,
+      "worker_exit": null,
+      "dock_exit": null,
+      "input_restored": true,
+      "foreground_restored": true
+    },
+    {
+      "raw_report": "fullscreen-saved-diag-r1.json",
+      "sha256": "ddd01ae4f08c94afa44e1eccaf7007c71953980bc358a235719d80c99a3c9f23",
+      "stages_observed": 7,
+      "worker_exit": null,
+      "dock_exit": true,
+      "input_restored": true,
+      "foreground_restored": true
+    },
+    {
+      "raw_report": "fullscreen-saved-cleanup-fail-r1.json",
+      "sha256": "1f67fb573e5c58bfe882a637736a2babb7d9886163850e58cf01402dfce43c56",
+      "stages_observed": 7,
+      "worker_exit": 0,
+      "dock_exit": false,
+      "input_restored": true,
+      "foreground_restored": true
+    },
+    {
+      "raw_report": "fullscreen-saved-fixture-first-attribution-r1.json",
+      "sha256": "47a4bc04d79f37dde447f54b19907693f256fca8489c2dec5822bc84de815b73",
+      "stages_observed": 7,
+      "worker_exit": 0,
+      "dock_exit": false,
+      "input_restored": true,
+      "foreground_restored": true
+    }
+  ],
+  "fullscreen_diagnosis": {
+    "original_order": "fixture destroyed first, Dock then received WM_CLOSE",
+    "dock_stack": "IMM32 CtfImmLastEnabledWndDestroy / MSCTF CtfImeDestroyThreadMgr / msctfmonitor UninitLocalMsCtfMonitor",
+    "normal_order": "Dock closed with foreground fixture alive, then fixture released and worker exited",
+    "source_summary_sha256": "c5b92393eeaee81144671e3a730ef67e3502d4f7baf618d3797b2bf9839462fe"
+  },
+  "clean_source_binary_identical": true,
+  "workspace_tests": {
+    "passed": 756,
+    "failed": 0,
+    "ignored": 3
+  },
+  "cli_checks_passed": 18,
+  "qualification_sha256": "59006accc88b11137e6400b4fdcfca95c6781363b8021c9c294cb62e8fb69008",
+  "update_panel": {
+    "private_desktops": true,
+    "injected_hidden_ui_passed": true,
+    "rollback_update_menu_absent": true,
+    "profile_sentinel_preserved": true,
+    "binaries_unchanged": true,
+    "passed": true,
+    "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+    "previous_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+    "candidate_version": "0.6.0-preview.26",
+    "previous_version": "0.6.0-preview.25",
+    "menu_command": 165,
+    "new_panel_processes": 2,
+    "private_cli": {
+      "candidate_version": {
+        "argument": "--version",
+        "text": "HarborDesk Dock 0.6.0-preview.26",
+        "exit_code": 0
+      },
+      "previous_version": {
+        "argument": "--version",
+        "text": "HarborDesk Dock 0.6.0-preview.25",
+        "exit_code": 0
+      },
+      "candidate_hidden_self_check": {
+        "argument": "--updates-check",
+        "text": "PASS hidden update panel: explicit check, version offers, failure recovery and close",
+        "exit_code": 0
+      }
+    }
+  },
+  "actual_public_update_check": {
+    "private_desktops": true,
+    "injected_hidden_ui_passed": true,
+    "rollback_update_menu_absent": true,
+    "profile_sentinel_preserved": true,
+    "binaries_unchanged": true,
+    "passed": true,
+    "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+    "previous_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+    "candidate_version": "0.6.0-preview.26",
+    "previous_version": "0.6.0-preview.25",
+    "menu_command": 165,
+    "new_panel_processes": 2,
+    "private_cli": {
+      "candidate_version": {
+        "argument": "--version",
+        "text": "HarborDesk Dock 0.6.0-preview.26",
+        "exit_code": 0
+      },
+      "previous_version": {
+        "argument": "--version",
+        "text": "HarborDesk Dock 0.6.0-preview.25",
+        "exit_code": 0
+      },
+      "candidate_hidden_self_check": {
+        "argument": "--updates-check",
+        "text": "PASS hidden update panel: explicit check, version offers, failure recovery and close",
+        "exit_code": 0
+      }
+    },
+    "live_catalog": {
+      "endpoint": "https://raw.githubusercontent.com/gypg/HarborDesk/feature/night9-edge-search/docs/update-catalog.json",
+      "independently_observed_catalog_version": "0.6.0-preview.25",
+      "artifact_commit": "e8592bb80684f2f3ccf5d4d660dab1b61c0db773",
+      "relation": "older",
+      "archive_links_enabled": false,
+      "shell_launch_requested": false
+    },
+    "catalog_sha256": "e2e597ac8d3cdc4e64690ee36a4f1c5477bcfd82dff9fee6afa473ee2fef21b1"
+  }
+}
