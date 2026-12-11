@@ -1,5 +1,7 @@
 # `.23`：桌面歌词与本地音乐控制
 
+[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/00e14e01d7226a70e555e7d7cbd01bccfed8805e/HarborDock-0.6.0-preview.23-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/00e14e01d7226a70e555e7d7cbd01bccfed8805e/HarborDock-0.6.0-preview.23-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/00e14e01d7226a70e555e7d7cbd01bccfed8805e/SHA256SUMS.txt) · [真实解压、匿名下载与离线复建](validation/portable-23.json)
+
 在 Dock 点击音乐图标，从本地队列开始播放。要显示歌词，把同名 `.lrc` 放在歌曲旁，点击「桌面歌词」或按 **Ctrl+L**。浮窗按音频的实际播放位置显示当前句与下一句；同一时间的原文与译文可以一起显示。暂停保留当前句；按 Esc 关闭浮窗后音乐继续播放。切换曲目或重播会关闭上一首歌的歌词，再按 Ctrl+L 查看新曲。
 
 例如 `夜曲.wav` 对应 `夜曲.lrc`：
