@@ -1,0 +1,61 @@
+{
+  "scope": "development_only",
+  "version": "HarborDesk Dock 0.6.0-preview.27",
+  "windows_build": 19045,
+  "source_of_pixels": "owned four-tile colour card on a disposable desktop",
+  "real_capture": {
+    "exe_sha256": "2e1892b1bf9c0fdcb34481857dc22c2b2e44afb993068ba8bbb4e6830b457c7d",
+    "monitor_pixels": [
+      1920,
+      1080
+    ],
+    "pixels_compared": 2073600,
+    "decoded_rgba_sha256": "13424dbd1e96092752338229b93cc79c75a0f8162644901b245949253a4e92b1",
+    "synthetic_palette_rgb": [
+      [
+        92,
+        243,
+        46
+      ],
+      [
+        135,
+        214,
+        80
+      ],
+      [
+        240,
+        113,
+        111
+      ],
+      [
+        139,
+        158,
+        168
+      ]
+    ],
+    "fixture_png_sha256": "9aa4eaa9c8d268af7e59c63ee18b6e9170ab491e9270736eca99d450846398df",
+    "single_physical_display": true,
+    "native_save_as": true,
+    "editor_excluded_from_export": true,
+    "normal_exit": true,
+    "desktop_and_focus_restored": true,
+    "temporary_profile_removed": true,
+    "owned_processes_after_close": 0,
+    "export_file_removed": true
+  },
+  "raw_report_sha256": "81b166c5afcee95d43c8ab0791846056de31e2e447e5b408f0f387accef70457",
+  "capture_driver_sha256": "589bf4a4d7349486f89111e3536317f6aebdf252edaa80084279a582be622079",
+  "development_rollback": {
+    "previous_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+    "raw_report_sha256": "b04aca02727ec217226dd1bc85ff06b990e2c6734377a7b44ea495740facf7b5",
+    "scenarios": [
+      "cli_capture_empty",
+      "dock_first_open",
+      "dock_return_27",
+      "hidden_generated_self_check",
+      "rollback_26"
+    ]
+  },
+  "release_qualification": false,
+  "field_checks_completed": []
+}
