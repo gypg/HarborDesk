@@ -1,0 +1,1 @@
+{"result":"passed","powershell":"5.1.19041.6456","assertions":38,"scenarios":["install-version-check","side-by-side-upgrade","rollback-roundtrip","uninstall-config-preserved","bad-hash","failed-upgrade-keeps-active","foreign-directory","junction","tampered-state"]}
