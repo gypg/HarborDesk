@@ -37,3 +37,5 @@ Win10 19045，单屏 60 Hz；十项满载，液态材质。观察器统计桌面
 | `visible-post-build` | 150% | 3 | 59.98 | 18.634 ms | 0 | 0 |
 
 产品提交 `85cd5173` 从空构建目录离线复建，EXE 的 SHA-256 与冻结件相同；全仓测试 **509 通过、0 失败、1 忽略**。
+
+另用[通用复建工具](../tools/rebuild_distributed_source.py)从实际发行源码 ZIP（校验提交 `0bcd36fe`）离线重建，产物与便携包内的回退程序逐字节相同。[发行源码复建回执](validation/distributed-source-19.json)

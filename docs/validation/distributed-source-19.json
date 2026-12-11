@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "verification_commit": "0bcd36fe7fea9a800039c11774725877975ec405",
+  "product_source_commit": "85cd517382af6022c0c228c60dae8a705f7ef430",
+  "distribution": "candidate",
+  "version": "HarborDesk Dock 0.6.0-preview.19",
+  "source_zip_sha256": "cce4a2587d6a80a5d548d82d4234325c1098cb9eb9eeb0019faadd654b077a99",
+  "verification_source_archive_sha256": "d05ba8c84d2b1c1c0eb03e4ae1bed07ccccfa51e8198178897404de4ed166a38",
+  "distributed_exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+  "rebuilt_exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+  "version_matches": true,
+  "binary_identical": true,
+  "offline_build": true
+}
