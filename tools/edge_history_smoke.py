@@ -20,6 +20,12 @@ from pathlib import Path
 from p1_window_smoke import Startup, close as close_desktop, create as create_desktop
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def source_literal(path: Path) -> str:
+    # Both Rust #[path] and a TOML basic string accept literal Unicode. JSON's
+    # ASCII-mode \uXXXX escapes are NOT Rust escapes (Rust uses \u{XXXX}).
+    return json.dumps(path.as_posix(), ensure_ascii=False)
 SPEC_TEST_NAME = "edge::tests::history_spec_supports_default_and_preserves_bound_profile_argv"
 LAUNCH_TEST_NAME = (
     "edge::tests::edge_history_smoke_launches_default_and_bound_profile_to_owned_recorder"
@@ -97,14 +103,14 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-harbor-browser-pin = {{ path = {json.dumps(str(browser_pin_manifest.parent))} }}
-harbor-edge-destinations = {{ path = {json.dumps(str(ROOT / "crates" / "edge-destinations"))} }}
+harbor-browser-pin = {{ path = {source_literal(browser_pin_manifest.parent)} }}
+harbor-edge-destinations = {{ path = {source_literal(ROOT / "crates" / "edge-destinations")} }}
 windows-sys = {{ version = "=0.52.0", features = ["Win32_System_Registry"] }}
 
 [workspace]
 '''
         (harness / "Cargo.toml").write_text(harness_manifest, encoding="utf-8")
-        module_path = json.dumps(str(ROOT / "crates" / "dock-preview" / "src" / "edge.rs"))
+        module_path = source_literal(ROOT / "crates" / "dock-preview" / "src" / "edge.rs")
         harness_source = f'''#![allow(dead_code)]
 mod chrome {{
     pub fn wide(text: &str) -> Vec<u16> {{
