@@ -1,0 +1,40 @@
+{
+  "verification_commit": "3b1fe6cc770b07dff4180e724d0cb20abf7359cd",
+  "product_commit": "45928f6eb668d2d152e991460b81d503b5a6acc9",
+  "actual_extraction": true,
+  "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+  "tested_previous_sha256": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95",
+  "passed_cases": [
+    "appearance",
+    "bookmarks",
+    "calendar",
+    "child_geometry",
+    "edge_documents",
+    "edge_history",
+    "edge_search",
+    "forced_window_search",
+    "frames",
+    "geometry",
+    "music_import",
+    "music_lyrics",
+    "music_panel",
+    "music_scroll",
+    "music_transport",
+    "parent_geometry",
+    "recovery",
+    "resources",
+    "routes",
+    "series",
+    "startup",
+    "subtask_counts",
+    "subtask_owners",
+    "subtask_recovery",
+    "subtasks",
+    "visual",
+    "wallpaper_panel"
+  ],
+  "archives": {
+    "HarborDock-0.6.0-preview.24-source-candidate.zip": "1f4bcd61e281b81b855dd543a1acf3cd17e8ae1fd864ee14ab9f1a3f031b1997",
+    "HarborDock-0.6.0-preview.24-windows-x64-candidate.zip": "ff2a1e0e3dcecf135faa8d0c2443cb106d0d87cad45c6022f392c2c936f22939"
+  }
+}
