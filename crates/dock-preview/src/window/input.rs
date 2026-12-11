@@ -205,12 +205,15 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
         _ => {
             let name = match i {
                 0 => "打开 Windows 开始菜单",
-                3 => "打开音乐文件夹",
+                3 => "打开本地音乐队列",
                 5 => "搜索应用",
                 6 => "打开控制中心",
                 _ => return,
             };
             item(201, name, 0);
+            if i == 3 {
+                item(207, "打开音乐文件夹", 0);
+            }
             if i == 5 {
                 item(206, "打开系统应用文件夹", 0);
             }
@@ -261,6 +264,7 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
         (_, 114) => command(h, id),
         (6, id) if actions::panel(id).is_some() => command(h, id),
         (5, 206) => dispatch(h, i, Action::SystemApps),
+        (3, 207) => dispatch(h, i, Action::MusicFolder),
         (1, 101..=103 | 110..=112) => command(h, id),
         (_, 201) => activate(h, i),
         (6, 205) => dispatch(h, i, Action::Weather),

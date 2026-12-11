@@ -1,6 +1,6 @@
 [package]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.20"
+version = "0.6.0-preview.21"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -10,6 +10,8 @@ name = "HarborDock"
 path = "src/main.rs"
 
 [dependencies]
+harbor-music-library = { path = "../music-library" }
+harbor-music-panel = { path = "../music-panel" }
 harbor-dock-startup = { path = "../dock-startup" }
 harbor-almanac-widget = { path = "../almanac-widget" }
 harbor-moments-widget = { path = "../moments-widget" }

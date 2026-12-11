@@ -19,6 +19,8 @@ members = [
     "crates/moments-playback",
     "crates/moments-widget",
     "crates/music-library",
+    "crates/music-panel",
+    "crates/music-playback",
     "crates/radio-panel",
     "crates/series-widget",
     "crates/subtasks-widget",

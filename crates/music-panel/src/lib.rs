@@ -1,0 +1,89 @@
+//! Native Chinese-language UI for HarborDesk's explicitly selected local
+//! music queue. Queue persistence and audio decoding remain in their own crates.
+
+mod queue;
+
+#[cfg(windows)]
+mod win32;
+
+pub use queue::{AudioTransport, MusicQueue};
+
+/// Stable native class name for Dock activation and external UI regression.
+pub const WINDOW_CLASS: &str = "HarborDesk.MusicPanel.v1";
+
+/// Stable native control IDs for automation and accessibility checks.
+pub mod control_ids {
+    pub const QUEUE: u32 = 5801;
+    pub const REFRESH: u32 = 5802;
+    pub const ADD_FILES: u32 = 5803;
+    pub const REMOVE: u32 = 5804;
+    pub const PLAY: u32 = 5805;
+    pub const PAUSE_RESUME: u32 = 5806;
+    pub const PREVIOUS: u32 = 5807;
+    pub const NEXT: u32 = 5808;
+    pub const STATUS: u32 = 5809;
+    pub const NOW_PLAYING: u32 = 5810;
+    pub const QUEUE_LABEL: u32 = 5811;
+    pub const NOW_PLAYING_LABEL: u32 = 5812;
+}
+
+/// Open the profile-local queue in a native Win32 window.
+///
+/// The function runs the window's message loop until the user closes it.
+pub fn run() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        win32::run()
+    }
+    #[cfg(not(windows))]
+    {
+        Err("harbor-music-panel requires a Windows native window".into())
+    }
+}
+
+/// Validate stable UI identifiers, the isolated queue model, and on Windows
+/// the native silent-WAV playback lifecycle. All queue files are placed below
+/// a unique temporary LOCALAPPDATA-shaped directory.
+pub fn self_check() -> Result<(), String> {
+    check_public_ids()?;
+    queue::self_check()?;
+    #[cfg(windows)]
+    win32::self_check()?;
+    Ok(())
+}
+
+fn check_public_ids() -> Result<(), String> {
+    let ids = [
+        control_ids::QUEUE,
+        control_ids::REFRESH,
+        control_ids::ADD_FILES,
+        control_ids::REMOVE,
+        control_ids::PLAY,
+        control_ids::PAUSE_RESUME,
+        control_ids::PREVIOUS,
+        control_ids::NEXT,
+        control_ids::STATUS,
+        control_ids::NOW_PLAYING,
+        control_ids::QUEUE_LABEL,
+        control_ids::NOW_PLAYING_LABEL,
+    ];
+    if ids
+        != [
+            5801, 5802, 5803, 5804, 5805, 5806, 5807, 5808, 5809, 5810, 5811, 5812,
+        ]
+    {
+        return Err("Music Panel public control IDs changed unexpectedly".into());
+    }
+    if WINDOW_CLASS != "HarborDesk.MusicPanel.v1" {
+        return Err("Music Panel native class name changed unexpectedly".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn public_window_contract_and_isolated_queue_self_check() {
+        super::self_check().unwrap();
+    }
+}

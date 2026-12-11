@@ -1,0 +1,25 @@
+[package]
+name = "harbor-music-panel"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Native Windows UI for the profile-local HarborDesk music queue"
+
+[lib]
+name = "harbor_music_panel"
+path = "src/lib.rs"
+
+[dependencies]
+harbor-music-library = { path = "../music-library" }
+harbor-music-playback = { path = "../music-playback" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.52.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }

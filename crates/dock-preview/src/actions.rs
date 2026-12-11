@@ -13,6 +13,7 @@ pub enum Action {
     Start,
     Appearance,
     Edge(bool),
+    Music,
     MusicFolder,
     Apps,
     SystemApps,
@@ -45,6 +46,7 @@ pub const PANELS: &[(u32, &str, Action)] = &[
     (159, "黄历", Action::Almanac),
     (160, "时光 · 照片与视频", Action::Moments),
     (161, "重复待办", Action::TaskSeries),
+    (162, "本地音乐队列", Action::Music),
 ];
 
 pub fn panel(id: u32) -> Option<Action> {
@@ -64,7 +66,7 @@ pub fn primary(i: usize) -> Option<Action> {
         0 => Start,
         1 => Appearance,
         2 => Edge(false),
-        3 => MusicFolder,
+        3 => Music,
         5 => Apps,
         6 => Center,
         _ => return None,
@@ -85,6 +87,7 @@ pub fn execute(
         Appearance => Err("外观菜单需要窗口".into()),
         Edge(p) => crate::edge::launch(p),
         Apps => launch_child("--launcher", "应用搜索"),
+        Music => launch_child("--music", "本地音乐队列"),
         Clock => launch_child("--clock", "时钟"),
         Calendar => launch_child("--calendar", "日历"),
         CountdownDays => launch_child("--countdown-days", "倒数日"),
@@ -176,7 +179,7 @@ mod tests {
             assert_eq!(panel(id), Some(action));
         }
         assert_eq!(
-            [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161].map(panel),
+            [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162].map(panel),
             [
                 Action::Weather,
                 Action::Center,
@@ -189,6 +192,7 @@ mod tests {
                 Action::Almanac,
                 Action::Moments,
                 Action::TaskSeries,
+                Action::Music,
             ]
             .map(Some)
         );
@@ -203,7 +207,7 @@ mod tests {
                 Some(Start),
                 Some(Appearance),
                 Some(Edge(false)),
-                Some(MusicFolder),
+                Some(Music),
                 None,
                 Some(Apps),
                 Some(Center),

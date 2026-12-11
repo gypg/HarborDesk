@@ -98,6 +98,7 @@ if __name__ == "__main__":
             "qualify_tray_bookmarks.py",
             "qualify_edge_startup.py",
             "qualify_subtasks.py",
+            "qualify_music.py",
         ),
         required=True,
     )

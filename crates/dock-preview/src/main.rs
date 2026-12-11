@@ -7,6 +7,7 @@ mod foreground;
 mod frame_clock;
 mod launcher;
 mod live;
+mod music_import;
 mod pin_art;
 mod render;
 mod scene;
@@ -22,6 +23,7 @@ const USAGE: &str = concat!(
     "--subtasks 父待办UUID | --subtasks-check | ",
     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
     "--moments [本地媒体路径 ...] | --moments-check | ",
+    "--music | --music-add 本地音频路径 ... | --music-check | ",
     "--recurring | --recurring-date YYYY-MM-DD | --recurring-check | ",
     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
     "--self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | ",
@@ -33,6 +35,13 @@ fn run(args: &[OsString]) -> Result<(), String> {
     match args {
         [] => window::run(window::Run::Interactive),
         [a] if a == "--launcher" => launcher::run(),
+        [a] if a == "--music" => harbor_music_panel::run(),
+        [a] if a == "--music-check" => {
+            harbor_music_panel::self_check()?;
+            println!("PASS isolated local music queue and native controls");
+            Ok(())
+        }
+        [a, files @ ..] if a == "--music-add" => music_import::run(files),
         [a] if a == "--edge-dock" => window::run(window::Run::EdgeDock),
         [a] if a == "--windowed" => window::run(window::Run::Windowed),
         [a] if a == "--clock" => harbor_clock_widget::run(),
@@ -196,6 +205,7 @@ fn main() {
                             | "--todo-today"
                             | "--almanac"
                             | "--moments"
+                            | "--music"
                             | "--recurring"
                             | "--launcher"
                             | "--edge-dock"
