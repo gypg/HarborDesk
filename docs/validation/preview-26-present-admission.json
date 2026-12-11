@@ -1,0 +1,243 @@
+{
+  "diagnostic": true,
+  "release_qualification": false,
+  "exe_sha256": "a7583b4c0e042cb52b395c7f48a5b1a69c116d4565499c4e68f399b335115315",
+  "complete": true,
+  "all_inputs_unchanged": true,
+  "runs": [
+    {
+      "complete": true,
+      "mode": "control",
+      "layout": 100,
+      "trace": {
+        "all_transactions": 385,
+        "motion_transactions": 288,
+        "still_drawing": 0,
+        "final_ok": 288,
+        "motion_present_wall_ms": {
+          "count": 288,
+          "min_ms": 0.092,
+          "median_ms": 0.23249999999999998,
+          "p95_ms": 3.1936,
+          "max_ms": 14.1228
+        },
+        "first_call_wall_ms": {
+          "count": 288,
+          "min_ms": 0.091,
+          "median_ms": 0.23125,
+          "p95_ms": 3.191,
+          "max_ms": 14.1199
+        },
+        "after_still_drawing_blocking_ms": {
+          "count": 0
+        },
+        "over_10ms": 5,
+        "over_10ms_with_still_drawing": 0,
+        "stage_sha256": "65e85a977f0484cb1efbd9ea94daa2404def88accfefb0661d243734c53fef81",
+        "worker_joined": true,
+        "normal_shutdown": true
+      },
+      "visible_changes_per_s": 59.77,
+      "visible_p95_ms": 22.724,
+      "idle_changes": 0,
+      "original_gates": {
+        "cadence_at_least_54": true,
+        "p95_below_22_ms": false,
+        "idle_zero": true,
+        "adequate_clean_sample": true,
+        "foreground_preserved": true,
+        "all_ten_items": true,
+        "return_observed": true
+      },
+      "normal_exit": true,
+      "profile_removed": true,
+      "system_cpu_percent_median": 33.173,
+      "compose_sha256": "e1e433394d3e7085db82dc6a1238b4ffaadb26edacb0d78f7ae6c5bea9837258",
+      "marks_sha256": "45aba4e9b391501442e45f2fdf950f0ddd9c3d81c70cfb058eb892d2b765b732",
+      "present_sha256": "46398a046743fee4d4d7e54c101984e348688eea2e82ef19008f0035bc7853d6"
+    },
+    {
+      "complete": true,
+      "mode": "try",
+      "layout": 100,
+      "trace": {
+        "all_transactions": 384,
+        "motion_transactions": 288,
+        "still_drawing": 0,
+        "final_ok": 288,
+        "motion_present_wall_ms": {
+          "count": 288,
+          "min_ms": 0.0942,
+          "median_ms": 0.2422,
+          "p95_ms": 0.3935,
+          "max_ms": 1.2254
+        },
+        "first_call_wall_ms": {
+          "count": 288,
+          "min_ms": 0.0933,
+          "median_ms": 0.24114999999999998,
+          "p95_ms": 0.3923,
+          "max_ms": 1.2239
+        },
+        "after_still_drawing_blocking_ms": {
+          "count": 0
+        },
+        "over_10ms": 0,
+        "over_10ms_with_still_drawing": 0,
+        "stage_sha256": "bbb4cc039b878c2e6336d7acebb6c08503db9b9615d443eccc3dc7865bbf4f47",
+        "worker_joined": true,
+        "normal_shutdown": true
+      },
+      "visible_changes_per_s": 60.0,
+      "visible_p95_ms": 22.715,
+      "idle_changes": 0,
+      "original_gates": {
+        "cadence_at_least_54": true,
+        "p95_below_22_ms": false,
+        "idle_zero": true,
+        "adequate_clean_sample": true,
+        "foreground_preserved": true,
+        "all_ten_items": true,
+        "return_observed": true
+      },
+      "normal_exit": true,
+      "profile_removed": true,
+      "system_cpu_percent_median": 24.777,
+      "compose_sha256": "ebcf72f744081155e03e4681a3b8177b4341b6f224f5aab24e24d1cc4f5ea961",
+      "marks_sha256": "e655b45de98ee8b9f5f4e21870245720e96052200583fce66d267fb31112c001",
+      "present_sha256": "d00ab83e66d45225e5958fc885436b1cc9cabab8ca1b3ccde5ce341b1fa81dfa"
+    },
+    {
+      "complete": true,
+      "mode": "try",
+      "layout": 150,
+      "trace": {
+        "all_transactions": 384,
+        "motion_transactions": 288,
+        "still_drawing": 0,
+        "final_ok": 288,
+        "motion_present_wall_ms": {
+          "count": 288,
+          "min_ms": 0.0949,
+          "median_ms": 0.24085,
+          "p95_ms": 0.4682,
+          "max_ms": 1.0672
+        },
+        "first_call_wall_ms": {
+          "count": 288,
+          "min_ms": 0.0939,
+          "median_ms": 0.23975000000000002,
+          "p95_ms": 0.4671,
+          "max_ms": 1.0658
+        },
+        "after_still_drawing_blocking_ms": {
+          "count": 0
+        },
+        "over_10ms": 0,
+        "over_10ms_with_still_drawing": 0,
+        "stage_sha256": "25614346232ceb9a07becae9936eb1997973301d71e1b3fa146cb20b76f5fa11",
+        "worker_joined": true,
+        "normal_shutdown": true
+      },
+      "visible_changes_per_s": 60.0,
+      "visible_p95_ms": 20.263,
+      "idle_changes": 0,
+      "original_gates": {
+        "cadence_at_least_54": true,
+        "p95_below_22_ms": true,
+        "idle_zero": true,
+        "adequate_clean_sample": true,
+        "foreground_preserved": true,
+        "all_ten_items": true,
+        "return_observed": true
+      },
+      "normal_exit": true,
+      "profile_removed": true,
+      "system_cpu_percent_median": 24.0385,
+      "compose_sha256": "ea66d959677994201f79ead61495d99cedbc3e749e643dad0d332b2efb0bb99b",
+      "marks_sha256": "545e75874d001be7d2b5b54cfb6fc5c4c3e59456bd070346e014ac783c9494b2",
+      "present_sha256": "0c47b77a1beba91ecc1ecb6c04b334bdf7378e9b3e4cdf89f1d4935e33ffb86e"
+    },
+    {
+      "complete": true,
+      "mode": "control",
+      "layout": 150,
+      "trace": {
+        "all_transactions": 386,
+        "motion_transactions": 288,
+        "still_drawing": 0,
+        "final_ok": 288,
+        "motion_present_wall_ms": {
+          "count": 288,
+          "min_ms": 0.0915,
+          "median_ms": 0.25005,
+          "p95_ms": 0.3908,
+          "max_ms": 0.7202
+        },
+        "first_call_wall_ms": {
+          "count": 288,
+          "min_ms": 0.0905,
+          "median_ms": 0.24855,
+          "p95_ms": 0.3891,
+          "max_ms": 0.7189
+        },
+        "after_still_drawing_blocking_ms": {
+          "count": 0
+        },
+        "over_10ms": 0,
+        "over_10ms_with_still_drawing": 0,
+        "stage_sha256": "14fd0fefb1ab5d3b2d4b479de46c5ebf2046af4b8cfce787f34badb395e7211a",
+        "worker_joined": true,
+        "normal_shutdown": true
+      },
+      "visible_changes_per_s": 60.0,
+      "visible_p95_ms": 21.63,
+      "idle_changes": 0,
+      "original_gates": {
+        "cadence_at_least_54": true,
+        "p95_below_22_ms": true,
+        "idle_zero": true,
+        "adequate_clean_sample": true,
+        "foreground_preserved": true,
+        "all_ten_items": true,
+        "return_observed": true
+      },
+      "normal_exit": true,
+      "profile_removed": true,
+      "system_cpu_percent_median": 24.777,
+      "compose_sha256": "17da43a5c6affeb3c96b87632e2d16ea047b2d35139c9a2a16392e58a1bc8930",
+      "marks_sha256": "43db4cbc5235416df87dfa928b968dfd0e4c8d933ef429b6c6c16ea5770d7336",
+      "present_sha256": "0c8e006ed94d8c1ef621633395c909b3788bf79fbd30ac0525169dfa15a08991"
+    }
+  ],
+  "device": {
+    "build": 19045,
+    "width": 1920,
+    "height": 1080,
+    "refresh_hz": 60,
+    "system_dpi": 96,
+    "displays": 1
+  },
+  "plan": [
+    [
+      "control",
+      100
+    ],
+    [
+      "try",
+      100
+    ],
+    [
+      "try",
+      150
+    ],
+    [
+      "control",
+      150
+    ]
+  ],
+  "raw_result_sha256": "aff1c2f5618b9c8ead9c7691417650e447da933591248e7a2844581f5df4c3b0",
+  "plan_sha256": "2666e57affd5419658303d271f511321c5169bb45660e99c3e4ed03775024c2a",
+  "experiment": "Only DXGI_ERROR_WAS_STILL_DRAWING triggers one blocking retry on the same buffer; at most one successful Present per rendered pose.",
+  "field_checks_completed": []
+}

@@ -1,0 +1,10 @@
+{
+  "crates/dock-preview/dock.rc": "6ea84071a0930c7d01dffe5a6406dd24dcfa680eb135daf8276e8188ce4251f1",
+  "crates/dock-preview/src/frame_clock.rs": "17bdb00ffe6e56c0e69318b19debce5be23f477e72db659c36161f6f46d5b02f",
+  "crates/dock-preview/src/live/mod.rs": "7676acaa87f28a151e781a0c4a9f0a5d8a757d07ea69beab32d01e015b03e411",
+  "crates/dock-preview/src/live/paint.rs": "fbe50792e9a2e415ffba19bcd721f8d659c02f0730193cc041000136caac238a",
+  "crates/dock-preview/src/main.rs": "92bad5dc9fc653a05399cc247275eb97661514315fb1f0a557041fd68dd166d1",
+  "crates/dock-preview/src/telemetry.rs": "8bf02ecb0246d2334aea295506186e4a0b3fef2e8241cb7d56dc459559dbf03f",
+  "crates/dock-preview/src/telemetry/present.rs": "9b6e58c98a42992238641e68141612a3de3de8dd8df9b0b0bf3dfe40ac8914ce",
+  "crates/dock-preview/src/window.rs": "48ac6674916fe7f7f89fdc49c7503e291d67af5c26b605bddbdcb0ba9d76aa91"
+}

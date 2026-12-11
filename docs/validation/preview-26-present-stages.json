@@ -1,0 +1,328 @@
+{
+  "schema": 1,
+  "diagnostic": true,
+  "distribution_qualification": false,
+  "source_commit": "876345d1ad51e91e0d53dcca6eb12c2ecc3acede",
+  "exe_sha256": "62c3fc544dea63665764578c22485071ec0016b07a2ea7a0342b521622e16c8f",
+  "order": [
+    100,
+    150
+  ],
+  "attempts_per_layout": 1,
+  "screen_released": true,
+  "conclusion": "Both original P95 gates failed. Wall-time tails are concentrated in Present and next-FRAME dispatch, with direct overlap evidence; neither the CPU scheduler nor swap-chain waiting is individually identified.",
+  "next_minimal_control": "Keep the exact pair, trajectory and animation parameters; correlate UI-thread CSwitch/ReadyThread and DXGI Present events with these QPC spans to distinguish runnable CPU starvation from an actual Present wait before selecting a product change.",
+  "evidence_boundary": [
+    "CPU percentages are whole-machine samples, not Dock CPU.",
+    "Caller wall time includes tracing, preemption and API wait.",
+    "Queue overlap is temporal blocking on the same UI thread, not proof of why Present took that long.",
+    "Composition is aligned within the reported QPC bracket, without a scanout frame-to-ticket identity.",
+    "The mainline fixed 300s quiet precheck ended without starting its six runs; these two diagnostic samples do not replace that result."
+  ],
+  "runs": [
+    {
+      "layout_percent": 100,
+      "composition": {
+        "changes": 268,
+        "clean_intervals": 267,
+        "coalesced_intervals": 0,
+        "observed_changes_per_second": 55.98,
+        "p50_ms": 18.111,
+        "p95_ms": 22.674,
+        "max_ms": 29.425,
+        "over25_ms": 3,
+        "near_turn_intervals": 44,
+        "near_turn_p95_ms": 22.134,
+        "idle_changes": 0,
+        "idle_coalesced": 0,
+        "leave_changes": 31,
+        "leave_clean": true,
+        "leave_first_ms": 41.086,
+        "leave_last_ms": 534.633,
+        "sweep_duration_ms": 4800.3069,
+        "clean_changed_interval_ms": {
+          "n": 267,
+          "min": 8.5692,
+          "median": 18.111,
+          "p50": 18.111,
+          "p95": 22.6744,
+          "p99": 25.7668,
+          "max": 29.4252
+        },
+        "all_changed_interval_ms_including_coalesced": {
+          "n": 267,
+          "min": 8.5692,
+          "median": 18.111,
+          "p50": 18.111,
+          "p95": 22.6744,
+          "p99": 25.7668,
+          "max": 29.4252
+        },
+        "all_acquired_interval_ms": {
+          "n": 267,
+          "min": 8.5692,
+          "median": 18.111,
+          "p50": 18.111,
+          "p95": 22.6744,
+          "p99": 25.7668,
+          "max": 29.4252
+        },
+        "clean_intervals_above_22_ms": 24,
+        "semantics": "DXGI Desktop Duplication 的 LastPresentTime 上，测试 ROI 像素确实变化的间隔；原有合并帧规则保持。"
+      },
+      "static_evidence": {
+        "preleave_80ms_observations": 4,
+        "preleave_changes": 0,
+        "preleave_coalesced": 0,
+        "idle_observations": 41,
+        "idle_changes": 0,
+        "idle_coalesced": 0,
+        "idle_last_observation_after_mark_ms": 1327.0817,
+        "static_evidence_present": true
+      },
+      "trace_integrity": {
+        "integrity_ok": true,
+        "normal_shutdown": true,
+        "worker_joined": true,
+        "loss": {
+          "after_seal": 0,
+          "clock_errors": 0,
+          "overflow": 0,
+          "unfinished_slots": 0
+        },
+        "events": 16563,
+        "ticket_count": 390,
+        "statuses": {
+          "discarded": 24,
+          "executed": 364,
+          "unsolicited_paint": 2
+        }
+      },
+      "cpu": {
+        "source": "GetSystemTimes total machine, includes observer and diagnostic overhead",
+        "phase1_samples": 21,
+        "phase1_median_percent": 75.0
+      },
+      "queue_overlap": {
+        "descriptive_long_queue_cutoff_ms": 5,
+        "performance_gate_unchanged": true,
+        "long_queue_count": 76,
+        "long_queue_with_prior_present_overlap": 76,
+        "long_queue_wall_ms_sum": 982.0756,
+        "long_queue_prior_present_overlap_ms_sum": 951.7074,
+        "long_queue_wall_fraction_inside_prior_present": 0.9690775333385739,
+        "long_queue_prior_enddraw_overlap_ms_sum": 8.815,
+        "present_calls_above_one_60hz_refresh": 56,
+        "all_present_caller_wall_ms": {
+          "count": 273,
+          "min_ms": 0.0911,
+          "median_ms": 0.2913,
+          "p95_ms": 19.8535,
+          "max_ms": 26.1214
+        },
+        "interpretation": "The UI thread cannot dispatch the next FRAME while inside its preceding Present call; the call wall interval includes preemption and driver waits."
+      },
+      "association": {
+        "phase1_submit_present_stage_rows": 273,
+        "method": "same phase, unique ordered step/backend/sample, checked counters and HRESULT; no csv clock-origin subtraction",
+        "presentation_value_mismatches": [],
+        "submit_to_stage_origin_offset_range_ms": [
+          2585.5483000000004,
+          2585.5511000000006
+        ],
+        "submit_cost_minus_stage_step_to_backend_ms": {
+          "count": 273,
+          "min_ms": -0.000300000000000189,
+          "median_ms": 0.00039999999999906777,
+          "p95_ms": 0.0009000000000001229,
+          "max_ms": 0.006399999999999739
+        },
+        "composition_qpc_origin_bracket_width_ms": 0.2059,
+        "composition_clock_alignment": "synchronous phase1 before marks.start; phases2/3 after marks.end/idle bound the common QPC origin",
+        "composition_frame_to_ticket_identity": "not available; DXGI historical counters do not establish scanout identity"
+      },
+      "exit_and_isolation": {
+        "processes": [
+          {
+            "role": "dock",
+            "exit_code": 0,
+            "exited": true
+          },
+          {
+            "role": "observer",
+            "exit_code": 0,
+            "exited": true
+          }
+        ],
+        "forced_termination_roles": [],
+        "same_input_desktop_all": true,
+        "cursor_outside_dock_all": true,
+        "cleanup": {
+          "isolated_profile_and_icon_fixtures_removed": true,
+          "removed_entries": 5
+        }
+      },
+      "original_checks": {
+        "cadence_at_least_54": true,
+        "p95_below_22_ms": false,
+        "idle_zero": true,
+        "adequate_clean_sample": true,
+        "foreground_preserved": true,
+        "all_ten_items": true,
+        "return_observed": true
+      }
+    },
+    {
+      "layout_percent": 150,
+      "composition": {
+        "changes": 253,
+        "clean_intervals": 251,
+        "coalesced_intervals": 1,
+        "observed_changes_per_second": 52.69,
+        "p50_ms": 19.849,
+        "p95_ms": 23.807,
+        "max_ms": 28.63,
+        "over25_ms": 4,
+        "near_turn_intervals": 39,
+        "near_turn_p95_ms": 23.439,
+        "idle_changes": 0,
+        "idle_coalesced": 0,
+        "leave_changes": 31,
+        "leave_clean": true,
+        "leave_first_ms": 42.707,
+        "leave_last_ms": 557.398,
+        "sweep_duration_ms": 4800.1899,
+        "clean_changed_interval_ms": {
+          "n": 251,
+          "min": 10.3116,
+          "median": 19.8492,
+          "p50": 19.8492,
+          "p95": 23.8074,
+          "p99": 25.6218,
+          "max": 28.6304
+        },
+        "all_changed_interval_ms_including_coalesced": {
+          "n": 252,
+          "min": 10.3116,
+          "median": 19.8709,
+          "p50": 19.8492,
+          "p95": 23.8847,
+          "p99": 26.6315,
+          "max": 56.6839
+        },
+        "all_acquired_interval_ms": {
+          "n": 252,
+          "min": 10.3116,
+          "median": 19.8709,
+          "p50": 19.8492,
+          "p95": 23.8847,
+          "p99": 26.6315,
+          "max": 56.6839
+        },
+        "clean_intervals_above_22_ms": 39,
+        "semantics": "DXGI Desktop Duplication 的 LastPresentTime 上，测试 ROI 像素确实变化的间隔；原有合并帧规则保持。"
+      },
+      "static_evidence": {
+        "preleave_80ms_observations": 4,
+        "preleave_changes": 0,
+        "preleave_coalesced": 0,
+        "idle_observations": 55,
+        "idle_changes": 0,
+        "idle_coalesced": 0,
+        "idle_last_observation_after_mark_ms": 1337.8242,
+        "static_evidence_present": true
+      },
+      "trace_integrity": {
+        "integrity_ok": true,
+        "normal_shutdown": true,
+        "worker_joined": true,
+        "loss": {
+          "after_seal": 0,
+          "clock_errors": 0,
+          "overflow": 0,
+          "unfinished_slots": 0
+        },
+        "events": 16010,
+        "ticket_count": 388,
+        "statuses": {
+          "discarded": 36,
+          "executed": 349,
+          "unsolicited_paint": 3
+        }
+      },
+      "cpu": {
+        "source": "GetSystemTimes total machine, includes observer and diagnostic overhead",
+        "phase1_samples": 21,
+        "phase1_median_percent": 88.333
+      },
+      "queue_overlap": {
+        "descriptive_long_queue_cutoff_ms": 5,
+        "performance_gate_unchanged": true,
+        "long_queue_count": 106,
+        "long_queue_with_prior_present_overlap": 106,
+        "long_queue_wall_ms_sum": 1424.8629,
+        "long_queue_prior_present_overlap_ms_sum": 1355.2912000000001,
+        "long_queue_wall_fraction_inside_prior_present": 0.9511730567200536,
+        "long_queue_prior_enddraw_overlap_ms_sum": 36.139700000000005,
+        "present_calls_above_one_60hz_refresh": 94,
+        "all_present_caller_wall_ms": {
+          "count": 258,
+          "min_ms": 0.0976,
+          "median_ms": 11.841450000000002,
+          "p95_ms": 21.9601,
+          "max_ms": 52.4926
+        },
+        "interpretation": "The UI thread cannot dispatch the next FRAME while inside its preceding Present call; the call wall interval includes preemption and driver waits."
+      },
+      "association": {
+        "phase1_submit_present_stage_rows": 258,
+        "method": "same phase, unique ordered step/backend/sample, checked counters and HRESULT; no csv clock-origin subtraction",
+        "presentation_value_mismatches": [],
+        "submit_to_stage_origin_offset_range_ms": [
+          1188.8538000000003,
+          1188.8551000000007
+        ],
+        "submit_cost_minus_stage_step_to_backend_ms": {
+          "count": 258,
+          "min_ms": -0.00030000000000285354,
+          "median_ms": 0.0003999999999992898,
+          "p95_ms": 0.0008999999999943498,
+          "max_ms": 0.0011999999999998678
+        },
+        "composition_qpc_origin_bracket_width_ms": 0.24020000000000002,
+        "composition_clock_alignment": "synchronous phase1 before marks.start; phases2/3 after marks.end/idle bound the common QPC origin",
+        "composition_frame_to_ticket_identity": "not available; DXGI historical counters do not establish scanout identity"
+      },
+      "exit_and_isolation": {
+        "processes": [
+          {
+            "role": "dock",
+            "exit_code": 0,
+            "exited": true
+          },
+          {
+            "role": "observer",
+            "exit_code": 0,
+            "exited": true
+          }
+        ],
+        "forced_termination_roles": [],
+        "same_input_desktop_all": true,
+        "cursor_outside_dock_all": true,
+        "cleanup": {
+          "isolated_profile_and_icon_fixtures_removed": true,
+          "removed_entries": 5
+        }
+      },
+      "original_checks": {
+        "cadence_at_least_54": false,
+        "p95_below_22_ms": false,
+        "idle_zero": true,
+        "adequate_clean_sample": true,
+        "foreground_preserved": true,
+        "all_ten_items": true,
+        "return_observed": true
+      }
+    }
+  ]
+}

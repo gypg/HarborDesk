@@ -10,3 +10,5 @@ handoff/evidence/** -text
 licenses/** -text
 # Dual-host PowerShell receipts cross-reference the SHA-256 of the exact bytes.
 tools/user-install-qa/QA/*.json -text whitespace=cr-at-eol
+# Blank context lines in this reproducible unified diff consist of one space.
+tools/frame-stage-probe/instrumentation.patch -text whitespace=-blank-at-eol

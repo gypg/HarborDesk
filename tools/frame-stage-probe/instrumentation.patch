@@ -1,0 +1,969 @@
+--- a/crates/dock-preview/dock.rc
++++ b/crates/dock-preview/dock.rc
+@@ -10,11 +10,11 @@
+  BEGIN
+   BLOCK "040904B0"
+   BEGIN
+-   VALUE "FileDescription", "HarborDesk Interactive Dock\0"
+-   VALUE "FileVersion", "@VERSION@\0"
+-   VALUE "ProductName", "HarborDesk\0"
+-   VALUE "ProductVersion", "@VERSION@\0"
+-   VALUE "OriginalFilename", "HarborDock.exe\0"
++   VALUE "FileDescription", "DIAGNOSTIC ONLY - HarborDock Frame Stage Probe\0"
++   VALUE "FileVersion", "@VERSION@ DIAGNOSTIC\0"
++   VALUE "ProductName", "HarborDock Frame Stage Probe (NOT FOR DISTRIBUTION)\0"
++   VALUE "ProductVersion", "@VERSION@ DIAGNOSTIC\0"
++   VALUE "OriginalFilename", "HarborDock-frame-stage-probe-26.exe\0"
+   END
+  END
+  BLOCK "VarFileInfo"
+--- a/crates/dock-preview/src/frame_clock.rs
++++ b/crates/dock-preview/src/frame_clock.rs
+@@ -12,6 +12,7 @@
+     Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST},
+     UI::WindowsAndMessaging::PostMessageW,
+ };
++use crate::frame_probe as probe;
+ pub const FRAME: u32 = 0x8511;
+ #[derive(Default)]
+ struct Gate {
+@@ -19,6 +20,7 @@
+     output_epoch: usize,
+     active: bool,
+     pending: bool,
++    probe_pending: Option<probe::Token>,
+     quit: bool,
+ }
+ impl Gate {
+@@ -61,10 +63,17 @@
+                 let mut sync = OutputClock::default();
+                 let mut seen_epoch = 0;
+                 loop {
+-                    let state = wake
+-                        .wait_while(lock.lock().unwrap(), |s| !s.active && !s.quit)
+-                        .unwrap();
++                    let state = lock.lock().unwrap();
++                    let idle = !state.active && !state.quit;
++                    if idle {
++                        probe::clock(probe::Token { generation: state.generation, ticket: 0 }, "idle_wait_begin", 0);
++                    }
++                    let state = wake.wait_while(state, |s| !s.active && !s.quit).unwrap();
++                    if idle {
++                        probe::clock(probe::Token { generation: state.generation, ticket: 0 }, "idle_wait_end", 0);
++                    }
+                     if state.quit {
++                        probe::clock(probe::Token { generation: state.generation, ticket: 0 }, "worker_exit", 0);
+                         break;
+                     }
+                     let generation = state.generation;
+@@ -73,45 +82,87 @@
+                         sync = OutputClock::default();
+                     }
+                     drop(state);
+-                    sync.wait(hwnd);
++                    let ticket = probe::token(generation);
++                    probe::clock(ticket, "wait_begin", 0);
++                    let source = sync.wait(hwnd, ticket);
++                    probe::clock(ticket, "wait_end", source);
++                    probe::clock(ticket, "gate_lock_begin", 0);
+                     let mut s = lock.lock().unwrap();
+-                    if s.ticket(generation)
+-                        && unsafe { PostMessageW(hwnd, FRAME, generation, 0) } == 0
+-                    {
+-                        s.pending = false;
++                    probe::clock(ticket, "gate_lock_end", 0);
++                    if s.ticket(generation) {
++                        s.probe_pending = Some(ticket);
++                        probe::clock(ticket, "ticket_accept", 0);
++                        probe::clock(ticket, "post_begin", 0);
++                        let posted = unsafe { PostMessageW(hwnd, FRAME, generation, ticket.ticket as isize) };
++                        probe::clock(ticket, "post_end", posted as i64);
++                        if posted == 0 {
++                            s.pending = false;
++                            s.probe_pending = None;
++                            probe::clock(ticket, "pending_cancel", 4);
++                        }
++                    } else {
++                        let reasons = (s.quit as i64) | ((!s.active as i64) << 1)
++                            | (((generation != s.generation) as i64) << 2) | ((s.pending as i64) << 3);
++                        probe::clock(ticket, "ticket_reject", reasons);
+                     }
+                 }
+             })?;
++        probe::mark("clock_create", 0);
+         Ok(Self {
+             gate,
+             worker: Some(worker),
+         })
+     }
+     pub fn start(&self) {
+-        self.gate.0.lock().unwrap().start();
++        {
++            let mut s = self.gate.0.lock().unwrap();
++            let was_active = s.active;
++            s.start();
++            probe::ui(probe::Token { generation: s.generation, ticket: 0 },
++                if was_active { "clock_start_noop" } else { "clock_active" }, 0);
++        }
+         self.gate.1.notify_one();
+     }
+     pub fn reset_output(&self) {
+         let mut s = self.gate.0.lock().unwrap();
++        if let Some(ticket) = s.probe_pending.take() { probe::ui(ticket, "pending_cancel", 2); }
+         s.output_epoch = s.output_epoch.wrapping_add(1);
+         s.generation = s.generation.wrapping_add(1);
+         s.pending = false;
++        probe::ui(probe::Token { generation: s.generation, ticket: 0 }, "clock_reset", 0);
+     }
+     pub fn pause(&self) {
+         let mut s = self.gate.0.lock().unwrap();
++        if let Some(ticket) = s.probe_pending.take() { probe::ui(ticket, "pending_cancel", 1); }
+         s.active = false;
+         s.pending = false;
++        probe::ui(probe::Token { generation: s.generation, ticket: 0 }, "clock_idle", 0);
+     }
+     pub fn consume(&self, g: usize) -> bool {
+-        self.gate.0.lock().unwrap().consume(g)
++        let span = probe::span("consume_begin", "consume_end");
++        let mut s = self.gate.0.lock().unwrap();
++        let consumed = s.consume(g);
++        if consumed {
++            if s.probe_pending.take() != Some(probe::current()) { probe::mark("ticket_mismatch", 0); }
++        }
++        drop(s);
++        span.end(consumed as i64);
++        consumed
+     }
+ }
+ impl Drop for FrameClock {
+     fn drop(&mut self) {
+-        self.gate.0.lock().unwrap().quit = true;
++        probe::mark("clock_stop", 0);
++        {
++            let mut s = self.gate.0.lock().unwrap();
++            if let Some(ticket) = s.probe_pending.take() { probe::ui(ticket, "pending_cancel", 3); }
++            s.quit = true;
++        }
+         self.gate.1.notify_one();
+         if let Some(w) = self.worker.take() {
+-            let _ = w.join();
++            probe::mark("clock_join_begin", 0);
++            let result = w.join();
++            probe::mark("clock_join_end", if result.is_ok() { 0 } else { -1 });
+         }
+     }
+ }
+@@ -143,7 +194,7 @@
+             }
+         }
+     }
+-    fn wait(&mut self, h: isize) {
++    fn wait(&mut self, h: isize, ticket: probe::Token) -> i64 {
+         unsafe {
+             let start = Instant::now();
+             let m = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST);
+@@ -154,10 +205,15 @@
+                     .is_some_and(|f| !f.IsCurrent().as_bool())
+                 || (self.output.is_none() && self.retry.is_none_or(|t| start >= t))
+             {
++                probe::clock(ticket, "resolve_begin", 0);
+                 self.resolve(m);
++                probe::clock(ticket, "resolve_end", 0);
+             }
+             if let Some(o) = &self.output {
+-                if o.WaitForVBlank().is_ok() {
++                probe::clock(ticket, "vblank_begin", 0);
++                let waited = o.WaitForVBlank();
++                probe::clock(ticket, "vblank_end", waited.as_ref().err().map_or(0, |e| e.code().0 as i64));
++                if waited.is_ok() {
+                     // One very short successful wait is a real vblank when the worker arrived just in time.
+                     self.fast_returns = if start.elapsed() < Duration::from_millis(1) {
+                         self.fast_returns.saturating_add(1)
+@@ -165,17 +221,24 @@
+                         0
+                     };
+                     if self.fast_returns < 3 {
+-                        return;
+-                    }
++                        return 1;
++                    }
++                    probe::clock(ticket, "fast_vblank_fallback", self.fast_returns as i64);
+                 } else {
+                     self.output = None;
+                 }
+             }
+-            let _ = DwmFlush();
++            probe::clock(ticket, "dwm_begin", 0);
++            let flushed = DwmFlush();
++            probe::clock(ticket, "dwm_end", flushed.as_ref().err().map_or(0, |e| e.code().0 as i64));
+             if start.elapsed() < Duration::from_millis(1) {
++                probe::clock(ticket, "fallback_sleep_begin", 0);
+                 thread::sleep(Duration::from_millis(8));
+-            }
+-        }
++                probe::clock(ticket, "fallback_sleep_end", 0);
++                return 3;
++            }
++        }
++        2
+     }
+ }
+ #[cfg(test)]
+--- /dev/null
++++ b/crates/dock-preview/src/frame_probe.rs
+@@ -0,0 +1,508 @@
++//! Diagnostic payload, copied ONLY into a new 876345d1 source snapshot.
++//! No USER32 calls, file IO, allocation, locks, or waiting in event producers.
++use std::{
++    cell::Cell,
++    fs::{File, OpenOptions},
++    io::{self, BufWriter, Write},
++    sync::{
++        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst},
++        Mutex, OnceLock,
++    },
++};
++
++pub const COMMIT: &str = "876345d1ad51e91e0d53dcca6eb12c2ecc3acede";
++const CAPACITY: usize = 131_072;
++
++#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
++pub struct Token {
++    pub generation: usize,
++    pub ticket: usize,
++}
++
++#[derive(Clone, Copy, Debug)]
++struct Event {
++    ticks: i64,
++    token: Token,
++    phase: usize,
++    clock: bool,
++    stage: &'static str,
++    value: i64,
++}
++
++struct Collector {
++    slots: Box<[OnceLock<Event>]>,
++    reserved: AtomicUsize,
++    active: AtomicUsize,
++    sealed: AtomicBool,
++    after_seal: AtomicUsize,
++}
++
++struct Admission<'a>(&'a Collector);
++impl Drop for Admission<'_> {
++    fn drop(&mut self) {
++        self.0.active.fetch_sub(1, SeqCst);
++    }
++}
++
++struct Snapshot {
++    rows: Vec<(usize, Event)>,
++    capacity: usize,
++    reserved: usize,
++    overflow: usize,
++    unfinished_slots: usize,
++    after_seal: usize,
++}
++
++impl Collector {
++    fn new(capacity: usize) -> Self {
++        Self {
++            slots: (0..capacity).map(|_| OnceLock::new()).collect(),
++            reserved: AtomicUsize::new(0),
++            active: AtomicUsize::new(0),
++            sealed: AtomicBool::new(false),
++            after_seal: AtomicUsize::new(0),
++        }
++    }
++    fn admit(&self) -> Option<Admission<'_>> {
++        // A sealer either observes this active writer, or this writer observes
++        // sealed=true and cannot touch a slot. SeqCst supplies that total order.
++        self.active.fetch_add(1, SeqCst);
++        let admission = Admission(self);
++        if self.sealed.load(SeqCst) {
++            self.after_seal.fetch_add(1, SeqCst);
++            return None;
++        }
++        Some(admission)
++    }
++    fn push_admitted(&self, event: Event, _admission: &Admission<'_>) {
++        let index = self.reserved.fetch_add(1, SeqCst);
++        if let Some(slot) = self.slots.get(index) {
++            // Exactly one writer owns each index. OnceLock provides publication
++            // without unsafe memory or a contended producer mutex.
++            let _ = slot.set(event);
++        }
++    }
++    fn push(&self, event: Event) {
++        if let Some(admission) = self.admit() {
++            self.push_admitted(event, &admission);
++        }
++    }
++    fn seal(&self) -> Snapshot {
++        self.sealed.store(true, SeqCst);
++        // Shutdown only, after joining the vblank worker. Never in the frame loop.
++        while self.active.load(SeqCst) != 0 {
++            std::thread::yield_now();
++        }
++        let reserved = self.reserved.load(SeqCst);
++        let rows: Vec<_> = self
++            .slots
++            .iter()
++            .enumerate()
++            .filter_map(|(i, slot)| slot.get().copied().map(|row| (i, row)))
++            .collect();
++        Snapshot {
++            capacity: self.slots.len(),
++            unfinished_slots: reserved.min(self.slots.len()) - rows.len(),
++            rows,
++            reserved,
++            overflow: reserved.saturating_sub(self.slots.len()),
++            after_seal: self.after_seal.load(SeqCst),
++        }
++    }
++}
++
++struct Session {
++    collector: Collector,
++    origin: i64,
++    frequency: i64,
++    clock_errors: AtomicU64,
++    phase: AtomicUsize,
++    output: Mutex<Option<File>>,
++}
++static SESSION: OnceLock<Session> = OnceLock::new();
++static NEXT_TICKET: AtomicUsize = AtomicUsize::new(1);
++thread_local! { static CONTEXT: Cell<Token> = const { Cell::new(Token { generation: 0, ticket: 0 }) }; }
++
++#[cfg(windows)]
++#[link(name = "kernel32")]
++extern "system" {
++    fn QueryPerformanceCounter(value: *mut i64) -> i32;
++    fn QueryPerformanceFrequency(value: *mut i64) -> i32;
++}
++
++fn counter() -> i64 {
++    #[cfg(windows)]
++    unsafe {
++        let mut value = 0;
++        if QueryPerformanceCounter(&mut value) != 0 {
++            return value;
++        }
++    }
++    0
++}
++
++/// Allocate/reserve output before entering any window or animation loop.
++/// The empty file on a crash is deliberately NOT a valid completed trace.
++pub fn init() -> Result<(), String> {
++    let Some(path) = std::env::var_os("HARBORDOCK_STAGE_TRACE").filter(|p| !p.is_empty()) else {
++        return Ok(());
++    };
++    let mut frequency = 0;
++    #[cfg(windows)]
++    unsafe {
++        QueryPerformanceFrequency(&mut frequency);
++    }
++    let origin = counter();
++    if frequency <= 0 || origin <= 0 {
++        return Err("frame-stage-probe: QPC unavailable".into());
++    }
++    let output = OpenOptions::new()
++        .write(true)
++        .create_new(true)
++        .open(path)
++        .map_err(|e| {
++            format!(
++                "frame-stage-probe: output reservation failed ({:?})",
++                e.kind()
++            )
++        })?;
++    SESSION
++        .set(Session {
++            collector: Collector::new(CAPACITY),
++            origin,
++            frequency,
++            clock_errors: AtomicU64::new(0),
++            phase: AtomicUsize::new(0),
++            output: Mutex::new(Some(output)),
++        })
++        .map_err(|_| "frame-stage-probe: already initialized")?;
++    mark("probe_begin", 0);
++    Ok(())
++}
++
++pub fn token(generation: usize) -> Token {
++    Token {
++        generation,
++        ticket: NEXT_TICKET.fetch_add(1, SeqCst),
++    }
++}
++
++pub fn current() -> Token {
++    CONTEXT.with(Cell::get)
++}
++
++fn emit(token: Token, clock: bool, stage: &'static str, value: i64) {
++    if let Some(s) = SESSION.get() {
++        let ticks = counter() - s.origin;
++        if ticks < 0 {
++            s.clock_errors.fetch_add(1, SeqCst);
++        }
++        s.collector.push(Event {
++            ticks,
++            token,
++            phase: s.phase.load(SeqCst),
++            clock,
++            stage,
++            value,
++        });
++    }
++}
++
++pub fn mark(stage: &'static str, value: i64) {
++    emit(current(), false, stage, value);
++}
++pub fn clock(token: Token, stage: &'static str, value: i64) {
++    emit(token, true, stage, value);
++}
++pub fn ui(token: Token, stage: &'static str, value: i64) {
++    emit(token, false, stage, value);
++}
++pub fn phase(value: usize) {
++    if let Some(s) = SESSION.get() {
++        s.phase.store(value, SeqCst);
++    }
++    mark("phase", value as i64);
++}
++
++pub struct Scope {
++    previous: Token,
++    token: Token,
++    end: &'static str,
++}
++pub fn scope(token: Token, begin: &'static str, end: &'static str, value: i64) -> Scope {
++    let previous = CONTEXT.with(|c| c.replace(token));
++    mark(begin, value);
++    Scope {
++        previous,
++        token,
++        end,
++    }
++}
++pub fn paint_scope() -> Scope {
++    let previous = current();
++    let orphan = previous.ticket == 0;
++    scope(
++        if orphan { token(0) } else { previous },
++        "paint_begin",
++        "paint_end",
++        orphan as i64,
++    )
++}
++impl Drop for Scope {
++    fn drop(&mut self) {
++        ui(self.token, self.end, 0);
++        CONTEXT.with(|c| c.set(self.previous));
++    }
++}
++
++pub struct Span {
++    token: Token,
++    end: &'static str,
++    value: i64,
++}
++pub fn span(begin: &'static str, end: &'static str) -> Span {
++    mark(begin, 0);
++    Span {
++        token: current(),
++        end,
++        value: 0,
++    }
++}
++impl Span {
++    pub fn end(mut self, value: i64) {
++        self.value = value;
++    }
++}
++impl Drop for Span {
++    fn drop(&mut self) {
++        ui(self.token, self.end, self.value);
++    }
++}
++
++impl Snapshot {
++    fn write(
++        &self,
++        out: impl Write,
++        frequency: i64,
++        clock_errors: u64,
++        ok: bool,
++    ) -> io::Result<()> {
++        let mut out = BufWriter::new(out);
++        writeln!(out, "{{\"type\":\"header\",\"schema\":1,\"diagnostic\":true,\"source_commit\":\"{COMMIT}\",\"qpc_frequency_hz\":{frequency},\"capacity\":{}}}", self.capacity)?;
++        for (seq, r) in &self.rows {
++            writeln!(out, "{{\"type\":\"event\",\"seq\":{seq},\"ticks\":{},\"generation\":{},\"ticket\":{},\"phase\":{},\"lane\":\"{}\",\"stage\":\"{}\",\"value\":{}}}",
++                r.ticks, r.token.generation, r.token.ticket, r.phase,
++                if r.clock { "clock" } else { "ui" }, r.stage, r.value)?;
++        }
++        let count = |stage| self.rows.iter().filter(|(_, r)| r.stage == stage).count();
++        let interactive = count("interactive_begin") > 0;
++        let joined = count("clock_create") == count("clock_join_end")
++            && !self
++                .rows
++                .iter()
++                .any(|(_, r)| r.stage == "clock_join_end" && r.value != 0);
++        let normal = ok && (!interactive || (count("window_destroy") > 0 && joined));
++        writeln!(out, "{{\"type\":\"footer\",\"normal_shutdown\":{normal},\"run_ok\":{ok},\"worker_joined\":{joined},\"reserved\":{},\"written\":{},\"overflow\":{},\"unfinished_slots\":{},\"after_seal\":{},\"clock_errors\":{clock_errors}}}",
++            self.reserved, self.rows.len(), self.overflow, self.unfinished_slots, self.after_seal)?;
++        out.flush()
++    }
++}
++
++/// Invoked once after run() returns; the window and its frame worker are gone.
++pub fn finish(ok: bool) -> Result<(), String> {
++    let Some(s) = SESSION.get() else {
++        return Ok(());
++    };
++    mark("run_exit", ok as i64);
++    let snapshot = s.collector.seal();
++    let mut output = s
++        .output
++        .lock()
++        .map_err(|_| "frame-stage-probe: output lock poisoned")?;
++    let file = output
++        .take()
++        .ok_or("frame-stage-probe: output already finalized")?;
++    snapshot
++        .write(file, s.frequency, s.clock_errors.load(SeqCst), ok)
++        .map_err(|e| format!("frame-stage-probe: output failed ({:?})", e.kind()))
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::sync::{mpsc, Arc, Barrier};
++
++    fn event(ticket: usize, ticks: i64) -> Event {
++        Event {
++            ticks,
++            token: Token {
++                generation: 4,
++                ticket,
++            },
++            phase: 2,
++            clock: true,
++            stage: "post_begin",
++            value: 0,
++        }
++    }
++    #[test]
++    fn capacity_is_bounded_and_loss_is_reported() {
++        let c = Collector::new(2);
++        for i in 0..5 {
++            c.push(event(i + 1, i as i64));
++        }
++        let s = c.seal();
++        assert_eq!(
++            (s.rows.len(), s.reserved, s.overflow, s.unfinished_slots),
++            (2, 5, 3, 0)
++        );
++        c.push(event(9, 9));
++        assert_eq!(c.seal().after_seal, 1);
++    }
++    #[test]
++    fn timestamps_need_not_follow_slot_reservation_order() {
++        let c = Collector::new(3);
++        c.push(event(1, 20));
++        c.push(event(1, 10));
++        let s = c.seal();
++        assert_eq!(s.rows[0].1.ticks, 20);
++        assert_eq!(s.rows[1].1.ticks, 10);
++    }
++    #[test]
++    fn concurrently_handed_off_events_have_unique_committed_slots() {
++        let c = Arc::new(Collector::new(16_000));
++        let start = Arc::new(Barrier::new(9));
++        let workers: Vec<_> = (0..8)
++            .map(|lane| {
++                let (c, start) = (c.clone(), start.clone());
++                std::thread::spawn(move || {
++                    start.wait();
++                    for i in 0..2_000 {
++                        c.push(event(lane * 2_000 + i + 1, i as i64));
++                    }
++                })
++            })
++            .collect();
++        start.wait();
++        for worker in workers {
++            worker.join().unwrap();
++        }
++        let s = c.seal();
++        let ids: std::collections::HashSet<_> =
++            s.rows.iter().map(|(_, r)| r.token.ticket).collect();
++        assert_eq!(ids.len(), 16_000);
++        assert_eq!((s.reserved, s.overflow, s.unfinished_slots), (16_000, 0, 0));
++    }
++    #[test]
++    fn clock_and_ui_ticket_allocators_never_alias_in_one_generation() {
++        let workers: Vec<_> = (0..8)
++            .map(|_| std::thread::spawn(|| (0..1_000).map(|_| token(7)).collect::<Vec<_>>()))
++            .collect();
++        let tokens: Vec<_> = workers
++            .into_iter()
++            .flat_map(|w| w.join().unwrap())
++            .collect();
++        assert!(tokens.iter().all(|t| t.generation == 7 && t.ticket != 0));
++        let ids: std::collections::HashSet<_> = tokens.iter().map(|t| t.ticket).collect();
++        assert_eq!(ids.len(), 8_000);
++    }
++    #[test]
++    fn shutdown_waits_for_admitted_writer_and_refuses_late_writer() {
++        let c = Arc::new(Collector::new(8));
++        let (entered_tx, entered_rx) = mpsc::channel();
++        let (release_tx, release_rx) = mpsc::channel();
++        let writer = {
++            let c = c.clone();
++            std::thread::spawn(move || {
++                let permit = c.admit().unwrap();
++                entered_tx.send(()).unwrap();
++                release_rx.recv().unwrap();
++                c.push_admitted(event(1, 1), &permit);
++            })
++        };
++        entered_rx.recv().unwrap();
++        let sealer = {
++            let c = c.clone();
++            std::thread::spawn(move || c.seal())
++        };
++        while !c.sealed.load(SeqCst) {
++            std::thread::yield_now();
++        }
++        c.push(event(2, 2));
++        release_tx.send(()).unwrap();
++        writer.join().unwrap();
++        let s = sealer.join().unwrap();
++        assert_eq!(
++            (s.rows.len(), s.rows[0].1.token.ticket, s.after_seal),
++            (1, 1, 1)
++        );
++    }
++    #[test]
++    fn incomplete_reservation_is_not_hidden() {
++        let c = Collector::new(3);
++        c.reserved.store(1, SeqCst);
++        assert_eq!(c.seal().unfinished_slots, 1);
++    }
++    #[test]
++    fn nested_paint_restores_outer_ticket() {
++        let outer = token(8);
++        {
++            let _frame = scope(outer, "frame_enter", "frame_exit", 0);
++            {
++                let _paint = paint_scope();
++                assert_eq!(current(), outer);
++            }
++            assert_eq!(current(), outer);
++        }
++        assert_eq!(current(), Token::default());
++        let _paint = paint_scope();
++        assert_ne!(current().ticket, 0);
++        assert_eq!(current().generation, 0);
++    }
++    #[test]
++    fn footer_requires_worker_join_and_window_destroy() {
++        let c = Collector::new(16);
++        for stage in ["interactive_begin", "clock_create", "window_destroy"] {
++            let mut e = event(0, 0);
++            e.stage = stage;
++            c.push(e);
++        }
++        let s = c.seal();
++        let mut out = Vec::new();
++        s.write(&mut out, 10_000_000, 0, true).unwrap();
++        let text = String::from_utf8(out).unwrap();
++        assert!(text.contains("\"normal_shutdown\":false"));
++        assert!(text.contains("\"worker_joined\":false"));
++        assert!(!text.contains("Users"));
++    }
++    #[test]
++    fn complete_footer_and_call_result_survive_serialization() {
++        let c = Collector::new(16);
++        for stage in [
++            "interactive_begin",
++            "clock_create",
++            "clock_join_end",
++            "window_destroy",
++        ] {
++            let mut e = event(0, 10);
++            e.stage = stage;
++            c.push(e);
++        }
++        let mut out = Vec::new();
++        c.seal().write(&mut out, 10_000_000, 0, true).unwrap();
++        let text = String::from_utf8(out).unwrap();
++        assert!(text.contains("\"normal_shutdown\":true"));
++        assert!(text.contains(COMMIT));
++    }
++    #[cfg(windows)]
++    #[test]
++    fn native_qpc_is_monotonic_without_a_window() {
++        let mut previous = counter();
++        assert!(previous > 0);
++        for _ in 0..10_000 {
++            let next = counter();
++            assert!(next >= previous);
++            previous = next;
++        }
++    }
++}
+--- a/crates/dock-preview/src/live/mod.rs
++++ b/crates/dock-preview/src/live/mod.rs
+@@ -136,16 +136,21 @@
+     }
+     /// `submit=false` leaves the rendered buffer in place for the isolated visual regression.
+     pub fn draw(&mut self, v: View, c: Chrome<'_>, submit: bool) -> Result<(), String> {
++        let _draw = crate::frame_probe::span("draw_begin", "draw_end");
+         unsafe {
+             if v.w <= 0 || v.h <= 0 {
++                crate::frame_probe::mark("draw_skipped", 1);
+                 return Ok(());
+             }
++            let resize = crate::frame_probe::span("resize_begin", "resize_end");
+             self.resize([v.w as u32, v.h as u32]).map_err(fail)?;
++            drop(resize);
+             if !self
+                 .bg
+                 .as_ref()
+                 .is_some_and(|b| b.dpi == v.dpi && b.which == c.backdrop)
+             {
++                let _background = crate::frame_probe::span("background_begin", "background_end");
+                 let size = wh(v.dpi);
+                 let pixels = backdrop(v.dpi, c.backdrop);
+                 let gpu = self.optics.upload(&pixels, size)?;
+@@ -171,14 +176,21 @@
+             let back = self.bg.as_mut().unwrap();
+             let bounds = c.scene.surface(v.dpi).bounds;
+             if c.mode != Mode::Transparent && back.material_key != Some((bounds, c.mode)) {
++                let _material = crate::frame_probe::span("material_begin", "material_end");
+                 self.optics.draw_resident(bounds, v.dpi, c.mode)?;
+                 back.material_key = Some((bounds, c.mode));
+             }
++            let painter = crate::frame_probe::span("painter_begin", "painter_end");
+             self.painter.draw(v, c, back).map_err(fail)?;
++            drop(painter);
+             if submit {
++                let present = crate::frame_probe::span("present_begin", "present_end");
+                 let hr = self.swap.Present(0, DXGI_PRESENT(0));
++                present.end(hr.0 as i64);
+                 crate::telemetry::present::sample(&self.swap, hr);
+                 hr.ok().map_err(fail)?;
++            } else {
++                crate::frame_probe::mark("present_skipped", 1);
+             }
+             Ok(())
+         }
+--- a/crates/dock-preview/src/live/paint.rs
++++ b/crates/dock-preview/src/live/paint.rs
+@@ -218,7 +218,9 @@
+         }
+         super::artwork::dock(self, c.scene, scale, c.reflection, c.selection);
+         let result = self.chrome(c, v.edge);
++        let end_draw = crate::frame_probe::span("end_draw_begin", "end_draw_end");
+         let end = self.ctx.EndDraw(None, None);
++        end_draw.end(end.as_ref().err().map_or(0, |e| e.code().0 as i64));
+         result.and(end)
+     }
+     unsafe fn chrome(&self, c: Chrome<'_>, edge: bool) -> Result<()> {
+--- a/crates/dock-preview/src/main.rs
++++ b/crates/dock-preview/src/main.rs
+@@ -5,6 +5,7 @@
+ mod edge;
+ mod foreground;
+ mod frame_clock;
++mod frame_probe;
+ mod launcher;
+ mod live;
+ mod music_import;
+@@ -185,7 +186,7 @@
+             harbor_control_center::run_visual(Some(r))
+         }
+         [a] if a == "--version" => {
+-            println!("HarborDesk Dock {VERSION}");
++            println!("HarborDesk Dock {VERSION} FRAME-STAGE-PROBE diagnostic source=876345d1 NOT-FOR-DISTRIBUTION");
+             Ok(())
+         }
+         [a] if a == "--self-check" => window::run(window::Run::Check),
+@@ -225,8 +226,17 @@
+     }
+ }
+ fn main() {
++    if let Err(e) = frame_probe::init() {
++        eprintln!("{e}");
++        std::process::exit(2);
++    }
+     let args: Vec<_> = std::env::args_os().skip(1).collect();
+-    if let Err(e) = run(&args) {
++    let result = run(&args);
++    if let Err(e) = frame_probe::finish(result.is_ok()) {
++        eprintln!("{e}");
++        std::process::exit(2);
++    }
++    if let Err(e) = result {
+         eprintln!("{e}");
+         if args.is_empty()
+             || (args.len() == 1
+--- a/crates/dock-preview/src/telemetry.rs
++++ b/crates/dock-preview/src/telemetry.rs
+@@ -19,6 +19,7 @@
+ }
+ thread_local! {static TRACE:RefCell<Option<Trace>>=RefCell::new(std::env::var_os("HARBORDOCK_FRAME_TRACE").map(|p|Trace{ path:p.into(),origin:Instant::now(), start:None,phase:0,width:0.,hot:-1,rows:Vec::new()}));}
+ pub fn phase(n: usize) {
++    crate::frame_probe::phase(n);
+     present::phase(n);
+     TRACE.with(|t| {
+         if let Some(t) = t.borrow_mut().as_mut() {
+--- a/crates/dock-preview/src/telemetry/present.rs
++++ b/crates/dock-preview/src/telemetry/present.rs
+@@ -55,9 +55,13 @@
+ }
+ 
+ pub(crate) fn sample(swap: &IDXGISwapChain1, present_hr: HRESULT) {
++    let _sample = crate::frame_probe::span("sample_begin", "sample_end");
++    let mut enabled_here = false;
+     enabled(|t| unsafe {
++        enabled_here = true;
+         if t.rows.len() == LIMIT {
+             t.omitted += 1;
++            crate::frame_probe::mark("queries_skipped", 2);
+             return;
+         }
+         let output = swap
+@@ -71,15 +75,20 @@
+         let query_us = t.origin.elapsed().as_micros();
+         let (last_submit, stats) = if present_hr.0 == 0 {
+             let mut s = DXGI_FRAME_STATISTICS::default();
+-            (
+-                swap.GetLastPresentCount().ok(),
+-                Some(
+-                    swap.GetFrameStatistics(&mut s)
+-                        .map(|_| s)
+-                        .map_err(|e| e.code()),
+-                ),
+-            )
++            let last_span = crate::frame_probe::span("last_present_begin", "last_present_end");
++            let last = swap.GetLastPresentCount();
++            last_span.end(last.as_ref().err().map_or(0, |e| e.code().0 as i64));
++            let stats_span = crate::frame_probe::span("frame_stats_begin", "frame_stats_end");
++            let stats = swap.GetFrameStatistics(&mut s);
++            stats_span.end(stats.as_ref().err().map_or(0, |e| e.code().0 as i64));
++            if let Ok(n) = &last { crate::frame_probe::mark("reported_present_count", *n as i64); }
++            if stats.is_ok() {
++                crate::frame_probe::mark("reported_stats_count", s.PresentCount as i64);
++                crate::frame_probe::mark("reported_refresh_count", s.PresentRefreshCount as i64);
++            }
++            (last.ok(), Some(stats.map(|_| s).map_err(|e| e.code())))
+         } else {
++            crate::frame_probe::mark("queries_skipped", 3);
+             (None, None)
+         };
+         t.rows.push(Row {
+@@ -91,6 +100,7 @@
+             stats,
+         });
+     });
++    if !enabled_here { crate::frame_probe::mark("queries_skipped", 1); }
+ }
+ 
+ impl Trace {
+--- a/crates/dock-preview/src/window.rs
++++ b/crates/dock-preview/src/window.rs
+@@ -169,6 +169,7 @@
+     if let Some(res) = live_paint(v, true) {
+         match res {
+             Ok(()) => {
++                crate::frame_probe::mark("backend_dxgi", 0);
+                 telemetry::finish("dxgi");
+                 return Ok(());
+             }
+@@ -181,6 +182,7 @@
+         }
+     }
+ 
++    crate::frame_probe::mark("backend_gdi", 0);
+     if v.w < 1 || v.h < 1 {
+         return Ok(());
+     }
+@@ -233,15 +235,19 @@
+     }
+ }
+ unsafe fn advance(h: HWND) {
++    let _advance = crate::frame_probe::span("advance_begin", "advance_end");
+     let more = with(|u| {
+         if !u.ticking {
++            crate::frame_probe::mark("advance_skipped", 1);
+             return false;
+         }
+         let now = Instant::now();
+         let dt = (now - u.last).as_secs_f32();
+         u.last = now;
+         telemetry::step();
++        let step = crate::frame_probe::span("step_begin", "step_end");
+         u.ticking = u.scene.step(dt, u.reduced);
++        step.end(u.ticking as i64);
+         telemetry::pose(u.scene.width, u.scene.hot);
+         if !u.ticking {
+             if let Some(c) = &u.clock {
+@@ -254,7 +260,10 @@
+     if !more {
+         KillTimer(h, TICK);
+     }
++    let refresh_span = crate::frame_probe::span("refresh_begin", "refresh_end");
+     refresh(h);
++    drop(refresh_span);
++    let _update = crate::frame_probe::span("update_begin", "update_end");
+     UpdateWindow(h);
+ }
+ unsafe fn command(h: HWND, id: u32) {
+@@ -416,6 +425,7 @@
+     match msg {
+         WM_ERASEBKGND => 1,
+         WM_PAINT => {
++            let _paint = crate::frame_probe::paint_scope();
+             let mut ps = zeroed();
+             let dc = BeginPaint(h, &mut ps);
+             if let Err(e) = render_to(dc, view(h)) {
+@@ -548,12 +558,14 @@
+             0
+         }
+         FRAME => {
++            let _frame = crate::frame_probe::scope(crate::frame_probe::Token { generation: w, ticket: l as usize }, "frame_enter", "frame_exit", 0);
+             if with(|u| u.clock.as_ref().is_some_and(|c| c.consume(w))) == Some(true) {
+                 advance(h);
+             }
+             0
+         }
+         WM_TIMER if w == TICK => {
++            let _timer = crate::frame_probe::scope(crate::frame_probe::token(0), "timer_enter", "timer_exit", 0);
+             advance(h);
+             0
+         }
+@@ -621,6 +633,7 @@
+             0
+         }
+         WM_DESTROY => {
++            crate::frame_probe::mark("window_destroy", 0);
+             edge_host::finish();
+             with(|u| {
+                 u.clock.take();
+@@ -871,6 +884,7 @@
+         });
+         let result = match how {
+             Run::Interactive | Run::Windowed | Run::EdgeDock => {
++                crate::frame_probe::mark("interactive_begin", 0);
+                 with(|u| u.clock = FrameClock::new(h).ok());
+                 windows_sys::Win32::UI::Shell::DragAcceptFiles(h, 1);
+                 // Resolve placement before the first ShowWindow so a saved edge launch
