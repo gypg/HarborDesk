@@ -1,0 +1,134 @@
+{
+  "extracted_portable": {
+    "verification_commit": "3b1fe6cc770b07dff4180e724d0cb20abf7359cd",
+    "product_commit": "45928f6eb668d2d152e991460b81d503b5a6acc9",
+    "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+    "archives": {
+      "HarborDock-0.6.0-preview.24-source-candidate.zip": "1f4bcd61e281b81b855dd543a1acf3cd17e8ae1fd864ee14ab9f1a3f031b1997",
+      "HarborDock-0.6.0-preview.24-windows-x64-candidate.zip": "ff2a1e0e3dcecf135faa8d0c2443cb106d0d87cad45c6022f392c2c936f22939"
+    },
+    "actual_extraction": true,
+    "tested_previous_sha256": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95",
+    "passed_cases": [
+      "appearance",
+      "bookmarks",
+      "calendar",
+      "child_geometry",
+      "edge_documents",
+      "edge_history",
+      "edge_search",
+      "forced_window_search",
+      "frames",
+      "geometry",
+      "music_import",
+      "music_lyrics",
+      "music_panel",
+      "music_scroll",
+      "music_transport",
+      "parent_geometry",
+      "recovery",
+      "resources",
+      "routes",
+      "series",
+      "startup",
+      "subtask_counts",
+      "subtask_owners",
+      "subtask_recovery",
+      "subtasks",
+      "visual",
+      "wallpaper_panel"
+    ]
+  },
+  "extracted_cli": {
+    "--version": "HarborDesk Dock 0.6.0-preview.24",
+    "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+    "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
+    "--subtasks-check": "PASS parent-scoped subtask checklist and native controls",
+    "--music-check": "PASS isolated local music queue and native controls",
+    "--wallpaper-check": "PASS isolated static wallpaper preview and restore with native controls and an injected backend",
+    "--edge-documents-check": "PASS isolated Shell document controls, separate Recent/Frequent lists and explicit open",
+    "--almanac-check": "PASS offline almanac rules, date bounds and native controls",
+    "--moments-check": "PASS local moments library and native playback window checks",
+    "--recurring-check": "PASS recurring task rule editor, date projections and native controls",
+    "--calendar-check": "PASS calendar rules and hidden native controls",
+    "--clock-check": "PASS clock rules, native controls and in-window expiry",
+    "--countdown-days-check": "PASS countdown-days rules, storage and hidden native controls",
+    "--pomodoro-check": "PASS pomodoro rules and hidden native controls",
+    "--todo-check": "PASS shared task rules, native views and reminder claims",
+    "--weather-check": "PASS weather offline and hidden-window checks"
+  },
+  "extracted_fullscreen": {
+    "saved_preference": {
+      "startup_mode_source": "saved edge preference, no arguments",
+      "stages": {
+        "ready": true,
+        "fullscreen_hidden": false,
+        "ordinary_restored": true,
+        "ordinary_maximized_visible": true,
+        "edge_mode_left": true,
+        "fullscreen_after_unhook": true,
+        "ordinary_after_unhook": true
+      },
+      "shell_visibility_unchanged": true,
+      "taskbar_state_unchanged": true,
+      "original_foreground_hwnd_restored": true,
+      "input_desktop_name_restored": true,
+      "saved_mode_file_preserved": true
+    },
+    "explicit_flag": {
+      "startup_mode_source": "--edge-dock",
+      "stages": {
+        "ready": true,
+        "fullscreen_hidden": false,
+        "ordinary_restored": true,
+        "ordinary_maximized_visible": true,
+        "edge_mode_left": true,
+        "fullscreen_after_unhook": true,
+        "ordinary_after_unhook": true
+      },
+      "shell_visibility_unchanged": true,
+      "taskbar_state_unchanged": true,
+      "original_foreground_hwnd_restored": true,
+      "input_desktop_name_restored": true
+    }
+  },
+  "public_anonymous_readback": {
+    "artifact_commit": "782e825ff19e546b6f02d1676c58932d12a212c0",
+    "url_root": "https://raw.githubusercontent.com/gypg/HarborDesk/782e825ff19e546b6f02d1676c58932d12a212c0/",
+    "archives": {
+      "HarborDock-0.6.0-preview.24-windows-x64-candidate.zip": {
+        "length": 3128572,
+        "sha256": "ff2a1e0e3dcecf135faa8d0c2443cb106d0d87cad45c6022f392c2c936f22939"
+      },
+      "HarborDock-0.6.0-preview.24-source-candidate.zip": {
+        "length": 3513714,
+        "sha256": "1f4bcd61e281b81b855dd543a1acf3cd17e8ae1fd864ee14ab9f1a3f031b1997"
+      }
+    },
+    "additional_files": {
+      "SHA256SUMS.txt": {
+        "length": 235,
+        "sha256": "995b55e110b17ca65ba954b47011ba6ffd9ee44a4ad5affa86fd3b42c2f07d6f"
+      },
+      "portable-receipt.json": {
+        "length": 1156,
+        "sha256": "ab5f3f28d8400c5015449df9e11d615c32862a9af80911bd9d599c65d43202ca"
+      }
+    },
+    "checked_at": "2026-12-12T00:40:19.270514+08:00"
+  },
+  "rebuild_from_public_source_zip": {
+    "passed": true,
+    "verification_commit": "3b1fe6cc770b07dff4180e724d0cb20abf7359cd",
+    "product_source_commit": "45928f6eb668d2d152e991460b81d503b5a6acc9",
+    "distribution": "candidate",
+    "version": "HarborDesk Dock 0.6.0-preview.24",
+    "source_zip_sha256": "1f4bcd61e281b81b855dd543a1acf3cd17e8ae1fd864ee14ab9f1a3f031b1997",
+    "verification_source_archive_sha256": "57d3c5b7e6a7860011ae2c36428f0f86cb81239b15c27f13f34ca7bf49b6ee5f",
+    "distributed_exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+    "rebuilt_exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+    "version_matches": true,
+    "binary_identical": true,
+    "offline_build": true
+  }
+}

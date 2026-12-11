@@ -1,5 +1,7 @@
 # `.24`：Dock 启动材质
 
+[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/782e825ff19e546b6f02d1676c58932d12a212c0/HarborDock-0.6.0-preview.24-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/782e825ff19e546b6f02d1676c58932d12a212c0/HarborDock-0.6.0-preview.24-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/782e825ff19e546b6f02d1676c58932d12a212c0/SHA256SUMS.txt) · [解压件及公开源码重建回执](validation/portable-24.json)
+
 Dock 的“材质”菜单继续提供透明、磨砂、液态三种会话预览。预览立即改变当前窗口的外观，不写启动偏好。需要把当前选择用于之后启动时，在“选项”或贴边 Dock 图标的右键菜单中选择 **将当前材质用于下次启动**；**清除启动材质** 只清除下次启动选择，不改变当前窗口。
 
 普通窗口和贴边 Dock 均读取同一启动材质偏好。没有保存选择时沿用产品默认液态。配置损坏或版本较新时沿用默认值并显示错误，保存与清除命令保留原配置且不可选。发现另一窗口并发更改时会刷新显示的偏好，并提示重新执行所需操作。

@@ -4,11 +4,11 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
-**最新 Win10 候选：[`.23` 桌面歌词与系统媒体控制](docs/preview-23.md)。** 播放本地音乐时按 Ctrl+L 显示当前句和下一句；Windows 媒体控制可暂停、切歌和停止。
+**最新 Win10 候选：[`.24` 启动材质](docs/preview-24.md)。** 在「材质」菜单预览透明、磨砂或液态，再选「将当前材质用于下次启动」。右键贴边 Dock 也能保存或清除选择。
 
-[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/00e14e01d7226a70e555e7d7cbd01bccfed8805e/HarborDock-0.6.0-preview.23-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/00e14e01d7226a70e555e7d7cbd01bccfed8805e/HarborDock-0.6.0-preview.23-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/00e14e01d7226a70e555e7d7cbd01bccfed8805e/SHA256SUMS.txt) · [解压和公开源码复建回执](docs/validation/portable-23.json)。解压到新目录，双击 `HarborDock.exe`。
+[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/782e825ff19e546b6f02d1676c58932d12a212c0/HarborDock-0.6.0-preview.24-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/782e825ff19e546b6f02d1676c58932d12a212c0/HarborDock-0.6.0-preview.24-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/782e825ff19e546b6f02d1676c58932d12a212c0/SHA256SUMS.txt) · [真实解压、匿名下载与公开源码重建](docs/validation/portable-24.json)。解压到新目录，双击 `HarborDock.exe`。
 
-**回退到 [`.22` 下载修订 2](docs/preview-22.md)：** 关闭音乐窗口和 Dock，再打开保留的 `.22`；原队列和歌词文件保留。
+**回退版本：[`.23` 桌面歌词与系统媒体控制](docs/preview-23.md)。** 关闭 Dock，从保留的 `.23` 目录启动；再回 `.24` 时仍会读回原来的材质选择。
 
 [下载 `.19/.18` 配对离线验收包](https://raw.githubusercontent.com/gypg/HarborDesk/9254e90f6fe808b4ab3103695f42522f968284f5/HarborDock-preview19-field-kit-1.zip) · [如何隔离试用及回退](docs/field-kit-19.md) · [现场检查结果](docs/validation/field-kit-19.json)。适合把两版程序、对应源码和检查工具一次带到另一台电脑。
 
