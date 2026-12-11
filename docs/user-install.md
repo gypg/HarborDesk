@@ -9,6 +9,8 @@
 
 下载页固定在提交 [`fddefca39c840f5c2f300d4b10eaa000c0bcbcdb`](https://github.com/gypg/HarborDesk/tree/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1)。安装工具来自[固定源码提交](https://github.com/gypg/HarborDesk/tree/04e0c395245fcfa17f288b6e334b34686627272f/tools/user-install)。所有文件均可匿名读取；安装包回读 SHA-256 与原始发行 ZIP 相同。
 
+同一安装器也支持从 [`.21`](preview-21.md) 并排升级到 [`.22` 修订 2](preview-22.md)。从 `.21` 安装起步，运行 `Upgrade`、两次 `Rollback` 后，活动程序依次为 `.22 → .21 → .22`；最后 `Uninstall` 移除安装目录，保留本地和漫游配置。此顺序在 Windows 10 19045 上用 Windows PowerShell 5.1 和 pwsh 7.7 各执行一次，每个宿主 15 次安装器调用、415 项断言通过。[双宿主回执](validation/user-install-22.json) · [复验脚本](../tools/user-install/test-upgrade-pair.ps1)。
+
 ## Windows PowerShell 5.1 / PowerShell 7
 
 在解压目录准备两版便携 ZIP，以下命令下载固定提交的原件并校验 ZIP 散列：
