@@ -1,13 +1,13 @@
 {
   "distribution": "candidate",
-  "version": "HarborDesk Dock 0.6.0-preview.24",
-  "product_source_commit": "45928f6eb668d2d152e991460b81d503b5a6acc9",
-  "binary_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+  "version": "HarborDesk Dock 0.6.0-preview.25",
+  "product_source_commit": "33d0c693d0f706e887a416ac1dc2c28beb664b30",
+  "binary_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "clean_source_binary_identical": true,
-  "source_archive_sha256": "57d3c5b7e6a7860011ae2c36428f0f86cb81239b15c27f13f34ca7bf49b6ee5f",
+  "source_archive_sha256": "390ccc5c95cc93931b8487563d0da4fb651299370bec9115dc8da865f50d0ee9",
   "workspace_tests": {
-    "passed": 690,
+    "passed": 698,
     "failed": 0,
     "ignored": 3
   },
@@ -24,420 +24,380 @@
     "system_dpi": 96
   },
   "native_suite": {
-    "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
-    "previous_sha256": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95",
+    "exe_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+    "previous_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
     "passed": true,
     "cases": {
       "startup": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 10.383
+        "wall_seconds": 11.927
       },
       "subtasks": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 9.99
+        "wall_seconds": 11.044
       },
       "subtask_counts": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 9.172
+        "wall_seconds": 8.901
       },
       "subtask_recovery": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.477
+        "wall_seconds": 3.673
       },
       "subtask_owners": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 5.045
+        "wall_seconds": 6.163
       },
       "forced_window_search": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 5.153
+        "wall_seconds": 6.629
       },
       "parent_geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.351
+        "wall_seconds": 3.144
       },
       "child_geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.451
+        "wall_seconds": 2.766
       },
       "music_import": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.843
+        "wall_seconds": 3.255
       },
       "music_scroll": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 3.903
+        "wall_seconds": 4.095
       },
       "music_panel": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 15.114
+        "wall_seconds": 15.596
       },
       "edge_history": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 5.534
+        "wall_seconds": 6.489
       },
       "edge_documents": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.383
+        "wall_seconds": 2.535
       },
       "wallpaper_panel": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 3.804
+        "wall_seconds": 4.396
       },
-      "music_lyrics": {
+      "performance_panel": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 19.043
-      },
-      "music_transport": {
-        "passed": true,
-        "exit_code": 0,
-        "wall_seconds": 75.37
+        "wall_seconds": 14.106
       },
       "appearance": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 28.425
+        "wall_seconds": 35.567
+      },
+      "music_lyrics": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 19.784
+      },
+      "music_transport": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 76.789
       },
       "bookmarks": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 5.401
+        "wall_seconds": 4.913
       },
       "frames": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 8.939
+        "wall_seconds": 9.207
       },
       "series": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 15.497
+        "wall_seconds": 16.153
       },
       "routes": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 9.478
+        "wall_seconds": 10.788
       },
       "recovery": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 8.518
+        "wall_seconds": 8.495
       },
       "geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.524
+        "wall_seconds": 2.279
       },
       "calendar": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 9.32
+        "wall_seconds": 8.306
       },
       "edge_search": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 6.729
+        "wall_seconds": 5.699
       },
       "visual": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 7.632
+        "wall_seconds": 7.557
       },
       "resources": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 5.874
+        "wall_seconds": 5.495
       }
     }
   },
   "cases": {
+    "performance_panel": {
+      "passed": true,
+      "native_assertion_count": 12,
+      "checks": {
+        "native_self_check": true,
+        "menu_164": true,
+        "separate_panel_process": true,
+        "first_cpu_baseline": true,
+        "immediate_memory": true,
+        "periodic_refresh": true,
+        "minimize_pauses": true,
+        "minimize_resume": true,
+        "hide_pauses": true,
+        "hide_resume": true,
+        "closed_process_and_windows": true,
+        "preview24_menu_164_absent": true
+      },
+      "periodic_refreshes": 3,
+      "periodic_elapsed_ms": 3002,
+      "pause_observation_ms": {
+        "minimize_observation": 2250,
+        "hide_observation": 2252
+      },
+      "private_desktops": true,
+      "temporary_profiles": true,
+      "binaries_unchanged": true,
+      "foreground_unchanged_at_checkpoints": true
+    },
+    "music_lyrics": {
+      "passed": true,
+      "previous_preview": 24,
+      "checks": {
+        "private_desktop": true,
+        "temporary_profile": true,
+        "adjacent_versions": true,
+        "previous_has_lyrics": true,
+        "manual_button_5813": true,
+        "idle_open_and_escape": true,
+        "current_and_next_cues": true,
+        "pause_past_next_cue_kept_both_lines": true,
+        "enter_and_space_toggle": true,
+        "close_button_kept_music_alive": true,
+        "resume_advanced_cue": true,
+        "track_change_closed_lyrics": true,
+        "explicit_missing_lrc_state": true,
+        "lyrics_did_not_rewrite_queue": true,
+        "previous_restored_cursor": true,
+        "previous_5813_present": true,
+        "previous_lyrics_owner_is_music_panel": true,
+        "previous_empty_lyrics_open": true,
+        "previous_lyrics_escape_kept_music_alive": true,
+        "previous_lyrics_reopen_reused_window": true,
+        "previous_owner_shutdown_destroyed_lyrics": true,
+        "previous_owner_destroyed_lyrics_controls": true,
+        "previous_exit_preserved_queue_bytes_and_metadata": true,
+        "previous_exit_preserved_original_media_and_lrc": true,
+        "rollback_preserved_queue_bytes_and_mtime": true,
+        "rollback_preserved_media_and_lrc": true,
+        "reopen_did_not_start_audio_or_lyrics": true,
+        "owner_destroyed_lyrics_controls": true,
+        "shutdown_released_files": true
+      },
+      "pause_hold_ms": 5201,
+      "cue_interval_ms": 4000
+    },
     "appearance": {
-      "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
-      "previous_sha256": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95",
+      "passed": true,
+      "previous_has_appearance": true,
+      "native_scenario_count": 25,
+      "candidate_to_previous_saved_material": "frosted",
+      "previous_to_candidate_saved_material": "transparent",
+      "corrupt_and_future_read_only_in_both_versions": true,
       "native_cases": {
         "initial_and_transient_materials": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 14,
-          "passed": true
+          "observations": 14
         },
         "normal_save_transparent": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 2,
-          "passed": true
-        },
-        "restart_transparent": {
-          "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 2
         },
         "normal_save_frosted": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 2,
-          "passed": true
-        },
-        "restart_frosted": {
-          "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 2
         },
         "normal_save_liquid": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 2,
-          "passed": true
+          "observations": 2
+        },
+        "restart_transparent": {
+          "passed": true,
+          "executable": "candidate",
+          "observations": 3
+        },
+        "restart_frosted": {
+          "passed": true,
+          "executable": "candidate",
+          "observations": 3
         },
         "restart_liquid": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 3
         },
         "edge_context_save": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 3
         },
         "restart_edge_saved_material": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 3
         },
         "profile_b_initial_default": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 3
         },
         "profile_b_save_independent_material": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 1,
-          "passed": true
+          "observations": 1
         },
         "profile_b_restart": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 3
         },
-        "actual_23_rollback": {
+        "actual_previous_rollback": {
+          "passed": true,
           "executable": "previous",
-          "observations": 3,
-          "passed": true
+          "observations": 4
+        },
+        "previous_save_shared_preference": {
+          "passed": true,
+          "executable": "previous",
+          "observations": 4
         },
         "return_to_candidate": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 3
         },
         "edge_clear_saved_preference": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 2,
-          "passed": true
-        },
-        "edge_clear_restart_default": {
-          "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 2
         },
         "normal_clear_saved_preference": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 2,
-          "passed": true
+          "observations": 2
         },
         "normal_clear_restart_default": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 3
+        },
+        "edge_clear_restart_default": {
+          "passed": true,
+          "executable": "candidate",
+          "observations": 3
         },
         "corrupt_read_only_current_materials_work": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 7,
-          "passed": true
+          "observations": 7
         },
-        "corrupt_rollback_23": {
+        "corrupt_rollback_previous": {
+          "passed": true,
           "executable": "previous",
-          "observations": 3,
-          "passed": true
-        },
-        "corrupt_return_and_restart": {
-          "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 7
         },
         "future_read_only_current_materials_work": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 7,
-          "passed": true
+          "observations": 7
         },
-        "future_rollback_23": {
+        "future_rollback_previous": {
+          "passed": true,
           "executable": "previous",
-          "observations": 3,
-          "passed": true
+          "observations": 7
+        },
+        "corrupt_return_and_restart": {
+          "passed": true,
+          "executable": "candidate",
+          "observations": 3
         },
         "future_return_and_restart": {
+          "passed": true,
           "executable": "candidate",
-          "observations": 3,
-          "passed": true
+          "observations": 3
         }
       }
     },
-    "music_lyrics": {
-      "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
-      "previous_sha256": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95",
-      "candidate_version": "0.6.0-preview.24",
-      "previous_version": "0.6.0-preview.23",
-      "pause_hold_ms": 5201,
-      "cue_interval_ms": 4000,
-      "preview23_lyrics_empty_state": true,
-      "preview23_owner_shutdown_destroyed_lyrics": true,
-      "preview23_lyrics_exit_preserved_queue": true,
-      "preview23_lyrics_exit_preserved_original_files": true,
-      "ok": true,
-      "private_desktop": true,
-      "temporary_profile": true,
-      "silent_wav_tracks": 2,
-      "manual_button_5813": true,
-      "idle_open_and_escape": true,
-      "current_and_next_cues": true,
-      "pause_past_next_cue_kept_both_lines": true,
-      "enter_and_space_toggle": true,
-      "close_button_kept_music_alive": true,
-      "resume_advanced_cue": true,
-      "track_change_closed_lyrics": true,
-      "explicit_missing_lrc_state": true,
-      "lyrics_did_not_rewrite_queue": true,
-      "previous_22_restored_cursor": true,
-      "rollback_preserved_queue_bytes_and_mtime": true,
-      "rollback_preserved_media_and_lrc": true,
-      "reopen_did_not_start_audio_or_lyrics": true,
-      "owner_destroyed_lyrics_controls": true,
-      "shutdown_released_files": true,
-      "previous_has_lyrics": true,
-      "previous_23_5813_present": true,
-      "previous_23_empty_lyrics_open": true,
-      "previous_23_exit_preserved_queue_bytes_and_metadata": true,
-      "previous_23_exit_preserved_original_media_and_lrc": true
-    },
-    "music_transport": {
-      "schema_version": 1,
-      "run_id": "e5b381c71ec5",
-      "validation_kind": "product_external_acceptance",
-      "started_utc": "2026-12-11T16:28:32.883642+00:00",
-      "os": "Windows",
-      "os_version": "10.0.19045",
-      "private_desktop": false,
-      "digital_silence_only": true,
-      "helper_build_mode": "isolated_offline_workspace",
-      "tool_source_sha256": {
-        "music_transport_smoke.py": "1d2546f86fc848bdc37df941e992d76a698883d8add666e466f645faaa7ca148",
-        "smtc-client/Cargo.toml": "f1f44f03239a4b9f99caa4a6df378a0ede9e72ee298d6c8cd2e740f29d893b22",
-        "smtc-client/src/main.rs": "cddbf868b4752301c26cba8f885bc5ebccdca8baf501e5f2e575441f23075d6d",
-        "smtc-client/src/native.rs": "591e34dbd32c426cb418bbdc8bfd9f0069d1d4ab14a86c7f0dbc02cf90209ab2",
-        "smtc-client/src/fixture.rs": "5577e8e460f4ad93a6e57e3d1e3e1dcf262c8feee9468f811fa0b17f11f868df"
+    "edge_history": {
+      "passed": true,
+      "evidence_layer": "native_dock_command_with_argv_recorder",
+      "candidate_menu_version": ".25",
+      "previous_menu_version": ".24",
+      "candidate_history_menu": {
+        "214": "打开绑定 Edge 配置；按 Ctrl+H 查看历史记录",
+        "215": "在这个 Edge 窗口按 Ctrl+Shift+T 恢复关闭的标签页"
       },
-      "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
-      "client_sha256": "0a7255bb2c875966c13018b9007ad6769aad8ac4f9721939af67ede94e1f879a",
-      "launched_process_executable_verified": true,
-      "product_native_window_hidden": true,
-      "no_session_before_ui_play": true,
-      "initial_native_window_playing": true,
-      "configured_source": "HarborDesk.HarborDock.Music",
-      "source_match_kind": "verified_running_product_executable_name",
-      "synthetic_titles": [
-        "HD23-e5b381c71ec5-A.wav",
-        "HD23-e5b381c71ec5-B.wav",
-        "HD23-e5b381c71ec5-C.wav"
-      ],
-      "negative_controls": {
-        "count": 5,
-        "api_calls": 0,
-        "decoy_unchanged": true
+      "previous_history_menu": {
+        "214": "打开此配置的历史记录",
+        "215": "最近关闭的标签页：请在 Edge 历史记录中查看"
       },
-      "steps": [
-        {
-          "action": "pause",
-          "title": "HD23-e5b381c71ec5-A.wav",
-          "state": "Paused",
-          "accepted": true,
-          "native_window_matched": true,
-          "session_metadata_matched": true
-        },
-        {
-          "action": "play",
-          "title": "HD23-e5b381c71ec5-A.wav",
-          "state": "Playing",
-          "accepted": true,
-          "native_window_matched": true,
-          "session_metadata_matched": true
-        },
-        {
-          "action": "next",
-          "title": "HD23-e5b381c71ec5-B.wav",
-          "state": "Playing",
-          "accepted": true,
-          "native_window_matched": true,
-          "session_metadata_matched": true
-        },
-        {
-          "action": "previous",
-          "title": "HD23-e5b381c71ec5-A.wav",
-          "state": "Playing",
-          "accepted": true,
-          "native_window_matched": true,
-          "session_metadata_matched": true
-        },
-        {
-          "action": "stop",
-          "accepted": true,
-          "native_window_matched": true,
-          "session_unregistered": true
-        }
-      ],
-      "ui_play_recreated_session_after_stop": true,
-      "closed_test_session_disappeared": true,
-      "decoy_session_disappeared": true,
-      "directed_api_calls": 5,
-      "silent_media_unchanged_and_released": true,
-      "hidden_window_checks_passed": true,
-      "window_audits": [
-        {
-          "owner_role": "decoy",
-          "scope": "created_pid_all_ui_threads",
-          "monitor_started_before_resume": true,
-          "samples": 280,
-          "event_counts": {
-            "foreground": 0,
-            "top_level_show": 0
-          },
-          "violations": [],
-          "event_monitor_error": null
-        },
-        {
-          "owner_role": "product",
-          "scope": "created_pid_all_ui_threads",
-          "monitor_started_before_resume": true,
-          "samples": 228,
-          "event_counts": {
-            "foreground": 0,
-            "top_level_show": 0
-          },
-          "violations": [],
-          "event_monitor_error": null
-        }
-      ],
-      "status": "passed",
-      "finished_utc": "2026-12-11T16:29:47.397691+00:00"
+      "candidate_launch": {
+        "profile_argument_preserved": true,
+        "new_window": true,
+        "target": "about:blank"
+      },
+      "previous_launch": {
+        "profile_argument_preserved": true,
+        "new_window": true,
+        "target": "edge://history/"
+      },
+      "both_recorder_images_verified_against_os": true,
+      "previous_binding_preserved": true,
+      "clear_binding_restored_default_menu": true,
+      "closed_tabs_guidance_disabled": true
     }
   },
   "fullscreen": {
@@ -458,7 +418,7 @@
   "visible_dock": [
     {
       "label": "visible-after-native",
-      "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+      "exe_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
       "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
       "device": {
         "build": 19045,
@@ -478,7 +438,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.375,
+          "wall_seconds": 10.421,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -493,23 +453,23 @@
             "changes": 288,
             "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.98,
-            "p50_ms": 16.686,
-            "p95_ms": 20.398,
-            "max_ms": 24.115,
+            "observed_changes_per_second": 60.04,
+            "p50_ms": 16.72,
+            "p95_ms": 20.672,
+            "max_ms": 23.711,
             "over25_ms": 0,
             "near_turn_intervals": 45,
-            "near_turn_p95_ms": 18.587,
+            "near_turn_p95_ms": 19.971,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 96,
             "physical_dpi": 96,
-            "input_p95_ms": 9.035,
+            "input_p95_ms": 9.025,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 33.404,
-            "leave_last_ms": 529.752,
+            "leave_first_ms": 46.923,
+            "leave_last_ms": 535.761,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -541,7 +501,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.381,
+          "wall_seconds": 10.578,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -556,23 +516,23 @@
             "changes": 288,
             "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.99,
-            "p50_ms": 16.67,
-            "p95_ms": 20.31,
-            "max_ms": 25.549,
-            "over25_ms": 1,
-            "near_turn_intervals": 46,
-            "near_turn_p95_ms": 19.303,
+            "observed_changes_per_second": 60.02,
+            "p50_ms": 16.684,
+            "p95_ms": 19.225,
+            "max_ms": 23.402,
+            "over25_ms": 0,
+            "near_turn_intervals": 45,
+            "near_turn_p95_ms": 18.969,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 144,
             "physical_dpi": 96,
-            "input_p95_ms": 9.024,
+            "input_p95_ms": 9.073,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 34.17,
-            "leave_last_ms": 526.36,
+            "leave_first_ms": 37.053,
+            "leave_last_ms": 535.03,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -604,7 +564,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.552,
+          "wall_seconds": 10.333,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -616,35 +576,33 @@
           },
           "values": {
             "subject": "rust",
-            "changes": 286,
-            "clean_intervals": 285,
+            "changes": 288,
+            "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.56,
-            "p50_ms": 16.649,
-            "p95_ms": 20.38,
-            "max_ms": 33.508,
-            "over25_ms": 2,
+            "observed_changes_per_second": 60.01,
+            "p50_ms": 16.599,
+            "p95_ms": 19.695,
+            "max_ms": 23.77,
+            "over25_ms": 0,
             "near_turn_intervals": 45,
-            "near_turn_p95_ms": 20.516,
+            "near_turn_p95_ms": 20.073,
             "idle_changes": 0,
-            "idle_coalesced": 1,
+            "idle_coalesced": 0,
             "dpi": 144,
             "physical_dpi": 96,
-            "input_p95_ms": 9.046,
+            "input_p95_ms": 9.064,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 40.393,
-            "leave_last_ms": 538.323,
+            "leave_first_ms": 35.642,
+            "leave_last_ms": 535.635,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
               "usable_counter_samples": 288,
               "categories": {
                 "first_valid": 1,
-                "one_refresh": 280,
-                "present_count_jump": 3,
-                "repeat": 4
+                "one_refresh": 287
               },
               "omitted_in_entire_file": 0
             },
@@ -669,7 +627,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.921,
+          "wall_seconds": 10.366,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -681,26 +639,26 @@
           },
           "values": {
             "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
+            "changes": 287,
+            "clean_intervals": 286,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 60.01,
-            "p50_ms": 16.706,
-            "p95_ms": 20.283,
-            "max_ms": 26.052,
-            "over25_ms": 1,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 20.759,
+            "observed_changes_per_second": 59.96,
+            "p50_ms": 16.576,
+            "p95_ms": 20.314,
+            "max_ms": 22.747,
+            "over25_ms": 0,
+            "near_turn_intervals": 46,
+            "near_turn_p95_ms": 19.682,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 96,
             "physical_dpi": 96,
-            "input_p95_ms": 9.039,
+            "input_p95_ms": 9.026,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 33.658,
-            "leave_last_ms": 533.06,
+            "leave_first_ms": 30.819,
+            "leave_last_ms": 530.875,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -732,7 +690,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.366,
+          "wall_seconds": 10.418,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -747,23 +705,23 @@
             "changes": 288,
             "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.99,
-            "p50_ms": 16.629,
-            "p95_ms": 18.671,
-            "max_ms": 22.589,
+            "observed_changes_per_second": 60.09,
+            "p50_ms": 16.677,
+            "p95_ms": 20.278,
+            "max_ms": 24.036,
             "over25_ms": 0,
             "near_turn_intervals": 45,
-            "near_turn_p95_ms": 20.207,
+            "near_turn_p95_ms": 19.826,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 96,
             "physical_dpi": 96,
-            "input_p95_ms": 9.077,
+            "input_p95_ms": 9.022,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 35.371,
-            "leave_last_ms": 533.68,
+            "leave_first_ms": 36.073,
+            "leave_last_ms": 535.576,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -795,7 +753,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.362,
+          "wall_seconds": 10.593,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -807,35 +765,36 @@
           },
           "values": {
             "subject": "rust",
-            "changes": 287,
-            "clean_intervals": 286,
+            "changes": 284,
+            "clean_intervals": 283,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.79,
-            "p50_ms": 16.709,
-            "p95_ms": 20.364,
-            "max_ms": 26.461,
-            "over25_ms": 1,
-            "near_turn_intervals": 44,
-            "near_turn_p95_ms": 21.354,
+            "observed_changes_per_second": 59.2,
+            "p50_ms": 16.778,
+            "p95_ms": 21.069,
+            "max_ms": 35.008,
+            "over25_ms": 4,
+            "near_turn_intervals": 45,
+            "near_turn_p95_ms": 21.069,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 144,
             "physical_dpi": 96,
-            "input_p95_ms": 9.025,
+            "input_p95_ms": 9.017,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 30.635,
-            "leave_last_ms": 525.521,
+            "leave_first_ms": 32.694,
+            "leave_last_ms": 530.345,
             "dxgi": {
               "phase": 1,
-              "sampled_calls": 288,
-              "usable_counter_samples": 288,
+              "sampled_calls": 286,
+              "usable_counter_samples": 286,
               "categories": {
                 "first_valid": 1,
-                "one_refresh": 285,
-                "present_count_jump": 1,
-                "repeat": 1
+                "one_refresh": 273,
+                "present_count_jump": 5,
+                "refresh_span": 2,
+                "repeat": 5
               },
               "omitted_in_entire_file": 0
             },
@@ -861,23 +820,23 @@
           "measured_runs": 3,
           "planned_runs": 3,
           "cadence_range": [
-            59.98,
-            60.01
+            59.96,
+            60.09
           ],
-          "cadence_median": 59.99,
-          "largest_p95_ms": 20.398,
-          "intervals_above_25_ms": 1,
+          "cadence_median": 60.04,
+          "largest_p95_ms": 20.672,
+          "intervals_above_25_ms": 0,
           "idle_changes": 0
         },
         "150": {
           "measured_runs": 3,
           "planned_runs": 3,
           "cadence_range": [
-            59.56,
-            59.99
+            59.2,
+            60.02
           ],
-          "cadence_median": 59.79,
-          "largest_p95_ms": 20.38,
+          "cadence_median": 60.01,
+          "largest_p95_ms": 21.069,
           "intervals_above_25_ms": 4,
           "idle_changes": 0
         }
@@ -885,11 +844,12 @@
     }
   ],
   "cli_checks": {
-    "--version": "HarborDesk Dock 0.6.0-preview.24",
+    "--version": "HarborDesk Dock 0.6.0-preview.25",
     "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
     "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
     "--subtasks-check": "PASS parent-scoped subtask checklist and native controls",
     "--music-check": "PASS isolated local music queue and native controls",
+    "--performance-check": "PASS hidden performance panel: system CPU and physical memory, pause and resume sampling",
     "--wallpaper-check": "PASS isolated static wallpaper preview and restore with native controls and an injected backend",
     "--edge-documents-check": "PASS isolated Shell document controls, separate Recent/Frequent lists and explicit open",
     "--almanac-check": "PASS offline almanac rules, date bounds and native controls",
@@ -911,6 +871,11 @@
     "classic Bluetooth adapter success path"
   ],
   "screenshot_sha256": {},
+  "native_suite_browser_scope": {
+    "status": "not_tested_by_native_suite",
+    "history_ui_tested": false,
+    "closed_tab_restore_tested": false
+  },
   "fullscreen_startup_paths": {
     "saved_preference": {
       "startup_mode_source": "saved edge preference, no arguments",

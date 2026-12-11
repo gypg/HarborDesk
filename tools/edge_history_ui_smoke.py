@@ -434,8 +434,6 @@ def _inspect_edge_menu(
     expected_history_title: str | None = None,
     expected_closed_title: str | None = None,
 ) -> tuple[list[dict[str, object]], tuple[int, int]]:
-    if not require_history:
-        raise ValueError("Versioned Edge menus require both 214 and 215")
     popup, menu = _edge_context(dock, desktop, local)
     rows = _menu_rows(menu)
     try:
@@ -456,6 +454,10 @@ def _inspect_edge_menu(
         for ident in (201, 202, 203):
             if _row_by_id(rows, ident)["disabled"]:
                 raise AssertionError(f"Edge action {ident} must remain enabled: {rows}")
+        if not require_history:
+            if any(row['id'] in (214, 215) for row in rows):
+                raise AssertionError('the .21 rollback must expose neither history command')
+            return rows, (popup, menu)
         history = _row_by_id(rows, 214)
         exact_history_title = expected_history_title or EDGE_MENU_TITLE
         if history["text"] != exact_history_title or history["disabled"]:
@@ -730,6 +732,13 @@ def _await_recorder(root: Path, recorder: Path, target: str) -> dict[str, object
             release(process)
 
 
+def menu_contract(version: str) -> dict:
+    if version == '.21':
+        return {'require_history': False}
+    titles = (EDGE_MENU_TITLE, CLOSED_TABS_TITLE) if version == '.25' else PREVIOUS_EDGE_MENUS[version]
+    return dict(require_history=True, expected_history_title=titles[0], expected_closed_title=titles[1])
+
+
 def _bind_and_open_history(
     exe: Path,
     local: Path,
@@ -737,6 +746,7 @@ def _bind_and_open_history(
     fixtures: Path,
     recorder: Path,
     link: Path,
+    candidate_menu: str = '.25',
 ) -> dict[str, object]:
     receipt = fixtures / "history-argv.tsv"
     _create_shortcut(link, recorder, fixtures)
@@ -750,7 +760,7 @@ def _bind_and_open_history(
             desktop,
             local,
             expected_title="默认配置",
-            require_history=True,
+            **menu_contract(candidate_menu),
         )
         result["unbound_menu"] = rows
         _dismiss_menu(dock, desktop)
@@ -774,14 +784,15 @@ def _bind_and_open_history(
             desktop,
             local,
             expected_title=EDGE_PROFILE,
-            require_history=True,
+            **menu_contract(candidate_menu),
         )
         result["bound_menu"] = rows
         # The only selected history launch in this test is the bound profile;
         # its persisted executable is the temporary recorder verified above.
         receipt.unlink(missing_ok=True)
         _activate_menu_id(dock, desktop, menu, rows, 214)
-        result["history_launch"] = _await_recorder(root, recorder, "about:blank")
+        target = 'about:blank' if candidate_menu == '.25' else 'edge://history/'
+        result["history_launch"] = _await_recorder(root, recorder, target)
         if receipt.exists():
             receipt.unlink()
 
@@ -807,13 +818,15 @@ def _verify_previous_menu(
             desktop,
             local,
             expected_title=EDGE_PROFILE,
-            require_history=True,
-            expected_history_title=PREVIOUS_EDGE_MENUS[menu_version][0],
-            expected_closed_title=PREVIOUS_EDGE_MENUS[menu_version][1],
+            **menu_contract(menu_version),
         )
-        (root / "fixtures" / "history-argv.tsv").unlink(missing_ok=True)
-        _activate_menu_id(dock, desktop, menu, rows, 214)
-        result["history_launch"] = _await_recorder(root, recorder, "edge://history/")
+        if menu_version == '.21':
+            _dismiss_menu(dock, desktop)
+            result['history_ids_absent'] = True
+        else:
+            (root / "fixtures" / "history-argv.tsv").unlink(missing_ok=True)
+            _activate_menu_id(dock, desktop, menu, rows, 214)
+            result["history_launch"] = _await_recorder(root, recorder, "edge://history/")
         if _edge_config(local).read_bytes() != config_before:
             raise AssertionError("rollback history action changed the stored binding")
         result["menu"] = rows
@@ -827,7 +840,7 @@ def _verify_previous_menu(
 
 
 def _clear_binding(
-    exe: Path, local: Path, root: Path, recorder: Path
+    exe: Path, local: Path, root: Path, recorder: Path, candidate_menu: str = '.25',
 ) -> dict[str, object]:
     result: dict[str, object] = {}
 
@@ -838,7 +851,7 @@ def _clear_binding(
             desktop,
             local,
             expected_title=EDGE_PROFILE,
-            require_history=True,
+            **menu_contract(candidate_menu),
         )
         _activate_menu_id(dock, desktop, menu, rows, 203)
         _wait_for(
@@ -851,7 +864,7 @@ def _clear_binding(
             desktop,
             local,
             expected_title="默认配置",
-            require_history=True,
+            **menu_contract(candidate_menu),
         )
         _dismiss_menu(dock, desktop)
         result["after_clear_menu"] = rows
@@ -865,6 +878,7 @@ def check(
     exe: Path,
     previous: Path,
     previous_edge_menu: str,
+    *, candidate_menu: str = '.25',
 ) -> dict[str, object]:
     if not __debug__:
         raise RuntimeError("Run without Python -O; assertions are acceptance checks")
@@ -872,11 +886,14 @@ def check(
         raise RuntimeError("Edge history UI smoke requires Windows")
     exe = exe.resolve(strict=True)
     previous = previous.resolve(strict=True)
-    if previous_edge_menu not in PREVIOUS_EDGE_MENUS:
+    if candidate_menu == '.25' and previous_edge_menu not in PREVIOUS_EDGE_MENUS:
         raise ValueError("Select an exact --previous-edge-menu baseline")
+    if candidate_menu != '.25' and (candidate_menu not in PREVIOUS_EDGE_MENUS
+                                    or previous_edge_menu != f'.{int(candidate_menu[1:]) - 1}'):
+        raise ValueError('historical suites require their original adjacent pair')
     exe_version = _version(exe)
     previous_version = _version(previous)
-    _require_menu_version(exe_version, ".25")
+    _require_menu_version(exe_version, candidate_menu)
     _require_menu_version(previous_version, previous_edge_menu)
     proof: dict[str, object] = {
         "status": "running",
@@ -885,8 +902,9 @@ def check(
         "exe": str(exe),
         "exe_sha256": _digest(exe),
         "exe_version": exe_version,
-        "candidate_role": ".25 candidate with profile-bound Ctrl+H guidance",
-        "candidate_edge_menu_version": ".25",
+        "candidate_role": (".25 candidate with profile-bound Ctrl+H guidance" if candidate_menu == '.25'
+                           else "candidate with profile-bound Edge history"),
+        "candidate_edge_menu_version": candidate_menu,
         "previous": str(previous),
         "previous_sha256": _digest(previous),
         "previous_version": previous_version,
@@ -914,7 +932,7 @@ def check(
         local.mkdir()
 
         bound = _bind_and_open_history(
-            exe, local, root, fixtures, recorder, link
+            exe, local, root, fixtures, recorder, link, candidate_menu
         )
         proof["candidate_bound_profile"] = bound
 
@@ -929,7 +947,7 @@ def check(
             previous_edge_menu,
             recorder,
         )
-        proof["clear_binding"] = _clear_binding(exe, local, root, recorder)
+        proof["clear_binding"] = _clear_binding(exe, local, root, recorder, candidate_menu)
         proof["status"] = "passed"
     return proof
 

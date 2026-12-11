@@ -1,14 +1,18 @@
 """Dock 启动材质黑盒回归：私有桌面、临时 LOCALAPPDATA、真实原生菜单。
 
 运行候选件：
-  python -B -X utf8 tools/dock_appearance_smoke.py <新 EXE> --previous <.23 EXE>
+  python -B -X utf8 tools/dock_appearance_smoke.py <.24 EXE> --previous <.23 EXE>
       --report <新 JSON> [--snapshot <新 PNG>]
+  python -B -X utf8 tools/dock_appearance_smoke.py <.25 EXE> --previous <真实 .24 EXE>
+      --previous-has-appearance --report <新 JSON> [--snapshot <新 PNG>]
 独立验证脚本（不执行产品 EXE）：
   python -B -X utf8 tools/dock_appearance_smoke.py --self-test --report <新 JSON>
 
 101/102/103 来自 dock-preview/src/window.rs 和 window/input.rs：透明/磨砂/液态。
-166/167 是 .24 的保存/清除契约。v1 结构来自 dock-appearance/README.md；
+166/167 是 .24 起的保存/清除契约。v1 结构来自 dock-appearance/README.md；
 清除保存写入 preset:null，下次启动恢复产品默认液态。
+--previous-has-appearance 选择严格的 .25→.24 相邻版本读写契约；
+省略时保留 .24→.23 的 24 场景，新模式增加旧版真实保存后新版读回。
 """
 
 from __future__ import annotations
@@ -122,13 +126,13 @@ def checked_material(items: list[dict]) -> str:
     return MATERIALS[checked[0]][0]
 
 
-def preference_items(items: list[dict], new: bool) -> list[dict]:
+def preference_items(items: list[dict], has_appearance: bool) -> list[dict]:
     found = [item for item in items if item["id"] in (SAVE, CLEAR)]
-    if new:
-        require(sorted(item["id"] for item in found) == [SAVE, CLEAR], "缺少或重复 .24 菜单 166/167")
+    if has_appearance:
+        require(sorted(item["id"] for item in found) == [SAVE, CLEAR], "缺少或重复外观菜单 166/167")
         require(all(item["label"].strip() for item in found), "外观保存/清除菜单标签为空")
     else:
-        require(not found, ".23 回退件意外包含 .24 外观命令")
+        require(not found, "无外观偏好能力的回退件意外包含 166/167")
     return found
 
 
@@ -306,15 +310,15 @@ class NativeDock:
                 self.h.message(dock, WM_CANCELMODE)
                 self._wait_menu_closed(dock, desktop)
 
-    def observe(self, dock, desktop, new=True):
+    def observe(self, dock, desktop, has_appearance=True):
         edge = self.edge(dock)
         with self._menu(dock, desktop, "材质") as (_, items, source):
             material = checked_material(items)
-            controls = preference_items(items, new) if edge else None
+            controls = preference_items(items, has_appearance) if edge else None
             material_menu = [item for item in items if item["id"] in MATERIALS]
         if not edge:
             with self._menu(dock, desktop, "选项") as (_, items, _):
-                controls = preference_items(items, new)
+                controls = preference_items(items, has_appearance)
         return {"material": material, "edge": edge, "source": source,
                 "material_menu": material_menu, "preference_menu": controls}
 
@@ -354,9 +358,10 @@ class NativeDock:
 
 
 class Scenario:
-    def __init__(self, ui, exe, previous, root, proof, snapshot=None):
+    def __init__(self, ui, exe, previous, root, proof, snapshot=None, *, previous_has_appearance=False):
         self.ui, self.exe, self.previous = ui, exe, previous
         self.root, self.proof, self.snapshot = root, proof, snapshot
+        self.previous_has_appearance = previous_has_appearance
         self.a, self.b = root / "profile-a", root / "profile-b"
         self.ca, self.cb = self.a / CONFIG, self.b / CONFIG
 
@@ -376,7 +381,7 @@ class Scenario:
             row["elapsed_seconds"] = round(time.monotonic() - start, 3)
 
     def observe(self, dock, desk, row, expected=None, *, old=False):
-        observed = self.ui.observe(dock, desk, not old)
+        observed = self.ui.observe(dock, desk, not old or self.previous_has_appearance)
         row["observations"].append(observed)
         if expected is not None:
             require(observed["material"] == expected,
@@ -499,21 +504,52 @@ class Scenario:
         self.reopen("profile_b_restart", self.b, "transparent", b_saved)
 
         def rollback(dock, desk, row):
-            self.observe(dock, desk, row, DEFAULT, old=True)
+            expected = "frosted" if self.previous_has_appearance else DEFAULT
+            row["expected_saved_material"] = expected
+            self.observe(dock, desk, row, expected, old=True)
             for edge in (False, True):
                 if edge:
                     self.ui.f8(dock, True)
+                    self.observe(dock, desk, row, "transparent", old=True)
                 self.select(dock, desk, row, MATERIAL_IDS["transparent"])
                 self.observe(dock, desk, row, "transparent", old=True)
-                unchanged(self.ca, a_saved, ".23 回退不得改写 .24 外观配置")
+                unchanged(self.ca, a_saved, "回退读取/瞬时切换不得改写候选件保存的外观配置")
             self.ui.f8(dock, False)
 
-        self.session("actual_23_rollback", self.a, rollback, old=True)
-        unchanged(self.ca, a_saved, ".23 退出")
-        self.reopen("return_to_candidate", self.a, "frosted", a_saved)
+        self.session("actual_previous_rollback", self.a, rollback, old=True)
+        unchanged(self.ca, a_saved, "回退进程退出")
+        shared_material = "frosted"
+        if self.previous_has_appearance:
+            def previous_save(dock, desk, row):
+                self.observe(dock, desk, row, "frosted", old=True)
+                row["file_before"] = a_saved.evidence()
+                # 普通窗口和贴边都从真实 166 保存；最终透明不同于候选件原保存值和产品默认。
+                for edge, preset in ((False, "liquid"), (True, "transparent")):
+                    before = file_state(self.ca)
+                    if edge:
+                        self.ui.f8(dock, True)
+                    self.select(dock, desk, row, MATERIAL_IDS[preset])
+                    self.observe(dock, desk, row, preset, old=True)
+                    unchanged(self.ca, before, "旧版选择材质仍不隐式保存")
+                    selection = self.select(dock, desk, row, SAVE)
+                    require(selection["selected_from_live_menu"] and not selection["disabled"],
+                            "旧版 166 必须从真实可用菜单执行")
+                    self.expect_saved(self.ca, preset)
+                    saved = file_state(self.ca)
+                    require(saved.data != before.data, "旧版真实保存未更改偏好字节")
+                    row.setdefault("saved_files", []).append({"preset": preset, **saved.evidence()})
+                    self.select(dock, desk, row, SAVE)
+                    unchanged(self.ca, saved, "旧版同值保存不得重写")
+                self.ui.f8(dock, False)
+                self.observe(dock, desk, row, "transparent", old=True)
+
+            self.session("previous_save_shared_preference", self.a, previous_save, old=True)
+            a_saved, shared_material = file_state(self.ca), "transparent"
+            require(saved_preset(self.ca) == shared_material, "旧版退出后未保留真实保存的偏好")
+        self.reopen("return_to_candidate", self.a, shared_material, a_saved)
         unchanged(self.cb, b_saved, "回退与返回新版影响 profile B")
 
-        for local, expected, edge in ((self.a, "frosted", True), (self.b, "transparent", False)):
+        for local, expected, edge in ((self.a, shared_material, True), (self.b, "transparent", False)):
             cfg = local / CONFIG
             name = "edge" if edge else "normal"
 
@@ -539,14 +575,15 @@ class Scenario:
             cfg.write_bytes(raw)
             before = file_state(cfg)
 
-            def invalid(dock, desk, row, cfg=cfg, before=before):
-                self.observe(dock, desk, row, DEFAULT)
+            def invalid(dock, desk, row, cfg=cfg, before=before, *, old=False):
+                row["protected_file"] = before.evidence()
+                self.observe(dock, desk, row, DEFAULT, old=old)
                 for edge in (False, True):
                     if edge:
                         self.ui.f8(dock, True)
                     for ident, (preset, _) in MATERIALS.items():
                         self.select(dock, desk, row, ident)
-                        self.observe(dock, desk, row, preset)
+                        self.observe(dock, desk, row, preset, old=old)
                     for ident in (SAVE, CLEAR):
                         self.select(dock, desk, row, ident, disabled_ok=True)
                         unchanged(cfg, before, "坏/未来偏好保存和清除须保留原文件")
@@ -554,15 +591,22 @@ class Scenario:
 
             self.session(f"{name}_read_only_current_materials_work", local, invalid)
             unchanged(cfg, before, "坏/未来偏好退出")
-            self.reopen(f"{name}_rollback_23", local, DEFAULT, before, old=True)
+            if self.previous_has_appearance:
+                self.session(f"{name}_rollback_previous", local,
+                             lambda dock, desk, row: invalid(dock, desk, row, old=True), old=True)
+                unchanged(cfg, before, "支持外观偏好的回退件不得改写坏/未来文件")
+            else:
+                self.reopen(f"{name}_rollback_previous", local, DEFAULT, before, old=True)
             self.reopen(f"{name}_return_and_restart", local, DEFAULT, before)
 
 
-def validate_versions(candidate: str, previous: str):
-    require(re.fullmatch(r"HarborDesk Dock \d+\.\d+\.\d+-preview\.24", candidate) is not None,
-            "候选件须为 .24（请等待主控提供新版 EXE）")
-    require(re.fullmatch(r"HarborDesk Dock \d+\.\d+\.\d+-preview\.23", previous) is not None,
-            "--previous 须为实际 .23 EXE")
+def validate_versions(candidate: str, previous: str, *, previous_has_appearance=False):
+    pattern = r"HarborDesk Dock (\d+\.\d+\.\d+)-preview\.(\d+)"
+    current, old = re.fullmatch(pattern, candidate), re.fullmatch(pattern, previous)
+    expected_pair = ("25", "24") if previous_has_appearance else ("24", "23")
+    require(current is not None and old is not None
+            and current[1] == old[1] and (current[2], old[2]) == expected_pair,
+            "--previous-has-appearance 要求同主版本的 .25→真实 .24；省略时要求 .24→真实 .23")
 
 
 def redact(error: Exception, paths=()) -> str:
@@ -573,11 +617,13 @@ def redact(error: Exception, paths=()) -> str:
     return text[:2000]
 
 
-def check(exe: Path, previous: Path, snapshot: Path | None = None) -> dict:
+def check(exe: Path, previous: Path, snapshot: Path | None = None, *, previous_has_appearance=False) -> dict:
     proof = {"status": "running", "execution_kind": "candidate_black_box",
              "config_relative_path": CONFIG.as_posix(), "expected_default": DEFAULT,
              "material_commands": {str(ident): preset for ident, (preset, _) in MATERIALS.items()},
              "preference_commands": {"save": SAVE, "clear": CLEAR},
+             "previous_has_appearance": previous_has_appearance,
+             "script_sha256": sha256(Path(__file__)),
              "desktop_mode": "fresh private Win32 desktop; never switched to input desktop",
              "checks": {}}
     started = datetime.now(timezone.utc)
@@ -596,8 +642,12 @@ def check(exe: Path, previous: Path, snapshot: Path | None = None) -> dict:
             private_root = Path(temporary).resolve()
             proof["exe_version"] = ui.version(exe, private_root / "version-candidate")
             proof["previous_version"] = ui.version(previous, private_root / "version-previous")
-            validate_versions(proof["exe_version"], proof["previous_version"])
-            Scenario(ui, exe, previous, private_root, proof, snapshot).run()
+            validate_versions(proof["exe_version"], proof["previous_version"],
+                              previous_has_appearance=previous_has_appearance)
+            Scenario(ui, exe, previous, private_root, proof, snapshot,
+                     previous_has_appearance=previous_has_appearance).run()
+        proof["scenario_count"] = len(proof["checks"])
+        require(proof["scenario_count"] == (25 if previous_has_appearance else 24), "材质场景缺失或重复")
         proof["status"] = "PASS"
     except Exception as error:
         proof.update(status="FAIL", error_type=type(error).__name__,
@@ -610,17 +660,19 @@ def check(exe: Path, previous: Path, snapshot: Path | None = None) -> dict:
 class FakeDock:
     """独立测试的菜单/进程模型；不执行候选件，不充当产品验收。"""
 
-    def __init__(self, *, write_on_read=False, ignore_saved=False):
+    def __init__(self, *, write_on_read=False, ignore_saved=False, previous_has_appearance=False):
         self.write_on_read, self.ignore_saved = write_on_read, ignore_saved
+        self.previous_has_appearance = previous_has_appearance
         self.calls = []
 
     def run(self, exe, local, exercise):
         self.old, self.local = exe.name == "previous.exe", local
+        self.has_appearance = not self.old or self.previous_has_appearance
         self.in_edge = False
         self.material = DEFAULT
         self.mode = "writable"
         path = local / CONFIG
-        if path.exists() and not self.old:
+        if path.exists() and self.has_appearance:
             try:
                 preset = saved_preset(path)
                 if not self.ignore_saved:
@@ -630,17 +682,17 @@ class FakeDock:
         self.calls.append(("run", self.old))
         return exercise(1, 2)
 
-    def observe(self, dock, desktop, new=True):
+    def observe(self, dock, desktop, has_appearance=True):
         if self.write_on_read:
             self._write(self.material)
         material_menu = [{"id": ident, "index": index, "label": label,
                           "state": MF_CHECKED if self.material == preset else 0}
                          for index, (ident, (preset, label)) in enumerate(MATERIALS.items())]
-        controls = [] if self.old else [
+        controls = [
             {"id": SAVE, "label": "保存当前材质用于下次启动", "state": MF_DISABLED if self.mode == "readonly" else 0},
             {"id": CLEAR, "label": "清除保存", "state": MF_DISABLED if self.mode == "readonly" else 0},
-        ]
-        preference_items(controls, new)
+        ] if self.has_appearance else []
+        preference_items(controls, has_appearance)
         return {"material": checked_material(material_menu), "edge": self.in_edge,
                 "source": "fake-menu", "material_menu": material_menu, "preference_menu": controls}
 
@@ -662,7 +714,7 @@ class FakeDock:
         elif self.mode == "readonly":
             require(disabled_ok, "只读菜单被请求强制选择")
             return {"command_id": ident, "disabled": True, "selected_from_live_menu": False}
-        elif not self.old:
+        elif self.has_appearance:
             self._write(self.material if ident == SAVE else None)
         return {"command_id": ident, "disabled": False, "selected_from_live_menu": True}
 
@@ -739,6 +791,21 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual((root / "future" / CONFIG).read_bytes(), b'{"version":2,"preset":"frosted"}\n')
             self.assertNotIn(str(root), json.dumps(proof, ensure_ascii=False))
 
+    def test_complete_scenario_with_previous_appearance_reads_real_previous_save(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            ui = FakeDock(previous_has_appearance=True)
+            proof = {"checks": {}}
+            Scenario(ui, Path("candidate.exe"), Path("previous.exe"), Path(temporary), proof,
+                     previous_has_appearance=True).run()
+            self.assertEqual(len(proof["checks"]), 25)
+            self.assertTrue(all(row["status"] == "PASS" for row in proof["checks"].values()))
+            rollback = proof["checks"]["actual_previous_rollback"]["observations"]
+            self.assertEqual(rollback[0]["material"], "frosted")
+            self.assertEqual(proof["checks"]["return_to_candidate"]["observations"][0]["material"],
+                             "transparent")
+            for edge in (False, True):
+                self.assertIn(("select", SAVE, edge, True), ui.calls)
+
     def test_implicit_write_and_ignored_saved_preference_are_failures_with_partial_evidence(self):
         for ui in (FakeDock(write_on_read=True), FakeDock(ignore_saved=True)):
             with self.subTest(ui=type(ui).__name__), tempfile.TemporaryDirectory() as temporary:
@@ -754,6 +821,15 @@ class HarnessTests(unittest.TestCase):
         for candidate, previous in (("23", "23"), ("24", "22"), ("25", "23")):
             with self.assertRaises(AssertionError):
                 validate_versions(version + candidate, version + previous)
+
+    def test_versions_require_flag_for_candidate_25_and_actual_previous_24(self):
+        version = "HarborDesk Dock 0.6.0-preview."
+        validate_versions(version + "25", version + "24", previous_has_appearance=True)
+        for candidate, previous, capability in (("25", "24", False), ("24", "23", True),
+                                                 ("25", "23", True), ("25", "25", True)):
+            with self.assertRaises(AssertionError):
+                validate_versions(version + candidate, version + previous,
+                                  previous_has_appearance=capability)
 
     def test_failure_redaction_and_report_never_overwrite(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -915,6 +991,27 @@ def write_report(path: Path, proof: dict):
         stream.write("\n")
 
 
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("exe", nargs="?", type=Path, help="主控提供的候选 EXE：.24，或带旗标的 .25")
+    parser.add_argument("--previous", type=Path, help="实际相邻发行 EXE：.23，或带旗标的 .24")
+    parser.add_argument("--previous-has-appearance", action="store_true",
+                        help="严格验证 .25→.24：回退件有 166/167，双向读写保存的偏好")
+    parser.add_argument("--snapshot", type=Path, help="保存一次重开后的 Dock PNG；须为新文件")
+    parser.add_argument("--report", type=Path, help="独立 JSON 证据；须为新文件，也会输出到 stdout")
+    parser.add_argument("--self-test", action="store_true", help="运行模型和私有桌面原生菜单夹具测试")
+    args = parser.parse_args(argv)
+    if not __debug__:
+        parser.error("请关闭 Python -O，以保留复用 helper 的验收断言")
+    if args.self_test and (args.exe or args.previous or args.snapshot or args.previous_has_appearance):
+        parser.error("--self-test 不接受产品 EXE、截图或版本能力参数")
+    if not args.self_test and (args.exe is None or args.previous is None):
+        parser.error("黑盒运行需要 exe 和 --previous")
+    if args.report is not None and (args.report.exists() or not args.report.parent.is_dir()):
+        parser.error("--report 须为已有目录中的新文件")
+    return args
+
+
 def main() -> int:
     if sys.argv[1:] == ["--_menu-fixture"]:
         return menu_fixture()
@@ -932,22 +1029,9 @@ def main() -> int:
         require(os.environ.get("LOCALAPPDATA") == sys.argv[2], "版本夹具未继承临时 profile")
         print("HarborDesk Dock 0.6.0-preview.24")
         return 0
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("exe", nargs="?", type=Path, help="主控提供的 .24 EXE")
-    parser.add_argument("--previous", type=Path, help="实际 .23 EXE")
-    parser.add_argument("--snapshot", type=Path, help="保存一次重开后的 Dock PNG；须为新文件")
-    parser.add_argument("--report", type=Path, help="独立 JSON 证据；须为新文件，也会输出到 stdout")
-    parser.add_argument("--self-test", action="store_true", help="运行模型和私有桌面原生菜单夹具测试")
-    args = parser.parse_args()
-    if not __debug__:
-        parser.error("请关闭 Python -O，以保留复用 helper 的验收断言")
-    if args.self_test and (args.exe or args.previous or args.snapshot):
-        parser.error("--self-test 不接受产品 EXE 或截图参数")
-    if not args.self_test and (args.exe is None or args.previous is None):
-        parser.error("黑盒运行需要 exe 和 --previous")
-    if args.report is not None and (args.report.exists() or not args.report.parent.is_dir()):
-        parser.error("--report 须为已有目录中的新文件")
-    proof = self_test() if args.self_test else check(args.exe, args.previous, args.snapshot)
+    args = parse_args()
+    proof = self_test() if args.self_test else check(
+        args.exe, args.previous, args.snapshot, previous_has_appearance=args.previous_has_appearance)
     if args.report is not None:
         write_report(args.report, proof)
     print(json.dumps(proof, ensure_ascii=False, indent=2))

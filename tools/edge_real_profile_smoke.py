@@ -48,6 +48,7 @@ from edge_history_ui_smoke import (
     _digest,
     _drop_shortcut,
     _inspect_edge_menu,
+    menu_contract,
     _process_image,
     _read_bound_config,
     _wait_for,
@@ -723,7 +724,7 @@ def experiment(args, proof: dict):
             original = (config.read_bytes(), config.stat().st_mtime_ns)
             dock_layer.update(status="bound", binding=binding, shortcut=str(link))
             rows, (_, menu) = _inspect_edge_menu(dock.hwnd, dock.desktop, local,
-                                               expected_title=EDGE_PROFILE, require_history=True)
+                                               expected_title=EDGE_PROFILE, **menu_contract('.22'))
             dock_layer["menu"] = rows
             previous = wd.handles()
             _activate_menu_id(dock.hwnd, dock.desktop, menu, rows, 214)

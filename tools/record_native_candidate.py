@@ -111,6 +111,17 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False, native_di
     ui = native_dir if native_dir is not None else frozen / 'ui'
     check = public_native_suite(load(ui / "summary.json"), sha)
     suite = {}
+    if version[1] == '25':
+        from preview25_evidence import summarize
+        from qualify_performance import REQUIRED, PREVIOUS_PROOF
+
+        if (cases or set(check['cases']) != REQUIRED
+                or check['previous_sha256'] != load(PREVIOUS_PROOF)['binary_sha256']):
+            raise ValueError('.25 uses the full native checklist and the released .24 binary')
+        delta = summarize(sha, check['previous_sha256'], ui)
+        suite = delta['cases']
+    elif not cases:
+        raise ValueError('specify the native cases to publish for this version')
     for name in cases:
         assert name in check["cases"]
         report = load(ui / f"{name}.json")
@@ -169,6 +180,8 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False, native_di
         ],
     )
     evidence["screenshot_sha256"] = {}
+    if version[1] == '25':
+        evidence['native_suite_browser_scope'] = delta['browser_verification']
     if int(version[1]) >= 19:
         evidence["fullscreen_startup_paths"] = {
             "saved_preference": edge_fullscreen_record(full, sha, "saved edge preference, no arguments"),
@@ -217,7 +230,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("build", type=Path)
     p.add_argument("frozen", type=Path)
-    p.add_argument("--case", action="append", required=True)
+    p.add_argument("--case", action="append", default=[], help='native evidence to publish; .25 selects four fixed contracts')
     p.add_argument("--image", action="append", default=[])
     p.add_argument("--ui-dir", type=Path, help="passing suite for the same EXE pair; leave earlier failed attempts intact")
     p.add_argument("--measurement", action="append", required=True)
