@@ -16,6 +16,7 @@ LOCAL_PROBES = {
     "harbor-subtasks-widget": "--subtasks-check",
     "harbor-music-panel": "--music-check",
     "harbor-performance-panel": "--performance-check",
+    "harbor-update-panel": "--updates-check",
     "harbor-wallpaper-panel": "--wallpaper-check",
     "harbor-edge-document-panel": "--edge-documents-check",
     "harbor-almanac-widget": "--almanac-check",

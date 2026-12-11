@@ -1,6 +1,6 @@
 [package]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.25"
+version = "0.6.0-preview.26"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -14,6 +14,7 @@ harbor-dock-appearance = { path = "../dock-appearance" }
 harbor-edge-destinations = { path = "../edge-destinations" }
 harbor-edge-document-panel = { path = "../edge-document-panel" }
 harbor-performance-panel = { path = "../performance-panel" }
+harbor-update-panel = { path = "../update-panel" }
 harbor-wallpaper-panel = { path = "../wallpaper-panel" }
 harbor-music-library = { path = "../music-library" }
 harbor-music-panel = { path = "../music-panel" }

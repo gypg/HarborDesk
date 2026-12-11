@@ -17,6 +17,7 @@ pub enum Action {
     EdgeDocuments,
     Wallpaper,
     Performance,
+    Updates,
     Music,
     MusicFolder,
     Apps,
@@ -53,6 +54,7 @@ pub const PANELS: &[(u32, &str, Action)] = &[
     (162, "本地音乐队列", Action::Music),
     (163, "静态壁纸预览与恢复", Action::Wallpaper),
     (164, "系统性能", Action::Performance),
+    (165, "检查更新", Action::Updates),
 ];
 
 pub fn panel(id: u32) -> Option<Action> {
@@ -95,6 +97,7 @@ pub fn execute(
         EdgeHistory => crate::edge::open_history(),
         EdgeDocuments => launch_child("--edge-documents", "Edge 系统文档"),
         Performance => launch_child("--performance", "系统性能"),
+        Updates => launch_child("--updates", "检查更新"),
         Wallpaper => launch_child("--wallpaper", "静态壁纸预览与恢复"),
         Apps => launch_child("--launcher", "应用搜索"),
         Music => launch_child("--music", "本地音乐队列"),
@@ -189,7 +192,7 @@ mod tests {
             assert_eq!(panel(id), Some(action));
         }
         assert_eq!(
-            [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164].map(panel),
+            [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165].map(panel),
             [
                 Action::Weather,
                 Action::Center,
@@ -205,6 +208,7 @@ mod tests {
                 Action::Music,
                 Action::Wallpaper,
                 Action::Performance,
+                Action::Updates,
             ]
             .map(Some)
         );

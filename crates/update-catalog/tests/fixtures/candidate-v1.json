@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "repository": "gypg/HarborDesk",
+  "channel": "candidate",
+  "version": "0.6.0-preview.24",
+  "artifact_commit": "0123456789abcdef0123456789abcdef01234567",
+  "portable_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}

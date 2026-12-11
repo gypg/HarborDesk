@@ -25,6 +25,7 @@ const USAGE: &str = concat!(
     "--moments [本地媒体路径 ...] | --moments-check | ",
     "--music | --music-add 本地音频路径 ... | --music-check | ",
     "--wallpaper | --wallpaper-check | --performance | --performance-check | ",
+    "--updates | --updates-check | ",
     "--edge-documents | --edge-documents-check | ",
     "--recurring | --recurring-date YYYY-MM-DD | --recurring-check | ",
     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
@@ -54,6 +55,12 @@ fn run(args: &[OsString]) -> Result<(), String> {
         }
         [a] if a == "--music" => harbor_music_panel::run(),
         [a] if a == "--performance" => harbor_performance_panel::run(),
+        [a] if a == "--updates" => harbor_update_panel::run(VERSION),
+        [a] if a == "--updates-check" => {
+            harbor_update_panel::self_check()?;
+            println!("PASS hidden update panel: explicit check, version offers, failure recovery and close");
+            Ok(())
+        }
         [a] if a == "--performance-check" => {
             harbor_performance_panel::self_check()?;
             println!("PASS hidden performance panel: system CPU and physical memory, pause and resume sampling");
@@ -236,6 +243,7 @@ fn main() {
                             | "--moments"
                             | "--music"
                             | "--performance"
+                            | "--updates"
                             | "--wallpaper"
                             | "--edge-documents"
                             | "--recurring"

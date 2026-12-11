@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.25"
+version = "0.6.0-preview.26"
 dependencies = [
  "harbor-almanac-widget",
  "harbor-browser-pin",
@@ -120,6 +120,7 @@ dependencies = [
  "harbor-series-widget",
  "harbor-subtasks-widget",
  "harbor-todo-widget",
+ "harbor-update-panel",
  "harbor-wallpaper-panel",
  "harbor-weather-panel",
  "windows",
@@ -328,6 +329,22 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "harbor-update-catalog"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "harbor-update-panel"
+version = "0.1.0"
+dependencies = [
+ "harbor-update-catalog",
+ "windows-sys",
 ]
 
 [[package]]
