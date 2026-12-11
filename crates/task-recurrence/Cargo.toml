@@ -1,0 +1,11 @@
+[package]
+name = "harbor-task-recurrence"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Pure Gregorian recurrence projection model for HarborDesk tasks"
+
+[lib]
+name = "harbor_task_recurrence"
+path = "src/lib.rs"

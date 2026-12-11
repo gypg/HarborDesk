@@ -2,11 +2,13 @@
 #[path = "paint.rs"]
 mod paint;
 
+#[cfg(test)]
+use crate::task_link::TaskLinkError;
 use crate::{
     control_ids as ids,
     settings::{Restored, SettingsStore},
     state::{CalendarAction, CalendarState},
-    task_link::{DayCounts, TaskLink, TaskLinkError, TaskLinkView, VISIBLE_DAY_COUNT},
+    task_link::{DayCounts, TaskLink, TaskLinkView, VISIBLE_DAY_COUNT},
     Date,
 };
 use harbor_widget_layout::{
@@ -43,7 +45,7 @@ const CLASS: &str = "HarborDesk.Calendar.v1";
 const TITLE: &str = "HarborDesk · 日历";
 const TIMER_ID: usize = 1;
 const REFRESH_MS: u32 = 1_000;
-const BASE: [i32; 2] = [560, 472];
+const BASE: [i32; 2] = [560, 512];
 const HEADER_Y: i32 = 12;
 const HEADER_H: i32 = 32;
 const DOW_Y: i32 = 56;
@@ -54,7 +56,7 @@ const COL_STEP: i32 = 76;
 const ROW_STEP: i32 = 52;
 const STATUS_Y: i32 = 402;
 const STATUS_H: i32 = 38;
-const HINT_Y: i32 = 447;
+const HINT_Y: i32 = 480;
 const HINT_H: i32 = 20;
 
 fn wide(value: &str) -> Vec<u16> {
@@ -109,7 +111,7 @@ impl Widget {
                 let view = task_link.refresh(&state.grid());
                 (Some(task_link), view)
             }
-            Err(error) => (None, TaskLinkView::unavailable(TaskLinkError::Store(error))),
+            Err(error) => (None, TaskLinkView::unavailable(error)),
         };
         Ok(Self {
             state,
@@ -196,6 +198,7 @@ thread_local! {
     static TEST_TODAY: Cell<Option<Date>> = const { Cell::new(None) };
     static TEST_OPEN_REQUEST: Cell<Option<Date>> = const { Cell::new(None) };
     static TEST_ALMANAC_REQUEST: Cell<Option<Date>> = const { Cell::new(None) };
+    static TEST_RECURRING_REQUEST: Cell<Option<Date>> = const { Cell::new(None) };
 }
 
 fn empty_task_view(visible_days: &[Option<Date>; VISIBLE_DAY_COUNT]) -> TaskLinkView {
@@ -301,6 +304,7 @@ fn rebuild_fonts(hwnd: HWND) {
         ids::TODAY,
         ids::DAY_TODOS,
         ids::ALMANAC,
+        ids::RECURRING,
         ids::STATUS,
     ] {
         next.apply(unsafe { GetDlgItem(hwnd, id(control_id)) }, FontRole::Body);
@@ -344,7 +348,10 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
         (BS_DEFPUSHBUTTON | BS_NOTIFY) as u32 | WS_TABSTOP,
     )?;
     let almanac = add_button(hwnd, "当日黄历", ids::ALMANAC)?;
-    let mut controls = vec![previous, heading, next, today, day_todos, almanac];
+    let recurring = add_button(hwnd, "当日重复待办", ids::RECURRING)?;
+    let mut controls = vec![
+        previous, heading, next, today, day_todos, almanac, recurring,
+    ];
     for (index, weekday) in ["一", "二", "三", "四", "五", "六", "日"]
         .into_iter()
         .enumerate()
@@ -526,6 +533,7 @@ fn layout_controls(hwnd: HWND) {
     place(hwnd, ids::TODAY, 340, HEADER_Y, 72, HEADER_H, scale);
     place(hwnd, ids::DAY_TODOS, 420, HEADER_Y, 124, HEADER_H, scale);
     place(hwnd, ids::ALMANAC, 420, 444, 124, 28, scale);
+    place(hwnd, ids::RECURRING, 220, 444, 184, 28, scale);
     for column in 0..7 {
         place(
             hwnd,
@@ -664,7 +672,7 @@ fn refresh_task_view() -> bool {
                     return true;
                 }
                 Err(error) => {
-                    let next = TaskLinkView::unavailable(TaskLinkError::Store(error));
+                    let next = TaskLinkView::unavailable(error);
                     let changed = widget.task_view != next;
                     widget.task_view = next;
                     return changed;
@@ -722,12 +730,29 @@ fn open_selected_almanac(hwnd: HWND) {
     }
 }
 
+fn open_selected_recurring_day(hwnd: HWND) {
+    let selected = with_widget(|widget| widget.state.selected());
+    let Some(selected) = selected else { return };
+    if TEST_TODAY.with(Cell::get).is_some() {
+        TEST_RECURRING_REQUEST.with(|request| request.set(Some(selected)));
+        return;
+    }
+    if let Err(error) = crate::task_link::open_recurring_day(selected) {
+        with_widget(|widget| widget.notice = format!("打开当日重复待办失败：{error}"));
+        update_controls(hwnd);
+    }
+}
+
 fn is_day_todos_command(control_id: u32, notification: u32) -> bool {
     control_id == ids::DAY_TODOS && notification == 0
 }
 
 fn is_almanac_command(control_id: u32, notification: u32) -> bool {
     control_id == ids::ALMANAC && notification == 0
+}
+
+fn is_recurring_command(control_id: u32, notification: u32) -> bool {
+    control_id == ids::RECURRING && notification == 0
 }
 
 fn message_targets_calendar(hwnd: HWND, target: HWND) -> bool {
@@ -788,6 +813,19 @@ fn handle_almanac_key(hwnd: HWND, target: HWND, key: WPARAM) -> bool {
         return false;
     }
     open_selected_almanac(hwnd);
+    true
+}
+
+fn recurring_key(target: HWND, recurring: HWND, key: WPARAM) -> bool {
+    target == recurring && matches!(key as u16, VK_RETURN | VK_SPACE)
+}
+
+fn handle_recurring_key(hwnd: HWND, target: HWND, key: WPARAM) -> bool {
+    let button = unsafe { GetDlgItem(hwnd, id(ids::RECURRING)) };
+    if !recurring_key(target, button, key) {
+        return false;
+    }
+    open_selected_recurring_day(hwnd);
     true
 }
 
@@ -877,6 +915,17 @@ mod native_tests {
     }
 
     #[test]
+    fn recurring_button_uses_the_stable_command_id_and_keyboard_activation() {
+        assert_eq!(ids::RECURRING, 0x1109);
+        assert!(is_recurring_command(ids::RECURRING, 0));
+        assert!(!is_recurring_command(ids::RECURRING, 1));
+        assert!(!is_recurring_command(ids::ALMANAC, 0));
+        assert!(recurring_key(2, 2, VK_RETURN.into()));
+        assert!(recurring_key(2, 2, VK_SPACE.into()));
+        assert!(!recurring_key(2, 3, VK_RETURN.into()));
+    }
+
+    #[test]
     fn selected_task_status_reports_counts_and_stale_errors_without_faking_zero() {
         let date = Date::new(2024, 2, 28).unwrap();
         let state = CalendarState::new(date, date).unwrap();
@@ -905,6 +954,41 @@ mod native_tests {
         assert!(status.contains("共享待办数据损坏或格式无效"));
         assert!(status.contains("当前没有可用的待办计数"));
         assert!(!status.contains("此日待办 0 项"));
+    }
+
+    #[test]
+    fn anchor_done_bucket_is_visible_in_native_selected_date_status() {
+        let date = Date::new(2024, 2, 29).unwrap();
+        let state = CalendarState::new(date, date).unwrap();
+        let mut days = empty_task_view(&state.grid()).days.unwrap();
+        let index = days
+            .iter()
+            .position(|counts| counts.date == Some(date))
+            .unwrap();
+        days[index].pending = 1;
+        days[index].completed = 1;
+        let view = TaskLinkView {
+            days: Some(days),
+            stale: false,
+            error: None,
+        };
+
+        let status = task_status(&state, view, "");
+        let selected = status.split("\r\n").next().unwrap();
+        assert!(selected.starts_with("已选日期：2024年2月29日，星期四"));
+        assert!(selected.contains("此日待办 1 项"));
+        assert!(selected.contains("已完成 1 项"));
+
+        days[index].pending = 0;
+        let done_view = TaskLinkView {
+            days: Some(days),
+            stale: false,
+            error: None,
+        };
+        let done_status = task_status(&state, done_view, "");
+        let done_selected = done_status.split("\r\n").next().unwrap();
+        assert!(done_selected.contains("此日待办 0 项"));
+        assert!(done_selected.contains("已完成 1 项"));
     }
 
     #[test]
@@ -1079,6 +1163,10 @@ unsafe extern "system" fn wnd_proc(
                 }
                 if is_almanac_command(command_id, notification) {
                     open_selected_almanac(hwnd);
+                    return 0;
+                }
+                if is_recurring_command(command_id, notification) {
+                    open_selected_recurring_day(hwnd);
                     return 0;
                 }
                 match command_id {
@@ -1268,7 +1356,8 @@ fn loop_messages(hwnd: HWND) -> Result<(), String> {
                 return Ok(());
             }
             if message.message == WM_KEYDOWN {
-                if handle_almanac_key(hwnd, message.hwnd, message.wParam)
+                if handle_recurring_key(hwnd, message.hwnd, message.wParam)
+                    || handle_almanac_key(hwnd, message.hwnd, message.wParam)
                     || handle_almanac_shortcut(hwnd, message.hwnd, message.wParam)
                 {
                     continue;
@@ -1359,6 +1448,7 @@ pub(super) fn self_check() -> Result<(), String> {
             ids::TODAY,
             ids::DAY_TODOS,
             ids::ALMANAC,
+            ids::RECURRING,
             ids::MONTH_TITLE,
             ids::STATUS,
         ] {
@@ -1405,6 +1495,28 @@ pub(super) fn self_check() -> Result<(), String> {
         }
         if unsafe { GetNextDlgTabItem(hwnd, task_button, 0) } != almanac_button {
             return Err("当日黄历按钮未紧跟在当日待办之后".into());
+        }
+        let recurring_button = unsafe { GetDlgItem(hwnd, id(ids::RECURRING)) };
+        let recurring_style = unsafe { GetWindowLongW(recurring_button, GWL_STYLE) as u32 };
+        if recurring_style & WS_TABSTOP == 0
+            || recurring_style & BS_TYPEMASK as u32 != BS_PUSHBUTTON as u32
+        {
+            return Err("当日重复待办按钮必须是可聚焦的原生按钮".into());
+        }
+        let recurring_name_len = unsafe {
+            GetWindowTextW(
+                recurring_button,
+                button_name.as_mut_ptr(),
+                button_name.len() as i32,
+            )
+        };
+        if String::from_utf16_lossy(&button_name[..recurring_name_len.max(0) as usize])
+            != "当日重复待办"
+        {
+            return Err("当日重复待办按钮的可访问名称不正确".into());
+        }
+        if unsafe { GetNextDlgTabItem(hwnd, almanac_button, 0) } != recurring_button {
+            return Err("当日重复待办按钮未紧跟在当日黄历之后".into());
         }
         for index in 0..ids::DAY_COUNT {
             let control = unsafe { GetDlgItem(hwnd, date_id(index)) };
@@ -1550,6 +1662,29 @@ pub(super) fn self_check() -> Result<(), String> {
             return Err("Space 没有从当日黄历按钮打开当前选择日期".into());
         }
         TEST_ALMANAC_REQUEST.with(|slot| slot.set(None));
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_COMMAND,
+                ids::RECURRING as WPARAM,
+                recurring_button as LPARAM,
+            );
+        }
+        if TEST_RECURRING_REQUEST.with(Cell::get) != Some(march_first) {
+            return Err("当日重复待办按钮没有将当前选择日期送入打开请求".into());
+        }
+        TEST_RECURRING_REQUEST.with(|slot| slot.set(None));
+        if !handle_recurring_key(hwnd, recurring_button, VK_RETURN.into())
+            || TEST_RECURRING_REQUEST.with(Cell::get) != Some(march_first)
+        {
+            return Err("Enter 没有从当日重复待办按钮打开当前选择日期".into());
+        }
+        TEST_RECURRING_REQUEST.with(|slot| slot.set(None));
+        if !handle_recurring_key(hwnd, recurring_button, VK_SPACE.into())
+            || TEST_RECURRING_REQUEST.with(Cell::get) != Some(march_first)
+        {
+            return Err("Space 没有从当日重复待办按钮打开当前选择日期".into());
+        }
         if !handle_day_todos_key(hwnd, task_button, VK_RETURN.into())
             || TEST_OPEN_REQUEST.with(Cell::get) != Some(march_first)
         {
@@ -1567,5 +1702,6 @@ pub(super) fn self_check() -> Result<(), String> {
     TEST_TODAY.with(|slot| slot.set(None));
     TEST_OPEN_REQUEST.with(|slot| slot.set(None));
     TEST_ALMANAC_REQUEST.with(|slot| slot.set(None));
+    TEST_RECURRING_REQUEST.with(|slot| slot.set(None));
     result
 }

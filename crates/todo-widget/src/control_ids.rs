@@ -23,6 +23,8 @@ pub const TOGGLE_RECYCLE_BIN: u32 = 0x5114;
 pub const RESTORE_TASK: u32 = 0x5115;
 /// Explicitly discard a draft and reload the newest stored revision.
 pub const RELOAD_TASK: u32 = 0x5116;
+/// Open the independent recurring-task series window for this view.
+pub const RECURRING_TASK: u32 = 0x5117;
 
 pub const ALL: &[u32] = &[
     TASK_LIST,
@@ -44,4 +46,5 @@ pub const ALL: &[u32] = &[
     TOGGLE_RECYCLE_BIN,
     RESTORE_TASK,
     RELOAD_TASK,
+    RECURRING_TASK,
 ];

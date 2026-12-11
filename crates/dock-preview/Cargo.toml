@@ -1,6 +1,6 @@
 [package]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.16"
+version = "0.6.0-preview.17"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -15,6 +15,7 @@ harbor-moments-widget = { path = "../moments-widget" }
 harbor-countdown-days = { path = "../countdown-days" }
 harbor-pomodoro-widget = { path = "../pomodoro-widget" }
 harbor-todo-widget = { path = "../todo-widget" }
+harbor-series-widget = { path = "../series-widget" }
 harbor-calendar-widget = { path = "../calendar-widget" }
 harbor-clock-widget = { path = "../clock-widget" }
 harbor-weather-panel = { path = "../weather-panel" }

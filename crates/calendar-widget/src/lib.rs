@@ -34,6 +34,8 @@ pub mod control_ids {
     pub const DAY_TODOS: u32 = 0x1107;
     /// Open the standalone almanac view for the selected date.
     pub const ALMANAC: u32 = 0x1108;
+    /// Open the recurring-task view for the selected date.
+    pub const RECURRING: u32 = 0x1109;
     /// Monday-first weekday heading controls start here, in Monday-to-Sunday order.
     pub const WEEKDAY_FIRST: u32 = 0x1120;
     /// 42 consecutive day buttons start here, row-major in Monday-first order.
@@ -83,6 +85,7 @@ mod tests {
             crate::control_ids::KEY_HINT,
             crate::control_ids::DAY_TODOS,
             crate::control_ids::ALMANAC,
+            crate::control_ids::RECURRING,
         ] {
             assert!(ids.insert(id));
         }

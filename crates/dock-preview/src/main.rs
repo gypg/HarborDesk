@@ -21,6 +21,7 @@ const USAGE: &str = concat!(
     "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | ",
     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
     "--moments [本地媒体路径 ...] | --moments-check | ",
+    "--recurring | --recurring-date YYYY-MM-DD | --recurring-check | ",
     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
     "--self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | ",
     "--pin-drop-check 新目录 | --control-center | --gpu-frames 新目录 | --capture 新目录 | ",
@@ -39,6 +40,15 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a] if a == "--todo" => harbor_todo_widget::run_all(),
         [a] if a == "--todo-today" => harbor_todo_widget::run_today(),
         [a] if a == "--almanac" => harbor_almanac_widget::run(),
+        [a] if a == "--recurring" => harbor_series_widget::run(),
+        [a, date] if a == "--recurring-date" => {
+            harbor_series_widget::run_date(date.to_str().ok_or("重复待办日期须为 YYYY-MM-DD")?)
+        }
+        [a] if a == "--recurring-check" => {
+            harbor_series_widget::self_check()?;
+            println!("PASS recurring task rule editor, date projections and native controls");
+            Ok(())
+        }
         [a] if a == "--moments" => harbor_moments_widget::run(),
         [a, files @ ..] if a == "--moments" => {
             if files.len() > 60 { return Err("每次最多可向时光添加 60 个本地媒体文件。".into()); }
@@ -165,7 +175,7 @@ fn main() {
             || (args.len() == 1
                 && matches!(
                     args[0].to_str(),
-                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--todo" | "--todo-today" | "--almanac" | "--moments" | "--launcher" | "--edge-dock")
+                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--todo" | "--todo-today" | "--almanac" | "--moments" | "--recurring" | "--launcher" | "--edge-dock")
                 ))
         {
             window::error(&e);

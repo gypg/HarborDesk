@@ -312,6 +312,13 @@ fn add_button(parent: HWND, text: &str, id: u32) -> Result<HWND, String> {
     create_control(parent, "BUTTON", text, id, BS_NOTIFY as u32 | WS_TABSTOP, 0)
 }
 
+fn open_recurring(hwnd: HWND, widget: &mut Widget) {
+    match crate::launch_recurring(widget.view) {
+        Ok(()) => status(hwnd, widget, "重复项在重复待办中查看。"),
+        Err(error) => status(hwnd, widget, error),
+    }
+}
+
 fn create_controls(hwnd: HWND, widget: &mut Widget) -> Result<(), String> {
     add_static(hwnd, &widget.view.label(), ids::VIEW_HEADING)?;
     add_static(hwnd, "待办列表", ids::ID_HINT)?;
@@ -342,6 +349,7 @@ fn create_controls(hwnd: HWND, widget: &mut Widget) -> Result<(), String> {
     add_button(hwnd, "打开回收站", ids::TOGGLE_RECYCLE_BIN)?;
     add_button(hwnd, "恢复", ids::RESTORE_TASK)?;
     add_button(hwnd, "重新加载", ids::RELOAD_TASK)?;
+    add_button(hwnd, "重复待办", ids::RECURRING_TASK)?;
     add_static(hwnd, &widget.model.status, ids::STATUS)?;
 
     render_list(hwnd, widget, true);
@@ -392,6 +400,7 @@ fn apply_geometry(hwnd: HWND, widget: &Widget) {
     place(hwnd, ids::TOGGLE_RECYCLE_BIN, 444, 532, 126, 38, scale);
     place(hwnd, ids::RESTORE_TASK, 580, 532, 96, 38, scale);
     place(hwnd, ids::RELOAD_TASK, 686, 532, 108, 38, scale);
+    place(hwnd, ids::RECURRING_TASK, 804, 532, 106, 38, scale);
     place(hwnd, ids::STATUS, 444, 582, 466, 62, scale);
 
     set_control_text(
@@ -455,6 +464,7 @@ fn apply_fonts(hwnd: HWND, widget: &mut Widget) {
         ids::TOGGLE_RECYCLE_BIN,
         ids::RESTORE_TASK,
         ids::RELOAD_TASK,
+        ids::RECURRING_TASK,
     ] {
         fonts.apply(unsafe { GetDlgItem(hwnd, window_id(id)) }, FontRole::Body);
     }
@@ -1297,6 +1307,7 @@ unsafe extern "system" fn window_proc(
                     }
                     (id, BN_CLICKED) if id == ids::RESTORE_TASK => restore_task(hwnd, widget),
                     (id, BN_CLICKED) if id == ids::RELOAD_TASK => reload_task(hwnd, widget),
+                    (id, BN_CLICKED) if id == ids::RECURRING_TASK => open_recurring(hwnd, widget),
                     _ => {}
                 }
                 Some(0)
@@ -1535,6 +1546,7 @@ fn self_check_view(view: View, base: &std::path::Path) -> Result<(), String> {
         .filter(|id| unsafe { GetDlgItem(hwnd, window_id(*id)) } == 0)
         .collect();
     if missing.is_empty() {
+        check_recurring_button_command(hwnd, view)?;
         WIDGET.with(|slot| {
             let mut state = slot
                 .try_borrow_mut()
@@ -1621,6 +1633,27 @@ fn check_controls_fit(hwnd: HWND, scale: u16) -> Result<(), String> {
         {
             return Err(format!("待办 {scale}% 控件超出客户区：{id:#x}"));
         }
+    }
+    Ok(())
+}
+
+fn check_recurring_button_command(hwnd: HWND, view: View) -> Result<(), String> {
+    if unsafe { GetDlgItem(hwnd, window_id(ids::RECURRING_TASK)) } == 0 {
+        return Err("重复待办按钮控件缺失".to_owned());
+    }
+    let command = crate::recurring_command(PathBuf::from("harbordesk-self-check.exe"), view);
+    let actual: Vec<String> = command
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let expected: Vec<String> = match view {
+        View::All => vec!["--recurring".to_owned()],
+        View::Today(date) | View::Date(date) => {
+            vec!["--recurring-date".to_owned(), date.as_iso()]
+        }
+    };
+    if actual != expected {
+        return Err(format!("重复待办按钮命令参数错误：{actual:?}"));
     }
     Ok(())
 }

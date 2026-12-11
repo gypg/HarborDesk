@@ -9,8 +9,10 @@ from ctypes import wintypes as w
 from pathlib import Path
 
 from field_weather_restart import message
+from clock_restart_smoke import get_menu, get_submenu
 from native_widget_probe import (
     CMD,
+    MENU_STATE,
     control,
     digest,
     font_height,
@@ -22,6 +24,7 @@ from p1_window_smoke import CB, U, bind, getclass, visible
 from p2_frame_probe import client
 
 PANELS = {
+    "recurring": (161, "HarborDesk.TaskSeries.v1", 5703, [5701, 5716]),
     "moments": (160, "HarborDesk.Moments.v1", 5606, []),
     "almanac": (159, "HarborDesk.Almanac.v1", 4906, [4901, 4902]),
     "clock": (153, "HarborDesk.ClockWidget.v4", 2001, []),
@@ -99,6 +102,12 @@ def check(exe, panel):
         with from_menu(dock, desk, command, cls) as (h, _):
             for index, pct in enumerate((75, 100, 125, 150, 200)):
                 message(h, CMD, 4710 + index)
+                menu = get_submenu(get_menu(h), 0)
+                assert MENU_STATE(menu, 4710 + index, 0) & 8, (
+                    panel,
+                    pct,
+                    "zoom command not applied",
+                )
                 _, _, width, height = rect(h, client)
                 boxes = []
                 hits = 0
@@ -167,6 +176,12 @@ def check(exe, panel):
     with tempfile.TemporaryDirectory(prefix="Harbor-Geometry-") as tmp:
         run_dock(exe, Path(tmp), exercise)
     rows = proof["scales"]
+    assert rows[0]["client"] != rows[-1]["client"], (panel, "size never changed", rows)
+    assert rows[0]["sample_font_em_px"] < rows[-1]["sample_font_em_px"], (
+        panel,
+        "font did not grow",
+        rows,
+    )
     if panel == "moments":
         # The 900x640 design nearly fills a 1080p work area at 150%. At the
         # clamped 200% size a fractional increase can round to the same HFONT.

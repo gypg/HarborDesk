@@ -2,6 +2,7 @@
 
 use harbor_todo_core::{CivilDate, Store};
 use std::path::PathBuf;
+use std::process::Command;
 
 pub mod control_ids;
 mod model;
@@ -71,6 +72,30 @@ fn run(view: View) -> Result<(), String> {
     }
 }
 
+/// Build the shell-free command used by the native editor's recurring-task
+/// button. The recurring series window owns its own projection/editor state.
+pub(crate) fn recurring_command(executable: PathBuf, view: View) -> Command {
+    let mut command = Command::new(executable);
+    match view {
+        View::All => {
+            command.arg("--recurring");
+        }
+        View::Today(date) | View::Date(date) => {
+            command.arg("--recurring-date").arg(date.as_iso());
+        }
+    }
+    command
+}
+
+#[cfg(windows)]
+fn launch_recurring(view: View) -> Result<(), String> {
+    let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+    recurring_command(executable, view)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("重复待办未能打开：{error}"))
+}
+
 /// Open the process-shared, profile-local all-todos window.
 pub fn run_all() -> Result<(), String> {
     run(View::All)
@@ -137,6 +162,41 @@ mod tests {
         let unique: HashSet<u32> = values.iter().copied().collect();
         assert_eq!(unique.len(), values.len());
         assert!(values.iter().all(|id| (0x5100..=0x51ff).contains(id)));
+        assert_eq!(control_ids::RECURRING_TASK, 0x5117);
+        assert!(values.contains(&control_ids::RECURRING_TASK));
+    }
+
+    #[test]
+    fn recurring_button_builds_shell_free_commands_for_each_todo_view() {
+        let executable = PathBuf::from(r"C:\Program Files\HarborDesk\HarborDock.exe");
+        let all = recurring_command(executable.clone(), View::All);
+        assert_eq!(all.get_program(), executable);
+        assert_eq!(
+            all.get_args()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<_>>(),
+            ["--recurring"]
+        );
+
+        let today = recurring_command(
+            executable.clone(),
+            View::Today("2024-02-29".parse().unwrap()),
+        );
+        assert_eq!(
+            today
+                .get_args()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<_>>(),
+            ["--recurring-date", "2024-02-29"]
+        );
+
+        let date = recurring_command(executable, View::Date("2026-12-11".parse().unwrap()));
+        assert_eq!(
+            date.get_args()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<_>>(),
+            ["--recurring-date", "2026-12-11"]
+        );
     }
 
     #[cfg(windows)]

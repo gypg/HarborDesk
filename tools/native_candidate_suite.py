@@ -24,11 +24,19 @@ def run_cases(exe, previous, out, cases):
                                     timeout=240, creationflags=subprocess.CREATE_NO_WINDOW, stdout=stdout, stderr=stderr)
         # All cases must finish, providing independent diagnostics even if one fails.
         evidence = False
+        error = None
         if not result.returncode:
-            report = json.loads((out / f"{name}.json").read_bytes().decode("utf8"))
-            evidence = report.get("exe_sha256") == sha
+            try:
+                report = json.loads((out / f"{name}.json").read_bytes().decode("utf8"))
+                evidence = isinstance(report, dict) and report.get("exe_sha256") == sha
+                if not evidence:
+                    error = 'report does not identify the supplied executable'
+            except (ValueError, UnicodeError) as exc:
+                error = f'invalid JSON report: {exc}'
         print(f"{name}: {'PASS' if evidence else 'FAIL'}", flush=True)
-        return {"passed": evidence, "exit_code": result.returncode, "wall_seconds": round(time.monotonic() - start, 3)}
+        row = {"passed": evidence, "exit_code": result.returncode, "wall_seconds": round(time.monotonic() - start, 3)}
+        if error: row['report_error'] = error
+        return row
     sha = hashlib.sha256(exe.read_bytes()).hexdigest()
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:

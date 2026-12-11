@@ -25,7 +25,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def record(build, frozen, cases, shots, measurements):
+def record(build, frozen, cases, shots, measurements, *, oracle=False):
     base = load(build / "qualification.json")
     sha = digest((frozen / "HarborDock.exe").read_bytes())
     version = re.fullmatch(r"HarborDesk Dock 0\.6\.0-preview\.(\d+)", base["version"])
@@ -92,6 +92,26 @@ def record(build, frozen, cases, shots, measurements):
         ],
     )
     evidence["screenshot_sha256"] = {}
+    if oracle:
+        s = load(frozen / "oracle/summary.json")
+        assert s["passed"] and s["date_windows"] == s["matched_windows"] >= 1000
+        assert (
+            s["fields_compared"] == 4 * s["occurrences"]
+            and len(s["case_frequencies"]) == 4
+        )
+        assert (
+            digest((frozen / "oracle/export.jsonl").read_bytes()) == s["export_sha256"]
+        )
+        for key, path in (
+            ("oracle_sha256", "tools/series_recurrence_oracle.py"),
+            (
+                "exporter_sha256",
+                "crates/task-series/examples/series_projection_dump.rs",
+            ),
+        ):
+            assert digest((frozen / "source" / path).read_bytes()) == s[key]
+        assert load(frozen / "freeze.json")["source_commit"] == base["source_commit"]
+        evidence["recurrence_projection_comparison"] = s
     for pair in shots:
         src, dest = pair.split("=", 1)
         assert Path(dest).name == dest and dest.endswith(".png")
@@ -113,5 +133,10 @@ if __name__ == "__main__":
     p.add_argument("--case", action="append", required=True)
     p.add_argument("--image", action="append", default=[])
     p.add_argument("--measurement", action="append", required=True)
+    p.add_argument(
+        "--series-oracle",
+        action="store_true",
+        help="verify the recurrence oracle and exporter against the frozen source",
+    )
     a = p.parse_args()
-    record(a.build, a.frozen, a.case, a.image, a.measurement)
+    record(a.build, a.frozen, a.case, a.image, a.measurement, oracle=a.series_oracle)

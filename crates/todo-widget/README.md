@@ -15,7 +15,13 @@ harbor_todo_widget::self_check()?
 
 窗口位置通过 `harbor_widget_layout::PositionStore` 保存。全部、今日及每个日期窗口各有自己的 profile 私有目录和 `position-v1.json`；仅用户拖动结束、且窗口未锁定时保存，或用户更改缩放后工作区夹紧确实改变锚点时保存。窗口重开时按保存锚点定位，并由共享布局 placement 将窗口夹回当前显示器工作区。位置 sidecar 的原子提交、writer lock 和损坏/未来版本保护均由共享布局 store 实现。
 
-键盘：Tab / Shift+Tab 前后切换可用控件，Ctrl+S 保存，Ctrl+N 打开新草稿。备注框内 Enter 换行，按钮上 Enter 执行一次；已禁用的按钮不会被快捷键触发。
+键盘：Tab / Shift+Tab 前后切换可用控件，Ctrl+S 保存，Ctrl+N 打开新草稿。备注框内 Enter 换行，按钮上 Enter 执行一次，Space 使用标准 BUTTON 激活；已禁用的按钮不会被快捷键触发。
+
+编辑窗的 `重复待办` 原生按钮固定 ID 为 `0x5117`。全部待办视图点击后以
+`Command::new(current_exe()).arg("--recurring")` 打开独立的系列窗口；今日视图和
+指定日期视图分别以 `--recurring-date YYYY-MM-DD` 传入当前筛选日期。现有编辑窗不
+投影系列行，点击成功后状态栏提示“重复项在重复待办中查看”。按钮位于现有第二行
+按钮末端，保留既有控件顺序并随五档布局缩放。
 
 布局缩放沿用共享 `widget-layout` 的 75%、100%、125%、150%、200% 档位；内容以 920×700 DIP 基准布置，`placement`/`rescale` 按当前 DPI 和工作区缩放并夹回窗口外框。`self_check()` 会创建三个隐藏原生视图，逐档检查所有控件仍在客户区内，并验证全部/今日/两个不同日期窗口的位置分别保存、重开和夹回工作区；待办窗口不另起后台时钟线程。
 

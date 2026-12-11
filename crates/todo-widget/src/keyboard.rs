@@ -37,7 +37,7 @@ fn shortcut(key: u16, target: u32, ctrl: bool, alt: bool, shift: bool) -> Option
     } else if !ctrl
         && !shift
         && key == VK_RETURN
-        && (ids::NEW_TASK..=ids::RELOAD_TASK).contains(&target)
+        && (ids::NEW_TASK..=ids::RECURRING_TASK).contains(&target)
     {
         Some(Action::Press(target))
     } else {
@@ -108,12 +108,21 @@ mod tests {
             shortcut(VK_RETURN, ids::NOTES_EDIT, false, false, false),
             None
         );
-        for id in ids::NEW_TASK..=ids::RELOAD_TASK {
+        for id in ids::NEW_TASK..=ids::RECURRING_TASK {
             assert_eq!(
                 shortcut(VK_RETURN, id, false, false, false),
                 Some(Action::Press(id))
             );
         }
+    }
+
+    #[test]
+    fn space_is_left_to_the_native_button_control() {
+        assert_eq!(
+            shortcut(0x20, ids::RECURRING_TASK, false, false, false),
+            None,
+            "the standard BUTTON window handles Space without custom interception"
+        );
     }
 
     #[test]

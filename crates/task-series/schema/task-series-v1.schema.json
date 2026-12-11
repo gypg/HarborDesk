@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harbordesk.invalid/schema/task-series-v1.schema.json",
+  "title": "HarborDesk task-series v1 sidecar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "rules"],
+  "properties": {
+    "version": { "const": 1 },
+    "next_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Next globally unique rule revision. Optional only when reading an older v1 document; the first real write migrates it."
+    },
+    "rules": {
+      "type": "object",
+      "maxProperties": 10000,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+      },
+      "additionalProperties": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+      "description": "Strict YYYY-MM-DD proleptic Gregorian date, years 0001 through 9999."
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "start", "end", "frequency", "exceptions", "revision"],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"
+        },
+        "start": { "$ref": "#/$defs/date" },
+        "end": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+        "frequency": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "interval_days"],
+              "properties": {
+                "kind": { "const": "daily" },
+                "interval_days": { "type": "integer", "minimum": 1, "maximum": 65535 }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind"],
+              "properties": { "kind": { "const": "weekdays" } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "interval_weeks"],
+              "properties": {
+                "kind": { "const": "weekly" },
+                "interval_weeks": { "type": "integer", "minimum": 1, "maximum": 65535 }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind"],
+              "properties": { "kind": { "const": "monthly" } }
+            }
+          ]
+        },
+        "exceptions": {
+          "type": "object",
+          "maxProperties": 10000,
+          "propertyNames": { "$ref": "#/$defs/date" },
+          "additionalProperties": { "enum": ["done", "skip"] }
+        },
+        "revision": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+[package]
+name = "harbor-task-series"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Process-safe sidecar rules and pure projections for HarborDesk tasks"
+
+[lib]
+name = "harbor_task_series"
+path = "src/lib.rs"
+
+[dependencies]
+harbor-todo-core = { path = "../todo-core" }
+harbor-task-recurrence = { path = "../task-recurrence" }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
