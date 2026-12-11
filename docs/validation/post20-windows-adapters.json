@@ -1,0 +1,25 @@
+{
+  "os": "Windows 10 x64",
+  "build": 19045,
+  "shell_tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  },
+  "synthetic_aumid": {
+    "recent": "empty",
+    "frequent": "empty",
+    "personal_profile_queried": false
+  },
+  "wallpaper_tests": {
+    "passed": 12,
+    "failed": 0,
+    "ignored": 0
+  },
+  "wallpaper_probe": {
+    "active_displays": 1,
+    "read_only": true,
+    "wallpaper_setter_invoked": false,
+    "real_apply_restore": "not_tested"
+  }
+}

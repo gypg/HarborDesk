@@ -1,0 +1,10 @@
+[package]
+name = "harbor-wallpaper-windows"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Windows IDesktopWallpaper backend for HarborDesk wallpaper transactions"
+
+[dependencies]
+harbor-wallpaper-core = { path = "../wallpaper-core" }

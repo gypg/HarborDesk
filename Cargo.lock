@@ -121,6 +121,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "harbor-edge-destinations"
+version = "0.1.0"
+dependencies = [
+ "windows",
+]
+
+[[package]]
 name = "harbor-location-provider"
 version = "0.1.0"
 dependencies = [
@@ -261,6 +268,13 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "harbor-wallpaper-windows"
+version = "0.1.0"
+dependencies = [
+ "harbor-wallpaper-core",
 ]
 
 [[package]]

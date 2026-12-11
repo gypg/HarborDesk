@@ -13,6 +13,7 @@ members = [
     "crates/dock-pins",
     "crates/dock-preview",
     "crates/dock-startup",
+    "crates/edge-destinations",
     "crates/moments-library",
     "crates/moments-media",
     "crates/moments-playback",
@@ -32,6 +33,7 @@ members = [
     "crates/location-provider",
     "crates/weather-panel",
     "crates/wallpaper-core",
+    "crates/wallpaper-windows",
     "crates/widget-layout",
 ]
 default-members = ["crates/dock-preview"]
