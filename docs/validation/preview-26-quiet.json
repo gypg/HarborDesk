@@ -1,7 +1,20 @@
 {
   "scope": "ordinary_desktop_admission_only",
   "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
-  "scheduled_attempt": null,
+  "scheduled_attempt": "quiet-ordinary-2",
+  "reservation": {
+    "ordinary_desktop_from": "2026-12-12T07:30:00+08:00",
+    "ordinary_desktop_until": "2026-12-12T07:41:00+08:00",
+    "admission_seconds": 300,
+    "max_cpu_percent": 20,
+    "minimum_consecutive_seconds": 15,
+    "cursor_outside_both_crops": true,
+    "release_driver_sha256": "01c238065e6fe1ed86c5c52184780a780010dd69bf307b185296d97ee3df2ec1",
+    "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+    "layout_percent_in_order": [100, 150, 150, 100, 100, 150],
+    "series_if_admitted": 1,
+    "historical_r2_round_four": "unmeasured_unresolved_and_not_replaced"
+  },
   "expired_preflights": [
     {
       "state": "not_measured",
@@ -16,6 +29,6 @@
       "preflight_cpu_percent_median": 32.295
     }
   ],
-  "next_step": "attribute_queue_draw_present_and_stats_on_diagnostic_binary",
+  "next_step": "one_preregistered_ordinary_desktop_series_if_quiet_window_is_observed",
   "field_checks_completed": []
 }
