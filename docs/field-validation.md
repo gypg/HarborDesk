@@ -15,6 +15,12 @@
 
 现有[双 PowerShell 离线结果](validation/field-19-shells.json)来自 Win10 19045 的独立配置。设备记录请另存新文件，并写明实际使用的 EXE 哈希；离线探针通过不会改变上表状态。
 
+**记录一台现场机器：** 复制 [`.19` 空表](field-sheet-19.json)或 [`.20` 空表](field-sheet-20.json)，每台机器、每个候选用一份。在解压目录运行 `(Get-FileHash -LiteralPath .\HarborDock.exe -Algorithm SHA256).Hash.ToLowerInvariant()`，把实测值填入 `target.actual_exe_sha256`，再填写 Windows 版本、build、架构和观察日期。用记事本就能填写。
+
+只对实际做过的项目使用 `observed_on_hardware`，在对应 `values` 栏填实际结果；未做的留 `not_tested`，设备不具备条件的标 `unavailable`，两种情况的数值均留 `null`。无线刷新失败时 `dock_count` 留 `null`，成功且列表为空才填 `0`。字段不需要设备名、应用名、网络名或蓝牙地址。
+
+开发机可运行 `python tools/field_observations.py review docs/validation/preview-20.json 现场记录.json`。输出分别标记条件不足、实际失败或有观察记录待复核；发布者按目标机的实际记录复核，上表不会由脚本自动改写。
+
 `HarborDock.exe --display-check` 用真实的隐藏 Win32 窗口和 DXGI 设备回放 125% / 200% 布局、休眠/显示变化通知与恢复绘制。要验证驱动、显示器和系统托盘本身，按下面的顺序记录结果。
 
 1. **托盘的焦点与菜单。** 打开 Dock → 控制中心 → 系统托盘。在源码根目录运行 `python tools/field_tray.py --observe --out tray-field.json`，然后点「转到系统托盘」，用方向键选一个可识别的测试应用，按 Shift+F10。确认出现该应用的菜单，再按 Esc 退出。观察器只记录是否看见控制中心、通知区域焦点及后续菜单，不发送按键、不记录应用名称。非经典提供方的焦点无法识别时，以实际操作和系统版本另记结果。

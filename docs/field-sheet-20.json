@@ -1,0 +1,79 @@
+{
+  "format": "HarborDock.physical-field-sheet.v1",
+  "candidate": {
+    "version": "HarborDesk Dock 0.6.0-preview.20",
+    "expected_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa"
+  },
+  "target": {
+    "actual_exe_sha256": null,
+    "windows_client": null,
+    "build": null,
+    "architecture": null,
+    "observed_on": null
+  },
+  "checks": {
+    "clean_win11": {
+      "status": "not_tested",
+      "values": {
+        "clean_x64_installation": null,
+        "launched": null,
+        "normal_exit": null,
+        "portable_removed": null,
+        "taskbar_and_notification_area_usable": null
+      }
+    },
+    "mixed_dpi_high_refresh": {
+      "status": "not_tested",
+      "values": {
+        "physical_displays": null,
+        "first_scale_percent": null,
+        "second_scale_percent": null,
+        "first_hz": null,
+        "second_hz": null,
+        "correct_click_targets_on_both": null,
+        "tray_menu_and_text_visible_on_both": null,
+        "fullscreen_yielded_and_restored": null
+      }
+    },
+    "real_sleep": {
+      "status": "not_tested",
+      "values": {
+        "machine_slept_and_woke": null,
+        "dock_redraw": null,
+        "tray_usable": null,
+        "countdown_alerts": null,
+        "repeated_alerts_after_restart": null,
+        "paused_time_preserved": null
+      }
+    },
+    "third_party_tray": {
+      "status": "not_tested",
+      "values": {
+        "third_party_item_selected": null,
+        "application_menu_opened": null,
+        "escape_restored_focus": null
+      }
+    },
+    "wifi": {
+      "status": "not_tested",
+      "values": {
+        "physical_adapter": null,
+        "refresh_succeeded": null,
+        "system_settings_checked": null,
+        "dock_count": null,
+        "settings_count": null
+      }
+    },
+    "classic_bluetooth": {
+      "status": "not_tested",
+      "values": {
+        "physical_adapter": null,
+        "refresh_succeeded": null,
+        "system_settings_checked": null,
+        "dock_count": null,
+        "settings_count": null,
+        "classic_devices_only": null
+      }
+    }
+  }
+}
