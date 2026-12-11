@@ -1,4 +1,4 @@
-# Preview 24：Dock 启动材质
+# `.24`：Dock 启动材质
 
 Dock 的“材质”菜单继续提供透明、磨砂、液态三种会话预览。预览立即改变当前窗口的外观，不写启动偏好。需要把当前选择用于之后启动时，在“选项”或贴边 Dock 图标的右键菜单中选择 **将当前材质用于下次启动**；**清除启动材质** 只清除下次启动选择，不改变当前窗口。
 
@@ -6,27 +6,17 @@ Dock 的“材质”菜单继续提供透明、磨砂、液态三种会话预览
 
 版本 24 继承版本 23 的音乐队列、桌面歌词、Edge 历史和壁纸面板等功能。回退到版本 23 时，版本 23 保持原有行为并保留启动材质文件；回到版本 24 后仍读取该偏好。
 
-## 发行候选验收
+**回退到 [`.23`](preview-23.md)：** 先关闭 Dock，再从保留的 `.23` 目录启动。原来的透明、磨砂或液态选择会保留到下次使用 `.24`。
 
-对冻结 EXE 和不可变的相邻版本 23 EXE 运行 27 组原生验收：26 组既有回归（包括 Preview 23 已有的桌面歌词 `music_lyrics` 与 SMTC `music_transport`，以及队列、桌面和壁纸等功能的真实版本回退）以及 1 组材质菜单保存/重启/清除验收。各 UI 子测在私有桌面和独立临时 profile 运行。
+**原生验收：** 两个独立配置、三个预设、普通窗口和贴边菜单、坏配置及未来版本保护，共 24 个材质场景。27 组原生回归还包括对真实 Windows 媒体会话的定向操作。首轮有两项检查失败：歌词脚本没有识别相邻版本，待办列表在刷新时换行；修正检查脚本后，用未变的冻结 EXE 和 `.23` 发行件重跑全套。见[完整回执](validation/preview-24.json)和[六项独立现场表](field-sheet-24.json)。
 
-```powershell
-python -B -X utf8 tools/qualify_appearance.py `
-  'C:\path\to\preview-24\HarborDock.exe' `
-  --previous 'C:\path\to\immutable-preview-23\HarborDock.exe' `
-  --out 'C:\path\to\new-preview-24-qualification'
-```
+## 冻结 EXE 的贴边 Dock 画面测量
 
-发行 ZIP 验收通过源码 ZIP 解压出的实际测试脚本执行同一套验收：
+Win10 19045，单屏 60 Hz；十项满载，液态材质。观察器统计桌面合成后可见的变化。100% 和 150% 是窗内布局比例。
 
-```powershell
-python -B -X utf8 tools/qualify_portable.py `
-  <40-char-verification-commit> `
-  'C:\path\to\frozen-preview-24\HarborDock.exe' `
-  'C:\path\to\immutable-preview-23\HarborDock.exe' `
-  'C:\path\to\new-preview-24-package' `
-  'C:\path\to\new-preview-24-qualification' `
-  --suite qualify_appearance.py
-```
+| 测量批次 | 布局 | 次数 | 每秒可见变化中位数 | 最高 P95 | 超过 25 ms 的间隔 | 静止变化 |
+|---|---:|---:|---:|---:|---:|---:|
+| `visible-after-native` | 100% | 3 | 59.99 | 20.398 ms | 1 | 0 |
+| `visible-after-native` | 150% | 3 | 59.79 | 20.380 ms | 4 | 0 |
 
-验收先核对候选 `--version` 为 Preview 24、回退件为同一产品版本线的 Preview 23，再运行全部原生回归。独立输出中的 `summary.json` 记录两件 EXE 的 SHA-256、27 个测试组、所识别的 Preview 23 功能和每组结果。目标发行机仍需由主线确认冻结包身份并执行现场验收；该发行验收不操作实际桌面配置。
+产品提交 `45928f6e` 从空构建目录离线复建，EXE 的 SHA-256 与冻结件相同；全仓测试 **690 通过、0 失败、3 忽略**。

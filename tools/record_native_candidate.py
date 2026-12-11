@@ -70,7 +70,36 @@ def edge_fullscreen_record(report, sha, source):
     return out
 
 
-def record(build, frozen, cases, shots, measurements, *, oracle=False):
+def appearance_record(report, sha, previous):
+    materials = {'transparent', 'frosted', 'liquid'}
+    previous_cases = {'actual_23_rollback', 'corrupt_rollback_23', 'future_rollback_23'}
+    expected = previous_cases | {
+        'initial_and_transient_materials', 'edge_context_save', 'restart_edge_saved_material',
+        'profile_b_initial_default', 'profile_b_save_independent_material', 'profile_b_restart',
+        'return_to_candidate', 'edge_clear_saved_preference', 'edge_clear_restart_default',
+        'normal_clear_saved_preference', 'normal_clear_restart_default',
+        'corrupt_read_only_current_materials_work', 'corrupt_return_and_restart',
+        'future_read_only_current_materials_work', 'future_return_and_restart',
+        *(prefix + preset for prefix in ('normal_save_', 'restart_') for preset in materials),
+    }
+    if (report['status'] != 'PASS' or report['execution_kind'] != 'candidate_black_box'
+            or report['exe_sha256'] != sha or report['previous_sha256'] != previous
+            or report['exe_version'] != 'HarborDesk Dock 0.6.0-preview.24'
+            or report['previous_version'] != 'HarborDesk Dock 0.6.0-preview.23'
+            or set(report['checks']) != expected):
+        raise ValueError('incomplete native appearance / adjacent rollback evidence')
+    states = {}
+    for name, row in report['checks'].items():
+        role = 'previous' if name in previous_cases else 'candidate'
+        obs = row['observations']
+        if (row['status'] != 'PASS' or row['executable'] != role or not obs
+                or not all(v['material'] in materials and type(v['edge']) is bool for v in obs)):
+            raise ValueError('invalid native appearance observations: ' + name)
+        states[name] = {'executable': role, 'observations': len(obs), 'passed': True}
+    return {'exe_sha256': sha, 'previous_sha256': previous, 'native_cases': states}
+
+
+def record(build, frozen, cases, shots, measurements, *, oracle=False, native_dir=None):
     base = load(build / "qualification.json")
     sha = digest((frozen / "HarborDock.exe").read_bytes())
     version = re.fullmatch(r"HarborDesk Dock 0\.6\.0-preview\.(\d+)", base["version"])
@@ -79,13 +108,14 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False):
         and sha == base["binary_sha256"]
         and base["clean_source_binary_identical"]
     )
-    check = public_native_suite(load(frozen / "ui/summary.json"), sha)
+    ui = native_dir if native_dir is not None else frozen / 'ui'
+    check = public_native_suite(load(ui / "summary.json"), sha)
     suite = {}
     for name in cases:
         assert name in check["cases"]
-        report = load(frozen / "ui" / f"{name}.json")
+        report = load(ui / f"{name}.json")
         assert report["exe_sha256"] == sha
-        suite[name] = report
+        suite[name] = appearance_record(report, sha, check['previous_sha256']) if name == 'appearance' else report
     full = load(frozen / "fullscreen.json")
     assert full["result"] == "PASS" and full["build"]["sha256"] == sha
     full_result = {
@@ -172,7 +202,7 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False):
     for pair in shots:
         src, dest = pair.split("=", 1)
         assert Path(dest).name == dest and dest.endswith(".png")
-        raw = (frozen / "ui" / src).read_bytes()
+        raw = (ui / src).read_bytes()
         assert raw.startswith(b"\x89PNG\r\n\x1a\n")
         evidence["screenshot_sha256"][dest] = digest(raw)
         replace(ROOT / "docs/images" / dest, raw)
@@ -189,6 +219,7 @@ if __name__ == "__main__":
     p.add_argument("frozen", type=Path)
     p.add_argument("--case", action="append", required=True)
     p.add_argument("--image", action="append", default=[])
+    p.add_argument("--ui-dir", type=Path, help="passing suite for the same EXE pair; leave earlier failed attempts intact")
     p.add_argument("--measurement", action="append", required=True)
     p.add_argument(
         "--series-oracle",
@@ -196,4 +227,4 @@ if __name__ == "__main__":
         help="verify the recurrence oracle and exporter against the frozen source",
     )
     a = p.parse_args()
-    record(a.build, a.frozen, a.case, a.image, a.measurement, oracle=a.series_oracle)
+    record(a.build, a.frozen, a.case, a.image, a.measurement, oracle=a.series_oracle, native_dir=a.ui_dir)
