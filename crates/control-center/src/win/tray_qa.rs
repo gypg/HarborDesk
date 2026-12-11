@@ -66,7 +66,18 @@ fn capture_on_private_desktop_at_dpis(dir: &Path, dpis: Vec<u32>) -> Result<(), 
                 }
                 return Err(winerr("连接独立验收桌面"));
             }
-            let result = dpis.into_iter().try_for_each(|d| run(d, Some(dir)));
+            // Synthetic messages only on this private desktop. Disable IME for
+            // this worker before its first HWND, never for other UI threads.
+            let result = if unsafe {
+                windows_sys::Win32::UI::Input::Ime::ImmDisableIME(
+                    windows_sys::Win32::System::Threading::GetCurrentThreadId(),
+                )
+            } == 0
+            {
+                Err("无法为独立托盘截图线程停用输入法".into())
+            } else {
+                dpis.into_iter().try_for_each(|d| run(d, Some(dir)))
+            };
             if unsafe { SetThreadDesktop(previous) } != 0 {
                 unsafe {
                     CloseDesktop(attached);
@@ -111,6 +122,32 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
         let _reset = Reset(DPI.with(|v| v.replace(Some(d))));
         let window = Window(create_mode(true, None, true)?);
         let h = window.0;
+        if out.is_some() {
+            // ImmDisableIME prevents a default IME HWND, but focusing an EDIT
+            // can still activate TSF through its input context. These controls
+            // only receive synthetic messages on the private screenshot desktop.
+            // Remove contexts before showing/focusing; ordinary hidden tests and
+            // the visible control center retain their normal input contexts.
+            use windows_sys::Win32::UI::Input::Ime::{ImmAssociateContextEx, IACE_CHILDREN};
+            if ImmAssociateContextEx(h, 0, IACE_CHILDREN) == 0 {
+                return Err("无法隔离托盘截图控件的输入上下文".into());
+            }
+        }
+        #[cfg(test)]
+        if out.is_some() {
+            use windows_sys::Win32::UI::Input::Ime::{
+                ImmGetContext, ImmGetDefaultIMEWnd, ImmReleaseContext,
+            };
+            let filter = GetDlgItem(h, FILTER);
+            let context = ImmGetContext(filter);
+            if context != 0 {
+                ImmReleaseContext(filter, context);
+                return Err("独立托盘截图筛选框仍有输入上下文".into());
+            }
+            if ImmGetDefaultIMEWnd(filter) != 0 {
+                return Err("独立托盘截图线程仍有默认输入法窗口".into());
+            }
+        }
         let win = |id| GetDlgItem(h, id);
         let msg = |id, m, w, l| SendMessageW(win(id), m, w, l);
         let click = |id| {
@@ -454,5 +491,105 @@ mod tests {
         for d in [120, 192] {
             super::run(d, None).unwrap();
         }
+    }
+
+    #[test]
+    fn private_capture_completes_all_four_dpis_and_preserves_ordinary_filter_ime() {
+        use super::*;
+        use windows_sys::Win32::{
+            System::{StationsAndDesktops::GetThreadDesktop, Threading::GetCurrentThreadId},
+            UI::Input::Ime::{
+                ImmAssociateContext, ImmCreateContext, ImmDestroyContext, ImmGetContext,
+                ImmReleaseContext,
+            },
+        };
+
+        struct Output(std::path::PathBuf);
+        impl Drop for Output {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let output = Output(std::env::temp_dir().join(format!(
+            "HarborTrayImeQA-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        )));
+        std::fs::create_dir(&output.0).unwrap();
+        unsafe {
+            // The same native creation path as the ordinary tray, kept hidden.
+            // An owned context avoids depending on the selected keyboard layout.
+            let window = Window(create_mode(true, None, true).unwrap());
+            let filter = GetDlgItem(window.0, FILTER);
+            let context = ImmCreateContext();
+            assert_ne!(context, 0);
+            let previous = ImmAssociateContext(filter, context);
+            struct Context {
+                filter: HWND,
+                owned: isize,
+                previous: isize,
+            }
+            impl Drop for Context {
+                fn drop(&mut self) {
+                    unsafe {
+                        ImmAssociateContext(self.filter, self.previous);
+                        ImmDestroyContext(self.owned);
+                    }
+                }
+            }
+            let _context = Context {
+                filter,
+                owned: context,
+                previous,
+            };
+            let caller_desktop = GetThreadDesktop(GetCurrentThreadId());
+            capture_on_private_desktop(&output.0).unwrap();
+            capture_display_on_private_desktop(&output.0).unwrap();
+            assert_eq!(GetThreadDesktop(GetCurrentThreadId()), caller_desktop);
+            let actual = ImmGetContext(filter);
+            assert_eq!(actual, context, "capture disabled another thread's IME");
+            assert_ne!(ImmReleaseContext(filter, actual), 0);
+            text(window.0, FILTER, "中文筛选");
+            let end = GetWindowTextLengthW(filter);
+            SendMessageW(
+                filter,
+                windows_sys::Win32::UI::Controls::EM_SETSEL,
+                end as usize,
+                end as isize,
+            );
+            for ch in "输入".encode_utf16() {
+                SendMessageW(filter, WM_CHAR, ch as usize, 0);
+            }
+            let mut buffer = [0_u16; 32];
+            let length = GetWindowTextW(filter, buffer.as_mut_ptr(), buffer.len() as i32);
+            assert_eq!(
+                String::from_utf16_lossy(&buffer[..length as usize]),
+                "中文筛选输入"
+            );
+        }
+        let mut expected = Vec::new();
+        for dpi in [96, 120, 144, 192] {
+            for state in ["initial", "list", "filter", "stale", "empty", "unavailable"] {
+                expected.push(format!("tray-{state}-{dpi}.bmp"));
+            }
+            for state in ["saved", "missing", "contrast"] {
+                expected.push(format!("tray-favorites-{state}-{dpi}.bmp"));
+            }
+        }
+        let mut observed: Vec<_> = std::fs::read_dir(&output.0)
+            .unwrap()
+            .map(|entry| {
+                let entry = entry.unwrap();
+                let bytes = std::fs::read(entry.path()).unwrap();
+                assert!(bytes.len() > 54 && bytes.starts_with(b"BM"));
+                entry.file_name().into_string().unwrap()
+            })
+            .collect();
+        expected.sort();
+        observed.sort();
+        assert_eq!(observed, expected);
     }
 }
