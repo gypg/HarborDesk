@@ -1,0 +1,80 @@
+{
+  "scope": "upstream_comparison_only",
+  "mode": "six clickable icons, transparent, windowed, 100%",
+  "order": [
+    "lume",
+    "rust",
+    "rust",
+    "lume"
+  ],
+  "device": {
+    "build": 19045,
+    "width": 1920,
+    "height": 1080,
+    "refresh_hz": 60,
+    "system_dpi": 96,
+    "displays": 1
+  },
+  "sha256": {
+    "frozen": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+    "lume": "1025c144fa13b7d2aa41de18d13c93ce2a21fd4637fa1faf6bbde596f6a97060",
+    "observer": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+    "driver": "8e2deee018d20290989bde1fc1c110051f02c01d38ef896a4e1aee8289eb9a91"
+  },
+  "driver_exit": 0,
+  "ordinary_input_at_all_samples": true,
+  "elapsed_s": 39.17,
+  "system_cpu_percent_median": 40.62,
+  "release_qualification": false,
+  "runs": [
+    {
+      "subject": "lume",
+      "cadence": 59.56,
+      "p95_ms": 20.226,
+      "changes": 286,
+      "clean_intervals": 285,
+      "idle_samples": 60,
+      "idle_changes": 8,
+      "foreground_preserved": true,
+      "physical_dpi": 96,
+      "compose_sha256": "b7deac8bca91fc7d8a4ce0c9b7fc248ee6410a2947e045ec5454836dd2d1114c"
+    },
+    {
+      "subject": "rust",
+      "cadence": 60.02,
+      "p95_ms": 22.816,
+      "changes": 288,
+      "clean_intervals": 287,
+      "idle_samples": 56,
+      "idle_changes": 0,
+      "foreground_preserved": true,
+      "physical_dpi": 96,
+      "compose_sha256": "444d9eec9353af21c3c70f2aaae0d24635b7cb392144afab8343bcb716e4aa6a"
+    },
+    {
+      "subject": "rust",
+      "cadence": 59.63,
+      "p95_ms": 21.325,
+      "changes": 286,
+      "clean_intervals": 285,
+      "idle_samples": 62,
+      "idle_changes": 0,
+      "foreground_preserved": true,
+      "physical_dpi": 96,
+      "compose_sha256": "71f849e640dc8721e99696a71be1cb0c15d520d9cab6d3411d2e253bdebd46c9"
+    },
+    {
+      "subject": "lume",
+      "cadence": 58.94,
+      "p95_ms": 21.747,
+      "changes": 283,
+      "clean_intervals": 282,
+      "idle_samples": 63,
+      "idle_changes": 0,
+      "foreground_preserved": true,
+      "physical_dpi": 96,
+      "compose_sha256": "bebf753a9177d98fc566fd2af68dade8766a556dfd87dbf400702acd4bf5bb86"
+    }
+  ],
+  "complete": true
+}

@@ -10,6 +10,9 @@ option(HARBOR_PROBE_ONLY "Build only the independent DWM observer for Rust-only 
 if(HARBOR_PROBE_ONLY)
   return()
 endif()
+# PowerShell callers may supply an untyped -DLUME_NATIVE=F:\... rather than
+# a CMake PATH cache entry. Normalize once, before constructing source lists.
+file(TO_CMAKE_PATH "${LUME_NATIVE}" LUME_NATIVE)
 if(NOT EXISTS "${LUME_NATIVE}/platform/windows/dock/dock_window.cpp")
   message(FATAL_ERROR "Pass -DLUME_NATIVE=<Lume 1.1.6 native-rebuild source directory>")
 endif()
