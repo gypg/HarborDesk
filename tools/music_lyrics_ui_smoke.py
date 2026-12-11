@@ -1,7 +1,9 @@
-"""Regress .23 native desktop lyrics on private desktops and owned silent media.
+"""Regress native desktop lyrics on private desktops and owned silent media.
 
 Usage: python tools/music_lyrics_ui_smoke.py EXE --previous PREVIEW22_EXE
        [--snapshot NEW.png]
+       python tools/music_lyrics_ui_smoke.py EXE --previous PREVIEW23_EXE
+       --previous-has-lyrics
 
 Only a successful run writes JSON to stdout. Each application uses a temporary
 profile on an unactivated QA desktop. No keyboard or mouse input is injected
@@ -107,10 +109,10 @@ def exclusive_read_available(path):
     return True
 
 
-def version(exe):
+def version(exe, env=None):
     """Return only the version token; never include process output in evidence."""
     result = subprocess.run([str(exe), '--version'], capture_output=True, timeout=12,
-                            creationflags=subprocess.CREATE_NO_WINDOW)
+                            env=env, creationflags=subprocess.CREATE_NO_WINDOW)
     require(result.returncode == 0, 'version probe failed')
     found = re.fullmatch(r'HarborDesk Dock (\d+\.\d+\.\d+-preview\.\d+)',
                          result.stdout.decode('utf-8-sig').strip())
@@ -118,7 +120,7 @@ def version(exe):
     return found.group(1)
 
 
-def check(exe, previous, snapshot=None, *, progress=None):
+def check(exe, previous, snapshot=None, *, previous_has_lyrics=False, progress=None):
     """Return path-free evidence or raise. Every launch uses owned profile data."""
     def stage(name):
         if progress is not None:
@@ -154,9 +156,21 @@ def check(exe, previous, snapshot=None, *, progress=None):
 
         with patch.dict(os.environ, env):
             stage('versions')
-            proof['candidate_version'] = version(exe)
-            proof['previous_version'] = version(previous)
-            require(proof['previous_version'].endswith('-preview.22'), 'previous is not preview.22')
+            proof['candidate_version'] = version(exe, env)
+            proof['previous_version'] = version(previous, env)
+            expected_previous = '.23' if previous_has_lyrics else '.22'
+            require(proof['previous_version'].endswith(f'-preview{expected_previous}'),
+                    f'previous is not preview{expected_previous}')
+            expected_candidate = '.24' if previous_has_lyrics else '.23'
+            require(proof['candidate_version'].endswith(f'-preview{expected_candidate}'),
+                    f'lyrics rollback mode requires a preview{expected_candidate} candidate')
+            candidate_release = re.fullmatch(
+                r'(\d+\.\d+\.\d+)-preview\.\d+', proof['candidate_version'])
+            previous_release = re.fullmatch(
+                r'(\d+\.\d+\.\d+)-preview\.\d+', proof['previous_version'])
+            require(candidate_release is not None and previous_release is not None
+                    and candidate_release.group(1) == previous_release.group(1),
+                    'candidate and rollback versions are from different release lines')
             stage('fixture_import')
             import_audio(exe, local, [first, second])
             initial_queue = read(sidecar)
@@ -265,26 +279,58 @@ def check(exe, previous, snapshot=None, *, progress=None):
             require(tuple(stamp(path) for path in fixtures) == originals, 'candidate changed media or LRC')
             rollback_queue = stamp(sidecar)
             rollback_bytes = sidecar.read_bytes()
+            rollback_media = tuple(stamp(path) for path in fixtures)
 
             def legacy(dock, desk):
-                stage('real_preview22_rollback')
+                stage('real_preview23_rollback' if previous_has_lyrics else 'real_preview22_rollback')
                 with from_menu(dock, desk, MENU, CLASS) as (music, pid):
                     queue = control(music, LIST)
-                    require(message(queue, LB_GETCOUNT) == 2, 'preview.22 did not restore both tracks')
+                    require(message(queue, LB_GETCOUNT) == 2,
+                            f'preview{expected_previous} did not restore both tracks')
                     index = message(queue, LB_GETCURSEL)
                     require(0 <= index < 2 and initial_queue['tracks'][index]['id'] == ids[1],
-                            'preview.22 did not restore the last cursor')
+                            f'preview{expected_previous} did not restore the last cursor')
                     require(caption(control(music, NOW_PLAYING)) == '暂无播放', 'rollback started playback')
-                    require(not GET_CHILD(music, LYRICS_BUTTON), 'previous executable already has .23 lyrics UI')
-                    require(not lyrics_windows(desk, pid, include_hidden=True), 'rollback opened lyrics')
+                    button = GET_CHILD(music, LYRICS_BUTTON)
+                    if previous_has_lyrics:
+                        require(button, 'preview.23 is missing native lyrics control 5813')
+                        require('桌面歌词' in caption(button), 'preview.23 control 5813 has the wrong label')
+                        require(not lyrics_windows(desk, pid, include_hidden=True),
+                                'preview.23 opened lyrics before explicit selection')
+                        click(button)
+                        lyric = until(lambda: next(iter(lyrics_windows(desk, pid)), 0))
+                        handles.append(lyric)
+                        require(GET_WINDOW(lyric, 4) == music, 'preview.23 lyrics owner is not the music panel')
+                        expect_text(lyric, '请先播放曲目', '—', '当前曲目没有歌词')
+                        require(stamp(sidecar) == rollback_queue and sidecar.read_bytes() == rollback_bytes,
+                                'preview.23 empty lyrics changed queue bytes or metadata')
+                        require(tuple(stamp(path) for path in fixtures) == rollback_media,
+                                'preview.23 empty lyrics changed an original media/LRC file')
+                        key(lyric, 0x1B)
+                        until(lambda: not visible(lyric))
+                        require(IS_WINDOW(music), 'closing preview.23 empty lyrics also closed the music panel')
+                        require(stamp(sidecar) == rollback_queue and sidecar.read_bytes() == rollback_bytes,
+                                'closing preview.23 lyrics changed queue bytes or metadata')
+                        proof['preview23_lyrics_empty_state'] = True
+                    else:
+                        require(not button, 'preview.22 unexpectedly has native lyrics control 5813')
+                        require(not lyrics_windows(desk, pid, include_hidden=True), 'rollback opened lyrics')
                     require(stamp(sidecar) == rollback_queue, 'rollback opening rewrote the queue')
+                if previous_has_lyrics:
+                    require(not lyrics_windows(desk, pid, include_hidden=True),
+                            'preview.23 left lyrics HWNDs after music-owner shutdown')
+                    proof['preview23_owner_shutdown_destroyed_lyrics'] = True
 
             run_dock(previous, local, legacy)
             stage('rollback_preserves_files')
             require(stamp(sidecar) == rollback_queue and sidecar.read_bytes() == rollback_bytes,
-                    'preview.22 changed queue bytes or metadata')
-            require(tuple(stamp(path) for path in fixtures) == originals, 'preview.22 changed media or LRC')
+                    f'preview{expected_previous} changed queue bytes or metadata')
+            require(tuple(stamp(path) for path in fixtures) == originals,
+                    f'preview{expected_previous} changed media or LRC')
             require(not missing_lrc.exists(), 'rollback created a sidecar for the no-lyrics track')
+            if previous_has_lyrics:
+                proof['preview23_lyrics_exit_preserved_queue'] = True
+                proof['preview23_lyrics_exit_preserved_original_files'] = True
 
             def reopened(dock, desk):
                 stage('candidate_reopen_after_rollback')
@@ -315,6 +361,13 @@ def check(exe, previous, snapshot=None, *, progress=None):
                      rollback_preserved_queue_bytes_and_mtime=True, rollback_preserved_media_and_lrc=True,
                      reopen_did_not_start_audio_or_lyrics=True, owner_destroyed_lyrics_controls=True,
                      shutdown_released_files=True)
+        if previous_has_lyrics:
+            proof.update(previous_has_lyrics=True, previous_23_5813_present=True,
+                         previous_23_empty_lyrics_open=True,
+                         previous_23_exit_preserved_queue_bytes_and_metadata=True,
+                         previous_23_exit_preserved_original_media_and_lrc=True)
+        else:
+            proof.update(previous_has_lyrics=False, previous_22_5813_absent=True)
     stage('complete')
     return proof
 
@@ -324,13 +377,16 @@ def main():
     parser.add_argument('exe', type=Path)
     parser.add_argument('--previous', required=True, type=Path)
     parser.add_argument('--snapshot', type=Path)
+    parser.add_argument('--previous-has-lyrics', action='store_true',
+                        help='use the preview.23 rollback contract, including a manual empty-state check on 5813')
     args = parser.parse_args()
     progress = {'stage': 'startup'}
     try:
         # Existing probes emit their own successful startup messages. Keep the
         # public command's stdout limited to its one path-free JSON document.
         with contextlib.redirect_stdout(io.StringIO()):
-            result = check(args.exe, args.previous, args.snapshot, progress=progress)
+            result = check(args.exe, args.previous, args.snapshot,
+                           previous_has_lyrics=args.previous_has_lyrics, progress=progress)
     except Exception as error:
         # Paths and native labels can appear in Python/OSError messages. Emit
         # a stable stage and exception type rather than copying those messages.

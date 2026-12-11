@@ -10,6 +10,18 @@ import zipfile
 from pathlib import Path
 
 from package_public import ROOT, package
+from rebuild_distributed_source import _check_archive_paths, _extract_source, inspect_source_zip
+
+SUITES = (
+    "qualify_series.py",
+    "qualify_tray_bookmarks.py",
+    "qualify_edge_startup.py",
+    "qualify_subtasks.py",
+    "qualify_music.py",
+    "qualify_desktop.py",
+    "qualify_lyrics.py",
+    "qualify_appearance.py",
+)
 
 
 def sha(p):
@@ -51,13 +63,20 @@ def run(commit, frozen, previous, release, output, suite):
     digest = sha(exe)
     proof = json.loads((dest / "docs/verification.json").read_bytes())
     assert digest == sha(frozen) == proof["binary_sha256"]
+    # Execute the tests the recipient actually got. The development worktree
+    # can already contain changes for the next candidate.
+    (source_zip,) = release.glob('*-source-candidate.zip')
+    details = inspect_source_zip(source_zip, sums[source_zip.name], commit, digest)
+    with zipfile.ZipFile(source_zip) as archive:
+        entries = _check_archive_paths(archive)
+    source_root = _extract_source(source_zip, entries, details['root_name'], release / 'source')
     subprocess.run(
         [
             sys.executable,
             "-B",
             "-X",
             "utf8",
-            ROOT / "tools" / suite,
+            source_root / "tools" / suite,
             exe,
             previous,
             output,
@@ -91,18 +110,6 @@ if __name__ == "__main__":
     p.add_argument("commit")
     for name in ("frozen", "previous", "release", "output"):
         p.add_argument(name, type=Path)
-    p.add_argument(
-        "--suite",
-        choices=(
-            "qualify_series.py",
-            "qualify_tray_bookmarks.py",
-            "qualify_edge_startup.py",
-            "qualify_subtasks.py",
-            "qualify_music.py",
-            "qualify_desktop.py",
-            "qualify_lyrics.py",
-        ),
-        required=True,
-    )
+    p.add_argument("--suite", choices=SUITES, required=True)
     a = p.parse_args()
     run(a.commit, a.frozen, a.previous, a.release, a.output, a.suite)
