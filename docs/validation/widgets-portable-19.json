@@ -1,0 +1,197 @@
+{
+  "exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+  "actual_extracted_exe": true,
+  "cases": {
+    "clock_restart": {
+      "exit_code": 0,
+      "elapsed_seconds": 9.27
+    },
+    "two_profiles": {
+      "exit_code": 0,
+      "elapsed_seconds": 2.12
+    },
+    "calendar_geometry": {
+      "exit_code": 0,
+      "elapsed_seconds": 2.64
+    },
+    "clock_geometry": {
+      "exit_code": 0,
+      "elapsed_seconds": 2.12
+    }
+  },
+  "passed": true,
+  "measurements": {
+    "clock_restart": {
+      "menu_item_ids": [
+        151,
+        152,
+        153
+      ],
+      "checks": {
+        "duplicate_menu_click_keeps_one_clock": true,
+        "running_deadline_restored_exactly": true,
+        "paused_remainder_restored_exactly": true,
+        "resume_sets_new_deadline": true,
+        "cancel_reopens_idle": true,
+        "position_restored": {
+          "position": [
+            120,
+            90
+          ],
+          "saved_position": [
+            120,
+            90
+          ]
+        },
+        "expired_title_observed_once": {
+          "title": "HarborDesk · 时钟 · 倒计时结束",
+          "transitions_to_done": 1
+        },
+        "expired_reopen_has_no_prompt": true,
+        "future_record_preserved_read_only": true
+      },
+      "distinct_clock_processes": 8
+    },
+    "two_profiles": {
+      "exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+      "same_desktop": true,
+      "distinct_profiles": 2,
+      "duplicate_returned_without_new_window": true,
+      "direct_calendar_cli": true,
+      "b_edit_preserved_a": true,
+      "a_edit_after_b_closed_preserved_b": true
+    },
+    "calendar_geometry": {
+      "exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+      "panel": "calendar",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            420,
+            384
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 12,
+          "heading_line_heights": {
+            "4356": 23
+          }
+        },
+        {
+          "percent": 100,
+          "client": [
+            560,
+            512
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 16,
+          "heading_line_heights": {
+            "4356": 30
+          }
+        },
+        {
+          "percent": 125,
+          "client": [
+            700,
+            640
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {
+            "4356": 36
+          }
+        },
+        {
+          "percent": 150,
+          "client": [
+            840,
+            768
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 24,
+          "heading_line_heights": {
+            "4356": 43
+          }
+        },
+        {
+          "percent": 200,
+          "client": [
+            1073,
+            981
+          ],
+          "visible_controls": 58,
+          "enabled_nonstatic_center_hits": 48,
+          "sample_font_em_px": 31,
+          "heading_line_heights": {
+            "4356": 55
+          }
+        }
+      ]
+    },
+    "clock_geometry": {
+      "exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+      "panel": "clock",
+      "scales": [
+        {
+          "percent": 75,
+          "client": [
+            345,
+            270
+          ],
+          "visible_controls": 5,
+          "enabled_nonstatic_center_hits": 2,
+          "sample_font_em_px": 10,
+          "heading_line_heights": {}
+        },
+        {
+          "percent": 100,
+          "client": [
+            460,
+            360
+          ],
+          "visible_controls": 5,
+          "enabled_nonstatic_center_hits": 2,
+          "sample_font_em_px": 13,
+          "heading_line_heights": {}
+        },
+        {
+          "percent": 125,
+          "client": [
+            575,
+            450
+          ],
+          "visible_controls": 5,
+          "enabled_nonstatic_center_hits": 2,
+          "sample_font_em_px": 16,
+          "heading_line_heights": {}
+        },
+        {
+          "percent": 150,
+          "client": [
+            690,
+            540
+          ],
+          "visible_controls": 5,
+          "enabled_nonstatic_center_hits": 2,
+          "sample_font_em_px": 20,
+          "heading_line_heights": {}
+        },
+        {
+          "percent": 200,
+          "client": [
+            920,
+            720
+          ],
+          "visible_controls": 5,
+          "enabled_nonstatic_center_hits": 2,
+          "sample_font_em_px": 26,
+          "heading_line_heights": {}
+        }
+      ]
+    }
+  }
+}
