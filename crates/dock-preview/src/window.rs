@@ -5,6 +5,7 @@ mod fullscreen;
 mod input;
 mod pin_qa;
 mod pin_ui;
+mod startup_pref;
 use crate::{
     capture,
     chrome::{self, wide, Chrome, View, BUTTONS, CLIENT_H},
@@ -34,13 +35,19 @@ const STYLE: u32 = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 const LEAVE: u32 = 0x02a3;
 const TICK: usize = 1;
 pub enum Run<'a> {
+    /// Compatibility name retained for the existing no-argument entry point.
     Interactive,
+    /// Explicitly force a normal window, ignoring the saved next-launch mode.
+    Windowed,
     EdgeDock,
     DisplayCheck,
     Check,
     Shot(&'a Path),
     GpuFrames(&'a Path),
     PinDrop(&'a Path),
+}
+fn is_interactive(how: &Run<'_>) -> bool {
+    matches!(how, Run::Interactive | Run::Windowed | Run::EdgeDock)
 }
 struct Ui {
     edge: Option<edge_host::State>,
@@ -62,6 +69,7 @@ struct Ui {
     reduced: bool,
     selected: Option<usize>,
     warning: Option<String>,
+    startup: startup_pref::State,
     last: Instant,
     ticking: bool,
 }
@@ -263,6 +271,16 @@ unsafe fn command(h: HWND, id: u32) {
         }
         return;
     }
+    if id == 114 {
+        let result = with(|u| startup_pref::toggle(&mut u.startup))
+            .unwrap_or_else(|| Err("窗口状态尚未就绪".into()));
+        with(|u| {
+            u.notice = Some(result.unwrap_or_else(|error| error));
+        });
+        update_menu(h);
+        refresh(h);
+        return;
+    }
     if id == 130 {
         MessageBoxW(h,wide("F8：贴到屏幕底部，再按一次还原。贴边时右键也能返回窗口；前台应用全屏时 Dock 会让位。\n\n点九宫格搜索应用：输入名称，用 ↑/↓ 选择，Enter 打开。Esc 清空输入，再按关闭。\n\n把本地 .exe 或 .lnk 放到 Dock 上可以固定应用（最多 4 个）。Edge 图标专门接收 Edge 配置。拖动图标到竖线处松开排序，Esc 取消；右键自选图标可移除。\n\n1 / 2 / 3：透明、磨砂、液态\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出 Dock").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
         return;
@@ -302,6 +320,7 @@ unsafe fn make_menu() -> HMENU {
         (111, "减少动态效果\tA"),
         (112, "使用折射网格\tB"),
         (113, "贴边 Dock\tF8"),
+        (114, "下次启动时贴边"),
         (130, "操作说明\tF1"),
         (140, "退出\tEsc"),
     ] {
@@ -322,6 +341,7 @@ unsafe fn update_menu(h: HWND) {
         return;
     }
     with(|u| {
+        startup_pref::refresh(&mut u.startup);
         let m = GetSubMenu(menu, 0);
         let o = GetSubMenu(menu, 1);
         CheckMenuRadioItem(
@@ -347,6 +367,14 @@ unsafe fn update_menu(h: HWND) {
                 MF_BYCOMMAND | if on { MF_CHECKED } else { MF_UNCHECKED },
             );
         }
+        let (label, flags) = startup_pref::menu_item(&u.startup);
+        ModifyMenuW(
+            o,
+            114,
+            MF_BYCOMMAND | MF_STRING | flags,
+            114,
+            wide(&label).as_ptr(),
+        );
     });
 }
 unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -754,10 +782,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             std::fs::create_dir(&local).map_err(|e| e.to_string())?;
             std::env::set_var("LOCALAPPDATA", local);
         }
-        let (layout, persist_dir, notice) = pin_ui::initial(matches!(
-            how,
-            Run::Interactive | Run::EdgeDock | Run::PinDrop(_)
-        ));
+        let (layout, persist_dir, notice) =
+            pin_ui::initial(is_interactive(&how) || matches!(how, Run::PinDrop(_)));
         let scene = Scene::from_layout(&layout);
         let state = Ui {
             edge: None,
@@ -770,7 +796,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             gesture: Default::default(),
             layout,
             persist_dir,
-            action_log: (!matches!(how, Run::Interactive | Run::EdgeDock)).then(Vec::new),
+            action_log: (!is_interactive(&how)).then(Vec::new),
             notice,
             scene,
             mode: Mode::Liquid,
@@ -779,6 +805,11 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             reduced: system_reduced(),
             selected: None,
             warning: None,
+            startup: if is_interactive(&how) {
+                startup_pref::open()
+            } else {
+                startup_pref::State::unavailable("当前自检不读取启动偏好")
+            },
             last: Instant::now(),
             ticking: false,
         };
@@ -790,10 +821,15 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             Err(e) => u.warning = Some(format!("兼容绘制：{e}")),
         });
         let result = match how {
-            Run::Interactive | Run::EdgeDock => {
+            Run::Interactive | Run::Windowed | Run::EdgeDock => {
                 with(|u| u.clock = FrameClock::new(h).ok());
                 windows_sys::Win32::UI::Shell::DragAcceptFiles(h, 1);
-                if matches!(how, Run::EdgeDock) {
+                // Resolve placement before the first ShowWindow so a saved edge launch
+                // cannot flash its normal window or take focus from a fullscreen app.
+                let start_edge = matches!(how, Run::EdgeDock)
+                    || (matches!(how, Run::Interactive)
+                        && with(|u| startup_pref::wants_edge(&u.startup)) == Some(true));
+                if start_edge {
                     if let Err(e) = edge_host::toggle(h) {
                         with(|u| u.notice = Some(e));
                     }

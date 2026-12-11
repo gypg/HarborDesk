@@ -116,7 +116,7 @@ def key(h, which, repeat=False):
     assert post(h, KEYDOWN, which, (1 << 30 if repeat else 0) | 1)
 
 
-def check(exe, snapshot=None):
+def check(exe, snapshot=None, *, windowed=False):
     if not __debug__:
         raise ValueError("run with Python assertions enabled")
     exe = exe.resolve(strict=True)
@@ -130,6 +130,11 @@ def check(exe, snapshot=None):
             root / n for n in ("local", "roaming", "program-data")
         )
         fixture = PinFixture(root, local)
+        if windowed:
+            pref = local / "HarborDesk/Dock/dock-startup-v1.json"
+            pref.parent.mkdir(parents=True, exist_ok=True)
+            pref.write_bytes(b'{"version":1,"mode":"edge"}\n')
+            original_pref = (pref.read_bytes(), pref.stat().st_mtime_ns, pref.stat().st_ino)
         names = ["海湾验收 Alpha", "海湾验收 Beta"]
         links = []
         for name, base, (lnk, _, cwd) in zip(
@@ -143,7 +148,7 @@ def check(exe, snapshot=None):
             (cwd / "pin-fixture.count-enabled").touch()
         order = [*DEFAULT, 1]
         cfg = local / PIN_FILE
-        cfg.parent.mkdir(parents=True)
+        cfg.parent.mkdir(parents=True, exist_ok=True)
         cfg.write_text(
             json.dumps(
                 {
@@ -382,8 +387,11 @@ def check(exe, snapshot=None):
             PROGRAMDATA=str(common),
         ):
             with contextlib.redirect_stdout(sys.stderr):
-                verify(exe, exercise, DOCK)
+                verify(exe, exercise, DOCK, args=("--windowed",) if windowed else ())
         assert cfg.read_bytes() == old_bytes
+        if windowed:
+            assert (pref.read_bytes(), pref.stat().st_mtime_ns, pref.stat().st_ino) == original_pref
+            proof["windowed_override_with_real_pins_and_unchanged_edge_preference"] = True
     return proof
 
 
@@ -391,13 +399,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("exe", type=Path)
     ap.add_argument("report", type=Path)
+    ap.add_argument("--windowed", action="store_true", help="force a real interactive window over a persisted edge preference")
     ap.add_argument(
         "--snapshot",
         type=Path,
         help="save the private two-result launcher HWND as a new PNG",
     )
     args = ap.parse_args()
-    data = check(args.exe, args.snapshot)
+    data = check(args.exe, args.snapshot, windowed=args.windowed)
     with args.report.open("x", encoding="utf8") as out:
         json.dump(data, out, ensure_ascii=False, indent=2)
         out.write("\n")

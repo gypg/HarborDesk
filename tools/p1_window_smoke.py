@@ -2,6 +2,7 @@
 
 import argparse
 import ctypes as c
+import subprocess
 import time
 import uuid
 from ctypes import wintypes as w
@@ -109,7 +110,7 @@ release = bind(K, "CloseHandle", w.BOOL, w.HANDLE)
 terminate = bind(K, "TerminateProcess", w.BOOL, w.HANDLE, w.UINT)
 
 
-def verify(exe, exercise=None, window_class="HarborDesk.IndependentDock.P1"):
+def verify(exe, exercise=None, window_class="HarborDesk.IndependentDock.P1", *, args=()):
     exe = exe.resolve(strict=True)
     name = "HarborDeskQA-" + uuid.uuid4().hex
     desk = create(name, None, None, 0, 0x10000000, None)
@@ -121,7 +122,7 @@ def verify(exe, exercise=None, window_class="HarborDesk.IndependentDock.P1"):
         st = Startup()
         st.cb = c.sizeof(st)
         st.lpDesktop = name
-        cmd = c.create_unicode_buffer('"' + str(exe) + '"')
+        cmd = c.create_unicode_buffer(subprocess.list2cmdline([str(exe), *args]))
         if not launch(
             str(exe),
             cmd,
@@ -171,7 +172,7 @@ def verify(exe, exercise=None, window_class="HarborDesk.IndependentDock.P1"):
         exitcode(proc.hProcess, c.byref(code))
         assert code.value == 0, code.value
         print(
-            "PASS: no-argument EXE launched a visible normal window on an unactivated test desktop, processed test messages and exited 0 on WM_CLOSE."
+            f"PASS: EXE ({' '.join(args) if args else 'no arguments'}) launched visibly on an unactivated test desktop, processed test messages and exited 0 on WM_CLOSE."
         )
     finally:
         if proc.hProcess:

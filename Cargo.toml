@@ -12,6 +12,7 @@ members = [
     "crates/dock-optics",
     "crates/dock-pins",
     "crates/dock-preview",
+    "crates/dock-startup",
     "crates/moments-library",
     "crates/moments-media",
     "crates/moments-playback",

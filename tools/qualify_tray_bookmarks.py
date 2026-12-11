@@ -6,13 +6,14 @@ from pathlib import Path
 from native_candidate_suite import run_cases
 
 
-def suite(exe, prev, out):
+def suite(exe, prev, out, *, additional=None):
     out = out.resolve()
     return run_cases(
         exe,
         prev,
         out,
         {
+            **(additional or {}),
             "bookmarks": (
                 "tray_bookmarks_smoke.py",
                 "--previous",

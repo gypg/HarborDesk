@@ -16,7 +16,7 @@ use harbor_dock_optics::Mode;
 use std::{ffi::OsString, path::Path};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const USAGE: &str = concat!(
-    "HarborDock [--version | --edge-dock | --launcher | --clock | --clock-check | ",
+    "HarborDock [--version | --edge-dock | --windowed | --launcher | --clock | --clock-check | ",
     "--calendar | --calendar-check | --countdown-days | --countdown-days-check | ",
     "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | ",
     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
@@ -33,6 +33,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [] => window::run(window::Run::Interactive),
         [a] if a == "--launcher" => launcher::run(),
         [a] if a == "--edge-dock" => window::run(window::Run::EdgeDock),
+        [a] if a == "--windowed" => window::run(window::Run::Windowed),
         [a] if a == "--clock" => harbor_clock_widget::run(),
         [a] if a == "--calendar" => harbor_calendar_widget::run(),
         [a] if a == "--countdown-days" => harbor_countdown_days::run(),
@@ -51,7 +52,9 @@ fn run(args: &[OsString]) -> Result<(), String> {
         }
         [a] if a == "--moments" => harbor_moments_widget::run(),
         [a, files @ ..] if a == "--moments" => {
-            if files.len() > 60 { return Err("每次最多可向时光添加 60 个本地媒体文件。".into()); }
+            if files.len() > 60 {
+                return Err("每次最多可向时光添加 60 个本地媒体文件。".into());
+            }
             let paths: Vec<_> = files.iter().map(std::path::PathBuf::from).collect();
             harbor_moments_widget::run_with_files(&paths)
         }
@@ -175,7 +178,20 @@ fn main() {
             || (args.len() == 1
                 && matches!(
                     args[0].to_str(),
-                    Some("--clock" | "--calendar" | "--countdown-days" | "--pomodoro" | "--todo" | "--todo-today" | "--almanac" | "--moments" | "--recurring" | "--launcher" | "--edge-dock")
+                    Some(
+                        "--clock"
+                            | "--calendar"
+                            | "--countdown-days"
+                            | "--pomodoro"
+                            | "--todo"
+                            | "--todo-today"
+                            | "--almanac"
+                            | "--moments"
+                            | "--recurring"
+                            | "--launcher"
+                            | "--edge-dock"
+                            | "--windowed"
+                    )
                 ))
         {
             window::error(&e);

@@ -889,7 +889,7 @@ def shell_visibility(snapshot):
     )
 
 
-def run_driver(exe, timeout, report_path):
+def run_driver(exe, timeout, report_path, *, persisted=False):
     if sys.getwindowsversion().major < 10:
         print("SKIP: this smoke is configured for Windows 10 or later")
         return SKIP_EXIT
@@ -913,6 +913,7 @@ def run_driver(exe, timeout, report_path):
     activated_test_desktop = False
     exit_code = 1
     isolated_root = None
+    preference = expected_preference = None
     isolated_env = None
     worker_report_path = None
     try:
@@ -939,11 +940,17 @@ def run_driver(exe, timeout, report_path):
         isolated_env = isolated_environment(isolated_root)
         report["isolated_localappdata"] = isolated_env["LOCALAPPDATA"]
         report["isolated_appdata"] = isolated_env["APPDATA"]
+        report["startup_mode_source"] = "saved edge preference, no arguments" if persisted else "--edge-dock"
+        if persisted:
+            preference = Path(isolated_env["LOCALAPPDATA"]) / "HarborDesk/Dock/dock-startup-v1.json"
+            preference.parent.mkdir(parents=True, exist_ok=True)
+            preference.write_bytes(b'{"version":1,"mode":"edge"}\n')
+            expected_preference = (preference.read_bytes(), preference.stat().st_mtime_ns, preference.stat().st_ino)
         worker_report_path = isolated_root / "worker-result.json"
 
         dock = launch_child(
             exe,
-            ["--edge-dock"],
+            [] if persisted else ["--edge-dock"],
             desktop_name,
             isolated_env,
         )
@@ -1104,6 +1111,12 @@ def run_driver(exe, timeout, report_path):
                 cleanup_errors.append(report["close_test_desktop_error"])
         if isolated_root:
             try:
+                if expected_preference is not None:
+                    report["saved_mode_file_preserved"] = preference.is_file() and (preference.read_bytes(), preference.stat().st_mtime_ns, preference.stat().st_ino) == expected_preference
+                    if not report["saved_mode_file_preserved"]:
+                        cleanup_errors.append("edge fullscreen or restore changed the saved startup mode")
+                if isolated_root.resolve().parent != Path(tempfile.gettempdir()).resolve() or not isolated_root.name.startswith("HarborDesk-edge-fullscreen-local-"):
+                    raise ValueError("unexpected private desktop profile path")
                 shutil.rmtree(isolated_root)
                 report["isolated_localappdata_removed"] = not isolated_root.exists()
             except FileNotFoundError:
@@ -1131,6 +1144,7 @@ def main():
     parser.add_argument("--timeout", type=float, default=8.0, help="每个前台/显示状态等待秒数（默认 8）")
     parser.add_argument("--report", type=Path, help="JSON 验收记录路径（默认写入系统临时目录）")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--persisted-edge", action="store_true", help="seed a private edge preference and launch without command-line overrides")
     parser.add_argument("--dock-pid", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--worker-report", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -1150,7 +1164,7 @@ def main():
     if report_path.exists():
         print(f"BLOCKED: 验收记录已存在，避免覆盖：{report_path}", file=sys.stderr)
         return 2
-    return run_driver(exe, max(2.0, args.timeout), report_path)
+    return run_driver(exe, max(2.0, args.timeout), report_path, persisted=args.persisted_edge)
 
 
 if __name__ == "__main__":

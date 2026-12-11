@@ -155,11 +155,11 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
     if m.0 == 0 {
         return;
     }
+    update_menu(h);
     let item =
         |id: usize, s: &str, flags: u32| AppendMenuW(m.0, MF_STRING | flags, id, wide(s).as_ptr());
     match i {
         1 => {
-            update_menu(h);
             let src = GetSubMenu(edge_host::menu(h), 0);
             let opt = GetSubMenu(edge_host::menu(h), 1);
             for (id, name) in [
@@ -238,6 +238,12 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
             item(140, "退出 Dock", 0);
         }
     }
+    if with(|u| i < u.scene.slots.len()).unwrap_or(false) {
+        let (label, flags) = with(|u| startup_pref::menu_item(&u.startup))
+            .unwrap_or_else(|| ("下次启动时贴边".into(), 0));
+        AppendMenuW(m.0, MF_SEPARATOR, 0, null());
+        item(114, &label, flags);
+    }
     let id = TrackPopupMenu(
         m.0,
         TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
@@ -252,6 +258,7 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
 pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
     match (i, id) {
         (_, 113 | 140) => command(h, id),
+        (_, 114) => command(h, id),
         (6, id) if actions::panel(id).is_some() => command(h, id),
         (5, 206) => dispatch(h, i, Action::SystemApps),
         (1, 101..=103 | 110..=112) => command(h, id),
