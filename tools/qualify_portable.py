@@ -100,6 +100,7 @@ if __name__ == "__main__":
             "qualify_subtasks.py",
             "qualify_music.py",
             "qualify_desktop.py",
+            "qualify_lyrics.py",
         ),
         required=True,
     )

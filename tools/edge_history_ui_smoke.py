@@ -463,16 +463,28 @@ def _activate_menu_id(
     target = _row_by_id(rows, ident)
     if target["disabled"]:
         raise AssertionError(f"refusing to activate disabled menu ID {ident}")
-    for _ in range(len(rows) * 3):
-        state = int(GET_MENU_STATE(menu, int(target["index"]), MF_BYPOSITION))
-        if state & MF_HILITE:
+
+    def selected_index():
+        for item in rows:
+            index = int(item['index'])
+            state = int(GET_MENU_STATE(menu, index, MF_BYPOSITION))
+            if state not in (-1, 0xFFFFFFFF) and state & MF_HILITE:
+                return index
+        return -1
+
+    for _ in range(len(rows) + 1):
+        before = selected_index()
+        if before == int(target['index']):
             if not post(dock, WM_KEYDOWN, VK_RETURN, 1):
                 raise c.WinError(c.get_last_error())
             _wait_for(lambda: not _window(desktop, "#32768"), "menu action")
             return
         if not post(dock, WM_KEYDOWN, VK_DOWN, 1):
             raise c.WinError(c.get_last_error())
-        time.sleep(0.025)
+        # One key in flight: under load a fixed sleep queued extra Downs, so
+        # Enter could activate the row after 203 even after observing 203.
+        _wait_for(lambda: (now := selected_index()) >= 0 and now != before,
+                  'native popup to apply one Down key')
     _dismiss_menu(dock, desktop)
     raise AssertionError(f"native keyboard navigation did not highlight ID {ident}")
 
@@ -747,7 +759,7 @@ def _bind_and_open_history(
 
 
 def _verify_previous_menu(
-    previous: Path, local: Path, root: Path
+    previous: Path, local: Path, root: Path, has_history: bool
 ) -> dict[str, object]:
     result: dict[str, object] = {}
 
@@ -757,11 +769,11 @@ def _verify_previous_menu(
             desktop,
             local,
             expected_title=EDGE_PROFILE,
-            require_history=False,
+            require_history=has_history,
         )
         _dismiss_menu(dock, desktop)
         result["menu"] = rows
-        result["history_fallback"] = "legacy menu has no 214/215 entries"
+        result["previous_has_history"] = has_history
         result["normal_and_inprivate_menu_actions_remain"] = True
 
     with DockSession(previous, local, root) as session:
@@ -804,7 +816,7 @@ def _clear_binding(
     return result
 
 
-def check(exe: Path, previous: Path) -> dict[str, object]:
+def check(exe: Path, previous: Path, previous_has_history: bool = False) -> dict[str, object]:
     if not __debug__:
         raise RuntimeError("Run without Python -O; assertions are acceptance checks")
     if os.name != "nt":
@@ -817,11 +829,11 @@ def check(exe: Path, previous: Path) -> dict[str, object]:
         "exe": str(exe),
         "exe_sha256": _digest(exe),
         "exe_version": _version(exe),
-        "candidate_role": "pre-release .21 integration build with .22 Edge history changes",
+        "candidate_role": "candidate with profile-bound Edge history",
         "previous": str(previous),
         "previous_sha256": _digest(previous),
         "previous_version": _version(previous),
-        "previous_role": ".21 rollback executable",
+        "previous_role": "adjacent rollback executable",
         "interaction": "native WM_CONTEXTMENU popup on fresh unactivated private desktops",
         "profile_storage": "isolated temporary LOCALAPPDATA for every process",
         "selected_history_command": 214,
@@ -851,7 +863,7 @@ def check(exe: Path, previous: Path) -> dict[str, object]:
         previous_local = root / "previous-localappdata"
         shutil.copytree(local, previous_local)
         proof["previous_menu"] = _verify_previous_menu(
-            previous, previous_local, root
+            previous, previous_local, root, previous_has_history
         )
         proof["clear_binding"] = _clear_binding(exe, local, root, recorder)
         proof["status"] = "passed"
@@ -861,6 +873,8 @@ def check(exe: Path, previous: Path) -> dict[str, object]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path, help="candidate HarborDock.exe")
+    parser.add_argument("--previous-has-history", action="store_true",
+                        help="require the complete .22+ Edge menu on rollback")
     parser.add_argument(
         "--previous", type=Path, required=True, help="adjacent rollback HarborDock.exe"
     )
@@ -870,7 +884,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        proof = check(args.exe, args.previous)
+        proof = check(args.exe, args.previous, args.previous_has_history)
     except Exception as error:
         proof = {
             "status": "failed",
