@@ -1,0 +1,228 @@
+{
+  "comparison_complete": false,
+  "device": {
+    "build": 19045,
+    "displays": 1,
+    "height": 1080,
+    "refresh_hz": 60,
+    "system_dpi": 96,
+    "width": 1920
+  },
+  "diagnostic_sha256": "c713c6c25cef2c0d3eb0638bf72de3076b08fde19e7d62d693a3603d9605903a",
+  "driver_sha256": "8e2deee018d20290989bde1fc1c110051f02c01d38ef896a4e1aee8289eb9a91",
+  "frozen_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+  "hidden_checks": 10,
+  "identical_gpu_bitmaps": 12,
+  "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+  "permit_sha256": "426dd526ad28d0c1e939170ead6ce0bf1e524361572bf20a0ee69a69a892c5c3",
+  "r2_patch_sha256": "2574384439205f6001e571fa1aebb2a6c2d0b9bd305e7c37fdc63fd49a7e7c63",
+  "release_qualification": false,
+  "runs": [
+    {
+      "application": {
+        "deferred_draws": 0,
+        "delivered_pose": 362,
+        "final_pose_delivered": true,
+        "idle_gate_attempts": 0,
+        "idle_steps": 0,
+        "idle_submissions": 0,
+        "latest_pose": 362,
+        "motion_present_wall_ms": {
+          "count": 277,
+          "max_ms": 27.9777,
+          "median_ms": 0.952,
+          "min_ms": 0.0925,
+          "p95_ms": 20.3508
+        },
+        "moving_presents": 277,
+        "slot_wakes": 0,
+        "stage_sha256": "04e28c92db86c1c165e5f67447fbf6bb4a38994607aa2db39da3060df86e03fb",
+        "stale_wakes": 0,
+        "still_pending_at_close": false
+      },
+      "cpu_median_percent": 67.634,
+      "evidence_sha256": {
+        "composed.csv": "cd8f0246616a7564671aca20b628d8ef4da5bcf341386a2c283d19bb8296a747",
+        "marks.json": "47a278c7919762b8179bfa0e16d3c9d987bd392515c35a2d8a6b33996150d2ce",
+        "present.csv": "c799c120c001ec0f7c871d28b27e1d120af0913c8305e27e3624f44fd53114d5",
+        "submit.csv": "7546c5cf82ce749d8cbbc5871dd91a7b08d9c3e46e174dbade39ba7187ea42fd"
+      },
+      "exit_codes": [
+        0,
+        0
+      ],
+      "layout_percent": 100,
+      "mode": "control",
+      "motion_desktop_samples": 265,
+      "motion_roi_changes": 264,
+      "visible": {
+        "changes_per_s": 55.04,
+        "checks": {
+          "adequate_clean_sample": true,
+          "all_ten_items": true,
+          "cadence_at_least_54": true,
+          "foreground_preserved": true,
+          "idle_zero": true,
+          "p95_below_22_ms": false,
+          "return_observed": true
+        },
+        "idle_changes": 0,
+        "p95_ms": 25.01,
+        "state": "measured"
+      }
+    },
+    {
+      "application": {
+        "deferred_draws": 100,
+        "delivered_pose": 382,
+        "final_pose_delivered": true,
+        "idle_gate_attempts": 0,
+        "idle_steps": 0,
+        "idle_submissions": 0,
+        "latest_pose": 382,
+        "motion_present_wall_ms": {
+          "count": 278,
+          "max_ms": 2.2144,
+          "median_ms": 0.1198,
+          "min_ms": 0.0889,
+          "p95_ms": 0.1807
+        },
+        "moving_presents": 278,
+        "slot_wakes": 89,
+        "stage_sha256": "6ab0d3bb13a4b6c3b35019ad8ed2e5edc87318717c67556cf4658e9e27a6d8af",
+        "stale_wakes": 4,
+        "still_pending_at_close": false
+      },
+      "cpu_median_percent": 61.607,
+      "evidence_sha256": {
+        "composed.csv": "3fdbce648d1fba9ebff6154500e0ee4e798204f5290ea21e5db2416f5bc5cd1d",
+        "marks.json": "4e010cc26bb3e13432c9f8c966436e1177e2a612e158a11da8b2304f14d19999",
+        "present.csv": "0f23487fb1b11490ee0594307858e8a33dbb049f5d693d541681bd25d8f98145",
+        "submit.csv": "e540f0672d6c897de143390fe837387fe883f9fd03ec3aa57032dfa6a2b29eaa"
+      },
+      "exit_codes": [
+        0,
+        0
+      ],
+      "layout_percent": 100,
+      "mode": "slot",
+      "motion_desktop_samples": 272,
+      "motion_roi_changes": 272,
+      "visible": {
+        "changes_per_s": 56.54,
+        "checks": {
+          "adequate_clean_sample": true,
+          "all_ten_items": true,
+          "cadence_at_least_54": true,
+          "foreground_preserved": true,
+          "idle_zero": true,
+          "p95_below_22_ms": false,
+          "return_observed": true
+        },
+        "idle_changes": 0,
+        "p95_ms": 24.558,
+        "state": "measured"
+      }
+    },
+    {
+      "application": {
+        "deferred_draws": 230,
+        "delivered_pose": 381,
+        "final_pose_delivered": true,
+        "idle_gate_attempts": 0,
+        "idle_steps": 0,
+        "idle_submissions": 0,
+        "latest_pose": 381,
+        "motion_present_wall_ms": {
+          "count": 250,
+          "max_ms": 0.4026,
+          "median_ms": 0.12395,
+          "min_ms": 0.086,
+          "p95_ms": 0.1986
+        },
+        "moving_presents": 250,
+        "slot_wakes": 175,
+        "stage_sha256": "6040ffb9b20783c9a1b6babe4f34cbf547175cf02cbd9808c457c29f5f3af0ec",
+        "stale_wakes": 17,
+        "still_pending_at_close": false
+      },
+      "cpu_median_percent": 82.589,
+      "evidence_sha256": {
+        "composed.csv": "30b9eea9fb41b747d7419c06a2e27debe3570592d18da7f64b0dea663d7883ee",
+        "marks.json": "ac14b1f5573882426456a48893793dcb9bc0a856082a080bebe19fce836a17d7",
+        "present.csv": "5a85a70c1b42b58d50b4054726a31352686c2326bad04579f7f40780cd2f3e6b",
+        "submit.csv": "f1a79a10177f4b8a928f17a0300f97b8af556cf60ced0c4e2475344aab68e500"
+      },
+      "exit_codes": [
+        0,
+        0
+      ],
+      "layout_percent": 150,
+      "mode": "slot",
+      "motion_desktop_samples": 248,
+      "motion_roi_changes": 248,
+      "visible": {
+        "changes_per_s": 51.74,
+        "checks": {
+          "adequate_clean_sample": true,
+          "all_ten_items": true,
+          "cadence_at_least_54": false,
+          "foreground_preserved": true,
+          "idle_zero": true,
+          "p95_below_22_ms": false,
+          "return_observed": true
+        },
+        "idle_changes": 0,
+        "p95_ms": 25.002,
+        "state": "measured"
+      }
+    },
+    {
+      "application": {
+        "deferred_draws": 0,
+        "delivered_pose": 366,
+        "final_pose_delivered": true,
+        "idle_gate_attempts": 0,
+        "idle_steps": 0,
+        "idle_submissions": 0,
+        "latest_pose": 366,
+        "motion_present_wall_ms": {
+          "count": 281,
+          "max_ms": 23.9315,
+          "median_ms": 0.3114,
+          "min_ms": 0.0966,
+          "p95_ms": 19.5373
+        },
+        "moving_presents": 281,
+        "slot_wakes": 0,
+        "stage_sha256": "7c593bf1472e1cc8f2bd4b42a8e103fde0fe2a8e9d565f9497d1f0fdc7703669",
+        "stale_wakes": 0,
+        "still_pending_at_close": false
+      },
+      "cpu_median_percent": 73.214,
+      "evidence_sha256": {
+        "composed.csv": "c0e805657b14bc7e87cb33839ecd9c27b98169ee0d785fccef79c1c24ff0c508",
+        "marks.json": "550dd823cf70ca88a19769aff67784d4c4381669ad125f2daf8b0b8c0380620c",
+        "present.csv": "e1376d5ae28121460b2020ad157adc82589230f6f3a5a7990a7b055b86a437fb",
+        "submit.csv": "8764662ea5b899fe9ea2e7fa572d7c6f07b663f3f8fe7bc9d25277f62caa2d02"
+      },
+      "exit_codes": [
+        0,
+        0
+      ],
+      "layout_percent": 150,
+      "mode": "control",
+      "motion_desktop_samples": 227,
+      "motion_roi_changes": 4,
+      "visible": {
+        "changes_per_s": null,
+        "clean_intervals": 3,
+        "idle_changes": null,
+        "p95_ms": null,
+        "state": "insufficient_motion_intervals"
+      }
+    }
+  ],
+  "scope": "development_diagnostic",
+  "source_commit": "876345d1ad51e91e0d53dcca6eb12c2ecc3acede"
+}
