@@ -1,0 +1,31 @@
+{
+  "verification_commit": "dc03bdbd7d4c7fddf3f938ab5683dc2152d07c3d",
+  "product_commit": "780046cee2f4685f19642b1d1eedcf0b1df20f2f",
+  "actual_extraction": true,
+  "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
+  "tested_previous_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+  "passed_cases": [
+    "bookmarks",
+    "calendar",
+    "child_geometry",
+    "edge_search",
+    "forced_window_search",
+    "frames",
+    "geometry",
+    "parent_geometry",
+    "recovery",
+    "resources",
+    "routes",
+    "series",
+    "startup",
+    "subtask_counts",
+    "subtask_owners",
+    "subtask_recovery",
+    "subtasks",
+    "visual"
+  ],
+  "archives": {
+    "HarborDock-0.6.0-preview.20-source-candidate.zip": "1fdbd5851ba0a491b1b7e48b6c544887326f1582fde45d45b208872f1c5dc231",
+    "HarborDock-0.6.0-preview.20-windows-x64-candidate.zip": "8f952ece118a7f40dd17d9c367bf8ad25c1775c60a327849fa116531ad76bd9d"
+  }
+}
