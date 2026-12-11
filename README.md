@@ -4,13 +4,11 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
-**最新 Win10 候选：[`.20` 待办子任务清单](docs/preview-20.md)。** 在全部、今日或指定日期的待办中选中一条已保存的任务，点「子任务」即可逐项勾选，父窗口同步显示进度。
+**最新 Win10 候选：[`.21` 本地音乐队列](docs/preview-21.md)。** 左键点击音乐图标即可播放本地音频；右键仍能打开音乐文件夹。
 
-[下载 `.20` Windows x64 便携包](https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/HarborDock-0.6.0-preview.20-windows-x64-candidate.zip) · [配套源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/HarborDock-0.6.0-preview.20-source-candidate.zip) · [解压、下载与复建记录](docs/validation/portable-20.json)。解压到新目录，双击 `HarborDock.exe`。
+[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/de4d0f90a9444b5ab7380c3704c1090f08a0508c/HarborDock-0.6.0-preview.21-windows-x64-candidate.zip) · [配套源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/de4d0f90a9444b5ab7380c3704c1090f08a0508c/HarborDock-0.6.0-preview.21-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/de4d0f90a9444b5ab7380c3704c1090f08a0508c/SHA256SUMS.txt) · [解压与公开源码重建记录](docs/validation/portable-21.json)。解压到新目录，双击 `HarborDock.exe`。
 
-**回退版本：[`.19` 记住贴边启动](docs/preview-19.md)。** `.19` 可以照常编辑父任务，并保留 `.20` 的子任务清单。
-
-[下载 `.19` Windows x64 便携包](https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-windows-x64-candidate.zip) · [配套源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-source-candidate.zip) · [解压及下载校验](docs/validation/portable-19.json)。
+**回退版本：[`.20` 待办子任务清单](docs/preview-20.md)。** 关闭 `.21` 的 Dock 和音乐窗口，再从原 `.20` 目录启动；再次打开 `.21` 会恢复原音乐队列。
 
 [下载 `.19/.18` 配对离线验收包](https://raw.githubusercontent.com/gypg/HarborDesk/9254e90f6fe808b4ab3103695f42522f968284f5/HarborDock-preview19-field-kit-1.zip) · [如何隔离试用及回退](docs/field-kit-19.md) · [现场检查结果](docs/validation/field-kit-19.json)。适合把两版程序、对应源码和检查工具一次带到另一台电脑。
 
@@ -24,7 +22,7 @@
 
 - [时光相册（`.16`）](docs/preview-16.md)：拖入本地照片或视频，支持方向校正、静音循环和重开恢复。
 
-- [贴边 Dock 与应用搜索（`.9`）](docs/preview-9.md)：F8 还原窗口，全屏时自动让位；键盘可搜索和启动应用。满载贴边液态画面在 100% / 150% 布局下实测每秒变化 60.00 / 59.99 次。
+- [贴边 Dock 与应用搜索（`.9`）](docs/preview-9.md)：F8 还原窗口，全屏时自动让位；键盘可搜索和启动应用。满载贴边液态画面在 100% / 150% 布局下实测每秒变化 60.02 / 60.00 次（`.21`，单屏 60 Hz）。
 - [桌面时钟（`.8`）](docs/preview-8.md)、[位置锁定与五档缩放（`.10`）](docs/preview-10.md)、[键盘日历（`.11`）](docs/preview-11.md)、[倒数日（`.12`）](docs/preview-12.md) 和 [番茄钟（`.13`）](docs/preview-13.md)。
 - [待办与提醒（`.14`）](docs/preview-14.md)：全部、今日和日历指定日期共用同一份任务；未保存的草稿不会被另一窗口的更新覆盖。
 - [离线黄历（`.15`）](docs/preview-15.md)：查看 1900–2100 年的农历、节气、节日和宜忌，或在日历选一天打开当日黄历。

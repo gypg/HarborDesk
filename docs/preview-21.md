@@ -1,5 +1,7 @@
 # `.21` Win10 候选：本地音乐队列
 
+[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/de4d0f90a9444b5ab7380c3704c1090f08a0508c/HarborDock-0.6.0-preview.21-windows-x64-candidate.zip) · [配套源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/de4d0f90a9444b5ab7380c3704c1090f08a0508c/HarborDock-0.6.0-preview.21-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/de4d0f90a9444b5ab7380c3704c1090f08a0508c/SHA256SUMS.txt) · [解压、匿名回读及离线复建记录](validation/portable-21.json)
+
 点 Dock 上的音乐图标，或选 **面板 → 本地音乐队列**。要像以前一样打开资源管理器，右键音乐图标并选 **打开音乐文件夹**。
 
 1. 按 **Ctrl+O**，选择要加入的本地音频文件。队列按添加顺序播放；再次添加同一文件不会增加一行。
