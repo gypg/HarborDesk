@@ -12,6 +12,84 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use windows_sys::Win32::{
+    System::{
+        StationsAndDesktops::{
+            CloseDesktop, CreateDesktopW, SetThreadDesktop, DESKTOP_CREATEWINDOW,
+            DESKTOP_READOBJECTS, DESKTOP_WRITEOBJECTS,
+        },
+        Threading::GetCurrentThreadId,
+    },
+    UI::Input::Ime::{ImmDisableIME, ImmGetDefaultIMEWnd},
+};
+
+/// A probe has no interactive text input. Disable IME on this fresh test
+/// thread before creating any native control: a last-window DestroyWindow on
+/// a non-input desktop can otherwise wait for MSCTF's COM monitor activation.
+/// Never call this from run(), a host UI thread, or with the all-threads ID.
+fn prepare_probe_thread() -> Result<(), String> {
+    require(
+        unsafe { ImmDisableIME(GetCurrentThreadId()) } != 0,
+        "could not disable IME on the dedicated probe thread",
+    )
+}
+
+fn on_private_desktop<T: Send + 'static>(
+    task: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    static NEXT_DESKTOP: AtomicUsize = AtomicUsize::new(1);
+    let (desktop, result) = thread::Builder::new()
+        .name("harbor-update-private-check".to_owned())
+        .spawn(move || {
+            let name = wide(&format!(
+                "HarborUpdateCheck-{}-{}",
+                std::process::id(),
+                NEXT_DESKTOP.fetch_add(1, Ordering::Relaxed)
+            ));
+            let desktop = unsafe {
+                CreateDesktopW(
+                    name.as_ptr(),
+                    null(),
+                    null(),
+                    0,
+                    DESKTOP_CREATEWINDOW | DESKTOP_READOBJECTS | DESKTOP_WRITEOBJECTS,
+                    null(),
+                )
+            };
+            if desktop == 0 {
+                return Err(format!(
+                    "hidden update check: create desktop failed ({})",
+                    unsafe { GetLastError() }
+                ));
+            }
+            let result = if unsafe { SetThreadDesktop(desktop) } == 0 {
+                Err(format!(
+                    "hidden update check: attach desktop failed ({})",
+                    unsafe { GetLastError() }
+                ))
+            } else {
+                prepare_probe_thread().and_then(|()| {
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(task)).unwrap_or_else(
+                        |_| Err("hidden update check: probe thread panicked".into()),
+                    )
+                })
+            };
+            Ok((desktop, result))
+        })
+        .map_err(|_| "hidden update check: could not start private probe thread".to_owned())?
+        .join()
+        .map_err(|_| "hidden update check: private probe thread panicked".to_owned())??;
+    // Join first: IME/native controls can own helper windows until thread exit.
+    // The caller is not attached to this desktop and can now release it.
+    if unsafe { CloseDesktop(desktop) } == 0 {
+        let code = unsafe { GetLastError() };
+        return Err(match result {
+            Ok(_) => format!("hidden update check: close desktop failed ({code})"),
+            Err(reason) => format!("{reason}; close desktop failed ({code})"),
+        });
+    }
+    result
+}
 
 fn catalog(version: &str) -> Vec<u8> {
     format!(r#"{{"schema":1,"repository":"gypg/HarborDesk","channel":"candidate","version":"{version}","artifact_commit":"0123456789abcdef0123456789abcdef01234567","portable_sha256":"{}","source_sha256":"{}"}}"#,
@@ -195,7 +273,12 @@ fn closed(window: &NativeWindow) -> Result<(), String> {
 /// Reproduces the menu-launched process hang without a visible window. The
 /// production loop blocks in GetMessageW, and another thread synchronously
 /// closes its HWND. No test message/timer is posted to wake that loop.
+#[cfg(test)]
 pub(super) fn owned_loop_close(inflight: bool) -> Result<(), String> {
+    on_private_desktop(move || owned_loop_close_on_probe_thread(inflight))
+}
+
+fn owned_loop_close_on_probe_thread(inflight: bool) -> Result<(), String> {
     let foreground = unsafe { GetForegroundWindow() };
     let gate = Arc::new(AtomicBool::new(false));
     let _release_on_error = ReleaseOnDrop(gate.clone());
@@ -212,6 +295,9 @@ pub(super) fn owned_loop_close(inflight: bool) -> Result<(), String> {
         .name("harbor-update-owned-loop-check".to_owned())
         .spawn(move || {
             let result = (|| {
+                // New GUI threads inherit the private desktop, not the parent's
+                // thread-specific IME setting. Prepare this one as well.
+                prepare_probe_thread()?;
                 let window = create_window(
                     "0.6.0-preview.23",
                     fixture.clone(),
@@ -325,6 +411,10 @@ pub(super) fn owned_loop_close(inflight: bool) -> Result<(), String> {
 }
 
 pub(super) fn exercise() -> Result<(), String> {
+    on_private_desktop(exercise_on_probe_thread)
+}
+
+fn exercise_on_probe_thread() -> Result<(), String> {
     let foreground = unsafe { GetForegroundWindow() };
     let gate = Arc::new(AtomicBool::new(false));
     let fixture = Fixture::new([
@@ -345,6 +435,10 @@ pub(super) fn exercise() -> Result<(), String> {
     require(
         unsafe { IsWindowVisible(hwnd) } == 0,
         "new self-check window is visible",
+    )?;
+    require(
+        unsafe { ImmGetDefaultIMEWnd(GetDlgItem(hwnd, DETAILS)) } == 0,
+        "noninteractive probe started a default IME window",
     )?;
     require(
         fixture.calls.load(Ordering::SeqCst) == 0 && !window.state().timer_active,
@@ -498,6 +592,46 @@ pub(super) fn exercise() -> Result<(), String> {
         unsafe { PeekMessageW(&mut message, 0, WM_QUIT, WM_QUIT, PM_NOREMOVE) } == 0,
         "self-check posted WM_QUIT",
     )?;
-    owned_loop_close(false)?;
-    owned_loop_close(true)
+    owned_loop_close_on_probe_thread(false)?;
+    owned_loop_close_on_probe_thread(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_probe_roundtrips_unicode_without_starting_ime() {
+        let foreground = unsafe { GetForegroundWindow() };
+        on_private_desktop(|| {
+            let window = create_window(
+                "0.6.0-preview.26",
+                Fixture::new([]),
+                Arc::new(Opener::default()),
+            )?;
+            let value = "候选版本 · 中文路径 # %.wav";
+            set_text(window.hwnd, DETAILS, value);
+            require(text(window.hwnd, DETAILS) == value, "Unicode readback")?;
+            require(
+                unsafe { ImmGetDefaultIMEWnd(GetDlgItem(window.hwnd, DETAILS)) } == 0,
+                "probe created a default IME window",
+            )?;
+            unsafe { SendMessageW(window.hwnd, WM_CLOSE, 0, 0) };
+            closed(&window)
+        })
+        .unwrap();
+        assert_eq!(unsafe { GetForegroundWindow() }, foreground);
+    }
+
+    #[test]
+    fn private_probe_releases_desktop_after_error_and_panic() {
+        assert_eq!(
+            on_private_desktop::<()>(|| Err("fixture failure".into())).unwrap_err(),
+            "fixture failure"
+        );
+        assert!(on_private_desktop::<()>(|| panic!("fixture panic"))
+            .unwrap_err()
+            .contains("probe thread panicked"));
+        assert_eq!(on_private_desktop(|| Ok(42)).unwrap(), 42);
+    }
 }

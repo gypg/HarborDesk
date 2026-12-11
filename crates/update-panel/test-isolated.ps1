@@ -20,7 +20,9 @@ function Invoke-CargoCheck {
     # Cargo writes progress to stderr even on success. PowerShell 5.1 wraps
     # those lines as ErrorRecords; assess the native exit code explicitly.
     $ErrorActionPreference = 'Continue'
-    & cargo @CargoArguments 2>&1 | Tee-Object -FilePath (Join-Path $qaDirectory $LogName)
+    $logPath = Join-Path $qaDirectory $LogName
+    Set-Content -LiteralPath $logPath -Value '' -Encoding utf8
+    & cargo @CargoArguments 2>&1 | ForEach-Object { $_.ToString() } | Tee-Object -FilePath $logPath
     if ($LASTEXITCODE -ne 0) { throw ('Cargo check failed: ' + ($CargoArguments -join ' ')) }
 }
 try {

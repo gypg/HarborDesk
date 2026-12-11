@@ -7,7 +7,7 @@ pub fn run(current_version: &str) -> Result<(), String>;
 pub fn self_check() -> Result<(), String>;
 ```
 
-`run("0.6.0-preview.25")` 创建窗口并拥有其独立消息循环，初次显示使用 `SW_SHOWNOACTIVATE`。当前版本在创建窗口前校验。窗口打开时不请求网络；“检查更新”按钮启动工作线程。关闭窗口会取消请求、停止轮询，`WM_DESTROY` 为该循环发出并由其消费退出信号；从其他线程同步发送 `WM_CLOSE` 也能使阻塞中的 `GetMessageW` 返回。`self_check()` 使用合成目录、注入传输与链接打开器，窗口全程隐藏，核验前台句柄不变，不请求网络或启动浏览器。非 Windows 平台的这两个原生入口返回明确的平台错误。
+`run("0.6.0-preview.25")` 创建窗口并拥有其独立消息循环，初次显示使用 `SW_SHOWNOACTIVATE`。当前版本在创建窗口前校验。窗口打开时不请求网络；“检查更新”按钮启动工作线程。关闭窗口会取消请求、停止轮询，`WM_DESTROY` 为该循环发出并由其消费退出信号；从其他线程同步发送 `WM_CLOSE` 也能使阻塞中的 `GetMessageW` 返回。`self_check()` 使用合成目录、注入传输与链接打开器，在新线程及从不切为输入桌面的私有桌面上运行；窗口全程隐藏，核验前台句柄不变，不请求网络或启动浏览器。非 Windows 平台的这两个原生入口返回明确的平台错误。
 
 ## 检查与显示契约
 
@@ -106,3 +106,31 @@ cargo run --locked --offline -p harbor-update-panel --bin update-panel-self-chec
 ```
 
 离线用例覆盖全新窗口、新版/同版/旧版、错误/重试、上次成功、显式固定链接、链接失败重试、重复点击、过期响应、关闭释放、4096 边界、坏/未来目录、HTTP/长度错误，以及真实 WinHTTP 请求句柄未发送网络前的关闭回调释放。原生自检使用合成目录数据核验全部九个控件、两个窗口尺寸、定时器释放与关闭后重开。真实公网目录发布后的端到端结果由集成验收补充。
+
+## 本机离线实测
+
+2026-12-12（北京时间），Windows x64 MSVC，`rustc 1.99.1`、`cargo 1.99.1`，独立临时工作区实跑：
+
+- `RUSTFLAGS=-D warnings`、`RUSTDOCFLAGS=-D warnings` 下，面板 23 项测试及目录核心 29 项测试/文档示例通过，共 52 项，0 失败、0 忽略。
+- `cargo fmt --all -- --check` 通过；`update-panel-self-check` 独立程序输出 `PASS update-panel hidden native self-check`。
+- 两项同步跨线程关闭回归各连续复跑 10 轮，共 20 次通过：先使生产消息循环在无轮询定时器的情况下等待，再跨线程同步 `WM_CLOSE`，核验退出、前台句柄保持、在途请求取消与所有者释放；拥有循环的线程消费自己的 `WM_QUIT`，宿主队列保持干净。
+- 在独立负对照副本停用 `WM_DESTROY` 的退出信号后，空闲关闭回归实际失败：`window was destroyed but its blocking GetMessage did not exit within 2 seconds`。负对照未向被测线程补发退出消息；失败进程退出后保留其日志。
+- 原生 WinHTTP 关闭测试连续创建并释放 32 个真实请求句柄，核验固定 URL、原生选项及 `HANDLE_CLOSING` 引用释放；这些句柄没有调用发送请求。
+
+测试目录中的 `tests.log`、`native.log`、`owned-close-rounds.json` 及负对照日志保留原始结果。产品目录没有测试生成的锁或编译产物，所有窗口检查使用隐藏控件与合成目录。主线从 Dock 菜单启动后的原始进程场景由主线脚本回归。
+
+### .26 隐藏自检超时回归
+
+2026-12-12，Windows 10 x64（19045），在冻结 SHA `e43e0897514345c62ae7b0e703ccfd93c5ad7d388bdaa510c8729a4ed96a0130` 上单独复现：`--version` 约 0.2 秒返回；`--updates-check` 在私有桌面达到原有 45 秒超时。全新配置与含合成哨兵的预置配置均失败，哨兵和前台保持不变。相同 SHA 之前的 live-channel 回执已通过隐藏检查、两次面板进程关闭及真实目录请求；该回执仍保留为此前那次执行的成功证据。
+
+本次只读取自建测试子进程的原生堆栈，确认主线程在 `DestroyWindow → IMM32!CtfImmLastEnabledWndDestroy → MSCTF!CtfImeDestroyThreadMgr → msctfmonitor` 等待；另一个线程处于 `CoCreateInstance`/COM 激活等待。串行也能触发，不能以多 GUI 并发解释并放行此失败。01/02 的窗口关闭/宿主归还实现没有这条私有桌面 IME 检查策略。
+
+隐藏自检现于专用线程创建私有桌面，在创建任何控件前调用 `ImmDisableIME(GetCurrentThreadId())`；同步关闭回归的另一个 GUI 测试线程也单独准备。该调用仅在检查模块中，`run` 的可见窗口输入法继续由系统管理。线程退出并完成 `join` 后才由未附加该桌面的调用者释放桌面。新增回归核验中文只读详情文本、未创建默认 IME 窗口、错误/异常后的桌面释放，原来的阻塞 `GetMessageW` 关闭和在途请求取消覆盖继续保留。
+
+修复源码的独立离线工作区通过面板 25 项、目录 29 项测试/文档示例，共 54 项；格式检查及 `-D warnings` 通过。独立自检程序再跑 4 次串行及 4 个并行进程，全部通过，耗时 557–817 ms；新建/预置配置、哨兵和前台检查均通过。这些是该 crate 重编程序的实测，冻结主程序需由集成方重编后复验 CLI。
+
+`tools/update_panel_smoke.py` 保留 `--version` 的 15 秒及 `--updates-check` 的 45 秒限额。失败现记录确切的 candidate/previous CLI 阶段、参数、耗时、配置目录存在状态和此前完成的 CLI 回执；异常路径与原始输出内容不写入错误摘要。脚本对应的 9 项单测含真实超时子进程退出/清理检查。复现脚本单测：
+
+```text
+python -B -X utf8 -m unittest discover -s tools -p test_update_panel_smoke.py -v
+```
