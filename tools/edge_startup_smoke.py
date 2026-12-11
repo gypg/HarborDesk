@@ -287,7 +287,7 @@ def run_dock(
         close_desktop(desktop)
 
 
-def check(exe: Path, previous: Path, snapshot: Path | None = None) -> dict:
+def check(exe: Path, previous: Path, snapshot: Path | None = None, *, previous_reads_preference=False) -> dict:
     if not __debug__:
         raise RuntimeError("Run without Python -O; assertions are acceptance checks")
     exe = exe.resolve(strict=True)
@@ -436,15 +436,17 @@ def check(exe: Path, previous: Path, snapshot: Path | None = None) -> dict:
             run_dock(exe, local, (), malformed)
             assert file_fingerprint(cfg) == before, name
 
-        # The supplied previous executable is the actual rollback observation:
-        # it must open its ordinary window and leave the new store untouched.
+        # .18 predates the preference; .19 and later must honor the same bytes.
+        # Assert the expected behavior instead of inferring it from the observed window.
         rollback_before = file_fingerprint(cfg_a)
 
         def rollback_old(dock, _desktop):
-            assert is_normal(dock), window_shape(dock)
+            expected = is_edge if previous_reads_preference else is_normal
+            assert expected(dock), window_shape(dock)
             assert file_fingerprint(cfg_a) == rollback_before
 
         run_dock(previous, profile_a, (), rollback_old)
+        proof["checks"]["observed_rollback_startup"] = "edge" if previous_reads_preference else "window"
         assert file_fingerprint(cfg_a) == rollback_before
 
         def return_to_candidate(dock, _desktop):
@@ -461,8 +463,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path, help="Dock executable under development test")
     parser.add_argument(
-        "--previous", type=Path, required=True, help="actual .18 Dock executable"
+        "--previous", type=Path, required=True, help="actual adjacent Dock executable"
     )
+    parser.add_argument("--previous-reads-preference", action="store_true", help="expect a .19-or-newer rollback EXE to reopen the saved edge Dock")
     parser.add_argument(
         "--snapshot",
         type=Path,
@@ -471,7 +474,7 @@ def main() -> None:
     args = parser.parse_args()
     print(
         json.dumps(
-            check(args.exe, args.previous, args.snapshot), ensure_ascii=False, indent=2
+            check(args.exe, args.previous, args.snapshot, previous_reads_preference=args.previous_reads_preference), ensure_ascii=False, indent=2
         )
     )
 

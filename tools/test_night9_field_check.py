@@ -117,7 +117,9 @@ def make_fixtures(
     (fake / "docs" / "verification.json").write_text(
         json.dumps(counterfeit_proof, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    if sha256_file(fake_exe) != json.loads((fake / "docs" / "verification.json").read_text())["binary_sha256"]:
+    if sha256_file(fake_exe) != json.loads(
+        (fake / "docs" / "verification.json").read_text(encoding="utf-8")
+    )["binary_sha256"]:
         raise AssertionError("counterfeit fixture is not internally self-consistent")
     fixtures["self_consistent_unsealed"] = fake
     return fixtures

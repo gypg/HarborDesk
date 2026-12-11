@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -23,6 +24,24 @@ def replace(path, data):
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def public_native_suite(report, sha):
+    """Publish pass/fail evidence; keep local stderr, paths and process diagnostics in QA."""
+    if (report.get("passed") is not True or report.get("exe_sha256") != sha
+            or not re.fullmatch("[0-9a-f]{64}", report.get("previous_sha256", ""))
+            or not report.get("cases")):
+        raise ValueError("Incomplete native suite or wrong executable")
+    rows = {}
+    for name, case in report["cases"].items():
+        seconds = case.get("wall_seconds")
+        if (not re.fullmatch("[a-z0-9_]+", name) or case.get("passed") is not True
+                or type(case.get("exit_code")) is not int or case["exit_code"] != 0
+                or case.get("timed_out", False) is not False or case.get("normal_exit", True) is not True
+                or type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0):
+            raise ValueError(f"Incomplete native case: {name}")
+        rows[name] = {k: case[k] for k in ("passed", "exit_code", "wall_seconds")}
+    return {"exe_sha256": sha, "previous_sha256": report["previous_sha256"], "passed": True, "cases": rows}
 
 
 def edge_fullscreen_record(report, sha, source):
@@ -60,9 +79,7 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False):
         and sha == base["binary_sha256"]
         and base["clean_source_binary_identical"]
     )
-    check = load(frozen / "ui/summary.json")
-    assert check["passed"] and check["exe_sha256"] == sha and check["cases"]
-    assert all(c["passed"] and c["exit_code"] == 0 for c in check["cases"].values())
+    check = public_native_suite(load(frozen / "ui/summary.json"), sha)
     suite = {}
     for name in cases:
         assert name in check["cases"]
@@ -118,11 +135,16 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False):
         ],
     )
     evidence["screenshot_sha256"] = {}
-    if version[1] == "19":
+    if int(version[1]) >= 19:
         evidence["fullscreen_startup_paths"] = {
             "saved_preference": edge_fullscreen_record(full, sha, "saved edge preference, no arguments"),
             "explicit_flag": edge_fullscreen_record(load(frozen / "fullscreen-explicit.json"), sha, "--edge-dock"),
         }
+    if int(version[1]) >= 20:
+        evidence["field_checks_pending"] = ["clean Windows 11 x64 install, launch and removal",
+            "physical mixed-DPI / high-refresh displays", "physical sleep and wake",
+            "real third-party notification area menu", "Wi-Fi adapter success path",
+            "classic Bluetooth adapter success path"]
     if oracle:
         s = load(frozen / "oracle/summary.json")
         assert s["passed"] and s["date_windows"] == s["matched_windows"] >= 1000
