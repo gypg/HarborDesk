@@ -295,7 +295,7 @@ fn stale_queued_tokens_are_rejected_on_replacement_and_new_windows() {
         let old_token = old.inner.token;
         assert!(!old.admit().unwrap());
         release(&producer);
-        until(|| lock(&old.inner.state).phase == Phase::Reserved);
+        until(|| old.inner.state.phase() == Phase::Reserved);
         // Deliberately leave the old READY_MSG queued while replacing its owner.
         drop(old);
         let (raw, producer2) = semaphore(0);
@@ -333,7 +333,7 @@ fn idle_has_no_latency_timeout_then_active_timeout_is_a_retained_fault() {
         let (raw, _producer) = semaphore(0);
         let permit = Permit::from_owned(window.0, raw).unwrap();
         thread::sleep(Duration::from_millis(u64::from(WAIT_LIMIT_MS) + 50));
-        assert_eq!(lock(&permit.inner.state).phase, Phase::Idle);
+        assert_eq!(permit.inner.state.phase(), Phase::Idle);
         assert_eq!(permit.inner.waits.load(Ordering::Relaxed), 0);
         assert!(permit.fault_reason().is_none());
         let start = Instant::now();
@@ -406,7 +406,7 @@ fn destroy_while_waiting_joins_and_closes_before_owner_drop() {
         window.0 = 0;
         let elapsed_us = start.elapsed().as_micros();
         assert!(elapsed_us < 500_000, "cancel/join {elapsed_us} us");
-        assert_eq!(lock(&permit.inner.state).phase, Phase::Closed);
+        assert_eq!(permit.inner.state.phase(), Phase::Closed);
         assert!(lock(&permit.inner.worker).is_none());
         assert!(lock(&permit.inner.resources).is_none());
         assert!(!permit.inner.attached.load(Ordering::Acquire));
@@ -446,6 +446,95 @@ fn drop_while_waiting_removes_hook_and_cannot_post_later() {
         thread::sleep(Duration::from_millis(30));
         assert!(pop_ready(window.0).is_none());
         println!("PERMIT_METRIC {{\"drop_cancel_join_us\":{elapsed_us}}}");
+    });
+}
+
+#[test]
+fn ui_does_not_wait_for_a_worker_paused_before_its_post() {
+    private(|| {
+        let window = Window::new();
+        let entered = Owned::event(true).unwrap();
+        let resume = Owned::event(true).unwrap();
+        let (raw, producer) = semaphore(0);
+        let permit = Permit::from_owned(window.0, raw).unwrap();
+        *lock(&permit.inner.hold_before_post) = Some((entered.0, resume.0));
+        assert!(!permit.admit().unwrap());
+        release(&producer);
+        assert_eq!(
+            unsafe { WaitForSingleObject(entered.0, 1500) },
+            WAIT_OBJECT_0
+        );
+        // A watchdog makes a regression bounded even if someone reintroduces
+        // a UI mutex spanning the worker's post. It never fires in a passing run.
+        let resume_copy = duplicate(resume.0, 0, DUPLICATE_SAME_ACCESS);
+        let (done, watchdog_rx) = std::sync::mpsc::channel();
+        let watchdog = thread::spawn(move || {
+            if watchdog_rx
+                .recv_timeout(Duration::from_millis(500))
+                .is_err()
+            {
+                unsafe { SetEvent(resume_copy.0) };
+                true
+            } else {
+                false
+            }
+        });
+        let start = Instant::now();
+        assert!(permit.needs_repaint(permit.inner.token));
+        assert!(permit.admit().unwrap(), "already acquired real slot");
+        assert!(
+            !permit.admit().unwrap(),
+            "new demand is coalesced without waiting"
+        );
+        let elapsed_us = start.elapsed().as_micros();
+        let _ = done.send(());
+        assert!(
+            !watchdog.join().unwrap(),
+            "UI blocked until the watchdog resumed worker"
+        );
+        assert!(
+            elapsed_us < 100_000,
+            "nonblocking UI calls took {elapsed_us} us"
+        );
+        assert_eq!(permit.inner.waits.load(Ordering::Relaxed), 1);
+        assert_eq!(permit.inner.kicks.load(Ordering::Relaxed), 2);
+        *lock(&permit.inner.hold_before_post) = None;
+        unsafe { SetEvent(resume.0) };
+        let old_notice = ready(window.0);
+        assert!(
+            !permit.needs_repaint(old_notice.wParam),
+            "phase rejects consumed notice"
+        );
+        until(|| permit.inner.waits.load(Ordering::Relaxed) == 2);
+        release(&producer);
+        let next_notice = ready(window.0);
+        assert!(permit.needs_repaint(next_notice.wParam));
+        assert!(permit.admit().unwrap());
+        println!("PERMIT_METRIC {{\"paused_worker_ui_us\":{elapsed_us},\"watchdog_fired\":false}}");
+    });
+}
+
+#[test]
+fn worker_panic_notifies_a_fault_and_is_joined_without_granting() {
+    private(|| {
+        let window = Window::new();
+        let (raw, _producer) = semaphore(0);
+        let permit = Permit::from_owned(window.0, raw).unwrap();
+        let raw_handles = handles(&permit);
+        permit.inner.panic_on_demand.store(true, Ordering::Release);
+        assert!(!permit.admit().unwrap());
+        let notice = ready(window.0);
+        assert!(permit.needs_repaint(notice.wParam));
+        let reason = permit.admit().unwrap_err();
+        assert!(reason.contains("worker panicked"));
+        assert_eq!(permit.fault_reason().as_deref(), Some(reason.as_str()));
+        assert_eq!(permit.inner.waits.load(Ordering::Relaxed), 0);
+        assert!(pop_ready(window.0).is_none());
+        drop(permit);
+        for raw in raw_handles {
+            assert!(!is_open(raw));
+        }
+        println!("PERMIT_METRIC {{\"injected_worker_panic_retained\":true,\"fault_authorized_frames\":0}}");
     });
 }
 

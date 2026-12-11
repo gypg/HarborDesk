@@ -6,7 +6,7 @@ use std::{
     ptr::null,
     rc::Rc,
     sync::{
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicPtr, AtomicU8, AtomicUsize, Ordering},
         Arc, Mutex, MutexGuard,
     },
     thread::{self, JoinHandle},
@@ -84,6 +84,7 @@ struct Resources {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
 enum Phase {
     Idle,
     Waiting,
@@ -114,21 +115,78 @@ impl Fault {
     }
 }
 struct State {
-    phase: Phase,
+    phase: AtomicU8,
     // One fixed-size first-fault record; no log queue or backoff/retry loop.
-    fault: Option<Fault>,
+    // The winning immutable Box is freed only in State::drop, after all Arc
+    // readers/worker have gone. Losing publishers immediately free their Box.
+    fault: AtomicPtr<Fault>,
 }
 impl State {
-    fn fail(&mut self, fault: Fault) {
-        self.fault.get_or_insert(fault);
-        if self.phase != Phase::Closed {
-            self.phase = Phase::Fault;
+    fn new() -> Self {
+        Self {
+            phase: AtomicU8::new(Phase::Idle as u8),
+            fault: AtomicPtr::new(std::ptr::null_mut()),
+        }
+    }
+    fn phase(&self) -> Phase {
+        match self.phase.load(Ordering::Acquire) {
+            0 => Phase::Idle,
+            1 => Phase::Waiting,
+            2 => Phase::Reserved,
+            3 => Phase::Fault,
+            _ => Phase::Closed,
+        }
+    }
+    fn transition(&self, from: Phase, to: Phase) -> bool {
+        self.phase
+            .compare_exchange(from as u8, to as u8, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+    }
+    fn close(&self) {
+        self.phase.store(Phase::Closed as u8, Ordering::Release);
+    }
+    fn fault(&self) -> Option<Fault> {
+        let ptr = self.fault.load(Ordering::Acquire);
+        // Immutable after publication, owned by this State for its full lifetime.
+        unsafe { ptr.as_ref().copied() }
+    }
+    fn fail(&self, fault: Fault) {
+        if self.fault.load(Ordering::Acquire).is_null() {
+            let ptr = Box::into_raw(Box::new(fault));
+            if self
+                .fault
+                .compare_exchange(
+                    std::ptr::null_mut(),
+                    ptr,
+                    Ordering::AcqRel,
+                    Ordering::Acquire,
+                )
+                .is_err()
+            {
+                unsafe { drop(Box::from_raw(ptr)) };
+            }
+        }
+        loop {
+            let current = self.phase();
+            if matches!(current, Phase::Closed | Phase::Fault)
+                || self.transition(current, Phase::Fault)
+            {
+                break;
+            }
         }
     }
     fn error(&self) -> String {
-        self.fault
+        self.fault()
             .unwrap_or(Fault::simple("latency permit is closed"))
             .text()
+    }
+}
+impl Drop for State {
+    fn drop(&mut self) {
+        let ptr = *self.fault.get_mut();
+        if !ptr.is_null() {
+            unsafe { drop(Box::from_raw(ptr)) };
+        }
     }
 }
 
@@ -136,7 +194,11 @@ struct Inner {
     hwnd: isize,
     ui_thread: u32,
     token: usize,
-    state: Mutex<State>,
+    state: State,
+    // Immutable borrowed views of resources; no hot-path mutex. The UI thread
+    // closes them only after Closed + join, when neither reader can use them.
+    latency: HANDLE,
+    request: HANDLE,
     resources: Mutex<Option<Resources>>,
     worker: Mutex<Option<JoinHandle<()>>>,
     attached: AtomicBool,
@@ -144,6 +206,10 @@ struct Inner {
     waits: AtomicUsize,
     #[cfg(test)]
     kicks: AtomicUsize,
+    #[cfg(test)]
+    hold_before_post: Mutex<Option<(HANDLE, HANDLE)>>,
+    #[cfg(test)]
+    panic_on_demand: AtomicBool,
 }
 impl Inner {
     fn target_exists(&self) -> bool {
@@ -157,30 +223,30 @@ impl Inner {
     fn on_ui_thread(&self) -> bool {
         unsafe { GetCurrentThreadId() == self.ui_thread }
     }
-    fn post(&self, state: &mut State) {
-        // The same state gate serializes posting with WM_NCDESTROY invalidation.
-        // A queued old message is additionally rejected by token + phase.
-        if state.phase == Phase::Closed {
+    fn post(&self) {
+        // WM_NCDESTROY/Drop joins us before allowing HWND lifetime to end. Thus
+        // even a post concurrent with close can only address the old window;
+        // queued messages additionally require matching token + live phase.
+        if self.state.phase() == Phase::Closed {
             return;
         }
         if !self.target_exists() {
-            state.fail(Fault::simple("permit target window was destroyed"));
+            self.state
+                .fail(Fault::simple("permit target window was destroyed"));
         } else if unsafe { PostMessageW(self.hwnd, READY_MSG, self.token, 0) } == 0 {
-            // A reserved native slot is NOT turned into a successful admission.
-            state.fail(Fault::last("post latency permit READY_MSG"));
+            self.state
+                .fail(Fault::last("post latency permit READY_MSG"));
         }
     }
     fn fault_and_notify(&self, fault: Fault) {
-        let mut state = lock(&self.state);
-        if state.phase != Phase::Closed {
-            state.fail(fault);
-            self.post(&mut state);
+        if self.state.phase() != Phase::Closed {
+            self.state.fail(fault);
+            self.post();
         }
     }
     fn shutdown(&self) {
         {
-            let mut state = lock(&self.state);
-            state.phase = Phase::Closed;
+            self.state.close();
             if let Some(resources) = lock(&self.resources).as_ref() {
                 unsafe { SetEvent(resources.stop.0) };
             }
@@ -189,7 +255,8 @@ impl Inner {
         // dispatch and no external callbacks. Join without pumping the UI queue.
         if let Some(worker) = lock(&self.worker).take() {
             if worker.join().is_err() {
-                lock(&self.state).fail(Fault::simple("permit worker panicked during shutdown"));
+                self.state
+                    .fail(Fault::simple("permit worker panicked during shutdown"));
             }
         }
         // In particular, never close a handle that a live worker is waiting on.
@@ -231,10 +298,9 @@ impl Permit {
             hwnd,
             ui_thread,
             token,
-            state: Mutex::new(State {
-                phase: Phase::Idle,
-                fault: None,
-            }),
+            state: State::new(),
+            latency,
+            request,
             resources: Mutex::new(Some(resources)),
             worker: Mutex::new(None),
             attached: AtomicBool::new(false),
@@ -242,6 +308,10 @@ impl Permit {
             waits: AtomicUsize::new(0),
             #[cfg(test)]
             kicks: AtomicUsize::new(0),
+            #[cfg(test)]
+            hold_before_post: Mutex::new(None),
+            #[cfg(test)]
+            panic_on_demand: AtomicBool::new(false),
         });
         let worker_inner = inner.clone();
         let worker = thread::Builder::new()
@@ -281,49 +351,54 @@ impl Permit {
         if !self.inner.on_ui_thread() {
             return Err("admit must run on the permit window's UI thread".into());
         }
-        let mut state = lock(&self.inner.state);
-        if state.phase == Phase::Closed || state.phase == Phase::Fault {
+        let state = &self.inner.state;
+        if matches!(state.phase(), Phase::Closed | Phase::Fault) {
             return Err(state.error());
         }
         if !self.inner.target_exists() {
             state.fail(Fault::simple("permit target window was destroyed"));
             return Err(state.error());
         }
-        match state.phase {
-            Phase::Reserved => {
-                state.phase = Phase::Idle;
-                Ok(true)
-            }
-            Phase::Waiting => Ok(false),
-            Phase::Idle => {
-                let resources = lock(&self.inner.resources);
-                let Some(resources) = resources.as_ref() else {
-                    state.fail(Fault::simple("permit resources already closed"));
-                    return Err(state.error());
-                };
-                match unsafe { WaitForSingleObject(resources.latency.0, 0) } {
-                    WAIT_OBJECT_0 => Ok(true),
+        loop {
+            match state.phase() {
+                Phase::Reserved => {
+                    if state.transition(Phase::Reserved, Phase::Idle) {
+                        return Ok(true);
+                    }
+                    // Only a concurrently published fault can win this CAS.
+                }
+                Phase::Waiting => return Ok(false),
+                Phase::Idle => match unsafe { WaitForSingleObject(self.inner.latency, 0) } {
+                    WAIT_OBJECT_0 => {
+                        return if matches!(state.phase(), Phase::Fault | Phase::Closed) {
+                            Err(state.error())
+                        } else {
+                            Ok(true)
+                        };
+                    }
                     WAIT_TIMEOUT => {
-                        state.phase = Phase::Waiting;
+                        if !state.transition(Phase::Idle, Phase::Waiting) {
+                            return Err(state.error());
+                        }
                         #[cfg(test)]
                         self.inner.kicks.fetch_add(1, Ordering::Relaxed);
-                        if unsafe { SetEvent(resources.request.0) } == 0 {
+                        if unsafe { SetEvent(self.inner.request) } == 0 {
                             state.fail(Fault::last("wake latency permit worker"));
                             return Err(state.error());
                         }
-                        Ok(false)
+                        return Ok(false);
                     }
                     WAIT_FAILED => {
                         state.fail(Fault::last("zero-ms latency slot try"));
-                        Err(state.error())
+                        return Err(state.error());
                     }
                     _ => {
                         state.fail(Fault::simple("unexpected zero-ms latency wait result"));
-                        Err(state.error())
+                        return Err(state.error());
                     }
-                }
+                },
+                Phase::Fault | Phase::Closed => return Err(state.error()),
             }
-            Phase::Fault | Phase::Closed => unreachable!(),
         }
     }
 
@@ -332,13 +407,13 @@ impl Permit {
         if token != self.inner.token || !self.inner.on_ui_thread() {
             return false;
         }
-        let state = lock(&self.inner.state);
-        matches!(state.phase, Phase::Reserved | Phase::Fault) && self.inner.target_exists()
+        matches!(self.inner.state.phase(), Phase::Reserved | Phase::Fault)
+            && self.inner.target_exists()
     }
 
     /// First bounded diagnostic, retained through close; no handles/paths in text.
     pub(crate) fn fault_reason(&self) -> Option<String> {
-        lock(&self.inner.state).fault.map(Fault::text)
+        self.inner.state.fault().map(Fault::text)
     }
 }
 impl Drop for Permit {
@@ -387,8 +462,12 @@ fn worker_loop(inner: &Inner, stop: HANDLE, request: HANDLE, latency: HANDLE) ->
             WAIT_FAILED => return Err(Fault::last("wait for permit demand")),
             _ => return Err(Fault::simple("unexpected permit demand wait result")),
         }
-        if lock(&inner.state).phase != Phase::Waiting {
+        if inner.state.phase() != Phase::Waiting {
             continue;
+        }
+        #[cfg(test)]
+        if inner.panic_on_demand.swap(false, Ordering::AcqRel) {
+            panic!("injected permit-worker panic");
         }
         #[cfg(test)]
         inner.waits.fetch_add(1, Ordering::Relaxed);
@@ -398,16 +477,26 @@ fn worker_loop(inner: &Inner, stop: HANDLE, request: HANDLE, latency: HANDLE) ->
         match result {
             WAIT_OBJECT_0 => return Ok(()),
             value if value == WAIT_OBJECT_0 + 1 => {
-                let mut state = lock(&inner.state);
-                if state.phase == Phase::Closed {
-                    return Ok(());
-                }
-                if state.phase == Phase::Waiting {
-                    state.phase = Phase::Reserved;
-                    inner.post(&mut state);
-                    if state.phase == Phase::Fault {
+                if inner.state.transition(Phase::Waiting, Phase::Reserved) {
+                    #[cfg(test)]
+                    {
+                        let hold = *lock(&inner.hold_before_post);
+                        if let Some((entered, resume)) = hold {
+                            unsafe { SetEvent(entered) };
+                            if unsafe {
+                                WaitForMultipleObjects(2, [stop, resume].as_ptr(), 0, INFINITE)
+                            } != WAIT_OBJECT_0 + 1
+                            {
+                                return Ok(());
+                            }
+                        }
+                    }
+                    inner.post();
+                    if inner.state.phase() == Phase::Fault {
                         return Ok(());
                     }
+                } else if matches!(inner.state.phase(), Phase::Closed | Phase::Fault) {
+                    return Ok(());
                 }
             }
             WAIT_TIMEOUT => {

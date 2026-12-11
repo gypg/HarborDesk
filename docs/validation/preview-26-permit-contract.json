@@ -1,0 +1,37 @@
+{
+  "scope": "developer_waitable_chain_contract",
+  "release_qualification": false,
+  "observed_r2_commit": "614effcc610ab95cdc377e341b2d155474f4cbe9",
+  "observed_r2_permit_sha256": "426dd526ad28d0c1e939170ead6ce0bf1e524361572bf20a0ee69a69a892c5c3",
+  "current_permit_sha256": "ba24f2b2abee816f3e7a5da8a12d42c35aede9a251a595e2bf0f884048d1d304",
+  "standalone_suite_sha256": "55dabf464b888f7e333e5a413314380292af3f185caa415b6fc31adca6e4299a",
+  "tests_per_round": 12,
+  "rounds": 3,
+  "release_close_races": 384,
+  "process_handle_counts": [
+    [
+      114,
+      114
+    ],
+    [
+      108,
+      108
+    ],
+    [
+      108,
+      108
+    ]
+  ],
+  "ui_calls_while_worker_suspended_us": [
+    6,
+    6,
+    6
+  ],
+  "integrated_dock_diagnostic_sha256": "4e28d048a85f9a090694182b87efd94094bf6ef6c0a0429be7981b480be5205b",
+  "integrated_permit_tests": 12,
+  "hidden_checks": 10,
+  "bitmaps_equal_to_frozen_26": 12,
+  "build_sha256": "bd7e1c9fb00bbbd1e564c2ab990169b6869112722c1595921a79132f5d00d9d0",
+  "hidden_receipt_sha256": "e418ff61b5f0204960436920868a1c6a46f1ce27ff95b049b30b9f55d4ac56be",
+  "physical_cadence_measured_for_this_build": false
+}

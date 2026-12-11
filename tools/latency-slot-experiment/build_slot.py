@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import shutil
 
 from overlay import BINARY, HERE, IDENTITY, R2_PATCH, base, overlay
@@ -26,6 +27,12 @@ def build(frozen, out):
                  f'--remap-path-prefix={target}=/target', f'--remap-path-prefix={Path.home()}=/build-user']))
     command=['cargo','build','--release','--locked','--offline','--target','x86_64-pc-windows-msvc','-p','harbor-dock-preview']
     base.run(command,cwd=src,env=env,log=out/'build.log')
+    evidence=out/'integrated-permit';evidence.mkdir()
+    log=base.run(['cargo','test',*command[2:],'--bin','HarborDock','live::permit::tests::','--','--test-threads=1'],
+                 cwd=src,env=dict(env,PERMIT_TEST_EVIDENCE=str(evidence),LOCALAPPDATA=str(out/'test-local'),
+                                  APPDATA=str(out/'test-roaming')),log=out/'cargo-permit-tests.log')
+    if not re.search(r'test result: ok\. 12 passed; 0 failed; 1 ignored;',log):
+        raise ValueError('missing integrated native permit suite')
     exe = out/BINARY
     shutil.copyfile(target/'x86_64-pc-windows-msvc/release/HarborDock.exe', exe)
     version = base.run([str(exe),'--version'],cwd=out,env=env,timeout=15)
@@ -33,7 +40,7 @@ def build(frozen, out):
         raise ValueError('unexpected identity/changed frozen product or lockfile')
     receipt = dict(diagnostic=True,distribution=False,identity=version,exe_sha256=base.digest(exe),
                    product_source=r2['source_commit'],frozen_sha256=base.FROZEN_SHA256,r2_patch_sha256=R2_PATCH,
-                   cargo_lock_sha256=lock,overlay_sha256=base.digest(HERE/'overlay.py'),
+                   integrated_permit_tests_passed=12,cargo_lock_sha256=lock,overlay_sha256=base.digest(HERE/'overlay.py'),
                    files={p.relative_to(src).as_posix():base.digest(p) for p in paths})
     base.json_new(out/'slot-build.json',receipt)
     print(version, receipt['exe_sha256'],flush=True)

@@ -69,7 +69,7 @@ def overlay(crate):
         ('            drop(resize);', '''            drop(resize);
             // Resize before admission; no pixel generation or presentation while deferred.
             if let Some(p) = self.permit.as_ref().filter(|_| submit) {
-                if !p.admit()? {
+                if !p.admit().map_err(|e| p.fault_reason().unwrap_or(e))? {
                     self.pending = true;
                     crate::frame_probe::mark("slot_defer", revision);
                     return Ok(false);
@@ -136,4 +136,7 @@ unsafe fn render_to(dc: HDC, v: View) -> Result<bool, String> {
     for dst, src in generated.items():
         with dst.open('xb') as f:
             f.write(src.read_bytes())
+    # In the standalone fixture lib `tests` is the root test module. The child
+    # must target its fully qualified name when linked into the actual Dock bin.
+    rewrite(crate/'src/live/permit_tests.rs', [('"tests::foreign_window_child"', '"live::permit::tests::foreign_window_child"')])
     return [main, live, win, cargo, *generated]

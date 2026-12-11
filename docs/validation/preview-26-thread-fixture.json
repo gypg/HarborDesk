@@ -1,0 +1,43 @@
+{
+  "scope": "owned_fixture_threads",
+  "release_qualification": false,
+  "diagnostic_source": {
+    "analyze.py": "1b81b9c4520ea687b80dbf4296614b5d3d6611c2517ac4aaeb5ab31591cd5a77",
+    "fixture.cpp": "02f8bccdd2fc8eaba4cc9c78ee6bf42f0a760667901c90e8be55eaf59def95c1",
+    "README.md": "a06707727a835472324d28c170b068605217879bf995277d4d18ad0287fe96af",
+    "run.py": "10a22a15c0015094780fdb1ca3c7bd80ea1e9b10a5e005ab74aa1a2a5f23d7ed",
+    "summarize.py": "f1e65991536763bca55f1acf55abe11b586f689336d350aa510f3ea9df11cf21",
+    "test_scheduling.py": "1633ac9638d406d13ef77f564e86c50f97524ed55eb9a538806e99d4818b6890"
+  },
+  "threads": 28,
+  "offline_tests": 14,
+  "etw_sessions": 0,
+  "source_sha256": "8fda510c1291d21082ae21e003c7125c2a9dbd22bf25a819fd0244d5bb81ff82",
+  "runs": [
+    {
+      "key": "native-r2",
+      "profiling_read_wall_ms": null,
+      "wct_query_wall_ms": {
+        "min": 14.4108,
+        "median": 16.3343,
+        "max": 21.8338
+      },
+      "wct_queries": 42
+    },
+    {
+      "key": "native-r3",
+      "profiling_read_wall_ms": {
+        "count": 28,
+        "median": 0.00065,
+        "max": 0.0026
+      },
+      "wct_query_wall_ms": {
+        "min": 14.9601,
+        "median": 20.1414,
+        "max": 40.359
+      },
+      "wct_queries": 42
+    }
+  ],
+  "ready_and_blocked_durations": "not_measured"
+}
