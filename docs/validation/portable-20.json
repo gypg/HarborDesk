@@ -1,0 +1,125 @@
+{
+  "extracted_portable": {
+    "verification_commit": "dc03bdbd7d4c7fddf3f938ab5683dc2152d07c3d",
+    "product_commit": "780046cee2f4685f19642b1d1eedcf0b1df20f2f",
+    "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
+    "archives": {
+      "HarborDock-0.6.0-preview.20-source-candidate.zip": "1fdbd5851ba0a491b1b7e48b6c544887326f1582fde45d45b208872f1c5dc231",
+      "HarborDock-0.6.0-preview.20-windows-x64-candidate.zip": "8f952ece118a7f40dd17d9c367bf8ad25c1775c60a327849fa116531ad76bd9d"
+    },
+    "actual_extraction": true,
+    "tested_previous_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+    "passed_cases": [
+      "bookmarks",
+      "calendar",
+      "child_geometry",
+      "edge_search",
+      "forced_window_search",
+      "frames",
+      "geometry",
+      "parent_geometry",
+      "recovery",
+      "resources",
+      "routes",
+      "series",
+      "startup",
+      "subtask_counts",
+      "subtask_owners",
+      "subtask_recovery",
+      "subtasks",
+      "visual"
+    ]
+  },
+  "extracted_cli": {
+    "--version": "HarborDesk Dock 0.6.0-preview.20",
+    "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
+    "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
+    "--subtasks-check": "PASS parent-scoped subtask checklist and native controls",
+    "--almanac-check": "PASS offline almanac rules, date bounds and native controls",
+    "--moments-check": "PASS local moments library and native playback window checks",
+    "--recurring-check": "PASS recurring task rule editor, date projections and native controls",
+    "--calendar-check": "PASS calendar rules and hidden native controls",
+    "--clock-check": "PASS clock rules, native controls and in-window expiry",
+    "--countdown-days-check": "PASS countdown-days rules, storage and hidden native controls",
+    "--pomodoro-check": "PASS pomodoro rules and hidden native controls",
+    "--todo-check": "PASS shared task rules, native views and reminder claims",
+    "--weather-check": "PASS weather offline and hidden-window checks"
+  },
+  "extracted_fullscreen": {
+    "saved_preference": {
+      "startup_mode_source": "saved edge preference, no arguments",
+      "stages": {
+        "ready": true,
+        "fullscreen_hidden": false,
+        "ordinary_restored": true,
+        "ordinary_maximized_visible": true,
+        "edge_mode_left": true,
+        "fullscreen_after_unhook": true,
+        "ordinary_after_unhook": true
+      },
+      "shell_visibility_unchanged": true,
+      "taskbar_state_unchanged": true,
+      "original_foreground_hwnd_restored": true,
+      "input_desktop_name_restored": true,
+      "saved_mode_file_preserved": true
+    },
+    "explicit_flag": {
+      "startup_mode_source": "--edge-dock",
+      "stages": {
+        "ready": true,
+        "fullscreen_hidden": false,
+        "ordinary_restored": true,
+        "ordinary_maximized_visible": true,
+        "edge_mode_left": true,
+        "fullscreen_after_unhook": true,
+        "ordinary_after_unhook": true
+      },
+      "shell_visibility_unchanged": true,
+      "taskbar_state_unchanged": true,
+      "original_foreground_hwnd_restored": true,
+      "input_desktop_name_restored": true
+    }
+  },
+  "public_anonymous_readback": {
+    "checked_at": "2026-12-11T17:46:09.517668+08:00",
+    "artifact_commit": "07f91abc3c77c7e556a12df5f70a0897fe116f7b",
+    "url_root": "https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/",
+    "archives": {
+      "HarborDock-0.6.0-preview.20-source-candidate.zip": {
+        "length": 3090284,
+        "sha256": "1fdbd5851ba0a491b1b7e48b6c544887326f1582fde45d45b208872f1c5dc231"
+      },
+      "HarborDock-0.6.0-preview.20-windows-x64-candidate.zip": {
+        "length": 2771300,
+        "sha256": "8f952ece118a7f40dd17d9c367bf8ad25c1775c60a327849fa116531ad76bd9d"
+      }
+    },
+    "additional_files": {
+      "SHA256SUMS.txt": {
+        "length": 235,
+        "sha256": "971a835beaa2047282fb73501209aac7e7e09463e05e1ebc845f5e9a5c280d9e"
+      },
+      "portable-receipt.json": {
+        "length": 971,
+        "sha256": "970709ed774d17cbe12cf1b4c46889838ac349aa3da7ebe24b3fb0531f383615"
+      }
+    }
+  },
+  "rebuild_from_public_source_zip": {
+    "checked_at": "2026-12-11T17:49:18.959265+08:00",
+    "version": "HarborDesk Dock 0.6.0-preview.20",
+    "windows_build": 19045,
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "source_zip_sha256": "1fdbd5851ba0a491b1b7e48b6c544887326f1582fde45d45b208872f1c5dc231",
+    "portable_zip_sha256": "8f952ece118a7f40dd17d9c367bf8ad25c1775c60a327849fa116531ad76bd9d",
+    "verification_commit": "dc03bdbd7d4c7fddf3f938ab5683dc2152d07c3d",
+    "artifact_commit": "07f91abc3c77c7e556a12df5f70a0897fe116f7b",
+    "source_root": "HarborDesk-0.6.0-preview.20/",
+    "source_files": 529,
+    "cargo_locked_offline": true,
+    "initial_target_empty": true,
+    "rebuilt_exe_matches_public_portable_bytes": true,
+    "rebuilt_exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
+    "native_subtasks_check": "PASS parent-scoped subtask checklist and native controls"
+  }
+}

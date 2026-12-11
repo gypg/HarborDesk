@@ -1,5 +1,7 @@
 # `.20` Win10 候选：待办子任务清单
 
+[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/HarborDock-0.6.0-preview.20-windows-x64-candidate.zip) · [配套源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/HarborDock-0.6.0-preview.20-source-candidate.zip) · [SHA-256 清单](https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/SHA256SUMS.txt) · [解压及公开下载验收](validation/portable-20.json)
+
 在「全部待办」「今日待办」或日历打开的当日待办中，选中一条已保存的任务，点 **子任务**。可以把一项待办拆成多个步骤，逐项标记完成。父任务旁的按钮显示进度，例如「子任务（1/2）」。
 
 ![待办子任务窗口：两个独立步骤，第二项已完成](images/subtasks-20.png)

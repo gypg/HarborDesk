@@ -4,7 +4,11 @@
 
 **当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
 
-**最新 Win10 候选：[`.19` 记住贴边启动](docs/preview-19.md)。** 勾选「选项 → 下次启动时贴边」，以后双击会直接贴边。F8 和命令行仍可临时切换，不改变下次启动方式。
+**最新 Win10 候选：[`.20` 待办子任务清单](docs/preview-20.md)。** 在全部、今日或指定日期的待办中选中一条已保存的任务，点「子任务」即可逐项勾选，父窗口同步显示进度。
+
+[下载 `.20` Windows x64 便携包](https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/HarborDock-0.6.0-preview.20-windows-x64-candidate.zip) · [配套源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/07f91abc3c77c7e556a12df5f70a0897fe116f7b/HarborDock-0.6.0-preview.20-source-candidate.zip) · [解压、下载与复建记录](docs/validation/portable-20.json)。解压到新目录，双击 `HarborDock.exe`。
+
+**回退版本：[`.19` 记住贴边启动](docs/preview-19.md)。** `.19` 可以照常编辑父任务，并保留 `.20` 的子任务清单。
 
 [下载 `.19` Windows x64 便携包](https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-windows-x64-candidate.zip) · [配套源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-source-candidate.zip) · [解压及下载校验](docs/validation/portable-19.json)。
 
