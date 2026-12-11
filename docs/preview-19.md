@@ -21,6 +21,10 @@
 
 [构建、回退和原生窗口验收记录](validation/preview-19.json) · [上一候选：托盘常用项](preview-18.md)
 
+## 便携包
+
+[下载 Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-source-candidate.zip) · [解压复测和公开下载校验](validation/portable-19.json)。两个文件均已从公开地址匿名下载，与本地发行文件的 SHA-256 一致。实际解压的 EXE 通过 12 组交互回归；两种全屏启动路径也在解压件上重新验证。
+
 ## 冻结 EXE 的贴边 Dock 画面测量
 
 Win10 19045，单屏 60 Hz；十项满载，液态材质。观察器统计桌面合成后可见的变化。100% 和 150% 是窗内布局比例。

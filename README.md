@@ -6,6 +6,8 @@
 
 **最新 Win10 候选：[`.19` 记住贴边启动](docs/preview-19.md)。** 勾选「选项 → 下次启动时贴边」，以后双击会直接贴边。F8 和命令行仍可临时切换，不改变下次启动方式。
 
+[下载 `.19` Windows x64 便携包](https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-windows-x64-candidate.zip) · [配套源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/HarborDock-0.6.0-preview.19-source-candidate.zip) · [解压及下载校验](docs/validation/portable-19.json)。
+
 这个候选还包括：
 
 - [托盘常用项（`.18`）](docs/preview-18.md)：点击星标或按 Ctrl+D 收藏；可按名称筛选，离线项目也可移除。

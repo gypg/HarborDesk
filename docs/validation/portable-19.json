@@ -1,0 +1,77 @@
+{
+  "extracted_portable": {
+    "verification_commit": "0bcd36fe7fea9a800039c11774725877975ec405",
+    "product_commit": "85cd517382af6022c0c228c60dae8a705f7ef430",
+    "exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+    "archives": {
+      "HarborDock-0.6.0-preview.19-source-candidate.zip": "cce4a2587d6a80a5d548d82d4234325c1098cb9eb9eeb0019faadd654b077a99",
+      "HarborDock-0.6.0-preview.19-windows-x64-candidate.zip": "f53cc712f3bec5d1e2fc91efe19fedc2ef8da484e409067ed5be817f21db2ae4"
+    },
+    "actual_extraction": true,
+    "tested_previous_sha256": "3a22ccd85bdf43a1ef1a9c01a4d7169479eefde77f7164e24b723e7cb86a46fb",
+    "passed_cases": [
+      "bookmarks",
+      "calendar",
+      "edge_search",
+      "forced_window_search",
+      "frames",
+      "geometry",
+      "recovery",
+      "resources",
+      "routes",
+      "series",
+      "startup",
+      "visual"
+    ]
+  },
+  "extracted_fullscreen": {
+    "saved_preference": {
+      "startup_mode_source": "saved edge preference, no arguments",
+      "stages": {
+        "ready": true,
+        "fullscreen_hidden": false,
+        "ordinary_restored": true,
+        "ordinary_maximized_visible": true,
+        "edge_mode_left": true,
+        "fullscreen_after_unhook": true,
+        "ordinary_after_unhook": true
+      },
+      "shell_visibility_unchanged": true,
+      "taskbar_state_unchanged": true,
+      "original_foreground_hwnd_restored": true,
+      "input_desktop_name_restored": true,
+      "saved_mode_file_preserved": true
+    },
+    "explicit_flag": {
+      "startup_mode_source": "--edge-dock",
+      "stages": {
+        "ready": true,
+        "fullscreen_hidden": false,
+        "ordinary_restored": true,
+        "ordinary_maximized_visible": true,
+        "edge_mode_left": true,
+        "fullscreen_after_unhook": true,
+        "ordinary_after_unhook": true
+      },
+      "shell_visibility_unchanged": true,
+      "taskbar_state_unchanged": true,
+      "original_foreground_hwnd_restored": true,
+      "input_desktop_name_restored": true
+    }
+  },
+  "public_anonymous_readback": {
+    "checked_at": "2026-12-11T08:54:19.6201509+08:00",
+    "artifact_commit": "0567a73325f369975f1b512776afcb377d3aa10c",
+    "url_root": "https://raw.githubusercontent.com/gypg/HarborDesk/0567a73325f369975f1b512776afcb377d3aa10c/",
+    "archives": {
+      "HarborDock-0.6.0-preview.19-source-candidate.zip": {
+        "length": 2979836,
+        "sha256": "cce4a2587d6a80a5d548d82d4234325c1098cb9eb9eeb0019faadd654b077a99"
+      },
+      "HarborDock-0.6.0-preview.19-windows-x64-candidate.zip": {
+        "length": 2726619,
+        "sha256": "f53cc712f3bec5d1e2fc91efe19fedc2ef8da484e409067ed5be817f21db2ae4"
+      }
+    }
+  }
+}
