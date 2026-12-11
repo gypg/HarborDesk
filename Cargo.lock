@@ -67,6 +67,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "harbor-dock-appearance"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "harbor-dock-core"
 version = "0.4.0"
 
@@ -89,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.23"
+version = "0.6.0-preview.24"
 dependencies = [
  "harbor-almanac-widget",
  "harbor-browser-pin",
@@ -97,6 +105,7 @@ dependencies = [
  "harbor-clock-widget",
  "harbor-control-center",
  "harbor-countdown-days",
+ "harbor-dock-appearance",
  "harbor-dock-core",
  "harbor-dock-optics",
  "harbor-dock-pins",

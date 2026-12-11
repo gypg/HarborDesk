@@ -1,4 +1,5 @@
 //! Window lifecycle and paint scheduling. Modal input and shell actions live in distinct modules.
+mod appearance_pref;
 mod display;
 mod edge_host;
 mod fullscreen;
@@ -70,6 +71,7 @@ struct Ui {
     selected: Option<usize>,
     warning: Option<String>,
     startup: startup_pref::State,
+    appearance: appearance_pref::State,
     last: Instant,
     ticking: bool,
 }
@@ -281,17 +283,21 @@ unsafe fn command(h: HWND, id: u32) {
         refresh(h);
         return;
     }
+    if matches!(id, appearance_pref::SAVE | appearance_pref::CLEAR) {
+        let note = with(|u| appearance_pref::command(&mut u.appearance, u.mode, id))
+            .unwrap_or_else(|| "窗口状态尚未就绪".into());
+        with(|u| u.notice = Some(note));
+        update_menu(h);
+        refresh(h);
+        return;
+    }
     if id == 130 {
         MessageBoxW(h,wide("F8：贴到屏幕底部，再按一次还原。贴边时右键也能返回窗口；前台应用全屏时 Dock 会让位。\n\n点九宫格搜索应用：输入名称，用 ↑/↓ 选择，Enter 打开。Esc 清空输入，再按关闭。\n\n把本地 .exe 或 .lnk 放到 Dock 上可以固定应用（最多 4 个）。Edge 图标专门接收 Edge 配置。拖动图标到竖线处松开排序，Esc 取消；右键自选图标可移除。\n\n1 / 2 / 3：透明、磨砂、液态\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出 Dock").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
         return;
     }
     with(|u| match id {
         101 | 102 | 103 => {
-            u.mode = match id {
-                101 => Mode::Transparent,
-                102 => Mode::Frosted,
-                _ => Mode::Liquid,
-            };
+            u.mode = appearance_pref::preview_mode(id).unwrap();
             u.warning = None;
         }
         110 => u.reflection = !u.reflection,
@@ -321,6 +327,8 @@ unsafe fn make_menu() -> HMENU {
         (112, "使用折射网格\tB"),
         (113, "贴边 Dock\tF8"),
         (114, "下次启动时贴边"),
+        (appearance_pref::SAVE as usize, "将当前材质用于下次启动"),
+        (appearance_pref::CLEAR as usize, "清除启动材质"),
         (130, "操作说明\tF1"),
         (140, "退出\tEsc"),
     ] {
@@ -340,42 +348,69 @@ unsafe fn update_menu(h: HWND) {
     if menu == 0 {
         return;
     }
-    with(|u| {
+    let Some((mode, checks, startup, appearance)) = with(|u| {
         startup_pref::refresh(&mut u.startup);
-        let m = GetSubMenu(menu, 0);
-        let o = GetSubMenu(menu, 1);
-        CheckMenuRadioItem(
-            m,
-            101,
-            103,
-            match u.mode {
-                Mode::Transparent => 101,
-                Mode::Frosted => 102,
-                Mode::Liquid => 103,
-            },
-            MF_BYCOMMAND,
-        );
-        for (id, on) in [
-            (110, u.reflection),
-            (111, u.reduced),
-            (112, u.back == Backdrop::Grid),
-            (113, u.edge.is_some()),
-        ] {
-            CheckMenuItem(
-                o,
-                id,
-                MF_BYCOMMAND | if on { MF_CHECKED } else { MF_UNCHECKED },
-            );
+        let before = u.appearance.notice();
+        appearance_pref::refresh(&mut u.appearance);
+        if let Some(note) = u
+            .appearance
+            .notice()
+            .filter(|note| Some(note) != before.as_ref())
+        {
+            u.notice = Some(note);
         }
-        let (label, flags) = startup_pref::menu_item(&u.startup);
+        (
+            u.mode,
+            [
+                (110, u.reflection),
+                (111, u.reduced),
+                (112, u.back == Backdrop::Grid),
+                (113, u.edge.is_some()),
+            ],
+            startup_pref::menu_item(&u.startup),
+            appearance_pref::menu_items(&u.appearance),
+        )
+    }) else {
+        return;
+    };
+    // Menu APIs may synchronously enter USER32; release the Ui borrow first.
+    let m = GetSubMenu(menu, 0);
+    let o = GetSubMenu(menu, 1);
+    CheckMenuRadioItem(
+        m,
+        101,
+        103,
+        match mode {
+            Mode::Transparent => 101,
+            Mode::Frosted => 102,
+            Mode::Liquid => 103,
+        },
+        MF_BYCOMMAND,
+    );
+    for (id, on) in checks {
+        CheckMenuItem(
+            o,
+            id,
+            MF_BYCOMMAND | if on { MF_CHECKED } else { MF_UNCHECKED },
+        );
+    }
+    let (label, flags) = startup;
+    ModifyMenuW(
+        o,
+        114,
+        MF_BYCOMMAND | MF_STRING | flags,
+        114,
+        wide(&label).as_ptr(),
+    );
+    for (id, label, flags) in appearance {
         ModifyMenuW(
             o,
-            114,
+            id,
             MF_BYCOMMAND | MF_STRING | flags,
-            114,
+            id as usize,
             wide(&label).as_ptr(),
         );
-    });
+    }
 }
 unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match msg {
@@ -782,8 +817,21 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             std::fs::create_dir(&local).map_err(|e| e.to_string())?;
             std::env::set_var("LOCALAPPDATA", local);
         }
-        let (layout, persist_dir, notice) =
+        let (layout, persist_dir, mut notice) =
             pin_ui::initial(is_interactive(&how) || matches!(how, Run::PinDrop(_)));
+        let appearance = if is_interactive(&how) {
+            appearance_pref::open()
+        } else {
+            appearance_pref::State::disabled()
+        };
+        let initial_mode = appearance.initial_mode(Mode::Liquid);
+        if let Some(error) = appearance.notice() {
+            let error = format!("{error}；本次沿用默认液态");
+            notice = Some(match notice {
+                Some(prior) => format!("{prior}；{error}"),
+                None => error,
+            });
+        }
         let scene = Scene::from_layout(&layout);
         let state = Ui {
             edge: None,
@@ -799,7 +847,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             action_log: (!is_interactive(&how)).then(Vec::new),
             notice,
             scene,
-            mode: Mode::Liquid,
+            mode: initial_mode,
             back: Backdrop::Harbor,
             reflection: true,
             reduced: system_reduced(),
@@ -810,6 +858,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             } else {
                 startup_pref::State::unavailable("当前自检不读取启动偏好")
             },
+            appearance,
             last: Instant::now(),
             ticking: false,
         };
@@ -863,5 +912,48 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         }
         UI.with(|s| s.borrow_mut().take());
         result
+    }
+}
+
+#[cfg(test)]
+mod appearance_tests {
+    use super::*;
+
+    #[test]
+    fn only_user_facing_runs_may_open_startup_material_preferences() {
+        for how in [Run::Interactive, Run::Windowed, Run::EdgeDock] {
+            assert!(is_interactive(&how));
+        }
+        for how in [
+            Run::Check,
+            Run::DisplayCheck,
+            Run::Shot(Path::new("unused.bmp")),
+            Run::GpuFrames(Path::new("unused")),
+            Run::PinDrop(Path::new("unused")),
+        ] {
+            assert!(!is_interactive(&how));
+        }
+    }
+
+    #[test]
+    fn options_contain_unique_material_commands_and_existing_material_ids() {
+        unsafe {
+            let menu = make_menu();
+            assert_ne!(menu, 0);
+            let material = GetSubMenu(menu, 0);
+            let options = GetSubMenu(menu, 1);
+            let count_id = |menu, id| {
+                (0..GetMenuItemCount(menu))
+                    .filter(|&index| GetMenuItemID(menu, index) == id)
+                    .count()
+            };
+            for id in [101, 102, 103] {
+                assert_eq!(count_id(material, id), 1);
+            }
+            for id in [113, 114, appearance_pref::SAVE, appearance_pref::CLEAR] {
+                assert_eq!(count_id(options, id), 1);
+            }
+            assert_ne!(DestroyMenu(menu), 0);
+        }
     }
 }

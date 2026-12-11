@@ -250,6 +250,12 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
             .unwrap_or_else(|| ("下次启动时贴边".into(), 0));
         AppendMenuW(m.0, MF_SEPARATOR, 0, null());
         item(114, &label, flags);
+        let appearance = with(|u| appearance_pref::menu_items(&u.appearance));
+        if let Some(items) = appearance {
+            for (id, label, flags) in items {
+                item(id as usize, &label, flags);
+            }
+        }
     }
     let id = TrackPopupMenu(
         m.0,
@@ -265,7 +271,7 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
 pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
     match (i, id) {
         (_, 113 | 140) => command(h, id),
-        (_, 114) => command(h, id),
+        (_, 114 | appearance_pref::SAVE | appearance_pref::CLEAR) => command(h, id),
         (6, id) if actions::panel(id).is_some() => command(h, id),
         (5, 206) => dispatch(h, i, Action::SystemApps),
         (3, 207) => dispatch(h, i, Action::MusicFolder),

@@ -1,6 +1,6 @@
 [package]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.23"
+version = "0.6.0-preview.24"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -10,6 +10,7 @@ name = "HarborDock"
 path = "src/main.rs"
 
 [dependencies]
+harbor-dock-appearance = { path = "../dock-appearance" }
 harbor-edge-destinations = { path = "../edge-destinations" }
 harbor-edge-document-panel = { path = "../edge-document-panel" }
 harbor-wallpaper-panel = { path = "../wallpaper-panel" }

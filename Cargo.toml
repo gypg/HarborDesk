@@ -8,6 +8,7 @@ members = [
     "crates/clock-widget",
     "crates/control-center",
     "crates/countdown-days",
+    "crates/dock-appearance",
     "crates/dock-core",
     "crates/dock-optics",
     "crates/dock-pins",

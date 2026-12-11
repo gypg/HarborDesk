@@ -1,0 +1,368 @@
+//! 存储策略沿用 dock-startup / widget-layout：永久锁文件、快照比较、
+//! 同目录临时文件及原子替换。此模块另检查路径链并在 Windows 固定祖先目录。
+
+use crate::{decode, Error, Preferences, FILE_NAME};
+use std::fs::{self, File, Metadata, OpenOptions};
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+pub(super) const LOCK_FILE: &str = ".dock-v1.lock";
+pub(super) const MAX_BYTES: u64 = 4096;
+pub(super) const LOCK_WAIT: Duration = Duration::from_millis(250);
+static NEXT_TEMP: AtomicU32 = AtomicU32::new(0);
+
+#[cfg(windows)]
+const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+
+fn is_reparse(metadata: &Metadata) -> bool {
+    if metadata.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const REPARSE_POINT: u32 = 0x400;
+        metadata.file_attributes() & REPARSE_POINT != 0
+    }
+    #[cfg(not(windows))]
+    false
+}
+
+fn ordinary_file(metadata: &Metadata) -> Result<(), Error> {
+    if is_reparse(metadata) || !metadata.is_file() {
+        return Err(Error::UnsafePath);
+    }
+    Ok(())
+}
+
+fn metadata_if_present(path: &Path) -> Result<Option<Metadata>, Error> {
+    match retry_read_io(|| fs::symlink_metadata(path)) {
+        Ok(metadata) => Ok(Some(metadata)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Windows 目录句柄不共享 DELETE，阻止读写期间把祖先换成 junction。
+pub(super) struct DirectoryGuard {
+    _directories: Vec<File>,
+}
+
+impl DirectoryGuard {
+    pub(super) fn open(directory: &Path, create: bool) -> Result<Option<Self>, Error> {
+        let mut guard = Self {
+            _directories: Vec::new(),
+        };
+        for path in directory.ancestors().collect::<Vec<_>>().into_iter().rev() {
+            if path.as_os_str().is_empty() {
+                continue;
+            }
+            let metadata = match metadata_if_present(path)? {
+                Some(metadata) => metadata,
+                None if !create => return Ok(None),
+                None => {
+                    match fs::create_dir(path) {
+                        Ok(()) => {}
+                        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                        Err(error) => return Err(error.into()),
+                    }
+                    fs::symlink_metadata(path)?
+                }
+            };
+            if is_reparse(&metadata) || !metadata.is_dir() {
+                return Err(Error::UnsafePath);
+            }
+            let mut options = OpenOptions::new();
+            options.read(true);
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                const READ_ATTRIBUTES: u32 = 0x80;
+                const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+                options
+                    .access_mode(READ_ATTRIBUTES)
+                    .share_mode(0x1 | 0x2)
+                    .custom_flags(OPEN_REPARSE_POINT | BACKUP_SEMANTICS);
+            }
+            let handle = retry_read_io(|| options.open(path))?;
+            let metadata = handle.metadata()?;
+            if is_reparse(&metadata) || !metadata.is_dir() {
+                return Err(Error::UnsafePath);
+            }
+            guard._directories.push(handle);
+        }
+        Ok(Some(guard))
+    }
+}
+
+pub(super) struct Snapshot {
+    pub(super) bytes: Option<Vec<u8>>,
+    pub(super) read_only: bool,
+}
+
+impl Snapshot {
+    pub(super) fn preferences(&self) -> Result<Option<Preferences>, Error> {
+        self.bytes.as_deref().map_or(Ok(None), decode)
+    }
+}
+
+pub(super) fn read_snapshot(directory: &Path) -> Result<Snapshot, Error> {
+    let Some(_guard) = DirectoryGuard::open(directory, false)? else {
+        return Ok(Snapshot {
+            bytes: None,
+            read_only: false,
+        });
+    };
+    let path = directory.join(FILE_NAME);
+    let Some(metadata) = metadata_if_present(&path)? else {
+        return Ok(Snapshot {
+            bytes: None,
+            read_only: false,
+        });
+    };
+    ordinary_file(&metadata)?;
+    if metadata.len() > MAX_BYTES {
+        return Err(Error::CorruptConfig);
+    }
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // 短暂读取期间阻止删除，写入者以有限重试等待读句柄释放。
+        options
+            .share_mode(0x1 | 0x2)
+            .custom_flags(OPEN_REPARSE_POINT);
+    }
+    let file = retry_read_io(|| options.open(&path))?;
+    let metadata = file.metadata()?;
+    ordinary_file(&metadata)?;
+    if metadata.len() > MAX_BYTES {
+        return Err(Error::CorruptConfig);
+    }
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    file.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(Error::CorruptConfig);
+    }
+    Ok(Snapshot {
+        bytes: Some(bytes),
+        read_only: metadata.permissions().readonly(),
+    })
+}
+
+/// 永久锁文件避免删除重建导致不同写入者锁住不同文件；关闭即释放锁。
+pub(super) struct WriterLock {
+    _file: File,
+}
+
+impl WriterLock {
+    pub(super) fn acquire(directory: &Path) -> Result<Self, Error> {
+        let path = directory.join(LOCK_FILE);
+        let deadline = Instant::now() + LOCK_WAIT;
+        loop {
+            if let Some(metadata) = metadata_if_present(&path)? {
+                ordinary_file(&metadata)?;
+                if metadata.permissions().readonly() {
+                    return Err(Error::ReadOnly);
+                }
+            }
+            let mut options = OpenOptions::new();
+            options.read(true).write(true).create(true).truncate(false);
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                options.share_mode(0x1).custom_flags(OPEN_REPARSE_POINT);
+            }
+            let file = match options.open(&path) {
+                Ok(file) => file,
+                Err(error) if lock_conflict(&error) => {
+                    if Instant::now() >= deadline {
+                        return Err(Error::Busy);
+                    }
+                    thread::sleep(Duration::from_millis(10));
+                    continue;
+                }
+                Err(error) => return Err(error.into()),
+            };
+            ordinary_file(&file.metadata()?)?;
+            #[cfg(unix)]
+            {
+                use std::os::fd::AsRawFd;
+                unsafe extern "C" {
+                    fn flock(fd: i32, operation: i32) -> i32;
+                }
+                const LOCK_EX: i32 = 2;
+                const LOCK_NB: i32 = 4;
+                if unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) } != 0 {
+                    let error = io::Error::last_os_error();
+                    if !lock_conflict(&error) {
+                        return Err(error.into());
+                    }
+                    drop(file);
+                    if Instant::now() >= deadline {
+                        return Err(Error::Busy);
+                    }
+                    thread::sleep(Duration::from_millis(10));
+                    continue;
+                }
+            }
+            #[cfg(not(any(unix, windows)))]
+            return Err(Error::Io("当前平台不支持外观配置写入锁".into()));
+            #[cfg(any(unix, windows))]
+            return Ok(Self { _file: file });
+        }
+    }
+}
+
+fn lock_conflict(error: &io::Error) -> bool {
+    #[cfg(windows)]
+    {
+        matches!(error.raw_os_error(), Some(32 | 33))
+    }
+    #[cfg(not(windows))]
+    matches!(
+        error.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::PermissionDenied
+    )
+}
+
+struct Temporary {
+    path: PathBuf,
+    file: Option<File>,
+    committed: bool,
+}
+
+impl Temporary {
+    fn create(directory: &Path) -> Result<Self, Error> {
+        for _ in 0..128 {
+            let path = directory.join(format!(
+                ".dock-v1-{}-{}.tmp",
+                std::process::id(),
+                NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+            ));
+            let mut options = OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                options.share_mode(0).custom_flags(OPEN_REPARSE_POINT);
+            }
+            match options.open(&path) {
+                Ok(file) => {
+                    return Ok(Self {
+                        path,
+                        file: Some(file),
+                        committed: false,
+                    });
+                }
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Err(Error::Busy)
+    }
+}
+
+impl Drop for Temporary {
+    fn drop(&mut self) {
+        drop(self.file.take());
+        if !self.committed {
+            let _ = fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// 调用者持有目录 guard 与写入锁；提交前再次验证内容与文件类型。
+pub(super) fn commit_atomic(
+    directory: &Path,
+    bytes: &[u8],
+    expected: Option<&[u8]>,
+) -> Result<(), Error> {
+    let mut temporary = Temporary::create(directory)?;
+    let file = temporary.file.as_mut().expect("new temporary has a file");
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(temporary.file.take());
+
+    let deadline = Instant::now() + LOCK_WAIT;
+    loop {
+        let current = read_snapshot(directory)?;
+        current.preferences()?;
+        if current.bytes.as_deref() != expected {
+            return Err(Error::Conflict);
+        }
+        if current.read_only {
+            return Err(Error::ReadOnly);
+        }
+        match atomic_replace(&temporary.path, &directory.join(FILE_NAME)) {
+            Ok(()) => break,
+            Err(error) if transient_replace_conflict(&error) && Instant::now() < deadline => {
+                // Windows 的短暂读句柄/索引器可阻止重命名；每次重试前都重新
+                // 验证快照，避免等待期间覆盖了另一个写入者的内容。
+                thread::sleep(Duration::from_millis(5));
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    temporary.committed = true;
+    #[cfg(unix)]
+    File::open(directory)?.sync_all()?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn atomic_replace(source: &Path, destination: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn MoveFileExW(source: *const u16, destination: *const u16, flags: u32) -> i32;
+    }
+    let source: Vec<u16> = source.as_os_str().encode_wide().chain([0]).collect();
+    let destination: Vec<u16> = destination.as_os_str().encode_wide().chain([0]).collect();
+    const REPLACE_EXISTING: u32 = 0x1;
+    const WRITE_THROUGH: u32 = 0x8;
+    if unsafe {
+        MoveFileExW(
+            source.as_ptr(),
+            destination.as_ptr(),
+            REPLACE_EXISTING | WRITE_THROUGH,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn atomic_replace(source: &Path, destination: &Path) -> io::Result<()> {
+    fs::rename(source, destination)
+}
+
+fn transient_replace_conflict(error: &io::Error) -> bool {
+    #[cfg(windows)]
+    {
+        matches!(error.raw_os_error(), Some(5 | 32 | 33))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = error;
+        false
+    }
+}
+
+fn retry_read_io<T>(mut read: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let deadline = Instant::now() + LOCK_WAIT;
+    loop {
+        match read() {
+            Err(error) if transient_replace_conflict(&error) && Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(5));
+            }
+            result => return result,
+        }
+    }
+}
