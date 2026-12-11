@@ -55,6 +55,7 @@ struct Widget {
     position: Option<PositionStore>,
     prefs: Prefs,
     model: WindowModel,
+    checklist_badge: crate::checklist_badge::ChecklistBadge,
     visible_rows: Vec<Task>,
     editor_original_reminder_ms: Option<i64>,
     fonts: Option<ControlFonts>,
@@ -108,6 +109,7 @@ impl Widget {
             position,
             prefs,
             model,
+            checklist_badge: Default::default(),
             visible_rows,
             editor_original_reminder_ms: None,
             fonts: None,
@@ -319,6 +321,25 @@ fn open_recurring(hwnd: HWND, widget: &mut Widget) {
     }
 }
 
+fn open_subtasks(hwnd: HWND, widget: &mut Widget) {
+    let Some(id) = widget.model.checklist_parent() else {
+        status(hwnd, widget, "请先保存或选中一条待办。");
+        return;
+    };
+    let opened = std::env::current_exe()
+        .map_err(|e| e.to_string())
+        .and_then(|exe| crate::subtasks_command(exe, &widget.store, id))
+        .and_then(|mut cmd| {
+            cmd.spawn()
+                .map(|_| ())
+                .map_err(|e| format!("子任务窗口未能打开：{e}"))
+        });
+    match opened {
+        Ok(()) => status(hwnd, widget, "已打开所选待办的子任务。"),
+        Err(error) => status(hwnd, widget, error),
+    }
+}
+
 fn create_controls(hwnd: HWND, widget: &mut Widget) -> Result<(), String> {
     add_static(hwnd, &widget.view.label(), ids::VIEW_HEADING)?;
     add_static(hwnd, "待办列表", ids::ID_HINT)?;
@@ -350,6 +371,7 @@ fn create_controls(hwnd: HWND, widget: &mut Widget) -> Result<(), String> {
     add_button(hwnd, "恢复", ids::RESTORE_TASK)?;
     add_button(hwnd, "重新加载", ids::RELOAD_TASK)?;
     add_button(hwnd, "重复待办", ids::RECURRING_TASK)?;
+    add_button(hwnd, "子任务", ids::SUBTASKS)?;
     add_static(hwnd, &widget.model.status, ids::STATUS)?;
 
     render_list(hwnd, widget, true);
@@ -401,6 +423,7 @@ fn apply_geometry(hwnd: HWND, widget: &Widget) {
     place(hwnd, ids::RESTORE_TASK, 580, 532, 96, 38, scale);
     place(hwnd, ids::RELOAD_TASK, 686, 532, 108, 38, scale);
     place(hwnd, ids::RECURRING_TASK, 804, 532, 106, 38, scale);
+    place(hwnd, ids::SUBTASKS, 24, 618, 180, 38, scale);
     place(hwnd, ids::STATUS, 444, 582, 466, 62, scale);
 
     set_control_text(
@@ -413,6 +436,11 @@ fn apply_geometry(hwnd: HWND, widget: &Widget) {
         },
     );
     enable(hwnd, ids::SAVE_TASK, widget.model.storage_error.is_none());
+    enable(
+        hwnd,
+        ids::SUBTASKS,
+        widget.model.checklist_parent().is_some(),
+    );
     enable(
         hwnd,
         ids::TOGGLE_COMPLETED,
@@ -465,6 +493,7 @@ fn apply_fonts(hwnd: HWND, widget: &mut Widget) {
         ids::RESTORE_TASK,
         ids::RELOAD_TASK,
         ids::RECURRING_TASK,
+        ids::SUBTASKS,
     ] {
         fonts.apply(unsafe { GetDlgItem(hwnd, window_id(id)) }, FontRole::Body);
     }
@@ -573,7 +602,18 @@ fn render_editor(hwnd: HWND, widget: &mut Widget, task: Option<&Task>) {
         set_control_text(hwnd, ids::TOGGLE_COMPLETED, "标记完成");
     }
     set_control_text(hwnd, ids::STATUS, &widget.model.status);
+    refresh_checklist_badge(hwnd, widget);
     apply_geometry(hwnd, widget);
+}
+
+fn refresh_checklist_badge(hwnd: HWND, widget: &mut Widget) {
+    let parent = widget.model.checklist_parent();
+    if let Some(label) = widget
+        .checklist_badge
+        .refresh(&widget.data_dir, &widget.store, parent)
+    {
+        set_control_text(hwnd, ids::SUBTASKS, label);
+    }
 }
 
 fn render_notification(hwnd: HWND, widget: &mut Widget, batch: &ReminderBatch) {
@@ -756,6 +796,7 @@ fn on_timer(hwnd: HWND, widget: &mut Widget) {
         refresh_today_date(hwnd, widget, today);
     }
     refresh_from_store(hwnd, widget, false);
+    refresh_checklist_badge(hwnd, widget);
     if widget.model.storage_error.is_some() {
         return;
     }
@@ -1308,6 +1349,7 @@ unsafe extern "system" fn window_proc(
                     (id, BN_CLICKED) if id == ids::RESTORE_TASK => restore_task(hwnd, widget),
                     (id, BN_CLICKED) if id == ids::RELOAD_TASK => reload_task(hwnd, widget),
                     (id, BN_CLICKED) if id == ids::RECURRING_TASK => open_recurring(hwnd, widget),
+                    (id, BN_CLICKED) if id == ids::SUBTASKS => open_subtasks(hwnd, widget),
                     _ => {}
                 }
                 Some(0)

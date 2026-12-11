@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.19"
+version = "0.6.0-preview.20"
 dependencies = [
  "harbor-almanac-widget",
  "harbor-browser-pin",
@@ -104,6 +104,7 @@ dependencies = [
  "harbor-moments-widget",
  "harbor-pomodoro-widget",
  "harbor-series-widget",
+ "harbor-subtasks-widget",
  "harbor-todo-widget",
  "harbor-weather-panel",
  "windows",
@@ -187,6 +188,15 @@ dependencies = [
  "harbor-todo-core",
  "harbor-widget-layout",
  "serde_json",
+ "windows-sys",
+]
+
+[[package]]
+name = "harbor-subtasks-widget"
+version = "0.1.0"
+dependencies = [
+ "harbor-todo-core",
+ "harbor-widget-layout",
  "windows-sys",
 ]
 

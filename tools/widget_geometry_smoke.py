@@ -1,6 +1,7 @@
 """Measure every child rectangle and ask USER32 which control owns its center at each zoom."""
 
 import argparse
+from contextlib import contextmanager
 import ctypes as c
 import itertools
 import json
@@ -24,6 +25,8 @@ from p1_window_smoke import CB, U, bind, getclass, visible
 from p2_frame_probe import client
 
 PANELS = {
+    # Enter through a saved parent in this Dock menu, not a synthetic child window.
+    "subtasks": (157, "HarborDesk.Subtasks.v1", 0x5602, [0x5608]),
     "recurring": (161, "HarborDesk.TaskSeries.v1", 5703, [5701, 5716]),
     "moments": (160, "HarborDesk.Moments.v1", 5606, []),
     "almanac": (159, "HarborDesk.Almanac.v1", 4906, [4901, 4902]),
@@ -94,12 +97,28 @@ def measured_line(h):
         _DROPD(dc)
 
 
+@contextmanager
+def opened_panel(dock, desk, panel, command, cls):
+    if panel != "subtasks":
+        with from_menu(dock, desk, command, cls) as item:
+            yield item
+        return
+    from calendar_task_link_smoke import linked_window
+    from todo_views_smoke import ALL, choose, create
+
+    with from_menu(dock, desk, command, ALL) as (parent, _):
+        create(parent, "布局检查的父任务", "2024-02-29")
+        choose(parent, "布局检查的父任务")
+        with linked_window(desk, parent, cls=cls, button=0x5118) as item:
+            yield item
+
+
 def check(exe, panel):
     command, cls, sample_id, headings = PANELS[panel]
     proof = {"exe_sha256": digest(exe), "panel": panel, "scales": []}
 
     def exercise(dock, desk):
-        with from_menu(dock, desk, command, cls) as (h, _):
+        with opened_panel(dock, desk, panel, command, cls) as (h, _):
             for index, pct in enumerate((75, 100, 125, 150, 200)):
                 message(h, CMD, 4710 + index)
                 menu = get_submenu(get_menu(h), 0)

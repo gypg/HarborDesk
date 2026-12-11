@@ -151,6 +151,16 @@ impl WindowModel {
         }
     }
 
+    /// A dirty editor may still have a draft ID after another view recycles its parent.
+    pub fn checklist_parent(&self) -> Option<&str> {
+        if self.show_deleted || self.storage_error.is_some() {
+            return None;
+        }
+        self.draft_id
+            .as_deref()
+            .filter(|id| self.active.iter().any(|row| row.id == *id))
+    }
+
     pub fn is_dirty(&self, title: &str, notes: &str, date: &str, reminder: &str) -> bool {
         let Some(baseline) = &self.baseline else {
             return !title.is_empty()

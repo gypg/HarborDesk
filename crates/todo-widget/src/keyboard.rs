@@ -37,7 +37,7 @@ fn shortcut(key: u16, target: u32, ctrl: bool, alt: bool, shift: bool) -> Option
     } else if !ctrl
         && !shift
         && key == VK_RETURN
-        && (ids::NEW_TASK..=ids::RECURRING_TASK).contains(&target)
+        && (ids::NEW_TASK..=ids::SUBTASKS).contains(&target)
     {
         Some(Action::Press(target))
     } else {
@@ -108,7 +108,7 @@ mod tests {
             shortcut(VK_RETURN, ids::NOTES_EDIT, false, false, false),
             None
         );
-        for id in ids::NEW_TASK..=ids::RECURRING_TASK {
+        for id in ids::NEW_TASK..=ids::SUBTASKS {
             assert_eq!(
                 shortcut(VK_RETURN, id, false, false, false),
                 Some(Action::Press(id))

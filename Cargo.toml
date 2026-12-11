@@ -19,6 +19,7 @@ members = [
     "crates/moments-widget",
     "crates/radio-panel",
     "crates/series-widget",
+    "crates/subtasks-widget",
     "crates/task-recurrence",
     "crates/task-series",
     "crates/tray-bridge",

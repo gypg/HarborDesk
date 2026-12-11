@@ -13,6 +13,7 @@ from rebuild_candidate import rebuild
 
 COUNTS = re.compile(r"^test result: ok\. (\d+) passed; (\d+) failed; (\d+) ignored;", re.M)
 LOCAL_PROBES = {
+    "harbor-subtasks-widget": "--subtasks-check",
     "harbor-almanac-widget": "--almanac-check",
     "harbor-moments-widget": "--moments-check",
     "harbor-series-widget": "--recurring-check",
@@ -62,7 +63,11 @@ def check(commit, exe, output):
     profile.mkdir()
     cli_dir = output / "cli"
     cli_dir.mkdir()
-    env = dict(os.environ, LOCALAPPDATA=str(profile), CARGO_TARGET_DIR=str(output / "clean-target"))
+    roaming, common = profile / "roaming", profile / "common"
+    roaming.mkdir()
+    common.mkdir()
+    env = dict(os.environ, LOCALAPPDATA=str(profile), APPDATA=str(roaming), PROGRAMDATA=str(common),
+               CARGO_TARGET_DIR=str(output / "clean-target"))
     log = output / "workspace.log"
     with log.open("xb") as stream:
         p = subprocess.run(["cargo", "test", "--workspace", "--locked", "--offline"], cwd=src, env=env,

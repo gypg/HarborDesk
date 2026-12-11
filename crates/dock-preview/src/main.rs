@@ -19,6 +19,7 @@ const USAGE: &str = concat!(
     "HarborDock [--version | --edge-dock | --windowed | --launcher | --clock | --clock-check | ",
     "--calendar | --calendar-check | --countdown-days | --countdown-days-check | ",
     "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | ",
+    "--subtasks 父待办UUID | --subtasks-check | ",
     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
     "--moments [本地媒体路径 ...] | --moments-check | ",
     "--recurring | --recurring-date YYYY-MM-DD | --recurring-check | ",
@@ -40,6 +41,14 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a] if a == "--pomodoro" => harbor_pomodoro_widget::run(),
         [a] if a == "--todo" => harbor_todo_widget::run_all(),
         [a] if a == "--todo-today" => harbor_todo_widget::run_today(),
+        [a, parent] if a == "--subtasks" => {
+            harbor_subtasks_widget::run_for(parent.to_str().ok_or("子任务需要父待办的 UUID。")?)
+        }
+        [a] if a == "--subtasks-check" => {
+            harbor_subtasks_widget::self_check()?;
+            println!("PASS parent-scoped subtask checklist and native controls");
+            Ok(())
+        }
         [a] if a == "--almanac" => harbor_almanac_widget::run(),
         [a] if a == "--recurring" => harbor_series_widget::run(),
         [a, date] if a == "--recurring-date" => {

@@ -97,6 +97,7 @@ if __name__ == "__main__":
             "qualify_series.py",
             "qualify_tray_bookmarks.py",
             "qualify_edge_startup.py",
+            "qualify_subtasks.py",
         ),
         required=True,
     )

@@ -25,6 +25,8 @@ pub const RESTORE_TASK: u32 = 0x5115;
 pub const RELOAD_TASK: u32 = 0x5116;
 /// Open the independent recurring-task series window for this view.
 pub const RECURRING_TASK: u32 = 0x5117;
+/// Open the child checklist of this saved task, independent of its list index.
+pub const SUBTASKS: u32 = 0x5118;
 
 pub const ALL: &[u32] = &[
     TASK_LIST,
@@ -47,4 +49,5 @@ pub const ALL: &[u32] = &[
     RESTORE_TASK,
     RELOAD_TASK,
     RECURRING_TASK,
+    SUBTASKS,
 ];

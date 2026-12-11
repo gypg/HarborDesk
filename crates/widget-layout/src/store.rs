@@ -22,6 +22,7 @@ pub enum Kind {
     Almanac,
     Moments,
     TaskSeries,
+    Subtasks,
 }
 
 impl Kind {
@@ -37,6 +38,7 @@ impl Kind {
             Self::Almanac => "almanac-v1.json",
             Self::Moments => "moments-v1.json",
             Self::TaskSeries => "task-series-v1.json",
+            Self::Subtasks => "subtask-layout-v1.json",
         }
     }
 
@@ -52,6 +54,7 @@ impl Kind {
             Self::Almanac => ".almanac-v1.lock",
             Self::Moments => ".moments-v1.lock",
             Self::TaskSeries => ".task-series-v1.lock",
+            Self::Subtasks => ".subtask-layout-v1.lock",
         }
     }
 }

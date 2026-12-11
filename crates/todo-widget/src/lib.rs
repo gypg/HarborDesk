@@ -4,6 +4,8 @@ use harbor_todo_core::{CivilDate, Store};
 use std::path::PathBuf;
 use std::process::Command;
 
+#[cfg(any(windows, test))]
+mod checklist_badge;
 pub mod control_ids;
 mod model;
 
@@ -96,6 +98,18 @@ fn launch_recurring(view: View) -> Result<(), String> {
         .map_err(|error| format!("重复待办未能打开：{error}"))
 }
 
+/// Only a saved, active parent from this profile may open the checklist.
+/// The command carries its stable ID, not the draft title, list index, or note.
+fn subtasks_command(executable: PathBuf, store: &Store, id: &str) -> Result<Command, String> {
+    let task = store.get(id).map_err(|e| match e {
+        harbor_todo_core::Error::NotFound => "所选待办已移除，请先恢复或重新选择。".to_owned(),
+        _ => "所选待办暂时无法读取，请重新加载。".to_owned(),
+    })?;
+    let mut cmd = Command::new(executable);
+    cmd.arg("--subtasks").arg(task.id);
+    Ok(cmd)
+}
+
 /// Open the process-shared, profile-local all-todos window.
 pub fn run_all() -> Result<(), String> {
     run(View::All)
@@ -164,6 +178,39 @@ mod tests {
         assert!(values.iter().all(|id| (0x5100..=0x51ff).contains(id)));
         assert_eq!(control_ids::RECURRING_TASK, 0x5117);
         assert!(values.contains(&control_ids::RECURRING_TASK));
+        assert_eq!(control_ids::SUBTASKS, 0x5118);
+        assert!(values.contains(&control_ids::SUBTASKS));
+    }
+
+    #[test]
+    fn checklist_uses_saved_id_and_rejects_recycled_or_unknown_parents() {
+        let folder = std::env::temp_dir().join(format!(
+            "harbor-checklist-command-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&folder).unwrap();
+        let store = Store::open(&folder).unwrap();
+        let exe = PathBuf::from(r"C:\Program Files\HarborDesk\HarborDock.exe");
+        let fields = harbor_todo_core::TaskFields::new("同名待办", "", None, None).unwrap();
+        let a = store.create(fields.clone()).unwrap();
+        let b = store.create(fields).unwrap();
+        for row in [&a, &b] {
+            let cmd = subtasks_command(exe.clone(), &store, &row.id).unwrap();
+            assert_eq!(cmd.get_program(), exe);
+            let args: Vec<_> = cmd.get_args().map(|s| s.to_str().unwrap()).collect();
+            assert_eq!(args, ["--subtasks", &row.id]);
+        }
+        let removed = store.delete(&a.id, a.revision).unwrap();
+        assert!(subtasks_command(exe.clone(), &store, &a.id).is_err());
+        assert!(subtasks_command(exe.clone(), &store, "not-a-saved-id").is_err());
+        assert!(subtasks_command(exe.clone(), &store, &b.id).is_ok());
+        store.restore(&a.id, removed.revision).unwrap();
+        assert!(subtasks_command(exe, &store, &a.id).is_ok());
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
