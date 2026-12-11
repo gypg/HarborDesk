@@ -1,0 +1,1013 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index dece640..e359bca 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -109,7 +109,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "harbor-dock-preview"
+-version = "0.6.0-preview.29"
++version = "0.6.0-preview.29+wallpaper-target.1"
+ dependencies = [
+  "harbor-almanac-widget",
+  "harbor-browser-pin",
+diff --git a/crates/dock-preview/Cargo.toml b/crates/dock-preview/Cargo.toml
+index 1178f20..2672e07 100644
+--- a/crates/dock-preview/Cargo.toml
++++ b/crates/dock-preview/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "harbor-dock-preview"
+-version = "0.6.0-preview.29"
++version = "0.6.0-preview.29+wallpaper-target.1"
+ edition = "2021"
+ license = "AGPL-3.0-only"
+ publish = false
+diff --git a/crates/wallpaper-core/src/store.rs b/crates/wallpaper-core/src/store.rs
+index 9bbeb11..458ee3e 100644
+--- a/crates/wallpaper-core/src/store.rs
++++ b/crates/wallpaper-core/src/store.rs
+@@ -51,6 +51,12 @@ pub enum CompareSet {
+ pub trait WallpaperBackend {
+     fn snapshot(&mut self) -> Result<DesktopState, BackendError>;
+ 
++    /// Read-only lookup of a unique display identity for physical screen bounds.
++    /// No match (including a mirrored display) may never imply all displays.
++    fn monitor_at_bounds(&mut self, _bounds: [i32; 4]) -> Result<Option<String>, BackendError> {
++        Ok(None)
++    }
++
+     fn compare_exchange_monitor(
+         &mut self,
+         monitor_id: &str,
+@@ -265,13 +271,46 @@ impl Store {
+     pub fn apply<B: WallpaperBackend>(
+         &self,
+         backend: &mut B,
+-        mut candidate: DesktopState,
++        candidate: DesktopState,
+     ) -> Result<ApplyOutcome, Error> {
+         candidate
+             .validate_candidate()
+             .map_err(|_| Error::InvalidCandidate)?;
+-        candidate.normalize();
++        self.apply_with(backend, true, |_| Ok(candidate))
++    }
+ 
++    /// Keep global placement and every untargeted screen as they are at commit
++    /// time. The candidate is derived from the *same* locked snapshot used to
++    /// decide which components this transaction may write and later restore.
++    pub fn preview_image<B: WallpaperBackend>(
++        &self,
++        backend: &mut B,
++        path: &str,
++        monitor_id: Option<&str>,
++    ) -> Result<ApplyOutcome, Error> {
++        crate::validate_local_windows_path(path).map_err(|_| Error::InvalidCandidate)?;
++        self.apply_with(backend, false, |original| {
++            let mut candidate = original.clone();
++            let mut found = false;
++            for monitor in &mut candidate.monitors {
++                if monitor_id.is_none() || monitor_id == Some(monitor.monitor_id.as_str()) {
++                    monitor.path = Some(path.to_owned());
++                    found = true;
++                }
++            }
++            if !found {
++                return Err(Error::MonitorTopologyChanged);
++            }
++            Ok(candidate)
++        })
++    }
++
++    fn apply_with<B: WallpaperBackend>(
++        &self,
++        backend: &mut B,
++        verify_entire_state: bool,
++        make_candidate: impl FnOnce(&DesktopState) -> Result<DesktopState, Error>,
++    ) -> Result<ApplyOutcome, Error> {
+         fs::create_dir_all(&self.directory)?;
+         let _lock = WriterLock::acquire(&self.directory.join(LOCK_FILE))?;
+         if read_journal(&self.journal_path)?.is_some() {
+@@ -285,6 +324,11 @@ impl Store {
+             .validate()
+             .map_err(|_| Error::Backend("backend_returned_invalid_state".into()))?;
+         original.normalize();
++        let mut candidate = make_candidate(&original)?;
++        candidate
++            .validate_candidate()
++            .map_err(|_| Error::InvalidCandidate)?;
++        candidate.normalize();
+         if !original.same_topology(&candidate) {
+             return Err(Error::MonitorTopologyChanged);
+         }
+@@ -330,7 +374,23 @@ impl Store {
+             ));
+         }
+         observed.normalize();
+-        if observed != journal.candidate {
++        let matches = if verify_entire_state {
++            observed == journal.candidate
++        } else {
++            observed.same_topology(&journal.candidate)
++                && journal
++                    .ownership
++                    .iter()
++                    .all(|entry| match &entry.component {
++                        ComponentClaim::Monitor { monitor_id } => {
++                            observed.monitor(monitor_id) == journal.candidate.monitor(monitor_id)
++                        }
++                        ComponentClaim::Placement => {
++                            observed.placement == journal.candidate.placement
++                        }
++                    })
++        };
++        if !matches {
+             return match restore_journal(backend, &self.journal_path, &self.directory, &mut journal)
+             {
+                 Ok(()) => Err(Error::ApplyFailed(
+diff --git a/crates/wallpaper-core/src/tests.rs b/crates/wallpaper-core/src/tests.rs
+index cfa39ad..da23dad 100644
+--- a/crates/wallpaper-core/src/tests.rs
++++ b/crates/wallpaper-core/src/tests.rs
+@@ -166,6 +166,121 @@ fn store_at(directory: &Path) -> Store {
+     Store::open_in(directory).unwrap()
+ }
+ 
++#[test]
++fn targeted_preview_journals_only_selected_id_and_restores_after_reopen() {
++    let tmp = TestDir::new();
++    let store = store_at(tmp.path());
++    let old = original_state();
++    let mut backend = MemoryBackend::new(old.clone());
++    let path = r"E:\chosen.png";
++    assert!(matches!(
++        store.preview_image(&mut backend, path, Some("GONE")),
++        Err(Error::MonitorTopologyChanged)
++    ));
++    assert!(store.pending().unwrap().is_none());
++    assert_eq!(backend.state(), old);
++    let tx = match store
++        .preview_image(&mut backend, path, Some("DISPLAY-B"))
++        .unwrap()
++    {
++        ApplyOutcome::Applied(tx) => tx,
++        _ => panic!("preview absent"),
++    };
++    assert_eq!(tx.ownership.len(), 1);
++    assert_eq!(
++        tx.ownership[0].component,
++        ComponentClaim::Monitor {
++            monitor_id: "DISPLAY-B".into()
++        }
++    );
++    assert_eq!(backend.state().monitors[0], old.monitors[0]);
++    backend.externally_set_monitor("DISPLAY-A", Some(r"D:\user.png"));
++    backend.state.lock().unwrap().placement = 5;
++    let reopened = store_at(tmp.path());
++    reopened.recover(&mut backend).unwrap();
++    assert_eq!(backend.state().placement, 5);
++    assert_eq!(
++        backend.state().monitors[0].path.as_deref(),
++        Some(r"D:\user.png")
++    );
++    assert_eq!(backend.state().monitors[1], old.monitors[1]);
++    assert!(reopened.pending().unwrap().is_none());
++}
++
++#[test]
++fn external_edit_during_apply_cannot_be_claimed_or_undone() {
++    struct Concurrent(MemoryBackend);
++    impl WallpaperBackend for Concurrent {
++        fn snapshot(&mut self) -> Result<DesktopState, BackendError> {
++            self.0.snapshot()
++        }
++        fn compare_exchange_monitor(
++            &mut self,
++            id: &str,
++            expected: &Option<String>,
++            desired: &Option<String>,
++        ) -> Result<CompareSet, BackendError> {
++            assert_eq!(id, "DISPLAY-B");
++            self.0
++                .externally_set_monitor("DISPLAY-A", Some(r"D:\user-during-apply.png"));
++            self.0.state.lock().unwrap().placement = 2;
++            self.0.compare_exchange_monitor(id, expected, desired)
++        }
++        fn compare_exchange_placement(
++            &mut self,
++            _: u32,
++            _: u32,
++        ) -> Result<CompareSet, BackendError> {
++            panic!("unowned placement setter")
++        }
++    }
++    let t = TestDir::new();
++    let s = store_at(t.path());
++    let mut b = Concurrent(MemoryBackend::new(original_state()));
++    assert!(matches!(
++        s.preview_image(&mut b, r"E:\preview.png", Some("DISPLAY-B")),
++        Ok(ApplyOutcome::Applied(_))
++    ));
++    assert_eq!(
++        b.0.state().monitors[0].path.as_deref(),
++        Some(r"D:\user-during-apply.png")
++    );
++    assert!(matches!(
++        s.restore(&mut b),
++        Ok(RecoveryOutcome::Restored { .. })
++    ));
++    assert_eq!(b.0.state().placement, 2);
++    assert_eq!(b.0.state().monitors[1], original_state().monitors[1]);
++}
++
++#[test]
++fn no_target_change_creates_no_journal_and_external_selected_change_is_preserved() {
++    let t = TestDir::new();
++    let s = store_at(t.path());
++    let old = original_state();
++    let mut b = MemoryBackend::new(old.clone());
++    assert_eq!(
++        s.preview_image(
++            &mut b,
++            old.monitors[1].path.as_deref().unwrap(),
++            Some("DISPLAY-B")
++        )
++        .unwrap(),
++        ApplyOutcome::Unchanged
++    );
++    assert!(s.pending().unwrap().is_none());
++    s.preview_image(&mut b, r"E:\chosen.png", Some("DISPLAY-B"))
++        .unwrap();
++    b.externally_set_monitor("DISPLAY-B", Some(r"C:\manual-selected.png"));
++    assert!(matches!(s.restore(&mut b), Err(Error::Conflict(_))));
++    assert!(s.pending().unwrap().is_some());
++    assert_eq!(b.state().monitors[0], old.monitors[0]);
++    assert_eq!(
++        b.state().monitors[1].path.as_deref(),
++        Some(r"C:\manual-selected.png")
++    );
++}
++
+ #[test]
+ fn open_pending_and_recover_missing_profile_are_read_only() {
+     let root = TestDir::new();
+diff --git a/crates/wallpaper-panel/Cargo.toml b/crates/wallpaper-panel/Cargo.toml
+index 8653a9c..8cdca8b 100644
+--- a/crates/wallpaper-panel/Cargo.toml
++++ b/crates/wallpaper-panel/Cargo.toml
+@@ -21,6 +21,7 @@ windows-sys = { version = "=0.52.0", features = [
+     "Win32_Storage_FileSystem",
+     "Win32_System_LibraryLoader",
+     "Win32_UI_Controls_Dialogs",
++    "Win32_UI_HiDpi",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_WindowsAndMessaging",
+ ] }
+diff --git a/crates/wallpaper-panel/README.md b/crates/wallpaper-panel/README.md
+index dfe8592..94e837b 100644
+--- a/crates/wallpaper-panel/README.md
++++ b/crates/wallpaper-panel/README.md
+@@ -13,12 +13,16 @@ harbor_wallpaper_panel::run()?;
+ `run()` opens the visible panel and returns when its window closes. The stable
+ window class is `HarborDesk.WallpaperPanel.v1`; control IDs are exported under
+ `control_ids` (`CHOOSE_IMAGE=5903`, `APPLY_PREVIEW=5904`, `RESTORE=5905`,
+-`CLOSE=5906`).
++`CLOSE=5906`, `APPLY_CURRENT_SCREEN=5907`).
+ 
+ Opening the panel and choosing a file do not write desktop state or create a
+-recovery journal. Only the explicit **应用预览** action calls the backend
+-setter. The panel captures every monitor's original image and keeps the current
+-global placement, then applies the selected image to each monitor. It uses
++recovery journal. To preview a single display, move the window to that display
++and choose **预览此屏幕**. **预览所有屏幕** explicitly targets all displays.
++The single-display command maps the physical monitor bounds to exactly one
++`IDesktopWallpaper` device path. Ambiguous, changed or missing mappings stop
++the operation; they never select a different screen or expand it to all screens.
++Neither command changes global placement. Only actual changes are journaled
++as claims, using the same snapshot that supplies the original values. It uses
+ `harbor-wallpaper-core`'s durable transaction record and the Windows
+ `IDesktopWallpaper` backend. Closing an active preview attempts restoration.
+ An interrupted record is shown at the next launch and can be continued with
+diff --git a/crates/wallpaper-panel/src/lib.rs b/crates/wallpaper-panel/src/lib.rs
+index 054c99f..ee7afb3 100644
+--- a/crates/wallpaper-panel/src/lib.rs
++++ b/crates/wallpaper-panel/src/lib.rs
+@@ -23,6 +23,7 @@ pub mod control_ids {
+     pub const APPLY_PREVIEW: u32 = 5904;
+     pub const RESTORE: u32 = 5905;
+     pub const CLOSE: u32 = 5906;
++    pub const APPLY_CURRENT_SCREEN: u32 = 5907;
+ }
+ 
+ /// Run the visible, user-operated wallpaper panel until it closes.
+diff --git a/crates/wallpaper-panel/src/panel.rs b/crates/wallpaper-panel/src/panel.rs
+index 38bd1b7..12025e7 100644
+--- a/crates/wallpaper-panel/src/panel.rs
++++ b/crates/wallpaper-panel/src/panel.rs
+@@ -1,6 +1,6 @@
+ use harbor_wallpaper_core::{
+     validate_local_windows_path, ApplyOutcome, BackendError, CompareSet, DesktopState, Error,
+-    MonitorWallpaper, RecoveryOutcome, Store, WallpaperBackend,
++    RecoveryOutcome, Store, WallpaperBackend,
+ };
+ use std::fs::{self, File};
+ use std::io::Read;
+@@ -19,6 +19,7 @@ pub enum PanelStatus {
+     UnconfirmedOwnership,
+     ProtectedJournal,
+     TopologyChanged,
++    TargetUnavailable,
+     InvalidImage,
+     OperationFailed,
+     OriginalNotRecoverable,
+@@ -30,8 +31,8 @@ impl PanelStatus {
+     /// paths, monitor IDs, or raw backend errors.
+     pub fn message(self) -> &'static str {
+         match self {
+-            Self::Ready => "选择本机图片；只有点击“应用预览”才会更改桌面。",
+-            Self::ImageSelected => "图片已选。点击“应用预览”后会用于所有显示器。",
++            Self::Ready => "选择本机图片，再点“预览此屏幕”或“预览所有屏幕”。关闭预览时会尝试恢复原壁纸。",
++            Self::ImageSelected => "图片已选。可在窗口所在屏幕预览，也可预览所有显示器。",
+             Self::PreviewActive => "预览已应用。关闭窗口会尝试恢复原壁纸。",
+             Self::Restored => "原壁纸已恢复。",
+             Self::Unchanged => "所选图片已是当前壁纸，桌面没有更改。",
+@@ -40,9 +41,14 @@ impl PanelStatus {
+             Self::UnconfirmedOwnership => "预览归属尚未确认；未覆盖当前壁纸，恢复记录仍保留。",
+             Self::ProtectedJournal => "恢复记录损坏或版本较新；记录和当前壁纸均保持不变。",
+             Self::TopologyChanged => "显示器配置已变化；操作已停止，未继续覆盖壁纸。",
++            Self::TargetUnavailable => {
++                "无法唯一确定窗口所在屏幕，壁纸未变。请将窗口移到目标屏幕后重试。"
++            }
+             Self::InvalidImage => "请选择存在的本机 BMP、JPG 或 PNG 图片。",
+             Self::OperationFailed => "Windows 未完成预览操作。请检查恢复状态后再试。",
+-            Self::OriginalNotRecoverable => "无法确认原桌面可完整恢复，未写入壁纸。请先使用单张本地图片并保留原文件。",
++            Self::OriginalNotRecoverable => {
++                "无法确认原桌面可完整恢复，未写入壁纸。请先使用单张本地图片并保留原文件。"
++            }
+             Self::RecoveryFailed => "恢复尚未完成；恢复记录保留，可再次尝试。",
+         }
+     }
+@@ -63,6 +69,10 @@ pub struct Panel {
+ struct BackendAdapter(Box<dyn WallpaperBackend>);
+ 
+ impl WallpaperBackend for BackendAdapter {
++    fn monitor_at_bounds(&mut self, bounds: [i32; 4]) -> Result<Option<String>, BackendError> {
++        self.0.monitor_at_bounds(bounds)
++    }
++
+     fn snapshot(&mut self) -> Result<DesktopState, BackendError> {
+         self.0.snapshot()
+     }
+@@ -132,7 +142,12 @@ impl Panel {
+     pub fn can_apply_preview(&self) -> bool {
+         self.can_choose_image()
+             && self.selected_image.is_some()
+-            && matches!(self.status, PanelStatus::ImageSelected)
++            && matches!(
++                self.status,
++                PanelStatus::ImageSelected
++                    | PanelStatus::TargetUnavailable
++                    | PanelStatus::TopologyChanged
++            )
+     }
+ 
+     pub fn can_restore(&self) -> bool {
+@@ -160,6 +175,26 @@ impl Panel {
+     /// Apply the chosen image after taking an exact per-monitor snapshot. This
+     /// is the only panel action that can call wallpaper setters.
+     pub fn apply_preview(&mut self) -> PanelStatus {
++        self.apply_image(None)
++    }
++
++    /// Apply to the unique device behind the panel's monitor. An unmatched
++    /// or ambiguous rectangle never falls back to applying on every display.
++    pub fn apply_on_screen(&mut self, bounds: Option<[i32; 4]>) -> PanelStatus {
++        if !self.can_apply_preview() {
++            return self.status;
++        }
++        let target = bounds.and_then(|rect| self.backend.monitor_at_bounds(rect).ok().flatten());
++        match target {
++            Some(id) => self.apply_image(Some(&id)),
++            None => {
++                self.status = PanelStatus::TargetUnavailable;
++                self.status
++            }
++        }
++    }
++
++    fn apply_image(&mut self, target: Option<&str>) -> PanelStatus {
+         if !self.can_apply_preview() {
+             return self.status;
+         }
+@@ -176,23 +211,10 @@ impl Panel {
+             return self.status;
+         };
+ 
+-        let original = match self.backend.snapshot() {
+-            Ok(state) => state,
+-            Err(_) => {
+-                self.status = PanelStatus::OriginalNotRecoverable;
+-                return self.status;
+-            }
+-        };
+-        let candidate = DesktopState {
+-            placement: original.placement,
+-            monitors: original
+-                .monitors
+-                .iter()
+-                .map(|monitor| MonitorWallpaper::new(&monitor.monitor_id, Some(path_text.into())))
+-                .collect(),
+-        };
+-
+-        match self.store.apply(&mut self.backend, candidate) {
++        match self
++            .store
++            .preview_image(&mut self.backend, path_text, target)
++        {
+             Ok(ApplyOutcome::Unchanged) => {
+                 self.has_pending_record = false;
+                 self.active_session_transaction = false;
+@@ -289,6 +311,9 @@ impl Panel {
+             }
+             Error::Conflict(_) => PanelStatus::ExternalChange,
+             Error::MonitorTopologyChanged => PanelStatus::TopologyChanged,
++            Error::InvalidCandidate | Error::Backend(_) if !self.has_pending_record => {
++                PanelStatus::OriginalNotRecoverable
++            }
+             Error::RecoveryPending(_) => PanelStatus::RecoveryFailed,
+             Error::Backend(_) | Error::Busy | Error::TransactionPending => {
+                 if self.has_pending_record {
+@@ -357,6 +382,38 @@ mod tests {
+     use super::*;
+     use crate::self_check::{TestBackend, TestDirectory};
+ 
++    #[test]
++    fn unmatched_and_disappeared_screen_never_fall_back_to_all() {
++        let root = TestDirectory::new("target-disappeared");
++        let image = root.image("chosen.png");
++        let b = TestBackend::new();
++        let observer = b.clone();
++        let mut panel = Panel::open_in(root.path().join("profile"), b).unwrap();
++        let rect = [-1920, 0, 0, 1080];
++        panel.select_image(image);
++        assert_eq!(panel.apply_on_screen(None), PanelStatus::TargetUnavailable);
++        assert_eq!(
++            panel.apply_on_screen(Some(rect)),
++            PanelStatus::TargetUnavailable
++        );
++        observer.bind_screen(rect, "DISCONNECTED");
++        assert_eq!(
++            panel.apply_on_screen(Some(rect)),
++            PanelStatus::TopologyChanged
++        );
++        assert_eq!(observer.setter_calls(), 0);
++        assert!(panel.store.pending().unwrap().is_none());
++        observer.bind_screen(rect, "PANEL-TEST-DISPLAY-2");
++        assert_eq!(
++            panel.apply_on_screen(Some(rect)),
++            PanelStatus::PreviewActive
++        );
++        assert_eq!(observer.setter_calls(), 1);
++        assert_eq!(panel.apply_on_screen(None), PanelStatus::PreviewActive);
++        assert!(panel.request_close());
++        assert_eq!(observer.setter_calls(), 2);
++    }
++
+     #[test]
+     fn selecting_and_opening_do_not_write_until_apply_is_requested() {
+         let root = TestDirectory::new("selection");
+diff --git a/crates/wallpaper-panel/src/self_check.rs b/crates/wallpaper-panel/src/self_check.rs
+index d388493..9b579bd 100644
+--- a/crates/wallpaper-panel/src/self_check.rs
++++ b/crates/wallpaper-panel/src/self_check.rs
+@@ -18,6 +18,7 @@ struct TestState {
+     setters: usize,
+     setter_history: Vec<(Option<String>, Option<String>)>,
+     fail_after_first_write: bool,
++    screen: Option<([i32; 4], String)>,
+ }
+ 
+ impl TestBackend {
+@@ -41,6 +42,7 @@ impl TestBackend {
+                 setters: 0,
+                 setter_history: Vec::new(),
+                 fail_after_first_write: false,
++                screen: None,
+             })),
+         }
+     }
+@@ -69,6 +71,10 @@ impl TestBackend {
+         self.shared.lock().unwrap().desktop.clone()
+     }
+ 
++    pub(crate) fn bind_screen(&self, rect: [i32; 4], id: &str) {
++        self.shared.lock().unwrap().screen = Some((rect, id.into()));
++    }
++
+     pub(crate) fn external_set(&self, monitor_id: &str, path: &str) {
+         let mut state = self.shared.lock().unwrap();
+         let monitor = state
+@@ -103,6 +109,17 @@ impl TestBackend {
+ }
+ 
+ impl WallpaperBackend for TestBackend {
++    fn monitor_at_bounds(&mut self, rect: [i32; 4]) -> Result<Option<String>, BackendError> {
++        Ok(self
++            .shared
++            .lock()
++            .unwrap()
++            .screen
++            .as_ref()
++            .filter(|(r, _)| *r == rect)
++            .map(|(_, id)| id.clone()))
++    }
++
+     fn snapshot(&mut self) -> Result<DesktopState, BackendError> {
+         Ok(self.state())
+     }
+diff --git a/crates/wallpaper-panel/src/win32.rs b/crates/wallpaper-panel/src/win32.rs
+index d2efce6..f22b6ae 100644
+--- a/crates/wallpaper-panel/src/win32.rs
++++ b/crates/wallpaper-panel/src/win32.rs
+@@ -9,7 +9,10 @@ use std::path::PathBuf;
+ use std::ptr::null;
+ use windows_sys::Win32::{
+     Foundation::*,
+-    Graphics::Gdi::{GetStockObject, UpdateWindow, COLOR_BTNFACE, DEFAULT_GUI_FONT, HBRUSH},
++    Graphics::Gdi::{
++        GetMonitorInfoW, GetStockObject, MonitorFromWindow, UpdateWindow, COLOR_BTNFACE,
++        DEFAULT_GUI_FONT, HBRUSH, MONITORINFO, MONITOR_DEFAULTTONULL,
++    },
+     Storage::FileSystem::GetDriveTypeW,
+     System::LibraryLoader::GetModuleHandleW,
+     UI::{
+@@ -17,6 +20,7 @@ use windows_sys::Win32::{
+             GetOpenFileNameW, OFN_DONTADDTORECENT, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY,
+             OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+         },
++        HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2},
+         Input::KeyboardAndMouse::EnableWindow,
+         WindowsAndMessaging::*,
+     },
+@@ -24,7 +28,7 @@ use windows_sys::Win32::{
+ 
+ const TITLE: &str = "HarborDesk · 静态壁纸预览";
+ const WIDTH: i32 = 720;
+-const HEIGHT: i32 = 340;
++const HEIGHT: i32 = 282;
+ const WS_CLIPCHILDREN_STYLE: u32 = 0x0200_0000;
+ const WS_TABSTOP_STYLE: u32 = 0x0001_0000;
+ const WS_GROUP_STYLE: u32 = 0x0002_0000;
+@@ -62,6 +66,7 @@ struct UiState {
+     selected_image: HWND,
+     choose: HWND,
+     apply: HWND,
++    current: HWND,
+     restore: HWND,
+ }
+ 
+@@ -73,6 +78,7 @@ impl UiState {
+             selected_image: 0,
+             choose: 0,
+             apply: 0,
++            current: 0,
+             restore: 0,
+         }
+     }
+@@ -138,7 +144,7 @@ fn run_native(panel: Panel, visible: bool) -> Result<(), String> {
+             ShowWindow(hwnd, SW_SHOWNORMAL);
+             UpdateWindow(hwnd);
+         }
+-        let exit_code = message_loop();
++        let exit_code = message_loop(hwnd);
+         clear_ui();
+         if exit_code == 0 {
+             Ok(())
+@@ -192,6 +198,12 @@ unsafe extern "system" fn window_proc(
+                 ids::APPLY_PREVIEW => with_panel_mut(|panel| {
+                     panel.apply_preview();
+                 }),
++                ids::APPLY_CURRENT_SCREEN => {
++                    let bounds = window_monitor_bounds(hwnd);
++                    with_panel_mut(|panel| {
++                        panel.apply_on_screen(bounds);
++                    });
++                }
+                 ids::RESTORE => with_panel_mut(|panel| {
+                     panel.restore();
+                 }),
+@@ -229,7 +241,7 @@ fn create_controls(parent: HWND) -> Result<(), ()> {
+     let intro = create_child(
+         parent,
+         "STATIC",
+-        "所选图片会用于所有显示器，并保留当前填充方式。",
++        "预览单屏：先把本窗口移到目标屏幕。原有填充方式保持不变。",
+         18,
+         18,
+         660,
+@@ -268,19 +280,31 @@ fn create_controls(parent: HWND) -> Result<(), ()> {
+         "选择本机图片…",
+         18,
+         166,
+-        190,
++        148,
+         42,
+         ids::CHOOSE_IMAGE,
+         WS_TABSTOP_STYLE | WS_GROUP_STYLE | BS_PUSHBUTTON_STYLE,
+         instance,
+     )?;
++    let current = create_child(
++        parent,
++        "BUTTON",
++        "预览此屏幕",
++        177,
++        166,
++        137,
++        42,
++        ids::APPLY_CURRENT_SCREEN,
++        WS_TABSTOP_STYLE | BS_PUSHBUTTON_STYLE,
++        instance,
++    )?;
+     let apply = create_child(
+         parent,
+         "BUTTON",
+-        "应用预览",
+-        220,
++        "预览所有屏幕",
++        324,
+         166,
+-        190,
++        137,
+         42,
+         ids::APPLY_PREVIEW,
+         WS_TABSTOP_STYLE | BS_PUSHBUTTON_STYLE,
+@@ -290,9 +314,9 @@ fn create_controls(parent: HWND) -> Result<(), ()> {
+         parent,
+         "BUTTON",
+         "尝试恢复",
+-        422,
++        471,
+         166,
+-        155,
++        116,
+         42,
+         ids::RESTORE,
+         WS_TABSTOP_STYLE | BS_PUSHBUTTON_STYLE,
+@@ -302,16 +326,18 @@ fn create_controls(parent: HWND) -> Result<(), ()> {
+         parent,
+         "BUTTON",
+         "关闭",
+-        590,
++        597,
+         166,
+-        100,
++        90,
+         42,
+         ids::CLOSE,
+         WS_TABSTOP_STYLE | BS_PUSHBUTTON_STYLE,
+         instance,
+     )?;
+     let font = unsafe { GetStockObject(DEFAULT_GUI_FONT) };
+-    for child in [intro, status, selected, choose, apply, restore, close] {
++    for child in [
++        intro, status, selected, choose, current, apply, restore, close,
++    ] {
+         unsafe { SendMessageW(child, WM_SETFONT, font as WPARAM, 1) };
+     }
+     UI.with(|slot| {
+@@ -321,6 +347,7 @@ fn create_controls(parent: HWND) -> Result<(), ()> {
+         ui.selected_image = selected;
+         ui.choose = choose;
+         ui.apply = apply;
++        ui.current = current;
+         ui.restore = restore;
+         Ok::<(), ()>(())
+     })?;
+@@ -426,6 +453,7 @@ fn refresh_controls() {
+         image_hwnd,
+         choose,
+         apply,
++        current,
+         restore,
+         message,
+         image,
+@@ -440,6 +468,7 @@ fn refresh_controls() {
+             ui.selected_image,
+             ui.choose,
+             ui.apply,
++            ui.current,
+             ui.restore,
+             ui.panel.status_message(),
+             ui.panel.selected_image_name(),
+@@ -458,6 +487,7 @@ fn refresh_controls() {
+         SetWindowTextW(image_hwnd, image_text.as_ptr());
+         EnableWindow(choose, i32::from(choose_enabled));
+         EnableWindow(apply, i32::from(apply_enabled));
++        EnableWindow(current, i32::from(apply_enabled));
+         EnableWindow(restore, i32::from(restore_enabled));
+     }
+ }
+@@ -491,12 +521,34 @@ fn controls_created() -> bool {
+                 && ui.selected_image != 0
+                 && ui.choose != 0
+                 && ui.apply != 0
++                && ui.current != 0
+                 && ui.restore != 0
+         })
+     })
+ }
+ 
+-fn message_loop() -> i32 {
++fn window_monitor_bounds(hwnd: HWND) -> Option<[i32; 4]> {
++    // IDesktopWallpaper reports physical monitor RECTs. Change awareness on
++    // this thread only for this read and restore before processing any input.
++    unsafe {
++        if IsIconic(hwnd) != 0 {
++            return None;
++        }
++        let old = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
++        if old == 0 {
++            return None;
++        }
++        let h = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
++        let mut info: MONITORINFO = zeroed();
++        info.cbSize = size_of::<MONITORINFO>() as u32;
++        let ok = h != 0 && GetMonitorInfoW(h, &mut info) != 0;
++        SetThreadDpiAwarenessContext(old);
++        let r = info.rcMonitor;
++        (ok && r.left < r.right && r.top < r.bottom).then_some([r.left, r.top, r.right, r.bottom])
++    }
++}
++
++fn message_loop(hwnd: HWND) -> i32 {
+     let mut message: MSG = unsafe { zeroed() };
+     loop {
+         let result = unsafe { GetMessageW(&mut message, 0, 0, 0) };
+@@ -507,6 +559,13 @@ fn message_loop() -> i32 {
+             return message.wParam as i32;
+         }
+         unsafe {
++            if message.message == WM_KEYDOWN && message.wParam == 0x1b {
++                SendMessageW(hwnd, WM_CLOSE, 0, 0);
++                continue;
++            }
++            if IsDialogMessageW(hwnd, &message) != 0 {
++                continue;
++            }
+             TranslateMessage(&message);
+             DispatchMessageW(&message);
+         }
+@@ -615,6 +674,51 @@ pub(crate) fn self_check() -> Result<(), String> {
+     if !conflict_visible {
+         return Err("hidden close control failed to preserve an external wallpaper change".into());
+     }
++    // Same HWND and button procedure as the visible panel. Only the display
++    // identity resolver and wallpaper state are supplied by our own backend.
++    let backend = TestBackend::new();
++    let observer = backend.clone();
++    let original = observer.state();
++    let mut panel = Panel::open_in(root.path().join("single-screen"), backend)?;
++    panel.select_image(&image);
++    let hwnd = create_hidden_window(panel)?;
++    let button = unsafe { GetDlgItem(hwnd, ids::APPLY_CURRENT_SCREEN as i32) };
++    let rect = window_monitor_bounds(hwnd);
++    unsafe {
++        SendMessageW(button, BM_CLICK_MESSAGE, 0, 0);
++    }
++    let no_fallback =
++        current_status() == PanelStatus::TargetUnavailable && observer.setter_calls() == 0;
++    if let Some(rect) = rect {
++        observer.bind_screen(rect, "PANEL-TEST-DISPLAY-2");
++    }
++    unsafe {
++        SendMessageW(button, BM_CLICK_MESSAGE, 0, 0);
++    }
++    let one_screen = current_status() == PanelStatus::PreviewActive
++        && observer.setter_calls() == 1
++        && observer.set_calls_for("PANEL-TEST-DISPLAY-2") == 1;
++    observer.external_set("PANEL-TEST-DISPLAY-1", r"C:\manual-single.png");
++    unsafe {
++        SendMessageW(GetDlgItem(hwnd, ids::CLOSE as i32), BM_CLICK_MESSAGE, 0, 0);
++    }
++    let closed = unsafe { IsWindow(hwnd) } == 0;
++    if !closed {
++        unsafe {
++            DestroyWindow(hwnd);
++        }
++    }
++    clear_ui();
++    if !(no_fallback
++        && one_screen
++        && closed
++        && observer.setter_calls() == 2
++        && observer.set_calls_for("PANEL-TEST-DISPLAY-1") == 0
++        && observer.state().monitors[1] == original.monitors[1]
++        && observer.state().monitors[0].path.as_deref() == Some(r"C:\manual-single.png"))
++    {
++        return Err("single-screen button targeted or restored the wrong display".into());
++    }
+     Ok(())
+ }
+ 
+diff --git b/crates/wallpaper-windows/examples/match-monitor.rs b/crates/wallpaper-windows/examples/match-monitor.rs
+new file mode 100644
+index 0000000..1fbcea4
+--- /dev/null
++++ b/crates/wallpaper-windows/examples/match-monitor.rs
+@@ -0,0 +1,38 @@
++//! Read-only probe. Print only whether the supplied physical RECT resolves
++//! to one active device. Do not query wallpaper paths or call a setter.
++#[cfg(windows)]
++fn main() -> std::process::ExitCode {
++    use harbor_wallpaper_core::WallpaperBackend;
++    use harbor_wallpaper_windows::WindowsWallpaperBackend;
++    let args: Vec<_> = std::env::args().skip(1).collect();
++    let Some(bounds) = args
++        .iter()
++        .map(|s| s.parse::<i32>().ok())
++        .collect::<Option<Vec<_>>>()
++        .and_then(|v| <[i32; 4]>::try_from(v).ok())
++    else {
++        return 2.into();
++    };
++    let Ok(mut backend) = WindowsWallpaperBackend::connect() else {
++        return 1.into();
++    };
++    match backend.monitor_at_bounds(bounds) {
++        Ok(Some(_)) => {
++            println!("unique_display");
++            0.into()
++        }
++        Ok(None) => {
++            println!("no_unique_display");
++            3.into()
++        }
++        Err(_) => {
++            eprintln!("display_lookup_failed");
++            1.into()
++        }
++    }
++}
++
++#[cfg(not(windows))]
++fn main() {
++    std::process::exit(1)
++}
+diff --git a/crates/wallpaper-windows/src/lib.rs b/crates/wallpaper-windows/src/lib.rs
+index c146b3f..57b94fc 100644
+--- a/crates/wallpaper-windows/src/lib.rs
++++ b/crates/wallpaper-windows/src/lib.rs
+@@ -148,6 +148,9 @@ pub trait DesktopWallpaperFacade {
+     fn system_background_mode(&mut self) -> Result<SystemBackgroundMode, FacadeError>;
+     fn monitor_count(&mut self) -> Result<u32, FacadeError>;
+     fn monitor_id(&mut self, index: u32) -> Result<String, FacadeError>;
++    fn monitor_bounds(&mut self, _monitor_id: &str) -> Result<Option<[i32; 4]>, FacadeError> {
++        Ok(None)
++    }
+     fn monitor_wallpaper(&mut self, monitor_id: &str) -> Result<Option<String>, FacadeError>;
+     fn placement(&mut self) -> Result<u32, FacadeError>;
+     fn set_monitor_wallpaper(
+@@ -243,6 +246,32 @@ impl WindowsWallpaperBackend<()> {
+ }
+ 
+ impl<F: DesktopWallpaperFacade> WallpaperBackend for WindowsWallpaperBackend<F> {
++    fn monitor_at_bounds(&mut self, bounds: [i32; 4]) -> Result<Option<String>, BackendError> {
++        if bounds[0] >= bounds[2] || bounds[1] >= bounds[3] {
++            return Ok(None);
++        }
++        fn mapping<F: DesktopWallpaperFacade>(
++            f: &mut F,
++        ) -> Result<Vec<(String, Option<[i32; 4]>)>, FacadeError> {
++            enumerate_monitor_ids(f)?
++                .into_iter()
++                .map(|id| {
++                    let rect = f.monitor_bounds(&id)?;
++                    Ok((id, rect))
++                })
++                .collect()
++        }
++        // Two identical observations rule out a remap during enumeration. An
++        // inactive adapter has no rectangle; two matching IDs are ambiguous.
++        let first = mapping(&mut self.facade).map_err(backend_error)?;
++        if first != mapping(&mut self.facade).map_err(backend_error)? {
++            return Ok(None);
++        }
++        let mut hits = first.into_iter().filter(|(_, rect)| *rect == Some(bounds));
++        let hit = hits.next().map(|(id, _)| id);
++        Ok(if hits.next().is_none() { hit } else { None })
++    }
++
+     fn snapshot(&mut self) -> Result<DesktopState, BackendError> {
+         let ids_before = enumerate_monitor_ids(&mut self.facade).map_err(backend_error)?;
+         let mut monitors = Vec::with_capacity(ids_before.len());
+@@ -567,6 +596,7 @@ mod tests {
+     }
+ 
+     struct FakeFacade {
++        rect_script: std::collections::VecDeque<Result<Option<[i32; 4]>, FacadeError>>,
+         monitors: Vec<(String, Option<String>)>,
+         placement: u32,
+         calls: Vec<Call>,
+@@ -581,6 +611,7 @@ mod tests {
+         fn new() -> Self {
+             let files = TestFiles::new();
+             Self {
++                rect_script: Default::default(),
+                 monitors: vec![
+                     ("MONITOR-A".into(), Some(files.first.clone())),
+                     ("MONITOR-B".into(), Some(files.second.clone())),
+@@ -604,6 +635,15 @@ mod tests {
+     }
+ 
+     impl DesktopWallpaperFacade for FakeFacade {
++        fn monitor_bounds(&mut self, id: &str) -> Result<Option<[i32; 4]>, FacadeError> {
++            self.rect_script.pop_front().unwrap_or_else(|| {
++                Ok(match id {
++                    "MONITOR-A" => Some([-1600, 0, 0, 900]),
++                    "MONITOR-B" => Some([0, 0, 1920, 1080]),
++                    _ => None,
++                })
++            })
++        }
+         fn wallpaper_service_state(&mut self) -> Result<WallpaperServiceState, FacadeError> {
+             self.calls.push(Call::WallpaperServiceState);
+             self.maybe_fail()?;
+@@ -1127,6 +1167,40 @@ mod tests {
+         assert!(error.to_string().contains("TopologyChanged"));
+     }
+ 
++    #[test]
++    fn physical_target_resolution_is_read_only_and_requires_two_unique_matching_maps() {
++        let r = [-1600, 0, 0, 900];
++        let y = [0, 0, 1920, 1080];
++        let mut b = WindowsWallpaperBackend::with_facade(FakeFacade::new());
++        assert_eq!(
++            b.monitor_at_bounds(r).unwrap().as_deref(),
++            Some("MONITOR-A")
++        );
++        assert_eq!(
++            b.monitor_at_bounds(y).unwrap().as_deref(),
++            Some("MONITOR-B")
++        );
++        assert_eq!(b.monitor_at_bounds([0, 0, 0, 0]).unwrap(), None);
++        assert_eq!(b.monitor_at_bounds([-1600, 0, 0, 901]).unwrap(), None);
++        for script in [
++            [Some(r), Some(r), Some(r), Some(r)],
++            [Some(r), Some(y), Some(y), Some(r)],
++            [None, Some(y), None, Some(y)],
++        ] {
++            b.facade.rect_script = script.into_iter().map(Ok).collect();
++            assert_eq!(b.monitor_at_bounds(r).unwrap(), None);
++        }
++        b.facade
++            .rect_script
++            .push_back(Err(FacadeError::new(ErrorKind::NotFound)));
++        assert!(b.monitor_at_bounds(r).is_err());
++        assert!(b
++            .facade
++            .calls
++            .iter()
++            .all(|x| matches!(x, Call::Id(_) | Call::Count)));
++    }
++
+     #[test]
+     fn hresult_mapping_preserves_error_classes() {
+         let categories = [
+diff --git a/crates/wallpaper-windows/src/native.rs b/crates/wallpaper-windows/src/native.rs
+index c37d8e0..e592506 100644
+--- a/crates/wallpaper-windows/src/native.rs
++++ b/crates/wallpaper-windows/src/native.rs
+@@ -77,7 +77,8 @@ struct IDesktopWallpaperVTable {
+         unsafe extern "system" fn(*mut IDesktopWallpaper, u32, *mut *mut u16) -> i32,
+     get_monitor_device_path_count:
+         unsafe extern "system" fn(*mut IDesktopWallpaper, *mut u32) -> i32,
+-    get_monitor_rect: *const c_void,
++    get_monitor_rect:
++        unsafe extern "system" fn(*mut IDesktopWallpaper, *const u16, *mut [i32; 4]) -> i32,
+     set_background_color: *const c_void,
+     get_background_color: *const c_void,
+     set_position: unsafe extern "system" fn(*mut IDesktopWallpaper, i32) -> i32,
+@@ -228,6 +229,22 @@ impl DesktopWallpaperFacade for ComDesktopWallpaper {
+         .map(|path| path.filter(|path| !path.is_empty()))
+     }
+ 
++    fn monitor_bounds(&mut self, monitor_id: &str) -> Result<Option<[i32; 4]>, FacadeError> {
++        let id = to_wide(monitor_id);
++        let mut rect = [0i32; 4]; // RECT: left, top, right, bottom (four LONGs)
++        let hr = unsafe {
++            (self.vtable().get_monitor_rect)(self.interface.as_ptr(), id.as_ptr(), &mut rect)
++        };
++        if hr == 1 {
++            return Ok(None);
++        } // S_FALSE: known display currently disconnected
++        check_hresult(hr)?;
++        if hr != 0 || rect[0] >= rect[2] || rect[1] >= rect[3] {
++            return Err(FacadeError::new(ErrorKind::MalformedResponse));
++        }
++        Ok(Some(rect))
++    }
++
+     fn placement(&mut self) -> Result<u32, FacadeError> {
+         let mut placement = 0i32;
+         let result =

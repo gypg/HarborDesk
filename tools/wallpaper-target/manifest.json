@@ -1,0 +1,64 @@
+{
+  "scope": "development_overlay_only",
+  "version": "0.6.0-preview.29+wallpaper-target.1",
+  "base_version": 29,
+  "base_files": 797,
+  "base_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f",
+  "result_files": 798,
+  "result_digest": "201f66d5ff1994ee142bade89b954ccfee3d63579a3104d643138d0bd7c21cc8",
+  "patch_sha256": "f5859f5afd3d27c4dd26fad042aff761c8d5e15c948fd44dd1e69c61986c37bf",
+  "changes": {
+    "Cargo.lock": {
+      "before": "a0d61d89da8302375cec1a3d78b330c6a4620621d4d522d66d5901a2016491d9",
+      "after": "ef4222b3b656fb329ba2edde902a7e3181839964e03f6c71fa6aec9f0da32cdf"
+    },
+    "crates/dock-preview/Cargo.toml": {
+      "before": "8625cd1013bae66f5dff453b2b70e82cf60ddbe8e4a9a33e7985a1bd28eafe73",
+      "after": "501ff98c33645bd4adfe553da1e8fc9e2034c573b9d40d359763984cb0ae2fb3"
+    },
+    "crates/wallpaper-core/src/store.rs": {
+      "before": "0833acdda7b765a76e1543602f6a39eb90c5daa6067bcffd80fbe514c8e09731",
+      "after": "1d073ff79f84464be9348f19488572db2954c12a9cc21a5d595dd444294a04da"
+    },
+    "crates/wallpaper-core/src/tests.rs": {
+      "before": "60c33bf87f65d818b32c61e8b3965e53a3e6c9edb466999770d45de90230baf1",
+      "after": "83a68c93e8324a302bf5732a23291d4b29aa3e050f78e8236b125f552debbb79"
+    },
+    "crates/wallpaper-panel/Cargo.toml": {
+      "before": "61ad19d43c8268999dbd7f7311c2ef27b83debdb80213b1584bac606ffb9886f",
+      "after": "719cfc8fbe1ff33d5c31c2d33ec2fd689ea850fd968ea720b10f6ef8820e9ee6"
+    },
+    "crates/wallpaper-panel/README.md": {
+      "before": "d5daf7cb4e325017d10e3d2ee8d17fbb9582597cd5aa169066c700503e927153",
+      "after": "e6aba1f496fae084a3305efbe5cc6b9a14624ab64cf65899c0b45580386d81f7"
+    },
+    "crates/wallpaper-panel/src/lib.rs": {
+      "before": "cacd6ac56f2793483866ac2651b4468ea5edbfb325e3ecbb96ab0879fd8117c0",
+      "after": "becebb8f5a8dbcf350df219fe0024fd7c0d380521b4f2edacce430e6c1fe183e"
+    },
+    "crates/wallpaper-panel/src/panel.rs": {
+      "before": "7809c9cae5aa8f84ece759938d77c5dab66b3bafafda44f8e3da63067db1914f",
+      "after": "158a02fe4a8dae02bc7ace1c5abdc0ccae0555a4f236753d7ba4dc24d4f59536"
+    },
+    "crates/wallpaper-panel/src/self_check.rs": {
+      "before": "013ec6e0053a89a7239b4a5c3b96533721f6eca780729e37d277abe94e27c3e4",
+      "after": "6e94eb662a8ed2aafdada0f93a72cf8b234fa3fe2fbf5bc455534d50cac2a096"
+    },
+    "crates/wallpaper-panel/src/win32.rs": {
+      "before": "f0dd01a349b41fd3bd32fb394c4418b94589222a353594f06320eab5f4447ac2",
+      "after": "90646fc83f0b86239c3a5bc44af78babec94b356fdecf995baa2002f4054ca00"
+    },
+    "crates/wallpaper-windows/examples/match-monitor.rs": {
+      "before": null,
+      "after": "2ed9d9f73b7f3d76da043ca33bbd344347e839665f61e8bceec069c706fafe00"
+    },
+    "crates/wallpaper-windows/src/lib.rs": {
+      "before": "27b249ca37695fb01cee119294bd6d2df45941834b94a29043e605063e1b335f",
+      "after": "b94c30c766f4adf7f9bb1b8b8de12c760693866e347be2c411714196e45e0b9b"
+    },
+    "crates/wallpaper-windows/src/native.rs": {
+      "before": "9c515ccdf57a30eb0234d5d6464d151055332ac349b6190e557c7f2fa1cd54ac",
+      "after": "637d99173992a0d7a319425a526484268cae13e7160f841e8348152d60fec579"
+    }
+  }
+}

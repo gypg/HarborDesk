@@ -1,0 +1,199 @@
+{
+  "scope": "single_screen_wallpaper_developer_slice",
+  "candidate_channel_changed": false,
+  "product_version": "0.6.0-preview.29+wallpaper-target.1",
+  "public_base_version": 29,
+  "windows_build": 19045,
+  "source": {
+    "base_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f",
+    "candidate_channel": false,
+    "exe_sha256": "60c5872c603881f5150bc43a2a8b5340622c16da79f86501a843aaa0697cb80c",
+    "files": 798,
+    "patch_sha256": "f5859f5afd3d27c4dd26fad042aff761c8d5e15c948fd44dd1e69c61986c37bf",
+    "physical_mixed_dpi": "not_tested",
+    "probe_sha256": "8f716b77108f45b553717bae594afb51a4f53f0c49abc685794b7cfc37dc5277",
+    "result_digest": "201f66d5ff1994ee142bade89b954ccfee3d63579a3104d643138d0bd7c21cc8",
+    "rust_tests": 42,
+    "scope": "single_monitor_development_source",
+    "version": "0.6.0-preview.29+wallpaper-target.1"
+  },
+  "rust_tests": {
+    "transaction_core": 15,
+    "panel": 10,
+    "windows_adapter": 17
+  },
+  "overlay_tests": 6,
+  "independent_native_pairs": [
+    {
+      "scope": "private_desktop_real_dock_and_readonly_single_monitor_COM",
+      "developer_sha256": "7c270b37483cfbb18dc6126da6048ee745041cab4a5a7bf24c5540abc2613afe",
+      "previous_sha256": "aea8045813457f97d27d394c4b5e4f93487d979eb91fff3bbb305288af84e2a2",
+      "probe_sha256": "232f67f9119cb3332195365f2e02e7e443ffef9142c1ea136b5a50bc4d75306a",
+      "checks": [
+        "development version with distinct build label",
+        "unmodified previous Dock",
+        "fresh: correct button for this binary",
+        "fresh explains both actual preview buttons",
+        "five action buttons have distinct bounds",
+        "no preview before selecting an image",
+        "enabled Tab and reverse Tab order",
+        "real window and COM agree on one physical target",
+        "one-pixel-mismatched physical bounds do not match",
+        "new-pending: correct button for this binary",
+        "new-pending: recovery controls match journal",
+        "new-pending: unchanged journal after natural close",
+        "old-pending: correct button for this binary",
+        "old-pending: recovery controls match journal",
+        "old-pending: unchanged journal after natural close",
+        "new-again: correct button for this binary",
+        "new-again: recovery controls match journal",
+        "new-again: unchanged journal after natural close",
+        "old-future: correct button for this binary",
+        "old-future: recovery controls match journal",
+        "old-future: unchanged journal after natural close",
+        "new-future: correct button for this binary",
+        "new-future: recovery controls match journal",
+        "new-future: unchanged journal after natural close",
+        "fresh open and close left no journal",
+        "all three tested binaries unchanged"
+      ],
+      "normal_dock_panel_pairs": 6,
+      "screenshot_sha256": "404da63afb4e4a10064211cb72084b684c74b854a40939cfe44256763c799d05",
+      "system_setter_requested": false,
+      "physical_mixed_dpi": "not_tested",
+      "physical_wallpaper_apply_restore": "not_tested",
+      "raw_report_sha256": "fde5ce5ddaf1758805162e48c989b0f1ed741b678b3edf371e93c87e49cbfbd6"
+    },
+    {
+      "scope": "private_desktop_real_dock_and_readonly_single_monitor_COM",
+      "developer_sha256": "60c5872c603881f5150bc43a2a8b5340622c16da79f86501a843aaa0697cb80c",
+      "previous_sha256": "b25e9b4a8817fe505a01384219f4e676bd7fa8e726850bee244717e538d3b4bf",
+      "probe_sha256": "8f716b77108f45b553717bae594afb51a4f53f0c49abc685794b7cfc37dc5277",
+      "checks": [
+        "development version with distinct build label",
+        "unmodified previous Dock",
+        "fresh: correct button for this binary",
+        "fresh explains both actual preview buttons",
+        "five action buttons have distinct bounds",
+        "no preview before selecting an image",
+        "enabled Tab and reverse Tab order",
+        "real window and COM agree on one physical target",
+        "one-pixel-mismatched physical bounds do not match",
+        "new-pending: correct button for this binary",
+        "new-pending: recovery controls match journal",
+        "new-pending: unchanged journal after natural close",
+        "old-pending: correct button for this binary",
+        "old-pending: recovery controls match journal",
+        "old-pending: unchanged journal after natural close",
+        "new-again: correct button for this binary",
+        "new-again: recovery controls match journal",
+        "new-again: unchanged journal after natural close",
+        "old-future: correct button for this binary",
+        "old-future: recovery controls match journal",
+        "old-future: unchanged journal after natural close",
+        "new-future: correct button for this binary",
+        "new-future: recovery controls match journal",
+        "new-future: unchanged journal after natural close",
+        "fresh open and close left no journal",
+        "all three tested binaries unchanged"
+      ],
+      "normal_dock_panel_pairs": 6,
+      "screenshot_sha256": "404da63afb4e4a10064211cb72084b684c74b854a40939cfe44256763c799d05",
+      "system_setter_requested": false,
+      "physical_mixed_dpi": "not_tested",
+      "physical_wallpaper_apply_restore": "not_tested",
+      "raw_report_sha256": "31586d8f942975db1acccdb4929b46f4beb5c53a5870bb691b95ac5511c124cb"
+    }
+  ],
+  "wal_roundtrip": {
+    "scope": "two_transaction_crate_builds_file_backed_display",
+    "native_shell_writes": 0,
+    "old_fixture": "5f143075416c3f7619fc7ed76d1b01e5f8f1d431408bf7d5a0181281a7aeb640",
+    "new_fixture": "b9545abc87e899bc00ae6f5b3a0afac1f3c7e140496aa883901fda89f45aeb87",
+    "old_core": "0833acdda7b765a76e1543602f6a39eb90c5daa6067bcffd80fbe514c8e09731",
+    "new_core": "1d073ff79f84464be9348f19488572db2954c12a9cc21a5d595dd444294a04da",
+    "sequence": [
+      {
+        "binary": "new",
+        "action": "single",
+        "response": "right-display preview"
+      },
+      {
+        "binary": "old",
+        "action": "recover",
+        "response": "restored"
+      },
+      {
+        "binary": "old",
+        "action": "legacy-all",
+        "response": "two-display legacy preview"
+      },
+      {
+        "binary": "new",
+        "action": "recover",
+        "response": "restored"
+      },
+      {
+        "binary": "new",
+        "action": "single",
+        "response": "right-display preview"
+      },
+      {
+        "binary": "old",
+        "action": "conflict",
+        "response": "external edit retained"
+      },
+      {
+        "binary": "new",
+        "action": "conflict",
+        "response": "external edit retained"
+      },
+      {
+        "binary": "old",
+        "action": "future",
+        "response": "future record retained"
+      },
+      {
+        "binary": "new",
+        "action": "future",
+        "response": "future record retained"
+      },
+      {
+        "binary": "old",
+        "action": "unknown-shape",
+        "response": "unrecognized record retained"
+      },
+      {
+        "binary": "new",
+        "action": "unknown-shape",
+        "response": "unrecognized record retained"
+      }
+    ],
+    "setter_history": [
+      "RIGHT",
+      "RIGHT",
+      "LEFT",
+      "RIGHT",
+      "LEFT",
+      "RIGHT",
+      "RIGHT"
+    ],
+    "schema": 1,
+    "untargeted_manual_edit_preserved": true,
+    "global_placement_preserved": true,
+    "selected_target_conflict_preserved_by_both": true,
+    "future_record_identity_preserved": true,
+    "raw_report_sha256": "6adc1bd6cce3f0793a06341627acf6953a806ec68fe6676e389594afcfbf06f0"
+  },
+  "physical": {
+    "unique_monitor_lookup": "observed_single_display_read_only",
+    "system_wallpaper_write_restore": "not_tested",
+    "explorer_restart": "not_tested",
+    "physical_mixed_dpi": "not_tested"
+  },
+  "retained_attempts": [
+    "development label initially failed numeric Windows resource construction; Cargo build metadata now preserves both numeric and textual identity",
+    "cross-WAL: distinguish a future version with a known shape from unrecognized bytes; both versions preserved both records",
+    "native host with profile redirected before Python initialization had no Pillow; isolated only child program profiles and reran the full pair"
+  ]
+}
