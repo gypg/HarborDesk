@@ -1,0 +1,334 @@
+{
+  "source": "fresh extraction of the published .19 portable ZIP",
+  "portable_zip_sha256": "f53cc712f3bec5d1e2fc91efe19fedc2ef8da484e409067ed5be817f21db2ae4",
+  "portable_files_unchanged": true,
+  "checker_sha256": "8308eac323b5c7e0b5cdf35d05430ae0876e55b9b92f92f5bf5faf790e0f2fe7",
+  "hosts": {
+    "powershell": {
+      "host_environment": {
+        "powershell_version": "5.1.19041.6456",
+        "powershell_edition": "Desktop",
+        "windows_build": 19045,
+        "process_64bit": true
+      },
+      "status": "LOCAL_OFFLINE_PASS",
+      "scope": {
+        "local_offline_checks": "PASS",
+        "manual_device_checks": "NOT_TESTED"
+      },
+      "package_preflight": {
+        "status": "PASS",
+        "version_matched": true,
+        "sha256_matched": true,
+        "failure_code": null,
+        "exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0"
+      },
+      "isolated_environment": {
+        "appdata_isolated": true,
+        "localappdata_isolated": true,
+        "temp_isolated": true,
+        "parent_environment_unchanged": true,
+        "sandbox_removed": true
+      },
+      "offline_probes": [
+        {
+          "argument": "--version",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 306
+        },
+        {
+          "argument": "--self-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 2965
+        },
+        {
+          "argument": "--display-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 7675
+        },
+        {
+          "argument": "--almanac-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 1037
+        },
+        {
+          "argument": "--moments-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 230
+        },
+        {
+          "argument": "--recurring-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 314
+        },
+        {
+          "argument": "--calendar-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 237
+        },
+        {
+          "argument": "--clock-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 236
+        },
+        {
+          "argument": "--countdown-days-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 689
+        },
+        {
+          "argument": "--pomodoro-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 209
+        },
+        {
+          "argument": "--todo-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 547
+        },
+        {
+          "argument": "--weather-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 139
+        }
+      ],
+      "manual_device_observations": [
+        {
+          "name": "physical_display_scaling_and_refresh",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "physical_sleep_and_wake",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "interactive_window_and_edge_placement",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "third_party_notification_area_interaction",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "wireless_hardware_success_paths",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "normal_user_install_and_removal",
+          "status": "NOT_TESTED"
+        }
+      ]
+    },
+    "pwsh": {
+      "host_environment": {
+        "powershell_version": "7.7.0",
+        "powershell_edition": "Core",
+        "windows_build": 19045,
+        "process_64bit": true
+      },
+      "status": "LOCAL_OFFLINE_PASS",
+      "scope": {
+        "local_offline_checks": "PASS",
+        "manual_device_checks": "NOT_TESTED"
+      },
+      "package_preflight": {
+        "status": "PASS",
+        "version_matched": true,
+        "sha256_matched": true,
+        "failure_code": null,
+        "exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0"
+      },
+      "isolated_environment": {
+        "appdata_isolated": true,
+        "localappdata_isolated": true,
+        "temp_isolated": true,
+        "parent_environment_unchanged": true,
+        "sandbox_removed": true
+      },
+      "offline_probes": [
+        {
+          "argument": "--version",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 362
+        },
+        {
+          "argument": "--self-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 2732
+        },
+        {
+          "argument": "--display-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 7005
+        },
+        {
+          "argument": "--almanac-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 163
+        },
+        {
+          "argument": "--moments-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 223
+        },
+        {
+          "argument": "--recurring-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 367
+        },
+        {
+          "argument": "--calendar-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 291
+        },
+        {
+          "argument": "--clock-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 184
+        },
+        {
+          "argument": "--countdown-days-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 732
+        },
+        {
+          "argument": "--pomodoro-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 172
+        },
+        {
+          "argument": "--todo-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 417
+        },
+        {
+          "argument": "--weather-check",
+          "status": "PASS",
+          "exit_code": 0,
+          "timed_out": false,
+          "stopped": true,
+          "output_matched": true,
+          "duration_ms": 132
+        }
+      ],
+      "manual_device_observations": [
+        {
+          "name": "physical_display_scaling_and_refresh",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "physical_sleep_and_wake",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "interactive_window_and_edge_placement",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "third_party_notification_area_interaction",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "wireless_hardware_success_paths",
+          "status": "NOT_TESTED"
+        },
+        {
+          "name": "normal_user_install_and_removal",
+          "status": "NOT_TESTED"
+        }
+      ]
+    }
+  }
+}
