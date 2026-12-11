@@ -207,7 +207,10 @@ fn history_spec(
     lookup: impl FnOnce() -> Option<PathBuf>,
 ) -> Result<(PathBuf, Vec<String>), String> {
     let (path, mut args) = verified_spec(pin, lookup)?;
-    args.extend(["--new-window".into(), "edge://history/".into()]);
+    // Edge 158 may turn an external edge://history/ launch into its network-backed
+    // new-tab page. Start the selected profile at a local blank page; the menu
+    // tells the user to use Edge's own Ctrl+H command in that window.
+    args.extend(["--new-window".into(), "about:blank".into()]);
     Ok((path, args))
 }
 
@@ -237,10 +240,10 @@ pub fn launch(private: bool) -> Result<(), String> {
         .map_err(|e| format!("Edge 启动失败：{e}"))
 }
 
-/// Open Edge's built-in history page in the currently bound profile, or the
-/// default Edge profile when no binding exists. This is intended to be called
-/// only from an explicit user action; it starts the validated executable
-/// directly with separate argv elements and never invokes a shell.
+/// Open the selected Edge profile in a new tab. The Dock menu directs the user
+/// to press Ctrl+H in that Edge window because an external edge://history/
+/// request can land on Edge's new-tab page. The executable and saved profile
+/// arguments are passed directly, without a shell.
 pub fn open_history() -> Result<(), String> {
     open_history_with_lookup(find)
 }
@@ -385,7 +388,7 @@ mod tests {
     }
 
     #[test]
-    fn history_spec_supports_default_and_preserves_bound_profile_argv() {
+    fn history_spec_opens_selected_profile_and_preserves_bound_profile_argv() {
         let tmp = std::env::temp_dir().join(format!(
             "HarborDock-edge-history-spec-{}",
             std::process::id()
@@ -396,7 +399,7 @@ mod tests {
 
         let (default_exe, default_args) = history_spec(None, || Some(exe.clone())).unwrap();
         assert_eq!(default_exe, exe);
-        assert_eq!(default_args, ["--new-window", "edge://history/"]);
+        assert_eq!(default_args, ["--new-window", "about:blank"]);
 
         let profile = "--profile-directory=QA Edge Profile".to_string();
         let (bound_exe, bound_args) = history_spec(
@@ -410,7 +413,7 @@ mod tests {
         assert_eq!(bound_exe, exe);
         assert_eq!(
             bound_args,
-            [profile, "--new-window".into(), "edge://history/".into()]
+            [profile, "--new-window".into(), "about:blank".into()]
         );
 
         std::fs::remove_file(exe).unwrap();
@@ -443,7 +446,7 @@ mod tests {
         open_history_with_lookup(|| Some(exe.clone())).unwrap();
         assert_eq!(
             wait_for_argv_receipt(&default_receipt),
-            ["--new-window", "edge://history/"]
+            ["--new-window", "about:blank"]
         );
 
         let profile = "--profile-directory=QA Edge Profile".to_string();
@@ -463,7 +466,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             wait_for_argv_receipt(&bound_receipt),
-            [profile, "--new-window".into(), "edge://history/".into()]
+            [profile, "--new-window".into(), "about:blank".into()]
         );
         std::env::remove_var("HARBOR_EDGE_HISTORY_QA_RECEIPT");
     }

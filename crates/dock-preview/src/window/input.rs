@@ -180,12 +180,20 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
         }
         2 => {
             let profile = crate::edge::current_label().unwrap_or_else(|e| e);
-            item(0, &format!("Edge · {}", profile.replace('&', "&&")), MF_GRAYED);
+            item(
+                0,
+                &format!("Edge · {}", profile.replace('&', "&&")),
+                MF_GRAYED,
+            );
             item(201, "新建窗口", 0);
             item(202, "新建 InPrivate 窗口", 0);
             AppendMenuW(m.0, MF_SEPARATOR, 0, null());
-            item(214, "打开此配置的历史记录", 0);
-            item(215, "最近关闭的标签页：请在 Edge 历史记录中查看", MF_GRAYED);
+            item(214, "打开绑定 Edge 配置；按 Ctrl+H 查看历史记录", 0);
+            item(
+                215,
+                "在这个 Edge 窗口按 Ctrl+Shift+T 恢复关闭的标签页",
+                MF_GRAYED,
+            );
             item(216, "查看系统最近和常用文档", 0);
             AppendMenuW(m.0, MF_SEPARATOR, 0, null());
             item(203, "恢复默认 Edge 配置", 0);

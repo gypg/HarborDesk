@@ -1,23 +1,41 @@
-"""Verify Edge history launch argv using an owned recorder on a private desktop.
+"""Verify the Dock's Edge launch arguments and Edge 158 history-page behavior.
 
-The test compiles a disposable recorder named ``msedge.exe`` and launches only
-that executable. It uses a temporary LOCALAPPDATA and never starts the user's
-browser or reads browser data.
+Rust tests use a disposable ``msedge.exe`` argv recorder. A separate official
+Edge WebDriver session opens only two generated local documents in a temporary
+``--user-data-dir`` on an unactivated desktop, then records where
+``edge://history/`` actually lands.
 """
 
 from __future__ import annotations
 
 import argparse
+import ctypes as c
 import hashlib
 import json
 import os
+import socket
+import shutil
 import subprocess
 import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from p1_window_smoke import Startup, close as close_desktop, create as create_desktop
+from p1_window_smoke import (
+    Proc,
+    Startup,
+    close as close_desktop,
+    create as create_desktop,
+    launch as create_process,
+    release,
+    terminate,
+    wait,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,7 +44,7 @@ def source_literal(path: Path) -> str:
     # Both Rust #[path] and a TOML basic string accept literal Unicode. JSON's
     # ASCII-mode \uXXXX escapes are NOT Rust escapes (Rust uses \u{XXXX}).
     return json.dumps(path.as_posix(), ensure_ascii=False)
-SPEC_TEST_NAME = "edge::tests::history_spec_supports_default_and_preserves_bound_profile_argv"
+SPEC_TEST_NAME = "edge::tests::history_spec_opens_selected_profile_and_preserves_bound_profile_argv"
 LAUNCH_TEST_NAME = (
     "edge::tests::edge_history_smoke_launches_default_and_bound_profile_to_owned_recorder"
 )
@@ -35,11 +53,11 @@ DESTINATION_TEST_NAME = (
 )
 AUMID_TEST_NAME = "tests::windows_test_aumid_read_only_probe_reports_observed_state"
 PROFILE = "QA Edge Profile"
-EXPECTED_DEFAULT = ["--new-window", "edge://history/"]
+EXPECTED_DEFAULT = ["--new-window", "edge://newtab/"]
 EXPECTED_BOUND = [
     f"--profile-directory={PROFILE}",
     "--new-window",
-    "edge://history/",
+    "edge://newtab/",
 ]
 
 RECORDER_SOURCE = r'''#![windows_subsystem = "windows"]
@@ -59,6 +77,340 @@ fn main() {
     fs::rename(&temporary, &receipt).expect("publish argv receipt");
 }
 '''
+
+
+class _FixedFileInfo(c.Structure):
+    _fields_ = [(name, c.c_uint32) for name in (
+        "dwSignature", "dwStrucVersion", "dwFileVersionMS", "dwFileVersionLS",
+        "dwProductVersionMS", "dwProductVersionLS", "dwFileFlagsMask",
+        "dwFileFlags", "dwFileOS", "dwFileType", "dwFileSubtype",
+        "dwFileDateMS", "dwFileDateLS",
+    )]
+
+
+def _file_version(path: Path) -> str:
+    version = c.WinDLL("version", use_last_error=True)
+    size_of = version.GetFileVersionInfoSizeW
+    size_of.argtypes = [c.c_wchar_p, c.POINTER(c.c_uint32)]
+    size_of.restype = c.c_uint32
+    read_info = version.GetFileVersionInfoW
+    read_info.argtypes = [c.c_wchar_p, c.c_uint32, c.c_uint32, c.c_void_p]
+    read_info.restype = c.c_int
+    query = version.VerQueryValueW
+    query.argtypes = [c.c_void_p, c.c_wchar_p, c.POINTER(c.c_void_p), c.POINTER(c.c_uint32)]
+    query.restype = c.c_int
+
+    ignored = c.c_uint32()
+    size = size_of(str(path), c.byref(ignored))
+    if not size:
+        raise c.WinError(c.get_last_error())
+    block = c.create_string_buffer(size)
+    if not read_info(str(path), 0, size, block):
+        raise c.WinError(c.get_last_error())
+    pointer = c.c_void_p()
+    length = c.c_uint32()
+    if not query(block, "\\", c.byref(pointer), c.byref(length)):
+        raise c.WinError(c.get_last_error())
+    info = c.cast(pointer, c.POINTER(_FixedFileInfo)).contents
+    ms, ls = info.dwProductVersionMS, info.dwProductVersionLS
+    return f"{ms >> 16}.{ms & 0xffff}.{ls >> 16}.{ls & 0xffff}"
+
+
+def _edge_executable() -> Path:
+    candidates = [
+        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+        / r"Microsoft\Edge\Application\msedge.exe",
+        Path(os.environ.get("ProgramW6432", r"C:\Program Files"))
+        / r"Microsoft\Edge\Application\msedge.exe",
+        Path(os.environ.get("LOCALAPPDATA", ""))
+        / r"Microsoft\Edge\Application\msedge.exe",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+    raise FileNotFoundError("Microsoft Edge is not installed in a standard Windows location")
+
+
+def _official_driver(version: str, destination: Path) -> Path:
+    archive = destination / "edgedriver.zip"
+    url = f"https://msedgedriver.microsoft.com/{version}/edgedriver_win64.zip"
+    request = urllib.request.Request(url, headers={"User-Agent": "HarborDock-Edge-Smoke/1"})
+    with urllib.request.urlopen(request, timeout=45) as response, archive.open("wb") as output:
+        if not response.geturl().startswith("https://msedgedriver.microsoft.com/"):
+            raise RuntimeError("Microsoft Edge WebDriver download left its official HTTPS host")
+        total = 0
+        while chunk := response.read(1024 * 1024):
+            total += len(chunk)
+            if total > 32 * 1024 * 1024:
+                raise RuntimeError("Edge WebDriver archive exceeded the 32 MiB smoke limit")
+            output.write(chunk)
+    with zipfile.ZipFile(archive) as bundle:
+        member = next(
+            (entry for entry in bundle.infolist() if Path(entry.filename).name.lower() == "msedgedriver.exe"),
+            None,
+        )
+        if member is None:
+            raise RuntimeError("official Edge WebDriver archive has no msedgedriver.exe")
+        driver = destination / "msedgedriver.exe"
+        with bundle.open(member) as source, driver.open("wb") as output:
+            while chunk := source.read(1024 * 1024):
+                output.write(chunk)
+    return driver
+
+
+def _matching_driver(version: str, destination: Path) -> tuple[Path | None, str | None]:
+    candidates = [
+        os.environ.get("HARBOR_EDGE_WEBDRIVER"),
+        shutil.which("msedgedriver"),
+    ]
+    for candidate in candidates:
+        if candidate:
+            path = Path(candidate).resolve()
+            if path.is_file() and _file_version(path) == version:
+                return path, None
+    try:
+        return _official_driver(version, destination), None
+    except (OSError, TimeoutError, urllib.error.URLError, zipfile.BadZipFile) as error:
+        return None, f"matching official WebDriver unavailable: {type(error).__name__}"
+
+
+def _webdriver_request(
+    base: str, method: str, route: str, payload: dict[str, object] | None = None
+) -> dict[str, object]:
+    body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        base + route,
+        data=body,
+        method=method,
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=35) as response:
+            decoded = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Edge WebDriver {method} {route} returned HTTP {error.code}: {detail[:1200]}") from error
+    value = decoded.get("value", {})
+    if isinstance(value, dict) and value.get("error"):
+        raise RuntimeError(f"Edge WebDriver {method} {route}: {value}")
+    return value if isinstance(value, dict) else {"value": value}
+
+
+def _safe_browser_url(value: object, fixture_dir: Path) -> str:
+    url = str(value)
+    if not url.startswith("file://"):
+        return url
+    try:
+        local = Path(urllib.request.url2pathname(urllib.parse.urlsplit(url).path)).resolve()
+        if local.parent == fixture_dir.resolve():
+            return f"file://<temporary-fixture>/{local.name}"
+    except (OSError, ValueError):
+        pass
+    return "file://<redacted>"
+
+
+def _probe_real_edge(root: Path) -> dict[str, object]:
+    """Run real Edge/WebDriver on a private desktop with a fresh profile only."""
+    edge = _edge_executable()
+    edge_version = _file_version(edge)
+    browser_test = root / "browser-interoperability"
+    browser_test.mkdir()
+    driver, driver_unavailable = _matching_driver(edge_version, browser_test)
+    if driver is None:
+        return {
+            "browser": "Microsoft Edge",
+            "edge_version": edge_version,
+            "status": "partial",
+            "webdriver_status": driver_unavailable,
+            "history_request_landed_on_newtab": None,
+            "keyboard_operation_tested": False,
+            "personal_browser_profile_used": False,
+            "browser_history_or_cookies_read": False,
+        }
+    user_data = browser_test / "temporary-user-data"
+    user_data.mkdir()
+    isolated_local = browser_test / "localappdata"
+    isolated_roaming = browser_test / "appdata"
+    isolated_temp = browser_test / "temp"
+    for directory in (isolated_local, isolated_roaming, isolated_temp):
+        directory.mkdir()
+    alpha = browser_test / "synthetic-alpha.html"
+    beta = browser_test / "synthetic-beta.html"
+    alpha.write_text(
+        "<!doctype html><title>Harbor QA Synthetic Alpha</title><h1>Alpha</h1>",
+        encoding="utf-8",
+    )
+    beta.write_text(
+        "<!doctype html><title>Harbor QA Synthetic Beta</title><h1>Beta</h1>",
+        encoding="utf-8",
+    )
+
+    desktop_name = "HarborEdgeWebDriverQA-" + uuid.uuid4().hex
+    desktop = create_desktop(desktop_name, None, None, 0, 0x10000000, None)
+    if not desktop:
+        raise OSError("CreateDesktopW failed for the real-Edge smoke desktop")
+    process = Proc()
+    session_id: str | None = None
+    base = ""
+    try:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        startup = Startup()
+        startup.cb = c.sizeof(startup)
+        startup.lpDesktop = desktop_name
+        command_line = subprocess.list2cmdline([str(driver), f"--port={port}"])
+        mutable_command = c.create_unicode_buffer(command_line)
+        qa_environment = os.environ.copy()
+        qa_environment.update(
+            {
+                "LOCALAPPDATA": str(isolated_local),
+                "APPDATA": str(isolated_roaming),
+                "TEMP": str(isolated_temp),
+                "TMP": str(isolated_temp),
+                "USERPROFILE": str(browser_test),
+            }
+        )
+        environment_block = c.create_unicode_buffer(
+            "\0".join(
+                f"{key}={value}"
+                for key, value in sorted(qa_environment.items(), key=lambda pair: pair[0].upper())
+            )
+            + "\0\0"
+        )
+        if not create_process(
+            str(driver),
+            mutable_command,
+            None,
+            None,
+            False,
+            subprocess.CREATE_NO_WINDOW | 0x00000400,
+            c.cast(environment_block, c.c_void_p),
+            str(browser_test),
+            c.byref(startup),
+            c.byref(process),
+        ):
+            raise c.WinError(c.get_last_error())
+
+        base = f"http://127.0.0.1:{port}"
+        status: dict[str, object] | None = None
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if wait(process.hProcess, 0) != 258:
+                raise RuntimeError("Microsoft Edge WebDriver exited before becoming ready")
+            try:
+                status = _webdriver_request(base, "GET", "/status")
+                if status.get("value") is not None:
+                    status = status["value"]
+                break
+            except (OSError, RuntimeError, urllib.error.URLError):
+                time.sleep(0.15)
+        if not isinstance(status, dict):
+            raise TimeoutError("Microsoft Edge WebDriver did not become ready on localhost")
+
+        capabilities = {
+            "capabilities": {
+                "alwaysMatch": {
+                    "browserName": "MicrosoftEdge",
+                    "ms:edgeOptions": {
+                        "binary": str(edge),
+                        "args": [
+                            f"--user-data-dir={user_data}",
+                            f"--profile-directory={PROFILE}",
+                            "--no-first-run",
+                            "--no-default-browser-check",
+                            "--disable-background-networking",
+                            "--disable-sync",
+                            "--disable-component-update",
+                        ],
+                    },
+                }
+            }
+        }
+        created = _webdriver_request(base, "POST", "/session", capabilities)
+        session_id = str(created["sessionId"])
+        session = f"/session/{session_id}"
+        actual_caps = created["capabilities"]
+        browser_version = str(actual_caps.get("browserVersion", ""))
+        if browser_version != edge_version:
+            raise AssertionError(
+                f"Edge/WebDriver version mismatch: installed={edge_version}, session={browser_version}"
+            )
+        returned_user_data = str(
+            actual_caps.get("msedge", {}).get("userDataDir", "")
+            if isinstance(actual_caps.get("msedge"), dict)
+            else ""
+        )
+        if not returned_user_data or Path(returned_user_data).resolve() != user_data.resolve():
+            raise AssertionError("Edge WebDriver did not use the requested temporary --user-data-dir")
+
+        opened_pages = []
+        for page, title in ((alpha, "Harbor QA Synthetic Alpha"), (beta, "Harbor QA Synthetic Beta")):
+            _webdriver_request(base, "POST", session + "/url", {"url": page.as_uri()})
+            actual_title = _webdriver_request(base, "GET", session + "/title").get("value")
+            if actual_title != title:
+                raise AssertionError(f"synthetic local document title mismatch: {actual_title!r}")
+            opened_pages.append(title)
+
+        requested = "edge://history/"
+        history_navigation_error: str | None = None
+        try:
+            _webdriver_request(base, "POST", session + "/url", {"url": requested})
+        except (RuntimeError, OSError, urllib.error.URLError) as error:
+            # Edge can abort navigation after handing an internal URL to a new tab.
+            history_navigation_error = type(error).__name__
+        time.sleep(1.0)
+        final_url = _webdriver_request(base, "GET", session + "/url").get("value")
+        final_title = _webdriver_request(base, "GET", session + "/title").get("value")
+        text = f"{final_url} {final_title}".casefold()
+        reached_newtab = "newtab" in text or "新建标签页" in text or "new tab" in text
+        handles = _webdriver_request(base, "GET", session + "/window/handles").get("value", [])
+        open_pages: list[dict[str, str]] = []
+        for handle in handles if isinstance(handles, list) else []:
+            try:
+                _webdriver_request(base, "POST", session + "/window", {"handle": handle})
+                url = _webdriver_request(base, "GET", session + "/url").get("value")
+                title = _webdriver_request(base, "GET", session + "/title").get("value")
+                open_pages.append(
+                    {"url": _safe_browser_url(url, browser_test), "title": str(title)}
+                )
+            except (RuntimeError, OSError, urllib.error.URLError):
+                open_pages.append({"url": "unavailable", "title": "unavailable"})
+        return {
+            "status": "observed",
+            "browser": "Microsoft Edge",
+            "edge_version": edge_version,
+            "webdriver_version": str(status.get("build", {}).get("version", ""))
+            if isinstance(status.get("build"), dict)
+            else "",
+            "webdriver_source": "official msedgedriver.microsoft.com HTTPS release matching Edge version",
+            "private_unactivated_desktop": True,
+            "isolated_temporary_user_data_dir": True,
+            "profile_directory_argument": PROFILE,
+            "synthetic_local_documents_opened": opened_pages,
+            "history_request": requested,
+            "history_final_url": _safe_browser_url(final_url, browser_test),
+            "history_final_title": final_title,
+            "open_page_summary": open_pages,
+            "history_request_landed_on_newtab": reached_newtab,
+            "history_navigation_error": history_navigation_error,
+            "manual_ctrl_h_used": False,
+            "personal_browser_profile_used": False,
+            "browser_history_or_cookies_read": False,
+        }
+    finally:
+        if session_id:
+            try:
+                _webdriver_request(base, "DELETE", f"/session/{session_id}")
+            except (OSError, RuntimeError, urllib.error.URLError):
+                pass
+        if process.hProcess:
+            if wait(process.hProcess, 0) == 258:
+                terminate(process.hProcess, 1)
+                wait(process.hProcess, 5000)
+            release(process.hThread)
+            release(process.hProcess)
+        close_desktop(desktop)
 
 
 def run(target_dir: Path, report_path: Path) -> dict[str, object]:
@@ -213,10 +565,10 @@ mod edge;
             if bound_argv != EXPECTED_BOUND:
                 raise AssertionError(f"bound argv mismatch: {bound_argv!r}")
 
+            real_edge = _probe_real_edge(root)
+
             report: dict[str, object] = {
                 "status": "passed",
-                "report_file": str(report_path),
-                "edge_source": str(ROOT / "crates/dock-preview/src/edge.rs"),
                 "edge_source_sha256": hashlib.sha256(
                     (ROOT / "crates/dock-preview/src/edge.rs").read_bytes()
                 ).hexdigest(),
@@ -228,22 +580,20 @@ mod edge;
                         f"{SPEC_TEST_NAME} and {LAUNCH_TEST_NAME}"
                     ),
                 },
-                "desktop": desktop_name,
-                "localappdata": str(local),
-                "recorder_image": expected_image,
                 "recorder_sha256": hashlib.sha256(recorder_exe.read_bytes()).hexdigest(),
                 "launches": [
-                    {"profile": "default", "image": default_image, "argv": default_argv},
-                    {"profile": PROFILE, "image": bound_image, "argv": bound_argv},
+                    {"profile": "default", "image": Path(default_image).name, "argv": default_argv},
+                    {"profile": PROFILE, "image": Path(bound_image).name, "argv": bound_argv},
                 ],
                 "destination_semantics": {
                     "windows_shell_lists": ["Recent", "Frequent"],
                     "edge_closed_tabs": "not exposed by IApplicationDocumentLists",
-                    "fallback": "user-triggered edge://history/ in selected Edge profile",
+                    "fallback": "open bound profile, then user presses Ctrl+H in that Edge window",
                 },
+                "real_edge_browser_probe": real_edge,
                 "personal_edge_started": False,
                 "browser_history_or_cookies_read": False,
-                "rust_test_output": {name: value[-3000:] for name, value in outputs.items()},
+                "rust_test_results": {name: "passed" for name in outputs},
             }
         finally:
             for process in processes:

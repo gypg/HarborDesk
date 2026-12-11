@@ -1,7 +1,7 @@
 """Verify the Edge history entries through the Dock's real native context menu.
 
 Example (run from the repository's tools directory):
-    python edge_history_ui_smoke.py PATH\\TO\\HarborDock.exe --previous PATH\\TO\\previous.exe
+    python edge_history_ui_smoke.py PATH\\TO\\HarborDock.exe --previous PATH\\TO\\previous.exe --previous-edge-menu .24
 
 The candidate is run on fresh, unactivated Win32 desktops with isolated
 LOCALAPPDATA.  The bound-profile 214 action targets only a disposable
@@ -15,6 +15,7 @@ import ctypes as c
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -51,8 +52,22 @@ from upgrade_pins import read_order, slot_point
 
 
 DOCK_CLASS = "HarborDesk.IndependentDock.Interactive"
-EDGE_MENU_TITLE = "打开此配置的历史记录"
-CLOSED_TABS_TITLE = "最近关闭的标签页：请在 Edge 历史记录中查看"
+EDGE_MENU_TITLE = "打开绑定 Edge 配置；按 Ctrl+H 查看历史记录"
+CLOSED_TABS_TITLE = "在这个 Edge 窗口按 Ctrl+Shift+T 恢复关闭的标签页"
+PREVIOUS_EDGE_MENUS = {
+    ".22": (
+        "打开此配置的历史记录",
+        "最近关闭的标签页：请在 Edge 历史记录中查看",
+    ),
+    ".23": (
+        "打开此配置的历史记录",
+        "最近关闭的标签页：请在 Edge 历史记录中查看",
+    ),
+    ".24": (
+        "打开此配置的历史记录",
+        "最近关闭的标签页：请在 Edge 历史记录中查看",
+    ),
+}
 EDGE_PROFILE = "QA Edge Profile"
 EDGE_CONFIG = Path("HarborDesk/InteractiveDock/dock-layout-v2.json")
 EDGE_SLOT = "edge"
@@ -183,6 +198,17 @@ def _version(path: Path) -> str:
     if not value:
         raise AssertionError(f"{path} returned an empty --version result")
     return value
+
+
+def _require_menu_version(reported: str, expected: str) -> None:
+    match = re.fullmatch(
+        r"HarborDesk Dock 0\.6\.0-preview\.(\d+)(?:[-+][0-9A-Za-z.-]+)?",
+        reported,
+    )
+    if match is None or "." + match.group(1) != expected:
+        raise AssertionError(
+            f"Edge menu baseline {expected} does not match EXE version {reported!r}"
+        )
 
 
 def _message(hwnd: int, msg: int, wparam: int = 0, lparam: int = 0) -> int:
@@ -405,7 +431,11 @@ def _inspect_edge_menu(
     *,
     expected_title: str,
     require_history: bool,
+    expected_history_title: str | None = None,
+    expected_closed_title: str | None = None,
 ) -> tuple[list[dict[str, object]], tuple[int, int]]:
+    if not require_history:
+        raise ValueError("Versioned Edge menus require both 214 and 215")
     popup, menu = _edge_context(dock, desktop, local)
     rows = _menu_rows(menu)
     try:
@@ -423,23 +453,25 @@ def _inspect_edge_menu(
                 raise AssertionError(
                     f"Edge menu ID {ident} title mismatch: expected {title!r}, observed {rows}"
                 )
-        _row_by_id(rows, 201)
-        _row_by_id(rows, 202)
-        if require_history:
-            history = _row_by_id(rows, 214)
-            if history["text"] != EDGE_MENU_TITLE or history["disabled"]:
-                raise AssertionError(f"history action title/state mismatch: {history}")
-            closed = _row_by_id(rows, 215)
-            if closed["text"] != CLOSED_TABS_TITLE or not closed["disabled"]:
-                raise AssertionError(f"closed-tabs guidance must be exact and gray: {closed}")
-            ids = [row["id"] for row in rows]
-            ordered = [ids.index(ident) for ident in (201, 202, 214, 215, 203)]
-            if ordered != sorted(ordered):
-                raise AssertionError(f"Edge menu action ordering changed: {rows}")
-        elif any(row["id"] in {214, 215} for row in rows):
-            raise AssertionError(
-                f"rollback menu has a partial history feature: {rows}"
-            )
+        for ident in (201, 202, 203):
+            if _row_by_id(rows, ident)["disabled"]:
+                raise AssertionError(f"Edge action {ident} must remain enabled: {rows}")
+        history = _row_by_id(rows, 214)
+        exact_history_title = expected_history_title or EDGE_MENU_TITLE
+        if history["text"] != exact_history_title or history["disabled"]:
+            raise AssertionError(f"history action title/state mismatch: {history}")
+        closed = _row_by_id(rows, 215)
+        exact_closed_title = expected_closed_title or CLOSED_TABS_TITLE
+        if (
+            closed["text"] != exact_closed_title
+            or not closed["disabled"]
+            or not int(closed["state"]) & MF_GRAYED
+        ):
+            raise AssertionError(f"closed-tabs guidance must be exact and gray: {closed}")
+        ids = [row["id"] for row in rows]
+        ordered = [ids.index(ident) for ident in (201, 202, 214, 215, 203)]
+        if ordered != sorted(ordered):
+            raise AssertionError(f"Edge menu action ordering changed: {rows}")
         return rows, (popup, menu)
     except BaseException:
         _dismiss_menu(dock, desktop)
@@ -651,10 +683,9 @@ def _parse_receipt(path: Path) -> dict[str, object]:
     return {"pid": int(values["pid"]), "image": values["image"], "argv": argv}
 
 
-def _await_recorder(root: Path, recorder: Path) -> dict[str, object]:
+def _await_recorder(root: Path, recorder: Path, target: str) -> dict[str, object]:
     fixtures = root / "fixtures"
     receipt_path = fixtures / "history-argv.tsv"
-    receipt_path.unlink(missing_ok=True)
     receipt_path = _wait_for(
         lambda: receipt_path if receipt_path.is_file() else None,
         "the selected 214 argv recorder",
@@ -678,7 +709,7 @@ def _await_recorder(root: Path, recorder: Path) -> dict[str, object]:
         expected = [
             f"--profile-directory={EDGE_PROFILE}",
             "--new-window",
-            "edge://history/",
+            target,
         ]
         if receipt["argv"] != expected:
             raise AssertionError(f"history launch argv mismatch: {receipt['argv']!r}")
@@ -748,8 +779,9 @@ def _bind_and_open_history(
         result["bound_menu"] = rows
         # The only selected history launch in this test is the bound profile;
         # its persisted executable is the temporary recorder verified above.
+        receipt.unlink(missing_ok=True)
         _activate_menu_id(dock, desktop, menu, rows, 214)
-        result["history_launch"] = _await_recorder(root, recorder)
+        result["history_launch"] = _await_recorder(root, recorder, "about:blank")
         if receipt.exists():
             receipt.unlink()
 
@@ -759,22 +791,35 @@ def _bind_and_open_history(
 
 
 def _verify_previous_menu(
-    previous: Path, local: Path, root: Path, has_history: bool
+    previous: Path,
+    local: Path,
+    root: Path,
+    menu_version: str,
+    recorder: Path,
 ) -> dict[str, object]:
     result: dict[str, object] = {}
 
     def exercise(dock: int, desktop: w.HANDLE) -> None:
-        rows, _ = _inspect_edge_menu(
+        result["binding"] = _read_bound_config(local, recorder)
+        config_before = _edge_config(local).read_bytes()
+        rows, (_, menu) = _inspect_edge_menu(
             dock,
             desktop,
             local,
             expected_title=EDGE_PROFILE,
-            require_history=has_history,
+            require_history=True,
+            expected_history_title=PREVIOUS_EDGE_MENUS[menu_version][0],
+            expected_closed_title=PREVIOUS_EDGE_MENUS[menu_version][1],
         )
-        _dismiss_menu(dock, desktop)
+        (root / "fixtures" / "history-argv.tsv").unlink(missing_ok=True)
+        _activate_menu_id(dock, desktop, menu, rows, 214)
+        result["history_launch"] = _await_recorder(root, recorder, "edge://history/")
+        if _edge_config(local).read_bytes() != config_before:
+            raise AssertionError("rollback history action changed the stored binding")
         result["menu"] = rows
-        result["previous_has_history"] = has_history
+        result["previous_edge_menu_version"] = menu_version
         result["normal_and_inprivate_menu_actions_remain"] = True
+        result["binding_unchanged"] = True
 
     with DockSession(previous, local, root) as session:
         exercise(session.hwnd, session.desktop)
@@ -816,27 +861,42 @@ def _clear_binding(
     return result
 
 
-def check(exe: Path, previous: Path, previous_has_history: bool = False) -> dict[str, object]:
+def check(
+    exe: Path,
+    previous: Path,
+    previous_edge_menu: str,
+) -> dict[str, object]:
     if not __debug__:
         raise RuntimeError("Run without Python -O; assertions are acceptance checks")
     if os.name != "nt":
         raise RuntimeError("Edge history UI smoke requires Windows")
     exe = exe.resolve(strict=True)
     previous = previous.resolve(strict=True)
+    if previous_edge_menu not in PREVIOUS_EDGE_MENUS:
+        raise ValueError("Select an exact --previous-edge-menu baseline")
+    exe_version = _version(exe)
+    previous_version = _version(previous)
+    _require_menu_version(exe_version, ".25")
+    _require_menu_version(previous_version, previous_edge_menu)
     proof: dict[str, object] = {
         "status": "running",
+        "script_sha256": _digest(Path(__file__)),
         "windows_build": sys.getwindowsversion().build,
         "exe": str(exe),
         "exe_sha256": _digest(exe),
-        "exe_version": _version(exe),
-        "candidate_role": "candidate with profile-bound Edge history",
+        "exe_version": exe_version,
+        "candidate_role": ".25 candidate with profile-bound Ctrl+H guidance",
+        "candidate_edge_menu_version": ".25",
         "previous": str(previous),
         "previous_sha256": _digest(previous),
-        "previous_version": _version(previous),
+        "previous_version": previous_version,
         "previous_role": "adjacent rollback executable",
+        "previous_edge_menu_version": previous_edge_menu,
         "interaction": "native WM_CONTEXTMENU popup on fresh unactivated private desktops",
         "profile_storage": "isolated temporary LOCALAPPDATA for every process",
         "selected_history_command": 214,
+        "evidence_layer": "native_dock_command_with_argv_recorder",
+        "real_browser_history_or_restore_tested": False,
         "personal_edge_started": False,
         "user_edge_data_read": False,
         "shell_recent_frequent_conflated_with_closed_tabs": False,
@@ -863,7 +923,11 @@ def check(exe: Path, previous: Path, previous_has_history: bool = False) -> dict
         previous_local = root / "previous-localappdata"
         shutil.copytree(local, previous_local)
         proof["previous_menu"] = _verify_previous_menu(
-            previous, previous_local, root, previous_has_history
+            previous,
+            previous_local,
+            root,
+            previous_edge_menu,
+            recorder,
         )
         proof["clear_binding"] = _clear_binding(exe, local, root, recorder)
         proof["status"] = "passed"
@@ -873,8 +937,12 @@ def check(exe: Path, previous: Path, previous_has_history: bool = False) -> dict
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path, help="candidate HarborDock.exe")
-    parser.add_argument("--previous-has-history", action="store_true",
-                        help="require the complete .22+ Edge menu on rollback")
+    parser.add_argument(
+        "--previous-edge-menu",
+        choices=tuple(PREVIOUS_EDGE_MENUS),
+        required=True,
+        help="required exact rollback menu baseline; checked against the EXE version",
+    )
     parser.add_argument(
         "--previous", type=Path, required=True, help="adjacent rollback HarborDock.exe"
     )
@@ -884,10 +952,15 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        proof = check(args.exe, args.previous, args.previous_has_history)
+        proof = check(
+            args.exe,
+            args.previous,
+            args.previous_edge_menu,
+        )
     except Exception as error:
         proof = {
             "status": "failed",
+            "script_sha256": _digest(Path(__file__)),
             "error": f"{type(error).__name__}: {error}",
             "exe": str(args.exe.resolve()) if args.exe.exists() else str(args.exe),
             "exe_sha256": _digest(args.exe.resolve()) if args.exe.is_file() else None,
