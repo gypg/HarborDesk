@@ -1,0 +1,1076 @@
+{
+  "actual_conditions": {
+    "desktops": "new private desktops, never activated",
+    "device_qualification": "pending: no dedicated default render endpoint explicitly selected",
+    "endpoint_discovery": "read-only enumeration",
+    "input_foreground_unchanged_both_rounds": true,
+    "microphones_opened": false,
+    "ordinary_panel_start_button_pressed": false,
+    "process_cleanup": "owned process handles waited to normal exit before CloseHandle; no forced Job cleanup on passing runs",
+    "real_audio_streams_opened": 0,
+    "sample_source": "injected synthetic dual-tone / gain / zero PCM / no packets / no endpoint / route loss"
+  },
+  "anonymous_readback": {
+    "historical": {
+      "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+      "base_zip_sha256": "c8bd370f420cc77626e95c3c95ed2b46cc9054ac6ef2b6e54682faeb279ce766",
+      "commit": "9f03ae4bae88d7c40b97f3556ecf4e6feed8193e",
+      "matching_versions": [
+        27,
+        28,
+        29
+      ],
+      "release_qualification": false,
+      "scope": "anonymous_source_readback",
+      "steps": [
+        {
+          "files": 774,
+          "patch": "capture27.patch",
+          "preview": 27,
+          "sha256": "6e733b2a80bc22ff96254e43a3911211ce41c354acc8dd49b833d75e9d3de8e7",
+          "source_digest": "8c904b20eba7f42fae35f4fe6c4f8129b09f0952325fead912ec3dc7c831f2e0"
+        },
+        {
+          "files": 786,
+          "patch": "settings28.patch",
+          "preview": 28,
+          "sha256": "3d660e6b218c800709eda60ea4b41ddce4d65acf8edf8c65bc03774280e81225",
+          "source_digest": "590ec5174264a00bab0028b18c8ae9c4e7d3f4b68738aae2d08a76fa8194068b"
+        },
+        {
+          "files": 797,
+          "patch": "theme29.patch",
+          "preview": 29,
+          "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
+          "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+        }
+      ]
+    },
+    "historical_receipt_sha256": "5d1aebe06da6499131a089890475ac2ec2042eef59a3e35b0789d4dd3f8f1f8d",
+    "new30": {
+      "command": "python -B -X utf8 tools/development-replay/read_public.py <full-publication-commit> <new-output> --through 30",
+      "commit": null,
+      "status": "awaiting_mainline_review_and_publication"
+    },
+    "same_as_existing_29_receipt": true
+  },
+  "environment": {
+    "build_profile": "debug",
+    "cargo": "1.99.1",
+    "jobs": 2,
+    "locked": true,
+    "offline": true,
+    "os": "Windows 10 build 19045",
+    "python": "3.14.8",
+    "rustc": "1.99.1",
+    "target": "x86_64-pc-windows-msvc"
+  },
+  "evidence_bundle": "development-public30-1",
+  "native": {
+    "device_qualification": "pending_dedicated_default_endpoint",
+    "helpers": {
+      "policy.py": "08ff9f76ea66b50bb68d02d37988bf40a04ad77a7ff78b063f6db602169eb689",
+      "win_audio.py": "2f7c717b2c86aa0c87d24c2dc3bf388bbe1ff68c15532effb8c82ad2db9df271",
+      "win_panel.py": "cb2f9533492a920a0a9e755126209a952411e8947cc9c581644a366fe84bfd0a"
+    },
+    "observer_sha256": "4b1d674bd3c1ebb33eeaa4cbfdffc221ccfe16087d8ec704b29db27897979868",
+    "release_qualification": false,
+    "runs": [
+      {
+        "checks": {
+          "direct_entry30": {
+            "capture_workers": 0,
+            "controls": [
+              4701,
+              4702,
+              4703,
+              4704,
+              4705,
+              4706
+            ],
+            "graph_max": 0.0,
+            "normal_exit": true,
+            "raster_method": "printwindow",
+            "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+          },
+          "independent_profile_b": {
+            "capture_workers": 0,
+            "controls": [
+              4701,
+              4702,
+              4703,
+              4704,
+              4705,
+              4706
+            ],
+            "graph_max": 0.0,
+            "normal_exit": true,
+            "raster_method": "printwindow",
+            "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+          },
+          "inherited_native30": true,
+          "input_foreground_unchanged": true,
+          "profile_sentinels_and_rollback_bytes_mtime": true,
+          "real_dock30": {
+            "normal_child_exits": 2,
+            "normal_dock_exit": true,
+            "opens": [
+              {
+                "after_hide_restore": {
+                  "capture_workers": 0,
+                  "controls": [
+                    4701,
+                    4702,
+                    4703,
+                    4704,
+                    4705,
+                    4706
+                  ],
+                  "graph_max": 0.0,
+                  "raster_method": "printwindow",
+                  "status": "已隐藏并停止 · 显示后重新点击开始"
+                },
+                "after_minimize_restore": {
+                  "capture_workers": 0,
+                  "controls": [
+                    4701,
+                    4702,
+                    4703,
+                    4704,
+                    4705,
+                    4706
+                  ],
+                  "graph_max": 0.0,
+                  "raster_method": "printwindow",
+                  "status": "已最小化并停止 · 恢复后重新点击开始"
+                },
+                "capture_workers": 0,
+                "controls": [
+                  4701,
+                  4702,
+                  4703,
+                  4704,
+                  4705,
+                  4706
+                ],
+                "graph_max": 0.0,
+                "raster_method": "printwindow",
+                "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+              },
+              {
+                "after_hide_restore": {
+                  "capture_workers": 0,
+                  "controls": [
+                    4701,
+                    4702,
+                    4703,
+                    4704,
+                    4705,
+                    4706
+                  ],
+                  "graph_max": 0.0,
+                  "raster_method": "printwindow",
+                  "status": "已隐藏并停止 · 显示后重新点击开始"
+                },
+                "after_minimize_restore": {
+                  "capture_workers": 0,
+                  "controls": [
+                    4701,
+                    4702,
+                    4703,
+                    4704,
+                    4705,
+                    4706
+                  ],
+                  "graph_max": 0.0,
+                  "raster_method": "printwindow",
+                  "status": "已最小化并停止 · 恢复后重新点击开始"
+                },
+                "capture_workers": 0,
+                "controls": [
+                  4701,
+                  4702,
+                  4703,
+                  4704,
+                  4705,
+                  4706
+                ],
+                "graph_max": 0.0,
+                "raster_method": "printwindow",
+                "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+              }
+            ],
+            "real_help": true,
+            "spectrum_menu": true,
+            "theme_commands": {
+              "170": "深紫夜色（保存配色）",
+              "171": "浅蓝晨光（保存配色）",
+              "172": "恢复原版（清除配色）"
+            }
+          },
+          "return30_after_rollback": {
+            "capture_workers": 0,
+            "controls": [
+              4701,
+              4702,
+              4703,
+              4704,
+              4705,
+              4706
+            ],
+            "graph_max": 0.0,
+            "normal_exit": true,
+            "raster_method": "printwindow",
+            "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+          },
+          "rollback29_real_dock": {
+            "normal_dock_exit": true,
+            "spectrum_menu": false,
+            "theme_commands": {
+              "170": "深紫夜色（保存配色）",
+              "171": "浅蓝晨光（保存配色）",
+              "172": "恢复原版（清除配色）"
+            }
+          },
+          "synthetic_native_1": [
+            "initial_idle",
+            "start_stop",
+            "hidden_minimized",
+            "no_endpoint",
+            "route_loss",
+            "inflight_close",
+            "injected_gain",
+            "zero_pcm",
+            "no_packets",
+            "owned_close_idle",
+            "owned_close_active"
+          ],
+          "synthetic_native_2": [
+            "initial_idle",
+            "start_stop",
+            "hidden_minimized",
+            "no_endpoint",
+            "route_loss",
+            "inflight_close",
+            "injected_gain",
+            "zero_pcm",
+            "no_packets",
+            "owned_close_idle",
+            "owned_close_active"
+          ],
+          "versions_help": true
+        },
+        "cli": [
+          {
+            "arguments": [
+              "--self-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 3.2434,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "candidate30-self-check",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "b02cc2f4123d847bc8531155336e1ed9aee8911684754a02ac2c2c574405240f"
+          },
+          {
+            "arguments": [
+              "--theme-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 5.0218,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "candidate30-theme-check",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "db9711a44c8457fb0699a2245a4e1174e1092dfb8de9420d948ba8399b3611d9"
+          },
+          {
+            "arguments": [
+              "--help"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.3073,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "help30",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "36b1fa9e7bdfae8dff93d4e445f12ca1515e07cc1467616f69276a85f351bd60"
+          },
+          {
+            "arguments": [
+              "--theme"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.2145,
+            "exe_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+            "exit_code": 0,
+            "label": "read29-test-theme",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "99284ed81be77c9de7cf85bb40f6c6086ef3c9db04dc5574991ad7a42dd079c7"
+          },
+          {
+            "arguments": [
+              "--theme"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.4008,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "return30-read-theme",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "99284ed81be77c9de7cf85bb40f6c6086ef3c9db04dc5574991ad7a42dd079c7"
+          },
+          {
+            "arguments": [
+              "--self-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 3.6166,
+            "exe_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+            "exit_code": 0,
+            "label": "rollback29-self-check",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "b02cc2f4123d847bc8531155336e1ed9aee8911684754a02ac2c2c574405240f"
+          },
+          {
+            "arguments": [
+              "--theme-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 4.401,
+            "exe_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+            "exit_code": 0,
+            "label": "rollback29-theme-check",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "db9711a44c8457fb0699a2245a4e1174e1092dfb8de9420d948ba8399b3611d9"
+          },
+          {
+            "arguments": [
+              "--theme",
+              "dark-violet"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.2956,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "set30-test-theme",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "99284ed81be77c9de7cf85bb40f6c6086ef3c9db04dc5574991ad7a42dd079c7"
+          },
+          {
+            "arguments": [
+              "--spectrum-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 1.9353,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "synthetic-native-1",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "f837197b168fdc51c394b9b72a8ea54a1067c0810a94acb884c5bee22694d391"
+          },
+          {
+            "arguments": [
+              "--spectrum-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 2.012,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "synthetic-native-2",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "101f398ce8e4314c12809e75589094afeff3b5dbdd246d415e59c5282ac40f61"
+          },
+          {
+            "arguments": [
+              "--version"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.2468,
+            "exe_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+            "exit_code": 0,
+            "label": "version29",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "8a08077538a374914b26803c3c75eb95dba75c576894a88e0164c9140659cb27"
+          },
+          {
+            "arguments": [
+              "--version"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.2685,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "version30",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "d295a642a2602d1eb209db7d575a9e6f4918a698b488429509e5c13923b4334d"
+          }
+        ],
+        "device_qualification": {
+          "active_render_endpoint_count": 1,
+          "default_render_console_present": true,
+          "device_streams_opened": 0,
+          "microphone_opened": false,
+          "reason": "dedicated_endpoint_not_explicitly_selected",
+          "render_endpoint_count": 17,
+          "status": "pending"
+        },
+        "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+        "finished_local": "2026-12-12T07:14:33.691358+08:00",
+        "input_foreground_unchanged": true,
+        "previous_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+        "raw_report_sha256": "935a2039a719237bc1c3dad9f144f0b7ef842c6f33f80b48df7d950937a4fecc",
+        "round": 1,
+        "started_local": "2026-12-12T07:14:00.252455+08:00",
+        "status": "DEVELOPMENT_NATIVE_PASS_DEVICE_PENDING"
+      },
+      {
+        "checks": {
+          "direct_entry30": {
+            "capture_workers": 0,
+            "controls": [
+              4701,
+              4702,
+              4703,
+              4704,
+              4705,
+              4706
+            ],
+            "graph_max": 0.0,
+            "normal_exit": true,
+            "raster_method": "printwindow",
+            "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+          },
+          "independent_profile_b": {
+            "capture_workers": 0,
+            "controls": [
+              4701,
+              4702,
+              4703,
+              4704,
+              4705,
+              4706
+            ],
+            "graph_max": 0.0,
+            "normal_exit": true,
+            "raster_method": "printwindow",
+            "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+          },
+          "inherited_native30": true,
+          "input_foreground_unchanged": true,
+          "profile_sentinels_and_rollback_bytes_mtime": true,
+          "real_dock30": {
+            "normal_child_exits": 2,
+            "normal_dock_exit": true,
+            "opens": [
+              {
+                "after_hide_restore": {
+                  "capture_workers": 0,
+                  "controls": [
+                    4701,
+                    4702,
+                    4703,
+                    4704,
+                    4705,
+                    4706
+                  ],
+                  "graph_max": 0.0,
+                  "raster_method": "printwindow",
+                  "status": "已隐藏并停止 · 显示后重新点击开始"
+                },
+                "after_minimize_restore": {
+                  "capture_workers": 0,
+                  "controls": [
+                    4701,
+                    4702,
+                    4703,
+                    4704,
+                    4705,
+                    4706
+                  ],
+                  "graph_max": 0.0,
+                  "raster_method": "printwindow",
+                  "status": "已最小化并停止 · 恢复后重新点击开始"
+                },
+                "capture_workers": 0,
+                "controls": [
+                  4701,
+                  4702,
+                  4703,
+                  4704,
+                  4705,
+                  4706
+                ],
+                "graph_max": 0.0,
+                "raster_method": "printwindow",
+                "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+              },
+              {
+                "after_hide_restore": {
+                  "capture_workers": 0,
+                  "controls": [
+                    4701,
+                    4702,
+                    4703,
+                    4704,
+                    4705,
+                    4706
+                  ],
+                  "graph_max": 0.0,
+                  "raster_method": "printwindow",
+                  "status": "已隐藏并停止 · 显示后重新点击开始"
+                },
+                "after_minimize_restore": {
+                  "capture_workers": 0,
+                  "controls": [
+                    4701,
+                    4702,
+                    4703,
+                    4704,
+                    4705,
+                    4706
+                  ],
+                  "graph_max": 0.0,
+                  "raster_method": "printwindow",
+                  "status": "已最小化并停止 · 恢复后重新点击开始"
+                },
+                "capture_workers": 0,
+                "controls": [
+                  4701,
+                  4702,
+                  4703,
+                  4704,
+                  4705,
+                  4706
+                ],
+                "graph_max": 0.0,
+                "raster_method": "printwindow",
+                "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+              }
+            ],
+            "real_help": true,
+            "spectrum_menu": true,
+            "theme_commands": {
+              "170": "深紫夜色（保存配色）",
+              "171": "浅蓝晨光（保存配色）",
+              "172": "恢复原版（清除配色）"
+            }
+          },
+          "return30_after_rollback": {
+            "capture_workers": 0,
+            "controls": [
+              4701,
+              4702,
+              4703,
+              4704,
+              4705,
+              4706
+            ],
+            "graph_max": 0.0,
+            "normal_exit": true,
+            "raster_method": "printwindow",
+            "status": "尚未启动 · 点击开始显示默认播放设备的频谱"
+          },
+          "rollback29_real_dock": {
+            "normal_dock_exit": true,
+            "spectrum_menu": false,
+            "theme_commands": {
+              "170": "深紫夜色（保存配色）",
+              "171": "浅蓝晨光（保存配色）",
+              "172": "恢复原版（清除配色）"
+            }
+          },
+          "synthetic_native_1": [
+            "initial_idle",
+            "start_stop",
+            "hidden_minimized",
+            "no_endpoint",
+            "route_loss",
+            "inflight_close",
+            "injected_gain",
+            "zero_pcm",
+            "no_packets",
+            "owned_close_idle",
+            "owned_close_active"
+          ],
+          "synthetic_native_2": [
+            "initial_idle",
+            "start_stop",
+            "hidden_minimized",
+            "no_endpoint",
+            "route_loss",
+            "inflight_close",
+            "injected_gain",
+            "zero_pcm",
+            "no_packets",
+            "owned_close_idle",
+            "owned_close_active"
+          ],
+          "versions_help": true
+        },
+        "cli": [
+          {
+            "arguments": [
+              "--self-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 3.0096,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "candidate30-self-check",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "b02cc2f4123d847bc8531155336e1ed9aee8911684754a02ac2c2c574405240f"
+          },
+          {
+            "arguments": [
+              "--theme-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 5.0792,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "candidate30-theme-check",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "db9711a44c8457fb0699a2245a4e1174e1092dfb8de9420d948ba8399b3611d9"
+          },
+          {
+            "arguments": [
+              "--help"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.3275,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "help30",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "36b1fa9e7bdfae8dff93d4e445f12ca1515e07cc1467616f69276a85f351bd60"
+          },
+          {
+            "arguments": [
+              "--theme"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.2881,
+            "exe_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+            "exit_code": 0,
+            "label": "read29-test-theme",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "99284ed81be77c9de7cf85bb40f6c6086ef3c9db04dc5574991ad7a42dd079c7"
+          },
+          {
+            "arguments": [
+              "--theme"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.2648,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "return30-read-theme",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "99284ed81be77c9de7cf85bb40f6c6086ef3c9db04dc5574991ad7a42dd079c7"
+          },
+          {
+            "arguments": [
+              "--self-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 2.8557,
+            "exe_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+            "exit_code": 0,
+            "label": "rollback29-self-check",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "b02cc2f4123d847bc8531155336e1ed9aee8911684754a02ac2c2c574405240f"
+          },
+          {
+            "arguments": [
+              "--theme-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 5.0511,
+            "exe_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+            "exit_code": 0,
+            "label": "rollback29-theme-check",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "db9711a44c8457fb0699a2245a4e1174e1092dfb8de9420d948ba8399b3611d9"
+          },
+          {
+            "arguments": [
+              "--theme",
+              "dark-violet"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.3496,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "set30-test-theme",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "99284ed81be77c9de7cf85bb40f6c6086ef3c9db04dc5574991ad7a42dd079c7"
+          },
+          {
+            "arguments": [
+              "--spectrum-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 1.9374,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "synthetic-native-1",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "acfe93821ada83982fbb38f87016e26caa320f9fb11d187df30adec997fc273b"
+          },
+          {
+            "arguments": [
+              "--spectrum-check"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 1.9455,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "synthetic-native-2",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "f837197b168fdc51c394b9b72a8ea54a1067c0810a94acb884c5bee22694d391"
+          },
+          {
+            "arguments": [
+              "--version"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.4305,
+            "exe_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+            "exit_code": 0,
+            "label": "version29",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "8a08077538a374914b26803c3c75eb95dba75c576894a88e0164c9140659cb27"
+          },
+          {
+            "arguments": [
+              "--version"
+            ],
+            "desktop": "private_never_activated",
+            "elapsed_seconds": 0.3988,
+            "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+            "exit_code": 0,
+            "label": "version30",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stdout_sha256": "d295a642a2602d1eb209db7d575a9e6f4918a698b488429509e5c13923b4334d"
+          }
+        ],
+        "device_qualification": {
+          "active_render_endpoint_count": 1,
+          "default_render_console_present": true,
+          "device_streams_opened": 0,
+          "microphone_opened": false,
+          "reason": "dedicated_endpoint_not_explicitly_selected",
+          "render_endpoint_count": 17,
+          "status": "pending"
+        },
+        "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+        "finished_local": "2026-12-12T07:15:11.078250+08:00",
+        "input_foreground_unchanged": true,
+        "previous_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+        "raw_report_sha256": "975a82a128fe7c4a4606cae3e074a2e2c7f2dab611f9d480d321823e17d8cf60",
+        "round": 2,
+        "started_local": "2026-12-12T07:14:35.825831+08:00",
+        "status": "DEVELOPMENT_NATIVE_PASS_DEVICE_PENDING"
+      }
+    ],
+    "schema": 1,
+    "scope": "source_replay_spectrum_native_development",
+    "source_and_binaries_unchanged": true,
+    "subjects": [
+      {
+        "build_receipt_sha256": "6cb01dc91b75c9968436c9a244692645b1c9e70bc6105737467f19099ad6f2a3",
+        "cargo_log_sha256": "c9364fc70fb4b72d1340131a9a8658434ec5cc037a79f64fdbf99d09803697c4",
+        "exe_sha256": "f5b87fd0d535e65d6c2f6bd9f91d221208b7a46eea90ebf9184fe4e36540890b",
+        "fresh_target": true,
+        "identity": "HarborDesk Dock 0.6.0-preview.29",
+        "jobs": 2,
+        "locked": true,
+        "offline": true,
+        "preview": 29,
+        "self_checks": [
+          "--self-check",
+          "--capture-check",
+          "--settings-check",
+          "--theme-check"
+        ],
+        "source": {
+          "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+          "files": 797,
+          "ordered_content_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f",
+          "steps": [
+            {
+              "files": 774,
+              "patch": "capture27.patch",
+              "preview": 27,
+              "sha256": "6e733b2a80bc22ff96254e43a3911211ce41c354acc8dd49b833d75e9d3de8e7",
+              "source_digest": "8c904b20eba7f42fae35f4fe6c4f8129b09f0952325fead912ec3dc7c831f2e0"
+            },
+            {
+              "files": 786,
+              "patch": "settings28.patch",
+              "preview": 28,
+              "sha256": "3d660e6b218c800709eda60ea4b41ddce4d65acf8edf8c65bc03774280e81225",
+              "source_digest": "590ec5174264a00bab0028b18c8ae9c4e7d3f4b68738aae2d08a76fa8194068b"
+            },
+            {
+              "files": 797,
+              "patch": "theme29.patch",
+              "preview": 29,
+              "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
+              "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+            }
+          ]
+        },
+        "source_receipt_sha256": "4b1440a360f0b16e7f407736e47709be4b5fecc86234fe116d5c6be270a992ad"
+      },
+      {
+        "build_receipt_sha256": "6d287d4fff574efe7af3f8b7e7db2e576696a4890ec260d71702cf15e797049a",
+        "cargo_log_sha256": "36eee1e2a0748dfb0cfc2cfca45cde29242b89075476c0a64ccfcbae1eefddd1",
+        "exe_sha256": "4c0ca7a4c6220dcf828b6f5fa60d2d7bb70bb1a50f2e8c8e7d730a9567ed0d82",
+        "fresh_target": true,
+        "identity": "HarborDesk Dock 0.6.0-preview.30",
+        "jobs": 2,
+        "locked": true,
+        "offline": true,
+        "preview": 30,
+        "self_checks": [
+          "--self-check",
+          "--capture-check",
+          "--settings-check",
+          "--theme-check",
+          "--spectrum-check"
+        ],
+        "source": {
+          "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+          "files": 822,
+          "ordered_content_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39",
+          "steps": [
+            {
+              "files": 774,
+              "patch": "capture27.patch",
+              "preview": 27,
+              "sha256": "6e733b2a80bc22ff96254e43a3911211ce41c354acc8dd49b833d75e9d3de8e7",
+              "source_digest": "8c904b20eba7f42fae35f4fe6c4f8129b09f0952325fead912ec3dc7c831f2e0"
+            },
+            {
+              "files": 786,
+              "patch": "settings28.patch",
+              "preview": 28,
+              "sha256": "3d660e6b218c800709eda60ea4b41ddce4d65acf8edf8c65bc03774280e81225",
+              "source_digest": "590ec5174264a00bab0028b18c8ae9c4e7d3f4b68738aae2d08a76fa8194068b"
+            },
+            {
+              "files": 797,
+              "patch": "theme29.patch",
+              "preview": 29,
+              "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
+              "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+            },
+            {
+              "files": 822,
+              "patch": "spectrum30.patch",
+              "preview": 30,
+              "sha256": "59a80d376953622f0c5a15a4adc0f3825b10b470000afcd87d75e9f70eda7535",
+              "source_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39"
+            }
+          ]
+        },
+        "source_receipt_sha256": "9824f30217c3e83a5b7d5208338af9bbc1420d30b8bb4687104dd6c682e09539"
+      }
+    ]
+  },
+  "native_pair_receipt_sha256": "7a4dd1808fba41fe79bd39612ea1d8296de9408ff183474fcb46f963969b07b4",
+  "original30": {
+    "archive_sha256": "8623b01bdf6cae63ca8c5403a1cbc43933d3dae789356496e3ed6211e691cd6b",
+    "changed_files": [
+      "Cargo.lock",
+      "Cargo.toml",
+      "crates/audio-spectrum-core/Cargo.toml",
+      "crates/audio-spectrum-core/README.md",
+      "crates/audio-spectrum-core/VALIDATION.md",
+      "crates/audio-spectrum-core/examples/synthetic.rs",
+      "crates/audio-spectrum-core/src/lib.rs",
+      "crates/audio-spectrum-core/src/tests.rs",
+      "crates/audio-spectrum-panel/Cargo.toml",
+      "crates/audio-spectrum-panel/README.md",
+      "crates/audio-spectrum-panel/VALIDATION.md",
+      "crates/audio-spectrum-panel/src/bin/panel.rs",
+      "crates/audio-spectrum-panel/src/engine.rs",
+      "crates/audio-spectrum-panel/src/engine/tests.rs",
+      "crates/audio-spectrum-panel/src/lib.rs",
+      "crates/audio-spectrum-panel/src/pcm.rs",
+      "crates/audio-spectrum-panel/src/synthetic.rs",
+      "crates/audio-spectrum-panel/src/wasapi.rs",
+      "crates/audio-spectrum-panel/src/win32.rs",
+      "crates/audio-spectrum-panel/src/win32/verification.rs",
+      "crates/dock-preview/Cargo.toml",
+      "crates/dock-preview/src/actions.rs",
+      "crates/dock-preview/src/main.rs",
+      "crates/dock-preview/src/window.rs",
+      "tools/spectrum30-native/README.md",
+      "tools/spectrum30-native/_support/policy.py",
+      "tools/spectrum30-native/_support/win_audio.py",
+      "tools/spectrum30-native/_support/win_panel.py",
+      "tools/spectrum30-native/development.py",
+      "tools/spectrum30-native/native_smoke.py",
+      "tools/spectrum30-native/test_native_smoke.py"
+    ],
+    "equivalence_receipt": {
+      "path": "tools/development-replay/spectrum30-equivalence.json",
+      "sha256": "936af2e04a78d49ef98f3f6db04e97390cee7e0a718366d651e9ca0055ada7ef"
+    },
+    "matching_archive_manifest_and_replayed_files": 822,
+    "normalization": "preserve CRLF in removed lines; reproduce the original LF target bytes",
+    "normalized_patch": {
+      "path": "tools/development-replay/spectrum30.patch",
+      "sha256": "59a80d376953622f0c5a15a4adc0f3825b10b470000afcd87d75e9f70eda7535"
+    },
+    "original_patch": {
+      "path": "tools/development-replay/spectrum30-original.patch",
+      "sha256": "97aa19e10cc8472dc5c9ebe6cea9158944dc18027fdbb16f25d3436b5caf2162"
+    },
+    "original_patch_failure_preserved": {
+      "core_autocrlf": false,
+      "exit_code": 1,
+      "stderr": "error: patch failed: Cargo.toml:1\nerror: Cargo.toml: patch does not apply\nerror: patch failed: crates/dock-preview/Cargo.toml:1\nerror: crates/dock-preview/Cargo.toml: patch does not apply"
+    },
+    "original_patch_regenerated_byte_for_byte": true,
+    "source_manifest_sha256": "aa29daf3e04f00ce639e45a5429702f2d195cf7350588510644c23bf5ddab95e"
+  },
+  "preserved_original_binaries": [
+    {
+      "artifact": "theme29-development-1/development29/HarborDock.exe",
+      "sha256": "f7318999a61fb2af635c163f90cd66dbbbcca9f260af5fdfa620e1336a5e4d44"
+    },
+    {
+      "artifact": "theme29-development-1/development29-final/HarborDock.exe",
+      "sha256": "aea8045813457f97d27d394c4b5e4f93487d979eb91fff3bbb305288af84e2a2"
+    },
+    {
+      "artifact": "theme29-development-1/development29-2/HarborDock.exe",
+      "sha256": "aea8045813457f97d27d394c4b5e4f93487d979eb91fff3bbb305288af84e2a2"
+    },
+    {
+      "artifact": "settings28-fixedcapture-1/development28/HarborDock.exe",
+      "sha256": "a6f95e3edf1db462bff25d3e78e8a28b755f11593447171a6dc601a0f6f94bcc"
+    }
+  ],
+  "preview": 30,
+  "raw_relative_receipts": [
+    "original-integrity.json",
+    "normalization-2/normalization-receipt.json",
+    "anonymous-old29/public-receipt.json",
+    "fresh29/source-receipt.json",
+    "fresh29/build-receipt.json",
+    "fresh30/source-receipt.json",
+    "fresh30/build-receipt.json",
+    "native-pair/native-1/result.json",
+    "native-pair/native-2/result.json",
+    "native-pair/verified-spectrum-pair.json",
+    "fresh30-module-tests.json",
+    "tool-unit-receipt.json"
+  ],
+  "recorded_local": "2026-12-12T07:17:52.773979+08:00",
+  "references": [
+    {
+      "basis": "inactive releases stream/device; Stop wakes, joins and clears",
+      "path": "01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/platform/windows/spectrum/spectrum_capture.cpp",
+      "project": "01 Lume"
+    },
+    {
+      "basis": "visibility drives capture active; runtime shutdown",
+      "path": "01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/apps/shell/spectrum_session.cpp",
+      "project": "01 Lume"
+    },
+    {
+      "basis": "Acquire/Release, StopRecording/Dispose; HarborDock requires explicit restart",
+      "path": "02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/IslandAudio.cs",
+      "project": "02 GlassBoard"
+    },
+    {
+      "basis": "window lifetime acquires/releases audio source",
+      "path": "02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/WidgetWindow.cs",
+      "project": "02 GlassBoard"
+    }
+  ],
+  "release_qualification": false,
+  "schema": 1,
+  "scope": "public_source_chain_development",
+  "source_chain": {
+    "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+    "old_manifest_prefix_unchanged": true,
+    "old_three_patch_bytes_unchanged": true,
+    "previous_public_commit": "9f03ae4bae88d7c40b97f3556ecf4e6feed8193e",
+    "public29_equals_original30_baseline_files": 797,
+    "steps": [
+      {
+        "files": 774,
+        "patch": "capture27.patch",
+        "preview": 27,
+        "sha256": "6e733b2a80bc22ff96254e43a3911211ce41c354acc8dd49b833d75e9d3de8e7",
+        "source_digest": "8c904b20eba7f42fae35f4fe6c4f8129b09f0952325fead912ec3dc7c831f2e0"
+      },
+      {
+        "files": 786,
+        "patch": "settings28.patch",
+        "preview": 28,
+        "sha256": "3d660e6b218c800709eda60ea4b41ddce4d65acf8edf8c65bc03774280e81225",
+        "source_digest": "590ec5174264a00bab0028b18c8ae9c4e7d3f4b68738aae2d08a76fa8194068b"
+      },
+      {
+        "files": 797,
+        "patch": "theme29.patch",
+        "preview": 29,
+        "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
+        "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+      },
+      {
+        "files": 822,
+        "patch": "spectrum30.patch",
+        "preview": 30,
+        "sha256": "59a80d376953622f0c5a15a4adc0f3825b10b470000afcd87d75e9f70eda7535",
+        "source_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39"
+      }
+    ]
+  },
+  "status": "DEVELOPMENT_SOURCE_REPLAY_NATIVE_PASS_DEVICE_PENDING",
+  "tests": {
+    "ignored_reason": "existing edge_history_smoke requires its separate isolated desktop and argv recorder",
+    "native_tool_python": {
+      "log_sha256": "b2ef7f03312877555cc3ff9de976eb6e185c003b2c4194005578ac891493e187",
+      "passed": 12
+    },
+    "replay_python": {
+      "log_sha256": "d148bb458d2414fb5d2ceaa520be929cbbc9b597171a53abfd46132609294a90",
+      "passed": 21
+    },
+    "rust": {
+      "arguments": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j2",
+        "--target",
+        "x86_64-pc-windows-msvc",
+        "-p",
+        "harbor-audio-spectrum-core",
+        "-p",
+        "harbor-audio-spectrum-panel",
+        "-p",
+        "harbor-dock-preview",
+        "--",
+        "--test-threads=2"
+      ],
+      "elapsed_seconds": 21.513,
+      "failed": 0,
+      "finished_local": "2026-12-12T07:16:01.171809+08:00",
+      "ignored": 1,
+      "log_sha256": "b583fe01174fea3e7dcf4c0d66d49d8db9a6f6d905319e3c30ee6fd24fb521df",
+      "passed": 102,
+      "started_local": "2026-12-12T07:15:39.656638+08:00"
+    }
+  }
+}

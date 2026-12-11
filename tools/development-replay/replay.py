@@ -22,20 +22,36 @@ def inventory(root):
     return len(files),hashlib.sha256(rows).hexdigest()
 
 
-def plan(version):
-    spec=json.loads((HERE/'steps.json').read_bytes())
-    if spec['scope']!='development_source_only' or spec['base_commit']!=BASE:
+def select_steps(spec,version):
+    """Validate just the requested prefix, including historical published manifests.
+
+    An old endpoint must not require a newer manifest entry or patch to exist.
+    Unselected tail entries are not trusted, downloaded, or used as receipts.
+    """
+    if (not isinstance(spec,dict) or spec.get('scope')!='development_source_only'
+            or spec.get('base_commit')!=BASE):
         raise ValueError('unexpected base or scope')
-    steps=spec['steps']; versions=[s['preview'] for s in steps]
-    if versions!=list(range(27,27+len(steps))) or version not in versions:
+    steps=spec.get('steps')
+    if type(version) is not int or version<27 or not isinstance(steps,list) or len(steps)<version-26:
         raise ValueError('target is not in the consecutive development chain')
-    result=steps[:versions.index(version)+1]
-    for step in result:
-        if (not re.fullmatch('[a-z]+[0-9]+[.]patch',step['patch']) or
-            archive.digest(HERE/step['patch'])!=step['sha256'] or type(step['files']) is not int or step['files']<=0
-            or not re.fullmatch('[0-9a-f]{64}',step['source_digest'])):
+    result=steps[:version-26]
+    for expected,step in enumerate(result,27):
+        if (not isinstance(step,dict) or set(step)!={'preview','patch','sha256','files','source_digest'}
+            or type(step['preview']) is not int or step['preview']!=expected
+            or not isinstance(step['patch'],str) or not re.fullmatch('[a-z]+[0-9]+[.]patch',step['patch'])
+            or not isinstance(step['sha256'],str) or not re.fullmatch('[0-9a-f]{64}',step['sha256'])
+            or type(step['files']) is not int or step['files']<=0
+            or not isinstance(step['source_digest'],str) or not re.fullmatch('[0-9a-f]{64}',step['source_digest'])):
             raise ValueError('invalid input patch/receipt')
     return result
+
+
+def plan(version):
+    steps=select_steps(json.loads((HERE/'steps.json').read_bytes()),version)
+    for step in steps:
+        if archive.digest(HERE/step['patch'])!=step['sha256']:
+            raise ValueError('invalid input patch/receipt')
+    return steps
 
 
 def replay(version,out,build):
@@ -61,12 +77,13 @@ def replay(version,out,build):
         # Explicitly isolate build output, application configuration and all self-check files.
         env.update(CARGO_TARGET_DIR=str(target),CARGO_NET_OFFLINE='true',CARGO_BUILD_JOBS='2',
                    APPDATA=str(out/'test-roaming'),LOCALAPPDATA=str(out/'test-local'))
-        archive.run(['cargo','build','--offline','--locked','--target','x86_64-pc-windows-msvc','-p','harbor-dock-preview'],
+        archive.run(['cargo','build','--offline','--locked','-j2','--target','x86_64-pc-windows-msvc','-p','harbor-dock-preview'],
                     cwd=src,env=env,log=out/'cargo.log')
         exe=out/'HarborDock.exe';shutil.copyfile(target/'x86_64-pc-windows-msvc/debug/HarborDock.exe',exe)
         expected=f'HarborDesk Dock 0.6.0-preview.{version}'; identity=archive.run([str(exe),'--version'],cwd=out,env=env)
         if identity!=expected:raise ValueError('wrong built binary version')
-        checks=['--self-check','--capture-check'] + (['--settings-check'] if version>=28 else []) + (['--theme-check'] if version>=29 else [])
+        checks=(['--self-check','--capture-check'] + (['--settings-check'] if version>=28 else [])
+                + (['--theme-check'] if version>=29 else []) + (['--spectrum-check'] if version>=30 else []))
         for flag in checks:
             result=archive.run([str(exe),flag],cwd=out,env=env,log=out/(flag[2:]+'.log'),timeout=60)
             if not result.strip():raise ValueError('self-check missing its result')

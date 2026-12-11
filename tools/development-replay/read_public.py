@@ -1,4 +1,4 @@
-"""Recreate the three development trees from anonymous pinned GitHub downloads."""
+"""Recreate a selected development prefix from anonymous pinned GitHub downloads."""
 import argparse
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 import urllib.request
 import zipfile
 
-from replay import BASE, HERE, ROOT, archive, inventory, plan
+from replay import BASE, HERE, ROOT, archive, inventory, plan, select_steps
 sys.path.insert(0,str(HERE.parent))
 from rebuild_distributed_source import _check_archive_paths, _extract_source
 
@@ -22,8 +22,15 @@ def fetch(url,path,limit):
             dst.write(block)
 
 
-def check(commit,out):
+def public_prefix(data,through,trusted):
+    steps=select_steps(json.loads(data),through)
+    if steps!=trusted:raise ValueError('different public manifest prefix')
+    return steps
+
+
+def check(commit,out,through=29):
     if not re.fullmatch('[a-f0-9]{40}',commit):raise ValueError('full publication commit required')
+    trusted=plan(through)
     out=archive.new_output(out,ROOT);target=out/'public-base.zip'
     fetch('https://codeload.github.com/gypg/HarborDesk/zip/'+BASE,target,32_000_000)
     root='HarborDesk-'+BASE
@@ -33,9 +40,9 @@ def check(commit,out):
     src=_extract_source(target,entries,root,out/'checkout')
     origin=f'https://raw.githubusercontent.com/gypg/HarborDesk/{commit}/tools/development-replay/'
     spec=out/'steps.json';fetch(origin+'steps.json',spec,10_000)
-    if spec.read_bytes()!=(HERE/'steps.json').read_bytes():raise ValueError('different public manifest')
+    steps=public_prefix(spec.read_bytes(),through,trusted)
     verified=[]
-    for step in plan(29):
+    for step in steps:
         patch=out/step['patch'];fetch(origin+patch.name,patch,2_000_000)
         if archive.digest(patch)!=step['sha256']:raise ValueError('different public patch')
         for flags in (['--check'],[]):
@@ -43,10 +50,12 @@ def check(commit,out):
         if inventory(src)!=(step['files'],step['source_digest']):raise ValueError('public development tree mismatch')
         verified.append(step['preview']);print('public source verified',step['preview'],flush=True)
     record=dict(scope='anonymous_source_readback',release_qualification=False,commit=commit,base_commit=BASE,
-                base_zip_sha256=archive.digest(target),matching_versions=verified,steps=plan(29))
+                base_zip_sha256=archive.digest(target),matching_versions=verified,steps=steps)
     archive.json_new(out/'public-receipt.json',record)
+    return record
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('commit');p.add_argument('new_output',type=Path)
-    a=p.parse_args();check(a.commit,a.new_output)
+    p.add_argument('--through',type=int,default=29,help='last preview to read back (default: 29, preserves the original three steps)')
+    a=p.parse_args();check(a.commit,a.new_output,a.through)

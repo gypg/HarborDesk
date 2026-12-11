@@ -22,6 +22,13 @@
       "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
       "files": 797,
       "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+    },
+    {
+      "preview": 30,
+      "patch": "spectrum30.patch",
+      "sha256": "59a80d376953622f0c5a15a4adc0f3825b10b470000afcd87d75e9f70eda7535",
+      "files": 822,
+      "source_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39"
     }
   ]
 }
