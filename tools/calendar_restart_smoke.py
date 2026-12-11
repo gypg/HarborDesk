@@ -1,13 +1,25 @@
-"""Exercise the normal calendar through the Dock on an unactivated Win32 desktop."""
+"""Exercise the normal calendar through the Dock on an unactivated Win32 desktop.
+
+Wait for the UI's post-save selected-date caption before observing its file.
+Readers share read/write/delete and retry only bounded Windows access/replacement
+errors; malformed JSON and product save errors still fail acceptance.
+Lume application_settings/preferences_file.cpp uses a delete-shared reader and
+MoveFileExW; GlassBoard Store.cs flushes staging files before File.Replace.
+Neither reference defines an external polling-driver retry policy.
+"""
 
 import argparse
 import calendar
+import ctypes as c
 import json
+import msvcrt
+import os
 import sys
 import tempfile
 import time
 from datetime import date
 from pathlib import Path
+from ctypes import wintypes as w
 
 from clock_restart_smoke import get_menu, get_submenu, set_window_pos
 from field_weather_restart import caption, message
@@ -24,13 +36,13 @@ from native_widget_probe import (
     key,
     keyboard_focus,
     photograph,
-    read,
     rect,
     run_dock,
     stamp,
     windows,
 )
 from p2_actions_smoke import until
+from p1_window_smoke import K, bind, release
 
 CAL = "HarborDesk.Calendar.v1"
 MENU_ID = 154
@@ -38,6 +50,50 @@ PREV, NEXT, TODAY, HEADING, STATUS = range(0x1101, 0x1106)
 DAY = 0x1200
 LOCK, ZOOM = 4700, 4710
 TABSTOP = 0x00010000
+_OPEN_SNAPSHOT = bind(K, 'CreateFileW', w.HANDLE, w.LPCWSTR, w.DWORD, w.DWORD,
+                      c.c_void_p, w.DWORD, w.DWORD, w.HANDLE)
+
+
+def read_shared_bytes(path):
+    handle = _OPEN_SNAPSHOT(str(path), 0x80000000, 7, None, 3, 0x80, None)
+    if handle == c.c_void_p(-1).value:
+        raise c.WinError(c.get_last_error())
+    try:
+        descriptor = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except BaseException:
+        release(handle)
+        raise
+    # open_osfhandle transfers ownership; closing the stream releases HANDLE.
+    with os.fdopen(descriptor, 'rb') as stream:
+        data = stream.read(16 * 1024 + 1)
+    assert len(data) <= 16 * 1024, 'calendar snapshot exceeds its size bound'
+    return data
+
+
+class SnapshotReader:
+    def __init__(self, *, timeout=1.0, clock=time.monotonic, sleep=time.sleep):
+        self.timeout, self.clock, self.sleep = timeout, clock, sleep
+        self.transient_errors = {}
+        self.successful_reads = 0
+
+    def read(self, path):
+        deadline = self.clock() + self.timeout
+        while True:
+            try:
+                data = read_shared_bytes(path)
+                break
+            except OSError as error:
+                code = getattr(error, 'winerror', None)
+                if code not in (2, 3, 5, 32, 33):
+                    raise
+                self.transient_errors[str(code)] = self.transient_errors.get(str(code), 0) + 1
+                remaining = deadline - self.clock()
+                if remaining <= 0:
+                    raise
+                self.sleep(min(0.025, remaining))
+        value = json.loads(data.decode('utf8'))
+        self.successful_reads += 1
+        return value
 
 
 def tag(day):
@@ -48,6 +104,18 @@ def cell(day):
     return DAY + calendar.monthrange(day.year, day.month)[0] + day.day - 1
 
 
+def selection_reached(hwnd, path, day, reader):
+    status = caption(control(hwnd, STATUS))
+    assert '日历设置只读' not in status, status
+    if tag(day) not in status.split('；')[0]:
+        return False
+    # apply_action/select_grid_cell save synchronously before updating STATUS.
+    # Reading only after that acknowledgement avoids racing the old selection's
+    # MoveFileExW, and a matching caption alone never substitutes for saved data.
+    record = reader.read(path)
+    return [record['year'], record['month'], record['day']] == [day.year, day.month, day.day]
+
+
 def check(exe, previous=None, snapshot=None, *, linked_tasks=False, linked_almanac=False, linked_series=False):
     proof = {
         "windows_build": sys.getwindowsversion().build,
@@ -55,6 +123,8 @@ def check(exe, previous=None, snapshot=None, *, linked_tasks=False, linked_alman
         "interaction": "native child mouse messages and queued keyboard messages on private desktop",
     }
     ids = []
+    reader = SnapshotReader()
+    read = reader.read
     with tempfile.TemporaryDirectory(prefix="HarborCalendar-") as temp:
         local = Path(temp)
         cfg = local / "HarborDesk/Calendar/calendar-v1.json"
@@ -67,12 +137,7 @@ def check(exe, previous=None, snapshot=None, *, linked_tasks=False, linked_alman
 
         def expect(h, day):
             def reached():
-                record = read(cfg)
-                return [record["year"], record["month"], record["day"]] == [
-                    day.year,
-                    day.month,
-                    day.day,
-                ] and tag(day) in caption(control(h, STATUS)).split("；")[0]
+                return selection_reached(h, cfg, day, reader)
 
             try:
                 until(reached)
@@ -253,6 +318,11 @@ def check(exe, previous=None, snapshot=None, *, linked_tasks=False, linked_alman
             edge_popup_keyboard_launch=True,
             selected_position_and_zoom_restored=True,
             broken_and_future_state_preserved=True,
+            configuration_observation=dict(share_mode='read_write_delete',
+                                           retry_timeout_seconds=reader.timeout,
+                                           transient_windows_errors=reader.transient_errors,
+                                           successful_reads=reader.successful_reads,
+                                           selected_ui_acknowledged_before_read=True),
         )
     return proof
 

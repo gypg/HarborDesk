@@ -1,0 +1,97 @@
+{
+  "scope": "development_regression",
+  "release_qualification": false,
+  "exe_sha256": "2e1892b1bf9c0fdcb34481857dc22c2b2e44afb993068ba8bbb4e6830b457c7d",
+  "previous_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+  "total_cases": 30,
+  "passed_cases": [
+    "appearance",
+    "bookmarks",
+    "calendar",
+    "capture_panel",
+    "child_geometry",
+    "edge_documents",
+    "edge_history",
+    "edge_search",
+    "forced_window_search",
+    "frames",
+    "geometry",
+    "music_import",
+    "music_lyrics",
+    "music_panel",
+    "music_scroll",
+    "music_transport",
+    "parent_geometry",
+    "performance_panel",
+    "recovery",
+    "resources",
+    "routes",
+    "series",
+    "startup",
+    "subtask_counts",
+    "subtask_owners",
+    "subtask_recovery",
+    "subtasks",
+    "update_panel",
+    "visual",
+    "wallpaper_panel"
+  ],
+  "full_rounds": 1,
+  "per_case_retries": 0,
+  "normal_case_exits": 30,
+  "checked_raw_artifacts": 151,
+  "complete_review_sha256": "75848da9acd4656a85409da53c8551442b6293179fe56a43222054e49917e8cd",
+  "suite_sha256": "facec9746ff66a5f466ac40d66ba3fc25db43e75842818b81a09179cefee4d6d",
+  "case_driver_sha256": {
+    "music_import_smoke.py": "97bd2ec96d78696558a403363d3d2f2d7be9ce90a9e1b89130d9fb2069df415e",
+    "calendar_restart_smoke.py": "e4a0dfcbd0af25fd19067fb7e1d0f2e75baadea625e1632466fc447a5725b021",
+    "test_music_import_smoke.py": "89d4a2b638a07663929ce4adb6cb7730337565bba5f12e50c96acf22360ab8d8",
+    "test_calendar_restart_smoke.py": "dd732b0ecbb2fc40cc07cb690960c869f793db36b889845db2bc33ff7b529e9c"
+  },
+  "owned_gsmtc": {
+    "steps": [
+      "pause",
+      "play",
+      "next",
+      "previous",
+      "stop"
+    ],
+    "directed_api_calls": 5,
+    "negative_controls": {
+      "count": 5,
+      "api_calls": 0,
+      "decoy_unchanged": true
+    },
+    "source_match_kind": "verified_running_product_executable_name",
+    "own_windows_hidden": true,
+    "close_removed_owned_sessions": true
+  },
+  "selection_limit": {
+    "input_count": 257,
+    "exact_product_error": true,
+    "command_utf16_units_including_null": 5252
+  },
+  "calendar_snapshot": {
+    "share_mode": "read_write_delete",
+    "retry_timeout_seconds": 1.0,
+    "transient_windows_errors": {},
+    "successful_reads": 15,
+    "selected_ui_acknowledged_before_read": true
+  },
+  "earlier_partial_rounds": [
+    {
+      "passed": 29,
+      "total": 30,
+      "sha256": "78f1dcc857ddf25f6fa071b0806e0ed2e2a9761783923bde764ea9dc8cc3850a"
+    },
+    {
+      "passed": 28,
+      "total": 30,
+      "sha256": "da6d5d8dfe92d998e84bf7fda2cee63617f63a62f9601af847f5be846fddd23a"
+    }
+  ],
+  "profile_removed": true,
+  "ordinary_desktop_and_foreground_preserved": true,
+  "job_active_after_drain": 0,
+  "field_checks_completed": []
+}
