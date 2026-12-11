@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "windows_build": 19045,
+  "exe_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+  "config_relative_path": "HarborDesk/Dock/dock-startup-v1.json",
+  "desktop_mode": "fresh private Win32 desktop; no primary desktop activation",
+  "checks": {
+    "live_popup_selection": {
+      "selected_from_live_popup": true,
+      "command_id": 114,
+      "label": "下次启动时贴边",
+      "index": 10,
+      "observed_highlight_ids": [
+        101,
+        102,
+        103,
+        110,
+        111,
+        112,
+        113,
+        140,
+        114
+      ]
+    },
+    "edge_session_remains_edge_after_disable": true,
+    "saved_mode_after_selection": "window",
+    "restart_uses_saved_window_mode": true,
+    "f8_temporary_toggle_keeps_config_bytes_mtime_size_identity": true
+  },
+  "exe_version": "HarborDesk Dock 0.6.0-preview.19"
+}
