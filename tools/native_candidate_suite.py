@@ -184,7 +184,10 @@ def run_cases(exe, previous, out, cases, *, timeout_seconds=CASE_TIMEOUT_SECONDS
     out.mkdir(exist_ok=False)
     sha = _sha256(exe)
     results: dict[str, dict[str, Any]] = {}
-    non_resource_names = [name for name in cases if name != "resources"]
+    # GSMTC belongs to the interactive Windows session, not a private Win32
+    # desktop. Other playback probes must finish before its directed commands.
+    serial = [name for name in ("music_transport", "resources") if name in cases]
+    non_resource_names = [name for name in cases if name not in serial]
 
     if non_resource_names:
         try:
@@ -222,15 +225,15 @@ def run_cases(exe, previous, out, cases, *, timeout_seconds=CASE_TIMEOUT_SECONDS
 
     # Resources is deliberately serialized after all UI-stressing jobs, and is
     # still attempted even when a parallel task timed out or raised.
-    if "resources" in cases:
+    for name in serial:
         started = time.monotonic()
         try:
-            results["resources"] = _run_case(
-                "resources", exe, out, cases, sha, timeout_seconds
+            results[name] = _run_case(
+                name, exe, out, cases, sha, timeout_seconds
             )
         except BaseException as error:
-            results["resources"] = _record_future_error("resources", out, error, started)
-            print("resources: FAIL (task exception)", flush=True)
+            results[name] = _record_future_error(name, out, error, started)
+            print(f"{name}: FAIL (task exception)", flush=True)
 
     # Stable input order keeps existing consumers' summaries predictable.
     ordered_results = {name: results[name] for name in cases if name in results}

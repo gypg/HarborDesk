@@ -21,7 +21,7 @@ JOURNAL = Path('HarborDesk/WallpaperPanel/wallpaper-wal-v1.json')
 enabled = bind(U, 'IsWindowEnabled', w.BOOL, w.HWND)
 
 
-def check(exe, previous, shot=None):
+def check(exe, previous, shot=None, previous_has_wallpaper=False):
     exe, previous = exe.resolve(strict=True), previous.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix='HarborStaticWallpaper-') as tmp:
         root = Path(tmp).resolve()
@@ -49,10 +49,14 @@ def check(exe, previous, shot=None):
             with from_edge_panel(dock, desk, MENU, CLASS) as (edge, _):
                 fresh(edge)
 
-        def old(dock, _):
+        def old(dock, desk):
             menu = get_submenu(get_menu(dock), 2)
             ids = [get_menu_item_id(menu, i) for i in range(ITEM_COUNT(menu))]
-            assert 162 in ids and MENU not in ids, ids  # actual previous .21, with music but no wallpaper
+            assert 162 in ids and (MENU in ids) == previous_has_wallpaper, ids
+            if previous_has_wallpaper:
+                with from_menu(dock, desk, MENU, CLASS) as (h, _):
+                    assert '损坏或版本较新' in caption(control(h, STATUS))
+                    assert not any(enabled(control(h, ident)) for ident in (CHOOSE, APPLY, RESTORE))
 
         with patch.dict(os.environ, profile_env(a)):
             run_dock(exe, a, exercise)
@@ -61,7 +65,8 @@ def check(exe, previous, shot=None):
         return dict(exe_sha256=digest(exe), previous_sha256=digest(previous),
                     normal_menu_and_edge_popup=True, two_simultaneous_profiles=True,
                     future_journal_preserved=True, old_version_preserved_journal=True,
-                    fresh_profile_no_journal=True, apply_or_restore_requested=False)
+                    fresh_profile_no_journal=True, apply_or_restore_requested=False,
+                    previous_has_wallpaper=previous_has_wallpaper)
 
 
 if __name__ == '__main__':
@@ -69,5 +74,6 @@ if __name__ == '__main__':
     p.add_argument('exe', type=Path)
     p.add_argument('--previous', type=Path, required=True)
     p.add_argument('--snapshot', type=Path)
+    p.add_argument('--previous-has-wallpaper', action='store_true')
     a = p.parse_args()
-    print(json.dumps(check(a.exe, a.previous, a.snapshot), indent=2))
+    print(json.dumps(check(a.exe, a.previous, a.snapshot, a.previous_has_wallpaper), indent=2))

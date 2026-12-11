@@ -907,14 +907,33 @@ fn create_window(
         ));
     }
     MAIN_HWND.with(|slot| slot.set(hwnd));
-    if visible {
+    if let Some(show) = initial_show(visible) {
         unsafe {
-            ShowWindow(hwnd, SW_SHOW);
+            ShowWindow(hwnd, show);
             UpdateWindow(hwnd);
-            SetForegroundWindow(hwnd);
         }
     }
     Ok(hwnd)
+}
+
+// The launcher owns the initial visibility and activation contract. In
+// particular, SetForegroundWindow can activate *even a hidden* top-level HWND.
+// ShowWindow already implements ordinary interactive launch activation.
+fn initial_show(visible: bool) -> Option<i32> {
+    use windows_sys::Win32::System::Threading::{
+        GetStartupInfoW, STARTF_USESHOWWINDOW, STARTUPINFOW,
+    };
+    if !visible {
+        return None;
+    }
+    let mut startup: STARTUPINFOW = unsafe { zeroed() };
+    unsafe { GetStartupInfoW(&mut startup) };
+    let show = if startup.dwFlags & STARTF_USESHOWWINDOW != 0 {
+        i32::from(startup.wShowWindow)
+    } else {
+        SW_SHOW
+    };
+    (show != SW_HIDE).then_some(show)
 }
 
 fn message_loop() -> Result<(), String> {

@@ -3,7 +3,21 @@
 import argparse
 from pathlib import Path
 
-from qualify_music import suite
+from qualify_music import suite as music_suite
+
+
+def suite(exe, previous, out, *, previous_has_desktop=False, additional=None):
+    out, old = out.resolve(), previous.resolve(strict=True)
+    history = ('--previous-has-history',) if previous_has_desktop else ()
+    wallpaper = ('--previous-has-wallpaper',) if previous_has_desktop else ()
+    extra = {
+        'edge_history': ('edge_history_ui_smoke.py', '--previous', old, *history),
+        'edge_documents': ('edge_documents_smoke.py', '--snapshot', out / 'documents.png'),
+        'wallpaper_panel': ('wallpaper_panel_smoke.py', '--previous', old, '--snapshot', out / 'wallpaper.png', *wallpaper),
+    }
+    if extra.keys() & (additional or {}).keys():
+        raise ValueError('cannot replace a desktop case')
+    return music_suite(exe, old, out, previous_has_queue=True, additional={**extra, **(additional or {})})
 
 
 if __name__ == '__main__':
@@ -11,10 +25,4 @@ if __name__ == '__main__':
     for key in ('exe', 'previous', 'out'):
         p.add_argument(key, type=Path)
     a = p.parse_args()
-    out, old = a.out.resolve(), a.previous.resolve(strict=True)
-    extra = {
-        'edge_history': ('edge_history_ui_smoke.py', '--previous', old),
-        'edge_documents': ('edge_documents_smoke.py', '--snapshot', out / 'documents.png'),
-        'wallpaper_panel': ('wallpaper_panel_smoke.py', '--previous', old, '--snapshot', out / 'wallpaper.png'),
-    }
-    raise SystemExit(0 if suite(a.exe, old, out, previous_has_queue=True, additional=extra)['passed'] else 1)
+    raise SystemExit(0 if suite(a.exe, a.previous, a.out)['passed'] else 1)

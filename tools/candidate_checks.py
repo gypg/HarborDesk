@@ -39,6 +39,18 @@ def test_counts(log):
     return dict(zip(("passed", "failed", "ignored"), totals, strict=True))
 
 
+def cli_receipt(flag, output, expected):
+    """Compare stable final receipts; keep sample-dependent timing in the raw log."""
+    lines = output.strip().splitlines()
+    if flag == '--version':
+        if lines == [expected]:
+            return expected
+    elif (lines and lines[-1].startswith('PASS ') and lines[-1][5:].strip()
+          and not any(line.lstrip().startswith(('PASS ', 'FAIL', 'ERROR:')) for line in lines[:-1])):
+        return lines[-1]
+    raise ValueError(f'{flag}: missing or conflicting final result')
+
+
 def cli_checks(exe, manifest, env, output, expected):
     dependencies = manifest["dependencies"]
     flags = ["--version", "--self-check", "--display-check"]
@@ -50,9 +62,9 @@ def cli_checks(exe, manifest, env, output, expected):
         (output / (flag[2:] + ".out")).write_bytes(p.stdout)
         (output / (flag[2:] + ".err")).write_bytes(p.stderr)
         text = p.stdout.decode("utf8").strip()
-        if p.returncode or (text != expected if flag == "--version" else not text.startswith("PASS ")):
+        if p.returncode:
             raise ValueError(f"{flag} failed, exit {p.returncode}; see {output}")
-        results[flag] = text
+        results[flag] = cli_receipt(flag, text, expected)
     return results
 
 
