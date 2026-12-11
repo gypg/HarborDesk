@@ -25,6 +25,32 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def edge_fullscreen_record(report, sha, source):
+    """Keep both startup paths distinguishable without publishing HWNDs or local paths."""
+    states = [
+        ("ready", True),
+        ("fullscreen_hidden", False),
+        ("ordinary_restored", True),
+        ("ordinary_maximized_visible", True),
+        ("edge_mode_left", True),
+        ("fullscreen_after_unhook", True),
+        ("ordinary_after_unhook", True),
+    ]
+    checks = ("shell_visibility_unchanged", "taskbar_state_unchanged",
+              "original_foreground_hwnd_restored", "input_desktop_name_restored")
+    if (report["result"] != "PASS" or report["build"]["sha256"] != sha
+            or report["startup_mode_source"] != source
+            or not all(report[k] is True for k in checks)
+            or [(r["stage"], r["dock_visible"]) for r in report["stages"]] != states):
+        raise ValueError(f"Incomplete fullscreen evidence from {source}")
+    out = dict(startup_mode_source=source, stages=dict(states), **{k: True for k in checks})
+    if source != "--edge-dock":
+        if report.get("saved_mode_file_preserved") is not True:
+            raise ValueError("Saved startup preference was not preserved")
+        out["saved_mode_file_preserved"] = True
+    return out
+
+
 def record(build, frozen, cases, shots, measurements, *, oracle=False):
     base = load(build / "qualification.json")
     sha = digest((frozen / "HarborDock.exe").read_bytes())
@@ -92,6 +118,11 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False):
         ],
     )
     evidence["screenshot_sha256"] = {}
+    if version[1] == "19":
+        evidence["fullscreen_startup_paths"] = {
+            "saved_preference": edge_fullscreen_record(full, sha, "saved edge preference, no arguments"),
+            "explicit_flag": edge_fullscreen_record(load(frozen / "fullscreen-explicit.json"), sha, "--edge-dock"),
+        }
     if oracle:
         s = load(frozen / "oracle/summary.json")
         assert s["passed"] and s["date_windows"] == s["matched_windows"] >= 1000
