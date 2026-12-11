@@ -23,18 +23,19 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
-def planned(series, sha):
+def planned(series, sha, *, require_passing=True):
     require(re.fullmatch('[0-9a-f]{64}', sha) and series['exe_sha256'] == sha, 'wrong frozen EXE')
     require(series['device']['displays'] == 1 and series['device']['refresh_hz'] == 60,
             'not the single-display 60 Hz baseline')
-    require(series['planned_pairs'] == 3 and series['complete'] is True and series['passed'] is True,
-            'final release needs three complete passing pairs')
+    require(series['planned_pairs'] == 3 and series['complete'] is True and type(series['passed']) is bool
+            and (not require_passing or series['passed']), 'final release needs three complete passing pairs')
     require([(r['pair'], r['layout_percent']) for r in series['runs']] == ORDER, 'missing or reordered pair')
 
 
-def recompute(folder, run, dpi):
+def recompute(folder, run, dpi, *, require_passing=True):
     pct = run['layout_percent']
-    require(run['measured'] is True and run['passed'] is True and run['exit'] == 0, 'unmeasured or failed run')
+    require(run['measured'] is True and type(run['passed']) is bool and (not require_passing or run['passed'])
+            and type(run['exit']) is int and run['exit'] == 0, 'unmeasured or failed run')
     raw = load(folder / 'summary.json')
     require(raw['mode'] == 'liquid' and raw['full'] is True and raw['edge'] is True
             and len(raw['runs']) == 1, 'not the matched full liquid edge run')
@@ -54,17 +55,21 @@ def recompute(folder, run, dpi):
                                         if r['phase'] == '1' and int(r['hot']) >= 0})
     require(all(values[k] == v for k, v in measured.items()), 'reported metrics differ from the captured pixels or hits')
     gates = assess({**measured, 'foreground_preserved': values['foreground_preserved'] is True})
-    require(all(gates.values()) and gates == run['checks'], 'one or more original cadence gates failed')
+    require(gates == run['checks'] and all(type(v) is bool for v in run['checks'].values())
+            and run['passed'] is all(gates.values()) and (not require_passing or run['passed']),
+            'one or more original cadence gates failed')
     return measured
 
 
-def verify(folder, sha):
+def _check_series(folder, sha, *, require_passing):
     series = load(folder / 'summary.json')
-    planned(series, sha)
+    planned(series, sha, require_passing=require_passing)
     by_layout = {100: [], 150: []}
     for run in series['runs']:
         pct = run['layout_percent']
-        by_layout[pct].append(recompute(folder / f"{run['pair']}-{pct}", run, series['device']['system_dpi']))
+        by_layout[pct].append(recompute(folder / f"{run['pair']}-{pct}", run, series['device']['system_dpi'],
+                                        require_passing=require_passing))
+    require(series['passed'] is all(run['passed'] for run in series['runs']), 'aggregate pass flag contradicts the six runs')
     stats = {}
     for pct, rows in by_layout.items():
         cadence = [r['observed_changes_per_second'] for r in rows]
@@ -74,6 +79,16 @@ def verify(folder, sha):
             idle_changes=sum(r['idle_changes'] for r in rows))
     require(stats == series['per_layout'], 'aggregate differs from the six original measurements')
     return stats
+
+
+def verify(folder, sha):
+    """Release gate: all six runs must be measured and pass every original gate."""
+    return _check_series(folder, sha, require_passing=True)
+
+
+def audit_attempt(folder, sha):
+    """Authenticate an earlier, fully measured attempt without converting a failure into a pass."""
+    return _check_series(folder, sha, require_passing=False)
 
 
 if __name__ == '__main__':

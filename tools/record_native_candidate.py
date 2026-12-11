@@ -174,8 +174,11 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False, native_di
         perf.append(dict(label=measurement, **observed))
     assert perf and perf[-1]["passed"]
     if int(version[1]) >= 23:
-        from verify_visible_release import verify
+        from verify_visible_release import audit_attempt, verify
 
+        if int(version[1]) >= 26:
+            for previous_measurement in measurements[:-1]:
+                audit_attempt(frozen / previous_measurement, sha)
         verify(frozen / measurements[-1], sha)
     source = perf[-1]["device"]
     evidence = dict(

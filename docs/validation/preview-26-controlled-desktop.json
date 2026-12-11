@@ -1,0 +1,214 @@
+{
+  "kind": "controlled_physical_desktop_comparison",
+  "result": "not_qualified",
+  "raw_supervisor_sha256": "349160bb075702360e74596144896694b89f12cea35b0b248aebae8d2609e5ea",
+  "device": {
+    "build": 19045,
+    "width": 1920,
+    "height": 1080,
+    "refresh_hz": 60,
+    "displays": 1,
+    "system_dpi": 96,
+    "console_session": true
+  },
+  "product_source_commit": "876345d1ad51e91e0d53dcca6eb12c2ecc3acede",
+  "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+  "previous_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+  "driver_sha256": "01c238065e6fe1ed86c5c52184780a780010dd69bf307b185296d97ee3df2ec1",
+  "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+  "field_checks_completed": [],
+  "restoration": {
+    "input_desktop": true,
+    "original_foreground": true,
+    "taskbar": true,
+    "owned_processes_remaining": 0
+  },
+  "series": {
+    "control": {
+      "exe_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+      "rows": [
+        {
+          "pair": 1,
+          "layout": 100,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -315.271,
+          "composed_sha256": "9947d051083b06527e975c2e488de1b414e18c7ab30c5ebe30c9a618615b1904",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 22.056,
+          "failed_driver_checks": [
+            "p95_below_22_ms"
+          ]
+        },
+        {
+          "pair": 1,
+          "layout": 150,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -310.262,
+          "composed_sha256": "78d0ffb21f87ed12e5bf07dba1af6a08b631405fecfe568c959b9c7ab1ad356f",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 21.985,
+          "failed_driver_checks": []
+        },
+        {
+          "pair": 2,
+          "layout": 150,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": true,
+          "last_frame_relative_to_idle_ms": 1269.843,
+          "composed_sha256": "d8398c42f19ddab44ae55459f066b95d913461922e60cdea40d0ca0463830945",
+          "had_observation_at_or_after_idle": true,
+          "p95_motion_ms": 22.729,
+          "failed_driver_checks": [
+            "p95_below_22_ms"
+          ]
+        },
+        {
+          "pair": 2,
+          "layout": 100,
+          "driver_measured": false,
+          "driver_exit": 1,
+          "strict_recomputable": false,
+          "strict_failure": "unmeasured or failed run",
+          "last_frame_relative_to_idle_ms": 1351.067,
+          "composed_sha256": "15d24455d4ace25b8b200bc49ec46542f1033d5b4a7816c08011a4f4a6f1b4af",
+          "had_observation_at_or_after_idle": true,
+          "motion_status": "no clean motion interval; original driver exited without a measured result"
+        },
+        {
+          "pair": 3,
+          "layout": 100,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -319.129,
+          "composed_sha256": "d587fe5eaaa860637b5256139c146e2b9ad072bc6314ecd152c13dde8caaa5d8",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 22.61,
+          "failed_driver_checks": [
+            "adequate_clean_sample",
+            "cadence_at_least_54",
+            "p95_below_22_ms"
+          ]
+        },
+        {
+          "pair": 3,
+          "layout": 150,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -314.553,
+          "composed_sha256": "b287606d83f9b80ec9c78c4f36cb60a0694f27509fdc1d36138b6a3e13bc0e9f",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 19.734,
+          "failed_driver_checks": []
+        }
+      ],
+      "driver_measured": 5,
+      "complete_release_series": false
+    },
+    "candidate": {
+      "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+      "rows": [
+        {
+          "pair": 1,
+          "layout": 100,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -306.232,
+          "composed_sha256": "0a0d4eda2beefa1451e84f2be403ebbede729e5eb17bd85109f1804b7c4bb807",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 22.083,
+          "failed_driver_checks": [
+            "p95_below_22_ms"
+          ]
+        },
+        {
+          "pair": 1,
+          "layout": 150,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -315.277,
+          "composed_sha256": "919d50454d107438473cdff7b45ea69008d2ba0d73d35bdccbeb2331beb6f7ed",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 21.902,
+          "failed_driver_checks": []
+        },
+        {
+          "pair": 2,
+          "layout": 150,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -311.952,
+          "composed_sha256": "316b786facd07470637a55988037d322efd4365c552db6b4a7902be9f44c2df7",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 22.814,
+          "failed_driver_checks": [
+            "p95_below_22_ms"
+          ]
+        },
+        {
+          "pair": 2,
+          "layout": 100,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -324.853,
+          "composed_sha256": "940091b2b459d150db2c5c7f02699a766d2d40c366c89f68e0d320c4ced0cdda",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 22.001,
+          "failed_driver_checks": [
+            "p95_below_22_ms"
+          ]
+        },
+        {
+          "pair": 3,
+          "layout": 100,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -298.196,
+          "composed_sha256": "daee36e105ffad9d5557cc70e871d616ebd416bb6fb010be9dc7af4ac33edd23",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 23.302,
+          "failed_driver_checks": [
+            "p95_below_22_ms"
+          ]
+        },
+        {
+          "pair": 3,
+          "layout": 150,
+          "driver_measured": true,
+          "driver_exit": 0,
+          "strict_recomputable": false,
+          "strict_failure": "incomplete replay",
+          "last_frame_relative_to_idle_ms": -308.948,
+          "composed_sha256": "8e1a127a4824ad0bd2ff65d0c826ff5da97955886e1b2f1114d61ae0a1bbfad5",
+          "had_observation_at_or_after_idle": false,
+          "p95_motion_ms": 22.588,
+          "failed_driver_checks": [
+            "p95_below_22_ms"
+          ]
+        }
+      ],
+      "driver_measured": 6,
+      "complete_release_series": false
+    }
+  }
+}

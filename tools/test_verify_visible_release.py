@@ -43,6 +43,18 @@ class ReleaseGate(unittest.TestCase):
     def test_original_samples_reproduce_the_gate(self):
         self.assertEqual(recompute(self.folder, self.run_info, 96)['observed_changes_per_second'], 60)
 
+    def test_auditing_an_observed_failure_never_turns_it_into_a_release_pass(self):
+        values = dict(self.values, foreground_preserved=False)
+        (self.raw/'result.json').write_text(json.dumps(values))
+        raw = {'subject':'rust', **values}
+        (self.folder/'summary.json').write_text(json.dumps(dict(mode='liquid', full=True, edge=True, runs=[raw])))
+        attempt = dict(self.run_info, values=raw, passed=False, checks=assess(values))
+        self.assertEqual(recompute(self.folder, attempt, 96, require_passing=False)['observed_changes_per_second'], 60)
+        with self.assertRaises(ValueError): recompute(self.folder, attempt, 96)
+        for changed in ({'passed':True}, {'measured':False}, {'exit':False}, {'checks':assess(self.values)}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                recompute(self.folder, {**attempt, **changed}, 96, require_passing=False)
+
     def test_claimed_pass_without_an_actual_pixel_or_slot_fails(self):
         data = (self.raw / 'composed.csv').read_text().replace('26700,1,0', '26700,1,1')
         (self.raw / 'composed.csv').write_text(data)
