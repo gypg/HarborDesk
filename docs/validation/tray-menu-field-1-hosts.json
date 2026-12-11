@@ -1,0 +1,353 @@
+{
+  "format": "HarborDock.tray-menu-field-dual-host-qa.v1",
+  "result": "qa_pass",
+  "windows_build": 19045,
+  "field_status": "not_tested",
+  "third_party_field": "not_tested",
+  "physical_desktop_activated": false,
+  "hosts": {
+    "winps51": {
+      "host_version": "5.1.19041.6456",
+      "qa_pass": true,
+      "cases": [
+        {
+          "case": "prepared_real_exe_copies",
+          "exit_code": 0,
+          "reason": null,
+          "qa_pass": true
+        },
+        {
+          "case": "candidate_hash_mismatch",
+          "exit_code": 3,
+          "reason": "input_hash_mismatch",
+          "qa_pass": true
+        },
+        {
+          "case": "observe_wrong_hash_refused_before_runtime",
+          "exit_code": 3,
+          "reason": "input_hash_mismatch",
+          "qa_pass": true
+        },
+        {
+          "case": "third_party_hash_mismatch",
+          "exit_code": 3,
+          "reason": "input_hash_mismatch",
+          "qa_pass": true
+        },
+        {
+          "case": "invalid_sha",
+          "exit_code": 3,
+          "reason": "invalid_sha256",
+          "qa_pass": true
+        },
+        {
+          "case": "invalid_pid",
+          "exit_code": 3,
+          "reason": "invalid_pid",
+          "qa_pass": true
+        },
+        {
+          "case": "same_pid",
+          "exit_code": 3,
+          "reason": "same_process_roles",
+          "qa_pass": true
+        },
+        {
+          "case": "invalid_seconds",
+          "exit_code": 3,
+          "reason": "invalid_seconds",
+          "qa_pass": true
+        },
+        {
+          "case": "missing_exe",
+          "exit_code": 3,
+          "reason": "input_missing",
+          "qa_pass": true
+        },
+        {
+          "case": "network_input",
+          "exit_code": 3,
+          "reason": "local_file_required",
+          "qa_pass": true
+        },
+        {
+          "case": "identical_inputs",
+          "exit_code": 3,
+          "reason": "identical_inputs",
+          "qa_pass": true
+        },
+        {
+          "case": "existing_report",
+          "exit_code": 3,
+          "reason": "output_already_exists",
+          "qa_pass": true
+        },
+        {
+          "case": "output_in_package",
+          "exit_code": 3,
+          "reason": "output_in_tool_package",
+          "qa_pass": true
+        },
+        {
+          "case": "output_is_exe",
+          "exit_code": 3,
+          "reason": "output_is_input",
+          "qa_pass": true
+        },
+        {
+          "case": "output_alternate_stream",
+          "exit_code": 3,
+          "reason": "alternate_stream_path",
+          "qa_pass": true
+        },
+        {
+          "case": "private_native_fixture",
+          "exit_code": 0,
+          "qa_pass": true,
+          "contract_count": 39,
+          "cleanup": {
+            "private_desktop_closed": true,
+            "remaining_windows": 0,
+            "own_qa_process_exited": true,
+            "desktop_enumeration_succeeded": false,
+            "desktop_enumeration_error": 0
+          }
+        },
+        {
+          "case": "own_job_timeout_preserves_unassigned_sentinel",
+          "qa_pass": true,
+          "deadline_enforced": true,
+          "unassigned_sentinel_alive": true
+        },
+        {
+          "case": "prepared_cannot_be_confirmed",
+          "exit_code": 3,
+          "reason": "observation_not_confirmable",
+          "qa_pass": true
+        },
+        {
+          "case": "synthetic_three_distinct_confirmations",
+          "exit_code": 0,
+          "reason": null,
+          "qa_pass": true
+        },
+        {
+          "case": "synthetic_all_yes_stays_for_review",
+          "exit_code": 0,
+          "reason": null,
+          "qa_pass": true
+        },
+        {
+          "case": "forged_automatic_escape_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "filled_field_values_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "string_boolean_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "missing_field_values_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "unverified_processes_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "future_report_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        }
+      ],
+      "input_bytes_and_mtime_preserved": true,
+      "field_status": "not_tested"
+    },
+    "pwsh": {
+      "host_version": "7.7.0",
+      "qa_pass": true,
+      "cases": [
+        {
+          "case": "prepared_real_exe_copies",
+          "exit_code": 0,
+          "reason": null,
+          "qa_pass": true
+        },
+        {
+          "case": "candidate_hash_mismatch",
+          "exit_code": 3,
+          "reason": "input_hash_mismatch",
+          "qa_pass": true
+        },
+        {
+          "case": "observe_wrong_hash_refused_before_runtime",
+          "exit_code": 3,
+          "reason": "input_hash_mismatch",
+          "qa_pass": true
+        },
+        {
+          "case": "third_party_hash_mismatch",
+          "exit_code": 3,
+          "reason": "input_hash_mismatch",
+          "qa_pass": true
+        },
+        {
+          "case": "invalid_sha",
+          "exit_code": 3,
+          "reason": "invalid_sha256",
+          "qa_pass": true
+        },
+        {
+          "case": "invalid_pid",
+          "exit_code": 3,
+          "reason": "invalid_pid",
+          "qa_pass": true
+        },
+        {
+          "case": "same_pid",
+          "exit_code": 3,
+          "reason": "same_process_roles",
+          "qa_pass": true
+        },
+        {
+          "case": "invalid_seconds",
+          "exit_code": 3,
+          "reason": "invalid_seconds",
+          "qa_pass": true
+        },
+        {
+          "case": "missing_exe",
+          "exit_code": 3,
+          "reason": "input_missing",
+          "qa_pass": true
+        },
+        {
+          "case": "network_input",
+          "exit_code": 3,
+          "reason": "local_file_required",
+          "qa_pass": true
+        },
+        {
+          "case": "identical_inputs",
+          "exit_code": 3,
+          "reason": "identical_inputs",
+          "qa_pass": true
+        },
+        {
+          "case": "existing_report",
+          "exit_code": 3,
+          "reason": "output_already_exists",
+          "qa_pass": true
+        },
+        {
+          "case": "output_in_package",
+          "exit_code": 3,
+          "reason": "output_in_tool_package",
+          "qa_pass": true
+        },
+        {
+          "case": "output_is_exe",
+          "exit_code": 3,
+          "reason": "output_is_input",
+          "qa_pass": true
+        },
+        {
+          "case": "output_alternate_stream",
+          "exit_code": 3,
+          "reason": "alternate_stream_path",
+          "qa_pass": true
+        },
+        {
+          "case": "private_native_fixture",
+          "exit_code": 0,
+          "qa_pass": true,
+          "contract_count": 39,
+          "cleanup": {
+            "private_desktop_closed": true,
+            "remaining_windows": 0,
+            "own_qa_process_exited": true,
+            "desktop_enumeration_succeeded": false,
+            "desktop_enumeration_error": 0
+          }
+        },
+        {
+          "case": "own_job_timeout_preserves_unassigned_sentinel",
+          "qa_pass": true,
+          "deadline_enforced": true,
+          "unassigned_sentinel_alive": true
+        },
+        {
+          "case": "prepared_cannot_be_confirmed",
+          "exit_code": 3,
+          "reason": "observation_not_confirmable",
+          "qa_pass": true
+        },
+        {
+          "case": "synthetic_three_distinct_confirmations",
+          "exit_code": 0,
+          "reason": null,
+          "qa_pass": true
+        },
+        {
+          "case": "synthetic_all_yes_stays_for_review",
+          "exit_code": 0,
+          "reason": null,
+          "qa_pass": true
+        },
+        {
+          "case": "forged_automatic_escape_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "filled_field_values_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "string_boolean_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "missing_field_values_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "unverified_processes_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        },
+        {
+          "case": "future_report_rejected",
+          "exit_code": 3,
+          "reason": "invalid_observation_report",
+          "qa_pass": true
+        }
+      ],
+      "input_bytes_and_mtime_preserved": true,
+      "field_status": "not_tested"
+    }
+  },
+  "zip_sha256": "8e5ca55170651a136264d2357678b23cef6a8370fb14b5aa9cebf445642674f0"
+}

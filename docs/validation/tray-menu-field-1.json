@@ -1,0 +1,35 @@
+{
+  "format": "HarborDock.tray-menu-field-delivery.v1",
+  "result": "qa_pass",
+  "package": "tray-menu-field.zip",
+  "zip_sha256": "8e5ca55170651a136264d2357678b23cef6a8370fb14b5aa9cebf445642674f0",
+  "qualification_run": "attempt-3",
+  "source_files_match_tested_archive": true,
+  "source_file_count": 12,
+  "packaging_unit_tests_passed": 7,
+  "windows_build": 19045,
+  "hosts": {
+    "winps51": {
+      "version": "5.1.19041.6456",
+      "cases_passed": 26,
+      "contract_assertions_passed": 39,
+      "remaining_fixture_windows": 0,
+      "private_desktop_closed": true,
+      "input_bytes_and_mtime_preserved": true
+    },
+    "pwsh": {
+      "version": "7.7.0",
+      "cases_passed": 26,
+      "contract_assertions_passed": 39,
+      "remaining_fixture_windows": 0,
+      "private_desktop_closed": true,
+      "input_bytes_and_mtime_preserved": true
+    }
+  },
+  "subjects": "self_owned_fixture_and_executable_copies",
+  "field_status": "not_tested",
+  "third_party_field": "not_tested",
+  "physical_desktop_activated": false,
+  "six_field_template_written": false,
+  "published_release_artifacts_written": false
+}
