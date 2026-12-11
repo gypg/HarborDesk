@@ -1,13 +1,13 @@
 {
   "distribution": "candidate",
-  "version": "HarborDesk Dock 0.6.0-preview.20",
-  "product_source_commit": "780046cee2f4685f19642b1d1eedcf0b1df20f2f",
-  "binary_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
+  "version": "HarborDesk Dock 0.6.0-preview.21",
+  "product_source_commit": "d8e90b95b8ddd07229cb120c91b56e352cf3bb3a",
+  "binary_sha256": "5250bf15a00fa75d1e313a6b7fedb4c78dee20eeb5287fbdd4dbde194ca983b7",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "clean_source_binary_identical": true,
-  "source_archive_sha256": "2e564b07dcc4afee536c913658c953a09fede0689fcf7242fff55bbfc93fd4dd",
+  "source_archive_sha256": "0166158d939058b2452d7498e8915c6805d778af29cbaa99e9d1842ec201e069",
   "workspace_tests": {
-    "passed": 535,
+    "passed": 589,
     "failed": 0,
     "ignored": 1
   },
@@ -24,324 +24,162 @@
     "system_dpi": 96
   },
   "native_suite": {
-    "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
-    "previous_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
+    "exe_sha256": "5250bf15a00fa75d1e313a6b7fedb4c78dee20eeb5287fbdd4dbde194ca983b7",
+    "previous_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
     "passed": true,
     "cases": {
       "startup": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 12.282
+        "wall_seconds": 15.93
       },
       "subtasks": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 10.709
+        "wall_seconds": 13.724
       },
       "subtask_counts": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 9.134
+        "wall_seconds": 9.927
       },
       "subtask_recovery": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.548
+        "wall_seconds": 5.004
       },
       "subtask_owners": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 5.201
+        "wall_seconds": 7.034
       },
       "forced_window_search": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 6.297
+        "wall_seconds": 7.75
       },
       "parent_geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.297
+        "wall_seconds": 3.536
       },
       "child_geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.997
+        "wall_seconds": 3.438
+      },
+      "music_import": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 3.756
+      },
+      "music_scroll": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 4.523
+      },
+      "music_panel": {
+        "passed": true,
+        "exit_code": 0,
+        "wall_seconds": 22.058
       },
       "bookmarks": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 6.119
+        "wall_seconds": 5.946
       },
       "frames": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 14.893
+        "wall_seconds": 17.216
       },
       "series": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 19.093
+        "wall_seconds": 21.743
       },
       "routes": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 14.215
+        "wall_seconds": 9.872
       },
       "recovery": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 8.659
+        "wall_seconds": 8.818
       },
       "geometry": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 2.098
+        "wall_seconds": 2.086
       },
       "calendar": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 8.015
+        "wall_seconds": 7.356
       },
       "edge_search": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 6.137
+        "wall_seconds": 5.331
       },
       "visual": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 7.38
+        "wall_seconds": 7.1
       },
       "resources": {
         "passed": true,
         "exit_code": 0,
-        "wall_seconds": 5.931
+        "wall_seconds": 5.584
       }
     }
   },
   "cases": {
-    "subtasks": {
-      "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
-      "previous_sha256": "8ab0a254e8eb5fabb873ab8364804a5408246dddeaa214c055146f9c635520d0",
-      "interaction": "native private Win32 desktops",
-      "snapshot_px": [
-        720,
-        600
+    "music_import": {
+      "exe_sha256": "5250bf15a00fa75d1e313a6b7fedb4c78dee20eeb5287fbdd4dbde194ca983b7",
+      "previous_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
+      "selected_in_order": 2,
+      "distinct_same_names": 2,
+      "profiles": 2,
+      "duplicate_only_no_rewrite": true,
+      "invalid_selection_no_configuration": true,
+      "bounded_cli": true,
+      "damaged_and_future_preserved": true,
+      "previous_music_folder_menu_observed": true,
+      "adjacent_queue_roundtrip": true,
+      "media_unchanged": true
+    },
+    "music_panel": {
+      "exe_sha256": "5250bf15a00fa75d1e313a6b7fedb4c78dee20eeb5287fbdd4dbde194ca983b7",
+      "previous_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
+      "paused_window_px": [
+        764,
+        521
       ],
-      "enter_adds_once": true,
-      "same_named_children_edit_independently": true,
-      "space_and_button_toggle_same_item": true,
-      "held_space_and_delete_each_act_once": true,
-      "real_child_edits_update_parent_counts": true,
-      "delete_targets_one_row": true,
-      "all_and_today_open_same_children": true,
-      "parent_file_unchanged_by_child_edits": true,
-      "prior_binary_delete_restore_preserves_children": true,
-      "recycle_bin_entry_disabled": true,
-      "profile_isolation": true
+      "dock_primary_click": true,
+      "folder_context_retained": true,
+      "menu_and_edge_routes": true,
+      "profiles": 2,
+      "namesakes_distinguishable": true,
+      "bad_file_skipped": true,
+      "all_bad_queue_stopped": true,
+      "pause_across_track_duration": true,
+      "natural_next": true,
+      "external_add_refresh": true,
+      "next_and_previous": true,
+      "remove_preserved_media": true,
+      "shutdown_released_files": true,
+      "adjacent_rollback_preserved_queue": true
     },
-    "subtask_recovery": {
-      "corrupt_sidecar": {
-        "editing_reenabled_after_repair": true,
-        "failed_reload_and_rejected_edits_preserved_draft": true,
-        "mtime_and_file_identity_unchanged_during_rejection": true,
-        "reload_reported_read_only": true,
-        "write_actions_preserved_exact_bytes": true
-      },
-      "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
-      "future_sidecar": {
-        "editing_reenabled_after_repair": true,
-        "failed_reload_and_rejected_edits_preserved_draft": true,
-        "mtime_and_file_identity_unchanged_during_rejection": true,
-        "reload_reported_read_only": true,
-        "write_actions_preserved_exact_bytes": true
-      },
-      "interaction": "native Win32 controls on an isolated private desktop",
-      "profile": "fresh temporary LOCALAPPDATA profile",
-      "recycled_parent": {
-        "unsaved_text_preserved": true,
-        "write_actions_preserved_sidecar": true
-      },
-      "restored_relationship": {
-        "child_uuid_unchanged": true,
-        "child_visible_after_restore": true,
-        "parent_uuid_unchanged": true
-      },
-      "revision_conflict": {
-        "draft_preserved": true,
-        "newer_writer_bytes_preserved": true,
-        "observed_actual_revision": 2,
-        "observed_expected_revision": 1,
-        "status_visible": true
-      },
-      "schema_version": 1
-    },
-    "subtask_owners": {
-      "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
-      "simultaneous_editors": 3,
-      "same_parent_repeat_returned_without_losing_draft": true,
-      "copied_parent_uuid_isolated_by_profile": true,
-      "date_view_routes_to_saved_parent": true,
-      "clean_external_rename_followed_by_save_preserves_newer_bytes": true,
-      "different_parents_open_together": true,
-      "invalid_or_absent_parent_created_no_files": true
-    },
-    "subtask_counts": {
-      "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
-      "selected_parent_only": true,
-      "dirty_parent_draft_preserved": true,
-      "native_views": [
-        "all",
-        "today",
-        "date"
-      ],
-      "equal_size_equal_mtime_replacement_detected": true,
-      "corrupt_and_future_replacement_recovered": true,
-      "no_parent_write_on_badge_refresh": true,
-      "recycled_parent_disabled_while_draft_preserved": true
-    },
-    "child_geometry": {
-      "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
-      "panel": "subtasks",
-      "scales": [
-        {
-          "percent": 75,
-          "client": [
-            540,
-            450
-          ],
-          "visible_controls": 10,
-          "enabled_nonstatic_center_hits": 5,
-          "sample_font_em_px": 11,
-          "heading_line_heights": {
-            "22024": 23
-          }
-        },
-        {
-          "percent": 100,
-          "client": [
-            720,
-            600
-          ],
-          "visible_controls": 10,
-          "enabled_nonstatic_center_hits": 5,
-          "sample_font_em_px": 14,
-          "heading_line_heights": {
-            "22024": 30
-          }
-        },
-        {
-          "percent": 125,
-          "client": [
-            900,
-            750
-          ],
-          "visible_controls": 10,
-          "enabled_nonstatic_center_hits": 5,
-          "sample_font_em_px": 18,
-          "heading_line_heights": {
-            "22024": 36
-          }
-        },
-        {
-          "percent": 150,
-          "client": [
-            1080,
-            900
-          ],
-          "visible_controls": 10,
-          "enabled_nonstatic_center_hits": 5,
-          "sample_font_em_px": 21,
-          "heading_line_heights": {
-            "22024": 43
-          }
-        },
-        {
-          "percent": 200,
-          "client": [
-            1177,
-            981
-          ],
-          "visible_controls": 10,
-          "enabled_nonstatic_center_hits": 5,
-          "sample_font_em_px": 23,
-          "heading_line_heights": {
-            "22024": 46
-          }
-        }
-      ]
-    },
-    "parent_geometry": {
-      "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
-      "panel": "todo",
-      "scales": [
-        {
-          "percent": 75,
-          "client": [
-            690,
-            525
-          ],
-          "visible_controls": 21,
-          "enabled_nonstatic_center_hits": 10,
-          "sample_font_em_px": 11,
-          "heading_line_heights": {
-            "20743": 23
-          }
-        },
-        {
-          "percent": 100,
-          "client": [
-            920,
-            700
-          ],
-          "visible_controls": 21,
-          "enabled_nonstatic_center_hits": 10,
-          "sample_font_em_px": 14,
-          "heading_line_heights": {
-            "20743": 30
-          }
-        },
-        {
-          "percent": 125,
-          "client": [
-            1150,
-            875
-          ],
-          "visible_controls": 21,
-          "enabled_nonstatic_center_hits": 10,
-          "sample_font_em_px": 18,
-          "heading_line_heights": {
-            "20743": 36
-          }
-        },
-        {
-          "percent": 150,
-          "client": [
-            1289,
-            981
-          ],
-          "visible_controls": 21,
-          "enabled_nonstatic_center_hits": 10,
-          "sample_font_em_px": 20,
-          "heading_line_heights": {
-            "20743": 40
-          }
-        },
-        {
-          "percent": 200,
-          "client": [
-            1289,
-            981
-          ],
-          "visible_controls": 21,
-          "enabled_nonstatic_center_hits": 10,
-          "sample_font_em_px": 20,
-          "heading_line_heights": {
-            "20743": 40
-          }
-        }
-      ]
+    "music_scroll": {
+      "exe_sha256": "5250bf15a00fa75d1e313a6b7fedb4c78dee20eeb5287fbdd4dbde194ca983b7",
+      "tracks": 65,
+      "observed_scroll_anchor": 32,
+      "steady_playback_samples": 12,
+      "refresh_kept_anchor": true,
+      "pause_kept_anchor": true,
+      "queue_file_unchanged": true
     }
   },
   "fullscreen": {
@@ -362,7 +200,7 @@
   "visible_dock": [
     {
       "label": "visible-post-build",
-      "exe_sha256": "74759d48a8e8c7bf98e81bea28550a08ae984983b682d297f56e1020f8f4fefa",
+      "exe_sha256": "5250bf15a00fa75d1e313a6b7fedb4c78dee20eeb5287fbdd4dbde194ca983b7",
       "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
       "device": {
         "build": 19045,
@@ -382,7 +220,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.392,
+          "wall_seconds": 10.597,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -394,33 +232,35 @@
           },
           "values": {
             "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
+            "changes": 287,
+            "clean_intervals": 286,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 60.0,
-            "p50_ms": 16.679,
-            "p95_ms": 17.922,
-            "max_ms": 20.651,
-            "over25_ms": 0,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 18.041,
+            "observed_changes_per_second": 59.8,
+            "p50_ms": 16.599,
+            "p95_ms": 19.418,
+            "max_ms": 32.203,
+            "over25_ms": 2,
+            "near_turn_intervals": 44,
+            "near_turn_p95_ms": 19.476,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 96,
             "physical_dpi": 96,
-            "input_p95_ms": 9.072,
+            "input_p95_ms": 9.024,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 24.252,
-            "leave_last_ms": 523.555,
+            "leave_first_ms": 27.12,
+            "leave_last_ms": 530.402,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
               "usable_counter_samples": 288,
               "categories": {
                 "first_valid": 1,
-                "one_refresh": 287
+                "one_refresh": 283,
+                "present_count_jump": 2,
+                "repeat": 2
               },
               "omitted_in_entire_file": 0
             },
@@ -445,7 +285,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.348,
+          "wall_seconds": 10.621,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -460,23 +300,23 @@
             "changes": 288,
             "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.99,
-            "p50_ms": 16.565,
-            "p95_ms": 18.712,
-            "max_ms": 20.963,
+            "observed_changes_per_second": 60.0,
+            "p50_ms": 16.598,
+            "p95_ms": 20.161,
+            "max_ms": 22.534,
             "over25_ms": 0,
             "near_turn_intervals": 45,
-            "near_turn_p95_ms": 18.768,
+            "near_turn_p95_ms": 19.037,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 144,
             "physical_dpi": 96,
-            "input_p95_ms": 9.03,
+            "input_p95_ms": 9.021,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 37.229,
-            "leave_last_ms": 535.11,
+            "leave_first_ms": 26.381,
+            "leave_last_ms": 525.222,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -508,7 +348,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.323,
+          "wall_seconds": 10.931,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -520,33 +360,35 @@
           },
           "values": {
             "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
+            "changes": 287,
+            "clean_intervals": 286,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 60.0,
-            "p50_ms": 16.675,
-            "p95_ms": 18.517,
-            "max_ms": 22.262,
-            "over25_ms": 0,
-            "near_turn_intervals": 42,
-            "near_turn_p95_ms": 17.563,
+            "observed_changes_per_second": 59.76,
+            "p50_ms": 16.634,
+            "p95_ms": 19.109,
+            "max_ms": 33.803,
+            "over25_ms": 1,
+            "near_turn_intervals": 45,
+            "near_turn_p95_ms": 19.807,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 144,
             "physical_dpi": 96,
-            "input_p95_ms": 9.058,
+            "input_p95_ms": 9.022,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 30.658,
-            "leave_last_ms": 529.752,
+            "leave_first_ms": 35.177,
+            "leave_last_ms": 533.522,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
               "usable_counter_samples": 288,
               "categories": {
                 "first_valid": 1,
-                "one_refresh": 287
+                "one_refresh": 285,
+                "present_count_jump": 1,
+                "repeat": 1
               },
               "omitted_in_entire_file": 0
             },
@@ -571,7 +413,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.2,
+          "wall_seconds": 10.599,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -583,26 +425,26 @@
           },
           "values": {
             "subject": "rust",
-            "changes": 289,
-            "clean_intervals": 288,
+            "changes": 288,
+            "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 60.0,
-            "p50_ms": 16.655,
-            "p95_ms": 18.456,
-            "max_ms": 21.389,
+            "observed_changes_per_second": 60.02,
+            "p50_ms": 16.584,
+            "p95_ms": 18.941,
+            "max_ms": 22.143,
             "over25_ms": 0,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 18.446,
+            "near_turn_intervals": 46,
+            "near_turn_p95_ms": 18.533,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 96,
             "physical_dpi": 96,
-            "input_p95_ms": 9.027,
+            "input_p95_ms": 9.019,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 29.069,
-            "leave_last_ms": 529.194,
+            "leave_first_ms": 29.656,
+            "leave_last_ms": 530.682,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -634,7 +476,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.199,
+          "wall_seconds": 10.724,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -649,30 +491,30 @@
             "changes": 288,
             "clean_intervals": 287,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 60.01,
-            "p50_ms": 16.65,
-            "p95_ms": 18.232,
-            "max_ms": 19.971,
+            "observed_changes_per_second": 60.02,
+            "p50_ms": 16.509,
+            "p95_ms": 19.355,
+            "max_ms": 22.375,
             "over25_ms": 0,
             "near_turn_intervals": 45,
-            "near_turn_p95_ms": 17.881,
+            "near_turn_p95_ms": 19.879,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 96,
             "physical_dpi": 96,
-            "input_p95_ms": 9.05,
+            "input_p95_ms": 9.023,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 36.148,
-            "leave_last_ms": 534.105,
+            "leave_first_ms": 35.571,
+            "leave_last_ms": 534.551,
             "dxgi": {
               "phase": 1,
-              "sampled_calls": 289,
-              "usable_counter_samples": 289,
+              "sampled_calls": 288,
+              "usable_counter_samples": 288,
               "categories": {
                 "first_valid": 1,
-                "one_refresh": 288
+                "one_refresh": 287
               },
               "omitted_in_entire_file": 0
             },
@@ -697,7 +539,7 @@
           "exit": 0,
           "measured": true,
           "passed": true,
-          "wall_seconds": 10.499,
+          "wall_seconds": 10.793,
           "checks": {
             "cadence_at_least_54": true,
             "p95_below_22_ms": true,
@@ -709,26 +551,26 @@
           },
           "values": {
             "subject": "rust",
-            "changes": 288,
-            "clean_intervals": 287,
+            "changes": 289,
+            "clean_intervals": 288,
             "coalesced_intervals": 0,
-            "observed_changes_per_second": 59.99,
-            "p50_ms": 16.612,
-            "p95_ms": 18.918,
-            "max_ms": 20.948,
+            "observed_changes_per_second": 60.08,
+            "p50_ms": 16.624,
+            "p95_ms": 19.357,
+            "max_ms": 22.662,
             "over25_ms": 0,
-            "near_turn_intervals": 45,
-            "near_turn_p95_ms": 18.062,
+            "near_turn_intervals": 47,
+            "near_turn_p95_ms": 20.101,
             "idle_changes": 0,
             "idle_coalesced": 0,
             "dpi": 144,
             "physical_dpi": 96,
-            "input_p95_ms": 9.01,
+            "input_p95_ms": 9.029,
             "foreground_preserved": true,
             "leave_changes": 31,
             "leave_clean": true,
-            "leave_first_ms": 35.891,
-            "leave_last_ms": 533.291,
+            "leave_first_ms": 29.157,
+            "leave_last_ms": 527.511,
             "dxgi": {
               "phase": 1,
               "sampled_calls": 288,
@@ -761,34 +603,35 @@
           "measured_runs": 3,
           "planned_runs": 3,
           "cadence_range": [
-            60.0,
-            60.01
+            59.8,
+            60.02
           ],
-          "cadence_median": 60.0,
-          "largest_p95_ms": 18.456,
-          "intervals_above_25_ms": 0,
+          "cadence_median": 60.02,
+          "largest_p95_ms": 19.418,
+          "intervals_above_25_ms": 2,
           "idle_changes": 0
         },
         "150": {
           "measured_runs": 3,
           "planned_runs": 3,
           "cadence_range": [
-            59.99,
-            60.0
+            59.76,
+            60.08
           ],
-          "cadence_median": 59.99,
-          "largest_p95_ms": 18.918,
-          "intervals_above_25_ms": 0,
+          "cadence_median": 60.0,
+          "largest_p95_ms": 20.161,
+          "intervals_above_25_ms": 1,
           "idle_changes": 0
         }
       }
     }
   ],
   "cli_checks": {
-    "--version": "HarborDesk Dock 0.6.0-preview.20",
+    "--version": "HarborDesk Dock 0.6.0-preview.21",
     "--self-check": "PASS hidden window: hit, switches, 3 rendered modes, reflection, background, leave",
     "--display-check": "PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw",
     "--subtasks-check": "PASS parent-scoped subtask checklist and native controls",
+    "--music-check": "PASS isolated local music queue and native controls",
     "--almanac-check": "PASS offline almanac rules, date bounds and native controls",
     "--moments-check": "PASS local moments library and native playback window checks",
     "--recurring-check": "PASS recurring task rule editor, date projections and native controls",
@@ -808,7 +651,7 @@
     "classic Bluetooth adapter success path"
   ],
   "screenshot_sha256": {
-    "subtasks-20.png": "3230f37f5871102b4477d55a2d6202d26909a452847168905a20e6bf83f2bc4b"
+    "music-21.png": "7372fd2fa3623caa3f86abfa5b33c2311ba5f8620bf6e739aee901f12feb28e6"
   },
   "fullscreen_startup_paths": {
     "saved_preference": {
