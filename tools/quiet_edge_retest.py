@@ -33,13 +33,15 @@ def ordinary_input():
     finally: close_desktop(handle)
 
 
-def verify_observation(folder, binary, returncode):
+def verify_observation(folder, binary, observer, returncode):
     from verify_visible_release import audit_attempt, verify
     path=folder/'summary.json'
     if not path.is_file(): return dict(state='unmeasured',release_gates_passed=False)
     snapshot=path.read_bytes(); series=json.loads(snapshot)
     row=dict(series_sha256=hashlib.sha256(snapshot).hexdigest(),driver_claimed_pass=series['passed'],
              complete=series['complete'],release_gates_passed=False)
+    if series.get('observer_sha256') != observer or series.get('exe_sha256') != binary:
+        return dict(row, state='invalid_protocol', reason='series identifies a different observer or executable')
     try:
         if returncode==0:
             verify(folder,binary); row.update(state='verified_pass',release_gates_passed=True)
@@ -70,22 +72,30 @@ def run(exe,proof,helpers,driver,out,limit):
         doc['state']='not_measured_no_quiet_window';write(report,doc);print(doc['state']);return 2
     doc.update(state='measuring',attempts_started=1);write(report,doc)
     cpus,errors,stop=[],[],threading.Event()
+    desktops=[ordinary_input()]
     def monitor():
         try:
             previous=system_times()
             while not stop.wait(1):
                 current=system_times();cpus.append(busy(previous,current));previous=current
-        except (ValueError,OSError) as error: errors.append(type(error).__name__)
+                desktops.append(ordinary_input())
+        except (ValueError,OSError,RuntimeError) as error: errors.append(type(error).__name__)
     thread=threading.Thread(target=monitor);thread.start()
+    exit_code=None
     try:
         with (out/'series.log').open('xb') as stream:
-            proc=subprocess.run([sys.executable,'-B','-X','utf8',driver,exe,helpers,out/'series','--pairs','3'],
-                                stdout=stream,stderr=subprocess.STDOUT,timeout=600)
+            exit_code=subprocess.run([sys.executable,'-B','-X','utf8',driver,exe,helpers,out/'series','--pairs','3'],
+                                     stdout=stream,stderr=subprocess.STDOUT,timeout=600).returncode
+    except (subprocess.TimeoutExpired, OSError) as error:
+        errors.append(type(error).__name__)
     finally:
         stop.set();thread.join()
-    doc.update(series_exit=proc.returncode,series_cpu=cpus,cpu_monitor_errors=errors)
-    doc.update(verify_observation(out/'series',binary,proc.returncode))
-    if (sha(exe),sha(driver),sha(observer))!=(binary,doc['driver_sha256'],doc['observer_sha256']) or errors:
+    desktops.append(ordinary_input())
+    doc.update(series_exit=exit_code,series_cpu=cpus,cpu_monitor_errors=errors,series_ordinary_input=desktops)
+    if exit_code is not None:
+        doc.update(verify_observation(out/'series',binary,doc['observer_sha256'],exit_code))
+    if ((sha(exe),sha(driver),sha(observer))!=(binary,doc['driver_sha256'],doc['observer_sha256'])
+            or errors or not cpus or not all(desktops)):
         doc.update(state='invalid_protocol',release_gates_passed=False)
     write(report,doc)
     print(doc['state']);return 0 if doc['release_gates_passed'] else 1

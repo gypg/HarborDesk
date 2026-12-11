@@ -173,7 +173,13 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False, native_di
         assert len(observed["runs"]) == 2 * observed["planned_pairs"]
         perf.append(dict(label=measurement, **observed))
     assert perf and perf[-1]["passed"]
-    if int(version[1]) >= 23:
+    quiet = None
+    if version[1] == '26':
+        from preview26_cadence import qualify
+
+        quiet = qualify(frozen, measurements, sha, load(ROOT/'docs/validation/preview-26-desktop-attempts.json'),
+                        load(ROOT/'docs/validation/preview-26-quiet.json'))
+    elif int(version[1]) >= 23:
         from verify_visible_release import audit_attempt, verify
 
         if int(version[1]) >= 26:
@@ -209,6 +215,8 @@ def record(build, frozen, cases, shots, measurements, *, oracle=False, native_di
         ],
     )
     evidence["screenshot_sha256"] = {}
+    if quiet is not None:
+        evidence['ordinary_desktop_retest'] = quiet
     if version[1] == '25':
         evidence['native_suite_browser_scope'] = delta['browser_verification']
     if int(version[1]) >= 19:

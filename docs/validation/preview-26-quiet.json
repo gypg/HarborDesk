@@ -1,0 +1,21 @@
+{
+  "scope": "ordinary_desktop_admission_only",
+  "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+  "scheduled_attempt": null,
+  "expired_preflights": [
+    {
+      "state": "not_measured",
+      "preflight_sha256": "9c389de5f2fcf1b6c37d4eb3c6f3483d8b3923baeacaf14c137448716b1f128d",
+      "samples": 300,
+      "attempts_started": 0,
+      "ordinary_and_cursor_clear_samples": 300,
+      "qualifying_samples": 89,
+      "longest_streak_seconds": 14,
+      "required_streak_seconds": 15,
+      "maximum_admission_cpu_percent": 20,
+      "preflight_cpu_percent_median": 32.295
+    }
+  ],
+  "next_step": "attribute_queue_draw_present_and_stats_on_diagnostic_binary",
+  "field_checks_completed": []
+}
