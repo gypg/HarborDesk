@@ -1,0 +1,15 @@
+[package]
+name = "harbor-music-library"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Offline profile-scoped local music queue core"
+
+[lib]
+name = "harbor_music_library"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"

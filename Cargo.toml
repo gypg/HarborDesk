@@ -17,6 +17,7 @@ members = [
     "crates/moments-media",
     "crates/moments-playback",
     "crates/moments-widget",
+    "crates/music-library",
     "crates/radio-panel",
     "crates/series-widget",
     "crates/subtasks-widget",
@@ -30,6 +31,7 @@ members = [
     "crates/todo-widget",
     "crates/location-provider",
     "crates/weather-panel",
+    "crates/wallpaper-core",
     "crates/widget-layout",
 ]
 default-members = ["crates/dock-preview"]

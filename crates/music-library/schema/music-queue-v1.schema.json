@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harbordesk.invalid/schemas/music/music-queue-v1.schema.json",
+  "title": "HarborDesk local music queue, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "tracks", "cursor"],
+  "properties": {
+    "version": { "const": 1 },
+    "tracks": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/track" }
+    },
+    "cursor": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }] }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32768,
+          "description": "Canonical absolute local path to a supported audio file; its current existence is checked on import, not on reopen."
+        }
+      }
+    }
+  }
+}

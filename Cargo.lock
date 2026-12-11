@@ -160,6 +160,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "harbor-music-library"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "harbor-places"
 version = "0.2.0"
 
@@ -241,6 +249,14 @@ dependencies = [
 
 [[package]]
 name = "harbor-tray-favorites"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "harbor-wallpaper-core"
 version = "0.1.0"
 dependencies = [
  "serde",
