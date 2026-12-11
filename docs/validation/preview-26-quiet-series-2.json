@@ -1,0 +1,121 @@
+{
+  "attempt": "quiet-ordinary-2",
+  "preregistration_commit": "ac6a44796327f0b1c48f389532f2b7de9a612f3d",
+  "pinned_files_sha256": {
+    "registration.json": "801144f71664b65db24f56d9fe672d2fab7f38a4bcedaba1b6caeb91bdb37825",
+    "exit.json": "37c46b7d88660be3acb9413829d2ece2a6727b7e1975e89c1c32b58fb65a0e9e",
+    "preflight.json": "d875aef5e04c743efdbd85f18f40c9b3ff15abd318dc3e24ad888e316f888ba0",
+    "series/summary.json": "3f63f0aebeb95027d432d231866bce7bdf335bb88056962d9b01d74a8e9d6d4e"
+  },
+  "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+  "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+  "release_driver_sha256": "01c238065e6fe1ed86c5c52184780a780010dd69bf307b185296d97ee3df2ec1",
+  "device": {
+    "build": 19045,
+    "width": 1920,
+    "height": 1080,
+    "refresh_hz": 60,
+    "system_dpi": 96,
+    "displays": 1
+  },
+  "began": "2026-12-12T07:30:00.058186+08:00",
+  "ended": "2026-12-12T07:31:48.756464+08:00",
+  "admission": {
+    "samples": 45,
+    "consecutive": 15,
+    "peak_cpu_in_streak": 17.91,
+    "series_median_cpu": 23.21
+  },
+  "observed_runs": [
+    {
+      "pair": 1,
+      "layout_percent": 100,
+      "visible_changes_per_second": 60.07,
+      "p95_ms": 22.225,
+      "failed_checks": [
+        "p95_below_22_ms"
+      ],
+      "passed": false
+    },
+    {
+      "pair": 1,
+      "layout_percent": 150,
+      "visible_changes_per_second": 57.38,
+      "p95_ms": 25.891,
+      "failed_checks": [
+        "p95_below_22_ms"
+      ],
+      "passed": false
+    },
+    {
+      "pair": 2,
+      "layout_percent": 150,
+      "visible_changes_per_second": 58.74,
+      "p95_ms": 24.423,
+      "failed_checks": [
+        "p95_below_22_ms"
+      ],
+      "passed": false
+    },
+    {
+      "pair": 2,
+      "layout_percent": 100,
+      "visible_changes_per_second": 60.0,
+      "p95_ms": 21.36,
+      "failed_checks": [],
+      "passed": true
+    },
+    {
+      "pair": 3,
+      "layout_percent": 100,
+      "visible_changes_per_second": 60.06,
+      "p95_ms": 21.388,
+      "failed_checks": [],
+      "passed": true
+    },
+    {
+      "pair": 3,
+      "layout_percent": 150,
+      "visible_changes_per_second": 60.02,
+      "p95_ms": 21.117,
+      "failed_checks": [],
+      "passed": true
+    }
+  ],
+  "per_layout": {
+    "100": {
+      "measured_runs": 3,
+      "planned_runs": 3,
+      "cadence_range": [
+        60.0,
+        60.07
+      ],
+      "cadence_median": 60.06,
+      "largest_p95_ms": 22.225,
+      "intervals_above_25_ms": 9,
+      "idle_changes": 0
+    },
+    "150": {
+      "measured_runs": 3,
+      "planned_runs": 3,
+      "cadence_range": [
+        57.38,
+        60.02
+      ],
+      "cadence_median": 58.74,
+      "largest_p95_ms": 25.891,
+      "intervals_above_25_ms": 32,
+      "idle_changes": 0
+    }
+  },
+  "passing_runs": 3,
+  "release_gates_passed": false,
+  "raw_archive": {
+    "name": "preview-26-quiet-series-2.zip",
+    "sha256": "3996d8cf7170df1a684f5c105077ed4287f6a2a914d05a1c1fa0b0cd172c2937",
+    "bytes": 55282,
+    "files": 34
+  },
+  "historical_r2_round_four": "unmeasured_unresolved_and_not_replaced",
+  "field_checks_completed": []
+}

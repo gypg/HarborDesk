@@ -1,7 +1,16 @@
 {
-  "scope": "ordinary_desktop_admission_only",
+  "scope": "ordinary_desktop_admission_and_recorded_series",
   "exe_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
-  "scheduled_attempt": "quiet-ordinary-2",
+  "scheduled_attempt": null,
+  "consumed_attempt": {
+    "id": "quiet-ordinary-2",
+    "status": "measured_failed_release_gate",
+    "qualified_runs": 3,
+    "measured_runs": 6,
+    "record": "preview-26-quiet-series-2.json",
+    "registration_sha256": "801144f71664b65db24f56d9fe672d2fab7f38a4bcedaba1b6caeb91bdb37825",
+    "series_summary_sha256": "3f63f0aebeb95027d432d231866bce7bdf335bb88056962d9b01d74a8e9d6d4e"
+  },
   "reservation": {
     "ordinary_desktop_from": "2026-12-12T07:30:00+08:00",
     "ordinary_desktop_until": "2026-12-12T07:41:00+08:00",
@@ -29,6 +38,6 @@
       "preflight_cpu_percent_median": 32.295
     }
   ],
-  "next_step": "one_preregistered_ordinary_desktop_series_if_quiet_window_is_observed",
+  "next_step": "retain_preview_25_no_further_release_retest_scheduled",
   "field_checks_completed": []
 }
