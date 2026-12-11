@@ -1,0 +1,24 @@
+[package]
+name = "harbor-music-transport"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Windows System Media Transport Controls adapter for desktop music players"
+
+[lib]
+name = "harbor_music_transport"
+path = "src/lib.rs"
+
+[[example]]
+name = "smtc_probe"
+path = "examples/smtc_probe.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = [
+    "Foundation",
+    "Media",
+    "Media_MediaProperties",
+    "Media_Playback",
+    "Win32_System_WinRT",
+] }

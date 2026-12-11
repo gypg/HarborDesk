@@ -1,4 +1,7 @@
-param()
+param(
+    [ValidateRange(1, 20)][int]$NativeRounds = 1,
+    [switch]$KeepArtifacts
+)
 $ErrorActionPreference = 'Stop'
 
 $crate = Split-Path -Parent $PSScriptRoot
@@ -7,8 +10,8 @@ $sandbox = Join-Path $temp ("harbor-music-playback-offline-" + [guid]::NewGuid()
 $copy = Join-Path $sandbox 'crate'
 $target = Join-Path $sandbox 'target'
 
-$hadTarget = Test-Path Env:CARGO_TARGET_DIR
-$oldTarget = $env:CARGO_TARGET_DIR
+$log = Join-Path $sandbox 'validation.log'
+$succeeded = $false
 New-Item -ItemType Directory -Path $sandbox -ErrorAction Stop | Out-Null
 try {
     New-Item -ItemType Directory -Path $copy -Force | Out-Null
@@ -19,16 +22,27 @@ try {
         }
     }
 
-    $env:CARGO_TARGET_DIR = $target
-    & cargo test --offline --manifest-path (Join-Path $copy 'Cargo.toml') -- --test-threads=4
+    $manifest = Join-Path $copy 'Cargo.toml'
+    # Standalone only in the temporary copy; the product remains a root member.
+    Add-Content -LiteralPath $manifest -Value "`n[workspace]"
+    & cargo generate-lockfile --offline --manifest-path $manifest 2>&1 | Tee-Object -FilePath $log
+    if ($LASTEXITCODE -ne 0) { throw 'Isolated offline lockfile generation failed' }
+    & cargo test --locked --offline --manifest-path $manifest --target-dir $target -- --test-threads=4 --nocapture 2>&1 | Tee-Object -FilePath $log -Append
     if ($LASTEXITCODE -ne 0) {
         throw "Isolated offline music-playback cargo test exited with code $LASTEXITCODE"
     }
+    for ($round = 2; $round -le $NativeRounds; $round++) {
+        "Native silent-PCM position round $round of $NativeRounds" | Tee-Object -FilePath $log -Append
+        & cargo test --locked --offline --manifest-path $manifest --target-dir $target --test windows_self_check -- --nocapture 2>&1 | Tee-Object -FilePath $log -Append
+        if ($LASTEXITCODE -ne 0) { throw "Native position round $round failed with code $LASTEXITCODE" }
+    }
+    $succeeded = $true
 }
 finally {
-    if ($hadTarget) { $env:CARGO_TARGET_DIR = $oldTarget }
-    else { Remove-Item Env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue }
-    if (Test-Path -LiteralPath $sandbox) {
+    if ($KeepArtifacts -or -not $succeeded) {
+        Write-Output "Validation artifacts retained: $sandbox"
+    }
+    elseif (Test-Path -LiteralPath $sandbox) {
         $item = Get-Item -LiteralPath $sandbox -Force
         if ($item.Parent.FullName -ne $temp -or $item.Name -notmatch '^harbor-music-playback-offline-[0-9a-f]{32}$' -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
             throw 'The test directory changed; leaving it in place.'

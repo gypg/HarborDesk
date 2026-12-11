@@ -20,6 +20,11 @@ pub trait AudioTransport {
     fn resume(&mut self) -> Result<(), String>;
     fn poll(&mut self) -> Result<Option<PlaybackEventKind>, String>;
     fn status(&self) -> PlaybackStatus;
+    /// Sample the backend's media clock, without polling decoder events.
+    /// Transports without a media clock may keep the default implementation.
+    fn position_ms(&mut self) -> Option<u64> {
+        None
+    }
     fn close(&mut self);
 }
 
@@ -30,6 +35,7 @@ pub struct MusicQueue<P: AudioTransport> {
     player: P,
     selected_id: Option<String>,
     active_id: Option<String>,
+    playback_generation: u64,
     failure_count: usize,
     failure_limit: usize,
     failed_ids: HashSet<String>,
@@ -54,6 +60,7 @@ impl<P: AudioTransport> MusicQueue<P> {
             player,
             selected_id,
             active_id: None,
+            playback_generation: 0,
             failure_count: 0,
             failure_limit: 0,
             failed_ids: HashSet::new(),
@@ -77,6 +84,10 @@ impl<P: AudioTransport> MusicQueue<P> {
         self.active_id.as_deref()
     }
 
+    pub(crate) fn playback_generation(&self) -> u64 {
+        self.playback_generation
+    }
+
     pub fn status_text(&self) -> &str {
         &self.status_text
     }
@@ -87,6 +98,10 @@ impl<P: AudioTransport> MusicQueue<P> {
 
     pub fn playback_status(&self) -> PlaybackStatus {
         self.player.status()
+    }
+
+    pub fn position_ms(&mut self) -> Option<u64> {
+        self.player.position_ms()
     }
 
     /// Only Loading and Playing need the UI's short event-poll timer.
@@ -249,6 +264,19 @@ impl<P: AudioTransport> MusicQueue<P> {
         self.navigate(true)
     }
 
+    /// A system media button acts on the playing track even if the user has
+    /// highlighted another row in the panel since starting playback.
+    pub(crate) fn navigate_playing(&mut self, forward: bool) -> Result<(), String> {
+        let Some(id) = self.active_id.as_deref() else {
+            return Ok(());
+        };
+        if self.selected_id.as_deref() != Some(id) {
+            self.library.select(id).map_err(|e| e.to_string())?;
+            self.selected_id = Some(id.to_owned());
+        }
+        self.navigate(forward)
+    }
+
     /// Process a single asynchronous decoder event. The Win32 owner calls this
     /// only while the one-shot UI timer is armed for Loading/Playing.
     pub fn poll_once(&mut self) -> Result<(), String> {
@@ -331,6 +359,7 @@ impl<P: AudioTransport> MusicQueue<P> {
         self.player.close();
         self.active_id = Some(track.id().to_owned());
         self.status_text = format!("正在加载：{}", display_title(&track, self.library.tracks()));
+        self.playback_generation = self.playback_generation.wrapping_add(1);
         match self.player.open(track.path()) {
             Ok(()) => Ok(()),
             Err(error) => {
@@ -398,6 +427,7 @@ impl<P: AudioTransport> MusicQueue<P> {
             self.selected_id = Some(next.id().to_owned());
             self.active_id = Some(next.id().to_owned());
             self.status_text = format!("跳过 {}：{}。正在尝试下一首…", last_title, error);
+            self.playback_generation = self.playback_generation.wrapping_add(1);
             match self.player.open(next.path()) {
                 Ok(()) => return,
                 Err(open_error) => error = open_error,
@@ -572,11 +602,14 @@ impl Drop for TempDir {
 }
 
 pub(crate) fn write_silent_wav(path: &Path) -> std::io::Result<()> {
+    write_silent_wav_for(path, 120)
+}
+
+pub(crate) fn write_silent_wav_for(path: &Path, duration_ms: u32) -> std::io::Result<()> {
     const RATE: u32 = 8_000;
-    const DURATION_MS: u32 = 120;
     const CHANNELS: u16 = 1;
     const BITS: u16 = 16;
-    let bytes = RATE * DURATION_MS / 1_000 * u32::from(CHANNELS) * u32::from(BITS / 8);
+    let bytes = RATE * duration_ms / 1_000 * u32::from(CHANNELS) * u32::from(BITS / 8);
     let mut output = fs::File::create(path)?;
     output.write_all(b"RIFF")?;
     output.write_all(&(36 + bytes).to_le_bytes())?;
@@ -659,6 +692,14 @@ mod tests {
         }
         fn status(&self) -> PlaybackStatus {
             self.status
+        }
+        fn position_ms(&mut self) -> Option<u64> {
+            self.calls.push("position_ms");
+            matches!(
+                self.status,
+                PlaybackStatus::Playing | PlaybackStatus::Paused
+            )
+            .then_some(321)
         }
         fn close(&mut self) {
             self.calls.push("close");
@@ -751,6 +792,48 @@ mod tests {
     }
 
     #[test]
+    fn media_clock_sampling_preserves_events_and_same_track_replay_has_a_new_generation() {
+        let data = TestData::new();
+        let wav = data.wav("clock", "only.wav");
+        let mut queue = data.queue(FakeTransport::default());
+        queue.add_files([&wav]).unwrap();
+        assert_eq!(queue.playback_generation(), 0);
+        assert_eq!(queue.position_ms(), None);
+        queue.play_selected().unwrap();
+        let generation = queue.playback_generation();
+        let active = queue.active_id().unwrap().to_owned();
+        assert_ne!(generation, 0);
+        assert_eq!(queue.position_ms(), None);
+        assert_eq!(
+            queue.player.events.len(),
+            1,
+            "sampling must not consume Ready"
+        );
+        queue.poll_once().unwrap();
+        assert_eq!(queue.position_ms(), Some(321));
+        queue.toggle_pause().unwrap();
+        assert_eq!(queue.position_ms(), Some(321));
+        assert!(!queue.needs_poll());
+        queue.toggle_pause().unwrap();
+        queue.player.events.push_back(PlaybackEventKind::Ended);
+        assert_eq!(queue.position_ms(), Some(321));
+        assert_eq!(
+            queue.player.events.len(),
+            1,
+            "sampling must not consume Ended"
+        );
+        queue.poll_once().unwrap();
+        assert_eq!(queue.active_id(), Some(active.as_str()));
+        assert_ne!(queue.playback_generation(), generation);
+        let automatic_generation = queue.playback_generation();
+        queue.play_selected().unwrap();
+        assert_ne!(queue.playback_generation(), automatic_generation);
+        queue.close();
+        assert_eq!(queue.position_ms(), None);
+        assert!(!queue.needs_poll());
+    }
+
+    #[test]
     fn queue_removal_never_deletes_audio_and_refresh_keeps_stable_order() {
         let _guard = TEST_MUTEX.lock().unwrap();
         let data = TestData::new();
@@ -766,6 +849,26 @@ mod tests {
         assert!(queue.tracks().iter().all(|track| track.id() != first_id));
         assert_eq!(fs::read(first).unwrap(), original);
         assert_eq!(queue.tracks()[0].path(), second.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn system_next_uses_the_playing_track_after_highlight_changes() {
+        let _guard = TEST_MUTEX.lock().unwrap();
+        let data = TestData::new();
+        let mut queue = data.queue(FakeTransport::default());
+        queue
+            .add_files([
+                data.wav("a", "1.wav"),
+                data.wav("b", "2.wav"),
+                data.wav("c", "3.wav"),
+            ])
+            .unwrap();
+        let second = queue.tracks()[1].id().to_owned();
+        queue.play_selected().unwrap();
+        queue.poll_once().unwrap();
+        queue.select_index(2).unwrap();
+        queue.navigate_playing(true).unwrap();
+        assert_eq!(queue.active_id(), Some(second.as_str()));
     }
 
     #[test]

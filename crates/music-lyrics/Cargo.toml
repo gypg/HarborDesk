@@ -1,0 +1,13 @@
+[package]
+name = "harbor-music-lyrics"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Bounded local LRC loading and seek-safe lyric selection"
+
+[lib]
+name = "harbor_music_lyrics"
+path = "src/lib.rs"
+
+[dependencies]

@@ -106,6 +106,10 @@ pub trait PlaybackBackend {
     fn pause(&mut self) -> Result<(), BackendError>;
     fn stop(&mut self) -> Result<(), BackendError>;
     fn progress(&mut self) -> Result<Progress, BackendError>;
+    /// Native position in integer milliseconds when it is valid and available.
+    fn position_ms(&mut self) -> Option<u64> {
+        None
+    }
     fn status(&mut self) -> Result<BackendStatus, BackendError>;
     fn close(&mut self);
 }
@@ -240,6 +244,18 @@ impl<B: PlaybackBackend> Player<B> {
         Ok(self.backend.progress()?)
     }
 
+    /// Current playback position in milliseconds. Returns `None` until media
+    /// metadata is ready, after a failure, and once the source has been closed.
+    pub fn position_ms(&mut self) -> Option<u64> {
+        if matches!(
+            self.status,
+            PlaybackStatus::Empty | PlaybackStatus::Loading | PlaybackStatus::Failed
+        ) {
+            return None;
+        }
+        self.backend.position_ms()
+    }
+
     pub fn status(&self) -> PlaybackStatus {
         self.status
     }
@@ -273,6 +289,17 @@ impl<B: PlaybackBackend> Player<B> {
         }
         Ok(())
     }
+}
+
+pub(crate) fn finite_seconds_to_millis(seconds: f64) -> Option<u64> {
+    if !seconds.is_finite() || seconds < 0.0 {
+        return None;
+    }
+    let millis = seconds * 1_000.0;
+    if !millis.is_finite() || millis >= u64::MAX as f64 {
+        return None;
+    }
+    Some(millis as u64)
 }
 
 impl<B: PlaybackBackend> Drop for Player<B> {

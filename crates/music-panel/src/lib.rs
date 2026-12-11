@@ -1,7 +1,10 @@
 //! Native Chinese-language UI for HarborDesk's explicitly selected local
 //! music queue. Queue persistence and audio decoding remain in their own crates.
 
+mod lyrics;
 mod queue;
+#[cfg(windows)]
+mod smtc;
 
 #[cfg(windows)]
 mod win32;
@@ -25,6 +28,7 @@ pub mod control_ids {
     pub const NOW_PLAYING: u32 = 5810;
     pub const QUEUE_LABEL: u32 = 5811;
     pub const NOW_PLAYING_LABEL: u32 = 5812;
+    pub const DESKTOP_LYRICS: u32 = 5813;
 }
 
 /// Open the profile-local queue in a native Win32 window.
@@ -66,10 +70,11 @@ fn check_public_ids() -> Result<(), String> {
         control_ids::NOW_PLAYING,
         control_ids::QUEUE_LABEL,
         control_ids::NOW_PLAYING_LABEL,
+        control_ids::DESKTOP_LYRICS,
     ];
     if ids
         != [
-            5801, 5802, 5803, 5804, 5805, 5806, 5807, 5808, 5809, 5810, 5811, 5812,
+            5801, 5802, 5803, 5804, 5805, 5806, 5807, 5808, 5809, 5810, 5811, 5812, 5813,
         ]
     {
         return Err("Music Panel public control IDs changed unexpectedly".into());

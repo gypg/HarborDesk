@@ -1,3 +1,5 @@
+#[cfg(windows)]
+use crate::player::finite_seconds_to_millis;
 use crate::{BackendError, BackendStatus, PlaybackBackend, Progress};
 use std::{path::Path, time::Duration};
 
@@ -352,6 +354,19 @@ mod imp {
             })
         }
 
+        fn position_ms(&mut self) -> Option<u64> {
+            let engine = self.engine.as_ref()?;
+            if unsafe { engine.GetReadyState() } < 1
+                || !unsafe { engine.HasAudio().as_bool() }
+                || unsafe { engine.GetError() }
+                    .ok()
+                    .is_some_and(|error| unsafe { error.GetErrorCode() } != 0)
+            {
+                return None;
+            }
+            finite_seconds_to_millis(unsafe { engine.GetCurrentTime() })
+        }
+
         fn status(&mut self) -> Result<BackendStatus, BackendError> {
             self.native_status()
         }
@@ -432,6 +447,9 @@ mod imp {
         write_silent_pcm_wav(next_path, 450)
             .map_err(|_| "write second synthetic silent PCM WAV failed".to_string())?;
         let mut player = crate::Playback::new().map_err(|error| error.to_string())?;
+        if player.position_ms().is_some() {
+            return Err("native empty player exposed a position".into());
+        }
         let broken_path = path.with_file_name("synthetic-corrupt-audio.wav");
         std::fs::write(&broken_path, b"not a RIFF/WAVE media file")
             .map_err(|_| "write synthetic corrupt media fixture failed".to_string())?;
@@ -441,13 +459,22 @@ mod imp {
             }
             Err(_) => {}
         }
+        if player.position_ms().is_some() {
+            return Err("native failed source exposed a position".into());
+        }
         std::fs::remove_file(&broken_path)
             .map_err(|_| "remove synthetic corrupt media fixture failed".to_string())?;
 
         let generation = player.open(path).map_err(|error| error.to_string())?;
+        if player.position_ms().is_some() {
+            return Err("native source exposed a position before Ready".into());
+        }
         wait_for_event(&mut player, generation, Duration::from_secs(8), |kind| {
             matches!(kind, crate::PlaybackEventKind::Ready)
         })?;
+        let ready_ms = player
+            .position_ms()
+            .ok_or("native ready position was unavailable")?;
 
         player.play().map_err(|error| error.to_string())?;
         thread::sleep(Duration::from_millis(180));
@@ -455,8 +482,19 @@ mod imp {
         if moving.position < Duration::from_millis(50) {
             return Err("native playback position did not advance".into());
         }
+        let moving_ms = player
+            .position_ms()
+            .ok_or("native playing position was unavailable")?;
+        if moving_ms < ready_ms.saturating_add(50) {
+            return Err(format!(
+                "native position_ms did not advance: {ready_ms} -> {moving_ms}"
+            ));
+        }
 
         player.pause().map_err(|error| error.to_string())?;
+        let paused_ms = player
+            .position_ms()
+            .ok_or("native paused position was unavailable")?;
         let paused = player
             .progress()
             .map_err(|error| error.to_string())?
@@ -469,10 +507,34 @@ mod imp {
         if held.saturating_sub(paused) > Duration::from_millis(80) {
             return Err("native pause did not hold playback position".into());
         }
+        let held_ms = player
+            .position_ms()
+            .ok_or("native held position was unavailable")?;
+        if held_ms.abs_diff(paused_ms) > 80 {
+            return Err(format!(
+                "native position_ms moved while paused: {paused_ms} -> {held_ms}"
+            ));
+        }
 
         player.resume().map_err(|error| error.to_string())?;
         thread::sleep(Duration::from_millis(100));
+        let resumed_ms = player
+            .position_ms()
+            .ok_or("native resumed position was unavailable")?;
+        if resumed_ms <= held_ms {
+            return Err(format!(
+                "native position_ms did not resume: {held_ms} -> {resumed_ms}"
+            ));
+        }
         player.stop().map_err(|error| error.to_string())?;
+        let stopped_ms = player
+            .position_ms()
+            .ok_or("native stopped position was unavailable")?;
+        if stopped_ms > 100 {
+            return Err(format!(
+                "native stopped position_ms was not near zero: {stopped_ms}"
+            ));
+        }
         if player
             .progress()
             .map_err(|error| error.to_string())?
@@ -509,11 +571,17 @@ mod imp {
         if player.status() != crate::PlaybackStatus::Empty {
             return Err("native close did not clear the selected source".into());
         }
+        if player.position_ms().is_some() {
+            return Err("native closed player exposed a position".into());
+        }
         drop(player);
         std::fs::rename(path, path.with_extension("released.wav"))
             .map_err(|_| "the synthetic source remained locked after close".to_string())?;
         std::fs::remove_file(path.with_extension("released.wav"))
             .map_err(|_| "remove released synthetic source failed".to_string())?;
+        println!(
+            "synthetic PCM position_ms: ready={ready_ms}, playing={moving_ms}, paused={paused_ms}, held={held_ms}, resumed={resumed_ms}, stopped={stopped_ms}, closed=None"
+        );
         Ok(())
     }
 
@@ -670,6 +738,9 @@ mod imp {
         }
         fn progress(&mut self) -> Result<Progress, BackendError> {
             Err(unsupported())
+        }
+        fn position_ms(&mut self) -> Option<u64> {
+            None
         }
         fn status(&mut self) -> Result<BackendStatus, BackendError> {
             Err(unsupported())

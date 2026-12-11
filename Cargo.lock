@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.22"
+version = "0.6.0-preview.23"
 dependencies = [
  "harbor-almanac-widget",
  "harbor-browser-pin",
@@ -188,11 +188,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "harbor-music-lyrics"
+version = "0.1.0"
+
+[[package]]
+name = "harbor-music-lyrics-window"
+version = "0.1.0"
+dependencies = [
+ "windows-sys",
+]
+
+[[package]]
 name = "harbor-music-panel"
 version = "0.1.0"
 dependencies = [
  "harbor-music-library",
+ "harbor-music-lyrics",
+ "harbor-music-lyrics-window",
  "harbor-music-playback",
+ "harbor-music-transport",
  "windows-sys",
 ]
 
@@ -202,6 +216,13 @@ version = "0.1.0"
 dependencies = [
  "windows",
  "windows-core",
+]
+
+[[package]]
+name = "harbor-music-transport"
+version = "0.1.0"
+dependencies = [
+ "windows",
 ]
 
 [[package]]

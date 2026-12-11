@@ -1,0 +1,458 @@
+//! Visible-only LRC session. A hidden surface never reads a sidecar or the
+//! media clock. One track's success, absence or error is cached across toggles.
+
+use harbor_music_lyrics::{load_for_track, Cue, LyricsError, TrackLyrics};
+use harbor_music_lyrics_window::{LyricsUpdate, PlaybackHint};
+use harbor_music_playback::PlaybackStatus;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct TrackKey {
+    id: String,
+    path: PathBuf,
+}
+
+pub(crate) enum LyricsAction {
+    Unchanged,
+    Close,
+    Update(LyricsUpdate),
+}
+
+struct CueRange {
+    from: u64,
+    through: Option<u64>,
+    current: String,
+    next: String,
+}
+
+impl CueRange {
+    fn contains(&self, position: u64) -> bool {
+        position >= self.from && self.through.is_none_or(|end| position < end)
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct LyricsSession {
+    open: bool,
+    track: Option<TrackKey>,
+    cached: Option<Result<TrackLyrics, LyricsError>>,
+    cue: Option<CueRange>,
+    last: Option<LyricsUpdate>,
+    last_status: Option<PlaybackStatus>,
+}
+
+impl LyricsSession {
+    /// Called only on an explicit user open. Active playback, rather than a
+    /// highlighted but unplayed row, determines the LRC and media clock.
+    pub(crate) fn open(&mut self, track: Option<(&str, &Path)>) {
+        let track = track.map(|(id, path)| TrackKey {
+            id: id.to_owned(),
+            path: path.to_owned(),
+        });
+        if self.track != track {
+            self.cached = None;
+        }
+        self.track = track;
+        self.open = true;
+        self.cue = None;
+        self.last = None;
+        self.last_status = None;
+    }
+
+    pub(crate) fn dismiss(&mut self) {
+        self.open = false;
+        self.cue = None;
+        self.last = None;
+        self.last_status = None;
+    }
+
+    pub(crate) fn follows(&self, active_id: Option<&str>) -> bool {
+        self.track.as_ref().map(|track| track.id.as_str()) == active_id
+    }
+
+    pub(crate) fn update(
+        &mut self,
+        visible: bool,
+        same_track: bool,
+        status: PlaybackStatus,
+        position: impl FnOnce() -> Option<u64>,
+    ) -> LyricsAction {
+        self.update_with(visible, same_track, status, position, load_for_track)
+    }
+
+    fn update_with(
+        &mut self,
+        visible: bool,
+        same_track: bool,
+        status: PlaybackStatus,
+        position: impl FnOnce() -> Option<u64>,
+        load: impl FnOnce(&Path) -> Result<TrackLyrics, LyricsError>,
+    ) -> LyricsAction {
+        if !visible || !self.open {
+            self.dismiss();
+            return LyricsAction::Unchanged;
+        }
+        if !same_track {
+            self.dismiss();
+            return LyricsAction::Close;
+        }
+        // A pause command samples once. Stale timer messages never add a
+        // paused clock query; resuming uses the backend's current position.
+        if status == PlaybackStatus::Paused
+            && self.last_status == Some(status)
+            && self.last.is_some()
+        {
+            return LyricsAction::Unchanged;
+        }
+        let mut update = if self.track.is_none() {
+            LyricsUpdate {
+                current: "请先播放曲目".into(),
+                ..LyricsUpdate::no_lyrics()
+            }
+        } else if status == PlaybackStatus::Loading {
+            LyricsUpdate::loading()
+        } else if matches!(status, PlaybackStatus::Empty | PlaybackStatus::Failed) {
+            LyricsUpdate {
+                current: "当前没有可播放曲目".into(),
+                ..LyricsUpdate::no_lyrics()
+            }
+        } else {
+            if self.cached.is_none() {
+                self.cached = Some(load(&self.track.as_ref().unwrap().path));
+            }
+            match self.cached.as_ref().unwrap() {
+                Ok(TrackLyrics::Loaded { lyrics, .. }) if !lyrics.is_empty() => {
+                    if let Some(position) = position() {
+                        if !self.cue.as_ref().is_some_and(|cue| cue.contains(position)) {
+                            let selected = lyrics.at_ms(position);
+                            self.cue = Some(CueRange {
+                                from: selected
+                                    .current_line()
+                                    .map_or(0, |cue| cue.start_ms().max(0) as u64),
+                                through: selected.next_change().map(|time| time.as_millis() as u64),
+                                current: join_cues(selected.current),
+                                next: join_cues(selected.next),
+                            });
+                        }
+                        let cue = self.cue.as_ref().unwrap();
+                        let hint = if status == PlaybackStatus::Paused {
+                            PlaybackHint::Paused
+                        } else {
+                            PlaybackHint::Playing
+                        };
+                        if self.last_status == Some(status)
+                            && self.last.as_ref().is_some_and(|last| {
+                                last.hint == hint
+                                    && last.current == cue.current
+                                    && last.next == cue.next
+                            })
+                        {
+                            return LyricsAction::Unchanged;
+                        }
+                        LyricsUpdate::playing(&cue.current, &cue.next)
+                    } else {
+                        LyricsUpdate::loading()
+                    }
+                }
+                Ok(TrackLyrics::Missing { .. }) => LyricsUpdate {
+                    current: "未找到同名 .lrc 歌词".into(),
+                    ..LyricsUpdate::no_lyrics()
+                },
+                Ok(TrackLyrics::Loaded { lyrics, .. }) => LyricsUpdate {
+                    current: if lyrics.diagnostics().is_empty() {
+                        "歌词文件没有定时歌词".into()
+                    } else {
+                        "歌词文件没有有效的时间标签".into()
+                    },
+                    ..LyricsUpdate::no_lyrics()
+                },
+                Err(error) => LyricsUpdate::playing("歌词加载失败", error.to_string()),
+            }
+        };
+        if status == PlaybackStatus::Paused {
+            update.hint = PlaybackHint::Paused;
+        }
+        self.last_status = Some(status);
+        if self.last.as_ref() == Some(&update) {
+            LyricsAction::Unchanged
+        } else {
+            self.last = Some(update.clone());
+            LyricsAction::Update(update)
+        }
+    }
+}
+
+fn join_cues(cues: &[Cue]) -> String {
+    cues.iter().map(Cue::text).collect::<Vec<_>>().join("\r\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harbor_music_lyrics::{Encoding, Lyrics};
+    use std::cell::Cell;
+
+    fn track() -> &'static Path {
+        Path::new("C:\\fixtures\\song.wav")
+    }
+
+    fn loaded() -> Result<TrackLyrics, LyricsError> {
+        Ok(TrackLyrics::Loaded {
+            sidecar: track().with_extension("lrc"),
+            lyrics: Lyrics::parse(
+                "[offset:+100]\n[00:00.0]开头\n[00:01]第二句\n[00:01]译文\n[00:02]结尾".as_bytes(),
+            )
+            .unwrap(),
+        })
+    }
+
+    fn session() -> LyricsSession {
+        let mut session = LyricsSession::default();
+        session.open(Some(("active", track())));
+        session
+    }
+
+    fn snapshot(action: LyricsAction) -> LyricsUpdate {
+        match action {
+            LyricsAction::Update(update) => update,
+            _ => panic!("expected a changed lyrics snapshot"),
+        }
+    }
+
+    #[test]
+    fn hidden_loading_and_empty_do_not_load_or_query_the_media_clock() {
+        let mut session = session();
+        let forbidden_clock = || panic!("unexpected clock read");
+        let forbidden_load = |_: &Path| panic!("unexpected LRC read");
+        assert!(matches!(
+            session.update_with(
+                false,
+                true,
+                PlaybackStatus::Playing,
+                forbidden_clock,
+                forbidden_load
+            ),
+            LyricsAction::Unchanged
+        ));
+        session.open(Some(("active", track())));
+        let update = snapshot(session.update_with(
+            true,
+            true,
+            PlaybackStatus::Loading,
+            forbidden_clock,
+            forbidden_load,
+        ));
+        assert_eq!(update, LyricsUpdate::loading());
+        session.open(None);
+        let update = snapshot(session.update_with(
+            true,
+            true,
+            PlaybackStatus::Empty,
+            forbidden_clock,
+            forbidden_load,
+        ));
+        assert_eq!(update.current, "请先播放曲目");
+    }
+
+    #[test]
+    fn reads_once_reuses_cue_ranges_and_supports_backward_seek_and_duplicates() {
+        let mut session = session();
+        let reads = Cell::new(0);
+        let mut tick = |position| {
+            session.update_with(
+                true,
+                true,
+                PlaybackStatus::Playing,
+                || Some(position),
+                |_| {
+                    reads.set(reads.get() + 1);
+                    loaded()
+                },
+            )
+        };
+        let first = snapshot(tick(100));
+        assert_eq!(first.current, "开头");
+        assert_eq!(first.next, "第二句\r\n译文");
+        assert!(matches!(tick(1_099), LyricsAction::Unchanged));
+        let second = snapshot(tick(1_100));
+        assert_eq!(second.current, "第二句\r\n译文");
+        assert_eq!(second.next, "结尾");
+        assert!(matches!(tick(1_999), LyricsAction::Unchanged));
+        assert_eq!(snapshot(tick(2_100)).current, "结尾");
+        let rewind = snapshot(tick(0));
+        assert_eq!(rewind.current, "");
+        assert_eq!(rewind.next, "开头");
+        assert_eq!(reads.get(), 1);
+    }
+
+    #[test]
+    fn pause_samples_once_resumes_at_the_media_clock_and_reopen_keeps_cache() {
+        let mut session = session();
+        snapshot(session.update_with(
+            true,
+            true,
+            PlaybackStatus::Playing,
+            || Some(100),
+            |_| loaded(),
+        ));
+        let paused = snapshot(session.update_with(
+            true,
+            true,
+            PlaybackStatus::Paused,
+            || Some(1_100),
+            |_| panic!("reread on pause"),
+        ));
+        assert_eq!(paused.hint, PlaybackHint::Paused);
+        assert_eq!(paused.current, "第二句\r\n译文");
+        assert!(matches!(
+            session.update_with(
+                true,
+                true,
+                PlaybackStatus::Paused,
+                || panic!("paused clock query"),
+                |_| panic!("paused file read")
+            ),
+            LyricsAction::Unchanged
+        ));
+        let resumed = snapshot(session.update_with(
+            true,
+            true,
+            PlaybackStatus::Playing,
+            || Some(2_100),
+            |_| panic!("reread on resume"),
+        ));
+        assert_eq!(resumed.hint, PlaybackHint::Playing);
+        assert_eq!(resumed.current, "结尾");
+        session.dismiss();
+        session.open(Some(("active", track())));
+        assert_eq!(
+            snapshot(session.update_with(
+                true,
+                true,
+                PlaybackStatus::Paused,
+                || Some(2_100),
+                |_| panic!("reread on toggle")
+            )),
+            LyricsUpdate::paused("结尾", "")
+        );
+    }
+
+    #[test]
+    fn track_switch_closes_before_loading_next_track_even_when_paused() {
+        let mut session = session();
+        assert!(session.follows(Some("active")));
+        assert!(!session.follows(Some("highlighted")));
+        let same = session.follows(Some("next"));
+        assert!(matches!(
+            session.update_with(
+                true,
+                same,
+                PlaybackStatus::Paused,
+                || panic!("read next media position before user open"),
+                |_| panic!("read next LRC before user open")
+            ),
+            LyricsAction::Close
+        ));
+        assert!(matches!(
+            session.update_with(
+                true,
+                true,
+                PlaybackStatus::Playing,
+                || panic!("dismissed clock read"),
+                |_| panic!("dismissed LRC read")
+            ),
+            LyricsAction::Unchanged
+        ));
+    }
+
+    #[test]
+    fn missing_invalid_and_untimed_results_are_cached_without_clock_queries() {
+        for result in [
+            Ok(TrackLyrics::Missing {
+                sidecar: track().with_extension("lrc"),
+            }),
+            Err(LyricsError::InvalidEncoding(Encoding::Utf8)),
+            Ok(TrackLyrics::Loaded {
+                sidecar: track().with_extension("lrc"),
+                lyrics: Lyrics::parse(b"[99:99]invalid").unwrap(),
+            }),
+        ] {
+            let mut session = session();
+            let first = snapshot(session.update_with(
+                true,
+                true,
+                PlaybackStatus::Playing,
+                || panic!("unnecessary clock query"),
+                |_| result,
+            ));
+            assert!(!first.current.is_empty());
+            assert!(matches!(
+                session.update_with(
+                    true,
+                    true,
+                    PlaybackStatus::Playing,
+                    || panic!("unnecessary clock query"),
+                    |_| panic!("reloaded cached error/absence"),
+                ),
+                LyricsAction::Unchanged
+            ));
+            let paused = snapshot(session.update_with(
+                true,
+                true,
+                PlaybackStatus::Paused,
+                || panic!("unnecessary clock query"),
+                |_| panic!("reloaded cached error/absence"),
+            ));
+            assert_eq!(paused.hint, PlaybackHint::Paused);
+            assert_eq!(paused.current, first.current);
+            assert_eq!(paused.next, first.next);
+        }
+    }
+
+    #[test]
+    fn changed_identity_invalidates_cache_and_unavailable_position_cannot_show_old_lines() {
+        let mut session = session();
+        snapshot(session.update_with(
+            true,
+            true,
+            PlaybackStatus::Playing,
+            || Some(100),
+            |_| loaded(),
+        ));
+        assert_eq!(
+            snapshot(session.update_with(
+                true,
+                true,
+                PlaybackStatus::Playing,
+                || None,
+                |_| panic!("cached track reread"),
+            )),
+            LyricsUpdate::loading()
+        );
+        // A recovered clock must replace the loading hint even in the same cue.
+        assert_eq!(
+            snapshot(session.update_with(
+                true,
+                true,
+                PlaybackStatus::Playing,
+                || Some(200),
+                |_| panic!("cached track reread"),
+            )),
+            LyricsUpdate::playing("开头", "第二句\r\n译文")
+        );
+        session.open(Some(("other", track())));
+        let reads = Cell::new(0);
+        let update = snapshot(session.update_with(
+            true,
+            true,
+            PlaybackStatus::Playing,
+            || Some(1_100),
+            |_| {
+                reads.set(1);
+                loaded()
+            },
+        ));
+        assert_eq!(reads.get(), 1);
+        assert_eq!(update.current, "第二句\r\n译文");
+    }
+}

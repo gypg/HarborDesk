@@ -2,9 +2,11 @@
 
 use crate::{
     control_ids as ids,
+    lyrics::{LyricsAction, LyricsSession},
     queue::{display_track_title, write_silent_wav, AudioTransport, MusicQueue},
     WINDOW_CLASS,
 };
+use harbor_music_lyrics_window::{LyricsWindow, LyricsWindowOptions};
 use harbor_music_playback::{Playback, PlaybackEventKind, PlaybackStatus};
 use std::{
     cell::{Cell, RefCell},
@@ -28,7 +30,7 @@ use windows_sys::Win32::{
             OPENFILENAMEW,
         },
         Input::KeyboardAndMouse::{
-            GetKeyState, VK_CONTROL, VK_DELETE, VK_LEFT, VK_O, VK_RETURN, VK_RIGHT, VK_SPACE,
+            GetKeyState, VK_CONTROL, VK_DELETE, VK_L, VK_LEFT, VK_O, VK_RETURN, VK_RIGHT, VK_SPACE,
         },
         WindowsAndMessaging::*,
     },
@@ -53,6 +55,13 @@ const STATIC_LEFT_STYLE: u32 = 0x0000;
 thread_local! {
     static WINDOW: RefCell<Option<Widget>> = const { RefCell::new(None) };
     static MAIN_HWND: Cell<HWND> = const { Cell::new(0) };
+    static LYRICS: RefCell<Option<LyricsSurface>> = const { RefCell::new(None) };
+}
+
+struct LyricsSurface {
+    window: LyricsWindow,
+    session: LyricsSession,
+    generation: u64,
 }
 
 struct SystemFont(HFONT);
@@ -92,6 +101,7 @@ impl Drop for SystemFont {
 
 struct Widget {
     font: SystemFont,
+    media: crate::smtc::MediaControls,
     displayed: Vec<harbor_music_library::Track>,
     queue: MusicQueue<NativeTransport>,
     test_mode: bool,
@@ -140,6 +150,10 @@ impl AudioTransport for NativeTransport {
         self.player.status()
     }
 
+    fn position_ms(&mut self) -> Option<u64> {
+        self.player.position_ms()
+    }
+
     fn close(&mut self) {
         self.player.close();
     }
@@ -155,6 +169,100 @@ fn control_id(value: u32) -> i32 {
 
 fn with_widget<R>(f: impl FnOnce(&mut Widget) -> R) -> Option<R> {
     WINDOW.with(|slot| slot.borrow_mut().as_mut().map(f))
+}
+
+// USER32 calls may synchronously enter either window procedure. Move the
+// owner out of TLS for those calls so no RefCell borrow spans a callback.
+fn with_lyrics<R>(hwnd: HWND, f: impl FnOnce(&mut LyricsSurface) -> R) -> Option<R> {
+    let mut surface = LYRICS.with(|slot| slot.borrow_mut().take())?;
+    let result = f(&mut surface);
+    if MAIN_HWND.with(Cell::get) == hwnd && unsafe { IsWindow(hwnd) } != 0 {
+        LYRICS.with(|slot| *slot.borrow_mut() = Some(surface));
+    }
+    Some(result)
+}
+
+fn close_lyrics(hwnd: HWND) {
+    with_lyrics(hwnd, |surface| {
+        let _ = surface.window.close();
+        surface.session.dismiss();
+    });
+}
+
+fn toggle_lyrics(hwnd: HWND) -> Result<(), String> {
+    let mut surface = match LYRICS.with(|slot| slot.borrow_mut().take()) {
+        Some(surface) => surface,
+        None => {
+            let test_mode = with_widget(|widget| widget.test_mode).unwrap_or(false);
+            let mut options = LyricsWindowOptions::default();
+            if test_mode {
+                options.left = -32_000;
+                options.top = -32_000;
+            }
+            LyricsSurface {
+                window: LyricsWindow::new(hwnd, options).map_err(|error| error.to_string())?,
+                session: LyricsSession::default(),
+                generation: 0,
+            }
+        }
+    };
+    let result = if surface.window.is_visible() {
+        surface.session.dismiss();
+        surface.window.close()
+    } else {
+        let (track, generation) = with_widget(|widget| {
+            let track = widget
+                .queue
+                .active_id()
+                .and_then(|id| widget.queue.tracks().iter().find(|track| track.id() == id))
+                .map(|track| (track.id().to_owned(), track.path().to_owned()));
+            (track, widget.queue.playback_generation())
+        })
+        .ok_or("音乐窗口已关闭")?;
+        surface.session.open(
+            track
+                .as_ref()
+                .map(|(id, path)| (id.as_str(), path.as_path())),
+        );
+        surface.generation = generation;
+        surface.window.show()
+    };
+    if MAIN_HWND.with(Cell::get) == hwnd && unsafe { IsWindow(hwnd) } != 0 {
+        LYRICS.with(|slot| *slot.borrow_mut() = Some(surface));
+    }
+    result.map_err(|error| error.to_string())?;
+    update_lyrics(hwnd);
+    Ok(())
+}
+
+fn update_lyrics(hwnd: HWND) {
+    let result = with_lyrics(hwnd, |surface| {
+        let Some((same_track, status)) = with_widget(|widget| {
+            (
+                surface.session.follows(widget.queue.active_id())
+                    && surface.generation == widget.queue.playback_generation(),
+                widget.queue.playback_status(),
+            )
+        }) else {
+            return Ok(());
+        };
+        let action =
+            surface
+                .session
+                .update(surface.window.is_visible(), same_track, status, || {
+                    with_widget(|widget| widget.queue.position_ms()).flatten()
+                });
+        match action {
+            LyricsAction::Unchanged => Ok(()),
+            LyricsAction::Close => surface.window.close(),
+            LyricsAction::Update(update) => surface.window.update(update).map(|_| ()),
+        }
+    });
+    if let Some(Err(error)) = result {
+        close_lyrics(hwnd);
+        with_widget(|widget| widget.queue.show_error(format!("桌面歌词：{error}")));
+        update_status(hwnd);
+    }
 }
 
 fn create_control(
@@ -238,13 +346,14 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
     add_button(hwnd, "暂停 / 恢复", ids::PAUSE_RESUME)?;
     add_button(hwnd, "上一曲", ids::PREVIOUS)?;
     add_button(hwnd, "下一曲", ids::NEXT)?;
+    add_button(hwnd, "桌面歌词", ids::DESKTOP_LYRICS)?;
     create_control(hwnd, "STATIC", "", ids::STATUS, STATIC_LEFT_STYLE)?;
     layout_controls(hwnd);
     refresh_list(hwnd);
     update_status(hwnd);
     update_timer(hwnd);
     let font = with_widget(|widget| widget.font.handle()).unwrap_or(0);
-    for id in ids::QUEUE..=ids::NOW_PLAYING_LABEL {
+    for id in ids::QUEUE..=ids::DESKTOP_LYRICS {
         let ctrl = child(hwnd, id);
         if ctrl != 0 && font != 0 {
             unsafe { SendMessageW(ctrl, WM_SETFONT, font as usize, 1) };
@@ -302,9 +411,14 @@ fn layout_controls(hwnd: HWND) {
             34,
         );
     }
-    for (position, id) in [ids::PAUSE_RESUME, ids::PREVIOUS, ids::NEXT]
-        .into_iter()
-        .enumerate()
+    for (position, id) in [
+        ids::PAUSE_RESUME,
+        ids::PREVIOUS,
+        ids::NEXT,
+        ids::DESKTOP_LYRICS,
+    ]
+    .into_iter()
+    .enumerate()
     {
         move_child(
             hwnd,
@@ -389,13 +503,20 @@ fn refresh_list(hwnd: HWND) {
 
 fn update_status(hwnd: HWND) {
     let status = with_widget(|widget| {
+        if !widget.test_mode {
+            widget.media.sync(hwnd, &widget.queue);
+        }
         let active = widget
             .queue
             .active_id()
             .and_then(|id| widget.queue.tracks().iter().find(|track| track.id() == id))
             .map(|track| display_track_title(track, widget.queue.tracks()))
             .unwrap_or_else(|| "暂无播放".into());
-        (widget.queue.status_text().to_owned(), active)
+        let status = match widget.media.warning() {
+            Some(warning) => format!("{}　{warning}", widget.queue.status_text()),
+            None => widget.queue.status_text().to_owned(),
+        };
+        (status, active)
     });
     if let Some((status, active)) = status {
         set_text(hwnd, ids::STATUS, &status);
@@ -421,6 +542,7 @@ fn update_controls(hwnd: HWND) {
     refresh_list(hwnd);
     update_status(hwnd);
     update_timer(hwnd);
+    update_lyrics(hwnd);
 }
 
 fn parse_file_dialog_buffer(buffer: &[u16]) -> Vec<PathBuf> {
@@ -556,6 +678,12 @@ fn command(hwnd: HWND, id: u32) -> bool {
             });
             update_controls(hwnd);
         }
+        ids::DESKTOP_LYRICS => {
+            if let Err(error) = toggle_lyrics(hwnd) {
+                with_widget(|widget| widget.queue.show_error(format!("桌面歌词：{error}")));
+                update_status(hwnd);
+            }
+        }
         _ => return false,
     }
     true
@@ -566,12 +694,23 @@ fn is_descendant_or_owner(hwnd: HWND, target: HWND) -> bool {
 }
 
 fn keyboard_action(hwnd: HWND, target: HWND, key: WPARAM) -> bool {
-    if !is_descendant_or_owner(hwnd, target) {
+    let ctrl = unsafe { GetKeyState(VK_CONTROL as i32) < 0 };
+    keyboard_action_with_ctrl(hwnd, target, key, ctrl)
+}
+
+fn keyboard_action_with_ctrl(hwnd: HWND, target: HWND, key: WPARAM, ctrl: bool) -> bool {
+    let lyrics_target = LYRICS.with(|slot| {
+        slot.borrow().as_ref().is_some_and(|surface| {
+            surface.window.is_visible()
+                && is_descendant_or_owner(surface.window.native_handle(), target)
+        })
+    });
+    if !is_descendant_or_owner(hwnd, target) && !lyrics_target {
         return false;
     }
-    let ctrl = unsafe { GetKeyState(VK_CONTROL as i32) < 0 };
     if ctrl {
         match key as u16 {
+            VK_L => return command(hwnd, ids::DESKTOP_LYRICS),
             VK_O => return command(hwnd, ids::ADD_FILES),
             VK_LEFT => return command(hwnd, ids::PREVIOUS),
             VK_RIGHT => return command(hwnd, ids::NEXT),
@@ -585,6 +724,9 @@ fn keyboard_action(hwnd: HWND, target: HWND, key: WPARAM) -> bool {
             VK_DELETE => return command(hwnd, ids::REMOVE),
             _ => {}
         }
+    }
+    if target == child(hwnd, ids::DESKTOP_LYRICS) && matches!(key as u16, VK_RETURN | VK_SPACE) {
+        return command(hwnd, ids::DESKTOP_LYRICS);
     }
     false
 }
@@ -651,6 +793,13 @@ unsafe extern "system" fn window_proc(
                 refresh_list(hwnd);
                 update_status(hwnd);
             }
+            update_lyrics(hwnd);
+            0
+        }
+        crate::smtc::WAKE => {
+            if with_widget(|widget| widget.media.dispatch_one(&mut widget.queue)) == Some(true) {
+                update_controls(hwnd);
+            }
             0
         }
         WM_KEYDOWN if keyboard_action(hwnd, hwnd, wparam) => 0,
@@ -660,7 +809,12 @@ unsafe extern "system" fn window_proc(
         }
         WM_DESTROY => {
             unsafe { KillTimer(hwnd, TIMER_POLL) };
-            with_widget(|widget| widget.queue.close());
+            let surface = LYRICS.with(|slot| slot.borrow_mut().take());
+            drop(surface);
+            with_widget(|widget| {
+                widget.media = Default::default();
+                widget.queue.close();
+            });
             let post_quit = with_widget(|widget| !widget.test_mode).unwrap_or(false);
             if post_quit {
                 unsafe { PostQuitMessage(0) };
@@ -717,6 +871,7 @@ fn create_window(
     WINDOW.with(|slot| {
         *slot.borrow_mut() = Some(Widget {
             font: SystemFont::new(),
+            media: Default::default(),
             queue,
             test_mode,
             displayed: Vec::new(),
@@ -776,16 +931,8 @@ fn message_loop() -> Result<(), String> {
             if result == 0 {
                 return Ok(());
             }
-            let window = MAIN_HWND.with(Cell::get);
-            if window != 0 {
-                if message.message == WM_KEYDOWN
-                    && keyboard_action(window, message.hwnd, message.wParam)
-                {
-                    continue;
-                }
-                if IsDialogMessageW(window, &message) != 0 {
-                    continue;
-                }
+            if pre_translate_message(&mut message) {
+                continue;
             }
             TranslateMessage(&message);
             DispatchMessageW(&message);
@@ -793,7 +940,33 @@ fn message_loop() -> Result<(), String> {
     }
 }
 
+fn pre_translate_message(message: &mut MSG) -> bool {
+    let window = MAIN_HWND.with(Cell::get);
+    if window == 0 {
+        return false;
+    }
+    if message.message == WM_KEYDOWN && keyboard_action(window, message.hwnd, message.wParam) {
+        return true;
+    }
+    if with_lyrics(window, |surface| {
+        surface
+            .window
+            .pre_translate_message(message)
+            .unwrap_or(false)
+    })
+    .unwrap_or(false)
+    {
+        return true;
+    }
+    unsafe { IsDialogMessageW(window, message) != 0 }
+}
+
 pub(super) fn run() -> Result<(), String> {
+    let app_id = wide("HarborDesk.HarborDock.Music");
+    // Only this dedicated music process gets the stable Shell grouping identity.
+    unsafe {
+        windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(app_id.as_ptr())
+    };
     let hwnd = create_window(None, false, true)?;
     let result = message_loop();
     if unsafe { IsWindow(hwnd) } != 0 {
@@ -808,8 +981,29 @@ pub(super) fn self_check() -> Result<(), String> {
     let media_dir = temp.0.join("fixtures");
     fs::create_dir_all(&media_dir).map_err(|error| error.to_string())?;
     let media_path = media_dir.join("keyboard-play.wav");
-    write_silent_wav(&media_path).map_err(|error| error.to_string())?;
+    let missing_path = media_dir.join("missing.wav");
+    let bad_path = media_dir.join("bad.wav");
+    let untimed_path = media_dir.join("untimed.wav");
+    for path in [&media_path, &missing_path, &bad_path, &untimed_path] {
+        crate::queue::write_silent_wav_for(path, 8_000).map_err(|error| error.to_string())?;
+    }
+    let sidecar = media_path.with_extension("lrc");
+    let lrc = "[00:00]第一句\n[00:01.500]第二句\n[00:03.000]第三句";
+    fs::write(&sidecar, lrc).map_err(|error| error.to_string())?;
+    fs::write(bad_path.with_extension("lrc"), [0xff, 0xfe, 0x00])
+        .map_err(|error| error.to_string())?;
+    fs::write(
+        untimed_path.with_extension("lrc"),
+        "[99:99]非法时间\n没有时间标签",
+    )
+    .map_err(|error| error.to_string())?;
+    let sidecar_before = fs::metadata(&sidecar).map_err(|error| error.to_string())?;
+    let parked_sidecar = sidecar.with_extension("cached-lrc");
+    let mut quit_before: MSG = unsafe { zeroed() };
+    let had_quit = unsafe { PeekMessageW(&mut quit_before, 0, WM_QUIT, WM_QUIT, PM_NOREMOVE) } != 0;
     let hwnd = create_window(Some(&profile), true, false)?;
+    let mut lyric_handle = 0;
+    let mut active_media_path = None;
     let check = (|| {
         for id in [
             ids::QUEUE,
@@ -824,6 +1018,7 @@ pub(super) fn self_check() -> Result<(), String> {
             ids::NOW_PLAYING,
             ids::QUEUE_LABEL,
             ids::NOW_PLAYING_LABEL,
+            ids::DESKTOP_LYRICS,
         ] {
             if child(hwnd, id) == 0 {
                 return Err(format!("隐藏音乐窗口缺少控件 {id:#x}"));
@@ -832,9 +1027,64 @@ pub(super) fn self_check() -> Result<(), String> {
         if with_widget(|widget| widget.queue.needs_poll()).unwrap_or(true) {
             return Err("空闲音乐队列不应启用事件轮询".into());
         }
-        with_widget(|widget| widget.queue.add_files([&media_path]))
-            .ok_or("音乐窗口自检状态缺失")?
-            .map_err(|error| format!("导入临时静音 WAV 失败：{error}"))?;
+        let buttons: Vec<_> = [
+            ids::QUEUE,
+            ids::REFRESH,
+            ids::ADD_FILES,
+            ids::REMOVE,
+            ids::PLAY,
+            ids::PAUSE_RESUME,
+            ids::PREVIOUS,
+            ids::NEXT,
+            ids::DESKTOP_LYRICS,
+        ]
+        .into_iter()
+        .map(|id| child(hwnd, id))
+        .collect();
+        let mut tab = 0;
+        for expected in &buttons {
+            tab = unsafe { GetNextDlgTabItem(hwnd, tab, 0) };
+            if tab != *expected {
+                return Err("音乐按钮 Tab 顺序改变或桌面歌词不可键盘到达".into());
+            }
+        }
+        if unsafe { GetNextDlgTabItem(hwnd, tab, 0) } != buttons[0] {
+            return Err("音乐窗口 Tab 顺序不能循环".into());
+        }
+        // Empty/idle still opens only on an explicit button command, without
+        // starting the playback event timer.
+        unsafe { SendMessageW(child(hwnd, ids::DESKTOP_LYRICS), BM_CLICK, 0, 0) };
+        lyric_handle = lyrics_handle();
+        expect_lyric_text(
+            lyric_handle,
+            harbor_music_lyrics_window::control_ids::CURRENT,
+            "请先播放曲目",
+        )?;
+        if with_widget(|widget| widget.queue.needs_poll()).unwrap_or(true) {
+            return Err("空闲时打开歌词启动了音频轮询".into());
+        }
+        let mut escape: MSG = unsafe { zeroed() };
+        escape.hwnd = lyric_handle;
+        escape.message = WM_KEYDOWN;
+        escape.wParam = windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE as usize;
+        if !pre_translate_message(&mut escape) || unsafe { IsWindowVisible(lyric_handle) } != 0 {
+            return Err("宿主消息泵未让 Escape 关闭歌词".into());
+        }
+        with_widget(|widget| {
+            widget
+                .queue
+                .add_files([&media_path, &missing_path, &bad_path, &untimed_path])
+        })
+        .ok_or("音乐窗口自检状态缺失")?
+        .map_err(|error| format!("导入临时静音 WAV 失败：{error}"))?;
+        let mut extra_tracks = Vec::new();
+        for index in 0..60 {
+            let path = media_dir.join(format!("scroll-{index:02}.wav"));
+            write_silent_wav(&path).map_err(|error| error.to_string())?;
+            extra_tracks.push(path);
+        }
+        with_widget(|widget| widget.queue.add_files(&extra_tracks))
+            .ok_or("音乐窗口自检状态缺失")??;
         with_widget(|widget| widget.queue.select_index(0))
             .ok_or("音乐窗口自检状态缺失")?
             .map_err(|error| format!("选择临时静音 WAV 失败：{error}"))?;
@@ -846,22 +1096,315 @@ pub(super) fn self_check() -> Result<(), String> {
         {
             return Err("Enter 播放后未进入异步加载状态".into());
         }
+        if !keyboard_action_with_ctrl(hwnd, child(hwnd, ids::QUEUE), VK_L as usize, true) {
+            return Err("Ctrl+L 未触发桌面歌词开关".into());
+        }
+        expect_lyric_text(
+            lyric_handle,
+            harbor_music_lyrics_window::control_ids::STATUS,
+            "正在加载歌词…",
+        )?;
+        wait_native("真实静音 WAV 开始播放与首句歌词", || {
+            with_widget(|widget| widget.queue.playback_status() == PlaybackStatus::Playing)
+                .unwrap_or(false)
+                && read_native_text(child(
+                    lyric_handle,
+                    harbor_music_lyrics_window::control_ids::CURRENT,
+                )) == "第一句"
+        })?;
+        expect_lyric_text(
+            lyric_handle,
+            harbor_music_lyrics_window::control_ids::NEXT,
+            "第二句",
+        )?;
+        let list = child(hwnd, ids::QUEUE);
+        unsafe { SendMessageW(list, 0x0197, 24, 0) }; // LB_SETTOPINDEX
+        let top = unsafe { SendMessageW(list, 0x018e, 0, 0) }; // LB_GETTOPINDEX
+        if top <= 0 {
+            return Err("滚动回归没有建立非零列表锚点".into());
+        }
+        // Temporarily move the fixture after loading. The original bytes and
+        // mtime remain available for the final read-only verification.
+        fs::rename(&sidecar, &parked_sidecar).map_err(|error| error.to_string())?;
+        wait_native("后端 position_ms 驱动下一句", || {
+            read_native_text(child(
+                lyric_handle,
+                harbor_music_lyrics_window::control_ids::CURRENT,
+            )) == "第二句"
+        })?;
+        command(hwnd, ids::PAUSE_RESUME);
+        expect_lyric_text(
+            lyric_handle,
+            harbor_music_lyrics_window::control_ids::STATUS,
+            "已暂停",
+        )?;
+        if with_widget(|widget| widget.queue.needs_poll()).unwrap_or(true) {
+            return Err("歌词集成使暂停仍持续轮询".into());
+        }
+        let held = with_widget(|widget| widget.queue.position_ms())
+            .flatten()
+            .ok_or("暂停位置不可读")?;
+        // Use the pre-existing timer ID to verify it was actually disarmed.
+        if unsafe { KillTimer(hwnd, TIMER_POLL) } != 0 {
+            return Err("暂停后播放计时器仍然存在".into());
+        }
+        wait_native_delay(std::time::Duration::from_millis(180));
+        let after = with_widget(|widget| widget.queue.position_ms())
+            .flatten()
+            .ok_or("暂停位置消失")?;
+        if after.abs_diff(held) > 50 {
+            return Err(format!("暂停时媒体时钟仍移动：{held} -> {after}"));
+        }
+        expect_lyric_text(
+            lyric_handle,
+            harbor_music_lyrics_window::control_ids::CURRENT,
+            "第二句",
+        )?;
+        // Both keyboard keys on the labelled button toggle the same surface.
+        for key in [VK_RETURN, VK_SPACE] {
+            let mut message: MSG = unsafe { zeroed() };
+            message.hwnd = child(hwnd, ids::DESKTOP_LYRICS);
+            message.message = WM_KEYDOWN;
+            message.wParam = key as usize;
+            if !pre_translate_message(&mut message) || unsafe { IsWindowVisible(lyric_handle) } != 0
+            {
+                return Err(format!("桌面歌词按钮按键 {key} 未关闭浮窗"));
+            }
+            // Opening while paused must use the cached LRC, not the removed file.
+            unsafe { SendMessageW(child(hwnd, ids::DESKTOP_LYRICS), BM_CLICK, 0, 0) };
+            expect_lyric_text(
+                lyric_handle,
+                harbor_music_lyrics_window::control_ids::CURRENT,
+                "第二句",
+            )?;
+            expect_lyric_text(
+                lyric_handle,
+                harbor_music_lyrics_window::control_ids::STATUS,
+                "已暂停",
+            )?;
+        }
+        command(hwnd, ids::PAUSE_RESUME);
+        wait_native("继续播放推进歌词", || {
+            read_native_text(child(
+                lyric_handle,
+                harbor_music_lyrics_window::control_ids::CURRENT,
+            )) == "第三句"
+        })?;
+        expect_lyric_text(
+            lyric_handle,
+            harbor_music_lyrics_window::control_ids::STATUS,
+            "播放中",
+        )?;
+        if unsafe { SendMessageW(list, 0x018e, 0, 0) } != top {
+            return Err("歌词开关、进度或暂停恢复改变了 .21 列表滚动锚点".into());
+        }
+        // A user title-bar close stays closed on subsequent playback ticks.
+        unsafe { SendMessageW(lyric_handle, WM_CLOSE, 0, 0) };
+        wait_native_delay(std::time::Duration::from_millis(260));
+        if unsafe { IsWindowVisible(lyric_handle) } != 0
+            || with_widget(|widget| widget.queue.playback_status()) != Some(PlaybackStatus::Playing)
+        {
+            return Err("关闭歌词改变播放或被计时器重新打开".into());
+        }
+        command(hwnd, ids::DESKTOP_LYRICS);
+        expect_lyric_text(
+            lyric_handle,
+            harbor_music_lyrics_window::control_ids::CURRENT,
+            "第三句",
+        )?;
+        command(hwnd, ids::NEXT);
+        if unsafe { IsWindowVisible(lyric_handle) } != 0 {
+            return Err("切歌未关闭桌面歌词".into());
+        }
+        command(hwnd, ids::DESKTOP_LYRICS);
+        wait_native("无 LRC 曲目仍可播放", || {
+            with_widget(|widget| widget.queue.playback_status()) == Some(PlaybackStatus::Playing)
+                && read_native_text(child(
+                    lyric_handle,
+                    harbor_music_lyrics_window::control_ids::CURRENT,
+                )) == "未找到同名 .lrc 歌词"
+        })?;
+        command(hwnd, ids::NEXT);
+        command(hwnd, ids::DESKTOP_LYRICS);
+        wait_native("坏 LRC 曲目仍可播放", || {
+            with_widget(|widget| widget.queue.playback_status()) == Some(PlaybackStatus::Playing)
+                && read_native_text(child(
+                    lyric_handle,
+                    harbor_music_lyrics_window::control_ids::CURRENT,
+                )) == "歌词加载失败"
+        })?;
+        if !read_native_text(child(
+            lyric_handle,
+            harbor_music_lyrics_window::control_ids::NEXT,
+        ))
+        .contains("编码无效")
+        {
+            return Err("坏 LRC 未显示具体解码错误".into());
+        }
+        command(hwnd, ids::NEXT);
+        command(hwnd, ids::DESKTOP_LYRICS);
+        wait_native("无有效定时句的 LRC", || {
+            read_native_text(child(
+                lyric_handle,
+                harbor_music_lyrics_window::control_ids::CURRENT,
+            )) == "歌词文件没有有效的时间标签"
+        })?;
+        // Explicit replay of the same ID also has a new source generation.
+        command(hwnd, ids::PLAY);
+        if unsafe { IsWindowVisible(lyric_handle) } != 0 {
+            return Err("同曲目重播未关闭上一次播放的歌词".into());
+        }
+        // The short fifth WAV must naturally advance through the real backend;
+        // an automatic source change dismisses lyrics in that same timer tick.
+        with_widget(|widget| widget.queue.select_index(4)).ok_or("音乐窗口自检状态缺失")??;
+        command(hwnd, ids::PLAY);
+        let short_id = with_widget(|widget| widget.queue.active_id().map(str::to_owned))
+            .flatten()
+            .ok_or("自然结束自检缺少当前曲目")?;
+        command(hwnd, ids::DESKTOP_LYRICS);
+        wait_native("自然播放结束关闭歌词并切换下一曲", || {
+            (unsafe { IsWindowVisible(lyric_handle) } == 0)
+                && with_widget(|widget| {
+                    widget.queue.active_id().is_some()
+                        && widget.queue.active_id() != Some(short_id.as_str())
+                })
+                .unwrap_or(false)
+        })?;
+        command(hwnd, ids::DESKTOP_LYRICS);
+        fs::rename(&parked_sidecar, &sidecar).map_err(|error| error.to_string())?;
+        let config = profile.join(harbor_music_library::CONFIG_FILE);
+        let config_before = fs::read(&config).map_err(|error| error.to_string())?;
+        let modified = fs::metadata(&config)
+            .and_then(|meta| meta.modified())
+            .map_err(|error| error.to_string())?;
+        command(hwnd, ids::DESKTOP_LYRICS);
+        command(hwnd, ids::DESKTOP_LYRICS);
+        if fs::read(&config).map_err(|error| error.to_string())? != config_before
+            || fs::metadata(&config)
+                .and_then(|meta| meta.modified())
+                .map_err(|error| error.to_string())?
+                != modified
+        {
+            return Err("歌词开关重写了队列配置".into());
+        }
+        let sidecar_after = fs::metadata(&sidecar).map_err(|error| error.to_string())?;
+        if fs::read(&sidecar).map_err(|error| error.to_string())? != lrc.as_bytes()
+            || sidecar_after.len() != sidecar_before.len()
+            || sidecar_after
+                .modified()
+                .map_err(|error| error.to_string())?
+                != sidecar_before
+                    .modified()
+                    .map_err(|error| error.to_string())?
+        {
+            return Err("歌词读取改变了 LRC 字节".into());
+        }
+        active_media_path = with_widget(|widget| {
+            widget.queue.active_id().and_then(|id| {
+                widget
+                    .queue
+                    .tracks()
+                    .iter()
+                    .find(|track| track.id() == id)
+                    .map(|track| track.path().to_owned())
+            })
+        })
+        .flatten();
+        println!("music-panel .23 native: backend position_ms, LRC cache, pause/resume, keyboard, missing/bad LRC, 64-row scroll anchor, source change, read-only files and close PASS");
         Ok(())
     })();
     if unsafe { IsWindow(hwnd) } != 0 {
         unsafe { SendMessageW(hwnd, WM_CLOSE, 0, 0) };
     }
     check?;
-    if unsafe { IsWindow(hwnd) } != 0 || MAIN_HWND.with(Cell::get) != 0 {
+    if unsafe { IsWindow(hwnd) } != 0
+        || MAIN_HWND.with(Cell::get) != 0
+        || unsafe { IsWindow(lyric_handle) } != 0
+        || LYRICS.with(|slot| slot.borrow().is_some())
+    {
         return Err("关闭隐藏的音乐面板未释放原生窗口".into());
+    }
+    let mut quit: MSG = unsafe { zeroed() };
+    if !had_quit && unsafe { PeekMessageW(&mut quit, 0, WM_QUIT, WM_QUIT, PM_NOREMOVE) } != 0 {
+        return Err("隐藏歌词集成自检产生了 WM_QUIT".into());
     }
     let released_path = media_path.with_file_name("keyboard-play-released.wav");
     fs::rename(&media_path, &released_path)
         .map_err(|error| format!("关闭后临时 WAV 仍被占用：{error}"))?;
     fs::remove_file(&released_path)
         .map_err(|error| format!("清理已释放的临时 WAV 失败：{error}"))?;
+    let active_media_path = active_media_path.ok_or("关闭时没有可验证的活跃媒体")?;
+    let released_active = active_media_path.with_extension("released-wav");
+    fs::rename(&active_media_path, &released_active)
+        .map_err(|error| format!("关闭音乐后活跃 WAV 仍被占用：{error}"))?;
     harbor_music_playback::self_check()?;
     Ok(())
+}
+
+fn lyrics_handle() -> HWND {
+    LYRICS.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .map_or(0, |surface| surface.window.native_handle())
+    })
+}
+
+fn read_native_text(hwnd: HWND) -> String {
+    let length = unsafe { GetWindowTextLengthW(hwnd) }.max(0) as usize;
+    let mut buffer = vec![0u16; length + 1];
+    let read =
+        unsafe { GetWindowTextW(hwnd, buffer.as_mut_ptr(), buffer.len() as i32) }.max(0) as usize;
+    String::from_utf16_lossy(&buffer[..read])
+}
+
+fn expect_lyric_text(hwnd: HWND, id: u32, expected: &str) -> Result<(), String> {
+    let actual = read_native_text(child(hwnd, id));
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(format!("歌词控件 {id}：预期 {expected:?}，实际 {actual:?}"))
+    }
+}
+
+fn pump_native() {
+    unsafe {
+        let mut message: MSG = zeroed();
+        while PeekMessageW(&mut message, 0, 0, 0, PM_REMOVE) != 0 {
+            if message.message == WM_QUIT {
+                PostQuitMessage(message.wParam as i32);
+                break;
+            }
+            if !pre_translate_message(&mut message) {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+    }
+}
+
+fn wait_native(description: &str, ready: impl Fn() -> bool) -> Result<(), String> {
+    let start = std::time::Instant::now();
+    loop {
+        pump_native();
+        if ready() {
+            return Ok(());
+        }
+        if start.elapsed() >= std::time::Duration::from_secs(10) {
+            return Err(format!(
+                "音乐歌词自检超时：{description}；{}",
+                with_widget(|widget| widget.queue.status_text().to_owned()).unwrap_or_default()
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+fn wait_native_delay(duration: std::time::Duration) {
+    let start = std::time::Instant::now();
+    while start.elapsed() < duration {
+        pump_native();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
 }
 
 struct SelfCheckDir(PathBuf);
