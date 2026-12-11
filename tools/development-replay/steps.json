@@ -1,0 +1,27 @@
+{
+  "scope": "development_source_only",
+  "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+  "steps": [
+    {
+      "preview": 27,
+      "patch": "capture27.patch",
+      "sha256": "6e733b2a80bc22ff96254e43a3911211ce41c354acc8dd49b833d75e9d3de8e7",
+      "files": 774,
+      "source_digest": "8c904b20eba7f42fae35f4fe6c4f8129b09f0952325fead912ec3dc7c831f2e0"
+    },
+    {
+      "preview": 28,
+      "patch": "settings28.patch",
+      "sha256": "3d660e6b218c800709eda60ea4b41ddce4d65acf8edf8c65bc03774280e81225",
+      "files": 786,
+      "source_digest": "590ec5174264a00bab0028b18c8ae9c4e7d3f4b68738aae2d08a76fa8194068b"
+    },
+    {
+      "preview": 29,
+      "patch": "theme29.patch",
+      "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
+      "files": 797,
+      "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+    }
+  ]
+}

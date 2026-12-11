@@ -1,0 +1,23 @@
+{
+  "field_checks_completed": [],
+  "release_qualification": false,
+  "runs": [
+    {
+      "checks": 29,
+      "exe_sha256": "b38da8021395db6438c10c68a0b8b50139f2f2857b6c2ff3ba576a72e84a06c9",
+      "native_report_sha256": "b584f26037b276595c89a0e3fc906b03c84c91ca9e4812a550200edcff41fa52",
+      "normal_process_exits": 32,
+      "preview": 28,
+      "previous_sha256": "78fcea69ccaf5757fd44eaaa5f288c4b7c5f5af1249d5bce9e2bea4c124a7987"
+    },
+    {
+      "checks": 23,
+      "exe_sha256": "b25e9b4a8817fe505a01384219f4e676bd7fa8e726850bee244717e538d3b4bf",
+      "native_report_sha256": "8968aaefcafc88f6974eca70c6a35a7f079b45501a1ebabef952293021d9dd52",
+      "normal_process_exits": 10,
+      "preview": 29,
+      "previous_sha256": "b38da8021395db6438c10c68a0b8b50139f2f2857b6c2ff3ba576a72e84a06c9"
+    }
+  ],
+  "scope": "source_replay_native_development"
+}

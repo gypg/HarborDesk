@@ -1,0 +1,3484 @@
+diff --git a/Cargo.lock b/Cargo.lock
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -109,7 +109,7 @@
+ 
+ [[package]]
+ name = "harbor-dock-preview"
+-version = "0.6.0-preview.28"
++version = "0.6.0-preview.29"
+ dependencies = [
+  "harbor-almanac-widget",
+  "harbor-browser-pin",
+@@ -123,6 +123,7 @@
+  "harbor-dock-optics",
+  "harbor-dock-pins",
+  "harbor-dock-startup",
++ "harbor-dock-theme",
+  "harbor-edge-destinations",
+  "harbor-edge-document-panel",
+  "harbor-moments-widget",
+@@ -151,6 +152,14 @@
+ ]
+ 
+ [[package]]
++name = "harbor-dock-theme"
++version = "0.1.0"
++dependencies = [
++ "serde",
++ "serde_json",
++]
++
++[[package]]
+ name = "harbor-edge-destinations"
+ version = "0.1.0"
+ dependencies = [
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,57 +1,58 @@
+-[workspace]
+-resolver = "2"
+-members = [
+-    "crates/almanac-core",
+-    "crates/almanac-widget",
+-    "crates/browser-pin",
+-    "crates/calendar-widget",
+-    "crates/capture-editor",
+-    "crates/capture-panel",
+-    "crates/clock-widget",
+-    "crates/control-center",
+-    "crates/countdown-days",
+-    "crates/dock-appearance",
+-    "crates/dock-core",
+-    "crates/dock-optics",
+-    "crates/dock-pins",
+-    "crates/dock-preview",
+-    "crates/dock-startup",
+-    "crates/edge-destinations",
+-    "crates/edge-document-panel",
+-    "crates/moments-library",
+-    "crates/moments-media",
+-    "crates/moments-playback",
+-    "crates/moments-widget",
+-    "crates/music-library",
+-    "crates/music-lyrics",
+-    "crates/music-lyrics-window",
+-    "crates/music-panel",
+-    "crates/music-playback",
+-    "crates/music-transport",
+-    "crates/radio-panel",
+-    "crates/series-widget",
+-    "crates/subtasks-widget",
+-    "crates/task-recurrence",
+-    "crates/task-series",
+-    "crates/tray-bridge",
+-    "crates/tray-favorites",
+-    "crates/update-catalog",
+-    "crates/update-panel",
+-    "crates/performance-panel",
+-    "crates/settings-panel",
+-    "crates/places",
+-    "crates/pomodoro-widget",
+-    "crates/todo-core",
+-    "crates/todo-widget",
+-    "crates/location-provider",
+-    "crates/weather-panel",
+-    "crates/wallpaper-core",
+-    "crates/wallpaper-panel",
+-    "crates/wallpaper-windows",
+-    "crates/widget-layout",
+-]
+-default-members = ["crates/dock-preview"]
+-
+-[profile.release]
+-strip = true
+-lto = "thin"
++[workspace]
++resolver = "2"
++members = [
++    "crates/almanac-core",
++    "crates/almanac-widget",
++    "crates/browser-pin",
++    "crates/calendar-widget",
++    "crates/capture-editor",
++    "crates/capture-panel",
++    "crates/clock-widget",
++    "crates/control-center",
++    "crates/countdown-days",
++    "crates/dock-appearance",
++    "crates/dock-core",
++    "crates/dock-optics",
++    "crates/dock-pins",
++    "crates/dock-preview",
++    "crates/dock-startup",
++    "crates/dock-theme",
++    "crates/edge-destinations",
++    "crates/edge-document-panel",
++    "crates/moments-library",
++    "crates/moments-media",
++    "crates/moments-playback",
++    "crates/moments-widget",
++    "crates/music-library",
++    "crates/music-lyrics",
++    "crates/music-lyrics-window",
++    "crates/music-panel",
++    "crates/music-playback",
++    "crates/music-transport",
++    "crates/radio-panel",
++    "crates/series-widget",
++    "crates/subtasks-widget",
++    "crates/task-recurrence",
++    "crates/task-series",
++    "crates/tray-bridge",
++    "crates/tray-favorites",
++    "crates/update-catalog",
++    "crates/update-panel",
++    "crates/performance-panel",
++    "crates/settings-panel",
++    "crates/places",
++    "crates/pomodoro-widget",
++    "crates/todo-core",
++    "crates/todo-widget",
++    "crates/location-provider",
++    "crates/weather-panel",
++    "crates/wallpaper-core",
++    "crates/wallpaper-panel",
++    "crates/wallpaper-windows",
++    "crates/widget-layout",
++]
++default-members = ["crates/dock-preview"]
++
++[profile.release]
++strip = true
++lto = "thin"
+diff --git a/crates/dock-preview/Cargo.toml b/crates/dock-preview/Cargo.toml
+--- a/crates/dock-preview/Cargo.toml
++++ b/crates/dock-preview/Cargo.toml
+@@ -1,42 +1,43 @@
+-[package]
+-name = "harbor-dock-preview"
+-version = "0.6.0-preview.28"
+-edition = "2021"
+-license = "AGPL-3.0-only"
+-publish = false
+-
+-[[bin]]
+-name = "HarborDock"
+-path = "src/main.rs"
+-
+-[dependencies]
+-harbor-capture-panel = { path = "../capture-panel" }
+-harbor-settings-panel = { path = "../settings-panel" }
+-harbor-dock-appearance = { path = "../dock-appearance" }
+-harbor-edge-destinations = { path = "../edge-destinations" }
+-harbor-edge-document-panel = { path = "../edge-document-panel" }
+-harbor-performance-panel = { path = "../performance-panel" }
+-harbor-update-panel = { path = "../update-panel" }
+-harbor-wallpaper-panel = { path = "../wallpaper-panel" }
+-harbor-music-library = { path = "../music-library" }
+-harbor-music-panel = { path = "../music-panel" }
+-harbor-dock-startup = { path = "../dock-startup" }
+-harbor-almanac-widget = { path = "../almanac-widget" }
+-harbor-moments-widget = { path = "../moments-widget" }
+-harbor-countdown-days = { path = "../countdown-days" }
+-harbor-pomodoro-widget = { path = "../pomodoro-widget" }
+-harbor-todo-widget = { path = "../todo-widget" }
+-harbor-subtasks-widget = { path = "../subtasks-widget" }
+-harbor-series-widget = { path = "../series-widget" }
+-harbor-calendar-widget = { path = "../calendar-widget" }
+-harbor-clock-widget = { path = "../clock-widget" }
+-harbor-weather-panel = { path = "../weather-panel" }
+-harbor-dock-core = { path = "../dock-core" }
+-harbor-dock-pins = { path = "../dock-pins" }
+-harbor-dock-optics = { path = "../dock-optics" }
+-windows-sys = { version = "=0.52.0", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+-windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm"] }
+-harbor-control-center = { path = "../control-center" }
+-
+-windows-numerics = "=0.3.1"
+-harbor-browser-pin = { path = "../browser-pin" }
++[package]
++name = "harbor-dock-preview"
++version = "0.6.0-preview.29"
++edition = "2021"
++license = "AGPL-3.0-only"
++publish = false
++
++[[bin]]
++name = "HarborDock"
++path = "src/main.rs"
++
++[dependencies]
++harbor-dock-theme = { path = "../dock-theme" }
++harbor-capture-panel = { path = "../capture-panel" }
++harbor-settings-panel = { path = "../settings-panel" }
++harbor-dock-appearance = { path = "../dock-appearance" }
++harbor-edge-destinations = { path = "../edge-destinations" }
++harbor-edge-document-panel = { path = "../edge-document-panel" }
++harbor-performance-panel = { path = "../performance-panel" }
++harbor-update-panel = { path = "../update-panel" }
++harbor-wallpaper-panel = { path = "../wallpaper-panel" }
++harbor-music-library = { path = "../music-library" }
++harbor-music-panel = { path = "../music-panel" }
++harbor-dock-startup = { path = "../dock-startup" }
++harbor-almanac-widget = { path = "../almanac-widget" }
++harbor-moments-widget = { path = "../moments-widget" }
++harbor-countdown-days = { path = "../countdown-days" }
++harbor-pomodoro-widget = { path = "../pomodoro-widget" }
++harbor-todo-widget = { path = "../todo-widget" }
++harbor-subtasks-widget = { path = "../subtasks-widget" }
++harbor-series-widget = { path = "../series-widget" }
++harbor-calendar-widget = { path = "../calendar-widget" }
++harbor-clock-widget = { path = "../clock-widget" }
++harbor-weather-panel = { path = "../weather-panel" }
++harbor-dock-core = { path = "../dock-core" }
++harbor-dock-pins = { path = "../dock-pins" }
++harbor-dock-optics = { path = "../dock-optics" }
++windows-sys = { version = "=0.52.0", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_StationsAndDesktops", "Win32_System_Threading", "Win32_System_Registry", "Win32_UI_HiDpi", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
++windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm"] }
++harbor-control-center = { path = "../control-center" }
++
++windows-numerics = "=0.3.1"
++harbor-browser-pin = { path = "../browser-pin" }
+diff --git a/crates/dock-preview/src/chrome.rs b/crates/dock-preview/src/chrome.rs
+--- a/crates/dock-preview/src/chrome.rs
++++ b/crates/dock-preview/src/chrome.rs
+@@ -140,6 +140,7 @@
+     pub reflection: bool,
+     pub selection: Option<usize>,
+     pub warning: Option<&'a str>,
++    pub palette: Option<harbor_dock_theme::Palette>,
+ }
+ pub fn tip_half(i: usize) -> f32 {
+     match i {
+@@ -171,6 +172,8 @@
+     }
+ }
+ pub unsafe fn paint(dc: HDC, v: View, frame: &[u32], c: Chrome<'_>) {
++    let themed =
++        |fallback, field: fn(harbor_dock_theme::Palette) -> u32| c.palette.map_or(fallback, field);
+     let [w, h] = wh(v.dpi);
+     fill(
+         dc,
+@@ -180,7 +183,7 @@
+             right: v.w,
+             bottom: v.h,
+         },
+-        0x132733,
++        themed(0x132733, |p| p.background),
+     );
+     SetDIBitsToDevice(
+         dc,
+@@ -203,8 +206,15 @@
+             "HARBOR  /  02     折射网格"
+         };
+         let badge = v.rect(20., 16., 169., 41.);
+-        rounded(dc, badge, v.px(10.), 0x274454);
+-        text(dc, v, badge, hdr, (11, 600, 0xe7f0ed), DT_CENTER);
++        rounded(dc, badge, v.px(10.), themed(0x274454, |p| p.button));
++        text(
++            dc,
++            v,
++            badge,
++            hdr,
++            (11, 600, themed(0xe7f0ed, |p| p.text)),
++            DT_CENTER,
++        );
+     }
+     if let Some(i) = c.scene.hot {
+         let r = c.scene.slots[i];
+@@ -212,20 +222,31 @@
+         let y = (r.y - 32.).max(0.);
+         let half = label_half(c.scene, i);
+         let tip = v.rect(x - half, y, x + half, y + 24.);
+-        rounded(dc, tip, v.px(8.), 0x282c32);
+-        text(dc, v, tip, c.scene.name(i), (12, 400, 0xffffff), DT_CENTER);
++        rounded(dc, tip, v.px(8.), themed(0x282c32, |p| p.background));
++        text(
++            dc,
++            v,
++            tip,
++            c.scene.name(i),
++            (12, 400, themed(0xffffff, |p| p.text)),
++            DT_CENTER,
++        );
+     }
+     if v.edge {
+         return;
+     }
+-    fill(dc, v.rect(0., HEIGHT as f32, 860., 261.), 0x49636c);
++    fill(
++        dc,
++        v.rect(0., HEIGHT as f32, 860., 261.),
++        themed(0x49636c, |p| p.line),
++    );
+     let title = c.title();
+     text(
+         dc,
+         v,
+         v.rect(24., 268., 535., 298.),
+         &title,
+-        (17, 600, 0xf3f3ec),
++        (17, 600, themed(0xf3f3ec, |p| p.text)),
+         DT_LEFT,
+     );
+     let hint = c.hint();
+@@ -234,7 +255,7 @@
+         v,
+         v.rect(24., 296., 548., 321.),
+         &hint,
+-        (12, 400, 0xb6cbcf),
++        (12, 400, themed(0xb6cbcf, |p| p.muted)),
+         DT_LEFT,
+     );
+     for (l, r, id, name) in BUTTONS {
+@@ -244,7 +265,16 @@
+             Mode::Liquid => 103,
+         } == id;
+         let b = v.rect(l as f32, 277., r as f32, 313.);
+-        rounded(dc, b, v.px(10.), if active { 0xc9e8dc } else { 0x29424d });
++        rounded(
++            dc,
++            b,
++            v.px(10.),
++            if active {
++                themed(0xc9e8dc, |p| p.active)
++            } else {
++                themed(0x29424d, |p| p.button)
++            },
++        );
+         text(
+             dc,
+             v,
+@@ -253,7 +283,11 @@
+             (
+                 14,
+                 if active { 600 } else { 400 },
+-                if active { 0x153c3b } else { 0xe3edeb },
++                if active {
++                    themed(0x153c3b, |p| p.active_text)
++                } else {
++                    themed(0xe3edeb, |p| p.text)
++                },
+             ),
+             DT_CENTER,
+         );
+diff --git a/crates/dock-preview/src/live/paint.rs b/crates/dock-preview/src/live/paint.rs
+--- a/crates/dock-preview/src/live/paint.rs
++++ b/crates/dock-preview/src/live/paint.rs
+@@ -208,23 +208,43 @@
+             M32: v.oy as f32 / scale,
+             ..Default::default()
+         });
++        let themed = |fallback, field: fn(harbor_dock_theme::Palette) -> u32| {
++            c.palette.map_or(fallback, field)
++        };
+         self.ctx.BeginDraw();
+-        self.ctx.Clear(Some(&color(0x132733, 1.)));
++        self.ctx
++            .Clear(Some(&color(themed(0x132733, |p| p.background), 1.)));
+         let [w, h] = wh(v.dpi);
+         let whole = rect(0., 0., w as f32 / scale, h as f32 / scale);
+         self.img(&back.bg, whole, 1.);
+         if c.mode != Mode::Transparent {
+             self.img(&back.material, whole, 1.);
+         }
++        if let Some(palette) = c
++            .palette
++            .filter(|p| c.mode != Mode::Transparent || p.high_contrast)
++        {
++            let sf = c.scene.surface(v.dpi);
++            let [l, t, r, b] = sf.bounds.map(|v| v as f32 / scale);
++            self.rounded(
++                rect(l, t, r, b),
++                sf.radius_dip,
++                palette.plate,
++                palette.alpha as f32 / 255.,
++            );
++        }
+         super::artwork::dock(self, c.scene, scale, c.reflection, c.selection);
+         let result = self.chrome(c, v.edge);
+         let end = self.ctx.EndDraw(None, None);
+         result.and(end)
+     }
+     unsafe fn chrome(&self, c: Chrome<'_>, edge: bool) -> Result<()> {
++        let themed = |fallback, field: fn(harbor_dock_theme::Palette) -> u32| {
++            c.palette.map_or(fallback, field)
++        };
+         if !edge {
+             let badge = rect(20., 16., 169., 41.);
+-            self.rounded(badge, 10., 0x274454, 1.);
++            self.rounded(badge, 10., themed(0x274454, |p| p.button), 1.);
+             self.label(
+                 badge,
+                 if c.backdrop == Backdrop::Harbor {
+@@ -233,7 +253,7 @@
+                     "HARBOR  /  02     折射网格"
+                 },
+                 0,
+-                0xe7f0ed,
++                themed(0xe7f0ed, |p| p.text),
+             )?;
+         }
+         if let Some(i) = c.scene.hot {
+@@ -242,15 +262,25 @@
+             let y = (r.y - 32.).max(0.);
+             let h = crate::chrome::label_half(c.scene, i);
+             let tip = rect(x - h, y, x + h, y + 24.);
+-            self.rounded(tip, 8., 0x282c32, 1.);
+-            self.label(tip, c.scene.name(i), 1, 0xffffff)?;
++            self.rounded(tip, 8., themed(0x282c32, |p| p.background), 1.);
++            self.label(tip, c.scene.name(i), 1, themed(0xffffff, |p| p.text))?;
+         }
+         if edge {
+             return Ok(());
+         }
+-        self.fill(rect(0., 260., 860., 261.), 0x49636c, 1.);
+-        self.label(rect(24., 268., 535., 298.), &c.title(), 2, 0xf3f3ec)?;
+-        self.label(rect(24., 296., 548., 321.), &c.hint(), 3, 0xb6cbcf)?;
++        self.fill(rect(0., 260., 860., 261.), themed(0x49636c, |p| p.line), 1.);
++        self.label(
++            rect(24., 268., 535., 298.),
++            &c.title(),
++            2,
++            themed(0xf3f3ec, |p| p.text),
++        )?;
++        self.label(
++            rect(24., 296., 548., 321.),
++            &c.hint(),
++            3,
++            themed(0xb6cbcf, |p| p.muted),
++        )?;
+         let id = match c.mode {
+             Mode::Transparent => 101,
+             Mode::Frosted => 102,
+@@ -259,12 +289,25 @@
+         for (l, r, n, t) in BUTTONS {
+             let active = id == n;
+             let b = rect(l as f32, 277., r as f32, 313.);
+-            self.rounded(b, 10., if active { 0xc9e8dc } else { 0x29424d }, 1.);
++            self.rounded(
++                b,
++                10.,
++                if active {
++                    themed(0xc9e8dc, |p| p.active)
++                } else {
++                    themed(0x29424d, |p| p.button)
++                },
++                1.,
++            );
+             self.label(
+                 b,
+                 t,
+                 if active { 4 } else { 5 },
+-                if active { 0x153c3b } else { 0xe3edeb },
++                if active {
++                    themed(0x153c3b, |p| p.active_text)
++                } else {
++                    themed(0xe3edeb, |p| p.text)
++                },
+             )?;
+         }
+         Ok(())
+diff --git a/crates/dock-preview/src/main.rs b/crates/dock-preview/src/main.rs
+--- a/crates/dock-preview/src/main.rs
++++ b/crates/dock-preview/src/main.rs
+@@ -26,7 +26,7 @@
+     "--music | --music-add 本地音频路径 ... | --music-check | ",
+     "--wallpaper | --wallpaper-check | --performance | --performance-check | ",
+     "--updates | --updates-check | --capture | --capture-check | --settings | --settings-check | ",
+-    "--edge-documents | --edge-documents-check | ",
++    "--theme [dark-violet|light-blue|original] | --theme-check | --edge-documents | --edge-documents-check | ",
+     "--recurring | --recurring-date YYYY-MM-DD | --recurring-check | ",
+     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
+     "--self-check | --display-check | --tray-frames 新目录 | --tray-display-frames 新目录 | ",
+@@ -37,6 +37,11 @@
+ fn run(args: &[OsString]) -> Result<(), String> {
+     match args {
+         [] => window::run(window::Run::Interactive),
++        [a] if a == "--theme" => window::theme_cli(None),
++        [a, value] if a == "--theme" => {
++            window::theme_cli(Some(value.to_str().ok_or("配色参数必须为文本")?))
++        }
++        [a] if a == "--theme-check" => window::run(window::Run::ThemeCheck),
+         [a] if a == "--launcher" => launcher::run(),
+         [a] if a == "--edge-documents" => {
+             let edge::DocumentView {
+diff --git a/crates/dock-preview/src/render.rs b/crates/dock-preview/src/render.rs
+--- a/crates/dock-preview/src/render.rs
++++ b/crates/dock-preview/src/render.rs
+@@ -59,6 +59,7 @@
+     back: Backdrop,
+     bounds: [i32; 4],
+     mode: Mode,
++    palette: Option<harbor_dock_theme::Palette>,
+ }
+ pub struct Renderer {
+     icons: Foreground,
+@@ -66,6 +67,7 @@
+     bg: Option<(u32, Backdrop, Vec<u32>)>,
+     key: Option<Key>,
+     plate: Vec<u32>,
++    palette: Option<harbor_dock_theme::Palette>,
+ }
+ impl Renderer {
+     pub fn new() -> Result<Self, String> {
+@@ -75,7 +77,11 @@
+             bg: None,
+             key: None,
+             plate: Vec::new(),
++            palette: None,
+         })
++    }
++    pub fn palette(&mut self, palette: Option<harbor_dock_theme::Palette>) {
++        self.palette = palette;
+     }
+     pub fn selection(&mut self, selected: Option<usize>) {
+         self.icons.indicator = selected;
+@@ -98,6 +104,7 @@
+             back,
+             bounds: surf.bounds,
+             mode,
++            palette: self.palette,
+         };
+         let size = wh(dpi);
+         if self.key != Some(key) {
+@@ -116,6 +123,15 @@
+                     mode,
+                 )?
+             };
++            if let Some(palette) = self.palette {
++                palette.overlay_plate(
++                    &mut self.plate,
++                    size,
++                    surf.bounds,
++                    surf.radius_dip * dpi as f32 / 96.,
++                    mode == Mode::Transparent,
++                );
++            }
+             if self.plate.len() != size[0] * size[1] {
+                 return Err("材质返回的像素尺寸不符".into());
+             }
+diff --git a/crates/dock-preview/src/window.rs b/crates/dock-preview/src/window.rs
+--- a/crates/dock-preview/src/window.rs
++++ b/crates/dock-preview/src/window.rs
+@@ -1,5 +1,8 @@
+ //! Window lifecycle and paint scheduling. Modal input and shell actions live in distinct modules.
+ mod appearance_pref;
++mod theme_pref;
++mod theme_qa;
++pub(crate) use theme_pref::cli as theme_cli;
+ mod display;
+ mod edge_host;
+ mod fullscreen;
+@@ -42,6 +45,7 @@
+     Windowed,
+     EdgeDock,
+     DisplayCheck,
++    ThemeCheck,
+     Check,
+     Shot(&'a Path),
+     GpuFrames(&'a Path),
+@@ -72,6 +76,8 @@
+     warning: Option<String>,
+     startup: startup_pref::State,
+     appearance: appearance_pref::State,
++    theme: theme_pref::State,
++    palette: Option<harbor_dock_theme::Palette>,
+     last: Instant,
+     ticking: bool,
+ }
+@@ -104,6 +110,7 @@
+             u.engine = Some(Renderer::new()?);
+         }
+         u.engine.as_mut().unwrap().selection(u.selected);
++        u.engine.as_mut().unwrap().palette(u.palette);
+         let frame = match u.engine.as_mut().unwrap().frame(
+             &u.scene,
+             v.dpi,
+@@ -139,6 +146,7 @@
+                     reflection: u.reflection,
+                     selection: u.selected,
+                     warning: u.notice.as_deref().or(u.warning.as_deref()),
++                    palette: u.palette,
+                 },
+             );
+         }
+@@ -158,6 +166,7 @@
+                     reflection: u.reflection,
+                     selection: u.selected,
+                     warning: u.notice.as_deref().or(u.warning.as_deref()),
++                    palette: u.palette,
+                 },
+                 submit,
+             )
+@@ -287,6 +296,19 @@
+         let note = with(|u| appearance_pref::command(&mut u.appearance, u.mode, id))
+             .unwrap_or_else(|| "窗口状态尚未就绪".into());
+         with(|u| u.notice = Some(note));
++        update_menu(h);
++        refresh(h);
++        return;
++    }
++    if matches!(
++        id,
++        theme_pref::DARK | theme_pref::LIGHT | theme_pref::ORIGINAL
++    ) {
++        let system = theme_pref::system_colors();
++        with(|u| {
++            u.notice = Some(u.theme.command(id));
++            u.palette = u.theme.palette(system);
++        });
+         update_menu(h);
+         refresh(h);
+         return;
+@@ -334,6 +356,10 @@
+     ] {
+         AppendMenuW(opts, MF_STRING, id, wide(s).as_ptr());
+     }
++    AppendMenuW(opts, MF_SEPARATOR, 0, null());
++    for (id, label) in theme_pref::LABELS {
++        AppendMenuW(opts, MF_STRING, id as usize, wide(label).as_ptr());
++    }
+     AppendMenuW(menu, MF_POPUP, modes as usize, wide("材质(&M)").as_ptr());
+     AppendMenuW(menu, MF_POPUP, opts as usize, wide("选项(&V)").as_ptr());
+     let panels = CreatePopupMenu();
+@@ -348,7 +374,7 @@
+     if menu == 0 {
+         return;
+     }
+-    let Some((mode, checks, startup, appearance)) = with(|u| {
++    let Some((mode, checks, startup, appearance, theme)) = with(|u| {
+         startup_pref::refresh(&mut u.startup);
+         let before = u.appearance.notice();
+         appearance_pref::refresh(&mut u.appearance);
+@@ -369,6 +395,7 @@
+             ],
+             startup_pref::menu_item(&u.startup),
+             appearance_pref::menu_items(&u.appearance),
++            u.theme.items(),
+         )
+     }) else {
+         return;
+@@ -402,7 +429,7 @@
+         114,
+         wide(&label).as_ptr(),
+     );
+-    for (id, label, flags) in appearance {
++    for (id, label, flags) in appearance.into_iter().chain(theme) {
+         ModifyMenuW(
+             o,
+             id,
+@@ -415,6 +442,13 @@
+ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+     match msg {
+         WM_ERASEBKGND => 1,
++        theme_qa::CAPTURE_FRAME => match theme_qa::capture_current(h, w) {
++            Ok(()) => 1,
++            Err(error) => {
++                with(|u| u.notice = Some(error));
++                0
++            }
++        },
+         WM_PAINT => {
+             let mut ps = zeroed();
+             let dc = BeginPaint(h, &mut ps);
+@@ -577,6 +611,14 @@
+             let r = system_reduced();
+             with(|u| u.reduced = r);
+             animate(h);
++            0
++        }
++        WM_SETTINGCHANGE | WM_THEMECHANGED
++            if msg == WM_THEMECHANGED || w == SPI_SETHIGHCONTRAST as usize =>
++        {
++            let system = theme_pref::system_colors();
++            with(|u| u.palette = u.theme.palette(system));
++            refresh(h);
+             0
+         }
+         display::RECOVER => {
+@@ -832,6 +874,22 @@
+                 None => error,
+             });
+         }
++        let theme = if is_interactive(&how) {
++            theme_pref::State::open()
++        } else {
++            theme_pref::State::disabled()
++        };
++        if let Some(error) = theme.notice() {
++            notice = Some(match notice {
++                Some(prior) => format!("{prior}；{error}"),
++                None => error,
++            });
++        }
++        let palette = if is_interactive(&how) {
++            theme.palette(theme_pref::system_colors())
++        } else {
++            None
++        };
+         let scene = Scene::from_layout(&layout);
+         let state = Ui {
+             edge: None,
+@@ -859,6 +917,8 @@
+                 startup_pref::State::unavailable("当前自检不读取启动偏好")
+             },
+             appearance,
++            theme,
++            palette,
+             last: Instant::now(),
+             ticking: false,
+         };
+@@ -901,6 +961,7 @@
+                     }
+                 }
+             }
++            Run::ThemeCheck => theme_qa::check(h),
+             Run::GpuFrames(dir) => gpu_frames(dir),
+             Run::PinDrop(dir) => pin_qa::check(h, dir),
+             Run::Check => hidden(h, None),
+diff --git a/crates/dock-preview/src/window/input.rs b/crates/dock-preview/src/window/input.rs
+--- a/crates/dock-preview/src/window/input.rs
++++ b/crates/dock-preview/src/window/input.rs
+@@ -258,6 +258,12 @@
+             .unwrap_or_else(|| ("下次启动时贴边".into(), 0));
+         AppendMenuW(m.0, MF_SEPARATOR, 0, null());
+         item(114, &label, flags);
++        let theme = with(|u| u.theme.items());
++        if let Some(items) = theme {
++            for (id, label, flags) in items {
++                item(id as usize, &label, flags);
++            }
++        }
+         let appearance = with(|u| appearance_pref::menu_items(&u.appearance));
+         if let Some(items) = appearance {
+             for (id, label, flags) in items {
+@@ -278,7 +284,9 @@
+ }
+ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
+     match (i, id) {
+-        (_, 113 | 140) => command(h, id),
++        (_, 113 | 140 | theme_pref::DARK | theme_pref::LIGHT | theme_pref::ORIGINAL) => {
++            command(h, id)
++        }
+         (_, 114 | appearance_pref::SAVE | appearance_pref::CLEAR) => command(h, id),
+         (6, id) if actions::panel(id).is_some() => command(h, id),
+         (5, 206) => dispatch(h, i, Action::SystemApps),
+diff --git a/crates/dock-preview/src/window/theme_pref.rs b/crates/dock-preview/src/window/theme_pref.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/dock-preview/src/window/theme_pref.rs
+@@ -0,0 +1,241 @@
++//! Palette persistence is independent of material, window position and layout.
++use harbor_dock_theme::{Error, Palette, Preferences, Preset, Store, SystemColors};
++use windows_sys::Win32::{
++    Graphics::Gdi::*,
++    UI::{Accessibility::*, WindowsAndMessaging::*},
++};
++
++pub(super) const DARK: u32 = 170;
++pub(super) const LIGHT: u32 = 171;
++pub(super) const ORIGINAL: u32 = 172;
++pub(super) const LABELS: [(u32, &str); 3] = [
++    (DARK, "深紫夜色（保存配色）"),
++    (LIGHT, "浅蓝晨光（保存配色）"),
++    (ORIGINAL, "恢复原版（清除配色）"),
++];
++
++pub(super) struct State {
++    store: Option<Store>,
++    saved: Option<Preferences>,
++    error: Option<String>,
++    enabled: bool,
++    conflict: bool,
++}
++
++impl State {
++    pub(super) fn disabled() -> Self {
++        Self {
++            store: None,
++            saved: None,
++            error: None,
++            enabled: false,
++            conflict: false,
++        }
++    }
++    fn from_store(result: Result<Store, Error>) -> Self {
++        match result {
++            Ok(store) => Self {
++                saved: store.prefs(),
++                store: Some(store),
++                error: None,
++                enabled: true,
++                conflict: false,
++            },
++            Err(error) => Self {
++                enabled: true,
++                error: Some(error.to_string()),
++                ..Self::disabled()
++            },
++        }
++    }
++    pub(super) fn isolated(directory: &std::path::Path) -> Self {
++        Self::from_store(Store::open_in(directory))
++    }
++    pub(super) fn open() -> Self {
++        Self::from_store(Store::open())
++    }
++    pub(super) fn notice(&self) -> Option<String> {
++        self.error
++            .as_ref()
++            .map(|error| format!("配色配置只读：{error}；本次使用原版"))
++    }
++    pub(super) fn palette(&self, system: Option<SystemColors>) -> Option<Palette> {
++        harbor_dock_theme::palette(self.saved, system)
++    }
++    pub(super) fn items(&self) -> [(u32, String, u32); 3] {
++        LABELS.map(|(id, label)| {
++            let flags = if !self.enabled || self.error.is_some() {
++                MF_GRAYED
++            } else {
++                0
++            };
++            let selected = match id {
++                DARK => self.saved == Some(Preferences(Preset::DarkViolet)),
++                LIGHT => self.saved == Some(Preferences(Preset::LightBlue)),
++                _ => self.saved.is_none(),
++            };
++            let label = if let Some(error) = self.error.as_ref() {
++                format!(
++                    "{label}（只读：{}）",
++                    error.replace(['\r', '\n', '\0'], " ").replace('&', "&&")
++                )
++            } else if self.conflict && id == ORIGINAL {
++                format!("{label}（上次并发冲突，已刷新；请再次选择）")
++            } else {
++                label.into()
++            };
++            (id, label, flags | if selected { MF_CHECKED } else { 0 })
++        })
++    }
++    pub(super) fn command(&mut self, id: u32) -> String {
++        if !self.enabled {
++            return "当前自检不保存配色".into();
++        }
++        if self.error.is_some() {
++            return self.notice().unwrap();
++        }
++        let Some(store) = self.store.as_mut() else {
++            return "配色存储不可用".into();
++        };
++        let result = match id {
++            DARK => store.save(Preferences(Preset::DarkViolet)),
++            LIGHT => store.save(Preferences(Preset::LightBlue)),
++            ORIGINAL => store.clear(),
++            _ => return "未识别的配色命令".into(),
++        };
++        match result {
++            Ok(()) => {
++                self.saved = store.prefs();
++                self.conflict = false;
++                match id {
++                    DARK => "深紫夜色已应用并保存；材质保持不变",
++                    LIGHT => "浅蓝晨光已应用并保存；材质保持不变",
++                    _ => "已恢复原版配色；材质保持不变",
++                }
++                .into()
++            }
++            Err(error) => {
++                // Only refresh after a rejected write: never retry stale intent.
++                match store.read() {
++                    Ok(saved) => {
++                        self.saved = saved;
++                        self.error = None;
++                    }
++                    Err(failure) => {
++                        self.saved = None;
++                        self.error = Some(failure.to_string());
++                    }
++                }
++                self.conflict = error == Error::Conflict;
++                if self.conflict {
++                    "配色发生并发冲突；已刷新，本次未写入，请再次选择".into()
++                } else {
++                    format!("配色未保存：{error}")
++                }
++            }
++        }
++    }
++}
++
++/// Called outside any Ui borrow. No system mutation and no registry access.
++pub(super) unsafe fn system_colors() -> Option<SystemColors> {
++    let mut hc: HIGHCONTRASTW = std::mem::zeroed();
++    hc.cbSize = std::mem::size_of::<HIGHCONTRASTW>() as u32;
++    if SystemParametersInfoW(
++        SPI_GETHIGHCONTRAST,
++        hc.cbSize,
++        (&mut hc as *mut HIGHCONTRASTW).cast(),
++        0,
++    ) == 0
++        || hc.dwFlags & HCF_HIGHCONTRASTON == 0
++    {
++        return None;
++    }
++    let rgb = |index| {
++        let color = GetSysColor(index);
++        ((color & 255) << 16) | (color & 0xff00) | ((color >> 16) & 255)
++    };
++    Some(SystemColors {
++        window: rgb(COLOR_WINDOW),
++        text: rgb(COLOR_WINDOWTEXT),
++        highlight: rgb(COLOR_HIGHLIGHT),
++        highlight_text: rgb(COLOR_HIGHLIGHTTEXT),
++    })
++}
++
++pub(crate) fn cli(value: Option<&str>) -> Result<(), String> {
++    let mut store = Store::open().map_err(|e| e.to_string())?;
++    match value {
++        None => {}
++        Some("dark-violet") => store
++            .save(Preferences(Preset::DarkViolet))
++            .map_err(|e| e.to_string())?,
++        Some("light-blue") => store
++            .save(Preferences(Preset::LightBlue))
++            .map_err(|e| e.to_string())?,
++        Some("original") => store.clear().map_err(|e| e.to_string())?,
++        _ => return Err("配色须为 dark-violet / light-blue / original".into()),
++    }
++    println!(
++        "{}",
++        match store.prefs() {
++            None => "original",
++            Some(Preferences(Preset::DarkViolet)) => "dark-violet",
++            Some(Preferences(Preset::LightBlue)) => "light-blue",
++        }
++    );
++    Ok(())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn inert_state_and_menu_mappings_do_not_touch_profile() {
++        let mut state = State::disabled();
++        for (id, _, flags) in state.items() {
++            assert_ne!(flags & MF_GRAYED, 0);
++            assert!(state.command(id).contains("自检"));
++        }
++        assert_eq!(state.palette(None), None);
++        assert_eq!(LABELS.map(|(id, _)| id), [170, 171, 172]);
++    }
++    #[test]
++    fn failed_write_refreshes_stale_state_without_retry() {
++        let root = std::env::temp_dir()
++            .canonicalize()
++            .unwrap()
++            .join(format!("harbor-theme-state-{}", std::process::id()));
++        assert!(!root.exists());
++        let mut state = State::from_store(Store::open_in(&root));
++        let mut writer = Store::open_in(&root).unwrap();
++        writer.save(Preferences(Preset::LightBlue)).unwrap();
++        let before = std::fs::read(root.join(harbor_dock_theme::FILE_NAME)).unwrap();
++        assert!(state.command(DARK).contains("并发冲突"));
++        assert_eq!(state.saved, Some(Preferences(Preset::LightBlue)));
++        assert_eq!(
++            std::fs::read(root.join(harbor_dock_theme::FILE_NAME)).unwrap(),
++            before
++        );
++        assert!(state.command(DARK).contains("已应用"));
++        std::fs::write(root.join(harbor_dock_theme::FILE_NAME), b"{broken").unwrap();
++        assert!(state.command(ORIGINAL).contains("未保存"));
++        assert!(state
++            .items()
++            .iter()
++            .all(|(_, _, flags)| flags & MF_GRAYED != 0));
++        assert_eq!(
++            std::fs::read(root.join(harbor_dock_theme::FILE_NAME)).unwrap(),
++            b"{broken"
++        );
++        assert!(
++            root.is_absolute()
++                && root
++                    .file_name()
++                    .unwrap()
++                    .to_string_lossy()
++                    .starts_with("harbor-theme-state-")
++        );
++        std::fs::remove_dir_all(root).unwrap();
++    }
++}
+diff --git a/crates/dock-preview/src/window/theme_qa.rs b/crates/dock-preview/src/window/theme_qa.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/dock-preview/src/window/theme_qa.rs
+@@ -0,0 +1,200 @@
++//! Hidden native regression: synthetic backdrop only, profile owned by this check.
++use super::*;
++
++pub(super) const CAPTURE_FRAME: u32 = WM_APP + 602;
++
++fn registered(expected: &str, current: &str, input: &str) -> bool {
++    expected
++        .strip_prefix("HarborThemeQA-")
++        .is_some_and(|token| {
++            token.len() == 32 && token.bytes().all(|byte| byte.is_ascii_hexdigit())
++        })
++        && expected == current
++        && current != input
++}
++
++unsafe fn desktop_name(handle: isize) -> Result<String, String> {
++    use windows_sys::Win32::System::StationsAndDesktops::*;
++    let mut bytes = 0;
++    GetUserObjectInformationW(handle, UOI_NAME, std::ptr::null_mut(), 0, &mut bytes);
++    if !(2..=1024).contains(&bytes) || bytes % 2 != 0 {
++        return Err("配色取像桌面名称无效".into());
++    }
++    let mut units = vec![0u16; bytes as usize / 2];
++    if GetUserObjectInformationW(
++        handle,
++        UOI_NAME,
++        units.as_mut_ptr().cast(),
++        bytes,
++        &mut bytes,
++    ) == 0
++        || units.pop() != Some(0)
++        || units.contains(&0)
++    {
++        return Err("配色取像桌面名称读取失败".into());
++    }
++    String::from_utf16(&units).map_err(|_| "配色取像桌面名称无效".into())
++}
++
++/// Opt-in capture of our renderer, never a screen DC or another window.
++/// Match an exact registered non-input desktop before accessing the output path.
++pub(super) unsafe fn capture_current(h: HWND, serial: usize) -> Result<(), String> {
++    use windows_sys::Win32::System::{StationsAndDesktops::*, Threading::GetCurrentThreadId};
++    let expected =
++        std::env::var("HARBOR_THEME_QA_DESKTOP").map_err(|_| "配色取像未登记".to_owned())?;
++    let actual = desktop_name(GetThreadDesktop(GetCurrentThreadId()))?;
++    let input = OpenInputDesktop(0, 0, DESKTOP_READOBJECTS);
++    if input == 0 {
++        return Err("配色取像无法核对输入桌面".into());
++    }
++    let input_name = desktop_name(input);
++    CloseDesktop(input);
++    if !registered(&expected, &actual, &input_name?) || serial > 10_000 {
++        return Err("配色取像只允许已登记的未激活测试桌面".into());
++    }
++    let root =
++        std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("测试 profile 缺失")?);
++    let directory = root.join("temp/theme29-frames");
++    if !root.is_absolute() {
++        return Err("测试 profile 必须是绝对目录".into());
++    }
++    let frame = gpu_pixels(view(h))?;
++    let v = view(h);
++    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
++    capture::bmp(
++        &directory.join(format!("frame-{serial}.bmp")),
++        &frame,
++        [v.w as usize, v.h as usize],
++    )
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn capture_requires_exact_registered_noninput_desktop() {
++        let name = "HarborThemeQA-0123456789abcdef0123456789abcdef";
++        assert!(registered(name, name, "Default"));
++        assert!(!registered(name, name, name));
++        assert!(!registered(name, "Default", "Winlogon"));
++        assert!(!registered("Default", "Default", "Winlogon"));
++        assert!(!registered(
++            "HarborThemeQA-not-owned",
++            "HarborThemeQA-not-owned",
++            "Default"
++        ));
++    }
++}
++
++struct Scratch(std::path::PathBuf);
++impl Drop for Scratch {
++    fn drop(&mut self) {
++        assert!(self.0.is_absolute());
++        assert!(self
++            .0
++            .file_name()
++            .unwrap()
++            .to_string_lossy()
++            .starts_with("harbor-theme-check-"));
++        let _ = std::fs::remove_dir_all(&self.0);
++    }
++}
++
++pub(super) unsafe fn check(h: HWND) -> Result<(), String> {
++    if IsWindowVisible(h) != 0 {
++        return Err("配色自检窗口必须隐藏".into());
++    }
++    let scratch = Scratch(
++        std::env::temp_dir()
++            .canonicalize()
++            .map_err(|e| e.to_string())?
++            .join(format!(
++                "harbor-theme-check-{}-{}",
++                std::process::id(),
++                std::time::SystemTime::now()
++                    .duration_since(std::time::UNIX_EPOCH)
++                    .unwrap()
++                    .as_nanos()
++            )),
++    );
++    let state = theme_pref::State::isolated(&scratch.0);
++    with(|u| {
++        u.theme = state;
++        u.palette = None;
++        u.notice = None;
++        u.selected = None;
++    });
++    let base = gpu_pixels(View::new(860, 330))?;
++    for dpi in [72u32, 96, 120, 144, 192] {
++        let v = View::new((860 * dpi / 96) as i32, (330 * dpi).div_ceil(96) as i32);
++        let mut original = Vec::new();
++        for id in [101, 102, 103] {
++            command(h, id);
++            with(|u| {
++                u.palette = None;
++                u.notice = None;
++            });
++            original.push(gpu_pixels(v)?);
++        }
++        for choice in [theme_pref::DARK, theme_pref::LIGHT] {
++            input::choice(h, 1, choice);
++            with(|u| u.notice = None);
++            for (index, id) in [101, 102, 103].into_iter().enumerate() {
++                command(h, id);
++                let themed = gpu_pixels(v)?;
++                // Actual GPU buffer: compare a row inside the plate, below the icons.
++                let row = v.rect(230., 151., 630., 153.);
++                let differs = (row.top..row.bottom).any(|y| {
++                    (row.left..row.right).any(|x| {
++                        themed[(y * v.w + x) as usize] != original[index][(y * v.w + x) as usize]
++                    })
++                });
++                if differs != (id != 101) {
++                    return Err("配色底板/透明材质像素行为不符".into());
++                }
++                // Menu changes must not change icon geometry or the high-opacity artwork core.
++                let hit = with(|u| u.scene.hit(390.5, 120.)).flatten();
++                if hit != Some(2) {
++                    return Err("配色破坏原图标命中".into());
++                }
++            }
++        }
++        input::choice(h, 1, theme_pref::ORIGINAL);
++        with(|u| u.notice = None);
++        for (index, id) in [101, 102, 103].into_iter().enumerate() {
++            command(h, id);
++            if gpu_pixels(v)? != original[index] {
++                return Err("恢复原版后 GPU 像素不一致".into());
++            }
++        }
++    }
++    let system = harbor_dock_theme::SystemColors {
++        window: 0,
++        text: 0xffffff,
++        highlight: 0xffff00,
++        highlight_text: 0,
++    };
++    let mut hc_frames = Vec::new();
++    for id in [theme_pref::DARK, theme_pref::LIGHT] {
++        command(h, id);
++        with(|u| {
++            u.palette = u.theme.palette(Some(system));
++            u.notice = None;
++        });
++        hc_frames.push(gpu_pixels(View::new(860, 330))?);
++    }
++    if hc_frames[0] != hc_frames[1] {
++        return Err("高对比度未覆盖保存配色".into());
++    }
++    command(h, theme_pref::ORIGINAL);
++    command(h, 103);
++    with(|u| {
++        u.palette = None;
++        u.notice = None;
++    });
++    if gpu_pixels(View::new(860, 330))? != base {
++        return Err("配色自检状态未恢复".into());
++    }
++    println!("PASS hidden theme: two palettes, five scales, three materials, original pixels, native commands and unchanged hit geometry");
++    Ok(())
++}
+diff --git a/crates/dock-theme/Cargo.toml b/crates/dock-theme/Cargo.toml
+new file mode 100644
+--- /dev/null
++++ b/crates/dock-theme/Cargo.toml
+@@ -0,0 +1,15 @@
++[package]
++name = "harbor-dock-theme"
++version = "0.1.0"
++edition = "2021"
++license = "AGPL-3.0-only"
++publish = false
++description = "Explicit profile-local application palette preferences for HarborDesk Dock"
++
++[lib]
++name = "harbor_dock_theme"
++path = "src/lib.rs"
++
++[dependencies]
++serde = { version = "=1.0.228", features = ["derive"] }
++serde_json = "=1.0.157"
+diff --git a/crates/dock-theme/README.md b/crates/dock-theme/README.md
+new file mode 100644
+--- /dev/null
++++ b/crates/dock-theme/README.md
+@@ -0,0 +1,40 @@
++# harbor-dock-theme
++
++Dock 的应用内配色与显式持久化。`Preset::{DarkViolet, LightBlue}` 是深紫夜色与浅蓝晨光；`None` 是恢复原版。配色独立于透明、磨砂、液态材质和启动位置。
++
++```rust,no_run
++use harbor_dock_theme::{Store, Preferences, Preset};
++let mut store = Store::open()?;
++let saved = store.prefs();
++store.save(Preferences(Preset::DarkViolet))?;
++store.clear()?;
++# Ok::<(), harbor_dock_theme::Error>(())
++```
++
++`Store::open_in(绝对目录)` 可用于隔离 profile。`prefs()` 返回缓存；`read()` 刷新并返回 `Result<Option<Preferences>, Error>`。打开、读取和缺省清除不创建目录。相同设置保留原字节、mtime 和文件身份。`Error::Conflict` 后必须重新读取并让用户再次操作，保存失败不会自动重试用户意图。
++
++唯一配置为 `%LOCALAPPDATA%/HarborDesk/Theme/dock-theme-v1.json`：
++
++```json
++{"version":1,"theme":"dark_violet"}
++```
++
++另一配色为 `light_blue`；显式清除已有文件保存 `theme:null`。缺字段、重复字段、未知字段、损坏、超量文件及非 1 版本返回错误并保留字节。保存采用永久 `.dock-theme-v1.lock`、250ms 有限等待、快照核对和同目录临时文件。Windows 使用 `MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH)` 提交。跨进程原子性适用于遵守该文件锁的写入者；任意不使用文件锁的外部编辑仍存在最终核对与替换之间的系统级竞态。
++
++`palette(saved, system_colors)` 返回可复用的 RGB 和底板 alpha。无偏好且非高对比度时返回 `None`，窗口可完整使用原版绘制。`SystemColors` 注入系统窗口/文字/选中色，高对比度优先于保存配色；不保存系统配色。`Palette::overlay_plate` 供 CPU 兼容路径使用，GPU 使用同一组颜色并在图标之前叠色。普通透明材质不添加底板；高对比度使用系统实色。图标、位置、缩放和命中几何保持独立。
++
++参考依据（相对本机参考库）：
++
++- `01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/platform/windows/dock/dock_window.h:16` 的 `DockAppearance` 及 `apps/shell/dock_session.cpp:434` 的 `Look`：材质/几何/倒影独立；这个结构本身没有应用配色字段。
++- 同项目 `core/application_settings/service.cpp:158`、`preferences_codec.cpp:48` 和 `ui/settings-account-protocol.js:27`：只接受 `dark-violet` 与 `light-blue` 并保存应用偏好。它的界面主题不直接给 Dock 底板染色，因此本 crate 借用两值选择与独立偏好的设计，不声称沿用其 Dock 配色代码。
++- `02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/MenuTheme.cs` 的 `Colors/Palette/Apply` 与 `DockWindow.cs:930,1241`：配色跟随浅深色、材质色调和透明度，并刷新已存在菜单；`GlassWindow.cs:922` 把填充应用到真实 `Surface.Background`。借鉴实际底色与文字对比度的分离；HarborDock 仍使用系统原生菜单，以保留系统高对比度行为。
++- 存储代码从 HarborDesk 已验证的 `dock-appearance` 派生，保留 AGPL-3.0-only；采用独立的文件名、字段和锁。
++
++W 不接根工作区。在独立的 `.29` 集成源码中测试：
++
++```powershell
++$env:CARGO_BUILD_JOBS='2'
++cargo test --offline --locked -p harbor-dock-theme -j2
++```
++
++单测均在自有临时目录中验证，包括 Unicode、双进程竞争、损坏/未来配置、同值不重写、有限锁等待、原子替换失败清理、profile 隔离、纯像素叠色和注入高对比度。
+diff --git a/crates/dock-theme/src/lib.rs b/crates/dock-theme/src/lib.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/dock-theme/src/lib.rs
+@@ -0,0 +1,234 @@
++//! 用户主动选定的 Dock 应用内配色。缺少偏好时由产品沿用自身默认值。
++//!
++//! 打开和读取不创建目录。显式保存使用 profile 内的操作系统互斥锁、原始
++//! 字节快照比较与同目录原子替换；损坏、未来版本及重解析路径均拒绝写入。
++
++mod palette;
++mod storage;
++pub use palette::{palette, Palette, SystemColors};
++
++use serde::{Deserialize, Serialize};
++use std::fmt;
++use std::path::{Component, Path, PathBuf};
++
++/// 本模块唯一的偏好文件。
++pub const FILE_NAME: &str = "dock-theme-v1.json";
++pub const VERSION: u64 = 1;
++
++/// 用户可选的应用内配色；不表达自动回退或配色绘制能力。
++#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
++#[serde(rename_all = "snake_case")]
++pub enum Preset {
++    DarkViolet,
++    LightBlue,
++}
++
++/// 显式用户偏好。`None` 表示使用原版绘制。
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub struct Preferences(pub Preset);
++
++/// 可供 UI 按类别显示的存储错误。
++#[derive(Clone, Debug, Eq, PartialEq)]
++pub enum Error {
++    MissingLocalAppData,
++    ProfileDirectoryMustBeAbsolute,
++    InvalidProfileDirectory,
++    UnsafePath,
++    CorruptConfig,
++    UnsupportedVersion(u64),
++    ReadOnly,
++    Busy,
++    Conflict,
++    Io(String),
++}
++
++impl fmt::Display for Error {
++    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
++        match self {
++            Self::MissingLocalAppData => formatter.write_str("找不到 LOCALAPPDATA 配置目录"),
++            Self::ProfileDirectoryMustBeAbsolute => {
++                formatter.write_str("主题配置目录必须是绝对路径")
++            }
++            Self::InvalidProfileDirectory => {
++                formatter.write_str("主题配置目录包含不支持的路径成分")
++            }
++            Self::UnsafePath => formatter.write_str("主题配置路径包含重解析点或文件类型不正确"),
++            Self::CorruptConfig => formatter.write_str("主题配置已损坏或包含未知字段，保留原文件"),
++            Self::UnsupportedVersion(version) => {
++                write!(formatter, "不支持的主题配置版本：{version}")
++            }
++            Self::ReadOnly => formatter.write_str("主题配置为只读，保留原文件"),
++            Self::Busy => formatter.write_str("主题配置正忙，请稍后重试"),
++            Self::Conflict => formatter.write_str("其他写入者已更改主题配置，请重新读取后再保存"),
++            Self::Io(message) => write!(formatter, "主题配置读写失败：{message}"),
++        }
++    }
++}
++
++impl std::error::Error for Error {}
++
++impl From<std::io::Error> for Error {
++    fn from(error: std::io::Error) -> Self {
++        Self::Io(error.to_string())
++    }
++}
++
++#[derive(Deserialize, Serialize)]
++#[serde(deny_unknown_fields)]
++struct Document {
++    version: u64,
++    // deserialize_with 使字段必须出现；显式 null 才代表已清除。
++    #[serde(deserialize_with = "required_theme")]
++    theme: Option<Preset>,
++}
++
++fn required_theme<'de, D: serde::Deserializer<'de>>(
++    deserializer: D,
++) -> Result<Option<Preset>, D::Error> {
++    Option::<Preset>::deserialize(deserializer)
++}
++
++fn decode(bytes: &[u8]) -> Result<Option<Preferences>, Error> {
++    #[derive(Deserialize)]
++    struct Header {
++        version: u64,
++    }
++
++    // 先识别版本，使未来格式即使改变字段也能得到明确的版本错误。
++    let header: Header = serde_json::from_slice(bytes).map_err(|_| Error::CorruptConfig)?;
++    if header.version != VERSION {
++        return Err(Error::UnsupportedVersion(header.version));
++    }
++    let document: Document = serde_json::from_slice(bytes).map_err(|_| Error::CorruptConfig)?;
++    Ok(document.theme.map(Preferences))
++}
++
++fn encode(preferences: Option<Preferences>) -> Result<Vec<u8>, Error> {
++    let document = Document {
++        version: VERSION,
++        theme: preferences.map(|preferences| preferences.0),
++    };
++    let mut bytes = serde_json::to_vec_pretty(&document).map_err(|_| Error::CorruptConfig)?;
++    bytes.push(b'\n');
++    Ok(bytes)
++}
++
++fn validate_directory(directory: &Path) -> Result<(), Error> {
++    if !directory.is_absolute() {
++        return Err(Error::ProfileDirectoryMustBeAbsolute);
++    }
++    for component in directory.components() {
++        match component {
++            Component::ParentDir | Component::CurDir => return Err(Error::InvalidProfileDirectory),
++            Component::Normal(name) => {
++                if name.to_string_lossy().contains('\0') {
++                    return Err(Error::InvalidProfileDirectory);
++                }
++                #[cfg(windows)]
++                {
++                    let name = name.to_string_lossy();
++                    // 拒绝 Win32 与 verbatim 路径解释不一致的目录成分。
++                    if name.ends_with(['.', ' '])
++                        || name.contains([':', '*', '?', '<', '>', '|', '"'])
++                    {
++                        return Err(Error::InvalidProfileDirectory);
++                    }
++                }
++            }
++            #[cfg(windows)]
++            Component::Prefix(prefix) => {
++                use std::path::Prefix;
++                if !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) {
++                    return Err(Error::InvalidProfileDirectory);
++                }
++            }
++            _ => {}
++        }
++    }
++    Ok(())
++}
++
++/// 缓存已验证的偏好及其原始文件快照。
++///
++/// `save`/`clear` 失败时缓存保持原样。收到 [`Error::Conflict`] 后，调用
++/// [`Store::read`] 显式重新读取，再由用户决定是否提交。
++#[derive(Debug)]
++pub struct Store {
++    directory: PathBuf,
++    preferences: Option<Preferences>,
++    snapshot: Option<Vec<u8>>,
++}
++
++impl Store {
++    /// 打开 `%LOCALAPPDATA%/HarborDesk/Theme/dock-theme-v1.json`，不创建目录。
++    pub fn open() -> Result<Self, Error> {
++        let local = std::env::var_os("LOCALAPPDATA").ok_or(Error::MissingLocalAppData)?;
++        let local = PathBuf::from(local);
++        validate_directory(&local)?;
++        Self::open_in(local.join("HarborDesk").join("Theme"))
++    }
++
++    /// `directory` 是专用 Theme 目录的绝对路径，不自动追加目录层级。
++    pub fn open_in(directory: impl AsRef<Path>) -> Result<Self, Error> {
++        let directory = directory.as_ref();
++        validate_directory(directory)?;
++        let current = storage::read_snapshot(directory)?;
++        let preferences = current.preferences()?;
++        Ok(Self {
++            directory: directory.to_owned(),
++            preferences,
++            snapshot: current.bytes,
++        })
++    }
++
++    /// 返回打开、成功读取或成功保存后的缓存值，不访问磁盘。
++    pub const fn prefs(&self) -> Option<Preferences> {
++        self.preferences
++    }
++
++    /// 重新读取并刷新快照。读取失败保留缓存；缺失文件返回 `None`。
++    pub fn read(&mut self) -> Result<Option<Preferences>, Error> {
++        let current = storage::read_snapshot(&self.directory)?;
++        let preferences = current.preferences()?;
++        self.preferences = preferences;
++        self.snapshot = current.bytes;
++        Ok(preferences)
++    }
++
++    /// 显式保存配色。同值不写；即使同值也会核对磁盘是否已被更改。
++    pub fn save(&mut self, preferences: Preferences) -> Result<(), Error> {
++        self.update(Some(preferences))
++    }
++
++    /// 清除本模块偏好，恢复由产品选择默认值。
++    ///
++    /// 已有文件原子更新为 `preset: null`；缺失文件不创建目录或锁。
++    pub fn clear(&mut self) -> Result<(), Error> {
++        self.update(None)
++    }
++
++    fn update(&mut self, preferences: Option<Preferences>) -> Result<(), Error> {
++        let current = storage::read_snapshot(&self.directory)?;
++        let current_preferences = current.preferences()?;
++        if current.bytes != self.snapshot {
++            return Err(Error::Conflict);
++        }
++        if current_preferences == preferences {
++            return Ok(());
++        }
++        if current.read_only {
++            return Err(Error::ReadOnly);
++        }
++
++        let _directory = storage::DirectoryGuard::open(&self.directory, true)?;
++        let _lock = storage::WriterLock::acquire(&self.directory)?;
++        let bytes = encode(preferences)?;
++        storage::commit_atomic(&self.directory, &bytes, self.snapshot.as_deref())?;
++        self.preferences = preferences;
++        self.snapshot = Some(bytes);
++        Ok(())
++    }
++}
++
++#[cfg(test)]
++mod tests;
+diff --git a/crates/dock-theme/src/palette.rs b/crates/dock-theme/src/palette.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/dock-theme/src/palette.rs
+@@ -0,0 +1,151 @@
++use crate::{Preferences, Preset};
++
++/// 系统高对比度所用的 RGB；由窗口只读查询，不读取或修改系统主题。
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub struct SystemColors {
++    pub window: u32,
++    pub text: u32,
++    pub highlight: u32,
++    pub highlight_text: u32,
++}
++
++/// RGB 均为 0xRRGGBB。只作用于底板与界面底色，不改变图标或布局。
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub struct Palette {
++    pub plate: u32,
++    pub alpha: u8,
++    pub background: u32,
++    pub text: u32,
++    pub muted: u32,
++    pub line: u32,
++    pub button: u32,
++    pub active: u32,
++    pub active_text: u32,
++    pub high_contrast: bool,
++}
++
++/// 无偏好且非高对比度时返回 None，调用方完整沿用原版绘制。
++pub fn palette(preferences: Option<Preferences>, system: Option<SystemColors>) -> Option<Palette> {
++    if let Some(system) = system {
++        return Some(Palette {
++            plate: system.window,
++            alpha: 255,
++            background: system.window,
++            text: system.text,
++            muted: system.text,
++            line: system.text,
++            button: system.window,
++            active: system.highlight,
++            active_text: system.highlight_text,
++            high_contrast: true,
++        });
++    }
++    Some(match preferences?.0 {
++        Preset::DarkViolet => Palette {
++            plate: 0x281b49,
++            alpha: 155,
++            background: 0x211b32,
++            text: 0xf6f0ff,
++            muted: 0xd2c5e8,
++            line: 0x9380ba,
++            button: 0x3a2c53,
++            active: 0xe0ccff,
++            active_text: 0x281b49,
++            high_contrast: false,
++        },
++        Preset::LightBlue => Palette {
++            plate: 0xe0f2ff,
++            alpha: 166,
++            background: 0xe9f4fc,
++            text: 0x17354b,
++            muted: 0x38596d,
++            line: 0x618ba8,
++            button: 0xc9dfef,
++            active: 0x235b83,
++            active_text: 0xffffff,
++            high_contrast: false,
++        },
++    })
++}
++
++impl Palette {
++    /// CPU 兼容绘制和测试使用的圆角底板叠色。必须在图标之前调用。
++    /// 普通透明材质不添加底板；高对比度使用系统实色。
++    pub fn overlay_plate(
++        self,
++        pixels: &mut [u32],
++        size: [usize; 2],
++        bounds: [i32; 4],
++        radius: f32,
++        transparent: bool,
++    ) {
++        let [width, height] = size;
++        if pixels.len() != width.saturating_mul(height) || (transparent && !self.high_contrast) {
++            return;
++        }
++        let [l, t, r, b] = bounds;
++        let radius = radius.max(0.).min(((r - l).min(b - t).max(0)) as f32 / 2.);
++        let (cx, cy) = ((l + r) as f32 * 0.5, (t + b) as f32 * 0.5);
++        let (ax, ay) = ((r - l) as f32 * 0.5 - radius, (b - t) as f32 * 0.5 - radius);
++        for y in t.max(0)..b.min(height as i32) {
++            for x in l.max(0)..r.min(width as i32) {
++                let dx = ((x as f32 + 0.5 - cx).abs() - ax).max(0.);
++                let dy = ((y as f32 + 0.5 - cy).abs() - ay).max(0.);
++                if dx * dx + dy * dy > radius * radius {
++                    continue;
++                }
++                let pixel = &mut pixels[y as usize * width + x as usize];
++                let alpha = u32::from(self.alpha);
++                let mut rgb = 0;
++                for shift in [0, 8, 16] {
++                    let base = (*pixel >> shift) & 255;
++                    let tint = (self.plate >> shift) & 255;
++                    rgb |= ((base * (255 - alpha) + tint * alpha + 127) / 255) << shift;
++                }
++                *pixel = (*pixel & 0xff000000) | rgb;
++            }
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn no_preferences_keeps_original_and_two_palettes_are_distinct() {
++        assert_eq!(palette(None, None), None);
++        let a = palette(Some(Preferences(Preset::DarkViolet)), None).unwrap();
++        let b = palette(Some(Preferences(Preset::LightBlue)), None).unwrap();
++        let mut x = vec![0xff567899; 80 * 60];
++        let mut y = x.clone();
++        a.overlay_plate(&mut x, [80, 60], [10, 10, 70, 50], 12., false);
++        b.overlay_plate(&mut y, [80, 60], [10, 10, 70, 50], 12., false);
++        assert_ne!(x[30 * 80 + 40], y[30 * 80 + 40]);
++        assert_eq!(x[0], 0xff567899);
++        assert_eq!(x[10 * 80 + 10], 0xff567899);
++        assert!(x.iter().all(|value| value >> 24 == 255));
++        let before = x.clone();
++        a.overlay_plate(&mut x, [80, 60], [10, 10, 70, 50], 12., true);
++        assert_eq!(x, before);
++    }
++
++    #[test]
++    fn high_contrast_overrides_all_palettes_and_transparent_material() {
++        let system = SystemColors {
++            window: 0,
++            text: 0xffffff,
++            highlight: 0xffff00,
++            highlight_text: 0,
++        };
++        let expected = palette(None, Some(system));
++        for preset in [Preset::DarkViolet, Preset::LightBlue] {
++            assert_eq!(palette(Some(Preferences(preset)), Some(system)), expected);
++        }
++        let p = expected.unwrap();
++        let mut pixels = vec![0xffabcdef; 400];
++        p.overlay_plate(&mut pixels, [20, 20], [-5, -5, 25, 25], 0., true);
++        assert!(pixels.iter().all(|&value| value == 0xff000000));
++        assert_eq!((p.text, p.active, p.active_text), (0xffffff, 0xffff00, 0));
++    }
++}
+diff --git a/crates/dock-theme/src/storage.rs b/crates/dock-theme/src/storage.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/dock-theme/src/storage.rs
+@@ -0,0 +1,368 @@
++//! 存储策略沿用 dock-appearance：永久锁文件、快照比较、
++//! 同目录临时文件及原子替换。此模块另检查路径链并在 Windows 固定祖先目录。
++
++use crate::{decode, Error, Preferences, FILE_NAME};
++use std::fs::{self, File, Metadata, OpenOptions};
++use std::io::{self, Read, Write};
++use std::path::{Path, PathBuf};
++use std::sync::atomic::{AtomicU32, Ordering};
++use std::thread;
++use std::time::{Duration, Instant};
++
++pub(super) const LOCK_FILE: &str = ".dock-theme-v1.lock";
++pub(super) const MAX_BYTES: u64 = 4096;
++pub(super) const LOCK_WAIT: Duration = Duration::from_millis(250);
++static NEXT_TEMP: AtomicU32 = AtomicU32::new(0);
++
++#[cfg(windows)]
++const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
++
++fn is_reparse(metadata: &Metadata) -> bool {
++    if metadata.file_type().is_symlink() {
++        return true;
++    }
++    #[cfg(windows)]
++    {
++        use std::os::windows::fs::MetadataExt;
++        const REPARSE_POINT: u32 = 0x400;
++        metadata.file_attributes() & REPARSE_POINT != 0
++    }
++    #[cfg(not(windows))]
++    false
++}
++
++fn ordinary_file(metadata: &Metadata) -> Result<(), Error> {
++    if is_reparse(metadata) || !metadata.is_file() {
++        return Err(Error::UnsafePath);
++    }
++    Ok(())
++}
++
++fn metadata_if_present(path: &Path) -> Result<Option<Metadata>, Error> {
++    match retry_read_io(|| fs::symlink_metadata(path)) {
++        Ok(metadata) => Ok(Some(metadata)),
++        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
++        Err(error) => Err(error.into()),
++    }
++}
++
++/// Windows 目录句柄不共享 DELETE，阻止读写期间把祖先换成 junction。
++pub(super) struct DirectoryGuard {
++    _directories: Vec<File>,
++}
++
++impl DirectoryGuard {
++    pub(super) fn open(directory: &Path, create: bool) -> Result<Option<Self>, Error> {
++        let mut guard = Self {
++            _directories: Vec::new(),
++        };
++        for path in directory.ancestors().collect::<Vec<_>>().into_iter().rev() {
++            if path.as_os_str().is_empty() {
++                continue;
++            }
++            let metadata = match metadata_if_present(path)? {
++                Some(metadata) => metadata,
++                None if !create => return Ok(None),
++                None => {
++                    match fs::create_dir(path) {
++                        Ok(()) => {}
++                        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
++                        Err(error) => return Err(error.into()),
++                    }
++                    fs::symlink_metadata(path)?
++                }
++            };
++            if is_reparse(&metadata) || !metadata.is_dir() {
++                return Err(Error::UnsafePath);
++            }
++            let mut options = OpenOptions::new();
++            options.read(true);
++            #[cfg(windows)]
++            {
++                use std::os::windows::fs::OpenOptionsExt;
++                const READ_ATTRIBUTES: u32 = 0x80;
++                const BACKUP_SEMANTICS: u32 = 0x0200_0000;
++                options
++                    .access_mode(READ_ATTRIBUTES)
++                    .share_mode(0x1 | 0x2)
++                    .custom_flags(OPEN_REPARSE_POINT | BACKUP_SEMANTICS);
++            }
++            let handle = retry_read_io(|| options.open(path))?;
++            let metadata = handle.metadata()?;
++            if is_reparse(&metadata) || !metadata.is_dir() {
++                return Err(Error::UnsafePath);
++            }
++            guard._directories.push(handle);
++        }
++        Ok(Some(guard))
++    }
++}
++
++pub(super) struct Snapshot {
++    pub(super) bytes: Option<Vec<u8>>,
++    pub(super) read_only: bool,
++}
++
++impl Snapshot {
++    pub(super) fn preferences(&self) -> Result<Option<Preferences>, Error> {
++        self.bytes.as_deref().map_or(Ok(None), decode)
++    }
++}
++
++pub(super) fn read_snapshot(directory: &Path) -> Result<Snapshot, Error> {
++    let Some(_guard) = DirectoryGuard::open(directory, false)? else {
++        return Ok(Snapshot {
++            bytes: None,
++            read_only: false,
++        });
++    };
++    let path = directory.join(FILE_NAME);
++    let Some(metadata) = metadata_if_present(&path)? else {
++        return Ok(Snapshot {
++            bytes: None,
++            read_only: false,
++        });
++    };
++    ordinary_file(&metadata)?;
++    if metadata.len() > MAX_BYTES {
++        return Err(Error::CorruptConfig);
++    }
++    let mut options = OpenOptions::new();
++    options.read(true);
++    #[cfg(windows)]
++    {
++        use std::os::windows::fs::OpenOptionsExt;
++        // 短暂读取期间阻止删除，写入者以有限重试等待读句柄释放。
++        options
++            .share_mode(0x1 | 0x2)
++            .custom_flags(OPEN_REPARSE_POINT);
++    }
++    let file = retry_read_io(|| options.open(&path))?;
++    let metadata = file.metadata()?;
++    ordinary_file(&metadata)?;
++    if metadata.len() > MAX_BYTES {
++        return Err(Error::CorruptConfig);
++    }
++    let mut bytes = Vec::with_capacity(metadata.len() as usize);
++    file.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
++    if bytes.len() as u64 > MAX_BYTES {
++        return Err(Error::CorruptConfig);
++    }
++    Ok(Snapshot {
++        bytes: Some(bytes),
++        read_only: metadata.permissions().readonly(),
++    })
++}
++
++/// 永久锁文件避免删除重建导致不同写入者锁住不同文件；关闭即释放锁。
++pub(super) struct WriterLock {
++    _file: File,
++}
++
++impl WriterLock {
++    pub(super) fn acquire(directory: &Path) -> Result<Self, Error> {
++        let path = directory.join(LOCK_FILE);
++        let deadline = Instant::now() + LOCK_WAIT;
++        loop {
++            if let Some(metadata) = metadata_if_present(&path)? {
++                ordinary_file(&metadata)?;
++                if metadata.permissions().readonly() {
++                    return Err(Error::ReadOnly);
++                }
++            }
++            let mut options = OpenOptions::new();
++            options.read(true).write(true).create(true).truncate(false);
++            #[cfg(windows)]
++            {
++                use std::os::windows::fs::OpenOptionsExt;
++                options.share_mode(0x1).custom_flags(OPEN_REPARSE_POINT);
++            }
++            let file = match options.open(&path) {
++                Ok(file) => file,
++                Err(error) if lock_conflict(&error) => {
++                    if Instant::now() >= deadline {
++                        return Err(Error::Busy);
++                    }
++                    thread::sleep(Duration::from_millis(10));
++                    continue;
++                }
++                Err(error) => return Err(error.into()),
++            };
++            ordinary_file(&file.metadata()?)?;
++            #[cfg(unix)]
++            {
++                use std::os::fd::AsRawFd;
++                unsafe extern "C" {
++                    fn flock(fd: i32, operation: i32) -> i32;
++                }
++                const LOCK_EX: i32 = 2;
++                const LOCK_NB: i32 = 4;
++                if unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) } != 0 {
++                    let error = io::Error::last_os_error();
++                    if !lock_conflict(&error) {
++                        return Err(error.into());
++                    }
++                    drop(file);
++                    if Instant::now() >= deadline {
++                        return Err(Error::Busy);
++                    }
++                    thread::sleep(Duration::from_millis(10));
++                    continue;
++                }
++            }
++            #[cfg(not(any(unix, windows)))]
++            return Err(Error::Io("当前平台不支持主题配置写入锁".into()));
++            #[cfg(any(unix, windows))]
++            return Ok(Self { _file: file });
++        }
++    }
++}
++
++fn lock_conflict(error: &io::Error) -> bool {
++    #[cfg(windows)]
++    {
++        matches!(error.raw_os_error(), Some(32 | 33))
++    }
++    #[cfg(not(windows))]
++    matches!(
++        error.kind(),
++        io::ErrorKind::WouldBlock | io::ErrorKind::PermissionDenied
++    )
++}
++
++struct Temporary {
++    path: PathBuf,
++    file: Option<File>,
++    committed: bool,
++}
++
++impl Temporary {
++    fn create(directory: &Path) -> Result<Self, Error> {
++        for _ in 0..128 {
++            let path = directory.join(format!(
++                ".dock-theme-v1-{}-{}.tmp",
++                std::process::id(),
++                NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
++            ));
++            let mut options = OpenOptions::new();
++            options.write(true).create_new(true);
++            #[cfg(windows)]
++            {
++                use std::os::windows::fs::OpenOptionsExt;
++                options.share_mode(0).custom_flags(OPEN_REPARSE_POINT);
++            }
++            match options.open(&path) {
++                Ok(file) => {
++                    return Ok(Self {
++                        path,
++                        file: Some(file),
++                        committed: false,
++                    });
++                }
++                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
++                Err(error) => return Err(error.into()),
++            }
++        }
++        Err(Error::Busy)
++    }
++}
++
++impl Drop for Temporary {
++    fn drop(&mut self) {
++        drop(self.file.take());
++        if !self.committed {
++            let _ = fs::remove_file(&self.path);
++        }
++    }
++}
++
++/// 调用者持有目录 guard 与写入锁；提交前再次验证内容与文件类型。
++pub(super) fn commit_atomic(
++    directory: &Path,
++    bytes: &[u8],
++    expected: Option<&[u8]>,
++) -> Result<(), Error> {
++    let mut temporary = Temporary::create(directory)?;
++    let file = temporary.file.as_mut().expect("new temporary has a file");
++    file.write_all(bytes)?;
++    file.sync_all()?;
++    drop(temporary.file.take());
++
++    let deadline = Instant::now() + LOCK_WAIT;
++    loop {
++        let current = read_snapshot(directory)?;
++        current.preferences()?;
++        if current.bytes.as_deref() != expected {
++            return Err(Error::Conflict);
++        }
++        if current.read_only {
++            return Err(Error::ReadOnly);
++        }
++        match atomic_replace(&temporary.path, &directory.join(FILE_NAME)) {
++            Ok(()) => break,
++            Err(error) if transient_replace_conflict(&error) && Instant::now() < deadline => {
++                // Windows 的短暂读句柄/索引器可阻止重命名；每次重试前都重新
++                // 验证快照，避免等待期间覆盖了另一个写入者的内容。
++                thread::sleep(Duration::from_millis(5));
++            }
++            Err(error) => return Err(error.into()),
++        }
++    }
++    temporary.committed = true;
++    #[cfg(unix)]
++    File::open(directory)?.sync_all()?;
++    Ok(())
++}
++
++#[cfg(windows)]
++fn atomic_replace(source: &Path, destination: &Path) -> io::Result<()> {
++    use std::os::windows::ffi::OsStrExt;
++    #[link(name = "kernel32")]
++    unsafe extern "system" {
++        fn MoveFileExW(source: *const u16, destination: *const u16, flags: u32) -> i32;
++    }
++    let source: Vec<u16> = source.as_os_str().encode_wide().chain([0]).collect();
++    let destination: Vec<u16> = destination.as_os_str().encode_wide().chain([0]).collect();
++    const REPLACE_EXISTING: u32 = 0x1;
++    const WRITE_THROUGH: u32 = 0x8;
++    if unsafe {
++        MoveFileExW(
++            source.as_ptr(),
++            destination.as_ptr(),
++            REPLACE_EXISTING | WRITE_THROUGH,
++        )
++    } == 0
++    {
++        return Err(io::Error::last_os_error());
++    }
++    Ok(())
++}
++
++#[cfg(not(windows))]
++fn atomic_replace(source: &Path, destination: &Path) -> io::Result<()> {
++    fs::rename(source, destination)
++}
++
++fn transient_replace_conflict(error: &io::Error) -> bool {
++    #[cfg(windows)]
++    {
++        matches!(error.raw_os_error(), Some(5 | 32 | 33))
++    }
++    #[cfg(not(windows))]
++    {
++        let _ = error;
++        false
++    }
++}
++
++fn retry_read_io<T>(mut read: impl FnMut() -> io::Result<T>) -> io::Result<T> {
++    let deadline = Instant::now() + LOCK_WAIT;
++    loop {
++        match read() {
++            Err(error) if transient_replace_conflict(&error) && Instant::now() < deadline => {
++                thread::sleep(Duration::from_millis(5));
++            }
++            result => return result,
++        }
++    }
++}
+diff --git a/crates/dock-theme/src/tests.rs b/crates/dock-theme/src/tests.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/dock-theme/src/tests.rs
+@@ -0,0 +1,948 @@
++use super::*;
++use crate::storage::{DirectoryGuard, WriterLock, LOCK_FILE, MAX_BYTES};
++use std::fs::{self, File, FileTimes};
++use std::io;
++use std::process::{Child, Command, Output, Stdio};
++use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
++use std::sync::{Arc, Barrier};
++use std::thread;
++use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
++
++static NEXT_DIRECTORY: AtomicU32 = AtomicU32::new(0);
++
++struct Scratch {
++    path: PathBuf,
++    parent: PathBuf,
++    name: String,
++}
++
++impl Scratch {
++    fn new() -> Self {
++        let parent = std::env::temp_dir().canonicalize().unwrap();
++        loop {
++            let name = format!(
++                "harbor-dock-theme-{}-{}",
++                std::process::id(),
++                NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
++            );
++            let path = parent.join(&name);
++            match fs::create_dir(&path) {
++                Ok(()) => return Self { path, parent, name },
++                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
++                Err(error) => panic!("create isolated test directory: {error}"),
++            }
++        }
++    }
++
++    fn path(&self) -> &Path {
++        &self.path
++    }
++}
++
++fn reparse(metadata: &fs::Metadata) -> bool {
++    #[cfg(windows)]
++    {
++        use std::os::windows::fs::MetadataExt;
++        metadata.file_attributes() & 0x400 != 0
++    }
++    #[cfg(not(windows))]
++    metadata.file_type().is_symlink()
++}
++
++fn remove_test_tree(path: &Path) {
++    let metadata = fs::symlink_metadata(path).unwrap();
++    if reparse(&metadata) {
++        #[cfg(windows)]
++        {
++            use std::os::windows::fs::MetadataExt;
++            if metadata.file_attributes() & 0x10 != 0 {
++                fs::remove_dir(path).unwrap();
++            } else {
++                fs::remove_file(path).unwrap();
++            }
++        }
++        #[cfg(not(windows))]
++        fs::remove_file(path).unwrap();
++        return;
++    }
++    if metadata.is_dir() {
++        for entry in fs::read_dir(path).unwrap() {
++            remove_test_tree(&entry.unwrap().path());
++        }
++        fs::remove_dir(path).unwrap();
++    } else {
++        if metadata.permissions().readonly() {
++            #[cfg(windows)]
++            {
++                let mut permissions = metadata.permissions();
++                permissions.set_readonly(false);
++                fs::set_permissions(path, permissions).unwrap();
++            }
++            #[cfg(unix)]
++            {
++                use std::os::unix::fs::PermissionsExt;
++                fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
++            }
++        }
++        fs::remove_file(path).unwrap();
++    }
++}
++
++impl Drop for Scratch {
++    fn drop(&mut self) {
++        // 删除前核对绝对目标及本次唯一目录；遍历不跟随 junction/symlink。
++        assert!(self.path.is_absolute());
++        assert_eq!(self.path.parent(), Some(self.parent.as_path()));
++        assert_eq!(self.path.file_name().unwrap(), self.name.as_str());
++        let metadata = fs::symlink_metadata(&self.path).unwrap();
++        assert!(metadata.is_dir() && !reparse(&metadata));
++        assert_eq!(self.path.canonicalize().unwrap(), self.path);
++        remove_test_tree(&self.path);
++    }
++}
++
++#[derive(Debug, Eq, PartialEq)]
++struct Stamp {
++    bytes: Vec<u8>,
++    modified: SystemTime,
++    identity: u128,
++}
++
++fn stamp(path: &Path) -> Stamp {
++    let file = File::open(path).unwrap();
++    #[cfg(windows)]
++    let identity = {
++        use std::os::windows::io::AsRawHandle;
++        #[repr(C)]
++        #[derive(Default)]
++        struct Information {
++            attributes: u32,
++            creation: [u32; 2],
++            access: [u32; 2],
++            write: [u32; 2],
++            volume: u32,
++            size_high: u32,
++            size_low: u32,
++            links: u32,
++            index_high: u32,
++            index_low: u32,
++        }
++        #[link(name = "kernel32")]
++        unsafe extern "system" {
++            fn GetFileInformationByHandle(handle: isize, information: *mut Information) -> i32;
++        }
++        let mut information = Information::default();
++        assert_ne!(
++            unsafe { GetFileInformationByHandle(file.as_raw_handle() as isize, &mut information) },
++            0
++        );
++        (u128::from(information.volume) << 64)
++            | (u128::from(information.index_high) << 32)
++            | u128::from(information.index_low)
++    };
++    #[cfg(unix)]
++    let identity = {
++        use std::os::unix::fs::MetadataExt;
++        let metadata = file.metadata().unwrap();
++        (u128::from(metadata.dev()) << 64) | u128::from(metadata.ino())
++    };
++    #[cfg(not(any(unix, windows)))]
++    let identity = 0;
++    Stamp {
++        bytes: fs::read(path).unwrap(),
++        modified: file.metadata().unwrap().modified().unwrap(),
++        identity,
++    }
++}
++
++fn names(directory: &Path) -> Vec<String> {
++    let mut names: Vec<_> = fs::read_dir(directory)
++        .unwrap()
++        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
++        .collect();
++    names.sort();
++    names
++}
++
++fn prefs(preset: Preset) -> Preferences {
++    Preferences(preset)
++}
++
++#[test]
++fn missing_preferences_and_clear_do_not_create_directories() {
++    let root = Scratch::new();
++    let directory = root.path().join("not-created/Theme");
++    let mut store = Store::open_in(&directory).unwrap();
++    assert_eq!(store.prefs(), None);
++    assert_eq!(store.read().unwrap(), None);
++    store.clear().unwrap();
++    store.clear().unwrap();
++    assert!(!directory.parent().unwrap().exists());
++    assert!(names(root.path()).is_empty());
++}
++
++#[test]
++fn all_presets_roundtrip_and_explicit_dark_violet_is_distinct_from_unset() {
++    let root = Scratch::new();
++    let directory = root.path().join("Theme");
++    let mut store = Store::open_in(&directory).unwrap();
++    for (preset, text) in [
++        (Preset::DarkViolet, "dark_violet"),
++        (Preset::LightBlue, "light_blue"),
++    ] {
++        store.save(prefs(preset)).unwrap();
++        let bytes = fs::read(directory.join(FILE_NAME)).unwrap();
++        assert_eq!(decode(&bytes).unwrap(), Some(prefs(preset)));
++        let record: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
++        assert_eq!(record["version"], 1);
++        assert_eq!(record["theme"], text);
++        assert_eq!(
++            Store::open_in(&directory).unwrap().prefs(),
++            Some(prefs(preset))
++        );
++    }
++    store.clear().unwrap();
++    assert_eq!(Store::open_in(&directory).unwrap().prefs(), None);
++    let record: serde_json::Value =
++        serde_json::from_slice(&fs::read(directory.join(FILE_NAME)).unwrap()).unwrap();
++    assert!(record["theme"].is_null());
++    store.save(prefs(Preset::DarkViolet)).unwrap();
++    assert_eq!(store.prefs(), Some(prefs(Preset::DarkViolet)));
++}
++
++#[test]
++fn same_value_preserves_bytes_timestamp_and_file_identity_without_lock() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    fs::write(&path, b"{ \"version\":1, \"theme\":\"dark_violet\" }\r\n").unwrap();
++    File::options()
++        .write(true)
++        .open(&path)
++        .unwrap()
++        .set_times(FileTimes::new().set_modified(UNIX_EPOCH + Duration::from_secs(1_000_000)))
++        .unwrap();
++    let mut store = Store::open_in(root.path()).unwrap();
++    let before = stamp(&path);
++    store.save(prefs(Preset::DarkViolet)).unwrap();
++    store.save(prefs(Preset::DarkViolet)).unwrap();
++    assert_eq!(stamp(&path), before);
++    assert_eq!(names(root.path()), [FILE_NAME]);
++}
++
++#[test]
++fn repeated_clear_preserves_noncanonical_null_without_lock() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    fs::write(&path, b"{\"theme\": null,\"version\":1}\n").unwrap();
++    let before = stamp(&path);
++    let mut store = Store::open_in(root.path()).unwrap();
++    store.clear().unwrap();
++    assert_eq!(store.read().unwrap(), None);
++    assert_eq!(stamp(&path), before);
++    assert_eq!(names(root.path()), [FILE_NAME]);
++}
++
++#[test]
++fn clear_changes_only_own_preference_and_keeps_neighbors_and_lock_identity() {
++    let root = Scratch::new();
++    let directory = root.path().join("Theme");
++    let mut store = Store::open_in(&directory).unwrap();
++    store.save(prefs(Preset::LightBlue)).unwrap();
++    let neighbors = [
++        root.path().join("dock-startup-v1.json"),
++        directory.join("other-component.json"),
++        directory.join("nested/keep.txt"),
++    ];
++    for path in &neighbors {
++        fs::create_dir_all(path.parent().unwrap()).unwrap();
++        fs::write(path, b"unrelated user bytes").unwrap();
++    }
++    let stamps: Vec<_> = neighbors.iter().map(|path| stamp(path)).collect();
++    let lock = stamp(&directory.join(LOCK_FILE));
++    store.clear().unwrap();
++    assert_eq!(store.prefs(), None);
++    assert_eq!(Store::open_in(&directory).unwrap().prefs(), None);
++    for (path, before) in neighbors.iter().zip(stamps) {
++        assert_eq!(stamp(path), before);
++    }
++    assert_eq!(stamp(&directory.join(LOCK_FILE)), lock);
++    assert_eq!(
++        names(&directory),
++        [LOCK_FILE, FILE_NAME, "nested", "other-component.json"]
++    );
++}
++
++#[test]
++fn malformed_current_records_are_rejected_without_writes() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    for bytes in [
++        b"{".as_slice(),
++        b"\xff\xfe".as_slice(),
++        br#"null"#.as_slice(),
++        br#"[]"#.as_slice(),
++        br#"{}"#.as_slice(),
++        br#"{"version":1}"#.as_slice(),
++        br#"{"theme":"light_blue"}"#.as_slice(),
++        br#"{"version":"1","theme":"light_blue"}"#.as_slice(),
++        br#"{"version":-1,"theme":"light_blue"}"#.as_slice(),
++        br#"{"version":1,"theme":"unknown"}"#.as_slice(),
++        br#"{"version":1,"theme":12}"#.as_slice(),
++        br#"{"version":1,"theme":"DarkViolet"}"#.as_slice(),
++        br#"{"version":1,"theme":"light_blue","extra":1}"#.as_slice(),
++        br#"{"version":1,"version":1,"theme":"light_blue"}"#.as_slice(),
++        br#"{"version":1,"theme":null,"theme":"light_blue"}"#.as_slice(),
++        br#"{"version":1,"theme":"light_blue"}{}"#.as_slice(),
++    ] {
++        fs::write(&path, bytes).unwrap();
++        let before = stamp(&path);
++        assert_eq!(
++            Store::open_in(root.path()).unwrap_err(),
++            Error::CorruptConfig
++        );
++        assert_eq!(stamp(&path), before);
++        assert_eq!(names(root.path()), [FILE_NAME]);
++    }
++}
++
++#[test]
++fn future_and_old_versions_are_classified_and_preserved() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    for version in [0, 2, u64::MAX] {
++        let bytes = format!("{{\"version\":{version},\"new_format\":{{\"material\":[]}}}}");
++        fs::write(&path, bytes).unwrap();
++        let before = stamp(&path);
++        assert_eq!(
++            Store::open_in(root.path()).unwrap_err(),
++            Error::UnsupportedVersion(version)
++        );
++        assert_eq!(stamp(&path), before);
++        assert_eq!(names(root.path()), [FILE_NAME]);
++    }
++}
++
++#[test]
++fn oversized_and_nonfile_records_are_rejected() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    fs::write(&path, vec![b' '; MAX_BYTES as usize + 1]).unwrap();
++    let before = stamp(&path);
++    assert_eq!(
++        Store::open_in(root.path()).unwrap_err(),
++        Error::CorruptConfig
++    );
++    assert_eq!(stamp(&path), before);
++    fs::remove_file(&path).unwrap();
++    fs::create_dir(&path).unwrap();
++    fs::write(path.join("keep"), b"untouched").unwrap();
++    assert_eq!(Store::open_in(root.path()).unwrap_err(), Error::UnsafePath);
++    assert_eq!(fs::read(path.join("keep")).unwrap(), b"untouched");
++}
++
++#[test]
++fn hot_corrupt_future_and_unknown_fields_refuse_save_clear_and_reload_keep_cache() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    for (bytes, expected) in [
++        (b"{broken".as_slice(), Error::CorruptConfig),
++        (
++            br#"{"version":2,"renamed":true}"#.as_slice(),
++            Error::UnsupportedVersion(2),
++        ),
++        (
++            br#"{"version":1,"theme":"light_blue","unknown":true}"#.as_slice(),
++            Error::CorruptConfig,
++        ),
++    ] {
++        fs::write(&path, encode(Some(prefs(Preset::DarkViolet))).unwrap()).unwrap();
++        let mut store = Store::open_in(root.path()).unwrap();
++        fs::write(&path, bytes).unwrap();
++        let before = stamp(&path);
++        assert_eq!(store.save(prefs(Preset::DarkViolet)), Err(expected.clone()));
++        assert_eq!(store.save(prefs(Preset::DarkViolet)), Err(expected.clone()));
++        assert_eq!(store.clear(), Err(expected.clone()));
++        assert_eq!(store.read(), Err(expected));
++        assert_eq!(store.prefs(), Some(prefs(Preset::DarkViolet)));
++        assert_eq!(stamp(&path), before);
++        assert_eq!(names(root.path()), [FILE_NAME]);
++    }
++}
++
++#[test]
++fn stale_save_and_stale_noop_and_clear_conflict_until_explicit_read() {
++    let root = Scratch::new();
++    let mut first = Store::open_in(root.path()).unwrap();
++    let mut second = Store::open_in(root.path()).unwrap();
++    first.save(prefs(Preset::LightBlue)).unwrap();
++    let before = stamp(&root.path().join(FILE_NAME));
++    assert_eq!(second.save(prefs(Preset::DarkViolet)), Err(Error::Conflict));
++    assert_eq!(second.clear(), Err(Error::Conflict));
++    assert_eq!(second.prefs(), None);
++    assert_eq!(stamp(&root.path().join(FILE_NAME)), before);
++    assert_eq!(second.read().unwrap(), Some(prefs(Preset::LightBlue)));
++    second.save(prefs(Preset::DarkViolet)).unwrap();
++    let before = stamp(&root.path().join(FILE_NAME));
++    assert_eq!(first.save(prefs(Preset::LightBlue)), Err(Error::Conflict));
++    assert_eq!(first.clear(), Err(Error::Conflict));
++    assert_eq!(stamp(&root.path().join(FILE_NAME)), before);
++    first.read().unwrap();
++    first.clear().unwrap();
++    assert_eq!(first.prefs(), None);
++}
++
++#[test]
++fn external_format_only_change_is_a_snapshot_conflict() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    fs::write(&path, encode(Some(prefs(Preset::LightBlue))).unwrap()).unwrap();
++    let mut store = Store::open_in(root.path()).unwrap();
++    fs::write(&path, b"{\"theme\":\"light_blue\",\"version\":1}\r\n").unwrap();
++    let before = stamp(&path);
++    assert_eq!(store.save(prefs(Preset::LightBlue)), Err(Error::Conflict));
++    assert_eq!(store.clear(), Err(Error::Conflict));
++    assert_eq!(stamp(&path), before);
++    assert_eq!(names(root.path()), [FILE_NAME]);
++}
++
++#[test]
++fn deleted_file_requires_explicit_reload_before_recreating() {
++    let root = Scratch::new();
++    let mut store = Store::open_in(root.path()).unwrap();
++    store.save(prefs(Preset::DarkViolet)).unwrap();
++    fs::remove_file(root.path().join(FILE_NAME)).unwrap();
++    assert_eq!(store.save(prefs(Preset::DarkViolet)), Err(Error::Conflict));
++    assert_eq!(store.clear(), Err(Error::Conflict));
++    assert_eq!(store.read().unwrap(), None);
++    store.save(prefs(Preset::LightBlue)).unwrap();
++}
++
++#[test]
++fn readonly_preference_allows_read_and_noop_but_refuses_mutation() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    fs::write(&path, encode(Some(prefs(Preset::DarkViolet))).unwrap()).unwrap();
++    let mut permissions = fs::metadata(&path).unwrap().permissions();
++    permissions.set_readonly(true);
++    fs::set_permissions(&path, permissions).unwrap();
++    let before = stamp(&path);
++    let mut store = Store::open_in(root.path()).unwrap();
++    store.save(prefs(Preset::DarkViolet)).unwrap();
++    assert_eq!(store.save(prefs(Preset::LightBlue)), Err(Error::ReadOnly));
++    assert_eq!(store.clear(), Err(Error::ReadOnly));
++    assert_eq!(stamp(&path), before);
++    assert_eq!(names(root.path()), [FILE_NAME]);
++}
++
++#[test]
++fn nonfile_lock_refuses_write_without_touching_preference() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    fs::write(&path, encode(Some(prefs(Preset::DarkViolet))).unwrap()).unwrap();
++    fs::create_dir(root.path().join(LOCK_FILE)).unwrap();
++    let before = stamp(&path);
++    let mut store = Store::open_in(root.path()).unwrap();
++    assert_eq!(store.save(prefs(Preset::LightBlue)), Err(Error::UnsafePath));
++    assert_eq!(store.clear(), Err(Error::UnsafePath));
++    assert_eq!(stamp(&path), before);
++    assert_eq!(store.prefs(), Some(prefs(Preset::DarkViolet)));
++}
++
++#[test]
++fn readonly_lock_refuses_mutation_and_preserves_lock_and_preference() {
++    let root = Scratch::new();
++    let path = root.path().join(FILE_NAME);
++    let lock = root.path().join(LOCK_FILE);
++    fs::write(&path, encode(Some(prefs(Preset::DarkViolet))).unwrap()).unwrap();
++    fs::write(&lock, b"existing lock bytes").unwrap();
++    let mut permissions = fs::metadata(&lock).unwrap().permissions();
++    permissions.set_readonly(true);
++    fs::set_permissions(&lock, permissions).unwrap();
++    let before = stamp(&path);
++    let before_lock = stamp(&lock);
++    let mut store = Store::open_in(root.path()).unwrap();
++    assert_eq!(store.save(prefs(Preset::LightBlue)), Err(Error::ReadOnly));
++    assert_eq!(store.clear(), Err(Error::ReadOnly));
++    assert_eq!(store.prefs(), Some(prefs(Preset::DarkViolet)));
++    assert_eq!(stamp(&path), before);
++    assert_eq!(stamp(&lock), before_lock);
++}
++
++#[test]
++fn invalid_directories_are_rejected_before_io() {
++    assert_eq!(
++        Store::open_in("relative/Theme").unwrap_err(),
++        Error::ProfileDirectoryMustBeAbsolute
++    );
++    let root = Scratch::new();
++    // Windows 的 verbatim PathBuf::join 会规范化 ..，用原始字符串保留坏输入。
++    let mut parent_path = root.path().as_os_str().to_os_string();
++    #[cfg(windows)]
++    parent_path.push(r"\sub\..\Theme");
++    #[cfg(not(windows))]
++    parent_path.push("/sub/../Theme");
++    assert_eq!(
++        Store::open_in(PathBuf::from(parent_path)).unwrap_err(),
++        Error::InvalidProfileDirectory
++    );
++    assert!(names(root.path()).is_empty());
++    fs::write(root.path().join("file"), b"not a directory").unwrap();
++    assert_eq!(
++        Store::open_in(root.path().join("file/sub")).unwrap_err(),
++        Error::UnsafePath
++    );
++}
++
++#[test]
++fn commit_rechecks_snapshot_and_cleans_failed_temporary() {
++    let root = Scratch::new();
++    let original = encode(Some(prefs(Preset::DarkViolet))).unwrap();
++    let newer = encode(Some(prefs(Preset::LightBlue))).unwrap();
++    let path = root.path().join(FILE_NAME);
++    fs::write(&path, &newer).unwrap();
++    let before = stamp(&path);
++    let _guard = DirectoryGuard::open(root.path(), true).unwrap();
++    let _lock = WriterLock::acquire(root.path()).unwrap();
++    assert_eq!(
++        storage::commit_atomic(root.path(), &original, Some(&original)),
++        Err(Error::Conflict)
++    );
++    assert_eq!(stamp(&path), before);
++    assert_eq!(names(root.path()), [LOCK_FILE, FILE_NAME]);
++}
++
++#[test]
++fn commit_revalidates_hot_damage_before_replace_and_removes_temporary() {
++    let root = Scratch::new();
++    let original = encode(Some(prefs(Preset::DarkViolet))).unwrap();
++    let path = root.path().join(FILE_NAME);
++    let _guard = DirectoryGuard::open(root.path(), true).unwrap();
++    let _lock = WriterLock::acquire(root.path()).unwrap();
++    for (bytes, expected) in [
++        (b"{damaged".as_slice(), Error::CorruptConfig),
++        (
++            br#"{"version":2,"new_schema":true}"#.as_slice(),
++            Error::UnsupportedVersion(2),
++        ),
++    ] {
++        fs::write(&path, bytes).unwrap();
++        let before = stamp(&path);
++        assert_eq!(
++            storage::commit_atomic(root.path(), &original, None),
++            Err(expected)
++        );
++        assert_eq!(stamp(&path), before);
++        assert_eq!(names(root.path()), [LOCK_FILE, FILE_NAME]);
++    }
++}
++
++#[cfg(windows)]
++#[test]
++fn windows_blocked_atomic_replace_keeps_old_record_cache_and_cleans_temporary() {
++    use std::os::windows::fs::OpenOptionsExt;
++    let root = Scratch::new();
++    let mut store = Store::open_in(root.path()).unwrap();
++    store.save(prefs(Preset::DarkViolet)).unwrap();
++    let path = root.path().join(FILE_NAME);
++    let before = stamp(&path);
++    let held = File::options()
++        .read(true)
++        .share_mode(0x1)
++        .open(&path)
++        .unwrap();
++    let started = Instant::now();
++    assert!(matches!(
++        store.save(prefs(Preset::LightBlue)),
++        Err(Error::Io(_))
++    ));
++    assert!(started.elapsed() < Duration::from_secs(3));
++    assert_eq!(store.prefs(), Some(prefs(Preset::DarkViolet)));
++    assert_eq!(stamp(&path), before);
++    assert_eq!(names(root.path()), [LOCK_FILE, FILE_NAME]);
++    drop(held);
++    store.save(prefs(Preset::LightBlue)).unwrap();
++    assert_eq!(store.prefs(), Some(prefs(Preset::LightBlue)));
++}
++
++#[test]
++fn independent_threads_have_exactly_one_snapshot_winner() {
++    let root = Scratch::new();
++    let barrier = Arc::new(Barrier::new(3));
++    let mut workers = Vec::new();
++    for preset in [Preset::DarkViolet, Preset::LightBlue] {
++        let directory = root.path().to_owned();
++        let barrier = Arc::clone(&barrier);
++        workers.push(thread::spawn(move || {
++            let mut store = Store::open_in(directory).unwrap();
++            barrier.wait();
++            store.save(prefs(preset))
++        }));
++    }
++    barrier.wait();
++    let results: Vec<_> = workers
++        .into_iter()
++        .map(|worker| worker.join().unwrap())
++        .collect();
++    assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
++    assert_eq!(
++        results
++            .iter()
++            .filter(|result| **result == Err(Error::Conflict))
++            .count(),
++        1
++    );
++    assert!(matches!(
++        Store::open_in(root.path()).unwrap().prefs(),
++        Some(Preferences(Preset::DarkViolet | Preset::LightBlue))
++    ));
++    assert_eq!(names(root.path()), [LOCK_FILE, FILE_NAME]);
++}
++
++#[test]
++fn concurrent_readers_never_observe_partial_json_during_atomic_replacements() {
++    let root = Scratch::new();
++    let mut writer = Store::open_in(root.path()).unwrap();
++    writer.save(prefs(Preset::DarkViolet)).unwrap();
++    let directory = root.path().to_owned();
++    let barrier = Arc::new(Barrier::new(2));
++    let done = Arc::new(AtomicBool::new(false));
++    let child_done = Arc::clone(&done);
++    let child_barrier = Arc::clone(&barrier);
++    let reader = thread::spawn(move || {
++        child_barrier.wait();
++        let mut reads = 0;
++        while !child_done.load(Ordering::Acquire) || reads < 100 {
++            assert!(Store::open_in(&directory).unwrap().prefs().is_some());
++            reads += 1;
++        }
++        reads
++    });
++    barrier.wait();
++    let result: Result<(), Error> = (|| {
++        for index in 0..40 {
++            writer.save(prefs(if index % 2 == 0 {
++                Preset::LightBlue
++            } else {
++                Preset::DarkViolet
++            }))?;
++        }
++        Ok(())
++    })();
++    done.store(true, Ordering::Release);
++    assert!(reader.join().unwrap() >= 100);
++    result.unwrap();
++    assert_eq!(names(root.path()), [LOCK_FILE, FILE_NAME]);
++}
++
++struct TestChild(Option<Child>);
++
++impl TestChild {
++    fn spawn(mode: &str, root: &Path, tag: &str) -> Self {
++        let mut command = Command::new(std::env::current_exe().unwrap());
++        command
++            .args([
++                "--ignored",
++                "--exact",
++                "tests::child_process",
++                "--nocapture",
++            ])
++            .env("HARBOR_THEME_TEST_MODE", mode)
++            .env("HARBOR_THEME_TEST_ROOT", root)
++            .env("HARBOR_THEME_TEST_TAG", tag)
++            .env("LOCALAPPDATA", root.join("Local"))
++            .stdout(Stdio::piped())
++            .stderr(Stdio::piped());
++        Self(Some(command.spawn().unwrap()))
++    }
++
++    fn wait_file(&mut self, path: &Path) {
++        let deadline = Instant::now() + Duration::from_secs(15);
++        while !path.is_file() {
++            assert!(
++                self.0.as_mut().unwrap().try_wait().unwrap().is_none(),
++                "child exited before ready"
++            );
++            assert!(Instant::now() < deadline, "child ready timeout");
++            thread::sleep(Duration::from_millis(5));
++        }
++    }
++
++    fn finish(mut self) -> Output {
++        let deadline = Instant::now() + Duration::from_secs(15);
++        while self.0.as_mut().unwrap().try_wait().unwrap().is_none() {
++            assert!(Instant::now() < deadline, "child exit timeout");
++            thread::sleep(Duration::from_millis(5));
++        }
++        let output = self.0.take().unwrap().wait_with_output().unwrap();
++        assert!(
++            output.status.success(),
++            "child failed: {} {}",
++            String::from_utf8_lossy(&output.stdout),
++            String::from_utf8_lossy(&output.stderr)
++        );
++        output
++    }
++}
++
++impl Drop for TestChild {
++    fn drop(&mut self) {
++        if let Some(child) = &mut self.0 {
++            let _ = child.kill();
++            let _ = child.wait();
++        }
++    }
++}
++
++fn wait_gate(path: &Path) {
++    let deadline = Instant::now() + Duration::from_secs(15);
++    while !path.is_file() {
++        assert!(Instant::now() < deadline, "test gate timeout");
++        thread::sleep(Duration::from_millis(5));
++    }
++}
++
++#[test]
++#[ignore = "仅由父测试以隔离进程显式调用"]
++fn child_process() {
++    let mode = std::env::var("HARBOR_THEME_TEST_MODE").unwrap();
++    let root = PathBuf::from(std::env::var_os("HARBOR_THEME_TEST_ROOT").unwrap());
++    let tag = std::env::var("HARBOR_THEME_TEST_TAG").unwrap();
++    let profile = root.join("Theme");
++    match mode.as_str() {
++        "race" => {
++            let mut store = Store::open_in(&profile).unwrap();
++            fs::write(root.join(format!("{tag}.ready")), b"ready").unwrap();
++            wait_gate(&root.join("go"));
++            let draft = prefs(if tag == "a" {
++                Preset::DarkViolet
++            } else {
++                Preset::LightBlue
++            });
++            let result = store.save(draft);
++            let outcome = match result {
++                Ok(()) => "saved",
++                Err(Error::Conflict) => {
++                    assert_eq!(store.prefs(), None);
++                    "conflict"
++                }
++                other => panic!("unexpected race result {other:?}"),
++            };
++            fs::write(root.join(format!("{tag}.result")), outcome).unwrap();
++        }
++        "hold-lock" => {
++            let _guard = DirectoryGuard::open(&profile, false).unwrap();
++            let _lock = WriterLock::acquire(&profile).unwrap();
++            fs::write(root.join("held.ready"), b"ready").unwrap();
++            wait_gate(&root.join("release"));
++        }
++        "default-path" => {
++            let mut store = Store::open().unwrap();
++            assert_eq!(store.prefs(), None);
++            assert!(!root.join("Local").exists());
++            store.save(prefs(Preset::LightBlue)).unwrap();
++            assert_eq!(
++                Store::open().unwrap().prefs(),
++                Some(prefs(Preset::LightBlue))
++            );
++            assert!(root
++                .join("Local/HarborDesk/Theme/dock-theme-v1.json")
++                .is_file());
++        }
++        "invalid-env" => {
++            std::env::remove_var("LOCALAPPDATA");
++            assert_eq!(Store::open().unwrap_err(), Error::MissingLocalAppData);
++            std::env::set_var("LOCALAPPDATA", "relative");
++            assert_eq!(
++                Store::open().unwrap_err(),
++                Error::ProfileDirectoryMustBeAbsolute
++            );
++        }
++        other => panic!("unexpected child mode {other}"),
++    }
++}
++
++#[test]
++fn independent_process_race_has_exactly_one_winner() {
++    let root = Scratch::new();
++    let profile = root.path().join("Theme");
++    fs::create_dir(&profile).unwrap();
++    fs::write(profile.join(FILE_NAME), encode(None).unwrap()).unwrap();
++    let mut first = TestChild::spawn("race", root.path(), "a");
++    let mut second = TestChild::spawn("race", root.path(), "b");
++    first.wait_file(&root.path().join("a.ready"));
++    second.wait_file(&root.path().join("b.ready"));
++    fs::write(root.path().join("go"), b"go").unwrap();
++    first.finish();
++    second.finish();
++    let mut results = [
++        fs::read_to_string(root.path().join("a.result")).unwrap(),
++        fs::read_to_string(root.path().join("b.result")).unwrap(),
++    ];
++    results.sort();
++    assert_eq!(results, ["conflict", "saved"]);
++    assert!(matches!(
++        Store::open_in(&profile).unwrap().prefs(),
++        Some(Preferences(Preset::DarkViolet | Preset::LightBlue))
++    ));
++    assert_eq!(names(&profile), [LOCK_FILE, FILE_NAME]);
++}
++
++#[test]
++fn cross_process_lock_times_out_and_process_death_releases_it() {
++    let root = Scratch::new();
++    let profile = root.path().join("Theme");
++    let mut store = Store::open_in(&profile).unwrap();
++    store.save(prefs(Preset::DarkViolet)).unwrap();
++    let before = stamp(&profile.join(FILE_NAME));
++    let before_lock = stamp(&profile.join(LOCK_FILE));
++    let mut child = TestChild::spawn("hold-lock", root.path(), "held");
++    child.wait_file(&root.path().join("held.ready"));
++    let started = Instant::now();
++    assert_eq!(store.save(prefs(Preset::LightBlue)), Err(Error::Busy));
++    assert!(started.elapsed() < Duration::from_secs(3));
++    assert_eq!(store.clear(), Err(Error::Busy));
++    assert_eq!(store.prefs(), Some(prefs(Preset::DarkViolet)));
++    assert_eq!(stamp(&profile.join(FILE_NAME)), before);
++    // 模拟异常退出，证明 OS 释放锁，不依赖删除锁文件。
++    drop(child);
++    store.save(prefs(Preset::LightBlue)).unwrap();
++    assert_eq!(stamp(&profile.join(LOCK_FILE)), before_lock);
++    assert_eq!(names(&profile), [LOCK_FILE, FILE_NAME]);
++}
++
++#[test]
++fn separate_profiles_do_not_share_mutex_or_preferences() {
++    let root = Scratch::new();
++    let first = root.path().join("one");
++    let second = root.path().join("two");
++    let _first_guard = DirectoryGuard::open(&first, true).unwrap();
++    let _held = WriterLock::acquire(&first).unwrap();
++    let mut store = Store::open_in(&second).unwrap();
++    store.save(prefs(Preset::DarkViolet)).unwrap();
++    store.clear().unwrap();
++    assert_eq!(Store::open_in(&first).unwrap().prefs(), None);
++    assert_eq!(names(&first), [LOCK_FILE]);
++}
++
++#[test]
++fn default_path_uses_only_child_localappdata() {
++    let root = Scratch::new();
++    TestChild::spawn("default-path", root.path(), "env").finish();
++    assert_eq!(names(root.path()), ["Local"]);
++}
++
++#[test]
++fn missing_or_relative_environment_is_rejected_in_isolated_child() {
++    let root = Scratch::new();
++    TestChild::spawn("invalid-env", root.path(), "env").finish();
++    assert!(names(root.path()).is_empty());
++}
++
++#[cfg(windows)]
++fn directory_link(link: &Path, target: &Path) {
++    use std::os::windows::process::CommandExt;
++    let powershell = PathBuf::from(std::env::var_os("SystemRoot").unwrap())
++        .join("System32/WindowsPowerShell/v1.0/powershell.exe");
++    let quote = |path: &Path| path.to_string_lossy().replace('\'', "''");
++    let output = Command::new(powershell)
++        .args(["-NoProfile", "-NonInteractive", "-Command"])
++        .arg(format!("$ErrorActionPreference='Stop'; $null=New-Item -ItemType Junction -Path '{}' -Target '{}'", quote(link), quote(target)))
++        .creation_flags(0x0800_0000)
++        .output()
++        .unwrap();
++    assert!(
++        output.status.success(),
++        "create real junction: {}",
++        String::from_utf8_lossy(&output.stderr)
++    );
++    assert!(reparse(&fs::symlink_metadata(link).unwrap()));
++}
++
++#[cfg(unix)]
++fn directory_link(link: &Path, target: &Path) {
++    std::os::unix::fs::symlink(target, link).unwrap();
++}
++
++#[test]
++fn reparse_profile_and_ancestor_are_rejected_without_following_target() {
++    let root = Scratch::new();
++    let target = root.path().join("target");
++    fs::create_dir(&target).unwrap();
++    fs::write(target.join("keep"), b"external bytes").unwrap();
++    let before = stamp(&target.join("keep"));
++    let link = root.path().join("link");
++    let mut opened_before_link = Store::open_in(link.join("new/Theme")).unwrap();
++    directory_link(&link, &target);
++    assert_eq!(Store::open_in(&link).unwrap_err(), Error::UnsafePath);
++    assert_eq!(
++        Store::open_in(link.join("new/Theme")).unwrap_err(),
++        Error::UnsafePath
++    );
++    assert_eq!(
++        opened_before_link.save(prefs(Preset::LightBlue)),
++        Err(Error::UnsafePath)
++    );
++    assert_eq!(opened_before_link.clear(), Err(Error::UnsafePath));
++    assert_eq!(stamp(&target.join("keep")), before);
++    assert_eq!(names(&target), ["keep"]);
++}
++
++#[test]
++fn reparse_config_and_lock_are_rejected_without_touching_target() {
++    let root = Scratch::new();
++    let target = root.path().join("target");
++    fs::create_dir(&target).unwrap();
++    fs::write(target.join("keep"), b"external bytes").unwrap();
++    let before = stamp(&target.join("keep"));
++    for name in [FILE_NAME, LOCK_FILE] {
++        let directory = root
++            .path()
++            .join(if name == FILE_NAME { "config" } else { "lock" });
++        fs::create_dir(&directory).unwrap();
++        if name == LOCK_FILE {
++            fs::write(
++                directory.join(FILE_NAME),
++                encode(Some(prefs(Preset::DarkViolet))).unwrap(),
++            )
++            .unwrap();
++        }
++        let mut store = Store::open_in(&directory).unwrap();
++        directory_link(&directory.join(name), &target);
++        if name == FILE_NAME {
++            assert_eq!(Store::open_in(&directory).unwrap_err(), Error::UnsafePath);
++        }
++        assert_eq!(store.save(prefs(Preset::LightBlue)), Err(Error::UnsafePath));
++        assert_eq!(store.clear(), Err(Error::UnsafePath));
++        assert_eq!(stamp(&target.join("keep")), before);
++        assert_eq!(names(&target), ["keep"]);
++    }
++}
++
++#[cfg(windows)]
++#[test]
++fn ambiguous_win32_directory_names_are_rejected() {
++    let root = Scratch::new();
++    for name in ["Theme.", "Theme ", "space:stream", "bad?name", "bad|name"] {
++        assert_eq!(
++            Store::open_in(root.path().join(name)).unwrap_err(),
++            Error::InvalidProfileDirectory
++        );
++    }
++    assert!(names(root.path()).is_empty());
++}
++
++#[cfg(windows)]
++#[test]
++fn windows_directory_guard_prevents_ancestor_rename_until_released() {
++    let root = Scratch::new();
++    let ancestor = root.path().join("ancestor");
++    let directory = ancestor.join("Theme");
++    fs::create_dir_all(&directory).unwrap();
++    let moved = root.path().join("moved");
++    let guard = DirectoryGuard::open(&directory, false).unwrap();
++    assert!(fs::rename(&ancestor, &moved).is_err());
++    assert!(!moved.exists());
++    drop(guard);
++    fs::rename(&ancestor, &moved).unwrap();
++    assert!(moved.join("Theme").is_dir());
++}
+diff --git a/tools/theme29-native/README.md b/tools/theme29-native/README.md
+new file mode 100644
+--- /dev/null
++++ b/tools/theme29-native/README.md
+@@ -0,0 +1,16 @@
++# .29 应用内主题开发验收
++
++`theme_smoke.py` 使用私有、未激活的 Win32 桌面与临时 APPDATA/LOCALAPPDATA，启动真实 `.29`、已绑定冻结证明的 `.28`，发送原生菜单命令并验证正常关闭。成功 JSON 标记 `DEVELOPMENT_PASS`、`release_qualification:false`。
++
++```powershell
++python -B -X utf8 tools/theme29-native/theme_smoke.py NEW29.exe FROZEN28.exe NEW-REPORT.json --candidate-proof FREEZE29.json --previous-proof FREEZE28.json --snapshots NEW-IMAGES
++python -B -X utf8 -m unittest discover -s tools/theme29-native -p test_theme_smoke.py -v
++```
++
++产品接口：选项菜单与所有图标右键共用 170「深紫夜色」、171「浅蓝晨光」、172「恢复原版」；可通过键盘系统菜单访问。`--theme` 只读当前偏好，`--theme dark-violet|light-blue|original` 明确设置或清除；`--theme-check` 在隐藏窗口、自有临时配置和生成背景上自检。材质101–103仍只即时预览；166/167和169等既有命令保持原语义。
++
++像素来自当前真实 HWND 的实际 `Live::draw` 与 DXGI buffer。私有测试登记 `HARBOR_THEME_QA_DESKTOP=HarborThemeQA-32hex`，产品核对精确线程桌面且不是输入桌面后才响应 `WM_APP+602`，以请求序号保存到临时 profile 的 `temp/theme29-frames`；正常启动不启用取像。测试比较两种配色底板、实色图标采样、重启状态和清除后的完整画布。另比较 `.28`/`.29` 原有 `--gpu-frames` 全12张输出 SHA，确保缺省与确定性QA路径一致。
++
++本机定向实验记录了未激活桌面上的 `PrintWindow` 与直接 `WM_PRINTCLIENT` 均为空帧。Lume 在 `platform/windows/dock/launchpad_window.cpp:2071` 使用同进程 DIB/DC 调用编辑框打印；GlassBoard 在 `DockWindow.cs:1781` 使用同进程 `RenderTargetBitmap`，5195 的 `PrintWindow` 是其他窗口缩略图回退。HarborDock 采用已有同进程 GPU 读回，空帧会判失败。
++
++脚本核对冻结 EXE SHA 和准确相邻版本，拒绝缺失证据、错版、同值重写、损坏配置覆写、stale 窗覆盖以及缺失像素。输出文件与快照目录须不存在。高对比度通过注入系统颜色做自动测试；实际设备的主题变化、显示缩放和可读性由主线另列现场接受。
+diff --git a/tools/theme29-native/test_theme_smoke.py b/tools/theme29-native/test_theme_smoke.py
+new file mode 100644
+--- /dev/null
++++ b/tools/theme29-native/test_theme_smoke.py
+@@ -0,0 +1,75 @@
++import contextlib
++import io
++from pathlib import Path
++import tempfile
++import subprocess
++import sys
++import unittest
++
++import theme_smoke as q
++
++
++class Contract(unittest.TestCase):
++    def proof(self):
++        return {"version": q.PREVIOUS, "proof_kind": "development-freeze", "frozen": True,
++                "released": False, "binary_sha256": "b" * 64, "source_manifest_sha256": "a" * 64}
++
++    def test_exact_adjacent_development_proof(self):
++        q.proof_matches(self.proof(), q.PREVIOUS, "b" * 64)
++
++    def test_wrong_versions_and_unbound_proofs_rejected(self):
++        for key, value in (("version", q.CURRENT), ("proof_kind", "release"), ("frozen", False),
++                           ("released", True), ("binary_sha256", "c" * 64),
++                           ("source_manifest_sha256", "z" * 64)):
++            with self.subTest(key=key), self.assertRaises(q.Failure):
++                q.proof_matches(dict(self.proof(), **{key: value}), q.PREVIOUS, "b" * 64)
++
++    def test_real_argparse_contract(self):
++        args = q.parser().parse_args(["new.exe", "old.exe", "out.json", "--previous-proof", "old.json",
++                                     "--candidate-proof", "new.json", "--snapshots", "images"])
++        self.assertEqual((args.exe, args.previous, args.report), tuple(map(Path, ("new.exe", "old.exe", "out.json"))))
++        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
++            q.parser().parse_args(["new.exe", "old.exe", "out.json"])
++
++    def test_real_subprocess_help_and_missing_proof(self):
++        command = [sys.executable, "-B", "-X", "utf8", q.__file__]
++        result = subprocess.run([*command, "--help"], capture_output=True, text=True, encoding="utf-8", timeout=15)
++        self.assertEqual(result.returncode, 0)
++        self.assertIn("--candidate-proof", result.stdout)
++        result = subprocess.run([*command, "new.exe", "old.exe", "out.json"], capture_output=True,
++                                text=True, encoding="utf-8", timeout=15)
++        self.assertEqual(result.returncode, 2)
++        self.assertIn("--previous-proof", result.stderr)
++
++    def test_partial_and_failed_reports_rejected(self):
++        for checks in ({}, {key: True for key in q.CHECKS if key != "original_matches28_gpu_pixels"},
++                       dict.fromkeys(q.CHECKS, False)):
++            with self.assertRaises(q.Failure): q.complete({"checks": checks})
++        good = q.complete({"checks": dict.fromkeys(q.CHECKS, True)})
++        self.assertEqual(good["status"], "DEVELOPMENT_PASS")
++        self.assertIs(good["release_qualification"], False)
++
++    def test_exact_pixels_and_alpha_only_difference(self):
++        x = q.Pixels(860, 330, b"\x11\x22\x33\xff" * (860 * 330))
++        self.assertEqual(len(x.canvas()), 860 * 260 * 4)
++        self.assertEqual(x.dip((10, 20, 15, 24)), b"\x11\x22\x33\xff" * 20)
++        self.assertEqual(q.changed_pixels(b"abc\x00", b"abc\xff"), 0)
++        self.assertEqual(q.changed_pixels(b"abc\xff", b"abd\xff"), 1)
++        with self.assertRaises(q.Failure): x.crop((0, 0, 861, 1))
++        with self.assertRaises(q.Failure): q.changed_pixels(b"a", b"b")
++
++    def test_pixel_file_is_create_new_and_exact(self):
++        with tempfile.TemporaryDirectory(prefix="harbor-theme-pixels-") as temp:
++            path = Path(temp) / "frame.bmp"
++            q.Pixels(2, 2, b"\x01\x02\x03\xff" * 4).save(path)
++            self.assertEqual(path.read_bytes()[:2], b"BM")
++            self.assertEqual(path.stat().st_size, 70)
++            with self.assertRaises(FileExistsError): q.Pixels(2, 2, b"1234" * 4).save(path)
++
++    def test_gpu_inventory_requires_all_existing_frames(self):
++        with tempfile.TemporaryDirectory(prefix="harbor-theme-inventory-") as temp:
++            with self.assertRaises(q.Failure): q.validate_bmps(Path(temp))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/theme29-native/theme_smoke.py b/tools/theme29-native/theme_smoke.py
+new file mode 100644
+--- /dev/null
++++ b/tools/theme29-native/theme_smoke.py
+@@ -0,0 +1,373 @@
++""".29/.28 开发集成：私有未激活桌面、临时 profile、真实菜单与 GPU 绘制像素。
++
++python -B -X utf8 tools/theme29-native/theme_smoke.py EXE PREVIOUS NEW_JSON
++    --previous-proof FREEZE28 --candidate-proof FREEZE29 [--snapshots NEW_DIR]
++
++仅接受准确的相邻开发冻结证明。成功 JSON 不含本地路径。
++参考：Lume DockAppearance/dock_session 独立材质与几何；application_settings
++的 uiTheme 两值。GlassBoard MenuTheme.Palette/Apply、DockWindow.ConfigureGlass
++将配色用于实际底色。两者均没有 HarborDock 的相邻版本像素验收协议。
++"""
++from __future__ import annotations
++
++import argparse
++import contextlib
++import ctypes as c
++import hashlib
++import json
++import os
++import re
++import struct
++import sys
++import tempfile
++import subprocess
++import uuid
++from unittest.mock import patch
++import time
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++from settings_panel_smoke import (Native, Failure, require, file_state, read_json,
++                                 sha256, DOCK)
++
++CURRENT = "HarborDesk Dock 0.6.0-preview.29"
++PREVIOUS = "HarborDesk Dock 0.6.0-preview.28"
++CONFIG = Path("HarborDesk/Theme/dock-theme-v1.json")
++LEGACY = (Path("HarborDesk/Appearance/dock-v1.json"), Path("HarborDesk/Dock/dock-startup-v1.json"))
++IDS = (170, 171, 172)
++CHECKS = frozenset({
++    "frozen_adjacent_binaries", "native_theme_check", "inherited_self_check", "menu_ids",
++    "empty_read_clear_no_write", "two_actual_plate_palettes", "same_value_no_rewrite",
++    "unchanged_icon_pixels", "restart_preserves_render", "rollback28_preserves_sidecar",
++    "rollback28_real_material_writes", "return29_preserves_theme_and_material",
++    "edge_theme_geometry", "clear_restores_original_pixels", "invalid_records_preserved",
++    "stale_window_conflict", "cli_explicit_set_clear", "deterministic_qa_ignores_profile",
++    "original_matches28_gpu_pixels", "inherited_panels", "normal_close_no_residue",
++    "foreground_unchanged", "binary_unchanged",
++})
++
++
++def proof_matches(proof, expected, digest):
++    require(proof.get("version") == expected, "freeze_wrong_version")
++    require(proof.get("proof_kind") == "development-freeze" and proof.get("frozen") is True
++            and proof.get("released") is False, "explicit_development_freeze_required")
++    require(proof.get("binary_sha256") == digest, "freeze_wrong_binary")
++    require(isinstance(proof.get("source_manifest_sha256"), str)
++            and re.fullmatch(r"[0-9a-f]{64}", proof["source_manifest_sha256"]), "source_manifest_binding_missing")
++
++
++def complete(report):
++    require(set(report["checks"]) == CHECKS and all(report["checks"].values()), "native_evidence_incomplete")
++    report.update(passed=True, status="DEVELOPMENT_PASS", release_qualification=False)
++    return report
++
++
++class Pixels:
++    def __init__(self, width, height, data):
++        require(width > 0 and height > 0 and len(data) == width * height * 4, "pixel_dimensions_invalid")
++        self.width, self.height, self.data = width, height, data
++
++    def crop(self, box):
++        l, t, r, b = box
++        require(0 <= l < r <= self.width and 0 <= t < b <= self.height, "pixel_crop_invalid")
++        return b"".join(self.data[(y * self.width + l) * 4:(y * self.width + r) * 4] for y in range(t, b))
++
++    def dip(self, box):
++        scale = min(self.width / 860, self.height / 330)
++        ox, oy = (self.width - 860 * scale) / 2, (self.height - 330 * scale) / 2
++        return self.crop(tuple(round(value * scale + (ox if i % 2 == 0 else oy)) for i, value in enumerate(box)))
++
++    def canvas(self):
++        return self.dip((0, 0, 860, 260))
++
++    def save(self, path):
++        header = struct.pack("<2sIHHI", b"BM", 54 + len(self.data), 0, 0, 54)
++        dib = struct.pack("<IiiHHIIiiII", 40, self.width, -self.height, 1, 32, 0, len(self.data), 0, 0, 0, 0)
++        with path.open("xb") as stream:
++            stream.write(header + dib + self.data)
++
++
++def changed_pixels(first, second):
++    require(len(first) == len(second) and len(first) % 4 == 0, "pixel_compare_size_mismatch")
++    return sum(first[i:i+3] != second[i:i+3] for i in range(0, len(first), 4))
++
++
++class ThemeNative(Native):
++    def __init__(self):
++        super().__init__()
++        w, b = self.w, self.a.bind
++        g = c.WinDLL("gdi32", use_last_error=True)
++        self.client = b(self.a.U, "GetClientRect", w.BOOL, w.HWND, c.c_void_p)
++        self.frames = {}
++        self.serial = 0
++        self.deleteobject = b(g, "DeleteObject", w.BOOL, w.HANDLE)
++        self.region = b(g, "CreateRectRgn", w.HANDLE, c.c_int, c.c_int, c.c_int, c.c_int)
++        self.windowregion = b(self.a.U, "GetWindowRgn", c.c_int, w.HWND, w.HANDLE)
++        self.regiondata = b(g, "GetRegionData", w.DWORD, w.HANDLE, w.DWORD, c.c_void_p)
++
++    @contextlib.contextmanager
++    def launched(self, exe, local, args, cls, **_):
++        a = self.a
++        name = "HarborThemeQA-" + uuid.uuid4().hex
++        desktop = a.create(name, None, None, 0, 0x10000000, None)
++        require(desktop, "theme_private_desktop_creation_failed")
++        proc, hwnd = a.Proc(), 0
++        try:
++            startup = a.Startup()
++            startup.cb, startup.lpDesktop = c.sizeof(startup), name
++            startup.dwFlags, startup.wShowWindow = 1, 4
++            command = c.create_unicode_buffer(subprocess.list2cmdline([str(exe), *args]))
++            environment = dict(self.environment(local), HARBOR_THEME_QA_DESKTOP=name)
++            with patch.dict(os.environ, environment):
++                require(a.launch(str(exe), command, None, None, False, 0, None, str(exe.parent),
++                                 c.byref(startup), c.byref(proc)), "owned_process_launch_failed")
++            from settings_panel_smoke import wait_for
++            hwnd = wait_for(lambda: next(iter(self.windows(desktop, cls, proc.pid)), 0), "owned_window_missing", 20)
++            wait_for(lambda: a.visible(hwnd), "owned_window_not_visible")
++            self.ready(hwnd, proc.hProcess, cls)
++            self.frames[hwnd] = local / "temp/theme29-frames"
++            try:
++                yield hwnd, desktop, proc.pid
++            finally:
++                self.frames.pop(hwnd, None)
++                self.close_process(hwnd, proc.hProcess, desktop, cls, proc.pid)
++        finally:
++            if proc.hProcess:
++                if a.wait(proc.hProcess, 0) == 258:
++                    a.terminate(proc.hProcess, 1)
++                    a.wait(proc.hProcess, 5000)
++                if proc.hThread: a.release(proc.hThread)
++                a.release(proc.hProcess)
++            a.close(desktop)
++
++    def pixels(self, hwnd):
++        require(hwnd in self.frames, "pixel_window_not_owned")
++        self.serial += 1
++        path = self.frames[hwnd] / f"frame-{self.serial}.bmp"
++        require(not path.exists(), "pixel_output_must_be_new")
++        # Read back the same Live::draw buffer used by this real interactive HWND.
++        # No foreign memory HDC and no screen/window capture on the input desktop.
++        require(self.msg(hwnd, 0x825A, self.serial) == 1, "owned_gpu_capture_failed")
++        raw = path.read_bytes()
++        require(len(raw) >= 54 and raw[:2] == b"BM", "owned_frame_invalid_bmp")
++        offset = struct.unpack_from("<I", raw, 10)[0]
++        width, height, planes, bits = struct.unpack_from("<iiHH", raw, 18)
++        require(offset == 54 and height < 0 and planes == 1 and bits == 32, "owned_frame_invalid_format")
++        data = raw[offset:]
++        require(len(set(data)) > 64, "current_client_black_or_empty")
++        return Pixels(width, -height, data)
++
++    def shape(self, hwnd):
++        handle = self.region(0, 0, 0, 0)
++        require(handle, "owned_region_create_failed")
++        try:
++            require(self.windowregion(hwnd, handle) > 1, "edge_region_missing")
++            size = self.regiondata(handle, 0, None)
++            require(0 < size <= 1024 * 1024, "edge_region_size_invalid")
++            data = c.create_string_buffer(size)
++            require(self.regiondata(handle, size, data) == size, "edge_region_read_failed")
++            return bytes(data)
++        finally:
++            self.deleteobject(handle)
++
++
++def set_theme(n, hwnd, ident):
++    require(ident in IDS, "theme_command_invalid")
++    n.msg(hwnd, 0x111, ident)
++
++
++def check_selected(n, hwnd, ident):
++    rows = {key: flags for key, _, flags in n.menu_rows(n.menu(hwnd, 1))}
++    require(all(key in rows for key in IDS), "theme_native_menu_missing")
++    require(all(bool(rows[key] & 8) == (key == ident) for key in IDS), "theme_native_checks_wrong")
++
++
++def cli(n, exe, local, *args):
++    result = n.cli(exe, local, args, timeout=90)
++    require(result.code == 0, "owned_cli_failed")
++    return result.stdout
++
++
++def validate_bmps(root):
++    files = sorted(root.glob("*.bmp"))
++    require(len(files) == 12, "gpu_frame_inventory_incomplete")
++    return {path.name: sha256(path) for path in files}
++
++
++def verify(args):
++    exe, previous = args.exe.resolve(strict=True), args.previous.resolve(strict=True)
++    start = (sha256(exe), sha256(previous))
++    proof_matches(read_json(args.candidate_proof), CURRENT, start[0])
++    proof_matches(read_json(args.previous_proof), PREVIOUS, start[1])
++    if args.snapshots:
++        args.snapshots.mkdir(parents=True, exist_ok=False)
++    report = {"schema_version": 1, "mode": "development-freeze", "passed": False,
++              "release_qualification": False, "candidate_sha256": start[0], "previous_sha256": start[1],
++              "candidate_proof_sha256": sha256(args.candidate_proof),
++              "previous_proof_sha256": sha256(args.previous_proof),
++              "checks": {"frozen_adjacent_binaries": True}}
++    global LAST_REPORT
++    LAST_REPORT = report
++    n, checks = ThemeNative(), report["checks"]
++    foreground = n.foreground()
++    with tempfile.TemporaryDirectory(prefix="harbor-theme-native-") as temp:
++        root, local = Path(temp), Path(temp) / "profile"
++        require(cli(n, exe, local, "--version") == CURRENT and cli(n, previous, local, "--version") == PREVIOUS,
++                "actual_adjacent_versions_wrong")
++        require("PASS" in cli(n, exe, local, "--theme-check"), "hidden_theme_check_not_passed")
++        checks["native_theme_check"] = True
++        require("PASS" in cli(n, exe, local, "--self-check"), "inherited_self_check_failed")
++        checks["inherited_self_check"] = True
++        path = local / CONFIG
++        require(cli(n, exe, local, "--theme") == "original" and not path.exists(), "theme_read_created_file")
++        with n.launched(exe, local, ("--windowed",), DOCK) as (h, _, _):
++            rows = n.menu_rows(n.menu(h, 1))
++            require([key for key, _, _ in rows if key in IDS] == list(IDS), "theme_menu_not_unique")
++            checks["menu_ids"] = True
++            panels = n.menu_rows(n.menu(h, 2))
++            require({*range(151, 166), 168, 169} <= {key for key, _, _ in panels}, "inherited_panels_lost")
++            checks["inherited_panels"] = True
++            original = n.pixels(h)
++            set_theme(n, h, 172)
++            require(not path.exists(), "empty_clear_created_file")
++            checks["empty_read_clear_no_write"] = True
++            set_theme(n, h, 170)
++            check_selected(n, h, 170)
++            dark = n.pixels(h)
++            before = file_state(path)
++            set_theme(n, h, 170)
++            require(file_state(path) == before, "same_theme_rewrote_file")
++            checks["same_value_no_rewrite"] = True
++            set_theme(n, h, 171)
++            light = n.pixels(h)
++            roi = (245, 145, 610, 150)
++            count = changed_pixels(dark.dip(roi), light.dip(roi))
++            require(count > len(dark.dip(roi)) // 8, "actual_plate_palettes_not_distinct")
++            require(dark.dip((245, 115, 250, 120)) == light.dip((245, 115, 250, 120)),
++                    "opaque_icon_pixels_changed")
++            checks["two_actual_plate_palettes"] = checks["unchanged_icon_pixels"] = True
++            set_theme(n, h, 170)
++            if args.snapshots:
++                for name, pixels in (("original", original), ("dark-violet", dark), ("light-blue", light)):
++                    pixels.save(args.snapshots / f"{name}.bmp")
++        saved = file_state(path)
++        with n.launched(exe, local, ("--windowed",), DOCK) as (h, _, _):
++            check_selected(n, h, 170)
++            require(n.pixels(h).canvas() == dark.canvas(), "restart_render_lost_palette")
++        require(file_state(path) == saved, "restart_rewrote_theme")
++        checks["restart_preserves_render"] = True
++        with n.launched(previous, local, ("--windowed",), DOCK) as (h, _, _):
++            require(not ({key for key, _, _ in n.menu_rows(n.menu(h, 1))} & set(IDS)), "previous_has_theme_menu")
++            n.msg(h, 0x111, 102)
++            n.msg(h, 0x111, 166)
++            require(read_json(local / LEGACY[0]) == {"version": 1, "preset": "frosted"}, "previous_real_save_failed")
++        require(file_state(path) == saved, "rollback28_changed_theme")
++        checks["rollback28_preserves_sidecar"] = checks["rollback28_real_material_writes"] = True
++        legacy = tuple(file_state(local / p) for p in LEGACY)
++        with n.launched(exe, local, ("--windowed",), DOCK) as (h, _, _):
++            check_selected(n, h, 170)
++            require(n.menustate(n.menu(h, 0), 102, 0) & 8, "return29_did_not_read28_material")
++            checks["return29_preserves_theme_and_material"] = True
++            n.msg(h, 0x111, 113)
++            shape = n.shape(h)
++            edge_dark = n.pixels(h)
++            set_theme(n, h, 171)
++            require(n.shape(h) == shape, "theme_changed_edge_hit_region")
++            edge_light = n.pixels(h)
++            require(changed_pixels(edge_dark.data, edge_light.data) > 1000, "edge_palette_not_drawn")
++            if args.snapshots:
++                edge_dark.save(args.snapshots / "edge-dark-violet.bmp")
++                edge_light.save(args.snapshots / "edge-light-blue.bmp")
++            set_theme(n, h, 170)
++            require(n.shape(h) == shape, "theme_changed_edge_geometry")
++            n.msg(h, 0x111, 113)
++            checks["edge_theme_geometry"] = True
++            set_theme(n, h, 172)
++            n.msg(h, 0x111, 103)
++            require(n.pixels(h).canvas() == original.canvas(), "clear_did_not_restore_original_pixels")
++            checks["clear_restores_original_pixels"] = True
++        require(tuple(file_state(local / p) for p in LEGACY) == legacy, "theme_changed_legacy_preferences")
++
++        for index, data in enumerate((b"{broken", b'{"version":0,"theme":null}',
++                                     b'{"version":2,"future":true}', b'{"version":1,"theme":"unknown"}')):
++            guard = root / f"guard{index}"
++            target = guard / CONFIG
++            target.parent.mkdir(parents=True)
++            target.write_bytes(data)
++            before = file_state(target)
++            result = n.cli(exe, guard, ("--theme", "light-blue"))
++            require(result.code != 0, "invalid_theme_cli_succeeded")
++            with n.launched(exe, guard, ("--windowed",), DOCK) as (h, _, _):
++                rows = {ident: flags for ident, _, flags in n.menu_rows(n.menu(h, 1))}
++                require(all(rows[ident] & 1 for ident in IDS), "invalid_theme_menu_writable")
++                require(n.pixels(h).canvas() == original.canvas(), "invalid_theme_did_not_use_original_pixels")
++                for ident in IDS: set_theme(n, h, ident)
++            require(file_state(target) == before, "invalid_theme_bytes_overwritten")
++        checks["invalid_records_preserved"] = True
++
++        cli(n, exe, local, "--theme", "dark-violet")
++        with n.launched(exe, local, ("--windowed",), DOCK) as (h, _, _):
++            cli(n, exe, local, "--theme", "light-blue")
++            external = file_state(path)
++            set_theme(n, h, 170)
++            require(file_state(path) == external, "stale_window_overwrote_external_theme")
++            check_selected(n, h, 171)
++            require(any("并发冲突" in label for _, label, _ in n.menu_rows(n.menu(h, 1))),
++                    "stale_conflict_feedback_not_visible")
++        checks["stale_window_conflict"] = True
++        require(cli(n, exe, local, "--theme", "original") == "original", "cli_clear_failed")
++        require(cli(n, exe, local, "--theme", "dark-violet") == "dark-violet", "cli_set_failed")
++        checks["cli_explicit_set_clear"] = True
++        before = file_state(path)
++        with n.launched(exe, local, ("--windowed",), DOCK) as (h, _, _):
++            check_selected(n, h, 170)
++        require(file_state(path) == before, "reopen_after_cli_rewrote_theme")
++
++        cli(n, previous, local, "--gpu-frames", str(root / "gpu28"))
++        cli(n, exe, local, "--gpu-frames", str(root / "gpu29"))
++        frames28, frames29 = validate_bmps(root / "gpu28"), validate_bmps(root / "gpu29")
++        require(frames28 == frames29, "original29_gpu_differs28")
++        report["equal_original_frame_sha256"] = frames28
++        checks["original_matches28_gpu_pixels"] = checks["deterministic_qa_ignores_profile"] = True
++    require(n.foreground() == foreground, "foreground_changed")
++    checks["foreground_unchanged"] = True
++    checks["normal_close_no_residue"] = n.clean_exits >= 10
++    require((sha256(exe), sha256(previous)) == start, "frozen_binary_changed")
++    require(sha256(args.candidate_proof) == report["candidate_proof_sha256"]
++            and sha256(args.previous_proof) == report["previous_proof_sha256"], "frozen_proof_changed")
++    checks["binary_unchanged"] = True
++    report.update(normal_process_exits=n.clean_exits, real_plate_changed_pixels=count)
++    return complete(report)
++
++
++def parser():
++    result = argparse.ArgumentParser(description=__doc__)
++    result.add_argument("exe", type=Path)
++    result.add_argument("previous", type=Path)
++    result.add_argument("report", type=Path)
++    result.add_argument("--previous-proof", type=Path, required=True)
++    result.add_argument("--candidate-proof", type=Path, required=True)
++    result.add_argument("--snapshots", type=Path)
++    return result
++
++
++def main():
++    args = parser().parse_args()
++    require(not args.report.exists(), "report_must_be_new")
++    try:
++        report = verify(args)
++    except Exception as error:
++        if not isinstance(error, Failure):
++            import traceback
++            traceback.print_exc()
++        report = dict(globals().get("LAST_REPORT", {}), **{"passed": False, "status": "FAIL", "release_qualification": False,
++                  "error": str(error) if isinstance(error, Failure) else type(error).__name__})
++    with args.report.open("x", encoding="utf-8") as stream:
++        json.dump(report, stream, ensure_ascii=False, indent=2)
++        stream.write("\n")
++    print(json.dumps(report, ensure_ascii=False))
++    return 0 if report["passed"] else 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())

@@ -1,0 +1,4527 @@
+diff --git a/Cargo.lock b/Cargo.lock
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -109,7 +109,7 @@
+ 
+ [[package]]
+ name = "harbor-dock-preview"
+-version = "0.6.0-preview.27"
++version = "0.6.0-preview.28"
+ dependencies = [
+  "harbor-almanac-widget",
+  "harbor-browser-pin",
+@@ -131,6 +131,7 @@
+  "harbor-performance-panel",
+  "harbor-pomodoro-widget",
+  "harbor-series-widget",
++ "harbor-settings-panel",
+  "harbor-subtasks-widget",
+  "harbor-todo-widget",
+  "harbor-update-panel",
+@@ -285,6 +286,16 @@
+  "harbor-todo-core",
+  "harbor-widget-layout",
+  "serde_json",
++ "windows-sys",
++]
++
++[[package]]
++name = "harbor-settings-panel"
++version = "0.1.0"
++dependencies = [
++ "harbor-dock-appearance",
++ "harbor-dock-startup",
++ "harbor-widget-layout",
+  "windows-sys",
+ ]
+ 
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -38,6 +38,7 @@
+     "crates/update-catalog",
+     "crates/update-panel",
+     "crates/performance-panel",
++    "crates/settings-panel",
+     "crates/places",
+     "crates/pomodoro-widget",
+     "crates/todo-core",
+diff --git a/crates/dock-preview/Cargo.toml b/crates/dock-preview/Cargo.toml
+--- a/crates/dock-preview/Cargo.toml
++++ b/crates/dock-preview/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "harbor-dock-preview"
+-version = "0.6.0-preview.27"
++version = "0.6.0-preview.28"
+ edition = "2021"
+ license = "AGPL-3.0-only"
+ publish = false
+@@ -11,6 +11,7 @@
+ 
+ [dependencies]
+ harbor-capture-panel = { path = "../capture-panel" }
++harbor-settings-panel = { path = "../settings-panel" }
+ harbor-dock-appearance = { path = "../dock-appearance" }
+ harbor-edge-destinations = { path = "../edge-destinations" }
+ harbor-edge-document-panel = { path = "../edge-document-panel" }
+diff --git a/crates/dock-preview/src/actions.rs b/crates/dock-preview/src/actions.rs
+--- a/crates/dock-preview/src/actions.rs
++++ b/crates/dock-preview/src/actions.rs
+@@ -19,6 +19,7 @@
+     Performance,
+     Updates,
+     Capture,
++    Settings,
+     Music,
+     MusicFolder,
+     Apps,
+@@ -57,6 +58,7 @@
+     (164, "系统性能", Action::Performance),
+     (165, "检查更新", Action::Updates),
+     (168, "截图与标注", Action::Capture), // 166/167 belong to startup material preferences.
++    (169, "统一设置", Action::Settings),
+ ];
+ 
+ pub fn panel(id: u32) -> Option<Action> {
+@@ -101,6 +103,7 @@
+         Performance => launch_child("--performance", "系统性能"),
+         Updates => launch_child("--updates", "检查更新"),
+         Capture => launch_child("--capture", "截图与标注"),
++        Settings => launch_child("--settings", "统一设置"),
+         Wallpaper => launch_child("--wallpaper", "静态壁纸预览与恢复"),
+         Apps => launch_child("--launcher", "应用搜索"),
+         Music => launch_child("--music", "本地音乐队列"),
+@@ -195,7 +198,7 @@
+             assert_eq!(panel(id), Some(action));
+         }
+         assert_eq!(
+-            [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 168]
++            [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 168, 169]
+                 .map(panel),
+             [
+                 Action::Weather,
+@@ -214,6 +217,7 @@
+                 Action::Performance,
+                 Action::Updates,
+                 Action::Capture,
++                Action::Settings,
+             ]
+             .map(Some)
+         );
+diff --git a/crates/dock-preview/src/main.rs b/crates/dock-preview/src/main.rs
+--- a/crates/dock-preview/src/main.rs
++++ b/crates/dock-preview/src/main.rs
+@@ -25,7 +25,7 @@
+     "--moments [本地媒体路径 ...] | --moments-check | ",
+     "--music | --music-add 本地音频路径 ... | --music-check | ",
+     "--wallpaper | --wallpaper-check | --performance | --performance-check | ",
+-    "--updates | --updates-check | --capture | --capture-check | ",
++    "--updates | --updates-check | --capture | --capture-check | --settings | --settings-check | ",
+     "--edge-documents | --edge-documents-check | ",
+     "--recurring | --recurring-date YYYY-MM-DD | --recurring-check | ",
+     "--pomodoro | --pomodoro-check | --weather | --weather-check | --weather-provider-check | ",
+@@ -51,6 +51,12 @@
+         [a] if a == "--edge-documents-check" => {
+             harbor_edge_document_panel::self_check()?;
+             println!("PASS isolated Shell document controls, separate Recent/Frequent lists and explicit open");
++            Ok(())
++        }
++        [a] if a == "--settings" => harbor_settings_panel::run(),
++        [a] if a == "--settings-check" => {
++            harbor_settings_panel::self_check()?;
++            println!("PASS hidden unified settings panel: explicit grouped saves, cancel, rollback-compatible preferences and close");
+             Ok(())
+         }
+         [a] if a == "--music" => harbor_music_panel::run(),
+@@ -253,6 +259,7 @@
+                             | "--performance"
+                             | "--updates"
+                             | "--capture"
++                            | "--settings"
+                             | "--wallpaper"
+                             | "--edge-documents"
+                             | "--recurring"
+diff --git a/crates/settings-panel/Cargo.toml b/crates/settings-panel/Cargo.toml
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/Cargo.toml
+@@ -0,0 +1,38 @@
++[package]
++name = "harbor-settings-panel"
++version = "0.1.0"
++edition = "2021"
++license = "AGPL-3.0-only"
++publish = false
++description = "Explicit grouped native settings using HarborDesk's existing stores"
++
++[lib]
++name = "harbor_settings_panel"
++path = "src/lib.rs"
++
++[[bin]]
++name = "settings-panel-self-check"
++path = "src/bin/self_check.rs"
++
++[dependencies]
++harbor-dock-startup = { path = "../dock-startup" }
++harbor-dock-appearance = { path = "../dock-appearance" }
++harbor-widget-layout = { path = "../widget-layout" }
++
++[target.'cfg(windows)'.dependencies]
++windows-sys = { version = "=0.52.0", features = [
++    "Win32_Foundation",
++    "Win32_Graphics_Gdi",
++    "Win32_Security",
++    "Win32_Storage_FileSystem",
++    "Win32_System_Com",
++    "Win32_System_LibraryLoader",
++    "Win32_System_SystemInformation",
++    "Win32_System_Threading",
++    "Win32_UI_Controls",
++    "Win32_UI_HiDpi",
++    "Win32_UI_Input_Ime",
++    "Win32_UI_Input_KeyboardAndMouse",
++    "Win32_UI_WindowsAndMessaging",
++    "Win32_System_StationsAndDesktops",
++] }
+diff --git a/crates/settings-panel/README.md b/crates/settings-panel/README.md
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/README.md
+@@ -0,0 +1,99 @@
++# HarborDesk 统一设置面板
++
++原生 Win32 窗口集中编辑三组已有偏好：Dock 下次启动模式、下次启动材质、组件的锁定与五档缩放。每组分别提供“保存”“刷新本组”“取消草稿”。打开、编辑草稿、刷新、取消、关闭均不写入偏好；保存只处理本组。界面明确提示：Dock 偏好下次启动生效，组件布局关闭并重新打开对应窗口后生效。
++
++## 接入 API
++
++```rust,no_run
++harbor_settings_panel::run()?;
++# Ok::<(), String>(())
++```
++
++`run() -> Result<(), String>` 解析当前交互进程的 `LOCALAPPDATA`，显示独立窗口并运行消息循环。跨线程发送 `WM_CLOSE` 会销毁窗口、退出它拥有的消息循环。Tab 遍历控件，按钮支持 Enter/Space，Escape 与关闭按钮丢弃未保存草稿。
++
++`self_check() -> Result<(), String>` 使用新建且从未激活的私有桌面、生成的临时 profile、真实 HWND 和控件命令。它不读取交互用户设置。单独自检二进制 `settings-panel-self-check` 成功输出不含路径的 JSON，失败返回非零。
++
++界面之外可使用可隔离的模型：
++
++```rust,no_run
++use harbor_settings_panel::{Component, Controller, Mode, Prefs, Preset};
++let mut panel = Controller::open_in(std::path::Path::new(r"C:\test-profile\Local"))?;
++panel.edit_startup(Mode::Edge)?;
++panel.save_startup()?;
++panel.edit_appearance(Some(Preset::Frosted))?;
++panel.save_appearance()?;
++panel.select_layout(Component::TodoDate, "2024-02-29")?;
++panel.edit_layout(Prefs { locked: true, scale: 125 })?;
++panel.save_layout()?;
++# Ok::<(), String>(())
++```
++
++`Controller::open_in` 接受 **LOCALAPPDATA 根目录**。`startup()/appearance()/layout()` 返回各自的 `Group<T>`：`saved`、`draft`、`read_only`、`notice`；`dirty()` 判断草稿。材质组是 `Group<Option<Preset>>`，外层 `None` 表示读失败，`Some(None)` 表示未保存或已清除。`edit_appearance(None)` 加 `save_appearance()` 调用真实 `Store::clear()`。`refresh_*` 重读并取消本组草稿；`cancel_*` 恢复本组最近读取值。冲突后保存返回 `Err`，只刷新冲突的组并显示说明，用户重新选择后再保存。
++
++组件选择框、日期框先形成目标草稿；点击“读取所选”后才切换绑定的布局 Store，并取消上一个组件的布局草稿。尚未读取的新目标禁用布局保存。日期必须是有效的公历 `YYYY-MM-DD`，支持闰年，拒绝父路径与无效日期。
++
++## 真实配置与旧版互读
++
++全部写入复用 `harbor-dock-startup`、`harbor-dock-appearance`、`harbor-widget-layout`，没有面板镜像配置。下列路径均相对于 `LOCALAPPDATA/HarborDesk`：
++
++| 组/窗口 | 目录 | 文件/既有 API |
++| --- | --- | --- |
++| 启动模式 | `Dock` | `dock-startup-v1.json`；`Store::open_in/read/set` |
++| 启动材质 | `Appearance` | `dock-v1.json`；`Store::open_in/prefs/save/clear` |
++| 时钟、日历、倒数日、番茄钟、子任务 | `WidgetLayout` | 对应 `Kind` 的原 sidecar |
++| 全部待办 | `Todo/WidgetLayout/TodoAll` | `Kind::TodoAll` |
++| 今日待办 | `Todo/WidgetLayout/TodoToday` | `Kind::TodoToday` |
++| 指定日期待办 | `Todo/WidgetLayout/TodoDate-YYYY-MM-DD` | `Kind::TodoDate` |
++| 默认黄历 | `Almanac/WidgetLayout` | `Kind::Almanac` |
++| 指定日期黄历 | `Almanac/DateInstances/YYYY-MM-DD/WidgetLayout` | `Kind::Almanac` |
++| 相册 | `Moments/WidgetLayout` | `Kind::Moments` |
++| 重复待办 | `TaskSeries/Date/YYYY-MM-DD/WidgetLayout` | `Kind::TaskSeries` |
++
++实际路径依据：`dock-preview/src/window/{startup_pref,appearance_pref}.rs`、`todo-widget/src/win32.rs::view_private_directory`、`almanac-widget/src/win32.rs::instance_data_directory`、`moments-widget/src/win32.rs::Widget::open`、`series-widget/src/win32/instance_key.rs::date_instance_directory`。子任务复用原全局布局，不更改各组件的位置记录。
++
++保持现有 v1 格式：启动模式 `{"version":1,"mode":"window"}`；材质 `{"version":1,"preset":"transparent"}`，清除由原 Store 写 `preset:null`；布局 `{"version":1,"prefs":{"locked":false,"scale":100}}`。`.24–.27` 读取的是这些原文件。测试通过原产品 API 写入后由面板读取，再由面板写入后交给原 API 读取，检查五种比例与清除。各旧发行 EXE 的打包回退流程由主线集成验收。
++
++损坏、未知字段、不支持的旧/未来版本、只读文件、异常文件类型及超出 4096 字节的配置按组禁写；错误留在窗口中，原字节保留。读写前拒绝 UNC、设备路径、父路径、ADS 和重解析路径。面板保存前再次比对加载时的原始字节，连只有空白不同也算冲突；同值保存不改 mtime。
++
++材质、布局的原 Store 在跨进程锁内再次检查快照并原子替换。启动模式原 Store 提供锁内重读及原子写，没有快照 CAS；面板另用 `.settings-panel-startup.lock` 串行化面板写入，并在调用 `set()` 前再次比对。因此两个面板不会互相覆盖陈旧结果，已发生的旧 Dock 外部写入也会被识别；旧 Dock 写入者不参加面板锁，仍可能在面板核对后、原 Store 提交前竞争。面板沿用原 API，不将该窄窗口描述为原子 CAS。所有等待有期限：面板锁 250ms，原启动 Store 的锁最多 2 秒。
++
++## 参考源码与采用方式
++
++来源是源码集合中的两个独立项目，以下均为实际读取位置：
++
++- **01 Lume**：`01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/apps/shell/application_settings_session.cpp:23,149,227`，区分持久化命令、读取快照和异步命令结果；`ui/application-settings.js:137` 构造分类设置页面，保留滚动与草稿并用 confirmed/pending 快照反馈保存状态；`core/application_settings/service.cpp:31,105`，读取失败禁写、保存前重读并报告失败；`platform/windows/application_settings/preferences_file.cpp:37,55`，限量读取、同目录临时文件、FlushFileBuffers 后 MoveFileExW；`ui/settings-range.js:37`，区分编辑预览与提交、Escape 恢复确认值。
++- **02 GlassBoard**：`02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/DockWindow.cs:580` 的“外观设置”调用 `C.Settings()`；`Controller.cs:2237` 管理已打开设置窗口的恢复/激活；`IslandSettingsUi.cs:28,45–64` 使用 draft，改动后通过后台优先级合并 `C.Save()` 与实时生效；`Store.cs:305` 编码校验、同内容跳过并原子保存及维护备份。
++
++Lume 侧强调命令确认与保存错误；GlassBoard 侧主要是改动即写盘、实时重建预览，`Controller.Settings()` 的关闭清理还会 `Save()` 并刷新 Dock/组件。这个面板按 HarborDesk 的本次交互契约采用“独立草稿 + 各组显式保存 + 下次启动/重新打开生效”，关闭直接丢弃草稿，直接调用已有 Rust 存储。两份参考均没有本项目三套 v1 sidecar 的集中编辑器；路径映射依据 HarborDesk 现有真实窗口读取代码。
++
++## 稳定原生契约
++
++窗口类：`HarborDesk.SettingsPanel.v1`。基础逻辑客户区 800×700 DIP，按有效比例布局与换字体；打开及 DPI 改变夹回工作区。控件字体先全部替换，再释放旧字体，窗口销毁后释放最后一组。
++
++| ID | 语义 |
++| --- | --- |
++| 6800 / 6801 / 6802 / 6803 / 6804 | 模式选择 / 保存 / 刷新 / 取消 / 状态 |
++| 6810 / 6811 / 6812 / 6813 / 6814 | 材质选择 / 保存 / 刷新 / 取消 / 状态 |
++| 6820 / 6821 / 6822 | 组件选择 / 日期 / 读取所选 |
++| 6823 / 6824 | 锁定位置 / 五档缩放 |
++| 6825 / 6826 / 6827 / 6828 | 保存布局 / 刷新 / 取消 / 状态 |
++| 6830 / 6831 | 关闭 / 生效说明 |
++
++## 独立离线验证
++
++主线加入工作区后可执行 `cargo test --offline -p harbor-settings-panel`。接入前在仓外新建临时 workspace，复制 `settings-panel`、`dock-startup`、`dock-appearance`、`widget-layout` 四个 crate 到其 `crates/` 下，临时根 manifest 列出四者。所有构建产物和临时 Cargo.lock 留在该 workspace。
++
++```powershell
++cargo test --offline --manifest-path <临时工作区>/Cargo.toml -p harbor-settings-panel
++cargo run --offline --manifest-path <临时工作区>/Cargo.toml -p harbor-settings-panel --bin settings-panel-self-check
++```
++
++存储测试覆盖默认不创建、原格式双向互读、12 个目标目录、五档比例、只读/旧/坏/未来保字节、外部替换与恢复、各组互不牵连、两个子进程竞争、同值不改 mtime、临时 profile 独立与 Unicode 路径。`writer_child` 是父测试按精确名称启动的子进程夹具，常规测试中标记 ignored；父测试会实际运行它。
++
++原生自检在未激活桌面验证真实控件、Tab 顺序、各组保存/清除/取消/刷新、12 个目标和五档保存、冲突禁写及恢复、75/100/125/150/200% 所有正文与交互控件边界/重叠、同步字体与标题真实行高、Escape、跨线程窗口关闭/消息循环退出、字体释放、前台窗口不变和桌面句柄释放。
++
++Windows 10 未激活私有桌面可能在最后一个带 IME 的窗口销毁时等待 MSCTF。外部原生测试可传 `HARBOR_SETTINGS_QA_DESKTOP=HarborSettingsQA-<32位十六进制随机标识>`；`run()` 在 HWND/COM 初始化前核对登记格式、当前线程桌面名称完全匹配且不同于当前输入桌面，核对失败则退出，只有核对成功才对当前线程调用 `ImmDisableIME`。普通启动未登记时直接继续，不查询桌面或更改输入法，工作站锁屏也不会触发隔离。内部 `self_check()` 另以自己创建并持有的桌面句柄证明工作线程归属，再核对输入桌面。窗口在进入自有循环前已销毁时直接返回；正常销毁结束自有循环，并保留外部宿主的退出信号。
++
++这项处理先核对了 Lume `platform/windows/webview_page_window.cpp:835–836,906` 的销毁/退出循环和 GlassBoard `Controller.cs:2280` 的设置窗口关闭清理。两者都没有本项目未激活测试桌面的 IME 归属隔离；本实现复用 HarborDesk 截图面板 `capture-panel/src/win32/ime.rs` 的严格登记方式，并增加自检桌面句柄归属核对。
++
++主线接入后仍需验收 Dock 入口、启动后实际模式/材质、组件重开后的布局、`.24–.27` 冻结发行 EXE 的相邻回退，以及目标设备 DPI/高对比度/屏幕阅读器的交互。
+diff --git a/crates/settings-panel/src/bin/self_check.rs b/crates/settings-panel/src/bin/self_check.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/src/bin/self_check.rs
+@@ -0,0 +1,11 @@
++fn main() {
++    match harbor_settings_panel::self_check() {
++        Ok(()) => {
++            println!("{{\"status\":\"PASS\",\"private_desktop\":true,\"temporary_profile\":true}}")
++        }
++        Err(error) => {
++            eprintln!("{error}");
++            std::process::exit(1);
++        }
++    }
++}
+diff --git a/crates/settings-panel/src/lib.rs b/crates/settings-panel/src/lib.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/src/lib.rs
+@@ -0,0 +1,58 @@
++//! Grouped, explicit next-launch settings backed by the existing product stores.
++mod model;
++mod profile;
++#[cfg(windows)]
++mod win32;
++
++pub use harbor_dock_appearance::Preset;
++pub use harbor_dock_startup::Mode;
++pub use harbor_widget_layout::{Prefs, SCALES};
++pub use model::{Controller, Group};
++pub use profile::{Component, Profile, COMPONENTS};
++
++pub const WINDOW_CLASS: &str = "HarborDesk.SettingsPanel.v1";
++
++/// Stable IDs. Each save/refresh/cancel acts on its own group.
++pub mod controls {
++    pub const MODE: i32 = 6800;
++    pub const SAVE_MODE: i32 = 6801;
++    pub const REFRESH_MODE: i32 = 6802;
++    pub const CANCEL_MODE: i32 = 6803;
++    pub const MODE_STATUS: i32 = 6804;
++    pub const MATERIAL: i32 = 6810;
++    pub const SAVE_MATERIAL: i32 = 6811;
++    pub const REFRESH_MATERIAL: i32 = 6812;
++    pub const CANCEL_MATERIAL: i32 = 6813;
++    pub const MATERIAL_STATUS: i32 = 6814;
++    pub const COMPONENT: i32 = 6820;
++    pub const DATE: i32 = 6821;
++    pub const READ_COMPONENT: i32 = 6822;
++    pub const LOCKED: i32 = 6823;
++    pub const SCALE: i32 = 6824;
++    pub const SAVE_LAYOUT: i32 = 6825;
++    pub const REFRESH_LAYOUT: i32 = 6826;
++    pub const CANCEL_LAYOUT: i32 = 6827;
++    pub const LAYOUT_STATUS: i32 = 6828;
++    pub const CLOSE: i32 = 6830;
++    pub const HELP: i32 = 6831;
++}
++
++/// Interactive entry point. Resolves the current user's LOCALAPPDATA only here.
++pub fn run() -> Result<(), String> {
++    #[cfg(windows)]
++    return win32::run();
++    #[cfg(not(windows))]
++    Err("统一设置面板需要 Windows。".into())
++}
++
++/// Native controls on a never-activated private desktop and an owned temp profile.
++/// Does not open the interactive user's settings or apply live product changes.
++pub fn self_check() -> Result<(), String> {
++    #[cfg(windows)]
++    return win32::verification::exercise();
++    #[cfg(not(windows))]
++    Err("原生设置面板自检需要 Windows。".into())
++}
++
++#[cfg(test)]
++mod tests;
+diff --git a/crates/settings-panel/src/model.rs b/crates/settings-panel/src/model.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/src/model.rs
+@@ -0,0 +1,302 @@
++use crate::{
++    profile::{snapshot, PanelLock, Snapshot},
++    Component, Mode, Prefs, Preset, Profile, SCALES,
++};
++use harbor_dock_appearance::{Preferences, Store as Appearance};
++use harbor_dock_startup::Store as Startup;
++use harbor_widget_layout::Store as Layout;
++use std::path::{Path, PathBuf};
++
++/// `None` at the outer level means unreadable, never a writable default.
++/// Appearance uses `Group<Option<Preset>>`: `Some(None)` means product default.
++#[derive(Clone, Debug)]
++pub struct Group<T> {
++    pub saved: Option<T>,
++    pub draft: Option<T>,
++    pub read_only: bool,
++    pub notice: String,
++}
++impl<T: Copy + Eq> Group<T> {
++    fn unavailable(error: String) -> Self {
++        Self {
++            saved: None,
++            draft: None,
++            read_only: true,
++            notice: format!("只读：{error} 刷新可重新读取。"),
++        }
++    }
++    fn loaded(value: T, read_only: bool) -> Self {
++        Self {
++            saved: Some(value),
++            draft: Some(value),
++            read_only,
++            notice: if read_only {
++                "配置文件只读；保留原文件。"
++            } else {
++                "已读取；更改后请保存本组。"
++            }
++            .into(),
++        }
++    }
++    pub fn dirty(&self) -> bool {
++        self.draft != self.saved
++    }
++    fn edit(&mut self, value: T) -> Result<(), String> {
++        if self.read_only {
++            return Err(self.notice.clone());
++        }
++        self.draft = Some(value);
++        self.notice = if self.dirty() {
++            "草稿尚未保存。"
++        } else {
++            "与已保存值一致。"
++        }
++        .into();
++        Ok(())
++    }
++    fn cancel(&mut self) {
++        self.draft = self.saved;
++        if !self.read_only {
++            self.notice = "已取消本组草稿；文件保持原样。".into();
++        }
++    }
++}
++struct Slot<T, S> {
++    view: Group<T>,
++    store: Option<S>,
++    path: PathBuf,
++    snapshot: Option<Snapshot>,
++}
++impl<T: Copy + Eq, S> Slot<T, S> {
++    fn load(path: PathBuf, open: impl FnOnce() -> Result<(S, T), String>) -> Self {
++        let result = (|| {
++            let before = snapshot(&path)?;
++            let (store, value) = open()?;
++            let after = snapshot(&path)?;
++            if before != after {
++                return Err("读取期间配置已更改，请刷新。".into());
++            }
++            Ok((store, value, after))
++        })();
++        match result {
++            Ok((store, value, snap)) => Self {
++                view: Group::loaded(value, snap.read_only),
++                store: Some(store),
++                path,
++                snapshot: Some(snap),
++            },
++            Err(e) => Self {
++                view: Group::unavailable(e),
++                store: None,
++                path,
++                snapshot: None,
++            },
++        }
++    }
++    fn preflight(&self) -> Result<T, String> {
++        if self.view.read_only {
++            return Err(self.view.notice.clone());
++        }
++        let current = snapshot(&self.path)?;
++        if Some(&current) != self.snapshot.as_ref() {
++            return Err("配置已被外部更改；本次未保存。".into());
++        }
++        self.view.draft.ok_or_else(|| "本组没有可保存的值。".into())
++    }
++}
++
++/// Owns three independent editing groups; only `save_*` methods write files.
++/// `open_in` takes a LOCALAPPDATA root, rather than a HarborDesk subdirectory.
++pub struct Controller {
++    profile: Profile,
++    startup: Slot<Mode, Startup>,
++    appearance: Slot<Option<Preset>, Appearance>,
++    layout: Slot<Prefs, Layout>,
++    component: Component,
++    date: String,
++}
++impl Controller {
++    pub fn open_in(local_app_data: &Path) -> Result<Self, String> {
++        let profile = Profile::new(local_app_data)?;
++        let startup = load_startup(&profile);
++        let appearance = load_appearance(&profile);
++        let layout = load_layout(&profile, Component::Clock, "")?;
++        Ok(Self {
++            profile,
++            startup,
++            appearance,
++            layout,
++            component: Component::Clock,
++            date: String::new(),
++        })
++    }
++    pub fn startup(&self) -> &Group<Mode> {
++        &self.startup.view
++    }
++    pub fn appearance(&self) -> &Group<Option<Preset>> {
++        &self.appearance.view
++    }
++    pub fn layout(&self) -> &Group<Prefs> {
++        &self.layout.view
++    }
++    pub fn component(&self) -> Component {
++        self.component
++    }
++    pub fn date(&self) -> &str {
++        &self.date
++    }
++    pub fn edit_startup(&mut self, value: Mode) -> Result<(), String> {
++        self.startup.view.edit(value)
++    }
++    pub fn edit_appearance(&mut self, value: Option<Preset>) -> Result<(), String> {
++        self.appearance.view.edit(value)
++    }
++    pub fn edit_layout(&mut self, value: Prefs) -> Result<(), String> {
++        if !SCALES.contains(&value.scale) {
++            return Err("缩放只支持 75/100/125/150/200%。".into());
++        }
++        self.layout.view.edit(value)
++    }
++    pub fn cancel_startup(&mut self) {
++        self.startup.view.cancel();
++    }
++    pub fn cancel_appearance(&mut self) {
++        self.appearance.view.cancel();
++    }
++    pub fn cancel_layout(&mut self) {
++        self.layout.view.cancel();
++    }
++    pub fn refresh_startup(&mut self) {
++        self.startup = load_startup(&self.profile);
++    }
++    pub fn refresh_appearance(&mut self) {
++        self.appearance = load_appearance(&self.profile);
++    }
++    pub fn refresh_layout(&mut self) {
++        if let Ok(slot) = load_layout(&self.profile, self.component, &self.date) {
++            self.layout = slot;
++        }
++    }
++    /// Explicitly reads another target, cancelling the previous layout draft.
++    /// Invalid dates leave the previously loaded target and its draft intact.
++    pub fn select_layout(&mut self, component: Component, date: &str) -> Result<(), String> {
++        let slot = load_layout(&self.profile, component, date)?;
++        self.layout = slot;
++        self.component = component;
++        self.date = if component.needs_date() {
++            date.into()
++        } else {
++            String::new()
++        };
++        Ok(())
++    }
++    pub fn save_startup(&mut self) -> Result<(), String> {
++        let result = (|| {
++            let value = self.startup.preflight()?;
++            if self.startup.view.saved == Some(value) {
++                return Ok(());
++            }
++            let _lock = PanelLock::acquire(&self.profile.startup_directory())?;
++            self.startup.preflight()?;
++            self.startup
++                .store
++                .as_ref()
++                .ok_or("启动设置只读。")?
++                .set(value)
++                .map_err(|e| e.to_string())
++        })();
++        self.refresh_startup();
++        report(
++            &mut self.startup.view,
++            result,
++            "已保存：下次启动 Dock 时生效。",
++        )
++    }
++    pub fn save_appearance(&mut self) -> Result<(), String> {
++        let result = (|| {
++            let value = self.appearance.preflight()?;
++            let store = self.appearance.store.as_mut().ok_or("材质设置只读。")?;
++            match value {
++                Some(preset) => store.save(Preferences(preset)),
++                None => store.clear(),
++            }
++            .map_err(|e| e.to_string())
++        })();
++        self.refresh_appearance();
++        report(
++            &mut self.appearance.view,
++            result,
++            "已保存：下次启动 Dock 时生效；清除表示使用产品默认。",
++        )
++    }
++    pub fn save_layout(&mut self) -> Result<(), String> {
++        let result = (|| {
++            let value = self.layout.preflight()?;
++            self.layout
++                .store
++                .as_mut()
++                .ok_or("组件布局只读。")?
++                .save(value)
++        })();
++        self.refresh_layout();
++        report(
++            &mut self.layout.view,
++            result,
++            "已保存：关闭并重新打开这个组件窗口后生效。",
++        )
++    }
++}
++
++fn report<T: Copy + Eq>(
++    group: &mut Group<T>,
++    result: Result<(), String>,
++    success: &str,
++) -> Result<(), String> {
++    match result {
++        Ok(()) => {
++            group.notice = if group.read_only {
++                format!("{success}\r\n保存后再次读取失败：{}", group.notice)
++            } else {
++                success.into()
++            };
++            Ok(())
++        }
++        Err(error) => {
++            let state = if group.read_only {
++                group.notice.clone()
++            } else {
++                "已刷新本组外部值；请重新选择后再保存。".into()
++            };
++            group.notice = format!("保存失败：{error}\r\n{state}");
++            Err(error)
++        }
++    }
++}
++fn load_startup(profile: &Profile) -> Slot<Mode, Startup> {
++    let dir = profile.startup_directory();
++    Slot::load(dir.join(harbor_dock_startup::FILE_NAME), || {
++        let store = Startup::open_in(&dir).map_err(|e| e.to_string())?;
++        let value = store.read().map_err(|e| e.to_string())?;
++        Ok((store, value))
++    })
++}
++fn load_appearance(profile: &Profile) -> Slot<Option<Preset>, Appearance> {
++    let dir = profile.appearance_directory();
++    Slot::load(dir.join(harbor_dock_appearance::FILE_NAME), || {
++        let store = Appearance::open_in(&dir).map_err(|e| e.to_string())?;
++        let value = store.prefs().map(|p| p.0);
++        Ok((store, value))
++    })
++}
++fn load_layout(
++    profile: &Profile,
++    component: Component,
++    date: &str,
++) -> Result<Slot<Prefs, Layout>, String> {
++    let dir = profile.layout_directory(component, date)?;
++    Ok(Slot::load(dir.join(component.file_name()), || {
++        let store = Layout::open_in(&dir, component.kind())?;
++        let value = store.prefs();
++        Ok((store, value))
++    }))
++}
+diff --git a/crates/settings-panel/src/profile.rs b/crates/settings-panel/src/profile.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/src/profile.rs
+@@ -0,0 +1,326 @@
++use harbor_widget_layout::Kind;
++use std::{
++    fs::{self, File, OpenOptions},
++    io::{self, Read},
++    path::{Component as PathComponent, Path, PathBuf},
++};
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum Component {
++    Clock,
++    Calendar,
++    CountdownDays,
++    Pomodoro,
++    TodoAll,
++    TodoToday,
++    TodoDate,
++    Almanac,
++    AlmanacDate,
++    Moments,
++    TaskSeries,
++    Subtasks,
++}
++pub const COMPONENTS: &[Component] = &[
++    Component::Clock,
++    Component::Calendar,
++    Component::CountdownDays,
++    Component::Pomodoro,
++    Component::TodoAll,
++    Component::TodoToday,
++    Component::TodoDate,
++    Component::Almanac,
++    Component::AlmanacDate,
++    Component::Moments,
++    Component::TaskSeries,
++    Component::Subtasks,
++];
++
++impl Component {
++    pub const fn label(self) -> &'static str {
++        match self {
++            Self::Clock => "时钟",
++            Self::Calendar => "日历",
++            Self::CountdownDays => "倒数日",
++            Self::Pomodoro => "番茄钟",
++            Self::TodoAll => "全部待办",
++            Self::TodoToday => "今日待办",
++            Self::TodoDate => "指定日期待办",
++            Self::Almanac => "黄历（默认窗口）",
++            Self::AlmanacDate => "黄历（指定日期）",
++            Self::Moments => "时光相册",
++            Self::TaskSeries => "重复待办（指定日期）",
++            Self::Subtasks => "子任务",
++        }
++    }
++    pub const fn needs_date(self) -> bool {
++        matches!(self, Self::TodoDate | Self::AlmanacDate | Self::TaskSeries)
++    }
++    pub const fn kind(self) -> Kind {
++        match self {
++            Self::Clock => Kind::Clock,
++            Self::Calendar => Kind::Calendar,
++            Self::CountdownDays => Kind::CountdownDays,
++            Self::Pomodoro => Kind::Pomodoro,
++            Self::TodoAll => Kind::TodoAll,
++            Self::TodoToday => Kind::TodoToday,
++            Self::TodoDate => Kind::TodoDate,
++            Self::Almanac | Self::AlmanacDate => Kind::Almanac,
++            Self::Moments => Kind::Moments,
++            Self::TaskSeries => Kind::TaskSeries,
++            Self::Subtasks => Kind::Subtasks,
++        }
++    }
++    pub(crate) const fn file_name(self) -> &'static str {
++        match self {
++            Self::Clock => "clock-v1.json",
++            Self::Calendar => "calendar-v1.json",
++            Self::CountdownDays => "countdown-days-v1.json",
++            Self::Pomodoro => "pomodoro-v1.json",
++            Self::TodoAll => "todo-all-v1.json",
++            Self::TodoToday => "todo-today-v1.json",
++            Self::TodoDate => "todo-date-v1.json",
++            Self::Almanac | Self::AlmanacDate => "almanac-v1.json",
++            Self::Moments => "moments-v1.json",
++            Self::TaskSeries => "task-series-v1.json",
++            Self::Subtasks => "subtask-layout-v1.json",
++        }
++    }
++}
++
++/// LOCALAPPDATA root; all directory suffixes match the existing product readers.
++#[derive(Clone, Debug)]
++pub struct Profile {
++    local: PathBuf,
++}
++impl Profile {
++    pub fn new(local: &Path) -> Result<Self, String> {
++        if !local.is_absolute() {
++            return Err("LOCALAPPDATA 必须是绝对本地目录。".into());
++        }
++        for part in local.components() {
++            match part {
++                PathComponent::ParentDir | PathComponent::CurDir => {
++                    return Err("配置目录包含父路径或相对路径。".into())
++                }
++                PathComponent::Normal(name) => {
++                    if name.to_string_lossy().contains('\0') {
++                        return Err("配置目录包含无效字符。".into());
++                    }
++                    #[cfg(windows)]
++                    if name
++                        .to_string_lossy()
++                        .contains([':', '*', '?', '<', '>', '|', '"'])
++                        || name.to_string_lossy().ends_with(['.', ' '])
++                    {
++                        return Err("配置目录包含无效字符。".into());
++                    }
++                }
++                #[cfg(windows)]
++                PathComponent::Prefix(prefix) => {
++                    if !matches!(
++                        prefix.kind(),
++                        std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)
++                    ) {
++                        return Err("配置目录必须是本地盘符路径。".into());
++                    }
++                }
++                _ => {}
++            }
++        }
++        Ok(Self {
++            local: local.into(),
++        })
++    }
++    pub fn startup_directory(&self) -> PathBuf {
++        self.local.join("HarborDesk/Dock")
++    }
++    pub fn appearance_directory(&self) -> PathBuf {
++        self.local.join("HarborDesk/Appearance")
++    }
++    pub fn layout_directory(&self, component: Component, date: &str) -> Result<PathBuf, String> {
++        if component.needs_date() {
++            validate_date(date)?;
++        }
++        let root = self.local.join("HarborDesk");
++        Ok(match component {
++            Component::TodoAll => root.join("Todo/WidgetLayout/TodoAll"),
++            Component::TodoToday => root.join("Todo/WidgetLayout/TodoToday"),
++            Component::TodoDate => root
++                .join("Todo/WidgetLayout")
++                .join(format!("TodoDate-{date}")),
++            Component::Almanac => root.join("Almanac/WidgetLayout"),
++            Component::AlmanacDate => root
++                .join("Almanac/DateInstances")
++                .join(date)
++                .join("WidgetLayout"),
++            Component::Moments => root.join("Moments/WidgetLayout"),
++            Component::TaskSeries => root.join("TaskSeries/Date").join(date).join("WidgetLayout"),
++            _ => root.join("WidgetLayout"),
++        })
++    }
++}
++
++pub(crate) fn validate_date(date: &str) -> Result<(), String> {
++    let b = date.as_bytes();
++    if b.len() != 10
++        || b[4] != b'-'
++        || b[7] != b'-'
++        || !b
++            .iter()
++            .enumerate()
++            .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit())
++    {
++        return Err("请输入有效公历日期 YYYY-MM-DD。".into());
++    }
++    let year: u32 = date[..4].parse().unwrap();
++    let month: usize = date[5..7].parse().unwrap();
++    let day: u32 = date[8..].parse().unwrap();
++    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
++    let lengths = [
++        31,
++        if leap { 29 } else { 28 },
++        31,
++        30,
++        31,
++        30,
++        31,
++        31,
++        30,
++        31,
++        30,
++        31,
++    ];
++    if year == 0 || !(1..=12).contains(&month) || day == 0 || day > lengths[month - 1] {
++        return Err("请输入有效公历日期 YYYY-MM-DD。".into());
++    }
++    Ok(())
++}
++
++fn reparse(metadata: &fs::Metadata) -> bool {
++    if metadata.file_type().is_symlink() {
++        return true;
++    }
++    #[cfg(windows)]
++    {
++        use std::os::windows::fs::MetadataExt;
++        metadata.file_attributes() & 0x400 != 0
++    }
++    #[cfg(not(windows))]
++    false
++}
++
++pub(crate) fn safe_ancestors(path: &Path) -> Result<(), String> {
++    for ancestor in path.ancestors().collect::<Vec<_>>().into_iter().rev() {
++        if ancestor.as_os_str().is_empty() {
++            continue;
++        }
++        match fs::symlink_metadata(ancestor) {
++            Ok(m) if !m.is_dir() || reparse(&m) => {
++                return Err("配置目录类型异常或包含重解析点；只读保留。".into())
++            }
++            Ok(_) => {}
++            Err(e) if e.kind() == io::ErrorKind::NotFound => break,
++            Err(e) => return Err(format!("读取配置目录失败：{e}")),
++        }
++    }
++    Ok(())
++}
++
++#[derive(Clone, Debug, Eq, PartialEq)]
++pub(crate) struct Snapshot {
++    pub bytes: Option<Vec<u8>>,
++    pub read_only: bool,
++}
++pub(crate) fn snapshot(path: &Path) -> Result<Snapshot, String> {
++    safe_ancestors(path.parent().ok_or("配置路径无父目录。")?)?;
++    let metadata = match fs::symlink_metadata(path) {
++        Ok(m) => m,
++        Err(e) if e.kind() == io::ErrorKind::NotFound => {
++            return Ok(Snapshot {
++                bytes: None,
++                read_only: false,
++            })
++        }
++        Err(e) => return Err(format!("读取配置失败：{e}")),
++    };
++    if !metadata.is_file() || reparse(&metadata) || metadata.len() > 4096 {
++        return Err("配置类型异常、超过 4096 字节或包含重解析点；只读保留。".into());
++    }
++    let mut options = OpenOptions::new();
++    options.read(true);
++    #[cfg(windows)]
++    {
++        use std::os::windows::fs::OpenOptionsExt;
++        options.custom_flags(0x0020_0000);
++    }
++    let file = options
++        .open(path)
++        .map_err(|e| format!("读取配置失败：{e}"))?;
++    let m = file.metadata().map_err(|e| e.to_string())?;
++    if !m.is_file() || reparse(&m) || m.len() > 4096 {
++        return Err("配置文件已变化；只读保留。".into());
++    }
++    let mut bytes = Vec::new();
++    file.take(4097)
++        .read_to_end(&mut bytes)
++        .map_err(|e| e.to_string())?;
++    if bytes.len() > 4096 {
++        return Err("配置超过 4096 字节；只读保留。".into());
++    }
++    Ok(Snapshot {
++        bytes: Some(bytes),
++        read_only: m.permissions().readonly(),
++    })
++}
++
++/// Serializes panel startup saves. The original startup Store still owns its
++/// own file lock and encoding. It has no CAS against older Dock writers.
++pub(crate) struct PanelLock {
++    _file: File,
++}
++impl PanelLock {
++    pub(crate) fn acquire(directory: &Path) -> Result<Self, String> {
++        safe_ancestors(directory)?;
++        fs::create_dir_all(directory).map_err(|e| e.to_string())?;
++        let path = directory.join(".settings-panel-startup.lock");
++        if let Ok(m) = fs::symlink_metadata(&path) {
++            if !m.is_file() || reparse(&m) {
++                return Err("面板写入锁类型异常。".into());
++            }
++        }
++        let until = std::time::Instant::now() + std::time::Duration::from_millis(250);
++        loop {
++            let mut options = OpenOptions::new();
++            options.read(true).write(true).create(true).truncate(false);
++            #[cfg(windows)]
++            {
++                use std::os::windows::fs::OpenOptionsExt;
++                options.share_mode(1).custom_flags(0x0020_0000);
++            }
++            match options.open(&path) {
++                Ok(file) => {
++                    #[cfg(unix)]
++                    {
++                        use std::os::fd::AsRawFd;
++                        unsafe extern "C" {
++                            fn flock(fd: i32, op: i32) -> i32;
++                        }
++                        if unsafe { flock(file.as_raw_fd(), 2 | 4) } == 0 {
++                            return Ok(Self { _file: file });
++                        }
++                    }
++                    #[cfg(not(unix))]
++                    return Ok(Self { _file: file });
++                }
++                Err(e)
++                    if matches!(e.raw_os_error(), Some(32 | 33))
++                        || e.kind() == io::ErrorKind::WouldBlock => {}
++                Err(e) => return Err(format!("获取面板写入锁失败：{e}")),
++            }
++            if std::time::Instant::now() >= until {
++                return Err("启动设置正忙；请稍后重试。".into());
++            }
++            std::thread::sleep(std::time::Duration::from_millis(10));
++        }
++    }
++}
+diff --git a/crates/settings-panel/src/tests.rs b/crates/settings-panel/src/tests.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/src/tests.rs
+@@ -0,0 +1,709 @@
++use super::*;
++use crate::profile::{snapshot, validate_date};
++use std::{
++    fs,
++    path::{Path, PathBuf},
++    sync::{
++        atomic::{AtomicU32, Ordering},
++        Arc, Barrier,
++    },
++    time::{Duration, SystemTime},
++};
++static SERIAL: AtomicU32 = AtomicU32::new(0);
++struct Temp(PathBuf);
++impl Temp {
++    fn new() -> Self {
++        loop {
++            let p = std::env::temp_dir().join(format!(
++                "harbor-settings-test-{}-{}-{}",
++                std::process::id(),
++                SystemTime::now()
++                    .duration_since(SystemTime::UNIX_EPOCH)
++                    .unwrap()
++                    .as_nanos(),
++                SERIAL.fetch_add(1, Ordering::Relaxed)
++            ));
++            match fs::create_dir(&p) {
++                Ok(()) => return Self(p),
++                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
++                Err(e) => panic!("{e}"),
++            }
++        }
++    }
++    fn root(&self) -> PathBuf {
++        self.0.join("本地配置 🛟")
++    }
++}
++impl Drop for Temp {
++    fn drop(&mut self) {
++        assert_eq!(self.0.parent(), Some(std::env::temp_dir().as_path()));
++        let _ = fs::remove_dir_all(&self.0);
++    }
++}
++fn put(path: &Path, bytes: &[u8]) {
++    fs::create_dir_all(path.parent().unwrap()).unwrap();
++    fs::write(path, bytes).unwrap();
++}
++fn paths(root: &Path) -> [PathBuf; 3] {
++    let p = Profile::new(root).unwrap();
++    [
++        p.startup_directory().join(harbor_dock_startup::FILE_NAME),
++        p.appearance_directory()
++            .join(harbor_dock_appearance::FILE_NAME),
++        p.layout_directory(Component::Clock, "")
++            .unwrap()
++            .join("clock-v1.json"),
++    ]
++}
++fn populate(root: &Path) {
++    let mut c = Controller::open_in(root).unwrap();
++    c.edit_startup(Mode::Edge).unwrap();
++    c.save_startup().unwrap();
++    c.edit_appearance(Some(Preset::Liquid)).unwrap();
++    c.save_appearance().unwrap();
++    c.edit_layout(Prefs {
++        locked: true,
++        scale: 150,
++    })
++    .unwrap();
++    c.save_layout().unwrap();
++}
++#[test]
++fn open_refresh_cancel_selection_and_unchanged_save_never_create_profile() {
++    let t = Temp::new();
++    let root = t.root();
++    let mut c = Controller::open_in(&root).unwrap();
++    assert_eq!(c.startup().draft, Some(Mode::Window));
++    assert_eq!(c.appearance().draft, Some(None));
++    c.edit_startup(Mode::Edge).unwrap();
++    c.cancel_startup();
++    c.refresh_startup();
++    c.save_startup().unwrap();
++    c.edit_appearance(Some(Preset::Liquid)).unwrap();
++    c.cancel_appearance();
++    c.refresh_appearance();
++    c.save_appearance().unwrap();
++    for &component in COMPONENTS {
++        c.select_layout(component, "2024-02-29").unwrap();
++        c.edit_layout(Prefs {
++            locked: true,
++            scale: 200,
++        })
++        .unwrap();
++        c.cancel_layout();
++        c.refresh_layout();
++        c.save_layout().unwrap();
++    }
++    assert!(!root.exists());
++}
++#[test]
++fn writes_are_readable_by_the_existing_v1_product_apis() {
++    let t = Temp::new();
++    let root = t.root();
++    populate(&root);
++    let p = Profile::new(&root).unwrap();
++    assert_eq!(
++        harbor_dock_startup::Store::open_in(p.startup_directory())
++            .unwrap()
++            .read()
++            .unwrap(),
++        Mode::Edge
++    );
++    assert_eq!(
++        harbor_dock_appearance::Store::open_in(p.appearance_directory())
++            .unwrap()
++            .prefs(),
++        Some(harbor_dock_appearance::Preferences(Preset::Liquid))
++    );
++    assert_eq!(
++        harbor_widget_layout::Store::open_in(
++            &p.layout_directory(Component::Clock, "").unwrap(),
++            harbor_widget_layout::Kind::Clock
++        )
++        .unwrap()
++        .prefs(),
++        Prefs {
++            locked: true,
++            scale: 150
++        }
++    );
++    let raw = fs::read_to_string(&paths(&root)[1]).unwrap();
++    assert!(raw.contains("\"version\": 1"));
++    assert!(!raw.contains("settings-panel"));
++}
++#[test]
++fn previous_product_writes_are_loaded_and_clear_uses_existing_null_format() {
++    let t = Temp::new();
++    let root = t.root();
++    let p = Profile::new(&root).unwrap();
++    harbor_dock_startup::Store::open_in(p.startup_directory())
++        .unwrap()
++        .set(Mode::Edge)
++        .unwrap();
++    harbor_dock_appearance::Store::open_in(p.appearance_directory())
++        .unwrap()
++        .save(harbor_dock_appearance::Preferences(Preset::Frosted))
++        .unwrap();
++    let mut c = Controller::open_in(&root).unwrap();
++    assert_eq!(c.startup().draft, Some(Mode::Edge));
++    assert_eq!(c.appearance().draft, Some(Some(Preset::Frosted)));
++    c.edit_appearance(None).unwrap();
++    c.save_appearance().unwrap();
++    assert_eq!(
++        harbor_dock_appearance::Store::open_in(p.appearance_directory())
++            .unwrap()
++            .prefs(),
++        None
++    );
++    assert!(fs::read_to_string(&paths(&root)[1])
++        .unwrap()
++        .contains("\"preset\": null"));
++    assert_eq!(c.startup().saved, Some(Mode::Edge));
++}
++#[test]
++fn layout_paths_match_real_window_scopes_and_all_five_scales_roundtrip() {
++    let t = Temp::new();
++    let root = t.root();
++    let p = Profile::new(&root).unwrap();
++    let desk = root.join("HarborDesk");
++    let expected = [
++        (Component::Clock, "WidgetLayout"),
++        (Component::Calendar, "WidgetLayout"),
++        (Component::CountdownDays, "WidgetLayout"),
++        (Component::Pomodoro, "WidgetLayout"),
++        (Component::TodoAll, "Todo/WidgetLayout/TodoAll"),
++        (Component::TodoToday, "Todo/WidgetLayout/TodoToday"),
++        (Component::TodoDate, "Todo/WidgetLayout/TodoDate-2024-02-29"),
++        (Component::Almanac, "Almanac/WidgetLayout"),
++        (
++            Component::AlmanacDate,
++            "Almanac/DateInstances/2024-02-29/WidgetLayout",
++        ),
++        (Component::Moments, "Moments/WidgetLayout"),
++        (
++            Component::TaskSeries,
++            "TaskSeries/Date/2024-02-29/WidgetLayout",
++        ),
++        (Component::Subtasks, "WidgetLayout"),
++    ];
++    assert_eq!(expected.len(), COMPONENTS.len());
++    let mut c = Controller::open_in(&root).unwrap();
++    for (component, suffix) in expected {
++        let dir = p.layout_directory(component, "2024-02-29").unwrap();
++        assert_eq!(dir, desk.join(suffix));
++        c.select_layout(component, "2024-02-29").unwrap();
++        for &scale in SCALES {
++            let prefs = Prefs {
++                locked: scale != 100,
++                scale,
++            };
++            c.edit_layout(prefs).unwrap();
++            c.save_layout().unwrap();
++            assert_eq!(
++                harbor_widget_layout::Store::open_in(&dir, component.kind())
++                    .unwrap()
++                    .prefs(),
++                prefs
++            );
++        }
++    }
++}
++#[test]
++fn exact_date_validation_and_invalid_retarget_keep_the_draft() {
++    for date in ["2024-02-29", "2000-02-29", "0001-01-01", "9999-12-31"] {
++        validate_date(date).unwrap();
++    }
++    for date in [
++        "1900-02-29",
++        "2023-02-29",
++        "0000-01-01",
++        "2024-13-01",
++        "2024-00-01",
++        "2024-01-00",
++        "2024-4-02",
++        "2024-04-31",
++        "../2024-01",
++        "２０２４-01-01",
++        "2024-01-01/..",
++    ] {
++        assert!(validate_date(date).is_err(), "{date}");
++    }
++    let t = Temp::new();
++    let mut c = Controller::open_in(&t.root()).unwrap();
++    c.edit_layout(Prefs {
++        locked: true,
++        scale: 75,
++    })
++    .unwrap();
++    assert!(c.select_layout(Component::TodoDate, "2023-02-29").is_err());
++    assert_eq!(c.component(), Component::Clock);
++    assert!(c.layout().dirty());
++    assert!(c
++        .edit_layout(Prefs {
++            locked: false,
++            scale: 80
++        })
++        .is_err());
++}
++#[test]
++fn old_future_and_damaged_groups_are_read_only_and_preserve_exact_bytes() {
++    let cases: [[&[u8]; 3]; 4] = [
++        [
++            br#"{"version":0,"mode":"window"}"#,
++            br#"{"version":0,"preset":"liquid"}"#,
++            br#"{"version":0,"prefs":{"locked":true,"scale":100}}"#,
++        ],
++        [
++            br#"{"version":99,"mode":"edge"}"#,
++            br#"{"version":99,"unknown":true}"#,
++            br#"{"version":99,"prefs":{"locked":true,"scale":100}}"#,
++        ],
++        [
++            b"broken startup\x00",
++            b"broken material\x00",
++            b"broken layout\x00",
++        ],
++        [
++            br#"{"version":1,"mode":"window","extra":1}"#,
++            br#"{"version":1}"#,
++            br#"{"version":1,"prefs":{"locked":false,"scale":77}}"#,
++        ],
++    ];
++    for docs in cases {
++        let t = Temp::new();
++        let root = t.root();
++        let ps = paths(&root);
++        for (p, b) in ps.iter().zip(docs) {
++            put(p, b);
++        }
++        let mut c = Controller::open_in(&root).unwrap();
++        assert!(c.startup().read_only && c.appearance().read_only && c.layout().read_only);
++        assert!(c.edit_startup(Mode::Edge).is_err());
++        assert!(c.edit_appearance(None).is_err());
++        assert!(c.edit_layout(Prefs::default()).is_err());
++        assert!(c.save_startup().is_err());
++        assert!(c.save_appearance().is_err());
++        assert!(c.save_layout().is_err());
++        c.refresh_startup();
++        c.refresh_appearance();
++        c.refresh_layout();
++        c.cancel_startup();
++        c.cancel_appearance();
++        c.cancel_layout();
++        for (p, b) in ps.iter().zip(docs) {
++            assert_eq!(fs::read(p).unwrap(), b);
++        }
++    }
++}
++#[test]
++fn external_damage_or_future_change_blocks_stale_saves_then_refresh_recovers() {
++    for bad in [b"bad".as_slice(), br#"{"version":88}"#.as_slice()] {
++        let t = Temp::new();
++        let root = t.root();
++        populate(&root);
++        let ps = paths(&root);
++        let originals = ps.iter().map(|p| fs::read(p).unwrap()).collect::<Vec<_>>();
++        let mut c = Controller::open_in(&root).unwrap();
++        c.edit_startup(Mode::Window).unwrap();
++        c.edit_appearance(Some(Preset::Transparent)).unwrap();
++        c.edit_layout(Prefs::default()).unwrap();
++        for p in &ps {
++            fs::write(p, bad).unwrap();
++        }
++        assert!(c.save_startup().is_err());
++        assert!(c.save_appearance().is_err());
++        assert!(c.save_layout().is_err());
++        assert!(c.startup().read_only && c.appearance().read_only && c.layout().read_only);
++        for (p, bytes) in ps.iter().zip(originals) {
++            assert_eq!(fs::read(p).unwrap(), bad);
++            fs::write(p, bytes).unwrap();
++        }
++        c.refresh_startup();
++        c.refresh_appearance();
++        c.refresh_layout();
++        c.edit_startup(Mode::Window).unwrap();
++        c.save_startup().unwrap();
++        c.edit_appearance(None).unwrap();
++        c.save_appearance().unwrap();
++        c.edit_layout(Prefs::default()).unwrap();
++        c.save_layout().unwrap();
++    }
++}
++#[test]
++fn valid_external_change_and_even_whitespace_conflict_refresh_only_one_group() {
++    let t = Temp::new();
++    let root = t.root();
++    populate(&root);
++    let ps = paths(&root);
++    let mut c = Controller::open_in(&root).unwrap();
++    c.edit_startup(Mode::Window).unwrap();
++    c.edit_appearance(Some(Preset::Frosted)).unwrap();
++    c.edit_layout(Prefs {
++        locked: false,
++        scale: 200,
++    })
++    .unwrap();
++    let mut bytes = fs::read(&ps[0]).unwrap();
++    bytes.push(b' ');
++    fs::write(&ps[0], &bytes).unwrap();
++    assert!(c.save_startup().is_err());
++    assert!(c.startup().notice.contains("外部"));
++    assert_eq!(fs::read(&ps[0]).unwrap(), bytes);
++    assert!(c.appearance().dirty() && c.layout().dirty());
++    c.save_appearance().unwrap();
++    c.save_layout().unwrap();
++    assert_eq!(c.appearance().saved, Some(Some(Preset::Frosted)));
++}
++#[test]
++fn stale_noop_saves_also_check_external_bytes() {
++    let t = Temp::new();
++    let root = t.root();
++    populate(&root);
++    let mut c = Controller::open_in(&root).unwrap();
++    let ps = paths(&root);
++    for p in &ps {
++        let mut bytes = fs::read(p).unwrap();
++        bytes.push(b' ');
++        fs::write(p, bytes).unwrap();
++    }
++    assert!(c.save_startup().is_err());
++    assert!(c.save_appearance().is_err());
++    assert!(c.save_layout().is_err());
++}
++
++#[test]
++fn actual_legacy_api_writers_are_detected_before_each_group_save() {
++    let t = Temp::new();
++    let root = t.root();
++    let profile = Profile::new(&root).unwrap();
++    let mut c = Controller::open_in(&root).unwrap();
++    c.edit_startup(Mode::Edge).unwrap();
++    c.edit_appearance(Some(Preset::Transparent)).unwrap();
++    c.edit_layout(Prefs {
++        locked: true,
++        scale: 125,
++    })
++    .unwrap();
++    harbor_dock_startup::Store::open_in(profile.startup_directory())
++        .unwrap()
++        .set(Mode::Edge)
++        .unwrap();
++    harbor_dock_appearance::Store::open_in(profile.appearance_directory())
++        .unwrap()
++        .save(harbor_dock_appearance::Preferences(Preset::Liquid))
++        .unwrap();
++    harbor_widget_layout::Store::open_in(
++        &profile.layout_directory(Component::Clock, "").unwrap(),
++        Component::Clock.kind(),
++    )
++    .unwrap()
++    .save(Prefs {
++        locked: false,
++        scale: 200,
++    })
++    .unwrap();
++    let files = paths(&root);
++    let expected = files
++        .iter()
++        .map(|p| fs::read(p).unwrap())
++        .collect::<Vec<_>>();
++    assert!(c.save_startup().is_err());
++    assert!(c.appearance().dirty() && c.layout().dirty());
++    assert!(c.save_appearance().is_err());
++    assert!(c.layout().dirty());
++    assert!(c.save_layout().is_err());
++    for (file, bytes) in files.iter().zip(expected) {
++        assert_eq!(fs::read(file).unwrap(), bytes);
++    }
++    assert_eq!(c.startup().saved, Some(Mode::Edge));
++    assert_eq!(c.appearance().saved, Some(Some(Preset::Liquid)));
++    assert_eq!(
++        c.layout().saved,
++        Some(Prefs {
++            locked: false,
++            scale: 200
++        })
++    );
++}
++#[test]
++fn unchanged_saves_preserve_bytes_and_old_mtime() {
++    let t = Temp::new();
++    let root = t.root();
++    populate(&root);
++    let ps = paths(&root);
++    let time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
++    for p in &ps {
++        fs::File::options()
++            .write(true)
++            .open(p)
++            .unwrap()
++            .set_times(fs::FileTimes::new().set_modified(time))
++            .unwrap();
++    }
++    let before = ps
++        .iter()
++        .map(|p| {
++            (
++                fs::read(p).unwrap(),
++                fs::metadata(p).unwrap().modified().unwrap(),
++            )
++        })
++        .collect::<Vec<_>>();
++    let mut c = Controller::open_in(&root).unwrap();
++    c.save_startup().unwrap();
++    c.save_appearance().unwrap();
++    c.save_layout().unwrap();
++    for (p, (bytes, modified)) in ps.iter().zip(before) {
++        assert_eq!(fs::read(p).unwrap(), bytes);
++        assert_eq!(fs::metadata(p).unwrap().modified().unwrap(), modified);
++    }
++}
++#[test]
++fn corrupt_single_group_does_not_block_other_two() {
++    let t = Temp::new();
++    let root = t.root();
++    let ps = paths(&root);
++    put(&ps[1], b"keep me");
++    let mut c = Controller::open_in(&root).unwrap();
++    c.edit_startup(Mode::Edge).unwrap();
++    c.save_startup().unwrap();
++    c.edit_layout(Prefs {
++        locked: true,
++        scale: 125,
++    })
++    .unwrap();
++    c.save_layout().unwrap();
++    assert!(c.appearance().read_only);
++    assert_eq!(fs::read(&ps[1]).unwrap(), b"keep me");
++}
++#[test]
++fn cancel_and_layout_target_change_do_not_touch_other_drafts_or_files() {
++    let t = Temp::new();
++    let root = t.root();
++    let mut c = Controller::open_in(&root).unwrap();
++    c.edit_startup(Mode::Edge).unwrap();
++    c.edit_appearance(Some(Preset::Transparent)).unwrap();
++    c.edit_layout(Prefs {
++        locked: true,
++        scale: 200,
++    })
++    .unwrap();
++    c.select_layout(Component::Calendar, "").unwrap();
++    assert!(!c.layout().dirty());
++    assert!(c.startup().dirty() && c.appearance().dirty());
++    c.cancel_startup();
++    assert!(c.appearance().dirty());
++    assert!(!root.exists());
++}
++#[test]
++fn profiles_and_dated_windows_remain_independent() {
++    let t = Temp::new();
++    let a = t.root();
++    let b = t.0.join("second");
++    populate(&a);
++    let c = Controller::open_in(&b).unwrap();
++    assert_eq!(c.startup().saved, Some(Mode::Window));
++    assert!(!b.exists());
++    let mut c = Controller::open_in(&a).unwrap();
++    c.select_layout(Component::TodoDate, "2024-02-29").unwrap();
++    c.edit_layout(Prefs {
++        locked: true,
++        scale: 75,
++    })
++    .unwrap();
++    c.save_layout().unwrap();
++    c.select_layout(Component::TodoDate, "2024-03-01").unwrap();
++    assert_eq!(c.layout().saved, Some(Prefs::default()));
++}
++#[test]
++fn oversized_or_non_file_config_is_read_only() {
++    let t = Temp::new();
++    let root = t.root();
++    let ps = paths(&root);
++    put(&ps[0], &vec![b'x'; 4097]);
++    fs::create_dir_all(&ps[1]).unwrap();
++    let c = Controller::open_in(&root).unwrap();
++    assert!(c.startup().read_only && c.appearance().read_only);
++    assert!(!c.layout().read_only);
++}
++#[test]
++fn panel_startup_lock_has_bounded_wait_and_keeps_conflicting_file() {
++    let t = Temp::new();
++    let root = t.root();
++    populate(&root);
++    let p = Profile::new(&root).unwrap();
++    let ps = paths(&root);
++    let bytes = fs::read(&ps[0]).unwrap();
++    let mut c = Controller::open_in(&root).unwrap();
++    c.edit_startup(Mode::Window).unwrap();
++    let _lock = crate::profile::PanelLock::acquire(&p.startup_directory()).unwrap();
++    let start = std::time::Instant::now();
++    assert!(c.save_startup().is_err());
++    assert!(start.elapsed() < Duration::from_secs(2));
++    assert_eq!(fs::read(&ps[0]).unwrap(), bytes);
++}
++#[test]
++fn independent_groups_can_save_concurrently() {
++    let t = Temp::new();
++    let root = t.root();
++    let gate = Arc::new(Barrier::new(3));
++    let threads = (0..3)
++        .map(|group| {
++            let root = root.clone();
++            let gate = gate.clone();
++            std::thread::spawn(move || {
++                let mut c = Controller::open_in(&root).unwrap();
++                gate.wait();
++                match group {
++                    0 => {
++                        c.edit_startup(Mode::Edge).unwrap();
++                        c.save_startup()
++                    }
++                    1 => {
++                        c.edit_appearance(Some(Preset::Frosted)).unwrap();
++                        c.save_appearance()
++                    }
++                    _ => {
++                        c.edit_layout(Prefs {
++                            locked: true,
++                            scale: 75,
++                        })
++                        .unwrap();
++                        c.save_layout()
++                    }
++                }
++                .unwrap();
++            })
++        })
++        .collect::<Vec<_>>();
++    for t in threads {
++        t.join().unwrap();
++    }
++    let c = Controller::open_in(&root).unwrap();
++    assert_eq!(c.startup().saved, Some(Mode::Edge));
++    assert_eq!(c.appearance().saved, Some(Some(Preset::Frosted)));
++    assert_eq!(c.layout().saved.unwrap().scale, 75);
++}
++#[test]
++fn two_processes_use_the_same_profile_without_losing_conflicts() {
++    for group in ["startup", "appearance", "layout"] {
++        let t = Temp::new();
++        let root = t.root();
++        let executable = std::env::current_exe().unwrap();
++        let mut children = (0..2)
++            .map(|n| {
++                std::process::Command::new(&executable)
++                    .args(["--exact", "tests::writer_child", "--ignored", "--nocapture"])
++                    .env("HARBOR_SETTINGS_TEST_ROOT", &root)
++                    .env("HARBOR_SETTINGS_TEST_SYNC", &t.0)
++                    .env("HARBOR_SETTINGS_TEST_GROUP", group)
++                    .env("HARBOR_SETTINGS_TEST_NUMBER", n.to_string())
++                    .stdout(std::process::Stdio::null())
++                    .stderr(std::process::Stdio::null())
++                    .spawn()
++                    .unwrap()
++            })
++            .collect::<Vec<_>>();
++        let deadline = std::time::Instant::now() + Duration::from_secs(10);
++        while !(t.0.join("ready0").exists() && t.0.join("ready1").exists()) {
++            if std::time::Instant::now() > deadline {
++                for c in &mut children {
++                    let _ = c.kill();
++                }
++                panic!("child did not stage draft");
++            }
++            std::thread::sleep(Duration::from_millis(10));
++        }
++        fs::write(t.0.join("go"), b"go").unwrap();
++        for child in &mut children {
++            while child.try_wait().unwrap().is_none() {
++                if std::time::Instant::now() > deadline {
++                    let _ = child.kill();
++                    panic!("writer timeout");
++                }
++                std::thread::sleep(Duration::from_millis(10));
++            }
++            assert!(child.wait().unwrap().success());
++        }
++        let results = (0..2)
++            .map(|i| fs::read_to_string(t.0.join(format!("result{i}"))).unwrap())
++            .collect::<Vec<_>>();
++        assert_eq!(
++            results.iter().filter(|s| s.as_str() == "saved").count(),
++            1,
++            "{group}: {results:?}"
++        );
++        assert_eq!(
++            results.iter().filter(|s| s.as_str() == "conflict").count(),
++            1
++        );
++        let c = Controller::open_in(&root).unwrap();
++        assert!(!c.startup().read_only && !c.appearance().read_only && !c.layout().read_only);
++    }
++}
++#[test]
++#[ignore = "subprocess fixture, started by two_processes_use_the_same_profile_without_losing_conflicts"]
++fn writer_child() {
++    let root = PathBuf::from(std::env::var_os("HARBOR_SETTINGS_TEST_ROOT").unwrap());
++    let sync = PathBuf::from(std::env::var_os("HARBOR_SETTINGS_TEST_SYNC").unwrap());
++    let n = std::env::var("HARBOR_SETTINGS_TEST_NUMBER").unwrap();
++    let group = std::env::var("HARBOR_SETTINGS_TEST_GROUP").unwrap();
++    let mut c = Controller::open_in(&root).unwrap();
++    match group.as_str() {
++        "startup" => c.edit_startup(Mode::Edge),
++        "appearance" => c.edit_appearance(Some(Preset::Liquid)),
++        _ => c.edit_layout(Prefs {
++            locked: true,
++            scale: 200,
++        }),
++    }
++    .unwrap();
++    fs::write(sync.join(format!("ready{n}")), b"ready").unwrap();
++    let until = std::time::Instant::now() + Duration::from_secs(10);
++    while !sync.join("go").exists() {
++        assert!(std::time::Instant::now() < until);
++        std::thread::sleep(Duration::from_millis(10));
++    }
++    let result = match group.as_str() {
++        "startup" => c.save_startup(),
++        "appearance" => c.save_appearance(),
++        _ => c.save_layout(),
++    };
++    let message = if result.is_ok() {
++        "saved"
++    } else {
++        assert!(result.unwrap_err().contains("更改"));
++        "conflict"
++    };
++    fs::write(sync.join(format!("result{n}")), message).unwrap();
++}
++#[test]
++fn snapshot_detects_metadata_read_only() {
++    let t = Temp::new();
++    let root = t.root();
++    populate(&root);
++    let path = paths(&root)[2].clone();
++    let original = fs::metadata(&path).unwrap().permissions();
++    let mut ro = original.clone();
++    ro.set_readonly(true);
++    fs::set_permissions(&path, ro).unwrap();
++    assert!(snapshot(&path).unwrap().read_only);
++    let mut c = Controller::open_in(&root).unwrap();
++    assert!(c.layout().read_only);
++    assert!(c.edit_layout(Prefs::default()).is_err());
++    fs::set_permissions(path, original).unwrap();
++}
++#[test]
++fn relative_and_nonlocal_profile_paths_are_rejected_before_open() {
++    assert!(Controller::open_in(Path::new("relative")).is_err());
++    #[cfg(windows)]
++    for p in [
++        r"\\server\share\profile",
++        r"\\?\UNC\server\share",
++        r"\\.\C:\profile",
++        r"C:\bad:stream",
++        r"C:\profile\..\other",
++    ] {
++        assert!(Controller::open_in(Path::new(p)).is_err(), "{p}");
++    }
++}
+diff --git a/crates/settings-panel/src/win32.rs b/crates/settings-panel/src/win32.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/src/win32.rs
+@@ -0,0 +1,789 @@
++use crate::{
++    controls::*, Component, Controller, Mode, Prefs, Preset, COMPONENTS, SCALES, WINDOW_CLASS,
++};
++use harbor_widget_layout::native::{ControlFonts, FontRole};
++use std::{
++    cell::UnsafeCell,
++    mem::{size_of, zeroed},
++    path::PathBuf,
++    ptr::null,
++};
++use windows_sys::Win32::{
++    Foundation::*,
++    Graphics::Gdi::*,
++    System::{Com::*, LibraryLoader::GetModuleHandleW, SystemInformation::GetLocalTime},
++    UI::{
++        Controls::{BST_CHECKED, BST_UNCHECKED, EM_SETLIMITTEXT},
++        HiDpi::*,
++        Input::KeyboardAndMouse::*,
++        WindowsAndMessaging::*,
++    },
++};
++
++mod ime;
++pub(super) mod verification;
++const BASE: [i32; 2] = [800, 700];
++const HEADING: i32 = 6900;
++const MODE_BOX: i32 = 6901;
++const MATERIAL_BOX: i32 = 6902;
++const LAYOUT_BOX: i32 = 6903;
++const SCALE_LABEL: i32 = 6904;
++const DATE_LABEL: i32 = 6905;
++const TARGET_NOTE: i32 = 6906;
++const TAB_ORDER: &[i32] = &[
++    MODE,
++    SAVE_MODE,
++    REFRESH_MODE,
++    CANCEL_MODE,
++    MATERIAL,
++    SAVE_MATERIAL,
++    REFRESH_MATERIAL,
++    CANCEL_MATERIAL,
++    COMPONENT,
++    DATE,
++    READ_COMPONENT,
++    LOCKED,
++    SCALE,
++    SAVE_LAYOUT,
++    REFRESH_LAYOUT,
++    CANCEL_LAYOUT,
++    CLOSE,
++];
++const ACTIONS: &[i32] = &[
++    SAVE_MODE,
++    REFRESH_MODE,
++    CANCEL_MODE,
++    SAVE_MATERIAL,
++    REFRESH_MATERIAL,
++    CANCEL_MATERIAL,
++    READ_COMPONENT,
++    SAVE_LAYOUT,
++    REFRESH_LAYOUT,
++    CANCEL_LAYOUT,
++    CLOSE,
++];
++fn wide(s: &str) -> Vec<u16> {
++    s.encode_utf16().chain([0]).collect()
++}
++fn px(dip: i32, scale: f32) -> i32 {
++    (dip as f32 * scale).round() as i32
++}
++fn error(action: &str) -> String {
++    format!("{action}失败（Win32 {}）。", unsafe { GetLastError() })
++}
++
++struct ComScope;
++impl ComScope {
++    fn new() -> Result<Self, String> {
++        let hr = unsafe {
++            CoInitializeEx(
++                null(),
++                (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
++            )
++        };
++        if hr < 0 {
++            return Err(format!("初始化设置窗口 STA 失败（0x{:08X}）。", hr as u32));
++        }
++        Ok(Self)
++    }
++}
++impl Drop for ComScope {
++    fn drop(&mut self) {
++        unsafe { CoUninitialize() };
++    }
++}
++struct DpiScope(isize);
++impl DpiScope {
++    fn new() -> Self {
++        Self(unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) })
++    }
++}
++impl Drop for DpiScope {
++    fn drop(&mut self) {
++        if self.0 != 0 {
++            unsafe { SetThreadDpiAwarenessContext(self.0) };
++        }
++    }
++}
++
++struct State {
++    controller: Controller,
++    fonts: Option<ControlFonts>,
++    font_scale: f32,
++    owns_loop: bool,
++    quit_posted: bool,
++    synthetic_geometry: bool,
++    create_error: Option<String>,
++}
++/// Owned through WM_NCDESTROY. No reference into State crosses a synchronous
++/// Win32 control call; fonts outlive their child windows.
++struct Window {
++    hwnd: HWND,
++    state: Box<UnsafeCell<State>>,
++}
++impl Window {
++    fn alive(&self) -> bool {
++        unsafe { GetWindowLongPtrW(self.hwnd, GWLP_USERDATA) == self.state.get() as isize }
++    }
++    fn state(&self) -> &State {
++        unsafe { &*self.state.get() }
++    }
++}
++impl Drop for Window {
++    fn drop(&mut self) {
++        if self.alive() {
++            unsafe { DestroyWindow(self.hwnd) };
++        }
++        self.state.get_mut().fonts.take();
++    }
++}
++unsafe fn state_mut<'a>(hwnd: HWND) -> Option<&'a mut State> {
++    (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut State).as_mut()
++}
++fn text(hwnd: HWND, id: i32) -> String {
++    let mut b = [0u16; 1024];
++    let n = unsafe { GetWindowTextW(GetDlgItem(hwnd, id), b.as_mut_ptr(), b.len() as i32) }.max(0)
++        as usize;
++    String::from_utf16_lossy(&b[..n])
++}
++fn set_text(hwnd: HWND, id: i32, text: &str) {
++    unsafe { SetWindowTextW(GetDlgItem(hwnd, id), wide(text).as_ptr()) };
++}
++fn enable(hwnd: HWND, id: i32, yes: bool) {
++    unsafe { EnableWindow(GetDlgItem(hwnd, id), yes as i32) };
++}
++fn selected(hwnd: HWND, id: i32) -> usize {
++    unsafe { SendMessageW(GetDlgItem(hwnd, id), CB_GETCURSEL, 0, 0) as usize }
++}
++fn select(hwnd: HWND, id: i32, index: usize) {
++    unsafe { SendMessageW(GetDlgItem(hwnd, id), CB_SETCURSEL, index, 0) };
++}
++fn child(hwnd: HWND, class: &str, title: &str, id: i32, style: u32, ex: u32) -> HWND {
++    unsafe {
++        CreateWindowExW(
++            ex,
++            wide(class).as_ptr(),
++            wide(title).as_ptr(),
++            WS_CHILD | WS_VISIBLE | style,
++            0,
++            0,
++            1,
++            1,
++            hwnd,
++            id as HMENU,
++            GetModuleHandleW(null()),
++            null(),
++        )
++    }
++}
++fn create_controls(hwnd: HWND) -> Result<(), String> {
++    // Creation order is the keyboard order. Group boxes and labels are not tabs.
++    let mut children = vec![
++        child(hwnd, "STATIC", "统一设置", HEADING, 0, 0),
++        child(
++            hwnd,
++            "STATIC",
++            "各组单独保存。启动模式与材质在下次启动 Dock 时生效；布局在重新打开组件后生效。",
++            HELP,
++            0,
++            0,
++        ),
++        child(
++            hwnd,
++            "BUTTON",
++            "Dock 启动模式",
++            MODE_BOX,
++            BS_GROUPBOX as u32,
++            0,
++        ),
++        child(
++            hwnd,
++            "BUTTON",
++            "Dock 启动材质",
++            MATERIAL_BOX,
++            BS_GROUPBOX as u32,
++            0,
++        ),
++        child(
++            hwnd,
++            "BUTTON",
++            "组件锁定与缩放",
++            LAYOUT_BOX,
++            BS_GROUPBOX as u32,
++            0,
++        ),
++    ];
++    for id in TAB_ORDER {
++        let title = match *id {
++            SAVE_MODE => "保存启动模式(&M)",
++            REFRESH_MODE => "刷新本组",
++            CANCEL_MODE => "取消草稿",
++            SAVE_MATERIAL => "保存启动材质(&A)",
++            REFRESH_MATERIAL => "刷新本组",
++            CANCEL_MATERIAL => "取消草稿",
++            READ_COMPONENT => "读取所选(&R)",
++            LOCKED => "锁定位置(&L)",
++            SAVE_LAYOUT => "保存布局(&S)",
++            REFRESH_LAYOUT => "刷新本组",
++            CANCEL_LAYOUT => "取消草稿",
++            CLOSE => "关闭(&C)",
++            _ => "",
++        };
++        let (class, style, ex) = if [MODE, MATERIAL, COMPONENT, SCALE].contains(id) {
++            ("COMBOBOX", CBS_DROPDOWNLIST as u32 | WS_VSCROLL, 0)
++        } else if *id == DATE {
++            ("EDIT", ES_AUTOHSCROLL as u32, WS_EX_CLIENTEDGE)
++        } else if *id == LOCKED {
++            ("BUTTON", BS_AUTOCHECKBOX as u32, 0)
++        } else {
++            ("BUTTON", BS_PUSHBUTTON as u32, 0)
++        };
++        children.push(child(hwnd, class, title, *id, style | WS_TABSTOP, ex));
++    }
++    for id in [MODE_STATUS, MATERIAL_STATUS, LAYOUT_STATUS] {
++        // Scrollable read-only status exposes long storage errors without dialogs.
++        children.push(child(
++            hwnd,
++            "EDIT",
++            "",
++            id,
++            ES_READONLY as u32 | ES_MULTILINE as u32 | ES_AUTOVSCROLL as u32 | WS_VSCROLL,
++            0,
++        ));
++    }
++    children.extend([
++        child(hwnd, "STATIC", "缩放", SCALE_LABEL, 0, 0),
++        child(hwnd, "STATIC", "日期", DATE_LABEL, 0, 0),
++        child(
++            hwnd,
++            "STATIC",
++            "更换目标后点“读取所选”，会取消上一个组件的未保存草稿。子任务共用布局。",
++            TARGET_NOTE,
++            0,
++            0,
++        ),
++    ]);
++    if children.contains(&0) {
++        return Err(error("创建设置控件"));
++    }
++    unsafe { SendMessageW(GetDlgItem(hwnd, DATE), EM_SETLIMITTEXT, 10, 0) };
++    Ok(())
++}
++fn fill(hwnd: HWND, id: i32, items: impl IntoIterator<Item = impl AsRef<str>>) {
++    for item in items {
++        unsafe {
++            SendMessageW(
++                GetDlgItem(hwnd, id),
++                CB_ADDSTRING,
++                0,
++                wide(item.as_ref()).as_ptr() as isize,
++            )
++        };
++    }
++}
++fn pending(hwnd: HWND) -> bool {
++    let selected_component = COMPONENTS.get(selected(hwnd, COMPONENT)).copied();
++    let date = text(hwnd, DATE);
++    unsafe {
++        state_mut(hwnd).is_none_or(|s| {
++            selected_component != Some(s.controller.component())
++                || selected_component.is_some_and(|c| c.needs_date() && date != s.controller.date())
++        })
++    }
++}
++fn render(hwnd: HWND) {
++    let Some((mode, appearance, layout, component, date)) = (unsafe {
++        state_mut(hwnd).map(|s| {
++            (
++                s.controller.startup().clone(),
++                s.controller.appearance().clone(),
++                s.controller.layout().clone(),
++                s.controller.component(),
++                s.controller.date().to_owned(),
++            )
++        })
++    }) else {
++        return;
++    };
++    if let Some(mode) = mode.draft {
++        select(hwnd, MODE, if mode == Mode::Edge { 1 } else { 0 });
++    }
++    if let Some(value) = appearance.draft {
++        select(
++            hwnd,
++            MATERIAL,
++            match value {
++                None => 0,
++                Some(Preset::Transparent) => 1,
++                Some(Preset::Frosted) => 2,
++                Some(Preset::Liquid) => 3,
++            },
++        );
++    }
++    for id in [MODE, SAVE_MODE, CANCEL_MODE] {
++        enable(hwnd, id, !mode.read_only);
++    }
++    for id in [MATERIAL, SAVE_MATERIAL, CANCEL_MATERIAL] {
++        enable(hwnd, id, !appearance.read_only);
++    }
++    set_text(hwnd, MODE_STATUS, &mode.notice);
++    set_text(hwnd, MATERIAL_STATUS, &appearance.notice);
++    let pending = pending(hwnd);
++    let target = COMPONENTS.get(selected(hwnd, COMPONENT)).copied();
++    enable(hwnd, DATE, target.is_some_and(Component::needs_date));
++    for id in [LOCKED, SCALE, SAVE_LAYOUT, CANCEL_LAYOUT] {
++        enable(hwnd, id, !pending && !layout.read_only);
++    }
++    enable(hwnd, REFRESH_LAYOUT, !pending);
++    if let Some(value) = layout.draft {
++        unsafe {
++            SendMessageW(
++                GetDlgItem(hwnd, LOCKED),
++                BM_SETCHECK,
++                if value.locked {
++                    BST_CHECKED
++                } else {
++                    BST_UNCHECKED
++                } as usize,
++                0,
++            )
++        };
++        if let Some(index) = SCALES.iter().position(|s| *s == value.scale) {
++            select(hwnd, SCALE, index);
++        }
++    }
++    let name = if component.needs_date() {
++        format!("{} / {date}", component.label())
++    } else {
++        component.label().into()
++    };
++    let status = if pending {
++        format!("当前已加载：{name}。所选目标尚未读取，请点“读取所选”。")
++    } else {
++        format!("{name}：{}", layout.notice)
++    };
++    set_text(hwnd, LAYOUT_STATUS, &status);
++}
++
++fn layout(hwnd: HWND) {
++    let mut rect: RECT = unsafe { zeroed() };
++    unsafe { GetClientRect(hwnd, &mut rect) };
++    let scale = (rect.right as f32 / BASE[0] as f32)
++        .min(rect.bottom as f32 / BASE[1] as f32)
++        .max(0.25);
++    let placements = [
++        (HEADING, 20, 10, 760, 36),
++        (HELP, 20, 50, 760, 38),
++        (MODE_BOX, 16, 94, 768, 140),
++        (MODE, 30, 122, 195, 190),
++        (SAVE_MODE, 245, 122, 170, 32),
++        (REFRESH_MODE, 432, 122, 126, 32),
++        (CANCEL_MODE, 575, 122, 180, 32),
++        (MODE_STATUS, 30, 164, 730, 56),
++        (MATERIAL_BOX, 16, 245, 768, 140),
++        (MATERIAL, 30, 273, 195, 190),
++        (SAVE_MATERIAL, 245, 273, 170, 32),
++        (REFRESH_MATERIAL, 432, 273, 126, 32),
++        (CANCEL_MATERIAL, 575, 273, 180, 32),
++        (MATERIAL_STATUS, 30, 315, 730, 56),
++        (LAYOUT_BOX, 16, 396, 768, 236),
++        (COMPONENT, 30, 425, 226, 190),
++        (DATE_LABEL, 270, 429, 40, 25),
++        (DATE, 312, 425, 150, 32),
++        (READ_COMPONENT, 482, 425, 180, 32),
++        (LOCKED, 30, 473, 154, 32),
++        (SCALE_LABEL, 194, 477, 44, 24),
++        (SCALE, 242, 473, 108, 190),
++        (SAVE_LAYOUT, 365, 473, 130, 32),
++        (REFRESH_LAYOUT, 510, 473, 118, 32),
++        (CANCEL_LAYOUT, 643, 473, 112, 32),
++        (LAYOUT_STATUS, 30, 518, 730, 62),
++        (TARGET_NOTE, 30, 588, 730, 32),
++        (CLOSE, 640, 651, 140, 32),
++    ];
++    for (id, x, y, w, h) in placements {
++        unsafe {
++            MoveWindow(
++                GetDlgItem(hwnd, id),
++                px(x, scale),
++                px(y, scale),
++                px(w, scale),
++                px(h, scale),
++                1,
++            )
++        };
++    }
++    let replace = unsafe {
++        state_mut(hwnd).is_some_and(|s| s.fonts.is_none() || (s.font_scale - scale).abs() > 0.001)
++    };
++    if replace {
++        let fonts = ControlFonts::new(scale);
++        for (id, _, _, _, _) in placements {
++            let role = if id == HEADING {
++                FontRole::Heading
++            } else if [
++                HELP,
++                MODE_STATUS,
++                MATERIAL_STATUS,
++                LAYOUT_STATUS,
++                TARGET_NOTE,
++            ]
++            .contains(&id)
++            {
++                FontRole::Caption
++            } else {
++                FontRole::Body
++            };
++            fonts.apply(unsafe { GetDlgItem(hwnd, id) }, role);
++        }
++        // All synchronous WM_SETFONT calls finish before old fonts are dropped.
++        unsafe {
++            if let Some(s) = state_mut(hwnd) {
++                s.font_scale = scale;
++                s.fonts = Some(fonts);
++            }
++        }
++    }
++}
++
++fn command(hwnd: HWND, id: i32, notification: u16) {
++    if (id == CLOSE || id == 2) && notification == BN_CLICKED as u16 {
++        unsafe { DestroyWindow(hwnd) };
++        return;
++    }
++    let accepted = if [MODE, MATERIAL, COMPONENT, SCALE].contains(&id) {
++        notification == CBN_SELCHANGE as u16
++    } else if id == DATE {
++        notification == EN_CHANGE as u16
++    } else {
++        (ACTIONS.contains(&id) || id == LOCKED) && notification == BN_CLICKED as u16
++    };
++    if !accepted {
++        return;
++    }
++    if unsafe { IsWindowEnabled(GetDlgItem(hwnd, id)) } == 0 {
++        return;
++    }
++    let mode = selected(hwnd, MODE);
++    let material = selected(hwnd, MATERIAL);
++    let scale = selected(hwnd, SCALE);
++    let locked = unsafe {
++        SendMessageW(GetDlgItem(hwnd, LOCKED), BM_GETCHECK, 0, 0) == BST_CHECKED as isize
++    };
++    let target = COMPONENTS.get(selected(hwnd, COMPONENT)).copied();
++    let date = text(hwnd, DATE);
++    let selection = notification == CBN_SELCHANGE as u16;
++    let result = unsafe {
++        state_mut(hwnd).map(|s| match id {
++            MODE if selection => {
++                s.controller
++                    .edit_startup(if mode == 1 { Mode::Edge } else { Mode::Window })
++            }
++            MATERIAL if selection => s.controller.edit_appearance(match material {
++                1 => Some(Preset::Transparent),
++                2 => Some(Preset::Frosted),
++                3 => Some(Preset::Liquid),
++                _ => None,
++            }),
++            LOCKED | SCALE if id == LOCKED || selection => SCALES
++                .get(scale)
++                .ok_or_else(|| "请选择五档缩放之一。".to_owned())
++                .and_then(|scale| {
++                    s.controller.edit_layout(Prefs {
++                        locked,
++                        scale: *scale,
++                    })
++                }),
++            SAVE_MODE => s.controller.save_startup(),
++            SAVE_MATERIAL => s.controller.save_appearance(),
++            SAVE_LAYOUT => s.controller.save_layout(),
++            REFRESH_MODE => {
++                s.controller.refresh_startup();
++                Ok(())
++            }
++            REFRESH_MATERIAL => {
++                s.controller.refresh_appearance();
++                Ok(())
++            }
++            REFRESH_LAYOUT => {
++                s.controller.refresh_layout();
++                Ok(())
++            }
++            CANCEL_MODE => {
++                s.controller.cancel_startup();
++                Ok(())
++            }
++            CANCEL_MATERIAL => {
++                s.controller.cancel_appearance();
++                Ok(())
++            }
++            CANCEL_LAYOUT => {
++                s.controller.cancel_layout();
++                Ok(())
++            }
++            READ_COMPONENT => target
++                .ok_or_else(|| "请选择组件。".to_owned())
++                .and_then(|c| s.controller.select_layout(c, &date)),
++            _ => Ok(()),
++        })
++    };
++    render(hwnd);
++    if id == READ_COMPONENT {
++        if let Some(Err(e)) = result {
++            set_text(
++                hwnd,
++                LAYOUT_STATUS,
++                &format!("读取所选失败：{e} 原组件草稿保持原样。"),
++            );
++        }
++    }
++}
++unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
++    match msg {
++        WM_NCCREATE => {
++            let c = &*(lp as *const CREATESTRUCTW);
++            SetWindowLongPtrW(hwnd, GWLP_USERDATA, c.lpCreateParams as isize);
++            1
++        }
++        WM_CREATE => match create_controls(hwnd) {
++            Ok(()) => 0,
++            Err(e) => {
++                if let Some(s) = state_mut(hwnd) {
++                    s.create_error = Some(e)
++                };
++                -1
++            }
++        },
++        WM_SIZE => {
++            layout(hwnd);
++            0
++        }
++        WM_GETMINMAXINFO => {
++            if state_mut(hwnd).is_some_and(|s| s.synthetic_geometry) {
++                let bounds = &mut *(lp as *mut MINMAXINFO);
++                // Verify a full 200% synthetic client on a private desktop.
++                bounds.ptMaxTrackSize = POINT { x: 32767, y: 32767 };
++                0
++            } else {
++                DefWindowProcW(hwnd, msg, wp, lp)
++            }
++        }
++        WM_DPICHANGED => {
++            let r = &*(lp as *const RECT);
++            SetWindowPos(
++                hwnd,
++                0,
++                r.left,
++                r.top,
++                r.right - r.left,
++                r.bottom - r.top,
++                SWP_NOZORDER | SWP_NOACTIVATE,
++            );
++            fit_work_area(hwnd);
++            0
++        }
++        WM_COMMAND => {
++            command(hwnd, (wp & 0xffff) as i32, (wp >> 16) as u16);
++            0
++        }
++        WM_CTLCOLORSTATIC => {
++            SetTextColor(
++                wp as HDC,
++                GetSysColor(if IsWindowEnabled(lp) == 0 {
++                    COLOR_GRAYTEXT
++                } else {
++                    COLOR_WINDOWTEXT
++                }),
++            );
++            SetBkColor(wp as HDC, GetSysColor(COLOR_WINDOW));
++            GetSysColorBrush(COLOR_WINDOW)
++        }
++        WM_CLOSE => {
++            DestroyWindow(hwnd);
++            0
++        }
++        WM_DESTROY => {
++            if let Some(s) = state_mut(hwnd) {
++                if std::mem::replace(&mut s.owns_loop, false) {
++                    s.quit_posted = true;
++                    PostQuitMessage(0)
++                }
++            }
++            0
++        }
++        WM_NCDESTROY => {
++            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
++            DefWindowProcW(hwnd, msg, wp, lp)
++        }
++        _ => DefWindowProcW(hwnd, msg, wp, lp),
++    }
++}
++
++fn create_window(controller: Controller) -> Result<Window, String> {
++    let class = wide(WINDOW_CLASS);
++    let module = unsafe { GetModuleHandleW(null()) };
++    let wc = WNDCLASSEXW {
++        cbSize: size_of::<WNDCLASSEXW>() as u32,
++        style: CS_HREDRAW | CS_VREDRAW,
++        lpfnWndProc: Some(procedure),
++        hInstance: module,
++        hCursor: unsafe { LoadCursorW(0, IDC_ARROW) },
++        hbrBackground: (COLOR_WINDOW + 1) as HBRUSH,
++        lpszClassName: class.as_ptr(),
++        ..unsafe { zeroed() }
++    };
++    if unsafe { RegisterClassExW(&wc) } == 0
++        && unsafe { GetLastError() } != ERROR_CLASS_ALREADY_EXISTS
++    {
++        return Err(error("注册设置窗口"));
++    }
++    let mut state = Box::new(UnsafeCell::new(State {
++        controller,
++        fonts: None,
++        font_scale: 0.,
++        owns_loop: false,
++        quit_posted: false,
++        synthetic_geometry: false,
++        create_error: None,
++    }));
++    let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
++    let dpi = unsafe { GetDpiForSystem() }.max(96);
++    let scale = dpi as f32 / 96.;
++    let mut rect = RECT {
++        left: 0,
++        top: 0,
++        right: px(BASE[0], scale),
++        bottom: px(BASE[1], scale),
++    };
++    unsafe { AdjustWindowRectExForDpi(&mut rect, style, 0, WS_EX_CONTROLPARENT, dpi) };
++    let hwnd = unsafe {
++        CreateWindowExW(
++            WS_EX_CONTROLPARENT,
++            class.as_ptr(),
++            wide("HarborDesk · 统一设置").as_ptr(),
++            style,
++            CW_USEDEFAULT,
++            CW_USEDEFAULT,
++            rect.right - rect.left,
++            rect.bottom - rect.top,
++            0,
++            0,
++            module,
++            state.get() as _,
++        )
++    };
++    if hwnd == 0 {
++        return Err(state
++            .get_mut()
++            .create_error
++            .take()
++            .unwrap_or_else(|| error("创建设置窗口")));
++    }
++    let window = Window { hwnd, state };
++    fill(hwnd, MODE, ["普通窗口", "贴边 Dock"]);
++    fill(
++        hwnd,
++        MATERIAL,
++        ["清除启动材质（产品默认）", "透明", "磨砂", "液态"],
++    );
++    fill(hwnd, COMPONENT, COMPONENTS.iter().map(|c| c.label()));
++    fill(hwnd, SCALE, SCALES.iter().map(|n| format!("{n}%")));
++    select(hwnd, COMPONENT, 0);
++    let mut now: SYSTEMTIME = unsafe { zeroed() };
++    unsafe { GetLocalTime(&mut now) };
++    set_text(
++        hwnd,
++        DATE,
++        &format!("{:04}-{:02}-{:02}", now.wYear, now.wMonth, now.wDay),
++    );
++    render(hwnd);
++    layout(hwnd);
++    Ok(window)
++}
++fn fit_work_area(hwnd: HWND) {
++    unsafe {
++        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
++        let mut info: MONITORINFO = zeroed();
++        info.cbSize = size_of::<MONITORINFO>() as u32;
++        let mut r: RECT = zeroed();
++        if GetMonitorInfoW(monitor, &mut info) != 0 && GetWindowRect(hwnd, &mut r) != 0 {
++            let w = (r.right - r.left)
++                .min(info.rcWork.right - info.rcWork.left - 16)
++                .max(1);
++            let h = (r.bottom - r.top)
++                .min(info.rcWork.bottom - info.rcWork.top - 16)
++                .max(1);
++            SetWindowPos(
++                hwnd,
++                0,
++                info.rcWork.left + (info.rcWork.right - info.rcWork.left - w) / 2,
++                info.rcWork.top + (info.rcWork.bottom - info.rcWork.top - h) / 2,
++                w,
++                h,
++                SWP_NOZORDER | SWP_NOACTIVATE,
++            );
++        }
++    }
++}
++fn dispatch_key(hwnd: HWND, msg: &MSG) -> bool {
++    if msg.message != WM_KEYDOWN {
++        return false;
++    }
++    if msg.wParam == VK_ESCAPE as usize {
++        unsafe { DestroyWindow(hwnd) };
++        return true;
++    }
++    if msg.wParam == VK_RETURN as usize {
++        let focus = unsafe { GetFocus() };
++        let id = unsafe { GetDlgCtrlID(focus) };
++        if ACTIONS.contains(&id) && unsafe { IsWindowEnabled(focus) } != 0 {
++            command(hwnd, id, BN_CLICKED as u16);
++            return true;
++        }
++        // Opening a combo with Enter never implicitly persists a group.
++    }
++    false
++}
++fn owned_loop(window: &Window) -> Result<(), String> {
++    // A synchronous close can run during ShowWindow, before we own a loop.
++    if !window.alive() {
++        return Ok(());
++    }
++    unsafe { (&mut *window.state.get()).owns_loop = true };
++    let result = (|| loop {
++        let mut msg: MSG = unsafe { zeroed() };
++        let result = unsafe { GetMessageW(&mut msg, 0, 0, 0) };
++        if result == 0 {
++            if !window.state().quit_posted {
++                unsafe { PostQuitMessage(msg.wParam as i32) };
++            }
++            break Ok(());
++        }
++        if result < 0 {
++            break Err(error("设置窗口消息循环"));
++        }
++        if dispatch_key(window.hwnd, &msg) {
++            continue;
++        }
++        if unsafe { IsDialogMessageW(window.hwnd, &msg) } == 0 {
++            unsafe {
++                TranslateMessage(&msg);
++                DispatchMessageW(&msg)
++            };
++        }
++    })();
++    unsafe { (&mut *window.state.get()).owns_loop = false };
++    result
++}
++pub(super) fn run() -> Result<(), String> {
++    ime::prepare_registered_test_thread()?;
++    let _com = ComScope::new()?;
++    let _dpi = DpiScope::new();
++    let local = std::env::var_os("LOCALAPPDATA")
++        .map(PathBuf::from)
++        .ok_or("找不到 LOCALAPPDATA。")?;
++    let window = create_window(Controller::open_in(&local)?)?;
++    fit_work_area(window.hwnd);
++    unsafe { ShowWindow(window.hwnd, SW_SHOWNORMAL) };
++    owned_loop(&window)
++}
+diff --git a/crates/settings-panel/src/win32/ime.rs b/crates/settings-panel/src/win32/ime.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/src/win32/ime.rs
+@@ -0,0 +1,230 @@
++//! Explicit isolation for an external probe's never-input desktop.
++//!
++//! On Windows 10, destroying the last IME-enabled HWND on such a desktop can
++//! block in CtfImmLastEnabledWndDestroy waiting for MSCTF's COM monitor. The
++//! external probe must register its exact owned desktop, and we verify it here
++//! before the first HWND/COM initialization. Normal run() never disables IME,
++//! including while the workstation is locked or another desktop is active.
++//! Hidden verification workers have no interactive text input of their own.
++
++use super::{error, wide};
++use std::{ffi::OsString, mem::size_of, ptr::null_mut};
++use windows_sys::Win32::{
++    Foundation::{GetLastError, ERROR_INSUFFICIENT_BUFFER, HANDLE},
++    System::{
++        StationsAndDesktops::{
++            CloseDesktop, GetThreadDesktop, GetUserObjectInformationW, OpenInputDesktop,
++            DESKTOP_READOBJECTS, UOI_NAME,
++        },
++        Threading::GetCurrentThreadId,
++    },
++    UI::Input::Ime::ImmDisableIME,
++};
++
++pub(super) const TEST_DESKTOP_ENV: &str = "HARBOR_SETTINGS_QA_DESKTOP";
++const TEST_DESKTOP_PREFIX: &str = "HarborSettingsQA-";
++
++fn registered_name(name: &str) -> bool {
++    name.strip_prefix(TEST_DESKTOP_PREFIX)
++        .is_some_and(|token| token.len() == 32 && token.bytes().all(|b| b.is_ascii_hexdigit()))
++}
++
++fn verify_registration(expected: &str, actual: &[u16], input: &[u16]) -> Result<(), String> {
++    if !registered_name(expected) {
++        return Err("设置测试桌面登记格式无效。".to_owned());
++    }
++    let expected = wide(expected);
++    if actual != &expected[..expected.len() - 1] {
++        return Err("设置测试登记与当前线程桌面不符。".to_owned());
++    }
++    if actual == input {
++        return Err("设置测试桌面已成为输入桌面，保留输入法并终止测试启动。".to_owned());
++    }
++    Ok(())
++}
++
++fn object_name(handle: HANDLE) -> Result<Vec<u16>, String> {
++    let mut bytes = 0u32;
++    let first = unsafe { GetUserObjectInformationW(handle, UOI_NAME, null_mut(), 0, &mut bytes) };
++    if first != 0 || unsafe { GetLastError() } != ERROR_INSUFFICIENT_BUFFER {
++        return Err(error("查询设置测试桌面名称长度"));
++    }
++    if bytes < 2 || bytes > 65_536 || bytes % size_of::<u16>() as u32 != 0 {
++        return Err("设置测试桌面名称长度无效。".to_owned());
++    }
++    let mut value = vec![0u16; bytes as usize / size_of::<u16>()];
++    if unsafe {
++        GetUserObjectInformationW(
++            handle,
++            UOI_NAME,
++            value.as_mut_ptr().cast(),
++            bytes,
++            &mut bytes,
++        )
++    } == 0
++    {
++        return Err(error("读取设置测试桌面名称"));
++    }
++    if value.pop() != Some(0) || value.contains(&0) {
++        return Err("设置测试桌面名称无效。".to_owned());
++    }
++    Ok(value)
++}
++
++fn prepare_registration(
++    expected: Option<OsString>,
++    inspect: impl FnOnce() -> Result<(Vec<u16>, Vec<u16>), String>,
++    disable: impl FnOnce() -> Result<(), String>,
++) -> Result<(), String> {
++    let Some(expected) = expected else {
++        // No desktop queries and no IME calls in an ordinary launch.
++        return Ok(());
++    };
++    let expected = expected
++        .into_string()
++        .map_err(|_| "设置测试桌面登记不是有效文本。".to_owned())?;
++    if !registered_name(&expected) {
++        return Err("设置测试桌面登记格式无效。".to_owned());
++    }
++    let (actual, input) = inspect()?;
++    verify_registration(&expected, &actual, &input)?;
++    disable()
++}
++
++fn inspect_desktops() -> Result<(Vec<u16>, Vec<u16>), String> {
++    let desktop = unsafe { GetThreadDesktop(GetCurrentThreadId()) };
++    if desktop == 0 {
++        return Err(error("查询设置窗口线程桌面"));
++    }
++    let actual = object_name(desktop)?;
++    let input = unsafe { OpenInputDesktop(0, 0, DESKTOP_READOBJECTS) };
++    if input == 0 {
++        return Err(error("核对设置测试输入桌面"));
++    }
++    let input_name = object_name(input);
++    let closed = unsafe { CloseDesktop(input) };
++    let input_name = input_name?;
++    if closed == 0 {
++        return Err(error("释放设置测试输入桌面句柄"));
++    }
++    Ok((actual, input_name))
++}
++
++pub(super) fn prepare_registered_test_thread() -> Result<(), String> {
++    prepare_registration(
++        std::env::var_os(TEST_DESKTOP_ENV),
++        inspect_desktops,
++        prepare_hidden_worker,
++    )
++}
++
++/// The hidden self-check passes the handle it created and still owns. The
++/// current thread must actually be bound to that exact non-input desktop.
++pub(super) fn prepare_owned_test_thread(owned: HANDLE) -> Result<(), String> {
++    if owned == 0 || unsafe { GetThreadDesktop(GetCurrentThreadId()) } != owned {
++        return Err("设置自检线程不属于已创建的私有桌面。".into());
++    }
++    let (actual, input) = inspect_desktops()?;
++    if actual != object_name(owned)? || actual == input {
++        return Err("设置自检桌面归属或未激活条件不符。".into());
++    }
++    prepare_hidden_worker()
++}
++
++pub(super) fn prepare_hidden_worker() -> Result<(), String> {
++    // Only the dedicated probe thread, never all process threads (DWORD -1).
++    if unsafe { ImmDisableIME(GetCurrentThreadId()) } == 0 {
++        return Err(error("隔离设置测试线程输入法窗口"));
++    }
++    Ok(())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn units(value: &str) -> Vec<u16> {
++        value.encode_utf16().collect()
++    }
++
++    #[test]
++    fn only_an_exact_registered_never_input_test_desktop_is_accepted() {
++        let name = "HarborSettingsQA-0123456789abcdef0123456789abcdef";
++        assert!(verify_registration(name, &units(name), &units("Default")).is_ok());
++        assert!(verify_registration(name, &units("Default"), &units("Winlogon")).is_err());
++        assert!(verify_registration(name, &units(name), &units(name)).is_err());
++        assert!(
++            verify_registration(name, &units(&format!("{name}-other")), &units("Default")).is_err()
++        );
++        for invalid in [
++            "Default",
++            "Winlogon",
++            "",
++            "HarborSettingsQA-",
++            "HarborSettingsQA-1234",
++            "HarborSettingsQA-0123456789abcdef0123456789abcdeg",
++            "winsta0\\HarborSettingsQA-0123456789abcdef0123456789abcdef",
++        ] {
++            assert!(!registered_name(invalid), "accepted {invalid:?}");
++        }
++    }
++
++    #[test]
++    fn ordinary_launch_never_queries_desktops_or_changes_ime() {
++        prepare_registration(
++            None,
++            || panic!("ordinary launch queried another desktop"),
++            || panic!("ordinary launch disabled IME"),
++        )
++        .unwrap();
++    }
++
++    #[test]
++    fn invalid_registration_or_input_desktop_cannot_disable_ime() {
++        prepare_registration(
++            Some(OsString::from("Default")),
++            || panic!("invalid registration reached desktop APIs"),
++            || panic!("invalid registration disabled IME"),
++        )
++        .unwrap_err();
++        let name = "HarborSettingsQA-0123456789abcdef0123456789abcdef";
++        for (actual, input) in [("Default", "Winlogon"), (name, name)] {
++            prepare_registration(
++                Some(OsString::from(name)),
++                || Ok((units(actual), units(input))),
++                || panic!("unverified or input desktop disabled IME"),
++            )
++            .unwrap_err();
++        }
++        let mut disabled = false;
++        prepare_registration(
++            Some(OsString::from(name)),
++            || Ok((units(name), units("Default"))),
++            || {
++                disabled = true;
++                Ok(())
++            },
++        )
++        .unwrap();
++        assert!(disabled);
++    }
++
++    #[test]
++    fn failed_desktop_query_and_non_unicode_registration_keep_ime() {
++        use std::os::windows::ffi::OsStringExt;
++        let name = "HarborSettingsQA-0123456789abcdef0123456789abcdef";
++        let error = prepare_registration(
++            Some(OsString::from(name)),
++            || Err("injected desktop query failure".to_owned()),
++            || panic!("failed desktop query disabled IME"),
++        )
++        .unwrap_err();
++        assert_eq!(error, "injected desktop query failure");
++        prepare_registration(
++            Some(OsString::from_wide(&[0xd800])),
++            || panic!("invalid Unicode reached desktop APIs"),
++            || panic!("invalid Unicode disabled IME"),
++        )
++        .unwrap_err();
++    }
++}
+diff --git a/crates/settings-panel/src/win32/verification.rs b/crates/settings-panel/src/win32/verification.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/settings-panel/src/win32/verification.rs
+@@ -0,0 +1,517 @@
++use super::*;
++use crate::Profile;
++use std::{
++    fs,
++    path::Path,
++    sync::mpsc,
++    thread,
++    time::{Duration, SystemTime, UNIX_EPOCH},
++};
++use windows_sys::Win32::System::{StationsAndDesktops::*, Threading::GetCurrentThreadId};
++
++fn require(yes: bool, description: &str) -> Result<(), String> {
++    if yes {
++        Ok(())
++    } else {
++        Err(format!("设置面板自检：{description}"))
++    }
++}
++struct Temp(PathBuf);
++impl Temp {
++    fn new() -> Result<Self, String> {
++        let stamp = SystemTime::now()
++            .duration_since(UNIX_EPOCH)
++            .map_err(|e| e.to_string())?
++            .as_nanos();
++        let dir = std::env::temp_dir().join(format!(
++            "harbor-settings-native-{}-{stamp}",
++            std::process::id()
++        ));
++        fs::create_dir(&dir).map_err(|e| e.to_string())?;
++        Ok(Self(dir))
++    }
++}
++impl Drop for Temp {
++    fn drop(&mut self) {
++        if self.0.parent() == Some(std::env::temp_dir().as_path()) {
++            let _ = fs::remove_dir_all(&self.0);
++        }
++    }
++}
++struct Desktop(HDESK);
++impl Desktop {
++    fn new() -> Result<Self, String> {
++        let old = unsafe { GetThreadDesktop(GetCurrentThreadId()) };
++        let name = wide(&format!(
++            "HarborSettingsCheck-{}-{}",
++            std::process::id(),
++            SystemTime::now()
++                .duration_since(UNIX_EPOCH)
++                .unwrap()
++                .as_nanos()
++        ));
++        let handle = unsafe {
++            CreateDesktopW(
++                name.as_ptr(),
++                null(),
++                null(),
++                0,
++                DESKTOP_CREATEWINDOW
++                    | DESKTOP_ENUMERATE
++                    | DESKTOP_READOBJECTS
++                    | DESKTOP_WRITEOBJECTS,
++                null(),
++            )
++        };
++        if handle == 0 {
++            return Err(error("创建未激活测试桌面"));
++        }
++        // No SwitchDesktop call exists in this crate. Keep the creating caller
++        // bound to its original desktop; UI threads borrow the new handle.
++        if unsafe { GetThreadDesktop(GetCurrentThreadId()) } != old
++            && unsafe { SetThreadDesktop(old) } == 0
++        {
++            unsafe { CloseDesktop(handle) };
++            return Err(error("恢复测试协调线程桌面"));
++        }
++        Ok(Self(handle))
++    }
++    fn close(mut self) -> Result<(), String> {
++        let h = std::mem::replace(&mut self.0, 0);
++        if unsafe { CloseDesktop(h) } == 0 {
++            Err(error("释放私有测试桌面"))
++        } else {
++            Ok(())
++        }
++    }
++}
++impl Drop for Desktop {
++    fn drop(&mut self) {
++        if self.0 != 0 {
++            unsafe { CloseDesktop(self.0) };
++        }
++    }
++}
++fn bind(desktop: HDESK) -> Result<(), String> {
++    if unsafe { SetThreadDesktop(desktop) } == 0 {
++        Err(error("绑定未激活测试桌面"))
++    } else {
++        ime::prepare_owned_test_thread(desktop)
++    }
++}
++fn click(hwnd: HWND, id: i32) {
++    unsafe { SendMessageW(hwnd, WM_COMMAND, id as usize, GetDlgItem(hwnd, id)) };
++}
++fn choose(hwnd: HWND, id: i32, index: usize) {
++    select(hwnd, id, index);
++    unsafe {
++        SendMessageW(
++            hwnd,
++            WM_COMMAND,
++            id as usize | ((CBN_SELCHANGE as usize) << 16),
++            GetDlgItem(hwnd, id),
++        )
++    };
++}
++fn check(hwnd: HWND, locked: bool) {
++    unsafe {
++        SendMessageW(
++            GetDlgItem(hwnd, LOCKED),
++            BM_SETCHECK,
++            if locked { BST_CHECKED } else { BST_UNCHECKED } as usize,
++            0,
++        )
++    };
++    click(hwnd, LOCKED);
++}
++fn read_component(hwnd: HWND, component: Component, date: &str) {
++    choose(
++        hwnd,
++        COMPONENT,
++        COMPONENTS.iter().position(|c| *c == component).unwrap(),
++    );
++    if component.needs_date() {
++        set_text(hwnd, DATE, date);
++    }
++    click(hwnd, READ_COMPONENT);
++}
++fn workflow(root: &Path) -> Result<(), String> {
++    let window = create_window(Controller::open_in(root)?)?;
++    let hwnd = window.hwnd;
++    require(!root.join("HarborDesk").exists(), "打开面板创建了偏好")?;
++    for &id in TAB_ORDER {
++        let child = unsafe { GetDlgItem(hwnd, id) };
++        require(child != 0, "缺少稳定控件 ID")?;
++        require(
++            unsafe { GetWindowLongPtrW(child, GWL_STYLE) } & WS_TABSTOP as isize != 0,
++            "交互控件不可 Tab 到达",
++        )?;
++    }
++    let enabled_order = TAB_ORDER
++        .iter()
++        .copied()
++        .filter(|id| unsafe { IsWindowEnabled(GetDlgItem(hwnd, *id)) } != 0)
++        .collect::<Vec<_>>();
++    let mut previous = unsafe { GetDlgItem(hwnd, *enabled_order.last().unwrap()) };
++    for id in enabled_order {
++        let next = unsafe { GetNextDlgTabItem(hwnd, previous, 0) };
++        require(unsafe { GetDlgCtrlID(next) } == id, "Tab 顺序不符")?;
++        previous = next;
++    }
++    choose(hwnd, MODE, 1);
++    unsafe {
++        SendMessageW(
++            hwnd,
++            WM_COMMAND,
++            SAVE_MODE as usize | ((BN_SETFOCUS as usize) << 16),
++            GetDlgItem(hwnd, SAVE_MODE),
++        )
++    };
++    require(!root.join("HarborDesk").exists(), "按钮焦点通知触发了保存")?;
++    click(hwnd, CANCEL_MODE);
++    click(hwnd, REFRESH_MODE);
++    choose(hwnd, MATERIAL, 3);
++    click(hwnd, CANCEL_MATERIAL);
++    click(hwnd, REFRESH_MATERIAL);
++    choose(hwnd, SCALE, 4);
++    check(hwnd, true);
++    click(hwnd, CANCEL_LAYOUT);
++    click(hwnd, REFRESH_LAYOUT);
++    require(!root.join("HarborDesk").exists(), "草稿/取消/刷新写了偏好")?;
++    choose(hwnd, MODE, 1);
++    click(hwnd, SAVE_MODE);
++    require(
++        window.state().controller.startup().saved == Some(Mode::Edge),
++        "原生启动模式保存未生效",
++    )?;
++    for (index, preset) in [
++        (1, Some(Preset::Transparent)),
++        (2, Some(Preset::Frosted)),
++        (3, Some(Preset::Liquid)),
++        (0, None),
++    ] {
++        choose(hwnd, MATERIAL, index);
++        click(hwnd, SAVE_MATERIAL);
++        require(
++            window.state().controller.appearance().saved == Some(preset),
++            "材质/清除映射错误",
++        )?;
++    }
++    for component in COMPONENTS.iter().copied() {
++        read_component(hwnd, component, "2024-02-29");
++        require(
++            window.state().controller.component() == component,
++            "组件未读取",
++        )?;
++        for (index, scale) in SCALES.iter().copied().enumerate() {
++            choose(hwnd, SCALE, index);
++            check(hwnd, index % 2 == 0);
++            click(hwnd, SAVE_LAYOUT);
++            require(
++                window.state().controller.layout().saved
++                    == Some(Prefs {
++                        locked: index % 2 == 0,
++                        scale,
++                    }),
++                "组件锁定/五档缩放保存不符",
++            )?;
++        }
++    }
++    // Invalid selection must neither save nor redirect the previously bound group.
++    read_component(hwnd, Component::TodoDate, "2023-02-29");
++    require(
++        text(hwnd, LAYOUT_STATUS).contains("有效公历"),
++        "日期错误不可见",
++    )?;
++    require(
++        unsafe { IsWindowEnabled(GetDlgItem(hwnd, SAVE_LAYOUT)) } == 0,
++        "未读取目标仍可保存",
++    )?;
++    read_component(hwnd, Component::Clock, "");
++    let profile = Profile::new(root)?;
++    let appearance_path = profile
++        .appearance_directory()
++        .join(harbor_dock_appearance::FILE_NAME);
++    choose(hwnd, MATERIAL, 1);
++    fs::write(&appearance_path, b"external broken").map_err(|e| e.to_string())?;
++    click(hwnd, SAVE_MATERIAL);
++    require(
++        window.state().controller.appearance().read_only
++            && text(hwnd, MATERIAL_STATUS).contains("保存失败"),
++        "坏配置/外部冲突不可见",
++    )?;
++    require(
++        unsafe { IsWindowEnabled(GetDlgItem(hwnd, SAVE_MATERIAL)) } == 0,
++        "坏配置保存未禁用",
++    )?;
++    require(
++        fs::read(&appearance_path).unwrap() == b"external broken",
++        "覆盖外部坏文件",
++    )?;
++    require(
++        !window.state().controller.startup().read_only
++            && !window.state().controller.layout().read_only,
++        "单组冲突牵连其他组",
++    )?;
++    fs::write(&appearance_path, b"{\"version\":1,\"preset\":\"frosted\"}")
++        .map_err(|e| e.to_string())?;
++    click(hwnd, REFRESH_MATERIAL);
++    require(
++        !window.state().controller.appearance().read_only,
++        "有效配置刷新后未解除只读",
++    )?;
++    geometry(&window)?;
++    require(unsafe { IsWindowVisible(hwnd) } == 0, "自检显示了窗口")?;
++    let font = window.state().fonts.as_ref().unwrap().get(FontRole::Body);
++    // Exercise the same Escape path without invoking focus/activation APIs.
++    let msg = MSG {
++        message: WM_KEYDOWN,
++        wParam: VK_ESCAPE as usize,
++        ..unsafe { zeroed() }
++    };
++    require(dispatch_key(hwnd, &msg), "Escape 未处理")?;
++    require(!window.alive(), "Escape 未销毁窗口")?;
++    drop(window);
++    let mut lf: LOGFONTW = unsafe { zeroed() };
++    require(
++        unsafe { GetObjectW(font, size_of::<LOGFONTW>() as i32, &mut lf as *mut _ as _) } == 0,
++        "关闭后字体未释放",
++    )?;
++    let mut msg: MSG = unsafe { zeroed() };
++    require(
++        unsafe { PeekMessageW(&mut msg, 0, WM_QUIT, WM_QUIT, PM_NOREMOVE) } == 0,
++        "非拥有循环的关闭残留 WM_QUIT",
++    )?;
++    Ok(())
++}
++fn geometry(window: &Window) -> Result<(), String> {
++    let hwnd = window.hwnd;
++    unsafe {
++        (&mut *window.state.get()).synthetic_geometry = true;
++    }
++    let style = unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) } as u32;
++    let ex = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) } as u32;
++    let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
++    for scale in [0.75, 1., 1.25, 1.5, 2.] {
++        let mut outer = RECT {
++            left: 0,
++            top: 0,
++            right: px(BASE[0], scale),
++            bottom: px(BASE[1], scale),
++        };
++        unsafe {
++            AdjustWindowRectExForDpi(&mut outer, style, 0, ex, dpi);
++            SetWindowPos(
++                hwnd,
++                0,
++                0,
++                0,
++                outer.right - outer.left,
++                outer.bottom - outer.top,
++                SWP_NOZORDER | SWP_NOACTIVATE,
++            )
++        };
++        let mut client: RECT = unsafe { zeroed() };
++        unsafe { GetClientRect(hwnd, &mut client) };
++        let ids = [
++            HEADING,
++            HELP,
++            MODE,
++            MATERIAL,
++            COMPONENT,
++            DATE,
++            READ_COMPONENT,
++            LOCKED,
++            SCALE,
++            SAVE_MODE,
++            REFRESH_MODE,
++            CANCEL_MODE,
++            SAVE_MATERIAL,
++            REFRESH_MATERIAL,
++            CANCEL_MATERIAL,
++            SAVE_LAYOUT,
++            REFRESH_LAYOUT,
++            CANCEL_LAYOUT,
++            MODE_STATUS,
++            MATERIAL_STATUS,
++            LAYOUT_STATUS,
++            TARGET_NOTE,
++            DATE_LABEL,
++            SCALE_LABEL,
++            CLOSE,
++        ];
++        let mut rectangles = Vec::new();
++        for id in ids {
++            let child = unsafe { GetDlgItem(hwnd, id) };
++            let mut r: RECT = unsafe { zeroed() };
++            unsafe {
++                GetWindowRect(child, &mut r);
++                MapWindowPoints(0, hwnd, &mut r as *mut _ as *mut POINT, 2)
++            };
++            require(
++                r.left >= 0
++                    && r.top >= 0
++                    && r.right <= client.right
++                    && r.bottom <= client.bottom
++                    && r.right > r.left
++                    && r.bottom > r.top,
++                "五档布局有越界或空控件",
++            )?;
++            for (other, old) in &rectangles {
++                let old: &RECT = old;
++                require(
++                    r.left >= old.right
++                        || r.right <= old.left
++                        || r.top >= old.bottom
++                        || r.bottom <= old.top,
++                    &format!("五档布局控件相交 {id}/{other}"),
++                )?;
++            }
++            rectangles.push((id, r));
++            let font = unsafe { SendMessageW(child, WM_GETFONT, 0, 0) };
++            require(font != 0, "控件没有字体")?;
++            let mut lf: LOGFONTW = unsafe { zeroed() };
++            require(
++                unsafe { GetObjectW(font, size_of::<LOGFONTW>() as i32, &mut lf as *mut _ as _) }
++                    > 0,
++                "字体无效",
++            )?;
++            let expected = if id == HEADING {
++                22.
++            } else if [
++                HELP,
++                MODE_STATUS,
++                MATERIAL_STATUS,
++                LAYOUT_STATUS,
++                TARGET_NOTE,
++            ]
++            .contains(&id)
++            {
++                12.
++            } else {
++                14.
++            };
++            require(
++                (-lf.lfHeight - px(expected as i32, scale)).abs() <= 1,
++                &format!(
++                    "五档字体未同步缩放 id={id} scale={scale} actual={} expected={} client={}x{}",
++                    -lf.lfHeight,
++                    px(expected as i32, scale),
++                    client.right,
++                    client.bottom
++                ),
++            )?;
++            if id == HEADING {
++                let dc = unsafe { GetDC(child) };
++                let old = unsafe { SelectObject(dc, font) };
++                let mut tm: TEXTMETRICW = unsafe { zeroed() };
++                unsafe {
++                    GetTextMetricsW(dc, &mut tm);
++                    SelectObject(dc, old);
++                    ReleaseDC(child, dc)
++                };
++                require(tm.tmHeight <= r.bottom - r.top, "标题真实行高超过槽高")?;
++            }
++            if [HEADING, HELP, TARGET_NOTE, DATE_LABEL, SCALE_LABEL].contains(&id)
++                || ACTIONS.contains(&id)
++                || id == LOCKED
++            {
++                let value = wide(&text(hwnd, id));
++                let dc = unsafe { GetDC(child) };
++                let previous = unsafe { SelectObject(dc, font) };
++                let padding = if id == LOCKED {
++                    px(26, scale)
++                } else if ACTIONS.contains(&id) {
++                    px(12, scale)
++                } else {
++                    0
++                };
++                let mut measured = RECT {
++                    left: 0,
++                    top: 0,
++                    right: r.right - r.left - padding,
++                    bottom: 0,
++                };
++                unsafe {
++                    DrawTextW(
++                        dc,
++                        value.as_ptr(),
++                        value.len() as i32 - 1,
++                        &mut measured,
++                        DT_CALCRECT | DT_WORDBREAK,
++                    );
++                    SelectObject(dc, previous);
++                    ReleaseDC(child, dc);
++                }
++                require(
++                    measured.bottom <= r.bottom - r.top
++                        && measured.right <= r.right - r.left - padding,
++                    &format!("正文/按钮文字超出槽位 id={id} scale={scale}"),
++                )?;
++            }
++        }
++    }
++    Ok(())
++}
++fn owned_close(desktop: HDESK, root: PathBuf, by_command: bool) -> Result<(), String> {
++    let (ready_tx, ready_rx) = mpsc::channel();
++    let (done_tx, done_rx) = mpsc::channel();
++    let worker = thread::spawn(move || {
++        let result = (|| {
++            bind(desktop)?;
++            let _com = ComScope::new()?;
++            let _dpi = DpiScope::new();
++            let window = create_window(Controller::open_in(&root)?)?;
++            ready_tx.send(window.hwnd).map_err(|_| "关闭自检协调断开")?;
++            owned_loop(&window)
++        })();
++        let _ = done_tx.send(result);
++    });
++    let hwnd = ready_rx
++        .recv_timeout(Duration::from_secs(5))
++        .map_err(|_| "拥有循环的自检窗口未就绪".to_owned())?;
++    let mut reply = 0;
++    let (msg, wp, lp) = if by_command {
++        (WM_COMMAND, CLOSE as usize, unsafe {
++            GetDlgItem(hwnd, CLOSE)
++        })
++    } else {
++        (WM_CLOSE, 0, 0)
++    };
++    require(
++        unsafe { SendMessageTimeoutW(hwnd, msg, wp, lp, SMTO_ABORTIFHUNG, 3000, &mut reply) } != 0,
++        "跨线程关闭消息超时",
++    )?;
++    done_rx
++        .recv_timeout(Duration::from_secs(5))
++        .map_err(|_| "跨线程关闭后消息循环未退出".to_owned())??;
++    worker.join().map_err(|_| "关闭线程异常退出".to_owned())?;
++    require(unsafe { IsWindow(hwnd) } == 0, "关闭残留原生窗口")
++}
++pub(crate) fn exercise() -> Result<(), String> {
++    let foreground = unsafe { GetForegroundWindow() };
++    let temp = Temp::new()?;
++    let desktop = Desktop::new()?;
++    let hdesk = desktop.0;
++    let root = temp.0.join("隔离设置 🛟");
++    let child_root = root.clone();
++    let worker = thread::Builder::new()
++        .name("harbor-settings-private-ui".into())
++        .spawn(move || {
++            bind(hdesk)?;
++            let _com = ComScope::new()?;
++            let _dpi = DpiScope::new();
++            workflow(&child_root)
++        })
++        .map_err(|e| e.to_string())?;
++    worker
++        .join()
++        .map_err(|_| "私有桌面测试线程异常退出".to_owned())??;
++    owned_close(desktop.0, root.clone(), false)?;
++    owned_close(desktop.0, root, true)?;
++    desktop.close()?;
++    require(
++        unsafe { GetForegroundWindow() } == foreground,
++        "自检改变了活动前台窗口",
++    )
++}
+diff --git a/tools/settings_panel_smoke.py b/tools/settings_panel_smoke.py
+new file mode 100644
+--- /dev/null
++++ b/tools/settings_panel_smoke.py
+@@ -0,0 +1,872 @@
++"""统一设置原生回归：不激活的私有桌面、临时 profile、真实控件和旧 Dock。
++
++发行相邻版本验收（默认严格要求 .28/.27）：
++  python -B -X utf8 tools/settings_panel_smoke.py EXE PREVIOUS NEW_JSON
++      --previous-proof docs/validation/preview-27.json
++  也支持 EXE --previous PREVIOUS --report NEW_JSON（--out 同义）。
++
++没有 .27 发行回执时须显式 --mode development-freeze，兼容现有 freeze.json：
++  {"version":"HarborDesk Dock 0.6.0-preview.27","binary_sha256":"64位小写SHA",
++   "source_commit":"40位小写提交SHA"}。
++也接受同时标记 proof_kind=development-freeze、frozen=true 的同类证明。
++此模式仍要求真实 .28/.27，结果 release_qualification=false。
++
++独立有源码 runner 与已验收 .24/.25 的互读：
++  EXE --previous OLD_EXE --report NEW_JSON --mode development-runner
++      --previous-proof docs/validation/preview-25.json --previous-preview 25
++      --candidate-proof RUNNER_FREEZE --runner-source SOURCE_ROOT
++runner 必须支持 --version / --settings / --settings-check，版本见 RUNNER_VERSION。
++候选产品/runner 传 HARBOR_SETTINGS_QA_DESKTOP（精确 HarborSettingsQA-32hex）；
++产品在创建 HWND/COM 前须核对当前桌面同名且不是输入桌面，才对当前线程
++ImmDisableIME。普通启动没有该登记，保留输入法。原有168在另一个专属
++HarborCaptureQA 私有桌面沿用截图面板的登记，只打开空面板，不捕获屏幕。
++冻结证明为 proof_kind=settings-runner-freeze、version、binary_sha256、sources；
++sources 是完整源码清单 [{"path":"相对路径","sha256":"..."}]，包含 QA workspace
++Cargo.toml/Cargo.lock 和 RUNNER_CRATES 中所有 Cargo.toml/src/**/*.rs。
++脚本先后核对源码及 EXE，不会把 runner 的结果算成 .28 或发行验收。
++
++上一版发行证明兼容仓内 docs/validation 格式，要求 native_suite 真正通过且
++绑定相同 binary_sha256、workspace_tests 无失败和 clean_source_binary_identical。
++只给版本/SHA 的普通 freeze 不构成发行验收。输出文件必须新建。
++
++行为来源（本地参考库相对路径）：
++01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/
++  core/application_settings/service.cpp:105 保存前重读，坏配置禁写；
++  ui/settings-range.js:37 草稿/确认值分开，Escape 取消，同值不提交。
++02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/
++  Store.cs:305 相同内容不重写、Atomic；Controller.cs:2237,2280 关闭保存；
++  IslandSettingsUi.cs:28,45 设置草稿与即时应用。
++本产品采用分组显式保存；关闭和取消不写，不照搬 GlassBoard 的关闭保存。
++两份参考均无 HarborDesk 三个 v1 sidecar 的跨版验收证明协议。
++
++主线入口契约：Dock 命令169「统一设置」，子进程 --settings；隐藏自检
++--settings-check 返回0且 stdout 包含 PASS 和 settings/统一设置。
++控件及 sidecar 契约来自 crates/settings-panel/src/{lib,win32,profile}.rs。
++"""
++
++from __future__ import annotations
++
++import argparse
++import contextlib
++import ctypes as c
++import hashlib
++import json
++import os
++import re
++import subprocess
++import tempfile
++import time
++import uuid
++from dataclasses import dataclass
++from pathlib import Path, PurePosixPath
++from unittest.mock import patch
++
++
++ROOT = Path(__file__).resolve().parents[1]
++PANEL = "HarborDesk.SettingsPanel.v1"
++DOCK = "HarborDesk.IndependentDock.Interactive"
++CLOCK = "HarborDesk.ClockWidget.v4"
++CAPTURE = "HarborDesk.CapturePanel.v1"
++MENU = 169
++CURRENT_VERSION = "HarborDesk Dock 0.6.0-preview.28"
++PREVIOUS_VERSION = "HarborDesk Dock 0.6.0-preview.27"
++RUNNER_VERSION = "HarborDesk Settings QA runner 1"
++RUNNER_CRATES = ("settings-ui-runner", "settings-panel", "dock-startup", "dock-appearance", "widget-layout")
++SHA = re.compile(r"[0-9a-f]{64}")
++LIMIT = 8 * 1024 * 1024
++SCALES = (75, 100, 125, 150, 200)
++MODE, MATERIAL, COMPONENT, LOCKED, SCALE = 6800, 6810, 6820, 6823, 6824
++SAVE = (6801, 6811, 6825)
++REFRESH = (6802, 6812, 6826)
++CANCEL = (6803, 6813, 6827)
++STATUS = (6804, 6814, 6828)
++CONFIGS = (
++    Path("HarborDesk/Dock/dock-startup-v1.json"),
++    Path("HarborDesk/Appearance/dock-v1.json"),
++    Path("HarborDesk/WidgetLayout/clock-v1.json"),
++)
++COMMON = frozenset({
++    "previous_receipt_bound", "actual_versions", "native_self_check", "cli_settings",
++    "empty_open_no_write", "drafts_no_write", "grouped_cancel", "grouped_save",
++    "same_value_no_rewrite", "refresh_no_write", "five_scales", "materials_and_clear",
++    "close_discards_drafts", "restart_restores", "invalid_records_read_only",
++    "external_conflict_isolated", "rollback_real_dock_and_clock", "rollback_real_writes",
++    "reopen_after_rollback", "normal_close_no_residue", "binary_unchanged",
++})
++PRODUCT_ONLY = frozenset({"dock_menu_169", "separate_settings_process", "previous_menu_169_absent",
++                          "inherited_panel_commands", "capture168_opens_without_capture",
++                          "capture_native_self_check", "candidate_real_dock_and_clock",
++                          "foreground_unchanged"})
++INHERITED_PANELS = (*range(151, 166), 168)
++
++
++class Failure(AssertionError):
++    """稳定错误码；不将进程输出或本地路径写入 JSON。"""
++
++
++def require(condition, code):
++    if not condition:
++        raise Failure(code)
++
++
++def sha256(path):
++    digest = hashlib.sha256()
++    with Path(path).open("rb") as stream:
++        for block in iter(lambda: stream.read(1024 * 1024), b""):
++            digest.update(block)
++    return digest.hexdigest()
++
++
++def unique(pairs):
++    result = {}
++    for key, value in pairs:
++        require(key not in result, "json_duplicate_key")
++        result[key] = value
++    return result
++
++
++def decode_json(data):
++    require(len(data) <= LIMIT, "json_too_large")
++    def invalid(_):
++        raise Failure("json_nonfinite")
++    try:
++        result = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique, parse_constant=invalid)
++    except (UnicodeError, ValueError):
++        raise Failure("json_invalid") from None
++    require(type(result) is dict, "json_not_object")
++    return result
++
++
++def read_json(path):
++    return read_proof(path)[0]
++
++
++def read_proof(path):
++    with Path(path).open("rb") as stream:
++        data = stream.read(LIMIT + 1)
++    return decode_json(data), hashlib.sha256(data).hexdigest()
++
++
++def validate_receipt(proof, version, digest, *, development=False):
++    require(proof.get("version") == version, "previous_proof_wrong_version")
++    require(isinstance(proof.get("binary_sha256"), str)
++            and SHA.fullmatch(proof["binary_sha256"]), "previous_proof_invalid_sha")
++    require(proof["binary_sha256"] == digest, "previous_proof_wrong_binary")
++    require(proof.get("rejected") is not True, "previous_proof_rejected_release")
++    if development:
++        require(isinstance(proof.get("source_commit"), str)
++                and re.fullmatch(r"[0-9a-f]{40}", proof["source_commit"]), "development_freeze_source_commit_missing")
++        require("proof_kind" not in proof or
++                (proof["proof_kind"] == "development-freeze" and proof.get("frozen") is True),
++                "explicit_development_freeze_required")
++        return
++    require(proof.get("released") is not False, "previous_proof_rejected_release")
++    require(proof.get("proof_kind") not in ("development-freeze", "settings-runner-freeze"),
++            "development_proof_is_not_release")
++    require(proof.get("clean_source_binary_identical") is True, "previous_source_rebuild_not_accepted")
++    require(isinstance(proof.get("product_source_commit"), str)
++            and re.fullmatch(r"[0-9a-f]{40}", proof["product_source_commit"]), "previous_source_commit_missing")
++    tests = proof.get("workspace_tests", {})
++    require(type(tests) is dict and type(tests.get("failed")) is int and tests["failed"] == 0
++            and type(tests.get("passed")) is int and tests["passed"] > 0, "previous_workspace_not_passed")
++    suite = proof.get("native_suite", {})
++    require(all(key not in proof or proof[key] is True for key in ("passed", "ok")),
++            "previous_proof_contradictory_failure")
++    require(type(suite) is dict and suite.get("passed") is True
++            and suite.get("exe_sha256") == digest, "previous_native_not_accepted")
++    cases = suite.get("cases")
++    require(type(cases) is dict and bool(cases) and all(
++        type(row) is dict and row.get("passed") is True
++        and type(row.get("exit_code")) is int and row["exit_code"] == 0
++        and row.get("timed_out") is not True for row in cases.values()), "previous_native_case_not_passed")
++
++
++def source_inventory(root):
++    root = Path(root).resolve(strict=True)
++    files = [root / "Cargo.toml", root / "Cargo.lock"]
++    required = [root / "crates" / name / "src" / ("main.rs" if name == "settings-ui-runner" else "lib.rs")
++                for name in RUNNER_CRATES]
++    required.extend(root / "crates/settings-panel/src" / name for name in ("win32.rs", "model.rs", "profile.rs"))
++    require(all(path.is_file() for path in required), "runner_source_entry_missing")
++    for name in RUNNER_CRATES:
++        directory = root / "crates" / name
++        files.append(directory / "Cargo.toml")
++        files.extend(sorted((directory / "src").rglob("*.rs")))
++    require(all(path.is_file() and path.resolve().is_relative_to(root) for path in files),
++            "runner_source_missing_or_outside_root")
++    return [{"path": path.relative_to(root).as_posix(), "sha256": sha256(path)}
++            for path in sorted(files)]
++
++
++def validate_runner(proof, digest, root):
++    require(proof.get("proof_kind") == "settings-runner-freeze" and proof.get("version") == RUNNER_VERSION,
++            "runner_proof_wrong_kind_or_version")
++    require(proof.get("binary_sha256") == digest, "runner_proof_wrong_binary")
++    require(proof.get("private_ime_policy") == "runner_verified_noninput_thread_disabled",
++            "runner_isolation_policy_missing")
++    rows = proof.get("sources")
++    require(type(rows) is list and bool(rows), "runner_source_proof_missing")
++    seen = set()
++    for row in rows:
++        require(type(row) is dict and set(row) == {"path", "sha256"}, "runner_source_row_invalid")
++        name = row["path"]
++        require(isinstance(name, str) and name and "\\" not in name and ":" not in name
++                and not PurePosixPath(name).is_absolute() and ".." not in PurePosixPath(name).parts
++                and name == PurePosixPath(name).as_posix() and name not in seen,
++                "runner_source_path_invalid")
++        require(isinstance(row["sha256"], str) and SHA.fullmatch(row["sha256"]), "runner_source_sha_invalid")
++        seen.add(name)
++    actual = source_inventory(root)
++    require(sorted(rows, key=lambda x: x["path"]) == sorted(actual, key=lambda x: x["path"]),
++            "runner_source_changed_or_incomplete")
++    return hashlib.sha256(json.dumps(actual, sort_keys=True).encode()).hexdigest()
++
++
++def validate_versions(candidate, previous, mode, previous_preview):
++    if mode == "development-runner":
++        require(previous_preview in (24, 25), "runner_requires_accepted_preview24_or25")
++        require(candidate == RUNNER_VERSION, "actual_runner_wrong_version")
++        expected = f"HarborDesk Dock 0.6.0-preview.{previous_preview}"
++    else:
++        require(candidate == CURRENT_VERSION, "actual_candidate_not_preview28")
++        expected = PREVIOUS_VERSION
++    require(previous == expected, "actual_previous_wrong_version")
++
++
++def required_checks(mode):
++    return COMMON | ({"runner_sources_bound"} if mode == "development-runner" else PRODUCT_ONLY)
++
++
++def complete(report):
++    needed = required_checks(report["mode"])
++    require(set(report["checks"]) == needed and all(value is True for value in report["checks"].values()),
++            "required_native_evidence_missing")
++    report["passed"] = True
++    report["release_qualification"] = report["mode"] == "release"
++    report["status"] = "PASS" if report["release_qualification"] else "DEVELOPMENT_PASS"
++    report["pending"] = (["preview28_dock_169_and_cli", "accepted_adjacent_preview28_preview27"]
++                         if report["mode"] == "development-runner" else
++                         ["accepted_preview27_release_receipt"] if report["mode"] == "development-freeze" else [])
++    return report
++
++
++@dataclass(frozen=True)
++class FileState:
++    data: bytes
++    mtime: int
++    identity: tuple
++
++
++def file_state(path):
++    try:
++        with Path(path).open("rb") as stream:
++            stat = os.fstat(stream.fileno())
++            data = stream.read(LIMIT + 1)
++        require(len(data) <= LIMIT, "config_too_large")
++        return FileState(data, stat.st_mtime_ns, (stat.st_dev, stat.st_ino))
++    except FileNotFoundError:
++        return None
++
++
++def states(local):
++    return tuple(file_state(local / name) for name in CONFIGS)
++
++
++def unchanged(local, before):
++    require(states(local) == before, "sidecar_changed_without_explicit_save")
++
++
++def expected(mode="edge", material="frosted", locked=True, scale=150):
++    return ({"version": 1, "mode": mode}, {"version": 1, "preset": material},
++            {"version": 1, "prefs": {"locked": locked, "scale": scale}})
++
++
++def check_saved(local, values):
++    for name, value in zip(CONFIGS, values):
++        require(read_json(local / name) == value, "saved_sidecar_does_not_match_controls")
++
++
++def seed(local, values):
++    for name, value in zip(CONFIGS, values):
++        path = local / name
++        path.parent.mkdir(parents=True, exist_ok=True)
++        path.write_text(json.dumps(value), encoding="utf-8")
++
++
++def wait_for(predicate, code, seconds=10):
++    deadline = time.monotonic() + seconds
++    while True:
++        value = predicate()
++        if value:
++            return value
++        require(time.monotonic() < deadline, code)
++        time.sleep(0.025)
++
++
++def enumeration_succeeded(result, error):
++    # On an empty private desktop Win10 returns FALSE with ERROR_SUCCESS.
++    require(bool(result) or error == 0, "private_desktop_enumeration_failed")
++
++
++class Native:
++    """所有 HWND 都来自本次创建的桌面；不用 SwitchDesktop 或全局输入。"""
++
++    def __init__(self):
++        require(os.name == "nt", "native_tests_require_windows")
++        from ctypes import wintypes as w
++        import p1_window_smoke as api
++        from performance_panel_smoke import private_cli, profile_environment
++        self.w, self.a, self.private_cli, self.environment = w, api, private_cli, profile_environment
++        b, u = api.bind, api.U
++        self.child = b(u, "GetDlgItem", w.HWND, w.HWND, c.c_int)
++        self.enabled = b(u, "IsWindowEnabled", w.BOOL, w.HWND)
++        self.iswindow = b(u, "IsWindow", w.BOOL, w.HWND)
++        self.getmenu = b(u, "GetMenu", w.HMENU, w.HWND)
++        self.submenu = b(u, "GetSubMenu", w.HMENU, w.HMENU, c.c_int)
++        self.count = b(u, "GetMenuItemCount", c.c_int, w.HMENU)
++        self.menuid = b(u, "GetMenuItemID", w.UINT, w.HMENU, c.c_int)
++        self.menustate = b(u, "GetMenuState", w.UINT, w.HMENU, w.UINT, w.UINT)
++        self.menutext = b(u, "GetMenuStringW", c.c_int, w.HMENU, w.UINT, w.LPWSTR, c.c_int, w.UINT)
++        self.gettext = b(u, "GetWindowTextW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
++        self.openprocess = b(api.K, "OpenProcess", w.HANDLE, w.DWORD, w.BOOL, w.DWORD)
++        self.input_idle = b(u, "WaitForInputIdle", w.DWORD, w.HANDLE, w.DWORD)
++        self.post = b(u, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
++        self.foreground = b(u, "GetForegroundWindow", w.HWND)
++        self.fontobject = b(c.WinDLL("gdi32", use_last_error=True), "GetObjectW", c.c_int,
++                            w.HANDLE, c.c_int, c.c_void_p)
++        self.clean_exits = 0
++        self.runner_mode = False
++        self.settings_exe = None
++        self.exit_classes = {}
++
++    def msg(self, hwnd, code, wp=0, lp=0):
++        result = c.c_size_t()
++        require(hwnd and self.a.send(hwnd, code, wp, lp, 2, 5000, c.byref(result)), "owned_window_message_failed")
++        return c.c_ssize_t(result.value).value
++
++    def text(self, hwnd):
++        # GetWindowTextW does not retrieve another process's EDIT contents.
++        length = self.msg(hwnd, 0xE)
++        require(0 <= length <= 4096, "owned_control_text_limit_exceeded")
++        value = c.create_unicode_buffer(length + 2)
++        self.msg(hwnd, 0xD, len(value), c.addressof(value))
++        return value.value
++
++    def windows(self, desktop, cls, pid=None):
++        found = []
++        @self.a.CB
++        def visit(hwnd, _):
++            text, owner = c.create_unicode_buffer(180), self.w.DWORD()
++            if (self.a.getclass(hwnd, text, len(text)) and text.value == cls
++                    and self.a.getpid(hwnd, c.byref(owner)) and (pid is None or pid == owner.value)):
++                found.append(hwnd)
++            return True
++        c.set_last_error(0)
++        result = self.a.enum(desktop, visit, 0)
++        enumeration_succeeded(result, c.get_last_error())
++        return found
++
++    def close_process(self, hwnd, handle, desktop, cls, pid):
++        if self.iswindow(hwnd):
++            self.msg(hwnd, 0x10)
++        require(self.a.wait(handle, 8000) == 0, "owned_window_close_timeout")
++        code = self.w.DWORD()
++        require(self.a.exitcode(handle, c.byref(code)) and code.value == 0, "owned_window_nonzero_exit")
++        require(not self.windows(desktop, cls, pid), "owned_window_left_residue")
++        self.clean_exits += 1
++        self.exit_classes[cls] = self.exit_classes.get(cls, 0) + 1
++
++    def ready(self, hwnd, handle, cls):
++        c.set_last_error(0)
++        idle = self.input_idle(handle, 10000)
++        # A development console runner can own a GUI but lacks the GUI-process
++        # input-idle event. GUI product executables must reach input idle.
++        require(idle == 0 or (cls == PANEL and idle == 0xFFFFFFFF and c.get_last_error() == 1471),
++                "owned_window_never_input_idle")
++        if cls != PANEL:
++            return
++        # A visible HWND can still be inside ShowWindow before the owned loop.
++        # A queued refresh acknowledgement proves normal posted-message dispatch;
++        # repeated synchronous sends alone can starve startup. It never saves.
++        status = self.child(hwnd, STATUS[0])
++        refresh = self.child(hwnd, REFRESH[0])
++        require(status and refresh, "settings_readiness_controls_missing")
++        marker = "QA awaiting queued settings refresh"
++        text = c.create_unicode_buffer(marker)
++        self.msg(status, 0xC, 0, c.addressof(text))
++        require(self.post(hwnd, 0x111, REFRESH[0], refresh), "settings_readiness_post_failed")
++        def acknowledged():
++            value = self.text(status)
++            return value != marker and bool(value)
++        wait_for(acknowledged, "settings_message_loop_not_ready")
++
++    @contextlib.contextmanager
++    def launched(self, exe, local, args, cls, *, capture=False):
++        a = self.a
++        name = ("HarborCaptureQA-" if capture else "HarborSettingsQA-") + uuid.uuid4().hex
++        desktop = a.create(name, None, None, 0, 0x10000000, None)
++        require(desktop, "private_desktop_creation_failed")
++        proc, hwnd = a.Proc(), 0
++        try:
++            startup = a.Startup()
++            startup.cb, startup.lpDesktop = c.sizeof(startup), name
++            startup.dwFlags, startup.wShowWindow = 1, 4  # SHOWNOACTIVATE on the private desktop
++            command = c.create_unicode_buffer(subprocess.list2cmdline([str(exe), *args]))
++            environment = self.environment(local)
++            if capture:
++                environment["HARBOR_CAPTURE_TEST_DESKTOP"] = name
++            elif self.settings_exe is not None and Path(exe).resolve() == self.settings_exe:
++                environment["HARBOR_SETTINGS_QA_DESKTOP"] = name
++            with patch.dict(os.environ, environment):
++                require(a.launch(str(exe), command, None, None, False, 0, None, str(exe.parent),
++                                 c.byref(startup), c.byref(proc)), "owned_process_launch_failed")
++            hwnd = wait_for(lambda: next(iter(self.windows(desktop, cls, proc.pid)), 0), "owned_window_missing", 20)
++            wait_for(lambda: a.visible(hwnd), "owned_window_not_visible")
++            self.ready(hwnd, proc.hProcess, cls)
++            try:
++                yield hwnd, desktop, proc.pid
++            finally:
++                self.close_process(hwnd, proc.hProcess, desktop, cls, proc.pid)
++        finally:
++            if proc.hProcess:
++                if a.wait(proc.hProcess, 0) == 258:
++                    a.terminate(proc.hProcess, 1)
++                    a.wait(proc.hProcess, 5000)
++                if proc.hThread:
++                    a.release(proc.hThread)
++                a.release(proc.hProcess)
++            a.close(desktop)
++
++    @contextlib.contextmanager
++    def opened(self, dock, desktop, command, cls):
++        require(not self.windows(desktop, cls), "child_window_present_before_action")
++        hwnd = handle = 0
++        owner = self.w.DWORD()
++        try:
++            self.msg(dock, 0x111, command)
++            hwnd = wait_for(lambda: next(iter(self.windows(desktop, cls)), 0), "dock_command_did_not_open_window", 20)
++            parent = self.w.DWORD()
++            self.a.getpid(dock, c.byref(parent))
++            require(self.a.getpid(hwnd, c.byref(owner)) and owner.value != parent.value, "child_not_separate_process")
++            handle = self.openprocess(0x101001, False, owner.value)
++            require(handle, "child_process_handle_missing")
++            self.ready(hwnd, handle, cls)
++            try:
++                yield hwnd
++            finally:
++                self.close_process(hwnd, handle, desktop, cls, owner.value)
++        finally:
++            # Also collect a slow child after a launch assertion. Never leave a QA window behind.
++            for other in self.windows(desktop, cls):
++                with contextlib.suppress(Exception):
++                    self.msg(other, 0x10)
++            if handle:
++                if self.a.wait(handle, 0) == 258:
++                    self.a.terminate(handle, 1)
++                    self.a.wait(handle, 5000)
++                self.a.release(handle)
++
++    def cli(self, exe, local, args, timeout=20):
++        return self.private_cli(exe, args, self.environment(local), timeout=timeout)
++
++    def menu(self, hwnd, section):
++        root = self.getmenu(hwnd)
++        require(root, "dock_menubar_missing")
++        menu = self.submenu(root, section)
++        require(menu, "native_submenu_missing")
++        self.msg(hwnd, 0x117, menu, section)
++        return menu
++
++    def menu_rows(self, menu):
++        count = self.count(menu)
++        require(0 <= count <= 256, "native_menu_count_invalid")
++        rows = []
++        for index in range(count):
++            text = c.create_unicode_buffer(256)
++            self.menutext(menu, index, text, len(text), 0x400)
++            rows.append((int(self.menuid(menu, index)), text.value, int(self.menustate(menu, index, 0x400))))
++        return rows
++
++    def font_height(self, control):
++        font = self.msg(control, 0x31)
++        require(font, "clock_control_font_missing")
++        data = c.create_string_buffer(256)
++        require(self.fontobject(font, len(data), data) > 4, "clock_font_query_failed")
++        return abs(c.c_int32.from_buffer(data).value)
++
++
++class Controls:
++    def __init__(self, native, hwnd):
++        self.n, self.hwnd = native, hwnd
++        self.handles = {ident: native.child(hwnd, ident) for ident in
++                        (MODE, MATERIAL, COMPONENT, LOCKED, SCALE, 6822, 6830, 6831, *SAVE, *REFRESH, *CANCEL, *STATUS)}
++        require(all(self.handles.values()), "settings_controls_missing")
++        require(self.n.msg(self.handles[MODE], 0x146) == 2 and self.n.msg(self.handles[MATERIAL], 0x146) == 4
++                and self.n.msg(self.handles[SCALE], 0x146) == 5, "settings_combo_contract_changed")
++
++    def selected(self, ident):
++        return self.n.msg(self.handles[ident], 0x147)
++
++    def select(self, ident, index):
++        require(self.n.enabled(self.handles[ident]), "settings_control_unexpectedly_disabled")
++        require(self.n.msg(self.handles[ident], 0x14E, index) == index, "settings_combo_selection_failed")
++        self.n.msg(self.hwnd, 0x111, ident | (1 << 16), self.handles[ident])
++
++    def click(self, ident):
++        require(self.n.enabled(self.handles[ident]), "settings_action_unexpectedly_disabled")
++        self.n.msg(self.handles[ident], 0xF5)
++
++    def locked(self):
++        return self.n.msg(self.handles[LOCKED], 0xF0) == 1
++
++    def lock(self, value):
++        if self.locked() != value:
++            self.click(LOCKED)
++        require(self.locked() == value, "settings_lock_checkbox_did_not_change")
++
++    def values(self):
++        return self.selected(MODE), self.selected(MATERIAL), self.locked(), self.selected(SCALE)
++
++    def edit(self, mode=1, material=2, locked=True, scale=150):
++        self.select(MODE, mode)
++        self.select(MATERIAL, material)
++        self.select(SCALE, SCALES.index(scale))
++        self.lock(locked)
++
++    def text(self, ident):
++        return self.n.text(self.handles[ident])
++
++
++def exercise_settings(n, exe, local, checks):
++    with n.launched(exe, local, ("--settings",), PANEL) as (hwnd, _, _):
++        ui = Controls(n, hwnd)
++        require(ui.values() == (0, 0, False, 1), "empty_settings_defaults_wrong")
++        before = states(local)
++        require(before == (None, None, None), "opening_empty_settings_created_sidecar")
++        checks["empty_open_no_write"] = checks["cli_settings"] = True
++        ui.edit()
++        unchanged(local, before)
++        checks["drafts_no_write"] = True
++        ui.click(CANCEL[0])
++        require(ui.values() == (0, 2, True, 3), "mode_cancel_touched_another_draft")
++        ui.click(CANCEL[1])
++        require(ui.values() == (0, 0, True, 3), "material_cancel_touched_layout_draft")
++        ui.click(CANCEL[2])
++        require(ui.values() == (0, 0, False, 1), "layout_cancel_failed")
++        unchanged(local, before)
++        checks["grouped_cancel"] = True
++        ui.edit()
++        for group, save in enumerate(SAVE):
++            old = states(local)
++            ui.click(save)
++            require(read_json(local / CONFIGS[group]) == expected()[group], "explicit_save_wrong_group_value")
++            after = states(local)
++            require(all(after[i] == old[i] for i in range(3) if i != group), "save_touched_other_group")
++        checks["grouped_save"] = True
++        before = states(local)
++        for ident in SAVE:
++            ui.click(ident)
++        unchanged(local, before)
++        checks["same_value_no_rewrite"] = True
++        for ident in REFRESH:
++            ui.click(ident)
++        unchanged(local, before)
++        checks["refresh_no_write"] = True
++        for scale in (*SCALES, 150):
++            old = states(local)
++            ui.select(SCALE, SCALES.index(scale))
++            unchanged(local, old)
++            ui.click(SAVE[2])
++            check_saved(local, expected(scale=scale))
++        checks["five_scales"] = True
++        for index, value in ((1, "transparent"), (3, "liquid"), (0, None), (2, "frosted")):
++            old = states(local)
++            ui.select(MATERIAL, index)
++            unchanged(local, old)
++            ui.click(SAVE[1])
++            check_saved(local, expected(material=value))
++        checks["materials_and_clear"] = True
++        before = states(local)
++        ui.edit(mode=0, material=1, locked=False, scale=75)
++    unchanged(local, before)
++    checks["close_discards_drafts"] = True
++    with n.launched(exe, local, ("--settings",), PANEL) as (hwnd, _, _):
++        require(Controls(n, hwnd).values() == (1, 2, True, 3), "settings_restart_lost_saved_values")
++    unchanged(local, before)
++    checks["restart_restores"] = True
++
++
++def exercise_guards(n, exe, root, checks):
++    for group in range(3):
++        for kind in ("corrupt", "old", "future", "valid"):
++            local = root / f"guard-{group}-{kind}"
++            seed(local, expected())
++            with n.launched(exe, local, ("--settings",), PANEL) as (hwnd, _, _):
++                ui = Controls(n, hwnd)
++                ui.edit(mode=0, material=3, locked=False, scale=125)
++                draft = ui.values()
++                path = local / CONFIGS[group]
++                original = path.read_bytes()
++                external = expected(mode="window", material="transparent", locked=False, scale=75)[group]
++                if kind != "valid":
++                    external = dict(external, version=0 if kind == "old" else 2)
++                path.write_bytes(b"{ broken config\x00" if kind == "corrupt" else json.dumps(external).encode())
++                before = states(local)
++                ui.click(SAVE[group])
++                unchanged(local, before)
++                notice = ui.text(STATUS[group])
++                require("未保存" in notice or "只读" in notice, "external_conflict_notice_missing")
++                actual = ui.values()
++                slices = ((0,), (1,), (2, 3))
++                require(all(actual[i] == draft[i] for g in range(3) if g != group for i in slices[g]),
++                        "conflict_overwrote_other_group_draft")
++                if kind != "valid":
++                    require(not n.enabled(ui.handles[SAVE[group]]), "invalid_record_save_not_disabled")
++                    # Even a direct command must obey the disabled state.
++                    n.msg(hwnd, 0x111, SAVE[group], ui.handles[SAVE[group]])
++                    unchanged(local, before)
++                path.write_bytes(original)
++                restored = states(local)
++                ui.click(REFRESH[group])
++                require(n.enabled(ui.handles[SAVE[group]]), "restored_record_did_not_become_writable")
++                unchanged(local, restored)
++            # Reopen a malformed/old/future record: no writable default fallback.
++            if kind != "valid":
++                path.write_bytes(before[group].data)
++                protected = states(local)
++                with n.launched(exe, local, ("--settings",), PANEL) as (hwnd, _, _):
++                    ui = Controls(n, hwnd)
++                    require(not n.enabled(ui.handles[SAVE[group]]) and "只读" in ui.text(STATUS[group]),
++                            "reopened_invalid_record_not_read_only")
++                    require(all(n.enabled(ui.handles[SAVE[g]]) for g in range(3) if g != group),
++                            "invalid_group_disabled_other_group")
++                unchanged(local, protected)
++    checks["invalid_records_read_only"] = checks["external_conflict_isolated"] = True
++
++
++def check_settings_menu(rows, *, present):
++    found = [label for ident, label, _ in rows if ident == MENU]
++    require(found == ["统一设置"] if present else not found,
++            "menu_169_missing_duplicate_or_wrong_version")
++
++
++def check_inherited_panels(rows, *, settings):
++    require(tuple(ident for ident, _, _ in rows) == INHERITED_PANELS + ((MENU,) if settings else ()),
++            "inherited_panel_command_list_changed")
++    for ident, expected_label in ((164, "系统性能"), (165, "检查更新"), (168, "截图与标注")):
++        require([(label, state & 3) for key, label, state in rows if key == ident] == [(expected_label, 0)],
++                "inherited_panel_label_or_enabled_state_changed")
++
++
++def exercise_entry(n, exe, local, checks):
++    with n.launched(exe, local, (), DOCK) as (dock, desktop, _):
++        rows = sum((n.menu_rows(n.menu(dock, i)) for i in (1, 2)), [])
++        check_settings_menu(rows, present=True)
++        check_inherited_panels(n.menu_rows(n.menu(dock, 2)), settings=True)
++        checks["dock_menu_169"] = True
++        with n.opened(dock, desktop, MENU, PANEL) as hwnd:
++            Controls(n, hwnd)
++            require(states(local) == (None, None, None), "dock_settings_entry_wrote_preferences")
++        checks["separate_settings_process"] = True
++    # The real inherited capture entry remains independently usable. No capture
++    # action or save action is sent to this initially empty panel.
++    with n.launched(exe, local, (), DOCK, capture=True) as (dock, desktop, _):
++        check_inherited_panels(n.menu_rows(n.menu(dock, 2)), settings=True)
++        with n.opened(dock, desktop, 168, CAPTURE) as hwnd:
++            require(n.a.visible(hwnd), "capture168_window_not_visible")
++        checks["capture168_opens_without_capture"] = True
++
++
++def clock_values(n, hwnd, *, scale, locked):
++    menu = n.menu(hwnd, 0)
++    rows = n.menu_rows(menu)
++    require(bool(n.menustate(menu, 4700, 0) & 8) == locked, "rollback_clock_lock_not_read")
++    require([ident for ident, _, state in rows if 4710 <= ident <= 4714 and state & 8]
++            == [4710 + SCALES.index(scale)], "rollback_clock_scale_not_read")
++    return n.font_height(n.child(hwnd, 2001))
++
++
++def exercise_rollback(n, previous, local, checks, *, product):
++    from edge_startup_smoke import is_edge, is_normal
++    before = states(local)
++    with n.launched(previous, local, (), DOCK) as (dock, desktop, _):
++        require(is_edge(dock), "rollback_real_dock_did_not_start_edge")
++        n.msg(dock, 0x100, 0x77, 1)  # F8 switches current shape, without saving startup mode.
++        n.msg(dock, 0x101, 0x77, 0xC0000001)
++        wait_for(lambda: is_normal(dock), "rollback_f8_did_not_restore_menubar")
++        materials = n.menu_rows(n.menu(dock, 0))
++        require([ident for ident, _, state in materials if ident in (101, 102, 103) and state & 8] == [102],
++                "rollback_real_dock_did_not_read_material")
++        check_settings_menu(sum((n.menu_rows(n.menu(dock, i)) for i in (1, 2)), []), present=False)
++        if product:
++            check_inherited_panels(n.menu_rows(n.menu(dock, 2)), settings=False)
++            checks["inherited_panel_commands"] = True
++            checks["previous_menu_169_absent"] = True
++        with n.opened(dock, desktop, 153, CLOCK) as hwnd:
++            font150 = clock_values(n, hwnd, scale=150, locked=True)
++            unchanged(local, before)
++            checks["rollback_real_dock_and_clock"] = True
++            n.msg(hwnd, 0x111, 4711)  # real widget menu: 100%
++            font100 = clock_values(n, hwnd, scale=100, locked=True)
++            require(font100 > 0 and 1.35 <= font150 / font100 <= 1.65, "rollback_scale_font_not_applied")
++            n.msg(hwnd, 0x111, 4712)  # 125%
++            n.msg(hwnd, 0x111, 4700)  # unlock
++            font125 = clock_values(n, hwnd, scale=125, locked=False)
++            require(1.10 <= font125 / font100 <= 1.40, "rollback_125_font_not_applied")
++        n.msg(dock, 0x111, 101)
++        n.msg(dock, 0x111, 166)  # explicit old Dock material save
++        n.msg(dock, 0x111, 114)  # saved edge -> window
++    check_saved(local, expected("window", "transparent", False, 125))
++    checks["rollback_real_writes"] = True
++
++
++def exercise_current_readback(n, exe, local, checks):
++    from edge_startup_smoke import is_normal
++    before = states(local)
++    with n.launched(exe, local, (), DOCK) as (dock, desktop, _):
++        require(is_normal(dock), "candidate_dock_did_not_read_rollback_window_mode")
++        materials = n.menu_rows(n.menu(dock, 0))
++        require([ident for ident, _, state in materials if ident in (101, 102, 103) and state & 8] == [101],
++                "candidate_dock_did_not_read_rollback_material")
++        with n.opened(dock, desktop, 153, CLOCK) as hwnd:
++            require(clock_values(n, hwnd, scale=125, locked=False) > 0,
++                    "candidate_clock_did_not_read_rollback_layout")
++    unchanged(local, before)
++    checks["candidate_real_dock_and_clock"] = True
++
++
++def suite(args, *, native_factory=Native, progress=None):
++    exe, previous = args.exe.resolve(strict=True), args.previous.resolve(strict=True)
++    candidate_sha, previous_sha = sha256(exe), sha256(previous)
++    require(candidate_sha != previous_sha, "candidate_equals_previous")
++    previous_version = (f"HarborDesk Dock 0.6.0-preview.{args.previous_preview}"
++                        if args.mode == "development-runner" else PREVIOUS_VERSION)
++    proof, proof_sha = read_proof(args.previous_proof)
++    validate_receipt(proof, previous_version, previous_sha, development=args.mode == "development-freeze")
++    source_sha = None
++    if args.mode == "development-runner":
++        source_sha = validate_runner(read_json(args.candidate_proof), candidate_sha, args.runner_source)
++    require(os.name == "nt", "native_tests_require_windows")
++    n = native_factory()
++    n.runner_mode = args.mode == "development-runner"
++    n.settings_exe = exe
++    foreground = n.foreground()
++    checks = {"previous_receipt_bound": True}
++    report = progress if progress is not None else {}
++    report.update({"schema_version": 1, "mode": args.mode, "passed": False, "release_qualification": False,
++              "exe_sha256": candidate_sha, "previous_sha256": previous_sha,
++              "previous_proof_sha256": proof_sha, "checks": checks,
++              "private_desktop": True, "temporary_profile": True})
++    report["private_ime_policy"] = ("runner_verified_noninput_thread_disabled" if source_sha else
++                                    "product_verified_registered_noninput_thread")
++    if source_sha:
++        checks["runner_sources_bound"] = True
++        report["source_tree_sha256"] = source_sha
++        report["private_ime_policy"] = "runner_verified_noninput_thread_disabled"
++    with tempfile.TemporaryDirectory(prefix="HarborSettingsSmoke-") as tmp:
++        root = Path(tmp)
++        current = n.cli(exe, root / "version-new", ("--version",))
++        old = n.cli(previous, root / "version-old", ("--version",))
++        require(current.code == old.code == 0, "version_probe_failed")
++        validate_versions(current.stdout, old.stdout, args.mode, args.previous_preview)
++        report.update(candidate_version=current.stdout, previous_version=old.stdout)
++        checks["actual_versions"] = True
++        result = n.cli(exe, root / "self-check", ("--settings-check",), timeout=45)
++        require(result.code == 0 and "PASS" in result.stdout and
++                ("settings" in result.stdout.lower() or "统一设置" in result.stdout), "native_settings_self_check_failed")
++        checks["native_self_check"] = True
++        report["cli_probes"] = {"--version": {"exit_code": current.code, "version": current.stdout},
++                                "--settings-check": {"exit_code": result.code, "passed": True}}
++        if args.mode != "development-runner":
++            capture_result = n.cli(exe, root / "capture-check", ("--capture-check",), timeout=45)
++            require(capture_result.code == 0 and "PASS" in capture_result.stdout,
++                    "inherited_capture_self_check_failed")
++            report["cli_probes"]["--capture-check"] = {"exit_code": capture_result.code, "passed": True}
++            checks["capture_native_self_check"] = True
++            exercise_entry(n, exe, root / "entry", checks)
++        local = root / "roundtrip"
++        exercise_settings(n, exe, local, checks)
++        exercise_guards(n, exe, root, checks)
++        exercise_rollback(n, previous, local, checks, product=args.mode != "development-runner")
++        before = states(local)
++        with n.launched(exe, local, ("--settings",), PANEL) as (hwnd, _, _):
++            require(Controls(n, hwnd).values() == (0, 1, False, 2), "new_settings_lost_old_dock_writes")
++        unchanged(local, before)
++        checks["reopen_after_rollback"] = True
++        report["cli_probes"]["--settings"] = {"opened": True, "reopened_after_rollback": True}
++        if args.mode != "development-runner":
++            exercise_current_readback(n, exe, local, checks)
++        require(n.clean_exits > 20, "normal_close_evidence_incomplete")
++        report["normal_process_exits"] = n.clean_exits
++        report["normal_exits_by_class"] = n.exit_classes
++        checks["normal_close_no_residue"] = True
++    require((sha256(exe), sha256(previous)) == (candidate_sha, previous_sha), "binary_changed_during_test")
++    require(sha256(args.previous_proof) == report["previous_proof_sha256"], "previous_proof_changed_during_test")
++    if source_sha:
++        require(validate_runner(read_json(args.candidate_proof), candidate_sha, args.runner_source) == source_sha,
++                "runner_sources_changed_during_test")
++    checks["binary_unchanged"] = True
++    if args.mode != "development-runner":
++        report["foreground_unchanged"] = n.foreground() == foreground
++        require(report["foreground_unchanged"], "foreground_changed_during_suite")
++        checks["foreground_unchanged"] = True
++    return complete(report)
++
++
++def parse_args(argv=None):
++    class Once(argparse.Action):
++        def __call__(self, parser, namespace, value, option_string=None):
++            if getattr(namespace, self.dest) is not None:
++                parser.error(f"provide {option_string} only once")
++            setattr(namespace, self.dest, value)
++    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    parser.add_argument("exe", type=Path)
++    parser.add_argument("previous_pos", nargs="?", type=Path)
++    parser.add_argument("report_pos", nargs="?", type=Path)
++    parser.add_argument("--previous", dest="previous_opt", type=Path, action=Once)
++    parser.add_argument("--report", "--out", dest="report_opt", type=Path, action=Once)
++    parser.add_argument("--mode", choices=("release", "development-freeze", "development-runner"), default="release")
++    parser.add_argument("--previous-preview", type=int, choices=(24, 25, 27), default=27)
++    parser.add_argument("--previous-proof", type=Path)
++    parser.add_argument("--candidate-proof", type=Path)
++    parser.add_argument("--runner-source", type=Path)
++    args = parser.parse_args(argv)
++    for name in ("previous", "report"):
++        pos, opt = getattr(args, name + "_pos"), getattr(args, name + "_opt")
++        if (pos is None) == (opt is None):
++            parser.error(f"provide {name} exactly once, positionally or by option")
++        setattr(args, name, pos if opt is None else opt)
++    if args.mode == "development-runner":
++        if args.previous_preview not in (24, 25) or any(value is None for value in
++                (args.candidate_proof, args.runner_source, args.previous_proof)):
++            parser.error("development-runner requires --previous-preview 24/25, both proofs and --runner-source")
++    elif args.candidate_proof is not None or args.runner_source is not None or args.previous_preview != 27:
++        parser.error("product modes require .28/.27; runner arguments are not product evidence")
++    if args.mode == "development-freeze" and args.previous_proof is None:
++        parser.error("development-freeze requires an explicit --previous-proof")
++    if args.previous_proof is None:
++        args.previous_proof = ROOT / "docs/validation/preview-27.json"
++    return args
++
++
++def main(argv=None):
++    args = parse_args(argv)
++    # Reserve an exclusive report before launching anything; never overwrite an old receipt.
++    try:
++        with args.report.open("x", encoding="utf-8") as stream:
++            try:
++                progress = {}
++                result = suite(args, progress=progress)
++            except Exception as error:
++                result = dict(progress, **{"schema_version": 1, "passed": False, "release_qualification": False,
++                          "mode": args.mode, "status": "FAIL",
++                          "reason": str(error) if isinstance(error, Failure) else type(error).__name__})
++            stream.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
++    except (OSError, ValueError):
++        result = {"passed": False, "release_qualification": False, "status": "FAIL", "reason": "new_report_unavailable"}
++    print(json.dumps(result, ensure_ascii=False))
++    return 0 if result["passed"] else 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tools/test_settings_panel_smoke.py b/tools/test_settings_panel_smoke.py
+new file mode 100644
+--- /dev/null
++++ b/tools/test_settings_panel_smoke.py
+@@ -0,0 +1,372 @@
++"""纯解析/证明/流程门槛测试；产品原生证据由 settings_panel_smoke 另外生成。
++
++  python -B -X utf8 -m unittest discover -s tools -p test_settings_panel_smoke.py -v
++这些测试不创建原生窗口，不抓屏，不运行产品程序。
++"""
++
++from __future__ import annotations
++
++import contextlib
++import copy
++import ctypes
++import hashlib
++import io
++import json
++import os
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++import unittest
++from unittest.mock import patch
++
++import settings_panel_smoke as s
++
++
++def receipt(version=s.PREVIOUS_VERSION, digest="a" * 64):
++    return {"version": version, "binary_sha256": digest, "clean_source_binary_identical": True,
++            "product_source_commit": "b" * 40, "workspace_tests": {"passed": 40, "failed": 0},
++            "native_suite": {"passed": True, "exe_sha256": digest,
++                             "cases": {"settings_predecessor": {"passed": True, "exit_code": 0}}}}
++
++
++class JsonTests(unittest.TestCase):
++    def test_strict_utf8_object(self):
++        self.assertEqual(s.decode_json(b'\xef\xbb\xbf{"version":1}'), {"version": 1})
++
++    def test_reject_bad_and_ambiguous_json(self):
++        for data in (b'[]', b'{', b'{"v":NaN}', b'{"v":Infinity}', b'{"v":1,"v":2}',
++                     b'{"v":{"a":1,"a":2}}', b'\xff', b'{}garbage', b' ' * (s.LIMIT + 1)):
++            with self.subTest(data=data[:40]), self.assertRaises(s.Failure):
++                s.decode_json(data)
++
++    def test_limited_read(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            path = Path(tmp) / "too-large.json"
++            with path.open("wb") as stream:
++                stream.truncate(s.LIMIT + 10)
++            with self.assertRaisesRegex(s.Failure, "json_too_large"):
++                s.read_json(path)
++
++
++class ReceiptTests(unittest.TestCase):
++    def test_existing_receipt_shape(self):
++        s.validate_receipt(receipt(), s.PREVIOUS_VERSION, "a" * 64)
++        for preview in (24, 25):
++            version = f"HarborDesk Dock 0.6.0-preview.{preview}"
++            s.validate_receipt(receipt(version), version, "a" * 64)
++
++    def test_wrong_version_and_binary_rejected(self):
++        for field, value in (("version", s.CURRENT_VERSION), ("binary_sha256", "c" * 64),
++                             ("binary_sha256", "A" * 64), ("binary_sha256", "short")):
++            proof = receipt()
++            proof[field] = value
++            with self.subTest(field=field, value=value), self.assertRaises(s.Failure):
++                s.validate_receipt(proof, s.PREVIOUS_VERSION, "a" * 64)
++
++    def test_freeze_is_not_release_acceptance(self):
++        freeze = {"version": s.PREVIOUS_VERSION, "binary_sha256": "a" * 64}
++        with self.assertRaises(s.Failure):
++            s.validate_receipt(freeze, s.PREVIOUS_VERSION, "a" * 64)
++        freeze.update(source_commit="b" * 40)
++        s.validate_receipt(freeze, s.PREVIOUS_VERSION, "a" * 64, development=True)
++        freeze.update(proof_kind="development-freeze", frozen=True, released=False)
++        s.validate_receipt(freeze, s.PREVIOUS_VERSION, "a" * 64, development=True)
++        with self.assertRaises(s.Failure):
++            s.validate_receipt(freeze, s.PREVIOUS_VERSION, "a" * 64)
++
++    def test_development_must_be_explicit_frozen(self):
++        for updates in ({}, {"proof_kind": "development-freeze"}, {"proof_kind": "development-freeze", "frozen": 1},
++                        {"proof_kind": "settings-runner-freeze", "frozen": True}):
++            proof = receipt()
++            proof["source_commit"] = "b" * 40
++            proof.update(updates)
++            if not updates:
++                s.validate_receipt(proof, s.PREVIOUS_VERSION, "a" * 64, development=True)
++            else:
++                with self.subTest(updates=updates), self.assertRaises(s.Failure):
++                    s.validate_receipt(proof, s.PREVIOUS_VERSION, "a" * 64, development=True)
++        for commit in (None, "b" * 39, "B" * 40):
++            proof = dict(receipt(), source_commit=commit)
++            with self.assertRaises(s.Failure):
++                s.validate_receipt(proof, s.PREVIOUS_VERSION, "a" * 64, development=True)
++
++    def test_each_failure_bit_prevents_acceptance(self):
++        variants = []
++        for field, value in (("released", False), ("rejected", True), ("passed", False), ("ok", False),
++                             ("clean_source_binary_identical", False), ("product_source_commit", "x")):
++            bad = receipt()
++            bad[field] = value
++            variants.append(bad)
++        for section, field, value in (("workspace_tests", "failed", 1), ("workspace_tests", "failed", False),
++                                      ("workspace_tests", "passed", 0), ("native_suite", "passed", False),
++                                      ("native_suite", "exe_sha256", "c" * 64), ("native_suite", "cases", {})):
++            bad = receipt()
++            bad[section][field] = value
++            variants.append(bad)
++        for field, value in (("passed", False), ("exit_code", 3), ("exit_code", False), ("timed_out", True)):
++            bad = receipt()
++            bad["native_suite"]["cases"]["settings_predecessor"][field] = value
++            variants.append(bad)
++        for index, proof in enumerate(variants):
++            with self.subTest(index=index), self.assertRaises(s.Failure):
++                s.validate_receipt(proof, s.PREVIOUS_VERSION, "a" * 64)
++
++
++class RunnerProofTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.root = Path(self.tmp.name)
++        for name in ("Cargo.toml", "Cargo.lock"):
++            (self.root / name).write_text("test source", encoding="utf-8")
++        for name in s.RUNNER_CRATES:
++            root = self.root / "crates" / name
++            (root / "src").mkdir(parents=True)
++            (root / "Cargo.toml").write_text("test source", encoding="utf-8")
++            (root / "src" / ("main.rs" if name == "settings-ui-runner" else "lib.rs")).write_text("fn source() {}")
++        for name in ("win32.rs", "model.rs", "profile.rs"):
++            (self.root / "crates/settings-panel/src" / name).write_text("source")
++        self.proof = {"proof_kind": "settings-runner-freeze", "version": s.RUNNER_VERSION,
++                      "private_ime_policy": "runner_verified_noninput_thread_disabled",
++                      "binary_sha256": "a" * 64, "sources": s.source_inventory(self.root)}
++
++    def test_complete_source_binding(self):
++        result = s.validate_runner(self.proof, "a" * 64, self.root)
++        self.assertRegex(result, r"^[0-9a-f]{64}$")
++
++    def test_missing_or_changed_source_rejected(self):
++        for action in ("changed", "new", "missing"):
++            with self.subTest(action=action):
++                path = self.root / "crates/settings-panel/src" / ("extra.rs" if action == "new" else "model.rs")
++                before = path.read_bytes() if path.exists() else None
++                if action == "missing":
++                    path.unlink()
++                else:
++                    path.write_text("changed")
++                with self.assertRaises(s.Failure):
++                    s.validate_runner(self.proof, "a" * 64, self.root)
++                if before is None:
++                    path.unlink()
++                else:
++                    path.write_bytes(before)
++
++    def test_incomplete_or_duplicate_source_list_rejected(self):
++        for rows in ([], self.proof["sources"][:-1], self.proof["sources"] * 2):
++            proof = dict(self.proof, sources=rows)
++            with self.assertRaises(s.Failure):
++                s.validate_runner(proof, "a" * 64, self.root)
++
++    def test_no_source_path_escape(self):
++        for name in ("../outside.rs", "/absolute", "C:/private", "crates\\wrong", "./Cargo.toml", ""):
++            proof = copy.deepcopy(self.proof)
++            proof["sources"][0]["path"] = name
++            with self.subTest(name=name), self.assertRaises(s.Failure):
++                s.validate_runner(proof, "a" * 64, self.root)
++
++    def test_different_binary_rejected(self):
++        with self.assertRaisesRegex(s.Failure, "runner_proof_wrong_binary"):
++            s.validate_runner(self.proof, "c" * 64, self.root)
++
++
++class ContractTests(unittest.TestCase):
++    def test_remote_edit_text_uses_timed_gettext_messages(self):
++        native = object.__new__(s.Native)
++        calls = []
++        def msg(hwnd, code, wp=0, lp=0):
++            calls.append(code)
++            if code == 0xE:
++                return 4
++            self.assertEqual((code, wp), (0xD, 6))
++            value = ctypes.cast(lp, ctypes.POINTER(ctypes.c_wchar))
++            for index, char in enumerate("只读状态\0"):
++                value[index] = char
++            return 4
++        native.msg = msg
++        self.assertEqual(native.text(123), "只读状态")
++        self.assertEqual(calls, [0xE, 0xD])
++
++    def test_empty_private_desktop_is_not_enumeration_error(self):
++        s.enumeration_succeeded(False, 0)
++        s.enumeration_succeeded(True, 0)
++        with self.assertRaisesRegex(s.Failure, "private_desktop_enumeration_failed"):
++            s.enumeration_succeeded(False, 5)
++
++    def test_actual_versions(self):
++        s.validate_versions(s.CURRENT_VERSION, s.PREVIOUS_VERSION, "release", 27)
++        s.validate_versions(s.CURRENT_VERSION, s.PREVIOUS_VERSION, "development-freeze", 27)
++        for preview in (24, 25):
++            s.validate_versions(s.RUNNER_VERSION, f"HarborDesk Dock 0.6.0-preview.{preview}", "development-runner", preview)
++
++    def test_reject_nonadjacent_or_runner_masquerade(self):
++        for candidate, previous, mode, preview in (
++            (s.CURRENT_VERSION, "HarborDesk Dock 0.6.0-preview.25", "release", 27),
++            (s.RUNNER_VERSION, s.PREVIOUS_VERSION, "release", 27),
++            (s.CURRENT_VERSION, s.PREVIOUS_VERSION, "development-runner", 27),
++            (s.CURRENT_VERSION, "HarborDesk Dock 0.6.0-preview.25", "development-runner", 25),
++            (s.CURRENT_VERSION + "\nPASS", s.PREVIOUS_VERSION, "release", 27),
++        ):
++            with self.subTest(candidate=candidate, mode=mode), self.assertRaises(s.Failure):
++                s.validate_versions(candidate, previous, mode, preview)
++
++    def test_all_required_checks_are_mandatory(self):
++        for mode in ("release", "development-freeze", "development-runner"):
++            checks = {name: True for name in s.required_checks(mode)}
++            result = s.complete({"mode": mode, "checks": checks})
++            self.assertTrue(result["passed"])
++            self.assertEqual(result["release_qualification"], mode == "release")
++            self.assertEqual(bool(result["pending"]), mode != "release")
++            for name in checks:
++                for value in (False, 1, None):
++                    bad = dict(checks, **{name: value})
++                    with self.subTest(mode=mode, name=name, value=value), self.assertRaises(s.Failure):
++                        s.complete({"mode": mode, "checks": bad})
++                bad = dict(checks)
++                del bad[name]
++                with self.assertRaises(s.Failure):
++                    s.complete({"mode": mode, "checks": bad})
++
++    def test_menu_label_and_unique_id(self):
++        s.check_settings_menu([(169, "统一设置", 0)], present=True)
++        s.check_settings_menu([(164, "系统性能", 0)], present=False)
++        for rows in ([], [(169, "其他", 0)], [(169, "统一设置", 0)] * 2):
++            with self.assertRaises(s.Failure):
++                s.check_settings_menu(rows, present=True)
++        with self.assertRaises(s.Failure):
++            s.check_settings_menu([(169, "统一设置", 0)], present=False)
++
++    def test_inherited_panel_ids_include_performance_updates_and_capture(self):
++        labels = {164: "系统性能", 165: "检查更新", 168: "截图与标注", 169: "统一设置"}
++        old = [(ident, labels.get(ident, "既有面板"), 0) for ident in s.INHERITED_PANELS]
++        s.check_inherited_panels(old, settings=False)
++        s.check_inherited_panels(old + [(s.MENU, "统一设置", 0)], settings=True)
++        self.assertEqual(s.INHERITED_PANELS, (*range(151, 166), 168))
++
++    def test_missing_duplicate_reordered_or_disabled_inherited_panel_fails(self):
++        labels = {164: "系统性能", 165: "检查更新", 168: "截图与标注", 169: "统一设置"}
++        rows = [(ident, labels.get(ident, "既有面板"), 0) for ident in (*s.INHERITED_PANELS, s.MENU)]
++        variants = [rows[:-1], rows + [rows[-1]], list(reversed(rows))]
++        for ident in (164, 165, 168):
++            variants.append([row for row in rows if row[0] != ident])
++            for replacement in ((ident, "错误名称", 0), (ident, labels[ident], 1),
++                                (ident, labels[ident], 2)):
++                variants.append([replacement if row[0] == ident else row for row in rows])
++        for index, variant in enumerate(variants):
++            with self.subTest(index=index), self.assertRaises(s.Failure):
++                s.check_inherited_panels(variant, settings=True)
++        with self.assertRaises(s.Failure):
++            s.check_inherited_panels(rows, settings=False)
++
++    def test_product_evidence_requires_original_capture_and_real_dock_roundtrip(self):
++        for mode in ("release", "development-freeze"):
++            needed = s.required_checks(mode)
++            self.assertEqual(len(needed), 29)
++            self.assertTrue({"dock_menu_169", "capture168_opens_without_capture",
++                             "capture_native_self_check", "inherited_panel_commands",
++                             "candidate_real_dock_and_clock", "foreground_unchanged"} <= needed)
++        self.assertNotIn("dock_menu_169", s.required_checks("development-runner"))
++
++    def test_saved_schema_and_fingerprint(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            local = Path(tmp)
++            self.assertEqual(s.states(local), (None, None, None))
++            s.seed(local, s.expected())
++            s.check_saved(local, s.expected())
++            before = s.states(local)
++            s.unchanged(local, before)
++            path = local / s.CONFIGS[0]
++            stat = path.stat()
++            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
++            with self.assertRaises(s.Failure):
++                s.unchanged(local, before)
++
++
++class ArgvTests(unittest.TestCase):
++    def test_position_and_named_cli(self):
++        positional = s.parse_args(["new.exe", "old.exe", "report.json"])
++        for flags in (("--report",), ("--out",)):
++            named = s.parse_args(["new.exe", "--previous", "old.exe", flags[0], "report.json"])
++            self.assertEqual((named.exe, named.previous, named.report), (positional.exe, positional.previous, positional.report))
++            self.assertEqual(named.mode, "release")
++
++    def test_runner_requires_both_proofs_and_exact_old_version(self):
++        base = ["new.exe", "old.exe", "report.json", "--mode", "development-runner", "--previous-preview", "25",
++                "--previous-proof", "old.json", "--candidate-proof", "runner.json", "--runner-source", "source"]
++        self.assertEqual(s.parse_args(base).previous_preview, 25)
++        for flag in ("--previous-proof", "--candidate-proof", "--runner-source", "--previous-preview"):
++            args = list(base)
++            index = args.index(flag)
++            del args[index:index + 2]
++            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
++                s.parse_args(args)
++
++    def test_reject_ambiguous_missing_or_inapplicable_arguments(self):
++        for args in (["new.exe"], ["new.exe", "old.exe", "report.json", "--previous", "twice.exe"],
++                     ["new.exe", "old.exe", "report.json", "--out", "twice.json"],
++                     ["new.exe", "--previous", "old.exe", "--previous", "twice.exe", "--report", "report.json"],
++                     ["new.exe", "--previous", "old.exe", "--report", "report.json", "--out", "twice.json"],
++                     ["new.exe", "old.exe", "report.json", "--previous-preview", "25"],
++                     ["new.exe", "old.exe", "report.json", "--mode", "development-freeze"],
++                     ["new.exe", "old.exe", "report.json", "--runner-source", "source"]):
++            with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
++                s.parse_args(args)
++
++    def test_real_argparse_subprocess_rejects_wrong_receipt_before_native(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            root = Path(tmp)
++            new, old = root / "new.exe", root / "old.exe"
++            new.write_bytes(b"not executed new")
++            old.write_bytes(b"not executed old")
++            proof = root / "proof.json"
++            proof.write_text(json.dumps(receipt("HarborDesk Dock 0.6.0-preview.25", s.sha256(old))))
++            for style in ("position", "named"):
++                report = root / (style + ".json")
++                argv = [str(new), str(old), str(report)] if style == "position" else [
++                    str(new), "--previous", str(old), "--out", str(report)]
++                proc = subprocess.run([sys.executable, "-B", "-X", "utf8", str(Path(s.__file__)), *argv,
++                                       "--previous-proof", str(proof)], capture_output=True, timeout=15)
++                self.assertEqual(proc.returncode, 1)
++                result = json.loads(proc.stdout)
++                self.assertEqual(result["reason"], "previous_proof_wrong_version")
++                self.assertFalse(result["release_qualification"])
++                self.assertEqual(json.loads(report.read_text()), result)
++                self.assertNotIn(str(root), proc.stdout.decode())
++                self.assertEqual(proc.stderr, b"")
++
++    def test_existing_output_is_never_overwritten_or_product_launched(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            report = Path(tmp) / "existing.json"
++            report.write_bytes(b"original receipt")
++            with patch.object(s, "suite", side_effect=AssertionError("must not launch")) as run:
++                with contextlib.redirect_stdout(io.StringIO()) as output:
++                    code = s.main(["missing.exe", "old.exe", str(report)])
++                self.assertEqual(code, 1)
++                self.assertEqual(json.loads(output.getvalue())["reason"], "new_report_unavailable")
++                run.assert_not_called()
++            self.assertEqual(report.read_bytes(), b"original receipt")
++
++    def test_internal_errors_do_not_leak_paths(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            report = Path(tmp) / "new.json"
++            with patch.object(s, "suite", side_effect=OSError("C:\\personal\\name")):
++                with contextlib.redirect_stdout(io.StringIO()) as output:
++                    self.assertEqual(s.main(["missing.exe", "old.exe", str(report)]), 1)
++                self.assertEqual(json.loads(output.getvalue())["reason"], "OSError")
++                self.assertNotIn("personal", output.getvalue())
++
++    def test_failure_retains_completed_checkpoints(self):
++        def failed(args, *, progress):
++            progress.update(checks={"drafts_no_write": True}, candidate_version=s.RUNNER_VERSION)
++            raise s.Failure("owned_window_close_timeout")
++        with tempfile.TemporaryDirectory() as tmp:
++            report = Path(tmp) / "failed.json"
++            with patch.object(s, "suite", side_effect=failed), contextlib.redirect_stdout(io.StringIO()) as output:
++                self.assertEqual(s.main(["new.exe", "old.exe", str(report)]), 1)
++            result = json.loads(output.getvalue())
++            self.assertFalse(result["passed"])
++            self.assertEqual(result["checks"], {"drafts_no_write": True})
++            self.assertEqual(result["reason"], "owned_window_close_timeout")
++
++
++if __name__ == "__main__":
++    unittest.main()
