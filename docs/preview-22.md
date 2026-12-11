@@ -1,5 +1,7 @@
 # `.22`：Edge 配置入口与静态壁纸预览
 
+[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/6419d504b35b29c879a1c8a42dbaa368404c1b51/HarborDock-0.6.0-preview.22-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/6419d504b35b29c879a1c8a42dbaa368404c1b51/HarborDock-0.6.0-preview.22-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/6419d504b35b29c879a1c8a42dbaa368404c1b51/SHA256SUMS.txt) · [解压、匿名下载与复建回执](validation/portable-22.json)
+
 **Edge 历史记录。** 右键 Dock 的 Edge 图标，选「打开此配置的历史记录」。若图标已绑定配置快捷方式，Edge 使用原配置打开 `edge://history/`；没有绑定则打开默认配置。过期绑定会报错，不会悄悄换用另一配置。
 
 **系统文档。** 将带系统列表标识的 Edge 快捷方式拖到该图标；右键选「查看系统最近和常用文档」。两个列表分别显示 Windows 返回的最近、常用文档。选中项目可按 Enter 或双击，在打开该文档窗口时绑定的配置中查看网页或支持的本地文档。没有系统标识时会说明如何绑定；成功查询但没有条目时显示「空列表」。Edge 自己的「最近关闭标签页」请在浏览器内查看。
@@ -26,3 +28,5 @@ Win10 19045，单屏 60 Hz；十项满载，液态材质。观察器统计桌面
 | `visible-post-build` | 150% | 3 | 60.00 | 19.039 ms | 0 | 0 |
 
 产品提交 `e82f3fbe` 从空构建目录离线复建，EXE 的 SHA-256 与冻结件相同；全仓测试 **611 通过、0 失败、2 忽略**。
+
+**下载修订 2：** 发行 EXE 与首包相同。源码中的独立 Edge 检查脚本已支持带中文、空格及非 BMP 字符的解压路径。从真实解压件和匿名下载的源码 ZIP 各运行一次，默认配置与绑定配置均得到正确参数；[专项回执](validation/edge22-source-harness.json)。首包的[原回执](validation/portable-22-r1.json)继续保留。

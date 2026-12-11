@@ -1,0 +1,41 @@
+{
+  "artifact_commit": "6419d504b35b29c879a1c8a42dbaa368404c1b51",
+  "verification_commit": "0a6dc28cf387d9b3422671892d118f6baa721d4c",
+  "source_runner_sha256": "ecef6baf1f818c788661b89838eab24be941765ae3fe285758c260f141737d89",
+  "edge_module_sha256": "3ad8794e74b71e7c5ea89c4476e62c7bf53a653cb6fa824202a73fc772687056",
+  "probe": "isolated Windows desktop and temporary argv recorder; no personal profile data",
+  "results": {
+    "extracted_release": {
+      "source_zip_sha256": "954921232128c2f0e82efecd65b8840a063b628cd44f772d33a1b76e330ff697",
+      "default_and_bound_argv": [
+        [
+          "--new-window",
+          "edge://history/"
+        ],
+        [
+          "--profile-directory=QA Edge Profile",
+          "--new-window",
+          "edge://history/"
+        ]
+      ],
+      "path_contains_non_ascii": true,
+      "personal_browser_started": false
+    },
+    "anonymous_download": {
+      "source_zip_sha256": "954921232128c2f0e82efecd65b8840a063b628cd44f772d33a1b76e330ff697",
+      "default_and_bound_argv": [
+        [
+          "--new-window",
+          "edge://history/"
+        ],
+        [
+          "--profile-directory=QA Edge Profile",
+          "--new-window",
+          "edge://history/"
+        ]
+      ],
+      "path_contains_non_ascii": true,
+      "personal_browser_started": false
+    }
+  }
+}
