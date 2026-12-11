@@ -45,7 +45,7 @@ const TITLE: i32 = 31;
 const STATUS: i32 = 32;
 const BODY: i32 = 33;
 const BRAND: i32 = 34;
-const IDS: [i32; 17] = [
+const IDS: [i32; 19] = [
     BRAND,
     11,
     12,
@@ -54,12 +54,14 @@ const IDS: [i32; 17] = [
     TITLE,
     STATUS,
     BODY,
+    tray_page::VIEW,
     tray_page::LABEL,
     tray_page::FILTER,
     tray_page::CLEAR,
     tray_page::LIST,
     tray_page::EMPTY,
     tray_page::DETAIL,
+    tray_page::FAVORITE,
     READ_TRAY,
     KICK,
     SETTINGS,
@@ -85,6 +87,7 @@ struct App {
     tray_reads: usize,
     tray: tray_read::TrayRead,
     rows: tray_page::Rows,
+    bookmarks: tray_page::Bookmarks,
     showing_tray: bool,
     high_contrast: bool,
     note: Option<String>,
@@ -432,6 +435,7 @@ fn action(h: HWND, id: i32) {
                 return;
             }
             a.tray_reads += 1;
+            a.bookmarks.reload(h);
             a.note = None;
             if a.fixture {
                 a.tray.finish(Ok(vec!["离线样例 · 状态图标".into()]));
@@ -576,6 +580,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             if tray_page::active() {
                 render(h);
                 InvalidateRect(h, null(), 1);
+            }
+            0
+        }
+        tray_page::BOOKMARK_READY => {
+            app(|a| a.bookmarks.poll());
+            if tray_page::active() {
+                render(h);
             }
             0
         }
@@ -772,6 +783,7 @@ fn create_mode(fixture: bool, anchor: Option<Bounds>, visual: bool) -> Result<HW
                 tray_reads: 0,
                 tray: Default::default(),
                 rows: Default::default(),
+                bookmarks: tray_page::Bookmarks::new(fixture),
                 showing_tray: false,
                 high_contrast: tray_page::high_contrast(),
                 note: None,
@@ -925,14 +937,7 @@ fn offline_mode(visual: bool, path: Option<&Path>) -> Result<(), String> {
             for id in [12, 13, 14, 11, 12] {
                 click(id);
             }
-            if app(|a| {
-                (
-                    a.requests,
-                    a.shell_actions,
-                    a.worker.is_some(),
-                )
-            }) != Some((0, 0, false))
-            {
+            if app(|a| (a.requests, a.shell_actions, a.worker.is_some())) != Some((0, 0, false)) {
                 return Err("只切页时发生外部操作".into());
             }
             click(KICK);

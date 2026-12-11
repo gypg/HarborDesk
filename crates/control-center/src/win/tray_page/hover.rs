@@ -2,7 +2,9 @@
 use super::*;
 use windows_sys::Win32::UI::{
     Controls::WM_MOUSELEAVE,
-    Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT},
+    Input::KeyboardAndMouse::{
+        GetCapture, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
+    },
     Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
 };
 
@@ -10,6 +12,44 @@ const ID: usize = 0x4854;
 // Keep the painted row on its own window. GetWindowSubclass is not exported by
 // name in Win10's default (non-v6) common-controls activation context.
 const HOT_ROW: *const u16 = windows_sys::w!("HarborDesk.Tray.HotRow");
+thread_local! { static STAR_PRESS: std::cell::RefCell<Option<(HWND, shortlist::Item)>> = const {std::cell::RefCell::new(None)}; }
+
+unsafe fn star(h: HWND, l: LPARAM) -> Option<(usize, shortlist::Item)> {
+    let i = hit(h, l)?;
+    let mut r: RECT = zeroed();
+    if SendMessageW(h, LB_GETITEMRECT, i, (&mut r as *mut RECT) as isize) == -1 {
+        return None;
+    }
+    let x = l as i16 as i32;
+    let d = dpi(GetParent(h));
+    if x < r.right - px(38, d) || x >= r.right - px(4, d) {
+        return None;
+    }
+    app(|a| {
+        if a.bookmarks.can_set() {
+            a.rows.visible.get(i).cloned()
+        } else {
+            None
+        }
+    })
+    .flatten()
+    .map(|row| (i, row))
+}
+
+unsafe fn cancel_star(h: HWND) -> Option<shortlist::Item> {
+    let old = STAR_PRESS.with(|p| {
+        let mut p = p.borrow_mut();
+        if p.as_ref().is_some_and(|(owner, _)| *owner == h) {
+            p.take().map(|(_, item)| item)
+        } else {
+            None
+        }
+    });
+    if old.is_some() && GetCapture() == h {
+        ReleaseCapture();
+    }
+    old
+}
 pub(super) unsafe fn attach(h: HWND) {
     SetWindowSubclass(h, Some(handle), ID, 0);
 }
@@ -70,13 +110,38 @@ unsafe extern "system" fn handle(
     _data: usize,
 ) -> LRESULT {
     match m {
+        WM_LBUTTONDOWN if let Some((i, row)) = star(h, l) => {
+            let parent = GetParent(h);
+            SetFocus(h);
+            SendMessageW(h, LB_SETCURSEL, i, 0);
+            detail(parent, true);
+            STAR_PRESS.with(|p| *p.borrow_mut() = Some((h, row)));
+            SetCapture(h);
+            return 0;
+        }
+        WM_LBUTTONUP if let Some(down) = cancel_star(h) => {
+            if let Some((_, row)) = star(h, l) {
+                if down.same_key(&row) {
+                    let parent = GetParent(h);
+                    app(|a| a.bookmarks.set(parent, &row));
+                    sync(parent);
+                }
+            }
+            return 0;
+        }
+        WM_LBUTTONDBLCLK if star(h, l).is_some() => return 0,
         WM_MOUSEMOVE => update(h, hit(h, l)),
         WM_MOUSELEAVE | WM_NCMOUSEMOVE | WM_MOUSEWHEEL | WM_VSCROLL | WM_KEYDOWN | WM_SIZE
         | WM_CANCELMODE | WM_CAPTURECHANGED | LB_RESETCONTENT | LB_SETTOPINDEX | LB_SETCURSEL => {
+            cancel_star(h);
             update(h, None)
         }
-        WM_SHOWWINDOW if w == 0 => update(h, None),
+        WM_SHOWWINDOW if w == 0 => {
+            cancel_star(h);
+            update(h, None);
+        }
         WM_NCDESTROY => {
+            cancel_star(h);
             RemovePropW(h, HOT_ROW);
             RemoveWindowSubclass(h, Some(handle), ID);
         }

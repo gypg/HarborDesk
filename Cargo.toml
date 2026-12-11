@@ -21,6 +21,7 @@ members = [
     "crates/task-recurrence",
     "crates/task-series",
     "crates/tray-bridge",
+    "crates/tray-favorites",
     "crates/places",
     "crates/pomodoro-widget",
     "crates/todo-core",

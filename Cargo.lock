@@ -51,6 +51,7 @@ dependencies = [
  "harbor-dock-core",
  "harbor-radio-panel",
  "harbor-tray-bridge",
+ "harbor-tray-favorites",
  "windows-sys",
 ]
 
@@ -88,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.17"
+version = "0.6.0-preview.18"
 dependencies = [
  "harbor-almanac-widget",
  "harbor-browser-pin",
@@ -217,6 +218,14 @@ version = "0.4.0"
 dependencies = [
  "windows",
  "windows-sys",
+]
+
+[[package]]
+name = "harbor-tray-favorites"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

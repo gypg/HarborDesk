@@ -4,9 +4,12 @@ use windows_sys::Win32::UI::{
     Controls::{EM_SETCUEBANNER, EM_SETLIMITTEXT, EM_SETSEL},
     Input::KeyboardAndMouse::{GetFocus, GetKeyState, VK_CONTROL, VK_F5, VK_RETURN},
 };
+mod bookmarks;
 mod hover;
 mod paint;
 mod rows;
+mod shortlist;
+pub(super) use bookmarks::{Bookmarks, BOOKMARK_READY};
 pub(super) use rows::Rows;
 pub(super) const LABEL: i32 = 74;
 pub(super) const FILTER: i32 = 75;
@@ -14,7 +17,9 @@ pub(super) const CLEAR: i32 = 76;
 pub(super) const LIST: i32 = 77;
 pub(super) const EMPTY: i32 = 78;
 pub(super) const DETAIL: i32 = 79;
-pub(super) const OWN: [i32; 6] = [LABEL, FILTER, CLEAR, LIST, EMPTY, DETAIL];
+pub(super) const VIEW: i32 = 80;
+pub(super) const FAVORITE: i32 = 81;
+pub(super) const OWN: [i32; 8] = [LABEL, FILTER, CLEAR, LIST, EMPTY, DETAIL, VIEW, FAVORITE];
 pub(super) fn active() -> bool {
     app(|a| a.visual && a.model.tab == Tab::Tray).unwrap_or(false)
 }
@@ -54,6 +59,8 @@ pub(super) fn extra(id: i32) -> Option<(&'static str, &'static str, u32, u32)> {
         LABEL => ("STATIC", "筛选", SS_NOPREFIX, 0),
         FILTER => ("EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32, 0),
         CLEAR => ("BUTTON", "清除", WS_TABSTOP | BS_OWNERDRAW as u32, 0),
+        VIEW => ("BUTTON", "查看常用", WS_TABSTOP | BS_OWNERDRAW as u32, 0),
+        FAVORITE => ("BUTTON", "加入常用", WS_TABSTOP | BS_OWNERDRAW as u32, 0),
         LIST => (
             "LISTBOX",
             "通知区域项目",
@@ -126,6 +133,7 @@ pub(super) fn render(h: HWND) {
     let enter = app(|a| !std::mem::replace(&mut a.showing_tray, true)).unwrap_or(false);
     unsafe {
         if enter {
+            app(|a| a.bookmarks.reload(h));
             for id in [12, 13, 14, BODY] {
                 show(h, id, false);
             }
@@ -133,7 +141,8 @@ pub(super) fn render(h: HWND) {
                 button(h, id, true);
             }
             for id in [
-                BRAND, 11, TITLE, STATUS, LABEL, FILTER, CLEAR, DETAIL, READ_TRAY, KICK, SETTINGS,
+                BRAND, 11, TITLE, STATUS, LABEL, FILTER, CLEAR, DETAIL, VIEW, FAVORITE, READ_TRAY,
+                KICK, SETTINGS,
             ] {
                 show(h, id, true);
             }
@@ -168,15 +177,18 @@ unsafe fn sync(h: HWND) {
     let query = field(h, FILTER);
     let sel = index(SendMessageW(list, LB_GETCURSEL, 0, 0));
     let top = index(SendMessageW(list, LB_GETTOPINDEX, 0, 0)).unwrap_or(0);
-    let Some((patch, d, total, count, busy, note)) = app(|a| {
-        let p = a.rows.project(a.tray.items(), &query, sel, top);
+    let Some((patch, d, total, count, busy, note, view, saved)) = app(|a| {
+        let next = shortlist::project(a.tray.items(), &a.bookmarks.saved, &query, a.bookmarks.view);
+        let p = a.rows.update(next, sel, top);
         (
             p,
             a.tray.describe(),
             a.tray.items().len(),
             a.rows.visible.len(),
             a.tray.busy(),
-            a.note.clone(),
+            a.bookmarks.notice.clone().or_else(|| a.note.clone()),
+            a.bookmarks.view,
+            a.bookmarks.saved.len(),
         )
     }) else {
         return;
@@ -194,7 +206,12 @@ unsafe fn sync(h: HWND) {
         SendMessageW(list, WM_SETREDRAW, 1, 0);
         InvalidateRect(list, null(), 1);
     }
-    let empty = if total > 0 && count == 0 && !query.trim().is_empty() {
+    let empty = if view && saved == 0 {
+        (
+            "还没有常用项".to_owned(),
+            "回到全部项目，选中一行后点「加入常用」。".to_string(),
+        )
+    } else if (if view { saved } else { total }) > 0 && count == 0 && !query.trim().is_empty() {
         (
             "没有匹配的项目".to_owned(),
             "换个关键词，或点「清除」显示全部项目。".to_string(),
@@ -203,6 +220,24 @@ unsafe fn sync(h: HWND) {
         (d.heading.to_string(), d.detail.clone())
     };
     label(h, EMPTY, &format!("{}\n{}", empty.0, empty.1));
+    label(
+        h,
+        TITLE,
+        if view {
+            "系统托盘 · 常用"
+        } else {
+            "系统托盘"
+        },
+    );
+    label(
+        h,
+        VIEW,
+        &if view {
+            "查看全部".to_owned()
+        } else {
+            format!("查看常用 ({saved})")
+        },
+    );
     if count == 0 && GetFocus() == list {
         SetFocus(GetDlgItem(h, FILTER));
     }
@@ -210,6 +245,8 @@ unsafe fn sync(h: HWND) {
     show(h, EMPTY, count == 0);
     let status = if let Some(s) = note {
         s
+    } else if view {
+        format!("已保存 {saved} 项常用；当前显示 {count} 项。")
     } else if !query.trim().is_empty() && total > 0 {
         format!("{}　/　匹配 {count} 项", d.status)
     } else {
@@ -238,16 +275,46 @@ unsafe fn sync(h: HWND) {
     EnableWindow(GetDlgItem(h, CLEAR), (!query.is_empty()) as i32);
     detail(h, GetFocus() == list);
 }
-fn selected(h: HWND) -> Option<String> {
+fn selected_item(h: HWND) -> Option<shortlist::Item> {
     let i = unsafe { index(SendMessageW(GetDlgItem(h, LIST), LB_GETCURSEL, 0, 0)) }?;
-    app(|a| a.rows.visible.get(i).map(|r| r.name.clone())).flatten()
+    app(|a| a.rows.visible.get(i).cloned()).flatten()
+}
+fn selected(h: HWND) -> Option<String> {
+    selected_item(h).map(|r| r.name)
 }
 fn detail(h: HWND, browsing: bool) {
+    let row = selected_item(h);
+    let can_set = row.is_some() && app(|a| a.bookmarks.can_set()) == Some(true);
+    label(
+        h,
+        FAVORITE,
+        if row.as_ref().is_some_and(|r| r.favorite) {
+            "移出常用"
+        } else {
+            "加入常用"
+        },
+    );
+    unsafe {
+        let b = GetDlgItem(h, FAVORITE);
+        if !can_set && GetFocus() == b {
+            SetFocus(GetDlgItem(h, if row.is_some() { LIST } else { VIEW }));
+        }
+        EnableWindow(b, can_set as i32);
+    }
+    let description = || {
+        row.as_ref().map(|r| {
+            let mut name = r.accessible_name();
+            if !r.favorite && r.ordinal > 1 {
+                name.push_str(&format!(" · 同名第 {} 项", r.ordinal));
+            }
+            name
+        })
+    };
     let stale = || app(|a| a.tray.stale_detail().map(str::to_owned)).flatten();
     let hint = if browsing {
-        selected(h).or_else(stale)
+        description().or_else(stale)
     } else {
-        stale().or_else(|| selected(h))
+        stale().or_else(description)
     }
     .unwrap_or_else(|| "要操作应用图标，点「转到系统托盘」，再用方向键选择。".into());
     label(h, DETAIL, &hint);
@@ -277,11 +344,30 @@ pub(super) unsafe fn notify(h: HWND, id: i32, notification: u32) {
         (LIST, LBN_SETFOCUS) => detail(h, true),
         (LIST, LBN_KILLFOCUS) => detail(h, false),
         (LIST, LBN_DBLCLK) => full_name(h),
+        (VIEW, 0) => {
+            app(|a| a.bookmarks.view = !a.bookmarks.view);
+            sync(h);
+            SetFocus(GetDlgItem(
+                h,
+                if app(|a| !a.rows.visible.is_empty()) == Some(true) {
+                    LIST
+                } else {
+                    VIEW
+                },
+            ));
+        }
+        (FAVORITE, 0) => toggle(h),
         (CLEAR, 0) => {
             text(h, FILTER, "");
             SetFocus(GetDlgItem(h, FILTER));
         }
         _ => {}
+    }
+}
+unsafe fn toggle(h: HWND) {
+    if let Some(row) = selected_item(h) {
+        app(|a| a.bookmarks.set(h, &row));
+        sync(h);
     }
 }
 pub(super) unsafe fn key(h: HWND, key: u32) -> bool {
@@ -298,6 +384,10 @@ pub(super) unsafe fn key(h: HWND, key: u32) -> bool {
             let e = GetDlgItem(h, FILTER);
             SetFocus(e);
             SendMessageW(e, EM_SETSEL, 0, -1);
+        }
+        68 if GetKeyState(VK_CONTROL as i32) < 0 && GetFocus() == GetDlgItem(h, LIST) => toggle(h),
+        v if v == VK_RETURN as u32 && [VIEW, FAVORITE].contains(&GetDlgCtrlID(GetFocus())) => {
+            SendMessageW(GetFocus(), BM_CLICK, 0, 0);
         }
         v if v == VK_RETURN as u32 && GetFocus() == GetDlgItem(h, LIST) => full_name(h),
         v if v == VK_ESCAPE as u32 => {
@@ -321,7 +411,8 @@ pub(super) unsafe fn geometry(h: HWND, d: u32, inner: i32, height: i32) {
     };
     mv(BRAND, 20, 12, inner - 100, 20);
     mv(11, inner - 70, 8, 90, 27);
-    mv(TITLE, 20, 41, inner, 32);
+    mv(TITLE, 20, 41, inner - 117, 32);
+    mv(VIEW, inner - 90, 41, 110, 30);
     mv(STATUS, 21, 79, inner, 26);
     mv(LABEL, 21, 118, 40, 24);
     mv(FILTER, 69, 117, inner - 117, 21);
@@ -329,7 +420,8 @@ pub(super) unsafe fn geometry(h: HWND, d: u32, inner: i32, height: i32) {
     for id in [LIST, EMPTY] {
         mv(id, 20, 151, inner, height - 245);
     }
-    mv(DETAIL, 21, height - 86, inner, 35);
+    mv(DETAIL, 21, height - 86, inner - 112, 35);
+    mv(FAVORITE, inner - 84, height - 86, 104, 31);
     let third = (inner - 16) / 3;
     for (i, id) in [READ_TRAY, KICK, SETTINGS].into_iter().enumerate() {
         mv(

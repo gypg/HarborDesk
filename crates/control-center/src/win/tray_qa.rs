@@ -1,5 +1,6 @@
 //! Tests use hidden controls; captures expose them on a private, never-activated desktop.
 //! Provider replies and application layout DPI are fixtures.
+mod favorites;
 use super::*;
 use harbor_tray_bridge::TrayIssue;
 use tray_page::{CLEAR, DETAIL, EMPTY, FILTER, LIST};
@@ -392,6 +393,16 @@ pub(super) fn run(d: u32, out: Option<&Path>) -> Result<(), String> {
         )?;
         tray_page::key(h, VK_ESCAPE as u32);
         check(app(|a| a.model.tab) == Some(Tab::Home), "Esc 未返回总览")?;
+        SetWindowPos(
+            h,
+            0,
+            0,
+            0,
+            wr.right - wr.left,
+            wr.bottom - wr.top,
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+        favorites::exercise(h, d, out)?;
         Ok(())
     }
 }

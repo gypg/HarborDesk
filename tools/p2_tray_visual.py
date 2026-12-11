@@ -8,9 +8,11 @@ from PIL import Image
 
 def inspect(src: Path, out: Path, dpis=(96, 144)):
     states = ("initial", "list", "filter", "stale", "empty", "unavailable")
-    assert {p.name for p in src.glob("*.bmp")} == {
-        f"tray-{s}-{d}.bmp" for d in dpis for s in states
-    }
+    observed = {p.name for p in src.glob("*.bmp")}
+    base = {f"tray-{s}-{d}.bmp" for d in dpis for s in states}
+    bookmarks = {f"tray-favorites-{s}-{d}.bmp" for d in dpis for s in ("saved", "missing", "contrast")}
+    # Before .18 only the base set existed; newer captures must contain the entire second set.
+    assert observed == base or observed == base | bookmarks
     out.mkdir(parents=True, exist_ok=True)
     results = {}
     for d in dpis:

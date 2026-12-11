@@ -1,12 +1,10 @@
 //! Native ListBox indices are transient. Keep duplicate occurrences separate on refresh/filter.
-#[derive(Debug, PartialEq, Eq, Clone)]
-pub(super) struct Row {
-    pub name: String,
-    ordinal: usize,
-}
+#[cfg(test)]
+use super::shortlist;
+use super::shortlist::Item;
 #[derive(Default)]
 pub(in crate::win) struct Rows {
-    pub(super) visible: Vec<Row>,
+    pub(super) visible: Vec<Item>,
 }
 pub(super) struct Update {
     pub labels: Vec<String>,
@@ -14,39 +12,35 @@ pub(super) struct Update {
     pub top: usize,
 }
 impl Rows {
-    pub(super) fn project(
+    #[cfg(test)]
+    fn project(
         &mut self,
         source: &[String],
         query: &str,
         selected: Option<usize>,
         top: usize,
     ) -> Option<Update> {
-        let q = query.trim().to_lowercase();
-        let mut seen = std::collections::HashMap::new();
-        let next = source
-            .iter()
-            .filter_map(|name| {
-                let ordinal = seen.entry(name.as_str()).or_insert(0usize);
-                *ordinal += 1;
-                (q.is_empty() || name.to_lowercase().contains(&q)).then(|| Row {
-                    name: name.clone(),
-                    ordinal: *ordinal,
-                })
-            })
-            .collect::<Vec<_>>();
+        self.update(shortlist::project(source, &[], query, false), selected, top)
+    }
+    pub(super) fn update(
+        &mut self,
+        next: Vec<Item>,
+        selected: Option<usize>,
+        top: usize,
+    ) -> Option<Update> {
         if next == self.visible {
             return None;
         }
         let relocated = |old: usize| {
             self.visible
                 .get(old)
-                .and_then(|r| next.iter().position(|v| v == r))
+                .and_then(|r| next.iter().position(|v| v.same_key(r)))
         };
         let selection = selected
             .and_then(relocated)
             .or_else(|| (!next.is_empty()).then_some(0));
         let top = relocated(top).unwrap_or(0);
-        let labels = next.iter().map(|r| r.name.clone()).collect();
+        let labels = next.iter().map(Item::accessible_name).collect();
         self.visible = next;
         Some(Update {
             labels,
