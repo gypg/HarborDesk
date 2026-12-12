@@ -1,0 +1,3840 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 8537126..f291503 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2,6 +2,71 @@
+ # It is not intended for manual editing.
+ version = 3
+ 
++[[package]]
++name = "block-buffer"
++version = "0.10.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71"
++dependencies = [
++ "generic-array",
++]
++
++[[package]]
++name = "cfg-if"
++version = "1.0.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
++
++[[package]]
++name = "cpufeatures"
++version = "0.2.17"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280"
++dependencies = [
++ "libc",
++]
++
++[[package]]
++name = "crypto-common"
++version = "0.1.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a"
++dependencies = [
++ "generic-array",
++ "typenum",
++]
++
++[[package]]
++name = "digest"
++version = "0.10.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
++dependencies = [
++ "block-buffer",
++ "crypto-common",
++]
++
++[[package]]
++name = "generic-array"
++version = "0.14.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
++dependencies = [
++ "typenum",
++ "version_check",
++]
++
++[[package]]
++name = "harbor-activity-island"
++version = "0.1.0"
++dependencies = [
++ "harbor-widget-layout",
++ "serde",
++ "serde_json",
++ "sha2",
++ "windows-sys",
++]
++
+ [[package]]
+ name = "harbor-almanac-core"
+ version = "0.1.0"
+@@ -122,8 +187,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "harbor-dock-preview"
+-version = "0.6.0-preview.30"
++version = "0.6.0-preview.31"
+ dependencies = [
++ "harbor-activity-island",
+  "harbor-almanac-widget",
+  "harbor-audio-spectrum-panel",
+  "harbor-browser-pin",
+@@ -250,6 +316,7 @@ dependencies = [
+ name = "harbor-music-panel"
+ version = "0.1.0"
+ dependencies = [
++ "harbor-activity-island",
+  "harbor-music-library",
+  "harbor-music-lyrics",
+  "harbor-music-lyrics-window",
+@@ -443,6 +510,12 @@ version = "1.0.19"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+ 
++[[package]]
++name = "libc"
++version = "0.2.186"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66"
++
+ [[package]]
+ name = "memchr"
+ version = "2.8.4"
+@@ -510,6 +583,17 @@ dependencies = [
+  "zmij",
+ ]
+ 
++[[package]]
++name = "sha2"
++version = "0.10.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
++dependencies = [
++ "cfg-if",
++ "cpufeatures",
++ "digest",
++]
++
+ [[package]]
+ name = "syn"
+ version = "2.0.119"
+@@ -521,12 +605,24 @@ dependencies = [
+  "unicode-ident",
+ ]
+ 
++[[package]]
++name = "typenum"
++version = "1.20.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "40ce102ab67701b8526c123c1bab5cbe42d7040ccfd0f64af1a385808d2f43de"
++
+ [[package]]
+ name = "unicode-ident"
+ version = "1.0.27"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+ 
++[[package]]
++name = "version_check"
++version = "0.9.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
++
+ [[package]]
+ name = "windows"
+ version = "0.62.2"
+diff --git a/Cargo.toml b/Cargo.toml
+index 813fe17..df64940 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,7 @@
+ [workspace]
+ resolver = "2"
+ members = [
++    "crates/activity-island",
+     "crates/audio-spectrum-core",
+     "crates/audio-spectrum-panel",
+     "crates/almanac-core",
+diff --git b/crates/activity-island/Cargo.toml b/crates/activity-island/Cargo.toml
+new file mode 100644
+index 0000000..b39667c
+--- /dev/null
++++ b/crates/activity-island/Cargo.toml
+@@ -0,0 +1,31 @@
++[package]
++name = "harbor-activity-island"
++version = "0.1.0"
++edition = "2021"
++license = "AGPL-3.0-only"
++publish = false
++description = "Explicitly bound, event-driven native HarborDesk activity island"
++
++[lib]
++name = "harbor_activity_island"
++path = "src/lib.rs"
++
++[dependencies]
++serde = { version = "=1.0.228", features = ["derive"] }
++serde_json = "=1.0.157"
++sha2 = "=0.10.9"
++
++[target.'cfg(windows)'.dependencies]
++harbor-widget-layout = { path = "../widget-layout" }
++windows-sys = { version = "=0.52.0", features = [
++    "Win32_Foundation",
++    "Win32_Graphics_Gdi",
++    "Win32_Security",
++    "Win32_Security_Cryptography",
++    "Win32_System_LibraryLoader",
++    "Win32_System_Memory",
++    "Win32_System_Threading",
++    "Win32_UI_HiDpi",
++    "Win32_UI_Input_KeyboardAndMouse",
++    "Win32_UI_WindowsAndMessaging",
++] }
+diff --git b/crates/activity-island/README.md b/crates/activity-island/README.md
+new file mode 100644
+index 0000000..2d0def4
+--- /dev/null
++++ b/crates/activity-island/README.md
+@@ -0,0 +1,139 @@
++# HarborDesk 应用内活动小岛
++
++`harbor-activity-island` 是原生 Win32 可折叠活动窗口，类名
++`HarborDesk.ActivityIsland.v1`。首次显示用 `SW_SHOWNOACTIVATE`；状态变化只改文字，
++不激活窗口。用户点击或自行切入窗口后可用 Tab、Shift+Tab 导航，F6 展开/收起，
++Enter/Space 操作按钮，Esc 关闭。展开区是可选择、可滚动的原生只读 EDIT，保留方向键、
++PageUp/PageDown 和 Ctrl+C。
++
++## 入口与控件
++
++```rust
++harbor_activity_island::run()?; // 等待当前 profile 的显式音乐来源；无来源时空闲
++harbor_activity_island::self_check()?; // 不开窗，不访问用户 profile
++
++let profile = harbor_activity_island::Profile::open_in(absolute_profile_dir)?;
++let mut options = harbor_activity_island::Options::new(profile);
++options.source = Some(explicit_music_ticket);
++options.scale_percent = 100;
++harbor_activity_island::run_with(options)?;
++```
++
++| ID | 原生控件 | 用途 |
++|---:|---|---|
++| 7401 | STATIC | 活动小岛标题，Heading 字体 |
++| 7402 | STATIC | 空闲、加载、就绪、播放、暂停、停止、结束、失败或不可用 |
++| 7403 | STATIC | 正在播放的曲目标题；长标题省略显示 |
++| 7404 | BUTTON | 展开/收起；不会改变活动源 |
++| 7405 | BUTTON | 关闭小岛 |
++| 7406 | EDIT | 展开详情、完整标题和播放器实测位置，只读多行 |
++| 7407 | STATIC | 键盘提示 |
++| 7440–7444 | 菜单 | 本次运行的 75/100/125/150/200% 缩放 |
++
++字体复用 `harbor_widget_layout::native::ControlFonts`；创建及 DPI/组件缩放改变时
++重建，全部子控件切换到新字体后才释放旧字体。布局按窗口 DPI 和组件缩放共同计算，
++必要时缩小到工作区内。文本及背景取 `COLOR_WINDOWTEXT/COLOR_WINDOW`，按钮采用系统
++主题与焦点指示。关闭窗口后先销毁子控件，再释放字体和来源句柄。
++
++## 音乐宿主接入契约
++
++本地 `music-panel/src/queue.rs` 的 `MusicQueue::playback_status()` 和
++`music-playback/src/player.rs` 的 `Player::status()/position_ms()/generation()` 提供真实
++运行状态。当前面板的 5809/5810 是给用户的操作提示：选中另一首、刷新、错误提示均可
++覆盖状态文案，不能把它们当作完整播放协议。队列 JSON 只有曲目与光标，不能证明正在播放。
++
++音乐窗口创建并持有 `MusicPublisher` 与 `MusicRegistration`，把 `binding()` 注册到
++同一 profile 的内存目录；小岛既可先开，也可在音乐启动后打开。音乐窗口
++在成功的播放/暂停/恢复/停止/自然结束及活动代次变化后调用 `publish`。
++发布失败由宿主显示，不能改变播放器本身的运行状态。
++
++```rust
++use harbor_activity_island::{MusicPublisher, MusicRegistration, MusicSnapshot, MusicState, Profile};
++
++let profile = Profile::open_in(activity_profile_directory)?;
++let mut publisher = MusicPublisher::new(&profile)?;
++let ticket = publisher.binding(); // 同进程直接传值；跨进程用 to_json/from_json
++let registration = MusicRegistration::new(&profile, &ticket)?; // 与发布器同生命周期
++
++// 只在真实播放器的对应操作成功或 backend 事件确认后发布。
++publisher.publish(MusicSnapshot {
++    version: 1,
++    generation: actual_player_generation,
++    state: MusicState::Playing,
++    title: Some(actual_active_title),
++    position_ms: actual_backend_position_ms,
++    duration_ms: actual_backend_duration_ms,
++})?;
++
++publisher.close()?; // Drop 也发 Closed；进程崩溃由进程句柄通知
++```
++
++接入只需共享 **同一个绝对 activity profile、票据和真实播放器快照**。音乐 profile
++可以另在 `HarborDesk/Music`；双方使用的活动 profile 默认建议
++`%LOCALAPPDATA%/HarborDesk/ActivityIsland`。隔离的 .31 集成以冻结 .30 为基线，Dock
++面板菜单 174 与 `--activity-island` 均启动独立小岛；162 启动独立音乐面板。
++音乐播放器使用现有 `harbor-music-playback::Playback` 的真实 Media Foundation 后端。
++停止按钮新增 ID5814，保留所有旧 ID；真实音频控制不受小岛发布错误影响，错误显示在音乐状态行。
++
++票据 v1 字段为 `version/profile_key/process_id/process_created/nonce`，有严格大小与
++字符检查。profile_key 是规范化本地绝对路径的 SHA-256；进程创建时间钉住 PID 身份，
++随机 nonce 隔离每次发布器生命周期。订阅者只打开这张票据的只读内存映射、事件与源进程
++句柄。每个 profile 一个小岛实例；重复运行直接返回，不激活或替换现有窗口。更换源进程
++后，目录事件让已开小岛重新绑定新票据。音乐源持有 profile 专属互斥 lease，
++另一个发布器不能覆盖其票据；无法注册的面板明确显示发布错误，音频功能继续可用。
++默认 `run()` 启用发现；`Options::new()` 保留显式票据模式，调用方可设 `discover_music = true`。
++
++状态协议为严格 UTF-8 JSON：`version/generation/state/title/position_ms/duration_ms`。
++state 取 `idle/loading/ready/playing/paused/stopped/ended/failed/closed`。非空闲状态需要
++正代次与 1–512 字符标题，拒绝控制字符；位置/时长最多 7 天，拒绝位置大于已知时长。
++旧代次、未知字段、破损与未来版本分别显示不可用类别，不以空记录替代。
++
++IPC 只有内存，不落活动文件。映射布局为两个 32 位原子值（sequence、length）及 4096
++个原子字节；读副本最多尝试三次，更新重叠时等待下一次来源通知。消息循环使用
++`MsgWaitForMultipleObjectsEx(INFINITE)` 等待来源事件/退出或窗口消息。相同快照不写入、
++不唤醒；相同视图不重新发布文本。小岛没有定时器、后台线程或系统媒体会话枚举。
++
++位置明确标为“播放器实测位置”，保留到下一次发布，不用磁盘时间或本地时钟推进。
++读坏状态不改原映射；合法的下一次发布可恢复显示。源进程退出或显式关闭后释放订阅句柄。
++小岛关闭即解除全部等待，不保留后台采样。
++
++音乐目录同样是有界内存映射与事件，没有活动 sidecar、磁盘监听、定时扫描或后台服务。
++即使岛先开且音乐不存在，也等待同一目录事件；来源退出后保留目录等待，正常重开可恢复。
++关闭小岛不调用音乐控制、不释放音乐播放器。原音乐队列的自动循环行为保持。
++
++## .31 集成补充参考
++
++- 01 `native-rebuild/apps/shell/desktop_application.cpp` 的音乐快照回调调用
++  `dynamicIsland.Update(islandMediaAdapter.Project(...))`；
++  `apps/shell/island_media_adapter.cpp` 读取实际 current/status/playing/position/duration。
++  `apps/shell/dynamic_island_session.cpp` 的 `StopWindows/ProjectDisplay`、`Action::Close`
++  与 `PageCommand::IslandEnable/IslandDisable` 管理小岛窗口和开关。
++- 02 `src/GlassBoard/IslandHub.cs` 的 `AttachMusic` 先退订旧 `MusicEngine.Changed`，
++  再绑定新实例并刷新，支持晚创建/重建。`OnPrefsChanged` 在禁用时 DisposeBridge/Close，
++  `Dispose` 退订并关闭窗口；`IslandWindow.cs` 的 Closed 停止自身 timers 并退订。
++  `MusicEngine.cs` 的本地播放与 Changed 通知提供当前状态，也包含外部会话回退。
++- 两份参考的宿主内回调/事件能直接持有音乐实例；本项目 Dock、音乐和小岛是独立进程，
++  因此使用带 profile、PID、创建时间和 nonce 的显式内存票据。小岛不读取系统媒体会话。
++
++## 01 / 02 源码对照
++
++以下路径相对用户提供的两个本地源码根，均已实际审阅。
++
++| 参考实现 | 具体做法 | 本切片采用的边界/差异 |
++|---|---|---|
++| 01 `native-rebuild/platform/windows/dynamic_island/island_window.cpp` 的 `Impl::Start/Stop/Procedure` | Win32 layered/tool/noactivate popup；工作区定位与 DPI；1 秒 TickTimer、按需动画/波形 timer；前台 WinEvent hook；关闭经宿主 Action | 保留被动显示和按需资源释放；使用可访问的系统子控件，状态事件驱动，无动画/波形和前台 hook |
++| 01 `native-rebuild/platform/windows/dynamic_island/system_media_session.cpp` 的 `Impl::Run/Read/Snapshot` | 私有 MTA 线程调用 GSMTC `GetCurrentSession`；一般 1 秒轮询，控制后短时 100 ms；读取标题/封面/时间轴，位置向当前时刻外推；退出最多等 1500 ms 后可 detach | 不枚举系统会话，不读取封面或外部播放器窗口；显式绑定自有播放器，仅显示 backend 采样值；没有可遗留的 worker |
++| 01 `native-rebuild/platform/windows/dynamic_island/notification_receiver.cpp` | UserNotificationListener、Shell attention 与 QQ/微信应用身份/路径识别；有权限和通道选择 | 本切片没有系统通知、应用枚举与通知权限依赖 |
++| 02 `src/GlassBoard/IslandHub.cs` 的 `AttachMusic/OnMusicChanged/Dispose` | 持有 `MusicEngine`，订阅 Changed，Dispatcher 转到 UI；重绑前解绑；Dispose 停 subsystem/watchdog 并关闭窗口；另订阅电池、剪贴板、通知、天气 | 采用明确音乐所有者与变化通知思想，跨进程用显式票据；关闭后保持关闭，无 5 秒自愈重开或其他 subsystem |
++| 02 `src/GlassBoard/IslandWindow.cs` | Collapsed/Toast/Expanded 三态；ShowActivated=false，收起/事件态 NOACTIVATE，展开时允许激活；200 ms 进度与 2 秒全屏/音量检查；关闭停 timers、退订音频；Esc 在展开态收起 | 两态原生窗口，首次显示不激活；用户获得焦点后才能键盘操作；F6 折叠，Esc 直接退出；没有进度外推或音量/全屏检查 |
++| 02 `src/GlassBoard/IslandChrome.cs` 的 `Apply/Shadow` | WPF Border 材质、限定配置根下的自选背景图、圆角和 DropShadowEffect；动画期间去阴影减少中间层光栅化 | 用系统颜色及原生控件，不读壁纸/背景图，不建立玻璃截图与动画管线 |
++
++01 的系统媒体快照与 02 的 `MusicEngine.Changed` 属于不同来源模型。本切片优先采用后者的
++自有源归属，不能借用 01 的全局当前会话来声称已经绑定 HarborDock。
++
++## 隔离构建与原生回归
++
++工具、宿主参数和证据格式见 `tools/activity-island-qa/README.md`。构建复制本 crate、
++widget-layout、music-playback 和轻量宿主到新临时 workspace，生成自己的 lock/target。
++原工作树根清单与 Cargo.lock 不参与改写。`self_check()` 不开窗口；可见启动、键盘、
++生命周期与资源回归由私有测试桌面脚本执行。
+diff --git b/crates/activity-island/src/channel.rs b/crates/activity-island/src/channel.rs
+new file mode 100644
+index 0000000..519bcff
+--- /dev/null
++++ b/crates/activity-island/src/channel.rs
+@@ -0,0 +1,702 @@
++//! Bounded, transition-driven IPC. A reader opens only the two named objects
++//! from an explicit ticket and pins that producer's process creation time.
++//! Atomic bytes make a concurrent seqlock read well-defined even when a
++//! producer changes a snapshot during the copy. Readers never map for writing.
++
++use crate::{model::MAX_WIRE_BYTES, MusicSnapshot, MusicState, Profile, SourceIssue};
++use serde::{Deserialize, Serialize};
++use std::sync::atomic::AtomicU32 as Sequence;
++use std::{
++    mem::{size_of, zeroed},
++    ptr::{null, NonNull},
++    sync::atomic::{AtomicU8, Ordering},
++};
++use windows_sys::Win32::{
++    Foundation::*,
++    Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG},
++    System::{Memory::*, Threading::*},
++};
++
++pub(crate) fn wide(text: &str) -> Vec<u16> {
++    text.encode_utf16().chain([0]).collect()
++}
++
++pub(crate) struct Handle(pub HANDLE);
++impl Drop for Handle {
++    fn drop(&mut self) {
++        if self.0 != 0 {
++            unsafe {
++                CloseHandle(self.0);
++            }
++        }
++    }
++}
++
++fn handle(value: HANDLE) -> Result<Handle, SourceIssue> {
++    if value == 0 {
++        Err(SourceIssue::Unavailable)
++    } else {
++        Ok(Handle(value))
++    }
++}
++
++#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct SourceBinding {
++    version: u32,
++    profile_key: String,
++    process_id: u32,
++    process_created: u64,
++    nonce: String,
++}
++
++impl SourceBinding {
++    pub fn to_json(&self) -> String {
++        serde_json::to_string(self).expect("binding serializes")
++    }
++
++    pub fn from_json(text: &str) -> Result<Self, SourceIssue> {
++        if text.len() > 1024 {
++            return Err(SourceIssue::Corrupt);
++        }
++        let value: Self = serde_json::from_str(text).map_err(|_| SourceIssue::Corrupt)?;
++        value.validate()?;
++        Ok(value)
++    }
++
++    fn validate(&self) -> Result<(), SourceIssue> {
++        if self.version != 1
++            || self.process_id == 0
++            || self.process_created == 0
++            || !hex(&self.profile_key, 64)
++            || !hex(&self.nonce, 32)
++        {
++            return Err(SourceIssue::Corrupt);
++        }
++        Ok(())
++    }
++
++    fn names(&self) -> (Vec<u16>, Vec<u16>) {
++        let base = format!(
++            "Local\\HarborDesk.ActivityIsland.v1.{}.{}.{:016x}.{}",
++            self.profile_key, self.process_id, self.process_created, self.nonce
++        );
++        (
++            wide(&format!("{base}.state")),
++            wide(&format!("{base}.changed")),
++        )
++    }
++}
++
++fn hex(s: &str, length: usize) -> bool {
++    s.len() == length
++        && s.bytes()
++            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
++}
++
++fn process_created(process: HANDLE) -> Result<u64, SourceIssue> {
++    let (mut created, mut exit, mut kernel, mut user) =
++        unsafe { (zeroed(), zeroed(), zeroed(), zeroed()) };
++    if unsafe { GetProcessTimes(process, &mut created, &mut exit, &mut kernel, &mut user) } == 0 {
++        return Err(SourceIssue::Unavailable);
++    }
++    Ok((u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime))
++}
++
++#[repr(C)]
++struct Slot {
++    sequence: Sequence,
++    length: Sequence,
++    data: [AtomicU8; MAX_WIRE_BYTES],
++}
++
++impl Slot {
++    fn write(&self, bytes: &[u8]) -> Result<(), SourceIssue> {
++        if bytes.len() > MAX_WIRE_BYTES {
++            return Err(SourceIssue::Corrupt);
++        }
++        let seq = self.sequence.load(Ordering::Acquire);
++        if seq & 1 != 0 || seq > u32::MAX - 2 {
++            return Err(SourceIssue::Reordered);
++        }
++        self.sequence.store(seq + 1, Ordering::SeqCst);
++        for (cell, byte) in self.data.iter().zip(bytes) {
++            cell.store(*byte, Ordering::Relaxed);
++        }
++        self.length.store(bytes.len() as u32, Ordering::Relaxed);
++        self.sequence.store(seq + 2, Ordering::Release);
++        Ok(())
++    }
++
++    fn read(&self) -> Result<(u32, Vec<u8>), SourceIssue> {
++        // A busy producer cannot make the GUI spin. Its final SetEvent causes
++        // a later read if all bounded attempts overlap publication.
++        for _ in 0..3 {
++            let before = self.sequence.load(Ordering::Acquire);
++            if before == 0 || before & 1 != 0 {
++                continue;
++            }
++            let length = self.length.load(Ordering::Relaxed) as usize;
++            if length == 0 || length > MAX_WIRE_BYTES {
++                return Err(SourceIssue::Corrupt);
++            }
++            let bytes = self.data[..length]
++                .iter()
++                .map(|c| c.load(Ordering::Relaxed))
++                .collect();
++            std::sync::atomic::fence(Ordering::SeqCst);
++            let after = self.sequence.load(Ordering::Acquire);
++            if before == after {
++                return Ok((after, bytes));
++            }
++        }
++        Err(SourceIssue::Busy)
++    }
++}
++
++struct Mapping {
++    view: NonNull<Slot>,
++    _object: Handle,
++}
++impl Mapping {
++    fn open(object: Handle, access: FILE_MAP) -> Result<Self, SourceIssue> {
++        let view = unsafe { MapViewOfFile(object.0, access, 0, 0, size_of::<Slot>()) };
++        let view = NonNull::new(view.Value.cast::<Slot>()).ok_or(SourceIssue::Unavailable)?;
++        Ok(Self {
++            view,
++            _object: object,
++        })
++    }
++    fn slot(&self) -> &Slot {
++        unsafe { self.view.as_ref() }
++    }
++}
++impl Drop for Mapping {
++    fn drop(&mut self) {
++        unsafe {
++            UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS {
++                Value: self.view.as_ptr().cast(),
++            });
++        }
++    }
++}
++
++/// Owned by the real local music player. Publish after successful player
++/// transitions; unchanged snapshots neither write the mapping nor signal.
++/// Drop publishes Closed. It creates no thread, timer, file or media session.
++pub struct MusicPublisher {
++    binding: SourceBinding,
++    mapping: Mapping,
++    event: Handle,
++    last: MusicSnapshot,
++    generation: u64,
++    closed: bool,
++}
++
++impl MusicPublisher {
++    pub fn new(profile: &Profile) -> Result<Self, SourceIssue> {
++        let mut random = [0u8; 16];
++        if unsafe {
++            BCryptGenRandom(
++                std::ptr::null_mut(),
++                random.as_mut_ptr(),
++                random.len() as u32,
++                BCRYPT_USE_SYSTEM_PREFERRED_RNG,
++            )
++        } < 0
++        {
++            return Err(SourceIssue::Unavailable);
++        }
++        let binding = SourceBinding {
++            version: 1,
++            profile_key: profile.key().into(),
++            process_id: unsafe { GetCurrentProcessId() },
++            process_created: process_created(unsafe { GetCurrentProcess() })?,
++            nonce: random.iter().map(|b| format!("{b:02x}")).collect(),
++        };
++        let (name, event_name) = binding.names();
++        let object = handle(unsafe {
++            CreateFileMappingW(
++                INVALID_HANDLE_VALUE,
++                null(),
++                PAGE_READWRITE,
++                0,
++                size_of::<Slot>() as u32,
++                name.as_ptr(),
++            )
++        })?;
++        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
++            return Err(SourceIssue::Unavailable);
++        }
++        let event = handle(unsafe { CreateEventW(null(), 0, 0, event_name.as_ptr()) })?;
++        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
++            return Err(SourceIssue::Unavailable);
++        }
++        let mapping = Mapping::open(object, FILE_MAP_WRITE | FILE_MAP_READ)?;
++        let last = MusicSnapshot::idle();
++        mapping
++            .slot()
++            .write(&serde_json::to_vec(&last).map_err(|_| SourceIssue::Corrupt)?)?;
++        Ok(Self {
++            binding,
++            mapping,
++            event,
++            last,
++            generation: 0,
++            closed: false,
++        })
++    }
++
++    pub fn binding(&self) -> SourceBinding {
++        self.binding.clone()
++    }
++
++    pub fn publish(&mut self, snapshot: MusicSnapshot) -> Result<bool, SourceIssue> {
++        if self.closed {
++            return Err(SourceIssue::Disconnected);
++        }
++        snapshot.validate()?;
++        if snapshot.generation != 0 && snapshot.generation < self.generation {
++            return Err(SourceIssue::Reordered);
++        }
++        if snapshot == self.last {
++            return Ok(false);
++        }
++        let bytes = serde_json::to_vec(&snapshot).map_err(|_| SourceIssue::Corrupt)?;
++        self.mapping.slot().write(&bytes)?;
++        self.generation = self.generation.max(snapshot.generation);
++        self.last = snapshot;
++        if unsafe { SetEvent(self.event.0) } == 0 {
++            return Err(SourceIssue::Unavailable);
++        }
++        Ok(true)
++    }
++
++    pub fn close(&mut self) -> Result<(), SourceIssue> {
++        if self.closed {
++            return Ok(());
++        }
++        let snapshot = MusicSnapshot {
++            state: MusicState::Closed,
++            ..MusicSnapshot::idle()
++        };
++        self.publish(snapshot)?;
++        self.closed = true;
++        Ok(())
++    }
++}
++impl Drop for MusicPublisher {
++    fn drop(&mut self) {
++        let _ = self.close();
++    }
++}
++
++/// Read-only connection to exactly the supplied producer. The UI waits on
++/// `event` and `process` in its message loop; there is no sampling worker.
++pub struct MusicReader {
++    mapping: Mapping,
++    pub(crate) event: Handle,
++    pub(crate) process: Handle,
++    sequence: u32,
++    generation: u64,
++}
++
++impl MusicReader {
++    pub fn connect(profile: &Profile, binding: &SourceBinding) -> Result<Self, SourceIssue> {
++        binding.validate()?;
++        if binding.profile_key != profile.key() {
++            return Err(SourceIssue::WrongProfile);
++        }
++        let process = handle(unsafe {
++            OpenProcess(
++                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
++                0,
++                binding.process_id,
++            )
++        })?;
++        if process_created(process.0)? != binding.process_created {
++            return Err(SourceIssue::WrongProcess);
++        }
++        if unsafe { WaitForSingleObject(process.0, 0) } != WAIT_TIMEOUT {
++            return Err(SourceIssue::Disconnected);
++        }
++        let (name, event_name) = binding.names();
++        let object = handle(unsafe { OpenFileMappingW(FILE_MAP_READ, 0, name.as_ptr()) })?;
++        let mapping = Mapping::open(object, FILE_MAP_READ)?;
++        let event =
++            handle(unsafe { OpenEventW(SYNCHRONIZATION_SYNCHRONIZE, 0, event_name.as_ptr()) })?;
++        Ok(Self {
++            mapping,
++            event,
++            process,
++            sequence: 0,
++            generation: 0,
++        })
++    }
++
++    pub fn sample(&mut self) -> Result<MusicSnapshot, SourceIssue> {
++        if unsafe { WaitForSingleObject(self.process.0, 0) } != WAIT_TIMEOUT {
++            return Err(SourceIssue::Disconnected);
++        }
++        let (sequence, bytes) = self.mapping.slot().read()?;
++        if sequence < self.sequence {
++            return Err(SourceIssue::Reordered);
++        }
++        let sample = MusicSnapshot::decode(&bytes)?;
++        if sample.generation != 0 && sample.generation < self.generation {
++            return Err(SourceIssue::Reordered);
++        }
++        self.sequence = sequence;
++        self.generation = self.generation.max(sample.generation);
++        Ok(sample)
++    }
++
++    /// Blocking wait, useful for an explicitly owned integration host. A
++    /// timeout returns false and performs no read. The native UI uses USER32's
++    /// combined handle/message wait instead.
++    pub fn wait_changed(&self, timeout_ms: u32) -> Result<bool, SourceIssue> {
++        let handles = [self.process.0, self.event.0];
++        match unsafe { WaitForMultipleObjects(2, handles.as_ptr(), 0, timeout_ms) } {
++            WAIT_OBJECT_0 => Err(SourceIssue::Disconnected),
++            v if v == WAIT_OBJECT_0 + 1 => Ok(true),
++            WAIT_TIMEOUT => Ok(false),
++            _ => Err(SourceIssue::Unavailable),
++        }
++    }
++}
++
++pub(crate) fn self_check() -> Result<(), String> {
++    let profile = Profile::open_in(
++        std::env::temp_dir().join(format!("HarborIslandSelfCheck-{}", std::process::id())),
++    )?;
++    let mut source = MusicPublisher::new(&profile).map_err(|e| e.to_string())?;
++    let mut reader =
++        MusicReader::connect(&profile, &source.binding()).map_err(|e| e.to_string())?;
++    if reader.sample() != Ok(MusicSnapshot::idle()) {
++        return Err("活动通道初始状态失败".into());
++    }
++    source.close().map_err(|e| e.to_string())?;
++    if !reader.wait_changed(200).map_err(|e| e.to_string())?
++        || reader.sample().map_err(|e| e.to_string())?.state != MusicState::Closed
++    {
++        return Err("活动通道关闭通知失败".into());
++    }
++    Ok(())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn profile(suffix: &str) -> Profile {
++        Profile::open_in(
++            std::env::temp_dir().join(format!("island-unit-{}-{suffix}", std::process::id())),
++        )
++        .unwrap()
++    }
++    fn playing(generation: u64) -> MusicSnapshot {
++        MusicSnapshot {
++            version: 1,
++            generation,
++            state: MusicState::Playing,
++            title: Some("合成静音测试".into()),
++            position_ms: Some(0),
++            duration_ms: Some(1000),
++        }
++    }
++
++    #[test]
++    fn real_mapping_profile_lifecycle_and_no_same_value_notification() {
++        let p = profile("lifecycle");
++        let mut source = MusicPublisher::new(&p).unwrap();
++        let ticket = SourceBinding::from_json(&source.binding().to_json()).unwrap();
++        let mut reader = MusicReader::connect(&p, &ticket).unwrap();
++        assert_eq!(reader.sample().unwrap(), MusicSnapshot::idle());
++        assert!(!source.publish(MusicSnapshot::idle()).unwrap());
++        assert!(!reader.wait_changed(0).unwrap());
++        assert!(matches!(
++            MusicReader::connect(&profile("other"), &ticket),
++            Err(SourceIssue::WrongProfile)
++        ));
++        let mut stale = ticket.clone();
++        stale.process_created += 1;
++        assert!(matches!(
++            MusicReader::connect(&p, &stale),
++            Err(SourceIssue::WrongProcess)
++        ));
++        source.publish(playing(2)).unwrap();
++        assert!(reader.wait_changed(100).unwrap());
++        assert_eq!(reader.sample().unwrap(), playing(2));
++        assert!(!source.publish(playing(2)).unwrap());
++        assert!(!reader.wait_changed(0).unwrap());
++        assert_eq!(source.publish(playing(1)), Err(SourceIssue::Reordered));
++        drop(source);
++        assert!(reader.wait_changed(100).unwrap());
++        assert_eq!(reader.sample().unwrap().state, MusicState::Closed);
++    }
++
++    #[test]
++    fn corrupt_future_busy_and_reordered_are_not_read_or_repaired_as_idle() {
++        let p = profile("bad");
++        let source = MusicPublisher::new(&p).unwrap();
++        let mut reader = MusicReader::connect(&p, &source.binding()).unwrap();
++        for (bytes, error) in [
++            (b"{bad".as_slice(), SourceIssue::Corrupt),
++            (
++                b"{\"version\":2,\"new\":true}".as_slice(),
++                SourceIssue::FutureVersion,
++            ),
++        ] {
++            source.mapping.slot().write(bytes).unwrap();
++            let before = source.mapping.slot().read().unwrap();
++            assert_eq!(reader.sample(), Err(error));
++            assert_eq!(source.mapping.slot().read().unwrap(), before);
++        }
++        source.mapping.slot().sequence.store(99, Ordering::Release);
++        assert_eq!(reader.sample(), Err(SourceIssue::Busy));
++        source.mapping.slot().sequence.store(100, Ordering::Release);
++        source
++            .mapping
++            .slot()
++            .write(&serde_json::to_vec(&playing(3)).unwrap())
++            .unwrap();
++        assert_eq!(reader.sample().unwrap(), playing(3));
++        source.mapping.slot().sequence.store(2, Ordering::Release);
++        assert_eq!(reader.sample(), Err(SourceIssue::Reordered));
++    }
++
++    #[test]
++    fn concurrent_atomic_slot_copies_are_whole_and_bounded() {
++        let slot = std::sync::Arc::new(Slot {
++            sequence: Sequence::new(0),
++            length: Sequence::new(0),
++            data: std::array::from_fn(|_| AtomicU8::new(0)),
++        });
++        let producer = slot.clone();
++        let thread = std::thread::spawn(move || {
++            for generation in 1..=2000 {
++                producer
++                    .write(&serde_json::to_vec(&playing(generation)).unwrap())
++                    .unwrap();
++            }
++        });
++        for _ in 0..2000 {
++            match slot.read() {
++                Ok((_, bytes)) => {
++                    MusicSnapshot::decode(&bytes).unwrap();
++                }
++                Err(SourceIssue::Busy) => {}
++                other => panic!("unexpected concurrent result {other:?}"),
++            }
++        }
++        thread.join().unwrap();
++        assert_eq!(
++            MusicSnapshot::decode(&slot.read().unwrap().1)
++                .unwrap()
++                .generation,
++            2000
++        );
++    }
++
++    #[test]
++    fn binding_rejects_bad_fields_and_object_name_injection() {
++        let source = MusicPublisher::new(&profile("ticket")).unwrap();
++        let mut v = serde_json::to_value(source.binding()).unwrap();
++        v["nonce"] = "../other".into();
++        assert!(SourceBinding::from_json(&v.to_string()).is_err());
++        assert!(SourceBinding::from_json("{}").is_err());
++        let mut v = serde_json::to_value(source.binding()).unwrap();
++        v["extra"] = true.into();
++        assert!(SourceBinding::from_json(&v.to_string()).is_err());
++    }
++
++    #[test]
++    fn idle_does_not_erase_generation_high_water_mark() {
++        let p = profile("generation");
++        let mut source = MusicPublisher::new(&p).unwrap();
++        let mut reader = MusicReader::connect(&p, &source.binding()).unwrap();
++        source.publish(playing(5)).unwrap();
++        reader.sample().unwrap();
++        source.publish(MusicSnapshot::idle()).unwrap();
++        reader.sample().unwrap();
++        assert_eq!(source.publish(playing(4)), Err(SourceIssue::Reordered));
++        source
++            .mapping
++            .slot()
++            .write(&serde_json::to_vec(&playing(4)).unwrap())
++            .unwrap();
++        assert_eq!(reader.sample(), Err(SourceIssue::Reordered));
++        source.publish(playing(6)).unwrap();
++        assert_eq!(reader.sample().unwrap(), playing(6));
++    }
++}
++
++/// Profile-only rendezvous. It holds an explicit process ticket, never music
++/// data or a disk path. One source owns the named lease. The one island waits
++/// on this auto-reset event even before the music process exists.
++pub(crate) struct MusicDirectory {
++    mapping: Mapping,
++    pub(crate) event: Handle,
++    profile: Profile,
++}
++
++impl MusicDirectory {
++    pub(crate) fn open(profile: &Profile) -> Result<Self, SourceIssue> {
++        let name = format!(
++            "Local\\HarborDesk.ActivityIsland.v1.{}.music-directory",
++            profile.key()
++        );
++        let object = handle(unsafe {
++            CreateFileMappingW(
++                INVALID_HANDLE_VALUE,
++                null(),
++                PAGE_READWRITE,
++                0,
++                size_of::<Slot>() as u32,
++                wide(&name).as_ptr(),
++            )
++        })?;
++        let mapping = Mapping::open(object, FILE_MAP_READ)?;
++        let event = handle(unsafe {
++            CreateEventW(null(), 0, 0, wide(&format!("{name}.changed")).as_ptr())
++        })?;
++        Ok(Self {
++            mapping,
++            event,
++            profile: profile.clone(),
++        })
++    }
++    pub(crate) fn binding(&self) -> Result<Option<SourceBinding>, SourceIssue> {
++        if self.mapping.slot().sequence.load(Ordering::Acquire) == 0 {
++            return Ok(None);
++        }
++        let (_, bytes) = self.mapping.slot().read()?;
++        let value: Option<SourceBinding> =
++            serde_json::from_slice(&bytes).map_err(|_| SourceIssue::Corrupt)?;
++        if let Some(ticket) = &value {
++            ticket.validate()?;
++            if ticket.profile_key != self.profile.key() {
++                return Err(SourceIssue::WrongProfile);
++            }
++        }
++        Ok(value)
++    }
++}
++
++pub struct MusicRegistration {
++    directory: MusicDirectory,
++    writer: Mapping,
++    lease: Handle,
++}
++impl MusicRegistration {
++    pub fn new(profile: &Profile, binding: &SourceBinding) -> Result<Self, SourceIssue> {
++        binding.validate()?;
++        if profile.key() != binding.profile_key {
++            return Err(SourceIssue::WrongProfile);
++        }
++        let base = format!(
++            "Local\\HarborDesk.ActivityIsland.v1.{}.music-directory",
++            profile.key()
++        );
++        let lease =
++            handle(unsafe { CreateMutexW(null(), 1, wide(&format!("{base}.owner")).as_ptr()) })?;
++        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
++            return Err(SourceIssue::Busy);
++        }
++        let directory = MusicDirectory::open(profile)?;
++        let object = handle(unsafe {
++            OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, 0, wide(&base).as_ptr())
++        })?;
++        let writer = Mapping::open(object, FILE_MAP_READ | FILE_MAP_WRITE)?;
++        let result = Self {
++            directory,
++            writer,
++            lease,
++        };
++        result
++            .writer
++            .slot()
++            .write(&serde_json::to_vec(&Some(binding)).map_err(|_| SourceIssue::Corrupt)?)?;
++        if unsafe { SetEvent(result.directory.event.0) } == 0 {
++            return Err(SourceIssue::Unavailable);
++        }
++        Ok(result)
++    }
++}
++impl Drop for MusicRegistration {
++    fn drop(&mut self) {
++        let _ = self.writer.slot().write(b"null");
++        unsafe {
++            SetEvent(self.directory.event.0);
++            ReleaseMutex(self.lease.0);
++        }
++    }
++}
++
++#[cfg(test)]
++mod directory_tests {
++    use super::*;
++    #[test]
++    fn late_source_restart_profiles_and_exclusive_owner() {
++        let p = Profile::open_in(
++            std::env::temp_dir().join(format!("island-directory-{}", std::process::id())),
++        )
++        .unwrap();
++        let directory = MusicDirectory::open(&p).unwrap();
++        assert_eq!(directory.binding().unwrap(), None);
++        let source = MusicPublisher::new(&p).unwrap();
++        let registration = MusicRegistration::new(&p, &source.binding()).unwrap();
++        assert_eq!(directory.binding().unwrap(), Some(source.binding()));
++        assert!(matches!(
++            MusicRegistration::new(&p, &source.binding()),
++            Err(SourceIssue::Busy)
++        ));
++        let other = Profile::open_in(std::env::temp_dir().join("island-directory-other")).unwrap();
++        assert!(matches!(
++            MusicRegistration::new(&other, &source.binding()),
++            Err(SourceIssue::WrongProfile)
++        ));
++        assert_eq!(
++            MusicDirectory::open(&other).unwrap().binding().unwrap(),
++            None
++        );
++        drop(registration);
++        assert_eq!(directory.binding().unwrap(), None);
++        drop(source);
++        let source2 = MusicPublisher::new(&p).unwrap();
++        let _registration2 = MusicRegistration::new(&p, &source2.binding()).unwrap();
++        assert_eq!(directory.binding().unwrap(), Some(source2.binding()));
++    }
++
++    #[test]
++    fn corrupt_future_directory_is_preserved_then_legitimate_source_recovers() {
++        let p = Profile::open_in(
++            std::env::temp_dir().join(format!("island-directory-corrupt-{}", std::process::id())),
++        )
++        .unwrap();
++        let directory = MusicDirectory::open(&p).unwrap();
++        let base = format!(
++            "Local\\HarborDesk.ActivityIsland.v1.{}.music-directory",
++            p.key()
++        );
++        let object = handle(unsafe {
++            OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, 0, wide(&base).as_ptr())
++        })
++        .unwrap();
++        let writer = Mapping::open(object, FILE_MAP_READ | FILE_MAP_WRITE).unwrap();
++        for bytes in [
++            b"broken".as_slice(),
++            br#"{"version":99,"foreign":true}"#.as_slice(),
++        ] {
++            writer.slot().write(bytes).unwrap();
++            let original = writer.slot().read().unwrap();
++            assert!(directory.binding().is_err());
++            assert_eq!(writer.slot().read().unwrap(), original);
++        }
++        let source = MusicPublisher::new(&p).unwrap();
++        let registration = MusicRegistration::new(&p, &source.binding()).unwrap();
++        assert_eq!(directory.binding().unwrap(), Some(source.binding()));
++        drop(registration);
++        assert_eq!(directory.binding().unwrap(), None);
++    }
++}
+diff --git b/crates/activity-island/src/lib.rs b/crates/activity-island/src/lib.rs
+new file mode 100644
+index 0000000..05e8005
+--- /dev/null
++++ b/crates/activity-island/src/lib.rs
+@@ -0,0 +1,87 @@
++//! Native activity surface for an explicitly bound HarborDesk music producer.
++//! A producer publishes actual player observations; the island never infers
++//! playback from a queue file, a wall-clock deadline, or a system media scan.
++
++mod model;
++mod profile;
++
++#[cfg(windows)]
++mod channel;
++#[cfg(windows)]
++mod win32;
++
++#[cfg(windows)]
++pub use channel::{MusicPublisher, MusicReader, MusicRegistration, SourceBinding};
++pub use model::{MusicSnapshot, MusicState, Observation, SourceIssue, View};
++pub use profile::Profile;
++
++pub const WINDOW_CLASS: &str = "HarborDesk.ActivityIsland.v1";
++
++pub mod control_ids {
++    pub const HEADING: i32 = 7401;
++    pub const STATUS: i32 = 7402;
++    pub const TRACK: i32 = 7403;
++    pub const TOGGLE: i32 = 7404;
++    pub const CLOSE: i32 = 7405;
++    pub const DETAILS: i32 = 7406;
++    pub const HINT: i32 = 7407;
++}
++
++/// Runtime-only options. No appearance or activity data is saved to disk.
++#[cfg(windows)]
++#[derive(Clone, Debug)]
++pub struct Options {
++    pub profile: Profile,
++    pub source: Option<SourceBinding>,
++    /// Component scale, multiplied by the window's monitor DPI.
++    pub scale_percent: u16,
++    /// Discover only an explicitly registered HarborDesk music source in this profile.
++    pub discover_music: bool,
++}
++
++#[cfg(windows)]
++impl Options {
++    pub fn new(profile: Profile) -> Self {
++        Self {
++            profile,
++            source: None,
++            scale_percent: 100,
++            discover_music: false,
++        }
++    }
++}
++
++/// Run an unbound, clearly idle island in the user's selected LOCALAPPDATA
++/// profile. Dock integration can use `run_with` to pass a real source ticket.
++pub fn run() -> Result<(), String> {
++    #[cfg(windows)]
++    {
++        let mut options = Options::new(Profile::default_profile()?);
++        options.discover_music = true;
++        run_with(options)
++    }
++    #[cfg(not(windows))]
++    {
++        Err("活动小岛需要 Windows".into())
++    }
++}
++
++#[cfg(windows)]
++pub fn run_with(options: Options) -> Result<(), String> {
++    win32::run(options)
++}
++
++/// Pure checks, followed on Windows by temporary, in-memory channel checks.
++/// Creates no window, reads no user directory and changes no OS preference.
++pub fn self_check() -> Result<(), String> {
++    let idle = View::from_observation(&Observation::Unbound);
++    if !idle.status.contains("空闲") {
++        return Err("空闲文案自检失败".into());
++    }
++    MusicSnapshot::idle()
++        .validate()
++        .map_err(|e| e.to_string())?;
++    #[cfg(windows)]
++    channel::self_check()?;
++    Ok(())
++}
+diff --git b/crates/activity-island/src/model.rs b/crates/activity-island/src/model.rs
+new file mode 100644
+index 0000000..9c3f813
+--- /dev/null
++++ b/crates/activity-island/src/model.rs
+@@ -0,0 +1,249 @@
++use serde::{Deserialize, Serialize};
++use std::fmt;
++
++pub const MAX_WIRE_BYTES: usize = 4096;
++const MAX_MEDIA_MS: u64 = 7 * 24 * 60 * 60 * 1000;
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
++#[serde(rename_all = "snake_case")]
++pub enum MusicState {
++    Idle,
++    Loading,
++    Ready,
++    Playing,
++    Paused,
++    Stopped,
++    Ended,
++    Failed,
++    Closed,
++}
++
++/// Values are sampled from the actual local player by its owner, never from
++/// disk timestamps. `position_ms` is a sample, not an extrapolating clock.
++#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct MusicSnapshot {
++    pub version: u32,
++    pub generation: u64,
++    pub state: MusicState,
++    pub title: Option<String>,
++    pub position_ms: Option<u64>,
++    pub duration_ms: Option<u64>,
++}
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum SourceIssue {
++    Disconnected,
++    Corrupt,
++    FutureVersion,
++    Busy,
++    WrongProfile,
++    WrongProcess,
++    Unavailable,
++    Reordered,
++}
++
++impl fmt::Display for SourceIssue {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        f.write_str(match self {
++            Self::Disconnected => "活动源已退出",
++            Self::Corrupt => "活动状态损坏或字段无效",
++            Self::FutureVersion => "活动状态来自较新版本",
++            Self::Busy => "活动状态正在更新",
++            Self::WrongProfile => "活动源与当前 profile 不匹配",
++            Self::WrongProcess => "活动源进程身份不匹配",
++            Self::Unavailable => "活动源无法读取",
++            Self::Reordered => "活动状态顺序无效",
++        })
++    }
++}
++
++impl std::error::Error for SourceIssue {}
++
++impl MusicSnapshot {
++    pub fn idle() -> Self {
++        Self {
++            version: 1,
++            generation: 0,
++            state: MusicState::Idle,
++            title: None,
++            position_ms: None,
++            duration_ms: None,
++        }
++    }
++
++    pub fn validate(&self) -> Result<(), SourceIssue> {
++        if self.version > 1 {
++            return Err(SourceIssue::FutureVersion);
++        }
++        if self.version != 1 {
++            return Err(SourceIssue::Corrupt);
++        }
++        if matches!(self.state, MusicState::Idle | MusicState::Closed) {
++            if self.title.is_some() || self.position_ms.is_some() || self.duration_ms.is_some() {
++                return Err(SourceIssue::Corrupt);
++            }
++        } else if self.generation == 0
++            || self.title.as_ref().is_none_or(|s| {
++                s.trim().is_empty() || s.chars().count() > 512 || s.chars().any(char::is_control)
++            })
++        {
++            return Err(SourceIssue::Corrupt);
++        }
++        if self.position_ms.is_some_and(|v| v > MAX_MEDIA_MS)
++            || self.duration_ms.is_some_and(|v| v == 0 || v > MAX_MEDIA_MS)
++            || self
++                .position_ms
++                .zip(self.duration_ms)
++                .is_some_and(|(p, d)| p > d)
++        {
++            return Err(SourceIssue::Corrupt);
++        }
++        Ok(())
++    }
++
++    pub fn decode(bytes: &[u8]) -> Result<Self, SourceIssue> {
++        if bytes.is_empty() || bytes.len() > MAX_WIRE_BYTES {
++            return Err(SourceIssue::Corrupt);
++        }
++        // Check the envelope before strict decoding, so a future schema's
++        // unknown fields still get the useful future-version category.
++        let v: serde_json::Value =
++            serde_json::from_slice(bytes).map_err(|_| SourceIssue::Corrupt)?;
++        if v.get("version")
++            .and_then(|n| n.as_u64())
++            .is_some_and(|n| n > 1)
++        {
++            return Err(SourceIssue::FutureVersion);
++        }
++        let result: Self = serde_json::from_slice(bytes).map_err(|_| SourceIssue::Corrupt)?;
++        result.validate()?;
++        Ok(result)
++    }
++}
++
++#[derive(Clone, Debug, Eq, PartialEq)]
++pub enum Observation {
++    Unbound,
++    Live(MusicSnapshot),
++    Issue(SourceIssue),
++}
++
++#[derive(Clone, Debug, Eq, PartialEq)]
++pub struct View {
++    pub status: String,
++    pub title: String,
++    pub details: String,
++}
++
++impl View {
++    pub fn from_observation(observation: &Observation) -> Self {
++        match observation {
++            Observation::Unbound => Self {
++                status: "空闲 · 未绑定本地音乐".into(), title: "暂无活动".into(),
++                details: "从 HarborDock 本地音乐显式打开活动小岛后，这里显示播放器实际状态。\r\n当前没有绑定活动源。".into(),
++            },
++            Observation::Issue(issue) => Self {
++                status: format!("状态不可用 · {issue}"), title: "等待明确的活动状态".into(),
++                details: format!("{issue}。\r\n状态恢复发布后会自动更新。\r\n来源：显式绑定的 HarborDock 本地音乐进程。"),
++            },
++            Observation::Live(snapshot) => {
++                let state = match snapshot.state {
++                    MusicState::Idle => "空闲", MusicState::Loading => "正在加载", MusicState::Ready => "曲目已就绪",
++                    MusicState::Playing => "正在播放", MusicState::Paused => "已暂停", MusicState::Stopped => "已停止",
++                    MusicState::Ended => "播放结束", MusicState::Failed => "播放失败", MusicState::Closed => "空闲 · 活动源已关闭",
++                };
++                let title = snapshot.title.clone().unwrap_or_else(|| "暂无活动".into());
++                let position = snapshot.position_ms.map(clock).unwrap_or_else(|| "尚未提供".into());
++                let duration = snapshot.duration_ms.map(clock).unwrap_or_else(|| "未知".into());
++                Self { status: format!("本地音乐 · {state}"), title: title.clone(),
++                    details: format!("{title}\r\n状态：{state}\r\n播放器实测位置：{position} / {duration}\r\n位置是发布时的实测值；保持到下一次发布。\r\n来源：显式绑定的 HarborDock 本地音乐，活动代次 {}。", snapshot.generation) }
++            }
++        }
++    }
++}
++
++fn clock(ms: u64) -> String {
++    format!("{}:{:02}", ms / 60_000, (ms / 1000) % 60)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn playing() -> MusicSnapshot {
++        MusicSnapshot {
++            version: 1,
++            generation: 1,
++            state: MusicState::Playing,
++            title: Some("测试 · 音乐".into()),
++            position_ms: Some(1250),
++            duration_ms: Some(2500),
++        }
++    }
++
++    #[test]
++    fn every_lifecycle_has_distinct_chinese_state() {
++        let mut snapshot = playing();
++        let mut texts = std::collections::HashSet::new();
++        for state in [
++            MusicState::Loading,
++            MusicState::Ready,
++            MusicState::Playing,
++            MusicState::Paused,
++            MusicState::Stopped,
++            MusicState::Ended,
++            MusicState::Failed,
++        ] {
++            snapshot.state = state;
++            assert!(
++                texts.insert(View::from_observation(&Observation::Live(snapshot.clone())).status)
++            );
++        }
++        assert!(View::from_observation(&Observation::Unbound)
++            .status
++            .contains("空闲"));
++    }
++
++    #[test]
++    fn malformed_future_unknown_and_inconsistent_records_are_rejected() {
++        for bytes in [b"{bad".as_slice(), b"null", b"{}", b"[]", b"\xff"] {
++            assert_eq!(MusicSnapshot::decode(bytes), Err(SourceIssue::Corrupt));
++        }
++        let bytes = serde_json::to_vec(&playing()).unwrap();
++        assert_eq!(MusicSnapshot::decode(&bytes).unwrap(), playing());
++        let mut value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
++        value["extra"] = true.into();
++        assert_eq!(
++            MusicSnapshot::decode(&serde_json::to_vec(&value).unwrap()),
++            Err(SourceIssue::Corrupt)
++        );
++        value["version"] = 99.into();
++        assert_eq!(
++            MusicSnapshot::decode(&serde_json::to_vec(&value).unwrap()),
++            Err(SourceIssue::FutureVersion)
++        );
++        let mut bad = playing();
++        bad.position_ms = Some(3000);
++        assert_eq!(bad.validate(), Err(SourceIssue::Corrupt));
++        bad = playing();
++        bad.title = Some("bad\ntext".into());
++        assert_eq!(bad.validate(), Err(SourceIssue::Corrupt));
++        bad = playing();
++        bad.generation = 0;
++        assert_eq!(bad.validate(), Err(SourceIssue::Corrupt));
++        bad = MusicSnapshot::idle();
++        bad.title = Some("stale".into());
++        assert_eq!(bad.validate(), Err(SourceIssue::Corrupt));
++    }
++
++    #[test]
++    fn elapsed_wall_time_never_turns_a_saved_sample_into_a_live_clock() {
++        let observation = Observation::Live(playing());
++        let before = View::from_observation(&observation);
++        let after = View::from_observation(&observation);
++        assert_eq!(before, after);
++        assert!(before.details.contains("0:01 / 0:02"));
++        assert!(before.details.contains("实测"));
++    }
++}
+diff --git b/crates/activity-island/src/profile.rs b/crates/activity-island/src/profile.rs
+new file mode 100644
+index 0000000..fa24476
+--- /dev/null
++++ b/crates/activity-island/src/profile.rs
+@@ -0,0 +1,76 @@
++use sha2::{Digest, Sha256};
++use std::path::{Component, Path, PathBuf};
++
++/// Explicit absolute profile identity. Constructing it does not create or
++/// modify a directory. Kernel objects use its SHA-256, never its private path.
++#[derive(Clone, Debug, Eq, PartialEq)]
++pub struct Profile {
++    key: String,
++}
++
++impl Profile {
++    pub fn open_in(directory: impl AsRef<Path>) -> Result<Self, String> {
++        let directory = directory.as_ref();
++        if !directory.is_absolute()
++            || directory
++                .components()
++                .any(|c| matches!(c, Component::ParentDir))
++        {
++            return Err("profile 必须是无上级跳转的绝对本地目录".into());
++        }
++        let resolved = match directory.canonicalize() {
++            Ok(p) => p,
++            Err(e) if e.kind() == std::io::ErrorKind::NotFound => directory.to_path_buf(),
++            Err(_) => return Err("无法解析指定 profile".into()),
++        };
++        let text = resolved.to_str().ok_or("profile 需要有效的 Unicode 路径")?;
++        #[cfg(windows)]
++        let text = {
++            let plain = text.strip_prefix(r"\\?\").unwrap_or(text);
++            if plain.starts_with(r"\\") || !plain.as_bytes().get(1).is_some_and(|b| *b == b':') {
++                return Err("profile 必须是绝对本地目录".into());
++            }
++            plain
++                .replace('/', "\\")
++                .trim_end_matches('\\')
++                .to_lowercase()
++        };
++        #[cfg(not(windows))]
++        let text = text.to_owned();
++        Ok(Self {
++            key: format!("{:x}", Sha256::digest(text.as_bytes())),
++        })
++    }
++
++    pub fn default_profile() -> Result<Self, String> {
++        let base = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA 未设置")?;
++        Self::open_in(
++            PathBuf::from(base)
++                .join("HarborDesk")
++                .join("ActivityIsland"),
++        )
++    }
++
++    pub fn key(&self) -> &str {
++        &self.key
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn profile_is_stable_separate_and_read_only() {
++        let base =
++            std::env::temp_dir().join(format!("harbor-island-profile-{}", std::process::id()));
++        assert!(!base.exists());
++        let a = Profile::open_in(base.join("a")).unwrap();
++        assert_eq!(a, Profile::open_in(base.join("a")).unwrap());
++        assert_ne!(a, Profile::open_in(base.join("b")).unwrap());
++        assert!(!base.exists());
++        assert_eq!(a.key().len(), 64);
++        assert!(Profile::open_in("relative").is_err());
++        assert!(Profile::open_in(base.join("..").join("escape")).is_err());
++    }
++}
+diff --git b/crates/activity-island/src/win32.rs b/crates/activity-island/src/win32.rs
+new file mode 100644
+index 0000000..7d2dfa9
+--- /dev/null
++++ b/crates/activity-island/src/win32.rs
+@@ -0,0 +1,790 @@
++use crate::{
++    channel::{wide, Handle},
++    control_ids as ids, MusicReader, MusicState, Observation, Options, SourceIssue, View,
++    WINDOW_CLASS,
++};
++use harbor_widget_layout::native::{ControlFonts, FontRole};
++use std::{
++    cell::RefCell,
++    mem::{size_of, zeroed},
++    ptr::null,
++};
++use windows_sys::Win32::{
++    Foundation::*,
++    Graphics::Gdi::*,
++    System::{LibraryLoader::GetModuleHandleW, Threading::*},
++    UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
++};
++
++const STYLE: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
++const EX_STYLE: u32 = WS_EX_APPWINDOW;
++const SS_ENDELLIPSIS: u32 = 0x4000;
++const SS_NOPREFIX: u32 = 0x0080;
++const EM_SETLIMITTEXT: u32 = 0x00c5;
++const SCALE_FIRST: u32 = 7440;
++const SCALES: [u16; 5] = [75, 100, 125, 150, 200];
++/// Read-only QA metrics: wParam 0=wakes, 1=samples, 2=text writes,
++/// 3=paints, 4=WM_TIMER received, 5=expanded, 6=component scale.
++const METRICS: u32 = WM_APP + 0x4d0;
++
++struct State {
++    view: View,
++    expanded: bool,
++    percent: u16,
++    dpi: u32,
++    scale: f32,
++    fonts: Option<ControlFonts>,
++    metrics: [u64; 5],
++    create_error: Option<String>,
++}
++type Slot = RefCell<State>;
++
++unsafe fn slot<'a>(hwnd: HWND) -> Option<&'a Slot> {
++    (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const Slot).as_ref()
++}
++
++fn child(hwnd: HWND, id: i32) -> HWND {
++    unsafe { GetDlgItem(hwnd, id) }
++}
++
++fn text(hwnd: HWND, id: i32, value: &str) {
++    let control = child(hwnd, id);
++    let mut old = vec![0u16; unsafe { GetWindowTextLengthW(control) }.max(0) as usize + 1];
++    let n = unsafe { GetWindowTextW(control, old.as_mut_ptr(), old.len() as i32) }.max(0) as usize;
++    if old[..n] == value.encode_utf16().collect::<Vec<_>>() {
++        return;
++    }
++    if unsafe { SetWindowTextW(control, wide(value).as_ptr()) } != 0 {
++        if let Some(cell) = unsafe { slot(hwnd) } {
++            cell.borrow_mut().metrics[2] += 1;
++        }
++    }
++}
++
++fn render(hwnd: HWND) {
++    let Some(cell) = (unsafe { slot(hwnd) }) else {
++        return;
++    };
++    let (view, expanded) = {
++        let s = cell.borrow();
++        (s.view.clone(), s.expanded)
++    };
++    text(hwnd, ids::STATUS, &view.status);
++    text(hwnd, ids::TRACK, &view.title);
++    text(hwnd, ids::DETAILS, &view.details);
++    text(
++        hwnd,
++        ids::TOGGLE,
++        if expanded { "收起(&E)" } else { "展开(&E)" },
++    );
++    text(hwnd, ids::HINT, "Tab 导航 · F6 展开/收起 · Esc 关闭");
++}
++
++// The DIP rows reserve line boxes, independent from source title length.
++// Full titles remain selectable in the vertically scrolling details edit.
++fn boxes(expanded: bool) -> [(i32, [i32; 4]); 7] {
++    [
++        (ids::HEADING, [18, 12, 464, 32]),
++        (ids::STATUS, [18, 50, 464, 26]),
++        (ids::TRACK, [18, 82, 464, 26]),
++        (ids::TOGGLE, [18, 120, 136, 34]),
++        (ids::CLOSE, [168, 120, 136, 34]),
++        (ids::DETAILS, [18, 166, 464, 166]),
++        (ids::HINT, [18, if expanded { 346 } else { 166 }, 464, 24]),
++    ]
++}
++
++fn layout(hwnd: HWND) {
++    let Some(cell) = (unsafe { slot(hwnd) }) else {
++        return;
++    };
++    let (expanded, k) = {
++        let s = cell.borrow();
++        (s.expanded, s.scale)
++    };
++    for (id, [x, y, w, h]) in boxes(expanded) {
++        let target = child(hwnd, id);
++        if id == ids::DETAILS {
++            unsafe {
++                ShowWindow(target, if expanded { SW_SHOWNA } else { SW_HIDE });
++            }
++        }
++        unsafe {
++            SetWindowPos(
++                target,
++                0,
++                (x as f32 * k).round() as i32,
++                (y as f32 * k).round() as i32,
++                (w as f32 * k).round() as i32,
++                (h as f32 * k).round() as i32,
++                SWP_NOZORDER | SWP_NOACTIVATE,
++            );
++        }
++    }
++}
++
++fn fit(hwnd: HWND, initial: bool) -> Result<(), String> {
++    let Some(cell) = (unsafe { slot(hwnd) }) else {
++        return Ok(());
++    };
++    let (expanded, percent, dpi) = {
++        let s = cell.borrow();
++        (s.expanded, s.percent, s.dpi)
++    };
++    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY) };
++    let mut info: MONITORINFO = unsafe { zeroed() };
++    info.cbSize = size_of::<MONITORINFO>() as u32;
++    if unsafe { GetMonitorInfoW(monitor, &mut info) } == 0 {
++        return Err("无法读取工作区".into());
++    }
++    let height = if expanded { 390 } else { 210 };
++    let mut frame: RECT = unsafe { zeroed() };
++    if unsafe { AdjustWindowRectExForDpi(&mut frame, STYLE, 1, EX_STYLE, dpi) } == 0 {
++        return Err("无法计算高 DPI 窗口尺寸".into());
++    }
++    let ncw = frame.right - frame.left;
++    let nch = frame.bottom - frame.top;
++    let area = info.rcWork;
++    let k = (dpi as f32 / 96. * percent as f32 / 100.)
++        .min((area.right - area.left - ncw) as f32 / 500.)
++        .min((area.bottom - area.top - nch) as f32 / height as f32);
++    if k < 0.25 {
++        return Err("当前工作区不足以显示活动小岛".into());
++    }
++    let width = (500. * k).round() as i32 + ncw;
++    let height = (height as f32 * k).round() as i32 + nch;
++    let mut old: RECT = unsafe { zeroed() };
++    unsafe {
++        GetWindowRect(hwnd, &mut old);
++    }
++    let x = if initial {
++        area.left + (area.right - area.left - width) / 2
++    } else {
++        old.left
++    }
++    .clamp(area.left, area.right - width);
++    let y = if initial {
++        area.top + (18. * k).round() as i32
++    } else {
++        old.top
++    }
++    .clamp(area.top, area.bottom - height);
++    let fonts = ControlFonts::new(k);
++    // No RefCell borrow spans USER32. Apply to every child first, then drop
++    // the old font objects only when no child refers to them.
++    for (id, _) in boxes(expanded) {
++        fonts.apply(
++            child(hwnd, id),
++            if id == ids::HEADING {
++                FontRole::Heading
++            } else if id == ids::HINT {
++                FontRole::Caption
++            } else {
++                FontRole::Body
++            },
++        );
++    }
++    let old_fonts = {
++        let mut s = cell.borrow_mut();
++        s.scale = k;
++        s.fonts.replace(fonts)
++    };
++    drop(old_fonts);
++    unsafe {
++        SetWindowPos(hwnd, 0, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
++    }
++    layout(hwnd);
++    unsafe {
++        CheckMenuRadioItem(
++            GetSubMenu(GetMenu(hwnd), 0),
++            SCALE_FIRST,
++            SCALE_FIRST + 4,
++            SCALE_FIRST + SCALES.iter().position(|p| *p == percent).unwrap_or(1) as u32,
++            MF_BYCOMMAND,
++        );
++    }
++    Ok(())
++}
++
++fn menu() -> Result<HMENU, String> {
++    unsafe {
++        let root = CreateMenu();
++        let scales = CreatePopupMenu();
++        if root == 0 || scales == 0 {
++            if root != 0 {
++                DestroyMenu(root);
++            }
++            if scales != 0 {
++                DestroyMenu(scales);
++            }
++            return Err("无法创建活动小岛菜单".into());
++        }
++        let ok = SCALES.iter().enumerate().all(|(i, n)| {
++            AppendMenuW(
++                scales,
++                MF_STRING,
++                (SCALE_FIRST + i as u32) as usize,
++                wide(&format!("{n}%")).as_ptr(),
++            ) != 0
++        });
++        if !ok || AppendMenuW(root, MF_POPUP, scales as usize, wide("缩放(&S)").as_ptr()) == 0 {
++            DestroyMenu(scales);
++            DestroyMenu(root);
++            return Err("无法创建活动小岛菜单项".into());
++        }
++        Ok(root)
++    }
++}
++
++fn controls(hwnd: HWND) -> Result<(), String> {
++    let module = unsafe { GetModuleHandleW(null()) };
++    for (id, class, label, style, ex) in [
++        (ids::HEADING, "STATIC", "活动小岛", SS_NOPREFIX, 0),
++        (ids::STATUS, "STATIC", "", SS_ENDELLIPSIS | SS_NOPREFIX, 0),
++        (ids::TRACK, "STATIC", "", SS_ENDELLIPSIS | SS_NOPREFIX, 0),
++        (
++            ids::TOGGLE,
++            "BUTTON",
++            "展开(&E)",
++            WS_TABSTOP | BS_PUSHBUTTON as u32,
++            0,
++        ),
++        (
++            ids::CLOSE,
++            "BUTTON",
++            "关闭(&X)",
++            WS_TABSTOP | BS_PUSHBUTTON as u32,
++            0,
++        ),
++        (
++            ids::DETAILS,
++            "EDIT",
++            "",
++            WS_TABSTOP
++                | WS_VSCROLL
++                | ES_READONLY as u32
++                | ES_MULTILINE as u32
++                | ES_AUTOVSCROLL as u32,
++            WS_EX_CLIENTEDGE,
++        ),
++        (ids::HINT, "STATIC", "", SS_NOPREFIX, 0),
++    ] {
++        let h = unsafe {
++            CreateWindowExW(
++                ex,
++                wide(class).as_ptr(),
++                wide(label).as_ptr(),
++                WS_CHILD | WS_VISIBLE | style,
++                0,
++                0,
++                1,
++                1,
++                hwnd,
++                id as isize,
++                module,
++                null(),
++            )
++        };
++        if h == 0 {
++            return Err(format!("无法创建活动小岛控件 {id}"));
++        }
++        if id == ids::DETAILS {
++            unsafe {
++                SendMessageW(h, EM_SETLIMITTEXT, 8192, 0);
++            }
++        }
++    }
++    Ok(())
++}
++
++fn toggle(hwnd: HWND) {
++    if let Some(cell) = unsafe { slot(hwnd) } {
++        let expanded = {
++            let mut s = cell.borrow_mut();
++            s.expanded = !s.expanded;
++            s.expanded
++        };
++        if !expanded && unsafe { GetFocus() } == child(hwnd, ids::DETAILS) {
++            unsafe {
++                SetFocus(child(hwnd, ids::TOGGLE));
++            }
++        }
++        if let Err(error) = fit(hwnd, false) {
++            cell.borrow_mut().view.status = error;
++        }
++        render(hwnd);
++    }
++}
++
++fn key(hwnd: HWND, target: HWND, vk: usize) -> bool {
++    if target != hwnd && unsafe { IsChild(hwnd, target) } == 0 {
++        return false;
++    }
++    match vk as u16 {
++        VK_ESCAPE => {
++            unsafe {
++                PostMessageW(hwnd, WM_CLOSE, 0, 0);
++            }
++            true
++        }
++        VK_F6 => {
++            toggle(hwnd);
++            true
++        }
++        VK_TAB => {
++            let previous = unsafe { GetKeyState(VK_SHIFT as i32) } < 0;
++            let next = unsafe {
++                GetNextDlgTabItem(
++                    hwnd,
++                    if target == hwnd { 0 } else { target },
++                    previous as i32,
++                )
++            };
++            if next != 0 {
++                unsafe {
++                    SetFocus(next);
++                }
++            }
++            true
++        }
++        VK_RETURN | VK_SPACE if target == child(hwnd, ids::TOGGLE) => {
++            toggle(hwnd);
++            true
++        }
++        VK_RETURN | VK_SPACE if target == child(hwnd, ids::CLOSE) => {
++            unsafe {
++                PostMessageW(hwnd, WM_CLOSE, 0, 0);
++            }
++            true
++        }
++        VK_RETURN | VK_SPACE if target == hwnd => {
++            toggle(hwnd);
++            true
++        }
++        _ => false,
++    }
++}
++
++unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
++    if msg == WM_NCCREATE {
++        let create = &*(l as *const CREATESTRUCTW);
++        SetWindowLongPtrW(hwnd, GWLP_USERDATA, create.lpCreateParams as isize);
++    }
++    match msg {
++        WM_CREATE => {
++            if let Err(error) = controls(hwnd) {
++                if let Some(cell) = slot(hwnd) {
++                    cell.borrow_mut().create_error = Some(error);
++                }
++                return -1;
++            }
++            0
++        }
++        WM_COMMAND => {
++            let id = (w & 0xffff) as i32;
++            let notification = (w >> 16) as u16;
++            if l == 0 && notification == 0 && (SCALE_FIRST..SCALE_FIRST + 5).contains(&(id as u32))
++            {
++                if let Some(cell) = slot(hwnd) {
++                    cell.borrow_mut().percent = SCALES[id as usize - SCALE_FIRST as usize];
++                }
++                if let Err(error) = fit(hwnd, false) {
++                    if let Some(cell) = slot(hwnd) {
++                        cell.borrow_mut().view.status = error;
++                    }
++                    render(hwnd);
++                }
++                return 0;
++            }
++            if notification == BN_CLICKED as u16 && l != 0 && l == child(hwnd, id) {
++                match id {
++                    ids::TOGGLE => toggle(hwnd),
++                    ids::CLOSE => {
++                        PostMessageW(hwnd, WM_CLOSE, 0, 0);
++                    }
++                    _ => {}
++                }
++            }
++            0
++        }
++        WM_DPICHANGED => {
++            if let Some(cell) = slot(hwnd) {
++                cell.borrow_mut().dpi = (w as u32 & 0xffff).max(48);
++            }
++            if l != 0 {
++                let r = &*(l as *const RECT);
++                SetWindowPos(
++                    hwnd,
++                    0,
++                    r.left,
++                    r.top,
++                    r.right - r.left,
++                    r.bottom - r.top,
++                    SWP_NOZORDER | SWP_NOACTIVATE,
++                );
++            }
++            if let Err(error) = fit(hwnd, false) {
++                if let Some(cell) = slot(hwnd) {
++                    cell.borrow_mut().view.status = error;
++                }
++                render(hwnd);
++            }
++            0
++        }
++        WM_SIZE => {
++            layout(hwnd);
++            0
++        }
++        WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT => {
++            SetTextColor(w as HDC, GetSysColor(COLOR_WINDOWTEXT));
++            SetBkColor(w as HDC, GetSysColor(COLOR_WINDOW));
++            GetSysColorBrush(COLOR_WINDOW)
++        }
++        WM_SYSCOLORCHANGE | WM_SETTINGCHANGE => {
++            InvalidateRect(hwnd, null(), 1);
++            DefWindowProcW(hwnd, msg, w, l)
++        }
++        WM_KEYDOWN if key(hwnd, hwnd, w) => 0,
++        WM_SETFOCUS => {
++            SetFocus(child(hwnd, ids::TOGGLE));
++            0
++        }
++        WM_TIMER => {
++            if let Some(cell) = slot(hwnd) {
++                cell.borrow_mut().metrics[4] += 1;
++            }
++            0
++        }
++        WM_PAINT => {
++            if let Some(cell) = slot(hwnd) {
++                cell.borrow_mut().metrics[3] += 1;
++            }
++            DefWindowProcW(hwnd, msg, w, l)
++        }
++        METRICS => slot(hwnd)
++            .map(|cell| {
++                let s = cell.borrow();
++                match w {
++                    0..=4 => s.metrics[w] as isize,
++                    5 => s.expanded as isize,
++                    6 => s.percent as isize,
++                    _ => -1,
++                }
++            })
++            .unwrap_or(-1),
++        WM_CLOSE => {
++            DestroyWindow(hwnd);
++            0
++        }
++        WM_DESTROY => 0,
++        WM_NCDESTROY => {
++            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
++            DefWindowProcW(hwnd, msg, w, l)
++        }
++        _ => DefWindowProcW(hwnd, msg, w, l),
++    }
++}
++
++struct Instance {
++    handle: Handle,
++    owner: bool,
++}
++impl Drop for Instance {
++    fn drop(&mut self) {
++        if self.owner {
++            unsafe {
++                ReleaseMutex(self.handle.0);
++            }
++        }
++    }
++}
++
++fn instance(options: &Options) -> Result<Instance, String> {
++    let name = wide(&format!(
++        "Local\\HarborDesk.ActivityIsland.v1.{}.instance",
++        options.profile.key()
++    ));
++    let raw = unsafe { CreateMutexW(null(), 0, name.as_ptr()) };
++    if raw == 0 {
++        return Err("无法创建当前 profile 的活动小岛实例锁".into());
++    }
++    let handle = Handle(raw);
++    let wait = unsafe { WaitForSingleObject(raw, 0) };
++    match wait {
++        WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Instance {
++            handle,
++            owner: true,
++        }),
++        WAIT_TIMEOUT => Ok(Instance {
++            handle,
++            owner: false,
++        }),
++        _ => Err("无法取得活动小岛实例锁".into()),
++    }
++}
++
++struct WindowClass {
++    module: HINSTANCE,
++    registered: bool,
++}
++impl Drop for WindowClass {
++    fn drop(&mut self) {
++        if self.registered {
++            unsafe {
++                UnregisterClassW(wide(WINDOW_CLASS).as_ptr(), self.module);
++            }
++        }
++    }
++}
++
++pub(crate) fn run(options: Options) -> Result<(), String> {
++    if !SCALES.contains(&options.scale_percent) {
++        return Err("活动小岛缩放必须为 75/100/125/150/200".into());
++    }
++    let instance = instance(&options)?;
++    if !instance.owner {
++        return Ok(());
++    }
++    let directory = if options.discover_music {
++        Some(crate::channel::MusicDirectory::open(&options.profile).map_err(|e| e.to_string())?)
++    } else {
++        None
++    };
++    let initial_binding = match &directory {
++        Some(d) => d.binding().map_err(|e| e.to_string())?,
++        None => options.source.clone(),
++    };
++    let (mut reader, observation) = match initial_binding {
++        None => (None, Observation::Unbound),
++        Some(ref binding) => match MusicReader::connect(&options.profile, binding) {
++            Ok(mut reader) => {
++                let value = reader
++                    .sample()
++                    .map(Observation::Live)
++                    .unwrap_or_else(Observation::Issue);
++                (Some(reader), value)
++            }
++            Err(issue) => (None, Observation::Issue(issue)),
++        },
++    };
++    let state = Box::new(RefCell::new(State {
++        view: View::from_observation(&observation),
++        expanded: false,
++        percent: options.scale_percent,
++        dpi: 96,
++        scale: 1.,
++        fonts: None,
++        metrics: [0; 5],
++        create_error: None,
++    }));
++    let module = unsafe { GetModuleHandleW(null()) };
++    let class_name = wide(WINDOW_CLASS);
++    let cls = WNDCLASSW {
++        style: CS_HREDRAW | CS_VREDRAW,
++        lpfnWndProc: Some(procedure),
++        hInstance: module,
++        hCursor: unsafe { LoadCursorW(0, IDC_ARROW) },
++        hbrBackground: unsafe { GetSysColorBrush(COLOR_WINDOW) },
++        lpszClassName: class_name.as_ptr(),
++        ..unsafe { zeroed() }
++    };
++    let registered = unsafe { RegisterClassW(&cls) } != 0;
++    if !registered && unsafe { GetLastError() } != ERROR_CLASS_ALREADY_EXISTS {
++        return Err("注册活动小岛窗口类失败".into());
++    }
++    let _class = WindowClass { module, registered };
++    let menu = menu()?;
++    let hwnd = unsafe {
++        CreateWindowExW(
++            EX_STYLE,
++            class_name.as_ptr(),
++            wide("HarborDesk · 活动小岛").as_ptr(),
++            STYLE,
++            0,
++            0,
++            500,
++            210,
++            0,
++            menu,
++            module,
++            (&*state as *const Slot).cast(),
++        )
++    };
++    if hwnd == 0 {
++        unsafe {
++            DestroyMenu(menu);
++        }
++        return Err(state
++            .borrow_mut()
++            .create_error
++            .take()
++            .unwrap_or_else(|| "创建活动小岛窗口失败".into()));
++    }
++    let result = (|| {
++        state.borrow_mut().dpi = unsafe { GetDpiForWindow(hwnd) }.max(48);
++        fit(hwnd, true)?;
++        render(hwnd);
++        unsafe {
++            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
++        }
++        while unsafe { IsWindow(hwnd) } != 0 {
++            let mut handles: Vec<_> = reader
++                .as_ref()
++                .map(|r| vec![r.process.0, r.event.0])
++                .unwrap_or_default();
++            let directory_index = handles.len();
++            if let Some(d) = &directory {
++                handles.push(d.event.0);
++            }
++            let wait = unsafe {
++                MsgWaitForMultipleObjectsEx(
++                    handles.len() as u32,
++                    handles.as_ptr(),
++                    INFINITE,
++                    QS_ALLINPUT,
++                    MWMO_INPUTAVAILABLE,
++                )
++            };
++            if wait == WAIT_FAILED {
++                return Err("活动小岛消息等待失败".into());
++            }
++            if directory.is_some() && wait == WAIT_OBJECT_0 + directory_index as u32 {
++                state.borrow_mut().metrics[0] += 1;
++                let observation = match directory.as_ref().unwrap().binding() {
++                    Ok(Some(binding)) => match MusicReader::connect(&options.profile, &binding) {
++                        Ok(mut source) => {
++                            let value = source
++                                .sample()
++                                .map(Observation::Live)
++                                .unwrap_or_else(Observation::Issue);
++                            reader = Some(source);
++                            value
++                        }
++                        Err(issue) => {
++                            reader = None;
++                            Observation::Issue(issue)
++                        }
++                    },
++                    Ok(None) => {
++                        reader = None;
++                        Observation::Unbound
++                    }
++                    Err(issue) => {
++                        reader = None;
++                        Observation::Issue(issue)
++                    }
++                };
++                let view = View::from_observation(&observation);
++                let changed = state.borrow().view != view;
++                if changed {
++                    state.borrow_mut().view = view;
++                    render(hwnd);
++                }
++            } else if reader.is_some() && wait < WAIT_OBJECT_0 + 2 {
++                state.borrow_mut().metrics[0] += 1;
++                let observation = if wait == WAIT_OBJECT_0 {
++                    Observation::Issue(SourceIssue::Disconnected)
++                } else {
++                    state.borrow_mut().metrics[1] += 1;
++                    reader
++                        .as_mut()
++                        .unwrap()
++                        .sample()
++                        .map(Observation::Live)
++                        .unwrap_or_else(Observation::Issue)
++                };
++                let disconnected = matches!(
++                    observation,
++                    Observation::Issue(SourceIssue::Disconnected)
++                ) || matches!(&observation,Observation::Live(s) if s.state==MusicState::Closed);
++                let view = View::from_observation(&observation);
++                let changed = {
++                    let mut s = state.borrow_mut();
++                    if s.view == view {
++                        false
++                    } else {
++                        s.view = view;
++                        true
++                    }
++                };
++                if disconnected {
++                    reader = None;
++                }
++                if changed {
++                    render(hwnd);
++                }
++            }
++            let mut msg: MSG = unsafe { zeroed() };
++            while unsafe { PeekMessageW(&mut msg, 0, 0, 0, PM_REMOVE) } != 0 {
++                if msg.message == WM_QUIT {
++                    return Err("活动小岛宿主收到外部 WM_QUIT".into());
++                }
++                if msg.message == WM_KEYDOWN && key(hwnd, msg.hwnd, msg.wParam) {
++                    continue;
++                }
++                if unsafe { IsDialogMessageW(hwnd, &msg) } == 0 {
++                    unsafe {
++                        TranslateMessage(&msg);
++                        DispatchMessageW(&msg);
++                    }
++                }
++                if unsafe { IsWindow(hwnd) } == 0 {
++                    break;
++                }
++            }
++        }
++        Ok(())
++    })();
++    if unsafe { IsWindow(hwnd) } != 0 {
++        unsafe {
++            DestroyWindow(hwnd);
++        }
++    }
++    // All children have been destroyed before their fonts and source handles.
++    drop(reader);
++    drop(state);
++    drop(instance);
++    result
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn all_visible_rows_are_separate_and_line_boxes_fit_five_scales() {
++        for expanded in [false, true] {
++            for percent in SCALES {
++                let rows: Vec<_> = boxes(expanded)
++                    .into_iter()
++                    .filter(|(id, _)| expanded || *id != ids::DETAILS)
++                    .collect();
++                let k = percent as f32 / 100.;
++                for (i, (id, [x, y, w, h])) in rows.iter().enumerate() {
++                    assert!(
++                        *x >= 0
++                            && *y >= 0
++                            && x + w <= 500
++                            && y + h <= if expanded { 390 } else { 210 },
++                        "{id}"
++                    );
++                    let font = if *id == ids::HEADING {
++                        22.
++                    } else if *id == ids::HINT {
++                        12.
++                    } else {
++                        14.
++                    };
++                    assert!(
++                        (*h as f32 * k).round() >= (font * k).round() + 2.,
++                        "line {id} at {percent}"
++                    );
++                    for (other, [a, b, c, d]) in &rows[i + 1..] {
++                        let overlap =
++                            (x + w).min(a + c) - x.max(a) > 0 && (y + h).min(b + d) - y.max(b) > 0;
++                        assert!(!overlap, "{id}/{other} at {percent}");
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/crates/dock-preview/Cargo.toml b/crates/dock-preview/Cargo.toml
+index 6c3bef5..218056b 100644
+--- a/crates/dock-preview/Cargo.toml
++++ b/crates/dock-preview/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "harbor-dock-preview"
+-version = "0.6.0-preview.30"
++version = "0.6.0-preview.31"
+ edition = "2021"
+ license = "AGPL-3.0-only"
+ publish = false
+@@ -10,6 +10,7 @@ name = "HarborDock"
+ path = "src/main.rs"
+ 
+ [dependencies]
++harbor-activity-island = { path = "../activity-island" }
+ harbor-audio-spectrum-panel = { path = "../audio-spectrum-panel" }
+ harbor-dock-theme = { path = "../dock-theme" }
+ harbor-capture-panel = { path = "../capture-panel" }
+diff --git a/crates/dock-preview/src/actions.rs b/crates/dock-preview/src/actions.rs
+index 5ebcd0a..3007daf 100644
+--- a/crates/dock-preview/src/actions.rs
++++ b/crates/dock-preview/src/actions.rs
+@@ -22,6 +22,7 @@ pub enum Action {
+     Capture,
+     Settings,
+     Music,
++    ActivityIsland,
+     MusicFolder,
+     Apps,
+     SystemApps,
+@@ -55,6 +56,7 @@ pub const PANELS: &[(u32, &str, Action)] = &[
+     (160, "时光 · 照片与视频", Action::Moments),
+     (161, "重复待办", Action::TaskSeries),
+     (162, "本地音乐队列", Action::Music),
++    (174, "活动小岛", Action::ActivityIsland),
+     (163, "静态壁纸预览与恢复", Action::Wallpaper),
+     (164, "系统性能", Action::Performance),
+     (165, "检查更新", Action::Updates),
+@@ -110,6 +112,7 @@ pub fn execute(
+         Wallpaper => launch_child("--wallpaper", "静态壁纸预览与恢复"),
+         Apps => launch_child("--launcher", "应用搜索"),
+         Music => launch_child("--music", "本地音乐队列"),
++        ActivityIsland => launch_child("--activity-island", "活动小岛"),
+         Clock => launch_child("--clock", "时钟"),
+         Calendar => launch_child("--calendar", "日历"),
+         CountdownDays => launch_child("--countdown-days", "倒数日"),
+@@ -203,8 +206,8 @@ mod tests {
+         }
+         assert_eq!(
+             [
+-                151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 168,
+-                169, 173
++                151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 174, 163, 164, 165,
++                168, 169, 173
+             ]
+             .map(panel),
+             [
+@@ -220,6 +223,7 @@ mod tests {
+                 Action::Moments,
+                 Action::TaskSeries,
+                 Action::Music,
++                Action::ActivityIsland,
+                 Action::Wallpaper,
+                 Action::Performance,
+                 Action::Updates,
+diff --git a/crates/dock-preview/src/main.rs b/crates/dock-preview/src/main.rs
+index d3f29e9..94a33ae 100644
+--- a/crates/dock-preview/src/main.rs
++++ b/crates/dock-preview/src/main.rs
+@@ -23,7 +23,7 @@ const USAGE: &str = concat!(
+     "--subtasks 父待办UUID | --subtasks-check | ",
+     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
+     "--moments [本地媒体路径 ...] | --moments-check | ",
+-    "--music | --music-add 本地音频路径 ... | --music-check | ",
++    "--activity-island | --activity-island-check | --music | --music-add 本地音频路径 ... | --music-check | ",
+     "--spectrum | --spectrum-check | --wallpaper | --wallpaper-check | --performance | --performance-check | ",
+     "--updates | --updates-check | --capture | --capture-check | --settings | --settings-check | ",
+     "--theme [dark-violet|light-blue|original] | --theme-check | --edge-documents | --edge-documents-check | ",
+@@ -74,6 +74,8 @@ fn run(args: &[OsString]) -> Result<(), String> {
+             println!("PASS hidden unified settings panel: explicit grouped saves, cancel, rollback-compatible preferences and close");
+             Ok(())
+         }
++        [a] if a == "--activity-island" => harbor_activity_island::run(),
++        [a] if a == "--activity-island-check" => harbor_activity_island::self_check(),
+         [a] if a == "--music" => harbor_music_panel::run(),
+         // The existing two-argument `--capture <new directory>` below still
+         // exports the Dock rendering fixtures; it never opens the editor.
+@@ -270,6 +272,7 @@ fn main() {
+                             | "--todo-today"
+                             | "--almanac"
+                             | "--moments"
++                            | "--activity-island"
+                             | "--music"
+                             | "--spectrum"
+                             | "--performance"
+diff --git a/crates/music-panel/Cargo.toml b/crates/music-panel/Cargo.toml
+index b2b7ba1..dd24b33 100644
+--- a/crates/music-panel/Cargo.toml
++++ b/crates/music-panel/Cargo.toml
+@@ -11,6 +11,7 @@ name = "harbor_music_panel"
+ path = "src/lib.rs"
+ 
+ [dependencies]
++harbor-activity-island = { path = "../activity-island" }
+ harbor-music-library = { path = "../music-library" }
+ harbor-music-lyrics = { path = "../music-lyrics" }
+ harbor-music-lyrics-window = { path = "../music-lyrics-window" }
+diff --git a/crates/music-panel/src/lib.rs b/crates/music-panel/src/lib.rs
+index be42403..47b7a1a 100644
+--- a/crates/music-panel/src/lib.rs
++++ b/crates/music-panel/src/lib.rs
+@@ -29,6 +29,7 @@ pub mod control_ids {
+     pub const QUEUE_LABEL: u32 = 5811;
+     pub const NOW_PLAYING_LABEL: u32 = 5812;
+     pub const DESKTOP_LYRICS: u32 = 5813;
++    pub const STOP: u32 = 5814;
+ }
+ 
+ /// Open the profile-local queue in a native Win32 window.
+@@ -71,10 +72,11 @@ fn check_public_ids() -> Result<(), String> {
+         control_ids::QUEUE_LABEL,
+         control_ids::NOW_PLAYING_LABEL,
+         control_ids::DESKTOP_LYRICS,
++        control_ids::STOP,
+     ];
+     if ids
+         != [
+-            5801, 5802, 5803, 5804, 5805, 5806, 5807, 5808, 5809, 5810, 5811, 5812, 5813,
++            5801, 5802, 5803, 5804, 5805, 5806, 5807, 5808, 5809, 5810, 5811, 5812, 5813, 5814,
+         ]
+     {
+         return Err("Music Panel public control IDs changed unexpectedly".into());
+diff --git a/crates/music-panel/src/queue.rs b/crates/music-panel/src/queue.rs
+index a30c029..c5e2299 100644
+--- a/crates/music-panel/src/queue.rs
++++ b/crates/music-panel/src/queue.rs
+@@ -25,6 +25,16 @@ pub trait AudioTransport {
+     fn position_ms(&mut self) -> Option<u64> {
+         None
+     }
++    fn stop(&mut self) -> Result<(), String> {
++        self.close();
++        Ok(())
++    }
++    fn activity_ended(&self) -> u64 {
++        0
++    }
++    fn activity_warning(&self) -> Option<&str> {
++        None
++    }
+     fn close(&mut self);
+ }
+ 
+@@ -313,6 +323,20 @@ impl<P: AudioTransport> MusicQueue<P> {
+         Ok(true)
+     }
+ 
++    pub(crate) fn activity_ended(&self) -> u64 {
++        self.player.activity_ended()
++    }
++
++    pub(crate) fn activity_warning(&self) -> Option<&str> {
++        self.player.activity_warning()
++    }
++
++    pub fn stop(&mut self) -> Result<(), String> {
++        self.player.stop()?;
++        self.status_text = self.active_title("已停止");
++        Ok(())
++    }
++
+     pub fn close(&mut self) {
+         self.player.close();
+         self.active_id = None;
+@@ -687,6 +711,11 @@ mod tests {
+             self.status = PlaybackStatus::Playing;
+             Ok(())
+         }
++        fn stop(&mut self) -> Result<(), String> {
++            self.calls.push("stop");
++            self.status = PlaybackStatus::Stopped;
++            Ok(())
++        }
+         fn poll(&mut self) -> Result<Option<PlaybackEventKind>, String> {
+             Ok(self.events.pop_front())
+         }
+@@ -760,6 +789,32 @@ mod tests {
+         assert!(queue.needs_poll());
+     }
+ 
++    #[test]
++    fn explicit_stop_keeps_active_track_queue_and_can_play_again() {
++        let _guard = TEST_MUTEX.lock().unwrap();
++        let data = TestData::new();
++        let first = data.wav("a", "stop-keep.wav");
++        let mut queue = data.queue(FakeTransport::default());
++        queue.add_files([&first]).unwrap();
++        queue.play_selected().unwrap();
++        queue.poll_once().unwrap();
++        let active = queue.active_id().unwrap().to_owned();
++        queue.stop().unwrap();
++        assert_eq!(queue.playback_status(), PlaybackStatus::Stopped);
++        assert!(!queue.needs_poll());
++        assert_eq!(queue.active_id(), Some(active.as_str()));
++        assert_eq!(queue.tracks().len(), 1);
++        assert!(first.is_file());
++        queue.toggle_pause().unwrap();
++        assert_eq!(queue.playback_status(), PlaybackStatus::Stopped);
++        queue.play_selected().unwrap();
++        assert!(queue.needs_poll());
++        queue.poll_once().unwrap();
++        assert_eq!(queue.playback_status(), PlaybackStatus::Playing);
++        assert_eq!(queue.active_id(), Some(active.as_str()));
++        assert_eq!(queue.tracks().len(), 1);
++    }
++
+     #[test]
+     fn navigation_and_natural_completion_follow_insertion_order_and_wrap() {
+         let _guard = TEST_MUTEX.lock().unwrap();
+diff --git a/crates/music-panel/src/win32.rs b/crates/music-panel/src/win32.rs
+index da6d3d7..a15b5f7 100644
+--- a/crates/music-panel/src/win32.rs
++++ b/crates/music-panel/src/win32.rs
+@@ -109,53 +109,155 @@ struct Widget {
+ 
+ struct NativeTransport {
+     player: Playback,
++    activity: ActivityBridge,
+ }
+ 
+ impl NativeTransport {
+-    fn new() -> Result<Self, String> {
++    fn new(profile_dir: Option<&Path>) -> Result<Self, String> {
++        let activity = ActivityBridge::new(profile_dir);
+         Playback::new()
+-            .map(|player| Self { player })
++            .map(|player| Self { player, activity })
+             .map_err(|error| format!("启动 Windows 音频服务失败：{error}"))
+     }
+ }
+ 
++struct ActivityBridge {
++    publisher: Option<harbor_activity_island::MusicPublisher>,
++    _registration: Option<harbor_activity_island::MusicRegistration>,
++    title: Option<String>,
++    ended: u64,
++    warning: Option<String>,
++}
++impl ActivityBridge {
++    fn new(profile_dir: Option<&Path>) -> Self {
++        use harbor_activity_island::{MusicPublisher, MusicRegistration, Profile};
++        let create = || -> Result<_, String> {
++            let profile = match profile_dir {
++                Some(p) => Profile::open_in(
++                    p.parent()
++                        .ok_or("音乐 profile 缺少父目录")?
++                        .join("ActivityIsland"),
++                )?,
++                None => Profile::default_profile()?,
++            };
++            let publisher = MusicPublisher::new(&profile).map_err(|e| e.to_string())?;
++            let registration = MusicRegistration::new(&profile, &publisher.binding())
++                .map_err(|e| format!("音乐活动源：{e}"))?;
++            Ok((publisher, registration))
++        };
++        let (publisher, registration, warning) = match create() {
++            Ok((publisher, registration)) => (Some(publisher), Some(registration), None),
++            Err(issue) => (None, None, Some(format!("活动小岛状态不可发布：{issue}"))),
++        };
++        Self {
++            publisher,
++            _registration: registration,
++            title: None,
++            ended: 0,
++            warning,
++        }
++    }
++    fn sample(&mut self, player: &mut Playback) {
++        use harbor_activity_island::{MusicSnapshot, MusicState};
++        let Some(publisher) = self.publisher.as_mut() else {
++            return;
++        };
++        let state = match player.status() {
++            PlaybackStatus::Empty => MusicState::Idle,
++            PlaybackStatus::Loading => MusicState::Loading,
++            PlaybackStatus::Ready => MusicState::Ready,
++            PlaybackStatus::Playing => MusicState::Playing,
++            PlaybackStatus::Paused => MusicState::Paused,
++            PlaybackStatus::Stopped => MusicState::Stopped,
++            PlaybackStatus::Ended => MusicState::Ended,
++            PlaybackStatus::Failed => MusicState::Failed,
++        };
++        let sample = if state == MusicState::Idle {
++            MusicSnapshot::idle()
++        } else {
++            let progress = if matches!(state, MusicState::Loading | MusicState::Failed) {
++                None
++            } else {
++                player.progress().ok()
++            };
++            MusicSnapshot {
++                version: 1,
++                generation: player.generation().max(1),
++                state,
++                title: self.title.clone(),
++                position_ms: progress.map(|p| p.position.as_millis() as u64),
++                duration_ms: progress
++                    .and_then(|p| p.duration)
++                    .map(|d| d.as_millis() as u64),
++            }
++        };
++        self.warning = publisher
++            .publish(sample)
++            .err()
++            .map(|e| format!("活动小岛状态不可发布：{e}"));
++    }
++}
++
+ impl AudioTransport for NativeTransport {
+     fn open(&mut self, path: &Path) -> Result<(), String> {
+-        self.player
+-            .open(path)
+-            .map(|_| ())
+-            .map_err(|error| error.to_string())
++        self.activity.title = Some(
++            path.file_stem()
++                .unwrap_or_default()
++                .to_string_lossy()
++                .chars()
++                .filter(|c| !c.is_control())
++                .take(512)
++                .collect(),
++        );
++        self.player.open(path).map_err(|e| e.to_string())?;
++        self.activity.sample(&mut self.player);
++        Ok(())
+     }
+-
+     fn play(&mut self) -> Result<(), String> {
+-        self.player.play().map_err(|error| error.to_string())
++        self.player.play().map_err(|e| e.to_string())?;
++        self.activity.sample(&mut self.player);
++        Ok(())
+     }
+-
+     fn pause(&mut self) -> Result<(), String> {
+-        self.player.pause().map_err(|error| error.to_string())
++        self.player.pause().map_err(|e| e.to_string())?;
++        self.activity.sample(&mut self.player);
++        Ok(())
+     }
+-
+     fn resume(&mut self) -> Result<(), String> {
+-        self.player.resume().map_err(|error| error.to_string())
++        self.player.resume().map_err(|e| e.to_string())?;
++        self.activity.sample(&mut self.player);
++        Ok(())
++    }
++    fn stop(&mut self) -> Result<(), String> {
++        self.player.stop().map_err(|e| e.to_string())?;
++        self.activity.sample(&mut self.player);
++        Ok(())
+     }
+-
+     fn poll(&mut self) -> Result<Option<PlaybackEventKind>, String> {
+-        self.player
+-            .poll()
+-            .map(|event| event.map(|event| event.kind))
+-            .map_err(|error| error.to_string())
++        let event = self.player.poll().map_err(|e| e.to_string())?;
++        if let Some(ref e) = event {
++            if matches!(e.kind, PlaybackEventKind::Ended) {
++                self.activity.ended += 1;
++            }
++            self.activity.sample(&mut self.player);
++        }
++        Ok(event.map(|e| e.kind))
+     }
+-
+     fn status(&self) -> PlaybackStatus {
+         self.player.status()
+     }
+-
+     fn position_ms(&mut self) -> Option<u64> {
+         self.player.position_ms()
+     }
+-
++    fn activity_ended(&self) -> u64 {
++        self.activity.ended
++    }
++    fn activity_warning(&self) -> Option<&str> {
++        self.activity.warning.as_deref()
++    }
+     fn close(&mut self) {
+         self.player.close();
++        self.activity.sample(&mut self.player);
+     }
+ }
+ 
+@@ -347,13 +449,14 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
+     add_button(hwnd, "上一曲", ids::PREVIOUS)?;
+     add_button(hwnd, "下一曲", ids::NEXT)?;
+     add_button(hwnd, "桌面歌词", ids::DESKTOP_LYRICS)?;
++    add_button(hwnd, "停止", ids::STOP)?;
+     create_control(hwnd, "STATIC", "", ids::STATUS, STATIC_LEFT_STYLE)?;
+     layout_controls(hwnd);
+     refresh_list(hwnd);
+     update_status(hwnd);
+     update_timer(hwnd);
+     let font = with_widget(|widget| widget.font.handle()).unwrap_or(0);
+-    for id in ids::QUEUE..=ids::DESKTOP_LYRICS {
++    for id in ids::QUEUE..=ids::STOP {
+         let ctrl = child(hwnd, id);
+         if ctrl != 0 && font != 0 {
+             unsafe { SendMessageW(ctrl, WM_SETFONT, font as usize, 1) };
+@@ -429,6 +532,15 @@ fn layout_controls(hwnd: HWND) {
+             34,
+         );
+     }
++    move_child(hwnd, ids::STOP, width - 120, 8, 100, 28);
++    move_child(
++        hwnd,
++        ids::NOW_PLAYING,
++        margin + 235,
++        13,
++        (inner_width - 355).max(1),
++        22,
++    );
+     move_child(hwnd, ids::STATUS, margin, height - 26, inner_width, 20);
+ }
+ 
+@@ -512,10 +624,14 @@ fn update_status(hwnd: HWND) {
+             .and_then(|id| widget.queue.tracks().iter().find(|track| track.id() == id))
+             .map(|track| display_track_title(track, widget.queue.tracks()))
+             .unwrap_or_else(|| "暂无播放".into());
+-        let status = match widget.media.warning() {
++        let mut status = match widget.media.warning() {
+             Some(warning) => format!("{}　{warning}", widget.queue.status_text()),
+             None => widget.queue.status_text().to_owned(),
+         };
++        if let Some(warning) = widget.queue.activity_warning() {
++            status.push_str("　");
++            status.push_str(warning);
++        }
+         (status, active)
+     });
+     if let Some((status, active)) = status {
+@@ -632,6 +748,14 @@ fn add_selected_files(hwnd: HWND) {
+ 
+ fn command(hwnd: HWND, id: u32) -> bool {
+     match id {
++        ids::STOP => {
++            with_widget(|widget| {
++                if let Err(e) = widget.queue.stop() {
++                    widget.queue.show_error(e);
++                }
++            });
++            update_controls(hwnd);
++        }
+         ids::REFRESH => {
+             with_widget(|widget| {
+                 if let Err(error) = widget.queue.refresh() {
+@@ -728,6 +852,9 @@ fn keyboard_action_with_ctrl(hwnd: HWND, target: HWND, key: WPARAM, ctrl: bool)
+     if target == child(hwnd, ids::DESKTOP_LYRICS) && matches!(key as u16, VK_RETURN | VK_SPACE) {
+         return command(hwnd, ids::DESKTOP_LYRICS);
+     }
++    if target == child(hwnd, ids::STOP) && matches!(key as u16, VK_RETURN | VK_SPACE) {
++        return command(hwnd, ids::STOP);
++    }
+     false
+ }
+ 
+@@ -803,6 +930,11 @@ unsafe extern "system" fn window_proc(
+             0
+         }
+         WM_KEYDOWN if keyboard_action(hwnd, hwnd, wparam) => 0,
++        m if m == WM_APP + 0x4d1 => with_widget(|widget| match wparam {
++            0 => widget.queue.activity_ended() as isize,
++            _ => -1,
++        })
++        .unwrap_or(-1),
+         WM_CLOSE => {
+             unsafe { DestroyWindow(hwnd) };
+             0
+@@ -863,7 +995,7 @@ fn create_window(
+     visible: bool,
+ ) -> Result<HWND, String> {
+     register_window_class()?;
+-    let player = NativeTransport::new()?;
++    let player = NativeTransport::new(profile_dir)?;
+     let queue = match profile_dir {
+         Some(profile) => MusicQueue::open_in(profile, player)?,
+         None => MusicQueue::open_default(player)?,
+@@ -1056,6 +1188,7 @@ pub(super) fn self_check() -> Result<(), String> {
+             ids::PREVIOUS,
+             ids::NEXT,
+             ids::DESKTOP_LYRICS,
++            ids::STOP,
+         ]
+         .into_iter()
+         .map(|id| child(hwnd, id))
+@@ -1070,6 +1203,12 @@ pub(super) fn self_check() -> Result<(), String> {
+         if unsafe { GetNextDlgTabItem(hwnd, tab, 0) } != buttons[0] {
+             return Err("音乐窗口 Tab 顺序不能循环".into());
+         }
++        for expected in buttons.iter().rev().skip(1).chain(buttons.last()) {
++            tab = unsafe { GetNextDlgTabItem(hwnd, tab, 1) };
++            if tab != *expected {
++                return Err("音乐窗口 Shift+Tab 顺序不能循环".into());
++            }
++        }
+         // Empty/idle still opens only on an explicit button command, without
+         // starting the playback event timer.
+         unsafe { SendMessageW(child(hwnd, ids::DESKTOP_LYRICS), BM_CLICK, 0, 0) };
+diff --git b/tools/island31-native/README.md b/tools/island31-native/README.md
+new file mode 100644
+index 0000000..f2c0d58
+--- /dev/null
++++ b/tools/island31-native/README.md
+@@ -0,0 +1,161 @@
++# .31 Dock、音乐面板与活动小岛集成
++
++基于指定的冻结 .30 源码建立独立 .31 开发树。真实 Dock 面板菜单 **174「活动小岛」**
++和 `--activity-island` 打开独立小岛；音乐菜单仍是 **162**，频谱菜单仍是 **173**。
++小岛类名 `HarborDesk.ActivityIsland.v1`，音乐类名 `HarborDesk.MusicPanel.v1`。
++`--activity-island-check` 执行无窗口自检。
++
++## 确切基线与产物
++
++| 对象 | SHA256 |
++|---|---|
++| 指定 .30 EXE | `0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef` |
++| `spectrum30-source.zip` | `8623b01bdf6cae63ca8c5403a1cbc43933d3dae789356496e3ed6211e691cd6b` |
++| .30 `source-manifest.json` | `aa29daf3e04f00ce639e45a5429702f2d195cf7350588510644c23bf5ddab95e` |
++| `development31-final-r2/HarborDock.exe` | `e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e` |
++
++原 .30 ZIP 的 822 个文件全部按 manifest 核对。`integration.patch` 从这份原包生成，
++包含新增 crate、隔离 workspace/依赖接线、Dock 菜单/CLI、真实音乐状态桥和本目录工具。
++补丁及完整源码包的最终散列见开发交付目录的 `SHA256SUMS`、`freeze31.json`；
++`patch-readback.json` 记录新目录实际应用补丁后的完整成员和散列对比。
++
++实际编译环境为 Windows 10 build 19045、Rust/Cargo 1.99.1，使用已有本机离线缓存。
++产物属于隔离开发集成，供主线接入；Win11 与物理音频设备验收待主线安排。
++
++## 状态桥和控件契约
++
++音乐窗口拥有 `MusicPublisher` 与 `MusicRegistration`，从实际
++`harbor_music_playback::Playback` 的状态、代次和媒体时钟发布快照。小岛只接收同一
++`%LOCALAPPDATA%/HarborDesk/ActivityIsland` profile 的明确注册源；票据带 profile SHA、
++PID、进程创建时间和随机 nonce，等待映射事件及源进程句柄。profile 可由隔离的
++`LOCALAPPDATA` 选择；嵌入宿主可使用 `Profile::open_in()`。
++
++支持音乐先开或小岛先开、关闭并重开音乐、小岛关闭后音乐继续播放、同 profile
++重复开岛保留原窗口、不同 profile 分离。活动目录和快照只存在于有界内存映射；
++状态变化才发布，同值不写。小岛使用无限消息/事件等待，无 timer、采样线程或磁盘活动记录。
++位置明确标为“播放器实测位置”，保留至下一次实际快照，不用时钟外推。
++发布失败显示在音乐状态行，音频控制和既有队列自动循环继续工作。
++
++| ID | 用途 |
++|---:|---|
++| 7401 / 7402 / 7403 | 小岛标题、状态、当前曲目 |
++| 7404 / 7405 | 展开收起 / 关闭小岛 |
++| 7406 / 7407 | 只读详情 / 键盘提示 |
++| 7440–7444 | 小岛本次 75/100/125/150/200% 缩放 |
++| 5801 / 5805 / 5806 | 音乐队列 / 播放选中 / 暂停恢复 |
++| 5807 / 5808 | 上一曲 / 下一曲 |
++| **5814** | 新增音乐停止；保留选中曲目和队列，再按 5805 重播 |
++
++小岛首次显示和重复运行均不激活。用户主动切入后支持 Tab/Shift+Tab、F6、
++Enter/Space、Esc；明细保留方向、翻页和 Ctrl+C。其余原控件号保持。
++
++## 两份本地参考源码
++
++下列路径相对用户提供的 `01 Lumedesktop-main` 和 `02 GlassBoard-Source-main`，
++均按本地源码审阅。
++
++| 参考 | 音乐状态、小岛开关与退出做法 |
++|---|---|
++| 01 `native-rebuild/apps/shell/desktop_application.cpp` | 音乐 snapshot 回调调用 `dynamicIsland.Update(islandMediaAdapter.Project(...))`。 |
++| 01 `native-rebuild/apps/shell/island_media_adapter.cpp` | 从实际 current/status/playing/position/duration 投影小岛。 |
++| 01 `native-rebuild/apps/shell/dynamic_island_session.cpp` | `StopWindows/ProjectDisplay`、`Action::Close`、`PageCommand::IslandEnable/IslandDisable` 管理窗口及开关；关闭保存禁用状态。 |
++| 01 `native-rebuild/platform/windows/dynamic_island/island_window.cpp` | Win32 被动显示，关闭委托宿主 Action，自有 tick 和退出收尾。 |
++| 01 `native-rebuild/platform/windows/dynamic_island/system_media_session.cpp` | GSMTC 当前会话与轮询，另有位置外推。 |
++| 02 `src/GlassBoard/IslandHub.cs` | `AttachMusic` 先退订旧引擎再订阅新 `MusicEngine.Changed`，支持晚创建/重绑；禁用时 DisposeBridge/Close，Dispose 退订并关闭。 |
++| 02 `src/GlassBoard/MusicEngine.cs` | 本地真实播放和 Changed 通知，同时含系统媒体会话回退。 |
++| 02 `src/GlassBoard/IslandWindow.cs` | `ShowActivated=false`，Closed 停止自身 timer 并退订，展开/收起按窗口状态处理。 |
++| 02 `src/GlassBoard/IslandChrome.cs` | WPF 材质、圆角和阴影；动画期间减少阴影合成。 |
++
++两份参考能在宿主内直接持有音乐对象。本次 Dock、音乐面板和小岛分别为独立进程，
++使用 profile/PID/创建时间/nonce 绑定的事件桥；关岛解除订阅，不控制音乐，启用状态
++由本次显式菜单/CLI 决定。状态来源为自有音乐后端，不使用参考实现的系统会话回退。
++
++## 新目录离线还原和构建
++
++从已验证的本工具目录运行。以下路径变量指向本地输入；输出及回执必须是全新名称。
++`$patchSha` 从可信的开发交付 `SHA256SUMS` 取得，不用临时重算的散列代替信任值。
++
++```powershell
++$qa = (Get-Location).Path
++$baseZip = 'D:\input\spectrum30-source.zip'
++$baseManifest = 'D:\input\source-manifest.json'
++$patch = 'D:\input\integration.patch'
++$patchSha = '<SHA256SUMS 中 integration.patch 的 64 位散列>'
++$tree = 'D:\new-build\island31-source'
++$target = 'D:\new-build\island31-target'
++$args = @(
++  '-B', '-X', 'utf8', "$qa\replay.py",
++  '--base-zip', $baseZip,
++  '--base-zip-sha256', '8623b01bdf6cae63ca8c5403a1cbc43933d3dae789356496e3ed6211e691cd6b',
++  '--base-manifest', $baseManifest,
++  '--base-manifest-sha256', 'aa29daf3e04f00ce639e45a5429702f2d195cf7350588510644c23bf5ddab95e',
++  '--patch', $patch, '--patch-sha256', $patchSha,
++  '--output', $tree, '--target', $target
++)
++python @args
++```
++
++`replay.py` 在解包前检查三份输入的明确 SHA、完整成员清单、每文件哈希、路径、
++重名/大小和符号链接，再实际 `git apply --check` 及 `git apply`。
++提供 `--target` 时拒绝已有 target，执行：
++
++```text
++cargo build --offline --locked -j2 -p harbor-dock-preview
++```
++
++构建只处理 Dock 及其依赖图。输出为 `$target\debug\HarborDock.exe`，
++构建日志在 target 的 `build.log`；JSON 回执在新源码目录的同级 `*-replay.json`。
++不传 `--target` 时只还原源码，方便逐文件比对。
++
++## 私有桌面真实操作复验
++
++需保留整份源树中的 `tools/spectrum30-native` 及其 `_support`；本工具只读复用其
++原生私有桌面、Job 归属和 EXE 哈希检查。每次新建独立 LOCALAPPDATA，合成本地静音 WAV，
++从未激活测试桌面，也不发送物理输入。
++
++```powershell
++python -B -X utf8 "$qa\native_smoke.py" 'D:\new\HarborDock.exe' `
++  --exe-sha256 '<该新构建的可信 EXE SHA256>' `
++  --previous 'D:\old\HarborDock.exe' `
++  --previous-sha256 '0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef' `
++  --output 'D:\new-results\native-r1'
++```
++
++最终同一开发 EXE 的 `native-final-r2/result.json`：18 组 PASS，19 次自然退出码 0。
++覆盖实际菜单/CLI、先后启动、真实播放暂停恢复、队列切歌、自然结束转下一首、停止后
++同窗重播、不同 profile、源关闭/三次重开、坏与未来快照只读保留和真实状态恢复。
++每轮 1.6 秒空闲/暂停/坏状态观测，来源唤醒、采样、文字写入和 timer 增量均为 0，
++小岛 CPU 增量 0 秒；三次源重开后 Dock handles/GDI/USER 为 430/13/13，三次相同。
++音乐关闭后两份 WAV 均能独占读取。小岛未获得 active/focus，音乐焦点保持，物理前台保持。
++
++往返使用指定 `.30→.31→.30→.31`，7 个实际队列/主题及未知、坏 sidecar 文件的
++内容、mtime 和文件 ID 均保持。真实 UI 流程无强制退出，测试桌面与全部自有窗口释放。
++
++## 定向测试及明确失败
++
++```powershell
++python -B -X utf8 -m unittest discover -s $qa -p 'test_*.py' -v
++python -B -X utf8 "$qa\offline_tests.py" --source $tree --target $target `
++  --output 'D:\new-results\related-r1' --known-hidden-blocker
++python -B -X utf8 "$qa\compare_hidden_check.py" 'D:\new\HarborDock.exe' `
++  --exe-sha256 '<该新构建的可信 EXE SHA256>' `
++  --previous 'D:\old\HarborDock.exe' `
++  --previous-sha256 '0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef' `
++  --output 'D:\new-results\hidden-r1'
++```
++
++工具单测 14 项通过，含中文成员实际应用补丁、错误/缺少 SHA、缺成员、篡改、大小写重名、
++不安全路径、符号链接、原始回执拒覆盖及真实静音 WAV。Rust 定向测试为 Dock 52、
++小岛 12、音乐 18，共 82 项通过；另有 Dock 原有外部 Edge 夹具 1 项 ignored。
++
++**隐藏音乐自检退出仍失败：** 指定冻结 .30 与最终新件执行 `--music-check`，均已输出
++真实播放 `close PASS` 标记，随后 25 秒内没有自然退出；向自有隐藏窗口发送 WM_CLOSE
++也超时。两次按 FAIL 保存，使用自有 Job 收尾，桌面关闭且物理前台保持。
++`hidden-comparison-final/result.json` 留下两侧独立原始结果。
++`--known-hidden-blocker` 明确将 `public_window_contract_and_isolated_queue_self_check`
++分离，因此 related 回执状态为 `PASS_WITH_SEPARATE_HIDDEN_SELF_CHECK_BLOCKER`。
++不带该参数会实际执行它，超时按失败处理；强制清理不会转为 PASS。
++目前证据定位在隐藏自检收尾，没有将原因归到 IME 或活动小岛。
++
++初版失败、停止测试入口用错的原始日志、各版原生回执均保留在各自新目录。
++最终公开摘要关联确切 EXE 和各报告 SHA，不混用较早开发件的通过结果。
+diff --git b/tools/island31-native/compare_hidden_check.py b/tools/island31-native/compare_hidden_check.py
+new file mode 100644
+index 0000000..3ab27fb
+--- /dev/null
++++ b/tools/island31-native/compare_hidden_check.py
+@@ -0,0 +1,65 @@
++"""Compare the inherited hidden music self-check with bounded, owned cleanup.
++
++The receipt distinguishes an operation timeout from cleanup failure. A PASS
++requires natural exit with code zero. Shutdown/cleanup never turns FAIL to PASS.
++"""
++import sys
++sys.dont_write_bytecode = True
++import argparse
++import ctypes as c
++import json
++from pathlib import Path
++import time
++from ctypes import wintypes as w
++from native_smoke import Session, profile, require, save_new, validate_inputs
++
++
++def compare(exe, previous, expected, old_expected, output):
++    validate_inputs(exe, expected, previous, old_expected)
++    output = Path(output).resolve()
++    output.mkdir(parents=True, exist_ok=False)
++    results = []
++    for name, product, digest in (("old30", previous, old_expected), ("new31", exe, expected)):
++        root = output / name
++        root.mkdir()
++        result = {"name": name, "exe_sha256": digest, "result": "FAIL", "operation": "--music-check"}
++        s = Session(product, ["--music-check"], profile(root / "profile"), (root / "stdout", root / "stderr"))
++        start = time.monotonic()
++        try:
++            with s:
++                while s.native.WaitForSingleObject(s.proc.process, 250) == 258:
++                    s.guard()
++                    if time.monotonic() - start >= 25:
++                        result["operation_outcome"] = "timeout_25s_before_natural_exit"
++                        raise RuntimeError("hidden_check_did_not_naturally_exit")
++                code = w.DWORD()
++                require(s.native.GetExitCodeProcess(s.proc.process, c.byref(code)), "hidden_check_exit_query_failed")
++                result["exit_code"] = code.value
++                result["operation_outcome"] = "natural_exit"
++                require(code.value == 0, "hidden_check_nonzero")
++                result["result"] = "PASS"
++        except BaseException as error:
++            result["failure"] = str(error)
++        result["forced_owned_cleanup"] = bool(s.forced_cleanup)
++        result["private_desktop_closed"] = s.desktop is None
++        result["physical_foreground_unchanged"] = s.native.GetForegroundWindow() == s.foreground
++        result["seconds"] = round(time.monotonic() - start, 3)
++        text = (root / "stdout").read_text("utf-8")
++        result["native_playback_marker_reached"] = "music-panel .23 native:" in text and "close PASS" in text
++        save_new(root / "result.json", result)
++        results.append(result)
++    report = {"kind": "separate_inherited_hidden_check_comparison", "surface": "private_desktop_never_activated",
++              "results": results}
++    save_new(output / "result.json", report)
++    return report
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("exe", type=Path)
++    p.add_argument("--exe-sha256", required=True)
++    p.add_argument("--previous", type=Path, required=True)
++    p.add_argument("--previous-sha256", required=True)
++    p.add_argument("--output", type=Path, required=True)
++    a = p.parse_args()
++    print(json.dumps(compare(a.exe, a.previous, a.exe_sha256, a.previous_sha256, a.output), ensure_ascii=False))
+diff --git b/tools/island31-native/native_smoke.py b/tools/island31-native/native_smoke.py
+new file mode 100644
+index 0000000..5e99983
+--- /dev/null
++++ b/tools/island31-native/native_smoke.py
+@@ -0,0 +1,434 @@
++"""Real Dock/music/island integration on never-activated private desktops.
++
++Each invocation creates a new receipt directory. Only generated silent WAVs
++and isolated LOCALAPPDATA are used. A forced cleanup always fails the run.
++"""
++import sys
++sys.dont_write_bytecode = True
++import argparse
++import ctypes as c
++import concurrent.futures
++import importlib.util
++import hashlib
++import json
++import os
++import subprocess
++import time
++import wave
++from ctypes import wintypes as w
++from pathlib import Path
++
++TOOLS = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(TOOLS / "spectrum30-native/_support"))
++spec = importlib.util.spec_from_file_location("island31_original_native", TOOLS / "spectrum30-native/native_smoke.py")
++base = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(base)
++require, sha, profile = base.require, base.sha, base.profile
++DOCK, MUSIC, ISLAND = base.DOCK, "HarborDesk.MusicPanel.v1", "HarborDesk.ActivityIsland.v1"
++WM_CLOSE, WM_COMMAND, BM_CLICK = 0x10, 0x111, 0xf5
++METRICS = 0x8000 + 0x4d0
++
++
++class GuiInfo(c.Structure):
++    _fields_ = [("size", w.DWORD), ("flags", w.DWORD)] + [
++        (name, w.HWND) for name in ("active", "focus", "capture", "menu", "move", "caret")
++    ] + [("rect", w.RECT)]
++
++
++def save_new(path, value):
++    with Path(path).open("x", encoding="utf-8", newline="\n") as f:
++        json.dump(value, f, ensure_ascii=False, indent=2)
++        f.write("\n")
++
++
++def validate_inputs(exe, expected, previous, old_expected):
++    for p, digest in ((exe, expected), (previous, old_expected)):
++        require(len(digest) == 64 and all(v in "0123456789abcdef" for v in digest), "explicit_sha256_required")
++        require(sha(p) == digest, "executable_sha256_mismatch")
++    require(expected != old_expected, "same_executable_is_not_a_version_pair")
++
++
++class Session(base.Session):
++    def __enter__(self):
++        super().__enter__()
++        n = self.native
++        getinfo = base.bind(n.u, "GetUserObjectInformationW", w.BOOL, w.HANDLE, c.c_int, c.c_void_p,
++                            w.DWORD, c.POINTER(w.DWORD))
++        name, used = c.create_unicode_buffer(256), w.DWORD()
++        require(getinfo(self.desktop, 2, name, c.sizeof(name), c.byref(used)), "private_desktop_name_unavailable")
++        self.desktop_name = name.value
++        return self
++
++    def spawn(self, args):
++        n = self.native
++        startup = base.Startup(); startup.cb = c.sizeof(startup)
++        startup.desktop, startup.flags, startup.show = self.desktop_name, 1, 4
++        process = base.Process()
++        cmd = c.create_unicode_buffer(subprocess.list2cmdline([str(self.exe), *map(str, args)]))
++        env = c.create_unicode_buffer("\0".join(k + "=" + v for k, v in sorted(self.env.items(), key=lambda e: e[0].upper())) + "\0\0")
++        require(n.CreateProcessW(str(self.exe), cmd, None, None, False, 0x08000000 | 0x400 | 4,
++                                env, str(self.exe.parent), c.byref(startup), c.byref(process)), "create_extra_owned_process_failed")
++        try:
++            require(n.AssignProcessToJobObject(self.job, process.process), "assign_extra_process_failed")
++            self.children[process.pid] = process.process
++            require(n.ResumeThread(process.thread) != 0xffffffff, "resume_extra_process_failed")
++        finally:
++            n.CloseHandle(process.thread)
++        return process.pid
++
++    def wait_exit(self, pid, timeout=5000):
++        n = self.native
++        handle = self.children[pid]
++        require(n.WaitForSingleObject(handle, timeout) == 0, "extra_process_did_not_exit_naturally")
++        code = w.DWORD()
++        require(n.GetExitCodeProcess(handle, c.byref(code)) and code.value == 0, "extra_process_exit_failed")
++        self.closed_codes.append(code.value)
++        n.CloseHandle(self.children.pop(pid))
++
++    def ready(self, cls):
++        self.wait(lambda: (h := self.window(cls)) and self.native.IsWindowVisible(h), "native_window_not_ready:" + cls)
++        h = self.window(cls)
++        require(self.InputIdle(self.owned(self.native.pid(h)), 7000) == 0, "native_input_idle_failed:" + cls)
++        return h
++
++    def caption(self, hwnd):
++        value = c.create_unicode_buffer(8192)
++        self.send(hwnd, 0xd, len(value), c.addressof(value))
++        return value.value
++
++    def child_text(self, hwnd, id_):
++        return self.caption(self.control(hwnd, id_))
++
++    def control(self, hwnd, id_):
++        h = self.native.GetDlgItem(hwnd, id_)
++        require(h and self.native.GetParent(h) == hwnd and self.native.pid(h) == self.native.pid(hwnd), "owned_control_missing:" + str(id_))
++        return h
++
++    def click(self, hwnd, id_):
++        self.send(self.control(hwnd, id_), BM_CLICK)
++
++    def island(self, hwnd, state, title=None):
++        def matches():
++            return state in self.child_text(hwnd, 7402) and (title is None or title in self.child_text(hwnd, 7403))
++        self.wait(matches, lambda: "island_state_mismatch:" + state + ":" + self.child_text(hwnd, 7402))
++        return {"status": self.child_text(hwnd, 7402), "title": self.child_text(hwnd, 7403)}
++
++    def cpu(self, hwnd):
++        n = self.native
++        get = base.bind(n.k, "GetProcessTimes", w.BOOL, w.HANDLE, *([c.POINTER(w.FILETIME)] * 4))
++        parts = [w.FILETIME() for _ in range(4)]
++        require(get(self.owned(n.pid(hwnd)), *map(c.byref, parts)), "owned_cpu_query_failed")
++        return sum((f.dwHighDateTime << 32) | f.dwLowDateTime for f in parts[2:]) / 10000000
++
++    def idle(self, hwnd):
++        self.send(hwnd, 0xf)  # finish pending first paint before the idle interval
++        before = [self.send(hwnd, METRICS, i) for i in range(5)]
++        start, cpu = time.monotonic(), self.cpu(hwnd)
++        time.sleep(1.6)
++        after = [self.send(hwnd, METRICS, i) for i in range(5)]
++        used = self.cpu(hwnd) - cpu
++        require(before[:3] == after[:3] and before[4] == after[4] == 0, "idle_or_paused_island_sampled_or_rewrote")
++        require(0 <= used <= .08, "idle_island_cpu_exceeded_80ms")
++        return {"seconds": round(time.monotonic()-start, 3), "cpu_seconds": round(used, 6),
++                "source_wakes": after[0]-before[0], "samples": after[1]-before[1], "text_writes": after[2]-before[2], "timer_messages": after[4]}
++
++    def resources(self):
++        n = self.native
++        get = base.bind(n.k, "GetProcessHandleCount", w.BOOL, w.HANDLE, c.POINTER(w.DWORD))
++        gui = base.bind(n.u, "GetGuiResources", w.DWORD, w.HANDLE, w.DWORD)
++        handles = w.DWORD()
++        require(get(self.proc.process, c.byref(handles)), "dock_handle_count_failed")
++        return {"handles": handles.value, "gdi": gui(self.proc.process, 0), "user": gui(self.proc.process, 1)}
++
++    def gui(self, hwnd):
++        n = self.native
++        tid = n.GetWindowThreadProcessId(hwnd, None)
++        setdesk = base.bind(n.u, "SetThreadDesktop", w.BOOL, w.HANDLE)
++        getgui = base.bind(n.u, "GetGUIThreadInfo", w.BOOL, w.DWORD, c.POINTER(GuiInfo))
++        def query():
++            require(setdesk(self.desktop), "private_query_thread_desktop_failed")
++            info = GuiInfo(); info.size = c.sizeof(info)
++            require(getgui(tid, c.byref(info)), "private_gui_thread_query_failed")
++            return info.active, info.focus
++        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
++            return pool.submit(query).result(timeout=4)
++
++    def files_released(self, paths):
++        n = self.native
++        create = base.bind(n.k, "CreateFileW", w.HANDLE, w.LPCWSTR, w.DWORD, w.DWORD,
++                           c.c_void_p, w.DWORD, w.DWORD, w.HANDLE)
++        for path in paths:
++            handle = create(str(path), 0x80000000, 0, None, 3, 0x80, None)
++            require(handle not in (None, c.c_void_p(-1).value), "closed_player_still_holds_generated_wav")
++            require(n.CloseHandle(handle), "exclusive_generated_wav_handle_close_failed")
++
++    def close(self):
++        # The inherited owner guard verifies both Job membership and EXE SHA.
++        try:
++            if self.desktop:
++                for cls in (ISLAND, MUSIC):
++                    for hwnd, _, _ in self.windows(cls):
++                        self.close_window(hwnd)
++        finally:
++            super().close()
++
++
++class OwnedWire:
++    """Fault injection into ONLY the explicitly owned music process mapping."""
++    def __init__(self, session, profile_dir):
++        self.s, self.n = session, session.native
++        key = hashlib.sha256(str(Path(profile_dir).resolve()).replace("/", "\\").rstrip("\\").lower().encode("utf-8")).hexdigest()
++        self.openmap = base.bind(self.n.k, "OpenFileMappingW", w.HANDLE, w.DWORD, w.BOOL, w.LPCWSTR)
++        self.mapview = base.bind(self.n.k, "MapViewOfFile", c.c_void_p, w.HANDLE, w.DWORD, w.DWORD, w.DWORD, c.c_size_t)
++        self.unmap = base.bind(self.n.k, "UnmapViewOfFile", w.BOOL, c.c_void_p)
++        self.openevent = base.bind(self.n.k, "OpenEventW", w.HANDLE, w.DWORD, w.BOOL, w.LPCWSTR)
++        self.setevent = base.bind(self.n.k, "SetEvent", w.BOOL, w.HANDLE)
++        directory = "Local\\HarborDesk.ActivityIsland.v1." + key + ".music-directory"
++        handle, address = self.mapping(directory, 4)
++        try:
++            _, payload = self.read(address)
++            ticket = json.loads(payload.decode("utf-8"))
++        finally:
++            self.unmap(address); self.n.CloseHandle(handle)
++        require(ticket["profile_key"] == key, "owned_wire_profile_mismatch")
++        process = self.s.owned(ticket["process_id"])
++        get = base.bind(self.n.k, "GetProcessTimes", w.BOOL, w.HANDLE, *([c.POINTER(w.FILETIME)] * 4))
++        times = [w.FILETIME() for _ in range(4)]
++        require(get(process, *map(c.byref, times)), "owned_wire_process_creation_unavailable")
++        require((times[0].dwHighDateTime << 32) | times[0].dwLowDateTime == ticket["process_created"], "owned_wire_process_identity_mismatch")
++        name = (f"Local\\HarborDesk.ActivityIsland.v1.{key}.{ticket['process_id']}."
++                f"{ticket['process_created']:016x}.{ticket['nonce']}")
++        self.handle, self.address = self.mapping(name + ".state", 6)
++        self.event = self.openevent(2, False, name + ".changed")
++        if not self.event:
++            self.unmap(self.address); self.n.CloseHandle(self.handle)
++            raise base.Failure("owned_wire_event_unavailable")
++
++    def mapping(self, name, access):
++        handle = self.openmap(access, False, name)
++        require(handle, "owned_wire_mapping_unavailable")
++        address = self.mapview(handle, access, 0, 0, 4104)
++        if not address:
++            self.n.CloseHandle(handle)
++            raise base.Failure("owned_wire_view_unavailable")
++        return handle, address
++
++    @staticmethod
++    def read(address):
++        for _ in range(3):
++            seq = c.c_uint32.from_address(address).value
++            length = c.c_uint32.from_address(address+4).value
++            require(0 < length <= 4096, "owned_wire_invalid_length")
++            payload = c.string_at(address+8, length)
++            if seq and not seq & 1 and c.c_uint32.from_address(address).value == seq:
++                return seq, payload
++        raise base.Failure("owned_wire_busy")
++
++    def inject(self, payload):
++        require(0 < len(payload) <= 4096, "fault_payload_out_of_bounds")
++        seq, _ = self.read(self.address)
++        c.c_uint32.from_address(self.address).value = seq+1
++        c.memmove(self.address+8, payload, len(payload))
++        c.c_uint32.from_address(self.address+4).value = len(payload)
++        c.c_uint32.from_address(self.address).value = seq+2
++        require(self.setevent(self.event), "owned_wire_fault_notification_failed")
++
++    def close(self):
++        require(self.unmap(self.address), "owned_wire_view_release_failed")
++        require(self.n.CloseHandle(self.handle), "owned_wire_mapping_release_failed")
++        require(self.n.CloseHandle(self.event), "owned_wire_event_release_failed")
++
++
++def synthetic_wav(path, seconds):
++    with wave.open(str(path), "wb") as f:
++        f.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
++        f.writeframes(b"\0\0" * round(8000 * seconds))
++
++
++def preserve(root):
++    return {p.relative_to(root).as_posix(): {"sha256": sha(p), "mtime_ns": p.stat().st_mtime_ns,
++                                          "file_id": p.stat().st_ino}
++            for p in sorted(root.rglob("*")) if p.is_file()}
++
++
++def version_check(exe, env, output, expected):
++    with Session(exe, ["--version"], env, (output / "version.stdout", output / "version.stderr")) as s:
++        n = s.native
++        require(n.WaitForSingleObject(s.proc.process, 7000) == 0, "version_query_did_not_exit")
++        code = w.DWORD()
++        require(n.GetExitCodeProcess(s.proc.process, c.byref(code)) and code.value == 0, "version_query_failed")
++    text = (output / "version.stdout").read_text("utf-8").strip()
++    require(text == expected, "actual_product_version_mismatch")
++    return text
++
++
++def smoke(exe, previous, expected, old_expected, output):
++    validate_inputs(exe, expected, previous, old_expected)
++    output = Path(output).resolve()
++    output.mkdir(parents=True, exist_ok=False)
++    env = profile(output / "profile-a")
++    other_env = profile(output / "profile-b")
++    report = {"schema": 1, "result": "FAIL", "kind": "isolated-development-integration",
++              "exe_sha256": expected, "previous_exe_sha256": old_expected,
++              "surface": "private_desktop_never_activated", "silent_generated_wav_only": True,
++              "checks": [], "normal_exit_codes": []}
++    def record(name, detail):
++        report["checks"].append({"name": name, "result": "PASS", "detail": detail})
++    def codes(s):
++        report["normal_exit_codes"].extend(s.closed_codes)
++    try:
++        a, b = output / "island-silent-alpha.wav", output / "island-silent-beta.wav"
++        synthetic_wav(a, 8); synthetic_wav(b, 1.25)
++        (output / "candidate-version").mkdir(); (output / "previous-version").mkdir()
++        record("actual_versions", {"new": version_check(exe, env, output / "candidate-version", "HarborDesk Dock 0.6.0-preview.31"),
++                                    "old": version_check(previous, env, output / "previous-version", "HarborDesk Dock 0.6.0-preview.30")})
++        # Import via the product's public CLI, then use the actual Dock menu.
++        with Session(exe, ["--music-add", str(a), str(b)], env,
++                     (output / "import.stdout", output / "import.stderr")) as import_session:
++            n = import_session.native
++            require(n.WaitForSingleObject(import_session.proc.process, 7000) == 0, "public_music_import_did_not_exit")
++            code = w.DWORD()
++            require(n.GetExitCodeProcess(import_session.proc.process, c.byref(code)) and code.value == 0, "public_music_import_failed")
++        with Session(exe, ["--windowed"], env) as s:
++            dock = s.dock_ready()
++            menu = s.menu(dock)
++            require(menu.get(174) == "活动小岛" and menu.get(173) == "音频频谱" and menu.get(162) == "本地音乐队列", "real_menu_contract_mismatch")
++            s.post(dock, WM_COMMAND, 174)
++            island = s.ready(ISLAND)
++            require(s.gui(island) == (None, None), "menu_island_took_activation_or_focus")
++            record("menu_idle_island_first", {**s.island(island, "空闲"), **s.idle(island)})
++            s.post(dock, WM_COMMAND, 162)
++            music = s.ready(MUSIC)
++            require(s.native.pid(music) != s.native.pid(dock), "music_must_be_dock_spawned_independent_process")
++            s.click(music, 5805)
++            record("late_music_play", s.island(island, "正在播放", "alpha"))
++            s.click(music, 5806)
++            record("actual_pause_no_idle_work", {**s.island(island, "已暂停", "alpha"), **s.idle(island)})
++            wire = OwnedWire(s, Path(env["LOCALAPPDATA"]) / "HarborDesk/ActivityIsland")
++            try:
++                for name, payload, word in (("corrupt", b"broken", "损坏"),
++                                            ("future", b'{"version":99,"unknown":true}', "较新版本")):
++                    wire.inject(payload)
++                    s.island(island, word)
++                    held = wire.read(wire.address)
++                    quiet = s.idle(island)
++                    require(wire.read(wire.address) == held, "island_repaired_fault_injected_wire")
++                    s.click(music, 5806)
++                    s.island(island, "正在播放", "alpha")
++                    s.click(music, 5806)
++                    s.island(island, "已暂停", "alpha")
++                    record("owned_" + name + "_wire_readonly_then_real_recovery", {"original_fault_bytes_preserved": True,
++                                                                                 "real_resume_pause_recovered": True, **quiet})
++            finally:
++                wire.close()
++            s.click(music, 5806)
++            record("actual_resume", s.island(island, "正在播放", "alpha"))
++            s.close_window(island)
++            require("alpha" in s.child_text(music, 5810), "closing_island_affected_music")
++            s.click(music, 5806)
++            require("已暂停" in s.child_text(music, 5809), "music_did_not_remain_independently_playing")
++            music_gui = s.gui(music)
++            pid = s.spawn(["--activity-island"])
++            island = s.ready(ISLAND)
++            require(s.native.pid(island) == pid, "cli_island_not_owned")
++            require(s.gui(island) == (None, None) and s.gui(music) == music_gui,
++                    "cli_island_took_activation_or_music_focus")
++            record("menu_and_cli_no_activation_or_focus", {"island_active": False, "island_focus": False,
++                                                           "music_gui_unchanged": True, "physical_foreground_unchanged": True})
++            record("late_island_cli_reads_paused_backend", s.island(island, "已暂停", "alpha"))
++            duplicate = s.spawn(["--activity-island"])
++            s.wait_exit(duplicate)
++            require(s.window(ISLAND) == island, "repeat_open_replaced_original_island")
++            s.click(music, 5806)
++            s.island(island, "正在播放", "alpha")
++            s.click(music, 5808)
++            record("queue_next", s.island(island, "正在播放", "beta"))
++            # beta is a real 1.25 s WAV; Media Foundation must report Ended,
++            # then the existing queue advances to alpha without test commands.
++            s.wait(lambda: s.send(music, 0x8000 + 0x4d1, 0) >= 1, "real_backend_natural_end_missing", seconds=6)
++            record("natural_end_advances_existing_queue", s.island(island, "正在播放", "alpha"))
++            s.click(music, 5814)
++            record("actual_stop", {**s.island(island, "已停止", "alpha"), **s.idle(island)})
++            s.click(music, 5805)
++            record("same_window_play_after_stop", s.island(island, "正在播放", "alpha"))
++            s.click(music, 5814)
++            s.island(island, "已停止", "alpha")
++            # A different LOCALAPPDATA on another private desktop cannot bind
++            # the live first profile's named source.
++            with Session(exe, ["--activity-island"], other_env) as other:
++                h = other.ready(ISLAND)
++                record("different_profile_stays_idle", {**other.island(h, "空闲"), **other.idle(h)})
++                other.close_window(h)
++                codes(other)
++            s.close_window(music)
++            s.files_released((a, b))
++            s.wait(lambda: any(v in s.child_text(island, 7402) for v in ("空闲", "已关闭", "已退出")), "source_close_not_observed")
++            record("source_close_releases_binding", {"status": s.child_text(island, 7402), **s.idle(island)})
++            samples = []
++            for _ in range(3):
++                s.post(dock, WM_COMMAND, 162)
++                music = s.ready(MUSIC)
++                s.click(music, 5805)
++                s.island(island, "正在播放", "alpha")
++                s.click(music, 5814)
++                s.island(island, "已停止", "alpha")
++                s.close_window(music)
++                s.wait(lambda: any(v in s.child_text(island, 7402) for v in ("空闲", "已关闭", "已退出")), "restarted_source_close_missing")
++                samples.append(s.resources())
++            require(all(v == samples[-1] for v in samples[1:]), "dock_resource_growth_after_repeated_children")
++            record("three_real_source_restarts_and_resources", samples)
++            s.close_window(island)
++            s.post(dock, WM_COMMAND, 171)
++            s.wait(lambda: (Path(env["LOCALAPPDATA"]) / "HarborDesk/Theme/dock-theme-v1.json").is_file(), "real_theme_preference_not_saved")
++            s.close_window(dock)
++            codes(s)
++        local = Path(env["LOCALAPPDATA"])
++        sentinels = local / "HarborDesk/ActivityIsland"
++        sentinels.mkdir(parents=True, exist_ok=True)
++        (sentinels / "future-v99.json").write_bytes(b'{"version":99,"unknown":[1,2,3]}\n')
++        (sentinels / "damaged-v1.json").write_bytes(b'\xffbroken-sidecar\x00')
++        before = preserve(local)
++        for product in (previous, exe, previous, exe):
++            with Session(product, ["--windowed"], env) as s:
++                dock = s.dock_ready()
++                s.post(dock, WM_COMMAND, 162)
++                music = s.ready(MUSIC)
++                require(s.send(s.control(music, 5801), 0x18b) == 2, "roundtrip_queue_lost")
++                s.close_window(music)
++                if product == exe:
++                    s.post(dock, WM_COMMAND, 174)
++                    island = s.ready(ISLAND)
++                    s.island(island, "空闲")
++                    s.close_window(island)
++                s.close_window(dock)
++                codes(s)
++            require(preserve(local) == before, "version_roundtrip_changed_configuration_or_unknown_sidecars")
++        record("30_31_30_31_configuration_bytes_mtime_file_id", {"files": len(before), "all_unchanged": True})
++        record("normal_process_and_desktop_cleanup", {"all_owned_windows_destroyed": True, "all_owned_processes_exited": True,
++                                                       "forced_cleanup": False, "private_desktops_closed": True,
++                                                       "wav_exclusive_read_after_close": True, "physical_foreground_unchanged": True})
++        report["result"] = "PASS"
++    except BaseException as error:
++        report["failure"] = str(error)
++        raise
++    finally:
++        report["finished_local"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
++        save_new(output / "result.json", report)
++    return report
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("exe", type=Path)
++    p.add_argument("--exe-sha256", required=True)
++    p.add_argument("--previous", type=Path, required=True)
++    p.add_argument("--previous-sha256", required=True)
++    p.add_argument("--output", type=Path, required=True)
++    a = p.parse_args()
++    try:
++        result = smoke(a.exe.resolve(strict=True), a.previous.resolve(strict=True), a.exe_sha256,
++                       a.previous_sha256, a.output)
++        print(json.dumps(result, ensure_ascii=False))
++    except BaseException as error:
++        print(json.dumps({"result": "FAIL", "failure": str(error)}, ensure_ascii=False))
++        raise SystemExit(1)
+diff --git b/tools/island31-native/offline_tests.py b/tools/island31-native/offline_tests.py
+new file mode 100644
+index 0000000..d148d19
+--- /dev/null
++++ b/tools/island31-native/offline_tests.py
+@@ -0,0 +1,68 @@
++"""Compile only bridge-related Rust tests (-j2); execute on private desktops."""
++import sys
++sys.dont_write_bytecode = True
++import argparse
++import ctypes as c
++from ctypes import wintypes as w
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import time
++from native_smoke import Session, profile, require, save_new, sha
++
++
++def run(source, target, output, known_hidden_blocker=False):
++    output = Path(output).resolve()
++    output.mkdir(parents=True, exist_ok=False)
++    command = ["cargo", "test", "--offline", "--locked", "-j2", "--no-run", "--message-format=json",
++               "-p", "harbor-activity-island", "-p", "harbor-music-panel", "-p", "harbor-dock-preview"]
++    env = dict(os.environ, CARGO_TARGET_DIR=str(Path(target).resolve()))
++    with (output / "compile.jsonl").open("xb") as stdout, (output / "compile.stderr").open("xb") as stderr:
++        subprocess.run(command, cwd=source, env=env, stdout=stdout, stderr=stderr, check=True)
++    binaries = []
++    for line in (output / "compile.jsonl").read_text("utf-8").splitlines():
++        obj = json.loads(line)
++        if obj.get("reason") == "compiler-artifact" and obj.get("profile", {}).get("test") and obj.get("executable"):
++            binaries.append((obj["target"]["name"], Path(obj["executable"])))
++    require(len(binaries) == 3, "expected_three_related_test_targets")
++    results = []
++    for number, (name, exe) in enumerate(sorted(binaries)):
++        root = output / str(number)
++        root.mkdir()
++        env = profile(root / "profile")
++        start = time.monotonic()
++        args = ["--test-threads=1", "--nocapture"]
++        if name == "harbor_music_panel" and known_hidden_blocker:
++            args += ["--skip", "tests::public_window_contract_and_isolated_queue_self_check"]
++        with Session(exe, args, env, (root / "stdout", root / "stderr")) as s:
++            while s.native.WaitForSingleObject(s.proc.process, 250) == 258:
++                require(time.monotonic() - start < 120, "related_test_binary_timed_out")
++                s.guard()
++            code = w.DWORD()
++            require(s.native.GetExitCodeProcess(s.proc.process, c.byref(code)), "test_exit_code_failed")
++            require(code.value == 0, "related_test_binary_failed:" + name)
++        text = (root / "stdout").read_text("utf-8")
++        counts = re.findall(r"test result: ok\. (\d+) passed; (\d+) failed; (\d+) ignored", text)
++        require(len(counts) == 1, "missing_rust_test_summary")
++        passed, failed, ignored = map(int, counts[0])
++        results.append({"target": name, "passed": passed, "failed": failed, "ignored": ignored, "arguments": args,
++                        "binary_sha256": sha(exe), "stdout_sha256": sha(root / "stdout"),
++                        "stderr_sha256": sha(root / "stderr"), "normal_exit": True})
++    result = {"result": "PASS_WITH_SEPARATE_HIDDEN_SELF_CHECK_BLOCKER" if known_hidden_blocker else "PASS",
++              "command": command, "surface": "private_desktop_never_activated", "targets": results,
++              "hidden_music_self_check": "separate_baseline_comparison_required" if known_hidden_blocker else "included"}
++    save_new(output / "result.json", result)
++    return result
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--source", type=Path, required=True)
++    p.add_argument("--target", type=Path, required=True)
++    p.add_argument("--output", type=Path, required=True)
++    p.add_argument("--known-hidden-blocker", action="store_true",
++                   help="Explicitly separate the inherited hidden music teardown blocker; never report it as passed")
++    a = p.parse_args()
++    print(json.dumps(run(a.source, a.target, a.output, a.known_hidden_blocker), ensure_ascii=False))
+diff --git b/tools/island31-native/replay.py b/tools/island31-native/replay.py
+new file mode 100644
+index 0000000..6ea8355
+--- /dev/null
++++ b/tools/island31-native/replay.py
+@@ -0,0 +1,125 @@
++"""Verify an exact baseline ZIP/manifest, apply integration.patch in a NEW tree.
++
++Build only HarborDock and its dependency graph, offline, locked, with -j2.
++Public receipts contain hashes, versions and relative member names.
++"""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path, PurePosixPath
++import re
++import subprocess
++import zipfile
++
++
++def sha(path):
++    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
++
++
++def check_hash(path, expected):
++    if not re.fullmatch("[0-9a-f]{64}", expected or "") or sha(path) != expected:
++        raise ValueError("trusted SHA256 mismatch: " + Path(path).name)
++
++
++def member_name(name):
++    p = PurePosixPath(name)
++    if (not name or "\\" in name or name.startswith("/") or ":" in name
++            or any(v in ("", ".", "..") for v in name.rstrip("/").split("/"))
++            or any(ord(c) < 32 for c in name)):
++        raise ValueError("unsafe ZIP member")
++    reserved = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
++                *(f"LPT{i}" for i in range(1, 10))}
++    for part in p.parts:
++        if (part.endswith((".", " ")) or part.split(".")[0].upper() in reserved
++                or any(c in '<>"|?*' for c in part)):
++            raise ValueError("unsafe ZIP member")
++    return p
++
++
++def inventory(root):
++    return {p.relative_to(root).as_posix(): sha(p) for p in sorted(Path(root).rglob("*")) if p.is_file()}
++
++
++def prepare(archive, archive_sha, manifest, manifest_sha, patch, patch_sha, output):
++    for path, expected in ((archive, archive_sha), (manifest, manifest_sha), (patch, patch_sha)):
++        check_hash(path, expected)
++    output = Path(output).resolve()
++    if output.exists():
++        raise ValueError("output already exists")
++    proof = json.loads(Path(manifest).read_text("utf-8"))
++    entries = proof["files"] if "files" in proof else [{"path": k, "sha256": v} for k, v in proof.items()]
++    expected_files = {e["path"]: e["sha256"] for e in entries}
++    if len(expected_files) != len(entries) or not expected_files:
++        raise ValueError("invalid baseline manifest")
++    for n in expected_files:
++        member_name(n)
++    with zipfile.ZipFile(archive) as z:
++        for entry in z.infolist():
++            member_name(entry.filename)
++            if (entry.external_attr >> 16) & 0o170000 == 0o120000:
++                raise ValueError("ZIP symlink refused")
++        members = [i for i in z.infolist() if not i.is_dir()]
++        names = [str(member_name(i.filename)) for i in members]
++        if len({n.casefold() for n in names}) != len(names):
++            raise ValueError("duplicate ZIP member")
++        roots = {n.split("/")[0] for n in names}
++        prefix = "HarborDesk/" if roots == {"HarborDesk"} else ""
++        normalized = {n[len(prefix):]: i for n, i in zip(names, members)}
++        if set(normalized) != set(expected_files):
++            raise ValueError("baseline ZIP membership mismatch")
++        for n, i in normalized.items():
++            if (i.external_attr >> 16) & 0o170000 == 0o120000:
++                raise ValueError("ZIP symlink refused")
++            if i.file_size > 32 * 1024 * 1024:
++                raise ValueError("oversize baseline member")
++            if hashlib.sha256(z.read(i)).hexdigest() != expected_files[n]:
++                raise ValueError("baseline member hash mismatch: " + n)
++        output.mkdir(parents=True)
++        for n, i in normalized.items():
++            p = output / n
++            p.parent.mkdir(parents=True, exist_ok=True)
++            p.write_bytes(z.read(i))
++    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(output))
++    env.pop("GIT_DIR", None)
++    env.pop("GIT_WORK_TREE", None)
++    env.pop("GIT_INDEX_FILE", None)
++    subprocess.run(["git", "apply", "--check", str(Path(patch).resolve())], cwd=output, env=env, check=True)
++    subprocess.run(["git", "apply", str(Path(patch).resolve())], cwd=output, env=env, check=True)
++    return {"result": "PASS", "baseline_zip_sha256": archive_sha, "baseline_manifest_sha256": manifest_sha,
++            "integration_patch_sha256": patch_sha, "files_after": inventory(output)}
++
++
++def build(source, target):
++    target = Path(target).resolve()
++    if target.exists():
++        raise ValueError("build target already exists")
++    target.mkdir(parents=True)
++    command = ["cargo", "build", "--offline", "--locked", "-j2", "-p", "harbor-dock-preview"]
++    env = dict(os.environ, CARGO_TARGET_DIR=str(target))
++    with (target / "build.log").open("xb") as log:
++        subprocess.run(command, cwd=source, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
++    return {"command": command, "exe_sha256": sha(target / "debug/HarborDock.exe")}
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--base-zip", required=True, type=Path)
++    p.add_argument("--base-zip-sha256", required=True)
++    p.add_argument("--base-manifest", required=True, type=Path)
++    p.add_argument("--base-manifest-sha256", required=True)
++    p.add_argument("--patch", required=True, type=Path)
++    p.add_argument("--patch-sha256", required=True)
++    p.add_argument("--output", required=True, type=Path)
++    p.add_argument("--target", type=Path)
++    a = p.parse_args()
++    receipt = a.output.resolve().parent / (a.output.name + "-replay.json")
++    if receipt.exists():
++        p.error("replay receipt already exists")
++    result = prepare(a.base_zip, a.base_zip_sha256, a.base_manifest, a.base_manifest_sha256,
++                     a.patch, a.patch_sha256, a.output)
++    if a.target:
++        result["build"] = build(a.output, a.target)
++    with receipt.open("x", encoding="utf-8") as f:
++        json.dump(result, f, ensure_ascii=False, indent=2)
++    print(json.dumps({k: v for k, v in result.items() if k != "files_after"}, ensure_ascii=False))
+diff --git b/tools/island31-native/test_native_smoke.py b/tools/island31-native/test_native_smoke.py
+new file mode 100644
+index 0000000..b74daec
+--- /dev/null
++++ b/tools/island31-native/test_native_smoke.py
+@@ -0,0 +1,64 @@
++import ctypes as c
++import hashlib
++import json
++from pathlib import Path
++import tempfile
++import unittest
++import native_smoke as n
++
++
++class NativePolicyTests(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory(prefix="island31-qa-")
++        self.addCleanup(self.temp.cleanup)
++        self.root = Path(self.temp.name)
++
++    def test_explicit_pair_hashes_required(self):
++        a, b = self.root / "a.exe", self.root / "b.exe"
++        a.write_bytes(b"a"); b.write_bytes(b"b")
++        n.validate_inputs(a, n.sha(a), b, n.sha(b))
++        for left, right in (("", n.sha(b)), (n.sha(a), ""), ("a"*64, n.sha(b)), (n.sha(a), "b"*64)):
++            with self.subTest(left=left, right=right), self.assertRaises(n.base.Failure):
++                n.validate_inputs(a, left, b, right)
++        with self.assertRaises(n.base.Failure):
++            n.validate_inputs(a, n.sha(a), a, n.sha(a))
++
++    def test_receipt_never_overwrites(self):
++        path = self.root / "result.json"
++        n.save_new(path, {"result": "FAIL", "原因": "保留"})
++        original = path.read_bytes()
++        with self.assertRaises(FileExistsError):
++            n.save_new(path, {"result": "PASS"})
++        self.assertEqual(path.read_bytes(), original)
++
++    def test_local_fixture_is_actual_silence(self):
++        path = self.root / "静音.wav"
++        n.synthetic_wav(path, 1.25)
++        with n.wave.open(str(path), "rb") as f:
++            self.assertEqual((f.getnchannels(), f.getsampwidth(), f.getframerate(), f.getnframes()), (1,2,8000,10000))
++            self.assertEqual(set(f.readframes(10000)), {0})
++
++    def test_preservation_tracks_bytes_mtime_and_file_id(self):
++        p = self.root / "unknown.sidecar"
++        p.write_bytes(b"future")
++        before = n.preserve(self.root)
++        self.assertEqual(set(before[p.name]), {"sha256", "mtime_ns", "file_id"})
++        p.write_bytes(b"changed")
++        self.assertNotEqual(n.preserve(self.root), before)
++
++    def test_wire_read_rejects_empty_oversize_and_busy(self):
++        buffer = c.create_string_buffer(4104)
++        addr = c.addressof(buffer)
++        for seq, length in ((2,0), (2,4097), (3,2)):
++            c.c_uint32.from_address(addr).value = seq
++            c.c_uint32.from_address(addr+4).value = length
++            with self.subTest(seq=seq, length=length), self.assertRaises(n.base.Failure):
++                n.OwnedWire.read(addr)
++        c.c_uint32.from_address(addr).value = 4
++        c.c_uint32.from_address(addr+4).value = 2
++        c.memmove(addr+8, b"{}", 2)
++        self.assertEqual(n.OwnedWire.read(addr), (4,b"{}"))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git b/tools/island31-native/test_replay.py b/tools/island31-native/test_replay.py
+new file mode 100644
+index 0000000..b4f6d3c
+--- /dev/null
++++ b/tools/island31-native/test_replay.py
+@@ -0,0 +1,86 @@
++import hashlib
++import json
++from pathlib import Path
++import tempfile
++import unittest
++import zipfile
++import replay
++
++
++class ReplayTests(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory(prefix="island31-replay-")
++        self.addCleanup(self.temp.cleanup)
++        self.root = Path(self.temp.name)
++        self.archive = self.root / "source.zip"
++        self.manifest = self.root / "manifest.json"
++        self.patch = self.root / "integration.patch"
++        self.patch.write_text("--- a/中文.txt\n+++ b/中文.txt\n@@ -1 +1 @@\n-old\n+new\n", "utf-8", newline="\n")
++        with zipfile.ZipFile(self.archive, "w") as z:
++            z.writestr("HarborDesk/中文.txt", b"old\n")
++        self.manifest.write_text(json.dumps({"files": [{"path": "中文.txt", "sha256": hashlib.sha256(b"old\n").hexdigest()}]}), "utf-8")
++
++    def run_prepare(self):
++        return replay.prepare(self.archive, replay.sha(self.archive), self.manifest, replay.sha(self.manifest),
++                              self.patch, replay.sha(self.patch), self.root / "output")
++
++    def test_real_apply_and_utf8_member(self):
++        self.assertEqual(self.run_prepare()["result"], "PASS")
++        self.assertEqual((self.root / "output/中文.txt").read_bytes(), b"new\n")
++
++    def test_refuse_overwrite(self):
++        (self.root / "output").mkdir()
++        with self.assertRaisesRegex(ValueError, "already exists"):
++            self.run_prepare()
++
++    def test_hash_is_mandatory_and_exact(self):
++        for value in ("", "a" * 64, "F" * 64):
++            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "SHA256"):
++                replay.check_hash(self.archive, value)
++
++    def test_traversal_and_windows_names(self):
++        for value in ("../escape", "a/../b", "C:/evil", "a\\evil", "/a", "a//b", "a/./b", "a\0b",
++                      "NUL.txt", "a/COM1", "a/trailing.", "a/trailing ", 'a/quo"te', "a/que?stion"):
++            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "unsafe"):
++                replay.member_name(value)
++
++    def test_missing_member(self):
++        with zipfile.ZipFile(self.archive, "w") as z:
++            z.writestr("HarborDesk/other.txt", b"old\n")
++        with self.assertRaisesRegex(ValueError, "membership"):
++            self.run_prepare()
++        self.assertFalse((self.root / "output").exists())
++
++    def test_tampered_member(self):
++        with zipfile.ZipFile(self.archive, "w") as z:
++            z.writestr("HarborDesk/中文.txt", b"tampered\n")
++        with self.assertRaisesRegex(ValueError, "member hash"):
++            self.run_prepare()
++        self.assertFalse((self.root / "output").exists())
++
++    def test_duplicate_member(self):
++        with zipfile.ZipFile(self.archive, "a") as z:
++            z.writestr("HarborDesk/中文.TXT", b"old\n")
++        with self.assertRaisesRegex(ValueError, "duplicate"):
++            self.run_prepare()
++
++    def test_symlink_member_is_rejected_before_extracting(self):
++        entry = zipfile.ZipInfo("HarborDesk/中文.txt")
++        entry.create_system = 3
++        entry.external_attr = 0o120777 << 16
++        with zipfile.ZipFile(self.archive, "w") as z:
++            z.writestr(entry, b"old\n")
++        with self.assertRaisesRegex(ValueError, "symlink"):
++            self.run_prepare()
++        self.assertFalse((self.root / "output").exists())
++
++    def test_bad_directory_member_is_rejected_too(self):
++        with zipfile.ZipFile(self.archive, "a") as z:
++            z.writestr("../escape/", b"")
++        with self.assertRaisesRegex(ValueError, "unsafe"):
++            self.run_prepare()
++        self.assertFalse((self.root / "output").exists())
++
++
++if __name__ == "__main__":
++    unittest.main()

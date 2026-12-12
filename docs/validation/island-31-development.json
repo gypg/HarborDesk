@@ -1,0 +1,458 @@
+{
+  "field_checks_completed": [],
+  "fresh_pair_hidden_music_check": "not_rerun_inherited_failure_retained",
+  "observer_and_helpers": {
+    "tools/island31-native/native_smoke.py": "bd0bb5201d6a5fc73842bb7ea63b53cfdb941d9c321fb3eb375072c65c83fa23",
+    "tools/spectrum30-native/_support/policy.py": "08ff9f76ea66b50bb68d02d37988bf40a04ad77a7ff78b063f6db602169eb689",
+    "tools/spectrum30-native/_support/win_audio.py": "2f7c717b2c86aa0c87d24c2dc3bf388bbe1ff68c15532effb8c82ad2db9df271",
+    "tools/spectrum30-native/_support/win_panel.py": "cb2f9533492a920a0a9e755126209a952411e8947cc9c581644a366fe84bfd0a",
+    "tools/spectrum30-native/native_smoke.py": "4b1d674bd3c1ebb33eeaa4cbfdffc221ccfe16087d8ec704b29db27897979868"
+  },
+  "original_hidden_music_checks": [
+    {
+      "exe_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+      "failure": "owned_window_message_timeout:16",
+      "forced_owned_cleanup": true,
+      "name": "old30",
+      "native_playback_marker_reached": true,
+      "operation": "--music-check",
+      "operation_outcome": "timeout_25s_before_natural_exit",
+      "physical_foreground_unchanged": true,
+      "private_desktop_closed": true,
+      "result": "FAIL",
+      "seconds": 27.239
+    },
+    {
+      "exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+      "failure": "owned_window_message_timeout:16",
+      "forced_owned_cleanup": true,
+      "name": "new31",
+      "native_playback_marker_reached": true,
+      "operation": "--music-check",
+      "operation_outcome": "timeout_25s_before_natural_exit",
+      "physical_foreground_unchanged": true,
+      "private_desktop_closed": true,
+      "result": "FAIL",
+      "seconds": 27.259
+    }
+  ],
+  "original_inputs": {
+    "integration.patch": "06d0828efe84831145331916f5950d79a7754b1018e5c5cc687f73522ee51e4a",
+    "island31-source.zip": "566cff7d191a6548a5c5b8b184f70a8fe4530c95a9b0423b764604c3e7d9a524",
+    "patch-readback.json": "b03939938558caa57bebf2856dd1f638dea2b89e28216b5adeb1b1864ffc48aa",
+    "source31-manifest.json": "3cac826a78a5fe46eab446f5c142290431ae2087f473b4abe580f60dc048e3ef",
+    "summary31.json": "4cef73c7330fdee294e5f132673af9b9a7b63b0c4f1e3b5024c2bd1ce16c3185"
+  },
+  "original_pair": {
+    "candidate_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+    "previous_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef"
+  },
+  "release_qualification": false,
+  "runs": [
+    {
+      "checks": [
+        {
+          "name": "actual_versions",
+          "observations": {
+            "new": "HarborDesk Dock 0.6.0-preview.31",
+            "old": "HarborDesk Dock 0.6.0-preview.30"
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "menu_idle_island_first",
+          "observations": {
+            "cpu_seconds": 0.0,
+            "samples": 0,
+            "seconds": 1.602,
+            "source_wakes": 0,
+            "text_writes": 0,
+            "timer_messages": 0
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "late_music_play",
+          "observations": {},
+          "result": "PASS"
+        },
+        {
+          "name": "actual_pause_no_idle_work",
+          "observations": {
+            "cpu_seconds": 0.0,
+            "samples": 0,
+            "seconds": 1.602,
+            "source_wakes": 0,
+            "text_writes": 0,
+            "timer_messages": 0
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "owned_corrupt_wire_readonly_then_real_recovery",
+          "observations": {
+            "cpu_seconds": 0.0,
+            "original_fault_bytes_preserved": true,
+            "real_resume_pause_recovered": true,
+            "samples": 0,
+            "seconds": 1.601,
+            "source_wakes": 0,
+            "text_writes": 0,
+            "timer_messages": 0
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "owned_future_wire_readonly_then_real_recovery",
+          "observations": {
+            "cpu_seconds": 0.0,
+            "original_fault_bytes_preserved": true,
+            "real_resume_pause_recovered": true,
+            "samples": 0,
+            "seconds": 1.601,
+            "source_wakes": 0,
+            "text_writes": 0,
+            "timer_messages": 0
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "actual_resume",
+          "observations": {},
+          "result": "PASS"
+        },
+        {
+          "name": "menu_and_cli_no_activation_or_focus",
+          "observations": {
+            "island_active": false,
+            "island_focus": false,
+            "music_gui_unchanged": true,
+            "physical_foreground_unchanged": true
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "late_island_cli_reads_paused_backend",
+          "observations": {},
+          "result": "PASS"
+        },
+        {
+          "name": "queue_next",
+          "observations": {},
+          "result": "PASS"
+        },
+        {
+          "name": "natural_end_advances_existing_queue",
+          "observations": {},
+          "result": "PASS"
+        },
+        {
+          "name": "actual_stop",
+          "observations": {
+            "cpu_seconds": 0.0,
+            "samples": 0,
+            "seconds": 1.602,
+            "source_wakes": 0,
+            "text_writes": 0,
+            "timer_messages": 0
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "same_window_play_after_stop",
+          "observations": {},
+          "result": "PASS"
+        },
+        {
+          "name": "different_profile_stays_idle",
+          "observations": {
+            "cpu_seconds": 0.0,
+            "samples": 0,
+            "seconds": 1.601,
+            "source_wakes": 0,
+            "text_writes": 0,
+            "timer_messages": 0
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "source_close_releases_binding",
+          "observations": {
+            "cpu_seconds": 0.0,
+            "samples": 0,
+            "seconds": 1.601,
+            "source_wakes": 0,
+            "text_writes": 0,
+            "timer_messages": 0
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "three_real_source_restarts_and_resources",
+          "observations": [
+            {
+              "gdi": 13,
+              "handles": 428,
+              "user": 13
+            },
+            {
+              "gdi": 13,
+              "handles": 428,
+              "user": 13
+            },
+            {
+              "gdi": 13,
+              "handles": 428,
+              "user": 13
+            }
+          ],
+          "result": "PASS"
+        },
+        {
+          "name": "30_31_30_31_configuration_bytes_mtime_file_id",
+          "observations": {
+            "all_unchanged": true,
+            "files": 7
+          },
+          "result": "PASS"
+        },
+        {
+          "name": "normal_process_and_desktop_cleanup",
+          "observations": {
+            "all_owned_processes_exited": true,
+            "all_owned_windows_destroyed": true,
+            "forced_cleanup": false,
+            "physical_foreground_unchanged": true,
+            "private_desktops_closed": true,
+            "wav_exclusive_read_after_close": true
+          },
+          "result": "PASS"
+        }
+      ],
+      "exe_sha256": "0b950a54a560faddf408a57e779d13501cb8d5fc597d09832dac400d4de9ea48",
+      "finished_local": "2026-12-12T08:06:49+0800",
+      "normal_exit_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "previous_sha256": "2b2987583ea81d3f296397f35358e1ae634c9d287734b2677b218d8e3663b3f0",
+      "raw_report_sha256": "3a1800eccb4d544bd99d21fd379982c584b010d477f98d528dd960b225611271",
+      "result": "PASS",
+      "round": 1,
+      "silent_generated_wav_only": true,
+      "surface": "private_desktop_never_activated"
+    }
+  ],
+  "schema": 1,
+  "scope": "source_replay_island_native_development",
+  "source_and_binaries_unchanged": true,
+  "source_equivalence_sha256": "2adbba73ea914a9e2b674417c0a4727a6b0f889217885b57bf3ce2a820247aa3",
+  "status": "VISIBLE_NATIVE_PASS_WITH_INHERITED_HIDDEN_SELF_CHECK_BLOCKER",
+  "subjects": [
+    {
+      "build_receipt_sha256": "5e1f67ea90a89005f3c48b435e0ec21ee4d50c0e9847bed6abd8a1bce975e02d",
+      "cargo_log_sha256": "47b6b6e93845b83c25cf650168ffe175502f9723d7cb8f688f4c56c9c0315d38",
+      "exe_sha256": "2b2987583ea81d3f296397f35358e1ae634c9d287734b2677b218d8e3663b3f0",
+      "fresh_target": true,
+      "identity": "HarborDesk Dock 0.6.0-preview.30",
+      "jobs": 2,
+      "locked": true,
+      "offline": true,
+      "preview": 30,
+      "self_check_outputs": [
+        {
+          "argument": "--self-check",
+          "exit_code": 0,
+          "log_sha256": "b02cc2f4123d847bc8531155336e1ed9aee8911684754a02ac2c2c574405240f",
+          "output_bytes": 83
+        },
+        {
+          "argument": "--capture-check",
+          "exit_code": 0,
+          "log_sha256": "a5002b78c568f194c88d8e65fb4a5436378415d5c9a3aea9442a4b0f6d43a0b3",
+          "output_bytes": 88
+        },
+        {
+          "argument": "--settings-check",
+          "exit_code": 0,
+          "log_sha256": "3dd3945724ffed674e174b8557801220089321398a38883d15abfa5a317a8b19",
+          "output_bytes": 110
+        },
+        {
+          "argument": "--theme-check",
+          "exit_code": 0,
+          "log_sha256": "db9711a44c8457fb0699a2245a4e1174e1092dfb8de9420d948ba8399b3611d9",
+          "output_bytes": 123
+        },
+        {
+          "argument": "--spectrum-check",
+          "exit_code": 0,
+          "log_sha256": "f837197b168fdc51c394b9b72a8ea54a1067c0810a94acb884c5bee22694d391",
+          "output_bytes": 889
+        }
+      ],
+      "self_checks": [
+        "--self-check",
+        "--capture-check",
+        "--settings-check",
+        "--theme-check",
+        "--spectrum-check"
+      ],
+      "source": {
+        "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+        "files": 822,
+        "ordered_content_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39",
+        "steps": [
+          {
+            "files": 774,
+            "patch": "capture27.patch",
+            "preview": 27,
+            "sha256": "6e733b2a80bc22ff96254e43a3911211ce41c354acc8dd49b833d75e9d3de8e7",
+            "source_digest": "8c904b20eba7f42fae35f4fe6c4f8129b09f0952325fead912ec3dc7c831f2e0"
+          },
+          {
+            "files": 786,
+            "patch": "settings28.patch",
+            "preview": 28,
+            "sha256": "3d660e6b218c800709eda60ea4b41ddce4d65acf8edf8c65bc03774280e81225",
+            "source_digest": "590ec5174264a00bab0028b18c8ae9c4e7d3f4b68738aae2d08a76fa8194068b"
+          },
+          {
+            "files": 797,
+            "patch": "theme29.patch",
+            "preview": 29,
+            "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
+            "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+          },
+          {
+            "files": 822,
+            "patch": "spectrum30.patch",
+            "preview": 30,
+            "sha256": "59a80d376953622f0c5a15a4adc0f3825b10b470000afcd87d75e9f70eda7535",
+            "source_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39"
+          }
+        ]
+      },
+      "source_receipt_sha256": "9824f30217c3e83a5b7d5208338af9bbc1420d30b8bb4687104dd6c682e09539",
+      "target_storage": "within_new_output"
+    },
+    {
+      "build_receipt_sha256": "29e20618f3f7c1d86074d8fb1bb6106014947c0fb8efc65d191039a0574018a3",
+      "cargo_log_sha256": "1c20b3d85b790b6aa284eb5d4e3a07aef1346ac56aec5a5f8bd102c1249f0b5f",
+      "exe_sha256": "0b950a54a560faddf408a57e779d13501cb8d5fc597d09832dac400d4de9ea48",
+      "fresh_target": true,
+      "identity": "HarborDesk Dock 0.6.0-preview.31",
+      "jobs": 2,
+      "locked": true,
+      "offline": true,
+      "preview": 31,
+      "self_check_outputs": [
+        {
+          "argument": "--self-check",
+          "exit_code": 0,
+          "log_sha256": "b02cc2f4123d847bc8531155336e1ed9aee8911684754a02ac2c2c574405240f",
+          "output_bytes": 83
+        },
+        {
+          "argument": "--capture-check",
+          "exit_code": 0,
+          "log_sha256": "a5002b78c568f194c88d8e65fb4a5436378415d5c9a3aea9442a4b0f6d43a0b3",
+          "output_bytes": 88
+        },
+        {
+          "argument": "--settings-check",
+          "exit_code": 0,
+          "log_sha256": "3dd3945724ffed674e174b8557801220089321398a38883d15abfa5a317a8b19",
+          "output_bytes": 110
+        },
+        {
+          "argument": "--theme-check",
+          "exit_code": 0,
+          "log_sha256": "db9711a44c8457fb0699a2245a4e1174e1092dfb8de9420d948ba8399b3611d9",
+          "output_bytes": 123
+        },
+        {
+          "argument": "--spectrum-check",
+          "exit_code": 0,
+          "log_sha256": "101f398ce8e4314c12809e75589094afeff3b5dbdd246d415e59c5282ac40f61",
+          "output_bytes": 889
+        },
+        {
+          "argument": "--activity-island-check",
+          "exit_code": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "output_bytes": 0
+        }
+      ],
+      "self_checks": [
+        "--self-check",
+        "--capture-check",
+        "--settings-check",
+        "--theme-check",
+        "--spectrum-check",
+        "--activity-island-check"
+      ],
+      "source": {
+        "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+        "files": 836,
+        "ordered_content_digest": "c23688089c7226acd09d46a0b40a007432e0539ec752b253378ea50ac48d8f28",
+        "steps": [
+          {
+            "files": 774,
+            "patch": "capture27.patch",
+            "preview": 27,
+            "sha256": "6e733b2a80bc22ff96254e43a3911211ce41c354acc8dd49b833d75e9d3de8e7",
+            "source_digest": "8c904b20eba7f42fae35f4fe6c4f8129b09f0952325fead912ec3dc7c831f2e0"
+          },
+          {
+            "files": 786,
+            "patch": "settings28.patch",
+            "preview": 28,
+            "sha256": "3d660e6b218c800709eda60ea4b41ddce4d65acf8edf8c65bc03774280e81225",
+            "source_digest": "590ec5174264a00bab0028b18c8ae9c4e7d3f4b68738aae2d08a76fa8194068b"
+          },
+          {
+            "files": 797,
+            "patch": "theme29.patch",
+            "preview": 29,
+            "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
+            "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+          },
+          {
+            "files": 822,
+            "patch": "spectrum30.patch",
+            "preview": 30,
+            "sha256": "59a80d376953622f0c5a15a4adc0f3825b10b470000afcd87d75e9f70eda7535",
+            "source_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39"
+          },
+          {
+            "files": 836,
+            "patch": "island31.patch",
+            "preview": 31,
+            "sha256": "06d0828efe84831145331916f5950d79a7754b1018e5c5cc687f73522ee51e4a",
+            "source_digest": "c23688089c7226acd09d46a0b40a007432e0539ec752b253378ea50ac48d8f28"
+          }
+        ]
+      },
+      "source_receipt_sha256": "dd586e344ca09f5e24f140c0679f210c0e5752cae6500c70f2ccf005ea5e8980",
+      "target_storage": "within_new_output"
+    }
+  ]
+}

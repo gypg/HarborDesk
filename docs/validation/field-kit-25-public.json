@@ -1,0 +1,17 @@
+{
+  "scope": "anonymous_field_kit_readback",
+  "commit": "733530fee4fecd3f0eff84ba17fa283a5dfddfb1",
+  "artifacts_sha256": {
+    "docs/downloads/HarborDock-preview25-field-kit-1.zip": "d7248fce945b828809ead075412e200df3d6b1cc7901a66fa3f430d857f38920",
+    "docs/downloads/field-sheet-tools-1.zip": "85ec5403bd83180821aa1d46c15f78711d3c0d6fb3d8ca0e2d35e8055eb39d20",
+    "docs/validation/field-kit-25.json": "79cbe2566d6ab411d6acd3f2084d09ce320840894bcc9251d53e7ddb917d2886",
+    "docs/validation/field-kit-25-nested.json": "0018014b80df1b952605f2fc6a30b0806a4180353cc37cdec3374af8069898f5",
+    "tools/field-sheet-ps/VALIDATION.json": "6e5b872fb506b5312ee8995bd91b787cc6b08e6c0420cace5eca5c903e08ca59"
+  },
+  "outer_members": 28,
+  "versions": [
+    24,
+    25
+  ],
+  "hardware_observations": []
+}

@@ -54,7 +54,21 @@ def plan(version):
     return steps
 
 
-def replay(version,out,build):
+def self_checks(version):
+    return (['--self-check','--capture-check'] + (['--settings-check'] if version>=28 else [])
+            + (['--theme-check'] if version>=29 else []) + (['--spectrum-check'] if version>=30 else [])
+            + (['--activity-island-check'] if version>=31 else []))
+
+
+def check_output(flag,result):
+    # .31 dispatches this Result<(), String> directly, without println! on success.
+    # archive.run has already required a natural exit 0; old commands still require text.
+    if not result.strip() and flag!='--activity-island-check':
+        raise ValueError('self-check missing its result')
+
+
+def replay(version,out,build,target_dir=None):
+    if target_dir is not None and not build:raise ValueError('--target-dir requires --build')
     steps=plan(version);out=archive.new_output(out,ROOT);src=out/'source'
     if archive.run(['git','rev-parse','--verify',BASE+'^{commit}'],cwd=ROOT)!=BASE:
         raise ValueError('public ancestor unavailable: use a clone with full history')
@@ -72,7 +86,8 @@ def replay(version,out,build):
     work=dict(scope='development_source_only',release_qualification=False,base=BASE,steps=rows)
     archive.json_new(out/'source-receipt.json',work)
     if build:
-        target=out/'target'; env={k:v for k,v in os.environ.items() if not k.startswith('HARBORDOCK_') and k not in
+        target=out/'target' if target_dir is None else archive.new_output(target_dir,ROOT)
+        env={k:v for k,v in os.environ.items() if not k.startswith('HARBORDOCK_') and k not in
                                  ('RUSTFLAGS','RUSTC_WRAPPER','RUSTC_WORKSPACE_WRAPPER','CARGO_ENCODED_RUSTFLAGS')}
         # Explicitly isolate build output, application configuration and all self-check files.
         env.update(CARGO_TARGET_DIR=str(target),CARGO_NET_OFFLINE='true',CARGO_BUILD_JOBS='2',
@@ -82,18 +97,21 @@ def replay(version,out,build):
         exe=out/'HarborDock.exe';shutil.copyfile(target/'x86_64-pc-windows-msvc/debug/HarborDock.exe',exe)
         expected=f'HarborDesk Dock 0.6.0-preview.{version}'; identity=archive.run([str(exe),'--version'],cwd=out,env=env)
         if identity!=expected:raise ValueError('wrong built binary version')
-        checks=(['--self-check','--capture-check'] + (['--settings-check'] if version>=28 else [])
-                + (['--theme-check'] if version>=29 else []) + (['--spectrum-check'] if version>=30 else []))
+        checks=self_checks(version)
         for flag in checks:
             result=archive.run([str(exe),flag],cwd=out,env=env,log=out/(flag[2:]+'.log'),timeout=60)
-            if not result.strip():raise ValueError('self-check missing its result')
+            check_output(flag,result)
         if inventory(src)!=(rows[-1]['files'],rows[-1]['source_digest']):raise ValueError('source changed during build')
-        archive.json_new(out/'build-receipt.json',dict(work,identity=identity,exe_sha256=archive.digest(exe),
-                         profile='debug',source_unchanged=True,normal_exits=checks,field_checks_completed=[]))
+        receipt=dict(work,identity=identity,exe_sha256=archive.digest(exe),profile='debug',source_unchanged=True,
+                     normal_exits=checks,field_checks_completed=[])
+        if target_dir is not None:receipt['target_location']='external_new_directory'
+        archive.json_new(out/'build-receipt.json',receipt)
         print(identity,archive.digest(exe),'self-checks:',', '.join(checks),flush=True)
     return work
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('preview',type=int);p.add_argument('new_output',type=Path)
-    p.add_argument('--build',action='store_true');a=p.parse_args();replay(a.preview,a.new_output,a.build)
+    p.add_argument('--build',action='store_true')
+    p.add_argument('--target-dir',type=Path,help='optional NEW target directory outside the worktree (requires --build)')
+    a=p.parse_args();replay(a.preview,a.new_output,a.build,a.target_dir)

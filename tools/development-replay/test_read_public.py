@@ -45,7 +45,7 @@ class PublicPrefix(unittest.TestCase):
 class AnonymousOfflineConsumer(unittest.TestCase):
     def fixture(self):
         initial=b'base\n';before=initial;steps=[];artifacts={}
-        for number,name in zip(range(27,31),('capture27','settings28','theme29','spectrum30')):
+        for number,name in zip(range(27,32),('capture27','settings28','theme29','spectrum30','island31')):
             after=f'development {number}\n'.encode()
             data=''.join(difflib.unified_diff(before.decode().splitlines(keepends=True),
                 after.decode().splitlines(keepends=True),fromfile='a/state.txt',tofile='b/state.txt')).encode()
@@ -82,12 +82,22 @@ class AnonymousOfflineConsumer(unittest.TestCase):
         self.assertNotIn('spectrum30.patch',fetched)
 
     def test_new_manifest_still_defaults_to_old_three_steps(self):
-        result,fetched=self.consume()
+        result,fetched=self.consume(published_steps=5)
         self.assertEqual(result['matching_versions'],[27,28,29]);self.assertNotIn('spectrum30.patch',fetched)
+        self.assertNotIn('island31.patch',fetched)
 
     def test_explicit_four_step_endpoint_applies_real_patches(self):
         result,fetched=self.consume(30)
         self.assertEqual(result['matching_versions'],[27,28,29,30]);self.assertEqual(fetched[-1],'spectrum30.patch')
+
+    def test_explicit_five_step_endpoint_applies_real_patches_and_keeps_old_prefix(self):
+        result,fetched=self.consume(31,published_steps=5)
+        self.assertEqual(result['matching_versions'],[27,28,29,30,31]);self.assertEqual(fetched[-1],'island31.patch')
+        result,fetched=self.consume(30,published_steps=5)
+        self.assertEqual(result['matching_versions'],[27,28,29,30]);self.assertNotIn('island31.patch',fetched)
+        with self.assertRaisesRegex(ValueError,'target is not'):self.consume(31,published_steps=4)
+        with self.assertRaisesRegex(ValueError,'different public patch'):
+            self.consume(31,published_steps=5,corrupt='island31.patch')
 
     def test_selected_patch_corruption_and_unavailable_endpoint_fail(self):
         with self.assertRaisesRegex(ValueError,'different public patch'):self.consume(30,corrupt='spectrum30.patch')
