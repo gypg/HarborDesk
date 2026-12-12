@@ -1,0 +1,144 @@
+{
+  "reference_files": [
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\account_session.cpp",
+      "sha256": "102c1e352ebd893618b074483cc07bf41ac53ff037e79ad8a89f7ca609dd53c8",
+      "bytes": 30707
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\account_session.h",
+      "sha256": "4bf6b78fb14a80330019ea94517d7ae8dedd56d53403db9468f08009acbf5cde",
+      "bytes": 1737
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\account\\backend.cpp",
+      "sha256": "54de6523f5e6b1bb4f9fc4e4b6bd770eb95c6e10c9fe449a11070f812a1341cd",
+      "bytes": 23375
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\account\\backend.h",
+      "sha256": "4d748826508159b7cc064c86deb62ec509f6ced8352dc3b26f1e3117673e18e0",
+      "bytes": 3202
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\account\\jwt.cpp",
+      "sha256": "f80d7911a7e16bb345f3b256a1002ae0eae429e90e5f8881c30db24ee85d03bd",
+      "bytes": 5062
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\account\\jwt.h",
+      "sha256": "56da29d80f10120dcf4c1ebbb9ac7e10de1657d5c5b2218b5323344ef81313d0",
+      "bytes": 377
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\account\\ports.h",
+      "sha256": "3dfa04809ad7b031ac1d0853b1b287c74f0d8977000570d0703e1840eeb2196f",
+      "bytes": 2857
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\account\\README.md",
+      "sha256": "3415b01269d1de85253fcf74d522b136dd2127528098ec28b48d5c7937e5491d",
+      "bytes": 16149
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\account\\security.cpp",
+      "sha256": "deb5824085c0a7e6fd5c16c52588245b65175156d39aece8d80628e38fe78e85",
+      "bytes": 17474
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\account\\security.h",
+      "sha256": "d74ab9f964f084c9d095de40c29ae823835660cd5ccac2912efdf674bd80f1f4",
+      "bytes": 2750
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\ui\\account_page_protocol.cpp",
+      "sha256": "3cc99a9b47a284ed49315d8385512f50a97f15f4300d0d57d6b0a937e75dc84d",
+      "bytes": 1583
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\ui\\account_page_protocol.h",
+      "sha256": "bf8bbc38310aeeb9dab49a6bc676687edab52d82dee90f860316ec8d85dde497",
+      "bytes": 389
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\avatar.cpp",
+      "sha256": "d7a91f2b1eee8e6e694ca0cd25e5c97c5cc983783052eb3316e4698de5e38ef7",
+      "bytes": 5459
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\avatar.h",
+      "sha256": "a5063b5caf2fac252d1d3cbf2e2a5d3704cc2556eebe1f9544c29486a61c6d85",
+      "bytes": 258
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\clock.cpp",
+      "sha256": "00632a5c25c5d44acdf8dd636099e89dd5322f14b4ee150abf7aa683c69f39e3",
+      "bytes": 3310
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\credentials.cpp",
+      "sha256": "19bc0949a63ecf871b3fd381f5d89ce8cefcdd71838f2e84574bb61c2e191375",
+      "bytes": 10748
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\credentials.h",
+      "sha256": "dea8b6c465c17573095a39bc345cdb94c2fac650d69cf132ea8e917a7f40f912",
+      "bytes": 1050
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\crypto.cpp",
+      "sha256": "73c5183d93d49e7bf6af591a26d86c1485f5d2bd0eb660eb6fe503bc4347549e",
+      "bytes": 2768
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\http.cpp",
+      "sha256": "2a13eacb4b85a881622a208c4a749ca7dab549e5c5f6d9c6e28aad673a19e596",
+      "bytes": 9416
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\http.h",
+      "sha256": "0f4832f93506ecb96e35b06d7f76a90d5c7bf720dcc1370f76c09f6710645224",
+      "bytes": 351
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\protocol_registration.cpp",
+      "sha256": "c87cf3292576094be228223f92fd3462623d72571f92687fd4b0259f7a16ef51",
+      "bytes": 4532
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\protocol_registration.h",
+      "sha256": "f858dc1307bf9c72cc94eab8df68663ca574d36b10a4c3cd5bbd5ff0db66ccdc",
+      "bytes": 753
+    },
+    {
+      "path": "02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Controller.cs",
+      "sha256": "d6a5a996b951786c18ada79fdd6df5796a29f26cef672a749e6140242928c5e5",
+      "bytes": 200089
+    },
+    {
+      "path": "02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\OnlineUpdate.cs",
+      "sha256": "6cf406d6b0ed31a270990de26307aadf351b4be47b5eef668a565ee5835442fa",
+      "bytes": 17452
+    },
+    {
+      "path": "02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Store.cs",
+      "sha256": "5b7781cb139421a1b85e04dd009ebe3eb32b437576a5c32581c541663b745ba8",
+      "bytes": 11820
+    },
+    {
+      "path": "02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WallpaperSettingsUi.cs",
+      "sha256": "ac41ac0cccbbffeced6ff9d220c8c7cfc856aebd4835055478f802a4d552a7d8",
+      "bytes": 24195
+    },
+    {
+      "path": "02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WeatherClient.cs",
+      "sha256": "3a40da60c5d94c7e06af8f3ae173340caefa9b79070e80a65640768cf4b57551",
+      "bytes": 17116
+    },
+    {
+      "path": "03-桌面美化工程（Win10开发交接包）\\HarborDesk-Dev\\HarborDesk\\docs\\port\\parity-catalog.md",
+      "sha256": "a3a2a57904ad07a983106df5fb9b43c509f8772dc2fcc04b5be4864a8a07430e",
+      "bytes": 22205
+    }
+  ]
+}

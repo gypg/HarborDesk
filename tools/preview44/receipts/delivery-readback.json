@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "passed": true,
+  "delivery_sha256": "fd16de8ce3cb331986a3e1063c1eae4f8ec1f1ba850bef31b34c3da6ac33bb3b",
+  "source_hashes_sha256": "1bb68822a6972974fa8466f2342df8ae1affe9af86eac68e692f8432c8a4f976",
+  "baseline_sha256": "adfb19d96019204bbc70f78aa4fb23bb594e0245c1bdc6eaf593487370f9b978",
+  "carrier_source_files": 20,
+  "download_archives": 3,
+  "integrated_paths": [
+    "docs/preview-44.md",
+    "tools/preview44/README.md",
+    "tools/preview44/Start-Trial.template.ps1",
+    "tools/preview44/bind_product.py",
+    "tools/preview44/config.py",
+    "tools/preview44/identity.json",
+    "tools/preview44/owned_controls.py",
+    "tools/preview44/package.py",
+    "tools/preview44/pair.py",
+    "tools/preview44/prepare_archives.py",
+    "tools/preview44/rebuild_source.py",
+    "tools/preview44/record_delivery.py",
+    "tools/preview44/references.json",
+    "tools/preview44/storage_fixture.py",
+    "tools/preview44/support/native.py",
+    "tools/preview44/support/p1_window_smoke.py",
+    "tools/preview44/support/sandbox.py",
+    "tools/preview44/test_package.py",
+    "tools/preview44/verify_account.py",
+    "tools/preview44/verify_gui.py",
+    "docs/downloads/HarborDock-preview44-43-trial-1.zip",
+    "docs/downloads/HarborDock-preview44-development-source-1.zip",
+    "docs/downloads/HarborDock-preview44-delivery-tools-1.zip"
+  ],
+  "file_hashes": {
+    "docs/preview-44.md": "99e54dfec4dc27ef4c5565ef563511f047fcc7e4b2b6ea1f17a3ec2884546f60",
+    "tools/preview44/README.md": "9d5a0a87267da9075d4f413a56a67d7a85cbcc65987e2b992636ea9417c7c166",
+    "tools/preview44/Start-Trial.template.ps1": "58efeb40b51842e1462f7933ac1489fb011ef55eb8f361c41056352c0962851a",
+    "tools/preview44/bind_product.py": "fcd1a54a6857d734e76e3d878c99e2acd71f7f931db864fcdf2406de27280903",
+    "tools/preview44/config.py": "0f941783cd75f2b2cc6e96da6bcefadb9d7553575df36a41dc0906fb351696e6",
+    "tools/preview44/identity.json": "78a2d3523dad00a331ef62048ee5ddcf440f2a9830a7c6f569a1aedd6cf03b90",
+    "tools/preview44/owned_controls.py": "22e50d83c605e25705567563d266a1cec41f110be18dbb46edc7f6c332cb29bf",
+    "tools/preview44/package.py": "b742b59fda91a026c2b8f2e2dc2cfa838afe4903bab5964ab4dcc50d99cd6a7e",
+    "tools/preview44/pair.py": "c0310d1da9aa2860cde66dc5c9d9803f0809a69403c5cee4d6ecbeea42cc114a",
+    "tools/preview44/prepare_archives.py": "9999816d103e7d8d5258728d277d79c31624e46dd6f16634a77c20b0ee1791e0",
+    "tools/preview44/rebuild_source.py": "2c15288e9bf955eb0e906824b05f931c8bbad35309f1002dc360f2b5a2e6f8b8",
+    "tools/preview44/record_delivery.py": "6e6de1dbfbfbb573d734be208bbf3beef8edf84a0751c8f3d9ee49304bbd5b96",
+    "tools/preview44/references.json": "37bd296a9b761d913739905a2301ade9b258af538b56890632c21377d15f1a60",
+    "tools/preview44/storage_fixture.py": "fa148b991fca8eaa54e6c1cc80eb7002337c46f2baae0ebee2091f250bd93da9",
+    "tools/preview44/support/native.py": "cc02bc05a29ce0a44a9d2e8d17412a3d08b0120af08210362d44837f2e5d5f01",
+    "tools/preview44/support/p1_window_smoke.py": "bde54b7fb33f3e4d208bab7a8a8b94a86eafd6231c8a982ee7739ba3311ff3b7",
+    "tools/preview44/support/sandbox.py": "79c791abe71c0df541a1b7c8c56e920142b9f0cf238918ce2ad02ba78a3c61ea",
+    "tools/preview44/test_package.py": "f582c3a4b0dce9a94f3a1ec8a5027db31cddab2c888d82d5cd949d4a9c30d5d2",
+    "tools/preview44/verify_account.py": "e43c72732ae0b0ff7f90696fae9de9b6c0d79f6b4928eb163d630866cb02220a",
+    "tools/preview44/verify_gui.py": "d416e56b4f3a06fa5b27ec1f8bf646bf16dc5369149fdb524d7d73a4c3c870fa",
+    "docs/downloads/HarborDock-preview44-43-trial-1.zip": "e42e2c8962756423d3f22584597bc5f1aaa19ccd72ab9987a9d742392a9a075d",
+    "docs/downloads/HarborDock-preview44-development-source-1.zip": "71499d3b3354b2fb5d15a4e2676ca9245cc2cdf25f14e1a84b472addedecbc53",
+    "docs/downloads/HarborDock-preview44-delivery-tools-1.zip": "f5673b0d169e8f65a3f1f86c410817fbf1a40130d9c49e0a4cb41a0097f84959"
+  },
+  "preserved_input_tools": {
+    "tools/preview44/prepare_input.py": "28416473b5da029810e7c98dabf6d05cb7f9e72904a10586157398b95152375e",
+    "tools/preview44/account_lib.rs": "71a53fa159343fc02e19acc6731b3d71883b56fa454165121f5cdfbba4bf82fd",
+    "tools/preview44/test_root.rs": "df6c9ecfe3d8b2e161fbbc67f90101f882b9013640eb30c3b807216cee79c003",
+    "tools/preview44/batch_check.py": "421ba106d5879524dd8d8c163c26c6f3074a39e261dc03806b63e08b25cd4f79",
+    "tools/preview44/test_batch_check.py": "cddf6f3e175ad5ba2ac50fe0143d6ab18ae121cedcf180e13e895a75d2a552a6"
+  },
+  "unrelated_tracked_preserved": 24,
+  "index_preserved": true,
+  "counts": {
+    "contract_tests": 39,
+    "preserved_mainline_contracts": 4,
+    "pair_roundtrips": 5,
+    "pair_registered_natural_exit0": 32,
+    "protected_files": 31,
+    "package_hosts": 2,
+    "checks_per_host": 22,
+    "cmd_checks_per_host": 10,
+    "tamper_rejections_per_host": 63,
+    "gui_launches": 4,
+    "trial_members": 32,
+    "source_members": 1011,
+    "registered_processes": 239,
+    "registered_natural_exit0": 113,
+    "registered_expected_nonzero": 126
+  },
+  "foreground_unchanged_observed": false,
+  "release_qualification": false,
+  "published": false,
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    },
+    {
+      "id": "account-platform",
+      "status": "pending_execution_conditions",
+      "condition": "A real pre-registered HarborDock client/account with reachable deployed OIDC/account/static endpoints is required for production login, refresh, callback, avatar, device replacement and server quota qualification.",
+      "evidence": [
+        {
+          "label": "sealed account44 explicit real-platform pending qualification",
+          "sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+        },
+        {
+          "label": "actual account44 Rust/native/DPAPI/owned-loopback results",
+          "sha256": "b3f01b9b116f4380d2230ebe21b72f912ca4a777cbd9d9e33abd9b65e663deac"
+        }
+      ]
+    }
+  ]
+}

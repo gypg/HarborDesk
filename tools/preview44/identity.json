@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product44-3",
+  "old": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\HarborDock.exe",
+  "manifest": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\account44-manifest-3.json",
+  "mainline_passed_notice_received": true,
+  "mainline_notice": "最终44已真实完整通过；product44-3 verified passed=true；EXE d2bc19c8c6b8317ed8af61b144eee5ddc96f924e9228fc907056d651164c4b46；workspace1247/107/5ignored，account28/5，doc3/59，全部21累计阶段通过。",
+  "exe_sha256": "d2bc19c8c6b8317ed8af61b144eee5ddc96f924e9228fc907056d651164c4b46",
+  "old_sha256": "8ed152e2015483f96e99fcdc0036861c5154957ea46e3ac9adcd4d3573faba76",
+  "source_tree": "9c986459bef09cedd40f5706ec8fb8a41cbc4650aedb9f253cfc74239d753cdd",
+  "manifest_sha256": "9d4b5ccf7e2c03f3adb4bb85b2fd3240fe56f86857c0bf36eb6e8e105d17756c",
+  "verified_sha256": "76f1fc44c9473813f6e89b69f24b5c676f5a4bfd9e7f0feabec0ea5c610094a1"
+}

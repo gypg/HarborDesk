@@ -3,9 +3,9 @@
 **HarborDock** 是 Windows x64 上用 Rust 实现的独立 Dock 和控制中心，使用 Direct3D、Direct2D 和显示器的帧时钟，保留 Windows 原任务栏。
 
 <!-- cumulative-release -->
-**最新累计预览 `0.6.0-preview.43`：** [隔离试用及 `.42` 回退](docs/downloads/HarborDock-preview43-42-trial-1.zip) · [完整冻结Rust源码](docs/downloads/HarborDock-preview43-development-source-1.zip) · [发布与复验工具](docs/downloads/HarborDock-preview43-delivery-tools-1.zip) · [功能和验收](docs/preview-43.md)。
+**最新累计预览 `0.6.0-preview.44`：** [隔离试用及 `.43` 回退](docs/downloads/HarborDock-preview44-43-trial-1.zip) · [完整冻结Rust源码](docs/downloads/HarborDock-preview44-development-source-1.zip) · [发布与复验工具](docs/downloads/HarborDock-preview44-delivery-tools-1.zip) · [功能和验收](docs/preview-44.md)。
 
-累计Rust回归 **1219项 / 102个目标通过，0失败、5个原有ignored**。试用包包含两版程序和双宿主启动器；源码ZIP与已验收产品逐文件绑定，构建的target和QA均放在源码外。P1–P7、真实服务平台和物理现场按对应验收记录继续推进。
+累计Rust回归 **1247项 / 107个目标通过，0失败、5个原有ignored**。试用包包含两版程序和双宿主启动器；源码ZIP与已验收产品逐文件绑定，构建的target和QA均放在源码外。P1–P7、真实服务平台和物理现场按对应验收记录继续推进。
 <!-- /cumulative-release -->
 
 **历史便携预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。

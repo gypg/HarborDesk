@@ -57,3 +57,13 @@ tools/preview43/input-baseline.json -text whitespace=cr-at-eol
 tools/preview43/reference-audit.json -text whitespace=cr-at-eol
 tools/preview43/support/provenance.json -text whitespace=cr-at-eol
 tools/preview43/support/sandbox.py -text whitespace=cr-at-eol
+# Preserve exact preview44 source and release bytes after real filter comparison.
+crates/account-core/src/service.rs -text whitespace=cr-at-eol
+tools/account44-qa/README.md -text whitespace=cr-at-eol
+tools/account44-qa/baseline.json -text whitespace=cr-at-eol
+tools/account44-qa/finalize.py -text whitespace=cr-at-eol
+tools/account44-qa/reference-hashes.json -text whitespace=cr-at-eol
+tools/account44-qa/run.py -text whitespace=cr-at-eol
+tools/account44-qa/workspace.patch -text whitespace=cr-at-eol
+tools/preview44/references.json -text whitespace=cr-at-eol
+tools/preview44/support/sandbox.py -text whitespace=cr-at-eol

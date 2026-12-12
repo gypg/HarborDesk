@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "kind": "complete44_source_archive",
+  "version": "0.6.0-preview.44",
+  "files": 1011,
+  "tree": "9c986459bef09cedd40f5706ec8fb8a41cbc4650aedb9f253cfc74239d753cdd",
+  "zip_sha256": "71499d3b3354b2fb5d15a4e2676ca9245cc2cdf25f14e1a84b472addedecbc53",
+  "zip_bytes": 4548109,
+  "source_preserved": true
+}

@@ -1,0 +1,21 @@
+{
+  "batch": "account44-20261212",
+  "input": "frozen-S38",
+  "owned_qa": {
+    "user": "account44-owned-qa-user-20261212",
+    "registration": "POST /qa/register before login",
+    "service": "127.0.0.1 dynamic ports; test-only CNG RSA signing",
+    "qualification": "owned-loopback-contract",
+    "evidence": "artifacts/final/results.json and artifacts/contracts/*.json"
+  },
+  "external_platform": {
+    "authorization": "pending",
+    "refresh_rotation": "pending",
+    "callback": "pending",
+    "profile_update": "pending",
+    "avatar_put": "pending",
+    "device_replacement": "pending",
+    "wallpaper_quota": "pending",
+    "reason": "No registered real platform QA account or external login session was supplied; tests use only owned QA registrations."
+  }
+}

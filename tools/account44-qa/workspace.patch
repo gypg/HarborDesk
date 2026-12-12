@@ -1,0 +1,68 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,8 @@
+ [workspace]
+ resolver = "2"
+ members = [
++    "crates/account-core",
++    "crates/account-panel",
+     "crates/activity-island",
+     "crates/audio-spectrum-core",
+     "crates/audio-spectrum-panel",
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3,6 +3,12 @@
+ version = 3
+ 
+ [[package]]
++name = "base64"
++version = "0.22.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
++
++[[package]]
+ name = "block-buffer"
+ version = "0.10.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -54,6 +60,28 @@
+ dependencies = [
+  "typenum",
+  "version_check",
++]
++
++[[package]]
++name = "harbor-account-core"
++version = "0.1.0"
++dependencies = [
++ "base64",
++ "serde",
++ "serde_json",
++ "sha2",
++ "windows",
++ "windows-sys",
++ "zeroize",
++]
++
++[[package]]
++name = "harbor-account-panel"
++version = "0.1.0"
++dependencies = [
++ "harbor-account-core",
++ "serde_json",
++ "windows-sys",
+ ]
+ 
+ [[package]]
+@@ -838,6 +866,12 @@
+ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+ 
+ [[package]]
++name = "zeroize"
++version = "1.8.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b97154e67e32c85465826e8bcc1c59429aaaf107c1e4a9e53c8d8ccd5eff88d0"
++
++[[package]]
+ name = "zmij"
+ version = "1.0.23"
+ source = "registry+https://github.com/rust-lang/crates.io-index"

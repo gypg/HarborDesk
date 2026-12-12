@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "passed": true,
+  "version": 2,
+  "source_files": {
+    "frozen-inputs.json": "d6a2ff116e46922a8a721e2f7ab31cd9e9e246d3a296399a843b5b42cb8f36a8",
+    "publication43_44.py": "8c1361cda2a04a957ba60184d48dc5c68c075ff11d02ad143aaf1da0eca1ab8b",
+    "README.md": "e22248635b4715efb20cf3c1f052f812a7aa7605a1b0e629ddc3f261ddc066be",
+    "reference-audit.json": "e86caf333b2deb4afedc8539b91767aac8f82d1a6b9085ba675413742edb856b",
+    "test_seal.py": "55d217d4b8d16eaa7379ef85dc2eb97c66f5b24d7083434ddd5fc2ba5377d035"
+  },
+  "corrected_commit": "eded84b7b62d202428b6b81625c996cd97a0c218",
+  "source_only": true
+}

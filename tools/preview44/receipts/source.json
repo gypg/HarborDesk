@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.44",
+  "base_version": "0.6.0-preview.43",
+  "base_files": 979,
+  "base_tree_sha256": "d541256d57b054b0787eb996db44db29f43c27e13bb781519b6095ef977c2dec",
+  "baseline_preserved": true,
+  "manifest_sha256": "9d4b5ccf7e2c03f3adb4bb85b2fd3240fe56f86857c0bf36eb6e8e105d17756c",
+  "files": 1011,
+  "tree": "9c986459bef09cedd40f5706ec8fb8a41cbc4650aedb9f253cfc74239d753cdd",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "60ecbce6140c56f809dcfca8fdd628f32a877e0a4a986da22a424e672adb77a6",
+      "after_sha256": "b7c44e8ebff9b134ca4ed0719e6963ec9bbb291c2f9d1e922ca1634cd8e5edbb"
+    },
+    {
+      "path": "Cargo.toml",
+      "before_sha256": "e67fdf2802fcebd0d39948b4c00991a13d2640a29d1d97945e0b31bd6eecd3dd",
+      "after_sha256": "bbe49e7f8ba30b5015c60a6af1e0d29248a41a9c23af468020b5b315d3b782e4"
+    },
+    {
+      "path": "crates/account-core/Cargo.toml",
+      "before_sha256": null,
+      "after_sha256": "3c01265e30192b17c3b654b0e2223291b2f6f9be350ff8611b737d1690b90f80"
+    },
+    {
+      "path": "crates/account-core/src/api.rs",
+      "before_sha256": null,
+      "after_sha256": "beba8b6cec0606ede49c9ce6090892d7f88e2e75762833096d7f2501d371d307"
+    },
+    {
+      "path": "crates/account-core/src/avatar.rs",
+      "before_sha256": null,
+      "after_sha256": "f5198330f5ae9ff6596128544b63630da9bbe4ad44ff48dffc12be9d78e28b4a"
+    },
+    {
+      "path": "crates/account-core/src/bin/account44-probe.rs",
+      "before_sha256": null,
+      "after_sha256": "8f7fc9df7e4a21a5c1356e69e39a22fc24da7f7e1b30d7fab0b0b8cf2f21d673"
+    },
+    {
+      "path": "crates/account-core/src/callback.rs",
+      "before_sha256": null,
+      "after_sha256": "8c3947a9d9c030705b2489f1ed72e1abc7a83b2e8069c086bd1884dbb6402b82"
+    },
+    {
+      "path": "crates/account-core/src/config.rs",
+      "before_sha256": null,
+      "after_sha256": "45d182a2138f0166034d4b4108e74d2721c0b8c3072cd3a164fee48364e32d88"
+    },
+    {
+      "path": "crates/account-core/src/crypto.rs",
+      "before_sha256": null,
+      "after_sha256": "b343aebf3beb7ed217048489bf3632ef757ef7d135fc5c9cda6367d9163af1c2"
+    },
+    {
+      "path": "crates/account-core/src/error.rs",
+      "before_sha256": null,
+      "after_sha256": "614e21401468f2505edd2b48e0643737cf22f21f92e33246095644bb00f32ae0"
+    },
+    {
+      "path": "crates/account-core/src/http.rs",
+      "before_sha256": null,
+      "after_sha256": "06770c1dd677234a4ecafb364c86ae14c5e1d6105c597a22d46999db4e4b865d"
+    },
+    {
+      "path": "crates/account-core/src/lib.rs",
+      "before_sha256": null,
+      "after_sha256": "faff4201b6fe62f4346c258d6353a6a55b75272782c10cea98f27c831d97b075"
+    },
+    {
+      "path": "crates/account-core/src/protocol.rs",
+      "before_sha256": null,
+      "after_sha256": "1e9bbba69c88771900ff5bcfe57c843355c29246095255d1685febd35832b858"
+    },
+    {
+      "path": "crates/account-core/src/service.rs",
+      "before_sha256": null,
+      "after_sha256": "0d1dea881d009a7ead90ac2ed1c5e1985138445e9f1ec0cbd1dfe6ad47ab3bf8"
+    },
+    {
+      "path": "crates/account-core/src/storage.rs",
+      "before_sha256": null,
+      "after_sha256": "cc3c3a000d26a38830d66f6b5edd72f6c27090026c0b5e43862a347ca08c7d15"
+    },
+    {
+      "path": "crates/account-core/src/strict_json.rs",
+      "before_sha256": null,
+      "after_sha256": "8ce8af42a5a8d1bb75d7e240092490b74d954c975a6781673344b0b5c16e13b7"
+    },
+    {
+      "path": "crates/account-core/tests/contracts.rs",
+      "before_sha256": null,
+      "after_sha256": "235f4aa415ba947238c4c098bc5a9ba6de8dd269a8648b3972f87aba3e560c21"
+    },
+    {
+      "path": "crates/account-panel/Cargo.toml",
+      "before_sha256": null,
+      "after_sha256": "79fbaa25cbac07fd5cdbf035d4978912cfaab79db19fad15f0769f3660be7a0b"
+    },
+    {
+      "path": "crates/account-panel/src/lib.rs",
+      "before_sha256": null,
+      "after_sha256": "71a53fa159343fc02e19acc6731b3d71883b56fa454165121f5cdfbba4bf82fd"
+    },
+    {
+      "path": "crates/account-panel/src/main.rs",
+      "before_sha256": null,
+      "after_sha256": "0fcf92ad5f71d293126389cbe2024e3c4e1afb7a68d114b6ec15dd70634f69fc"
+    },
+    {
+      "path": "crates/account-panel/src/native.rs",
+      "before_sha256": null,
+      "after_sha256": "363c6a2735b6c54ed97b3307dd8476758b30510ea076fe16d71ec52cd9dc303e"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "378edfc8954e8cb4968ab73b3bb2ea6fc39758893e90bb5a515a5dae3e0fdab4",
+      "after_sha256": "b424b310af4850b13f205bfc8d3ef8b80805bb9664c6de9ab6aa8a306533b33a"
+    },
+    {
+      "path": "crates/dock-preview/src/actions.rs",
+      "before_sha256": "5db6118b64422f9e4a6e32240a6cb09591f368d866da99c3883bef667920d4aa",
+      "after_sha256": "1159fd90f6f91a1581de443fd724900b20ca2bebdc160bf82c03cb0528e63313"
+    },
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "before_sha256": "0e7f52bb0e7fccbbee77a78190061d68bb37db4daccbd38ceb9d3b19357ace9f",
+      "after_sha256": "dc55d18f9306a53dc02de9d1927e3590ddff757be06c3f9605dc91f0051b2067"
+    },
+    {
+      "path": "tools/account44-qa/INTEGRATION44.md",
+      "before_sha256": null,
+      "after_sha256": "40cc7aeb42419516bfc9d7fc29f104d2a52ab8582c2df5b47124a33db1771074"
+    },
+    {
+      "path": "tools/account44-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "7012861da9b73b4ee63435b64f05eed11ab72764f7668ee3e32476835eefb4e8"
+    },
+    {
+      "path": "tools/account44-qa/REFERENCE-PROTOCOL.md",
+      "before_sha256": null,
+      "after_sha256": "31f6bb7fe943924f67ed04ed5546078c911861f6fd6db2e274791376db58a003"
+    },
+    {
+      "path": "tools/account44-qa/baseline.json",
+      "before_sha256": null,
+      "after_sha256": "9e81ddbe771a7923fba33445b4e40b155ca90e5c3fb13d84c5b60a64da6fd8c7"
+    },
+    {
+      "path": "tools/account44-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "421ba106d5879524dd8d8c163c26c6f3074a39e261dc03806b63e08b25cd4f79"
+    },
+    {
+      "path": "tools/account44-qa/finalize.py",
+      "before_sha256": null,
+      "after_sha256": "55cddba8a21519c43bc0f7cb6081eb1dd7b4f255f75c0d57f4f2c776a532c4e4"
+    },
+    {
+      "path": "tools/account44-qa/owned_server.rs",
+      "before_sha256": null,
+      "after_sha256": "6b06915313cbfee80579dbad5a708e967e55471e41b2b46593c153bbb77ab664"
+    },
+    {
+      "path": "tools/account44-qa/qualification.json",
+      "before_sha256": null,
+      "after_sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+    },
+    {
+      "path": "tools/account44-qa/reference-hashes.json",
+      "before_sha256": null,
+      "after_sha256": "273a7766dbaa23d9a0791fadcafae580f8d1ed3b1ff76c530abe0c4c6262f500"
+    },
+    {
+      "path": "tools/account44-qa/run.py",
+      "before_sha256": null,
+      "after_sha256": "274726a19f1d14f257f0334b3d482f19318d5cdaf53c345febd5b8033c8b3ec2"
+    },
+    {
+      "path": "tools/account44-qa/test_batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "cddf6f3e175ad5ba2ac50fe0143d6ab18ae121cedcf180e13e895a75d2a552a6"
+    },
+    {
+      "path": "tools/account44-qa/test_root.rs",
+      "before_sha256": null,
+      "after_sha256": "df6c9ecfe3d8b2e161fbbc67f90101f882b9013640eb30c3b807216cee79c003"
+    },
+    {
+      "path": "tools/account44-qa/workspace.patch",
+      "before_sha256": null,
+      "after_sha256": "010ac283f6bba37e677ab9b650cf179f218c55323655301fd9188ed64371f088"
+    }
+  ],
+  "overlay_files": 37,
+  "product_only_paths": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/dock-preview/Cargo.toml",
+    "crates/dock-preview/src/main.rs",
+    "crates/dock-preview/src/actions.rs"
+  ],
+  "outside_allowed": []
+}

@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\account_session.cpp",
+      "sha256": "102c1e352ebd893618b074483cc07bf41ac53ff037e79ad8a89f7ca609dd53c8",
+      "lines": [
+        [
+          61,
+          122
+        ],
+        [
+          134,
+          168
+        ],
+        [
+          271,
+          305
+        ],
+        [
+          372,
+          420
+        ],
+        [
+          499,
+          520
+        ]
+      ],
+      "reason": "带generation的FIFO任务、过期结果丢弃、取消/退出和关闭时断开HWND后回收worker"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\account\\credentials.cpp",
+      "sha256": "19bc0949a63ecf871b3fd381f5d89ce8cefcdd71838f2e84574bb61c2e191375",
+      "lines": [
+        [
+          17,
+          34
+        ],
+        [
+          36,
+          98
+        ],
+        [
+          113,
+          165
+        ]
+      ],
+      "reason": "目录熵绑定的用户DPAPI；有界读取与原子替换；跨进程配额互斥"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WeatherClient.cs",
+      "sha256": "3a40da60c5d94c7e06af8f3ae173340caefa9b79070e80a65640768cf4b57551",
+      "lines": [
+        [
+          88,
+          109
+        ]
+      ],
+      "reason": "TLS1.2、8秒请求/读取超时及响应解压释放"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Store.cs",
+      "sha256": "5b7781cb139421a1b85e04dd009ebe3eb32b437576a5c32581c541663b745ba8",
+      "lines": [
+        [
+          305,
+          348
+        ]
+      ],
+      "reason": "锁内编码校验，原子主记录与previous/last-good备份"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product44-3\\source\\crates\\account-panel\\src\\native.rs",
+      "sha256": "363c6a2735b6c54ed97b3307dd8476758b30510ea076fe16d71ec52cd9dc303e",
+      "lines": [
+        [
+          22,
+          43
+        ],
+        [
+          189,
+          249
+        ],
+        [
+          347,
+          486
+        ],
+        [
+          638,
+          698
+        ],
+        [
+          845,
+          865
+        ],
+        [
+          942,
+          1011
+        ]
+      ],
+      "reason": "真实19个操作/状态控件，两个worker和两关闭；借用不跨DefWindowProc/DestroyWindow"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product44-3\\source\\crates\\account-core\\src\\storage.rs",
+      "sha256": "cc3c3a000d26a38830d66f6b5edd72f6c27090026c0b5e43862a347ca08c7d15",
+      "lines": [
+        [
+          71,
+          95
+        ],
+        [
+          108,
+          195
+        ],
+        [
+          214,
+          275
+        ],
+        [
+          370,
+          458
+        ]
+      ],
+      "reason": "实际DPAPI wire、损坏/未来版本保护，冗余quota与原子保存"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product44-3\\source\\crates\\account-core\\src\\service.rs",
+      "sha256": "0d1dea881d009a7ead90ac2ed1c5e1985138445e9f1ec0cbd1dfe6ad47ab3bf8",
+      "lines": [
+        [
+          205,
+          241
+        ]
+      ],
+      "reason": "无凭据恢复不发网络；取消/退出只操作当前Store"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product44-3\\source\\crates\\dock-preview\\src\\main.rs",
+      "sha256": "dc55d18f9306a53dc02de9d1927e3590ddff757be06c3f9605dc91f0051b2067",
+      "lines": [
+        [
+          104,
+          114
+        ]
+      ],
+      "reason": "准确账号/设置CLI与PASS输出"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product44-3\\source\\crates\\dock-preview\\src\\actions.rs",
+      "sha256": "1159fd90f6f91a1581de443fd724900b20ca2bebdc160bf82c03cb0528e63313",
+      "lines": [
+        [
+          50,
+          74
+        ],
+        [
+          118,
+          124
+        ]
+      ],
+      "reason": "Dock菜单169统一设置与178账号，真实子进程入口"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product44-3\\source\\tools\\account44-qa\\batch_check.py",
+      "sha256": "421ba106d5879524dd8d8c163c26c6f3074a39e261dc03806b63e08b25cd4f79",
+      "lines": [
+        [
+          12,
+          42
+        ],
+        [
+          60,
+          145
+        ]
+      ],
+      "reason": "主线原生函数逐字节复用，19控件和WM_CLOSE/SC_CLOSE自然退出"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\source\\tools\\settings43-qa\\batch_check.py",
+      "sha256": "14c49762e82b65699d97460cfea672691d1cc55e4934ff68eb7603d6cee06d7f",
+      "lines": [
+        [
+          6,
+          24
+        ]
+      ],
+      "reason": "统一设置13项、多行JSON和自有HKCU/桌面清理契约"
+    }
+  ],
+  "comparison": "01有完整账号异步会话和DPAPI端口；02相关路径为天气网络和配置备份，没有同等OAuth会话。载体用真实账号窗口和目录绑定DPAPI记录验证发布/回退，不发送平台登录或浏览器动作。"
+}
