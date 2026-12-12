@@ -1,0 +1,354 @@
+{
+  "schema": 1,
+  "kind": "preview36_countdown_delivery",
+  "passed": true,
+  "version": "HarborDesk Dock 0.6.0-preview.36",
+  "daily_candidate": [
+    25,
+    24
+  ],
+  "retained_previous_pair": [
+    35,
+    33
+  ],
+  "build": {
+    "schema": 1,
+    "kind": "cumulative36_countdown_verification",
+    "version": "HarborDesk Dock 0.6.0-preview.36",
+    "files": 885,
+    "tree": "e0a16c9fdc6a5a7fc75985d6d51f0273d8028419977a55015d210d82ef1597a0",
+    "source_preserved": true,
+    "base_version": "HarborDesk Dock 0.6.0-preview.35",
+    "base_tree": "420790197403a8a68d2fd4ad6eb292b3ab3bf164239c842a2fd1b4f1669cc8ea",
+    "build_cache_reused": true,
+    "linker": "installed Rust bundled LLD",
+    "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+    "direct_fixture_compiler_proxy": {
+      "schema": 1,
+      "kind": "direct_fixture_rustc_lld_proxy",
+      "passed": true,
+      "source_sha256": "9ae68c4bf7a19cd3461c575b26cb69e2b79ce3387cef62cfcbb7c7823dc47e45",
+      "real_rustc_sha256": "ba03e3ba03a73d9fef19ab3659140f94b43615ec1d587fe9befc9aed3bd5aa72",
+      "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+      "exe_sha256": "fe59d59e7823f1822e6e9610d7bbae49eda84ca22ecf861de0c8e8c7434aa397",
+      "tests": 4,
+      "stages": {
+        "compile": {
+          "natural_exit": true,
+          "receipt_sha256": "aae3203706844e39bafc9c73459de89029e4453c0af46618c7729f3a44b4b508"
+        },
+        "compile-tests": {
+          "natural_exit": true,
+          "receipt_sha256": "aa4ab4b4c2d142507fc14062201d5990f210f79cee2e597f5dd241006521d08d"
+        },
+        "tests": {
+          "natural_exit": true,
+          "receipt_sha256": "8b4f495d00ede5e2ec336c91ccbda1556e7bf8f7b88ff41432b34c9b00b40eec"
+        }
+      }
+    },
+    "cargo_build_jobs": 2,
+    "rust_test_threads": 2,
+    "exe_sha256": "d907d95489c1421baceb2ef6e66ac04f7128bd8db866ab68e413f3d789944317",
+    "stages": {
+      "countdown": {
+        "passed": true,
+        "receipt_sha256": "a4362c20cb6d8aa24f26df5de6afd18bf9cb6998ebf8486f437329c992f9289a",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "reused_existing_passing_stage": true,
+        "counts": {
+          "passed": 22,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 1
+      },
+      "workspace": {
+        "passed": true,
+        "receipt_sha256": "369e29fdaa439a64b09e2ae22dc77e48e05bdd03ebe5ed4e7c06c5cee5ffd6a8",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "counts": {
+          "passed": 1072,
+          "failed": 0,
+          "ignored": 5,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 91
+      },
+      "doctests": {
+        "passed": true,
+        "receipt_sha256": "674dc29004f369046a517f8f80b10837ebf68581cf20dc825c59e17faf3c5af2",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "counts": {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 54
+      },
+      "build": {
+        "passed": true,
+        "receipt_sha256": "96d9334853ce793ba0bcc204fb97b9b8e2ab03fd46accb939d95cb56c03fb09d",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "version": {
+        "passed": true,
+        "receipt_sha256": "833f2b3d61e1bf97fd9de29ab827e060420c87d3169391449efc264064a159d6",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "countdown-days-check": {
+        "passed": true,
+        "receipt_sha256": "27eac6baddc2a782717db3147c7c3f4fb4652a35832887b2f565df44cead3d40",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "taskbar-check": {
+        "passed": true,
+        "receipt_sha256": "7b2ab4d887d2bc6208a668ff2303ed1bdea5bc0c809f4f458fa8a4e8bcd769d2",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      }
+    },
+    "passed": true
+  },
+  "source": {
+    "schema": 1,
+    "kind": "complete36_source_archive",
+    "version": "0.6.0-preview.36",
+    "files": 885,
+    "tree": "e0a16c9fdc6a5a7fc75985d6d51f0273d8028419977a55015d210d82ef1597a0",
+    "zip_sha256": "2ab0247a6e94310b56763dee0318d4b72e34e3d613cd7cda9012f39d4ea233b3",
+    "zip_bytes": 4086657,
+    "source_preserved": true
+  },
+  "native_pair": {
+    "schema": 1,
+    "kind": "preview36_35_countdown_native_pair",
+    "passed": true,
+    "new_version": "HarborDesk Dock 0.6.0-preview.36",
+    "old_version": "HarborDesk Dock 0.6.0-preview.35",
+    "new_sha256": "d907d95489c1421baceb2ef6e66ac04f7128bd8db866ab68e413f3d789944317",
+    "old_sha256": "c0d6db3b0ee01e284ab2ddc384c7b725cfdeabbab2a30ec268004138abb07e50",
+    "sequence": [
+      35,
+      36,
+      35,
+      36
+    ],
+    "completed_roundtrips": 5,
+    "profiles": [
+      "plain_edit",
+      "rich_migration",
+      "empty_v2",
+      "future_v2",
+      "damaged_v2"
+    ],
+    "lifecycle": {
+      "total_processes": 42,
+      "natural_exit0": 42,
+      "forced_cleanup_sessions": 0
+    },
+    "configuration": {
+      "protected_files": 12,
+      "compared_fields": [
+        "sha256",
+        "size",
+        "mtime_ns",
+        "file_id"
+      ],
+      "v1_legacy_schema_kept": true,
+      "v2_rich_records_preserved_on_rollback": true
+    },
+    "input_desktop_unchanged": true,
+    "global_input_used": false,
+    "elapsed_seconds": 27.434,
+    "binary_preserved": true
+  },
+  "extracted_trial": {
+    "schema": 1,
+    "kind": "preview36_35_extracted_trial",
+    "passed": true,
+    "version": "0.6.0-preview.36",
+    "rollback_version": "HarborDesk Dock 0.6.0-preview.35",
+    "zip_sha256": "711bb77bad01e2461ab563062a269e035e37df6e015a8683d15ea6a84f334942",
+    "zip_bytes": 12005339,
+    "members": 17,
+    "hosts": [
+      {
+        "host": "WindowsPowerShell51",
+        "identity_and_checks": [
+          "HarborDesk Dock 0.6.0-preview.36",
+          "PASS countdown-days rules, storage and hidden native controls",
+          "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+          "HarborDesk Dock 0.6.0-preview.35",
+          "HarborDesk Dock 0.6.0-preview.36"
+        ],
+        "cmd_checks": 2,
+        "tamper_rejections": 3,
+        "all_member_bytes_preserved": true
+      },
+      {
+        "host": "pwsh",
+        "identity_and_checks": [
+          "HarborDesk Dock 0.6.0-preview.36",
+          "PASS countdown-days rules, storage and hidden native controls",
+          "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+          "HarborDesk Dock 0.6.0-preview.35",
+          "HarborDesk Dock 0.6.0-preview.36"
+        ],
+        "cmd_checks": 2,
+        "tamper_rejections": 3,
+        "all_member_bytes_preserved": true
+      }
+    ]
+  },
+  "gui_launchers": {
+    "schema": 1,
+    "kind": "extracted36_35_gui_launchers",
+    "passed": true,
+    "zip_sha256": "711bb77bad01e2461ab563062a269e035e37df6e015a8683d15ea6a84f334942",
+    "launches": [
+      {
+        "cmd": "Countdown-36.cmd",
+        "version": "36",
+        "product_arguments": [
+          "--countdown-days"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_options_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Start-36.cmd",
+        "version": "36",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_options_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Rollback-35.cmd",
+        "version": "35",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_options_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Start-36.cmd",
+        "version": "36",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_options_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      }
+    ],
+    "physical_input_desktop_unchanged": true,
+    "all_package_bytes_preserved": true,
+    "additional_trial_profile_files": 1,
+    "system_mutation_buttons_invoked": 0
+  },
+  "integration": {
+    "schema": 1,
+    "version": "0.6.0-preview.36",
+    "files": [
+      "crates/countdown-days/examples/countdown36.rs",
+      "crates/countdown-days/src/lib.rs",
+      "crates/countdown-days/src/lunar.rs",
+      "crates/countdown-days/src/model.rs",
+      "crates/countdown-days/src/store.rs",
+      "crates/countdown-days/src/win32.rs",
+      "tools/countdown36-qa/countdown36_qa.py"
+    ],
+    "file_hashes": {
+      "crates/countdown-days/examples/countdown36.rs": "fe79a732b24dc1c1f622edef2ec39a84afd93084194fc45bf3c2ce0ed5530d46",
+      "crates/countdown-days/src/lib.rs": "826d76c55e75439f0c01407c45bbd52b23bf5b44d8ae622208d41a7d31d1ee81",
+      "crates/countdown-days/src/lunar.rs": "fac863eb129d6b07e25382b86af11823478a9311938e2258d2c19e4f9dfce5db",
+      "crates/countdown-days/src/model.rs": "cd39fb1b2809901954f714b0d7bc3a7f8225a7f26305dd537c1758ea91d77259",
+      "crates/countdown-days/src/store.rs": "709510b160ed8393a4623cd32585f388f2ee093b73f6954e25c979f9bed82e16",
+      "crates/countdown-days/src/win32.rs": "d1d5b5af02c3dd73b3e3e7bb4cea642c7b720de20965f42a48d9f6e7fb9e8b2c",
+      "tools/countdown36-qa/countdown36_qa.py": "c62be88d75ef281f5a5ec5a699c5b050e5a0548a17855cb35e00eb47b83c5e03"
+    },
+    "outside_allowed": [],
+    "unrelated_tracked_dirty_preserved": 17,
+    "index_preserved": true
+  },
+  "retained_prior_workspace_attempts": [
+    {
+      "receipt_sha256": "688698168e954bb12a6c6da34d992b5f2383406bd65ae477c2034ee12426e01c",
+      "tests": {
+        "passed": 1072,
+        "failed": 0,
+        "ignored": 5,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "natural_exit": false,
+      "remaining_owned_image_names": [
+        "vctip.exe"
+      ],
+      "source_preserved": true,
+      "passed": false
+    },
+    {
+      "receipt_sha256": "ac5f73dade28fbb429a12a656c5abc4555970ae9ff68ab84a34545b7dd007001",
+      "tests": {
+        "passed": 1072,
+        "failed": 0,
+        "ignored": 5,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "natural_exit": false,
+      "remaining_owned_image_names": [
+        "vctip.exe"
+      ],
+      "source_preserved": true,
+      "passed": false
+    },
+    {
+      "receipt_sha256": "91c248f004f5b6f6d85b187d1cb1bedade93531dd1b0e399bdae47b9c34d15b2",
+      "tests": {
+        "passed": 1072,
+        "failed": 0,
+        "ignored": 5,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "natural_exit": true,
+      "remaining_owned_image_names": [],
+      "source_preserved": false,
+      "passed": false
+    }
+  ],
+  "original_plan_phases_still_open": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "scope": "P4 countdown date rules and native controls; original component appearance remains in the overall plan"
+}

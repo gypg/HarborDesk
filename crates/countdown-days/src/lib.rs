@@ -1,17 +1,21 @@
-//! Standalone native Gregorian countdown-days panel.
+//! Native countdown-days panel: recurring solar/lunar holidays and anniversaries.
 //!
 //! The date arithmetic is deliberately delegated to
 //! [`harbor_calendar_widget::Date`]. The native layer samples the local civil
 //! date and displays each event as remaining, today, or passed; it never turns
 //! a date difference into seconds.
 
+mod lunar;
 mod model;
 mod store;
 
 #[cfg(windows)]
 mod win32;
 
-pub use model::{format_date, format_status, parse_date, DateStatus, Document, Event};
+pub use model::{
+    format_date, format_status, parse_date, CountMode, DateStatus, Document, Event, EventOptions,
+    Milestone, Preset, Reading,
+};
 pub use store::{directory, Store};
 
 /// Stable child-control IDs used by UI automation and the native panel.
@@ -38,6 +42,16 @@ pub mod control_ids {
     pub const TITLE_LABEL: u32 = 4809;
     /// Date-field label.
     pub const DATE_LABEL: u32 = 4810;
+    /// Original eight day presets (native dropdown).
+    pub const PRESET: u32 = 4811;
+    pub const PRESET_LABEL: u32 = 4812;
+    /// Count down or count up (native dropdown).
+    pub const MODE: u32 = 4813;
+    pub const MODE_LABEL: u32 = 4814;
+    /// Repeat a custom countdown every year (native checkbox).
+    pub const YEARLY: u32 = 4815;
+    /// Live resolved date and next hundred-day milestone.
+    pub const READING: u32 = 4816;
 }
 
 /// The stable top-level Win32 class name.
@@ -84,6 +98,12 @@ mod tests {
             control_ids::EVENTS_LABEL,
             control_ids::TITLE_LABEL,
             control_ids::DATE_LABEL,
+            control_ids::PRESET,
+            control_ids::PRESET_LABEL,
+            control_ids::MODE,
+            control_ids::MODE_LABEL,
+            control_ids::YEARLY,
+            control_ids::READING,
         ];
         let unique: HashSet<_> = ids.into_iter().collect();
         assert_eq!(unique.len(), ids.len());

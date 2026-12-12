@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.36",
+  "baseline_version": "HarborDesk Dock 0.6.0-preview.35",
+  "baseline_files": 882,
+  "baseline_tree": "420790197403a8a68d2fd4ad6eb292b3ab3bf164239c842a2fd1b4f1669cc8ea",
+  "baseline_preserved": true,
+  "files": 885,
+  "tree": "e0a16c9fdc6a5a7fc75985d6d51f0273d8028419977a55015d210d82ef1597a0",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "e9e78d24112f9c8db51e4f5e6c93bd1fc1f8e83b74f3cc8b77c49dd5cd01f505",
+      "after_sha256": "c9838d752d06f59c301f2c62eb66b32875c1ea6cb091a0327570b37251c21d8b"
+    },
+    {
+      "path": "crates/countdown-days/examples/countdown36.rs",
+      "before_sha256": null,
+      "after_sha256": "fe79a732b24dc1c1f622edef2ec39a84afd93084194fc45bf3c2ce0ed5530d46"
+    },
+    {
+      "path": "crates/countdown-days/src/lib.rs",
+      "before_sha256": "e57d9487ace09bbafe450d7260bb7c00f6bdb0d6debbae1a107e428e071529d5",
+      "after_sha256": "826d76c55e75439f0c01407c45bbd52b23bf5b44d8ae622208d41a7d31d1ee81"
+    },
+    {
+      "path": "crates/countdown-days/src/lunar.rs",
+      "before_sha256": null,
+      "after_sha256": "fac863eb129d6b07e25382b86af11823478a9311938e2258d2c19e4f9dfce5db"
+    },
+    {
+      "path": "crates/countdown-days/src/model.rs",
+      "before_sha256": "574cd7b10dd8cad72d46a9cc6da9b83780441e978a8edc0d6843f0a1869b946c",
+      "after_sha256": "cd39fb1b2809901954f714b0d7bc3a7f8225a7f26305dd537c1758ea91d77259"
+    },
+    {
+      "path": "crates/countdown-days/src/store.rs",
+      "before_sha256": "8e93b4d600c981736ce87da26fd5fcb713551c06f832e84500b8e12d9f005d1c",
+      "after_sha256": "709510b160ed8393a4623cd32585f388f2ee093b73f6954e25c979f9bed82e16"
+    },
+    {
+      "path": "crates/countdown-days/src/win32.rs",
+      "before_sha256": "9a5a08932f695efd9309c2e69701819bf0196689a50fe03cc15c32e23e44f43f",
+      "after_sha256": "d1d5b5af02c3dd73b3e3e7bb4cea642c7b720de20965f42a48d9f6e7fb9e8b2c"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "2edc6710c9e07f5afb2994d403494b9ebf72a533cae9c617bee8d0cecc9f365d",
+      "after_sha256": "a14d454de987899f7d8a0665023d15caca7c4439c367defcabc44d69e9dc86f8"
+    },
+    {
+      "path": "tools/countdown36-qa/countdown36_qa.py",
+      "before_sha256": null,
+      "after_sha256": "c62be88d75ef281f5a5ec5a699c5b050e5a0548a17855cb35e00eb47b83c5e03"
+    }
+  ],
+  "overlay_files": 7,
+  "outside_allowed": []
+}

@@ -3,8 +3,14 @@
 //! The snapshot comparison and persistent OS lock prevent stale processes from
 //! silently replacing a newer event list. The old clock sidecar lives in a
 //! different directory and is never read or touched here.
+//! Plain .35 documents keep using v1. The first rich edit atomically creates
+//! v2 while preserving v1 byte-for-byte for rollback. Once v2 exists it remains
+//! authoritative, including after all rich events are deleted. Future versions
+//! or changed snapshots in either sidecar block writes without touching data.
 
-use crate::model::{format_date, parse_date, Document, Event, MAX_EVENTS};
+use crate::model::{
+    format_date, parse_date, CountMode, Document, Event, EventOptions, Preset, MAX_EVENTS,
+};
 use harbor_calendar_widget::Date;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -16,9 +22,27 @@ use std::{
 
 const FILE_NAME: &str = "countdown-days-v1.json";
 const LOCK_NAME: &str = ".countdown-days-v1.lock";
-const VERSION: u32 = 1;
+const V2_FILE_NAME: &str = "countdown-days-v2.json";
+const VERSION: u32 = 2;
 const MAX_BYTES: u64 = 256 * 1024;
 static NEXT_TEMP: AtomicU32 = AtomicU32::new(0);
+
+// Keep the .35 schema exact, including rejection of even null new fields.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyEventRecord {
+    id: u64,
+    title: String,
+    date: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyRecord {
+    version: u32,
+    next_id: u64,
+    events: Vec<LegacyEventRecord>,
+    position: Option<(i32, i32)>,
+}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,6 +50,12 @@ struct EventRecord {
     id: u64,
     title: String,
     date: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    preset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    yearly: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mode: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -38,9 +68,9 @@ struct Record {
 }
 
 impl Record {
-    fn from_document(document: &Document) -> Self {
+    fn from_document(document: &Document, version: u32) -> Self {
         Self {
-            version: VERSION,
+            version,
             next_id: document.next_id,
             events: document
                 .events
@@ -49,27 +79,46 @@ impl Record {
                     id: event.id,
                     title: event.title.clone(),
                     date: format_date(event.date),
+                    preset: (version == VERSION).then(|| event.options.preset.key().to_owned()),
+                    yearly: (version == VERSION).then_some(event.options.yearly),
+                    mode: (version == VERSION).then(|| event.options.mode.key().to_owned()),
                 })
                 .collect(),
             position: document.position,
         }
     }
 
-    fn into_document(self) -> Result<Document, String> {
-        if self.version != VERSION {
+    fn into_document(self, expected_version: u32) -> Result<Document, String> {
+        if self.version != expected_version || !(1..=VERSION).contains(&self.version) {
             return Err(format!("尚不支持倒数日配置版本 {}", self.version));
         }
         if self.events.len() > MAX_EVENTS {
             return Err(format!("倒数日配置超过 {MAX_EVENTS} 条事件"));
         }
+        let version = self.version;
         let events = self
             .events
             .into_iter()
             .map(|event| {
+                let options = if version == 1 {
+                    if event.preset.is_some() || event.yearly.is_some() || event.mode.is_some() {
+                        return Err("v1 倒数日包含新字段，原文件保持不变".into());
+                    }
+                    EventOptions::default()
+                } else {
+                    EventOptions {
+                        preset: Preset::parse(event.preset.as_deref().ok_or("v2 事件缺少预设")?)?,
+                        yearly: event.yearly.ok_or("v2 事件缺少年度重复设置")?,
+                        mode: CountMode::parse(
+                            event.mode.as_deref().ok_or("v2 事件缺少计数方式")?,
+                        )?,
+                    }
+                };
                 Ok(Event {
                     id: event.id,
                     title: event.title,
                     date: parse_date(&event.date)?,
+                    options,
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
@@ -87,7 +136,8 @@ impl Record {
 pub struct Store {
     dir: PathBuf,
     document: Document,
-    snapshot: Option<Vec<u8>>,
+    legacy_snapshot: Option<Vec<u8>>,
+    modern_snapshot: Option<Vec<u8>>,
 }
 
 /// `%LOCALAPPDATA%/HarborDesk/CountdownDays`.
@@ -109,16 +159,22 @@ impl Store {
 
     /// Load from an isolated directory (also used by tests and embedders).
     pub fn open_in(dir: &Path) -> Result<Self, String> {
-        let path = dir.join(FILE_NAME);
-        let snapshot = read_snapshot(&path)?;
-        let document = match &snapshot {
-            Some(bytes) => decode(bytes)?,
-            None => Document::default(),
+        // v2 is authoritative once present. A corrupt/future v2 must not
+        // silently fall back and later overwrite richer data.
+        let modern_snapshot = read_snapshot(&dir.join(V2_FILE_NAME))?;
+        let legacy_snapshot = read_snapshot(&dir.join(FILE_NAME))?;
+        let document = if let Some(bytes) = &modern_snapshot {
+            decode(bytes, VERSION)?
+        } else if let Some(bytes) = &legacy_snapshot {
+            decode(bytes, 1)?
+        } else {
+            Document::default()
         };
         Ok(Self {
             dir: dir.to_owned(),
             document,
-            snapshot,
+            legacy_snapshot,
+            modern_snapshot,
         })
     }
 
@@ -137,25 +193,59 @@ impl Store {
         fs::create_dir_all(&self.dir)
             .map_err(|error| format!("创建倒数日配置目录失败：{error}"))?;
         let _lock = WriterLock::acquire(&self.dir.join(LOCK_NAME))?;
-        let target = self.dir.join(FILE_NAME);
-        if read_snapshot(&target)? != self.snapshot {
+        // Both files are guarded by the original v1 lock, so a legacy
+        // writer and a new writer cannot migrate the same snapshot at once.
+        if read_snapshot(&self.dir.join(FILE_NAME))? != self.legacy_snapshot
+            || read_snapshot(&self.dir.join(V2_FILE_NAME))? != self.modern_snapshot
+        {
             return Err("倒数日配置已被其他进程更改；原文件保持不变".to_owned());
         }
-
-        let mut bytes = serde_json::to_vec_pretty(&Record::from_document(document))
+        let use_v2 = self.modern_snapshot.is_some() || document.needs_v2();
+        let (name, version, expected) = if use_v2 {
+            (V2_FILE_NAME, VERSION, self.modern_snapshot.as_deref())
+        } else {
+            (FILE_NAME, 1, self.legacy_snapshot.as_deref())
+        };
+        let target = self.dir.join(name);
+        let mut bytes = serde_json::to_vec_pretty(&Record::from_document(document, version))
             .map_err(|error| format!("编码倒数日配置失败：{error}"))?;
         bytes.push(b'\n');
-        commit_atomic(&self.dir, &target, &bytes, self.snapshot.as_deref())?;
+        commit_atomic(&self.dir, &target, &bytes, expected)?;
         self.document = document.clone();
-        self.snapshot = Some(bytes);
+        if use_v2 {
+            self.modern_snapshot = Some(bytes);
+        } else {
+            self.legacy_snapshot = Some(bytes);
+        }
         Ok(())
     }
 }
 
-fn decode(bytes: &[u8]) -> Result<Document, String> {
-    let record: Record = serde_json::from_slice(bytes)
-        .map_err(|error| format!("倒数日配置损坏，原文件保持不变：{error}"))?;
-    record.into_document()
+fn decode(bytes: &[u8], expected_version: u32) -> Result<Document, String> {
+    let damaged = |error: serde_json::Error| format!("倒数日配置损坏，原文件保持不变：{error}");
+    let record = if expected_version == 1 {
+        let legacy: LegacyRecord = serde_json::from_slice(bytes).map_err(damaged)?;
+        Record {
+            version: legacy.version,
+            next_id: legacy.next_id,
+            position: legacy.position,
+            events: legacy
+                .events
+                .into_iter()
+                .map(|e| EventRecord {
+                    id: e.id,
+                    title: e.title,
+                    date: e.date,
+                    preset: None,
+                    yearly: None,
+                    mode: None,
+                })
+                .collect(),
+        }
+    } else {
+        serde_json::from_slice(bytes).map_err(damaged)?
+    };
+    record.into_document(expected_version)
 }
 
 fn read_snapshot(path: &Path) -> Result<Option<Vec<u8>>, String> {
@@ -182,7 +272,12 @@ fn read_snapshot(path: &Path) -> Result<Option<Vec<u8>>, String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err("倒数日配置超过大小限制；原文件保持不变".to_owned());
     }
-    decode(&bytes)?;
+    let version = if path.file_name().is_some_and(|name| name == FILE_NAME) {
+        1
+    } else {
+        VERSION
+    };
+    decode(&bytes, version)?;
     Ok(Some(bytes))
 }
 
@@ -524,5 +619,175 @@ mod tests {
         assert_eq!(fs::read(dir.path().join(FILE_NAME)).unwrap(), original);
         drop(held);
         store.save(&next).unwrap();
+    }
+
+    fn rich_options() -> EventOptions {
+        EventOptions {
+            preset: Preset::Custom,
+            yearly: true,
+            mode: CountMode::Down,
+        }
+    }
+
+    #[test]
+    fn legacy_35_load_edit_and_read_only_open_preserve_exact_schema() {
+        let dir = TempDir::new();
+        let path = dir.path().join(FILE_NAME);
+        let original = br#"{"version":1,"next_id":8,"events":[{"id":7,"title":"old","date":"2024-02-29"}],"position":[-900,120]}"#;
+        fs::write(&path, original).unwrap();
+        let modified = fs::metadata(&path).unwrap().modified().unwrap();
+        let mut store = Store::open_in(dir.path()).unwrap();
+        assert_eq!(store.document().events[0].options, EventOptions::default());
+        store.save(&store.document().clone()).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), original);
+        assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), modified);
+        let mut doc = store.document().clone();
+        doc.edit(7, "edited", date("2025-01-01")).unwrap();
+        store.save(&doc).unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(value["version"], 1);
+        assert_eq!(value["events"][0].as_object().unwrap().len(), 3);
+        assert!(!dir.path().join(V2_FILE_NAME).exists());
+    }
+
+    #[test]
+    fn migration_preserves_v1_bytes_mtime_and_reads_it_again_on_rollback() {
+        let dir = TempDir::new();
+        let legacy = dir.path().join(FILE_NAME);
+        let mut store = Store::open_in(dir.path()).unwrap();
+        let mut old = Document::default();
+        old.add("legacy", date("2024-02-29")).unwrap();
+        old.position = Some((-900, 120));
+        store.save(&old).unwrap();
+        let bytes = fs::read(&legacy).unwrap();
+        let modified = fs::metadata(&legacy).unwrap().modified().unwrap();
+        let mut next = old.clone();
+        next.add_with_options("birthday", date("2024-02-29"), rich_options())
+            .unwrap();
+        next.add_with_options(
+            "anniversary",
+            date("2024-01-01"),
+            EventOptions {
+                mode: CountMode::Up,
+                ..EventOptions::default()
+            },
+        )
+        .unwrap();
+        next.add_with_options(
+            "春节",
+            date("2026-02-17"),
+            EventOptions {
+                preset: Preset::SpringFestival,
+                ..EventOptions::default()
+            },
+        )
+        .unwrap();
+        store.save(&next).unwrap();
+        let modern = dir.path().join(V2_FILE_NAME);
+        let raw = fs::read(&modern).unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+        assert_eq!(value["version"], 2);
+        assert_eq!(value["events"][1]["yearly"], true);
+        assert_eq!(value["events"][2]["mode"], "up");
+        assert_eq!(value["events"][3]["preset"], "springFestival");
+        assert_eq!(Store::open_in(dir.path()).unwrap().document(), &next);
+        assert_eq!(fs::read(&legacy).unwrap(), bytes);
+        assert_eq!(fs::metadata(&legacy).unwrap().modified().unwrap(), modified);
+        // Removing v2 is an explicit rollback and makes the exact .35 data
+        // readable again. No downgrade write occurs automatically.
+        fs::remove_file(&modern).unwrap();
+        let mut rolled_back = Store::open_in(dir.path()).unwrap();
+        assert_eq!(rolled_back.document(), &old);
+        let mut edited = old.clone();
+        edited
+            .edit(1, "rollback edited", date("2024-02-29"))
+            .unwrap();
+        rolled_back.save(&edited).unwrap();
+        assert!(!modern.exists());
+        assert_eq!(Store::open_in(dir.path()).unwrap().document(), &edited);
+    }
+
+    #[test]
+    fn modern_empty_document_remains_authoritative_over_legacy() {
+        let dir = TempDir::new();
+        let mut store = Store::open_in(dir.path()).unwrap();
+        let mut doc = Document::default();
+        doc.add("old", date("2024-01-01")).unwrap();
+        store.save(&doc).unwrap();
+        doc.add_with_options("rich", date("2024-02-29"), rich_options())
+            .unwrap();
+        store.save(&doc).unwrap();
+        doc.events.clear();
+        store.save(&doc).unwrap();
+        assert_eq!(Store::open_in(dir.path()).unwrap().document(), &doc);
+        assert_eq!(doc.next_id, 3);
+        assert_eq!(
+            decode(&fs::read(dir.path().join(FILE_NAME)).unwrap(), 1)
+                .unwrap()
+                .events
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn future_or_malformed_modern_never_falls_back_or_gets_overwritten() {
+        let dir = TempDir::new();
+        let mut store = Store::open_in(dir.path()).unwrap();
+        let mut old = Document::default();
+        old.add("old", date("2024-01-01")).unwrap();
+        store.save(&old).unwrap();
+        let legacy = fs::read(dir.path().join(FILE_NAME)).unwrap();
+        let modern = dir.path().join(V2_FILE_NAME);
+        let mut changed = old.clone();
+        changed
+            .add_with_options("new", date("2024-02-29"), rich_options())
+            .unwrap();
+        for raw in [
+            br#"{"version":3,"next_id":1,"events":[],"position":null}"#.as_slice(),
+            br#"{"version":2,"next_id":2,"events":[{"id":1,"title":"bad","date":"2024-01-01","preset":"unknown","yearly":false,"mode":"down"}],"position":null}"#.as_slice(),
+            br#"{"version":2,"next_id":2,"events":[{"id":1,"title":"bad","date":"2024-01-01","preset":"custom","yearly":false,"mode":"sideways"}],"position":null}"#.as_slice(),
+            br#"{"version":2,"next_id":2,"events":[{"id":1,"title":"bad","date":"2024-01-01"}],"position":null}"#.as_slice(),
+            br#"{"version":2,"next_id":1,"events":[],"position":null,"future":true}"#.as_slice(),
+            b"{broken".as_slice(),
+        ] {
+            fs::write(&modern,raw).unwrap();let modified=fs::metadata(&modern).unwrap().modified().unwrap();
+            assert!(Store::open_in(dir.path()).is_err());assert!(store.save(&changed).is_err());
+            assert_eq!(fs::read(&modern).unwrap(),raw);assert_eq!(fs::metadata(&modern).unwrap().modified().unwrap(),modified);
+            assert_eq!(fs::read(dir.path().join(FILE_NAME)).unwrap(),legacy);
+        }
+    }
+
+    #[test]
+    fn new_fields_even_null_in_legacy_are_rejected_and_preserved() {
+        let dir = TempDir::new();
+        for raw in [
+            br#"{"version":1,"next_id":2,"events":[{"id":1,"title":"old","date":"2024-01-01","preset":null}],"position":null}"#.as_slice(),
+            br#"{"version":1,"next_id":2,"events":[{"id":1,"title":"old","date":"2024-01-01","yearly":true}],"position":null}"#.as_slice(),
+        ] {
+            fs::write(dir.path().join(FILE_NAME),raw).unwrap();
+            assert!(Store::open_in(dir.path()).is_err());assert_eq!(fs::read(dir.path().join(FILE_NAME)).unwrap(),raw);
+        }
+    }
+
+    #[test]
+    fn stale_migration_and_legacy_writer_changes_block_rich_writes() {
+        let dir = TempDir::new();
+        let mut first = Store::open_in(dir.path()).unwrap();
+        let mut stale = Store::open_in(dir.path()).unwrap();
+        let mut rich = Document::default();
+        rich.add_with_options("rich", date("2024-02-29"), rich_options())
+            .unwrap();
+        first.save(&rich).unwrap();
+        let modern = fs::read(dir.path().join(V2_FILE_NAME)).unwrap();
+        assert!(stale.save(&rich).is_err());
+        assert_eq!(fs::read(dir.path().join(V2_FILE_NAME)).unwrap(), modern);
+        let legacy = br#"{"version":1,"next_id":1,"events":[],"position":null}"#;
+        fs::write(dir.path().join(FILE_NAME), legacy).unwrap();
+        let mut next = rich.clone();
+        next.position = Some((123, 456));
+        assert!(first.save(&next).is_err());
+        assert_eq!(fs::read(dir.path().join(V2_FILE_NAME)).unwrap(), modern);
+        assert_eq!(fs::read(dir.path().join(FILE_NAME)).unwrap(), legacy);
     }
 }
