@@ -113,3 +113,9 @@
 四轮均命中十个入口、静止变化为零，八个进程自然退出。**两种同步间隔在本次开发负载下都未达到 22 ms。** 四轮 CPU 负载明显不同，且只有第二轮达到原门槛所需的有效像素样本数；两档数据不足以把差异归因于同步间隔。本轮不改产品默认值，也不覆盖上面的六轮发行结果和历史缺测。要进一步归因，应先核对同一帧的自有窗口内容和桌面合成，而不是继续改弹簧参数。
 
 [复算摘要](../validation/preview-26-present-interval.json) · [四轮的 27 个原始文件](../downloads/present-interval-diagnostic-1.zip)。运行 `python -B tools/present-interval/evidence.py audit docs/downloads/present-interval-diagnostic-1.zip` 可从原始 CSV 分别复算可见像素和 DXGI 调用，不启动 Dock。
+
+### 现在能独立观察哪个窗口？
+
+用 Windows.Graphics.Capture 单独观察自建测试窗口。观察器按自有子进程、HWND 和帧内标记核对身份；不截整屏，不保存图像。同一枚 EXE 的两轮分别接收 287、286 帧，其中 223、220 帧通过标记检查；两轮都识别了 12 个变化标记，静止内容保持一个哈希。把四类错误标记送进去，均能拒收；窗口和子进程随后正常退出。
+
+[可离线使用的源码与工具包](../downloads/owned-window-capture-tools-1.zip) · [含失败尝试及原始帧记录的证据包](../downloads/owned-window-capture-evidence-1.zip)。这一步证明能在 Win10 的**窗口合成层**区分自有窗口的变化、静止和错误帧。实际 Dock 的提交缓冲与窗口合成还需在新诊断件上使用同一帧标记对读；未测物理面板扫描，也没有补填旧的 R2 第四轮。
