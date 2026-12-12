@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "scope": "anonymous_source_download_offline_debug_build_and_frozen_adjacent_rollback",
+  "public_inputs": {
+    "repo": "gypg/HarborDesk",
+    "source_commit": "3560dea76ff71a90716a3d709c6dd087b8e37239",
+    "anonymous": true,
+    "members": [
+      {
+        "path": "docs/downloads/HarborDock-cumulative34-development-source-1.zip",
+        "git_blob": "b190f79476daae39b6d94062cb86aa6f145efe13",
+        "sha256": "1483c412250127400b566cf38042b8390a8ef917aa2c983ce3e0644420f66c23",
+        "bytes": 4056189,
+        "http_status": 200,
+        "transport": "raw"
+      },
+      {
+        "path": "tools/cumulative34/rebuild_source.py",
+        "git_blob": "320ab859477de751bae552e20ae1d728d24ca623",
+        "sha256": "f008aa706f3a65f977e1a2e4c269e08b2ce7561ab077113adac40875bcb7c2f8",
+        "bytes": 6357,
+        "http_status": 200,
+        "transport": "raw"
+      },
+      {
+        "path": "tools/cumulative34/test_rebuild_source.py",
+        "git_blob": "7fea46d877478cb7ce17afb0789271a036d09428",
+        "sha256": "8f20181dee799d7a4a3f79b2fcbb322d8714c15fcaea42a8b0fa0972fbd2f9aa",
+        "bytes": 1755,
+        "http_status": 200,
+        "transport": "raw"
+      },
+      {
+        "path": "docs/cumulative-34-source.md",
+        "git_blob": "29d9d6e99b3c7621532027f2c7776ffff7882202",
+        "sha256": "2597f00ffe5348342ea9bf1cf1e1262e16c0bb4b559c4721a34827b6b2878153",
+        "bytes": 2751,
+        "http_status": 200,
+        "transport": "raw"
+      },
+      {
+        "path": "tools/taskbar34-qa/driver.py",
+        "git_blob": "e6c7d88079ace39484b82b4025cf2b8f5208502a",
+        "sha256": "97d188193aed0b8d6c4c9d866a9b25282211ad2e5bf7e16630ffb3a45748fe4e",
+        "bytes": 15200,
+        "http_status": 200,
+        "transport": "raw"
+      },
+      {
+        "path": "tools/taskbar34-qa/native.py",
+        "git_blob": "e5d34382815670aa98f061929f63d399697bd087",
+        "sha256": "cc02bc05a29ce0a44a9d2e8d17412a3d08b0120af08210362d44837f2e5d5f01",
+        "bytes": 17925,
+        "http_status": 200,
+        "transport": "raw"
+      },
+      {
+        "path": "tools/taskbar34-qa/summarize.py",
+        "git_blob": "eeaddd41b403e5a63a98e78bb426b5893196d904",
+        "sha256": "9e5c04ed0ed3e0e8c8eb914f5bd8b4d48faefe8d6232a0351a345f451500adaa",
+        "bytes": 4658,
+        "http_status": 200,
+        "transport": "raw"
+      },
+      {
+        "path": "tools/taskbar34-qa/support/sandbox.py",
+        "git_blob": "daf50c2bdba1ebefe2a7bf43a371c83a3d800785",
+        "sha256": "4df683ef7f0f6d5a61b83a816744c5a7c32d35b8be5f146f276ca6c6d957494f",
+        "bytes": 10416,
+        "http_status": 200,
+        "transport": "raw"
+      },
+      {
+        "path": "tools/taskbar34-qa/support/p1_window_smoke.py",
+        "git_blob": "4eb5d9d4135ec10a65495e8fc1a36466146b97c2",
+        "sha256": "bde54b7fb33f3e4d208bab7a8a8b94a86eafd6231c8a982ee7739ba3311ff3b7",
+        "bytes": 5282,
+        "http_status": 200,
+        "transport": "raw"
+      }
+    ]
+  },
+  "source": {
+    "zip_sha256": "1483c412250127400b566cf38042b8390a8ef917aa2c983ce3e0644420f66c23",
+    "zip_bytes": 4056189,
+    "files": 875,
+    "tree_sha256": "dca9fe77058577d1f0860d5b2e139c734ee6ec4d604e002353abbe244c394785"
+  },
+  "rebuilt": {
+    "scope": "development_source_build",
+    "version": "HarborDesk Dock 0.6.0-preview.34",
+    "target": "x86_64-pc-windows-msvc",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "zip_sha256": "1483c412250127400b566cf38042b8390a8ef917aa2c983ce3e0644420f66c23",
+    "source_files": 875,
+    "source_tree_sha256": "dca9fe77058577d1f0860d5b2e139c734ee6ec4d604e002353abbe244c394785",
+    "source_unchanged": true,
+    "exe_sha256": "1d8484e98d6a6c1058923a939cd3c9d69979fd978c88cc26f73d35b9ac3d2b2f",
+    "taskbar_check": "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+    "component_tests": {
+      "harbor-taskbar34-live": 41,
+      "harbor-taskbar-preview": 22,
+      "harbor-dock-preview": 2
+    },
+    "release_qualification": false
+  },
+  "source_archive_guard_tests": {
+    "passed": 3,
+    "failed": 0
+  },
+  "previous_executable": {
+    "origin": "local_sealed_trial",
+    "zip_sha256": "c6189a287a6ea1c751c7398f054d83057e24ff19f0733feda1da19fab7cedc08",
+    "member": "33/HarborDock.exe",
+    "exe_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1"
+  },
+  "native_pair": {
+    "schema": 1,
+    "kind": "taskbar34_entry_pair_minimal_receipt",
+    "passed": true,
+    "expected_new": "HarborDesk Dock 0.6.0-preview.34",
+    "expected_old": "HarborDesk Dock 0.6.0-preview.33",
+    "expected_new_sha256": "1d8484e98d6a6c1058923a939cd3c9d69979fd978c88cc26f73d35b9ac3d2b2f",
+    "new_sha256": "1d8484e98d6a6c1058923a939cd3c9d69979fd978c88cc26f73d35b9ac3d2b2f",
+    "old_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+    "elapsed_seconds": 28.064,
+    "top_level": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    "completed_roundtrips": 3,
+    "sequence": [
+      33,
+      34,
+      33,
+      34
+    ],
+    "profiles": [
+      "clean_33_34_33_34",
+      "legacy_33_34_33_34",
+      "future_33_34_33_34"
+    ],
+    "menus": {
+      "dock_visits": 12,
+      "menu175_real_panels": 12,
+      "taskbar176_real_panels": 12,
+      "same_exe_parent_and_commandline_verified": 12,
+      "menu175_matches_original33": true
+    },
+    "lifecycle": {
+      "total_processes": 41,
+      "natural_exit0": 41,
+      "dock_windows": 12,
+      "icon_windows": 12,
+      "taskbar_windows": 12,
+      "forced_cleanup_sessions": 0,
+      "all_jobs_empty_before_cleanup": true
+    },
+    "configuration": {
+      "preserved_roundtrips": 3,
+      "protected_seed_files": 16,
+      "compared_fields": [
+        "sha256",
+        "size",
+        "mtime_ns",
+        "file_id"
+      ],
+      "allowed_new_file": "HarborDesk/DesktopIcons/desktop-icons.instance.lock"
+    },
+    "desktop": {
+      "kind": "owned_never_activated",
+      "global_input_used": false,
+      "input_desktop_unchanged": true
+    },
+    "system_mutation_buttons_invoked": 0,
+    "setter_evidence": "private panel mutation buttons disabled; driver uses Refresh and Close only; entry source review recorded separately",
+    "contract_failures": [],
+    "binary_unchanged": true
+  },
+  "release_qualification": false
+}

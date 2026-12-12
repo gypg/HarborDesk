@@ -35,3 +35,7 @@ python -B -X utf8 tools/taskbar34-qa/driver.py $new $old "$q\pair" --expected-ne
 ```
 
 该检查在未激活的独立桌面验证菜单、窗口、进程退出及配置保留。三组配置分别运行 `.33 → .34 → .33 → .34`；真实 Windows 任务栏写入及 Explorer 重启另在专用账户验收。
+
+## 公开下载后的实测
+
+已从固定提交 [`3560dea`](https://github.com/gypg/HarborDesk/commit/3560dea76ff71a90716a3d709c6dd087b8e37239) 匿名下载 ZIP、重建脚本和原生窗口驱动，在新目录核对全部 875 个源码文件，离线编译并通过 65 项组件测试。用这次新编的 `.34`（`1d8484e98d6a`）与试用包中解压的 `.33` 做三组回退，41 个进程全部自行退出，16 个受保护文件均保持原样。[完整回执：下载来源、两枚 EXE、回退及配置检查](validation/cumulative-34-public-readback.json)。
