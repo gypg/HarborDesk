@@ -1,29 +1,8 @@
 use super::*;
 
-struct Scratch(PathBuf);
-impl Scratch {
-    fn new() -> Self {
-        static ID: AtomicU32 = AtomicU32::new(0);
-        loop {
-            let dir = std::env::temp_dir().join(format!(
-                "HarborClockStore-{}-{}",
-                std::process::id(),
-                ID.fetch_add(1, Ordering::Relaxed)
-            ));
-            match fs::create_dir(&dir) {
-                Ok(()) => return Self(dir),
-                Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
-                Err(e) => panic!("{e}"),
-            }
-        }
-    }
-}
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(self.0.join(NAME));
-        let _ = fs::remove_dir(&self.0);
-    }
-}
+use crate::test_support::Scratch;
+use std::fs;
+const LIMIT: u64 = 128 * 1024;
 fn record(timer: &TimerState) -> Record {
     Record {
         version: 1,

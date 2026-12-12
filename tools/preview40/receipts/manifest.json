@@ -1,0 +1,324 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.40",
+  "base_version": "0.6.0-preview.39",
+  "base_files": 920,
+  "base_tree_sha256": "d56f4076e35d3723de556ceb07e9626055ca48524a044312c802245cb0d115cb",
+  "allowed_prefixes": [
+    "crates/clock-widget/",
+    "tools/clock40-qa/"
+  ],
+  "checked_feature_prefixes": [
+    "crates/clock-widget"
+  ],
+  "overlay": [
+    {
+      "path": "crates/clock-widget/Cargo.toml",
+      "before_sha256": "c38aa2f92a4d58a0251262cb91c1e0086d50355bfa1c386c38f2603df50f8b85",
+      "after_sha256": "83d5a962743f63836deb65915d23fad116e78ec3f50c97ce5c7cb35660135e61"
+    },
+    {
+      "path": "crates/clock-widget/README.md",
+      "before_sha256": "61c39a5cbdc7b0a6c1f05fc4ca8ffc0505d7e7b8c70b94a7bc4ee66974ffec5e",
+      "after_sha256": "26a101a3231d4c12763c2d414cf7925b6d14d09e42b1b0b1a8a9ed42df15b240"
+    },
+    {
+      "path": "crates/clock-widget/examples/clock40.rs",
+      "before_sha256": null,
+      "after_sha256": "debe8176b1204096549a9a25ac017f1996c798749d651e127bfc09b8c532e459"
+    },
+    {
+      "path": "crates/clock-widget/src/appearance.rs",
+      "before_sha256": null,
+      "after_sha256": "397aa30ab14db1505b56771005a8c22058cf42f489fdc0fca2f851aa9b8e68a1"
+    },
+    {
+      "path": "crates/clock-widget/src/instances.rs",
+      "before_sha256": null,
+      "after_sha256": "b41b804658f2f62b91f9dc258072d5dc08e8f89196162b18642f5b6da4d6c5de"
+    },
+    {
+      "path": "crates/clock-widget/src/lib.rs",
+      "before_sha256": "586d4e584e3290c7a8d41c1972888ae2d1fd80b29cc7a37c8def5bf185c46a2c",
+      "after_sha256": "b4b6f1295eb932dbfa89e5b9c3d3b5a53fd34b2279300fe4e67260ba88277b6c"
+    },
+    {
+      "path": "crates/clock-widget/src/persistence.rs",
+      "before_sha256": null,
+      "after_sha256": "81f8c3559528a94b21dd45bb2005f7695961099aa69c889a75f8767e11b550b6"
+    },
+    {
+      "path": "crates/clock-widget/src/persistence/tests.rs",
+      "before_sha256": null,
+      "after_sha256": "86cc484f6f978333efdfa044f4c522ef9f7e21d31e993707e1d864851b6f3613"
+    },
+    {
+      "path": "crates/clock-widget/src/scene.rs",
+      "before_sha256": null,
+      "after_sha256": "ab00240a92fb8376f18b2de8ccd6d2caa1839cfdbb7a4a230c9fef08668e3434"
+    },
+    {
+      "path": "crates/clock-widget/src/store.rs",
+      "before_sha256": "e54c92d9606bf1a4aef6c5a380347c8c2c70693579aa6d76eb2addc691b72a4b",
+      "after_sha256": "acd82b7d6ba178c57ebf78f01273bb226b25f1dbe3cbc6d35c326931d12171cc"
+    },
+    {
+      "path": "crates/clock-widget/src/store/tests.rs",
+      "before_sha256": "5027a2732493771834fd29b120cb638540b50acefae9e6d92ece66be0d61eb7d",
+      "after_sha256": "1d8c94b66ae8afa6524b685d64b212749f39d6ef6da02c7d0caefab4c65c642f"
+    },
+    {
+      "path": "crates/clock-widget/src/test_support.rs",
+      "before_sha256": null,
+      "after_sha256": "b6f135641b93c84411077eb7d176ac8296690b9b65b43c19843ebb4bde92755f"
+    },
+    {
+      "path": "crates/clock-widget/src/win32.rs",
+      "before_sha256": "422fa97ab6b2d6865266a3a316c457a4e5f36e64c870af4e9ea74643f8ce2df3",
+      "after_sha256": "42903b390f4002de6008f1ef7076c7d9649588221863b609c9aaf5b10d25b5cd"
+    },
+    {
+      "path": "crates/clock-widget/src/win32/check.rs",
+      "before_sha256": "19ec7756006c118ebbac9cafb76b27cf5578041b7ad814fbdb5878959973dbc4",
+      "after_sha256": "3fcb79f6649451a59cd1e73ce3b4b4193e7ac5941552d79d54c0766ea7abd3f9"
+    },
+    {
+      "path": "crates/clock-widget/src/win32/host.rs",
+      "before_sha256": null,
+      "after_sha256": "2c70a9bf63099efa6a4ba53fae6cf2f4f89c2cb825708942f5c6a2808c7e487e"
+    },
+    {
+      "path": "crates/clock-widget/src/win32/render.rs",
+      "before_sha256": null,
+      "after_sha256": "ab80b802aa996b9cb7f46e4e68d8fb67ddb23c02a7086599a57f842aa04cc018"
+    },
+    {
+      "path": "crates/clock-widget/src/win32/ui.rs",
+      "before_sha256": null,
+      "after_sha256": "a9cfcefa28c59d3004c450ecd6bdbb25cf6acf55b2282c6bf8c0e5b7135073f8"
+    },
+    {
+      "path": "tools/clock40-qa/audit.py",
+      "before_sha256": null,
+      "after_sha256": "1a21360e8a5141bb8ad804539aa8e92d971d071f0e8f140f515de639d99c2c7f"
+    },
+    {
+      "path": "tools/clock40-qa/references.json",
+      "before_sha256": null,
+      "after_sha256": "df3942deca913a42da13fb1812d35daea87d02d66b94569dbd2abed8a7a38360"
+    },
+    {
+      "path": "tools/clock40-qa/references.md",
+      "before_sha256": null,
+      "after_sha256": "eaa394081a1198a43df3ac5bb19049417b4ec45888c7d6344e4fa3e4d3a5fb2f"
+    },
+    {
+      "path": "tools/clock40-qa/run.ps1",
+      "before_sha256": null,
+      "after_sha256": "8028b89f24b799d42ea3f9de433031b922b57e62e3e184ea82c4ac22bc48e2f1"
+    },
+    {
+      "path": "tools/clock40-qa/run.py",
+      "before_sha256": null,
+      "after_sha256": "55d735fd6bd96b7dad6527691f433c4e4b0f60d21064b237800e95de6773c31b"
+    },
+    {
+      "path": "tools/clock40-qa/self-audit.md",
+      "before_sha256": null,
+      "after_sha256": "e1a1e92f7dabd62b81dbbd973677e70cd116e103a318d6bcdbcecf3bbb3ff156"
+    }
+  ],
+  "stages": [
+    {
+      "name": "clock",
+      "program": "cargo",
+      "args": [
+        "test",
+        "-p",
+        "harbor-clock-widget",
+        "--all-targets"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 47,
+        "ignored": 0,
+        "targets": 3
+      }
+    },
+    {
+      "name": "workspace",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--workspace",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 1800,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 1160,
+        "ignored": 5,
+        "targets": 97
+      }
+    },
+    {
+      "name": "doctests",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--workspace",
+        "--doc"
+      ],
+      "timeout_seconds": 600,
+      "tests": {
+        "passed": 3,
+        "ignored": 0,
+        "targets": 55
+      }
+    },
+    {
+      "name": "build",
+      "program": "cargo",
+      "args": [
+        "build",
+        "-p",
+        "harbor-dock-preview",
+        "--bin",
+        "HarborDock"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "version",
+      "program": "product",
+      "args": [
+        "--version"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "$VERSION"
+      ]
+    },
+    {
+      "name": "clock-check",
+      "program": "product",
+      "args": [
+        "--clock-check"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "stdout": [
+        "PASS clock rules, native controls and in-window expiry"
+      ]
+    },
+    {
+      "name": "organizer-model",
+      "program": "product",
+      "args": [
+        "--icon-collections-model-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "图标收纳纯模型契约通过：19 项"
+      ]
+    },
+    {
+      "name": "organizer-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/icon-collections39-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 180,
+      "stdout": [
+        "PASS organizer39: 50 model/file/storage/crash/native checks; natural exit and owned fixture preserved"
+      ]
+    },
+    {
+      "name": "calendar-check",
+      "program": "product",
+      "args": [
+        "--calendar-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS calendar rules and hidden native controls"
+      ]
+    },
+    {
+      "name": "capture-check",
+      "program": "product",
+      "args": [
+        "--capture-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save"
+      ]
+    },
+    {
+      "name": "countdown-check",
+      "program": "product",
+      "args": [
+        "--countdown-days-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS countdown-days rules, storage and hidden native controls"
+      ]
+    },
+    {
+      "name": "taskbar-check",
+      "program": "product",
+      "args": [
+        "--taskbar-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters"
+      ]
+    }
+  ],
+  "component_tests": {
+    "harbor-capture-editor": 46,
+    "harbor-capture-panel": 23,
+    "harbor-calendar-widget": 92,
+    "harbor-icon-collections": 21,
+    "harbor-clock-widget": 47
+  },
+  "verification_scope": "core_development",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    }
+  ],
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Organizer uses one switching panel; Lume has simultaneous independent host windows",
+    "Organizer tab split/merge/reorder is explicit; cross-window drag remains",
+    "Organizer operates selected owned directories; user/public desktop maintenance remains",
+    "Organizer native tabs/list are functional; original material/icon/lock appearance remains",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference"
+  ],
+  "worker_verification_sha256": "9bcb46fc9bd1f288c47f87dd4f69e0e35ba90a050a40fe33c0773010a291a50e",
+  "references": [
+    "01 Lume core/clock/clock_types.h:12,17,66; clock renderer/session and native widget lifecycle",
+    "02 GlassBoard ClockCatalog.cs:9,15,27,41; WidgetWindow.cs lifecycle and WidgetStyle.cs"
+  ]
+}

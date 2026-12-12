@@ -1,25 +1,18 @@
-//! Standalone native clock and countdown widget.
-//!
-//! Ported timing subset of `GlassBoard-Source-main/src/GlassBoard/ClockRules.cs`:
-//! `Remaining`, `Start`, `Pause`, `Resume`, `Cancel`, the timer branch of
-//! `Check`, and the timer branch of `Display`.
-//!
-//! Not ported: `Next(hour, minute, now)`, alarm storage/scheduling,
-//! `ClockAlarm`, `WidgetOptions`, and the weather/music/battery
-//! widget shell.
-//!
-//! The widget also exposes [`TimerState::unpause`], which rebases the frozen
-//! remainder without `Resume`'s 1-second floor. This is an explicit UI
-//! adaptation for sub-second pauses; `resume` itself keeps the source behavior.
-//!
-//! The pure rules live in [`rules`]. The Win32 window lives in `win32`.
-//! `self_check` exercises the real controls on a hidden HWND; it never shows
-//! the window, never activates it, and never touches personal data.
+//! Native clock catalogs, independently versioned appearance, sixteen instances and countdown.
+//! Lume retains twelve profile slots, including the two retired selectors;
+//! GlassBoard retains thirteen visual styles. Timer rules keep the S36 wire behavior.
+//! `self_check` operates only on hidden HWNDs and isolated in-memory state.
 
+pub mod appearance;
 pub mod config;
 pub mod format;
+pub mod instances;
+mod persistence;
 pub mod rules;
+pub mod scene;
 mod store;
+#[cfg(test)]
+mod test_support;
 
 #[cfg(windows)]
 mod win32;
@@ -51,5 +44,18 @@ pub fn self_check() -> Result<(), String> {
     #[cfg(not(windows))]
     {
         Ok(())
+    }
+}
+
+/// Hidden native fixture for two-process close/restart QA in an explicit private directory.
+pub fn self_check_restart(dir: &std::path::Path, restore: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        win32::restart_check(dir, restore)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (dir, restore);
+        Err("重启自检需要 Windows".into())
     }
 }

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "kind": "preview40_package_contracts",
+  "passed": true,
+  "tests": 25,
+  "failed": 0,
+  "errors": 0,
+  "log_sha256": "b7c2f42288fb816524ee8532d80ff146e723e31a89c61e4077a3325517524ff9",
+  "synthetic_products_executed": 0
+}

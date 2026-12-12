@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "kind": "hash_pinned_cumulative_rust_batch",
+  "version": "HarborDesk Dock 0.6.0-preview.40",
+  "base_version": "0.6.0-preview.39",
+  "files": 936,
+  "tree": "d01bc7e2c10d2ef8757ceeea3ecb790ffc2b16f7d50491dea9ec899864b0a255",
+  "source_preserved": true,
+  "base_tree_sha256": "d56f4076e35d3723de556ceb07e9626055ca48524a044312c802245cb0d115cb",
+  "manifest_sha256": "2559681808c928ab18b9845f510368debcfcdd256e9633a3682268a32cb4bb3a",
+  "exe_sha256": "160abbceea575340a63da255f7de21e47611d90c2bc9bf9fef0efea460c57d12",
+  "cargo_build_jobs": 2,
+  "rust_test_threads": 2,
+  "direct_fixture_compiler_proxy": {
+    "schema": 1,
+    "kind": "direct_fixture_rustc_lld_proxy",
+    "passed": true,
+    "source_sha256": "9ae68c4bf7a19cd3461c575b26cb69e2b79ce3387cef62cfcbb7c7823dc47e45",
+    "real_rustc_sha256": "ba03e3ba03a73d9fef19ab3659140f94b43615ec1d587fe9befc9aed3bd5aa72",
+    "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+    "exe_sha256": "41595606b84b825d9a635500a6b8b45a19e509879363aad6fe83d74986e9209f",
+    "tests": 4,
+    "stages": {
+      "compile": {
+        "natural_exit": true,
+        "receipt_sha256": "9710abf805dce938c207efb4c040964e661cec6a1ab33d088b9544361eacfdb1"
+      },
+      "compile-tests": {
+        "natural_exit": true,
+        "receipt_sha256": "5d0e56bb52ca3506a0688d7be0a7588529cb445b2cdd217e3f4d540319bfdf0f"
+      },
+      "tests": {
+        "natural_exit": true,
+        "receipt_sha256": "e79aaac9efe8af69761a947153feae1953b6e4a586159762c0ef7bfd1917ff7d"
+      }
+    }
+  },
+  "linker": "installed Rust bundled Windows LLD",
+  "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+  "stages": {
+    "clock": {
+      "passed": true,
+      "receipt": "clock/receipt.json",
+      "receipt_sha256": "cacd3268b660ca788b67c7152ff83a1f8d777d3b449dcdf3ba1950a0ca4fc0c3",
+      "natural_exit": true,
+      "input_desktop_unchanged": true,
+      "counts": {
+        "passed": 47,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "targets": 3
+    },
+    "workspace": {
+      "passed": true,
+      "receipt": "workspace/receipt.json",
+      "receipt_sha256": "a9b46132c8fa6940a04377bfed4979699b82215c7f765987fadb042f29c90c54",
+      "natural_exit": true,
+      "input_desktop_unchanged": true,
+      "counts": {
+        "passed": 1160,
+        "failed": 0,
+        "ignored": 5,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "targets": 97
+    },
+    "doctests": {
+      "passed": true,
+      "receipt": "doctests/receipt.json",
+      "receipt_sha256": "2e9335d1725dff66315df97d5d41899820cb54a3b0ad758cc67b2e6f67781449",
+      "natural_exit": true,
+      "input_desktop_unchanged": true,
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "targets": 55
+    },
+    "build": {
+      "passed": true,
+      "receipt": "build/receipt.json",
+      "receipt_sha256": "552c7ae4a5e9745c9d0be0311e893405e1dbc61a97f0883f16312133f5d12ce5",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "version": {
+      "passed": true,
+      "receipt": "version/receipt.json",
+      "receipt_sha256": "68181ec73f8c80775f85e591ce0c9b80ba10707351ca1da1292bea18e0951abf",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "clock-check": {
+      "passed": true,
+      "receipt": "clock-check/receipt.json",
+      "receipt_sha256": "f53f82bcb6375daca68effd25fa061c3d1704b0470ca61f0757a6ca02b192b35",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "organizer-model": {
+      "passed": true,
+      "receipt": "organizer-model/receipt.json",
+      "receipt_sha256": "1cf13b56587a1398ce65dd89bea959cc11c48894c203a842db5c2cff7a8ebc64",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "organizer-native": {
+      "passed": true,
+      "receipt": "organizer-native/receipt.json",
+      "receipt_sha256": "1765f92b15e892f738e6711c7e32b44d2a50f2bbedf0b67999a20cd78d91021d",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "calendar-check": {
+      "passed": true,
+      "receipt": "calendar-check/receipt.json",
+      "receipt_sha256": "12537a92135e88f3f45893bd4ca4b8f2a1f9b86596194ef4919471aac2543c62",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "capture-check": {
+      "passed": true,
+      "receipt": "capture-check/receipt.json",
+      "receipt_sha256": "8b1c89f6e5dc9b5dcdceb6d9cf21eec5b7bad5a8dde8b12a6f3865f4be7a1d46",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "countdown-check": {
+      "passed": true,
+      "receipt": "countdown-check/receipt.json",
+      "receipt_sha256": "496c3836ab393f5edb552dbcdae52643dd6cf41b290b6632b41ee2c1a1b0c16c",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "taskbar-check": {
+      "passed": true,
+      "receipt": "taskbar-check/receipt.json",
+      "receipt_sha256": "eb752e71deae8ba0b6e4b0464c8e10c8a4b7c12cc324151c4cf8ca4eb45246c7",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    }
+  },
+  "passed": true,
+  "verification_scope": "core_development",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    }
+  ],
+  "release_qualification": false,
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Organizer uses one switching panel; Lume has simultaneous independent host windows",
+    "Organizer tab split/merge/reorder is explicit; cross-window drag remains",
+    "Organizer operates selected owned directories; user/public desktop maintenance remains",
+    "Organizer native tabs/list are functional; original material/icon/lock appearance remains",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference"
+  ],
+  "component_tests": {
+    "harbor-capture-editor": 46,
+    "harbor-capture-panel": 23,
+    "harbor-calendar-widget": 92,
+    "harbor-icon-collections": 21,
+    "harbor-clock-widget": 47
+  }
+}

@@ -1,0 +1,162 @@
+[
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\clock\\clock_types.h",
+    "line_start": 12,
+    "line_end": 81,
+    "length": 5007,
+    "sha256": "5379cddec57c4a77a0c08b9906a5b26115c2f67e8ad6ad5d9e92aec3293a106e",
+    "finding": "固定12槽，3/4退役映射Simple，颜色/alpha/锁定/材质/legacySize，50–300且每10一档。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\clock\\clock_controller.cpp",
+    "line_start": 4,
+    "line_end": 66,
+    "length": 3226,
+    "sha256": "5e1f75dd3bb636b79aa34250a796eeae58a4c3c15cb74f9887f50df870637b6e",
+    "finding": "载入退役选择转Simple，切换仅复制x/y，重置保留位置锁定，原生应用/保存失败恢复旧状态。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\ui\\clock_page_state.cpp",
+    "line_start": 25,
+    "line_end": 28,
+    "length": 3185,
+    "sha256": "ef0de6f678ed81670d3dc05cc7700a756135f5ddf7233fe6338a57bb313129de",
+    "finding": "滑块50–300按(percent+5)/10*10保存，实际26档，不是五档。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\settings\\json_settings_codec.cpp",
+    "line_start": 16,
+    "line_end": 57,
+    "length": 6912,
+    "sha256": "895919c8e1244e58603623dd3cd4d747da52ab9094f69a5acd2b4275e7331bfc",
+    "finding": "profiles按原名保存，两个退役槽不挤占；legacySize旧记录320×152/152方卡。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\ui\\clock.js",
+    "line_start": 5,
+    "line_end": 7,
+    "length": 8512,
+    "sha256": "30ce522dd29c6c815d5effe1552169750c2f69df9ffc59ebc0df56ea0b85b0f7",
+    "finding": "设置页列10个活动样式，3材质、颜色/透明度/位置/缩放入口。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\clock\\clock_renderer.cpp",
+    "line_start": 110,
+    "line_end": 237,
+    "length": 26828,
+    "sha256": "7b6a086a13e242ef0b70ee36a6f43269e00e11def8b186f2af0bdd5332d98f5f",
+    "finding": "城市来自本地时区；5个方卡、3指针样式的刻度/数字/秒针；其余文字样式由同文件继续绘制。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\clock\\clock_renderer.cpp",
+    "line_start": 294,
+    "line_end": 449,
+    "length": 26828,
+    "sha256": "7b6a086a13e242ef0b70ee36a6f43269e00e11def8b186f2af0bdd5332d98f5f",
+    "finding": "按DPI/scale输出190或legacy152高度，原字体通过DirectWrite加载；外部材质不可用有底板回退。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\clock\\native_clock_window.cpp",
+    "line_start": 190,
+    "line_end": 211,
+    "length": 19065,
+    "sha256": "5150ed56fa9c9a927295763d8300f67cdd77e79143eef5495131b521f51c24a7",
+    "finding": "独立光学材质参数，Frosted profile1/Liquid profile6；秒钟/分钟边界更新。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\widget_instances.h",
+    "line_start": 24,
+    "line_end": 42,
+    "length": 15294,
+    "sha256": "fd745dc293b42751cd0fa88cddc691655a84892f68fbd313319b2c92678f40dc",
+    "finding": "每种widget最多16实例，第一实例代表组件开关；每实例独立存储。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\widget_instances.h",
+    "line_start": 77,
+    "line_end": 93,
+    "length": 15294,
+    "sha256": "fd745dc293b42751cd0fa88cddc691655a84892f68fbd313319b2c92678f40dc",
+    "finding": "重启读取附加实例；已关闭实例不恢复。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\widget_instances.h",
+    "line_start": 151,
+    "line_end": 189,
+    "length": 15294,
+    "sha256": "fd745dc293b42751cd0fa88cddc691655a84892f68fbd313319b2c92678f40dc",
+    "finding": "新建选择首个非活动非暂停槽，复用从默认开始。Harbor改用新代次目录保留旧文件。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\widget_instances.h",
+    "line_start": 205,
+    "line_end": 241,
+    "length": 15294,
+    "sha256": "fd745dc293b42751cd0fa88cddc691655a84892f68fbd313319b2c92678f40dc",
+    "finding": "组件开关off暂停整组；paused持久化并跨重启恢复。Harbor白名单内用原生菜单隐藏整组并退出。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\desktop_application.cpp",
+    "line_start": 393,
+    "line_end": 413,
+    "length": 108334,
+    "sha256": "44a8dc82a9580ab3e9a7dec6908bf1a82bebfa04deacbfa79e84f528ee57c2f0",
+    "finding": "第一时钟由主设置保存，额外时钟各自保存独立设置。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\ClockCatalog.cs",
+    "line_start": 9,
+    "line_end": 52,
+    "length": 1457,
+    "sha256": "8f37c848649274e6af8b8977b662a1e292f45dd8295b1c89b029dc67b51432c9",
+    "finding": "13个样式，英文星期/日期差异、时分针角度、当天进度。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetStyle.cs",
+    "line_start": 14,
+    "line_end": 87,
+    "length": 1785,
+    "sha256": "550bb072141ee1363258bdbe97f9bef67ff183f8e7f52836c323b2b82d80e5fe",
+    "finding": "颜色HEX6、font<=120、TextOpacity0..100、ClockSize28..100、日期/12小时/阴影/无框及样式签名。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+    "line_start": 371,
+    "line_end": 576,
+    "length": 107951,
+    "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+    "finding": "0..4样式和ClockTick日期/12小时/星期叠字实际WPF布局。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+    "line_start": 3406,
+    "line_end": 3695,
+    "length": 107951,
+    "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+    "finding": "5..12高级布局实际WPF渲染：宽距、海报、纵向、指针、日程圆环、杂志、等宽和横向日历。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+    "line_start": 1117,
+    "line_end": 1162,
+    "length": 107951,
+    "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+    "finding": "按自然尺寸重新布局缩放文字，防止重复LayoutTransform重排和栅格放大。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetRules.cs",
+    "line_start": 44,
+    "line_end": 101,
+    "length": 3711,
+    "sha256": "e72377a48e456de1b1c7be1a4bbf505b6f6387be0a1f920144082ba3780b2807",
+    "finding": "一个clock kind只能分配到0..3某个面板；Layout按kind分组，因此不是16个独立钟。"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetManager.cs",
+    "line_start": 306,
+    "line_end": 365,
+    "length": 14215,
+    "sha256": "0987e53b06d15bc761cad982457d6be09f64a6423ed1a08df09d79775724e49c",
+    "finding": "按panel创建WidgetWindow；不提供Lume式时钟实例槽。"
+  }
+]

@@ -1,0 +1,1952 @@
+{
+  "schema": 1,
+  "kind": "extracted40_39_gui_launchers",
+  "passed": true,
+  "launches": [
+    {
+      "cmd": "Clock-40.cmd",
+      "version": "40",
+      "product_arguments": [
+        "--clock"
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 8144,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Clock-40.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415545674053210,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025965,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 12924,
+            "parent_pid": 8144,
+            "argv": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Clock-40.cmd"
+            ],
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "creation_filetime": 134415545680827895,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 1.3e-05,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 33784,
+            "parent_pid": 12924,
+            "argv": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-Command",
+              "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '40' -Clock"
+            ],
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415545681594661,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025595,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 2968,
+            "parent_pid": 33784,
+            "args": [
+              "--clock"
+            ],
+            "origin": "actual_launcher_or_menu",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "image_sha256": "160abbceea575340a63da255f7de21e47611d90c2bc9bf9fef0efea460c57d12",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g1\\40\\HarborDock.exe",
+            "creation_filetime": 134415545695027735,
+            "input_idle_wait_seconds": 0.077342,
+            "clock_close_routes": [
+              "wm_close",
+              "system_close"
+            ],
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025508,
+            "expected_exit": 0,
+            "exit_matched": true
+          }
+        ],
+        "messages": [
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.00013
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.001661
+          },
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.0018
+          },
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.001641
+          },
+          {
+            "message": 273,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.040863
+          },
+          {
+            "message": 16,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.115697
+          },
+          {
+            "message": 274,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.224397
+          }
+        ],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 240,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\observer-profile-1\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "actual_lineage": [
+        {
+          "pid": 8144,
+          "parent_pid": 8720,
+          "argv": [
+            "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Clock-40.cmd; exit $LASTEXITCODE"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415545674053210
+        },
+        {
+          "pid": 12924,
+          "parent_pid": 8144,
+          "argv": [
+            "C:\\WINDOWS\\system32\\cmd.exe",
+            "/d",
+            "/c",
+            "Clock-40.cmd"
+          ],
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "creation_filetime": 134415545680827895
+        },
+        {
+          "pid": 33784,
+          "parent_pid": 12924,
+          "argv": [
+            "powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '40' -Clock"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415545681594661
+        },
+        {
+          "pid": 2968,
+          "parent_pid": 33784,
+          "argv": [
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g1\\40\\HarborDock.exe",
+            "--clock"
+          ],
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g1\\40\\HarborDock.exe",
+          "creation_filetime": 134415545695027735
+        }
+      ],
+      "controls": {
+        "title": "HarborDesk · 时钟",
+        "class_name": "HarborDesk.ClockWidget.v4",
+        "client": [
+          460,
+          570
+        ],
+        "controls": {
+          "2001": {
+            "text": "300",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              24,
+              334,
+              100,
+              362
+            ],
+            "class": "Edit"
+          },
+          "1": {
+            "text": "开始",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              110,
+              334,
+              186,
+              362
+            ],
+            "class": "Button"
+          },
+          "2003": {
+            "text": "暂停",
+            "enabled": false,
+            "visible": true,
+            "bounds": [
+              194,
+              334,
+              260,
+              362
+            ],
+            "class": "Button"
+          },
+          "2004": {
+            "text": "恢复",
+            "enabled": false,
+            "visible": true,
+            "bounds": [
+              268,
+              334,
+              334,
+              362
+            ],
+            "class": "Button"
+          },
+          "2005": {
+            "text": "重置",
+            "enabled": false,
+            "visible": true,
+            "bounds": [
+              342,
+              334,
+              416,
+              362
+            ],
+            "class": "Button"
+          },
+          "5200": {
+            "text": "100%",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              24,
+              386,
+              98,
+              411
+            ],
+            "class": "ComboBox"
+          },
+          "5201": {
+            "text": "Liquid",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              108,
+              386,
+              202,
+              411
+            ],
+            "class": "ComboBox"
+          },
+          "5202": {
+            "text": "#FFFFFF",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              212,
+              386,
+              302,
+              412
+            ],
+            "class": "Edit"
+          },
+          "5203": {
+            "text": "255",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              312,
+              386,
+              352,
+              412
+            ],
+            "class": "Edit"
+          },
+          "5204": {
+            "text": "应用外观",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              360,
+              386,
+              438,
+              413
+            ],
+            "class": "Button"
+          },
+          "5205": {
+            "text": "0",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              24,
+              436,
+              106,
+              462
+            ],
+            "class": "Edit"
+          },
+          "5206": {
+            "text": "0",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              116,
+              436,
+              198,
+              462
+            ],
+            "class": "Edit"
+          },
+          "5207": {
+            "text": "应用位置",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              210,
+              436,
+              302,
+              463
+            ],
+            "class": "Button"
+          },
+          "5208": {
+            "text": "",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              24,
+              486,
+              250,
+              512
+            ],
+            "class": "Edit"
+          },
+          "5209": {
+            "text": "48",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              260,
+              486,
+              312,
+              512
+            ],
+            "class": "Edit"
+          },
+          "5300": {
+            "text": "缩放 50–300%",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              24,
+              368,
+              114,
+              386
+            ],
+            "class": "Static"
+          },
+          "5301": {
+            "text": "材质",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              108,
+              368,
+              202,
+              386
+            ],
+            "class": "Static"
+          },
+          "5302": {
+            "text": "颜色 #RRGGBB",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              212,
+              368,
+              302,
+              386
+            ],
+            "class": "Static"
+          },
+          "5303": {
+            "text": "透明度",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              312,
+              368,
+              387,
+              386
+            ],
+            "class": "Static"
+          },
+          "5304": {
+            "text": "X 坐标",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              24,
+              418,
+              106,
+              436
+            ],
+            "class": "Static"
+          },
+          "5305": {
+            "text": "Y 坐标",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              116,
+              418,
+              198,
+              436
+            ],
+            "class": "Static"
+          },
+          "5306": {
+            "text": "字体（空为默认）",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              24,
+              468,
+              250,
+              486
+            ],
+            "class": "Static"
+          },
+          "5307": {
+            "text": "GB 字号",
+            "enabled": true,
+            "visible": true,
+            "bounds": [
+              260,
+              468,
+              355,
+              486
+            ],
+            "class": "Static"
+          }
+        },
+        "explicitly_observed_ids": [
+          2001,
+          1,
+          2003,
+          2004,
+          2005,
+          5200,
+          5201,
+          5202,
+          5203,
+          5204,
+          5205,
+          5206,
+          5207,
+          5208,
+          5209,
+          5300,
+          5301,
+          5302,
+          5303,
+          5304,
+          5305,
+          5306,
+          5307
+        ]
+      },
+      "menus": [
+        [
+          {
+            "id": 5100,
+            "label": "福利叠字",
+            "disabled": false,
+            "checked": true
+          },
+          {
+            "id": 5101,
+            "label": "Mond",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5102,
+            "label": "Inside Dream",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5103,
+            "label": "Seven Segment（退役）",
+            "disabled": true,
+            "checked": false
+          },
+          {
+            "id": 5104,
+            "label": "Pixel（退役）",
+            "disabled": true,
+            "checked": false
+          },
+          {
+            "id": 5105,
+            "label": "简约秒钟",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5106,
+            "label": "大日期",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5107,
+            "label": "经典指针",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5108,
+            "label": "数字方卡",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5109,
+            "label": "极简指针",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5110,
+            "label": "方形指针",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5111,
+            "label": "城市方卡",
+            "disabled": false,
+            "checked": false
+          }
+        ],
+        [
+          {
+            "id": 5120,
+            "label": "经典时间",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5121,
+            "label": "手写星期叠字",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5122,
+            "label": "极简大数字",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5123,
+            "label": "星期与日期",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5124,
+            "label": "分栏数字",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5125,
+            "label": "宽距星期",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5126,
+            "label": "日期海报",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5127,
+            "label": "纵向数字",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5128,
+            "label": "细线指针",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5129,
+            "label": "日程轨道",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5130,
+            "label": "衬线杂志",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5131,
+            "label": "等宽电子",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5132,
+            "label": "横向日历",
+            "disabled": false,
+            "checked": false
+          }
+        ],
+        [
+          {
+            "id": 5150,
+            "label": "锁定位置",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5155,
+            "label": "显示日期",
+            "disabled": false,
+            "checked": true
+          },
+          {
+            "id": 5156,
+            "label": "24 小时制",
+            "disabled": false,
+            "checked": true
+          },
+          {
+            "id": 5157,
+            "label": "文字阴影",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5160,
+            "label": "工作区居中",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5161,
+            "label": "水平居中",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5151,
+            "label": "重置当前样式外观",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5152,
+            "label": "新建时钟（最多 16 个）",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5153,
+            "label": "隐藏全部并退出（下次恢复）",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 5154,
+            "label": "关闭本时钟",
+            "disabled": false,
+            "checked": false
+          }
+        ]
+      ],
+      "single_instance_close_preserved_other": true,
+      "passed": true,
+      "system_cmd_and_powershell_lineage": true,
+      "wrapper_and_product_natural_exit0": true,
+      "job_empty": true,
+      "package_bytes_preserved": true,
+      "extra_profile_files": 8
+    },
+    {
+      "cmd": "Start-40.cmd",
+      "version": "40",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 22088,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Start-40.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415545725421282,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.051905,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 21804,
+            "parent_pid": 22088,
+            "argv": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Start-40.cmd"
+            ],
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "creation_filetime": 134415545730858190,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 1.7e-05,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 21088,
+            "parent_pid": 21804,
+            "argv": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-Command",
+              "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '40'"
+            ],
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415545731442244,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.05201,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 26176,
+            "parent_pid": 21088,
+            "args": [
+              "--windowed"
+            ],
+            "origin": "actual_launcher_or_menu",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "image_sha256": "160abbceea575340a63da255f7de21e47611d90c2bc9bf9fef0efea460c57d12",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g2\\40\\HarborDock.exe",
+            "creation_filetime": 134415545743043621,
+            "input_idle_wait_seconds": 3.2e-05,
+            "close_route": "wm_close",
+            "exit_code": 0,
+            "exit_wait_seconds": 2.037405,
+            "expected_exit": 0,
+            "exit_matched": true
+          }
+        ],
+        "messages": [
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 1.834389
+          },
+          {
+            "message": 16,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.001384
+          }
+        ],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 240,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\observer-profile-2\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "actual_lineage": [
+        {
+          "pid": 22088,
+          "parent_pid": 8720,
+          "argv": [
+            "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Start-40.cmd; exit $LASTEXITCODE"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415545725421282
+        },
+        {
+          "pid": 21804,
+          "parent_pid": 22088,
+          "argv": [
+            "C:\\WINDOWS\\system32\\cmd.exe",
+            "/d",
+            "/c",
+            "Start-40.cmd"
+          ],
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "creation_filetime": 134415545730858190
+        },
+        {
+          "pid": 21088,
+          "parent_pid": 21804,
+          "argv": [
+            "powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '40'"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415545731442244
+        },
+        {
+          "pid": 26176,
+          "parent_pid": 21088,
+          "argv": [
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g2\\40\\HarborDock.exe",
+            "--windowed"
+          ],
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g2\\40\\HarborDock.exe",
+          "creation_filetime": 134415545743043621
+        }
+      ],
+      "dock_menu": [
+        {
+          "id": 151,
+          "label": "天气与地点",
+          "disabled": false
+        },
+        {
+          "id": 152,
+          "label": "控制中心",
+          "disabled": false
+        },
+        {
+          "id": 153,
+          "label": "时钟与倒计时",
+          "disabled": false
+        },
+        {
+          "id": 154,
+          "label": "日历",
+          "disabled": false
+        },
+        {
+          "id": 155,
+          "label": "倒数日",
+          "disabled": false
+        },
+        {
+          "id": 156,
+          "label": "番茄钟",
+          "disabled": false
+        },
+        {
+          "id": 157,
+          "label": "全部待办",
+          "disabled": false
+        },
+        {
+          "id": 158,
+          "label": "今日待办",
+          "disabled": false
+        },
+        {
+          "id": 159,
+          "label": "黄历",
+          "disabled": false
+        },
+        {
+          "id": 160,
+          "label": "时光 · 照片与视频",
+          "disabled": false
+        },
+        {
+          "id": 161,
+          "label": "重复待办",
+          "disabled": false
+        },
+        {
+          "id": 162,
+          "label": "本地音乐队列",
+          "disabled": false
+        },
+        {
+          "id": 174,
+          "label": "活动小岛",
+          "disabled": false
+        },
+        {
+          "id": 163,
+          "label": "静态壁纸预览与恢复",
+          "disabled": false
+        },
+        {
+          "id": 164,
+          "label": "系统性能",
+          "disabled": false
+        },
+        {
+          "id": 165,
+          "label": "检查更新",
+          "disabled": false
+        },
+        {
+          "id": 168,
+          "label": "截图与标注",
+          "disabled": false
+        },
+        {
+          "id": 169,
+          "label": "统一设置",
+          "disabled": false
+        },
+        {
+          "id": 173,
+          "label": "音频频谱",
+          "disabled": false
+        },
+        {
+          "id": 175,
+          "label": "桌面图标管理",
+          "disabled": false
+        },
+        {
+          "id": 176,
+          "label": "任务栏",
+          "disabled": false
+        },
+        {
+          "id": 177,
+          "label": "图标收纳 · 指定目录",
+          "disabled": false
+        }
+      ],
+      "passed": true,
+      "system_cmd_and_powershell_lineage": true,
+      "wrapper_and_product_natural_exit0": true,
+      "job_empty": true,
+      "package_bytes_preserved": true,
+      "extra_profile_files": 1
+    },
+    {
+      "cmd": "Rollback-39.cmd",
+      "version": "39",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 19468,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Rollback-39.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415545799213014,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025633,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 27940,
+            "parent_pid": 19468,
+            "argv": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Rollback-39.cmd"
+            ],
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "creation_filetime": 134415545804801550,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025849,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 14688,
+            "parent_pid": 27940,
+            "argv": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-Command",
+              "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '39'"
+            ],
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415545805441336,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.054413,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 3812,
+            "parent_pid": 14688,
+            "args": [
+              "--windowed"
+            ],
+            "origin": "actual_launcher_or_menu",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "image_sha256": "129ebbeb40eeff8e2cb7e563cac2d9dcbb49f46e95ff2d32b4334fe06d40baad",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g3\\39\\HarborDock.exe",
+            "creation_filetime": 134415545816941793,
+            "input_idle_wait_seconds": 2.5e-05,
+            "close_route": "system_close",
+            "exit_code": 0,
+            "exit_wait_seconds": 4.668174,
+            "expected_exit": 0,
+            "exit_matched": true
+          }
+        ],
+        "messages": [
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 1.906903
+          },
+          {
+            "message": 274,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.001893
+          }
+        ],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 240,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\observer-profile-3\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "actual_lineage": [
+        {
+          "pid": 19468,
+          "parent_pid": 8720,
+          "argv": [
+            "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Rollback-39.cmd; exit $LASTEXITCODE"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415545799213014
+        },
+        {
+          "pid": 27940,
+          "parent_pid": 19468,
+          "argv": [
+            "C:\\WINDOWS\\system32\\cmd.exe",
+            "/d",
+            "/c",
+            "Rollback-39.cmd"
+          ],
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "creation_filetime": 134415545804801550
+        },
+        {
+          "pid": 14688,
+          "parent_pid": 27940,
+          "argv": [
+            "powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '39'"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415545805441336
+        },
+        {
+          "pid": 3812,
+          "parent_pid": 14688,
+          "argv": [
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g3\\39\\HarborDock.exe",
+            "--windowed"
+          ],
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g3\\39\\HarborDock.exe",
+          "creation_filetime": 134415545816941793
+        }
+      ],
+      "dock_menu": [
+        {
+          "id": 151,
+          "label": "天气与地点",
+          "disabled": false
+        },
+        {
+          "id": 152,
+          "label": "控制中心",
+          "disabled": false
+        },
+        {
+          "id": 153,
+          "label": "时钟与倒计时",
+          "disabled": false
+        },
+        {
+          "id": 154,
+          "label": "日历",
+          "disabled": false
+        },
+        {
+          "id": 155,
+          "label": "倒数日",
+          "disabled": false
+        },
+        {
+          "id": 156,
+          "label": "番茄钟",
+          "disabled": false
+        },
+        {
+          "id": 157,
+          "label": "全部待办",
+          "disabled": false
+        },
+        {
+          "id": 158,
+          "label": "今日待办",
+          "disabled": false
+        },
+        {
+          "id": 159,
+          "label": "黄历",
+          "disabled": false
+        },
+        {
+          "id": 160,
+          "label": "时光 · 照片与视频",
+          "disabled": false
+        },
+        {
+          "id": 161,
+          "label": "重复待办",
+          "disabled": false
+        },
+        {
+          "id": 162,
+          "label": "本地音乐队列",
+          "disabled": false
+        },
+        {
+          "id": 174,
+          "label": "活动小岛",
+          "disabled": false
+        },
+        {
+          "id": 163,
+          "label": "静态壁纸预览与恢复",
+          "disabled": false
+        },
+        {
+          "id": 164,
+          "label": "系统性能",
+          "disabled": false
+        },
+        {
+          "id": 165,
+          "label": "检查更新",
+          "disabled": false
+        },
+        {
+          "id": 168,
+          "label": "截图与标注",
+          "disabled": false
+        },
+        {
+          "id": 169,
+          "label": "统一设置",
+          "disabled": false
+        },
+        {
+          "id": 173,
+          "label": "音频频谱",
+          "disabled": false
+        },
+        {
+          "id": 175,
+          "label": "桌面图标管理",
+          "disabled": false
+        },
+        {
+          "id": 176,
+          "label": "任务栏",
+          "disabled": false
+        },
+        {
+          "id": 177,
+          "label": "图标收纳 · 指定目录",
+          "disabled": false
+        }
+      ],
+      "passed": true,
+      "system_cmd_and_powershell_lineage": true,
+      "wrapper_and_product_natural_exit0": true,
+      "job_empty": true,
+      "package_bytes_preserved": true,
+      "extra_profile_files": 1
+    },
+    {
+      "cmd": "Start-40.cmd",
+      "version": "40",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 13504,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Start-40.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415545900814428,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025959,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 13900,
+            "parent_pid": 13504,
+            "argv": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Start-40.cmd"
+            ],
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "creation_filetime": 134415545906990593,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 1.4e-05,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 12456,
+            "parent_pid": 13900,
+            "argv": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-Command",
+              "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '40'"
+            ],
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415545907987028,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025456,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 33652,
+            "parent_pid": 12456,
+            "args": [
+              "--windowed"
+            ],
+            "origin": "actual_launcher_or_menu",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "image_sha256": "160abbceea575340a63da255f7de21e47611d90c2bc9bf9fef0efea460c57d12",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g4\\40\\HarborDock.exe",
+            "creation_filetime": 134415545923189108,
+            "input_idle_wait_seconds": 2e-05,
+            "close_route": "wm_close",
+            "exit_code": 0,
+            "exit_wait_seconds": 1.905494,
+            "expected_exit": 0,
+            "exit_matched": true
+          }
+        ],
+        "messages": [
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 2.051413
+          },
+          {
+            "message": 16,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.001482
+          }
+        ],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 240,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\observer-profile-4\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "actual_lineage": [
+        {
+          "pid": 13504,
+          "parent_pid": 8720,
+          "argv": [
+            "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Start-40.cmd; exit $LASTEXITCODE"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415545900814428
+        },
+        {
+          "pid": 13900,
+          "parent_pid": 13504,
+          "argv": [
+            "C:\\WINDOWS\\system32\\cmd.exe",
+            "/d",
+            "/c",
+            "Start-40.cmd"
+          ],
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "creation_filetime": 134415545906990593
+        },
+        {
+          "pid": 12456,
+          "parent_pid": 13900,
+          "argv": [
+            "powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '40'"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415545907987028
+        },
+        {
+          "pid": 33652,
+          "parent_pid": 12456,
+          "argv": [
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g4\\40\\HarborDock.exe",
+            "--windowed"
+          ],
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d40-g1-d140\\中 [40] & g4\\40\\HarborDock.exe",
+          "creation_filetime": 134415545923189108
+        }
+      ],
+      "dock_menu": [
+        {
+          "id": 151,
+          "label": "天气与地点",
+          "disabled": false
+        },
+        {
+          "id": 152,
+          "label": "控制中心",
+          "disabled": false
+        },
+        {
+          "id": 153,
+          "label": "时钟与倒计时",
+          "disabled": false
+        },
+        {
+          "id": 154,
+          "label": "日历",
+          "disabled": false
+        },
+        {
+          "id": 155,
+          "label": "倒数日",
+          "disabled": false
+        },
+        {
+          "id": 156,
+          "label": "番茄钟",
+          "disabled": false
+        },
+        {
+          "id": 157,
+          "label": "全部待办",
+          "disabled": false
+        },
+        {
+          "id": 158,
+          "label": "今日待办",
+          "disabled": false
+        },
+        {
+          "id": 159,
+          "label": "黄历",
+          "disabled": false
+        },
+        {
+          "id": 160,
+          "label": "时光 · 照片与视频",
+          "disabled": false
+        },
+        {
+          "id": 161,
+          "label": "重复待办",
+          "disabled": false
+        },
+        {
+          "id": 162,
+          "label": "本地音乐队列",
+          "disabled": false
+        },
+        {
+          "id": 174,
+          "label": "活动小岛",
+          "disabled": false
+        },
+        {
+          "id": 163,
+          "label": "静态壁纸预览与恢复",
+          "disabled": false
+        },
+        {
+          "id": 164,
+          "label": "系统性能",
+          "disabled": false
+        },
+        {
+          "id": 165,
+          "label": "检查更新",
+          "disabled": false
+        },
+        {
+          "id": 168,
+          "label": "截图与标注",
+          "disabled": false
+        },
+        {
+          "id": 169,
+          "label": "统一设置",
+          "disabled": false
+        },
+        {
+          "id": 173,
+          "label": "音频频谱",
+          "disabled": false
+        },
+        {
+          "id": 175,
+          "label": "桌面图标管理",
+          "disabled": false
+        },
+        {
+          "id": 176,
+          "label": "任务栏",
+          "disabled": false
+        },
+        {
+          "id": 177,
+          "label": "图标收纳 · 指定目录",
+          "disabled": false
+        }
+      ],
+      "passed": true,
+      "system_cmd_and_powershell_lineage": true,
+      "wrapper_and_product_natural_exit0": true,
+      "job_empty": true,
+      "package_bytes_preserved": true,
+      "extra_profile_files": 1
+    }
+  ],
+  "zip_sha256": "8cfea6813a8ba3274a25e1c95f492bf1c314e709ba667c01eb388d35f9880fdc",
+  "current_sha256": "160abbceea575340a63da255f7de21e47611d90c2bc9bf9fef0efea460c57d12",
+  "previous_sha256": "129ebbeb40eeff8e2cb7e563cac2d9dcbb49f46e95ff2d32b4334fe06d40baad",
+  "physical_input_desktop_unchanged": true,
+  "foreground_unchanged_observed": true,
+  "global_input_used": false,
+  "screen_acquisition_commands_sent": 0,
+  "clipboard_commands_sent": 0
+}

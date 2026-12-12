@@ -1,8 +1,10 @@
 //! Native Win32 window. Pure rules stay in `rules.rs`; this file only moves
 //! pixels, reads the clock, and translates button clicks into rule calls.
 
+use crate::appearance::{Family, Material, Preferences, Style, SCALES};
 use crate::config::Config;
-use crate::format::{format_clock, format_date, format_duration_ms};
+use crate::format::format_duration_ms;
+use crate::persistence::Journal;
 use crate::rules::{Phase, TimerState};
 use crate::store::{self, Record, Store};
 use harbor_widget_layout::instance::{acquire, Instance};
@@ -28,6 +30,7 @@ use windows_sys::Win32::{
 };
 
 const CLASS: &str = "HarborDesk.ClockWidget.v4";
+const APPEARANCE_FILE: &str = "clock-appearance-v1.json";
 const TITLE: &str = "HarborDesk · 时钟";
 const TITLE_DONE: &str = "HarborDesk · 时钟 · 倒计时结束";
 
@@ -57,7 +60,7 @@ fn dpi_of(hwnd: HWND) -> f32 {
 }
 
 fn base_size() -> [i32; 2] {
-    with(|widget| [widget.cfg.client_w, widget.cfg.client_h]).unwrap_or([460, 360])
+    with(|w| w.appearance.client_size([w.cfg.client_w, w.cfg.client_h])).unwrap_or([460, 520])
 }
 
 /// FILETIME is 100 ns ticks since 1601-01-01. Unix epoch offset is fixed.
@@ -73,8 +76,10 @@ fn now_unix_ms() -> i64 {
 
 struct Widget {
     cfg: Config,
-    prefs: Prefs,
-    layout_store: Option<LayoutStore>,
+    appearance: Preferences,
+    appearance_store: Option<Journal<Preferences>>,
+    appearance_read_only: bool,
+    material_status: String,
     timer: TimerState,
     finished: bool,
     status: String,
@@ -88,8 +93,10 @@ impl Widget {
     fn new(cfg: Config) -> Self {
         Self {
             cfg,
-            prefs: Prefs::default(),
-            layout_store: None,
+            appearance: Preferences::default(),
+            appearance_store: None,
+            appearance_read_only: false,
+            material_status: String::new(),
             timer: TimerState::new(),
             finished: false,
             status: DEFAULT_STATUS.to_owned(),
@@ -121,13 +128,33 @@ impl Widget {
                 self.status = format!("只读时钟：{e}。原配置已保留。");
             }
         }
-        match LayoutStore::open(Kind::Clock) {
+        match Journal::<Preferences>::open(dir, APPEARANCE_FILE) {
             Ok(store) => {
-                self.prefs = store.prefs();
-                self.layout_store = Some(store);
+                if let Some(p) = &store.value {
+                    self.appearance = p.clone();
+                } else {
+                    // Only the first instance reads S36's shared layout; it never writes it.
+                    let layout = if dir == store::directory().unwrap_or_default() {
+                        match LayoutStore::open(Kind::Clock) {
+                            Ok(s) => Some((s.prefs().locked, s.prefs().scale)),
+                            Err(e) => {
+                                self.appearance_read_only = true;
+                                self.status = format!("旧布局读取失败：{e}");
+                                None
+                            }
+                        }
+                    } else {
+                        None
+                    };
+                    self.appearance = Preferences::migrate(self.cfg.position, layout);
+                }
+                self.appearance.style = self.appearance.style.shown();
+                self.cfg.position = self.appearance.active().position.or(self.cfg.position);
+                self.appearance_store = Some(store);
             }
             Err(e) => {
-                self.status = format!("{}　布局只读：{e}", self.status);
+                self.appearance_read_only = true;
+                self.status = format!("外观只读：{e}。原文件已保留。");
             }
         }
         self
@@ -170,6 +197,7 @@ thread_local! {
     // clock. This keeps the hidden UI test deterministic without changing
     // `run()`.
     static TEST_CLOCK: Cell<Option<i64>> = const { Cell::new(None) };
+    static TEST_STAMP: Cell<Option<crate::scene::Stamp>> = const { Cell::new(None) };
     // Suppresses the error MessageBox while a headless test owns the window.
     static SUPPRESS_UI: Cell<bool> = const { Cell::new(false) };
 }
@@ -216,6 +244,7 @@ fn rebuild_fonts(hwnd: HWND) -> [HFONT; 5] {
         make_font(scale, 30, FW_SEMIBOLD as i32, "Segoe UI"),
         make_font(scale, 13, FW_NORMAL as i32, "Segoe UI"),
     ];
+    render::clear_fonts();
     // Controls may still have the previous HFONT selected. Install replacements
     // before deleting old handles, and preserve slot numbers if one font fails.
     let old = FONTS.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), fonts.to_vec()));
@@ -224,7 +253,7 @@ fn rebuild_fonts(hwnd: HWND) -> [HFONT; 5] {
     } else {
         unsafe { GetStockObject(DEFAULT_GUI_FONT) }
     };
-    for id in [ID_EDIT, ID_START, ID_PAUSE, ID_RESUME, ID_RESET] {
+    for id in ui::control_ids() {
         unsafe {
             let control = GetDlgItem(hwnd, id);
             if control != 0 {
@@ -337,6 +366,7 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
             return Err(format!("创建控件失败：{}", std::io::Error::last_os_error()));
         }
     }
+    ui::create_editor(hwnd)?;
     rebuild_fonts(hwnd);
     sync_controls(hwnd);
     Ok(())
@@ -361,13 +391,13 @@ fn place(hwnd: HWND, id: i32, x: i32, y: i32, w: i32, h: i32, scale: f32) {
 
 fn layout(hwnd: HWND) {
     let scale = dpi_of(hwnd);
-    let height = with(|widget| widget.cfg.client_h).unwrap_or(360);
-    let controls_y = height - 82;
+    let controls_y = timer_top() + 116;
     place(hwnd, ID_EDIT, PAD, controls_y, 76, 28, scale);
     place(hwnd, ID_START, 110, controls_y, 76, 28, scale);
     place(hwnd, ID_PAUSE, 194, controls_y, 66, 28, scale);
     place(hwnd, ID_RESUME, 268, controls_y, 66, 28, scale);
     place(hwnd, ID_RESET, 342, controls_y, 74, 28, scale);
+    ui::layout_editor(hwnd, controls_y + 52, scale);
 }
 
 fn sync_controls(hwnd: HWND) {
@@ -524,8 +554,6 @@ fn reset_clicked(hwnd: HWND) {
 }
 
 struct Snapshot {
-    clock: String,
-    date: String,
     section: String,
     countdown: String,
     status: String,
@@ -534,10 +562,6 @@ struct Snapshot {
 }
 
 fn snapshot() -> Snapshot {
-    let mut local: SYSTEMTIME = unsafe { zeroed() };
-    unsafe { GetLocalTime(&mut local) };
-    let clock = format_clock(local.wHour, local.wMinute, local.wSecond);
-    let date = format_date(local.wYear, local.wMonth, local.wDay);
     let now = now_unix_ms();
     with(|widget| {
         let phase = widget.phase();
@@ -556,8 +580,6 @@ fn snapshot() -> Snapshot {
             format_duration_ms(widget.timer.remaining_ms(now))
         };
         Snapshot {
-            clock: clock.clone(),
-            date: date.clone(),
             section,
             countdown,
             status: widget.status.clone(),
@@ -566,8 +588,6 @@ fn snapshot() -> Snapshot {
         }
     })
     .unwrap_or(Snapshot {
-        clock,
-        date,
         section: "倒计时".to_owned(),
         countdown: "--:--:--".to_owned(),
         status: String::new(),
@@ -642,8 +662,7 @@ unsafe fn paint_into(hwnd: HWND, dc: HDC) {
 
         let scale = dpi_of(hwnd);
         let snap = snapshot();
-        let height = with(|widget| widget.cfg.client_h).unwrap_or(360);
-        let width = with(|widget| widget.cfg.client_w).unwrap_or(460);
+        let [width, height] = base_size();
         let ink = GetSysColor(COLOR_WINDOWTEXT);
         let muted = GetSysColor(COLOR_GRAYTEXT);
         let accent = GetSysColor(COLOR_HIGHLIGHT);
@@ -660,40 +679,8 @@ unsafe fn paint_into(hwnd: HWND, dc: HDC) {
                 draw_text(target, font(slot), color, value, area, flags);
             };
 
-        label(2, muted, "本地时间", PAD, 16, 200, 18, DT_SINGLELINE);
-        label(
-            0,
-            ink,
-            &snap.clock,
-            0,
-            36,
-            width,
-            70,
-            DT_SINGLELINE | DT_CENTER | DT_VCENTER,
-        );
-        label(
-            1,
-            muted,
-            &snap.date,
-            0,
-            106,
-            width,
-            22,
-            DT_SINGLELINE | DT_CENTER,
-        );
-
-        let divider = CreateSolidBrush(GetSysColor(COLOR_3DSHADOW));
-        if divider != 0 {
-            let line = RECT {
-                left: px(PAD, scale),
-                top: px(138, scale),
-                right: px(width - PAD, scale),
-                bottom: px(139, scale),
-            };
-            FillRect(target, &line, divider);
-            DeleteObject(divider as HGDIOBJ);
-        }
-
+        render::clock(target, hwnd, scale);
+        let top = timer_top() + 18;
         let section_color = if snap.finished {
             accent
         } else if snap.phase == Phase::Paused {
@@ -706,7 +693,7 @@ unsafe fn paint_into(hwnd: HWND, dc: HDC) {
             section_color,
             &snap.section,
             PAD,
-            150,
+            top,
             220,
             18,
             DT_SINGLELINE,
@@ -719,9 +706,9 @@ unsafe fn paint_into(hwnd: HWND, dc: HDC) {
             if banner != 0 {
                 let rect = RECT {
                     left: px(PAD, scale),
-                    top: px(172, scale),
+                    top: px(top + 22, scale),
                     right: px(width - PAD, scale),
-                    bottom: px(222, scale),
+                    bottom: px(top + 72, scale),
                 };
                 FillRect(target, &rect, banner);
                 DeleteObject(banner as HGDIOBJ);
@@ -731,7 +718,7 @@ unsafe fn paint_into(hwnd: HWND, dc: HDC) {
                 accent_text,
                 "倒计时结束",
                 PAD,
-                172,
+                top + 22,
                 width - PAD * 2,
                 50,
                 DT_SINGLELINE | DT_CENTER | DT_VCENTER,
@@ -747,14 +734,14 @@ unsafe fn paint_into(hwnd: HWND, dc: HDC) {
                 countdown_color,
                 &snap.countdown,
                 0,
-                172,
+                top + 22,
                 width,
                 50,
                 DT_SINGLELINE | DT_CENTER | DT_VCENTER,
             );
         }
 
-        let status_top = height - 46;
+        let status_top = height - 37;
         label(
             2,
             muted,
@@ -835,72 +822,50 @@ fn tick(hwnd: HWND) {
     }
 }
 
+fn timer_top() -> i32 {
+    with(|w| w.appearance.clock_size()[1] + 28).unwrap_or(218)
+}
 fn remember_position(hwnd: HWND) {
     let mut r: RECT = unsafe { zeroed() };
     if unsafe { IsIconic(hwnd) != 0 || GetWindowRect(hwnd, &mut r) == 0 } {
         return;
     }
+    let position = Some((r.left.clamp(-32768, 32767), r.top.clamp(-32768, 32767)));
+    let next = with(|w| {
+        let mut p = w.appearance.clone();
+        p.active_mut().position = position;
+        p
+    });
+    if let Some(next) = next {
+        let _ = ui::commit_appearance(hwnd, next, false);
+    }
+    // Keep the S36 fallback position, without making appearance authoritative for timers.
     with(|w| {
-        let position = Some((r.left, r.top));
         if w.store.is_some() && w.cfg.position != position {
             w.commit(w.timer.clone(), w.cfg.initial_seconds, position);
         }
     });
 }
-
 fn sync_layout_menu(hwnd: HWND) {
-    if let Some((p, writable)) = with(|s| (s.prefs, s.layout_store.is_some())) {
-        frame::sync_menu(hwnd, p, writable);
-    }
+    ui::sync_menu(hwnd);
 }
-
 fn apply_scale(hwnd: HWND, anchor: Option<(i32, i32)>, dpi: u32) {
-    let p = with(|s| s.prefs).unwrap_or_default();
+    let p = Prefs {
+        scale: 100,
+        locked: with(|w| w.appearance.active().locked).unwrap_or(false),
+    };
     if let Err(e) = frame::rescale(hwnd, base_size(), p, anchor, dpi) {
-        with(|s| s.status = e);
+        with(|w| w.status = e);
     }
     rebuild_fonts(hwnd);
     layout(hwnd);
     invalidate(hwnd);
 }
-
-fn layout_choice(hwnd: HWND, id: u32) -> bool {
-    let Some((old, next)) = with(|s| frame::choice(s.prefs, id).map(|n| (s.prefs, n))).flatten()
-    else {
-        return false;
-    };
-    if old == next {
-        return true;
-    }
-    let ok = with(|s| {
-        let Some(store) = s.layout_store.as_mut() else {
-            return false;
-        };
-        match store.save(next) {
-            Ok(()) => {
-                s.prefs = next;
-                true
-            }
-            Err(e) => {
-                s.status = format!("布局未保存：{e}");
-                false
-            }
-        }
-    })
-    .unwrap_or(false);
-    if ok && old.scale != next.scale {
-        apply_scale(hwnd, None, unsafe { GetDpiForWindow(hwnd) });
-    }
-    sync_layout_menu(hwnd);
-    invalidate(hwnd);
-    true
-}
-
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if matches!(
         msg,
         WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK | WM_SYSCOMMAND | WM_MOVING
-    ) && with(|s| s.prefs.locked) == Some(true)
+    ) && with(|s| s.appearance.active().locked) == Some(true)
     {
         if let Some(result) = frame::locked_move(hwnd, msg, wp, lp) {
             return result;
@@ -943,6 +908,16 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             apply_scale(hwnd, None, GetDpiForWindow(hwnd));
             0
         }
+        WM_TIMECHANGE => {
+            tick(hwnd);
+            invalidate(hwnd);
+            0
+        }
+        host::SUSPEND => {
+            remember_position(hwnd);
+            DestroyWindow(hwnd);
+            0
+        }
         WM_INITMENUPOPUP => {
             sync_layout_menu(hwnd);
             0
@@ -961,7 +936,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         WM_COMMAND => {
             let id = (wp & 0xffff) as i32;
-            if lp == 0 && layout_choice(hwnd, id as u32) {
+            if ui::command(hwnd, id, lp) {
                 return 0;
             }
             let code = ((wp >> 16) & 0xffff) as u32;
@@ -988,6 +963,11 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_CLOSE => {
+            if let Err(e) = host::close_current() {
+                with(|w| w.status = e);
+                invalidate(hwnd);
+                return 0;
+            }
             let minimized = unsafe { IsIconic(hwnd) != 0 };
             unsafe {
                 ShowWindow(hwnd, SW_HIDE);
@@ -1042,8 +1022,8 @@ fn build(visible: bool) -> Result<HWND, String> {
     register()?;
     let (client_w, client_h, margin, configured_pos) = with(|widget| {
         (
-            widget.cfg.client_w,
-            widget.cfg.client_h,
+            base_size_value(widget)[0],
+            base_size_value(widget)[1],
             widget.cfg.margin,
             widget.cfg.position,
         )
@@ -1056,7 +1036,10 @@ fn build(visible: bool) -> Result<HWND, String> {
         // window can be found again. Launch still uses SW_SHOWNOACTIVATE.
         let ex_style = WS_EX_CONTROLPARENT;
         let dpi = GetDpiForSystem().max(96);
-        let prefs = with(|s| s.prefs).unwrap_or_default();
+        let prefs = Prefs {
+            scale: 100,
+            locked: with(|w| w.appearance.active().locked).unwrap_or(false),
+        };
         let area = frame::work_area(configured_pos)?;
         let rect = frame::placement(
             [client_w, client_h],
@@ -1068,7 +1051,7 @@ fn build(visible: bool) -> Result<HWND, String> {
             configured_pos,
             margin,
         )?;
-        let menu = frame::menu()?;
+        let menu = ui::menu()?;
         let hwnd = CreateWindowExW(
             ex_style,
             wide(CLASS).as_ptr(),
@@ -1089,6 +1072,7 @@ fn build(visible: bool) -> Result<HWND, String> {
             return Err(format!("创建窗口失败：{e}"));
         }
         sync_layout_menu(hwnd);
+        render::apply_material(hwnd);
         let actual = GetDpiForWindow(hwnd);
         if actual != 0 && actual != dpi {
             apply_scale(hwnd, configured_pos, actual);
@@ -1102,7 +1086,11 @@ fn build(visible: bool) -> Result<HWND, String> {
     }
 }
 
+fn base_size_value(w: &Widget) -> [i32; 2] {
+    w.appearance.client_size([w.cfg.client_w, w.cfg.client_h])
+}
 fn drop_state() {
+    render::clear_fonts();
     STATE.with(|state| {
         state.borrow_mut().take();
     });
@@ -1119,46 +1107,58 @@ fn drop_state() {
 
 pub fn run(cfg: Config) -> Result<(), String> {
     unsafe {
-        // Per-monitor v2 keeps the fixed layout crisp on scaled displays.
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
     let dir = store::directory()?;
     let _owner = match acquire(&dir, "clock-widget.instance.lock", CLASS)? {
         Instance::Existing => return Ok(()),
-        Instance::Owner(file) => file,
+        Instance::Owner(f) => f,
     };
-    STATE.with(|state| *state.borrow_mut() = Some(Widget::new(cfg).load(&dir)));
-    let hwnd = match build(true) {
-        Ok(hwnd) => hwnd,
-        Err(error) => {
+    host::run(cfg, &dir, true)
+}
+fn run_window(
+    cfg: Config,
+    dir: &std::path::Path,
+    visible: bool,
+    ready: impl FnOnce(HWND),
+) -> Result<(), String> {
+    STATE.with(|s| *s.borrow_mut() = Some(Widget::new(cfg).load(dir)));
+    if host::readonly() {
+        with(|w| w.status = "实例目录只读：未来版本或损坏记录已保留。".into());
+    }
+    let hwnd = match build(visible) {
+        Ok(h) => h,
+        Err(e) => {
             drop_state();
-            return Err(error);
+            return Err(e);
         }
     };
+    ready(hwnd);
     tick(hwnd);
-    unsafe {
+    let result = unsafe {
         let mut msg: MSG = zeroed();
         loop {
-            let result = GetMessageW(&mut msg, 0, 0, 0);
-            if result == -1 {
-                let error = format!("消息循环失败：{}", std::io::Error::last_os_error());
-                drop_state();
-                return Err(error);
+            let n = GetMessageW(&mut msg, 0, 0, 0);
+            if n == -1 {
+                break Err(std::io::Error::last_os_error().to_string());
             }
-            if result == 0 {
-                break;
+            if n == 0 {
+                break Ok(());
             }
-            if IsDialogMessageW(hwnd, &msg) != 0 {
-                continue;
+            if IsDialogMessageW(hwnd, &msg) == 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
             }
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
+        }
+    };
+    if unsafe { IsWindow(hwnd) } != 0 {
+        unsafe {
+            DestroyWindow(hwnd);
         }
     }
     drop_state();
-    Ok(())
+    result
 }
-
 fn report(error: &str) {
     if SUPPRESS_UI.with(|flag| flag.get()) {
         return;
@@ -1174,4 +1174,8 @@ fn report(error: &str) {
 }
 
 mod check;
-pub(super) use check::self_check;
+pub(super) use check::{restart_check, self_check};
+
+mod host;
+mod render;
+mod ui;

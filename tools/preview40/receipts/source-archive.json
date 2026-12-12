@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "kind": "complete40_source_archive",
+  "version": "0.6.0-preview.40",
+  "files": 936,
+  "tree": "d01bc7e2c10d2ef8757ceeea3ecb790ffc2b16f7d50491dea9ec899864b0a255",
+  "zip_sha256": "03b33ec7829cb14072013f8c40f4f440ba01aac7bd4339b2fb50bde92d874f96",
+  "zip_bytes": 4251553,
+  "source_preserved": true
+}

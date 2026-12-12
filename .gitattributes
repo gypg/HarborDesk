@@ -25,3 +25,17 @@ tools/ci34-replay/patches/*.patch -text whitespace=-blank-at-eol,cr-at-eol
 tools/preview35/appearance.patch -text whitespace=-blank-at-eol
 # Native capture build receipts bind the diagnostic tool sources byte-for-byte.
 tools/dock-frame-active/** -text whitespace=cr-at-eol
+# Preserve the byte-pinned cumulative preview40 source and QA inputs.
+crates/clock-widget/Cargo.toml -text whitespace=cr-at-eol
+crates/clock-widget/README.md -text whitespace=cr-at-eol
+crates/clock-widget/src/lib.rs -text whitespace=cr-at-eol
+crates/clock-widget/src/store/tests.rs -text whitespace=cr-at-eol
+crates/clock-widget/src/win32/ui.rs -text whitespace=cr-at-eol
+tools/clock40-qa/audit.py -text whitespace=cr-at-eol
+tools/clock40-qa/references.json -text whitespace=cr-at-eol
+tools/clock40-qa/references.md -text whitespace=cr-at-eol
+tools/clock40-qa/run.ps1 -text whitespace=cr-at-eol
+tools/clock40-qa/run.py -text whitespace=cr-at-eol
+tools/clock40-qa/self-audit.md -text whitespace=cr-at-eol
+# Preserve exact preview40 delivery receipt and tool bytes.
+tools/preview40/support/sandbox.py -text whitespace=cr-at-eol

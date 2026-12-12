@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "passed": true,
+  "version": "0.6.0-preview.40",
+  "manifest_sha256": "2559681808c928ab18b9845f510368debcfcdd256e9633a3682268a32cb4bb3a",
+  "source_tree": "d01bc7e2c10d2ef8757ceeea3ecb790ffc2b16f7d50491dea9ec899864b0a255",
+  "base_tree": "d56f4076e35d3723de556ceb07e9626055ca48524a044312c802245cb0d115cb",
+  "integration_receipt_sha256": "92f9ee4836c0e487d6b2341328910893de1eb7cd5addf5b5a8c5fcd384145f0a",
+  "integrated_files": 23,
+  "product_only_paths": [],
+  "original_tracked_dirty_preserved": 17,
+  "index_preserved": true,
+  "full_verified_builds_reused": true
+}

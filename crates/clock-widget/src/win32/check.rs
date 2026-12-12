@@ -220,8 +220,8 @@ pub fn self_check() -> Result<(), String> {
         render_client(hwnd, |dc, w, h| {
             // Countdown band is y=172..222 logical, scaled once.
             let scale = dpi_of(hwnd);
-            let top = px(172, scale).min(h);
-            let bottom = px(222, scale).min(h);
+            let top = px(timer_top() + 40, scale).min(h);
+            let bottom = px(timer_top() + 90, scale).min(h);
             if count_non_background(dc, w, top, bottom) < 20 {
                 return Err("隐藏自检运行态倒计时未绘制".to_owned());
             }
@@ -297,7 +297,7 @@ pub fn self_check() -> Result<(), String> {
             // Banner starts at x=PAD. Sample its flat fill just inside the
             // left edge so antialiased glyphs cannot affect the comparison.
             let x = px(PAD + 8, scale).min(w.saturating_sub(1));
-            let y = px(197, scale).min(h.saturating_sub(1));
+            let y = px(timer_top() + 65, scale).min(h.saturating_sub(1));
             let pixel = unsafe { GetPixel(dc, x, y) };
             let accent = unsafe { GetSysColor(COLOR_HIGHLIGHT) };
             if pixel != accent {
@@ -320,7 +320,7 @@ pub fn self_check() -> Result<(), String> {
         render_client(hwnd, |dc, w, h| {
             let scale = dpi_of(hwnd);
             let x = px(PAD + 8, scale).min(w.saturating_sub(1));
-            let y = px(197, scale).min(h.saturating_sub(1));
+            let y = px(timer_top() + 65, scale).min(h.saturating_sub(1));
             let pixel = unsafe { GetPixel(dc, x, y) };
             let accent = unsafe { GetSysColor(COLOR_HIGHLIGHT) };
             if pixel == accent {
@@ -332,6 +332,8 @@ pub fn self_check() -> Result<(), String> {
         if unsafe { IsWindowVisible(hwnd) } != 0 {
             return Err("隐藏自检过程中窗口变为可见".to_owned());
         }
+
+        appearance_checks(hwnd, focus_baseline)?;
 
         // Close through the real WM_CLOSE path.
         unsafe {
@@ -353,4 +355,483 @@ pub fn self_check() -> Result<(), String> {
     TEST_CLOCK.with(|slot| slot.set(None));
     SUPPRESS_UI.with(|flag| flag.set(false));
     result
+}
+
+fn appearance_checks(hwnd: HWND, focus: HWND) -> Result<(), String> {
+    TEST_STAMP.with(|v| {
+        v.set(Some(crate::scene::Stamp {
+            year: 2024,
+            month: 2,
+            day: 29,
+            hour: 13,
+            minute: 25,
+            second: 37,
+        }))
+    });
+    let result = (|| {
+        let mut hashes = std::collections::HashSet::new();
+        for family in [Family::Lume, Family::GlassBoard] {
+            for slot in 0..if family == Family::Lume { 12 } else { 13 } {
+                let style = Style { family, slot };
+                if style.retired() {
+                    continue;
+                }
+                unsafe {
+                    SendMessageW(
+                        hwnd,
+                        WM_COMMAND,
+                        (if family == Family::Lume {
+                            ui::STYLE_LUME
+                        } else {
+                            ui::STYLE_GLASS
+                        } + slot as i32) as usize,
+                        0,
+                    );
+                }
+                if with(|w| w.appearance.style) != Some(style) {
+                    return Err(format!("样式命令未生效：{}", style.name()));
+                }
+                let hash = frame_hash(hwnd).map_err(|e| format!("{}：{e}", style.name()))?;
+                if !hashes.insert(hash) {
+                    return Err(format!("实际绘制重复：{}", style.name()));
+                }
+                require_no_focus_steal(hwnd, focus, "切换样式")?;
+            }
+        }
+        for &percent in &SCALES {
+            let old_edit = window_text(unsafe { GetDlgItem(hwnd, ID_EDIT) });
+            unsafe {
+                SendDlgItemMessageW(
+                    hwnd,
+                    ui::SCALE,
+                    CB_SETCURSEL,
+                    SCALES.iter().position(|&n| n == percent).unwrap(),
+                    0,
+                );
+                SendMessageW(
+                    hwnd,
+                    WM_COMMAND,
+                    ui::APPLY as usize,
+                    GetDlgItem(hwnd, ui::APPLY),
+                );
+            }
+            if with(|w| w.appearance.active().scale) != Some(percent) {
+                return Err(format!("{percent}% 缩放未生效"));
+            }
+            if window_text(unsafe { GetDlgItem(hwnd, ID_EDIT) }) != old_edit {
+                return Err("缩放丢失倒计时草稿".into());
+            }
+            let mut edit: RECT = unsafe { zeroed() };
+            let mut client: RECT = unsafe { zeroed() };
+            unsafe {
+                GetWindowRect(GetDlgItem(hwnd, ID_EDIT), &mut edit);
+                GetClientRect(hwnd, &mut client);
+            }
+            if edit.right <= edit.left || edit.bottom <= edit.top || client.right < 1 {
+                return Err("缩放后原生控件无效".into());
+            }
+            for id in ui::control_ids() {
+                let control = unsafe { GetDlgItem(hwnd, id) };
+                let mut rect: RECT = unsafe { zeroed() };
+                unsafe {
+                    GetWindowRect(control, &mut rect);
+                    MapWindowPoints(0, hwnd, &mut rect as *mut RECT as *mut POINT, 2);
+                }
+                if rect.left < 0
+                    || rect.top < 0
+                    || rect.right > client.right + 1
+                    || rect.bottom > client.bottom + 1
+                {
+                    return Err(format!(
+                        "{percent}% 控件 {id} 超出客户区 [{},{},{},{}] / {}x{}",
+                        rect.left, rect.top, rect.right, rect.bottom, client.right, client.bottom
+                    ));
+                }
+                let font = unsafe { SendMessageW(control, WM_GETFONT, 0, 0) };
+                if font == 0 {
+                    return Err(format!("控件 {id} 缺少 DPI 字体"));
+                }
+            }
+            frame_hash(hwnd)?;
+            require_no_focus_steal(hwnd, focus, "26 档缩放")?;
+        }
+        let mut p = with(|w| w.appearance.clone()).unwrap();
+        p.active_mut().scale = 100;
+        ui::commit_appearance(hwnd, p, true)?;
+        ui::sync_editor(hwnd);
+        let mut material_hashes = std::collections::HashSet::new();
+        for index in 0..3 {
+            unsafe {
+                SendDlgItemMessageW(hwnd, ui::MATERIAL, CB_SETCURSEL, index, 0);
+                SendMessageW(
+                    hwnd,
+                    WM_COMMAND,
+                    ui::APPLY as usize,
+                    GetDlgItem(hwnd, ui::APPLY),
+                );
+            }
+            material_hashes.insert(frame_hash(hwnd)?);
+        }
+        if material_hashes.len() != 3 {
+            return Err("三种材质没有实际绘制差异".into());
+        }
+        let mut p = with(|w| w.appearance.clone()).unwrap();
+        p.style = Style {
+            family: Family::Lume,
+            slot: 4,
+        };
+        p.lume[4].custom_color = true;
+        p.lume[4].alpha = 255;
+        p.lume[4].color = 0xff6600;
+        ui::commit_appearance(hwnd, p.clone(), true)?;
+        let opaque = frame_hash(hwnd)?;
+        p.lume[4].alpha = 0;
+        ui::commit_appearance(hwnd, p, true)?;
+        if opaque == frame_hash(hwnd)? {
+            return Err("颜色透明度没有影响像素".into());
+        }
+        render_client(hwnd, |dc, _, _| {
+            let p = with(|w| w.appearance.clone()).unwrap();
+            let [cw, ch] = p.clock_size();
+            let scale = dpi_of(hwnd);
+            let ox = px((base_size()[0] - cw) / 2, scale);
+            let oy = px(10, scale);
+            let height = px(ch, scale);
+            for y in (0..height).step_by(7) {
+                let expected = crate::scene::background(p.active().material, y, height);
+                let expected = (expected >> 16) & 255 | expected & 0xff00 | (expected & 255) << 16;
+                for x in (0..px(cw, scale)).step_by(7) {
+                    let actual = unsafe { GetPixel(dc, ox + x, oy + y) };
+                    if actual != expected {
+                        return Err("透明度 0 仍留下时钟墨迹".into());
+                    }
+                }
+            }
+            Ok(())
+        })?;
+        if with(|w| w.appearance.style.slot) != Some(4) {
+            return Err("退役槽被重排".into());
+        }
+        unsafe {
+            SendMessageW(hwnd, WM_COMMAND, ui::LOCK as usize, 0);
+        }
+        if with(|w| w.appearance.active().locked) != Some(true) {
+            return Err("锁定命令失败".into());
+        }
+        let mut before: RECT = unsafe { zeroed() };
+        unsafe {
+            GetWindowRect(hwnd, &mut before);
+        }
+        let mut proposed = RECT {
+            left: 10,
+            top: 20,
+            right: 100,
+            bottom: 150,
+        };
+        unsafe {
+            SendMessageW(hwnd, WM_MOVING, 0, &mut proposed as *mut RECT as isize);
+        }
+        if proposed.left != before.left || proposed.top != before.top {
+            return Err("锁定未阻止用户拖动".into());
+        }
+        unsafe {
+            SetDlgItemTextW(hwnd, ID_EDIT, wide("41.125").as_ptr());
+            SendMessageW(hwnd, WM_TIMECHANGE, 0, 0);
+        }
+        if window_text(unsafe { GetDlgItem(hwnd, ID_EDIT) }) != "41.125" {
+            return Err("时间变更清除了草稿".into());
+        }
+        if unsafe { IsWindowVisible(hwnd) } != 0 {
+            return Err("外观自检显示了窗口".into());
+        }
+        require_no_focus_steal(hwnd, focus, "外观自检完成")?;
+        Ok(())
+    })();
+    TEST_STAMP.with(|v| v.set(None));
+    result
+}
+fn frame_hash(hwnd: HWND) -> Result<u64, String> {
+    let mut hash = 0xcbf29ce484222325u64;
+    render_client(hwnd, |dc, w, h| {
+        let scale = dpi_of(hwnd);
+        let top = px(10, scale);
+        let bottom = px(timer_top() - 4, scale).min(h);
+        let mut colored = 0;
+        for y in (top..bottom).step_by(5) {
+            for x in (0..w).step_by(5) {
+                let p = unsafe { GetPixel(dc, x, y) };
+                if p == u32::MAX {
+                    return Err("离屏像素读取失败".into());
+                }
+                if p != unsafe { GetSysColor(COLOR_WINDOW) } {
+                    colored += 1;
+                }
+                hash = (hash ^ p as u64).wrapping_mul(0x100000001b3);
+            }
+        }
+        if colored < 8
+            && with(|w| {
+                w.appearance.active().material != Material::None
+                    && w.appearance.active().opacity() > 0
+            }) == Some(true)
+        {
+            return Err("时钟画布没有像素".into());
+        }
+        Ok(())
+    })?;
+    Ok(hash)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn hidden_native_timer_catalogs_all_scales_materials_lock_and_no_activation() {
+        super::self_check().unwrap();
+    }
+}
+
+/// Two separate runner processes use this to prove a real close/restart readback.
+pub fn restart_check(dir: &std::path::Path, restore: bool) -> Result<(), String> {
+    if !dir.is_absolute() {
+        return Err("重启自检要求绝对路径".into());
+    }
+    if !restore && (dir.join(APPEARANCE_FILE).exists() || dir.join("clock-v1.json").exists()) {
+        return Err("重启种子目录已有记录，请使用新的私有目录".into());
+    }
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    if STATE.with(|s| s.borrow().is_some()) {
+        return Err("自检线程已有窗口".into());
+    }
+    const BASE: i64 = 1_800_000_000_000;
+    TEST_CLOCK.with(|t| t.set(Some(BASE)));
+    SUPPRESS_UI.with(|s| s.set(true));
+    STATE.with(|s| *s.borrow_mut() = Some(Widget::new(Config::default()).load(dir)));
+    let hwnd = match build(false) {
+        Ok(h) => h,
+        Err(e) => {
+            drop_state();
+            TEST_CLOCK.with(|t| t.set(None));
+            SUPPRESS_UI.with(|s| s.set(false));
+            return Err(e);
+        }
+    };
+    let result = (|| {
+        if unsafe { IsWindowVisible(hwnd) } != 0 {
+            return Err("重启自检窗口被显示".into());
+        }
+        if restore {
+            if with(|w| w.phase()) != Some(Phase::Paused)
+                || with(|w| w.timer.remaining_ms(BASE + 300_000)) != Some(17_250)
+            {
+                return Err("跨进程倒计时恢复错误".into());
+            }
+            let p = with(|w| w.appearance.clone()).unwrap();
+            if p.style
+                != (Style {
+                    family: Family::Lume,
+                    slot: 10,
+                })
+                || p.active().scale != 230
+                || p.active().color != 0x39a5ff
+                || p.active().alpha != 173
+                || !p.active().locked
+                || p.active().material != Material::Frosted
+                || p.active().font != "Consolas"
+                || p.lume[3].scale != 270
+                || p.lume[4].color != 0xabcdef
+            {
+                return Err("跨进程外观或旧槽恢复错误".into());
+            }
+            frame_hash(hwnd)?;
+        } else {
+            unsafe {
+                SetDlgItemTextW(hwnd, ID_EDIT, wide("17.25").as_ptr());
+            }
+            press(hwnd, ID_START, "跨进程开始")?;
+            if with(|w| w.phase()) != Some(Phase::Running) {
+                return Err("种子倒计时未开始".into());
+            }
+            press(hwnd, ID_PAUSE, "跨进程暂停")?;
+            if with(|w| w.phase()) != Some(Phase::Paused) {
+                return Err("种子倒计时未暂停".into());
+            }
+            let mut p = with(|w| w.appearance.clone()).unwrap();
+            p.select(Style {
+                family: Family::Lume,
+                slot: 10,
+            })?;
+            let a = p.active_mut();
+            a.scale = 230;
+            a.color = 0x39a5ff;
+            a.alpha = 173;
+            a.custom_color = true;
+            a.locked = true;
+            a.material = Material::Frosted;
+            a.font = "Consolas".into();
+            p.lume[3].scale = 270;
+            p.lume[4].color = 0xabcdef;
+            ui::commit_appearance(hwnd, p, true)?;
+        }
+        unsafe {
+            SendMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+        if unsafe { IsWindow(hwnd) } != 0 {
+            return Err("跨进程窗口关闭失败".into());
+        }
+        Ok(())
+    })();
+    if unsafe { IsWindow(hwnd) } != 0 {
+        unsafe {
+            DestroyWindow(hwnd);
+        }
+    }
+    drain_messages();
+    drop_state();
+    TEST_CLOCK.with(|t| t.set(None));
+    SUPPRESS_UI.with(|s| s.set(false));
+    result
+}
+#[cfg(test)]
+mod durable_tests {
+    use super::*;
+    use crate::test_support::Scratch;
+    fn fixture(
+        dir: &std::path::Path,
+        body: impl FnOnce(HWND) -> Result<(), String>,
+    ) -> Result<(), String> {
+        SUPPRESS_UI.with(|s| s.set(true));
+        STATE.with(|s| *s.borrow_mut() = Some(Widget::new(Config::default()).load(dir)));
+        let h = build(false)?;
+        let result = body(h);
+        if unsafe { IsWindow(h) } != 0 {
+            unsafe {
+                DestroyWindow(h);
+            }
+        }
+        drain_messages();
+        drop_state();
+        SUPPRESS_UI.with(|s| s.set(false));
+        result
+    }
+    #[test]
+    fn stale_external_snapshot_restores_actual_geometry_and_preserves_drafts() {
+        let d = Scratch::new();
+        let mut seed = Journal::open(&d.0, APPEARANCE_FILE).unwrap();
+        seed.save(Preferences::default()).unwrap();
+        fixture(&d.0, |h| {
+            let old = with(|w| w.appearance.clone()).unwrap();
+            let mut before: RECT = unsafe { zeroed() };
+            unsafe {
+                GetWindowRect(h, &mut before);
+                SetDlgItemTextW(h, ID_EDIT, wide("81.375").as_ptr());
+                SetDlgItemTextW(h, ui::FONT, wide("draft font").as_ptr());
+            }
+            let mut other = Journal::open(&d.0, APPEARANCE_FILE)?;
+            let mut changed = old.clone();
+            changed.lume[0].alpha = 121;
+            other.save(changed)?;
+            let bytes = std::fs::read(d.0.join(APPEARANCE_FILE)).map_err(|e| e.to_string())?;
+            let mut next = old.clone();
+            next.active_mut().scale = 300;
+            next.active_mut().position = Some((0, 0));
+            assert!(ui::commit_appearance(h, next, true).is_err());
+            assert!(ui::commit_appearance(h, old.clone(), true).is_err());
+            assert_eq!(with(|w| w.appearance.clone()), Some(old));
+            let mut after: RECT = unsafe { zeroed() };
+            unsafe {
+                GetWindowRect(h, &mut after);
+            }
+            assert_eq!(
+                [before.left, before.top, before.right, before.bottom],
+                [after.left, after.top, after.right, after.bottom]
+            );
+            assert_eq!(window_text(unsafe { GetDlgItem(h, ID_EDIT) }), "81.375");
+            assert_eq!(
+                window_text(unsafe { GetDlgItem(h, ui::FONT) }),
+                "draft font"
+            );
+            assert_eq!(std::fs::read(d.0.join(APPEARANCE_FILE)).unwrap(), bytes);
+            Ok(())
+        })
+        .unwrap();
+    }
+    #[test]
+    fn future_corrupt_and_empty_appearance_blocks_native_changes() {
+        let d = Scratch::new();
+        for bytes in [
+            b"{}".to_vec(),
+            b"{".to_vec(),
+            Vec::new(),
+            serde_json::to_vec(&Preferences {
+                version: 40,
+                ..Preferences::default()
+            })
+            .unwrap(),
+        ] {
+            std::fs::write(d.0.join(APPEARANCE_FILE), &bytes).unwrap();
+            fixture(&d.0, |h| {
+                assert_eq!(with(|w| w.appearance_read_only), Some(true));
+                require_enabled(h, ui::APPLY, false, "未来配置外观应用")?;
+                let old = with(|w| w.appearance.clone()).unwrap();
+                unsafe {
+                    SendMessageW(h, WM_COMMAND, (ui::STYLE_LUME + 7) as usize, 0);
+                }
+                assert_eq!(with(|w| w.appearance.clone()), Some(old));
+                assert_eq!(std::fs::read(d.0.join(APPEARANCE_FILE)).unwrap(), bytes);
+                Ok(())
+            })
+            .unwrap();
+        }
+    }
+    #[test]
+    fn saved_retired_selector_uses_simple_profile_and_keeps_all_old_slots() {
+        for retired in [3, 4] {
+            let d = Scratch::new();
+            let mut p = Preferences::default();
+            p.style.slot = retired;
+            p.lume[3].scale = 270;
+            p.lume[4].color = 0xabcdef;
+            p.lume[5].scale = 180;
+            let mut j = Journal::open(&d.0, APPEARANCE_FILE).unwrap();
+            j.save(p.clone()).unwrap();
+            let bytes = std::fs::read(d.0.join(APPEARANCE_FILE)).unwrap();
+            fixture(&d.0, |h| {
+                let runtime = with(|w| w.appearance.clone()).unwrap();
+                assert_eq!(runtime.style.slot, 5);
+                assert_eq!(runtime.active().scale, 180);
+                assert_eq!(runtime.lume, p.lume);
+                assert_eq!(std::fs::read(d.0.join(APPEARANCE_FILE)).unwrap(), bytes);
+                frame_hash(h)?;
+                Ok(())
+            })
+            .unwrap();
+        }
+    }
+    #[test]
+    fn future_timer_blocks_controls_but_keeps_independent_appearance() {
+        let d = Scratch::new();
+        let bytes = b"{\"version\":99}";
+        std::fs::write(d.0.join("clock-v1.json"), bytes).unwrap();
+        fixture(&d.0, |h| {
+            assert_eq!(with(|w| w.read_only), Some(true));
+            require_enabled(h, ID_START, false, "未来倒计时开始")?;
+            unsafe {
+                SendMessageW(h, WM_COMMAND, (ui::STYLE_GLASS + 11) as usize, 0);
+                SendMessageW(h, WM_CLOSE, 0, 0);
+            }
+            assert_eq!(std::fs::read(d.0.join("clock-v1.json")).unwrap(), bytes);
+            assert_eq!(
+                Journal::<Preferences>::open(&d.0, APPEARANCE_FILE)?
+                    .value
+                    .unwrap()
+                    .style,
+                Style {
+                    family: Family::GlassBoard,
+                    slot: 11
+                }
+            );
+            Ok(())
+        })
+        .unwrap();
+    }
 }
