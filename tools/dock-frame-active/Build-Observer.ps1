@@ -16,7 +16,7 @@ if(-not $vs) {throw 'MSVC_build_tools_not_found'}
 $vcvars=Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 $source=[IO.Path]::GetFullPath($PSScriptRoot)
 $hashes=[ordered]@{}
-foreach($name in @('observer.cpp','marker.hpp','marker_tests.cpp','target.hpp','wgc.hpp','Build-Observer.ps1')) {
+foreach($name in @('observer.cpp','marker.hpp','marker_tests.cpp','target.hpp','wgc.hpp','timing.hpp','Build-Observer.ps1')) {
     $hashes[$name]=Hash-File (Join-Path $source $name)
 }
 foreach($part in @('observer','marker_tests')) {

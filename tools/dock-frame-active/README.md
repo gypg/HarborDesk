@@ -80,3 +80,11 @@ Pop-Location
 65项Python测试由原59项内容关联契约与新增6项证据包契约组成。新增检查覆盖原始字节保持、记录和stderr篡改、伪造汇总、机器路径、额外图片与重复ZIP成员。
 
 主控原始365帧中339帧的WGC时间戳晚于读回后QPC，差值中位数为+13.4443ms、范围−16.1321～+19.1679ms。[API定义](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframe.systemrelativetime)使用合成器QPC时间；下一次诊断补齐回调、取帧和纹理读回各边界的QPC，先核对采样关系，再计算提交与合成延迟。
+
+## QPC边界主控验收（2026-12-12）
+
+新的观察器已记录FrameArrived入口、TryGetNextFrame前后、GPU Copy/Map/Unmap和DWM查询QPC。两轮取得368、373帧，各34唯一token全覆盖；741条回调记录完整、无丢失。630帧WGC时间与DWM qpcVBlank完全相同，111帧在前一刷新周期，最近周期残差−0.0474～+0.0553ms。GPU读回P95分别为1.0197、0.9690ms。
+
+87项Python契约、24项C++标记测试及2秒真实超时回收通过。回调快照不绑定帧，CPU延迟只用采样QPC，原时间戳不减固定偏移。启动token1单列，后续33项首次读回P95为25.7328、26.8964ms。两件证据ZIP已实际解压并离线复算，原字节及结果保持。
+
+[完整说明与离线命令](../../docs/performance/dock-frame-qpc.md) · [精简回执](../../docs/validation/dock-frame-qpc-26.json)

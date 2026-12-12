@@ -16,7 +16,8 @@ def self_test(output, build=None, observer_build=None):
     output.mkdir(parents=True,exist_ok=False)
     (output/'temp').mkdir()
     tempfile.tempdir=str(output/'temp')
-    suite=unittest.defaultTestLoader.discover(str(HERE),pattern='test_correlation.py')
+    suite=unittest.TestSuite(unittest.defaultTestLoader.discover(str(HERE),pattern=name)
+                             for name in ('test_correlation.py','test_evidence.py','test_timing.py'))
     log=io.StringIO()
     result=unittest.TextTestRunner(stream=log,verbosity=2).run(suite)
     with (output/'contracts.log').open('x',encoding='utf-8',newline='\n') as f:

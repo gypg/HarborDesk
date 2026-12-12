@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "kind": "dock26_qpc_boundaries_real_validation",
+  "date_beijing": "2026-12-12",
+  "passed": true,
+  "diagnostic_source_commit": "876345d1ad51e91e0d53dcca6eb12c2ecc3acede",
+  "dock_binary_sha256": "ccdb9e19705101f699f9b86fd769d6281a4e032322b225fbfd4e3fab010fcf95",
+  "observer_binary_sha256": "4da49949f691b05027d436bfc80498ae3b6fc0222ac5fe196ca7ead815250705",
+  "observer_build_source_sha256": {
+    "observer.cpp": "1baa15a773829189761952780e89f3d8d9629d3f184ef0c474376ec33e1585cf",
+    "marker.hpp": "4e829a4c26b4badfcd06e17aa860359931881ad923ac1565382164d3fab1f877",
+    "marker_tests.cpp": "ac85a406bcbaf08cfa4d0e3a118ed6a8803e19416110cd4beb59c940189f5a59",
+    "target.hpp": "745cb31f8237e9433ba04e41a868d4f893582d856e6ef5f78317a13f3e017e90",
+    "wgc.hpp": "0c692343d0dd5c0a08519c790e65cb4b378f79be6163daaa9a5bf7a8630abd21",
+    "timing.hpp": "cadf458e2c75e088fc662945e329eb0c61b036cf029799b17d08651628725aa5",
+    "Build-Observer.ps1": "3b3c98ba9c6d6287d2e3a7481512879a4fa9f8095b14f82823eb3fabc12074c8"
+  },
+  "tool_source_sha256": {
+    "Build-Observer.ps1": "3b3c98ba9c6d6287d2e3a7481512879a4fa9f8095b14f82823eb3fabc12074c8",
+    "build.py": "c42a56fdfb916dd46e34588e1d517ab86ca54a94c4f8f4270115a8ff03fc7c51",
+    "compare_paths.py": "85f9d84d67058d14537fb1eb85849fa77b5659219930a536b82e9c00b4173b5e",
+    "correlation.rs": "fb74284dfab81279af6d344ff804942e92dc2094e768cf430bf071f845cd85ea",
+    "correlation_check.rs": "bad4427741f096b81bcba52bb252549f12fb33d5b3dd4c34ea6253bbe6049261",
+    "evidence.py": "6c9fbca12df8cd81db94c1e473f68d112f88e1655a64aeddf81041b0d95bbf4b",
+    "marker.hpp": "4e829a4c26b4badfcd06e17aa860359931881ad923ac1565382164d3fab1f877",
+    "marker.rs": "cec923e1f7a2569bb3fba970e522b389ab8496d0bc2cefde2f5ae9b0dc7ac44a",
+    "marker_tests.cpp": "ac85a406bcbaf08cfa4d0e3a118ed6a8803e19416110cd4beb59c940189f5a59",
+    "observer.cpp": "1baa15a773829189761952780e89f3d8d9629d3f184ef0c474376ec33e1585cf",
+    "overlay.py": "6f67b1c905fb7162453cf7f8a0ea461735e9248a007b503885705f8a4d48283f",
+    "process_api.py": "0ba0ceb5b3745778f10107828fd0127ecd0db68b2a98d39a8bd4b249feb53861",
+    "review.py": "927ea72d23fcc11b441e33ae9e868cf804fcca1b67cf86bf11ba1b296ca5ecdc",
+    "run.py": "d61eeaa8206f3132915c8988eebba5e532fcee633922c94c4425d5babaa7fe37",
+    "self_test.py": "6024235464011ceeb3c5609e83427fa5615711d780ba8d72f229930941d32a3e",
+    "source_utils.py": "208dba8284bba2930453191532554292c25e236950b2fe9592cfccbca3c7ab70",
+    "target.hpp": "745cb31f8237e9433ba04e41a868d4f893582d856e6ef5f78317a13f3e017e90",
+    "test_correlation.py": "861743d27823321bae677fc06f95d10ba4628234c8dcba9f5c99307a44174011",
+    "test_evidence.py": "d835f5d15d0a75460829fcbc454fc88d7cff84f602d459fa3b037f0253e9bd2b",
+    "test_timing.py": "7d7e5d0e3b803ac8f96ef06301a3cd3e63b996092571688ff8d836ca938e04c4",
+    "timing.hpp": "cadf458e2c75e088fc662945e329eb0c61b036cf029799b17d08651628725aa5",
+    "timing.py": "0c61a992cb515f9fa217a101f986dff8424926f1bf1ea808ccd04fc1adb6d512",
+    "wgc.hpp": "0c692343d0dd5c0a08519c790e65cb4b378f79be6163daaa9a5bf7a8630abd21"
+  },
+  "python_contract_tests": 87,
+  "cpp_marker_tests": 24,
+  "watchdog": {
+    "input_desktop_and_foreground_unchanged": true,
+    "max_owned_job_active_processes": 3,
+    "normal_correlation_run": false,
+    "observed_owned_windows_destroyed": true,
+    "outer_job_active_processes": 0,
+    "passed": true,
+    "timeout_seconds": 2
+  },
+  "runs": [
+    {
+      "run": 1,
+      "content_correlation": "PASS_NEW_WINDOW_COMPOSITOR_CORRELATION",
+      "qpc_status": "PASS_QPC_BOUNDARIES",
+      "frames": 368,
+      "callbacks": 368,
+      "unique_tokens": 34,
+      "exact_wgc_dwm_vblank": 352,
+      "nearest_vblank_cycles": {
+        "0": 352,
+        "-1": 16
+      },
+      "raw_wgc_after_receive": 368,
+      "dwm_vblank_after_query_end": 368,
+      "vblank_residual_ms": {
+        "count": 368,
+        "min": -0.0474,
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0459
+      },
+      "gpu_read_ms": {
+        "count": 368,
+        "min": 0.4357,
+        "p50": 0.48675,
+        "p95": 1.0197,
+        "max": 2.0735
+      },
+      "post_initial_cpu_readback_delay_ms": {
+        "count": 33,
+        "min": 10.6341,
+        "p50": 17.7354,
+        "p95": 25.7328,
+        "max": 26.2049
+      },
+      "initial_token_observation": {
+        "attempt": 1,
+        "token": 1,
+        "phase": "still_a",
+        "frame_index": 1,
+        "cpu_retrieval_from_present_begin_ms": 704.014,
+        "cpu_readback_from_present_end_ms": 703.49,
+        "raw_wgc_from_present_end_ms": 724.2179
+      },
+      "duplicate_rejected_frames": 19,
+      "region_transition_rejected_frames": 4,
+      "raw_submissions_sha256": "2c96c3ea0e12f247e2a195244c645191657ddc70fa5b6ccd9bc4a848b2d51cdd",
+      "raw_observer_sha256": "099d567ef4c263102b1452cbba6574ec94d739742223f3ec924a777bdd483f9b",
+      "archive": {
+        "run": 1,
+        "archive_sha256": "88b8a68a344c6c66917d33e5ea0796c8f4b74157d057da196f9e2c3a5f4a82de",
+        "archive_bytes": 71989,
+        "members": 6,
+        "offline_qpc_equals_live_result": true,
+        "raw_members_unchanged": true
+      },
+      "cleanup_passed": true
+    },
+    {
+      "run": 2,
+      "content_correlation": "PASS_NEW_WINDOW_COMPOSITOR_CORRELATION",
+      "qpc_status": "PASS_QPC_BOUNDARIES",
+      "frames": 373,
+      "callbacks": 373,
+      "unique_tokens": 34,
+      "exact_wgc_dwm_vblank": 278,
+      "nearest_vblank_cycles": {
+        "-1": 95,
+        "0": 278
+      },
+      "raw_wgc_after_receive": 373,
+      "dwm_vblank_after_query_end": 373,
+      "vblank_residual_ms": {
+        "count": 373,
+        "min": -0.0414,
+        "p50": 0.0,
+        "p95": 0.0202,
+        "max": 0.0553
+      },
+      "gpu_read_ms": {
+        "count": 373,
+        "min": 0.4223,
+        "p50": 0.4985,
+        "p95": 0.969,
+        "max": 2.7802
+      },
+      "post_initial_cpu_readback_delay_ms": {
+        "count": 33,
+        "min": 10.9927,
+        "p50": 20.687,
+        "p95": 26.8964,
+        "max": 34.0118
+      },
+      "initial_token_observation": {
+        "attempt": 1,
+        "token": 1,
+        "phase": "still_a",
+        "frame_index": 1,
+        "cpu_retrieval_from_present_begin_ms": 572.1082,
+        "cpu_readback_from_present_end_ms": 571.379,
+        "raw_wgc_from_present_end_ms": 591.4767
+      },
+      "duplicate_rejected_frames": 19,
+      "region_transition_rejected_frames": 4,
+      "raw_submissions_sha256": "4dd387a5c0e80fe681141a7930280ef5f801e7488eae0b7bdcb7e234bb25109b",
+      "raw_observer_sha256": "8cae2c81a1d5e7da7baf8cb0ca132516dfedfcad04dc03ecf6b74545789a329e",
+      "archive": {
+        "run": 2,
+        "archive_sha256": "90aa08ae8ca005f7d6749609526f9fcdc12dcb0728266affcf633b20b157abee",
+        "archive_bytes": 72708,
+        "members": 6,
+        "offline_qpc_equals_live_result": true,
+        "raw_members_unchanged": true
+      },
+      "cleanup_passed": true
+    }
+  ],
+  "callback_snapshot_is_frame_binding": false,
+  "fixed_clock_offset_applied": false,
+  "physical_scanout": false,
+  "historical_six_rounds_changed": false,
+  "product_motion_parameters_changed": false,
+  "goal_status": "active",
+  "interpretation": "WGC timestamps track DWM refresh timing; CPU availability uses sampled QPC boundaries."
+}

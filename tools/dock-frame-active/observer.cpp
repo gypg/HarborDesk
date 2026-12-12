@@ -16,6 +16,8 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <atomic>
 #include <set>
 #include <sstream>
 #include "marker.hpp"
@@ -64,7 +66,12 @@ static bool onInputDesktop() {
     CloseDesktop(input);return matches;
 }
 #include "target.hpp"
+#include "timing.hpp"
 #include "wgc.hpp"
+
+static void emitCallbacks(Capture& capture) {
+    if(capture.signal)for(const auto& entry:capture.signal->drain())emit(entry.json());
+}
 
 static int run(const std::wstring& image,const std::wstring& trace,bool control) {
     auto input=OpenInputDesktop(0,FALSE,DESKTOP_READOBJECTS);
@@ -74,7 +81,7 @@ static int run(const std::wstring& image,const std::wstring& trace,bool control)
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HWND initialForeground=GetForegroundWindow();LARGE_INTEGER frequency{};QueryPerformanceFrequency(&frequency);
-    emit("\"kind\":\"header\",\"schema\":1,\"channel\":\"WGC_owned_window\",\"target\":\"dock26_diagnostic\",\"private_non_input_desktop\":false,\"on_input_desktop\":true,\"physical_scanout\":false,\"images_written\":0,\"qpc_frequency\":"+std::to_string(frequency.QuadPart));
+    emit("\"kind\":\"header\",\"schema\":1,\"timing_schema\":1,\"callback_snapshot_is_frame_binding\":false,\"channel\":\"WGC_owned_window\",\"target\":\"dock26_diagnostic\",\"private_non_input_desktop\":false,\"on_input_desktop\":true,\"physical_scanout\":false,\"images_written\":0,\"qpc_frequency\":"+std::to_string(frequency.QuadPart));
     Target target;Capture capture;std::string stage="launch_owned_dock";unsigned total=0,valid=0;bool foreground=false,observedFailure=false;int result=2;
     try {
         target.launch(image,trace,control);
@@ -105,13 +112,19 @@ static int run(const std::wstring& image,const std::wstring& trace,bool control)
             DWORD fgPid=0;GetWindowThreadProcessId(GetForegroundWindow(),&fgPid);
             if(fgPid==target.pid){foreground=true;winrt::throw_hresult(E_ACCESSDENIED);}
             if(!target.validate(target.hwnd).empty())winrt::throw_hresult(E_ACCESSDENIED);
-            WaitForSingleObject(capture.signal->event.value,20);auto frame=capture.pool.TryGetNextFrame();
+            frame_timing::Frame timing;
+            timing.waitBegin=qpc();timing.waitResult=WaitForSingleObject(capture.signal->event.value,20);timing.waitEnd=qpc();
+            if(timing.waitResult==WAIT_FAILED)winrt::throw_hresult(lastError());
+            timing.before=capture.signal->snapshot();timing.retrieveBegin=qpc();
+            auto frame=capture.pool.TryGetNextFrame();timing.retrieveEnd=qpc();
+            timing.after=capture.signal->snapshot();
             if(frame) {
                 struct FrameScope {Direct3D11CaptureFrame& frame;~FrameScope(){try{frame.Close();}catch(...){}}} lease{frame};
                 RECT before{},after{},wa{},wb{};
                 const auto regionBefore=Target::regionHash(target.hwnd);
                 bool geometryBefore=GetClientRect(target.hwnd,&before)&&GetWindowRect(target.hwnd,&wa);
-                auto stamp=frame.SystemRelativeTime().count();auto size=frame.ContentSize();auto r=capture.read(frame);
+                timing.stampBegin=qpc();auto stamp=frame.SystemRelativeTime().count();timing.stampEnd=qpc();
+                auto size=frame.ContentSize();timing.readBegin=qpc();auto r=capture.read(frame,timing);timing.readEnd=qpc();
                 bool bindingAfter=target.validate(target.hwnd).empty();
                 bool geometryAfter=GetClientRect(target.hwnd,&after)&&GetWindowRect(target.hwnd,&wb);
                 const auto regionAfter=Target::regionHash(target.hwnd);
@@ -122,9 +135,11 @@ static int run(const std::wstring& image,const std::wstring& trace,bool control)
                 else if(!regionStable){r.valid=false;r.reason="region_changed_during_read";}
                 if(stamp<=previous){r.valid=false;r.reason="nonincreasing_wgc_time";}previous=stamp;
                 ++total;if(r.valid)++valid;else if(r.reason!="region_changed_during_read")observedFailure=true;
-                emit("\"kind\":\"frame\",\"index\":"+std::to_string(total)+",\"wgc_time_100ns\":"+std::to_string(stamp)+",\"receive_qpc\":"+std::to_string(qpc())+",\"width\":"+std::to_string(size.Width)+",\"height\":"+std::to_string(size.Height)+",\"pid\":"+std::to_string(target.pid)+",\"hwnd\":"+std::to_string(uint64_t(target.hwnd))+",\"binding_before_and_after\":"+(bindingAfter?"true":"false")+",\"geometry_unchanged\":"+(geometry?"true":"false")+",\"pixels_valid\":"+(r.valid?"true":"false")+",\"reason\":\""+r.reason+"\",\"nonce\":"+std::to_string(r.nonce)+",\"token\":"+std::to_string(r.token)+",\"dynamic_fnv64\":\""+hex(r.dynamicHash)+"\",\"static_fnv64\":\""+hex(r.staticHash)+"\"");
+                const auto receive=qpc();timing.dwm.sample();
+                emit("\"kind\":\"frame\",\"index\":"+std::to_string(total)+",\"wgc_time_100ns\":"+std::to_string(stamp)+",\"receive_qpc\":"+std::to_string(receive)+",\"width\":"+std::to_string(size.Width)+",\"height\":"+std::to_string(size.Height)+",\"pid\":"+std::to_string(target.pid)+",\"hwnd\":"+std::to_string(uint64_t(target.hwnd))+",\"binding_before_and_after\":"+(bindingAfter?"true":"false")+",\"geometry_unchanged\":"+(geometry?"true":"false")+",\"pixels_valid\":"+(r.valid?"true":"false")+",\"reason\":\""+r.reason+"\",\"nonce\":"+std::to_string(r.nonce)+",\"token\":"+std::to_string(r.token)+",\"dynamic_fnv64\":\""+hex(r.dynamicHash)+"\",\"static_fnv64\":\""+hex(r.staticHash)+"\",\"timing\":"+timing.json());
                 if(total>500)winrt::throw_hresult(E_ABORT);
             }
+            emitCallbacks(capture);
             if(read(&target.shared->done)){if(!doneAt)doneAt=GetTickCount64();if(GetTickCount64()-doneAt>=400)break;}
         }
         result=valid&&!observedFailure?0:2;
@@ -132,6 +147,13 @@ static int run(const std::wstring& image,const std::wstring& trace,bool control)
         emit("\"kind\":\"failure\",\"stage\":\""+stage+"\",\"hresult\":\"0x"+hex(uint32_t(e.code().value),8)+"\",\"frames_received\":"+std::to_string(total));result=2;
     }catch(...) {hr("unexpected_exception",E_FAIL);result=1;}
     const auto closed=capture.close();hr("capture_close",closed);
+    emitCallbacks(capture);
+    if(capture.signal) {
+        const auto stats=capture.signal->statistics();LARGE_INTEGER finalFrequency{};QueryPerformanceFrequency(&finalFrequency);
+        emit("\"kind\":\"timing_summary\",\"schema\":1,\"callbacks_completed\":"+std::to_string(stats[0])
+            +",\"callback_records_dropped\":"+std::to_string(stats[1])+",\"callback_record_errors\":"+std::to_string(stats[2])
+            +",\"qpc_frequency_at_close\":"+std::to_string(finalFrequency.QuadPart));
+    }
     // Do not stop the scripted draw trace early when WGC fails: preserve the independent Present evidence.
     if(target.shared&&target.process.value) {
         const auto waitUntil=GetTickCount64()+12000;
