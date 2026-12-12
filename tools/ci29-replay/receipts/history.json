@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "scope": "historical_private_CI_observations",
+  "original_failure": {
+    "test": "native_tab_navigation_moves_through_enabled_controls_both_ways",
+    "classification": "MSCTF/COM wait during final IME-enabled HWND destruction after focus traversal",
+    "assertions_reached_destroy": true,
+    "wait_functions": [
+      "DestroyWindow",
+      "CtfImmLastEnabledWndDestroy",
+      "CtfImeDestroyThreadMgr",
+      "UninitLocalMsCtfMonitor"
+    ],
+    "natural_exit": false
+  },
+  "subsequent_blockers": [
+    {
+      "applied_patch_prefix": 3,
+      "blocked_target": "visual_api",
+      "classification": "MSCTF_COM_wait_on_window_destruction",
+      "completed_top_level": {
+        "passed": 229,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "completed_targets": 16,
+      "natural_exit": false
+    },
+    {
+      "applied_patch_prefix": 4,
+      "blocked_target": "music-lyrics-window",
+      "classification": "MSCTF_COM_wait_on_window_destruction",
+      "completed_top_level": {
+        "passed": 496,
+        "failed": 0,
+        "ignored": 4,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "completed_targets": 41,
+      "natural_exit": false
+    },
+    {
+      "applied_patch_prefix": 5,
+      "blocked_target": "music-panel",
+      "classification": "MSCTF_COM_wait_on_window_destruction",
+      "completed_top_level": {
+        "passed": 502,
+        "failed": 0,
+        "ignored": 4,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "completed_targets": 42,
+      "natural_exit": false
+    },
+    {
+      "applied_patch_prefix": 6,
+      "blocked_target": "subtasks-widget",
+      "classification": "MSCTF_COM_wait_on_window_destruction",
+      "completed_top_level": {
+        "passed": 621,
+        "failed": 0,
+        "ignored": 5,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "completed_targets": 56,
+      "natural_exit": false
+    },
+    {
+      "applied_patch_prefix": 7,
+      "blocked_target": "wallpaper-panel",
+      "classification": "MSCTF_COM_wait_on_window_destruction",
+      "completed_top_level": {
+        "passed": 787,
+        "failed": 0,
+        "ignored": 5,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "completed_targets": 72,
+      "natural_exit": false
+    }
+  ],
+  "final_private_run": {
+    "top_level": {
+      "passed": 901,
+      "failed": 0,
+      "ignored": 5,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "nested": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered_out": 14
+    },
+    "raw_summary": {
+      "passed": 902,
+      "failed": 0,
+      "ignored": 5,
+      "measured": 0,
+      "filtered_out": 14
+    },
+    "completed_targets": 77,
+    "reported_targets": 77,
+    "new_guard_tests_passed": 32,
+    "exit_code": 0,
+    "natural_exit": true,
+    "elapsed_seconds": 71.126
+  },
+  "distinct_earlier_outcomes": [
+    {
+      "kind": "build_timeout",
+      "seconds": 260,
+      "test_execution_started": false
+    },
+    {
+      "kind": "compile_error",
+      "missing_feature": "Win32_Globalization",
+      "test_execution_started": false
+    },
+    {
+      "kind": "control_center_fixture_assertion_failure",
+      "passed": 25,
+      "failed": 1,
+      "resolved": true
+    },
+    {
+      "kind": "foreground_changed",
+      "test_command_passed": true,
+      "passed": 22,
+      "failed": 0,
+      "exit_code": 0
+    }
+  ],
+  "assertion_preservation": {
+    "original_assertions_in_modified_files": 116,
+    "operands_and_order_preserved": true,
+    "new_guard_tests": 32,
+    "existing_files_modified": 16,
+    "test_modules_added": 7
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "helper_tests": {
+    "passed": 6,
+    "failed": 0
+  },
+  "network_bootstrap_passed": true,
+  "locked_dependency_fetch_exit_code": 0,
+  "existing_output_refused_exit_code": 2,
+  "baseline_preserved_files": 797,
+  "patched_source_unchanged_files": 804,
+  "verified_patch_hashes": 8,
+  "verified_file_pre_post_pairs": 23,
+  "executed_bundle_hashes_match_delivery": true,
+  "QA_imports_resolve_within_bundle_or_stdlib": true,
+  "privacy_scan_findings": [],
+  "raw_log_files_in_bundle": 0,
+  "old_raw_log_collection_copied": false
+}

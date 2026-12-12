@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "fixed_public_urls_downloaded": true,
+  "authentication_required": false,
+  "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+  "public_patches_commit": "9f03ae4bae88d7c40b97f3556ecf4e6feed8193e",
+  "base_zip_sha256_verified": true,
+  "baseline_files": 797,
+  "public_vs_private_baseline_differences": [],
+  "public_baseline_equals_prior_797_file_manifest": true,
+  "verified_pre_and_post_file_pairs": 23,
+  "ordered_ci_patches": 8,
+  "patched_source_files": 804,
+  "network_bootstrap_prepare_exit_code": 0,
+  "QA_dependencies": "Python_standard_library_and_sibling_modules_only"
+}

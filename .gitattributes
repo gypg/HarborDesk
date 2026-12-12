@@ -14,3 +14,6 @@ tools/user-install-qa/QA/*.json -text whitespace=cr-at-eol
 tools/frame-stage-probe/instrumentation.patch -text whitespace=-blank-at-eol
 tools/development-replay/*.patch -text whitespace=-blank-at-eol
 tools/wallpaper-target/*.patch -text whitespace=-blank-at-eol
+tools/ci29-replay/patches/*.patch -text whitespace=-blank-at-eol
+tools/ci29-replay/baseline-files.json -text whitespace=cr-at-eol
+tools/ci29-replay/manifest.json -text whitespace=cr-at-eol

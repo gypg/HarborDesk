@@ -1,0 +1,266 @@
+{
+  "schema": 1,
+  "baseline_files": 797,
+  "baseline_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+  "public_patches_commit": "9f03ae4bae88d7c40b97f3556ecf4e6feed8193e",
+  "public_base_zip_sha256": "c8bd370f420cc77626e95c3c95ed2b46cc9054ac6ef2b6e54682faeb279ce766",
+  "public_steps": [
+    {
+      "files": 774,
+      "patch": "capture27.patch",
+      "preview": 27,
+      "sha256": "6e733b2a80bc22ff96254e43a3911211ce41c354acc8dd49b833d75e9d3de8e7",
+      "source_digest": "8c904b20eba7f42fae35f4fe6c4f8129b09f0952325fead912ec3dc7c831f2e0"
+    },
+    {
+      "files": 786,
+      "patch": "settings28.patch",
+      "preview": 28,
+      "sha256": "3d660e6b218c800709eda60ea4b41ddce4d65acf8edf8c65bc03774280e81225",
+      "source_digest": "590ec5174264a00bab0028b18c8ae9c4e7d3f4b68738aae2d08a76fa8194068b"
+    },
+    {
+      "files": 797,
+      "patch": "theme29.patch",
+      "preview": 29,
+      "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
+      "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+    }
+  ],
+  "patches": [
+    {
+      "path": "patches/001-almanac-private-ime.patch",
+      "sha256": "d6271d509a878c72681e4004bfdb24904cda725341ff26896278a7ebfa982d0c",
+      "files": [
+        "crates/almanac-widget/Cargo.toml",
+        "crates/almanac-widget/src/win32.rs",
+        "crates/almanac-widget/src/win32/test_thread.rs"
+      ]
+    },
+    {
+      "path": "patches/002-calendar-private-ime.patch",
+      "sha256": "f47514714993279ae37ef750b74ecc419de4a755252717694d283c4f8e139ce2",
+      "files": [
+        "crates/calendar-widget/Cargo.toml",
+        "crates/calendar-widget/src/win32.rs",
+        "crates/calendar-widget/src/win32/test_thread.rs"
+      ]
+    },
+    {
+      "path": "patches/003-control-center-private-ime.patch",
+      "sha256": "78248639fd30244e701323aa2bd79f5aa12f8d9c85a002db56f73536a1bc46bb",
+      "files": [
+        "crates/control-center/src/win/mod.rs",
+        "crates/control-center/src/win/test_thread.rs",
+        "crates/control-center/src/win/tray_qa.rs",
+        "crates/control-center/src/win/tray_qa/tests/hover.rs"
+      ]
+    },
+    {
+      "path": "patches/004-visual-api-test-thread.patch",
+      "sha256": "957d8f3d4a69bde706bec6568b389b05165a4f559d233dcb503ae12c78466fc1",
+      "files": [
+        "crates/control-center/tests/visual_api.rs"
+      ]
+    },
+    {
+      "path": "patches/005-lyrics-window-test-thread.patch",
+      "sha256": "47a11dbf4762b9f752b9e827a8af168391036dadc305c235018a1d8b9c2fbf7f",
+      "files": [
+        "crates/music-lyrics-window/Cargo.toml",
+        "crates/music-lyrics-window/src/lib.rs",
+        "crates/music-lyrics-window/src/test_thread.rs"
+      ]
+    },
+    {
+      "path": "patches/006-music-panel-test-thread.patch",
+      "sha256": "33b7b9e0885d9c5d6f8d60b08c18ac3e6e26a6f9ff274f4138f80a2699058aa3",
+      "files": [
+        "crates/music-panel/Cargo.toml",
+        "crates/music-panel/src/lib.rs",
+        "crates/music-panel/src/test_thread.rs"
+      ]
+    },
+    {
+      "path": "patches/007-subtasks-private-ime.patch",
+      "sha256": "6f0be1f2c6218c0ac4582086ffc7009debe19342a90d1e3f79ca6ab7f2033037",
+      "files": [
+        "crates/subtasks-widget/Cargo.toml",
+        "crates/subtasks-widget/src/win32.rs",
+        "crates/subtasks-widget/src/win32/test_thread.rs"
+      ]
+    },
+    {
+      "path": "patches/008-wallpaper-panel-test-thread.patch",
+      "sha256": "3ad3be55c5034fb0ad6a7dbcbe3b6fa7aaa8f041cd0a43464226532be139fbb6",
+      "files": [
+        "crates/wallpaper-panel/Cargo.toml",
+        "crates/wallpaper-panel/src/lib.rs",
+        "crates/wallpaper-panel/src/test_thread.rs"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "crates/almanac-widget/Cargo.toml",
+      "patch": "001-almanac-private-ime.patch",
+      "before_sha256": "071bef1c4296768e7f9e35ebbddc621e7f3bfceaa57f939de9b1fa42a9a756e8",
+      "after_sha256": "ed66d37d120172606dcbb1f0dd7d763b4a692bcb8c43c8548f8aa067dbd9b4e5",
+      "after_bytes": 876
+    },
+    {
+      "path": "crates/almanac-widget/src/win32.rs",
+      "patch": "001-almanac-private-ime.patch",
+      "before_sha256": "e0ea6e7b27954c92d487640eecfb4d5e4c1633aa7bb4c1f27683042ba04f84e9",
+      "after_sha256": "f29a2e38085e32cce126695c5ab98b780208714770e4cb0a5873d47b05093427",
+      "after_bytes": 43637
+    },
+    {
+      "path": "crates/almanac-widget/src/win32/test_thread.rs",
+      "patch": "001-almanac-private-ime.patch",
+      "before_sha256": null,
+      "after_sha256": "ce696352acfdd2c0136daf5224f9ee3b8a356b53c71092b79bdabe3b0bbb546c",
+      "after_bytes": 7629
+    },
+    {
+      "path": "crates/calendar-widget/Cargo.toml",
+      "patch": "002-calendar-private-ime.patch",
+      "before_sha256": "ade40e34e812168f49943f1f53b5337fdf7f17ced125a973aea3841fe177c034",
+      "after_sha256": "c4a49188c104193bf97f9a7a49a9c0dca493921f29bb1fef986437fb8b196cb3",
+      "after_bytes": 1007
+    },
+    {
+      "path": "crates/calendar-widget/src/win32.rs",
+      "patch": "002-calendar-private-ime.patch",
+      "before_sha256": "ee3215b97953bff86898b57918d282d996f247cf99540c89d24b37b933197c9a",
+      "after_sha256": "eb6973591106a324bdfe360e6d4e6d589e8dd89b3403f363d3e0a1e70a31f141",
+      "after_bytes": 59189
+    },
+    {
+      "path": "crates/calendar-widget/src/win32/test_thread.rs",
+      "patch": "002-calendar-private-ime.patch",
+      "before_sha256": null,
+      "after_sha256": "ca495a7d01ca87b65992ab6d87cf285d89592672d50043473b07fa0ac8cf4324",
+      "after_bytes": 7629
+    },
+    {
+      "path": "crates/control-center/src/win/mod.rs",
+      "patch": "003-control-center-private-ime.patch",
+      "before_sha256": "7a0ed758daa8b9f7e92d8f45381d1b479a47f37e5613d5794368fe4e89abe119",
+      "after_sha256": "71a58147e169b71870008eaea6b9ed40060f50af4e9094e0a4721fe038ea9583",
+      "after_bytes": 33486
+    },
+    {
+      "path": "crates/control-center/src/win/test_thread.rs",
+      "patch": "003-control-center-private-ime.patch",
+      "before_sha256": null,
+      "after_sha256": "c5d6cf2ee66a05bf1814a9295a2425bcf4cb3e236fbae627baf21297a967971e",
+      "after_bytes": 7725
+    },
+    {
+      "path": "crates/control-center/src/win/tray_qa.rs",
+      "patch": "003-control-center-private-ime.patch",
+      "before_sha256": "1a2f31a1e50311b88c40171d94eb4723081ddbae6707e1e8c3983fd4d86cc68a",
+      "after_sha256": "792c3ab058dc636d2ff1ba86aef02987c79a27ebf5951c87a18c0bf6ed149a88",
+      "after_bytes": 22698
+    },
+    {
+      "path": "crates/control-center/src/win/tray_qa/tests/hover.rs",
+      "patch": "003-control-center-private-ime.patch",
+      "before_sha256": "5d67226484a586e117dd458da4373439009e0988e19b6412223efc1606ae03d3",
+      "after_sha256": "7bd4508c21a05c93938497735a19c028bb7b84296920e4a1f56705a346c7e423",
+      "after_bytes": 4443
+    },
+    {
+      "path": "crates/control-center/tests/visual_api.rs",
+      "patch": "004-visual-api-test-thread.patch",
+      "before_sha256": "a2db312fcf471cc3119a218e8c9b51c17d4a34317cdcccc85c202858cca4e910",
+      "after_sha256": "673ecb576e8c64015919230ce0088355734802f2907bef6af879eab756734fad",
+      "after_bytes": 2761
+    },
+    {
+      "path": "crates/music-lyrics-window/Cargo.toml",
+      "patch": "005-lyrics-window-test-thread.patch",
+      "before_sha256": "fae146e7f50969f042044205ab282061ada5126bd6ae51dcbe104d10a5be50f5",
+      "after_sha256": "4410daf1f6fe37b6149d4581e3f769326d9828d6aa1b989debf00d9496711579",
+      "after_bytes": 746
+    },
+    {
+      "path": "crates/music-lyrics-window/src/lib.rs",
+      "patch": "005-lyrics-window-test-thread.patch",
+      "before_sha256": "fe2655d31c9b1008c5a2f5808d955712e70ddddc096f51757a9116d600134671",
+      "after_sha256": "7c90c25bd24eea50b17111621d36c5ab62a98f0a83108606bc3f463c8fa6d1af",
+      "after_bytes": 7902
+    },
+    {
+      "path": "crates/music-lyrics-window/src/test_thread.rs",
+      "patch": "005-lyrics-window-test-thread.patch",
+      "before_sha256": null,
+      "after_sha256": "aa0b4e1b48ee3b539812183e665356bfdc7620ea033ee7682be2d2077186fc6a",
+      "after_bytes": 6076
+    },
+    {
+      "path": "crates/music-panel/Cargo.toml",
+      "patch": "006-music-panel-test-thread.patch",
+      "before_sha256": "2397d9d9d1d9e2c1b831d78765d34d40f50a22db84dba05c94272242d6771898",
+      "after_sha256": "940ca1d88b6a05f930514e0955419e7cbaf1e2882f7b7473e6ff0ac4e7a825ba",
+      "after_bytes": 1044
+    },
+    {
+      "path": "crates/music-panel/src/lib.rs",
+      "patch": "006-music-panel-test-thread.patch",
+      "before_sha256": "bc88a83732feb9209c5091fa89d498b296ec6aea775eb856d149c21dd97caf76",
+      "after_sha256": "a5b3343b7f72941eccecf36099de0b7422e6364ab3df71f6d391f23983e76815",
+      "after_bytes": 2825
+    },
+    {
+      "path": "crates/music-panel/src/test_thread.rs",
+      "patch": "006-music-panel-test-thread.patch",
+      "before_sha256": null,
+      "after_sha256": "3bfe08ae0a9ada0e34193284260792ca485731d759cc3580d30db13f2f5626be",
+      "after_bytes": 6076
+    },
+    {
+      "path": "crates/subtasks-widget/Cargo.toml",
+      "patch": "007-subtasks-private-ime.patch",
+      "before_sha256": "ec62b19b67865585a8f544a24809ac869cb6796f44f6dad280b8a44f8854b201",
+      "after_sha256": "33eb7812cdcd475894d37dc49e88c6e1b1a58181912140b076245a2b414aa6f9",
+      "after_bytes": 870
+    },
+    {
+      "path": "crates/subtasks-widget/src/win32.rs",
+      "patch": "007-subtasks-private-ime.patch",
+      "before_sha256": "ce88155ff1e81a34568452c57c53de1e633fb14a23ab11ca2aa8f61d5f62512f",
+      "after_sha256": "7d3cbe5f4f4bda299f62a2d74e18a6651290ce01baf211dc29c8879a5ede155a",
+      "after_bytes": 32575
+    },
+    {
+      "path": "crates/subtasks-widget/src/win32/test_thread.rs",
+      "patch": "007-subtasks-private-ime.patch",
+      "before_sha256": null,
+      "after_sha256": "1a5352553b63f8f68ec603458f397c8f5cfca171f596228d5bf73d99aef63f9d",
+      "after_bytes": 7677
+    },
+    {
+      "path": "crates/wallpaper-panel/Cargo.toml",
+      "patch": "008-wallpaper-panel-test-thread.patch",
+      "before_sha256": "61ad19d43c8268999dbd7f7311c2ef27b83debdb80213b1584bac606ffb9886f",
+      "after_sha256": "4a6b951b5ed0afd00a9c6c21e0a78c669f786e0b8e4e3db9be9100199bcf7c39",
+      "after_bytes": 899
+    },
+    {
+      "path": "crates/wallpaper-panel/src/lib.rs",
+      "patch": "008-wallpaper-panel-test-thread.patch",
+      "before_sha256": "cacd6ac56f2793483866ac2651b4468ea5edbfb325e3ecbb96ab0879fd8117c0",
+      "after_sha256": "713cb6733acec62c126a6b097ff4bcede840f00e8352653f2030c3ce7e7c00e1",
+      "after_bytes": 2236
+    },
+    {
+      "path": "crates/wallpaper-panel/src/test_thread.rs",
+      "patch": "008-wallpaper-panel-test-thread.patch",
+      "before_sha256": null,
+      "after_sha256": "ab8666302e87899c3944f56d57254cb628297dc1ea2c8ce318085d4757b0594e",
+      "after_bytes": 6076
+    }
+  ]
+}
