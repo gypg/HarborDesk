@@ -1,0 +1,40 @@
+{
+  "kit_sha256": "d7248fce945b828809ead075412e200df3d6b1cc7901a66fa3f430d857f38920",
+  "recorder_sha256": "85ec5403bd83180821aa1d46c15f78711d3c0d6fb3d8ca0e2d35e8055eb39d20",
+  "hosts": {
+    "Desktop": {
+      "recorder_executed_product": false,
+      "matched_pair": [
+        25,
+        24
+      ],
+      "new_and_reviewed_blank": [
+        24,
+        25
+      ],
+      "music_checker_versions": [
+        24,
+        25
+      ],
+      "parser_contract_cases_per_checker": 11,
+      "hardware_observations": []
+    },
+    "Core": {
+      "recorder_executed_product": false,
+      "matched_pair": [
+        25,
+        24
+      ],
+      "new_and_reviewed_blank": [
+        24,
+        25
+      ],
+      "music_checker_versions": [
+        24,
+        25
+      ],
+      "parser_contract_cases_per_checker": 11,
+      "hardware_observations": []
+    }
+  }
+}

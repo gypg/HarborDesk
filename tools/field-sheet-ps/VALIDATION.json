@@ -1,0 +1,370 @@
+{
+  "schema": 1,
+  "format": "HarborDock.field-sheet-ps.validation.v1",
+  "generated_at": "2026-12-12T08:06:11+08:00",
+  "status": "TOOL_CONTRACT_PASS_PHYSICAL_NOT_TESTED",
+  "package": {
+    "file": "field-sheet-tools.zip",
+    "frozen_input": "run-5/field-sheet-tools.zip",
+    "sha256": "85ec5403bd83180821aa1d46c15f78711d3c0d6fb3d8ca0e2d35e8055eb39d20",
+    "bytes": 22095,
+    "members": [
+      "FieldSheet.ps1",
+      "FieldSheet.psm1",
+      "FieldSheet.Native.cs",
+      "README.md",
+      "candidates.json",
+      "Test-FieldSheet.ps1",
+      "Pack-FieldSheet.ps1"
+    ],
+    "member_count": 7,
+    "rebuilt": false,
+    "validation_report_external_to_zip": true,
+    "python_required": false
+  },
+  "environment": {
+    "windows_client": "Windows 10",
+    "build": 19045,
+    "architecture": "x64",
+    "local_date": "2026-12-12",
+    "evidence": "both run-5 result.target values",
+    "isolation": "Fresh LOCALAPPDATA, APPDATA and TEMP; extracted paths include Chinese, spaces, # and %.",
+    "product_executions": 0
+  },
+  "candidate_exe_sha256": {
+    "25": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+    "24": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1"
+  },
+  "candidate_portable_zip_sha256": {
+    "25": "094c986517bd4ef88333efee556071a166033c68e04045579f26d4970c6e7068",
+    "24": "ff2a1e0e3dcecf135faa8d0c2443cb106d0d87cad45c6022f392c2c936f22939"
+  },
+  "source_equality": {
+    "status": "PASS",
+    "bytes_compared": true,
+    "copies": [
+      "worktree source",
+      "fixed ZIP",
+      "powershell extracted copy",
+      "pwsh extracted copy"
+    ],
+    "members": [
+      {
+        "name": "FieldSheet.ps1",
+        "bytes": 1748,
+        "sha256": "c66e57b3c2e7ca4ffe39227929400ff95f7b98a7a5cf2a21025f0fd7813edb65",
+        "source_equals_zip": true,
+        "both_host_extractions_equal_zip": true
+      },
+      {
+        "name": "FieldSheet.psm1",
+        "bytes": 16245,
+        "sha256": "ca30e162ba6773f19dcfd0016a4611edd99d260463af04c6e4af60ab28d2f4f3",
+        "source_equals_zip": true,
+        "both_host_extractions_equal_zip": true
+      },
+      {
+        "name": "FieldSheet.Native.cs",
+        "bytes": 11248,
+        "sha256": "7eb5824e4b869aefcfbbabfe88e9b6d93f60d89f429c04da0869ce8845198bb6",
+        "source_equals_zip": true,
+        "both_host_extractions_equal_zip": true
+      },
+      {
+        "name": "README.md",
+        "bytes": 9259,
+        "sha256": "60e1a11780c6b02ef391efff078577a5ecc4a2c6645c3b2fda1f91e124524b94",
+        "source_equals_zip": true,
+        "both_host_extractions_equal_zip": true
+      },
+      {
+        "name": "candidates.json",
+        "bytes": 545,
+        "sha256": "5b6f07dad3000e657911494717198495f3ac6141d47911521cced047c11eb5f7",
+        "source_equals_zip": true,
+        "both_host_extractions_equal_zip": true
+      },
+      {
+        "name": "Test-FieldSheet.ps1",
+        "bytes": 18154,
+        "sha256": "2e619d3f462d4f88708929bf2fbe9075b7afaa5569ef258e34db79383960c1b2",
+        "source_equals_zip": true,
+        "both_host_extractions_equal_zip": true
+      },
+      {
+        "name": "Pack-FieldSheet.ps1",
+        "bytes": 2753,
+        "sha256": "e10a3d2442c4824070c91869099515400742261e81f47aa46e788cf4942ebfad",
+        "source_equals_zip": true,
+        "both_host_extractions_equal_zip": true
+      }
+    ],
+    "receipt": {
+      "file": "source-zip-equality.json",
+      "bytes": 1899,
+      "sha256": "950492c4ad3966832312329bdce1f37e983f6f1e4d77caebbf93dd536c7a51be"
+    }
+  },
+  "dual_host_tests": [
+    {
+      "host": "powershell",
+      "version": "5.1.19041.6456",
+      "edition": "Desktop",
+      "contract_cases_passed": 15,
+      "contract_cases_failed": 0,
+      "cases": [
+        "fixed_pair_hashes_no_execution",
+        "new_both_candidates_all_six_pending_bound_actual_host",
+        "never_overwrite_original_or_existing_review",
+        "unavailable_changes_one_row_preserves_other_five",
+        "all_six_separate_snapshots_preserve_prior_rows_and_sources",
+        "observed_requires_explicit_physical_confirmation_and_values",
+        "explicit_record_uses_actual_host_does_not_default_failure_to_pass",
+        "radio_empty_success_failure_null_and_missing_conditions",
+        "display_physical_conditions_ranges_and_fractional_refresh",
+        "clean_win11_sleep_and_tray_results_remain_independent",
+        "reject_type_coercion_negative_fractional_and_large_counts",
+        "reject_future_corrupt_wrong_candidate_and_private_extra_fields",
+        "strict_json_bounds_duplicate_keys_no_mutation",
+        "mismatched_executable_never_runs_and_has_no_output",
+        "relative_unicode_space_hash_percent_paths"
+      ],
+      "parity_samples": 36,
+      "parity_accepted": 17,
+      "parity_rejected": 19,
+      "result": {
+        "file": "run-5/powershell-results/test-result.json",
+        "bytes": 8962,
+        "sha256": "c87c782ee484750dadff519bb35c0fdfe9e15d671a390df6637f58b3e078fdbd"
+      },
+      "blank_sheets": [
+        {
+          "file": "run-5/powershell-results/25-not-tested.json",
+          "bytes": 5095,
+          "sha256": "69123a19e8099302b20a0a26b668615eba310be5786fa81136e1128304e865d7"
+        },
+        {
+          "file": "run-5/powershell-results/24-not-tested.json",
+          "bytes": 5095,
+          "sha256": "b6cf82edd1eeb488073c9b654057bf51769c8cee208f2defa6298fed9831d837"
+        }
+      ]
+    },
+    {
+      "host": "pwsh",
+      "version": "7.7.0",
+      "edition": "Core",
+      "contract_cases_passed": 15,
+      "contract_cases_failed": 0,
+      "cases": [
+        "fixed_pair_hashes_no_execution",
+        "new_both_candidates_all_six_pending_bound_actual_host",
+        "never_overwrite_original_or_existing_review",
+        "unavailable_changes_one_row_preserves_other_five",
+        "all_six_separate_snapshots_preserve_prior_rows_and_sources",
+        "observed_requires_explicit_physical_confirmation_and_values",
+        "explicit_record_uses_actual_host_does_not_default_failure_to_pass",
+        "radio_empty_success_failure_null_and_missing_conditions",
+        "display_physical_conditions_ranges_and_fractional_refresh",
+        "clean_win11_sleep_and_tray_results_remain_independent",
+        "reject_type_coercion_negative_fractional_and_large_counts",
+        "reject_future_corrupt_wrong_candidate_and_private_extra_fields",
+        "strict_json_bounds_duplicate_keys_no_mutation",
+        "mismatched_executable_never_runs_and_has_no_output",
+        "relative_unicode_space_hash_percent_paths"
+      ],
+      "parity_samples": 36,
+      "parity_accepted": 17,
+      "parity_rejected": 19,
+      "result": {
+        "file": "run-5/pwsh-results/test-result.json",
+        "bytes": 8950,
+        "sha256": "f53fa9cde593ba8342180b61485ae5b3a48069bcef052239c937ab8ee7b92881"
+      },
+      "blank_sheets": [
+        {
+          "file": "run-5/pwsh-results/25-not-tested.json",
+          "bytes": 2264,
+          "sha256": "8872f517864fb62150c0449f8fe573641c4e8d66285d17ed67d3a84efd3344ac"
+        },
+        {
+          "file": "run-5/pwsh-results/24-not-tested.json",
+          "bytes": 2264,
+          "sha256": "bb000541c9f3cbdbbe83053ef23d135dc7dbca410d72c5bb5b2fa58a8714ff2b"
+        }
+      ]
+    }
+  ],
+  "python_parity": {
+    "status": "PASS",
+    "python_version": "3.14.8",
+    "samples": 72,
+    "accepted_and_rejected_match": true,
+    "accepted_reviews_equal": true,
+    "receipt": {
+      "file": "run-5/python-parity.json",
+      "bytes": 9468,
+      "sha256": "b84fd70bd5b377582668d78cbea2d03080bae4e6c39d3ee593b4968f19e8527f"
+    },
+    "reviewer": {
+      "file": "tools/field_observations.py",
+      "sha256": "1a1a0375d1e030bbfe402eedc3e58aaf1cbce2d15bc9adc296607944b7fcccd8"
+    }
+  },
+  "external_cli": {
+    "status": "PASS",
+    "checks": 27,
+    "ordinary_checks": 24,
+    "simultaneous_two_host_rounds": 3,
+    "all_race_exit_codes": [
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "checks_by_host": {
+      "powershell": 12,
+      "pwsh": 12
+    },
+    "verifies": [
+      "new and review",
+      "mismatched and swapped EXE refusal",
+      "existing output content and mtime retained",
+      "radio failure is null",
+      "explicit physical confirmation",
+      "private field rejected without echo",
+      "future source preserved",
+      "simulated status rejected",
+      "pack succeeds in each host and refuses overwrite",
+      "two hosts racing for a fresh path leave exactly one complete pending sheet"
+    ],
+    "source_exe_bytes_and_mtime_unchanged": true,
+    "receipt": {
+      "file": "cli-6/cli-receipt.json",
+      "bytes": 5290,
+      "sha256": "f5a6c62541a9dc95cf72d498780146ccf2854212f3781796032dc7a7cfef826b"
+    }
+  },
+  "physical_field_observations": {
+    "clean_win11": "not_tested",
+    "mixed_dpi_high_refresh": "not_tested",
+    "real_sleep": "not_tested",
+    "third_party_tray": "not_tested",
+    "wifi": "not_tested",
+    "classic_bluetooth": "not_tested"
+  },
+  "fixture_classification": "All automated observed_on_hardware rows are synthetic schema-contract fixtures, not physical field evidence.",
+  "failure_history": [
+    {
+      "run": "run-1",
+      "stage": "CSharp compilation",
+      "classification": "tool_development_failure",
+      "outcome": "failed",
+      "reason": "Parser.String name shadowed System.String.CompareOrdinal (CS0119).",
+      "resolution": "Qualified System.String before run-5.",
+      "preserved": [
+        {
+          "file": "run-1/pack.stderr",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "run": "run-2",
+      "stage": "QA receipt serialization",
+      "classification": "test_harness_failure",
+      "outcome": "failed",
+      "reason": "Pretty-printed aggregate QA receipt exceeded the 16 KiB sheet reader limit.",
+      "resolution": "QA receipts use compact JSON; runtime input limit remains 16 KiB.",
+      "preserved": [
+        {
+          "file": "run-2/powershell-test.stdout",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "file": "run-2/powershell-test.stderr",
+          "bytes": 394,
+          "sha256": "a823a98735439d4fa33317bdb63e1ab6f8f2ff02efc14bb1bb6cbe33b7faccbf"
+        }
+      ]
+    },
+    {
+      "run": "run-3",
+      "stage": "PowerShell 5.1 test helpers",
+      "classification": "test_harness_failure",
+      "outcome": "12_of_14_cases_passed",
+      "reason": "Get-FileHash was unavailable in this host environment.",
+      "resolution": "QA and pack helpers use the framework SHA256 implementation before run-5.",
+      "preserved": [
+        {
+          "file": "run-3/powershell-test.stdout",
+          "bytes": 21618,
+          "sha256": "c04a5e40f874d52eb0afd6b0607eb6c3c942809cea59eb9f4b4646f762f0e335"
+        },
+        {
+          "file": "run-3/powershell-test.stderr",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "run": "cli-5",
+      "stage": "external QA stderr decoding",
+      "classification": "test_harness_failure",
+      "outcome": "aborted_before_both_hosts_and_races_completed",
+      "reason": "The expected pack-no-overwrite error used the Windows console code page; the QA reader assumed UTF-8 and raised UnicodeDecodeError.",
+      "resolution": "Only the external QA reader changed: strict UTF-8 with native-code-page fallback; raw output retained. The fixed tool ZIP was unchanged. cli-6 completed all 27 checks.",
+      "preserved": [
+        {
+          "file": "cli-5/powershell/pack-no-overwrite.stdout",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "file": "cli-5/powershell/pack-no-overwrite.stderr",
+          "bytes": 55,
+          "sha256": "c753b06b1c07a82defce9960756c7cec5f0b5d491b2e5447b29f16c08f4b7243"
+        }
+      ]
+    }
+  ],
+  "qa_script_hashes": [
+    {
+      "file": "run_hosts.py",
+      "bytes": 3702,
+      "sha256": "287cf8f448388682043314d23a4e9fbfa6c0f50fd5caed04f3e7c75d49a35acf"
+    },
+    {
+      "file": "compare_python.py",
+      "bytes": 2344,
+      "sha256": "4d94b46c2174aa5a0a6481b41f68b3b8d8701ff63f3e63cfbf87ca5e6aa5f334"
+    },
+    {
+      "file": "cli_checks.py",
+      "bytes": 7779,
+      "sha256": "477059c85d52291b80bf8dc7cb6e6b5736b19cbb48b1a62faa4f9b19f42bcb3e"
+    },
+    {
+      "file": "finalize_validation.py",
+      "bytes": 12393,
+      "sha256": "91110956c606e1a61e6dd3fa95b985c942bf344b0c71645cb16f678088b9a46d"
+    }
+  ],
+  "original_run_receipt": {
+    "file": "run-5/run-receipt.json",
+    "bytes": 1310,
+    "sha256": "6bae4b5931a12dcd1f30ac378f0fe5095b1bd2874a76e961d574f06539fdb205"
+  },
+  "packaging_contract": "Use the original seven-member run-5 ZIP unchanged. Distribute this validation report separately."
+}

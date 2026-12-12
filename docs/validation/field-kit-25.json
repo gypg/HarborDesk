@@ -1,0 +1,180 @@
+{
+  "kit": "HarborDock-preview25-field-kit-1.zip",
+  "kit_sha256": "d7248fce945b828809ead075412e200df3d6b1cc7901a66fa3f430d857f38920",
+  "kit_bytes": 13692109,
+  "members": 28,
+  "repack_identical": true,
+  "scope": "Win10_field_kit_qualification",
+  "hosts": {
+    "Desktop": {
+      "versions": {
+        "25": {
+          "host": {
+            "powershell_version": "5.1.19041.6456",
+            "powershell_edition": "Desktop",
+            "windows_build": 19045,
+            "process_64bit": true
+          },
+          "cli_passed": 17,
+          "exe_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+          "report_sha256": "5a78fe99220dceaf973c30dc805ab9ab126ef4eab44cc537a3ab02d5f0c93a8f"
+        },
+        "24": {
+          "host": {
+            "powershell_version": "5.1.19041.6456",
+            "powershell_edition": "Desktop",
+            "windows_build": 19045,
+            "process_64bit": true
+          },
+          "cli_passed": 16,
+          "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+          "report_sha256": "319f5c382518c4344d2ac25af159c85fd5cac650565927b27ca7f4a050ac72a0"
+        }
+      },
+      "portable_trial": {
+        "sequence": [
+          {
+            "version": 25,
+            "image_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+            "read_material": "liquid",
+            "saved_material": "frosted",
+            "observed_performance_menu": true,
+            "window_image_and_job_matched": true,
+            "dock_and_launcher_exited": true
+          },
+          {
+            "version": 24,
+            "image_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+            "read_material": "frosted",
+            "saved_material": "transparent",
+            "observed_performance_menu": false,
+            "window_image_and_job_matched": true,
+            "dock_and_launcher_exited": true
+          },
+          {
+            "version": 25,
+            "image_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+            "read_material": "transparent",
+            "saved_material": null,
+            "observed_performance_menu": true,
+            "window_image_and_job_matched": true,
+            "dock_and_launcher_exited": true
+          }
+        ],
+        "foreground_preserved": true,
+        "never_activated_private_desktops": true
+      },
+      "user_install": {
+        "active_versions": [
+          24,
+          25,
+          24
+        ],
+        "uninstalled": true,
+        "outside_config_preserved": true
+      },
+      "negative_checks": [
+        "existing_report_preserved",
+        "existing_trial_rejected",
+        "tampered_proof_rejected_before_cli",
+        "tampered_image_rejected_before_cli",
+        "launcher_rejected_wrong_image"
+      ],
+      "distinct_extraction": true,
+      "extracted_files_unchanged": true,
+      "hardware": {
+        "clean_win11": "not_tested",
+        "mixed_dpi_high_refresh": "not_tested",
+        "real_sleep": "not_tested",
+        "third_party_tray": "not_tested",
+        "wifi": "not_tested",
+        "classic_bluetooth": "not_tested"
+      }
+    },
+    "Core": {
+      "versions": {
+        "25": {
+          "host": {
+            "powershell_version": "7.7.0",
+            "powershell_edition": "Core",
+            "windows_build": 19045,
+            "process_64bit": true
+          },
+          "cli_passed": 17,
+          "exe_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+          "report_sha256": "e4e0feaeb535f3572663a56e0fc05dfe1fba67f3df14e7ce9af6f9a197410869"
+        },
+        "24": {
+          "host": {
+            "powershell_version": "7.7.0",
+            "powershell_edition": "Core",
+            "windows_build": 19045,
+            "process_64bit": true
+          },
+          "cli_passed": 16,
+          "exe_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+          "report_sha256": "68af81911901a93d820eae31800e43418e5d9ee825bed87d48993efdd8a3a4f4"
+        }
+      },
+      "portable_trial": {
+        "sequence": [
+          {
+            "version": 25,
+            "image_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+            "read_material": "liquid",
+            "saved_material": "frosted",
+            "observed_performance_menu": true,
+            "window_image_and_job_matched": true,
+            "dock_and_launcher_exited": true
+          },
+          {
+            "version": 24,
+            "image_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+            "read_material": "frosted",
+            "saved_material": "transparent",
+            "observed_performance_menu": false,
+            "window_image_and_job_matched": true,
+            "dock_and_launcher_exited": true
+          },
+          {
+            "version": 25,
+            "image_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+            "read_material": "transparent",
+            "saved_material": null,
+            "observed_performance_menu": true,
+            "window_image_and_job_matched": true,
+            "dock_and_launcher_exited": true
+          }
+        ],
+        "foreground_preserved": true,
+        "never_activated_private_desktops": true
+      },
+      "user_install": {
+        "active_versions": [
+          24,
+          25,
+          24
+        ],
+        "uninstalled": true,
+        "outside_config_preserved": true
+      },
+      "negative_checks": [
+        "existing_report_preserved",
+        "existing_trial_rejected",
+        "tampered_proof_rejected_before_cli",
+        "tampered_image_rejected_before_cli",
+        "launcher_rejected_wrong_image"
+      ],
+      "distinct_extraction": true,
+      "extracted_files_unchanged": true,
+      "hardware": {
+        "clean_win11": "not_tested",
+        "mixed_dpi_high_refresh": "not_tested",
+        "real_sleep": "not_tested",
+        "third_party_tray": "not_tested",
+        "wifi": "not_tested",
+        "classic_bluetooth": "not_tested"
+      }
+    }
+  }
+}

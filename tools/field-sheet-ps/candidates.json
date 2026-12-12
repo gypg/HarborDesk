@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "scope": "fixed_published_candidate_exe_hashes",
+  "candidates": [
+    {
+      "preview": 25,
+      "version": "HarborDesk Dock 0.6.0-preview.25",
+      "binary_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773",
+      "proof": "docs/validation/preview-25.json"
+    },
+    {
+      "preview": 24,
+      "version": "HarborDesk Dock 0.6.0-preview.24",
+      "binary_sha256": "c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1",
+      "proof": "docs/validation/preview-24.json"
+    }
+  ]
+}

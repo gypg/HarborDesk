@@ -2,6 +2,8 @@
 
 [Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/HarborDock-0.6.0-preview.25-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/HarborDock-0.6.0-preview.25-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/SHA256SUMS.txt) · [解压及公开源码回执](validation/portable-25.json)
 
+去无开发工具的目标机试用或回退，请下载[`.25/.24` 配对离线现场包](field-kit-25.md)。
+
 从 Dock 的 **面板 → 系统性能** 打开 CPU 和物理内存用量，也可直接运行 `HarborDock.exe --performance`。打开时内存立即显示；CPU 使用率需要比较两次采样，约一秒后出现。最小化或隐藏窗口会停采；恢复时建立新的 CPU 基线，不把隐藏期间算作一个采样间隔。关闭面板可继续使用 Dock。
 
 要查看绑定的 Edge 配置的历史，右键 Edge 图标，点 **打开绑定 Edge 配置；按 Ctrl+H 查看历史记录**，然后在新窗口按 **Ctrl+H**。要恢复关闭的标签页，在该窗口按 **Ctrl+Shift+T**。[验证记录](edge-history-followup.md)区分 Dock 传递的配置参数、Edge 自己的历史界面和 Windows 的最近文档列表。
