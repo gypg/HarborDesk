@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "kind": "product_scope_v1_source_audit",
+  "passed": true,
+  "source_version": "0.6.0-preview.36",
+  "source_files": 885,
+  "source_tree_sha256": "e0a16c9fdc6a5a7fc75985d6d51f0273d8028419977a55015d210d82ef1597a0",
+  "associated_published_exe_sha256": "d907d95489c1421baceb2ef6e66ac04f7128bd8db866ab68e413f3d789944317",
+  "decisions": [
+    {
+      "feature": "笔记",
+      "task_ids": [
+        "NOTE-01",
+        "NOTE-02",
+        "NOTE-03",
+        "NOTE-04"
+      ],
+      "decision": "excluded_from_v1"
+    },
+    {
+      "feature": "径向菜单",
+      "task_ids": [
+        "RAD-01",
+        "RAD-02",
+        "RAD-03"
+      ],
+      "decision": "excluded_from_v1",
+      "screenshot_radial_slot6": "excluded_from_v1"
+    },
+    {
+      "feature": "macOS最小化动画",
+      "task_ids": [
+        "MIN-01",
+        "MIN-02",
+        "MIN-03"
+      ],
+      "decision": "excluded_from_v1"
+    }
+  ],
+  "checks": [
+    {
+      "name": "冻结 .36 源码885文件及树绑定",
+      "passed": true
+    },
+    {
+      "name": "01目录隐藏 notes",
+      "passed": true
+    },
+    {
+      "name": "01生产启动关闭 notes",
+      "passed": true
+    },
+    {
+      "name": "01目录隐藏 radial",
+      "passed": true
+    },
+    {
+      "name": "01生产启动关闭 radial",
+      "passed": true
+    },
+    {
+      "name": "01目录隐藏 minimize",
+      "passed": true
+    },
+    {
+      "name": "01生产启动关闭 minimize",
+      "passed": true
+    },
+    {
+      "name": "01笔记有独立数据契约",
+      "passed": true
+    },
+    {
+      "name": "01径向截图槽位与默认禁用",
+      "passed": true
+    },
+    {
+      "name": "01最小化动画默认禁用与450ms契约",
+      "passed": true
+    },
+    {
+      "name": "02笔记独立仓库/保存/导出",
+      "passed": true
+    },
+    {
+      "name": "02笔记由已有WidgetManager提供",
+      "passed": true
+    },
+    {
+      "name": "02 Dock使用自有WPF动效",
+      "passed": true
+    },
+    {
+      "name": "02对应用户入口检索 radial_user_entry",
+      "passed": true
+    },
+    {
+      "name": "02对应用户入口检索 minimize_animation_user_entry",
+      "passed": true
+    },
+    {
+      "name": "03允许有依据的范围决定 笔记",
+      "passed": true
+    },
+    {
+      "name": "03允许有依据的范围决定 径向菜单",
+      "passed": true
+    },
+    {
+      "name": "03允许有依据的范围决定 最小化动画",
+      "passed": true
+    },
+    {
+      "name": "Rust已有入口保持不开放 crates/dock-preview/src/main.rs",
+      "passed": true
+    },
+    {
+      "name": "Rust已有入口保持不开放 crates/dock-preview/src/actions.rs",
+      "passed": true
+    },
+    {
+      "name": "Rust无上游隐藏数据文件导入字面量",
+      "passed": true
+    },
+    {
+      "name": "冻结输入保持",
+      "passed": true
+    }
+  ],
+  "reference_files": [
+    {
+      "project": "01 Lume",
+      "path": "ui/catalog.js",
+      "bytes": 5139,
+      "sha256": "1ad334fc1da74658a460a2b4b8fb3b247d00d5ef577ef6a45e912755dc0a1e48"
+    },
+    {
+      "project": "01 Lume",
+      "path": "apps/shell/desktop_application.cpp",
+      "bytes": 108334,
+      "sha256": "44a8dc82a9580ab3e9a7dec6908bf1a82bebfa04deacbfa79e84f528ee57c2f0"
+    },
+    {
+      "project": "01 Lume",
+      "path": "core/notes/notes_store.h",
+      "bytes": 2235,
+      "sha256": "3a20e3f7304b1a08b5fcf7944957aa89bcee21900e2006ad0ec9b0f61f47bc72"
+    },
+    {
+      "project": "01 Lume",
+      "path": "core/radial/radial_menu.h",
+      "bytes": 991,
+      "sha256": "f43574150c0cbe0b8c212630c7111092a94cf30d96f2b0ee329db84462172058"
+    },
+    {
+      "project": "01 Lume",
+      "path": "core/minimize_animation/minimize_animation.h",
+      "bytes": 1564,
+      "sha256": "ecd51b02d1dfa9e5d9e3b0f77518d4ded1347c16210cf775f55601818dd8a462"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "NotesRepository.cs",
+      "bytes": 2984,
+      "sha256": "f10cf4d7016322898525dd2537c36a71f1d2dc9893b8ed4121fb9eac9ebb5f59"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "Controller.cs",
+      "bytes": 200089,
+      "sha256": "d6a5a996b951786c18ada79fdd6df5796a29f26cef672a749e6140242928c5e5"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "DockWindow.cs",
+      "bytes": 214593,
+      "sha256": "480526f8ce99c651919dcd9ef72b25f039efa05a4c2780b3bd9860a9ffff4c70"
+    }
+  ],
+  "glassboard_cs_files": 186,
+  "glassboard_source_text_tree_sha256": "65fbd2ac0f642cb295fba1d0e355b76caca2bc848a2defd1aebd48ba9409258f",
+  "glassboard_entry_search_matches": {
+    "radial_user_entry": [],
+    "minimize_animation_user_entry": []
+  },
+  "original_catalog_sha256": "a3a2a57904ad07a983106df5fb9b43c509f8772dc2fcc04b5be4864a8a07430e",
+  "original_function_families": 24,
+  "v1_function_families": 21,
+  "existing_rust_implementation_or_subset": 19,
+  "unimplemented_regular_families": [
+    "图标收纳",
+    "在线与账号"
+  ],
+  "scoped_out_hidden_families": 3,
+  "existing_user_data_files_read": false,
+  "reference_projects_modified": false,
+  "stage_exit_conditions_closed": false,
+  "overall_goal_status": "active"
+}
