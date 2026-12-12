@@ -26,6 +26,12 @@
 
 根因是 `WM_NCCREATE` 设置 userdata 后直接 `return 1`，跳过默认过程的标题初始化。独立私有桌面实验复现该差异，驱动自测 `5/5` 通过，见 [receipts/driver-selftest.json](receipts/driver-selftest.json)。`.2` 相对 `.1` 的 865 文件源码只有两处版本文字及一个默认过程返回表达式变化，见 [receipts/entry2-source-delta.json](receipts/entry2-source-delta.json)。产品改动由主线完成。
 
+## 显式旧 SHA 支持
+
+驱动新增 `--expected-old-sha256`，默认仍绑定上表已验收 `.33`。完整与脱敏回执均分别记录新旧件的预期 SHA 和实测 SHA；旧件版本继续严格要求 `.33`。新增驱动自测合计 `12/12`，覆盖默认旧件拒绝、显式自建旧件绑定、严格版本检查、无效 SHA、双绑定错误在进程启动前失败、回执字段及历史回执兼容。私有桌面标题实验同时通过；该轮启动产品 EXE 数为 0。回执见 [receipts/hash-binding-selftest.json](receipts/hash-binding-selftest.json)。
+
+原 `.2` 同对的 CLI 参数和两个实际文件 SHA 已用当前驱动核对；当前摘要器回读 pair-3 的原完整回执，除新增缺省字段外全部结果与原脱敏回执一致。上述 `4/4`、`41/41` 为 pair-3 原真实产品结果，本次未重新执行产品。原脱敏回执字节与 SHA 保持不变。最终 canonical `.34` 的复跑命令见 [README.md](README.md)。
+
 ## 本机证据位置
 
 下列目录名相对于操作者指定的 N：
@@ -38,7 +44,10 @@
 | `taskbar34-qa-title-diagnostic-1` | `WM_GETTEXT` / `GetWindowTextW` 双路标题诊断及关闭自然退出 |
 | `taskbar34-qa-pair-2` | `.1` 完整三组往返，保留标题红项 |
 | `taskbar34-qa-pair-3` | `.2` 最终完整三场景，`4/4`、`41/41` |
-| `taskbar34-qa-selftest-2` | 驱动自测与私有桌面标题最小实验 |
+| `taskbar34-qa-selftest-2` | 原驱动 `5/5` 与私有桌面标题最小实验 |
+| `taskbar34-qa-selftest-3` | 双 SHA 参数首轮 `11/11` 自测 |
+| `taskbar34-qa-selftest-4` | 增加默认旧件拒绝检查后的最终 `12/12` 自测 |
+| `taskbar34-qa-binding-review-1` | 改动前哈希清单及原 `.2` 同对文件绑定核对 |
 | `taskbar34-qa-source-review-1` | `.1/.2` 865 文件源码差异 |
 
 原始本机日志、路径、PID、HWND 和堆栈只在 N。可提交文件以本目录 `SUBMIT-FILES.txt` 为准；QA 未执行暂存或提交。

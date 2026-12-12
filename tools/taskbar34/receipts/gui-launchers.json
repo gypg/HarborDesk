@@ -1,0 +1,56 @@
+{
+  "scope": "extracted_gui_launchers",
+  "zip_sha256": "12aece2be9ee1b8268530ee64b3c87d6feacda6bf10ce71e6a15ea907c247b78",
+  "current_sha256": "0cd6ef7639d8c0c55bb3397c058462dc52774f5ec59dea5b737e33d6c7925070",
+  "previous_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+  "launches": [
+    {
+      "cmd": "Taskbar-34.cmd",
+      "version": "34",
+      "product_arguments": [
+        "--taskbar"
+      ],
+      "system_cmd_and_powershell_lineage": true,
+      "actual_panel_or_menu_verified": true,
+      "wrapper_and_product_exit0": true,
+      "job_empty": true
+    },
+    {
+      "cmd": "Start-34.cmd",
+      "version": "34",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "system_cmd_and_powershell_lineage": true,
+      "actual_panel_or_menu_verified": true,
+      "wrapper_and_product_exit0": true,
+      "job_empty": true
+    },
+    {
+      "cmd": "Rollback-33.cmd",
+      "version": "33",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "system_cmd_and_powershell_lineage": true,
+      "actual_panel_or_menu_verified": true,
+      "wrapper_and_product_exit0": true,
+      "job_empty": true
+    },
+    {
+      "cmd": "Start-34.cmd",
+      "version": "34",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "system_cmd_and_powershell_lineage": true,
+      "actual_panel_or_menu_verified": true,
+      "wrapper_and_product_exit0": true,
+      "job_empty": true
+    }
+  ],
+  "physical_input_desktop_unchanged": true,
+  "all_package_bytes_preserved": true,
+  "additional_trial_profile_files": 0,
+  "real_system_buttons_clicked": 0
+}

@@ -119,3 +119,13 @@
 用 Windows.Graphics.Capture 单独观察自建测试窗口。观察器按自有子进程、HWND 和帧内标记核对身份；不截整屏，不保存图像。同一枚 EXE 的两轮分别接收 287、286 帧，其中 223、220 帧通过标记检查；两轮都识别了 12 个变化标记，静止内容保持一个哈希。把四类错误标记送进去，均能拒收；窗口和子进程随后正常退出。
 
 [可离线使用的源码与工具包](../downloads/owned-window-capture-tools-1.zip) · [含失败尝试及原始帧记录的证据包](../downloads/owned-window-capture-evidence-1.zip)。这一步证明能在 Win10 的**窗口合成层**区分自有窗口的变化、静止和错误帧。实际 Dock 的提交缓冲与窗口合成还需在新诊断件上使用同一帧标记对读；未测物理面板扫描，也没有补填旧的 R2 第四轮。
+
+### 实际 Dock 的提交内容能否与 WGC 帧对上？
+
+01 Lume 的 `native-rebuild/platform/windows/material/glass-capture.h:273–282,322` 按HWND创建free-threaded WGC池，从 `frame.Surface` 取得独立纹理；`material_engine.cpp:1229` 分开提交交换链图像和visual offset。02 GlassBoard的 `src/GlassBoard/GlassCapture.cs:191–241` 使用自建壁纸预览缓存或带超时的STA捕获。两项目没有逐次Present标记与WGC帧内标记的查表实现。
+
+保留 `.26` 的真实Dock、D2D target和原始 `Present(0,0)`，在自建诊断窗口画入nonce/token和静止对照框。原私有桌面入口的 `CreateForWindow` 返回 `0x80070057`、0帧；新的当前输入桌面入口使用NOACTIVATE，并在启动捕获前完成首帧Present、等待时泵消息。主控复验取得 **365个真实WGC帧**，338帧唯一关联，覆盖全部 **34个有效唯一token**；20帧重复token和7帧区域过渡按规则拒收。36次实际Present全部 `S_OK`，静止标记一致，进程、窗口、Job正常清理，前台与输入桌面保持。
+
+[原始证据ZIP](../downloads/dock-frame-active-evidence-1.zip)与[精简验证记录](../validation/dock-frame-active-26.json)提供应用提交、WGC观察和退出的原始记录。[离线复算入口](../../tools/dock-frame-active/README.md)核对每帧内容及唯一提交；Python65项、Rust13项、C++24项及一次真实硬超时回收检查均通过。
+
+这一步确定了新诊断窗口的同帧内容身份。WGC原始时间戳在本机晚于接收QPC，目前用于保存原值和检查流内顺序；下一步校准时钟后再拆分提交与合成延迟。冻结件的六轮发行结果、历史R2第四轮缺测和Dock动效参数均保持原样。

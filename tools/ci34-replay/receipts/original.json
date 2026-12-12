@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.34",
+  "kind": "exact_original_copy",
+  "started_utc": "2026-12-12T02:21:03.769301+00:00",
+  "finished_utc": "2026-12-12T02:29:49.356185+00:00",
+  "baseline_files": 875,
+  "baseline_tree": "dca9fe77058577d1f0860d5b2e139c734ee6ec4d604e002353abbe244c394785",
+  "tested_files": 875,
+  "tested_tree": "dca9fe77058577d1f0860d5b2e139c734ee6ec4d604e002353abbe244c394785",
+  "patches": null,
+  "tools": {
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "baseline_preserved": true,
+  "tested_tree_preserved": true,
+  "execution": {
+    "command": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked",
+      "--workspace",
+      "--all-targets",
+      "-j2"
+    ],
+    "jobs": 2,
+    "rust_test_threads": 2,
+    "desktop": "owned_never_activated",
+    "registered": true,
+    "timeout_seconds": 1200.0,
+    "idle_timeout_seconds": 120.0,
+    "idle_timeout_after_test_start_only": true,
+    "timed_out": true,
+    "termination_reason": "log_idle_timeout",
+    "exit_code": 3758096385,
+    "cleanup_errors": [],
+    "error_type": null,
+    "job_empty_before_close": true,
+    "natural_exit": false,
+    "assigned_before_resume": true,
+    "input_desktop_never_activated": true,
+    "job_empty_after_cleanup": true,
+    "desktop_handle_closed": true,
+    "profile_removed": true,
+    "elapsed_seconds": 523.483,
+    "input_desktop_unchanged": true,
+    "foreground_unchanged": true,
+    "test_command_passed": false,
+    "isolation_checks_passed": true
+  },
+  "audit_error": null,
+  "audit": {
+    "raw_summary": {
+      "passed": 15,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "top_level_summary": {
+      "passed": 15,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "nested_summary": {
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "top_level_completed_targets": 3,
+    "cargo_reported_targets": 4,
+    "all_reported_targets_completed": false,
+    "pending_suites": [
+      {
+        "depth": 1,
+        "declared_tests": 13,
+        "first_line": 32,
+        "top_index": 4
+      }
+    ],
+    "new_guard_tests_passed": 0,
+    "top_level_ignored": [],
+    "failed_tests": [],
+    "reported_target_labels": [
+      "unittests src\\lib.rs",
+      "unittests src\\lib.rs",
+      "unittests src\\bin\\dump.rs",
+      "unittests src\\lib.rs"
+    ]
+  },
+  "logs": {
+    "stdout.log": "f175a566d5dfdcf2d01932a5b09c705e75de08fb80f25b8ba8bac54e69908350",
+    "stderr.log": "f945986e251e5cfca8c75a0e1f62566e99c3f8f72890bdb323d9aa92518586a1"
+  },
+  "passed": false
+}

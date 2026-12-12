@@ -9,6 +9,7 @@ tools/taskbar34-qa/receipts/entry1-e7b33e60.json
 tools/taskbar34-qa/receipts/entry2-source-delta.json
 tools/taskbar34-qa/receipts/entry2-source-review.json
 tools/taskbar34-qa/receipts/final-acceptance.json
+tools/taskbar34-qa/receipts/hash-binding-selftest.json
 tools/taskbar34-qa/references.md
 tools/taskbar34-qa/RESULTS.md
 tools/taskbar34-qa/self_test.py

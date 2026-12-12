@@ -19,3 +19,9 @@ tools/ci29-replay/baseline-files.json -text whitespace=cr-at-eol
 tools/ci29-replay/manifest.json -text whitespace=cr-at-eol
 # This original Windows inventory is included byte-for-byte in the live backend's manifest.
 tools/taskbar34-live/input-inventory.json -text whitespace=cr-at-eol
+# Preserve the reviewed CI bundle's byte-bound scripts, inventories and patches.
+tools/ci34-replay/** -text whitespace=cr-at-eol
+tools/ci34-replay/patches/*.patch -text whitespace=-blank-at-eol,cr-at-eol
+tools/preview35/appearance.patch -text whitespace=-blank-at-eol
+# Native capture build receipts bind the diagnostic tool sources byte-for-byte.
+tools/dock-frame-active/** -text whitespace=cr-at-eol

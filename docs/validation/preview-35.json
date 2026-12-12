@@ -1,0 +1,974 @@
+{
+  "schema": 1,
+  "kind": "preview35_frozen_development_verification",
+  "date": "2026-12-12",
+  "source_archive": {
+    "schema": 1,
+    "version": "0.6.0-preview.35",
+    "kind": "complete35_source_archive",
+    "zip_sha256": "4ba3161b40c258566f1cdcb2278974f2b41565b4516d8712816c9e1413950f57",
+    "zip_bytes": 4075132,
+    "files": 882,
+    "tree": "420790197403a8a68d2fd4ad6eb292b3ab3bf164239c842a2fd1b4f1669cc8ea",
+    "source_preserved": true,
+    "product_verification_sha256": "4b7567159cf484928220f8c47439ffe4550a82180d1f4fe4e1fa10d1d593136c",
+    "product_exe_sha256": "c0d6db3b0ee01e284ab2ddc384c7b725cfdeabbab2a30ec268004138abb07e50"
+  },
+  "local_build": {
+    "schema": 1,
+    "version": "HarborDesk Dock 0.6.0-preview.35",
+    "kind": "cumulative35_full_verification",
+    "files": 882,
+    "tree": "420790197403a8a68d2fd4ad6eb292b3ab3bf164239c842a2fd1b4f1669cc8ea",
+    "source_preserved": true,
+    "tools": {
+      "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+    },
+    "exe_sha256": "c0d6db3b0ee01e284ab2ddc384c7b725cfdeabbab2a30ec268004138abb07e50",
+    "stages": {
+      "appearance-1": {
+        "passed": true,
+        "receipt_sha256": "22c2b34ed12acbcc8cf6c9de875d42f276e5f7263982cb2d8c82e3381ab7fdf6",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true,
+        "counts": {
+          "passed": 32,
+          "failed": 0,
+          "ignored": 1,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 1
+      },
+      "appearance-2": {
+        "passed": true,
+        "receipt_sha256": "9456eac6c96bc073fe9e8d72714ee78b08ca65b4f5592716f4e48e3925993008",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true,
+        "counts": {
+          "passed": 32,
+          "failed": 0,
+          "ignored": 1,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 1
+      },
+      "appearance-3": {
+        "passed": true,
+        "receipt_sha256": "b194df06e5faf9e8e96b6d950abb4cc202a179de064377280f30bb15eda61bc2",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true,
+        "counts": {
+          "passed": 32,
+          "failed": 0,
+          "ignored": 1,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 1
+      },
+      "workspace": {
+        "passed": true,
+        "receipt_sha256": "93057c9b9b74c55aa8ccd5de7a526aea72f45c3fb569f36cc91cd7545cf7a69d",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": false,
+        "counts": {
+          "passed": 1062,
+          "failed": 0,
+          "ignored": 5,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 90
+      },
+      "doctests": {
+        "passed": true,
+        "receipt_sha256": "3826a862fdc85858b8a1bedbfbd11d0ec4c02e852185852dc43bfd900244acaf",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true,
+        "counts": {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 54
+      },
+      "build": {
+        "passed": true,
+        "receipt_sha256": "9502aa7748beec0ff7a8f79330914292e32367b908e63176cd4db5fa67b4ce11",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true
+      },
+      "version": {
+        "passed": true,
+        "receipt_sha256": "ea7f37c2817e6ebc942c3753b8836be4b43100134a79c0ac0178f6adc5663fdb",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true
+      },
+      "taskbar-check": {
+        "passed": true,
+        "receipt_sha256": "b03d6379ba9fa6c4a3179a933c977eb7cebd8f72c749374f0efdfcbd6b2de35a",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true
+      }
+    },
+    "passed": true
+  },
+  "cargo_target_audit": {
+    "expected_test_targets": 90,
+    "reported_test_targets": 90,
+    "completed_test_targets": 90,
+    "not_started": [],
+    "unexpected": [],
+    "duplicates": [],
+    "source_preserved": true,
+    "all_expected_targets_completed": true,
+    "observed_receipt_sha256": "93057c9b9b74c55aa8ccd5de7a526aea72f45c3fb569f36cc91cd7545cf7a69d",
+    "test_targets": [
+      {
+        "name": "HarborDock",
+        "kind": [
+          "bin"
+        ],
+        "executable_name": "HarborDock-592a7ce4c4132e69.exe"
+      },
+      {
+        "name": "almanac-dump",
+        "kind": [
+          "bin"
+        ],
+        "executable_name": "almanac_dump-c2bea6f06eafad5b.exe"
+      },
+      {
+        "name": "audio-spectrum-panel",
+        "kind": [
+          "bin"
+        ],
+        "executable_name": "audio_spectrum_panel-5ad81947a268fd87.exe"
+      },
+      {
+        "name": "behavior",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "behavior-b9a77e48d0e24067.exe"
+      },
+      {
+        "name": "capture-panel-self-check",
+        "kind": [
+          "bin"
+        ],
+        "executable_name": "capture_panel_self_check-b09fdc5e2ad1c7bb.exe"
+      },
+      {
+        "name": "catalog",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "catalog-69d476231a75dc61.exe"
+      },
+      {
+        "name": "contract",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "contract-7cc29c8296a32f97.exe"
+      },
+      {
+        "name": "desktop-icons-manager",
+        "kind": [
+          "bin"
+        ],
+        "executable_name": "desktop_icons_manager-33b8e432f0322beb.exe"
+      },
+      {
+        "name": "harbor_activity_island",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_activity_island-c24f54c41afb2940.exe"
+      },
+      {
+        "name": "harbor_almanac_core",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_almanac_core-df5625cbf01a880d.exe"
+      },
+      {
+        "name": "harbor_almanac_widget",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_almanac_widget-e5a53e19288cd778.exe"
+      },
+      {
+        "name": "harbor_audio_spectrum_core",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_audio_spectrum_core-7b04896162623d26.exe"
+      },
+      {
+        "name": "harbor_audio_spectrum_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_audio_spectrum_panel-a3acf053a968d265.exe"
+      },
+      {
+        "name": "harbor_browser_pin",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_browser_pin-bbdab6e226dcaad0.exe"
+      },
+      {
+        "name": "harbor_calendar_widget",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_calendar_widget-99f18171496f38c7.exe"
+      },
+      {
+        "name": "harbor_capture_editor",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_capture_editor-3a4fdd610884742c.exe"
+      },
+      {
+        "name": "harbor_capture_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_capture_panel-7f06b03d675c8994.exe"
+      },
+      {
+        "name": "harbor_clock_widget",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_clock_widget-23bdddba8195a147.exe"
+      },
+      {
+        "name": "harbor_control_center",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_control_center-ec6ed8acd544ed96.exe"
+      },
+      {
+        "name": "harbor_countdown_days",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_countdown_days-0e1441a2000af33c.exe"
+      },
+      {
+        "name": "harbor_desktop_icon_visibility",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_desktop_icon_visibility-9e0c9f2dbc57401a.exe"
+      },
+      {
+        "name": "harbor_dock_appearance",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_dock_appearance-8b3a40b499236c31.exe"
+      },
+      {
+        "name": "harbor_dock_core",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_dock_core-e8379770216f78e8.exe"
+      },
+      {
+        "name": "harbor_dock_optics",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_dock_optics-5f95b1c95cb1396f.exe"
+      },
+      {
+        "name": "harbor_dock_pins",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_dock_pins-623fb3b54585fea8.exe"
+      },
+      {
+        "name": "harbor_dock_startup",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_dock_startup-a373bfbdd373c634.exe"
+      },
+      {
+        "name": "harbor_dock_theme",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_dock_theme-52ff259d6c336eba.exe"
+      },
+      {
+        "name": "harbor_edge_destinations",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_edge_destinations-608dec7ea7a17e56.exe"
+      },
+      {
+        "name": "harbor_edge_document_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_edge_document_panel-6ccfead63c54862b.exe"
+      },
+      {
+        "name": "harbor_location_provider",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_location_provider-783febdcf8adec80.exe"
+      },
+      {
+        "name": "harbor_moments_library",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_moments_library-1d43f308262ecf17.exe"
+      },
+      {
+        "name": "harbor_moments_media",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_moments_media-bf5b2754ea6871e1.exe"
+      },
+      {
+        "name": "harbor_moments_playback",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_moments_playback-e995791fa96ac37f.exe"
+      },
+      {
+        "name": "harbor_moments_widget",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_moments_widget-39dbac2e6cf09fa0.exe"
+      },
+      {
+        "name": "harbor_music_library",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_music_library-f0bb99b8cd140ddf.exe"
+      },
+      {
+        "name": "harbor_music_lyrics",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_music_lyrics-fa4a79d15b9cb643.exe"
+      },
+      {
+        "name": "harbor_music_lyrics_window",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_music_lyrics_window-35fdffb0de41b035.exe"
+      },
+      {
+        "name": "harbor_music_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_music_panel-bee80f0b09f7b533.exe"
+      },
+      {
+        "name": "harbor_music_playback",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_music_playback-e180a33af519a3c4.exe"
+      },
+      {
+        "name": "harbor_music_transport",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_music_transport-c0d16f3645228c71.exe"
+      },
+      {
+        "name": "harbor_performance_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_performance_panel-7b92c3af37addd2d.exe"
+      },
+      {
+        "name": "harbor_places",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_places-d0953f2e38d99c2f.exe"
+      },
+      {
+        "name": "harbor_pomodoro_widget",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_pomodoro_widget-60546b834abb67a0.exe"
+      },
+      {
+        "name": "harbor_radio_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_radio_panel-5ad4b53bb81a6ca2.exe"
+      },
+      {
+        "name": "harbor_series_widget",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_series_widget-173a81424f169a4b.exe"
+      },
+      {
+        "name": "harbor_settings_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_settings_panel-37405d709a497afa.exe"
+      },
+      {
+        "name": "harbor_subtasks_widget",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_subtasks_widget-9217d36a6221f1fc.exe"
+      },
+      {
+        "name": "harbor_task_recurrence",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_task_recurrence-79d4fe754a79be10.exe"
+      },
+      {
+        "name": "harbor_task_series",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_task_series-65818daaa0da36c2.exe"
+      },
+      {
+        "name": "harbor_taskbar34_live",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_taskbar34_live-a66f8f752e593997.exe"
+      },
+      {
+        "name": "harbor_todo_core",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_todo_core-a87e7fbebefbc698.exe"
+      },
+      {
+        "name": "harbor_todo_widget",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_todo_widget-3b93a01c74576eb1.exe"
+      },
+      {
+        "name": "harbor_tray_bridge",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_tray_bridge-22fcd7eba8bbd6bf.exe"
+      },
+      {
+        "name": "harbor_tray_favorites",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_tray_favorites-522a8e3437615b47.exe"
+      },
+      {
+        "name": "harbor_update_catalog",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_update_catalog-97e2000938fbada2.exe"
+      },
+      {
+        "name": "harbor_update_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_update_panel-897d87030642c60f.exe"
+      },
+      {
+        "name": "harbor_wallpaper_core",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_wallpaper_core-d0678beb186b41d7.exe"
+      },
+      {
+        "name": "harbor_wallpaper_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_wallpaper_panel-c68789d02f5b7213.exe"
+      },
+      {
+        "name": "harbor_wallpaper_windows",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_wallpaper_windows-2dfc734329bcd928.exe"
+      },
+      {
+        "name": "harbor_weather_panel",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_weather_panel-ca3c9f3de580e88b.exe"
+      },
+      {
+        "name": "harbor_widget_layout",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "harbor_widget_layout-848275d9dd91a423.exe"
+      },
+      {
+        "name": "layout",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "layout-82d8e9a2642815f7.exe"
+      },
+      {
+        "name": "match-monitor",
+        "kind": [
+          "example"
+        ],
+        "executable_name": "match_monitor-ca101bce5c339917.exe"
+      },
+      {
+        "name": "offline",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "offline-a981de985ab00dda.exe"
+      },
+      {
+        "name": "parity",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "parity-f8220f0a2cac9cf7.exe"
+      },
+      {
+        "name": "performance-panel-self-check",
+        "kind": [
+          "bin"
+        ],
+        "executable_name": "performance_panel_self_check-f506b6767dabe25c.exe"
+      },
+      {
+        "name": "pixels_history",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "pixels_history-5bceeb3585339dd8.exe"
+      },
+      {
+        "name": "png_format",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "png_format-aeb82f1e382a0cb7.exe"
+      },
+      {
+        "name": "process_races",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "process_races-59a4c397ae4a66ac.exe"
+      },
+      {
+        "name": "process_races",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "process_races-b7c98f9cca31124e.exe"
+      },
+      {
+        "name": "reflection",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "reflection-48c31dea6a8e2ac4.exe"
+      },
+      {
+        "name": "save_transaction",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "save_transaction-7791a30d7f5e7548.exe"
+      },
+      {
+        "name": "series_projection_dump",
+        "kind": [
+          "example"
+        ],
+        "executable_name": "series_projection_dump-81804d976e1ba589.exe"
+      },
+      {
+        "name": "settings-panel-self-check",
+        "kind": [
+          "bin"
+        ],
+        "executable_name": "settings_panel_self_check-7104c93d3ad31d56.exe"
+      },
+      {
+        "name": "smtc_probe",
+        "kind": [
+          "example"
+        ],
+        "executable_name": "smtc_probe-30ab9d3d977abd1a.exe"
+      },
+      {
+        "name": "subtask_process_races",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "subtask_process_races-ec440038e8fd0391.exe"
+      },
+      {
+        "name": "surface",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "surface-2a9efa7ba9017730.exe"
+      },
+      {
+        "name": "synthetic",
+        "kind": [
+          "example"
+        ],
+        "executable_name": "synthetic-e05369a04c1401df.exe"
+      },
+      {
+        "name": "taskbar_preview",
+        "kind": [
+          "lib"
+        ],
+        "executable_name": "taskbar_preview-ebd6ce2d95585569.exe"
+      },
+      {
+        "name": "timer_rules",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "timer_rules-a90d230b90852241.exe"
+      },
+      {
+        "name": "transactions",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "transactions-ceb1f8e5477f529a.exe"
+      },
+      {
+        "name": "transactions",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "transactions-f2ab71f8df2c3244.exe"
+      },
+      {
+        "name": "transactions",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "transactions-febf8c66b6c5709b.exe"
+      },
+      {
+        "name": "update-panel-self-check",
+        "kind": [
+          "bin"
+        ],
+        "executable_name": "update_panel_self_check-919ded9a0d107e38.exe"
+      },
+      {
+        "name": "versions",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "versions-e61d93b1600c2c16.exe"
+      },
+      {
+        "name": "visual_api",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "visual_api-b0ae77ee126846ab.exe"
+      },
+      {
+        "name": "wallpaper-self-check",
+        "kind": [
+          "bin"
+        ],
+        "executable_name": "wallpaper_self_check-c95db1a5bdee6fe8.exe"
+      },
+      {
+        "name": "windows_decode",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "windows_decode-31362e03f82f73ca.exe"
+      },
+      {
+        "name": "windows_playback",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "windows_playback-c9e1a124605e711d.exe"
+      },
+      {
+        "name": "windows_self_check",
+        "kind": [
+          "test"
+        ],
+        "executable_name": "windows_self_check-4e43503a622fadb1.exe"
+      }
+    ],
+    "log_sha256": {
+      "stdout.log": "62b1c6ce7fd953c9d8c193363e10401d7b8d3ec2c3b828242706acb6acbcac22",
+      "stderr.log": "4e2b2ae92e6d0f683723537fb89d0ed87913cf3ed0cad443753ee00dc32972c7"
+    }
+  },
+  "native_pair": {
+    "schema": 1,
+    "kind": "preview35_33_native_pair",
+    "passed": true,
+    "expected_new": "HarborDesk Dock 0.6.0-preview.35",
+    "expected_old": "HarborDesk Dock 0.6.0-preview.33",
+    "expected_new_sha256": "c0d6db3b0ee01e284ab2ddc384c7b725cfdeabbab2a30ec268004138abb07e50",
+    "expected_old_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+    "new_sha256": "c0d6db3b0ee01e284ab2ddc384c7b725cfdeabbab2a30ec268004138abb07e50",
+    "old_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+    "elapsed_seconds": 29.697,
+    "top_level": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    "completed_roundtrips": 3,
+    "sequence": [
+      33,
+      35,
+      33,
+      35
+    ],
+    "profiles": [
+      "clean_33_35_33_35",
+      "legacy_33_35_33_35",
+      "future_33_35_33_35"
+    ],
+    "menus": {
+      "dock_visits": 12,
+      "menu175_real_panels": 12,
+      "taskbar176_real_panels": 12,
+      "same_exe_parent_and_commandline_verified": 12,
+      "menu175_matches_original33": true
+    },
+    "lifecycle": {
+      "total_processes": 41,
+      "natural_exit0": 41,
+      "dock_windows": 12,
+      "icon_windows": 12,
+      "taskbar_windows": 12,
+      "forced_cleanup_sessions": 0,
+      "all_jobs_empty_before_cleanup": true
+    },
+    "configuration": {
+      "preserved_roundtrips": 3,
+      "protected_seed_files": 16,
+      "compared_fields": [
+        "sha256",
+        "size",
+        "mtime_ns",
+        "file_id"
+      ],
+      "allowed_new_file": "HarborDesk/DesktopIcons/desktop-icons.instance.lock"
+    },
+    "desktop": {
+      "kind": "owned_never_activated",
+      "global_input_used": false,
+      "input_desktop_unchanged": true
+    },
+    "system_mutation_buttons_invoked": 0,
+    "setter_evidence": "private panel mutation buttons disabled; driver uses Refresh and Close only; entry source review recorded separately",
+    "contract_failures": [],
+    "binary_unchanged": true
+  },
+  "extracted_trial": {
+    "schema": 1,
+    "kind": "extracted35_33_dual_host_trial",
+    "zip_sha256": "a52231c44424a078f59e367c38753b2c18b6c1751f17af876fd4593a553b485e",
+    "zip_bytes": 11561957,
+    "members": 15,
+    "current_sha256": "c0d6db3b0ee01e284ab2ddc384c7b725cfdeabbab2a30ec268004138abb07e50",
+    "previous_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+    "hosts": [
+      {
+        "host": "WindowsPowerShell51",
+        "version": "5.1.19041.6456",
+        "checks": [
+          "HarborDesk Dock 0.6.0-preview.35",
+          "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+          "HarborDesk Dock 0.6.0-preview.33",
+          "HarborDesk Dock 0.6.0-preview.35"
+        ],
+        "cmd_check_passed": true,
+        "modified_executable_rejected": true,
+        "cmd_propagated_rejection": true,
+        "all_member_bytes_preserved": true
+      },
+      {
+        "host": "pwsh",
+        "version": "7.7.0",
+        "checks": [
+          "HarborDesk Dock 0.6.0-preview.35",
+          "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+          "HarborDesk Dock 0.6.0-preview.33",
+          "HarborDesk Dock 0.6.0-preview.35"
+        ],
+        "cmd_check_passed": true,
+        "modified_executable_rejected": true,
+        "cmd_propagated_rejection": true,
+        "all_member_bytes_preserved": true
+      }
+    ],
+    "passed": true
+  },
+  "gui_launchers": {
+    "schema": 1,
+    "kind": "extracted35_33_gui_launchers",
+    "zip_sha256": "a52231c44424a078f59e367c38753b2c18b6c1751f17af876fd4593a553b485e",
+    "current_sha256": "c0d6db3b0ee01e284ab2ddc384c7b725cfdeabbab2a30ec268004138abb07e50",
+    "previous_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+    "launches": [
+      {
+        "cmd": "Taskbar-35.cmd",
+        "version": "35",
+        "product_arguments": [
+          "--taskbar"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "actual_panel_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Start-35.cmd",
+        "version": "35",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "actual_panel_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Rollback-33.cmd",
+        "version": "33",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "actual_panel_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Start-35.cmd",
+        "version": "35",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "actual_panel_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      }
+    ],
+    "physical_input_desktop_unchanged": true,
+    "all_package_bytes_preserved": true,
+    "additional_trial_profile_files": 0,
+    "real_system_buttons_clicked": 0
+  },
+  "public_source_archive_tests": {
+    "passed": 7,
+    "failed": 0,
+    "groups": {
+      "reconstruction": 4,
+      "source_archive": 3
+    },
+    "log_sha256": "d69c0340a8ff6078124d8be50ee47a9f6b7b675be962b7770b5d2033aff9435d"
+  },
+  "historical_ci": {
+    "record": "../../tools/ci34-replay/receipts/resume-review.json",
+    "historical_1060_recheck_preserved": true,
+    "fresh_34_recheck_passed": false,
+    "fresh_34_completed_targets": 27,
+    "fresh_34_failed_tests": [
+      "tests::independent_process_race_has_exactly_one_winner",
+      "tests::independent_threads_have_exactly_one_snapshot_winner",
+      "tests::concurrent_readers_never_observe_partial_json_during_atomic_replacements"
+    ]
+  },
+  "daily_candidate": "0.6.0-preview.25",
+  "daily_rollback": "0.6.0-preview.24",
+  "motion_parameters_changed": false,
+  "release_qualification": false,
+  "publication_dependency_tests": {
+    "ci34_runner": {
+      "passed": 43,
+      "failed": 0,
+      "log_sha256": "e390a6c50542f2f13d82e75bf97fa05308128f23bbec4578f13c71a16b88f1ec"
+    },
+    "native_pair_driver": {
+      "passed": 12,
+      "failed": 0,
+      "log_sha256": "6c4433a5197bbc146ad61e6e56dc615f6fa4a5d916f5b2198e1bcff1476331ba"
+    }
+  }
+}

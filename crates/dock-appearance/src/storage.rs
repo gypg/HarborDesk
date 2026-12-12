@@ -110,6 +110,22 @@ impl Snapshot {
 }
 
 pub(super) fn read_snapshot(directory: &Path) -> Result<Snapshot, Error> {
+    let deadline = Instant::now() + LOCK_WAIT;
+    loop {
+        let snapshot = read_snapshot_once(directory)?;
+        if snapshot.bytes.is_some()
+            || Instant::now() >= deadline
+            || metadata_if_present(&directory.join(LOCK_FILE))?.is_none()
+        {
+            return Ok(snapshot);
+        }
+        // ReplaceFile 的名称切换期间，新打开者可短暂得到 FILE_NOT_FOUND。
+        // 永久写入锁已存在时有界重读，避免把这段过渡当成偏好被清除。
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn read_snapshot_once(directory: &Path) -> Result<Snapshot, Error> {
     let Some(_guard) = DirectoryGuard::open(directory, false)? else {
         return Ok(Snapshot {
             bytes: None,
@@ -127,17 +143,16 @@ pub(super) fn read_snapshot(directory: &Path) -> Result<Snapshot, Error> {
     if metadata.len() > MAX_BYTES {
         return Err(Error::CorruptConfig);
     }
-    let mut options = OpenOptions::new();
-    options.read(true);
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        // 短暂读取期间阻止删除，写入者以有限重试等待读句柄释放。
-        options
-            .share_mode(0x1 | 0x2)
-            .custom_flags(OPEN_REPARSE_POINT);
-    }
-    let file = retry_read_io(|| options.open(&path))?;
+    let file = match open_snapshot_file(&path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Ok(Snapshot {
+                bytes: None,
+                read_only: false,
+            });
+        }
+        Err(error) => return Err(error.into()),
+    };
     let metadata = file.metadata()?;
     ordinary_file(&metadata)?;
     if metadata.len() > MAX_BYTES {
@@ -152,6 +167,21 @@ pub(super) fn read_snapshot(directory: &Path) -> Result<Snapshot, Error> {
         bytes: Some(bytes),
         read_only: metadata.permissions().readonly(),
     })
+}
+
+pub(super) fn open_snapshot_file(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // 与 Lume PreferencesFile 一致：读句柄允许原子替换，仍读取原来的
+        // 文件对象；不共享 WRITE，防止读到外部原地写入的一半内容。
+        options
+            .share_mode(0x1 | 0x4)
+            .custom_flags(OPEN_REPARSE_POINT);
+    }
+    retry_read_io(|| options.open(path))
 }
 
 /// 永久锁文件避免删除重建导致不同写入者锁住不同文件；关闭即释放锁。
@@ -290,7 +320,8 @@ pub(super) fn commit_atomic(
 
     let deadline = Instant::now() + LOCK_WAIT;
     loop {
-        let current = read_snapshot(directory)?;
+        // 已持有写入锁；首次创建没有旧文件，不等待自身的名称切换。
+        let current = read_snapshot_once(directory)?;
         current.preferences()?;
         if current.bytes.as_deref() != expected {
             return Err(Error::Conflict);
@@ -298,7 +329,11 @@ pub(super) fn commit_atomic(
         if current.read_only {
             return Err(Error::ReadOnly);
         }
-        match atomic_replace(&temporary.path, &directory.join(FILE_NAME)) {
+        match atomic_replace(
+            &temporary.path,
+            &directory.join(FILE_NAME),
+            current.bytes.is_some(),
+        ) {
             Ok(()) => break,
             Err(error) if transient_replace_conflict(&error) && Instant::now() < deadline => {
                 // Windows 的短暂读句柄/索引器可阻止重命名；每次重试前都重新
@@ -315,31 +350,47 @@ pub(super) fn commit_atomic(
 }
 
 #[cfg(windows)]
-fn atomic_replace(source: &Path, destination: &Path) -> io::Result<()> {
+fn atomic_replace(source: &Path, destination: &Path, replacing_existing: bool) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn MoveFileExW(source: *const u16, destination: *const u16, flags: u32) -> i32;
+        fn ReplaceFileW(
+            replaced: *const u16,
+            replacement: *const u16,
+            backup: *const u16,
+            flags: u32,
+            exclude: *mut std::ffi::c_void,
+            reserved: *mut std::ffi::c_void,
+        ) -> i32;
     }
     let source: Vec<u16> = source.as_os_str().encode_wide().chain([0]).collect();
     let destination: Vec<u16> = destination.as_os_str().encode_wide().chain([0]).collect();
-    const REPLACE_EXISTING: u32 = 0x1;
     const WRITE_THROUGH: u32 = 0x8;
-    if unsafe {
-        MoveFileExW(
-            source.as_ptr(),
-            destination.as_ptr(),
-            REPLACE_EXISTING | WRITE_THROUGH,
-        )
-    } == 0
-    {
+    // GlassBoard 的 File.Replace 路径允许共享 DELETE 的旧快照继续读取。
+    // Win10 的 MoveFileEx 即使读句柄共享 DELETE，也会拒绝覆盖该文件。
+    let replaced = unsafe {
+        if replacing_existing {
+            ReplaceFileW(
+                destination.as_ptr(),
+                source.as_ptr(),
+                std::ptr::null(),
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        } else {
+            MoveFileExW(source.as_ptr(), destination.as_ptr(), WRITE_THROUGH)
+        }
+    };
+    if replaced == 0 {
         return Err(io::Error::last_os_error());
     }
     Ok(())
 }
 
 #[cfg(not(windows))]
-fn atomic_replace(source: &Path, destination: &Path) -> io::Result<()> {
+fn atomic_replace(source: &Path, destination: &Path, _replacing_existing: bool) -> io::Result<()> {
     fs::rename(source, destination)
 }
 

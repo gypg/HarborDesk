@@ -4,14 +4,19 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import ctypes as c
+from contextlib import redirect_stderr, redirect_stdout
 from ctypes import wintypes as w
+import io
+import json
 import os
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 import uuid
 
-from driver import fingerprint, compare_files, verify_menu, write_new, now
+from driver import (fingerprint, compare_files, verify_menu, write_new, now, Suite,
+                    parse_args, main, EXPECTED_NEW, EXPECTED_OLD, OLD_SHA256)
+from summarize import public_receipt
 from native import s, need, environment, exact_environment_block, input_name
 
 
@@ -118,6 +123,114 @@ class DriverChecks(unittest.TestCase):
                          ["X:\\a b\\HarborDock.exe", "--taskbar"])
 
 
+    def hash_fixture(self, name):
+        folder = self.root / (self._testMethodName + "-" + name)
+        folder.mkdir(exist_ok=False)
+        new, old = folder / "new.synthetic", folder / "old.synthetic"
+        new.write_bytes(b"owned synthetic new; never execute")
+        old.write_bytes(b"owned synthetic old; never execute")
+        return new, old, folder / "new-output"
+
+    def test_hash_arguments_keep_default_and_accept_explicit_old(self):
+        default = parse_args(["new.exe", "old.exe", "out"])
+        self.assertEqual(default.expected_old_sha256, OLD_SHA256)
+        self.assertEqual(default.expected_new, EXPECTED_NEW)
+        self.assertIsNone(default.expected_new_sha256)
+        explicit = parse_args(["new.exe", "old.exe", "out", "--expected-new",
+                               "HarborDesk Dock 0.6.0-preview.34",
+                               "--expected-new-sha256", "AB" * 32,
+                               "--expected-old-sha256", "CD" * 32])
+        self.assertEqual(explicit.expected_new, "HarborDesk Dock 0.6.0-preview.34")
+        self.assertEqual(explicit.expected_new_sha256, "ab" * 32)
+        self.assertEqual(explicit.expected_old_sha256, "cd" * 32)
+
+    def test_hash_arguments_reject_malformed_sha256(self):
+        for flag in ("--expected-new-sha256", "--expected-old-sha256"):
+            for value in ("", "a" * 63, "a" * 65, "g" * 64, " " + "a" * 64):
+                with self.subTest(flag=flag, value=value), redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as rejected:
+                        parse_args(["new.exe", "old.exe", "out", flag, value])
+                    self.assertEqual(rejected.exception.code, 2)
+
+    def test_default_old_binding_rejects_different_exe_before_launch(self):
+        new, old, out = self.hash_fixture("default-binding")
+        suite = Suite(new, old, out, EXPECTED_NEW)
+        self.assertEqual(suite.receipt["expected_old_sha256"], OLD_SHA256)
+        self.assertNotEqual(suite.receipt["old_sha256"], OLD_SHA256)
+        with patch("driver.Run") as run_type:
+            with self.assertRaisesRegex(s.Failure, "expected_old_sha256_binding_failed"):
+                suite.identity({})
+            run_type.assert_not_called()
+
+    def test_explicit_old_hash_allows_external_pair_identity(self):
+        new, old, out = self.hash_fixture("external")
+        suite = Suite(new, old, out, "HarborDesk Dock 0.6.0-preview.34",
+                      s.sha256(new).upper(), s.sha256(old).upper())
+        self.assertNotEqual(s.sha256(old), OLD_SHA256)
+        with patch("driver.Run") as run_type:
+            run = run_type.return_value.__enter__.return_value
+            run.cli.side_effect = [(EXPECTED_OLD, None), (suite.expected_new, None),
+                                   ("--desktop-icons", None), ("--desktop-icons --taskbar", None)]
+            record = {}
+            suite.identity(record)
+            self.assertEqual(record["actual_old"], EXPECTED_OLD)
+            self.assertEqual(record["actual_new"], suite.expected_new)
+            self.assertEqual(run.cli.call_count, 4)
+            run.finish.assert_called_once_with()
+        self.assertEqual(suite.receipt["expected_old_sha256"], s.sha256(old))
+        self.assertEqual(suite.receipt["expected_new_sha256"], s.sha256(new))
+
+    def test_explicit_old_hash_retains_strict33_version(self):
+        new, old, out = self.hash_fixture("wrong-version")
+        suite = Suite(new, old, out, EXPECTED_NEW, s.sha256(new), s.sha256(old))
+        with patch("driver.Run") as run_type:
+            run = run_type.return_value.__enter__.return_value
+            run.cli.side_effect = [("HarborDesk Dock 0.6.0-preview.32", None), (EXPECTED_NEW, None)]
+            with self.assertRaisesRegex(s.Failure, "old_version_mismatch"):
+                suite.identity({})
+
+    def test_wrong_hash_blocks_processes_and_records_both_bindings(self):
+        for wrong in ("old", "new"):
+            with self.subTest(wrong=wrong):
+                new, old, out = self.hash_fixture(wrong)
+                actual = dict(new=s.sha256(new), old=s.sha256(old))
+                expected = dict(actual)
+                expected[wrong] = "0" * 64
+                with patch("driver.Run") as run_type, redirect_stdout(io.StringIO()):
+                    status = main([str(new), str(old), str(out),
+                                   "--expected-new-sha256", expected["new"],
+                                   "--expected-old-sha256", expected["old"]])
+                    run_type.assert_not_called()
+                self.assertEqual(status, 1)
+                full = json.loads((out / "receipt.json").read_text(encoding="utf8"))
+                public = json.loads((out / "public-receipt.json").read_text(encoding="utf8"))
+                reason = ("expected_old_sha256_binding_failed" if wrong == "old"
+                          else "explicit_new_sha256_binding_failed")
+                self.assertEqual(full["scenarios"][0]["reason"], reason)
+                self.assertEqual(full["total"], 1)
+                self.assertEqual(full["failed_count"], 1)
+                self.assertFalse(public["passed"])
+                self.assertEqual(public["lifecycle"]["total_processes"], 0)
+                for report in (full, public):
+                    for role in ("new", "old"):
+                        self.assertEqual(report["expected_" + role + "_sha256"], expected[role])
+                        self.assertEqual(report[role + "_sha256"], actual[role])
+
+    def test_public_receipt_reads_legacy_without_old_binding(self):
+        new, old, out = self.hash_fixture("legacy-receipt")
+        suite = Suite(new, old, out, EXPECTED_NEW)
+        value = dict(suite.receipt, elapsed_seconds=0, total=0, passed_count=0,
+                     failed_count=0, binary_unchanged=True)
+        bound = public_receipt(value)
+        self.assertEqual(bound["expected_old_sha256"], OLD_SHA256)
+        self.assertEqual(bound["old_sha256"], s.sha256(old))
+        del value["expected_old_sha256"]
+        legacy = public_receipt(value)
+        self.assertIsNone(legacy["expected_old_sha256"])
+        self.assertEqual(legacy["old_sha256"], s.sha256(old))
+        self.assertEqual(legacy["new_sha256"], s.sha256(new))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("new_output", type=Path)
@@ -126,10 +239,15 @@ if __name__ == "__main__":
     out.mkdir(exist_ok=False)
     DriverChecks.root = out
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(DriverChecks)
+    test_names = [test.id().rsplit(".", 1)[-1] for test in suite]
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     caption = title_experiment()
     value = dict(schema=1, completed_at=now(), kind="harness_checks_and_private_caption_experiment",
                  tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+                 test_names=test_names, product_executables_started=0,
+                 default_old_sha256=OLD_SHA256,
+                 tested_sources={p.relative_to(Path(__file__).parent).as_posix(): s.sha256(p)
+                                 for p in sorted(Path(__file__).parent.rglob("*.py"))},
                  caption_experiment=caption, passed=result.wasSuccessful())
     write_new(out / "receipt.json", value)
     raise SystemExit(0 if value["passed"] else 1)

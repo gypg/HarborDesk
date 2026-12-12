@@ -638,6 +638,56 @@ fn concurrent_readers_never_observe_partial_json_during_atomic_replacements() {
     assert_eq!(names(root.path()), [LOCK_FILE, FILE_NAME]);
 }
 
+#[cfg(windows)]
+#[test]
+fn windows_inflight_snapshot_keeps_old_bytes_without_blocking_atomic_replace() {
+    use std::io::Read;
+    let root = Scratch::new();
+    let mut writer = Store::open_in(root.path()).unwrap();
+    writer.save(prefs(Preset::Transparent)).unwrap();
+    let mut in_flight = storage::open_snapshot_file(&root.path().join(FILE_NAME)).unwrap();
+
+    writer.save(prefs(Preset::Liquid)).unwrap();
+
+    let mut old_bytes = Vec::new();
+    in_flight.read_to_end(&mut old_bytes).unwrap();
+    assert_eq!(
+        decode(&old_bytes).unwrap(),
+        Some(prefs(Preset::Transparent))
+    );
+    assert_eq!(
+        Store::open_in(root.path()).unwrap().prefs(),
+        Some(prefs(Preset::Liquid))
+    );
+    assert_eq!(names(root.path()), [LOCK_FILE, FILE_NAME]);
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_snapshot_handle_blocks_in_place_write_but_releases_it_on_close() {
+    let root = Scratch::new();
+    Store::open_in(root.path())
+        .unwrap()
+        .save(prefs(Preset::Transparent))
+        .unwrap();
+    let path = root.path().join(FILE_NAME);
+    let before = stamp(&path);
+    let in_flight = storage::open_snapshot_file(&path).unwrap();
+
+    let error = File::options()
+        .write(true)
+        .truncate(true)
+        .open(&path)
+        .unwrap_err();
+    assert_eq!(error.raw_os_error(), Some(32));
+    assert_eq!(stamp(&path), before);
+
+    drop(in_flight);
+    let released = File::options().write(true).open(&path).unwrap();
+    drop(released);
+    assert_eq!(stamp(&path), before);
+}
+
 struct TestChild(Option<Child>);
 
 impl TestChild {

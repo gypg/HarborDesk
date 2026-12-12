@@ -1,7 +1,7 @@
 """Pair two supplied EXEs on never-activated desktops; no build or external QA dependency.
 
 python -B -X utf8 driver.py new old new_output [--expected-new EXACT_VERSION]
-    [--expected-new-sha256 EXACT_SHA256]
+    [--expected-new-sha256 EXACT_SHA256] [--expected-old-sha256 EXACT_SHA256]
 """
 from __future__ import annotations
 
@@ -164,12 +164,15 @@ def seed(profile, mode):
 
 
 class Suite:
-    def __init__(self, new, old, output, expected_new, expected_new_sha256=None):
+    def __init__(self, new, old, output, expected_new, expected_new_sha256=None,
+                 expected_old_sha256=OLD_SHA256):
         self.new, self.old, self.output = new, old, output
         self.expected_new = expected_new
         self.receipt = dict(schema=1, started_at=now(), scope="real_entry_pair_owned_private_desktops",
                             expected_new=expected_new, expected_old=EXPECTED_OLD,
-                            expected_new_sha256=expected_new_sha256,
+                            expected_new_sha256=(sha256_argument(expected_new_sha256)
+                                                 if expected_new_sha256 is not None else None),
+                            expected_old_sha256=sha256_argument(expected_old_sha256),
                             new_sha256=s.sha256(new), old_sha256=s.sha256(old),
                             system_mutation_buttons_invoked=0, global_input_used=False,
                             desktop_activation_requested=False, scenarios=[], passed=False)
@@ -190,7 +193,8 @@ class Suite:
             print(("PASS " if record["passed"] else "FAIL ") + name, flush=True)
 
     def identity(self, record):
-        need(self.receipt["old_sha256"] == OLD_SHA256, "specified_baseline33_hash_mismatch")
+        need(self.receipt["old_sha256"] == self.receipt["expected_old_sha256"],
+             "expected_old_sha256_binding_failed")
         need(self.receipt["new_sha256"] != self.receipt["old_sha256"], "new_executable_is_old_baseline")
         if self.receipt["expected_new_sha256"] is not None:
             need(self.receipt["new_sha256"] == self.receipt["expected_new_sha256"],
@@ -276,26 +280,36 @@ class Suite:
         return self.receipt
 
 
-def main():
+def sha256_argument(value):
+    if not re.fullmatch(r"[a-fA-F0-9]{64}", value):
+        raise argparse.ArgumentTypeError("expected_sha256_format_invalid: requires exactly 64 hex digits")
+    return value.lower()
+
+
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("new", type=Path)
     parser.add_argument("old", type=Path)
     parser.add_argument("new_output", type=Path)
     parser.add_argument("--expected-new", default=EXPECTED_NEW)
-    parser.add_argument("--expected-new-sha256")
-    args = parser.parse_args()
+    parser.add_argument("--expected-new-sha256", type=sha256_argument)
+    parser.add_argument("--expected-old-sha256", type=sha256_argument, default=OLD_SHA256)
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
     need(sys.flags.optimize == 0, "python_optimization_forbidden")
-    if args.expected_new_sha256 is not None:
-        need(re.fullmatch(r"[a-fA-F0-9]{64}", args.expected_new_sha256), "expected_sha256_format_invalid")
-        args.expected_new_sha256 = args.expected_new_sha256.lower()
     new, old = args.new.resolve(strict=True), args.old.resolve(strict=True)
     output = args.new_output.resolve()
     need(not output.exists() and output.parent.is_dir(), "output_must_be_new_with_existing_parent")
     output.mkdir(exist_ok=False)
     write_new(output / "inputs.private.json", dict(new=str(new), old=str(old), output=str(output)))
-    value = Suite(new, old, output, args.expected_new, args.expected_new_sha256).execute()
+    value = Suite(new, old, output, args.expected_new, args.expected_new_sha256,
+                  args.expected_old_sha256).execute()
     print(json.dumps({k: value[k] for k in ("passed", "total", "passed_count", "failed_count",
-                                           "elapsed_seconds", "new_sha256", "old_sha256")}, indent=2))
+                                           "elapsed_seconds", "expected_new_sha256", "new_sha256",
+                                           "expected_old_sha256", "old_sha256")}, indent=2))
     return 0 if value["passed"] else 1
 
 

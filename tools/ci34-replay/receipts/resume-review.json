@@ -1,0 +1,270 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.34",
+  "kind": "historical_ci_review_and_failed_fresh_recheck",
+  "historical_summary_sha256": "1d22470fd90b5cbf3f777b3e24ee45b3be678814b60aa1cc7edd3df6001b94b7",
+  "historical_1060_recheck": {
+    "evidence": "ci34-recheck-1",
+    "receipt_sha256": "f6ea4531ce778d4b759c4ad1e818e3737038f950d05e9769d31a4da1b4e17b70",
+    "kind": "warm_prepared_tree_recheck",
+    "tested_tree": "8817e2641f7437878386ec083205c992ce820f45afba09be7e97d675c246dbe8",
+    "tested_files": 882,
+    "passed": true,
+    "execution": {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "-j2"
+      ],
+      "jobs": 2,
+      "rust_test_threads": 2,
+      "desktop": "owned_never_activated",
+      "registered": true,
+      "timeout_seconds": 300.0,
+      "idle_timeout_seconds": 120,
+      "idle_timeout_after_test_start_only": true,
+      "timed_out": false,
+      "termination_reason": null,
+      "exit_code": 0,
+      "cleanup_errors": [],
+      "error_type": null,
+      "job_empty_before_close": true,
+      "natural_exit": true,
+      "assigned_before_resume": true,
+      "input_desktop_never_activated": true,
+      "remaining_owned_processes": 0,
+      "remaining_owned_image_names": [],
+      "job_empty_after_cleanup": true,
+      "desktop_handle_closed": true,
+      "profile_removed": true,
+      "elapsed_seconds": 110.306,
+      "input_desktop_unchanged": true,
+      "foreground_unchanged": true,
+      "test_command_passed": true,
+      "isolation_checks_passed": true
+    },
+    "top_level": {
+      "passed": 1060,
+      "failed": 0,
+      "ignored": 5,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "nested": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered_out": 14
+    },
+    "raw_summary": {
+      "passed": 1061,
+      "failed": 0,
+      "ignored": 5,
+      "measured": 0,
+      "filtered_out": 14
+    },
+    "completed_targets": 90,
+    "reported_targets": 90,
+    "observed_top_level_events": {
+      "ok": 1060,
+      "FAILED": 0,
+      "ignored": 5
+    },
+    "incomplete_targets": [],
+    "failed_tests": [],
+    "ignored_tests": [
+      "writes_preview_for_manual_inspection",
+      "tests::child_process",
+      "edge::tests::edge_history_smoke_launches_default_and_bound_profile_to_owned_recorder",
+      "tests::child_process",
+      "tests::writer_child"
+    ],
+    "logs": {
+      "stdout.log": "eed8d429587839666d69f92651052713297deb695ae9ab2fddf42e2f3fb3ca1c",
+      "stderr.log": "5a077e1a0b51afcb1938fd06d27c8b442e812437dc6dd44c926952751552efdb"
+    }
+  },
+  "historical_original": {
+    "evidence": "ci34-original-3",
+    "receipt_sha256": "33f5df4b2199c7960ce17e48899086a0c45110343dd5ef5246ebe9de5deff324",
+    "kind": "exact_original_copy",
+    "tested_tree": "dca9fe77058577d1f0860d5b2e139c734ee6ec4d604e002353abbe244c394785",
+    "tested_files": 875,
+    "passed": false,
+    "execution": {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "-j2"
+      ],
+      "jobs": 2,
+      "rust_test_threads": 2,
+      "desktop": "owned_never_activated",
+      "registered": true,
+      "timeout_seconds": 1200.0,
+      "idle_timeout_seconds": 120.0,
+      "idle_timeout_after_test_start_only": true,
+      "timed_out": true,
+      "termination_reason": "log_idle_timeout",
+      "exit_code": 3758096385,
+      "cleanup_errors": [],
+      "error_type": null,
+      "job_empty_before_close": true,
+      "natural_exit": false,
+      "assigned_before_resume": true,
+      "input_desktop_never_activated": true,
+      "job_empty_after_cleanup": true,
+      "desktop_handle_closed": true,
+      "profile_removed": true,
+      "elapsed_seconds": 523.483,
+      "input_desktop_unchanged": true,
+      "foreground_unchanged": true,
+      "test_command_passed": false,
+      "isolation_checks_passed": true
+    },
+    "top_level": {
+      "passed": 15,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "nested": {
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "raw_summary": {
+      "passed": 15,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "completed_targets": 3,
+    "reported_targets": 4,
+    "observed_top_level_events": {
+      "ok": 27,
+      "FAILED": 0,
+      "ignored": 0
+    },
+    "incomplete_targets": [
+      {
+        "depth": 1,
+        "declared_tests": 13,
+        "first_line": 32,
+        "top_index": 4
+      }
+    ],
+    "failed_tests": [],
+    "ignored_tests": [],
+    "logs": {
+      "stdout.log": "f175a566d5dfdcf2d01932a5b09c705e75de08fb80f25b8ba8bac54e69908350",
+      "stderr.log": "f945986e251e5cfca8c75a0e1f62566e99c3f8f72890bdb323d9aa92518586a1"
+    }
+  },
+  "fresh_recheck": {
+    "receipt_sha256": "ac47e906427839a30898f2d81ac2d3c81e896e7212a2faa3ee7f08a864743c0a",
+    "tested_tree": "8817e2641f7437878386ec083205c992ce820f45afba09be7e97d675c246dbe8",
+    "tested_files": 882,
+    "source_preserved": true,
+    "passed": false,
+    "counts": {
+      "passed": 364,
+      "failed": 3,
+      "ignored": 2,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "completed_targets": 27,
+    "failed_top_level_tests": [
+      "tests::independent_process_race_has_exactly_one_winner",
+      "tests::independent_threads_have_exactly_one_snapshot_winner",
+      "tests::concurrent_readers_never_observe_partial_json_during_atomic_replacements"
+    ],
+    "failed_nested_tests": [
+      "tests::child_process"
+    ],
+    "execution": {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "-j2"
+      ],
+      "jobs": 2,
+      "rust_test_threads": 2,
+      "desktop": "owned_never_activated",
+      "registered": true,
+      "timeout_seconds": 300.0,
+      "idle_timeout_seconds": 120,
+      "idle_timeout_after_test_start_only": true,
+      "timed_out": false,
+      "termination_reason": null,
+      "exit_code": 101,
+      "cleanup_errors": [],
+      "error_type": null,
+      "job_empty_before_close": true,
+      "natural_exit": true,
+      "assigned_before_resume": true,
+      "input_desktop_never_activated": true,
+      "remaining_owned_processes": 0,
+      "remaining_owned_image_names": [],
+      "job_empty_after_cleanup": true,
+      "desktop_handle_closed": true,
+      "profile_removed": true,
+      "elapsed_seconds": 107.129,
+      "input_desktop_unchanged": true,
+      "foreground_unchanged": true,
+      "test_command_passed": false,
+      "isolation_checks_passed": true
+    },
+    "logs": {
+      "stdout.log": "8a6a5e1bf8c7bae8c1041a5f03fd15812c2a07abcec9549e73630866951a371b",
+      "stderr.log": "a264c2828443636bde0777635111bb360b1eaf9cf2fa9810aaaa116a855e92e6"
+    }
+  },
+  "runner_tests": {
+    "count": 43,
+    "passed": true,
+    "log_sha256": "2f2e12077e816e12b96e453467ec1e422c86b3e61a92e302f549076abb9eab2c"
+  },
+  "legacy_failed_runs": [
+    {
+      "evidence": "ci34-original-1",
+      "receipt_sha256": "aa7db5cd303e156f0847201bcd2aa94d6b4d59356f7c6d661790f3172f583e10",
+      "saved_passed": false,
+      "logs_match_saved": true,
+      "saved_audit_disagreements": {
+        "all_reported_targets_completed": {
+          "saved": true,
+          "raw": false
+        }
+      }
+    },
+    {
+      "evidence": "ci34-original-2",
+      "receipt_sha256": "d5504cf1d641aab0e3f537614f413d39d1343c6cf8434cf7d4765ef6366f2ef2",
+      "saved_passed": false,
+      "logs_match_saved": true,
+      "saved_audit_disagreements": {}
+    }
+  ],
+  "current_status": "latest_882_file_recheck_failed",
+  "historical_pass_preserved": true,
+  "next_source_version": "0.6.0-preview.35"
+}

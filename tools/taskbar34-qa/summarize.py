@@ -26,6 +26,7 @@ def public_receipt(value):
     result = dict(schema=1, kind="taskbar34_entry_pair_minimal_receipt", passed=value["passed"],
                   expected_new=value["expected_new"], expected_old=value["expected_old"],
                   expected_new_sha256=value.get("expected_new_sha256"),
+                  expected_old_sha256=value.get("expected_old_sha256"),
                   new_sha256=value["new_sha256"], old_sha256=value["old_sha256"],
                   elapsed_seconds=value["elapsed_seconds"],
                   top_level=dict(total=value["total"], passed=value["passed_count"], failed=value["failed_count"]),

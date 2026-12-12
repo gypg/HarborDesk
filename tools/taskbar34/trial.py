@@ -23,7 +23,7 @@ DATA=('local','roaming','home','common','temp')
 def sha(b):return hashlib.sha256(b).hexdigest()
 
 
-def runner(h34,h33):
+def runner(h34,h33,current_version=V34):
     b=subprocess.check_output(['git','show',PS_COMMIT+':tools/field-pair25/Start-Trial.ps1'],cwd=r.ROOT).decode('utf-8-sig')
     def once(a,z):
         nonlocal b
@@ -32,7 +32,7 @@ def runner(h34,h33):
     once("[Parameter(Mandatory,Position=1)][ValidateSet('24','25')][string]$Version,[switch]$VersionOnly)",
          "[Parameter(Position=1)][ValidateSet('33','34')][string]$Version='34',[switch]$VersionOnly,[switch]$TaskbarCheck,[switch]$Taskbar)")
     once("'24'='c0e0665e640337b65a168e17ec02b6f7fb43ed617b120f31a31c2468bdb598a1';'25'='f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773'",f"'33'='{h33}';'34'='{h34}'")
-    once("$dirs=@{", "$identity=@{'33'='HarborDesk Dock "+V33+"';'34'='HarborDesk Dock "+V34+"'}[$Version]\n"
+    once("$dirs=@{", "$identity=@{'33'='HarborDesk Dock "+V33+"';'34'='HarborDesk Dock "+current_version+"'}[$Version]\n"
          "if (([int]$VersionOnly.IsPresent + [int]$TaskbarCheck.IsPresent + [int]$Taskbar.IsPresent) -gt 1) {throw 'conflicting_modes'}\n"
          "if (($TaskbarCheck -or $Taskbar) -and $Version -ne '34') {throw 'no_taskbar_entry_in_33'}\n$dirs=@{")
     once("if ($VersionOnly) { $info.Arguments='--version';", "if ($VersionOnly -or $TaskbarCheck) { $info.Arguments=if($TaskbarCheck){'--taskbar-check'}else{'--version'};")
@@ -63,24 +63,33 @@ def contents(current,old,newsha,oldsha=OLD_SHA):
            '关掉面板和 Dock 后双击 Rollback-33.cmd，可用同一试用配置打开旧版；再开 Start-34.cmd 即可返回。\n'
            'Check-34.cmd：运行隔离事务自检，不打开窗口。试用配置仅保存在解压目录/profile 内。\n'
            '这一对是菜单接入开发版。任务栏为只读，临时自动隐藏与恢复在隔离后端自检。日常候选仍为 .25。\n')
-    m={'34/HarborDock.exe':a,'33/HarborDock.exe':b,'Start-Trial.ps1':runner(newsha,oldsha),
+    return members(a,b,newsha,oldsha,notes,V34)
+
+
+def members(a,b,newsha,oldsha,notes,current_version,evidence=None):
+    m={'34/HarborDock.exe':a,'33/HarborDock.exe':b,'Start-Trial.ps1':runner(newsha,oldsha,current_version),
        'Start-34.cmd':command("-Version '34'"),'Rollback-33.cmd':command("-Version '33'"),
        'Taskbar-34.cmd':command("-Version '34' -Taskbar"),'Check-34.cmd':command("-Version '34' -TaskbarCheck"),
        'README.txt':notes.encode('utf-8-sig'),**{f'profile/{n}/.keep':b'' for n in DATA}}
+    if evidence is not None:m['evidence.json']=json.dumps(evidence,ensure_ascii=False,indent=2).encode('utf8')+b'\n'
     m['SHA256SUMS']=''.join(f'{sha(data)}  {name}\n' for name,data in sorted(m.items())).encode('utf8')
     return m
 
 
 def pack(current,old,out,newsha,oldsha=OLD_SHA):
     m=contents(current,old,newsha,oldsha)
+    write_zip(m,out)
+    return m
+
+
+def write_zip(m,out):
     with zipfile.ZipFile(out,'x') as z:
         for name,blob in sorted(m.items()):
             i=zipfile.ZipInfo(name,(2020,1,1,0,0,0));i.create_system=3;i.external_attr=0o100644<<16
             z.writestr(i,blob,compress_type=zipfile.ZIP_DEFLATED,compresslevel=6)
-    return m
 
 
-def verify(zpath,m,out):
+def verify(zpath,m,out,current_version=V34):
     out=r.prev.archive.new_output(out,r.ROOT);rows=[]
     # Explicitly keep all host commands non-interactive: the native HWND sequence has its own receipt.
     for tag,exe in [('WindowsPowerShell51','powershell.exe'),('pwsh','pwsh.exe')]:
@@ -92,8 +101,8 @@ def verify(zpath,m,out):
                 target=Path(z.extract(i,root))
                 r.need(target==root/i.filename and target.read_bytes()==m[i.filename],'different extracted package bytes')
         script=root/'Start-Trial.ps1';seen=[]
-        for version,flag,expected in [('34','-VersionOnly','HarborDesk Dock '+V34),('34','-TaskbarCheck',r.MESSAGE),
-                                      ('33','-VersionOnly','HarborDesk Dock '+V33),('34','-VersionOnly','HarborDesk Dock '+V34)]:
+        for version,flag,expected in [('34','-VersionOnly','HarborDesk Dock '+current_version),('34','-TaskbarCheck',r.MESSAGE),
+                                      ('33','-VersionOnly','HarborDesk Dock '+V33),('34','-VersionOnly','HarborDesk Dock '+current_version)]:
             # Use the proven literal path invocation; the PS5 fallback quotes non-switch strings.
             cmd=shell_args(host,script,root,version,'-VersionOnly')
             if flag!='-VersionOnly':cmd[-1]=cmd[-1].replace('-VersionOnly',flag)
