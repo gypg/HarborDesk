@@ -1,0 +1,39 @@
+{
+  "bytes": 11415341,
+  "current_sha256": "0cd6ef7639d8c0c55bb3397c058462dc52774f5ec59dea5b737e33d6c7925070",
+  "hosts": [
+    {
+      "all_member_bytes_preserved": true,
+      "cmd_launcher_check": true,
+      "cmd_propagates_rejection": true,
+      "host": "WindowsPowerShell51",
+      "identity_and_isolated_checks": [
+        "HarborDesk Dock 0.6.0-preview.34+taskbar-entry.2",
+        "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+        "HarborDesk Dock 0.6.0-preview.33",
+        "HarborDesk Dock 0.6.0-preview.34+taskbar-entry.2"
+      ],
+      "tampered_copy_refused": true,
+      "version": "5.1.19041.6456"
+    },
+    {
+      "all_member_bytes_preserved": true,
+      "cmd_launcher_check": true,
+      "cmd_propagates_rejection": true,
+      "host": "pwsh",
+      "identity_and_isolated_checks": [
+        "HarborDesk Dock 0.6.0-preview.34+taskbar-entry.2",
+        "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+        "HarborDesk Dock 0.6.0-preview.33",
+        "HarborDesk Dock 0.6.0-preview.34+taskbar-entry.2"
+      ],
+      "tampered_copy_refused": true,
+      "version": "7.7.0"
+    }
+  ],
+  "members": 14,
+  "previous_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+  "release_qualification": false,
+  "scope": "local_development_extracted_trial",
+  "zip_sha256": "12aece2be9ee1b8268530ee64b3c87d6feacda6bf10ce71e6a15ea907c247b78"
+}

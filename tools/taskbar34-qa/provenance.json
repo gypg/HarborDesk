@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "created_at": "2026-12-12T09:10:26.264781+08:00",
+  "owner": "taskbar34-independent-paired-qa",
+  "scope": "tools/taskbar34-qa/**",
+  "inputs": [
+    {
+      "path": "tools/icon32-replay/qa-support/tools/p1_window_smoke.py",
+      "sha256": "bde54b7fb33f3e4d208bab7a8a8b94a86eafd6231c8a982ee7739ba3311ff3b7"
+    },
+    {
+      "path": "tools/icon32-replay/qa-support/tools/capture_panel_smoke.py",
+      "sha256": "1b38b794ff8a54173bf38bc72a2b61d8f4d2b31c786069afed06c45f46de4e77"
+    },
+    {
+      "path": "tools/wallpaper-target/native.py",
+      "sha256": "982396da01a3a0008c63eb79323153b4a82a1c439daa78466b07868c93ce2559"
+    },
+    {
+      "path": "tools/icon32-replay/archive-extras/tools/desktop-icons-integrated/smoke.py",
+      "sha256": "53234c6d7c15707a7a1914b9a6448adbd795a6b788db3a1a8bcda4551438e103"
+    }
+  ],
+  "vendoring": {
+    "support/p1_window_smoke.py": "exact bytes",
+    "support/sandbox.py": "named generic definitions and Win32 bindings extracted without changing their assertions"
+  },
+  "baseline33_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1"
+}

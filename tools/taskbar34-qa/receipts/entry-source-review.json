@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "version": "HarborDesk Dock 0.6.0-preview.34+taskbar-entry.1",
+  "exe_sha256": "e7b33e60ef756ad6b84ae86ba090ebcc9c1ceedfc0bd9a2dd17478b12147d84e",
+  "entry": {
+    "path": "crates/dock-preview/src/taskbar.rs",
+    "invocation": "taskbar_preview::native::run(None, None)"
+  },
+  "system_adapter": {
+    "path": "crates/taskbar-preview/src/system_read.rs",
+    "shell_appbar_message": "ABM_GETSTATE only",
+    "native_setter_exposed": false
+  },
+  "sha256": {
+    "crates/dock-preview/src/taskbar.rs": "e274652c674b367c2ea4aab68c1b02bdc11e7f3a89a9199dc8545c4119d19bba",
+    "crates/taskbar-preview/src/system_read.rs": "948a2d4a4892080b2b58dc327a401d229358a9a20233ff26068d4a865cf76fb0",
+    "crates/taskbar-preview/src/native.rs": "2d9d14fe3e3d28248107073de4029e15b77c9b71bf33b3f73fe7ce45b2c7d631"
+  },
+  "evidence": "read-only review of supplied EXE adjacent build source; builder receipt SHA matches input; not an API-hook counter"
+}

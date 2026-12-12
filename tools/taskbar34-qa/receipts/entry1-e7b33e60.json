@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "kind": "taskbar34_entry_pair_minimal_receipt",
+  "passed": false,
+  "expected_new": "HarborDesk Dock 0.6.0-preview.34+taskbar-entry.1",
+  "expected_old": "HarborDesk Dock 0.6.0-preview.33",
+  "expected_new_sha256": null,
+  "new_sha256": "e7b33e60ef756ad6b84ae86ba090ebcc9c1ceedfc0bd9a2dd17478b12147d84e",
+  "old_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+  "elapsed_seconds": 28.492,
+  "top_level": {
+    "total": 4,
+    "passed": 1,
+    "failed": 3
+  },
+  "completed_roundtrips": 3,
+  "sequence": [
+    33,
+    34,
+    33,
+    34
+  ],
+  "profiles": [
+    "clean_33_34_33_34",
+    "legacy_33_34_33_34",
+    "future_33_34_33_34"
+  ],
+  "menus": {
+    "dock_visits": 12,
+    "menu175_real_panels": 12,
+    "taskbar176_real_panels": 12,
+    "same_exe_parent_and_commandline_verified": 12,
+    "menu175_matches_original33": true
+  },
+  "lifecycle": {
+    "total_processes": 41,
+    "natural_exit0": 41,
+    "dock_windows": 12,
+    "icon_windows": 12,
+    "taskbar_windows": 12,
+    "forced_cleanup_sessions": 0,
+    "all_jobs_empty_before_cleanup": true
+  },
+  "configuration": {
+    "preserved_roundtrips": 3,
+    "protected_seed_files": 16,
+    "compared_fields": [
+      "sha256",
+      "size",
+      "mtime_ns",
+      "file_id"
+    ],
+    "allowed_new_file": "HarborDesk/DesktopIcons/desktop-icons.instance.lock"
+  },
+  "desktop": {
+    "kind": "owned_never_activated",
+    "global_input_used": false,
+    "input_desktop_unchanged": true
+  },
+  "system_mutation_buttons_invoked": 0,
+  "setter_evidence": "private panel mutation buttons disabled; driver uses Refresh and Close only; entry source review recorded separately",
+  "contract_failures": [
+    {
+      "scenario": "clean_33_34_33_34",
+      "visit": 2,
+      "panel": 1,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "clean_33_34_33_34",
+      "visit": 2,
+      "panel": 2,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "clean_33_34_33_34",
+      "visit": 4,
+      "panel": 1,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "clean_33_34_33_34",
+      "visit": 4,
+      "panel": 2,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "legacy_33_34_33_34",
+      "visit": 2,
+      "panel": 1,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "legacy_33_34_33_34",
+      "visit": 2,
+      "panel": 2,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "legacy_33_34_33_34",
+      "visit": 4,
+      "panel": 1,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "legacy_33_34_33_34",
+      "visit": 4,
+      "panel": 2,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "future_33_34_33_34",
+      "visit": 2,
+      "panel": 1,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "future_33_34_33_34",
+      "visit": 2,
+      "panel": 2,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "future_33_34_33_34",
+      "visit": 4,
+      "panel": 1,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    },
+    {
+      "scenario": "future_33_34_33_34",
+      "visit": 4,
+      "panel": 2,
+      "reason": "taskbar_title_mismatch",
+      "expected": "HarborDock · 任务栏",
+      "observed": ""
+    }
+  ],
+  "binary_unchanged": true
+}

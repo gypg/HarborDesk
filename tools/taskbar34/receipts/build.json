@@ -1,0 +1,34 @@
+{
+  "added": [
+    "crates/dock-preview/src/taskbar.rs",
+    "crates/taskbar-preview/Cargo.toml",
+    "crates/taskbar-preview/src/core.rs",
+    "crates/taskbar-preview/src/isolated.rs",
+    "crates/taskbar-preview/src/journal.rs",
+    "crates/taskbar-preview/src/lib.rs",
+    "crates/taskbar-preview/src/native.rs",
+    "crates/taskbar-preview/src/system_read.rs",
+    "crates/taskbar-preview/tests/transactions.rs"
+  ],
+  "base_tree": "e05dddc07ec231c571418d137e4bebfd70dede2bad6f78553e379835699b4805",
+  "component_tests": 22,
+  "exe_sha256": "0cd6ef7639d8c0c55bb3397c058462dc52774f5ec59dea5b737e33d6c7925070",
+  "files": 865,
+  "help_verified": true,
+  "hidden_isolated_roundtrip": true,
+  "menu_contract": true,
+  "modified": [
+    "Cargo.lock",
+    "Cargo.toml",
+    "crates/dock-preview/Cargo.toml",
+    "crates/dock-preview/src/actions.rs",
+    "crates/dock-preview/src/main.rs",
+    "crates/dock-preview/src/window.rs"
+  ],
+  "module_commit": "694f135444823964923337cd9d61ae47e8506bbe",
+  "release_qualification": false,
+  "scope": "cumulative_taskbar_entry",
+  "system_mutations_in_test": 0,
+  "tree": "6e4320cc440dc0a68115543d09bab8fb1a77bfcdfd668a89053a169fdff546cb",
+  "version": "0.6.0-preview.34+taskbar-entry.2"
+}

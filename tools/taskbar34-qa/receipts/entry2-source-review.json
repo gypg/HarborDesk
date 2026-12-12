@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "version": "HarborDesk Dock 0.6.0-preview.34+taskbar-entry.2",
+  "exe_sha256": "0cd6ef7639d8c0c55bb3397c058462dc52774f5ec59dea5b737e33d6c7925070",
+  "source_files": 865,
+  "source_tree": "6e4320cc440dc0a68115543d09bab8fb1a77bfcdfd668a89053a169fdff546cb",
+  "entry": {
+    "path": "crates/dock-preview/src/taskbar.rs",
+    "default": "taskbar_preview::native::run(None, None)"
+  },
+  "system_adapter": {
+    "path": "crates/taskbar-preview/src/system_read.rs",
+    "appbar_operation": "ABM_GETSTATE only",
+    "native_setter_exposed": false
+  },
+  "reviewed_hashes": {
+    "crates/dock-preview/src/taskbar.rs": "e274652c674b367c2ea4aab68c1b02bdc11e7f3a89a9199dc8545c4119d19bba",
+    "crates/taskbar-preview/src/system_read.rs": "948a2d4a4892080b2b58dc327a401d229358a9a20233ff26068d4a865cf76fb0",
+    "crates/taskbar-preview/src/native.rs": "ee587660e540132edad9a3ee751611cdeeb4b8bd39f68842e56c264a2a7cd5cb"
+  },
+  "evidence": "supplied adjacent source and build receipt; QA did not rebuild",
+  "runtime": {
+    "all_desktop_handles_closed": true,
+    "all_win32_closehandle_calls_succeeded": true,
+    "owned_message_timeouts": 0,
+    "maximum_owned_message_seconds": 0.200116
+  }
+}

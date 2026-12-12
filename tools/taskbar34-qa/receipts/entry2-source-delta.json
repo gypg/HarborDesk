@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "old_files": 865,
+  "new_files": 865,
+  "added": [],
+  "removed": [],
+  "changed": [
+    {
+      "path": "Cargo.lock",
+      "before": "ce7ed0fafd7179dcc032fa395b3c7b0101aeba505250a304db3fce1a8124f337",
+      "after": "4ff523070239bd6a66206081e8b09bea0dc4e39215983583f62d85f28d208f03",
+      "diff": "--- entry.1/Cargo.lock\n\n+++ entry.2/Cargo.lock\n\n@@ -197,7 +197,7 @@\n\n \n [[package]]\n name = \"harbor-dock-preview\"\n-version = \"0.6.0-preview.34+taskbar-entry.1\"\n+version = \"0.6.0-preview.34+taskbar-entry.2\"\n dependencies = [\n  \"harbor-activity-island\",\n  \"harbor-almanac-widget\","
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before": "994c5c16398a152ed5fce59155ccfd3a05852e385d9e3b177bd6030574365daa",
+      "after": "cf7d4900e429ea91df4172bde2a7292f7cc9d0a3d548228c112775d9c5f4c3e8",
+      "diff": "--- entry.1/crates/dock-preview/Cargo.toml\n\n+++ entry.2/crates/dock-preview/Cargo.toml\n\n@@ -1,6 +1,6 @@\n\n [package]\n name = \"harbor-dock-preview\"\n-version = \"0.6.0-preview.34+taskbar-entry.1\"\n+version = \"0.6.0-preview.34+taskbar-entry.2\"\n edition = \"2021\"\n license = \"AGPL-3.0-only\"\n publish = false"
+    },
+    {
+      "path": "crates/taskbar-preview/src/native.rs",
+      "before": "2d9d14fe3e3d28248107073de4029e15b77c9b71bf33b3f73fe7ce45b2c7d631",
+      "after": "ee587660e540132edad9a3ee751611cdeeb4b8bd39f68842e56c264a2a7cd5cb",
+      "diff": "--- entry.1/crates/taskbar-preview/src/native.rs\n\n+++ entry.2/crates/taskbar-preview/src/native.rs\n\n@@ -219,7 +219,7 @@\n\n     if msg == WM_NCCREATE {\n         let create = &*(lp as *const CREATESTRUCTW);\n         SetWindowLongPtrW(hwnd, GWLP_USERDATA, create.lpCreateParams as isize);\n-        return 1;\n+        return DefWindowProcW(hwnd, msg, wp, lp);\n     }\n     let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Panel;\n     if msg == WM_NCDESTROY {"
+    }
+  ]
+}
