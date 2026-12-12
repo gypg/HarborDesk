@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "originals_preserved": true,
+  "mixed_into_current_pass": false,
+  "rows": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b1\\batch-failure.json",
+      "sha256": "98430a88f54e9732eb8e7188068863e0c4336b995052364e5e747226a36d37e1",
+      "bytes": 4216
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b1\\k\\extracted\\failure.local.txt",
+      "sha256": "4e17bc355ca66c613c7920f1fc5587cf6de27904c0dcd74469f03895d63b380e",
+      "bytes": 1034
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-1\\calendar48-native\\c48\\failure.json",
+      "sha256": "6b60563d9b20298b799237cb41e22c4a52f48e7000894cb9f2433402654fe5dc",
+      "bytes": 803
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-1\\calendar48-native\\receipt.json",
+      "sha256": "e71fdd5a20c32e6e111d440681817915719641ba47fd67be61929cd19bae2402",
+      "bytes": 2159
+    }
+  ]
+}

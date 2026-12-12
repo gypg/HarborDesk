@@ -230,6 +230,20 @@ def check_archive_bindings(spec, delivery, inventories):
     edits = a.get("edits", [])
     unique_paths(e["member"] for e in edits)
     need(sorted(changed) == sorted(e["member"] for e in edits) and edits, "适配必须列全实际变化的成员")
+    if spec["version"] == 48:
+        leaves = {"trial": "HarborDock-preview48-47-trial-1.zip", "source": "HarborDock-preview48-development-source-1.zip",
+                  "tools": "HarborDock-preview48-delivery-tools-2.zip"}
+        need(all(archives[role]["repository_path"] == "docs/downloads/" + leaf for role, leaf in leaves.items()) and
+             old_path.name == "HarborDock-preview48-delivery-tools-1.zip", ".48适配必须保留trial/source -1并只新增tools -2")
+        required_members = {"docs/preview-48.md", "tools/preview48/README.md"}
+        need({e["member"] for e in edits} == required_members, ".48适配必须精确改变两份说明文档")
+        for edit in edits:
+            doc = edit["member"].startswith("docs/")
+            expected = [{"before": ("../downloads/" if doc else "../../downloads/") +
+                         (leaf.replace("tools-2.zip", "tools-1.zip") if role == "tools" else leaf),
+                         "after": ("downloads/" if doc else "../../docs/downloads/") + leaf,
+                         "count": 1, "repository_path": "docs/downloads/" + leaf} for role, leaf in leaves.items()]
+            need(edit["replacements"] == expected, ".48适配只接受精确六链接及每项一次的替换")
     with zipfile.ZipFile(old_path) as old, zipfile.ZipFile(archives["tools"]["path"]) as new:
         total = 0
         for edit in edits:
@@ -252,3 +266,5 @@ def check_archive_bindings(spec, delivery, inventories):
             need(raw == new.read(name) and sha(raw) == edit["after_sha256"], "文档除精确链接外有其他变化")
     if spec["version"] == 46:
         need(total == 6, ".46 tools -2 必须精确替换6个下载链接")
+    if spec["version"] == 48:
+        need(total == 6, ".48 tools -2 必须精确替换6个下载链接")

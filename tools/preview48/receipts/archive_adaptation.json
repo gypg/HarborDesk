@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "kind": "exact_carrier_link_adaptation",
+  "version": 48,
+  "delivery_sha256": "dc74160d1e674f5c587d8b1e3a83108a44b90d6ca9d3219b4a138b5a573fd182",
+  "original_tools": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\d\\HarborDock-preview48-delivery-tools-1.zip",
+    "sha256": "6f4b0390f32aedf604734d5157cd30f58f9f31b73bc9b6e8312d373e19e925fc",
+    "bytes": 604348
+  },
+  "tools_sha256": "77a513422facd1e380581af257672e091a9320c11879183e2e3c454fc8254944",
+  "edits": [
+    {
+      "member": "docs/preview-48.md",
+      "before_sha256": "e22c8f4e41d9837b72772e8aacb1e3fac6d5e8afac0a12baf6a9a738f041c533",
+      "after_sha256": "ab22442ed51473bb1486ccb0b1c5bf1eab831e77bc462284ac6914a8d4077368",
+      "replacements": [
+        {
+          "before": "../downloads/HarborDock-preview48-47-trial-1.zip",
+          "after": "downloads/HarborDock-preview48-47-trial-1.zip",
+          "count": 1,
+          "repository_path": "docs/downloads/HarborDock-preview48-47-trial-1.zip"
+        },
+        {
+          "before": "../downloads/HarborDock-preview48-development-source-1.zip",
+          "after": "downloads/HarborDock-preview48-development-source-1.zip",
+          "count": 1,
+          "repository_path": "docs/downloads/HarborDock-preview48-development-source-1.zip"
+        },
+        {
+          "before": "../downloads/HarborDock-preview48-delivery-tools-1.zip",
+          "after": "downloads/HarborDock-preview48-delivery-tools-2.zip",
+          "count": 1,
+          "repository_path": "docs/downloads/HarborDock-preview48-delivery-tools-2.zip"
+        }
+      ]
+    },
+    {
+      "member": "tools/preview48/README.md",
+      "before_sha256": "b682025e6e317ff3200c2f41fc148ffa164286c42bdc95a97a37d7e6e2534fa7",
+      "after_sha256": "ef9fa62f52b61f3b975092bf768e9353c8693cde29d41cca64da28e4ed560073",
+      "replacements": [
+        {
+          "before": "../../downloads/HarborDock-preview48-47-trial-1.zip",
+          "after": "../../docs/downloads/HarborDock-preview48-47-trial-1.zip",
+          "count": 1,
+          "repository_path": "docs/downloads/HarborDock-preview48-47-trial-1.zip"
+        },
+        {
+          "before": "../../downloads/HarborDock-preview48-development-source-1.zip",
+          "after": "../../docs/downloads/HarborDock-preview48-development-source-1.zip",
+          "count": 1,
+          "repository_path": "docs/downloads/HarborDock-preview48-development-source-1.zip"
+        },
+        {
+          "before": "../../downloads/HarborDock-preview48-delivery-tools-1.zip",
+          "after": "../../docs/downloads/HarborDock-preview48-delivery-tools-2.zip",
+          "count": 1,
+          "repository_path": "docs/downloads/HarborDock-preview48-delivery-tools-2.zip"
+        }
+      ]
+    }
+  ]
+}

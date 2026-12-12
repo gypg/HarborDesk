@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "phase": "actual-pair-package-source-only",
+  "explicit_mainline_release": true,
+  "input_sha256": "9c87d874d36b0b48a060cf1d93889f48a331927d28f3537563d446abb99ec5ea",
+  "authorization": "Mainline explicitly released actual 48/47 GUI, source-only and 3ZIP; no Cargo."
+}

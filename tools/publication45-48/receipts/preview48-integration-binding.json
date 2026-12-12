@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "passed": true,
+  "kind": "actual_integration_receipt_product_binding",
+  "version": 48,
+  "files": 21,
+  "integration": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\integration.json",
+  "integration_sha256": "65e9de07247cf69aad2c310e335bdca168d67d6513c33f7f99a296ca71c33887",
+  "actual_external_receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-integration\\integration48-1\\features.json",
+  "source_preserved": true,
+  "exe_preserved": true,
+  "worktree_written": false,
+  "receipt_created": true,
+  "index_empty": true
+}

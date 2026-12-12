@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "passed": true,
+  "batch": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2",
+  "carrier": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\carrier2",
+  "worker": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\seal\\worker-verified.json",
+    "sha256": "e4a775f8276f233365ce5395126737692bc5a9f8800fa629892c4b0349387134",
+    "bytes": 2099
+  },
+  "delivery": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\seal\\delivery.json",
+    "sha256": "dc74160d1e674f5c587d8b1e3a83108a44b90d6ca9d3219b4a138b5a573fd182",
+    "bytes": 66212
+  },
+  "release_files": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\seal\\release_files.json",
+    "sha256": "c62a84c18b9a00022d5f7d2c21a17fe80952b174768989a25eab7f766c7f8d04",
+    "bytes": 28996
+  },
+  "release_paths": 54,
+  "raw_evidence_files": 3662,
+  "archives": {
+    "trial": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\d\\HarborDock-preview48-47-trial-1.zip",
+      "sha256": "3ee309769a3111e8212e2480694c6b63de4b5702ad5130583cc368251962ec6e",
+      "bytes": 18846353,
+      "members": 44
+    },
+    "source": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\d\\HarborDock-preview48-development-source-1.zip",
+      "sha256": "da3f48752f131d2184aa45d2272a24498edab804a92032401ba9e1ad6bd64810",
+      "bytes": 4753057,
+      "members": 1077
+    },
+    "tools": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\d\\HarborDock-preview48-delivery-tools-1.zip",
+      "sha256": "6f4b0390f32aedf604734d5157cd30f58f9f31b73bc9b6e8312d373e19e925fc",
+      "bytes": 604348,
+      "members": 51
+    }
+  },
+  "sessions": {
+    "sessions": 28,
+    "processes": 841,
+    "records": [
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\p\\receipt.json",
+        "sha256": "7cbe929790fd7e0b7a7c3d62fbd4ba9f07a57d5a6bbaac5b7917be4d4c78abf5",
+        "sessions": 21
+      },
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\extracted\\verified.json",
+        "sha256": "37029f5351c99bf7cb986447fff67c2aa9e877c28f165793c404e94c790b79dd",
+        "sessions": 2
+      },
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\g\\verified.json",
+        "sha256": "baa71ab712ed03b09c5b6866a54a06288b995b77a0812b45f1e8af5aabb77369",
+        "sessions": 4
+      },
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\s\\verified.json",
+        "sha256": "acc8331c27a639e181ebeb2fa851a8669b970edad8615aabe4ae4eee887a14a3",
+        "sessions": 1
+      }
+    ],
+    "explicit_job_empty_sessions": 28,
+    "legacy_zero_and_job_closed_sessions": 0,
+    "forced_cleanup": false,
+    "natural_exit_expected": true
+  },
+  "native_check_processes": 88,
+  "music_raw_checks": [
+    {
+      "process": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&p\\profile\\temp\\check-5fad44d3ebdf4901b2f6683e6ff888e0.process.json",
+        "sha256": "da88ccd8bf3fca410892c511fdfbc6e6a199b8ed70c29351cd6d328914122655",
+        "bytes": 243
+      },
+      "stdout": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&p\\profile\\temp\\check-5fad44d3ebdf4901b2f6683e6ff888e0.stdout.log",
+        "sha256": "2e8f6b32cbf24f6216796a1d0a30c2630d72bcc7397e398e4b977415dd54654e",
+        "bytes": 324
+      },
+      "stderr": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&p\\profile\\temp\\check-5fad44d3ebdf4901b2f6683e6ff888e0.stderr.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "original_output": "music-panel .23 native: backend position_ms, LRC cache, pause/resume, keyboard, missing/bad LRC, 64-row scroll anchor, source change, read-only files and close PASS\nsynthetic PCM position_ms: ready=0, playing=166, paused=166, held=180, resumed=267, stopped=0, closed=None\nPASS isolated local music queue and native controls\n"
+    },
+    {
+      "process": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&p\\profile\\temp\\check-636d3be830594e07b9aa7f4d746519cd.process.json",
+        "sha256": "aba78ce61a0d5b27a60161efba389cb0ad8d63da80ce1f3232eb3ea0210d0be5",
+        "bytes": 263
+      },
+      "stdout": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&p\\profile\\temp\\check-636d3be830594e07b9aa7f4d746519cd.stdout.log",
+        "sha256": "2d36f361116189817990d6d9caf6594844aa3d2b0f17ddef10d90870be5e5f80",
+        "bytes": 324
+      },
+      "stderr": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&p\\profile\\temp\\check-636d3be830594e07b9aa7f4d746519cd.stderr.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "original_output": "music-panel .23 native: backend position_ms, LRC cache, pause/resume, keyboard, missing/bad LRC, 64-row scroll anchor, source change, read-only files and close PASS\nsynthetic PCM position_ms: ready=0, playing=167, paused=167, held=180, resumed=267, stopped=0, closed=None\nPASS isolated local music queue and native controls\n"
+    },
+    {
+      "process": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&p\\profile\\temp\\check-d8115f7a1fa249eabf34de5a66d3b9aa.process.json",
+        "sha256": "f1bb5078a271541b2e68040dafc7718d4a5f820287fc8ece8c7358a13efb1875",
+        "bytes": 243
+      },
+      "stdout": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&p\\profile\\temp\\check-d8115f7a1fa249eabf34de5a66d3b9aa.stdout.log",
+        "sha256": "65b5d25c5be01e7cdcaef1525d038b5560094ac0709f211d1258a13f9e3730b9",
+        "bytes": 324
+      },
+      "stderr": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&p\\profile\\temp\\check-d8115f7a1fa249eabf34de5a66d3b9aa.stderr.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "original_output": "music-panel .23 native: backend position_ms, LRC cache, pause/resume, keyboard, missing/bad LRC, 64-row scroll anchor, source change, read-only files and close PASS\nsynthetic PCM position_ms: ready=0, playing=167, paused=167, held=180, resumed=268, stopped=0, closed=None\nPASS isolated local music queue and native controls\n"
+    },
+    {
+      "process": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&w\\profile\\temp\\check-78e3819921f747ef89ad3cf61676bb3e.process.json",
+        "sha256": "17abcbf543475ad8ebb5e8391292c175cabda2a30c495a799a229f70c76747b0",
+        "bytes": 263
+      },
+      "stdout": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&w\\profile\\temp\\check-78e3819921f747ef89ad3cf61676bb3e.stdout.log",
+        "sha256": "3530202737c8fa2a47278815537861f0928a266d97ad769b38a932a74961f337",
+        "bytes": 324
+      },
+      "stderr": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&w\\profile\\temp\\check-78e3819921f747ef89ad3cf61676bb3e.stderr.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "original_output": "music-panel .23 native: backend position_ms, LRC cache, pause/resume, keyboard, missing/bad LRC, 64-row scroll anchor, source change, read-only files and close PASS\nsynthetic PCM position_ms: ready=0, playing=167, paused=167, held=180, resumed=262, stopped=0, closed=None\nPASS isolated local music queue and native controls\n"
+    },
+    {
+      "process": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&w\\profile\\temp\\check-7a4d7453fd7045748ef2580f2f139e82.process.json",
+        "sha256": "4f8bc2a9294818eeca31c1605cfa243b38ebb43ab69238b880479983b0798f9d",
+        "bytes": 263
+      },
+      "stdout": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&w\\profile\\temp\\check-7a4d7453fd7045748ef2580f2f139e82.stdout.log",
+        "sha256": "2d36f361116189817990d6d9caf6594844aa3d2b0f17ddef10d90870be5e5f80",
+        "bytes": 324
+      },
+      "stderr": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&w\\profile\\temp\\check-7a4d7453fd7045748ef2580f2f139e82.stderr.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "original_output": "music-panel .23 native: backend position_ms, LRC cache, pause/resume, keyboard, missing/bad LRC, 64-row scroll anchor, source change, read-only files and close PASS\nsynthetic PCM position_ms: ready=0, playing=167, paused=167, held=180, resumed=267, stopped=0, closed=None\nPASS isolated local music queue and native controls\n"
+    },
+    {
+      "process": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&w\\profile\\temp\\check-f676deea089f44cca47fc37da85b9cb6.process.json",
+        "sha256": "6cff933b1337f92a48eb1a3aed95e4de083165edcc796cb2bf80c357c65f3ad1",
+        "bytes": 262
+      },
+      "stdout": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&w\\profile\\temp\\check-f676deea089f44cca47fc37da85b9cb6.stdout.log",
+        "sha256": "66637b9336320794bddf726adf066d5cf2b43193c2601c4847cc00b8e91d996c",
+        "bytes": 324
+      },
+      "stderr": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery48\\b2\\k\\中[48]&w\\profile\\temp\\check-f676deea089f44cca47fc37da85b9cb6.stderr.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "original_output": "music-panel .23 native: backend position_ms, LRC cache, pause/resume, keyboard, missing/bad LRC, 64-row scroll anchor, source change, read-only files and close PASS\nsynthetic PCM position_ms: ready=0, playing=166, paused=167, held=180, resumed=267, stopped=0, closed=None\nPASS isolated local music queue and native controls\n"
+    }
+  ],
+  "original_b1_carrier_preserved": true,
+  "original_b1_failure_preserved": true,
+  "cargo_executed": false,
+  "worktree_writes": false,
+  "git_operations": false,
+  "network_operations": false
+}

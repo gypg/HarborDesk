@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-PASS = 'PASS update46: actual cumulative native controls, 46-to47 installation/rollback, WinHTTP loopback and verified-parent helper; source and profiles preserved'
+PASS = 'PASS update46: actual cumulative native controls, 47-to48 installation/rollback, WinHTTP loopback and verified-parent helper; source and profiles preserved'
 
 
 def require(value, message):
@@ -45,16 +45,16 @@ def verify_native(lines):
 
 
 def verify_install(value, old_hash, new_hash):
-    require(value['status'] == 'PASS' and value['kind'] == 'actual_product46_to47_controlled_package',
+    require(value['status'] == 'PASS' and value['kind'] == 'actual_product47_to48_controlled_package',
             'Actual current-payload installation failed')
     require(value['inputs']['old_sha256'] == old_hash and value['inputs']['new_sha256'] == new_hash,
             'Installation used different product bytes')
-    verify_probe(value['old_probe'], '0.6.0-preview.46', old_hash)
-    verify_probe(value['restored_probe'], '0.6.0-preview.46', old_hash)
-    verify_probe(value['new_probe'], '0.6.0-preview.47', new_hash)
+    verify_probe(value['old_probe'], '0.6.0-preview.47', old_hash)
+    verify_probe(value['restored_probe'], '0.6.0-preview.47', old_hash)
+    verify_probe(value['new_probe'], '0.6.0-preview.48', new_hash)
     require(value['install']['status'] == 'installed' and value['install']['backup_sha256'] == old_hash,
             'Successful install did not retain the exact old binary')
-    verify_probe(value['install']['probe'], '0.6.0-preview.47', new_hash)
+    verify_probe(value['install']['probe'], '0.6.0-preview.48', new_hash)
     require(value['health_failure']['status'] == value['sharing_violation']['status'] == 'rolled_back'
             and value['interrupted_recovery'] == 'rolled_back'
             and all(value[name] is True for name in
@@ -63,7 +63,7 @@ def verify_install(value, old_hash, new_hash):
 
 
 def verify_transfer(value, archive_hash, size, new_hash):
-    require(value['status'] == 'PASS' and value['version'] == '0.6.0-preview.47'
+    require(value['status'] == 'PASS' and value['version'] == '0.6.0-preview.48'
             and value['transport'] == 'actual async WinHTTP over 127.0.0.1'
             and value['archive_sha256'] == archive_hash and value['received'] == size
             and value['prepared_binary_sha256'] == new_hash
@@ -83,7 +83,7 @@ def verify_helper(value, old_hash, new_hash):
     require(detail['status'] == detail['result']['status'] == 'installed'
             and detail['result']['backup_sha256'] == old_hash,
             'Helper installation or exact old backup did not pass')
-    verify_probe(detail['result']['probe'], '0.6.0-preview.47', new_hash)
+    verify_probe(detail['result']['probe'], '0.6.0-preview.48', new_hash)
 
 
 def main(exe, old, old_proof):
@@ -94,8 +94,8 @@ def main(exe, old, old_proof):
     require(not stage.is_relative_to(source) and not target.is_relative_to(source), 'QA/target must be external')
     proof = json.loads(old_proof.read_bytes())
     old_hash, new_hash = sha(old), sha(exe)
-    require(proof['passed'] is True and proof['version'] == 'HarborDesk Dock 0.6.0-preview.46'
-            and proof['exe_sha256'] == old_hash and proof['source_preserved'] is True, 'Verified S46 input required')
+    require(proof['passed'] is True and proof['version'] == 'HarborDesk Dock 0.6.0-preview.47'
+            and proof['exe_sha256'] == old_hash and proof['source_preserved'] is True, 'Verified S47 input required')
     root = stage / 'u46'
     require(not root.exists(), 'Fresh actual-product QA directory required')
     root.mkdir()
@@ -140,7 +140,7 @@ def main(exe, old, old_proof):
         require(install_root.is_relative_to(root), 'Actual installer escaped its owned QA root')
         require(install == json.loads((install_root / 'actual-install.json').read_bytes()),
                 'Installer stdout differs from its actual file receipt')
-        archive = install_root / 'controlled47.zip'
+        archive = install_root / 'controlled48.zip'
         transfer_root = root / 'transfer'
         transfer_root.mkdir()
         transfer = execute('transfer', [binaries['update-download-qa.exe'], archive, transfer_root], 90)

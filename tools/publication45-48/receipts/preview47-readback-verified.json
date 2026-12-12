@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "kind": "owned_publication_execution",
+  "command": "readback",
+  "passed": true,
+  "version": 47,
+  "spec_sha256": "9b8ed780d7d236fe0cef34b7da5e2e9b65e10e42acce1e3d9deb4b2722d56d0b",
+  "execution": {
+    "command": [
+      "python",
+      "-B",
+      "-X",
+      "utf8",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-5\\publication.py",
+      "readback",
+      "--spec",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication47-1\\spec.json",
+      "--out",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication47-1\\readback",
+      "--worker",
+      "--proof",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication47-1\\seal\\proof.json"
+    ],
+    "jobs": 2,
+    "rust_test_threads": 2,
+    "desktop": "owned_never_activated",
+    "registered": true,
+    "timeout_seconds": 1800,
+    "idle_timeout_seconds": 300,
+    "idle_timeout_after_test_start_only": false,
+    "timed_out": false,
+    "termination_reason": null,
+    "exit_code": 0,
+    "cleanup_errors": [],
+    "error_type": null,
+    "job_empty_before_close": true,
+    "natural_exit": true,
+    "assigned_before_resume": true,
+    "input_desktop_never_activated": true,
+    "remaining_owned_processes": 0,
+    "remaining_owned_image_names": [],
+    "job_empty_after_cleanup": true,
+    "desktop_handle_closed": true,
+    "profile_removed": true,
+    "elapsed_seconds": 124.146,
+    "input_desktop_unchanged": true,
+    "foreground_unchanged": true,
+    "test_command_passed": true,
+    "isolation_checks_passed": true
+  },
+  "result_sha256": "7cc3cfc360d617d1044f5c9a66f672a7773425e422441fac9c91ce521072af13",
+  "logs": {
+    "stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    },
+    {
+      "id": "account-platform",
+      "status": "pending_execution_conditions",
+      "condition": "A real pre-registered HarborDock client/account with reachable deployed OIDC/account/static endpoints is required for production login, refresh, callback, avatar, device replacement and server quota qualification.",
+      "evidence": [
+        {
+          "label": "sealed account44 explicit real-platform pending qualification",
+          "sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+        },
+        {
+          "label": "actual account44 Rust/native/DPAPI/owned-loopback results",
+          "sha256": "b3f01b9b116f4380d2230ebe21b72f912ca4a777cbd9d9e33abd9b65e663deac"
+        }
+      ]
+    },
+    {
+      "id": "media47-external-platform",
+      "status": "pending_execution_conditions",
+      "condition": "Actual external NetEase-compatible gateway, platform account and media-host entitlement evidence are required for search/playback/quality qualification.",
+      "evidence": [
+        {
+          "label": "sealed .47 actual external qualification remains pending",
+          "sha256": "8aa9d283d5e59eb82de8096304464c61ece35655842e19610f4129ab48ceb05e"
+        }
+      ]
+    }
+  ],
+  "release_qualification": false,
+  "pending_conditions": [
+    "P1–P7 closure and ten real-scene categories",
+    "Original .45 ordinary long-profile clock WM_CLOSE",
+    "Public HTTPS and host-wide update reminder session",
+    "Clean Windows 11 installation/uninstallation",
+    "Real external media/account platform and physical device/display qualification"
+  ],
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected",
+    "Shared widget-style consumers outside calendar/countdown remain unconnected",
+    "Material readbacks cover static owned backgrounds; upstream dynamic optics and physical DPI/visual qualification remain",
+    "Application preferences balanced/game/data/wallpaper/update production consumers remain partly unconnected",
+    "Application language/theme/scale are consumed by settings windows; full application consumers remain",
+    "Real independently registered HarborDock platform login/refresh/avatar/device/quota remain qualified separately",
+    "Installer custom-protocol ownership and callback forwarding remain; native relay and explicit registered callback configuration are supported",
+    "Account JWT validation currently uses Windows UTC; upstream HTTP Date clock calibration remains to align",
+    "Organizer multiwindow desktop source and material/icon/lock functions are implemented; real desktop writes and optical pixels remain qualified separately",
+    "Update download/install/recovery and verified-parent helper implemented; public HTTPS and host-wide reminder session remain qualified separately",
+    "Media47 uses bounded whole-file prefetch before Media Foundation playback; real external platform, QQ/Kugou playback and streaming remain in the separate media50 task"
+  ]
+}

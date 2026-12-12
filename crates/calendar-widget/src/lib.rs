@@ -9,8 +9,17 @@ mod board;
 mod lunar;
 mod preferences;
 mod presentation;
+pub mod schedule;
 mod settings;
 mod state;
+#[cfg(windows)]
+pub fn calendar48_check() -> Result<(), String> {
+    win32::calendar48_check()
+}
+#[cfg(windows)]
+pub fn calendar48_process(dir: &std::path::Path, seed: bool) -> Result<(), String> {
+    win32::calendar48_process(dir, seed)
+}
 
 pub mod civil;
 pub mod task_link;
@@ -57,6 +66,10 @@ pub mod control_ids {
     pub const THEME_DETAIL: u32 = 0x1116;
     pub const BOARD_HEADING: u32 = 0x1117;
     pub const BOARD_ROWS: u32 = 0x1118;
+    pub const SCHEDULE_NEW: u32 = 0x1130;
+    pub const SCHEDULE_EDIT: u32 = 0x1131;
+    pub const SCHEDULE_COMPLETE: u32 = 0x1132;
+    pub const SCHEDULE_AXIS: u32 = 0x1133;
     /// Weekday heading controls follow the active theme's week origin.
     pub const WEEKDAY_FIRST: u32 = 0x1120;
     /// 42 consecutive day buttons, row-major using the active theme's week origin.
@@ -119,6 +132,10 @@ mod tests {
             crate::control_ids::THEME_DETAIL,
             crate::control_ids::BOARD_HEADING,
             crate::control_ids::BOARD_ROWS,
+            crate::control_ids::SCHEDULE_NEW,
+            crate::control_ids::SCHEDULE_EDIT,
+            crate::control_ids::SCHEDULE_COMPLETE,
+            crate::control_ids::SCHEDULE_AXIS,
         ] {
             assert!(ids.insert(id));
         }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 from pathlib import Path
 import json
 import sys
@@ -10,7 +11,8 @@ import zipfile
 
 sys.dont_write_bytecode = True
 from contracts import (VERSIONS, REMOTE, BRANCH, HEX40, Error, need, absolute, safe_path, file_sha,
-                       sha, load, save_new, disjoint, unique_paths, check_standalone_rebuild, check_published_receipt)
+                       sha, load, save_new, disjoint, unique_paths, check_standalone_rebuild, check_published_receipt,
+                       paired_installer_declaration, pin as check_pin)
 
 
 def make_pin(value):
@@ -51,6 +53,16 @@ def build(request):
         pin = make_pin(row["path"])
         ar = {**pin, "role": row["role"], "repository_path": safe_path(row["repository_path"]),
               "source_prefix": row.get("source_prefix", "")}
+        if "paired_installers48" in row:
+            need(number == 48, "双安装器声明仅可用于 .48")
+            ar["paired_installers48"] = copy.deepcopy(row["paired_installers48"])
+            members = paired_installer_declaration(ar, spec["artifacts"]["exe"]["sha256"],
+                                                  load(pins["base_verified"]["path"])["exe_sha256"],
+                                                  spec["artifacts"]["installer"]["sha256"])
+            for member_row in members:
+                for key in ("artifact", "verified", "native_stage", "native"):
+                    check_pin(member_row[key])
+            check_pin(ar["paired_installers48"]["base_publication"]["proof"])
         spec["archives"].append(ar)
         spec["release_files"].append({"path": ar["repository_path"], "origin": ar["path"],
                                       "sha256": ar["sha256"], "bytes": ar["bytes"]})

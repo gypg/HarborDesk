@@ -481,6 +481,178 @@ class InputTests(LocalCase):
         self.rejects(lambda: E.check_archive_bindings(s, {"trial": "t", "source": "s", "tools": C.file_sha(oldzip)}, records))
 
 
+class PairedInstaller48Tests(LocalCase):
+    def prepared(self):
+        path, spec = self.make(48)
+        root, base = Path(spec["product_root"]), Path(spec["base_root"])
+        put(base / "harbor-update-installer.exe", b"CONTRACT OLD INSTALLER47")
+        rows = []
+        for number, product, key in ((47, base, "base_verified"), (48, root, "verified")):
+            digest = C.file_sha(product / "harbor-update-installer.exe")
+            native = dump(product / "update46-native/update46-product-verified.json", {
+                "kind": "actual_cumulative_update46_product", "passed": True,
+                "exe_sha256": C.file_sha(product / "HarborDock.exe"), "installer_sha256": digest,
+                "fixture_sha256": {"harbor-update-installer.exe": digest},
+                "side_by_side_installer": str(product / "harbor-update-installer.exe"), "direct_process_count": 1,
+                "actual_processes": [{"label": "native", "command": [str(product / "HarborDock.exe"), "--updates-check"],
+                                      "exit_code": 0, "natural_exit": True, "forced_cleanup": False}]})
+            rows.append({"version": number, "member": f"{number}/harbor-update-installer.exe", "frozen_root": str(product),
+                         "artifact": pinned(product / "harbor-update-installer.exe"), "verified": spec[key],
+                         "native_stage": pinned(product / "update46-native/receipt.json"), "native": pinned(native)})
+        proof = dump(self.folder / "public47-proof.json", {"kind": "harbordock_fixed_publication45_48", "version": 47,
+            "repository": C.REMOTE, "branch": C.BRANCH, "commit": spec["expected_head"],
+            "product_sha256": C.file_sha(base / "HarborDock.exe"), "installer_sha256": rows[0]["artifact"]["sha256"],
+            "release_qualification": False})
+        trial = next(r for r in spec["archives"] if r["role"] == "trial")
+        self.entries = {f"{n}/{leaf}": (product / leaf).read_bytes() for n, product in ((47, base), (48, root))
+                        for leaf in ("HarborDock.exe", "harbor-update-installer.exe")}
+        archive = put(trial["path"], zip_bytes(self.entries))
+        trial.update(pinned(archive), repository_path="docs/downloads/HarborDock-preview48-47-trial-1.zip",
+                     paired_installers48={"schema": 1, "version": 48, "members": rows,
+                                          "base_publication": {"commit": spec["expected_head"], "proof": pinned(proof)}})
+        release = next(r for r in spec["release_files"] if r["origin"] == str(archive))
+        release.update(path=trial["repository_path"], sha256=trial["sha256"], bytes=trial["bytes"])
+        d = C.load(spec["delivery"]["path"])
+        d["archives"]["trial"] = trial["sha256"]
+        dump(spec["delivery"]["path"], d)
+        spec["delivery"] = pinned(spec["delivery"]["path"])
+        spec["delivery_sessions"] = [{**spec["delivery"], "selectors": ["/execution"]}]
+        for r in spec["published_receipts"]:
+            if r["path"] == spec["delivery"]["path"]:
+                r.update(spec["delivery"])
+        for r in spec["release_files"]:
+            if r["origin"] == spec["delivery"]["path"]:
+                r.update(sha256=spec["delivery"]["sha256"], bytes=spec["delivery"]["bytes"])
+        dump(path, spec)
+        return path, spec
+
+    def verify(self, spec, entries=None):
+        trial = spec["archives"][0]
+        return C.verify_zip(zip_bytes(self.entries if entries is None else entries), trial, {},
+            spec["artifacts"]["exe"]["sha256"], C.load(spec["base_verified"]["path"])["exe_sha256"],
+            spec["artifacts"]["installer"]["sha256"])
+
+    def test_48_two_frozen_installers_accept_make_spec_and_portable_archive_row(self):
+        path, spec = self.prepared()
+        full = C.check_spec(path)
+        self.assertEqual(len(self.verify(spec)), 4)
+        built = M.build(request_from_spec(spec))
+        self.assertEqual(built["archives"], spec["archives"])
+        C.check_spec(dump(self.folder / "generated48.json", built))
+        # 原readback只携带archive row；此门禁只读下载字节及声明，不打开历史本地产品。
+        trial = full["archives"][0]
+        with patch.object(C, "pin", side_effect=AssertionError("readback must use carried pins")), \
+             patch.object(C, "load", side_effect=AssertionError("readback must not read old products")):
+            C.verify_zip(zip_bytes(self.entries), trial, {}, full["product"]["exe_sha256"], full["base"]["exe_sha256"], full["installer_sha256"])
+
+    def test_two_installers_undeclared_and_45_46_47_declarations_rejected(self):
+        _, original = self.prepared()
+        spec = copy.deepcopy(original)
+        del spec["archives"][0]["paired_installers48"]
+        self.rejects(lambda: self.verify(spec))
+        for n in (45, 46, 47):
+            spec = copy.deepcopy(original)
+            spec["version"] = n
+            self.rejects(lambda: C.check_paired_installers48(spec, spec["archives"][0], {}, {}, "unused"))
+            request = request_from_spec(spec)
+            request["integration"] = spec["verified"]["path"]
+            self.rejects(lambda: M.build(request))
+
+    def test_wrong_member_version_root_hash_bytes_shape_rejected(self):
+        _, original = self.prepared()
+        for key, value in (("version", 46), ("member", "47/../harbor-update-installer.exe"),
+                           ("frozen_root", str(self.folder)), ("extra", True)):
+            spec = copy.deepcopy(original)
+            spec["archives"][0]["paired_installers48"]["members"][0][key] = value
+            self.rejects(lambda: self.verify(spec))
+        for key, value in (("sha256", "0" * 64), ("bytes", 1), ("bytes", True), ("path", "relative.exe")):
+            spec = copy.deepcopy(original)
+            spec["archives"][0]["paired_installers48"]["members"][0]["artifact"][key] = value
+            self.rejects(lambda: self.verify(spec))
+            self.rejects(lambda: M.build(request_from_spec(spec)))
+        for key, value in (("version", 47), ("members", []), ("extra", True)):
+            spec = copy.deepcopy(original)
+            spec["archives"][0]["paired_installers48"][key] = value
+            self.rejects(lambda: self.verify(spec))
+
+    def test_wrong_archive_role_path_missing_member_and_extra_exe_rejected(self):
+        _, spec = self.prepared()
+        for entries in ({k: v for k, v in self.entries.items() if not k.startswith("47/harbor-update")},
+                        {**self.entries, "other.exe": b"not allowed"},
+                        {**self.entries, "48/HarborDock.exe": b"wrong"},
+                        {**self.entries, "47/harbor-update-installer.exe": b"wrong"}):
+            self.rejects(lambda: self.verify(spec, entries))
+        for key, value in (("role", "tools"), ("repository_path", "docs/downloads/HarborDock-preview47-46-trial-1.zip")):
+            bad = copy.deepcopy(spec)
+            bad["archives"][0][key] = value
+            self.rejects(lambda: self.verify(bad))
+
+    def test_wrong_native_stage_detail_and_public_proof_rejected(self):
+        path, original = self.prepared()
+        for member_index in (0, 1):
+            row = original["archives"][0]["paired_installers48"]["members"][member_index]
+            native = C.load(row["native"]["path"])
+            for key, value in (("installer_sha256", "0" * 64), ("exe_sha256", "0" * 64),
+                               ("side_by_side_installer", str(self.folder / "other.exe")), ("passed", False)):
+                spec = copy.deepcopy(original)
+                changed = dump(self.folder / f"detail-{member_index}-{key}.json", {**native, key: value})
+                # 同一路径的真实detail原件在临时夹具中修改，更新pin后仍必须拒收。
+                real = Path(row["native"]["path"])
+                before = real.read_bytes()
+                put(real, changed.read_bytes())
+                spec["archives"][0]["paired_installers48"]["members"][member_index]["native"] = pinned(real)
+                dump(path, spec)
+                self.rejects(lambda: C.check_spec(path))
+                put(real, before)
+        spec = copy.deepcopy(original)
+        spec["archives"][0]["paired_installers48"]["members"][0]["native_stage"] = original["verified"]
+        dump(path, spec)
+        self.rejects(lambda: C.check_spec(path))
+        proof_path = Path(original["archives"][0]["paired_installers48"]["base_publication"]["proof"]["path"])
+        proof = C.load(proof_path)
+        dump(proof_path, {**proof, "installer_sha256": "0" * 64})
+        spec = copy.deepcopy(original)
+        spec["archives"][0]["paired_installers48"]["base_publication"]["proof"] = pinned(proof_path)
+        dump(path, spec)
+        self.rejects(lambda: C.check_spec(path))
+
+    def test_exact_48_six_link_adapter_accepts_and_rejects_any_other_edit(self):
+        leaves = ["HarborDock-preview48-47-trial-1.zip", "HarborDock-preview48-development-source-1.zip", "HarborDock-preview48-delivery-tools-2.zip"]
+        old, new, edits = {}, {}, []
+        for member in ("docs/preview-48.md", "tools/preview48/README.md"):
+            doc = member.startswith("docs/")
+            replacements = [{"before": ("../downloads/" if doc else "../../downloads/") + leaf.replace("tools-2.zip", "tools-1.zip"),
+                "after": ("downloads/" if doc else "../../docs/downloads/") + leaf, "count": 1,
+                "repository_path": "docs/downloads/" + leaf} for leaf in leaves]
+            old[member] = "\n".join(r["before"] for r in replacements).encode()
+            new[member] = "\n".join(r["after"] for r in replacements).encode()
+            edits.append({"member": member, "before_sha256": C.sha(old[member]), "after_sha256": C.sha(new[member]), "replacements": replacements})
+        old["unchanged.txt"] = new["unchanged.txt"] = b"preserve"
+        old_zip = put(self.folder / "HarborDock-preview48-delivery-tools-1.zip", zip_bytes(old))
+        new_zip = put(self.folder / leaves[2], zip_bytes(new))
+        adaptation = {"schema": 1, "kind": "exact_carrier_link_adaptation", "version": 48, "delivery_sha256": "a" * 64,
+                       "original_tools": pinned(old_zip), "tools_sha256": C.file_sha(new_zip), "edits": edits}
+        a = dump(self.folder / "adaptation48.json", adaptation)
+        spec = {"version": 48, "delivery": {"sha256": "a" * 64}, "archive_adaptation": pinned(a),
+                "archives": [{"role": role, "repository_path": "docs/downloads/" + leaf,
+                              **(pinned(new_zip) if role == "tools" else {"sha256": role})}
+                             for role, leaf in zip(("trial", "source", "tools"), leaves)],
+                "archive_claims": {r: "/" + r for r in ("trial", "source", "tools")}}
+        delivery = {"trial": "trial", "source": "source", "tools": C.file_sha(old_zip)}
+        inv = {"tools": C.zip_inventory(new_zip.read_bytes())}
+        E.check_archive_bindings(spec, delivery, inv)
+        for key, value in (("count", 2), ("after", "https://example.com/download.zip"), ("before", "unrelated")):
+            bad = copy.deepcopy(adaptation)
+            bad["edits"][0]["replacements"][0][key] = value
+            dump(a, bad)
+            spec["archive_adaptation"] = pinned(a)
+            self.rejects(lambda: E.check_archive_bindings(spec, delivery, inv))
+        dump(a, adaptation)
+        spec["archive_adaptation"] = pinned(a)
+        changed_inv = {"tools": {**inv["tools"], "unchanged.txt": "0" * 64}}
+        self.rejects(lambda: E.check_archive_bindings(spec, delivery, changed_inv))
+
+
 class PathZipTests(LocalCase):
     def test_path_traversal_and_windows_names(self):
         for name in ("../x", "/x", "a/../b", "a//b", "a\\b", "A:x", "a/*", "a/NUL.txt", ".git/config", "a./b", "a\n"):

@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "reviewed_before_implementation": true,
+  "files": [
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\calendar\\calendar_todo_view.cpp",
+      "sha256": "66807eee9b678a5076bfbacd50150f83461dd484020af4eb54edc2f7ef079feb",
+      "symbols": "PrepareDays:14;TimeBlocksForDay:47",
+      "findings": "按真实起止时间投影跨日任务并为重叠任务分配列；配对期保护共享任务和schedule sidecar。"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\ui\\calendar_page_state.cpp",
+      "sha256": "be3f92528a189dcc3dc5b8ff9f1edfbcd4df7cde566de1ca61c42678f4632f07",
+      "symbols": "CalendarActionForPage:3",
+      "findings": "8主题与4材质枚举；纯色/无材质不能使用玻璃像素复杂度断言。"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\material\\widget_material_runtime.cpp",
+      "sha256": "89d9d10f7353d8bd983a54bfc5707c1e87e5ddcaecc5dea5e8757a13d455d664",
+      "symbols": "Attach:35;Detach:63;State:95",
+      "findings": "材质DLL按同目录加载；先退役状态再释放运行库，保留真实fallback资格。"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\tests\\scripts\\pack.ps1",
+      "sha256": "a3837c69f6f35877ef712ec0a26fdd170dadbc83b5a905851c96eefaf2b32601",
+      "symbols": "mode:4",
+      "findings": "发布区分快速与完整验收；本载体只绑定完整累计产品凭据。"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\tests\\scripts\\package-verification-cache.ps1",
+      "sha256": "87dc4c858477569a4773e34d077b3264fab1452a4039768869ff5147a9171eb2",
+      "symbols": "Get-PackageCachedPass:31",
+      "findings": "同输入及日志哈希匹配的成功结果才复用。"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\GlassMaterials.cs",
+      "sha256": "a97929a86c7c289aa10fc295bf8e6fabef9ba9ef0dbba97aeac6d9267ae07c5b",
+      "symbols": "Fill:11",
+      "findings": "透明、实心、渐变各有独立分支，实心/透明不要求>8色。"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\MaterialOptions.cs",
+      "sha256": "053296cf86ecc0e57bd8c678c3d0c776e63b96ecad7b9c7a9eb4016788ef59f1",
+      "symbols": "Normalize:65",
+      "findings": "材质槽位与数值规范化；未找到同等日历时间轴/两版配对实现。"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\pack-release.ps1",
+      "sha256": "1e14d8c42b72ac6dc05530306de6ef5667d9492c43eccb1708c58e318e1df792",
+      "symbols": "required:75",
+      "findings": "显式staging必需文件与ZIP成员校验。"
+    }
+  ],
+  "differences": [
+    "GlassBoard未找到同等日历Day/Week/All/Next时间轴；使用其材质分支与发布精确文件集合参考。",
+    "原生114Rust/32主题看板/16关闭/16轴32材质/双进程重启只按完整product48 proof绑定，阶段1不执行。"
+  ]
+}

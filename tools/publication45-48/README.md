@@ -99,3 +99,13 @@ C5 新增6项独立入口契约和3项额外公开回执契约，累计54项。�
 
 
 推送 worker 在实际提交审计完成、Git 自然结果返回、复核完成三个节点输出结构化进度。原 Git 推送已返回0而外层后续静默审计触发120秒 idle 的记录保持；新节点与实际完成操作绑定，180秒总限和120秒 idle 不变。
+
+## C6：.48 原包双安装器与精确六链接
+
+仅 `.48` 的 trial archive row 可显式增加 `paired_installers48`。该 row 的仓库路径固定为 `docs/downloads/HarborDock-preview48-47-trial-1.zip`，声明为 `{schema:1, version:48, members:[47项,48项], base_publication:{commit,proof}}`。每项精确包含 `version/member/frozen_root/artifact/verified/native_stage/native`：member 分别为 `47/harbor-update-installer.exe` 与 `48/harbor-update-installer.exe`，后三个回执及 artifact 均为绝对 `path/sha256/bytes` pin。冻结根分别绑定 spec.base_root/product_root；原累计 verified 的 update46-native 阶段、同目录原 detail 的 EXE/hash/fixture/side_by_side_installer 和实际自然退出进程一起核验。base_publication.proof 绑定前版公开 proof 的 installer_sha256、产品身份、version47、固定父提交。
+
+试用 ZIP 必须恰好含 `47/HarborDock.exe`、`48/HarborDock.exe` 以及上述两个 installer；完整哈希、长度和成员名都按声明核验，额外 EXE、缺成员、错版本/路径/原同批回执均拒收。未声明时沿用旧单安装器门禁。make_spec 原样保留显式 pin，不能重算错误声明使其通过。封存 proof 自动携带 archives 完整 row，匿名读回沿用原 verify_zip，核验下载字节时不需要读取旧本地产品。
+
+`.48` archive_adaptation 只接受恰好六个替换，各出现一次：`docs/preview-48.md` 的三处 `../downloads/<原档名>` 改为 `downloads/<新档名>`；`tools/preview48/README.md` 的三处 `../../downloads/<原档名>` 改为 `../../docs/downloads/<新档名>`。trial/source 保持原 `-1`，tools 的两处档名改 `HarborDock-preview48-delivery-tools-2.zip`。其余成员逐字节保持。适配回执绑定原 delivery、原 tools-1 pin、新 tools-2 SHA 和全部 edits；原 carrier 与三份 -1 ZIP 保留。
+
+C6 保留 `git_release.py/publication.py/transport.py` 原字节。离线契约将原 Git 用例列为单独继承项，逐字节绑定原函数、三个模块及原真实临时 Git 回执；其余原53项和新增契约实际执行，计数分别记录。真实产品 cold rebuild 和外部平台条件继续按原 delivery pending 记录。

@@ -209,6 +209,12 @@ pub struct TaskLink {
 }
 
 impl TaskLink {
+    pub(crate) fn snapshot(&self) -> Option<(&[Task], &SeriesSnapshot)> {
+        Some((
+            self.last_known_tasks.as_deref()?,
+            self.last_known_series.as_ref()?,
+        ))
+    }
     pub(crate) fn revision(&self) -> u64 {
         self.revision
     }

@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.48",
+  "base_version": "0.6.0-preview.47",
+  "base_files": 1064,
+  "base_tree_sha256": "33ea5bc9b7d17f32136d223f33b903cdc5817d8dd26635a842131a4cd16e0630",
+  "baseline_preserved": true,
+  "manifest_sha256": "eaf65c6b35f1ebb8cc964001ad23a649a10e48e7d25f1e55b9d2c70a074220c5",
+  "files": 1077,
+  "tree": "1eb5d42e0a57b1473e6e69691e9366b391d108d8eac57b37fd258d89dd41d968",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "b40c52a5c3066970b0458702f261bdb769e26aea4aaeefb9240fd68010c35beb",
+      "after_sha256": "73d8045aec18253e4e535a907efb08d90b19c59214ff3c5bcb33445cd5079172"
+    },
+    {
+      "path": "crates/calendar-widget/examples/calendar48.rs",
+      "before_sha256": null,
+      "after_sha256": "c0bf1b9635c2a1e7cea0898027b4cb80b6be9af11e72da21cc2c44fd2f1fd4b3"
+    },
+    {
+      "path": "crates/calendar-widget/src/lib.rs",
+      "before_sha256": "e35c75b5e2dafd2ff33bd7c6f83c11e2e716d6a0e27a57012c62771773dccf93",
+      "after_sha256": "e3a89be2f4ce53416486b7c3f0393b5ec4556ef153c374a01a6579713f4aa83a"
+    },
+    {
+      "path": "crates/calendar-widget/src/schedule.rs",
+      "before_sha256": null,
+      "after_sha256": "301fb4024e759a49b27246a53013ead93bc4a315fc7587eee789100d7b57f536"
+    },
+    {
+      "path": "crates/calendar-widget/src/schedule/service.rs",
+      "before_sha256": null,
+      "after_sha256": "5bddd8d4f3dc010d9d390b846efeff397dfcc139b1ff5126c817dbb3d51cb7b7"
+    },
+    {
+      "path": "crates/calendar-widget/src/schedule/store.rs",
+      "before_sha256": null,
+      "after_sha256": "a8e9217a273cd2f2018e44736139555e7c3c3af2490b1cd8693e0992d08cce05"
+    },
+    {
+      "path": "crates/calendar-widget/src/schedule/tests.rs",
+      "before_sha256": null,
+      "after_sha256": "e1e5c438cdef2973e9e37e77a77fcba89c91ec66a340b11b2833de95d002b9ad"
+    },
+    {
+      "path": "crates/calendar-widget/src/task_link.rs",
+      "before_sha256": "331710b559f0c9cd84504a494879234a2defe3d7d07d695ea38e8e18ca5d8883",
+      "after_sha256": "5a847089cb9967942fb20a2684eeba9ee8f6f34a2058e730b8554e6694db8a16"
+    },
+    {
+      "path": "crates/calendar-widget/src/win32.rs",
+      "before_sha256": "d0a74bcef1a85eb36dd1141c591cefab53575cc4759a4cf122de6ce18cd584b4",
+      "after_sha256": "530b4a2a4612b3b4cc51cc26760a2edcc5cce07a38bf94eb51a9b659b5832c85"
+    },
+    {
+      "path": "crates/calendar-widget/src/win32/schedule48.rs",
+      "before_sha256": null,
+      "after_sha256": "742999302f989ffb668a93654d740cdb04c73e44c4441ef682bf0b1ca746c688"
+    },
+    {
+      "path": "crates/calendar-widget/src/win32/schedule48/axis.rs",
+      "before_sha256": null,
+      "after_sha256": "2c8167488417fa09e8a04d654cb7fadca005fca1863d80738b8d61afe11f6254"
+    },
+    {
+      "path": "crates/calendar-widget/src/win32/schedule48/check.rs",
+      "before_sha256": null,
+      "after_sha256": "fc49c0756f8f7a79a9d6e34a4a1afef56cf3df99fb5b156daf7bf5521e04a56a"
+    },
+    {
+      "path": "crates/calendar-widget/src/win32/schedule48/editor.rs",
+      "before_sha256": null,
+      "after_sha256": "b076deb832e8efd0afe0b233f84926edceab5b7033f3693763e65223ede975b7"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "bb2b773b73bb19bf87a4181228acb4de5634453f8e59a34b5726d34c3dbb2fbf",
+      "after_sha256": "2e1a17e90631e40ecd99fb0802b60ae421a5c2fc10c4643950ffa56f8f2212a0"
+    },
+    {
+      "path": "crates/update-installer/src/bin/qa.rs",
+      "before_sha256": "36293d6c93d386a1216a374acb95d5b2b47371bd202800637dd250a9e402945e",
+      "after_sha256": "9d8ffe2dd2fbc91936f46dc5cf02a89990393f48e226dabbaa0d1cac9579a408"
+    },
+    {
+      "path": "crates/update-panel/src/loopback_qa.rs",
+      "before_sha256": "ac8834364524699059770784e545f89fe0198d857d9e584b839be9c56bb72e44",
+      "after_sha256": "9edf5bc61b766ce3d352e33441ffd5ecacc0ee4efcee418ce0266bec78482589"
+    },
+    {
+      "path": "tools/calendar48-qa/SEALED-INTEGRATION.md",
+      "before_sha256": null,
+      "after_sha256": "b15ec7a8e6a6b94bb9c1848636a7349c13c19525e630f619384c615178f9bb8a"
+    },
+    {
+      "path": "tools/calendar48-qa/SEALED-REFERENCES.md",
+      "before_sha256": null,
+      "after_sha256": "86d54726ffdd1917e5651517e28c5995edc1518b8951c947393486370a87d611"
+    },
+    {
+      "path": "tools/calendar48-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "17d7d72fb5d345967ef83825d25041482092002d07964f1476c962217af37d40"
+    },
+    {
+      "path": "tools/calendar48-qa/test_batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "598e2da81521aa8ac741e2192944a6fd6973fe64212931d41a312700cdcde7a2"
+    },
+    {
+      "path": "tools/update46-qa/batch_check.py",
+      "before_sha256": "dc1f3d00830cf00ecfc4ae7758c7b28029fa0470229e8307035f71bf404abc21",
+      "after_sha256": "89878bb57c801ce9225d8a9afa96f0d0395ea4f40dfcf9f987c1fce41281aa8d"
+    },
+    {
+      "path": "tools/update46-qa/helper_native.py",
+      "before_sha256": "c8bbb51feaea77352000d63109ff90f13798abb5e25617d9eb54a79033447980",
+      "after_sha256": "f0cc2c26041130044c8bb9ecdae9944c089573229090b8aa243218cfaf8b414a"
+    },
+    {
+      "path": "tools/update46-qa/test_batch_check.py",
+      "before_sha256": "5e7722a26537234f56a149d3f9726aea3aaa031a9e24303c516a187fcf7d45b0",
+      "after_sha256": "619ecf6566897cb3fdc8720cf5d864c49d3f1c0daf384042c54fed1b395405d7"
+    }
+  ],
+  "overlay_files": 23,
+  "product_only_paths": [
+    "Cargo.lock",
+    "crates/dock-preview/Cargo.toml"
+  ],
+  "outside_allowed": []
+}

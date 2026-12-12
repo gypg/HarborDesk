@@ -1,7 +1,14 @@
 //! Standalone native Win32 month view and profile-local single-instance shell.
 #[path = "paint.rs"]
 mod paint;
+mod schedule48;
 mod style42;
+pub(super) fn calendar48_check() -> Result<(), String> {
+    schedule48::check()
+}
+pub(super) fn calendar48_process(dir: &std::path::Path, seed: bool) -> Result<(), String> {
+    schedule48::process(dir, seed)
+}
 use harbor_widget_style::native as style;
 
 #[cfg(test)]
@@ -84,6 +91,7 @@ impl Drop for LargeFont {
 }
 
 struct Widget {
+    schedule48: Option<schedule48::Host>,
     state: CalendarState,
     settings: Option<SettingsStore>,
     preferences: Option<PreferencesStore>,
@@ -146,6 +154,7 @@ impl Widget {
             Err(error) => (None, TaskLinkView::unavailable(error)),
         };
         Ok(Self {
+            schedule48: schedule48::Host::open_default().ok(),
             state,
             settings,
             preferences,
@@ -168,6 +177,7 @@ impl Widget {
         let state = CalendarState::new(today, selected)?;
         let task_view = empty_task_view(&state.grid());
         Ok(Self {
+            schedule48: None,
             state,
             settings: None,
             preferences: None,
@@ -522,6 +532,10 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
             | LBS_NOINTEGRALHEIGHT as u32,
     )?);
     controls.push(add_static(hwnd, "", ids::STATUS)?);
+    controls.push(add_button(hwnd, "新建日程", ids::SCHEDULE_NEW)?);
+    controls.push(add_button(hwnd, "编辑日程", ids::SCHEDULE_EDIT)?);
+    controls.push(add_button(hwnd, "完成 / 撤销", ids::SCHEDULE_COMPLETE)?);
+    controls.push(schedule48::create_axis(hwnd)?);
     controls.push(add_static(
         hwnd,
         "日期格：←/→ 按天，↑/↓ 按周，PgUp/PgDn 按月，Home 今天；看板：↑/↓ 选择，Enter/双击打开。",
@@ -573,6 +587,7 @@ fn task_status(state: &CalendarState, task_view: TaskLinkView, notice: &str) -> 
 }
 
 fn update_controls(hwnd: HWND) {
+    schedule48::refresh(hwnd);
     if let Some(profile) = with_widget(|w| w.state.preferences().theme as usize) {
         if style::snapshot(hwnd).is_some_and(|s| s.profile != profile) {
             let _ = style::set_profile(hwnd, profile);
@@ -603,6 +618,7 @@ fn update_controls(hwnd: HWND) {
     if board_changed {
         update_board_rows(hwnd);
     }
+    schedule48::update_rows(hwnd);
     let Some((state, task_view, notice)) = with_widget(|widget| {
         (
             widget.state.clone(),
@@ -902,8 +918,11 @@ fn layout_controls(hwnd: HWND) {
         (ids::ALMANAC, Rect(552, HEADER_Y, 124, HEADER_H)),
         (ids::RECURRING, Rect(684, HEADER_Y, 220, HEADER_H)),
         (ids::THEME_PREVIOUS, Rect(16, 52, 44, 32)),
-        (ids::THEME_NAME, Rect(68, 52, 620, 32)),
-        (ids::THEME_NEXT, Rect(696, 52, 44, 32)),
+        (ids::THEME_NAME, Rect(68, 52, 320, 32)),
+        (ids::THEME_NEXT, Rect(396, 52, 44, 32)),
+        (ids::SCHEDULE_NEW, Rect(448, 52, 140, 32)),
+        (ids::SCHEDULE_EDIT, Rect(596, 52, 144, 32)),
+        (ids::SCHEDULE_COMPLETE, Rect(748, 52, 156, 32)),
         (ids::THEME_HEADING, layout.heading),
         (ids::THEME_DAY, layout.day),
         (ids::THEME_DETAIL, layout.detail),
@@ -946,6 +965,7 @@ fn layout_controls(hwnd: HWND) {
             CalendarTheme::Spacious | CalendarTheme::Todo | CalendarTheme::Grid
         ),
     );
+    schedule48::layout(hwnd, scale, layout);
 }
 
 fn local_seconds() -> u32 {
@@ -972,8 +992,12 @@ fn update_card(hwnd: HWND) {
     ] {
         set_caption(hwnd, cid, &text);
     }
+    schedule48::heading(hwnd);
 }
 fn update_board_rows(hwnd: HWND) {
+    if schedule48::update_rows(hwnd) {
+        return;
+    }
     let Some(board) = with_widget(|w| w.board.clone()) else {
         return;
     };
@@ -1020,6 +1044,9 @@ fn update_board_rows(hwnd: HWND) {
     }
 }
 fn open_board_selection(hwnd: HWND) {
+    if schedule48::edit_selected(hwnd) {
+        return;
+    }
     let index = unsafe { SendMessageW(GetDlgItem(hwnd, id(ids::BOARD_ROWS)), LB_GETCURSEL, 0, 0) };
     let date = with_widget(|w| w.board.rows.get(index as usize).map(|r| r.date)).flatten();
     let Some(date) = date else {
@@ -1648,6 +1675,9 @@ unsafe extern "system" fn wnd_proc(
         WM_COMMAND => {
             let command_id = (wparam as u32) & 0xffff;
             let notification = ((wparam as u32) >> 16) & 0xffff;
+            if notification == 0 && schedule48::command(hwnd, command_id) {
+                return 0;
+            }
             if command_id == ids::BOARD_ROWS && notification == LBN_DBLCLK {
                 open_board_selection(hwnd);
                 return 0;
@@ -1728,6 +1758,7 @@ unsafe extern "system" fn wnd_proc(
                 changed = with_widget(|w| w.state.refresh_today(today)).unwrap_or(false);
             }
             changed |= refresh_task_view();
+            changed |= schedule48::refresh(hwnd);
             if changed {
                 update_controls(hwnd);
                 invalidate_day_grid(hwnd);
@@ -1736,6 +1767,14 @@ unsafe extern "system" fn wnd_proc(
             {
                 update_card(hwnd);
             }
+            0
+        }
+        WM_TIMECHANGE | WM_POWERBROADCAST => {
+            schedule48::force_refresh(hwnd);
+            if let Ok(today) = local_today() {
+                with_widget(|w| w.state.refresh_today(today));
+            }
+            update_controls(hwnd);
             0
         }
         WM_EXITSIZEMOVE => {
@@ -1760,6 +1799,7 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         WM_NCDESTROY => {
+            schedule48::close_editor(hwnd);
             // Detach state and release the RefCell guard before the default
             // procedure can synchronously re-enter this window procedure.
             let retired = WIDGET.with(|slot| slot.borrow_mut().take());
@@ -1906,6 +1946,9 @@ fn loop_messages(hwnd: HWND) -> Result<(), String> {
             }
             if result == 0 {
                 return Ok(());
+            }
+            if schedule48::route_editor(&message) {
+                continue;
             }
             if message.message == WM_KEYDOWN {
                 if message.hwnd == GetDlgItem(hwnd, id(ids::BOARD_ROWS))

@@ -97,3 +97,10 @@ tools/preview44/support/sandbox.py -text whitespace=cr-at-eol
 "tools/preview47/settings_controls.py" -text whitespace=cr-at-eol
 "tools/preview47/support/sandbox.py" -text whitespace=cr-at-eol
 "tools/preview47/test_package.py" -text whitespace=cr-at-eol
+# preview.48 exact bytes
+"tools/preview48/Start-Trial.template.ps1" -text whitespace=cr-at-eol
+"tools/preview48/input-policy.json" -text whitespace=cr-at-eol
+"tools/preview48/references.json" -text whitespace=cr-at-eol
+"tools/preview48/settings_controls.py" -text whitespace=cr-at-eol
+"tools/preview48/support/sandbox.py" -text whitespace=cr-at-eol
+"tools/publication45-48/carrier-manifest.json" -text whitespace=cr-at-eol

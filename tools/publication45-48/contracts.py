@@ -282,9 +282,85 @@ def zip_inventory(data):
         raise Error(f"ZIP 无效：{exc}") from exc
 
 
+def paired_installer_declaration(archive, current_sha, base_sha, installer_sha):
+    """只解释 .48 原包的显式两版本声明；读回阶段不访问历史本地文件。"""
+    declaration = archive.get("paired_installers48")
+    need(archive.get("role") == "trial" and
+         archive.get("repository_path") == "docs/downloads/HarborDock-preview48-47-trial-1.zip",
+         "双安装器只接受 .48 精确 trial 发布路径")
+    need(isinstance(declaration, dict) and set(declaration) == {"schema", "version", "members", "base_publication"} and
+         declaration["schema"] == 1 and type(declaration["version"]) is int and declaration["version"] == 48,
+         "双安装器声明仅接受 schema1/version48")
+    members = declaration["members"]
+    need(isinstance(members, list) and len(members) == 2, "必须显式声明恰好47/48两个安装器")
+    for row, number in zip(members, (47, 48)):
+        need(isinstance(row, dict) and set(row) == {"version", "member", "frozen_root", "artifact", "verified", "native_stage", "native"},
+             "双安装器成员字段不完整或含额外字段")
+        need(type(row["version"]) is int and row["version"] == number and
+             row["member"] == f"{number}/harbor-update-installer.exe", "双安装器版本/member不符")
+        root = absolute(row["frozen_root"], exists=False)
+        for key, relative in (("artifact", "harbor-update-installer.exe"), ("verified", "verified.json"),
+                              ("native_stage", "update46-native/receipt.json"),
+                              ("native", "update46-native/update46-product-verified.json")):
+            binding = row[key]
+            need(isinstance(binding, dict) and set(binding) == {"path", "sha256", "bytes"} and
+                 HEX256.fullmatch(str(binding["sha256"])) and type(binding["bytes"]) is int and binding["bytes"] > 0 and
+                 absolute(binding["path"], exists=False) == root / relative,
+                 "双安装器必须逐版pin冻结根/verified/原同批native及真实长度")
+    need(members[1]["artifact"]["sha256"] == installer_sha and
+         members[0]["artifact"]["sha256"] != installer_sha and current_sha != base_sha,
+         "双安装器当前身份或前后版本唯一性不符")
+    public = declaration["base_publication"]
+    need(isinstance(public, dict) and set(public) == {"commit", "proof"} and
+         HEX40.fullmatch(str(public["commit"])), "双安装器缺少精确前版公开证明")
+    proof = public["proof"]
+    need(isinstance(proof, dict) and set(proof) == {"path", "sha256", "bytes"} and
+         HEX256.fullmatch(str(proof["sha256"])) and type(proof["bytes"]) is int and proof["bytes"] > 0,
+         "前版proof必须显式pin真实哈希和长度")
+    absolute(proof["path"], exists=False)
+    return members
+
+
+def check_paired_installers48(spec, archive, current, base, installer_sha):
+    """将声明逐项绑定已审累计、冻结副本和原始native，不读取复用cache。"""
+    need(spec["version"] == 48, "双安装器声明仅可用于 .48")
+    members = paired_installer_declaration(archive, current["exe_sha256"], base["exe_sha256"], installer_sha)
+    for row, product, verified_key in ((members[0], base, "base_verified"), (members[1], current, "verified")):
+        root = Path(product["root"])
+        need(absolute(row["frozen_root"]) == root and row["verified"] == spec[verified_key], "双安装器与spec冻结产品身份不符")
+        pin(row["artifact"], root)
+        pin(row["verified"], root)
+        stage_path = pin(row["native_stage"], root)
+        stage = product["stages"]["update46-native"]
+        need(stage_path == Path(stage["path"]) and row["native_stage"]["sha256"] == stage["sha256"],
+             "双安装器native阶段不是同一个已通过累计")
+        native = load(pin(row["native"], root))
+        digest = row["artifact"]["sha256"]
+        need(native.get("kind") == "actual_cumulative_update46_product" and native.get("passed") is True and
+             native.get("exe_sha256") == product["exe_sha256"] and native.get("installer_sha256") == digest and
+             native.get("fixture_sha256", {}).get("harbor-update-installer.exe") == digest and
+             absolute(native["side_by_side_installer"], exists=False) == root / "harbor-update-installer.exe",
+             "双安装器原同批native detail绑定不符")
+        processes = native.get("actual_processes", [])
+        need(processes and native.get("direct_process_count") == len(processes) and
+             all(p.get("natural_exit") is True and p.get("forced_cleanup") is False and p.get("exit_code") == 0 for p in processes),
+             "双安装器原native未自然退出")
+        launches = [p for p in processes if p.get("label") == "native"]
+        need(len(launches) == 1 and launches[0].get("command") == [str(root / "HarborDock.exe"), "--updates-check"],
+             "双安装器原native调用不属于冻结产品")
+    public = archive["paired_installers48"]["base_publication"]
+    proof = load(pin(public["proof"]))
+    need(public["commit"] == spec["expected_head"] == proof.get("commit") and proof.get("version") == 47 and
+         proof.get("kind") == "harbordock_fixed_publication45_48" and proof.get("repository") == REMOTE and
+         proof.get("branch") == BRANCH and proof.get("product_sha256") == base["exe_sha256"] and
+         proof.get("installer_sha256") == members[0]["artifact"]["sha256"] and proof.get("release_qualification") is False,
+         "前版公开proof与47冻结安装器或48父提交不符")
+
+
 def verify_zip(data, archive, source, current_sha, base_sha, installer_sha=None):
     rows = zip_inventory(data)
     role = archive["role"]
+    need("paired_installers48" not in archive or role == "trial", "双安装器声明只能放trial archive row")
     if role == "source":
         with zipfile.ZipFile(io.BytesIO(data)) as package:
             need(not any(i.is_dir() for i in package.infolist()), "source ZIP 所有成员必须精确为冻结源码文件")
@@ -296,7 +372,16 @@ def verify_zip(data, archive, source, current_sha, base_sha, installer_sha=None)
         need(len(exes) == 2 and current_sha != base_sha and
              sorted(exes.values()) == sorted([current_sha, base_sha]), "试用 ZIP 必须恰有两个唯一累计 EXE")
         installers = {n: h for n, h in rows.items() if PurePosixPath(n).name.casefold() == "harbor-update-installer.exe"}
-        if installer_sha is not None:
+        if "paired_installers48" in archive:
+            members = paired_installer_declaration(archive, current_sha, base_sha, installer_sha)
+            need(exes == {"47/HarborDock.exe": base_sha, "48/HarborDock.exe": current_sha}, "双安装器trial的47/48 EXE路径不符")
+            need(installers == {r["member"]: r["artifact"]["sha256"] for r in members}, "双安装器trial成员/哈希不符")
+            need({n for n in rows if PurePosixPath(n).suffix.casefold() == ".exe"} == set(exes) | set(installers),
+                 "双安装器trial含额外EXE")
+            with zipfile.ZipFile(io.BytesIO(data)) as package:
+                for row in members:
+                    need(package.getinfo(row["member"]).file_size == row["artifact"]["bytes"], "双安装器trial成员长度不符")
+        elif installer_sha is not None:
             need(len(installers) == 1 and list(installers.values()) == [installer_sha], "试用 ZIP 安装器身份不符")
     else:
         need(role == "tools" and rows, "必须为非空 tools ZIP")
@@ -471,6 +556,8 @@ def check_spec(spec_path):
         path = pin(a)
         safe_path(a["repository_path"])
         need(a["repository_path"].startswith("docs/downloads/") and a["repository_path"].endswith(".zip"), "ZIP 发布路径越界")
+        if "paired_installers48" in a:
+            check_paired_installers48(s, a, current, previous, installer)
         zip_rows[a["role"]] = verify_zip(path.read_bytes(), a, after, current["exe_sha256"], previous["exe_sha256"], installer)
     check_archive_bindings(s, delivery, zip_rows)
     rebuild = s["rebuild"]
