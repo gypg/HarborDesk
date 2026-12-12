@@ -1,6 +1,9 @@
 //! Standalone native Win32 panel. Model and storage stay platform-independent;
 //! this module owns controls, local-date sampling, layout, and window messages.
 
+mod style42;
+use harbor_widget_style::native as style;
+
 use crate::{
     control_ids as ids,
     model::{parse_date, DateStatus},
@@ -868,6 +871,11 @@ fn layout_choice(hwnd: HWND, command: u32) -> bool {
     if saved && old.scale != next.scale {
         apply_scale(hwnd, None, unsafe { GetDpiForWindow(hwnd) });
     }
+    if saved {
+        if let Err(error) = style::remember_bounds(hwnd) {
+            with(|widget| widget.status = error);
+        }
+    }
     sync_controls(hwnd);
     true
 }
@@ -882,7 +890,14 @@ fn apply_scale(hwnd: HWND, anchor: Option<(i32, i32)>, dpi: u32) {
 }
 
 fn popup_menu() -> Result<HMENU, String> {
-    frame::menu()
+    let menu = frame::menu()?;
+    if let Err(error) = style::append_menu(menu) {
+        unsafe {
+            DestroyMenu(menu);
+        }
+        return Err(error);
+    }
+    Ok(menu)
 }
 
 unsafe extern "system" fn wnd_proc(
@@ -891,6 +906,9 @@ unsafe extern "system" fn wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if let Some(result) = style::handle_message(hwnd, message, wparam, lparam) {
+        return result;
+    }
     if matches!(
         message,
         WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK | WM_SYSCOMMAND | WM_MOVING
@@ -1034,11 +1052,12 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_NCDESTROY => {
             drop_state();
-            FONTS.with(|slot| {
-                slot.borrow_mut().take();
-            });
+            let retired = FONTS.with(|slot| slot.borrow_mut().take());
+            drop(retired);
             unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
         }
+        // The state snapshots above release their RefCell guards before
+        // SC_CLOSE can re-enter through DefWindowProc and destroy the HWND.
         _ => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
     }
 }
@@ -1118,6 +1137,10 @@ fn build(visible: bool) -> Result<HWND, String> {
         if actual_dpi != 0 && actual_dpi != dpi {
             apply_scale(hwnd, position, actual_dpi);
         }
+        if let Err(error) = style42::attach(hwnd, visible) {
+            with(|w| w.status = error);
+        }
+        sync_controls(hwnd);
         if visible {
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             UpdateWindow(hwnd);
@@ -1148,9 +1171,34 @@ fn accelerators() -> Result<HACCEL, String> {
 }
 
 fn drop_state() {
-    STATE.with(|state| {
-        state.borrow_mut().take();
-    });
+    let retired = STATE.with(|state| state.borrow_mut().take());
+    drop(retired);
+}
+
+fn loop_messages(hwnd: HWND, accelerators: HACCEL) -> Result<(), String> {
+    unsafe {
+        let mut message: MSG = zeroed();
+        loop {
+            let result = GetMessageW(&mut message, 0, 0, 0);
+            if result == -1 {
+                return Err(format!(
+                    "倒数日消息循环失败：{}",
+                    std::io::Error::last_os_error()
+                ));
+            }
+            if result == 0 {
+                return Ok(());
+            }
+            if TranslateAcceleratorW(hwnd, accelerators, &message) != 0 {
+                continue;
+            }
+            if IsDialogMessageW(hwnd, &message) != 0 {
+                continue;
+            }
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
 }
 
 pub fn run() -> Result<(), String> {
@@ -1180,33 +1228,15 @@ pub fn run() -> Result<(), String> {
             return Err(error);
         }
     };
-    unsafe {
-        let mut message: MSG = zeroed();
-        loop {
-            let result = GetMessageW(&mut message, 0, 0, 0);
-            if result == -1 {
-                let error = format!("倒数日消息循环失败：{}", std::io::Error::last_os_error());
-                drop_state();
-                return Err(error);
-            }
-            if result == 0 {
-                break;
-            }
-            if TranslateAcceleratorW(hwnd, accelerators, &message) != 0 {
-                continue;
-            }
-            if IsDialogMessageW(hwnd, &message) != 0 {
-                continue;
-            }
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
-    }
+    let result = loop_messages(hwnd, accelerators);
     unsafe {
         DestroyAcceleratorTable(accelerators);
+        if IsWindow(hwnd) != 0 {
+            DestroyWindow(hwnd);
+        }
     }
     drop_state();
-    Ok(())
+    result
 }
 
 pub fn self_check() -> Result<(), String> {
@@ -1548,4 +1578,15 @@ pub fn self_check() -> Result<(), String> {
     let removed = std::fs::remove_dir_all(&root);
     result?;
     removed.map_err(|error| format!("清理原生自检文件失败：{error}"))
+}
+
+pub(super) fn style42_check() -> Result<(), String> {
+    style42::check()
+}
+pub(super) fn style42_run_restored() -> Result<(), String> {
+    if style42::should_restore()? {
+        run()
+    } else {
+        Ok(())
+    }
 }

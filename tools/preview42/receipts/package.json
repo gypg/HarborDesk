@@ -1,0 +1,5332 @@
+{
+  "schema": 1,
+  "passed": true,
+  "hosts": [
+    {
+      "host": "WindowsPowerShell51",
+      "extraction_root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+      "product_temp": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\profile\\temp",
+      "product_temp_length": 109,
+      "checks": [
+        {
+          "version": "41",
+          "mode": "VersionOnly",
+          "actual": "HarborDesk Dock 0.6.0-preview.41"
+        },
+        {
+          "version": "41",
+          "mode": "ClockCheck",
+          "actual": "PASS clock rules, native controls and in-window expiry"
+        },
+        {
+          "version": "41",
+          "mode": "CalendarCheck",
+          "actual": "PASS calendar rules and hidden native controls"
+        },
+        {
+          "version": "41",
+          "mode": "CaptureCheck",
+          "actual": "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save"
+        },
+        {
+          "version": "41",
+          "mode": "CountdownCheck",
+          "actual": "PASS countdown-days rules, storage and hidden native controls"
+        },
+        {
+          "version": "41",
+          "mode": "OrganizerCheck",
+          "actual": "图标收纳检查完成：QaReport { model_cases: 19, file_cases: 12, storage_cases: 6, crash_cases: 3, native_cases: 10, foreground_preserved: true, input_desktop_preserved: true, fixture_bytes_preserved: true }"
+        },
+        {
+          "version": "41",
+          "mode": "TaskbarCheck",
+          "actual": "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters"
+        },
+        {
+          "version": "41",
+          "mode": "PerformanceCheck",
+          "actual": "PASS hidden performance panel: CPU, physical memory, GPU and network, shared sampling, pause and resume"
+        },
+        {
+          "version": "42",
+          "mode": "VersionOnly",
+          "actual": "HarborDesk Dock 0.6.0-preview.42"
+        },
+        {
+          "version": "42",
+          "mode": "ClockCheck",
+          "actual": "PASS clock rules, native controls and in-window expiry"
+        },
+        {
+          "version": "42",
+          "mode": "CalendarCheck",
+          "actual": "PASS calendar rules and hidden native controls"
+        },
+        {
+          "version": "42",
+          "mode": "CaptureCheck",
+          "actual": "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save"
+        },
+        {
+          "version": "42",
+          "mode": "CountdownCheck",
+          "actual": "PASS countdown-days rules, storage and hidden native controls"
+        },
+        {
+          "version": "42",
+          "mode": "OrganizerCheck",
+          "actual": "图标收纳检查完成：QaReport { model_cases: 19, file_cases: 12, storage_cases: 6, crash_cases: 3, native_cases: 10, foreground_preserved: true, input_desktop_preserved: true, fixture_bytes_preserved: true }"
+        },
+        {
+          "version": "42",
+          "mode": "TaskbarCheck",
+          "actual": "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters"
+        },
+        {
+          "version": "42",
+          "mode": "PerformanceCheck",
+          "actual": "PASS hidden performance panel: CPU, physical memory, GPU and network, shared sampling, pause and resume"
+        },
+        {
+          "version": "42",
+          "mode": "WidgetStyleCheck",
+          "actual": "calendar42 queued SC_CLOSE: 2 lock states x 4 materials; natural WM_QUIT passed\ncountdown42 queued SC_CLOSE: 2 lock states x 4 materials; natural WM_QUIT passed\nPASS widget-style42 native matrices and lifecycle"
+        },
+        {
+          "version": "42",
+          "mode": "VersionOnly",
+          "actual": "HarborDesk Dock 0.6.0-preview.42"
+        }
+      ],
+      "cmd_checks": [
+        "Clock-Check-42.cmd",
+        "Calendar-Check-42.cmd",
+        "Capture-Check-42.cmd",
+        "Countdown-Check-42.cmd",
+        "Organizer-Check-42.cmd",
+        "Check-42.cmd",
+        "Performance-Check-42.cmd",
+        "Widget-Style-Check-42.cmd"
+      ],
+      "tamper_rejections": [
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "VersionOnly"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "ClockCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "CalendarCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "CaptureCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "CountdownCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "OrganizerCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "TaskbarCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "PerformanceCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "WidgetStyleCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Clock"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Calendar"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Capture"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Countdown"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Organizer"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Taskbar"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Performance"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": ""
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Start-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Clock-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Clock-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Calendar-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Calendar-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Capture-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Capture-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Countdown-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Countdown-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Organizer-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Organizer-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Taskbar-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Performance-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Performance-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Widget-Style-Check-42.cmd"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "VersionOnly"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "ClockCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "CalendarCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "CaptureCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "CountdownCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "OrganizerCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "TaskbarCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "PerformanceCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "WidgetStyleCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Clock"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Calendar"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Capture"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Countdown"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Organizer"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Taskbar"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Performance"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": ""
+        },
+        {
+          "route": "cmd",
+          "version": "41",
+          "cmd": "Rollback-41.cmd"
+        }
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 33884,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564038598108,
+            "exit_code": 0,
+            "exit_wait_seconds": 1.364971,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 34904,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-ClockCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564052731463,
+            "exit_code": 0,
+            "exit_wait_seconds": 19.642549,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 17844,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-CalendarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564249706363,
+            "exit_code": 0,
+            "exit_wait_seconds": 3.619765,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 31888,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-CaptureCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564286254072,
+            "exit_code": 0,
+            "exit_wait_seconds": 2.67383,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 15996,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-CountdownCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564313343315,
+            "exit_code": 0,
+            "exit_wait_seconds": 2.552013,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 12040,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-OrganizerCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564339241382,
+            "exit_code": 0,
+            "exit_wait_seconds": 5.329686,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 24400,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-TaskbarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564392891573,
+            "exit_code": 0,
+            "exit_wait_seconds": 1.699425,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 11740,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-PerformanceCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564410204296,
+            "exit_code": 0,
+            "exit_wait_seconds": 3.070768,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 41400,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564441268597,
+            "exit_code": 0,
+            "exit_wait_seconds": 1.390291,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 40080,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-ClockCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564455556083,
+            "exit_code": 0,
+            "exit_wait_seconds": 46.65717,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 22428,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-CalendarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564922470558,
+            "exit_code": 0,
+            "exit_wait_seconds": 3.579733,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 20232,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-CaptureCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564958604805,
+            "exit_code": 0,
+            "exit_wait_seconds": 2.863193,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 17276,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-CountdownCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415564987570703,
+            "exit_code": 0,
+            "exit_wait_seconds": 2.39617,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 22248,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-OrganizerCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415565011846700,
+            "exit_code": 0,
+            "exit_wait_seconds": 4.914989,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 5276,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-TaskbarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415565061339334,
+            "exit_code": 0,
+            "exit_wait_seconds": 2.220385,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 20340,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-PerformanceCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415565083853617,
+            "exit_code": 0,
+            "exit_wait_seconds": 2.86205,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 31608,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-WidgetStyleCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415565112791301,
+            "exit_code": 0,
+            "exit_wait_seconds": 27.352495,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 2580,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415565386642570,
+            "exit_code": 0,
+            "exit_wait_seconds": 1.340312,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 21948,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Clock-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415565400369811,
+            "exit_code": 0,
+            "exit_wait_seconds": 104.627299,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 22916,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415566446972900,
+            "exit_code": 0,
+            "exit_wait_seconds": 4.310222,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 23484,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Capture-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415566490396364,
+            "exit_code": 0,
+            "exit_wait_seconds": 3.48935,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 36084,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Countdown-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415566525608793,
+            "exit_code": 0,
+            "exit_wait_seconds": 3.117786,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 40784,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Organizer-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415566557119806,
+            "exit_code": 0,
+            "exit_wait_seconds": 6.706153,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 16024,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415566624636667,
+            "exit_code": 0,
+            "exit_wait_seconds": 2.532869,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 3040,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Performance-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415566650299589,
+            "exit_code": 0,
+            "exit_wait_seconds": 4.124214,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 27196,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Widget-Style-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415566691901539,
+            "exit_code": 0,
+            "exit_wait_seconds": 29.296921,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 12764,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415566985550623,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.373709,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 12180,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-ClockCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415566999995676,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.251316,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 28352,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-CalendarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567013297555,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.038269,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 23028,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-CaptureCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567024045506,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.980506,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 23060,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-CountdownCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567034252915,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.059399,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 10976,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-OrganizerCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567045175097,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.086516,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 2520,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-TaskbarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567056525591,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.960588,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 36600,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-PerformanceCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567066492127,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.955037,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 11784,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-WidgetStyleCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567076411189,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.962392,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 31400,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-Clock"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567086498520,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.945744,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 12836,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-Calendar"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567096305830,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.902707,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 34988,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-Capture"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567105647635,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.84948,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 13156,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-Countdown"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567114452656,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.851658,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 8816,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-Organizer"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567123368828,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.897762,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 924,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-Taskbar"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567132626245,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.86991,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 9160,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42",
+              "-Performance"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567141635208,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.896391,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 22320,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "42"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567150914929,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.847738,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 40480,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Start-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567159776814,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.51808,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 17404,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Clock-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567175278543,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.613942,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 31368,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Clock-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567191766704,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.525412,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 39536,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567207346089,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.366035,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 38432,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567221270775,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.368651,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 17812,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Capture-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567235278601,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.380165,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 20764,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Capture-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567249396844,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.461576,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 18548,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Countdown-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567264304534,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.649471,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 41528,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Countdown-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567281133227,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.681098,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 22616,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Organizer-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567298216689,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.549291,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 37904,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Organizer-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567314037980,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.741389,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 8020,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Taskbar-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567331742710,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.771335,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 39836,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567349705750,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.642481,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 17136,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Performance-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567366468560,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.635654,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 29604,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Performance-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567383311354,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.612719,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 28852,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Widget-Style-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567399726360,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.470517,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 34684,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567415238055,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.005462,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 10932,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-ClockCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567425643066,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.928988,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 6440,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-CalendarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567435255641,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.949699,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 24320,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-CaptureCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567444996709,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.90428,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 40604,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-CountdownCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567454331786,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.007823,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 26668,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-OrganizerCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567464760147,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.989745,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 40548,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-TaskbarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567475011318,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.025083,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 5640,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-PerformanceCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567485540879,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.897298,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 23536,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-WidgetStyleCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567494783827,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.843328,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 16712,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-Clock"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567503473109,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.848645,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 2660,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-Calendar"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567512266822,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.852202,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 15136,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-Capture"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567521099481,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.004141,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 41876,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-Countdown"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567531485219,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.000628,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 1904,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-Organizer"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567541850579,
+            "exit_code": 1,
+            "exit_wait_seconds": 0.999249,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 26468,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-Taskbar"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567552267085,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.011522,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 24524,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41",
+              "-Performance"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567562716937,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.006947,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 16764,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & w",
+              "-Version",
+              "41"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567573062351,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.115962,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 32984,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Rollback-41.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415567584510757,
+            "exit_code": 1,
+            "exit_wait_seconds": 1.494509,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          }
+        ],
+        "messages": [],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 1200,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\WindowsPowerShell51-observer-profile\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "extra_owned_files": 102,
+      "passed": true
+    },
+    {
+      "host": "PowerShell7",
+      "extraction_root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+      "product_temp": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\profile\\temp",
+      "product_temp_length": 109,
+      "checks": [
+        {
+          "version": "41",
+          "mode": "VersionOnly",
+          "actual": "HarborDesk Dock 0.6.0-preview.41"
+        },
+        {
+          "version": "41",
+          "mode": "ClockCheck",
+          "actual": "PASS clock rules, native controls and in-window expiry"
+        },
+        {
+          "version": "41",
+          "mode": "CalendarCheck",
+          "actual": "PASS calendar rules and hidden native controls"
+        },
+        {
+          "version": "41",
+          "mode": "CaptureCheck",
+          "actual": "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save"
+        },
+        {
+          "version": "41",
+          "mode": "CountdownCheck",
+          "actual": "PASS countdown-days rules, storage and hidden native controls"
+        },
+        {
+          "version": "41",
+          "mode": "OrganizerCheck",
+          "actual": "图标收纳检查完成：QaReport { model_cases: 19, file_cases: 12, storage_cases: 6, crash_cases: 3, native_cases: 10, foreground_preserved: true, input_desktop_preserved: true, fixture_bytes_preserved: true }"
+        },
+        {
+          "version": "41",
+          "mode": "TaskbarCheck",
+          "actual": "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters"
+        },
+        {
+          "version": "41",
+          "mode": "PerformanceCheck",
+          "actual": "PASS hidden performance panel: CPU, physical memory, GPU and network, shared sampling, pause and resume"
+        },
+        {
+          "version": "42",
+          "mode": "VersionOnly",
+          "actual": "HarborDesk Dock 0.6.0-preview.42"
+        },
+        {
+          "version": "42",
+          "mode": "ClockCheck",
+          "actual": "PASS clock rules, native controls and in-window expiry"
+        },
+        {
+          "version": "42",
+          "mode": "CalendarCheck",
+          "actual": "PASS calendar rules and hidden native controls"
+        },
+        {
+          "version": "42",
+          "mode": "CaptureCheck",
+          "actual": "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save"
+        },
+        {
+          "version": "42",
+          "mode": "CountdownCheck",
+          "actual": "PASS countdown-days rules, storage and hidden native controls"
+        },
+        {
+          "version": "42",
+          "mode": "OrganizerCheck",
+          "actual": "图标收纳检查完成：QaReport { model_cases: 19, file_cases: 12, storage_cases: 6, crash_cases: 3, native_cases: 10, foreground_preserved: true, input_desktop_preserved: true, fixture_bytes_preserved: true }"
+        },
+        {
+          "version": "42",
+          "mode": "TaskbarCheck",
+          "actual": "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters"
+        },
+        {
+          "version": "42",
+          "mode": "PerformanceCheck",
+          "actual": "PASS hidden performance panel: CPU, physical memory, GPU and network, shared sampling, pause and resume"
+        },
+        {
+          "version": "42",
+          "mode": "WidgetStyleCheck",
+          "actual": "calendar42 queued SC_CLOSE: 2 lock states x 4 materials; natural WM_QUIT passed\ncountdown42 queued SC_CLOSE: 2 lock states x 4 materials; natural WM_QUIT passed\nPASS widget-style42 native matrices and lifecycle"
+        },
+        {
+          "version": "42",
+          "mode": "VersionOnly",
+          "actual": "HarborDesk Dock 0.6.0-preview.42"
+        }
+      ],
+      "cmd_checks": [
+        "Clock-Check-42.cmd",
+        "Calendar-Check-42.cmd",
+        "Capture-Check-42.cmd",
+        "Countdown-Check-42.cmd",
+        "Organizer-Check-42.cmd",
+        "Check-42.cmd",
+        "Performance-Check-42.cmd",
+        "Widget-Style-Check-42.cmd"
+      ],
+      "tamper_rejections": [
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "VersionOnly"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "ClockCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "CalendarCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "CaptureCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "CountdownCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "OrganizerCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "TaskbarCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "PerformanceCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "WidgetStyleCheck"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Clock"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Calendar"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Capture"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Countdown"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Organizer"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Taskbar"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": "Performance"
+        },
+        {
+          "route": "host",
+          "version": "42",
+          "mode": ""
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Start-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Clock-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Clock-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Calendar-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Calendar-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Capture-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Capture-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Countdown-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Countdown-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Organizer-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Organizer-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Taskbar-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Performance-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Performance-Check-42.cmd"
+        },
+        {
+          "route": "cmd",
+          "version": "42",
+          "cmd": "Widget-Style-Check-42.cmd"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "VersionOnly"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "ClockCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "CalendarCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "CaptureCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "CountdownCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "OrganizerCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "TaskbarCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "PerformanceCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "WidgetStyleCheck"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Clock"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Calendar"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Capture"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Countdown"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Organizer"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Taskbar"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": "Performance"
+        },
+        {
+          "route": "host",
+          "version": "41",
+          "mode": ""
+        },
+        {
+          "route": "cmd",
+          "version": "41",
+          "cmd": "Rollback-41.cmd"
+        }
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 14712,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415567609548365,
+            "exit_code": 0,
+            "exit_wait_seconds": 4.760443,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 37860,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-ClockCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415567657368399,
+            "exit_code": 0,
+            "exit_wait_seconds": 91.939561,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 20908,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-CalendarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415568577056592,
+            "exit_code": 0,
+            "exit_wait_seconds": 5.996259,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 18016,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-CaptureCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415568637305940,
+            "exit_code": 0,
+            "exit_wait_seconds": 4.687363,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 24476,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-CountdownCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415568684439493,
+            "exit_code": 0,
+            "exit_wait_seconds": 5.204955,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 30136,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-OrganizerCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415568736790578,
+            "exit_code": 0,
+            "exit_wait_seconds": 8.249135,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 41016,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-TaskbarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415568819630121,
+            "exit_code": 0,
+            "exit_wait_seconds": 4.707596,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 40784,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-PerformanceCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415568866980670,
+            "exit_code": 0,
+            "exit_wait_seconds": 5.201878,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 35000,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415568919263747,
+            "exit_code": 0,
+            "exit_wait_seconds": 3.484687,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 30276,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-ClockCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415568954388174,
+            "exit_code": 0,
+            "exit_wait_seconds": 116.490943,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 25084,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-CalendarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415570119607302,
+            "exit_code": 0,
+            "exit_wait_seconds": 6.114095,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 872,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-CaptureCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415570181065810,
+            "exit_code": 0,
+            "exit_wait_seconds": 4.884552,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 12076,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-CountdownCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415570230178663,
+            "exit_code": 0,
+            "exit_wait_seconds": 4.797025,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 3096,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-OrganizerCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415570278401459,
+            "exit_code": 0,
+            "exit_wait_seconds": 8.718035,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 40772,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-TaskbarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415570365913646,
+            "exit_code": 0,
+            "exit_wait_seconds": 5.691475,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 32252,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-PerformanceCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415570423232242,
+            "exit_code": 0,
+            "exit_wait_seconds": 6.087774,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 6568,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-WidgetStyleCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415570484456255,
+            "exit_code": 0,
+            "exit_wait_seconds": 35.620507,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 34980,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415570840962095,
+            "exit_code": 0,
+            "exit_wait_seconds": 3.449637,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 34644,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Clock-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415570875747671,
+            "exit_code": 0,
+            "exit_wait_seconds": 138.465785,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 16752,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415572260645764,
+            "exit_code": 0,
+            "exit_wait_seconds": 6.068081,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 22160,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Capture-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415572321580882,
+            "exit_code": 0,
+            "exit_wait_seconds": 4.94747,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 20728,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Countdown-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415572371336355,
+            "exit_code": 0,
+            "exit_wait_seconds": 5.565429,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 20616,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Organizer-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415572427238283,
+            "exit_code": 0,
+            "exit_wait_seconds": 8.68572,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 2740,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415572514345803,
+            "exit_code": 0,
+            "exit_wait_seconds": 5.21293,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 36004,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Performance-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415572566748658,
+            "exit_code": 0,
+            "exit_wait_seconds": 5.911001,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 22864,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Widget-Style-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415572626170470,
+            "exit_code": 0,
+            "exit_wait_seconds": 35.331566,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 33900,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415572979811764,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.592416,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 30716,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-ClockCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573016023000,
+            "exit_code": 1,
+            "exit_wait_seconds": 2.908705,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 32036,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-CalendarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573045375348,
+            "exit_code": 1,
+            "exit_wait_seconds": 2.894455,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 32808,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-CaptureCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573074608282,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.356116,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 12488,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-CountdownCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573108459093,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.598689,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 17968,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-OrganizerCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573144718446,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.972473,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 41312,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-TaskbarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573184792335,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.427697,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 9120,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-PerformanceCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573229421427,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.995133,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 29924,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-WidgetStyleCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573269778255,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.06163,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 32704,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-Clock"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573310744709,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.007757,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 19628,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-Calendar"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573341039996,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.498174,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 10088,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-Capture"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573376314058,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.30089,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 26760,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-Countdown"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573409654302,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.284083,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 39144,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-Organizer"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573442823022,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.264262,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 34912,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-Taskbar"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573475772453,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.37228,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 14748,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42",
+              "-Performance"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573509794397,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.703458,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 3008,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "42"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573547104415,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.31812,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 29280,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Start-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573580531946,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.257953,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 29908,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Clock-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573623429240,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.51172,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 38952,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Clock-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573658825909,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.192144,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 13280,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573690982704,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.328068,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 21652,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573724513650,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.565307,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 36744,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Capture-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573760451798,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.053015,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 33084,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Capture-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573801274420,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.298944,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 19932,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Countdown-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573844556295,
+            "exit_code": 1,
+            "exit_wait_seconds": 5.418051,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 31360,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Countdown-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573899092371,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.00595,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 22148,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Organizer-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573939503466,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.460996,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 15036,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Organizer-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415573974437517,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.711938,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 22632,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Taskbar-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574011841501,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.297074,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 38380,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574045056292,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.193019,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 29648,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Performance-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574077260966,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.350934,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 22448,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Performance-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574111010019,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.545851,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 16164,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Widget-Style-Check-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574146716876,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.293949,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 27064,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-VersionOnly"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574180352797,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.586136,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 25172,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-ClockCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574216488827,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.742072,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 4504,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-CalendarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574254211124,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.643039,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 9220,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-CaptureCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574291020459,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.966511,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 34368,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-CountdownCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574330983747,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.211033,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 1672,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-OrganizerCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574373417058,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.166324,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 37368,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-TaskbarCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574415427887,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.073061,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 24104,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-PerformanceCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574456466057,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.367105,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 37848,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-WidgetStyleCheck"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574490451480,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.14805,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 8428,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-Clock"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574522243921,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.41252,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 28612,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-Calendar"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574556651343,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.590561,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 27376,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-Capture"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574592922460,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.53322,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 6244,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-Countdown"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574644987057,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.913077,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 41876,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-Organizer"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574684572574,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.872825,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 11308,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-Taskbar"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574723644224,
+            "exit_code": 1,
+            "exit_wait_seconds": 3.882292,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 20916,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41",
+              "-Performance"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574762812605,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.37507,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 18316,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-File",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p\\Start-Trial.ps1",
+              "-TrialDirectory",
+              "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\中 [42] & p",
+              "-Version",
+              "41"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574806866470,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.001156,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          },
+          {
+            "pid": 17812,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Rollback-41.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "creation_filetime": 134415574847344742,
+            "exit_code": 1,
+            "exit_wait_seconds": 4.87419,
+            "expected_exit": "nonzero",
+            "exit_matched": true
+          }
+        ],
+        "messages": [],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 1200,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\p2\\extracted\\PowerShell7-observer-profile\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "extra_owned_files": 102,
+      "passed": true
+    }
+  ],
+  "kind": "preview42_41_extracted_trial",
+  "version": "0.6.0-preview.42",
+  "rollback_version": "HarborDesk Dock 0.6.0-preview.41",
+  "zip_sha256": "e49c284ed96b8d7614107752aff3251682bd1b0f57d0dba298cb73e53490c3f4",
+  "zip_bytes": 14377506,
+  "members": 28,
+  "current_sha256": "0b7ffe231346c0ba8bef7ef1d105eced436de300498da4eaeeb1e2f0b16f22eb",
+  "previous_sha256": "e3662f2de7ea199716593f3ffe6983c9f4bb158e3aa7643e8f1aa71f487833f0",
+  "source_archive": {
+    "schema": 1,
+    "kind": "complete42_source_archive",
+    "version": "0.6.0-preview.42",
+    "files": 964,
+    "tree": "9f838b086313ea895d6873c4908a801f24642c83850f7bbc72adee3e4f28d8ff",
+    "zip_sha256": "d827dc09f4c9238b1145c2907e402d20c00ae467cea6620626527b55366d7c6d",
+    "zip_bytes": 4376419,
+    "source_preserved": true
+  }
+}

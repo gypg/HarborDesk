@@ -1,0 +1,172 @@
+{
+  "passed": true,
+  "native": {
+    "desktop": "owned_never_activated",
+    "activated": false,
+    "processes": [
+      {
+        "pid": 41528,
+        "args": [
+          "-NoLogo",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-42.cmd; exit $LASTEXITCODE"
+        ],
+        "origin": "driver",
+        "natural_exit": true,
+        "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "creation_filetime": 134415576344987349,
+        "exit_code": 0,
+        "exit_wait_seconds": 0.026093,
+        "expected_exit": 0,
+        "exit_matched": true
+      },
+      {
+        "pid": 14416,
+        "parent_pid": 41528,
+        "argv": [
+          "C:\\WINDOWS\\system32\\cmd.exe",
+          "/d",
+          "/c",
+          "Calendar-42.cmd"
+        ],
+        "image": "C:\\Windows\\System32\\cmd.exe",
+        "creation_filetime": 134415576350663547,
+        "origin": "actual_packaged_ancestor",
+        "natural_exit": true,
+        "job_member": true,
+        "exit_code": 0,
+        "exit_wait_seconds": 1.4e-05,
+        "expected_exit": 0,
+        "exit_matched": true
+      },
+      {
+        "pid": 26508,
+        "parent_pid": 14416,
+        "argv": [
+          "powershell.exe",
+          "-NoLogo",
+          "-NoProfile",
+          "-Command",
+          "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '42' -Calendar"
+        ],
+        "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "creation_filetime": 134415576351307778,
+        "origin": "actual_packaged_ancestor",
+        "natural_exit": true,
+        "job_member": true,
+        "exit_code": 0,
+        "exit_wait_seconds": 0.051472,
+        "expected_exit": 0,
+        "exit_matched": true
+      },
+      {
+        "pid": 30312,
+        "parent_pid": 26508,
+        "args": [
+          "--calendar"
+        ],
+        "origin": "actual_launcher_or_menu",
+        "job_member": true,
+        "command_line_verified": true,
+        "natural_exit": true,
+        "image_sha256": "0b7ffe231346c0ba8bef7ef1d105eced436de300498da4eaeeb1e2f0b16f22eb",
+        "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-probe-1\\中 [42] & c\\42\\HarborDock.exe",
+        "creation_filetime": 134415576363089516,
+        "close_route": "wm_close",
+        "exit_code": 0,
+        "exit_wait_seconds": 0.025328,
+        "expected_exit": 0,
+        "exit_matched": true
+      }
+    ],
+    "messages": [
+      {
+        "message": 16,
+        "budget_ms": 15000,
+        "returned": true,
+        "elapsed_seconds": 0.871402
+      }
+    ],
+    "forced_cleanup": false,
+    "hard_timeout_seconds": 120,
+    "hard_timeout_triggered": false,
+    "global_input_used": false,
+    "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-probe-1\\observer\\ps-cache\\ModuleAnalysisCache",
+    "job_empty": true,
+    "active_before_cleanup": 0,
+    "input_desktop_unchanged": true,
+    "foreground_unchanged_observed": true,
+    "handle_close_results": [
+      {
+        "kind": "job",
+        "returned": true
+      },
+      {
+        "kind": "process",
+        "returned": true
+      },
+      {
+        "kind": "thread",
+        "returned": true
+      },
+      {
+        "kind": "desktop",
+        "returned": true
+      }
+    ],
+    "desktop_handle_released": true
+  },
+  "lineage": [
+    {
+      "pid": 41528,
+      "parent_pid": 24396,
+      "argv": [
+        "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-42.cmd; exit $LASTEXITCODE"
+      ],
+      "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "creation_filetime": 134415576344987349
+    },
+    {
+      "pid": 14416,
+      "parent_pid": 41528,
+      "argv": [
+        "C:\\WINDOWS\\system32\\cmd.exe",
+        "/d",
+        "/c",
+        "Calendar-42.cmd"
+      ],
+      "image": "C:\\Windows\\System32\\cmd.exe",
+      "creation_filetime": 134415576350663547
+    },
+    {
+      "pid": 26508,
+      "parent_pid": 14416,
+      "argv": [
+        "powershell.exe",
+        "-NoLogo",
+        "-NoProfile",
+        "-Command",
+        "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '42' -Calendar"
+      ],
+      "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "creation_filetime": 134415576351307778
+    },
+    {
+      "pid": 30312,
+      "parent_pid": 26508,
+      "argv": [
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-probe-1\\中 [42] & c\\42\\HarborDock.exe",
+        "--calendar"
+      ],
+      "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-probe-1\\中 [42] & c\\42\\HarborDock.exe",
+      "creation_filetime": 134415576363089516
+    }
+  ]
+}

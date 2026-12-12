@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "kind": "preview42_41_style_native_pair",
+  "passed": true,
+  "sequence": [
+    41,
+    42,
+    41,
+    42
+  ],
+  "completed_roundtrips": 5,
+  "protected_files": 24,
+  "total_processes": 62,
+  "natural_exit0": 62,
+  "jobs_empty": true,
+  "forced_cleanup_sessions": 0,
+  "input_desktop_unchanged": true,
+  "foreground_unchanged_observed": false,
+  "new_records_preserved_by_old": true,
+  "binary_preserved": true,
+  "raw_receipt_sha256": "989ac91f9408e9864aa39d0e0792b20107c22b9824e5443cb50e36fa2803575a",
+  "elapsed_seconds": 118.461,
+  "global_input_used": false
+}

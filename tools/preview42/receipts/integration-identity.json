@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "passed": true,
+  "version": "0.6.0-preview.42",
+  "manifest_sha256": "e34b2cf275d640083f2c1033d886ac1eb43086785e700892bb028fa9084c0303",
+  "source_tree": "9f838b086313ea895d6873c4908a801f24642c83850f7bbc72adee3e4f28d8ff",
+  "base_tree": "6ee6f99412635acf1b4942f47c067e7fb2855f455f96dadbd87db09da14772f3",
+  "integration_receipt_sha256": "b738dad3e8bc26cb13fce5188c2c3af52ec4691cdda1c5968bab96b391810db6",
+  "integrated_files": 28,
+  "product_only_paths": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/dock-preview/src/main.rs"
+  ],
+  "original_tracked_dirty_preserved": 32,
+  "index_preserved": true,
+  "full_verified_builds_reused": true,
+  "reviewed_worktree_preimage": {
+    "path": "crates/calendar-widget/Cargo.toml",
+    "reason": "prior cumulative native-test API bindings",
+    "cumulative_before_sha256": "c4a49188c104193bf97f9a7a49a9c0dca493921f29bb1fef986437fb8b196cb3",
+    "worktree_head_before_sha256": "ade40e34e812168f49943f1f53b5337fdf7f17ced125a973aea3841fe177c034",
+    "exact_added_windows_features": [
+      "Win32_UI_Input_Ime",
+      "Win32_System_StationsAndDesktops",
+      "Win32_System_Threading",
+      "Win32_Globalization"
+    ]
+  }
+}

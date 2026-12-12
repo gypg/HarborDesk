@@ -1,0 +1,3565 @@
+{
+  "schema": 1,
+  "kind": "extracted42_41_gui_launchers",
+  "passed": true,
+  "launches": [
+    {
+      "cmd": "Calendar-42.cmd",
+      "version": "42",
+      "product_arguments": [
+        "--calendar"
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 41240,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415577033603275,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025752,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 21980,
+            "parent_pid": 41240,
+            "argv": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Calendar-42.cmd"
+            ],
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "creation_filetime": 134415577039162112,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 2.9e-05,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 39608,
+            "parent_pid": 21980,
+            "argv": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-Command",
+              "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '42' -Calendar"
+            ],
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415577039718820,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.026025,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 12952,
+            "parent_pid": 39608,
+            "args": [
+              "--calendar"
+            ],
+            "origin": "actual_launcher_or_menu",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "image_sha256": "0b7ffe231346c0ba8bef7ef1d105eced436de300498da4eaeeb1e2f0b16f22eb",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g1\\42\\HarborDock.exe",
+            "creation_filetime": 134415577053341693,
+            "input_idle_wait_seconds": 2.9e-05,
+            "close_route": "wm_close",
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025309,
+            "expected_exit": 0,
+            "exit_matched": true
+          }
+        ],
+        "messages": [
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.540652
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.0001
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000102
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.2e-05
+          },
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.000113
+          },
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 8.8e-05
+          },
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 8.4e-05
+          },
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 8.3e-05
+          },
+          {
+            "message": 16,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.055046
+          }
+        ],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 240,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\observer-profile-1\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "actual_lineage": [
+        {
+          "pid": 41240,
+          "parent_pid": 14764,
+          "argv": [
+            "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-42.cmd; exit $LASTEXITCODE"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415577033603275
+        },
+        {
+          "pid": 21980,
+          "parent_pid": 41240,
+          "argv": [
+            "C:\\WINDOWS\\system32\\cmd.exe",
+            "/d",
+            "/c",
+            "Calendar-42.cmd"
+          ],
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "creation_filetime": 134415577039162112
+        },
+        {
+          "pid": 39608,
+          "parent_pid": 21980,
+          "argv": [
+            "powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '42' -Calendar"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415577039718820
+        },
+        {
+          "pid": 12952,
+          "parent_pid": 39608,
+          "argv": [
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g1\\42\\HarborDock.exe",
+            "--calendar"
+          ],
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g1\\42\\HarborDock.exe",
+          "creation_filetime": 134415577053341693
+        }
+      ],
+      "consumer": {
+        "controls": {
+          "title": "HarborDesk · 日历",
+          "class_name": "HarborDesk.Calendar.v1",
+          "client": [
+            920,
+            680
+          ],
+          "controls": {
+            "4353": {
+              "text": "上月",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                12,
+                80,
+                44
+              ],
+              "class": "Button"
+            },
+            "4356": {
+              "text": "2026年12月",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                88,
+                12,
+                260,
+                44
+              ],
+              "class": "Static"
+            },
+            "4354": {
+              "text": "下月",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                268,
+                12,
+                332,
+                44
+              ],
+              "class": "Button"
+            },
+            "4355": {
+              "text": "今天",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                340,
+                12,
+                412,
+                44
+              ],
+              "class": "Button"
+            },
+            "4359": {
+              "text": "当日待办",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                420,
+                12,
+                544,
+                44
+              ],
+              "class": "Button"
+            },
+            "4360": {
+              "text": "当日黄历",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                552,
+                12,
+                676,
+                44
+              ],
+              "class": "Button"
+            },
+            "4361": {
+              "text": "当日重复待办",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                684,
+                12,
+                904,
+                44
+              ],
+              "class": "Button"
+            },
+            "4362": {
+              "text": "‹",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                52,
+                60,
+                84
+              ],
+              "class": "Button"
+            },
+            "4363": {
+              "text": "样式一 · Spacious · 全部日期",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                68,
+                52,
+                688,
+                84
+              ],
+              "class": "Static"
+            },
+            "4364": {
+              "text": "›",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                696,
+                52,
+                740,
+                84
+              ],
+              "class": "Button"
+            },
+            "4368": {
+              "text": "全部日期",
+              "enabled": false,
+              "visible": true,
+              "bounds": [
+                16,
+                92,
+                232,
+                120
+              ],
+              "class": "Button"
+            },
+            "4369": {
+              "text": "单日",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                240,
+                92,
+                456,
+                120
+              ],
+              "class": "Button"
+            },
+            "4370": {
+              "text": "本周",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                464,
+                92,
+                680,
+                120
+              ],
+              "class": "Button"
+            },
+            "4371": {
+              "text": "本月",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                688,
+                92,
+                904,
+                120
+              ],
+              "class": "Button"
+            },
+            "4384": {
+              "text": "一",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                214,
+                87,
+                238
+              ],
+              "class": "Static"
+            },
+            "4385": {
+              "text": "二",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                91,
+                214,
+                162,
+                238
+              ],
+              "class": "Static"
+            },
+            "4386": {
+              "text": "三",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                166,
+                214,
+                237,
+                238
+              ],
+              "class": "Static"
+            },
+            "4387": {
+              "text": "四",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                242,
+                214,
+                313,
+                238
+              ],
+              "class": "Static"
+            },
+            "4388": {
+              "text": "五",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                317,
+                214,
+                388,
+                238
+              ],
+              "class": "Static"
+            },
+            "4389": {
+              "text": "六",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                393,
+                214,
+                464,
+                238
+              ],
+              "class": "Static"
+            },
+            "4390": {
+              "text": "日",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                468,
+                214,
+                539,
+                238
+              ],
+              "class": "Static"
+            },
+            "4608": {
+              "text": "2026年11月30日，星期一；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                242,
+                87,
+                284
+              ],
+              "class": "Button"
+            },
+            "4609": {
+              "text": "2026年12月1日，星期二；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                91,
+                242,
+                162,
+                284
+              ],
+              "class": "Button"
+            },
+            "4610": {
+              "text": "2026年12月2日，星期三；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                166,
+                242,
+                237,
+                284
+              ],
+              "class": "Button"
+            },
+            "4611": {
+              "text": "2026年12月3日，星期四；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                242,
+                242,
+                313,
+                284
+              ],
+              "class": "Button"
+            },
+            "4612": {
+              "text": "2026年12月4日，星期五；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                317,
+                242,
+                388,
+                284
+              ],
+              "class": "Button"
+            },
+            "4613": {
+              "text": "2026年12月5日，星期六；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                393,
+                242,
+                464,
+                284
+              ],
+              "class": "Button"
+            },
+            "4614": {
+              "text": "2026年12月6日，星期日；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                468,
+                242,
+                539,
+                284
+              ],
+              "class": "Button"
+            },
+            "4615": {
+              "text": "2026年12月7日，星期一；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                288,
+                87,
+                330
+              ],
+              "class": "Button"
+            },
+            "4616": {
+              "text": "2026年12月8日，星期二；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                91,
+                288,
+                162,
+                330
+              ],
+              "class": "Button"
+            },
+            "4617": {
+              "text": "2026年12月9日，星期三；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                166,
+                288,
+                237,
+                330
+              ],
+              "class": "Button"
+            },
+            "4618": {
+              "text": "2026年12月10日，星期四；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                242,
+                288,
+                313,
+                330
+              ],
+              "class": "Button"
+            },
+            "4619": {
+              "text": "2026年12月11日，星期五；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                317,
+                288,
+                388,
+                330
+              ],
+              "class": "Button"
+            },
+            "4620": {
+              "text": "2026年12月12日，星期六，已选；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                393,
+                288,
+                464,
+                330
+              ],
+              "class": "Button"
+            },
+            "4621": {
+              "text": "2026年12月13日，星期日；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                468,
+                288,
+                539,
+                330
+              ],
+              "class": "Button"
+            },
+            "4622": {
+              "text": "2026年12月14日，星期一；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                334,
+                87,
+                376
+              ],
+              "class": "Button"
+            },
+            "4623": {
+              "text": "2026年12月15日，星期二；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                91,
+                334,
+                162,
+                376
+              ],
+              "class": "Button"
+            },
+            "4624": {
+              "text": "2026年12月16日，星期三；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                166,
+                334,
+                237,
+                376
+              ],
+              "class": "Button"
+            },
+            "4625": {
+              "text": "2026年12月17日，星期四；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                242,
+                334,
+                313,
+                376
+              ],
+              "class": "Button"
+            },
+            "4626": {
+              "text": "2026年12月18日，星期五；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                317,
+                334,
+                388,
+                376
+              ],
+              "class": "Button"
+            },
+            "4627": {
+              "text": "2026年12月19日，星期六；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                393,
+                334,
+                464,
+                376
+              ],
+              "class": "Button"
+            },
+            "4628": {
+              "text": "2026年12月20日，星期日；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                468,
+                334,
+                539,
+                376
+              ],
+              "class": "Button"
+            },
+            "4629": {
+              "text": "2026年12月21日，星期一；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                381,
+                87,
+                423
+              ],
+              "class": "Button"
+            },
+            "4630": {
+              "text": "2026年12月22日，星期二；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                91,
+                381,
+                162,
+                423
+              ],
+              "class": "Button"
+            },
+            "4631": {
+              "text": "2026年12月23日，星期三；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                166,
+                381,
+                237,
+                423
+              ],
+              "class": "Button"
+            },
+            "4632": {
+              "text": "2026年12月24日，星期四；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                242,
+                381,
+                313,
+                423
+              ],
+              "class": "Button"
+            },
+            "4633": {
+              "text": "2026年12月25日，星期五；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                317,
+                381,
+                388,
+                423
+              ],
+              "class": "Button"
+            },
+            "4634": {
+              "text": "2026年12月26日，星期六；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                393,
+                381,
+                464,
+                423
+              ],
+              "class": "Button"
+            },
+            "4635": {
+              "text": "2026年12月27日，星期日；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                468,
+                381,
+                539,
+                423
+              ],
+              "class": "Button"
+            },
+            "4636": {
+              "text": "2026年12月28日，星期一；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                427,
+                87,
+                469
+              ],
+              "class": "Button"
+            },
+            "4637": {
+              "text": "2026年12月29日，星期二；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                91,
+                427,
+                162,
+                469
+              ],
+              "class": "Button"
+            },
+            "4638": {
+              "text": "2026年12月30日，星期三；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                166,
+                427,
+                237,
+                469
+              ],
+              "class": "Button"
+            },
+            "4639": {
+              "text": "2026年12月31日，星期四；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                242,
+                427,
+                313,
+                469
+              ],
+              "class": "Button"
+            },
+            "4640": {
+              "text": "2027年1月1日，星期五；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                317,
+                427,
+                388,
+                469
+              ],
+              "class": "Button"
+            },
+            "4641": {
+              "text": "2027年1月2日，星期六；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                393,
+                427,
+                464,
+                469
+              ],
+              "class": "Button"
+            },
+            "4642": {
+              "text": "2027年1月3日，星期日；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                468,
+                427,
+                539,
+                469
+              ],
+              "class": "Button"
+            },
+            "4643": {
+              "text": "2027年1月4日，星期一；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                473,
+                87,
+                515
+              ],
+              "class": "Button"
+            },
+            "4644": {
+              "text": "2027年1月5日，星期二；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                91,
+                473,
+                162,
+                515
+              ],
+              "class": "Button"
+            },
+            "4645": {
+              "text": "2027年1月6日，星期三；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                166,
+                473,
+                237,
+                515
+              ],
+              "class": "Button"
+            },
+            "4646": {
+              "text": "2027年1月7日，星期四；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                242,
+                473,
+                313,
+                515
+              ],
+              "class": "Button"
+            },
+            "4647": {
+              "text": "2027年1月8日，星期五；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                317,
+                473,
+                388,
+                515
+              ],
+              "class": "Button"
+            },
+            "4648": {
+              "text": "2027年1月9日，星期六；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                393,
+                473,
+                464,
+                515
+              ],
+              "class": "Button"
+            },
+            "4649": {
+              "text": "2027年1月10日，星期日；此日待办 0 项；已完成 0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                468,
+                473,
+                539,
+                515
+              ],
+              "class": "Button"
+            },
+            "4372": {
+              "text": "2026年12月12日，星期六",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                124,
+                544,
+                154
+              ],
+              "class": "Static"
+            },
+            "4373": {
+              "text": "",
+              "enabled": true,
+              "visible": false,
+              "bounds": [
+                16,
+                154,
+                116,
+                210
+              ],
+              "class": "Static"
+            },
+            "4374": {
+              "text": "农历冬月初四 · 0 项任务",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                160,
+                544,
+                206
+              ],
+              "class": "Static"
+            },
+            "4375": {
+              "text": "All · 全部任务；重复按 2026年12月\r\n0 项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                564,
+                124,
+                904,
+                172
+              ],
+              "class": "Static"
+            },
+            "4376": {
+              "text": "任务看板：双击打开日期待办",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                564,
+                180,
+                904,
+                520
+              ],
+              "class": "ListBox"
+            },
+            "4357": {
+              "text": "已选日期：2026年12月12日，星期六；此日待办 0 项；已完成 0 项。\r\n本地今天：2026年12月12日，星期六。",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                540,
+                904,
+                620
+              ],
+              "class": "Static"
+            },
+            "4358": {
+              "text": "日期格：←/→ 按天，↑/↓ 按周，PgUp/PgDn 按月，Home 今天；看板：↑/↓ 选择，Enter/双击打开。",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                632,
+                904,
+                664
+              ],
+              "class": "Static"
+            }
+          },
+          "direct_control_count": 70,
+          "visible_geometry_checked": true
+        },
+        "menus": [
+          {
+            "id": 4294967295,
+            "label": "组件(&W)",
+            "disabled": false,
+            "checked": false,
+            "children": [
+              {
+                "id": 4700,
+                "label": "锁定位置(&L)",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 0,
+                "label": "",
+                "disabled": true,
+                "checked": false
+              },
+              {
+                "id": 4710,
+                "label": "缩放 75%",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 4711,
+                "label": "缩放 100%",
+                "disabled": false,
+                "checked": true
+              },
+              {
+                "id": 4712,
+                "label": "缩放 125%",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 4713,
+                "label": "缩放 150%",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 4714,
+                "label": "缩放 200%",
+                "disabled": false,
+                "checked": false
+              }
+            ]
+          },
+          {
+            "id": 4294967295,
+            "label": "日历主题(&T)",
+            "disabled": false,
+            "checked": false,
+            "children": [
+              {
+                "id": 18432,
+                "label": "样式一 · Spacious",
+                "disabled": false,
+                "checked": true
+              },
+              {
+                "id": 18433,
+                "label": "样式二 · Split",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 18434,
+                "label": "样式三 · Todo",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 18435,
+                "label": "样式四 · Island",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 18436,
+                "label": "样式五 · Tile",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 18437,
+                "label": "样式六 · Grid",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 18438,
+                "label": "样式七 · Countdown",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 18439,
+                "label": "样式八 · Remaining",
+                "disabled": false,
+                "checked": false
+              }
+            ]
+          },
+          {
+            "id": 4294967295,
+            "label": "看板视图(&V)",
+            "disabled": false,
+            "checked": false,
+            "children": [
+              {
+                "id": 18448,
+                "label": "全部日期",
+                "disabled": false,
+                "checked": true
+              },
+              {
+                "id": 18449,
+                "label": "单日",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 18450,
+                "label": "本周",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 18451,
+                "label": "本月",
+                "disabled": false,
+                "checked": false
+              }
+            ]
+          },
+          {
+            "id": 4294967295,
+            "label": "公共样式(&S)",
+            "disabled": false,
+            "checked": false,
+            "children": [
+              {
+                "id": 24576,
+                "label": "液态玻璃",
+                "disabled": false,
+                "checked": true
+              },
+              {
+                "id": 24577,
+                "label": "磨砂玻璃",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24578,
+                "label": "实心",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24579,
+                "label": "透明（无材质）",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 0,
+                "label": "",
+                "disabled": true,
+                "checked": false
+              },
+              {
+                "id": 24592,
+                "label": "文字颜色…",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24593,
+                "label": "强调颜色…",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24594,
+                "label": "面板颜色…（切换实心）",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24595,
+                "label": "重置当前外观",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24596,
+                "label": "刷新壁纸材质",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24597,
+                "label": "关闭组件（禁用恢复）",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24598,
+                "label": "后端：静态壁纸 · Rust 折射/色散",
+                "disabled": true,
+                "checked": false
+              }
+            ]
+          }
+        ],
+        "materials": [
+          {
+            "id": 24576,
+            "label": "液态玻璃",
+            "disabled": false,
+            "checked": true
+          },
+          {
+            "id": 24577,
+            "label": "磨砂玻璃",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 24578,
+            "label": "实心",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 24579,
+            "label": "透明（无材质）",
+            "disabled": false,
+            "checked": false
+          }
+        ]
+      },
+      "consumer_close_route": "wm_close",
+      "passed": true,
+      "system_cmd_and_powershell_lineage": true,
+      "wrapper_and_product_natural_exit0": true,
+      "job_empty": true,
+      "package_bytes_preserved": true,
+      "extra_profile_files": 4
+    },
+    {
+      "cmd": "Start-42.cmd",
+      "version": "42",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 19920,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Start-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415577073336798,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.02913,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 23420,
+            "parent_pid": 19920,
+            "argv": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Start-42.cmd"
+            ],
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "creation_filetime": 134415577079470165,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 2.3e-05,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 33416,
+            "parent_pid": 23420,
+            "argv": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-Command",
+              "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '42'"
+            ],
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415577080119176,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.051834,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 15040,
+            "parent_pid": 33416,
+            "args": [
+              "--windowed"
+            ],
+            "origin": "actual_launcher_or_menu",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "image_sha256": "0b7ffe231346c0ba8bef7ef1d105eced436de300498da4eaeeb1e2f0b16f22eb",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g2\\42\\HarborDock.exe",
+            "creation_filetime": 134415577093114982,
+            "input_idle_wait_seconds": 2.9e-05,
+            "close_route": "wm_close",
+            "exit_code": 0,
+            "exit_wait_seconds": 2.040237,
+            "expected_exit": 0,
+            "exit_matched": true
+          }
+        ],
+        "messages": [
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 2.059175
+          },
+          {
+            "message": 16,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.001611
+          }
+        ],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 240,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\observer-profile-2\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "actual_lineage": [
+        {
+          "pid": 19920,
+          "parent_pid": 14764,
+          "argv": [
+            "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Start-42.cmd; exit $LASTEXITCODE"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415577073336798
+        },
+        {
+          "pid": 23420,
+          "parent_pid": 19920,
+          "argv": [
+            "C:\\WINDOWS\\system32\\cmd.exe",
+            "/d",
+            "/c",
+            "Start-42.cmd"
+          ],
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "creation_filetime": 134415577079470165
+        },
+        {
+          "pid": 33416,
+          "parent_pid": 23420,
+          "argv": [
+            "powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '42'"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415577080119176
+        },
+        {
+          "pid": 15040,
+          "parent_pid": 33416,
+          "argv": [
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g2\\42\\HarborDock.exe",
+            "--windowed"
+          ],
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g2\\42\\HarborDock.exe",
+          "creation_filetime": 134415577093114982
+        }
+      ],
+      "dock_menu": [
+        {
+          "id": 151,
+          "label": "天气与地点",
+          "disabled": false
+        },
+        {
+          "id": 152,
+          "label": "控制中心",
+          "disabled": false
+        },
+        {
+          "id": 153,
+          "label": "时钟与倒计时",
+          "disabled": false
+        },
+        {
+          "id": 154,
+          "label": "日历",
+          "disabled": false
+        },
+        {
+          "id": 155,
+          "label": "倒数日",
+          "disabled": false
+        },
+        {
+          "id": 156,
+          "label": "番茄钟",
+          "disabled": false
+        },
+        {
+          "id": 157,
+          "label": "全部待办",
+          "disabled": false
+        },
+        {
+          "id": 158,
+          "label": "今日待办",
+          "disabled": false
+        },
+        {
+          "id": 159,
+          "label": "黄历",
+          "disabled": false
+        },
+        {
+          "id": 160,
+          "label": "时光 · 照片与视频",
+          "disabled": false
+        },
+        {
+          "id": 161,
+          "label": "重复待办",
+          "disabled": false
+        },
+        {
+          "id": 162,
+          "label": "本地音乐队列",
+          "disabled": false
+        },
+        {
+          "id": 174,
+          "label": "活动小岛",
+          "disabled": false
+        },
+        {
+          "id": 163,
+          "label": "静态壁纸预览与恢复",
+          "disabled": false
+        },
+        {
+          "id": 164,
+          "label": "系统性能",
+          "disabled": false
+        },
+        {
+          "id": 165,
+          "label": "检查更新",
+          "disabled": false
+        },
+        {
+          "id": 168,
+          "label": "截图与标注",
+          "disabled": false
+        },
+        {
+          "id": 169,
+          "label": "统一设置",
+          "disabled": false
+        },
+        {
+          "id": 173,
+          "label": "音频频谱",
+          "disabled": false
+        },
+        {
+          "id": 175,
+          "label": "桌面图标管理",
+          "disabled": false
+        },
+        {
+          "id": 176,
+          "label": "任务栏",
+          "disabled": false
+        },
+        {
+          "id": 177,
+          "label": "图标收纳 · 指定目录",
+          "disabled": false
+        }
+      ],
+      "passed": true,
+      "system_cmd_and_powershell_lineage": true,
+      "wrapper_and_product_natural_exit0": true,
+      "job_empty": true,
+      "package_bytes_preserved": true,
+      "extra_profile_files": 1
+    },
+    {
+      "cmd": "Rollback-41.cmd",
+      "version": "41",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 16800,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Rollback-41.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415577152268438,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025128,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 17412,
+            "parent_pid": 16800,
+            "argv": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Rollback-41.cmd"
+            ],
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "creation_filetime": 134415577158400114,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025375,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 27088,
+            "parent_pid": 17412,
+            "argv": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-Command",
+              "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '41'"
+            ],
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415577159061546,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.051204,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 23872,
+            "parent_pid": 27088,
+            "args": [
+              "--windowed"
+            ],
+            "origin": "actual_launcher_or_menu",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "image_sha256": "e3662f2de7ea199716593f3ffe6983c9f4bb158e3aa7643e8f1aa71f487833f0",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g3\\41\\HarborDock.exe",
+            "creation_filetime": 134415577171056354,
+            "input_idle_wait_seconds": 2e-05,
+            "close_route": "system_close",
+            "exit_code": 0,
+            "exit_wait_seconds": 1.978515,
+            "expected_exit": 0,
+            "exit_matched": true
+          }
+        ],
+        "messages": [
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 1.597302
+          },
+          {
+            "message": 274,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.001344
+          }
+        ],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 240,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\observer-profile-3\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "actual_lineage": [
+        {
+          "pid": 16800,
+          "parent_pid": 14764,
+          "argv": [
+            "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Rollback-41.cmd; exit $LASTEXITCODE"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415577152268438
+        },
+        {
+          "pid": 17412,
+          "parent_pid": 16800,
+          "argv": [
+            "C:\\WINDOWS\\system32\\cmd.exe",
+            "/d",
+            "/c",
+            "Rollback-41.cmd"
+          ],
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "creation_filetime": 134415577158400114
+        },
+        {
+          "pid": 27088,
+          "parent_pid": 17412,
+          "argv": [
+            "powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '41'"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415577159061546
+        },
+        {
+          "pid": 23872,
+          "parent_pid": 27088,
+          "argv": [
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g3\\41\\HarborDock.exe",
+            "--windowed"
+          ],
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g3\\41\\HarborDock.exe",
+          "creation_filetime": 134415577171056354
+        }
+      ],
+      "dock_menu": [
+        {
+          "id": 151,
+          "label": "天气与地点",
+          "disabled": false
+        },
+        {
+          "id": 152,
+          "label": "控制中心",
+          "disabled": false
+        },
+        {
+          "id": 153,
+          "label": "时钟与倒计时",
+          "disabled": false
+        },
+        {
+          "id": 154,
+          "label": "日历",
+          "disabled": false
+        },
+        {
+          "id": 155,
+          "label": "倒数日",
+          "disabled": false
+        },
+        {
+          "id": 156,
+          "label": "番茄钟",
+          "disabled": false
+        },
+        {
+          "id": 157,
+          "label": "全部待办",
+          "disabled": false
+        },
+        {
+          "id": 158,
+          "label": "今日待办",
+          "disabled": false
+        },
+        {
+          "id": 159,
+          "label": "黄历",
+          "disabled": false
+        },
+        {
+          "id": 160,
+          "label": "时光 · 照片与视频",
+          "disabled": false
+        },
+        {
+          "id": 161,
+          "label": "重复待办",
+          "disabled": false
+        },
+        {
+          "id": 162,
+          "label": "本地音乐队列",
+          "disabled": false
+        },
+        {
+          "id": 174,
+          "label": "活动小岛",
+          "disabled": false
+        },
+        {
+          "id": 163,
+          "label": "静态壁纸预览与恢复",
+          "disabled": false
+        },
+        {
+          "id": 164,
+          "label": "系统性能",
+          "disabled": false
+        },
+        {
+          "id": 165,
+          "label": "检查更新",
+          "disabled": false
+        },
+        {
+          "id": 168,
+          "label": "截图与标注",
+          "disabled": false
+        },
+        {
+          "id": 169,
+          "label": "统一设置",
+          "disabled": false
+        },
+        {
+          "id": 173,
+          "label": "音频频谱",
+          "disabled": false
+        },
+        {
+          "id": 175,
+          "label": "桌面图标管理",
+          "disabled": false
+        },
+        {
+          "id": 176,
+          "label": "任务栏",
+          "disabled": false
+        },
+        {
+          "id": 177,
+          "label": "图标收纳 · 指定目录",
+          "disabled": false
+        }
+      ],
+      "passed": true,
+      "system_cmd_and_powershell_lineage": true,
+      "wrapper_and_product_natural_exit0": true,
+      "job_empty": true,
+      "package_bytes_preserved": true,
+      "extra_profile_files": 1
+    },
+    {
+      "cmd": "Countdown-42.cmd",
+      "version": "42",
+      "product_arguments": [
+        "--countdown-days"
+      ],
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 11096,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Countdown-42.cmd; exit $LASTEXITCODE"
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415577225677814,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025945,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 40408,
+            "parent_pid": 11096,
+            "argv": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Countdown-42.cmd"
+            ],
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "creation_filetime": 134415577232567343,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.025514,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 21796,
+            "parent_pid": 40408,
+            "argv": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-Command",
+              "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '42' -Countdown"
+            ],
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "creation_filetime": 134415577233486799,
+            "origin": "actual_packaged_ancestor",
+            "natural_exit": true,
+            "job_member": true,
+            "exit_code": 0,
+            "exit_wait_seconds": 0.026035,
+            "expected_exit": 0,
+            "exit_matched": true
+          },
+          {
+            "pid": 34328,
+            "parent_pid": 21796,
+            "args": [
+              "--countdown-days"
+            ],
+            "origin": "actual_launcher_or_menu",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "image_sha256": "0b7ffe231346c0ba8bef7ef1d105eced436de300498da4eaeeb1e2f0b16f22eb",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g4\\42\\HarborDock.exe",
+            "creation_filetime": 134415577247489027,
+            "input_idle_wait_seconds": 2.6e-05,
+            "close_route": "system_close",
+            "exit_code": 0,
+            "exit_wait_seconds": 0.02614,
+            "expected_exit": 0,
+            "exit_matched": true
+          }
+        ],
+        "messages": [
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.634103
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000108
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000127
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.7e-05
+          },
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.000101
+          },
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 8e-05
+          },
+          {
+            "message": 274,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.035109
+          }
+        ],
+        "forced_cleanup": false,
+        "hard_timeout_seconds": 240,
+        "hard_timeout_triggered": false,
+        "global_input_used": false,
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\observer-profile-4\\ps-cache\\ModuleAnalysisCache",
+        "job_empty": true,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "actual_lineage": [
+        {
+          "pid": 11096,
+          "parent_pid": 14764,
+          "argv": [
+            "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Countdown-42.cmd; exit $LASTEXITCODE"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415577225677814
+        },
+        {
+          "pid": 40408,
+          "parent_pid": 11096,
+          "argv": [
+            "C:\\WINDOWS\\system32\\cmd.exe",
+            "/d",
+            "/c",
+            "Countdown-42.cmd"
+          ],
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "creation_filetime": 134415577232567343
+        },
+        {
+          "pid": 21796,
+          "parent_pid": 40408,
+          "argv": [
+            "powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '42' -Countdown"
+          ],
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "creation_filetime": 134415577233486799
+        },
+        {
+          "pid": 34328,
+          "parent_pid": 21796,
+          "argv": [
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g4\\42\\HarborDock.exe",
+            "--countdown-days"
+          ],
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d42-b9e79a\\gui-2\\中 [42] & g4\\42\\HarborDock.exe",
+          "creation_filetime": 134415577247489027
+        }
+      ],
+      "consumer": {
+        "controls": {
+          "title": "HarborDesk · 倒数日",
+          "class_name": "HarborDesk.CountdownDays.v1",
+          "client": [
+            820,
+            570
+          ],
+          "controls": {
+            "4800": {
+              "text": "",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                46,
+                488,
+                378
+              ],
+              "class": "ListBox"
+            },
+            "4801": {
+              "text": "",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                108,
+                804,
+                138
+              ],
+              "class": "Edit"
+            },
+            "4802": {
+              "text": "",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                176,
+                804,
+                206
+              ],
+              "class": "Edit"
+            },
+            "4803": {
+              "text": "新建事件",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                322,
+                804,
+                354
+              ],
+              "class": "Button"
+            },
+            "4804": {
+              "text": "保存修改",
+              "enabled": false,
+              "visible": true,
+              "bounds": [
+                504,
+                364,
+                804,
+                396
+              ],
+              "class": "Button"
+            },
+            "4805": {
+              "text": "删除事件",
+              "enabled": false,
+              "visible": true,
+              "bounds": [
+                504,
+                406,
+                804,
+                438
+              ],
+              "class": "Button"
+            },
+            "4806": {
+              "text": "就绪。",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                496,
+                804,
+                538
+              ],
+              "class": "Static"
+            },
+            "4807": {
+              "text": "Ctrl+N 新建　Enter 保存　Delete 删除选中项",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                540,
+                804,
+                562
+              ],
+              "class": "Static"
+            },
+            "4808": {
+              "text": "倒数日事件",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                0,
+                488,
+                42
+              ],
+              "class": "Static"
+            },
+            "4809": {
+              "text": "标题",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                80,
+                804,
+                102
+              ],
+              "class": "Static"
+            },
+            "4810": {
+              "text": "公历日期 YYYY-MM-DD",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                148,
+                804,
+                170
+              ],
+              "class": "Static"
+            },
+            "4812": {
+              "text": "日子（8 项预设）",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                14,
+                804,
+                36
+              ],
+              "class": "Static"
+            },
+            "4811": {
+              "text": "自定义",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                40,
+                804,
+                68
+              ],
+              "class": "ComboBox"
+            },
+            "4814": {
+              "text": "计数方式",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                216,
+                804,
+                238
+              ],
+              "class": "Static"
+            },
+            "4813": {
+              "text": "倒数（距离目标日）",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                244,
+                804,
+                272
+              ],
+              "class": "ComboBox"
+            },
+            "4815": {
+              "text": "每年重复（倒数时生效）",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                504,
+                282,
+                804,
+                310
+              ],
+              "class": "Button"
+            },
+            "4816": {
+              "text": "事件标题不能为空",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                16,
+                386,
+                488,
+                490
+              ],
+              "class": "Static"
+            }
+          },
+          "direct_control_count": 17,
+          "visible_geometry_checked": true
+        },
+        "menus": [
+          {
+            "id": 4294967295,
+            "label": "组件(&W)",
+            "disabled": false,
+            "checked": false,
+            "children": [
+              {
+                "id": 4700,
+                "label": "锁定位置(&L)",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 0,
+                "label": "",
+                "disabled": true,
+                "checked": false
+              },
+              {
+                "id": 4710,
+                "label": "缩放 75%",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 4711,
+                "label": "缩放 100%",
+                "disabled": false,
+                "checked": true
+              },
+              {
+                "id": 4712,
+                "label": "缩放 125%",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 4713,
+                "label": "缩放 150%",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 4714,
+                "label": "缩放 200%",
+                "disabled": false,
+                "checked": false
+              }
+            ]
+          },
+          {
+            "id": 4294967295,
+            "label": "公共样式(&S)",
+            "disabled": false,
+            "checked": false,
+            "children": [
+              {
+                "id": 24576,
+                "label": "液态玻璃",
+                "disabled": false,
+                "checked": true
+              },
+              {
+                "id": 24577,
+                "label": "磨砂玻璃",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24578,
+                "label": "实心",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24579,
+                "label": "透明（无材质）",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 0,
+                "label": "",
+                "disabled": true,
+                "checked": false
+              },
+              {
+                "id": 24592,
+                "label": "文字颜色…",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24593,
+                "label": "强调颜色…",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24594,
+                "label": "面板颜色…（切换实心）",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24595,
+                "label": "重置当前外观",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24596,
+                "label": "刷新壁纸材质",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24597,
+                "label": "关闭组件（禁用恢复）",
+                "disabled": false,
+                "checked": false
+              },
+              {
+                "id": 24598,
+                "label": "后端：静态壁纸 · Rust 折射/色散",
+                "disabled": true,
+                "checked": false
+              }
+            ]
+          }
+        ],
+        "materials": [
+          {
+            "id": 24576,
+            "label": "液态玻璃",
+            "disabled": false,
+            "checked": true
+          },
+          {
+            "id": 24577,
+            "label": "磨砂玻璃",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 24578,
+            "label": "实心",
+            "disabled": false,
+            "checked": false
+          },
+          {
+            "id": 24579,
+            "label": "透明（无材质）",
+            "disabled": false,
+            "checked": false
+          }
+        ]
+      },
+      "consumer_close_route": "system_close",
+      "passed": true,
+      "system_cmd_and_powershell_lineage": true,
+      "wrapper_and_product_natural_exit0": true,
+      "job_empty": true,
+      "package_bytes_preserved": true,
+      "extra_profile_files": 4
+    }
+  ],
+  "zip_sha256": "e49c284ed96b8d7614107752aff3251682bd1b0f57d0dba298cb73e53490c3f4",
+  "current_sha256": "0b7ffe231346c0ba8bef7ef1d105eced436de300498da4eaeeb1e2f0b16f22eb",
+  "previous_sha256": "e3662f2de7ea199716593f3ffe6983c9f4bb158e3aa7643e8f1aa71f487833f0",
+  "physical_input_desktop_unchanged": true,
+  "foreground_unchanged_observed": true,
+  "global_input_used": false,
+  "screen_acquisition_commands_sent": 0,
+  "clipboard_commands_sent": 0
+}

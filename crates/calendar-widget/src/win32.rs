@@ -1,6 +1,8 @@
 //! Standalone native Win32 month view and profile-local single-instance shell.
 #[path = "paint.rs"]
 mod paint;
+mod style42;
+use harbor_widget_style::native as style;
 
 #[cfg(test)]
 use crate::task_link::TaskLinkError;
@@ -571,6 +573,11 @@ fn task_status(state: &CalendarState, task_view: TaskLinkView, notice: &str) -> 
 }
 
 fn update_controls(hwnd: HWND) {
+    if let Some(profile) = with_widget(|w| w.state.preferences().theme as usize) {
+        if style::snapshot(hwnd).is_some_and(|s| s.profile != profile) {
+            let _ = style::set_profile(hwnd, profile);
+        }
+    }
     let board_changed = with_widget(|widget| {
         let key = (
             widget.state.selected(),
@@ -1542,6 +1549,9 @@ fn handle_layout_command(hwnd: HWND, command_id: u32) -> bool {
         next,
         with_widget(|widget| widget.layout.is_some()).unwrap_or(false),
     );
+    if let Err(error) = style::remember_bounds(hwnd) {
+        with_widget(|widget| append_notice(&mut widget.notice, error));
+    }
     update_controls(hwnd);
     true
 }
@@ -1552,6 +1562,9 @@ unsafe extern "system" fn wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if let Some(result) = style::handle_message(hwnd, message, wparam, lparam) {
+        return result;
+    }
     if let Some(result) = unsafe { locked_move_if_enabled(hwnd, message, wparam, lparam) } {
         return result;
     }
@@ -1567,7 +1580,11 @@ unsafe extern "system" fn wnd_proc(
                 .checked_sub(ids::DAY_FIRST)
                 .and_then(|i| state.display_grid().get(i as usize).copied().flatten())
                 .and_then(|d| task_view.counts_for(d));
-            if unsafe { paint::draw_day(lparam, &state, day_counts) } {
+            let palette = style::palette(hwnd);
+            if palette.is_some() {
+                style::paint(hwnd, item.hwndItem, item.hDC);
+            }
+            if unsafe { paint::draw_day(lparam, &state, day_counts, palette) } {
                 1
             } else {
                 unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
@@ -1743,12 +1760,14 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         WM_NCDESTROY => {
-            let result = unsafe { DefWindowProcW(hwnd, message, wparam, lparam) };
-            WIDGET.with(|slot| {
-                slot.borrow_mut().take();
-            });
-            result
+            // Detach state and release the RefCell guard before the default
+            // procedure can synchronously re-enter this window procedure.
+            let retired = WIDGET.with(|slot| slot.borrow_mut().take());
+            drop(retired);
+            unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
         }
+        // No RefCell guard survives the snapshot helpers above. In particular,
+        // SC_CLOSE reaches DefWindowProc -> WM_CLOSE -> WM_NCDESTROY freely.
         _ => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
     }
 }
@@ -1810,6 +1829,15 @@ fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
         });
         return Err(error);
     }
+    if let Err(error) = style::append_menu(menu) {
+        unsafe {
+            DestroyMenu(menu);
+        }
+        WIDGET.with(|slot| {
+            slot.borrow_mut().take();
+        });
+        return Err(error);
+    }
     let rect = match initial_rect(prefs, position) {
         Ok(rect) => rect,
         Err(error) => {
@@ -1848,6 +1876,10 @@ fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
             std::io::Error::last_os_error()
         ));
     }
+    if let Err(error) = style42::attach(hwnd, visible) {
+        with_widget(|w| append_notice(&mut w.notice, error));
+    }
+    update_controls(hwnd);
     let writable = with_widget(|widget| widget.layout.is_some()).unwrap_or(false);
     native::sync_menu(hwnd, prefs, writable);
     if visible {
@@ -2242,4 +2274,15 @@ pub(super) fn self_check() -> Result<(), String> {
     TEST_ALMANAC_REQUEST.with(|slot| slot.set(None));
     TEST_RECURRING_REQUEST.with(|slot| slot.set(None));
     result.and_then(|()| calendar38_check::restart())
+}
+
+pub(super) fn style42_check() -> Result<(), String> {
+    style42::check()
+}
+pub(super) fn style42_run_restored() -> Result<(), String> {
+    if style42::should_restore()? {
+        run()
+    } else {
+        Ok(())
+    }
 }

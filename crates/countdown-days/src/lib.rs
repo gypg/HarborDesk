@@ -116,3 +116,28 @@ mod tests {
         crate::self_check().expect("standalone countdown-days self-check");
     }
 }
+
+/// Restore only an explicitly enabled style-sidecar instance. Missing/disabled
+/// records leave the component stopped; explicit `run` always opens it.
+pub fn run_restored() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        win32::style42_run_restored()
+    }
+    #[cfg(not(windows))]
+    {
+        Err("需要 Windows 原生窗口".into())
+    }
+}
+
+/// Hidden .42 material, lifecycle, recovery and legacy-byte regression matrix.
+pub fn style42_check() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        win32::style42_check()
+    }
+    #[cfg(not(windows))]
+    {
+        Err("需要 Windows 原生窗口".into())
+    }
+}

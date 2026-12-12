@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "passed": true,
+  "kind": "actual_cumulative_style42_product_readbacks",
+  "product_sha256": "0b7ffe231346c0ba8bef7ef1d105eced436de300498da4eaeeb1e2f0b16f22eb",
+  "command": [
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\HarborDock.exe",
+    "--widget-style-check"
+  ],
+  "material_groups": 9,
+  "material_readbacks": [
+    {
+      "name": "calendar-0-material-0.ppm",
+      "bytes": 73743,
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8"
+    },
+    {
+      "name": "calendar-0-material-1.ppm",
+      "bytes": 73743,
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26"
+    },
+    {
+      "name": "calendar-0-material-2.ppm",
+      "bytes": 73743,
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b"
+    },
+    {
+      "name": "calendar-0-material-3.ppm",
+      "bytes": 73743,
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11"
+    },
+    {
+      "name": "calendar-1-material-0.ppm",
+      "bytes": 73743,
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8"
+    },
+    {
+      "name": "calendar-1-material-1.ppm",
+      "bytes": 73743,
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26"
+    },
+    {
+      "name": "calendar-1-material-2.ppm",
+      "bytes": 73743,
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b"
+    },
+    {
+      "name": "calendar-1-material-3.ppm",
+      "bytes": 73743,
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11"
+    },
+    {
+      "name": "calendar-2-material-0.ppm",
+      "bytes": 73743,
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8"
+    },
+    {
+      "name": "calendar-2-material-1.ppm",
+      "bytes": 73743,
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26"
+    },
+    {
+      "name": "calendar-2-material-2.ppm",
+      "bytes": 73743,
+      "sha256": "920b685c0a1ec032d307bc4d85a61bb941fd4cefd03eba28922bedf725bd5cae"
+    },
+    {
+      "name": "calendar-2-material-3.ppm",
+      "bytes": 73743,
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11"
+    },
+    {
+      "name": "calendar-3-material-0.ppm",
+      "bytes": 73743,
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8"
+    },
+    {
+      "name": "calendar-3-material-1.ppm",
+      "bytes": 73743,
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26"
+    },
+    {
+      "name": "calendar-3-material-2.ppm",
+      "bytes": 73743,
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b"
+    },
+    {
+      "name": "calendar-3-material-3.ppm",
+      "bytes": 73743,
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11"
+    },
+    {
+      "name": "calendar-4-material-0.ppm",
+      "bytes": 73743,
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8"
+    },
+    {
+      "name": "calendar-4-material-1.ppm",
+      "bytes": 73743,
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26"
+    },
+    {
+      "name": "calendar-4-material-2.ppm",
+      "bytes": 73743,
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b"
+    },
+    {
+      "name": "calendar-4-material-3.ppm",
+      "bytes": 73743,
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11"
+    },
+    {
+      "name": "calendar-5-material-0.ppm",
+      "bytes": 73743,
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8"
+    },
+    {
+      "name": "calendar-5-material-1.ppm",
+      "bytes": 73743,
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26"
+    },
+    {
+      "name": "calendar-5-material-2.ppm",
+      "bytes": 73743,
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b"
+    },
+    {
+      "name": "calendar-5-material-3.ppm",
+      "bytes": 73743,
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11"
+    },
+    {
+      "name": "calendar-6-material-0.ppm",
+      "bytes": 73743,
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8"
+    },
+    {
+      "name": "calendar-6-material-1.ppm",
+      "bytes": 73743,
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26"
+    },
+    {
+      "name": "calendar-6-material-2.ppm",
+      "bytes": 73743,
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b"
+    },
+    {
+      "name": "calendar-6-material-3.ppm",
+      "bytes": 73743,
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11"
+    },
+    {
+      "name": "calendar-7-material-0.ppm",
+      "bytes": 73743,
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8"
+    },
+    {
+      "name": "calendar-7-material-1.ppm",
+      "bytes": 73743,
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26"
+    },
+    {
+      "name": "calendar-7-material-2.ppm",
+      "bytes": 73743,
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b"
+    },
+    {
+      "name": "calendar-7-material-3.ppm",
+      "bytes": 73743,
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11"
+    },
+    {
+      "name": "countdown-material-0.ppm",
+      "bytes": 73743,
+      "sha256": "2945b8f020448b9b91a183152859123aa4995febc6a016ef52d6885e97ca535c"
+    },
+    {
+      "name": "countdown-material-1.ppm",
+      "bytes": 73743,
+      "sha256": "8cc2554a7e2417df9fcb5791d7d7415712e3c0338ec638e3b727b9e73285879d"
+    },
+    {
+      "name": "countdown-material-2.ppm",
+      "bytes": 73743,
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b"
+    },
+    {
+      "name": "countdown-material-3.ppm",
+      "bytes": 73743,
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11"
+    }
+  ],
+  "queued_close_cases": 16,
+  "exit_code": 0,
+  "stdout_sha256": "646da325a6ec27a8479e32756bcadb74575af2ff6f354c152b0508b911fab792",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "elapsed_seconds": 28.711,
+  "output_outside_source": true
+}

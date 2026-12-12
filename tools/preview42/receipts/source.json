@@ -1,0 +1,180 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.42",
+  "base_version": "0.6.0-preview.41",
+  "base_files": 943,
+  "base_tree_sha256": "6ee6f99412635acf1b4942f47c067e7fb2855f455f96dadbd87db09da14772f3",
+  "baseline_preserved": true,
+  "manifest_sha256": "e34b2cf275d640083f2c1033d886ac1eb43086785e700892bb028fa9084c0303",
+  "files": 964,
+  "tree": "9f838b086313ea895d6873c4908a801f24642c83850f7bbc72adee3e4f28d8ff",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "f3f8f1a5fb8cb324a2f25ba8e5b1d77bae99197ea2c2918000f2778fac038286",
+      "after_sha256": "6cd9021e50e399ffa0b07625c41d72844efa1d0eb8cd3dab9a5b3217697572f6"
+    },
+    {
+      "path": "Cargo.toml",
+      "before_sha256": "81cd8603617f2132f580625481c77f8451dad3d640f68fa7635fd64307d29052",
+      "after_sha256": "0aee02111efc448844cbd9732ae43cc8f8b6cf84ad65139b801408001ac7da15"
+    },
+    {
+      "path": "crates/calendar-widget/Cargo.toml",
+      "before_sha256": "c4a49188c104193bf97f9a7a49a9c0dca493921f29bb1fef986437fb8b196cb3",
+      "after_sha256": "f22f5c9600cdc852223bfbe2662592bc98577939da829107f87a91370cb9846f"
+    },
+    {
+      "path": "crates/calendar-widget/examples/calendar42.rs",
+      "before_sha256": null,
+      "after_sha256": "195437d40efa54be1923c586b5624f7277eb24cc6cc130c6b0b0c53486c171ed"
+    },
+    {
+      "path": "crates/calendar-widget/src/lib.rs",
+      "before_sha256": "39099b20bb040e7877850fd7fd098eb268da73acce7a844348dee753a85c7f98",
+      "after_sha256": "e35c75b5e2dafd2ff33bd7c6f83c11e2e716d6a0e27a57012c62771773dccf93"
+    },
+    {
+      "path": "crates/calendar-widget/src/paint.rs",
+      "before_sha256": "67db728f372631d1dab66b38f35bfdcce1b8200aeb5de887c2bba665a04e0c4d",
+      "after_sha256": "41d5ebb4e2a05fe76a5e06188cbaef385e5d84441142d21fcd0fd879c73daf8d"
+    },
+    {
+      "path": "crates/calendar-widget/src/win32.rs",
+      "before_sha256": "2b1c6734c5bd1e2879f37b4ae62940ddcd9a08561fb2d7f4ece67ef20404e221",
+      "after_sha256": "d0a74bcef1a85eb36dd1141c591cefab53575cc4759a4cf122de6ce18cd584b4"
+    },
+    {
+      "path": "crates/calendar-widget/src/win32/style42.rs",
+      "before_sha256": null,
+      "after_sha256": "4a8711f4518b3e9084a294ad60824a6dfc2f310bed3dc7c81a48893f0b1f2664"
+    },
+    {
+      "path": "crates/countdown-days/Cargo.toml",
+      "before_sha256": "905123d513638c8701a7ceac47eb80402e5a6d3cf63ffa770ca3ee8ca870342a",
+      "after_sha256": "83d57eedf180ff816c795aff5848ac4efcd50806b52efd5f2f24da6000d63d9f"
+    },
+    {
+      "path": "crates/countdown-days/examples/countdown42.rs",
+      "before_sha256": null,
+      "after_sha256": "f6652e57073145da67804ad6ad6583154113539622bf2c7589fb2d1c1ab0acda"
+    },
+    {
+      "path": "crates/countdown-days/src/lib.rs",
+      "before_sha256": "826d76c55e75439f0c01407c45bbd52b23bf5b44d8ae622208d41a7d31d1ee81",
+      "after_sha256": "5e562b7a9878a94254ea4d80f43221ef565fc7d06fe6e319c5cecea62edad349"
+    },
+    {
+      "path": "crates/countdown-days/src/win32.rs",
+      "before_sha256": "d1d5b5af02c3dd73b3e3e7bb4cea642c7b720de20965f42a48d9f6e7fb9e8b2c",
+      "after_sha256": "a9336f381cf3cdb8326f13a08fb83166e9e35d27b134f5ef677d8e9edc6a3b75"
+    },
+    {
+      "path": "crates/countdown-days/src/win32/style42.rs",
+      "before_sha256": null,
+      "after_sha256": "b0cb7bc54f8978e8c99ba3e728cb368fcffc381a4a50d8d4bfffe5a931422058"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "4708978c5f6e600a6804e7c588e5fb0ad68ef92e5680dfebbc9ddce8b5d21ffa",
+      "after_sha256": "7552b44d514e5c705499f4789570079344478d8e99994e60ef1264ef2957bb53"
+    },
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "before_sha256": "07011ec3e67339ee047c019e6636081fd83649e90eb0f4a2223affed44027e2c",
+      "after_sha256": "8dbd7750e63e8e28602a025d8c2331c4f07ce95d6b88331d53abca8e2c72b3fa"
+    },
+    {
+      "path": "crates/widget-style/Cargo.toml",
+      "before_sha256": null,
+      "after_sha256": "8964cd0cb5140f9121ffcca059115f608299971bbd8449100797f6fc0c72deff"
+    },
+    {
+      "path": "crates/widget-style/README.md",
+      "before_sha256": null,
+      "after_sha256": "5630a638ae785696da1d8c8b2f2850622dbe0cfe0cb3fb5729a439a0fc4a2cb0"
+    },
+    {
+      "path": "crates/widget-style/examples/style42-store.rs",
+      "before_sha256": null,
+      "after_sha256": "423814e9fbc85896d3ec170979a2c16a2b88f3e2693110d30e519feede72a0a8"
+    },
+    {
+      "path": "crates/widget-style/src/lib.rs",
+      "before_sha256": null,
+      "after_sha256": "f9d1e40df9bb24c363e909bbba7e925d1789975c209d421a1e247938c268a704"
+    },
+    {
+      "path": "crates/widget-style/src/model.rs",
+      "before_sha256": null,
+      "after_sha256": "add73a6b4680b34866dc929b5086a1609a571f99c9fd7406d2141ec411621551"
+    },
+    {
+      "path": "crates/widget-style/src/native.rs",
+      "before_sha256": null,
+      "after_sha256": "de7209412e52d2d839b1bf4e7fb05b59ced825be1f2538350cce21ce17a6912f"
+    },
+    {
+      "path": "crates/widget-style/src/native/wallpaper.rs",
+      "before_sha256": null,
+      "after_sha256": "481cb6b041191a1ece66c9d550b4d0e7e486d8ab086b3194dc0161b880a567e7"
+    },
+    {
+      "path": "crates/widget-style/src/optics.rs",
+      "before_sha256": null,
+      "after_sha256": "231bf10f3e39f59967f15e0b85c6a92fb242d1780c63415be94c064d0d51eef6"
+    },
+    {
+      "path": "crates/widget-style/src/store.rs",
+      "before_sha256": null,
+      "after_sha256": "f3ca59822b4216be5b9b33156f4464ac64405fd82bdd74770817b279391187ab"
+    },
+    {
+      "path": "tools/widget-style42-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "8e256c4bb1e9f5d7c3914de0fa9e1cfb8235e8d87e0262319d8e227d534f982f"
+    },
+    {
+      "path": "tools/widget-style42-qa/REFERENCES.md",
+      "before_sha256": null,
+      "after_sha256": "2fdda795947a95a9ef70d38abfb340df66b51898d039a32fb5d4f51379e45731"
+    },
+    {
+      "path": "tools/widget-style42-qa/SCOPE.md",
+      "before_sha256": null,
+      "after_sha256": "28efde9ae1c17f30d5cc327814588e4dd991a1e8eee113e711628c2c8eb4538c"
+    },
+    {
+      "path": "tools/widget-style42-qa/audit.py",
+      "before_sha256": null,
+      "after_sha256": "7e3bfc80e75ea8de715c5ee79198e6f10082c29e238a3367dc127bf48475d67f"
+    },
+    {
+      "path": "tools/widget-style42-qa/base-s38.json",
+      "before_sha256": null,
+      "after_sha256": "981d492d00f6aeac441afbb11d1750ca323dda1687384f722d4c0dd762e8605c"
+    },
+    {
+      "path": "tools/widget-style42-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "93aa29007c24f44f74492e101e8a237c398ef7db6b62f2dd5afebaa82b7dcad7"
+    },
+    {
+      "path": "tools/widget-style42-qa/run.py",
+      "before_sha256": null,
+      "after_sha256": "a873901e779874977d2b94019b2083aa90d32d52f11526d4e1a8f88b717ce236"
+    },
+    {
+      "path": "tools/widget-style42-qa/test_batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "4ab70213de0bb947fa92b24c1c24a15b5a3346afca0c11ca9f6c6153453a2b62"
+    }
+  ],
+  "overlay_files": 31,
+  "product_only_paths": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/dock-preview/src/main.rs"
+  ],
+  "outside_allowed": []
+}

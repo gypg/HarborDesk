@@ -50,7 +50,12 @@ unsafe fn marker(dc: HDC, r: RECT, color: u32, rounded_shape: bool) {
 
 /// # Safety
 /// `l` must be the application's WM_DRAWITEM LPARAM, used only inside its WndProc.
-pub unsafe fn draw_day(l: LPARAM, state: &CalendarState, counts: Option<DayCounts>) -> bool {
+pub unsafe fn draw_day(
+    l: LPARAM,
+    state: &CalendarState,
+    counts: Option<DayCounts>,
+    palette: Option<harbor_widget_style::native::Palette>,
+) -> bool {
     if l == 0 {
         return false;
     }
@@ -68,7 +73,14 @@ pub unsafe fn draw_day(l: LPARAM, state: &CalendarState, counts: Option<DayCount
     }
     let dc = d.hDC;
     let mut r = d.rcItem;
-    FillRect(dc, &r, GetSysColorBrush(COLOR_WINDOW));
+    if palette.is_none() {
+        FillRect(dc, &r, GetSysColorBrush(COLOR_WINDOW));
+    }
+    let ink = palette.map_or_else(|| GetSysColor(COLOR_WINDOWTEXT), |p| p.text);
+    let highlight = palette.map_or_else(|| GetSysColor(COLOR_HIGHLIGHT), |p| p.highlight);
+    let highlight_text =
+        palette.map_or_else(|| GetSysColor(COLOR_HIGHLIGHTTEXT), |p| p.highlight_text);
+    let muted = palette.map_or_else(|| GetSysColor(COLOR_GRAYTEXT), |p| p.muted);
     let selected = state.selected();
     let today = state.today();
     if let Some(day) = date_at(state, (d.CtlID - ids::DAY_FIRST) as usize) {
@@ -81,8 +93,8 @@ pub unsafe fn draw_day(l: LPARAM, state: &CalendarState, counts: Option<DayCount
         let picked = day == selected;
         let pressing = d.itemState & ODS_SELECTED != 0;
         let text = if picked || pressing {
-            rounded(dc, r, GetSysColor(COLOR_HIGHLIGHT), (height / 3).max(4));
-            GetSysColor(COLOR_HIGHLIGHTTEXT)
+            rounded(dc, r, highlight, (height / 3).max(4));
+            highlight_text
         } else if !state.includes_date(day)
             || day.month
                 != (if state.preferences().theme == crate::CalendarTheme::Grid {
@@ -91,9 +103,9 @@ pub unsafe fn draw_day(l: LPARAM, state: &CalendarState, counts: Option<DayCount
                     selected.month
                 })
         {
-            GetSysColor(COLOR_GRAYTEXT)
+            muted
         } else {
-            GetSysColor(COLOR_WINDOWTEXT)
+            ink
         };
         let font = SendMessageW(d.hwndItem, WM_GETFONT, 0, 0);
         if font != 0 {
@@ -121,11 +133,7 @@ pub unsafe fn draw_day(l: LPARAM, state: &CalendarState, counts: Option<DayCount
             rounded(
                 dc,
                 mark,
-                if picked || pressing {
-                    text
-                } else {
-                    GetSysColor(COLOR_HIGHLIGHT)
-                },
+                if picked || pressing { text } else { highlight },
                 dot * 2,
             );
         }

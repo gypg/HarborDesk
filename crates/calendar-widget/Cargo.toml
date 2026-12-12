@@ -11,6 +11,7 @@ name = "harbor_calendar_widget"
 path = "src/lib.rs"
 
 [dependencies]
+harbor-widget-style = { path = "../widget-style" }
 harbor-widget-layout = { path = "../widget-layout" }
 harbor-todo-core = { path = "../todo-core" }
 harbor-task-series = { path = "../task-series" }
@@ -20,6 +21,10 @@ serde_json = "=1.0.157"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.52.0", features = [
     "Win32_Foundation",
+    "Win32_UI_Input_Ime",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_Threading",
+    "Win32_Globalization",
     "Win32_Graphics_Gdi",
     "Win32_Storage_FileSystem",
     "Win32_System_LibraryLoader",

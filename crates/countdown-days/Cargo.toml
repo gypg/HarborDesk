@@ -11,6 +11,7 @@ name = "harbor_countdown_days"
 path = "src/lib.rs"
 
 [dependencies]
+harbor-widget-style = { path = "../widget-style" }
 harbor-calendar-widget = { path = "../calendar-widget" }
 harbor-widget-layout = { path = "../widget-layout" }
 serde = { version = "=1.0.228", features = ["derive"] }

@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\widget\\widget_preferences.h",
+      "line": 6,
+      "end_line": 18,
+      "sha256": "5187a3c364fdf172baf98da8d2f0fc65f9ce76ba7456e4de076e177f74fa99e7",
+      "finding": "公共材质、位置、锁定和启用；每项功能拥有独立文件与生命周期"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\calendar\\calendar_settings.h",
+      "line": 25,
+      "end_line": 70,
+      "sha256": "8b5d3155465805f321c239b4e86e05d3b935307da0add8edbb4f15693a749577",
+      "finding": "四种材质、8个主题独立外观；面板颜色选择切实心"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\calendar\\calendar_controller.cpp",
+      "line": 1,
+      "end_line": 83,
+      "sha256": "522621e01fa8aa3f3959ad5139f5d533444951a1f51072a88ac6b3041d56f8b0",
+      "finding": "运行时应用、保存失败回退；显式启用和主题持久化"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\widget_ui\\native_widget_window.cpp",
+      "line": 121,
+      "end_line": 128,
+      "sha256": "8400f0177a4ae7176235805a805ea52f33ebb6c56d16c1af44d988ac2756acc4",
+      "finding": "停止时先清理持有窗口并解除材质，再同步DestroyWindow"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\widget_ui\\native_widget_window.cpp",
+      "line": 265,
+      "end_line": 288,
+      "sha256": "8400f0177a4ae7176235805a805ea52f33ebb6c56d16c1af44d988ac2756acc4",
+      "finding": "菜单命令执行后检查停止状态"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\widget_ui\\native_widget_window.cpp",
+      "line": 460,
+      "end_line": 466,
+      "sha256": "8400f0177a4ae7176235805a805ea52f33ebb6c56d16c1af44d988ac2756acc4",
+      "finding": "WM_CLOSE与NCDESTROY清理后DefWindowProc"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\widget_instances.h",
+      "line": 205,
+      "end_line": 241,
+      "sha256": "fd745dc293b42751cd0fa88cddc691655a84892f68fbd313319b2c92678f40dc",
+      "finding": "整组暂停/恢复与单窗口关闭分离"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetStyle.cs",
+      "line": 7,
+      "end_line": 89,
+      "sha256": "550bb072141ee1363258bdbe97f9bef67ff183f8e7f52836c323b2b82d80e5fe",
+      "finding": "按kind保存样式，规范颜色/字体/透明度，并用签名检测更新"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\GlobalStyleOptions.cs",
+      "line": 6,
+      "end_line": 48,
+      "sha256": "7db7eda3fe7c137a63573488d9e6720a50eea39cd3746b7ad9495bcd343e2eb8",
+      "finding": "统一样式开关与材质、透明、模糊、边缘和圆角范围"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+      "line": 345,
+      "end_line": 373,
+      "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+      "finding": "外观DIY与无框菜单保存后同步更新"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+      "line": 816,
+      "end_line": 850,
+      "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+      "finding": "用户关闭与宿主退出分离；空闲回调再判ShuttingDown"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\DockWindow.cs",
+      "line": 568,
+      "end_line": 598,
+      "sha256": "480526f8ce99c651919dcd9ef72b25f039efa05a4c2780b3bd9860a9ffff4c70",
+      "finding": "Dock菜单调用真实外观设置和退出流程"
+    },
+    {
+      "project": "HarborDock .42 frozen",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\source\\crates\\dock-preview\\src\\main.rs",
+      "line": 121,
+      "end_line": 224,
+      "sha256": "8dbd7750e63e8e28602a025d8c2331c4f07ce95d6b88331d53abca8e2c72b3fa",
+      "finding": "性能/公共样式/消费者真实CLI"
+    },
+    {
+      "project": "HarborDock .42 frozen",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\source\\crates\\dock-preview\\src\\actions.rs",
+      "line": 52,
+      "end_line": 126,
+      "sha256": "5db6118b64422f9e4a6e32240a6cb09591f368d866da99c3883bef667920d4aa",
+      "finding": "Dock菜单153/154/155/164路由"
+    },
+    {
+      "project": "HarborDock .42 frozen",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\source\\crates\\calendar-widget\\src\\lib.rs",
+      "line": 25,
+      "end_line": 65,
+      "sha256": "e35c75b5e2dafd2ff33bd7c6f83c11e2e716d6a0e27a57012c62771773dccf93",
+      "finding": "日历70个完整直接控件ID"
+    },
+    {
+      "project": "HarborDock .42 frozen",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\source\\crates\\calendar-widget\\src\\win32.rs",
+      "line": 465,
+      "end_line": 530,
+      "sha256": "d0a74bcef1a85eb36dd1141c591cefab53575cc4759a4cf122de6ce18cd584b4",
+      "finding": "日历实际创建控件集合与隐藏主题控件"
+    },
+    {
+      "project": "HarborDock .42 frozen",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\source\\crates\\countdown-days\\src\\win32.rs",
+      "line": 250,
+      "end_line": 350,
+      "sha256": "a9336f381cf3cdb8326f13a08fb83166e9e35d27b134f5ef677d8e9edc6a3b75",
+      "finding": "倒数日17个直接子控件"
+    },
+    {
+      "project": "HarborDock .42 frozen",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\source\\crates\\widget-style\\src\\native.rs",
+      "line": 25,
+      "end_line": 34,
+      "sha256": "de7209412e52d2d839b1bf4e7fb05b59ced825be1f2538350cce21ce17a6912f",
+      "finding": "公共材质菜单和宿主关闭消息身份"
+    },
+    {
+      "project": "HarborDock .42 frozen",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\source\\crates\\widget-style\\src\\native.rs",
+      "line": 565,
+      "end_line": 616,
+      "sha256": "de7209412e52d2d839b1bf4e7fb05b59ced825be1f2538350cce21ce17a6912f",
+      "finding": "future/corrupt记录只读菜单状态"
+    },
+    {
+      "project": "HarborDock .42 frozen",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\source\\tools\\widget-style42-qa\\batch_check.py",
+      "line": 18,
+      "end_line": 78,
+      "sha256": "93aa29007c24f44f74492e101e8a237c398ef7db6b62f2dd5afebaa82b7dcad7",
+      "finding": "产品三行输出、36GDI读回和16队列关闭的实际wrapper"
+    }
+  ],
+  "differences": [
+    "本批公共样式接入日历/倒数日；其他消费者与全组件代际登记保持原累计差异",
+    "HarborDock使用原生GDI静态背景读回；上游动态WGC/D3D11/WorkerW光学和真实DPI/睡眠仍需资格",
+    "两原版没有本批Rust发布封包/双PowerShell检查的对应实现；以真实解压路径、产品输出和Job生命周期实验核对",
+    "隐藏主题控件仍登记身份与实际矩形，几何有效性只对可见控件核对；初次工具完整ID集合失败原件保留"
+  ]
+}
