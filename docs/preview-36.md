@@ -6,7 +6,7 @@
 
 - [`.36/.35` 配对试用 ZIP](downloads/HarborDock-preview36-35-trial-1.zip)
 - [完整 `.36` Rust 源码 ZIP](downloads/HarborDock-preview36-development-source-1.zip)
-- [真实验收总回执](validation/preview36.json) · [白名单源码对照](validation/preview36-source.json)
+- [真实验收总回执](validation/preview36.json) · [白名单源码对照](validation/preview36-source.json) · [固定提交公开读回](validation/preview36-public-readback.json)
 
 完整解压后运行 `Start-36.cmd` 打开 Dock，菜单「面板 → 倒数日」进入组件；`Countdown-36.cmd` 直接打开同一组件。`Countdown-Check-36.cmd` 执行模型、存储和隐藏原生控件自检。
 
@@ -36,6 +36,8 @@
 | 主工作树集成 | 7 个明确白名单文件，17 个其他已跟踪修改和 Git 索引保持 |
 
 完整回归中的 22 项模块测试已包含在 1072 项中。MSVC 辅助进程的原失败回执及误放诊断脚本造成的源码保持失败均保留。最终复验统一使用 Rust 工具链自带 LLD；直接调用 rustc 的旧夹具通过独立 Rust 编译代理接入同一链接器，产品和旧夹具源码保持。
+
+固定提交`18fb630`的23个文件已匿名下载并与Git blob逐字节比较；两件ZIP、17试用成员、885源码成员及实际解压一致。下载的独立重建脚本已执行`--source-only`通过；完整Rust回归来自本批独立冻结源码构建，本次公开读回未执行冷编译。
 
 ## 源码依据
 

@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "kind": "preview36_fixed_anonymous_public_readback",
+  "passed": true,
+  "commit": "18fb6305117c0bd72ebddb8ec6b57404f70c59ec",
+  "fixed_public_base_url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/",
+  "anonymous": true,
+  "downloaded_blobs": 23,
+  "all_fixed_git_blobs_equal": true,
+  "archives": {
+    "docs/downloads/HarborDock-preview36-35-trial-1.zip": {
+      "bytes": 12005339,
+      "sha256": "711bb77bad01e2461ab563062a269e035e37df6e015a8683d15ea6a84f334942"
+    },
+    "docs/downloads/HarborDock-preview36-development-source-1.zip": {
+      "bytes": 4086657,
+      "sha256": "2ab0247a6e94310b56763dee0318d4b72e34e3d613cd7cda9012f39d4ea233b3"
+    }
+  },
+  "trial_members": 17,
+  "paired_exe_sha256": {
+    "36/HarborDock.exe": "d907d95489c1421baceb2ef6e66ac04f7128bd8db866ab68e413f3d789944317",
+    "35/HarborDock.exe": "c0d6db3b0ee01e284ab2ddc384c7b725cfdeabbab2a30ec268004138abb07e50"
+  },
+  "trial_checksums_passed": true,
+  "source_files": 885,
+  "source_tree_sha256": "e0a16c9fdc6a5a7fc75985d6d51f0273d8028419977a55015d210d82ef1597a0",
+  "source_member_bytes_equal": true,
+  "downloaded_source_only_entry": {
+    "passed": true,
+    "executed": true,
+    "compiled": false,
+    "source_receipt": {
+      "zip_sha256": "2ab0247a6e94310b56763dee0318d4b72e34e3d613cd7cda9012f39d4ea233b3",
+      "zip_bytes": 4086657,
+      "files": 885,
+      "tree_sha256": "e0a16c9fdc6a5a7fc75985d6d51f0273d8028419977a55015d210d82ef1597a0"
+    },
+    "log_sha256": "8b3fdfd071bbe231f927a5e6936e5b1ab2e72907f00434e1c8e1d57fd9e040e4"
+  },
+  "rust_workspace_crates": 55,
+  "rust_source_files": 319,
+  "original_frozen_source_preserved": true,
+  "unrelated_tracked_changes_and_index_preserved": true,
+  "existing_local_workspace": {
+    "targets": 91,
+    "passed": 1072,
+    "failed": 0,
+    "ignored": 5,
+    "measured": 0,
+    "filtered_out": 0
+  },
+  "existing_public_validation_sha256": "3df6b3406a6e83a4a6781c73b859138cde7e9ab94077cd5a1541937658a4a178",
+  "release_qualification": false,
+  "downloads": [
+    {
+      "path": "crates/countdown-days/examples/countdown36.rs",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/crates/countdown-days/examples/countdown36.rs",
+      "bytes": 708,
+      "sha256": "fe79a732b24dc1c1f622edef2ec39a84afd93084194fc45bf3c2ce0ed5530d46",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "crates/countdown-days/src/lib.rs",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/crates/countdown-days/src/lib.rs",
+      "bytes": 3754,
+      "sha256": "826d76c55e75439f0c01407c45bbd52b23bf5b44d8ae622208d41a7d31d1ee81",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "crates/countdown-days/src/lunar.rs",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/crates/countdown-days/src/lunar.rs",
+      "bytes": 6055,
+      "sha256": "fac863eb129d6b07e25382b86af11823478a9311938e2258d2c19e4f9dfce5db",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "crates/countdown-days/src/model.rs",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/crates/countdown-days/src/model.rs",
+      "bytes": 22437,
+      "sha256": "cd39fb1b2809901954f714b0d7bc3a7f8225a7f26305dd537c1758ea91d77259",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "crates/countdown-days/src/store.rs",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/crates/countdown-days/src/store.rs",
+      "bytes": 31094,
+      "sha256": "709510b160ed8393a4623cd32585f388f2ee093b73f6954e25c979f9bed82e16",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "crates/countdown-days/src/win32.rs",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/crates/countdown-days/src/win32.rs",
+      "bytes": 51820,
+      "sha256": "d1d5b5af02c3dd73b3e3e7bb4cea642c7b720de20965f42a48d9f6e7fb9e8b2c",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "docs/downloads/HarborDock-preview36-35-trial-1.zip",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/docs/downloads/HarborDock-preview36-35-trial-1.zip",
+      "bytes": 12005339,
+      "sha256": "711bb77bad01e2461ab563062a269e035e37df6e015a8683d15ea6a84f334942",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "docs/downloads/HarborDock-preview36-development-source-1.zip",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/docs/downloads/HarborDock-preview36-development-source-1.zip",
+      "bytes": 4086657,
+      "sha256": "2ab0247a6e94310b56763dee0318d4b72e34e3d613cd7cda9012f39d4ea233b3",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "docs/preview-36.md",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/docs/preview-36.md",
+      "bytes": 4527,
+      "sha256": "a4b2ae580e86b2a19f6502d8323f0e22aab26866949cb43fbf5d125520a6ff47",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "docs/validation/preview36-source.json",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/docs/validation/preview36-source.json",
+      "bytes": 2415,
+      "sha256": "2e60159d6dbeea95286a162c1b17ad4ef42d779f4d606c8f6f0e6ffccb1102cd",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "docs/validation/preview36.json",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/docs/validation/preview36.json",
+      "bytes": 11353,
+      "sha256": "3df6b3406a6e83a4a6781c73b859138cde7e9ab94077cd5a1541937658a4a178",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/countdown36-qa/countdown36_qa.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/countdown36-qa/countdown36_qa.py",
+      "bytes": 1928,
+      "sha256": "c62be88d75ef281f5a5ec5a699c5b050e5a0548a17855cb35e00eb47b83c5e03",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/README.md",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/README.md",
+      "bytes": 2076,
+      "sha256": "162badec42fb8a88436854d486ca4399a27bdd5bae4f947ad8f23f8ac0957c71",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/build.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/build.py",
+      "bytes": 17376,
+      "sha256": "82d795fdee76f8766fce9f675be53c26ef6fd86eeb1b0c7e553dc0a6cac97015",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/package.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/package.py",
+      "bytes": 14106,
+      "sha256": "69c6a84db92c1b624cbfbce471443083855b4d00cd84e3a207210210ede00d32",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/pair.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/pair.py",
+      "bytes": 11554,
+      "sha256": "b71367b754459d495fba6399480c8ef4d30e780c51686c9a1074f7a9c3aadc9c",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/rebuild_source.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/rebuild_source.py",
+      "bytes": 7341,
+      "sha256": "903646953f94294f0c12fa48e9182c82a96cbd7deaf65f4dbc553cd3a3f03303",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/report.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/report.py",
+      "bytes": 9890,
+      "sha256": "dc0b46600611eea83752f0395922fff7f0a2eb0793999d5b291ef80682ae0be6",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/rustc_proxy.rs",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/rustc_proxy.rs",
+      "bytes": 2735,
+      "sha256": "9ae68c4bf7a19cd3461c575b26cb69e2b79ce3387cef62cfcbb7c7823dc47e45",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/test_build.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/test_build.py",
+      "bytes": 3524,
+      "sha256": "da3efdd654119df6c74ee72ca9398a457d20e70a03f4bc83ea7a7efa2161301f",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/test_package.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/test_package.py",
+      "bytes": 1516,
+      "sha256": "84a2d258b0ca94988fbfa11956fa2c0185ea474edff968531f4a9d56893e56bf",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/test_pair.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/test_pair.py",
+      "bytes": 1000,
+      "sha256": "1b655da809f83d25b6e4ae3428278893c6d43158297484508069650495d702ef",
+      "fixed_git_blob_equal": true
+    },
+    {
+      "path": "tools/preview36/verify_gui.py",
+      "url": "https://raw.githubusercontent.com/gypg/HarborDesk/18fb6305117c0bd72ebddb8ec6b57404f70c59ec/tools/preview36/verify_gui.py",
+      "bytes": 5192,
+      "sha256": "c8d7c11ace8d38672fdd5941e43e7a56c5121f21386eb36f79526582a0ebc208",
+      "fixed_git_blob_equal": true
+    }
+  ]
+}
