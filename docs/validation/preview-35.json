@@ -1043,5 +1043,19 @@
       ],
       "passed": true
     }
+  },
+  "public_fixed_commit_readback": {
+    "record": "preview-35-public-readback.json",
+    "source_commit": "a5d48c90f166584667c76638818dcb46130612bf",
+    "anonymous": true,
+    "downloaded_files": 86,
+    "component_tests_passed": 97,
+    "source_files_preserved": 882,
+    "rebuilt_exe_sha256": "99561655f132d3895363aff42c53797466d0d37f708878d8b401ca9da2efc9a6",
+    "native_pair_natural_exit0": 41,
+    "protected_seed_files": 16,
+    "capture_contract_tests_passed": 65,
+    "outer_validation_recovered": true,
+    "passed": true
   }
 }

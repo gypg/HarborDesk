@@ -53,6 +53,21 @@ if ($LASTEXITCODE) { throw '重建未通过，见输出目录内对应阶段的�
 
 完整工作区阶段记录到前台变化；输入桌面始终保持，测试桌面未激活，进程Job正常清空。[公开验证记录](validation/preview-35.json)保存各阶段、源码、打包、回退及解压件的实际结果。
 
+## 从公开固定提交匿名读回
+
+从[固定提交 `a5d48c9`](https://github.com/gypg/HarborDesk/commit/a5d48c90f166584667c76638818dcb46130612bf)匿名下载86个文件：83项交付白名单文件和3个原生驱动依赖。全部下载件的字节数、SHA-256与Git blob相符，CI工具包的29项散列也通过。
+
+| 公开输入的独立复验 | 结果 |
+|---|---|
+| 完整源码ZIP在新目录重建 | 882个源码文件保持；版本、隔离任务栏自检和97项组件测试通过，编译与测试均固定2线程 |
+| 新编EXE与公开ZIP中的`.33` | 三组`.33 → .35 → .33 → .35`；41个进程自然退出，16个保护文件保持 |
+| 公开试用ZIP实际解压件 | Windows PowerShell 5.1和pwsh 7.7各4项检查、打包CMD及3条改动EXE拒收路径通过；15个成员字节保持 |
+| 公开捕获证据ZIP | 离线复算365帧、338帧唯一关联、34个有效唯一token；65项契约通过 |
+
+这次新编EXE的SHA-256为`99561655f132d3895363aff42c53797466d0d37f708878d8b401ca9da2efc9a6`。[公开读回记录](validation/preview-35-public-readback.json)绑定固定提交、下载件、实际构建日志、新EXE回退、解压件检查和捕获复算。
+
+外层验证首次直接调用脚本时，PowerShell 5.1在参数默认值中取得空的`$PSScriptRoot`，因空目录参数退出。外层调用显式传入`-TrialDirectory`后，两宿主均通过；打包CMD原已传入该参数。原失败及恢复后的日志摘要一并保留，源码ZIP与试用ZIP字节保持。
+
 ## 修复依据
 
 01 Lume 的 `native-rebuild/platform/windows/application_settings/preferences_file.cpp:39` 使用 `FILE_SHARE_READ | FILE_SHARE_DELETE` 读取，`:55–81` 先刷盘临时文件再替换。02 GlassBoard 的 `src/GlassBoard/Store.cs:137–160` 对已有文件调用 `File.Replace`，新文件调用 `File.Move`，`:305–330` 在保存锁中提交。

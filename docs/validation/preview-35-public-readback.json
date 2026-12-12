@@ -1,0 +1,1233 @@
+{
+  "schema": 1,
+  "kind": "preview35_anonymous_full_allowlist_download_and_source_build",
+  "date": "2026-12-12",
+  "source_commit": "a5d48c90f166584667c76638818dcb46130612bf",
+  "anonymous": true,
+  "public_inputs": [
+    {
+      "path": ".gitattributes",
+      "git_blob": "e067ddfa7a4c46273cee3941bb53d20f4372df06",
+      "sha256": "e6c60efc155cd3a598d5f912a61883eef508cf5c73da582fb376585931e34ddb",
+      "bytes": 1408,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "crates/dock-appearance/src/storage.rs",
+      "git_blob": "48965cb49769844290cf8e16a01b1b90f7e01048",
+      "sha256": "9bd9d488bd3fdf5b431867c34b3a71358ed0e62d61caa63fbe57548456b52934",
+      "bytes": 14137,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "crates/dock-appearance/src/tests.rs",
+      "git_blob": "b88e96cfbb62fc1a465d6bdcdef9c321e5847822",
+      "sha256": "c59d0a1b3b4c6f19c0f91abbb7ad2f2f6a81f4349e08300d1dd9d02ca90ec05a",
+      "bytes": 36144,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "docs/cumulative-34-source.md",
+      "git_blob": "dbb70b75d4fec1739774df66bfbdfbc87995f4e5",
+      "sha256": "48dad505514bc14f1c0324912db14d45d0e6126291c3dc4e9097a44a46080989",
+      "bytes": 3506,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "docs/downloads/HarborDock-preview35-33-trial-1.zip",
+      "git_blob": "b81bb5450c732b10f7d4424a30df1b249ea81f36",
+      "sha256": "a52231c44424a078f59e367c38753b2c18b6c1751f17af876fd4593a553b485e",
+      "bytes": 11561957,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "docs/downloads/HarborDock-preview35-development-source-1.zip",
+      "git_blob": "6f2238d806e1c0591e9cc7df78ad227632543218",
+      "sha256": "4ba3161b40c258566f1cdcb2278974f2b41565b4516d8712816c9e1413950f57",
+      "bytes": 4075132,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "docs/downloads/dock-frame-active-evidence-1.zip",
+      "git_blob": "f39b7db07418efe348e0344140f10142479c1e76",
+      "sha256": "284ed8bf456a39556b53b6024103ffef65ab2c5dac884b229d602b29a186da9d",
+      "bytes": 12276,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "docs/performance/reference-decisions-26.md",
+      "git_blob": "c65a9a919bd38e070776710a92e2d747bd86b617",
+      "sha256": "b89cde642b8109564fa43646fd3a41fe47b80e731aa29d05ebda3031748cbcba",
+      "bytes": 20287,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "docs/preview-35.md",
+      "git_blob": "85be94afd2fcef1cb3c0ee2e055de5cf7ccf5c7d",
+      "sha256": "2ec316ee7d51163e7b6bd0ceb61fcf0a5bc345566170e5357920040d4a0a4a0b",
+      "bytes": 5827,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "docs/validation/dock-frame-active-26.json",
+      "git_blob": "ed588ba0547f2cd8f86e4a00f9e9197d5b969baa",
+      "sha256": "6efce7721f02954117330efdb344ed3b76465d0f3c0eb2cc16ffa7972d474376",
+      "bytes": 4052,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "docs/validation/preview-35.json",
+      "git_blob": "8d55fb36dc46b3e05baad2c3fc59e3e845ef5fc3",
+      "sha256": "6a66028f2fc26f934d058dbd2d231c5891a9b93a248e8dcc140b42d5c33291d6",
+      "bytes": 28524,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/README.md",
+      "git_blob": "e310e8bb769e0bc845d02193d7ff6cb84d30c85b",
+      "sha256": "cab0f08f191c8207b60e804090f3f90e75b4acb00e0485f1a0fdc73a9aaac143",
+      "bytes": 8589,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/RESULTS.md",
+      "git_blob": "a7281e2612e6ac3517fec654ff90045d66fef6e5",
+      "sha256": "36236d869c18e32a28a631da5ff3e7c4144c7b39d0ab99ef2ce99c8b016cd80f",
+      "bytes": 5192,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/SUBMIT-FILES.txt",
+      "git_blob": "6c14a31baaeede9af25cbcd44be9fbfc03353bc8",
+      "sha256": "e5df2fca410402e3a857ae80c9c18b6397f9f4eab5c8c526eb66601229b66ce8",
+      "bytes": 1316,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/audit_counts.py",
+      "git_blob": "2894c0cc39f0805431ab3cab982a90cfee19a08c",
+      "sha256": "7d9e79500e8e2914d36c2d3f0ab3170bb75f3d5235f65fe8d02fc46a2f63cedf",
+      "bytes": 4454,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/bundle-files.json",
+      "git_blob": "0a0a325454c983a2e3e14fe540433b40fae28471",
+      "sha256": "8f9a1164537d821fbc76ac66342bca5609d8f30d0fc4b8c336573d6b2372d9d6",
+      "bytes": 3018,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/catalog_targets.py",
+      "git_blob": "21c11a8783cc2315fcb69f9202535e692954ba5f",
+      "sha256": "482066a9a65a50365f86f349cec548254c538517bdd7f5e41efbaaecbc1bf5ff",
+      "bytes": 4106,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/manifest.json",
+      "git_blob": "b326ef3cf63f36d6f30015a32db408cd02c5663a",
+      "sha256": "64cdadd4f1a481c9593b0a05bec87298b7eacba49543bc9a5f14abafad7b4cc5",
+      "bytes": 7532,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/patches/001-almanac-private-ime.patch",
+      "git_blob": "8730ea00970d46e93c28d9c0ca91d2159372a78d",
+      "sha256": "d6271d509a878c72681e4004bfdb24904cda725341ff26896278a7ebfa982d0c",
+      "bytes": 10123,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/patches/002-calendar-private-ime.patch",
+      "git_blob": "1d80ef1750a159b2f665e2887cfec55268ed64f5",
+      "sha256": "f47514714993279ae37ef750b74ecc419de4a755252717694d283c4f8e139ce2",
+      "bytes": 9579,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/patches/003-control-center-private-ime.patch",
+      "git_blob": "655a31e88a468871bc0ef7c183a0ce248cf55e38",
+      "sha256": "78248639fd30244e701323aa2bd79f5aa12f8d9c85a002db56f73536a1bc46bb",
+      "bytes": 11125,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/patches/004-visual-api-test-thread.patch",
+      "git_blob": "ea92c368d12a5b60c04afa615a99ccbda46f9252",
+      "sha256": "957d8f3d4a69bde706bec6568b389b05165a4f559d233dcb503ae12c78466fc1",
+      "bytes": 1375,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/patches/005-lyrics-window-test-thread.patch",
+      "git_blob": "f9c8b9ade7d8bf8cd994f4a8d01c99f284d74860",
+      "sha256": "47a11dbf4762b9f752b9e827a8af168391036dadc305c235018a1d8b9c2fbf7f",
+      "bytes": 7476,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/patches/006-music-panel-test-thread.patch",
+      "git_blob": "a4c13eddb86455d70193cf8a024c5e393db21cac",
+      "sha256": "33b7b9e0885d9c5d6f8d60b08c18ac3e6e26a6f9ff274f4138f80a2699058aa3",
+      "bytes": 7382,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/patches/007-subtasks-private-ime.patch",
+      "git_blob": "4b7353b75d7adb553f38c0d1e2cfcdbbfaa56613",
+      "sha256": "6f0be1f2c6218c0ac4582086ffc7009debe19342a90d1e3f79ca6ab7f2033037",
+      "bytes": 9900,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/patches/008-wallpaper-panel-test-thread.patch",
+      "git_blob": "25d45dd64d8500cd6caf9421e0ac0c5a40f39461",
+      "sha256": "3ad3be55c5034fb0ad6a7dbcbe3b6fa7aaa8f041cd0a43464226532be139fbb6",
+      "bytes": 7439,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/private_desktop.py",
+      "git_blob": "a7d8741b40f1bc7b207ef4665b26801d2cd1540f",
+      "sha256": "fd57cc98ed7dc8b2b6cb62bf0f54d05d9b3482d503d6cc78de685e6b4c8f2029",
+      "bytes": 13961,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/receipts/doctests.json",
+      "git_blob": "446d3d8310b32375867e0beda4b4478da19312d2",
+      "sha256": "4a86840f48d3ba454c2f0f0d594b2d2b7c84bdcf31f23edfc156dee001d14e98",
+      "bytes": 4646,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/receipts/fixture-cold.json",
+      "git_blob": "bae55312385e45a82091a15c16e450f86f8d037e",
+      "sha256": "687491e6ecdb6e8920e63db0e7179af32d48bb010bb58c7c505689719264cb85",
+      "bytes": 14286,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/receipts/fixture-recheck.json",
+      "git_blob": "1addad519d9a82f896de8f5f34c6daa9b7bbb83c",
+      "sha256": "f6ea4531ce778d4b759c4ad1e818e3737038f950d05e9769d31a4da1b4e17b70",
+      "bytes": 6260,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/receipts/original.json",
+      "git_blob": "8ec90d088cad3fe0bbd05ce20fd76a003ff26b2f",
+      "sha256": "33f5df4b2199c7960ce17e48899086a0c45110343dd5ef5246ebe9de5deff324",
+      "bytes": 2734,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/receipts/resume-review.json",
+      "git_blob": "7687ec587e894babca6d6438c01812a5634f6cdc",
+      "sha256": "13ce8a426358265580b7b52b179077fd162dd769af2ce9d8b05601493db05940",
+      "bytes": 7893,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/receipts/summary.json",
+      "git_blob": "ea1063d5dff930ef2a97272ab802c701f0530fa5",
+      "sha256": "10712bd3645bbfb25319e605ae5c01ab1f670cad277470cf95b9c8c59898d907",
+      "bytes": 15729,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/receipts/target-counts.json",
+      "git_blob": "76bbc5ccab1454bffdfd068196777fc28882f779",
+      "sha256": "9e61ff34e969ecaed49f416d890d3b7e30b74c19fa9dbc17232da57a854dfd31",
+      "bytes": 30857,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/receipts/targets.json",
+      "git_blob": "cc36fcc966ebe96223b4274e9cd33ed73eecd49f",
+      "sha256": "c8ba026b98ff870853f42268f7d2b28b9080dd7b34903ce90615e66a7dfe071f",
+      "bytes": 15752,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/recheck.py",
+      "git_blob": "047e8a2e79ea869665da5c231892c304df501d58",
+      "sha256": "a3a039e0b14c8c76853794ff87b79a4311352c75ad3b9e4dac078b5bbef76f9f",
+      "bytes": 2748,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/replay.py",
+      "git_blob": "72719a6750bb7c1ed2044e4a05cad4cb8b32c99a",
+      "sha256": "54dc04e4cf6c984b029177f1221656cd40ac2fe86bc4fe0e02fc2c3de730f8a9",
+      "bytes": 9015,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/report.py",
+      "git_blob": "6a6dccb74e1ca1c118e24858c913c49289703678",
+      "sha256": "622ae3f38a7303f9eccfbeb44216f29c146e9d0fa4ce6d37fbea4a2a8be3428a",
+      "bytes": 12466,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/test_private_desktop.py",
+      "git_blob": "919ca262763b0a70d0dec00aca1c8b109a813d31",
+      "sha256": "f8718cfb40c9c418fcdf4f0b3a257d8fe7e4e2d51839e884444ffe19118ec98e",
+      "bytes": 6184,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/test_replay.py",
+      "git_blob": "04bf661fcb9dd5c4b8b5a8406b7b0cf48ee9bb6b",
+      "sha256": "be344477319e8c912996f35012ce80e21c8bc13db8f8cbc28295332646f63190",
+      "bytes": 14280,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/ci34-replay/test_report.py",
+      "git_blob": "83831fec20d1e7b4ae063e58d73e9b28252662b0",
+      "sha256": "370bd2773eeb577062a12ced9ec3ed73c112f764b9cf84b0b467065c62f338c7",
+      "bytes": 8422,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/Build-Observer.ps1",
+      "git_blob": "246853a55975c022c02cc7843640752c1063304c",
+      "sha256": "4a16fd775b8bb93d2ca1acc9dd38014903a22d16a4fc695f09c7142ac675418d",
+      "bytes": 2697,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/README.md",
+      "git_blob": "b181f6be11d427bf358f1cd3d068d38dd035259c",
+      "sha256": "133ac7a98ea4c365e5d5e3eb8dbc7be8a66982adee435716e4467cbd0db35ac1",
+      "bytes": 7813,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/build.py",
+      "git_blob": "9bf00160675f44781b2d0d4a91f0db436945337a",
+      "sha256": "c42a56fdfb916dd46e34588e1d517ab86ca54a94c4f8f4270115a8ff03fc7c51",
+      "bytes": 4881,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/compare_paths.py",
+      "git_blob": "dc15ffc52660ed569e81b0e80078eff7d902bf43",
+      "sha256": "85f9d84d67058d14537fb1eb85849fa77b5659219930a536b82e9c00b4173b5e",
+      "bytes": 5236,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/correlation.rs",
+      "git_blob": "f89e969fe561948783ada8856295b2ba64f0cd74",
+      "sha256": "fb74284dfab81279af6d344ff804942e92dc2094e768cf430bf071f845cd85ea",
+      "bytes": 17126,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/correlation_check.rs",
+      "git_blob": "ecbc24af4e80f0354998bea2997b5b901bba44c5",
+      "sha256": "bad4427741f096b81bcba52bb252549f12fb33d5b3dd4c34ea6253bbe6049261",
+      "bytes": 4199,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/evidence.py",
+      "git_blob": "56eeae17f9b04e4b7768b2e34a27dd8e16b08786",
+      "sha256": "6c9fbca12df8cd81db94c1e473f68d112f88e1655a64aeddf81041b0d95bbf4b",
+      "bytes": 5042,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/marker.hpp",
+      "git_blob": "603690c758691b9b9f6fa016dea03163388d6740",
+      "sha256": "4e829a4c26b4badfcd06e17aa860359931881ad923ac1565382164d3fab1f877",
+      "bytes": 3270,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/marker.rs",
+      "git_blob": "854207775d43c3bd543310b1f48a760d97e3653c",
+      "sha256": "cec923e1f7a2569bb3fba970e522b389ab8496d0bc2cefde2f5ae9b0dc7ac44a",
+      "bytes": 5531,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/marker_tests.cpp",
+      "git_blob": "b32ff42935649a454a135a22bf5e55dcda2c0d6a",
+      "sha256": "ac85a406bcbaf08cfa4d0e3a118ed6a8803e19416110cd4beb59c940189f5a59",
+      "bytes": 2441,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/observer.cpp",
+      "git_blob": "3a4ed545dad545b6703f6420f04cdc738ffc21c5",
+      "sha256": "f5cb102e1e76a24dfd773f3c8adde1f81bc985a75d340c0ac88c0d00c8777f42",
+      "bytes": 12353,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/overlay.py",
+      "git_blob": "2ba03483317739e4416a5a5527b03a7481050baf",
+      "sha256": "6f67b1c905fb7162453cf7f8a0ea461735e9248a007b503885705f8a4d48283f",
+      "bytes": 4202,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/process_api.py",
+      "git_blob": "e17399032f068afdce5ed6c2384f714dd538d444",
+      "sha256": "0ba0ceb5b3745778f10107828fd0127ecd0db68b2a98d39a8bd4b249feb53861",
+      "bytes": 5855,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/review.py",
+      "git_blob": "07da587a3cdcf9f8876ff1c7e42f3609059fbe3e",
+      "sha256": "927ea72d23fcc11b441e33ae9e868cf804fcca1b67cf86bf11ba1b296ca5ecdc",
+      "bytes": 14886,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/run.py",
+      "git_blob": "f41771e5ae42316e05eba04f1f86643ec1b7a1c3",
+      "sha256": "d61eeaa8206f3132915c8988eebba5e532fcee633922c94c4425d5babaa7fe37",
+      "bytes": 6303,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/self_test.py",
+      "git_blob": "ceabadcd710b98ecbf5bdd4c57418d990f591dd8",
+      "sha256": "7547a0f35b5b1142b10e71c03fb4a551c01d6c51359555128da77a3177382cb1",
+      "bytes": 3304,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/source_utils.py",
+      "git_blob": "24c3e4f9fb32a5bc443facef7350ce3f8ab2afe0",
+      "sha256": "208dba8284bba2930453191532554292c25e236950b2fe9592cfccbca3c7ab70",
+      "bytes": 3188,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/target.hpp",
+      "git_blob": "9c9759ff395e1e9acc5a6bcf08670d184a72bf1c",
+      "sha256": "745cb31f8237e9433ba04e41a868d4f893582d856e6ef5f78317a13f3e017e90",
+      "bytes": 8520,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/test_correlation.py",
+      "git_blob": "bb9e26f77307f14ddf502f20f621e7d11cebf238",
+      "sha256": "861743d27823321bae677fc06f95d10ba4628234c8dcba9f5c99307a44174011",
+      "bytes": 15290,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/test_evidence.py",
+      "git_blob": "74e5d6cda7ce57b560052ed8e0cb2968cc603d43",
+      "sha256": "d835f5d15d0a75460829fcbc454fc88d7cff84f602d459fa3b037f0253e9bd2b",
+      "bytes": 4038,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/dock-frame-active/wgc.hpp",
+      "git_blob": "5074962950e7bd2b5172ef6bb35127fafb8b5659",
+      "sha256": "0db62e9105df6542df0e283e34d61f97901bd2ec600e6dfe799889420adb8f13",
+      "bytes": 4956,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/README.md",
+      "git_blob": "be6e6c61a2ad2b4859fdc130cd7847c817abcf54",
+      "sha256": "f8221b18f84356c65a10c7c36e7fc33ddc476c54dd1ea65443a4d7e463a2fdc2",
+      "bytes": 5206,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/SUBMIT-FILES.txt",
+      "git_blob": "eda5ea4c6135d269ea6bbf8cd3fb1f28738561ae",
+      "sha256": "9c0c9db8010fa1876b2b6ad6952a439f6a2f2809deee1320a7d7d2733287fc32",
+      "bytes": 3166,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/appearance.patch",
+      "git_blob": "16af115f347f3853af1c89c495225f6bc048958b",
+      "sha256": "63cc6ddb0cadb0240b7279d03e01c153bdd6fbd244d31e19d9e983b22316c3a5",
+      "bytes": 8072,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/build.py",
+      "git_blob": "afd865a90f9d7d59fbf9a4daa8c8b04e12b50a3e",
+      "sha256": "853e4904a5d77443d31d9de7f43a179cf84935fddc1f232969e5d5cc77993d4b",
+      "bytes": 9024,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/package.py",
+      "git_blob": "ba1bf6e1b946095b43251c75c8c006a8b3dfb913",
+      "sha256": "ad433b75ed1b603e28cb0b9248ed342475b18fd70003b89d802cfe3fd418b141",
+      "bytes": 7463,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/pair.py",
+      "git_blob": "fb33405e12450537a659a25a1fa944ab04eba18b",
+      "sha256": "ff73e23f377f18a4bc4582d2b9058c4ca6c281969cc7744d5abcc90874b7dcaf",
+      "bytes": 2758,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/rebuild_source.py",
+      "git_blob": "6df1b1b84c4db31511c886496a830d8aae0205a4",
+      "sha256": "3a70567e7a8d4f990ed7f293ecc52aa9c5ddce65c5ab3df67cff4c9b3c49147b",
+      "bytes": 6760,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/source-pins.json",
+      "git_blob": "b3fd59fbb387030734024c19a3c5db7faea6a9e3",
+      "sha256": "b75365c8b972b4495040842ab0220c7505b28a3f9992f2888be7c9749ced35fd",
+      "bytes": 6786,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/source_archive.py",
+      "git_blob": "c85058b91e0d26bdf72c69b3bd520b30905a8e99",
+      "sha256": "b310a11740a3c1b1a010b0535691d0d509770d09a68a2d596c1a4627fd7753e2",
+      "bytes": 2609,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/test_build.py",
+      "git_blob": "b5685a3c30fdd65f3084b28b5fbafe5014f7f02b",
+      "sha256": "df39198e74c213f420391be28903f529b04daa5ea421906588dc412196700423",
+      "bytes": 2903,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/test_rebuild_source.py",
+      "git_blob": "04862abee80cc2fb8c1d76b31668de682a9cd0e7",
+      "sha256": "0ad37fadafabc0bf8d1d884be6ae7032486120f1b08a07968448c5d36747ed2f",
+      "bytes": 2772,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/preview35/verify_gui.py",
+      "git_blob": "d7ed3a3f4f87009dd8f990c9abb30159795e8d8f",
+      "sha256": "6f2feb2ed19794372f8bb933ce14f303a494e326a8274c75490a65d2f5c5f22b",
+      "bytes": 5748,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/README.md",
+      "git_blob": "dff0d89d91f5c4210350282b1963ab75858f3ff3",
+      "sha256": "7a259ed12291805cc71c4bfe52951ee9e1276d28ac87958f81ace7725bc8354a",
+      "bytes": 6175,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/RESULTS.md",
+      "git_blob": "615550b6cd8b3c51fcd156bccf6d353eddc260b3",
+      "sha256": "1e63eb6f6bcc33124922f602d42be609b54db7af7663896aa2cb53ea57ab2e25",
+      "bytes": 5087,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/SUBMIT-FILES.txt",
+      "git_blob": "cb880da7c0d864cd507eaed3776eebb105579c9e",
+      "sha256": "830db5899c7640bbfaed87633d6f9428f196b1e04fbd71aeb6db8490cd21c07f",
+      "bytes": 769,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/driver.py",
+      "git_blob": "bff2b8952f03af08644ca07f44964d19eeb54b6e",
+      "sha256": "bdb0e613f2205d55e13f6350d03282e0893d0df3030d6f0de2bf1ddcad2611b4",
+      "bytes": 15833,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/native.py",
+      "git_blob": "e5d34382815670aa98f061929f63d399697bd087",
+      "sha256": "cc02bc05a29ce0a44a9d2e8d17412a3d08b0120af08210362d44837f2e5d5f01",
+      "bytes": 17925,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/receipts/hash-binding-selftest.json",
+      "git_blob": "78c6b376c4395776c13a1a500a2ac21c36b00951",
+      "sha256": "2951ab0dff4ae647765b887244cf0ce2fdec82b1d6a05518767f8184593cd695",
+      "bytes": 3205,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/self_test.py",
+      "git_blob": "b413d1fa5ed2d1a9fe49793f3da66eb6282188b7",
+      "sha256": "d4c408566d71cb836ff61c7cea7307b33b2e31a2ba7e30706db83392d59a4072",
+      "bytes": 13553,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/summarize.py",
+      "git_blob": "13ee2fb464e91e1ac2ea21df5508906cf36b4fa2",
+      "sha256": "92d8ec2c31dfec26be496279770a15b872af9a979a282e17c6ba6539e8b60494",
+      "bytes": 4730,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/support/p1_window_smoke.py",
+      "git_blob": "4eb5d9d4135ec10a65495e8fc1a36466146b97c2",
+      "sha256": "bde54b7fb33f3e4d208bab7a8a8b94a86eafd6231c8a982ee7739ba3311ff3b7",
+      "bytes": 5282,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34-qa/support/sandbox.py",
+      "git_blob": "daf50c2bdba1ebefe2a7bf43a371c83a3d800785",
+      "sha256": "4df683ef7f0f6d5a61b83a816744c5a7c32d35b8be5f146f276ca6c6d957494f",
+      "bytes": 10416,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34/receipts/gui-launchers.json",
+      "git_blob": "9c5905efc64bd3b5d4f33e05ade7bd7d327b5b96",
+      "sha256": "2eb94c830a0f57fe5fdec11c74cb4d591d646c87a78edfc906a1b2d056fd39c2",
+      "bytes": 1616,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    },
+    {
+      "path": "tools/taskbar34/trial.py",
+      "git_blob": "b8506b60797a795cce7a939ce026053887224346",
+      "sha256": "1393bbdd4db413617ca6ce7ca1009deca6b60b10a03374d4552f700c43f86c1e",
+      "bytes": 9791,
+      "http_status": 200,
+      "transport": "raw",
+      "attempts": 1,
+      "recovered_errors": []
+    }
+  ],
+  "downloaded_files": 86,
+  "downloaded_inputs_preserved": true,
+  "public_ci_bundle_files": 29,
+  "rebuilt": {
+    "scope": "development_source_build",
+    "version": "HarborDesk Dock 0.6.0-preview.35",
+    "target": "x86_64-pc-windows-msvc",
+    "passed": true,
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "zip_sha256": "4ba3161b40c258566f1cdcb2278974f2b41565b4516d8712816c9e1413950f57",
+    "source_files": 882,
+    "source_tree_sha256": "420790197403a8a68d2fd4ad6eb292b3ab3bf164239c842a2fd1b4f1669cc8ea",
+    "source_unchanged": true,
+    "exe_sha256": "99561655f132d3895363aff42c53797466d0d37f708878d8b401ca9da2efc9a6",
+    "taskbar_check": "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+    "component_tests": {
+      "harbor-dock-appearance": 32,
+      "harbor-taskbar34-live": 41,
+      "harbor-taskbar-preview": 22,
+      "harbor-dock-preview": 2
+    },
+    "cargo_build_jobs": 2,
+    "rust_test_threads": 2,
+    "release_qualification": false
+  },
+  "rebuilt_evidence_sha256": {
+    "rebuilt/harbor-dock-appearance.log": "2db55fafa333dc027322abd51a8a81870d4187fe2648f5b212d24b1d0d75a485",
+    "rebuilt/harbor-taskbar34-live.log": "5a50a8df8d3ff3ed1a50845d322eba5efcb54ab12ad5536a76bcc69f7c3b2b92",
+    "rebuilt/harbor-taskbar-preview.log": "2233940040421dd403885bf32583b28f47a6eef4df7734b0b24dff81b3732cd1",
+    "rebuilt/harbor-dock-preview.log": "4a55960fc7913110633011fbad156f27f2937719778dfaa2e0f6219f7107dc61",
+    "rebuilt/version.log": "ef6485e4449a46faca428c5bc4726452559db4536bc87f63ee1d1dcca1d3c9b0",
+    "rebuilt/taskbar-check.log": "76151698bd3a300e8a14b009e463ad1e5b402e61ea12c01f3cb9c93f267d220f",
+    "rebuilt/build.log": "827742cfe189f83efe5041362c3221dadfe73225770edad55b2adb1bb0571799",
+    "rebuilt/verified.json": "2f72b2212e20c1922b3dab068d4fddc8bc45d9aa90845550c641dad977997b19",
+    "rebuilt/source.json": "2643714957e11de3042aee8ce50292a83342e03465c36c808b77ebf631fa107a"
+  },
+  "stage_reuse": {
+    "source_build": "previously_completed_and_rechecked_without_recompilation",
+    "native_pair": "previously_completed_and_rechecked_without_rerun"
+  },
+  "public_source_guards": {
+    "passed": 8,
+    "failed": 0,
+    "log_sha256": "577e7911448aae90834435b49bb14cb8b07b513d589c0c20b75c9e0c10af22e3"
+  },
+  "native_pair": {
+    "schema": 1,
+    "kind": "preview35_33_native_pair",
+    "passed": true,
+    "expected_new": "HarborDesk Dock 0.6.0-preview.35",
+    "expected_old": "HarborDesk Dock 0.6.0-preview.33",
+    "expected_new_sha256": "99561655f132d3895363aff42c53797466d0d37f708878d8b401ca9da2efc9a6",
+    "expected_old_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+    "new_sha256": "99561655f132d3895363aff42c53797466d0d37f708878d8b401ca9da2efc9a6",
+    "old_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+    "elapsed_seconds": 29.271,
+    "top_level": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    "completed_roundtrips": 3,
+    "sequence": [
+      33,
+      35,
+      33,
+      35
+    ],
+    "profiles": [
+      "clean_33_35_33_35",
+      "legacy_33_35_33_35",
+      "future_33_35_33_35"
+    ],
+    "menus": {
+      "dock_visits": 12,
+      "menu175_real_panels": 12,
+      "taskbar176_real_panels": 12,
+      "same_exe_parent_and_commandline_verified": 12,
+      "menu175_matches_original33": true
+    },
+    "lifecycle": {
+      "total_processes": 41,
+      "natural_exit0": 41,
+      "dock_windows": 12,
+      "icon_windows": 12,
+      "taskbar_windows": 12,
+      "forced_cleanup_sessions": 0,
+      "all_jobs_empty_before_cleanup": true
+    },
+    "configuration": {
+      "preserved_roundtrips": 3,
+      "protected_seed_files": 16,
+      "compared_fields": [
+        "sha256",
+        "size",
+        "mtime_ns",
+        "file_id"
+      ],
+      "allowed_new_file": "HarborDesk/DesktopIcons/desktop-icons.instance.lock"
+    },
+    "desktop": {
+      "kind": "owned_never_activated",
+      "global_input_used": false,
+      "input_desktop_unchanged": true
+    },
+    "system_mutation_buttons_invoked": 0,
+    "setter_evidence": "private panel mutation buttons disabled; driver uses Refresh and Close only; entry source review recorded separately",
+    "contract_failures": [],
+    "binary_unchanged": true
+  },
+  "native_pair_receipt_sha256": "1e3e08c14401a4b7138dfb802057d88c066728e673f338d93f3a32524cd67caa",
+  "native_pair_log_sha256": "fc2c24ace84343c8c585e066e48e9927868202ea474e3a4fb8cc53238401ef70",
+  "extracted_trial": {
+    "zip_sha256": "a52231c44424a078f59e367c38753b2c18b6c1751f17af876fd4593a553b485e",
+    "members": 15,
+    "hosts": [
+      {
+        "host": "powershell.exe",
+        "version": "5.1.19041.6456",
+        "version_probe": {
+          "exit_code": 0,
+          "stdout_log": "completion-1/powershell51-version.stdout.log",
+          "stdout_sha256": "16094072d8fa1cae315eca4026bbb0da163700cb860b7eb9f051eead253cb9eb",
+          "stderr_log": "completion-1/powershell51-version.stderr.log",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "explicit_trial_directory": true,
+        "checks": [
+          {
+            "version": "35",
+            "flag": "-VersionOnly",
+            "output": "HarborDesk Dock 0.6.0-preview.35",
+            "exit_code": 0,
+            "stdout_log": "completion-1/powershell51-1-35.stdout.log",
+            "stdout_sha256": "b0ead3f3aa9afda497de017fe094b1b3e574405a4405076f0847fba46e2d8ca6",
+            "stderr_log": "completion-1/powershell51-1-35.stderr.log",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "version": "35",
+            "flag": "-TaskbarCheck",
+            "output": "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+            "exit_code": 0,
+            "stdout_log": "completion-1/powershell51-2-35.stdout.log",
+            "stdout_sha256": "e6b670d40ca6f96fcaabc22a8cf10877a4ddd28227119c70ccb4eed3880c52f3",
+            "stderr_log": "completion-1/powershell51-2-35.stderr.log",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "version": "33",
+            "flag": "-VersionOnly",
+            "output": "HarborDesk Dock 0.6.0-preview.33",
+            "exit_code": 0,
+            "stdout_log": "completion-1/powershell51-3-33.stdout.log",
+            "stdout_sha256": "c54035ff9462f601d30fb778495c8e4755e301f13a03cb4c3a12fae46db1cf6e",
+            "stderr_log": "completion-1/powershell51-3-33.stderr.log",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "version": "35",
+            "flag": "-VersionOnly",
+            "output": "HarborDesk Dock 0.6.0-preview.35",
+            "exit_code": 0,
+            "stdout_log": "completion-1/powershell51-4-35.stdout.log",
+            "stdout_sha256": "b0ead3f3aa9afda497de017fe094b1b3e574405a4405076f0847fba46e2d8ca6",
+            "stderr_log": "completion-1/powershell51-4-35.stderr.log",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        ],
+        "passed": true
+      },
+      {
+        "host": "pwsh.exe",
+        "version": "7.7.0",
+        "version_probe": {
+          "exit_code": 0,
+          "stdout_log": "completion-1/pwsh7-version.stdout.log",
+          "stdout_sha256": "ebb73aabc1ba9698d80c4fa3a56d8bc3594fd4e496a14a6dadd7fffb2cb0631a",
+          "stderr_log": "completion-1/pwsh7-version.stderr.log",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "explicit_trial_directory": true,
+        "checks": [
+          {
+            "version": "35",
+            "flag": "-VersionOnly",
+            "output": "HarborDesk Dock 0.6.0-preview.35",
+            "exit_code": 0,
+            "stdout_log": "completion-1/pwsh7-1-35.stdout.log",
+            "stdout_sha256": "b0ead3f3aa9afda497de017fe094b1b3e574405a4405076f0847fba46e2d8ca6",
+            "stderr_log": "completion-1/pwsh7-1-35.stderr.log",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "version": "35",
+            "flag": "-TaskbarCheck",
+            "output": "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+            "exit_code": 0,
+            "stdout_log": "completion-1/pwsh7-2-35.stdout.log",
+            "stdout_sha256": "e6b670d40ca6f96fcaabc22a8cf10877a4ddd28227119c70ccb4eed3880c52f3",
+            "stderr_log": "completion-1/pwsh7-2-35.stderr.log",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "version": "33",
+            "flag": "-VersionOnly",
+            "output": "HarborDesk Dock 0.6.0-preview.33",
+            "exit_code": 0,
+            "stdout_log": "completion-1/pwsh7-3-33.stdout.log",
+            "stdout_sha256": "c54035ff9462f601d30fb778495c8e4755e301f13a03cb4c3a12fae46db1cf6e",
+            "stderr_log": "completion-1/pwsh7-3-33.stderr.log",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "version": "35",
+            "flag": "-VersionOnly",
+            "output": "HarborDesk Dock 0.6.0-preview.35",
+            "exit_code": 0,
+            "stdout_log": "completion-1/pwsh7-4-35.stdout.log",
+            "stdout_sha256": "b0ead3f3aa9afda497de017fe094b1b3e574405a4405076f0847fba46e2d8ca6",
+            "stderr_log": "completion-1/pwsh7-4-35.stderr.log",
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        ],
+        "passed": true
+      }
+    ],
+    "cmd_check": {
+      "exit_code": 0,
+      "stdout_log": "completion-1/cmd-check35.stdout.log",
+      "stdout_sha256": "e6b670d40ca6f96fcaabc22a8cf10877a4ddd28227119c70ccb4eed3880c52f3",
+      "stderr_log": "completion-1/cmd-check35.stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "modified_executable_rejection": [
+      {
+        "host": "powershell.exe",
+        "error": "unexpected_trial_executable",
+        "rejected": true,
+        "exit_code": 1,
+        "stdout_log": "completion-1/powershell51-tamper-rejection.stdout.log",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_log": "completion-1/powershell51-tamper-rejection.stderr.log",
+        "stderr_sha256": "0db9ed112c2bcac50a979545d065d7e6ae5d4d3307fe290d3f7301e69088229c"
+      },
+      {
+        "host": "pwsh.exe",
+        "error": "unexpected_trial_executable",
+        "rejected": true,
+        "exit_code": 1,
+        "stdout_log": "completion-1/pwsh7-tamper-rejection.stdout.log",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_log": "completion-1/pwsh7-tamper-rejection.stderr.log",
+        "stderr_sha256": "5767f195b2dccee755c7df4390ec9c2e7557293cbc74b8a61027868977600fb9"
+      },
+      {
+        "host": "cmd.exe",
+        "error": "unexpected_trial_executable",
+        "rejected": true,
+        "exit_code": 1,
+        "stdout_log": "completion-1/cmd-tamper-rejection.stdout.log",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_log": "completion-1/cmd-tamper-rejection.stderr.log",
+        "stderr_sha256": "0db9ed112c2bcac50a979545d065d7e6ae5d4d3307fe290d3f7301e69088229c"
+      }
+    ],
+    "all_member_bytes_preserved": true,
+    "passed": true
+  },
+  "outer_validation_recovery": {
+    "original_failure": {
+      "passed": false,
+      "error_type": "ValueError",
+      "error": "public_trial_host_check:powershell.exe:-VersionOnly"
+    },
+    "original_failure_sha256": "18b70366505cccabb9ef7ffd300daa0b2ebc5a5ca3f655d828d7b0359a369145",
+    "original_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_stderr_sha256": "11804cd1bce2d512dbd2690275ecdb80eda682bf708a9ae5b3718af73a8f6abe",
+    "default_directory_regression": {
+      "exit_code": 1,
+      "stdout_log": "completion-1/default-directory-regression.stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_log": "completion-1/default-directory-regression.stderr.log",
+      "stderr_sha256": "11804cd1bce2d512dbd2690275ecdb80eda682bf708a9ae5b3718af73a8f6abe"
+    },
+    "correction": "Pass the extracted directory explicitly with -TrialDirectory; packaged CMD already does so.",
+    "source_archive_and_trial_zip_unchanged": true,
+    "original_failure_preserved": true,
+    "recovered": true
+  },
+  "public_capture_recalculation": {
+    "schema": 1,
+    "status": "PASS_NEW_WINDOW_COMPOSITOR_CORRELATION",
+    "measured": true,
+    "source_commit": "876345d1ad51e91e0d53dcca6eb12c2ecc3acede",
+    "submission_trace_complete": true,
+    "submission_attempts": 36,
+    "present_status_counts": {
+      "0": 36
+    },
+    "duplicate_marker_attempts": {
+      "1879048193": [
+        29,
+        30
+      ]
+    },
+    "wgc_frames": 365,
+    "unique_observed_tokens": 34,
+    "classifications": {
+      "unique_submitted_token": 338,
+      "reject_geometry": 7,
+      "ambiguous_duplicate_marker": 20
+    },
+    "static_control_consistent": true,
+    "expected_unique_tokens": 34,
+    "all_unique_submissions_observed": true,
+    "ambiguous_wgc_frames": 20,
+    "duplicate_rejection_observed": true,
+    "region_transition_rejected_frames": [
+      73,
+      83,
+      102,
+      121,
+      141,
+      150,
+      160
+    ],
+    "wgc_clock_use": "raw_timestamp_and_stream_order_only",
+    "cleanup_passed": true,
+    "raw_failures": [],
+    "physical_scanout": false,
+    "historical_r2_round4": "unresolved",
+    "historical_six_rounds_changed": false,
+    "submissions_sha256": "826720666417d2f179d7134eb6df7d3e0588145ae80157ff1a261b755b55bba1",
+    "observer_sha256": "96c663b115541277612164c25d5a0ab6e459a08eaf867457b4e2b34cdfaad883",
+    "archive_sha256": "284ed8bf456a39556b53b6024103ffef65ab2c5dac884b229d602b29a186da9d",
+    "archive_bytes": 12276,
+    "members": 6
+  },
+  "public_capture_audit": {
+    "exit_code": 0,
+    "stdout_log": "completion-1/active-offline-audit.stdout.log",
+    "stdout_sha256": "777246524ae019b08fa9887d8a764ab4bba44c241aafc9afacc82e92f2879a37",
+    "stderr_log": "completion-1/active-offline-audit.stderr.log",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public_capture_contracts": {
+    "passed": 65,
+    "failed": 0,
+    "exit_code": 0,
+    "stdout_log": "completion-1/active-contracts.stdout.log",
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_log": "completion-1/active-contracts.stderr.log",
+    "stderr_sha256": "c63cc806041a0c78cdf5746ad57be32a83eb5e5035f19987b7dd01acf2838408"
+  },
+  "daily_candidate_inputs_preserved": {
+    "docs/downloads/HarborDock-preview25-field-kit-1.zip": "d7248fce945b828809ead075412e200df3d6b1cc7901a66fa3f430d857f38920",
+    "docs/field-sheet-25.json": "f0676e0d1cb029a60d7f9a398a1b7f682e9527c1e7e498f9742fe170ac8f5225",
+    "docs/update-catalog.json": "e2e597ac8d3cdc4e64690ee36a4f1c5477bcfd82dff9fee6afa473ee2fef21b1"
+  },
+  "motion_parameters_changed": false,
+  "release_qualification": false,
+  "passed": true
+}

@@ -81,3 +81,29 @@ Pop-Location
 01的 `native-rebuild/tests/unit/application_settings_file_test.cpp:106` 在独立main中顺序检查文件替换，
 02的 `src/GlassBoard/Store.cs:307` 在保存锁中串行提交；两者没有Rust libtest并发入口。
 本次对照统一采用完整验收的两线程运行条件，源码ZIP和产品EXE保持原样。
+
+## 公开固定提交读回
+
+[固定提交`a5d48c9`的匿名读回回执](../../docs/validation/preview-35-public-readback.json)已通过。
+86个下载件与固定Git blob及SHA-256一致，CI工具包29项文件散列一致。
+公开源码ZIP在全新目录编译，97项组件测试通过，882文件保持；新EXE与公开ZIP中的同一枚`.33`
+完成三组回退，41进程自然退出、16保护文件保持。新EXE摘要为
+`99561655f132d3895363aff42c53797466d0d37f708878d8b401ca9da2efc9a6`。
+
+公开试用ZIP的实际解压件通过两宿主各4项版本/事务检查、打包CMD与3条改动EXE拒收路径，15成员字节保持。
+外层验证调用使用显式目录：
+
+```powershell
+$trial = (Resolve-Path .\extracted-trial).Path
+powershell.exe -NoProfile -NonInteractive -File "$trial\Start-Trial.ps1" -TrialDirectory $trial -Version 35 -VersionOnly
+pwsh.exe -NoProfile -NonInteractive -File "$trial\Start-Trial.ps1" -TrialDirectory $trial -Version 35 -TaskbarCheck
+```
+
+01的`native-rebuild/packaging/notification-identity/Register-NotificationIdentity.ps1:5`接受显式安装目录；
+02的`src/GlassBoard.MediaBridge.ps1:3–4`优先读取`GLASSBOARD_HOME`，随后从脚本目录定位。
+两者没有本次双宿主试用验证入口。本次最小修正只给外层调用补上解压目录，按原调用复验：
+PowerShell 5.1缺省目录仍按预期失败，显式目录的检查全部通过，打包CMD原已显式传入目录。
+回执保留首次外层失败与恢复日志的摘要；已成功的源码构建和原生回退从原始日志、EXE与源码树读回核对。
+
+公开捕获ZIP离线复算为365帧、338帧唯一关联、34个有效唯一token；20帧重复标记和7帧区域过渡拒收。
+65项捕获契约通过。日常候选仍为`.25/.24`，动效参数保持，下一步补齐QPC采样边界并拆分延迟。

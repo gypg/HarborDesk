@@ -8,6 +8,7 @@ docs/downloads/dock-frame-active-evidence-1.zip
 docs/performance/reference-decisions-26.md
 docs/preview-35.md
 docs/validation/dock-frame-active-26.json
+docs/validation/preview-35-public-readback.json
 docs/validation/preview-35.json
 tools/ci34-replay/README.md
 tools/ci34-replay/RESULTS.md
