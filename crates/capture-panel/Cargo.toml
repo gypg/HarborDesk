@@ -1,0 +1,37 @@
+[package]
+name = "harbor-capture-panel"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Explicit native screen capture, crop and annotation panel"
+
+[lib]
+name = "harbor_capture_panel"
+path = "src/lib.rs"
+
+[[bin]]
+name = "capture-panel-self-check"
+path = "src/bin/self_check.rs"
+
+[dependencies]
+harbor-capture-editor = { path = "../capture-editor" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.52.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_LibraryLoader",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_Ime",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }

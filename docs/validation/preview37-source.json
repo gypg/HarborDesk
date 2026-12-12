@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.37",
+  "base_version": "0.6.0-preview.36",
+  "base_files": 885,
+  "base_tree_sha256": "e0a16c9fdc6a5a7fc75985d6d51f0273d8028419977a55015d210d82ef1597a0",
+  "baseline_preserved": true,
+  "manifest_sha256": "0f3355187fb3e153d21a606263aa51fc5ece353647af2877ba8f2c0083e581b2",
+  "files": 891,
+  "tree": "4bcd999411b3a795254a8dafd5d8abdf01736cbeabaf3bbad647d7cf11881aca",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "c9838d752d06f59c301f2c62eb66b32875c1ea6cb091a0327570b37251c21d8b",
+      "after_sha256": "f3bd97c416a2a4e1746efed715b42720f1f42cdd04ca8df6872af0dfb032ab7a"
+    },
+    {
+      "path": "crates/capture-editor/src/editor.rs",
+      "before_sha256": "65d55e09e8b36431bf4e6c15df29630a576a96e7590de65019bffbd7bbe08227",
+      "after_sha256": "db4e986783d229f1a4ae0bbc49c4b8fdaed4ab56f22efcb68bebc1ccda3bcce7"
+    },
+    {
+      "path": "crates/capture-editor/src/lib.rs",
+      "before_sha256": "f6cff8096be380b4f92206dbbb28f41085231495e70cea4f11a9642ec8f5aec7",
+      "after_sha256": "eace4b613eb6aebf6e4984e7e1a4bdd9f4193a8dc53b2a456ce0bbc56318ba6d"
+    },
+    {
+      "path": "crates/capture-editor/src/raster.rs",
+      "before_sha256": "8b53bd8d9eacabb7cc2615452654dbc5ad30861e57cb8ad1530d09cc0da65d12",
+      "after_sha256": "e08f7d65f335e25614d5a1a785329b24106fffbafc2fde52c263a38a3dfebf46"
+    },
+    {
+      "path": "crates/capture-editor/tests/extended_tools.rs",
+      "before_sha256": null,
+      "after_sha256": "b9d0526f9c7d5ad6042097c9bdde4464539b1b71270aebc9fcd13b20898a806a"
+    },
+    {
+      "path": "crates/capture-panel/Cargo.toml",
+      "before_sha256": "310fc0ee0909528430c54f4b1c890e5be83253290c7ca4fb93bc751013c43f75",
+      "after_sha256": "319804e32060a4eea963b210766f433b75f6cedbfe4f58690afb92c7edc12dc4"
+    },
+    {
+      "path": "crates/capture-panel/src/bin/self_check.rs",
+      "before_sha256": "42b988e766c1720cf5df72204805959eb3aa2fb5c1d56f3526ecb0e222021bd5",
+      "after_sha256": "a616cd9020f7657dc518f74768d005f2666e0eb94497938593d8ada5fe6e7d16"
+    },
+    {
+      "path": "crates/capture-panel/src/geometry.rs",
+      "before_sha256": "2d8397ab760f1399fb8f7834a8970b21a15a92652dad3c9c884d15f526d36fd4",
+      "after_sha256": "89b40ed40a6906a157ac29c4d755d5aacc89163332bffca3bdd29ab1df27eef0"
+    },
+    {
+      "path": "crates/capture-panel/src/lib.rs",
+      "before_sha256": "dc1f79588d467e72257d3189ffee57fd17381d05fc0edac0a27adfc0e2ce2cca",
+      "after_sha256": "69fcaf848a08167fb35ac89e8d906cb8abef155b7ee9c142d9dd761266d45f42"
+    },
+    {
+      "path": "crates/capture-panel/src/model.rs",
+      "before_sha256": "00ef1e77d88f83934ed61769ccc868377b1b23dbe38a3404a336fd6584ef4a02",
+      "after_sha256": "ae6e6cbc4a26365b84f99f531ffc4cfe3f6f06c4a7cfffe8b59a5e6f8675474c"
+    },
+    {
+      "path": "crates/capture-panel/src/win32.rs",
+      "before_sha256": "526b59d646c4214c801657ca0d132aa1fd65ed8dc8fd017c7cdfd260d8fdbd61",
+      "after_sha256": "9fdba6088a14958180ea052a0365e104e91fbe282025f3af3c966edafb0ac6c6"
+    },
+    {
+      "path": "crates/capture-panel/src/win32/clipboard.rs",
+      "before_sha256": null,
+      "after_sha256": "b255de114c7e206ff2e71d139b7cfa7b6c90f7496d008239c2ad96a6fddc39b4"
+    },
+    {
+      "path": "crates/capture-panel/src/win32/text.rs",
+      "before_sha256": null,
+      "after_sha256": "5550d41974da1fa5b853f590b89d4f0a5eb013f2daea619fbef52d04e1a9e72e"
+    },
+    {
+      "path": "crates/capture-panel/src/win32/verification.rs",
+      "before_sha256": "14d123c2e9cbd356d4bc74b4b6f5540e3859aa3b3863367f03645504e7ee6503",
+      "after_sha256": "5c0509598e7f1cff4ae3984a44b8c83dc6e071346285443a1f28c85c595d29c9"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "a14d454de987899f7d8a0665023d15caca7c4439c367defcabc44d69e9dc86f8",
+      "after_sha256": "ac257fe6bd651fa114eca8f2640e4950cea4f43f98fe46c6fbf469e5ab03ebc5"
+    },
+    {
+      "path": "tools/capture-editor36-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "e38aeec60f54eb78271102c118d75563dc72d26ecf4b0011e11d293ec6eb074e"
+    },
+    {
+      "path": "tools/capture-editor36-qa/clipboard_private_desktop.py",
+      "before_sha256": null,
+      "after_sha256": "44150d0828a91181c2da866a6624682d44c430d6e3acdb1204f6715d664c60f6"
+    },
+    {
+      "path": "tools/capture-editor36-qa/test_clipboard_private_desktop.py",
+      "before_sha256": null,
+      "after_sha256": "4ad4a49329c16983bc224f89c1ae44692de37ad031fb6d07d43205195bc92382"
+    }
+  ],
+  "overlay_files": 16,
+  "outside_allowed": []
+}

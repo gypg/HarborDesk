@@ -1,0 +1,370 @@
+{
+  "schema": 1,
+  "kind": "cumulative37_capture_core_delivery",
+  "passed": true,
+  "version": "HarborDesk Dock 0.6.0-preview.37",
+  "product": {
+    "schema": 1,
+    "kind": "hash_pinned_cumulative_rust_batch",
+    "version": "HarborDesk Dock 0.6.0-preview.37",
+    "base_version": "0.6.0-preview.36",
+    "files": 891,
+    "tree": "4bcd999411b3a795254a8dafd5d8abdf01736cbeabaf3bbad647d7cf11881aca",
+    "source_preserved": true,
+    "base_tree_sha256": "e0a16c9fdc6a5a7fc75985d6d51f0273d8028419977a55015d210d82ef1597a0",
+    "manifest_sha256": "0f3355187fb3e153d21a606263aa51fc5ece353647af2877ba8f2c0083e581b2",
+    "exe_sha256": "31ebd6bde2d611679204040232a977817a3e30a95879b7bc1ddb80869990940a",
+    "cargo_build_jobs": 2,
+    "rust_test_threads": 2,
+    "direct_fixture_compiler_proxy": {
+      "schema": 1,
+      "kind": "direct_fixture_rustc_lld_proxy",
+      "passed": true,
+      "source_sha256": "9ae68c4bf7a19cd3461c575b26cb69e2b79ce3387cef62cfcbb7c7823dc47e45",
+      "real_rustc_sha256": "ba03e3ba03a73d9fef19ab3659140f94b43615ec1d587fe9befc9aed3bd5aa72",
+      "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+      "exe_sha256": "78416fa49a918137f23063f8385447c38768c862368da87b90fb468a1e378220",
+      "tests": 4,
+      "stages": {
+        "compile": {
+          "natural_exit": true,
+          "receipt_sha256": "5a5de48c915c31f93d3794faaaa378652d4c2212adb4b80f7e87978430b2f206"
+        },
+        "compile-tests": {
+          "natural_exit": true,
+          "receipt_sha256": "f5cdb44d1047e92afee228b33d681f341688bfdd75a4b1ccbc24ebb3995ac22c"
+        },
+        "tests": {
+          "natural_exit": true,
+          "receipt_sha256": "1a0b70cdeacff6b89d7b32bc6589d9fe107628d72d5a2c08dfcf065edd0c2257"
+        }
+      }
+    },
+    "linker": "installed Rust bundled Windows LLD",
+    "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+    "stages": {
+      "capture": {
+        "passed": true,
+        "receipt": "capture/receipt.json",
+        "receipt_sha256": "10706384c71c40eac3abba928065ca758fc881ce00cf6023bde2253964bab0b2",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "counts": {
+          "passed": 69,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 7
+      },
+      "workspace": {
+        "passed": true,
+        "receipt": "workspace/receipt.json",
+        "receipt_sha256": "ee79fb548702c62a26a77709ce165f090d06acba49aed83ece9e993fa6944aca",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "counts": {
+          "passed": 1084,
+          "failed": 0,
+          "ignored": 5,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 92
+      },
+      "doctests": {
+        "passed": true,
+        "receipt": "doctests/receipt.json",
+        "receipt_sha256": "c760d8c991d2aeb5d09145bebf24261f3ab5719fc30763ebb8db9f97fcaf2910",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "counts": {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 54
+      },
+      "build": {
+        "passed": true,
+        "receipt": "build/receipt.json",
+        "receipt_sha256": "ac3b8857eb0f652882c9eb278c06913d64ee159675ce89156e01142c54357286",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "build-fixture": {
+        "passed": true,
+        "receipt": "build-fixture/receipt.json",
+        "receipt_sha256": "8097db33f6e5f38ab7aadeae5382d2655479f508dded15012c656beac1f0ca46",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "version": {
+        "passed": true,
+        "receipt": "version/receipt.json",
+        "receipt_sha256": "70c680bf8a010bb54c9cdbed073b778341afcaad25e5bbbb696896d9646e74d2",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "capture-check": {
+        "passed": true,
+        "receipt": "capture-check/receipt.json",
+        "receipt_sha256": "deb797fd079da5d5a923e6571e70ecfd65ae893be54b94e0b94dc1c21ac74881",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "countdown-check": {
+        "passed": true,
+        "receipt": "countdown-check/receipt.json",
+        "receipt_sha256": "48484d09f08af4e850248f987a4897fe80c75fe59b4761da8a75c3cf2cd160b8",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "taskbar-check": {
+        "passed": true,
+        "receipt": "taskbar-check/receipt.json",
+        "receipt_sha256": "cd609fbeda61bc1089eeb3d4e3e1934bfe5813d975b9876911c7d37c927a13fb",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "clipboard-python": {
+        "passed": true,
+        "receipt": "clipboard-python/receipt.json",
+        "receipt_sha256": "6244d00ce31f3fbaae52f794cf47204d08c46f8d4c5974018c3c4a0ef66c9ebd",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "clipboard-guard": {
+        "passed": true,
+        "receipt": "clipboard-guard/receipt.json",
+        "receipt_sha256": "6554d6575c53589cda2e664cdad194f0d06d3167b90cd206071d82ec1b87b0dd",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      }
+    },
+    "passed": true,
+    "verification_scope": "core_development",
+    "pending_qualifications": [
+      {
+        "id": "clipboard-native",
+        "status": "pending_execution_conditions",
+        "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+        "evidence": [
+          {
+            "label": "own-process Station capabilities: three creation modes returned error 5",
+            "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+          },
+          {
+            "label": "original independent-Station clipboard attempt",
+            "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+          }
+        ]
+      }
+    ],
+    "release_qualification": false,
+    "native_fixture_sha256": "18cc0dafe574cdc0253901e65a5d58b999df6aef4d9f455b1c8cfa550db3639b",
+    "component_tests": {
+      "harbor-capture-editor": 46,
+      "harbor-capture-panel": 23
+    }
+  },
+  "pair": {
+    "schema": 1,
+    "kind": "preview37_36_capture_native_pair",
+    "passed": true,
+    "new_version": "HarborDesk Dock 0.6.0-preview.37",
+    "old_version": "HarborDesk Dock 0.6.0-preview.36",
+    "new_sha256": "31ebd6bde2d611679204040232a977817a3e30a95879b7bc1ddb80869990940a",
+    "old_sha256": "d907d95489c1421baceb2ef6e66ac04f7128bd8db866ab68e413f3d789944317",
+    "sequence": [
+      36,
+      37,
+      36,
+      37
+    ],
+    "completed_roundtrips": 3,
+    "profiles": [
+      "empty",
+      "legacy",
+      "future"
+    ],
+    "lifecycle": {
+      "total_processes": 28,
+      "natural_exit0": 28,
+      "forced_cleanup_sessions": 0
+    },
+    "configuration": {
+      "protected_files": 18,
+      "compared_fields": [
+        "sha256",
+        "size",
+        "mtime_ns",
+        "file_id"
+      ],
+      "hidden_candidate_data_files": 12
+    },
+    "input_desktop_unchanged": true,
+    "binary_preserved": true,
+    "close_routes": [
+      "wm_close",
+      "button",
+      "escape",
+      "system_close"
+    ],
+    "global_input_used": false,
+    "screen_acquisition_commands_sent": 0,
+    "clipboard_commands_sent": 0,
+    "elapsed_seconds": 22.666
+  },
+  "trial": {
+    "schema": 1,
+    "kind": "preview37_36_extracted_trial",
+    "passed": true,
+    "version": "0.6.0-preview.37",
+    "rollback_version": "HarborDesk Dock 0.6.0-preview.36",
+    "zip_sha256": "e7f940fa036f544d37f30c296a253ac311bbf47a65379126371e3d9d407b30c3",
+    "zip_bytes": 12247864,
+    "members": 19,
+    "hosts": [
+      {
+        "host": "WindowsPowerShell51",
+        "identity_and_checks": [
+          "HarborDesk Dock 0.6.0-preview.37",
+          "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save",
+          "PASS countdown-days rules, storage and hidden native controls",
+          "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+          "HarborDesk Dock 0.6.0-preview.36",
+          "HarborDesk Dock 0.6.0-preview.37"
+        ],
+        "cmd_checks": 3,
+        "tamper_rejections": 4,
+        "all_member_bytes_preserved": true
+      },
+      {
+        "host": "pwsh",
+        "identity_and_checks": [
+          "HarborDesk Dock 0.6.0-preview.37",
+          "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save",
+          "PASS countdown-days rules, storage and hidden native controls",
+          "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+          "HarborDesk Dock 0.6.0-preview.36",
+          "HarborDesk Dock 0.6.0-preview.37"
+        ],
+        "cmd_checks": 3,
+        "tamper_rejections": 4,
+        "all_member_bytes_preserved": true
+      }
+    ]
+  },
+  "gui": {
+    "schema": 1,
+    "kind": "extracted37_36_gui_launchers",
+    "passed": true,
+    "zip_sha256": "e7f940fa036f544d37f30c296a253ac311bbf47a65379126371e3d9d407b30c3",
+    "launches": [
+      {
+        "cmd": "Capture-37.cmd",
+        "version": "37",
+        "product_arguments": [
+          "--capture"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_options_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Start-37.cmd",
+        "version": "37",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_options_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Rollback-36.cmd",
+        "version": "36",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_options_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Start-37.cmd",
+        "version": "37",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_options_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      }
+    ],
+    "physical_input_desktop_unchanged": true,
+    "all_package_bytes_preserved": true,
+    "additional_trial_profile_files": 0,
+    "screen_acquisition_commands_sent": 0,
+    "clipboard_commands_sent": 0,
+    "system_mutation_buttons_invoked": 0
+  },
+  "source_archive": {
+    "schema": 1,
+    "kind": "complete37_source_archive",
+    "version": "0.6.0-preview.37",
+    "files": 891,
+    "tree": "4bcd999411b3a795254a8dafd5d8abdf01736cbeabaf3bbad647d7cf11881aca",
+    "zip_sha256": "474066fbf7fa17cc53c4853614659a050a42b6085022a9995b9196dadfc83e31",
+    "zip_bytes": 4116288,
+    "source_preserved": true
+  },
+  "tool_contracts": [
+    {
+      "schema": 1,
+      "kind": "python_tool_contract_tests",
+      "passed": true,
+      "tests": 25,
+      "includes_mock_execution": true,
+      "rust_product_executed": false,
+      "log_sha256": "30f3563a92a704e220aa964d84bb8ee640e982f0e3648f6877c8884488dea359"
+    },
+    {
+      "schema": 1,
+      "kind": "python_tool_contract_tests",
+      "passed": true,
+      "tests": 19,
+      "includes_mock_execution": true,
+      "rust_product_executed": false,
+      "log_sha256": "f92d7cdc1828f46f7c5172b38feef07d498247dcb97bfde5bcdbda2c6601d1cc"
+    }
+  ],
+  "verification_scope": "core_development",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    }
+  ],
+  "release_qualification": false,
+  "overall_goal_complete": false
+}

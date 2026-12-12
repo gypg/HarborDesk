@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "kind": "own_process_station_capabilities",
+  "diagnostic_completed": true,
+  "own_pid": 34468,
+  "own_job": {
+    "queried": true,
+    "in_job": true,
+    "ui_restrictions_queried": true,
+    "ui_restrictions": 0,
+    "ui_query_error": null
+  },
+  "own_token": {
+    "session_id": {
+      "queried": true,
+      "value": 3,
+      "error": null
+    },
+    "elevation_type": {
+      "queried": true,
+      "value": 3,
+      "error": null
+    },
+    "elevated": {
+      "queried": true,
+      "value": 0,
+      "error": null
+    },
+    "app_container": {
+      "queried": true,
+      "value": 0,
+      "error": null
+    },
+    "integrity_rid": 8192,
+    "owned_token_closed": true
+  },
+  "station_attempts": [
+    {
+      "mode": "minimum_required",
+      "desired_access": 814,
+      "create_flags": 0,
+      "created": false,
+      "create_error": 5
+    },
+    {
+      "mode": "maximum_allowed",
+      "desired_access": 33554432,
+      "create_flags": 0,
+      "created": false,
+      "create_error": 5
+    },
+    {
+      "mode": "all_access",
+      "desired_access": 983935,
+      "create_flags": 0,
+      "created": false,
+      "create_error": 5
+    }
+  ],
+  "can_create_owned_noninteractive_station": false,
+  "existing_station_or_job_modified": false,
+  "clipboard_apis_called": 0
+}

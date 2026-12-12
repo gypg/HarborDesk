@@ -1,0 +1,3 @@
+# Exact original Windows receipts are bound by the preview37 manifest.
+preview37-clipboard-attempt.log -text whitespace=cr-at-eol
+preview37-clipboard-capabilities.json -text whitespace=cr-at-eol
