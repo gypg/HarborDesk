@@ -187,6 +187,8 @@ impl Store {
     /// update or replacing damaged/newer files.
     pub fn save(&mut self, prefs: Prefs) -> Result<(), String> {
         let prefs = prefs.validate()?;
+        let target = self.dir.join(self.kind.file_name());
+        self.check_snapshot(&target)?;
         if prefs == self.prefs {
             return Ok(());
         }
@@ -194,12 +196,17 @@ impl Store {
         fs::create_dir_all(&self.dir)
             .map_err(|error| format!("创建组件布局目录 {} 失败：{error}", self.dir.display()))?;
 
-        let _lock = WriterLock::acquire(&self.dir.join(self.kind.lock_name()))?;
-        let target = self.dir.join(self.kind.file_name());
-        let current = read_snapshot(&target)?;
-        if current != self.snapshot {
-            return Err("组件布局已被其他写入者更改，请重新打开后再保存".to_owned());
-        }
+        let _lock = match WriterLock::acquire(&self.dir.join(self.kind.lock_name())) {
+            Ok(lock) => lock,
+            Err(error) => {
+                // Reject an observed replacement even if its writer still owns
+                // the lock while completing durable I/O. An unchanged snapshot
+                // retains the original bounded busy/error result.
+                self.check_snapshot(&target)?;
+                return Err(error);
+            }
+        };
+        self.check_snapshot(&target)?;
 
         let mut bytes =
             serde_json::to_vec_pretty(&Record::new(prefs)).map_err(|error| error.to_string())?;
@@ -208,6 +215,13 @@ impl Store {
         commit_atomic(&self.dir, &target, &bytes, self.snapshot.as_deref())?;
         self.prefs = prefs;
         self.snapshot = Some(bytes);
+        Ok(())
+    }
+
+    fn check_snapshot(&self, target: &Path) -> Result<(), String> {
+        if read_snapshot(target)? != self.snapshot {
+            return Err("组件布局已被其他写入者更改，请重新打开后再保存".to_owned());
+        }
         Ok(())
     }
 }

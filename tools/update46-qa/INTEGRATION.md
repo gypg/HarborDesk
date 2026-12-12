@@ -1,0 +1,13 @@
+# .46 累计更新安装
+
+基线为已通过的S45。只采用原封存20产品路径与6QA路径；.43偏好8文件、更新目录与.39/45收纳修复保持。根workspace仅新增update-installer，锁文件仅新增对应依赖及update-panel依赖边。两个Rust QA载体的真实输入版本由38/39调整为45/46，算法及业务实现保持。
+
+同一累计HarborDock的--updates与--updates-check沿用菜单165及原路由。发行目录必须同时包含harbor-update-installer.exe；batch_check从本次外置Cargo target复制并哈希绑定它。原本仅在面板会话中启动的自动提醒、公共HTTPS与真实宿主全程提醒继续单列。
+
+全部Cargo阶段复用封存46已验证的sha2/miniz_oxide包级dev opt-level=3；根Cargo的profile/default-members/版本保持，只通过manifest中的--config明确传入并记录。原生安装180秒、传输90秒、助手180秒和全部失败回退检查保持。
+
+助手仍使用原深路径隔离profile及真实WM_CLOSE，LOCALAPPDATA/APPDATA采用Windows扩展绝对路径拼写。同一冻结S45在202字符普通profile下窗口保留，在相同深度扩展profile及104字符普通profile下自然退出0；原普通路径失败回执保持，P7时钟长路径生产适配继续登记。Python宿主的MoveFileEx路径探针全部通过，不用该探针宣称Rust进程的API失败已定位。
+
+新原生载体在原外置Job和私有Desktop框架内复跑实际45→46安装、健康失败回退、Windows共享冲突回退、中断日志恢复、WinHTTP 127.0.0.1真实传输，以及真实旧Dock时钟窗口的父进程身份/自然关闭/安装助手等待。全部改写仅位于新QA目录，源EXE、冻结source、邻文件与隔离profile保留。受控ZIP的测试目录身份不用于宣称已公开发布。
+
+原封存final39二版回执、首版39及失败候选不改；本次使用全新candidate/manifest/product并重新完整累计。P1六轮和干净Win11、公网与真实账号/媒体条件继续按原计划记录。

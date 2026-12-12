@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "passed": true,
+  "commit": "81a1148dc9648b8e9bc895df146ac646ca35a6da",
+  "repository": "https://github.com/gypg/HarborDesk.git",
+  "refspec": "81a1148dc9648b8e9bc895df146ac646ca35a6da:refs/heads/feature/night9-edge-search",
+  "exit_code": 0,
+  "natural_exit": true,
+  "credential": "existing repository credential; memory only",
+  "transport": {
+    "tls_backend": "openssl",
+    "http_version": "HTTP/1.1"
+  },
+  "trace_variables_absent": true
+}

@@ -284,7 +284,7 @@ impl Request {
         Ok(Some(value))
     }
 
-    fn verify_url(&self) -> Result<(), TransportError> {
+    fn verify_url(&self, expected: &str) -> Result<(), TransportError> {
         let mut text = [0u16; 512];
         let mut bytes = size_of_val(&text) as u32;
         if unsafe {
@@ -304,7 +304,7 @@ impl Request {
             .ok_or(TransportError::InvalidResponse)?;
         let actual =
             String::from_utf16(&text[..length]).map_err(|_| TransportError::InvalidResponse)?;
-        if actual != CATALOG_URL {
+        if actual != expected {
             return Err(TransportError::Redirect);
         }
         Ok(())
@@ -379,7 +379,7 @@ fn fetch(context: &FetchContext) -> Result<Vec<u8>, TransportError> {
     request.begin(context)?;
     let started = unsafe { WinHttpReceiveResponse(request.handle.0, null_mut()) };
     request.await_event(started, WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE, context)?;
-    request.verify_url()?;
+    request.verify_url(CATALOG_URL)?;
     let status = request.status()?;
     // Reject non-200 before inspecting or allocating response data.
     Body::new(status, None)?;
@@ -428,6 +428,192 @@ fn classify(error: u32) -> TransportError {
 
 fn last_error() -> TransportError {
     classify(unsafe { GetLastError() })
+}
+
+/// Production callers can only pass a Download obtained from the strictly
+/// validated Offer. Test-only loopback uses the identical WinHTTP stream path.
+pub(crate) fn download(
+    download: &harbor_update_catalog::Download,
+    context: &FetchContext,
+    sink: impl FnMut(&[u8]) -> Result<(), String>,
+) -> Result<u64, String> {
+    let path = download
+        .url()
+        .strip_prefix("https://raw.githubusercontent.com")
+        .ok_or("download origin refused")?;
+    stream(HOST, 443, path, true, download.url(), context, sink)
+}
+
+fn stream(
+    host: &str,
+    port: u16,
+    path: &str,
+    secure: bool,
+    expected: &str,
+    context: &FetchContext,
+    mut sink: impl FnMut(&[u8]) -> Result<(), String>,
+) -> Result<u64, String> {
+    let mut perform = || -> Result<u64, String> {
+        context.remaining().map_err(|e| e.to_string())?;
+        let session = Handle(unsafe {
+            WinHttpOpen(
+                wide("HarborDock-VerifiedDownload/1").as_ptr(),
+                if secure {
+                    WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
+                } else {
+                    WINHTTP_ACCESS_TYPE_NO_PROXY
+                },
+                null(),
+                null(),
+                WINHTTP_FLAG_ASYNC,
+            )
+        });
+        if session.0.is_null() {
+            return Err(last_error().to_string());
+        }
+        if unsafe { WinHttpSetTimeouts(session.0, 5000, 5000, 5000, 5000) } == 0 {
+            return Err(last_error().to_string());
+        }
+        let connection = Handle(unsafe { WinHttpConnect(session.0, wide(host).as_ptr(), port, 0) });
+        if connection.0.is_null() {
+            return Err(last_error().to_string());
+        }
+        let request = Request::attach(Handle(unsafe {
+            WinHttpOpenRequest(
+                connection.0,
+                wide("GET").as_ptr(),
+                wide(path).as_ptr(),
+                null(),
+                null(),
+                null(),
+                if secure { WINHTTP_FLAG_SECURE } else { 0 },
+            )
+        }))
+        .map_err(|e| e.to_string())?;
+        for (option, value) in [
+            (
+                WINHTTP_OPTION_REDIRECT_POLICY,
+                WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
+            ),
+            (
+                WINHTTP_OPTION_DISABLE_FEATURE,
+                WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION,
+            ),
+            (
+                WINHTTP_OPTION_AUTOLOGON_POLICY,
+                WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH,
+            ),
+            (WINHTTP_OPTION_MAX_RESPONSE_HEADER_SIZE, 16 * 1024),
+        ] {
+            request.option(option, value).map_err(|e| e.to_string())?;
+        }
+        request.begin(context).map_err(|e| e.to_string())?;
+        let sent = unsafe {
+            WinHttpSendRequest(
+                request.handle.0,
+                request.context.headers.as_ptr(),
+                u32::MAX,
+                null(),
+                0,
+                0,
+                Arc::as_ptr(&request.context) as usize,
+            )
+        };
+        request
+            .await_event(sent, WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE, context)
+            .map_err(|e| e.to_string())?;
+        request.begin(context).map_err(|e| e.to_string())?;
+        request
+            .await_event(
+                unsafe { WinHttpReceiveResponse(request.handle.0, null_mut()) },
+                WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE,
+                context,
+            )
+            .map_err(|e| e.to_string())?;
+        request.verify_url(expected).map_err(|e| e.to_string())?;
+        let status = request.status().map_err(|e| e.to_string())?;
+        if (300..400).contains(&status) {
+            return Err("download redirect refused".into());
+        }
+        if status != 200 {
+            return Err(format!("download HTTP {status}"));
+        }
+        if request
+            .header(WINHTTP_QUERY_CONTENT_ENCODING)
+            .map_err(|e| e.to_string())?
+            .is_some_and(|v| !v.eq_ignore_ascii_case("identity"))
+        {
+            return Err("encoded package refused".into());
+        }
+        let length = request
+            .header(WINHTTP_QUERY_CONTENT_LENGTH)
+            .map_err(|e| e.to_string())?
+            .map(|v| {
+                if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) {
+                    v.parse::<u64>().map_err(|_| "invalid package length")
+                } else {
+                    Err("invalid package length")
+                }
+            })
+            .transpose()?;
+        if length.is_some_and(|n| n == 0 || n > harbor_update_installer::MAX_PACKAGE_BYTES) {
+            return Err("package length exceeds bound".into());
+        }
+        let mut received = 0u64;
+        loop {
+            request.begin(context).map_err(|e| e.to_string())?;
+            let count = request
+                .await_event(
+                    unsafe {
+                        WinHttpReadData(
+                            request.handle.0,
+                            request.context.read.get().cast(),
+                            READ_BYTES as u32,
+                            null_mut(),
+                        )
+                    },
+                    WINHTTP_CALLBACK_STATUS_READ_COMPLETE,
+                    context,
+                )
+                .map_err(|e| e.to_string())? as usize;
+            if count > READ_BYTES {
+                return Err("invalid read count".into());
+            }
+            if count == 0 {
+                break;
+            }
+            received += count as u64;
+            if received > harbor_update_installer::MAX_PACKAGE_BYTES
+                || length.is_some_and(|n| received > n)
+            {
+                return Err("package body exceeds bound".into());
+            }
+            sink(unsafe { &(&*request.context.read.get())[..count] })?;
+        }
+        context.remaining().map_err(|e| e.to_string())?;
+        if received == 0 || length.is_some_and(|n| n != received) {
+            return Err("package truncated".into());
+        }
+        Ok(received)
+    };
+    perform()
+}
+
+#[cfg(any(test, feature = "qa-loopback"))]
+pub(crate) fn loopback(
+    port: u16,
+    context: &FetchContext,
+    sink: impl FnMut(&[u8]) -> Result<(), String>,
+) -> Result<u64, String> {
+    stream(
+        "127.0.0.1",
+        port,
+        "/package",
+        false,
+        &format!("http://127.0.0.1:{port}/package"),
+        context,
+        sink,
+    )
 }
 
 #[cfg(test)]
@@ -510,7 +696,7 @@ mod tests {
                     WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
                 )
                 .unwrap();
-            request.verify_url().unwrap();
+            request.verify_url(CATALOG_URL).unwrap();
             request
                 .option(
                     WINHTTP_OPTION_DISABLE_FEATURE,

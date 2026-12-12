@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "passed": true,
+  "kind": "publisher_actual_completed_phase_progress_adaptation",
+  "carrier": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-4",
+  "original_carrier": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-3",
+  "changed_files": [
+    "README.md",
+    "carrier-manifest.json",
+    "publication.py",
+    "reference-audit.json",
+    "test_publication.py"
+  ],
+  "old_manifest_sha256": "da6a51520ae511c23f196f4d12bfb659c08a2553490739e848c3078c985c5a7c",
+  "new_manifest_sha256": "14307ecf0e9ab1b7e95322e4fc407c5b06ae8c84a08e4e19a56ae26df90bfe69",
+  "original_git_push_natural_exit0": true,
+  "original_outer_idle_failure_retained": true,
+  "original_git_receipt_sha256": "a9798fbf710278799fb382f74e73b6d11e2bb027d6ff991aaec342dde177a936",
+  "original_outer_receipt_sha256": "da83fca5a450e30caed5a6f4c2b28ea808060a969a4a085489ce4b09b12a8427",
+  "fixed_commit45": "81a1148dc9648b8e9bc895df146ac646ca35a6da",
+  "fixed_commit_and_source_input_kept": true,
+  "timeouts_kept": {
+    "hard_seconds": 180,
+    "idle_seconds": 120
+  },
+  "progress_after_actual_completion_only": true,
+  "worktree_written": false,
+  "requires_new_complete_contract_run": true
+}

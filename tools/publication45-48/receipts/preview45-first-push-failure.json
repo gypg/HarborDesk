@@ -1,0 +1,7 @@
+{
+  "passed": false,
+  "error": "Error: 现有仓库专用 credential fill 失败",
+  "version": 45,
+  "spec_sha256": "b1abd4e34f13b5ba36387305be9c70a64ddb662d3bc2be99097c9c8064398aa0",
+  "original_attempt_preserved": true
+}

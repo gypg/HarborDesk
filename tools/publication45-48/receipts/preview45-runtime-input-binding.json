@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "prepared": true,
+  "kind": "fixed45_publisher4_runtime_input_binding",
+  "commit": "81a1148dc9648b8e9bc895df146ac646ca35a6da",
+  "spec_sha256": "b1abd4e34f13b5ba36387305be9c70a64ddb662d3bc2be99097c9c8064398aa0",
+  "proof_sha256": "972fb3d8a7312d589d33c147b553039907a03b770af352d99e3edbcef5003421",
+  "carrier": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-4",
+  "carrier_manifest_sha256": "14307ecf0e9ab1b7e95322e4fc407c5b06ae8c84a08e4e19a56ae26df90bfe69",
+  "contract_receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\integration-contracts-4\\verified.json",
+  "contract_receipt_sha256": "51a91c40a3163e4e2509e694e9c0048a0376a018327fda784bbaa06c17d9c342",
+  "adaptation": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-4-adaptation.json",
+  "adaptation_sha256": "4ceba17c7eab5c34d846115cf0b09a5b17a282d0005fc22dbed5b9c1c544f79a",
+  "public_readback": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication45-1\\readback\\result.json",
+  "public_readback_sha256": "53655f75a40151eab8b0322cfc061e21f8a4b45f4ca5ae287ff3e713fa7d05d3",
+  "old_git_push_natural_exit0": true,
+  "old_outer_idle_timeout_preserved": true,
+  "fixed_commit_and_all_original_publication_input_bytes_preserved": true,
+  "timeouts": {
+    "hard_seconds": 180,
+    "idle_seconds": 120
+  },
+  "credential_response_persisted": false,
+  "worktree_publisher_kept_until46_exact_release": true
+}

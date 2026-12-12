@@ -27,8 +27,8 @@ pub enum TransportError {
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Cancelled => f.write_str("检查已取消"),
-            Self::Timeout => f.write_str("检查超时（整体期限 15 秒）"),
+            Self::Cancelled => f.write_str("请求已取消"),
+            Self::Timeout => f.write_str("请求超时（超过整体期限）"),
             Self::Network(code) => write!(f, "系统 HTTPS 请求失败（WinHTTP {code}）"),
             Self::Tls => f.write_str("HTTPS 证书或安全连接验证失败"),
             Self::Redirect => f.write_str("更新地址返回了重定向，已拒绝跟随"),
@@ -54,7 +54,7 @@ pub struct FetchContext {
 }
 
 impl FetchContext {
-    fn new(timeout: Duration) -> Self {
+    pub fn new(timeout: Duration) -> Self {
         Self {
             cancelled: Arc::new(AtomicBool::new(false)),
             deadline: Instant::now() + timeout,
@@ -77,7 +77,7 @@ impl FetchContext {
         }
     }
 
-    fn cancel(&self) {
+    pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
     }
 }

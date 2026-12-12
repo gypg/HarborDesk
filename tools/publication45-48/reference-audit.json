@@ -96,5 +96,29 @@
     "changed_contract": "GitTests.test_real_isolated_git_raw_index_and_worktree_guard",
     "stage_index_kept": true,
     "worktree_attributes_kept": true
+  },
+  "credential_scope_review": {
+    "reference_difference": "Lume/GlassBoard显式成员封包不含等价Git凭据查询；保留已查发布实现，用原自有Desktop问题做最小复验。",
+    "previous_successful_push_implementation": "tools/publication43-44/publication43_44.py:503",
+    "diagnostic": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\credential-scope-diagnostic-1\\verified.json",
+      "sha256": "00746d39c4b6663240cbffde5abf72ec591cd387ba4ffcd649b653ad9fd1bfed"
+    },
+    "fixed_repository_and_ref_kept": true,
+    "credential_response_persisted": false
+  },
+  "push_completed_phase_review": {
+    "reference_difference": "两参考没有等价的嵌套Git/自有Job发布过程；沿用显式完成节点，不放宽原时限。",
+    "original_git_receipt": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication45-1\\push-2\\push\\receipt.json",
+      "sha256": "a9798fbf710278799fb382f74e73b6d11e2bb027d6ff991aaec342dde177a936"
+    },
+    "original_outer_receipt": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication45-1\\push-2\\verified.json",
+      "sha256": "da83fca5a450e30caed5a6f4c2b28ea808060a969a4a085489ce4b09b12a8427"
+    },
+    "hard_timeout_seconds": 180,
+    "idle_timeout_seconds": 120,
+    "progress_only_after_actual_audit_or_git_result": true
   }
 }

@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "kind": "exact_carrier_link_adaptation",
+  "version": 46,
+  "delivery_sha256": "f5697250127144a31dc3f8543690d36af5d7024e3ff5d2a3e2c4021fc046dc38",
+  "original_tools": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery46\\qa-20261213-015414-87ea0218\\downloads\\HarborDock-preview46-delivery-tools-1.zip",
+    "sha256": "82bfeb33b2848429614a77778a839c0dcde94c4c9df61c2df9212ac7e2032d3c",
+    "bytes": 244599
+  },
+  "tools_sha256": "68cac3eecba4bf1fcb4a477f9c2592b4d4036e79c474e60b99dbf784467e0102",
+  "edits": [
+    {
+      "member": "docs/preview-46.md",
+      "before_sha256": "89a8792396df6d9c34618311d3ee21452d8b6fbee2efcc78ff4a421c97e360c1",
+      "after_sha256": "aa7820c44110dc4178dbe6128657b4e05bb246efcc74749d6e6e39482292ab1f",
+      "replacements": [
+        {
+          "before": "../../qa-20261213-015414-87ea0218/downloads/HarborDock-preview46-45-trial-1.zip",
+          "after": "downloads/HarborDock-preview46-45-trial-1.zip",
+          "count": 1
+        },
+        {
+          "before": "../../qa-20261213-015414-87ea0218/downloads/HarborDock-preview46-development-source-1.zip",
+          "after": "downloads/HarborDock-preview46-development-source-1.zip",
+          "count": 1
+        },
+        {
+          "before": "../../qa-20261213-015414-87ea0218/downloads/HarborDock-preview46-delivery-tools-1.zip",
+          "after": "downloads/HarborDock-preview46-delivery-tools-2.zip",
+          "count": 1
+        },
+        {
+          "before": "../../qa-20261213-015414-87ea0218/downloads/rebuild_source.py",
+          "after": "../tools/preview46/rebuild_source.py",
+          "count": 1
+        },
+        {
+          "before": "../../qa-20261213-015414-87ea0218/delivery/verified.json",
+          "after": "../tools/preview46/receipts/verified.json",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "member": "tools/preview46/README.md",
+      "before_sha256": "a3a6108c047b3aab6fca19d8d8e8522ad48b36578446031ed8b112f3e437f990",
+      "after_sha256": "ba37d7f97bb9a16b090e9ea7275c82bf60c736ec4cbdd2fd8896c91d2d8eeca8",
+      "replacements": [
+        {
+          "before": "HarborDock-preview46-delivery-tools-1.zip",
+          "after": "HarborDock-preview46-delivery-tools-2.zip",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

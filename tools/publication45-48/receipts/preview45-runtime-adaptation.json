@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "passed": true,
+  "kind": "fixed45_runtime_publisher_scope_adaptation",
+  "commit": "81a1148dc9648b8e9bc895df146ac646ca35a6da",
+  "proof_sha256": "972fb3d8a7312d589d33c147b553039907a03b770af352d99e3edbcef5003421",
+  "spec_sha256": "b1abd4e34f13b5ba36387305be9c70a64ddb662d3bc2be99097c9c8064398aa0",
+  "runtime_carrier": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-3",
+  "runtime_manifest_sha256": "da6a51520ae511c23f196f4d12bfb659c08a2553490739e848c3078c985c5a7c",
+  "original_published_carrier": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-2",
+  "original_manifest_sha256": "554884714add060a983c87742b8571636ca9e8890a40a1385f6c7b8b55e3008e",
+  "adaptation": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-3-adaptation.json",
+  "adaptation_sha256": "b053fe67a0e6c0d0b09fb275366bfe32f3db5229222bd84e97c5f9eb82d6e2a7",
+  "contracts": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\integration-contracts-3\\verified.json",
+  "contracts_sha256": "d421f16732706d2eb02b5e52b126ae8fbe8b921cc3c566a6d247e4f02028b16a",
+  "diagnostic": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\credential-scope-diagnostic-1\\verified.json",
+  "diagnostic_sha256": "00746d39c4b6663240cbffde5abf72ec591cd387ba4ffcd649b653ad9fd1bfed",
+  "original_push_failure_preserved": true,
+  "fixed_commit_and_all_publication_input_bytes_preserved": true,
+  "worktree_publisher_kept_until46_exact_release": true,
+  "credential_response_persisted": false
+}

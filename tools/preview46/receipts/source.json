@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.46",
+  "base_version": "0.6.0-preview.45",
+  "base_files": 1024,
+  "base_tree_sha256": "4048818a71e44ac3f4414b5df693d621981c474bdbd0ea7711dcaaf1fdc97564",
+  "baseline_preserved": true,
+  "manifest_sha256": "ea4649d804b13b868f6323057340c9653825ac1e25097df0230ebad4f25cd539",
+  "files": 1046,
+  "tree": "a3985a3edcbe7e0117b07ee58fc029152d89cea238caf811eefa488df5280205",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "1b2550e038e59493a7a36073da3431957d7c18b851dcb3e48277d1fdb9f2dbe1",
+      "after_sha256": "076705bd9191ef8e2d14fbbeca7636a6f443f5103c704bf532be55cd837a3679"
+    },
+    {
+      "path": "Cargo.toml",
+      "before_sha256": "bbe49e7f8ba30b5015c60a6af1e0d29248a41a9c23af468020b5b315d3b782e4",
+      "after_sha256": "efc924578ecd4a9021ecacc20aec379ef5fe8e77e6c4bda2b0403abec1fdc8b5"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "568169cda2e09306a03d911b9fb0a290d9d5a48ac1b3f4e573093be52b7da3e3",
+      "after_sha256": "fa460c04daa7438561b3d43845ad56757979620eb64abc702b9b320bcd79d05b"
+    },
+    {
+      "path": "crates/settings-panel/src/tests.rs",
+      "before_sha256": "4106076589873e1ed14e8135fe2c3932efe1542a6ab756000825a06728e2f818",
+      "after_sha256": "03cb4af2ae060330eff937692ceaeb1777824f4c550035fdc5cee95eb2b8e552"
+    },
+    {
+      "path": "crates/update-installer/Cargo.toml",
+      "before_sha256": null,
+      "after_sha256": "d037371af46cbb96bf10960895126394eede379baf1507700cf5440a2865c599"
+    },
+    {
+      "path": "crates/update-installer/README.md",
+      "before_sha256": null,
+      "after_sha256": "e7b389aaa595d06effed640e4bca92f595ea4ed74bec03f8e912215b1c8b84fa"
+    },
+    {
+      "path": "crates/update-installer/src/bin/qa.rs",
+      "before_sha256": null,
+      "after_sha256": "fe80a34887c975aa9b55072c8ff8f2e9e2a925fc60da2095fe50b8c4bef6fcfb"
+    },
+    {
+      "path": "crates/update-installer/src/lib.rs",
+      "before_sha256": null,
+      "after_sha256": "501ec17a5c5a8aa57b404d68adba8459c626408cc5ec00a8b0168ee525d2495a"
+    },
+    {
+      "path": "crates/update-installer/src/main.rs",
+      "before_sha256": null,
+      "after_sha256": "b7c03b7a78375202257dce94bb88bbc865de882249338972966306a0735e6a33"
+    },
+    {
+      "path": "crates/update-installer/src/package.rs",
+      "before_sha256": null,
+      "after_sha256": "122b3d881cdf29fc10c0e9977eb5bc35b8e6a2c2c2fccadbf118ecf73040b409"
+    },
+    {
+      "path": "crates/update-installer/src/process.rs",
+      "before_sha256": null,
+      "after_sha256": "3d65c161e8f293d360c5b7613878efa8ac650519b0f90e7d2e839c71e600c838"
+    },
+    {
+      "path": "crates/update-installer/src/transaction.rs",
+      "before_sha256": null,
+      "after_sha256": "f7d38b8620fb10d555a683f65173fbe6de57df105b41a168857202f36fb7445f"
+    },
+    {
+      "path": "crates/update-installer/tests/package.rs",
+      "before_sha256": null,
+      "after_sha256": "e51adbe239fc2c9f25d25a48b3258301693a55008f897ad10ea5d6e1302b6b6b"
+    },
+    {
+      "path": "crates/update-panel/Cargo.toml",
+      "before_sha256": "54355fd455b997fdd99bb20021e39482d4773d469e194966bea219f30063563c",
+      "after_sha256": "b430ea19b871875b840cfd16ce186b1496fb7377874e15391e611291516ddc42"
+    },
+    {
+      "path": "crates/update-panel/README.md",
+      "before_sha256": "aab104bf304bf60df5f2879d26b7eaec08533777a015c62efa23144474a5dd34",
+      "after_sha256": "7c7e8342571868a9bb424d8c1bb341c8afd93028c34a67d432ee94232bb86f3f"
+    },
+    {
+      "path": "crates/update-panel/src/bin/download_qa.rs",
+      "before_sha256": null,
+      "after_sha256": "16cd279336ee73a9e2c21f999a7bf741e30ba7707f67c23233c08ddb34fbd798"
+    },
+    {
+      "path": "crates/update-panel/src/download.rs",
+      "before_sha256": null,
+      "after_sha256": "9c26b050bc28d025859a39f2b3670c1047d70095564a00b9089461faa34137fb"
+    },
+    {
+      "path": "crates/update-panel/src/http.rs",
+      "before_sha256": "9b5423f854c08bb379aa85ce7f1765557a16602e4d6f78677b374ff754e071a3",
+      "after_sha256": "9b8fa9b3f90ae50b29b1665e733c614a01ddcdbfc1e39a9bb4774289493d4a87"
+    },
+    {
+      "path": "crates/update-panel/src/lib.rs",
+      "before_sha256": "a4e41c39245f64f0c496e8ad0e6cfe0886e02badb017aaadc86ac8f8124a5353",
+      "after_sha256": "36627074f0241400f2b0a2502bb4a2dbe82e9c399e579bb90dc5af2033559bc3"
+    },
+    {
+      "path": "crates/update-panel/src/loopback_qa.rs",
+      "before_sha256": null,
+      "after_sha256": "9b728e198cc16ded8baad4a500de6a27242e70ad48c9b45419aa1374a23ea713"
+    },
+    {
+      "path": "crates/update-panel/src/model.rs",
+      "before_sha256": "dfe4d565a290e141beca22ad75d5e3c2cf47a8fefd20a9f9d8d61bdb91edd277",
+      "after_sha256": "be0786d09ff0b9754df395f82fecb432290c6e18e73a161683dcfb1b54a7a434"
+    },
+    {
+      "path": "crates/update-panel/src/reminders.rs",
+      "before_sha256": null,
+      "after_sha256": "9665cdbf9b7eae38d5cfb1f4de35e4e18a9a99cdf637393e590fa14946bb7b80"
+    },
+    {
+      "path": "crates/update-panel/src/win32.rs",
+      "before_sha256": "5e11a5886efa57c7f3e4889d84d60319fd7cf56b7a740828a49f652ab5c9a2cb",
+      "after_sha256": "af9661f048cd1bdf9533387be2fcce1a9b13f9ea638819bca4654ac1f0424196"
+    },
+    {
+      "path": "crates/update-panel/src/win32/verification.rs",
+      "before_sha256": "5063d5d8ebf0b9d18a814c406a54d0a30ba5ea8118d9e7c23b8db4404134fb12",
+      "after_sha256": "56a35a57cbaa3ef7741f05480a67a3eff87b1826218a8955da67bce56c7e9c12"
+    },
+    {
+      "path": "crates/widget-layout/src/store.rs",
+      "before_sha256": "01e49a2699a28bede1bbb3461817396b0a4bc27abbcdccef4953725029def43b",
+      "after_sha256": "3375da4b966f9978c52fe828f9448a5cb373aca31529cab4b69df8f947e38cdf"
+    },
+    {
+      "path": "crates/widget-layout/src/store/tests.rs",
+      "before_sha256": "10d7461847b91903fd2efb196c6107a431ecf94b83f2394bd8f7700923e217a9",
+      "after_sha256": "1b6b850258b771d220c7659a6000f37a8da2274c37b75ed23f34f0270c4dff45"
+    },
+    {
+      "path": "tools/update46-qa/INTEGRATION.md",
+      "before_sha256": null,
+      "after_sha256": "f1d4eade3451244f789544f33c70310490f6b31a4dbc2d7beb24c06edf747e7f"
+    },
+    {
+      "path": "tools/update46-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "fb13a12b769c2cca65b681eaf0b65a2d6b055eb2d9c7db813433d3aadd618a59"
+    },
+    {
+      "path": "tools/update46-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "72682d4b3d047a290502a61e3006a9d5e4eaeb63e9c6db1f60b7e9d3fe98672e"
+    },
+    {
+      "path": "tools/update46-qa/extra-baseline43.json",
+      "before_sha256": null,
+      "after_sha256": "1f9ac040964cebc4079cf32e11eb18abd09f0a82dbc4aeb245351dc115a25eb3"
+    },
+    {
+      "path": "tools/update46-qa/finalize.py",
+      "before_sha256": null,
+      "after_sha256": "cad25ca7ba4f943d4f621cab90e5b3880d732b7b8150eef6addb283cd2dbec2a"
+    },
+    {
+      "path": "tools/update46-qa/helper_native.py",
+      "before_sha256": null,
+      "after_sha256": "2912701166d5140d2d4ef684def69b9434b42462a2aca3ac80f218e11ac3c60c"
+    },
+    {
+      "path": "tools/update46-qa/run_qa.py",
+      "before_sha256": null,
+      "after_sha256": "664425c7d894363fa482c1276da667546acee9d4ba37eedb9bd5fb8d58d60605"
+    },
+    {
+      "path": "tools/update46-qa/test_batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "b10b20df0a7dc69178ba09ea3b76f7cbf7b1ac2776215f837f69cd5d721d58f3"
+    },
+    {
+      "path": "tools/update46-qa/test_run_qa.py",
+      "before_sha256": null,
+      "after_sha256": "50a80e6a3a4e7851a27ebbdd22b1ef707c86df78221ec96c4b5ac1eb66368f0c"
+    }
+  ],
+  "overlay_files": 34,
+  "product_only_paths": [
+    "Cargo.toml",
+    "Cargo.lock"
+  ],
+  "outside_allowed": []
+}

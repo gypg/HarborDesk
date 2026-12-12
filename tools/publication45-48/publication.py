@@ -181,8 +181,15 @@ def do_worker(options):
             if options.command == "push":
                 G.empty_index(options.repo)
                 G.audit_commit(options.repo, proof["commit"], proof["parent"], proof["files"], proof["changed_paths"])
+                print(json.dumps({"phase": "commit_audited_before_push", "commit": proof["commit"],
+                                  "files": len(proof["files"])}, ensure_ascii=False), flush=True)
                 result = T.push_fixed(options.repo, proof, out / "push")
+                print(json.dumps({"phase": "git_push_natural_result", "commit": proof["commit"],
+                                  "passed": result["passed"], "exit_code": result["exit_code"]},
+                                 ensure_ascii=False), flush=True)
                 G.audit_commit(options.repo, proof["commit"], proof["parent"], proof["files"], proof["changed_paths"])
+                print(json.dumps({"phase": "commit_audited_after_push", "commit": proof["commit"],
+                                  "files": len(proof["files"])}, ensure_ascii=False), flush=True)
             else:
                 result = readback_worker(full, proof, out)
         if before is not None:

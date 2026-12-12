@@ -1,11 +1,16 @@
-//! Manual, bounded candidate checks. Construction never starts a request.
+//! Bounded candidate checks, preference-driven reminders and explicit verified
+//! download/installation. Controller construction never starts a request.
 //!
 //! The worker owns no HWND: the native UI polls a per-request channel only
 //! while checking. Closing cancels the request and drops its receiver.
 
+pub mod download;
 #[cfg(windows)]
 mod http;
+#[cfg(all(windows, feature = "qa-loopback"))]
+pub mod loopback_qa;
 mod model;
+pub mod reminders;
 #[cfg(any(windows, test))]
 mod response;
 #[cfg(windows)]
@@ -31,10 +36,15 @@ pub mod controls {
     pub const SOURCE: i32 = 4607;
     pub const CHECKSUMS: i32 = 4608;
     pub const LINK_STATUS: i32 = 4609;
+    pub const DOWNLOAD: i32 = 4610;
+    pub const CANCEL: i32 = 4611;
+    pub const INSTALL: i32 = 4612;
+    pub const REMINDER_STATUS: i32 = 4613;
+    pub const DOWNLOAD_STATUS: i32 = 4614;
 }
 
-/// Opens the native panel without activating it. Only the Check button starts
-/// HTTPS; only a download-link button asks the shell to open its validated URL.
+/// Opens the native panel without activating it and starts its automatic
+/// reminder session. Download, install and shell links require explicit actions.
 pub fn run(current_version: &str) -> Result<(), String> {
     #[cfg(windows)]
     {

@@ -127,7 +127,9 @@ def push_fixed(repo, proof, out):
     env = {}
     token = header = None
     try:
-        lookup = [binary, "-C", str(repo), "-c", "credential.useHttpPath=true", "credential", "fill"]
+        # Existing GitHub credentials may be host-scoped.  Lookup uses that
+        # stored scope; the only network push remains the audited fixed repo/ref.
+        lookup = [binary, "-C", str(repo), "-c", "credential.useHttpPath=false", "credential", "fill"]
         original_config = os.environ.get("HARBOR_PUBLICATION_CREDENTIAL_CONFIG")
         lookup_env = git_environment({"GIT_CONFIG_GLOBAL": original_config} if original_config else {})
         credential = subprocess.run(lookup, input=b"protocol=https\nhost=github.com\npath=gypg/HarborDesk.git\n\n",

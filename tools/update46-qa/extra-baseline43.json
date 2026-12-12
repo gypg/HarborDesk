@@ -1,0 +1,70 @@
+{
+  "source": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal38-settings\\settings43-20261212\\HarborDesk",
+  "manifest_sha256": "c00c8fa28f8ee3e7efbb2c9d8d279cb233fdc7999ba5ac3ad1e0b0d21b7efe8f",
+  "files": [
+    {
+      "path": "crates/app-preferences/Cargo.toml",
+      "base_path": null,
+      "new_path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal38-settings\\settings43-20261212\\HarborDesk\\crates\\app-preferences\\Cargo.toml",
+      "base_sha256": null,
+      "new_sha256": "aaf3bccc069c246d01174169af98bf016abd036cba70c92bc9ebce998f5274d0",
+      "bytes": 514
+    },
+    {
+      "path": "crates/app-preferences/README.md",
+      "base_path": null,
+      "new_path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal38-settings\\settings43-20261212\\HarborDesk\\crates\\app-preferences\\README.md",
+      "base_sha256": null,
+      "new_sha256": "d73cee47056cb045abbbfc6f385dac7fc2c82c75df063ce2c41bea9bd72def80",
+      "bytes": 4548
+    },
+    {
+      "path": "crates/app-preferences/src/lib.rs",
+      "base_path": null,
+      "new_path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal38-settings\\settings43-20261212\\HarborDesk\\crates\\app-preferences\\src\\lib.rs",
+      "base_sha256": null,
+      "new_sha256": "28f16e98ad2d7c82ad645322215230c40224f7c00221eff6d9d1246a2084f74d",
+      "bytes": 8831
+    },
+    {
+      "path": "crates/app-preferences/src/registry.rs",
+      "base_path": null,
+      "new_path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal38-settings\\settings43-20261212\\HarborDesk\\crates\\app-preferences\\src\\registry.rs",
+      "base_sha256": null,
+      "new_sha256": "9965d65c27d18f904439ab84a5ae1ec79c0ae69d46f56de7f2685e3aa835a72a",
+      "bytes": 8462
+    },
+    {
+      "path": "crates/app-preferences/src/startup.rs",
+      "base_path": null,
+      "new_path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal38-settings\\settings43-20261212\\HarborDesk\\crates\\app-preferences\\src\\startup.rs",
+      "base_sha256": null,
+      "new_sha256": "086bd88434dc965c8b0ae2e4ddd6266af42c6100865ab1e09189f7e66aca2806",
+      "bytes": 2159
+    },
+    {
+      "path": "crates/app-preferences/src/store.rs",
+      "base_path": null,
+      "new_path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal38-settings\\settings43-20261212\\HarborDesk\\crates\\app-preferences\\src\\store.rs",
+      "base_sha256": null,
+      "new_sha256": "8c52057f7d1a602b5698e044eec8ed1eaca92cd7ea9df03edbe9810fa6ab4e46",
+      "bytes": 9182
+    },
+    {
+      "path": "crates/app-preferences/src/tests.rs",
+      "base_path": null,
+      "new_path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal38-settings\\settings43-20261212\\HarborDesk\\crates\\app-preferences\\src\\tests.rs",
+      "base_sha256": null,
+      "new_sha256": "fea41d88069a22003e30b8bb925c745c7a43a59f6df7ca1c185d6251a5ce226d",
+      "bytes": 19517
+    },
+    {
+      "path": "crates/app-preferences/src/transaction.rs",
+      "base_path": null,
+      "new_path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal38-settings\\settings43-20261212\\HarborDesk\\crates\\app-preferences\\src\\transaction.rs",
+      "base_sha256": null,
+      "new_sha256": "ee37dcbf106f7ee865ee07bd6f9bd615adfeebfcd479ac33c8ce94e3e463805d",
+      "bytes": 7249
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "schema": 1,
+  "passed": true,
+  "kind": "preview46_paired_delivery_sidecar",
+  "version": "HarborDesk Dock 0.6.0-preview.46",
+  "rollback_version": "HarborDesk Dock 0.6.0-preview.45",
+  "current_sha256": "816a5a0d6d39215d7b4184ad5baa8a010917cef00b361629666b69b1f6f1c7f2",
+  "rollback_sha256": "d0ab67083b212e21613e0e902acdffccd655696848eb9dfd61c98eec2d31ccc1",
+  "installer_sha256": "87ab338b59902c476a9ddd2f920c36f6c602e78d4d49b3b209e9323234ec66a0",
+  "source_files": 1046,
+  "source_tree": "a3985a3edcbe7e0117b07ee58fc029152d89cea238caf811eefa488df5280205",
+  "sidecar_verification_scope": "paired_release_carrier",
+  "cumulative_input": {
+    "receipt": "product46-8/verified.json",
+    "workspace_passed": 1289,
+    "workspace_targets": 113,
+    "doctests_passed": 3,
+    "doctests_targets": 60,
+    "stages": 28,
+    "source": "previously passed frozen product46-8, verified read-only"
+  },
+  "counts": {
+    "pair_roundtrips": 5,
+    "pair_natural_exit0": 42,
+    "protected_files": 39,
+    "package_hosts": 2,
+    "direct_calls_per_host": 25,
+    "cmd_calls_per_host": 14,
+    "tamper_rejections_per_host": 222,
+    "gui_launches": 4,
+    "trial_members": 38,
+    "source_members": 1046,
+    "release_contracts": 7,
+    "owned_desktop_sessions": 29,
+    "registered_processes": 584,
+    "registered_natural_exit0": 140,
+    "registered_expected_nonzero": 444
+  },
+  "jobs_empty": true,
+  "natural_exit_expected": true,
+  "input_desktop_unchanged": true,
+  "frozen_sources_preserved": true,
+  "readonly_mainline_tools_preserved": true,
+  "foreground_unchanged_observed": false,
+  "retained_failures": [
+    {
+      "path": "qa-20261213-015414-87ea0218/contracts-1/failure.local.txt",
+      "sha256": "fecb2c0f1420010c01501ce1285f6cf858c069ec761353793f09315e8c735c06",
+      "bytes": 1049
+    },
+    {
+      "path": "qa-20261213-015414-87ea0218/pair-1/failure.local.txt",
+      "sha256": "0b543f0a5f63731b26c85d3869f84551f498182c2d8bd31354737bcce2c079d7",
+      "bytes": 1665
+    },
+    {
+      "path": "qa-20261213-015414-87ea0218/package-2/extracted/failure.local.txt",
+      "sha256": "9a21d01e226ab2119808d6b350a2ab7adb3cd1a57b89bba5b6ce307f0256c66a",
+      "bytes": 1034
+    },
+    {
+      "path": "qa-20261213-015414-87ea0218/package-1/extracted/failure.local.txt",
+      "sha256": "9a21d01e226ab2119808d6b350a2ab7adb3cd1a57b89bba5b6ce307f0256c66a",
+      "bytes": 1034
+    },
+    {
+      "path": "q6c1fabc5/p/extracted/failure.local.txt",
+      "sha256": "6e14f5594b3f2e15880330a1b91068936b8d56515bda7f05dfcaf23dd533097f",
+      "bytes": 1034
+    },
+    {
+      "path": "q1472535b/p/extracted/failure.local.txt",
+      "sha256": "6e14f5594b3f2e15880330a1b91068936b8d56515bda7f05dfcaf23dd533097f",
+      "bytes": 1034
+    }
+  ],
+  "profile_conditions": {
+    "settings_pair": "ordinary absolute path, because preferences reject Windows extended syntax",
+    "trial_clock": "Windows extended absolute profile paths, same spelling mode as cumulative helper",
+    "package_host_roots": [
+      {
+        "path": "qc676eb41/p/中[46]&w",
+        "length": 97
+      },
+      {
+        "path": "qc676eb41/p/中[46]&p",
+        "length": 97
+      }
+    ],
+    "deep_path_failures": "Preserved original organizer/style/settings failures; success applies to the final short QA fixture."
+  },
+  "receipts": {
+    "product.json": {
+      "path": "../product46-8/verified.json",
+      "sha256": "6d18b4a12387acee06c3add2749ab71fb520dae4566292e3af00fa658e59d664",
+      "bytes": 14319
+    },
+    "product-source.json": {
+      "path": "../product46-8/source.json",
+      "sha256": "637ac14f4b3b7dff1c11ba895529688fa4324e0d2166d66f5ea7ae2bcd331e2d",
+      "bytes": 7725
+    },
+    "rollback-product.json": {
+      "path": "../product45-2/verified.json",
+      "sha256": "fd166c7aa18c2e6f83e15808945afd96ae3da6159d7d6ea8f542017046dfb03e",
+      "bytes": 12320
+    },
+    "rollback-source.json": {
+      "path": "../product45-2/source.json",
+      "sha256": "9a177f7998c1804059b325502cfdee61077602609f5c9337313307bc5f550b18",
+      "bytes": 5716
+    },
+    "pair.json": {
+      "path": "qa-20261213-015414-87ea0218/pair-3/public-receipt.json",
+      "sha256": "744b753fb2eca2ba397212c2d3dfcb242a9326f214d5397eca339065ce4e8f2c",
+      "bytes": 644
+    },
+    "package.json": {
+      "path": "qc676eb41/p/extracted/verified.json",
+      "sha256": "aa6aea9689e4de90d80fa2ba4c32a6ac61baec000f83b4823df0e1cceb29d85f",
+      "bytes": 622601
+    },
+    "gui.json": {
+      "path": "qa-20261213-015414-87ea0218/gui-2/verified.json",
+      "sha256": "b850d1d827fc7cf884309f335566caecd5cec58fc883a8e23b16c83debf79190",
+      "bytes": 98742
+    },
+    "source-only.json": {
+      "path": "qa-20261213-015414-87ea0218/source-only-2/verified.json",
+      "sha256": "aa43dadff6000f891876048d0d831a4ef89dcca6d8f16b10b8c6ed8b08ccfa64",
+      "bytes": 2077
+    },
+    "contracts.json": {
+      "path": "qa-20261213-015414-87ea0218/contracts-3/verified.json",
+      "sha256": "d13fe0cf327a504c205eacf3eb9ddb632708c5ff200f8ad926b93fc688e3f2a6",
+      "bytes": 1374
+    },
+    "update-core.json": {
+      "path": "../product46-8/update46-native/update46-product-verified.json",
+      "sha256": "f88441a637a1a874fc65f7d041af43643259729196062dce4aad2321caf6f19a",
+      "bytes": 15019
+    },
+    "settings-assertion-provenance.json": {
+      "path": "qa-20261213-015414-87ea0218/settings-assertion-provenance.json",
+      "sha256": "0ec18a60acdb19d4fe96c5f6753deca8c4b58ef509cad572304d0fe2d74264a3",
+      "bytes": 641
+    }
+  },
+  "core_installation_qualification": "Reused hash-verified cumulative actual 45→46 install, health/sharing rollback, recovery, WinHTTP and helper evidence; not rerun.",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    },
+    {
+      "id": "account-platform",
+      "status": "pending_execution_conditions",
+      "condition": "A real pre-registered HarborDock client/account with reachable deployed OIDC/account/static endpoints is required for production login, refresh, callback, avatar, device replacement and server quota qualification.",
+      "evidence": [
+        {
+          "label": "sealed account44 explicit real-platform pending qualification",
+          "sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+        },
+        {
+          "label": "actual account44 Rust/native/DPAPI/owned-loopback results",
+          "sha256": "b3f01b9b116f4380d2230ebe21b72f912ca4a777cbd9d9e33abd9b65e663deac"
+        }
+      ]
+    }
+  ],
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected",
+    "Shared widget-style consumers outside calendar/countdown remain unconnected",
+    "Material readbacks cover static owned backgrounds; upstream dynamic optics and physical DPI/visual qualification remain",
+    "Application preferences balanced/game/data/wallpaper/update production consumers remain partly unconnected",
+    "Application language/theme/scale are consumed by settings windows; full application consumers remain",
+    "Real independently registered HarborDock platform login/refresh/avatar/device/quota remain qualified separately",
+    "Installer custom-protocol ownership and callback forwarding remain; native relay and explicit registered callback configuration are supported",
+    "Account JWT validation currently uses Windows UTC; upstream HTTP Date clock calibration remains to align",
+    "Organizer multiwindow desktop source and material/icon/lock functions are implemented; real desktop writes and optical pixels remain qualified separately",
+    "Update download/install/recovery and verified-parent helper implemented; public HTTPS and host-wide reminder session remain qualified separately"
+  ],
+  "pending_conditions": [
+    "P1–P7 stage closure and ten real-scene categories",
+    "Ordinary long-profile .45 clock WM_CLOSE production adaptation remains P7",
+    "Public HTTPS and host-wide update reminder session",
+    "Clean Windows 11 installation/uninstallation",
+    "Real external account/platform and physical device/display qualification"
+  ],
+  "release_qualification": false,
+  "commit_or_push_performed": false,
+  "tools_files": 36,
+  "source_code_files": 19,
+  "archive_readback_passed": true,
+  "file_whitelist": {
+    "path": "qa-20261213-015414-87ea0218/delivery/file-whitelist.json",
+    "sha256": "6e5058df64c9d25ea5b5c7dccf9955d3adfb8941a25f1da6fd971ed5ae593f1d",
+    "bytes": 6715
+  },
+  "raw_evidence_whitelist": {
+    "path": "carrier/tools/preview46/receipts/raw-evidence-whitelist.json",
+    "sha256": "cd9ce6d8a87bb636b48c435b5c3f255f5411aa6650ede3f9bd753ce7c040f599",
+    "bytes": 269266
+  },
+  "downloads": [
+    {
+      "path": "qa-20261213-015414-87ea0218/downloads/HarborDock-preview46-45-trial-1.zip",
+      "sha256": "b64371dddd85a3d906ad1f4ce07915cfebe7058ea422b7f2407bcf5f6d62ef2a",
+      "bytes": 17002000
+    },
+    {
+      "path": "qa-20261213-015414-87ea0218/downloads/HarborDock-preview46-development-source-1.zip",
+      "sha256": "542022c6ffeae461bdea90974afc84ee05e599f4d09419dab27da139299b9bf5",
+      "bytes": 4657672
+    },
+    {
+      "path": "qa-20261213-015414-87ea0218/downloads/HarborDock-preview46-delivery-tools-1.zip",
+      "sha256": "82bfeb33b2848429614a77778a839c0dcde94c4c9df61c2df9212ac7e2032d3c",
+      "bytes": 244599
+    },
+    {
+      "path": "qa-20261213-015414-87ea0218/downloads/rebuild_source.py",
+      "sha256": "070d5a3e620f25c9c7d9b94f8a6784710e60b7af99ff63570cc200abae916a10",
+      "bytes": 28817
+    }
+  ]
+}

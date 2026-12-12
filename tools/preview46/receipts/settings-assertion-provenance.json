@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "reference": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\preview43\\owned_controls.py",
+  "reference_sha256": "9c06e2a4797691794d80b112a3c155aef5646386d9c3fc1d111d83302604950a",
+  "vendored_sha256": "7be368421234ecf9812f1615c01b1b11388e4996a3686d61e381dc7484adf580",
+  "ast_identical_functions": [
+    "observe",
+    "child_snapshot",
+    "general_lifecycle",
+    "lifecycle",
+    "close_system",
+    "session_ok"
+  ],
+  "executed_pair": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery46\\qa-20261213-015414-87ea0218\\pair-3\\public-receipt.json"
+}

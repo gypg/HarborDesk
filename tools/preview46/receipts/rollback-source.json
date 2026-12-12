@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.45",
+  "base_version": "0.6.0-preview.44",
+  "base_files": 1011,
+  "base_tree_sha256": "9c986459bef09cedd40f5706ec8fb8a41cbc4650aedb9f253cfc74239d753cdd",
+  "baseline_preserved": true,
+  "manifest_sha256": "98dd5a8464ea7c6ea14c28a46acd8ba6a8b246f00cf868e24c92631c9ca1b330",
+  "files": 1024,
+  "tree": "4048818a71e44ac3f4414b5df693d621981c474bdbd0ea7711dcaaf1fdc97564",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "b7c44e8ebff9b134ca4ed0719e6963ec9bbb291c2f9d1e922ca1634cd8e5edbb",
+      "after_sha256": "1b2550e038e59493a7a36073da3431957d7c18b851dcb3e48277d1fdb9f2dbe1"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "b424b310af4850b13f205bfc8d3ef8b80805bb9664c6de9ab6aa8a306533b33a",
+      "after_sha256": "568169cda2e09306a03d911b9fb0a290d9d5a48ac1b3f4e573093be52b7da3e3"
+    },
+    {
+      "path": "crates/dock-preview/src/actions.rs",
+      "before_sha256": "1159fd90f6f91a1581de443fd724900b20ca2bebdc160bf82c03cb0528e63313",
+      "after_sha256": "0cdad1e7c3d6a7e892adc470bd2304bb3257ebd4c19650a44363ad6b48c15988"
+    },
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "before_sha256": "dc55d18f9306a53dc02de9d1927e3590ddff757be06c3f9605dc91f0051b2067",
+      "after_sha256": "2cbb10f0c9a77c39772e3a654698370e9b2be158aa96ecf2ef4f6c2406b189cc"
+    },
+    {
+      "path": "crates/icon-collections/Cargo.toml",
+      "before_sha256": "b10c8ab8b2fd829ecd555b5151caf1751fe606deeb1b74460dca0554a6839558",
+      "after_sha256": "be28a2f2eba029a2c481fa18d897f9cf3d527eac7b1617c06a435726b90bade5"
+    },
+    {
+      "path": "crates/icon-collections/README.md",
+      "before_sha256": "81aef3b6b84d704744fa039e062031edbbad67488c7af8f49999a41decf31c58",
+      "after_sha256": "d36d7794a730e5c7072b3d919a56dc8f4fb68a193d6384705d8ee3b9d1c5615f"
+    },
+    {
+      "path": "crates/icon-collections/src/bin/organizer45.rs",
+      "before_sha256": null,
+      "after_sha256": "1d60d30e9837b35e7a6e77ee34bfce3e210e8a60b4a970158cb6bb580f729aa7"
+    },
+    {
+      "path": "crates/icon-collections/src/desktop.rs",
+      "before_sha256": null,
+      "after_sha256": "472eb9070243a0e8b7e400f56254b092a7685c5e9e6a476bd12d7232f84ca6f6"
+    },
+    {
+      "path": "crates/icon-collections/src/hosts.rs",
+      "before_sha256": null,
+      "after_sha256": "c1808553fd28f9ffdeb8c48e72383923d2ddc97c738b9c0fdb35f1caada3fed4"
+    },
+    {
+      "path": "crates/icon-collections/src/lib.rs",
+      "before_sha256": "3f66ea94cfbf5a31007fd3466b90caac3c6e2d6469111a045353c7d8a9a901d5",
+      "after_sha256": "6ce6d9ae8f18da39ca02b093898e812994362564be6135817bec68900a6434d7"
+    },
+    {
+      "path": "crates/icon-collections/src/model.rs",
+      "before_sha256": "383b5b6ed89f04cd3a6dcf301569d490986d0f728f75ddf049ab040ec7a77c9e",
+      "after_sha256": "33d88b133efd5584d2ac5e4e3c58126a1c4608e8c3c2d9440955286837a67db2"
+    },
+    {
+      "path": "crates/icon-collections/src/parity_qa.rs",
+      "before_sha256": null,
+      "after_sha256": "9d671d8690fe4b8860d8d2c71f5805327292ba5194c6752c297e5ee786221383"
+    },
+    {
+      "path": "crates/icon-collections/src/scope.rs",
+      "before_sha256": "ba9a26a58c320e2fab5a21bbb150b8c15ec307b2a5d4fab0863bacc971fda5e7",
+      "after_sha256": "d959606bece12f909e3dd26bf358d2482064399b3f74c1e15c4e1920854df492"
+    },
+    {
+      "path": "crates/icon-collections/src/session.rs",
+      "before_sha256": "ef68e5de920fe11a81b72d0d6460fceb2e151e49024c392a88bdbe3f3e3430a7",
+      "after_sha256": "cfe1b99ba9b5ace94590b1fdcc5a1bd5270e83c2dc441ce5f1e4b53f21b7a630"
+    },
+    {
+      "path": "crates/icon-collections/src/store.rs",
+      "before_sha256": "da7d301b75367b708bcda99b513f57c19d22d2e6eac06fe19295cb60c6adb51a",
+      "after_sha256": "82ab4a646bfdc8fb741a17b71e65de5bff487e497394a54a407a915d3d252e7f"
+    },
+    {
+      "path": "crates/icon-collections/src/view.rs",
+      "before_sha256": null,
+      "after_sha256": "677e1ae488ddfaeb59c7698e4bad4c1955cf400cb39de28f805fefa71a4634d8"
+    },
+    {
+      "path": "crates/icon-collections/tests/parity45.rs",
+      "before_sha256": null,
+      "after_sha256": "cbc3135d59c90c6c61faa76b1eb4e5079509da620ec4e63d01bb63624d769490"
+    },
+    {
+      "path": "tools/icon-collections45-qa/INTEGRATION.md",
+      "before_sha256": null,
+      "after_sha256": "3441a1cb18c24b0c3741238b2fb6f9ac3bf270e6eec5caa32e6062c55653bb29"
+    },
+    {
+      "path": "tools/icon-collections45-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "236bf176d59c5443cd13d84805b5b2f0148b382f2653318b11cd181e6b10635f"
+    },
+    {
+      "path": "tools/icon-collections45-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "d4a26a45fa510efdaff80c7abfc4d3c857bd2a56cd6084fec41d928830386f84"
+    },
+    {
+      "path": "tools/icon-collections45-qa/deliver.py",
+      "before_sha256": null,
+      "after_sha256": "fe189cd68c9d82cdea276395bf5e23e6254a06715e245728d8e85606779a1469"
+    },
+    {
+      "path": "tools/icon-collections45-qa/job.py",
+      "before_sha256": null,
+      "after_sha256": "8f0968b9f95de3fb52d55c6839788b4d5d47bd3698c00bde5fa4360abd91ea2c"
+    },
+    {
+      "path": "tools/icon-collections45-qa/test_batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "19400d9024cbb773f69839c04b4c642892cc0484c766fc36757bb7d37d975509"
+    },
+    {
+      "path": "tools/icon-collections45-qa/verify.py",
+      "before_sha256": null,
+      "after_sha256": "9987ff739e495f3bfca69188d8c6bd2276a2e451d7b94b6a6650da025766e0bf"
+    }
+  ],
+  "overlay_files": 22,
+  "product_only_paths": [
+    "crates/dock-preview/src/main.rs",
+    "crates/dock-preview/src/actions.rs"
+  ],
+  "outside_allowed": []
+}

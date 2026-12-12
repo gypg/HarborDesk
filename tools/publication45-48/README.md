@@ -84,3 +84,11 @@ python -B -X utf8 bundle.py verify --root 'F:\外置QA\carrier-new'
 载体 ZIP 显式包含16个代码/文档/依赖文件及 carrier-manifest.json；校验 manifest 后可在其他路径直接运行。支持代码为 preview36/build.py 导出的同一 `run` 原始实现的逐字节复制，绑定在 support/binding.json。参考审计见 reference-audit.json；其中绝对路径用于审计原件，CLI 无操作者路径依赖。
 
 当前自然节点：`.45` spec 纯输入通过，stage/commit/seal/push/readback 的真实主线运行由主线执行。`.46` 旧 target 历史绑定分支和六链接适配已写入，本轮尚未用最终新carrier/toolsZIP -2和显式 artifact_evidence 组成完整 `.46` spec 通过门禁；具体输入由主线封存后填写。`.47/.48` 同样接收各自完整 product 和最终 delivery spec，不沿用其他输入的通过状态。固定提交匿名网络读回与实际 EXE --version 必须由真实 readback 运行记录补齐。
+
+
+## 已有凭据的查询粒度
+
+本机原问题在自有 Desktop 复现：`credential.useHttpPath=true` 返回128，按已有 GitHub 主机粒度查询返回0。载体保留同一仓库的显式 lookup 输入，只调整已有凭据匹配粒度；实际推送继续禁用 credential helper、使用内存 header，并固定非 force 的 `gypg/HarborDesk` 完整提交和分支 ref。原失败、两粒度诊断和新离线契约分别保留，凭据响应不落盘。
+
+
+推送 worker 在实际提交审计完成、Git 自然结果返回、复核完成三个节点输出结构化进度。原 Git 推送已返回0而外层后续静默审计触发120秒 idle 的记录保持；新节点与实际完成操作绑定，180秒总限和120秒 idle 不变。

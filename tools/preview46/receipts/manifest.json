@@ -1,0 +1,817 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.46",
+  "base_version": "0.6.0-preview.45",
+  "base_files": 1024,
+  "base_tree_sha256": "4048818a71e44ac3f4414b5df693d621981c474bdbd0ea7711dcaaf1fdc97564",
+  "allowed_prefixes": [
+    "crates/update-installer/",
+    "crates/update-panel/",
+    "tools/update46-qa/"
+  ],
+  "allowed_files": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/settings-panel/src/tests.rs",
+    "crates/widget-layout/src/store/tests.rs",
+    "crates/widget-layout/src/store.rs"
+  ],
+  "product_only_paths": [
+    "Cargo.toml",
+    "Cargo.lock"
+  ],
+  "checked_feature_prefixes": [
+    "crates/update-installer",
+    "crates/update-panel"
+  ],
+  "fixture_executable": "performance-panel-self-check.exe",
+  "overlay": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "1b2550e038e59493a7a36073da3431957d7c18b851dcb3e48277d1fdb9f2dbe1",
+      "after_sha256": "c1ae5c25de19c741abe441ff09cb58fe95984ca8e8d5f73d86e4a3a537dca59e"
+    },
+    {
+      "path": "Cargo.toml",
+      "before_sha256": "bbe49e7f8ba30b5015c60a6af1e0d29248a41a9c23af468020b5b315d3b782e4",
+      "after_sha256": "efc924578ecd4a9021ecacc20aec379ef5fe8e77e6c4bda2b0403abec1fdc8b5"
+    },
+    {
+      "path": "crates/settings-panel/src/tests.rs",
+      "before_sha256": "4106076589873e1ed14e8135fe2c3932efe1542a6ab756000825a06728e2f818",
+      "after_sha256": "03cb4af2ae060330eff937692ceaeb1777824f4c550035fdc5cee95eb2b8e552"
+    },
+    {
+      "path": "crates/update-installer/Cargo.toml",
+      "before_sha256": null,
+      "after_sha256": "d037371af46cbb96bf10960895126394eede379baf1507700cf5440a2865c599"
+    },
+    {
+      "path": "crates/update-installer/README.md",
+      "before_sha256": null,
+      "after_sha256": "e7b389aaa595d06effed640e4bca92f595ea4ed74bec03f8e912215b1c8b84fa"
+    },
+    {
+      "path": "crates/update-installer/src/bin/qa.rs",
+      "before_sha256": null,
+      "after_sha256": "fe80a34887c975aa9b55072c8ff8f2e9e2a925fc60da2095fe50b8c4bef6fcfb"
+    },
+    {
+      "path": "crates/update-installer/src/lib.rs",
+      "before_sha256": null,
+      "after_sha256": "501ec17a5c5a8aa57b404d68adba8459c626408cc5ec00a8b0168ee525d2495a"
+    },
+    {
+      "path": "crates/update-installer/src/main.rs",
+      "before_sha256": null,
+      "after_sha256": "b7c03b7a78375202257dce94bb88bbc865de882249338972966306a0735e6a33"
+    },
+    {
+      "path": "crates/update-installer/src/package.rs",
+      "before_sha256": null,
+      "after_sha256": "122b3d881cdf29fc10c0e9977eb5bc35b8e6a2c2c2fccadbf118ecf73040b409"
+    },
+    {
+      "path": "crates/update-installer/src/process.rs",
+      "before_sha256": null,
+      "after_sha256": "3d65c161e8f293d360c5b7613878efa8ac650519b0f90e7d2e839c71e600c838"
+    },
+    {
+      "path": "crates/update-installer/src/transaction.rs",
+      "before_sha256": null,
+      "after_sha256": "f7d38b8620fb10d555a683f65173fbe6de57df105b41a168857202f36fb7445f"
+    },
+    {
+      "path": "crates/update-installer/tests/package.rs",
+      "before_sha256": null,
+      "after_sha256": "e51adbe239fc2c9f25d25a48b3258301693a55008f897ad10ea5d6e1302b6b6b"
+    },
+    {
+      "path": "crates/update-panel/Cargo.toml",
+      "before_sha256": "54355fd455b997fdd99bb20021e39482d4773d469e194966bea219f30063563c",
+      "after_sha256": "b430ea19b871875b840cfd16ce186b1496fb7377874e15391e611291516ddc42"
+    },
+    {
+      "path": "crates/update-panel/README.md",
+      "before_sha256": "aab104bf304bf60df5f2879d26b7eaec08533777a015c62efa23144474a5dd34",
+      "after_sha256": "7c7e8342571868a9bb424d8c1bb341c8afd93028c34a67d432ee94232bb86f3f"
+    },
+    {
+      "path": "crates/update-panel/src/bin/download_qa.rs",
+      "before_sha256": null,
+      "after_sha256": "16cd279336ee73a9e2c21f999a7bf741e30ba7707f67c23233c08ddb34fbd798"
+    },
+    {
+      "path": "crates/update-panel/src/download.rs",
+      "before_sha256": null,
+      "after_sha256": "9c26b050bc28d025859a39f2b3670c1047d70095564a00b9089461faa34137fb"
+    },
+    {
+      "path": "crates/update-panel/src/http.rs",
+      "before_sha256": "9b5423f854c08bb379aa85ce7f1765557a16602e4d6f78677b374ff754e071a3",
+      "after_sha256": "9b8fa9b3f90ae50b29b1665e733c614a01ddcdbfc1e39a9bb4774289493d4a87"
+    },
+    {
+      "path": "crates/update-panel/src/lib.rs",
+      "before_sha256": "a4e41c39245f64f0c496e8ad0e6cfe0886e02badb017aaadc86ac8f8124a5353",
+      "after_sha256": "36627074f0241400f2b0a2502bb4a2dbe82e9c399e579bb90dc5af2033559bc3"
+    },
+    {
+      "path": "crates/update-panel/src/loopback_qa.rs",
+      "before_sha256": null,
+      "after_sha256": "9b728e198cc16ded8baad4a500de6a27242e70ad48c9b45419aa1374a23ea713"
+    },
+    {
+      "path": "crates/update-panel/src/model.rs",
+      "before_sha256": "dfe4d565a290e141beca22ad75d5e3c2cf47a8fefd20a9f9d8d61bdb91edd277",
+      "after_sha256": "be0786d09ff0b9754df395f82fecb432290c6e18e73a161683dcfb1b54a7a434"
+    },
+    {
+      "path": "crates/update-panel/src/reminders.rs",
+      "before_sha256": null,
+      "after_sha256": "9665cdbf9b7eae38d5cfb1f4de35e4e18a9a99cdf637393e590fa14946bb7b80"
+    },
+    {
+      "path": "crates/update-panel/src/win32.rs",
+      "before_sha256": "5e11a5886efa57c7f3e4889d84d60319fd7cf56b7a740828a49f652ab5c9a2cb",
+      "after_sha256": "af9661f048cd1bdf9533387be2fcce1a9b13f9ea638819bca4654ac1f0424196"
+    },
+    {
+      "path": "crates/update-panel/src/win32/verification.rs",
+      "before_sha256": "5063d5d8ebf0b9d18a814c406a54d0a30ba5ea8118d9e7c23b8db4404134fb12",
+      "after_sha256": "56a35a57cbaa3ef7741f05480a67a3eff87b1826218a8955da67bce56c7e9c12"
+    },
+    {
+      "path": "crates/widget-layout/src/store.rs",
+      "before_sha256": "01e49a2699a28bede1bbb3461817396b0a4bc27abbcdccef4953725029def43b",
+      "after_sha256": "3375da4b966f9978c52fe828f9448a5cb373aca31529cab4b69df8f947e38cdf"
+    },
+    {
+      "path": "crates/widget-layout/src/store/tests.rs",
+      "before_sha256": "10d7461847b91903fd2efb196c6107a431ecf94b83f2394bd8f7700923e217a9",
+      "after_sha256": "1b6b850258b771d220c7659a6000f37a8da2274c37b75ed23f34f0270c4dff45"
+    },
+    {
+      "path": "tools/update46-qa/INTEGRATION.md",
+      "before_sha256": null,
+      "after_sha256": "f1d4eade3451244f789544f33c70310490f6b31a4dbc2d7beb24c06edf747e7f"
+    },
+    {
+      "path": "tools/update46-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "fb13a12b769c2cca65b681eaf0b65a2d6b055eb2d9c7db813433d3aadd618a59"
+    },
+    {
+      "path": "tools/update46-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "72682d4b3d047a290502a61e3006a9d5e4eaeb63e9c6db1f60b7e9d3fe98672e"
+    },
+    {
+      "path": "tools/update46-qa/extra-baseline43.json",
+      "before_sha256": null,
+      "after_sha256": "1f9ac040964cebc4079cf32e11eb18abd09f0a82dbc4aeb245351dc115a25eb3"
+    },
+    {
+      "path": "tools/update46-qa/finalize.py",
+      "before_sha256": null,
+      "after_sha256": "cad25ca7ba4f943d4f621cab90e5b3880d732b7b8150eef6addb283cd2dbec2a"
+    },
+    {
+      "path": "tools/update46-qa/helper_native.py",
+      "before_sha256": null,
+      "after_sha256": "2912701166d5140d2d4ef684def69b9434b42462a2aca3ac80f218e11ac3c60c"
+    },
+    {
+      "path": "tools/update46-qa/run_qa.py",
+      "before_sha256": null,
+      "after_sha256": "664425c7d894363fa482c1276da667546acee9d4ba37eedb9bd5fb8d58d60605"
+    },
+    {
+      "path": "tools/update46-qa/test_batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "b10b20df0a7dc69178ba09ea3b76f7cbf7b1ac2776215f837f69cd5d721d58f3"
+    },
+    {
+      "path": "tools/update46-qa/test_run_qa.py",
+      "before_sha256": null,
+      "after_sha256": "50a80e6a3a4e7851a27ebbdd22b1ef707c86df78221ec96c4b5ac1eb66368f0c"
+    }
+  ],
+  "stages": [
+    {
+      "name": "layout-lock-regression",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-widget-layout",
+        "--lib",
+        "held_writer",
+        "--",
+        "--nocapture"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 2,
+        "ignored": 0,
+        "targets": 1
+      }
+    },
+    {
+      "name": "settings-diagnostic",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-app-preferences",
+        "-p",
+        "harbor-settings-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 56,
+        "ignored": 1,
+        "targets": 3
+      }
+    },
+    {
+      "name": "update46",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-update-catalog",
+        "-p",
+        "harbor-update-installer",
+        "-p",
+        "harbor-update-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 71,
+        "ignored": 0,
+        "targets": 9
+      }
+    },
+    {
+      "name": "organizer45",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-icon-collections",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 43,
+        "ignored": 0,
+        "targets": 5
+      }
+    },
+    {
+      "name": "account",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-account-core",
+        "-p",
+        "harbor-account-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 28,
+        "ignored": 0,
+        "targets": 5
+      }
+    },
+    {
+      "name": "settings",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-app-preferences",
+        "-p",
+        "harbor-settings-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 56,
+        "ignored": 1,
+        "targets": 3
+      }
+    },
+    {
+      "name": "widget-style",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-widget-style",
+        "-p",
+        "harbor-calendar-widget",
+        "-p",
+        "harbor-countdown-days",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 128,
+        "ignored": 0,
+        "targets": 8
+      }
+    },
+    {
+      "name": "performance",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-performance-panel",
+        "--all-targets"
+      ],
+      "timeout_seconds": 900,
+      "tests": {
+        "passed": 21,
+        "ignored": 0,
+        "targets": 2
+      }
+    },
+    {
+      "name": "workspace",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "--workspace",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 1800,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 1289,
+        "ignored": 5,
+        "targets": 113
+      }
+    },
+    {
+      "name": "doctests",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "--workspace",
+        "--doc"
+      ],
+      "timeout_seconds": 600,
+      "tests": {
+        "passed": 3,
+        "ignored": 0,
+        "targets": 60
+      }
+    },
+    {
+      "name": "build",
+      "program": "cargo",
+      "args": [
+        "build",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-dock-preview",
+        "--bin",
+        "HarborDock"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "update46-tools",
+      "program": "cargo",
+      "args": [
+        "build",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-update-panel",
+        "-p",
+        "harbor-update-installer",
+        "--features",
+        "harbor-update-panel/qa-loopback",
+        "--bins"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360
+    },
+    {
+      "name": "fixture-build",
+      "program": "cargo",
+      "args": [
+        "build",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-performance-panel",
+        "--bin",
+        "performance-panel-self-check"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "version",
+      "program": "product",
+      "args": [
+        "--version"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "$VERSION"
+      ]
+    },
+    {
+      "name": "update46-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/update46-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT",
+        "--old",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product45-2\\HarborDock.exe",
+        "--old-proof",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product45-2\\verified.json"
+      ],
+      "timeout_seconds": 600,
+      "idle_timeout_seconds": 540,
+      "stdout": [
+        "PASS update46: actual cumulative native controls, 45-to46 installation/rollback, WinHTTP loopback and verified-parent helper; source and profiles preserved"
+      ]
+    },
+    {
+      "name": "account-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/account44-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 180,
+      "idle_timeout_seconds": 120,
+      "stdout": [
+        "PASS account44: actual product native entry, 19 controls and external WM_CLOSE/SC_CLOSE; profiles and workers released"
+      ]
+    },
+    {
+      "name": "settings-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/settings43-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 240,
+      "idle_timeout_seconds": 180,
+      "stdout": [
+        "PASS settings43: 13 native cases, language/theme/scale consumers, own HKCU cleanup and natural product exit"
+      ]
+    },
+    {
+      "name": "widget-style-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/widget-style42-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 600,
+      "idle_timeout_seconds": 360,
+      "stdout": [
+        "PASS widget-style42: calendar/countdown material matrices, 16 queued closes and 36 GDI readbacks"
+      ]
+    },
+    {
+      "name": "performance-check",
+      "program": "product",
+      "args": [
+        "--performance-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS hidden performance panel: CPU, physical memory, GPU and network, shared sampling, pause and resume"
+      ]
+    },
+    {
+      "name": "performance-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/performance41-qa/batch_check.py",
+        "--exe",
+        "$FIXTURE"
+      ],
+      "timeout_seconds": 180,
+      "stdout": [
+        "PASS performance41: hidden native lifecycle and five real counter samples; source and resources released"
+      ]
+    },
+    {
+      "name": "clock-check",
+      "program": "product",
+      "args": [
+        "--clock-check"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "stdout": [
+        "PASS clock rules, native controls and in-window expiry"
+      ]
+    },
+    {
+      "name": "organizer-model",
+      "program": "product",
+      "args": [
+        "--icon-collections-model-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "图标收纳纯模型契约通过：19 项"
+      ]
+    },
+    {
+      "name": "organizer-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/icon-collections39-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 180,
+      "stdout": [
+        "PASS organizer39: 50 model/file/storage/crash/native checks; natural exit and owned fixture preserved"
+      ]
+    },
+    {
+      "name": "organizer45-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/icon-collections45-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 300,
+      "idle_timeout_seconds": 240,
+      "stdout": [
+        "PASS organizer45: 129 actual file/window/desktop/migration checks and two-process restart; source and neighbours preserved"
+      ]
+    },
+    {
+      "name": "calendar-check",
+      "program": "product",
+      "args": [
+        "--calendar-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS calendar rules and hidden native controls"
+      ]
+    },
+    {
+      "name": "capture-check",
+      "program": "product",
+      "args": [
+        "--capture-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save"
+      ]
+    },
+    {
+      "name": "countdown-check",
+      "program": "product",
+      "args": [
+        "--countdown-days-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS countdown-days rules, storage and hidden native controls"
+      ]
+    },
+    {
+      "name": "taskbar-check",
+      "program": "product",
+      "args": [
+        "--taskbar-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters"
+      ]
+    }
+  ],
+  "component_tests": {
+    "harbor-capture-editor": 46,
+    "harbor-capture-panel": 23,
+    "harbor-calendar-widget": 92,
+    "harbor-icon-collections": 43,
+    "harbor-clock-widget": 47,
+    "harbor-performance-panel": 21,
+    "harbor-widget-style": 14,
+    "harbor-app-preferences": 32,
+    "harbor-settings-panel": 24,
+    "harbor-account-core": 23,
+    "harbor-account-panel": 5,
+    "harbor-update-catalog": 28,
+    "harbor-update-installer": 9,
+    "harbor-update-panel": 34
+  },
+  "verification_scope": "core_development",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    },
+    {
+      "id": "account-platform",
+      "status": "pending_execution_conditions",
+      "condition": "A real pre-registered HarborDock client/account with reachable deployed OIDC/account/static endpoints is required for production login, refresh, callback, avatar, device replacement and server quota qualification.",
+      "evidence": [
+        {
+          "label": "sealed account44 explicit real-platform pending qualification",
+          "sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+        },
+        {
+          "label": "actual account44 Rust/native/DPAPI/owned-loopback results",
+          "sha256": "b3f01b9b116f4380d2230ebe21b72f912ca4a777cbd9d9e33abd9b65e663deac"
+        }
+      ]
+    }
+  ],
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected",
+    "Shared widget-style consumers outside calendar/countdown remain unconnected",
+    "Material readbacks cover static owned backgrounds; upstream dynamic optics and physical DPI/visual qualification remain",
+    "Application preferences balanced/game/data/wallpaper/update production consumers remain partly unconnected",
+    "Application language/theme/scale are consumed by settings windows; full application consumers remain",
+    "Real independently registered HarborDock platform login/refresh/avatar/device/quota remain qualified separately",
+    "Installer custom-protocol ownership and callback forwarding remain; native relay and explicit registered callback configuration are supported",
+    "Account JWT validation currently uses Windows UTC; upstream HTTP Date clock calibration remains to align",
+    "Organizer multiwindow desktop source and material/icon/lock functions are implemented; real desktop writes and optical pixels remain qualified separately",
+    "Update download/install/recovery and verified-parent helper implemented; public HTTPS and host-wide reminder session remain qualified separately"
+  ],
+  "worker_verification_sha256": "6262503b8ae303d7f5efe9a56c1971bf2874a9fdaa0f1aa3de2e15d42647f8cc",
+  "references": [
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\update_notification\\update_notification.h:8",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\update_notification\\update_notification.cpp:94",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\update_notification\\update_notification.cpp:105",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\update_notification\\update_notification.cpp:137",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\update_notification_session.cpp:255",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:193",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:226",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:267",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:301",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:311",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Controller.cs:748",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\OnlineUpdate.cs:331",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\OnlineUpdate.cs:396",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\OnlineUpdate.cs:443",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\preferences_file.cpp:38-77",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Controller.cs:771-785",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Store.cs:305-340"
+  ],
+  "build_profile_overrides": {
+    "sha2": 3,
+    "miniz_oxide": 3
+  },
+  "settings_child_diagnostic": {
+    "schema": 1,
+    "passed": true,
+    "kind": "exact_settings_child_log_instrumentation",
+    "original_manifest": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\update46-manifest-5.json",
+    "original_manifest_sha256": "7901fad1bd067b3a78cb9851fe3aad80f88f53675b5a4b0eb37e56a51799a76b",
+    "original_worker_proof": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\worker-update46-verified-5.json",
+    "original_worker_proof_sha256": "15abce5dfe7e8926f7d70c0804221133eb165ab84e12e87f14090efaf9deb010",
+    "diagnostics": [
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\diag46-0001\\diagnostic.json",
+        "sha256": "3ddc478666320318e0ad4f2398a8f812fa1b7b69ad9e58e1d21fcb52b86ff61e",
+        "protocol_passed": true
+      },
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\diag46-0002\\diagnostic.json",
+        "sha256": "30dd781fc490f8a92bad8731dd3299bdc62c96ffa40ec15d7f8b3a00ce569e50",
+        "protocol_passed": true
+      }
+    ],
+    "original_failure_preserved": true,
+    "original_10_second_boundary_preserved": true,
+    "original_one_saved_one_conflict_assertions_preserved": true,
+    "extra_exact_path": "crates/settings-panel/src/tests.rs",
+    "before_sha256": "4106076589873e1ed14e8135fe2c3932efe1542a6ab756000825a06728e2f818",
+    "after_sha256": "03cb4af2ae060330eff937692ceaeb1777824f4c550035fdc5cee95eb2b8e552",
+    "production_logic_changed": false,
+    "original_failure_cause": "not yet reproduced",
+    "original_candidate_files": 35,
+    "frozen_source_files": 1046
+  },
+  "settings_layout_conflict_repair": {
+    "schema": 1,
+    "passed": true,
+    "kind": "settings_layout_busy_conflict_minimal_fix",
+    "previous_manifest": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\update46-manifest-7.json",
+    "previous_manifest_sha256": "4086ffe8142a2a8d075bd772e5acaf03e158fbd0a4136ec2c5fa7d2f24ec7919",
+    "previous_worker_proof_sha256": "ea51e695f24b45d4042f64b7747ce80714cec32b5bee6b4b35a75a40af8751e3",
+    "original_parent_failure": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product46-6\\settings-diagnostic\\receipt.json",
+    "original_parent_failure_sha256": "6df8313fe3bfff38e90334e3679c03ed49bc6a5a47f4bb109ec2b90b86056259",
+    "child_stderr": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product46-6\\settings-diagnostic\\settings-writers-11952-1797096433517671200-layout\\writer1.stderr.log",
+    "child_stderr_sha256": "7b838db905324e22ed4c7794cb4de719d0279d8de81038c8250114f0f8964343",
+    "actual_error": "layout writer1: 组件布局正忙，请稍后重试",
+    "exact_added_path": "crates/widget-layout/src/store.rs",
+    "before_sha256": "01e49a2699a28bede1bbb3461817396b0a4bc27abbcdccef4953725029def43b",
+    "after_sha256": "3375da4b966f9978c52fe828f9448a5cb373aca31529cab4b69df8f947e38cdf",
+    "original_10_second_boundary_preserved": true,
+    "original_saved_conflict_assertions_preserved": true,
+    "layout_lock_wait_milliseconds": 250,
+    "all_previous_failed_inputs_preserved": true,
+    "frozen_source_files": 1046,
+    "expected_workspace_passed": 1289,
+    "regression_failure": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product46-7\\layout-lock-regression\\receipt.json",
+    "regression_failure_sha256": "a61f7f7315cfce5bc80c0fef5e8409549dbb666d05f11ca1b71bd8b565fea278",
+    "fix": "Compare exact target snapshot before lock/no-op and again if lock acquisition fails; still recheck under lock"
+  }
+}

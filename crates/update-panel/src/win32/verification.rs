@@ -237,6 +237,11 @@ fn geometry(hwnd: HWND) -> Result<(), String> {
         SOURCE,
         CHECKSUMS,
         LINK_STATUS,
+        DOWNLOAD,
+        CANCEL,
+        INSTALL,
+        REMINDER_STATUS,
+        DOWNLOAD_STATUS,
     ] {
         let mut rect: RECT = unsafe { zeroed() };
         let child = unsafe { GetDlgItem(hwnd, id) };
@@ -265,7 +270,9 @@ fn closed(window: &NativeWindow) -> Result<(), String> {
     )?;
     require(
         !window.state().timer_active
-            && matches!(window.state().controller.state(), CheckState::Closed),
+            && matches!(window.state().controller.state(), CheckState::Closed)
+            && matches!(window.state().download.state, DownloadState::Closed)
+            && window.state().reminders.is_none(),
         "close did not stop timer/cancel controller",
     )
 }
@@ -411,7 +418,126 @@ fn owned_loop_close_on_probe_thread(inflight: bool) -> Result<(), String> {
 }
 
 pub(super) fn exercise() -> Result<(), String> {
-    on_private_desktop(exercise_on_probe_thread)
+    on_private_desktop(|| {
+        exercise_on_probe_thread()?;
+        exercise_download_on_probe_thread()
+    })
+}
+
+fn exercise_download_on_probe_thread() -> Result<(), String> {
+    use crate::download::Downloader;
+    use std::path::PathBuf;
+    struct Block {
+        calls: AtomicUsize,
+        finished: AtomicUsize,
+    }
+    impl Downloader for Block {
+        fn transfer(
+            &self,
+            _: &crate::Offer,
+            context: &FetchContext,
+            _: &mut dyn FnMut(&[u8]) -> Result<(), String>,
+        ) -> Result<u64, String> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            while context.remaining().is_ok() {
+                thread::sleep(Duration::from_millis(5));
+            }
+            self.finished.fetch_add(1, Ordering::SeqCst);
+            Err("cancelled native QA download".into())
+        }
+    }
+    let root = std::env::temp_dir().join(format!(
+        "HarborUpdateNative-{}",
+        harbor_update_installer::nonce()
+    ));
+    std::fs::create_dir(&root).map_err(|e| e.to_string())?;
+    struct Remove(PathBuf);
+    impl Drop for Remove {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _remove = Remove(root.clone());
+    let port = Arc::new(Block {
+        calls: AtomicUsize::new(0),
+        finished: AtomicUsize::new(0),
+    });
+    let fixture = Fixture::new([Step::reply(Ok(catalog("0.6.0-preview.39")))]);
+    let window = create_window("0.6.0-preview.38", fixture, Arc::new(Opener::default()))?;
+    let hwnd = window.hwnd;
+    unsafe {
+        let s = &mut *window.state.get();
+        s.download = DownloadController::new(port.clone());
+        s.cache = Some(root.clone());
+    }
+    render(hwnd);
+    geometry(hwnd)?;
+    require(
+        unsafe { IsWindowEnabled(GetDlgItem(hwnd, DOWNLOAD)) } == 0
+            && unsafe { IsWindowEnabled(GetDlgItem(hwnd, INSTALL)) } == 0,
+        "unverified offer enabled download/install",
+    )?;
+    click(hwnd, DOWNLOAD);
+    require(
+        port.calls.load(Ordering::SeqCst) == 0,
+        "disabled download sent IO",
+    )?;
+    click(hwnd, CHECK);
+    finish(&window)?;
+    require(
+        port.calls.load(Ordering::SeqCst) == 0,
+        "offer automatically downloaded",
+    )?;
+    // Real button message route and the keyboard Enter route both require an
+    // enabled native control; no global input is sent.
+    unsafe {
+        SendMessageW(GetDlgItem(hwnd, DOWNLOAD), BM_CLICK, 0, 0);
+    }
+    wait(hwnd, || port.calls.load(Ordering::SeqCst) == 1)?;
+    require(
+        window.state().timer_active && unsafe { IsWindowEnabled(GetDlgItem(hwnd, CANCEL)) } != 0,
+        "download did not arm cancel/poll",
+    )?;
+    click(hwnd, DOWNLOAD);
+    require(port.calls.load(Ordering::SeqCst) == 1, "duplicate download")?;
+    unsafe {
+        SendMessageW(GetDlgItem(hwnd, CANCEL), BM_CLICK, 0, 0);
+    }
+    wait(hwnd, || port.finished.load(Ordering::SeqCst) == 1)?;
+    require(
+        text(hwnd, DOWNLOAD_STATUS).contains("取消"),
+        "native cancel status",
+    )?;
+    require(
+        !window.state().timer_active,
+        "native cancel retained polling timer",
+    )?;
+    let mut enter: MSG = unsafe { zeroed() };
+    enter.hwnd = unsafe { GetDlgItem(hwnd, DOWNLOAD) };
+    enter.message = WM_KEYDOWN;
+    enter.wParam = VK_RETURN as usize;
+    require(button_enter(hwnd, &enter), "download Enter route")?;
+    wait(hwnd, || port.calls.load(Ordering::SeqCst) == 2)?;
+    unsafe {
+        (*window.state.get()).reminders = Some(Reminders::open(&root)?);
+        SetTimer(hwnd, REMINDER_TIMER, 30000, None);
+        SendMessageW(hwnd, WM_CLOSE, 0, 0);
+    }
+    closed(&window)?;
+    drop(window);
+    let end = Instant::now() + Duration::from_secs(3);
+    while port.finished.load(Ordering::SeqCst) != 2 || Arc::strong_count(&port) != 1 {
+        if Instant::now() > end {
+            return Err("closed native download worker retained".into());
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    require(
+        std::fs::read_dir(&root).map_err(|e| e.to_string())?.count() == 0,
+        "cancel/close left temporary files",
+    )?;
+    println!("{{\"native_case\":\"explicit_download_cancel_enter_close_release\",\"passed\":true,\"workers_released\":2,\"visible\":false}}");
+    Ok(())
 }
 
 fn exercise_on_probe_thread() -> Result<(), String> {

@@ -691,6 +691,66 @@ class TransportTests(LocalCase):
         self.assertNotIn("contract-secret", " ".join(cmd))
         self.assertNotIn("--force", cmd)
 
+    def test_existing_host_credential_is_used_only_for_fixed_repository(self):
+        token = "contract-host-token"
+        commit = "2" * 40
+        proof = {"commit": commit, "transport": {"tls_backend": "openssl", "http_version": "HTTP/1.1"}}
+        secret_header = []
+        def fake(command, **kwargs):
+            if command[-2:] == ["credential", "fill"]:
+                self.assertIn("credential.useHttpPath=false", command)
+                self.assertEqual(kwargs["input"], b"protocol=https\nhost=github.com\npath=gypg/HarborDesk.git\n\n")
+                raw = ("protocol=https\nhost=github.com\nusername=contract-user\npassword=" + token + "\n\n").encode()
+                return T.subprocess.CompletedProcess(command, 0, raw, b"")
+            self.assertEqual(command[-1], commit + ":refs/heads/" + C.BRANCH)
+            self.assertIn("credential.helper=", command)
+            self.assertIn("credential.useHttpPath=true", command)
+            self.assertNotIn("--force", command)
+            header = kwargs["env"]["GIT_CONFIG_VALUE_0"].split("basic ", 1)[1]
+            secret_header.append(header)
+            self.assertFalse(any(k.upper().startswith("GIT_TRACE") for k in kwargs["env"]))
+            return T.subprocess.CompletedProcess(command, 0, ("ok " + token + " " + header).encode(), b"")
+        output = self.folder / "scoped-push"
+        with patch.object(T.subprocess, "run", side_effect=fake) as calls:
+            record = T.push_fixed(self.folder, proof, output)
+        self.assertTrue(record["passed"])
+        self.assertEqual(calls.call_count, 2)
+        public = (output / "stdout.log").read_bytes()
+        self.assertNotIn(token.encode(), public)
+        self.assertNotIn(secret_header[0].encode(), public)
+        self.assertEqual(public.count(b"[credential-redacted]"), 2)
+
+    def test_push_worker_reports_only_completed_real_phases_and_keeps_bounds(self):
+        spec, _ = self.make(45)
+        full = C.check_spec(spec)
+        staged, _ = staged_fixture(full, self.folder)
+        proof_path = self.folder / "push-phase-proof.json"
+        audit = {"files": staged["files"], "changed_paths": staged["changed_paths"]}
+        with patch.object(G, "check_stage", return_value=staged), patch.object(G, "empty_index"), \
+             patch.object(G, "audit_commit", return_value=audit):
+            proof = G.seal(full, self.folder / "repo", "staged", "2" * 40, proof_path)
+        output = self.folder / "push-worker"
+        output.mkdir()
+        options = argparse.Namespace(command="push", spec=spec, out=output, repo=self.folder / "repo", proof=proof_path)
+        result = {"passed": True, "exit_code": 0, "natural_exit": True, "commit": proof["commit"]}
+        stream = io.StringIO()
+        with patch.dict(os.environ, {"HARBOR_ALMANAC_QA_DESKTOP": "contract-never-activated"}), \
+             patch.object(P, "check_spec", return_value=full), patch.object(G, "snapshot", return_value={}), \
+             patch.object(G, "empty_index"), patch.object(G, "guard"), \
+             patch.object(G, "audit_commit", return_value=audit) as audits, \
+             patch.object(T, "push_fixed", return_value=result) as pushes, patch("sys.stdout", stream):
+            self.assertEqual(P.do_worker(options), 0)
+        phases = [json.loads(line) for line in stream.getvalue().splitlines()]
+        self.assertEqual([row["phase"] for row in phases],
+                         ["commit_audited_before_push", "git_push_natural_result", "commit_audited_after_push"])
+        self.assertTrue(all(row["commit"] == proof["commit"] for row in phases))
+        self.assertTrue(phases[1]["passed"])
+        self.assertEqual(phases[1]["exit_code"], 0)
+        self.assertEqual(audits.call_count, 2)
+        self.assertEqual(pushes.call_count, 1)
+        self.assertEqual(P.TIMEOUTS["push"], (180, 120))
+        self.assertEqual(C.load(output / "result.json"), result)
+
     def test_retry_keeps_each_failed_response(self):
         files = G.rows_for({"a.txt": b"correct"})
         count = 0

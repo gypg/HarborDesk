@@ -2,7 +2,16 @@ use crate::{
     controls::*, http::WinHttp, Assessment, CheckError, CheckState, Controller, LinkKind,
     LinkOpener, OpenError, Transport, WINDOW_CLASS,
 };
+use crate::{
+    download::{DownloadController, DownloadState, SystemDownloader},
+    reminders::Reminders,
+};
 use std::{cell::UnsafeCell, mem::zeroed, ptr::null, sync::Arc};
+use std::{
+    path::PathBuf,
+    sync::atomic::Ordering,
+    time::{SystemTime, UNIX_EPOCH},
+};
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::*,
@@ -19,6 +28,7 @@ use windows_sys::Win32::{
 
 const POLL_TIMER: usize = 1;
 const POLL_MS: u32 = 40;
+const REMINDER_TIMER: usize = 2;
 const TITLE: &str = "HarborDesk · 检查更新";
 
 pub(super) fn wide(text: &str) -> Vec<u16> {
@@ -50,6 +60,10 @@ impl LinkOpener for ShellOpener {
 
 struct NativeState {
     controller: Controller,
+    download: DownloadController,
+    reminders: Option<Reminders>,
+    reminder_error: String,
+    cache: Option<PathBuf>,
     timer_active: bool,
     owns_message_loop: bool,
     quit_posted: bool,
@@ -84,6 +98,7 @@ impl Drop for NativeWindow {
         }
         let state = self.state.get_mut();
         state.controller.close();
+        state.download.close();
         if state.font != 0 {
             unsafe { DeleteObject(state.font) };
         }
@@ -175,6 +190,32 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
             0,
         ),
         child(hwnd, "STATIC", "", LINK_STATUS, SS_LEFT, 0),
+        child(
+            hwnd,
+            "BUTTON",
+            "下载并校验",
+            DOWNLOAD,
+            WS_TABSTOP | BS_PUSHBUTTON as u32,
+            0,
+        ),
+        child(
+            hwnd,
+            "BUTTON",
+            "取消下载",
+            CANCEL,
+            WS_TABSTOP | BS_PUSHBUTTON as u32,
+            0,
+        ),
+        child(
+            hwnd,
+            "BUTTON",
+            "安装已验证更新",
+            INSTALL,
+            WS_TABSTOP | BS_PUSHBUTTON as u32,
+            0,
+        ),
+        child(hwnd, "STATIC", "", REMINDER_STATUS, SS_LEFT, 0),
+        child(hwnd, "STATIC", "", DOWNLOAD_STATUS, SS_LEFT, 0),
     ];
     if controls.contains(&0) {
         return Err(format!("创建更新窗口控件失败（Win32 {}）", unsafe {
@@ -222,6 +263,11 @@ fn rebuild_font(hwnd: HWND) {
         SOURCE,
         CHECKSUMS,
         LINK_STATUS,
+        DOWNLOAD,
+        CANCEL,
+        INSTALL,
+        REMINDER_STATUS,
+        DOWNLOAD_STATUS,
     ] {
         unsafe { SendMessageW(GetDlgItem(hwnd, id), WM_SETFONT, font as usize, 1) };
     }
@@ -242,13 +288,14 @@ fn layout(hwnd: HWND) {
     let button_w = (w - 16) / 3;
     let footer_y = height - 16 - 30;
     let buttons_y = footer_y - 8 - 34;
-    let detail_y = 224;
-    let detail_h = (buttons_y - 8 - detail_y).max(1);
+    let detail_y = 252;
+    let detail_h = (buttons_y - 112 - detail_y).max(1);
     for (id, x, y, width, height) in [
         (CURRENT, 16, 16, w, 48),
         (STATUS, 16, 72, w, 44),
         (CHECK, 16, 124, 160, 32),
         (LAST_SUCCESS, 16, 164, w, 52),
+        (REMINDER_STATUS, 16, 216, w, 32),
         (DETAILS, 16, detail_y, w, detail_h),
         (PORTABLE, 16, buttons_y, button_w, 34),
         (SOURCE, 24 + button_w, buttons_y, button_w, 34),
@@ -260,6 +307,10 @@ fn layout(hwnd: HWND) {
             34,
         ),
         (LINK_STATUS, 16, footer_y, w, 30),
+        (DOWNLOAD, 16, buttons_y - 76, button_w, 32),
+        (CANCEL, 24 + button_w, buttons_y - 76, button_w, 32),
+        (INSTALL, 32 + button_w * 2, buttons_y - 76, button_w, 32),
+        (DOWNLOAD_STATUS, 16, buttons_y - 40, w, 36),
     ] {
         unsafe {
             SetWindowPos(
@@ -322,6 +373,53 @@ fn render(hwnd: HWND) {
         }
         InvalidateRect(hwnd, null(), 0);
     }
+    let Some((reminder, download, busy, ready, has_cache)) =
+        (unsafe { state_mut(hwnd) }).map(|s| {
+            let reminder = s
+                .reminders
+                .as_ref()
+                .map(|r| r.status.clone())
+                .unwrap_or_else(|| s.reminder_error.clone());
+            let download = match &s.download.state {
+                DownloadState::Idle => "点击下载并校验，校验完成后再确认安装。".into(),
+                DownloadState::Downloading => format!(
+                    "正在下载：{} 字节（可取消，最长 10 分钟）",
+                    s.download.progress.load(Ordering::Acquire)
+                ),
+                DownloadState::Ready(p) => {
+                    format!("{} 已通过哈希/内容校验，等待确认安装。", p.version)
+                }
+                DownloadState::Failed(e) => format!("下载/安装失败：{e}"),
+                DownloadState::HandedOff(p) => {
+                    format!("等待 HarborDock 在 60 秒内退出；安装结果：{}", p.display())
+                }
+                DownloadState::Closed => "更新任务已关闭".into(),
+            };
+            (
+                reminder,
+                download,
+                matches!(s.download.state, DownloadState::Downloading),
+                matches!(s.download.state, DownloadState::Ready(_)),
+                s.cache.is_some(),
+            )
+        })
+    else {
+        return;
+    };
+    set_text(hwnd, REMINDER_STATUS, &reminder);
+    set_text(hwnd, DOWNLOAD_STATUS, &download);
+    unsafe {
+        EnableWindow(
+            GetDlgItem(hwnd, DOWNLOAD),
+            i32::from(newer && !busy && has_cache && !closed),
+        );
+        EnableWindow(GetDlgItem(hwnd, CANCEL), i32::from(busy));
+        EnableWindow(GetDlgItem(hwnd, INSTALL), i32::from(ready && !closed));
+        EnableWindow(
+            GetDlgItem(hwnd, CHECK),
+            i32::from(!checking && !busy && !closed),
+        );
+    }
 }
 
 fn stop_timer(hwnd: HWND) {
@@ -334,7 +432,16 @@ fn stop_timer(hwnd: HWND) {
 fn begin_check(hwnd: HWND) {
     let started = unsafe { state_mut(hwnd) }.is_some_and(|s| {
         s.link_status.clear();
-        s.controller.start_check()
+        if matches!(s.download.state, DownloadState::Ready(_)) {
+            s.download.cancel();
+        }
+        let started = s.controller.start_check();
+        if started {
+            if let Some(r) = s.reminders.as_mut() {
+                r.manual_started();
+            }
+        }
+        started
     });
     if started {
         let active = unsafe { SetTimer(hwnd, POLL_TIMER, POLL_MS, None) } != 0;
@@ -349,11 +456,25 @@ fn begin_check(hwnd: HWND) {
 }
 
 fn poll(hwnd: HWND) {
-    let changed = unsafe { state_mut(hwnd) }.is_some_and(|s| s.controller.poll());
+    let changed = unsafe { state_mut(hwnd) }.is_some_and(|s| {
+        let a = s.controller.poll();
+        let b = s.download.poll();
+        a || b
+    });
+    if (unsafe { state_mut(hwnd) })
+        .is_some_and(|s| matches!(s.download.state, DownloadState::Downloading))
+    {
+        render(hwnd);
+    }
     if !changed {
         return;
     }
-    stop_timer(hwnd);
+    if (unsafe { state_mut(hwnd) }).is_some_and(|s| {
+        !matches!(s.controller.state(), CheckState::Checking)
+            && !matches!(s.download.state, DownloadState::Downloading)
+    }) {
+        stop_timer(hwnd);
+    }
     if let Some(s) = unsafe { state_mut(hwnd) } {
         if matches!(s.controller.state(), CheckState::Complete(_)) {
             let mut time: SYSTEMTIME = unsafe { zeroed() };
@@ -362,6 +483,85 @@ fn poll(hwnd: HWND) {
                 "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
                 time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond
             );
+        }
+    }
+    render(hwnd);
+    reminder_tick(hwnd);
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+fn arm_poll(hwnd: HWND) {
+    let active = unsafe { SetTimer(hwnd, POLL_TIMER, POLL_MS, None) } != 0;
+    if let Some(s) = unsafe { state_mut(hwnd) } {
+        s.timer_active = active;
+        if !active {
+            s.controller.fail_check(CheckError::WorkerUnavailable);
+            s.download.cancel();
+        }
+    }
+}
+fn reminder_tick(hwnd: HWND) {
+    let clock = now();
+    let started = unsafe { state_mut(hwnd) }.is_some_and(|s| {
+        if matches!(
+            s.download.state,
+            DownloadState::Downloading | DownloadState::Ready(_) | DownloadState::HandedOff(_)
+        ) {
+            return false;
+        }
+        s.reminders
+            .as_mut()
+            .is_some_and(|r| r.tick(&mut s.controller, clock))
+    });
+    if started {
+        arm_poll(hwnd);
+    }
+    render(hwnd);
+    // Rendering the newer offer into a visible native status control is the
+    // presentation contract. Hidden QA never consumes a notification cooldown.
+    if unsafe { IsWindowVisible(hwnd) } != 0 {
+        if let Some(s) = unsafe { state_mut(hwnd) } {
+            if let Some(r) = s.reminders.as_mut() {
+                if r.pending(clock).is_some() {
+                    if let Err(e) = r.presented(clock) {
+                        r.status = format!("提醒已显示，记录保存失败：{e}");
+                    }
+                }
+            }
+        }
+    }
+}
+fn begin_download(hwnd: HWND) {
+    let started = unsafe { state_mut(hwnd) }.is_some_and(|s| {
+        let (Some(offer), Some(cache)) = (s.controller.offer().cloned(), s.cache.clone()) else {
+            return false;
+        };
+        s.download.start_explicit(offer, cache)
+    });
+    if started {
+        arm_poll(hwnd);
+    }
+    render(hwnd);
+}
+fn begin_install(hwnd: HWND) {
+    let identity = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) };
+    let answer = unsafe {
+        MessageBoxW(hwnd,wide("安装已验证的更新？请在确认后 60 秒内退出 HarborDock。安装助手会等待当前进程退出、保留旧程序并在验证失败时回退，个人配置保持原位。").as_ptr(),wide("安装更新").as_ptr(),MB_OKCANCEL|MB_ICONQUESTION)
+    };
+    if answer != IDOK || unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } != identity {
+        return;
+    }
+    if let Some(s) = unsafe { state_mut(hwnd) } {
+        let result = std::env::current_exe()
+            .map_err(|e| e.to_string())
+            .and_then(|p| s.download.install_explicit(&p));
+        if let Err(e) = result {
+            s.link_status = e;
         }
     }
     render(hwnd);
@@ -393,7 +593,10 @@ fn button_enter(hwnd: HWND, message: &MSG) -> bool {
         return false;
     }
     let id = unsafe { GetDlgCtrlID(message.hwnd) };
-    if ![CHECK, PORTABLE, SOURCE, CHECKSUMS].contains(&id)
+    if ![
+        CHECK, PORTABLE, SOURCE, CHECKSUMS, DOWNLOAD, CANCEL, INSTALL,
+    ]
+    .contains(&id)
         || message.hwnd != unsafe { GetDlgItem(hwnd, id) }
         || unsafe { IsWindowEnabled(message.hwnd) } == 0
     {
@@ -433,12 +636,29 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
                 PORTABLE => open_link(hwnd, LinkKind::Portable),
                 SOURCE => open_link(hwnd, LinkKind::Source),
                 CHECKSUMS => open_link(hwnd, LinkKind::Checksums),
+                DOWNLOAD => begin_download(hwnd),
+                CANCEL => {
+                    if let Some(s) = state_mut(hwnd) {
+                        s.download.cancel();
+                    }
+                    if state_mut(hwnd)
+                        .is_some_and(|s| !matches!(s.controller.state(), CheckState::Checking))
+                    {
+                        stop_timer(hwnd);
+                    }
+                    render(hwnd);
+                }
+                INSTALL => begin_install(hwnd),
                 _ => {}
             }
             0
         }
         WM_TIMER if wp == POLL_TIMER => {
             poll(hwnd);
+            0
+        }
+        WM_TIMER if wp == REMINDER_TIMER => {
+            reminder_tick(hwnd);
             0
         }
         WM_SIZE => {
@@ -496,16 +716,22 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
         }
         WM_CLOSE => {
             stop_timer(hwnd);
+            KillTimer(hwnd, REMINDER_TIMER);
             if let Some(s) = state_mut(hwnd) {
                 s.controller.close();
+                s.download.close();
+                s.reminders = None;
             }
             DestroyWindow(hwnd);
             0
         }
         WM_DESTROY => {
             stop_timer(hwnd);
+            KillTimer(hwnd, REMINDER_TIMER);
             let owns_loop = state_mut(hwnd).is_some_and(|s| {
                 s.controller.close();
+                s.download.close();
+                s.reminders = None;
                 let owned = std::mem::replace(&mut s.owns_message_loop, false);
                 s.quit_posted = owned;
                 owned
@@ -536,6 +762,10 @@ fn create_window(
     let controller = Controller::new(current, transport, opener).map_err(|e| e.to_string())?;
     let mut state = Box::new(UnsafeCell::new(NativeState {
         controller,
+        download: DownloadController::new(Arc::new(SystemDownloader)),
+        reminders: None,
+        reminder_error: "自动提醒会话尚未启动".into(),
+        cache: None,
         timer_active: false,
         owns_message_loop: false,
         quit_posted: false,
@@ -597,7 +827,33 @@ fn create_window(
 
 pub(super) fn run(current: &str) -> Result<(), String> {
     let window = create_window(current, Arc::new(WinHttp), Arc::new(ShellOpener))?;
+    let setup = (|| {
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA 缺失")?);
+        let reminders = Reminders::open(&local)?;
+        let cache = local.join("HarborDesk/Updates");
+        let mut dir = local;
+        for name in ["HarborDesk", "Updates"] {
+            dir.push(name);
+            if !dir.exists() {
+                std::fs::create_dir(&dir).map_err(|e| e.to_string())?;
+            }
+            harbor_update_installer::safe_directory(&dir)?;
+        }
+        Ok::<_, String>((reminders, cache))
+    })();
+    let s = unsafe { &mut *window.state.get() };
+    match setup {
+        Ok((r, c)) => {
+            s.reminders = Some(r);
+            s.cache = Some(c);
+        }
+        Err(e) => s.reminder_error = format!("更新会话初始化失败：{e}"),
+    }
     unsafe { ShowWindow(window.hwnd, SW_SHOWNOACTIVATE) };
+    if unsafe { SetTimer(window.hwnd, REMINDER_TIMER, 30000, None) } == 0 {
+        return Err("自动提醒计时器创建失败".into());
+    }
+    reminder_tick(window.hwnd);
     run_owned_loop(&window)
 }
 

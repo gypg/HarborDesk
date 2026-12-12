@@ -227,6 +227,55 @@ fn busy_writer_lock_returns_promptly_and_does_not_change_preferences_or_file() {
 }
 
 #[test]
+fn held_writer_with_a_committed_change_reports_snapshot_conflict() {
+    let dir = Scratch::new();
+    let mut stale = Store::open_in(dir.path(), Kind::Clock).unwrap();
+    let original = stale.prefs();
+    let target = dir.path().join(Kind::Clock.file_name());
+    let held = WriterLock::acquire(&dir.path().join(Kind::Clock.lock_name())).unwrap();
+    let mut committed = serde_json::to_vec_pretty(&Record::new(prefs(true, 125))).unwrap();
+    committed.push(b'\n');
+    commit_atomic(dir.path(), &target, &committed, None).unwrap();
+
+    let started = std::time::Instant::now();
+    let error = stale.save(prefs(false, 200)).unwrap_err();
+    assert!(error.contains("更改"), "committed writer must be a conflict: {error}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(2));
+    assert_eq!(stale.prefs(), original);
+    assert_eq!(fs::read(&target).unwrap(), committed);
+    drop(held);
+}
+
+#[test]
+fn held_writer_that_commits_during_wait_reports_snapshot_conflict() {
+    let dir = Scratch::new();
+    let mut initial = Store::open_in(dir.path(), Kind::Clock).unwrap();
+    initial.save(prefs(false, 125)).unwrap();
+    let mut stale = Store::open_in(dir.path(), Kind::Clock).unwrap();
+    let target = dir.path().join(Kind::Clock.file_name());
+    let original = fs::read(&target).unwrap();
+    let held = WriterLock::acquire(&dir.path().join(Kind::Clock.lock_name())).unwrap();
+    let gate = Arc::new(Barrier::new(2));
+    let worker_gate = Arc::clone(&gate);
+    let worker = thread::spawn(move || {
+        worker_gate.wait();
+        let error = stale.save(prefs(true, 200)).unwrap_err();
+        (error, stale.prefs())
+    });
+    gate.wait();
+    thread::sleep(std::time::Duration::from_millis(25));
+    let mut committed = serde_json::to_vec_pretty(&Record::new(prefs(true, 150))).unwrap();
+    committed.push(b'\n');
+    commit_atomic(dir.path(), &target, &committed, Some(&original)).unwrap();
+
+    let (error, cached) = worker.join().unwrap();
+    assert!(error.contains("更改"), "change while lock held must be a conflict: {error}");
+    assert_eq!(cached, prefs(false, 125));
+    assert_eq!(fs::read(&target).unwrap(), committed);
+    drop(held);
+}
+
+#[test]
 fn tampering_after_open_refuses_replacement_and_preserves_tampering() {
     let dir = Scratch::new();
     let mut store = Store::open_in(dir.path(), Kind::Clock).unwrap();

@@ -590,6 +590,18 @@ fn two_processes_use_the_same_profile_without_losing_conflicts() {
         let t = Temp::new();
         let root = t.root();
         let executable = std::env::current_exe().unwrap();
+        let logs = std::env::var_os("HARBOR_BATCH_STAGE_DIRECTORY")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| t.0.clone())
+            .join(format!(
+                "settings-writers-{}-{}-{group}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+        fs::create_dir(&logs).unwrap();
         let mut children = (0..2)
             .map(|n| {
                 std::process::Command::new(&executable)
@@ -598,8 +610,8 @@ fn two_processes_use_the_same_profile_without_losing_conflicts() {
                     .env("HARBOR_SETTINGS_TEST_SYNC", &t.0)
                     .env("HARBOR_SETTINGS_TEST_GROUP", group)
                     .env("HARBOR_SETTINGS_TEST_NUMBER", n.to_string())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
+                    .stdout(fs::File::create(logs.join(format!("writer{n}.stdout.log"))).unwrap())
+                    .stderr(fs::File::create(logs.join(format!("writer{n}.stderr.log"))).unwrap())
                     .spawn()
                     .unwrap()
             })
@@ -615,7 +627,8 @@ fn two_processes_use_the_same_profile_without_losing_conflicts() {
             std::thread::sleep(Duration::from_millis(10));
         }
         fs::write(t.0.join("go"), b"go").unwrap();
-        for child in &mut children {
+        let mut statuses = Vec::new();
+        for (n, child) in children.iter_mut().enumerate() {
             while child.try_wait().unwrap().is_none() {
                 if std::time::Instant::now() > deadline {
                     let _ = child.kill();
@@ -623,8 +636,21 @@ fn two_processes_use_the_same_profile_without_losing_conflicts() {
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
-            assert!(child.wait().unwrap().success());
+            let status = child.wait().unwrap();
+            let stdout = fs::read_to_string(logs.join(format!("writer{n}.stdout.log"))).unwrap();
+            let stderr = fs::read_to_string(logs.join(format!("writer{n}.stderr.log"))).unwrap();
+            println!("{group} writer{n}: {status}\nstdout:\n{stdout}\nstderr:\n{stderr}");
+            fs::write(logs.join(format!("writer{n}.exit.txt")), status.to_string()).unwrap();
+            if let Ok(result) = fs::read(t.0.join(format!("result{n}"))) {
+                fs::write(logs.join(format!("writer{n}.result.txt")), result).unwrap();
+            }
+            statuses.push(status);
         }
+        assert!(
+            statuses.iter().all(|status| status.success()),
+            "{group}: writer exits {statuses:?}; child logs: {}",
+            logs.display()
+        );
         let results = (0..2)
             .map(|i| fs::read_to_string(t.0.join(format!("result{i}"))).unwrap())
             .collect::<Vec<_>>();
@@ -672,7 +698,8 @@ fn writer_child() {
     let message = if result.is_ok() {
         "saved"
     } else {
-        assert!(result.unwrap_err().contains("更改"));
+        let error = result.unwrap_err();
+        assert!(error.contains("更改"), "{group} writer{n}: {error}");
         "conflict"
     };
     fs::write(sync.join(format!("result{n}")), message).unwrap();
