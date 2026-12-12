@@ -1,0 +1,1082 @@
+{
+  "schema": 1,
+  "kind": "public-hidden-music-fix-summary",
+  "result": "PASS",
+  "result_scope": "evidence readback and isolated development fix; original frozen failures retained",
+  "patch": {
+    "path": "music-hidden-only.patch",
+    "sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+    "changed_files": [
+      "crates/music-panel/Cargo.toml",
+      "crates/music-panel/src/win32.rs"
+    ],
+    "scope": {
+      "interactive_code_identical": true,
+      "all_existing_self_check_assertions_identical": true,
+      "joined_worker_only": true,
+      "explicit_ime_feature_only": true,
+      "diagnostic_stage_logging": false
+    }
+  },
+  "acceptance": {
+    "hidden_timeout_seconds": 25,
+    "natural_exit_code": 0,
+    "forced_cleanup_qualifies_as_pass": false,
+    "surface": "private_desktops_never_activated",
+    "audio": "generated_silent_wav_only"
+  },
+  "original_summaries": [
+    {
+      "path": "receipts/diagnosis/sanitized-summary-r1.json",
+      "sha256": "fcd4a16651bfc6dee80b97832c4614c22e3e6fe9313ca984b9e9edf856799834"
+    },
+    {
+      "path": "receipts/diagnosis/final-receipt.json",
+      "sha256": "f72c7ec741e2118c7688153a8742c4dd7a23be39a49b9dda87dea82416ef9e5b"
+    },
+    {
+      "path": "receipts/public-replay-1/delivery-check.json",
+      "sha256": "911d041058acde92967bd1b007232baa99c34c7324641c68bbbefe6623f7570e"
+    }
+  ],
+  "frozen_input_readback": {
+    "path": "receipts/diagnosis/frozen-input-readback-r1.json",
+    "sha256": "8460573290e29b476ee1314f3263eef4e62eaffef4b80fd677eea1c6898f1abc"
+  },
+  "version_readback": {
+    "raw_receipt": {
+      "path": "receipts/diagnosis/version-readback-r1/result.json",
+      "sha256": "26ed69633672445e4fda3288c56aff17cb49ab0a2aa6e3466758a9b905c64f4b"
+    },
+    "checks": [
+      {
+        "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+        "version_stdout": "HarborDesk Dock 0.6.0-preview.30",
+        "exit_code": 0,
+        "stderr_empty": true
+      },
+      {
+        "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+        "version_stdout": "HarborDesk Dock 0.6.0-preview.31",
+        "exit_code": 0,
+        "stderr_empty": true
+      }
+    ]
+  },
+  "versions": {
+    "0.6.0-preview.30": {
+      "frozen_exe_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+      "frozen_hidden_runs": [
+        {
+          "case": "original30-stack-r1",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/original30-stack-r1/result.json",
+            "sha256": "cfa17023f6e0cc625036ad7af40909424610a805cab2ccc65096f9af639e90cf"
+          },
+          "result": "FAIL",
+          "exe_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 23.739,
+          "timeout_seconds": 25,
+          "normal_exit": false,
+          "timed_out": false,
+          "failure": "input_foreground_changed",
+          "forced_owned_cleanup": true,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": false,
+          "native_playback_marker_reached": true
+        },
+        {
+          "case": "original30-stack-r2",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/original30-stack-r2/result.json",
+            "sha256": "bece2481ad7e1a83c44ff2160c79c180e485bda93efa40114cd606b84b65c112"
+          },
+          "result": "FAIL",
+          "exe_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 27.04,
+          "timeout_seconds": 25,
+          "normal_exit": false,
+          "timed_out": true,
+          "operation_outcome": "timeout_before_natural_exit",
+          "failure": "owned_window_message_timeout:16",
+          "forced_owned_cleanup": true,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "physical_input_desktop_unchanged": true,
+          "owned_physical_foreground_seen": false,
+          "native_playback_marker_reached": true
+        }
+      ],
+      "fixed_development_exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+      "fixed_hidden_runs": [
+        {
+          "case": "fixed30-hidden-r1",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/fixed30-hidden-r1/result.json",
+            "sha256": "cf37b12494b7bae4d4e71527364496c1feb307e4e927b9ff22ac9e1d8a68c432"
+          },
+          "result": "PASS",
+          "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 10.582,
+          "timeout_seconds": 25,
+          "normal_exit": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "operation_outcome": "natural_exit",
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "physical_input_desktop_unchanged": true,
+          "owned_physical_foreground_seen": false,
+          "native_playback_marker_reached": true
+        },
+        {
+          "case": "fixed30-hidden-r2",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/fixed30-hidden-r2/result.json",
+            "sha256": "0f2cad04d23daa96d206c99b6227cb34d86e3665243e4db8c0e3528564b287a7"
+          },
+          "result": "PASS",
+          "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 9.144,
+          "timeout_seconds": 25,
+          "normal_exit": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "operation_outcome": "natural_exit",
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "physical_input_desktop_unchanged": true,
+          "owned_physical_foreground_seen": false,
+          "native_playback_marker_reached": true
+        },
+        {
+          "case": "self-contained30-hidden-r1",
+          "raw_receipt": {
+            "path": "receipts/public-replay-1/self-contained30-hidden-r1/result.json",
+            "sha256": "9cbe2ce549f887dcc9aa044af9ae384676aef21f81f3a63234b9f078e35ce91d"
+          },
+          "result": "PASS",
+          "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 10.788,
+          "timeout_seconds": 25,
+          "normal_exit": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "operation_outcome": "natural_exit",
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "physical_input_desktop_unchanged": true,
+          "owned_physical_foreground_seen": false,
+          "native_playback_marker_reached": true
+        }
+      ],
+      "visible_window_runs": [
+        {
+          "case": "visible-fixed30-r1",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/visible-fixed30-r1/result.json",
+            "sha256": "b72d6357c9310a91bf89135c146eba792cf479d836d8c81f4ed0290e492647d1"
+          },
+          "result": "PASS",
+          "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+          "surface": "visible_windows_on_private_desktop_never_activated",
+          "elapsed_seconds": 3.115,
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "normal_visible_exit_codes": [
+            0
+          ],
+          "wav_exclusive_read_after_close": true,
+          "silent_generated_wav_only": true,
+          "interactive_default_ime_window_present": true,
+          "interactive_default_ime_window_still_present": true,
+          "checks": [
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "已暂停",
+              "status": "已暂停：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "继续播放",
+              "status": "继续播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-beta.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "natural_end_advances_queue",
+              "result": "PASS"
+            }
+          ]
+        },
+        {
+          "case": "visible-original30-r1",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/visible-original30-r1/result.json",
+            "sha256": "c5911cc721150e9c6e3e0ced515fc5eb9006328ed2e6c483a641f20c4fc3be0d"
+          },
+          "result": "PASS",
+          "exe_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+          "surface": "visible_windows_on_private_desktop_never_activated",
+          "elapsed_seconds": 3.248,
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "normal_visible_exit_codes": [
+            0
+          ],
+          "wav_exclusive_read_after_close": true,
+          "silent_generated_wav_only": true,
+          "interactive_default_ime_window_present": true,
+          "interactive_default_ime_window_still_present": true,
+          "checks": [
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "已暂停",
+              "status": "已暂停：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "继续播放",
+              "status": "继续播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-beta.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "natural_end_advances_queue",
+              "result": "PASS"
+            }
+          ]
+        },
+        {
+          "case": "self-contained30-visible-r1",
+          "raw_receipt": {
+            "path": "receipts/public-replay-1/self-contained30-visible-r1/result.json",
+            "sha256": "296158128993aaef1a49ff2d5e1e77ca70f1ee823a391e7bcf421ebbe316a2a6"
+          },
+          "result": "PASS",
+          "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+          "surface": "visible_windows_on_private_desktop_never_activated",
+          "elapsed_seconds": 4.249,
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "normal_visible_exit_codes": [
+            0
+          ],
+          "wav_exclusive_read_after_close": true,
+          "silent_generated_wav_only": true,
+          "interactive_default_ime_window_present": true,
+          "interactive_default_ime_window_still_present": true,
+          "checks": [
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "已暂停",
+              "status": "已暂停：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "继续播放",
+              "status": "继续播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-beta.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "natural_end_advances_queue",
+              "result": "PASS"
+            }
+          ]
+        }
+      ],
+      "complete_native_tests": {
+        "case": "fixed30-native-tests-r1",
+        "raw_receipt": {
+          "path": "receipts/diagnosis/fixed30-native-tests-r1/result.json",
+          "sha256": "6be503756003aeaa3bd2321df5612f7756fda6465cc989f4cee80e6d0511081f"
+        },
+        "result": "PASS",
+        "exe_sha256": "a90d1c37a6e35b2200470da03ff966579a6e543287088e07c69b795357663632",
+        "arguments": [
+          "--test-threads=1",
+          "--nocapture"
+        ],
+        "surface": "private_desktop_never_activated",
+        "elapsed_seconds": 12.184,
+        "timeout_seconds": 25,
+        "normal_exit": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "operation_outcome": "natural_exit",
+        "forced_owned_cleanup": false,
+        "private_desktop_closed": true,
+        "physical_foreground_unchanged": true,
+        "physical_input_desktop_unchanged": true,
+        "owned_physical_foreground_seen": false,
+        "native_playback_marker_reached": true,
+        "passed": 18,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0
+      },
+      "offline_build": {
+        "result": "PASS",
+        "executed": true,
+        "command": [
+          "cargo",
+          "build",
+          "--offline",
+          "--locked",
+          "-j2",
+          "-p",
+          "harbor-dock-preview"
+        ],
+        "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+        "source_file_count": 822,
+        "source_digest": "ea623bf3e9604b84cd9b021566680ffcd74b3555cf7ffc1ffd68b332759ba0e7",
+        "source_replay_receipt": {
+          "path": "receipts/diagnosis/replayed30-replay.json",
+          "sha256": "7cf96ca1795ae6b61ad3418970ca68c07a302e58a9d1cb647893407784fe4f9b"
+        },
+        "fresh_target": true,
+        "target_policy": "fresh_empty_isolated_target",
+        "archive_build_log": {
+          "archive": "music31-hidden-fix-1",
+          "path": "target30/build.log",
+          "sha256": "65800c2a0f7c0954beed82675365045bcaad3591ac5907a4b0cbee72cccc9268"
+        }
+      },
+      "public_tree_replay": {
+        "schema": 2,
+        "result": "PASS",
+        "kind": "published-tree-hidden-music-fix-replay",
+        "version": "0.6.0-preview.30",
+        "publication_commit": "01b49f5548dbf2d17d92ed706b57a6dfcdcb88f7",
+        "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+        "before_file_count": 822,
+        "before_source_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39",
+        "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+        "changed_files": [
+          "crates/music-panel/Cargo.toml",
+          "crates/music-panel/src/win32.rs"
+        ],
+        "changed_file_sha256": {
+          "crates/music-panel/Cargo.toml": {
+            "before": "2397d9d9d1d9e2c1b831d78765d34d40f50a22db84dba05c94272242d6771898",
+            "after": "9ac11e622a3faf668025ea2d1f19cd4002efef228d293bdfbb03bd1e49dbf633"
+          },
+          "crates/music-panel/src/win32.rs": {
+            "before": "bfe097e5dab16bf28a1a338633b8bcd2175f5513fa6f81ef4bdb9371c688e80b",
+            "after": "d7a37642727a898787dfc2d098e12deef1a38810e20ac0f0287c140e15661540"
+          }
+        },
+        "after_source_digest": "ea623bf3e9604b84cd9b021566680ffcd74b3555cf7ffc1ffd68b332759ba0e7",
+        "unchanged_file_count": 820,
+        "source_input_unchanged": true,
+        "scope": {
+          "interactive_code_identical": true,
+          "all_existing_self_check_assertions_identical": true,
+          "joined_worker_only": true,
+          "explicit_ime_feature_only": true,
+          "diagnostic_stage_logging": false
+        },
+        "build_executed": false,
+        "raw_receipt": {
+          "path": "receipts/public-replay-1/public30-fixed-final-replay.json",
+          "sha256": "5d510295de46a4d29e86bed0c0a587f73a197b0caff4e8a626089a3ea9e30124"
+        },
+        "public_readback_receipt": {
+          "path": "receipts/public-replay-1/upstream30-readback.json",
+          "sha256": "6d69397dec0b2d9a890837d8d8bb9bb0430542b2f7f4abbe8aeda04a107af08c"
+        },
+        "all_files_match_previously_built_input": true,
+        "public_reader_url": "https://raw.githubusercontent.com/gypg/HarborDesk/01b49f5548dbf2d17d92ed706b57a6dfcdcb88f7/tools/development-replay/read_public.py"
+      }
+    },
+    "0.6.0-preview.31": {
+      "frozen_exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+      "frozen_hidden_runs": [
+        {
+          "case": "original31-stack-r1",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/original31-stack-r1/result.json",
+            "sha256": "65fd15fc0988d823f5cf30eab5cb612c51839e808d3cabe17ec8f50e7de9a612"
+          },
+          "result": "FAIL",
+          "exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 27.05,
+          "timeout_seconds": 25,
+          "normal_exit": false,
+          "timed_out": true,
+          "operation_outcome": "timeout_before_natural_exit",
+          "failure": "owned_window_message_timeout:16",
+          "forced_owned_cleanup": true,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "native_playback_marker_reached": true
+        },
+        {
+          "case": "self-contained-original31-fail-r1",
+          "raw_receipt": {
+            "path": "receipts/public-replay-1/self-contained-original31-fail-r1/result.json",
+            "sha256": "bec52a153731e49052bb6baff951512e9bfd9d6e914830e3e49ec5293a787670"
+          },
+          "result": "FAIL",
+          "exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 27.126,
+          "timeout_seconds": 25,
+          "normal_exit": false,
+          "timed_out": true,
+          "operation_outcome": "timeout_before_natural_exit",
+          "failure": "owned_window_message_timeout:16",
+          "forced_owned_cleanup": true,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "physical_input_desktop_unchanged": true,
+          "owned_physical_foreground_seen": false,
+          "native_playback_marker_reached": true
+        }
+      ],
+      "fixed_development_exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "fixed_hidden_runs": [
+        {
+          "case": "fixed31-hidden-r1",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/fixed31-hidden-r1/result.json",
+            "sha256": "efb4b5d5c123aaca637a63d572fc8838d82b198ae8fb0909a602f18fafceb30e"
+          },
+          "result": "PASS",
+          "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 9.234,
+          "timeout_seconds": 25,
+          "normal_exit": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "operation_outcome": "natural_exit",
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "physical_input_desktop_unchanged": true,
+          "owned_physical_foreground_seen": false,
+          "native_playback_marker_reached": true
+        },
+        {
+          "case": "fixed31-hidden-r2",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/fixed31-hidden-r2/result.json",
+            "sha256": "19edc8e9d350870e9eb03c30bb960435fc024a69abe23a701624a00627fb9ebd"
+          },
+          "result": "PASS",
+          "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 9.016,
+          "timeout_seconds": 25,
+          "normal_exit": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "operation_outcome": "natural_exit",
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "physical_input_desktop_unchanged": true,
+          "owned_physical_foreground_seen": false,
+          "native_playback_marker_reached": true
+        },
+        {
+          "case": "self-contained-final31-hidden-r1",
+          "raw_receipt": {
+            "path": "receipts/public-replay-1/self-contained-final31-hidden-r1/result.json",
+            "sha256": "00dd2c9a33d83e6890e6589dc780b57b67b7875957d1bf5f317871ed11170e78"
+          },
+          "result": "PASS",
+          "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 9.849,
+          "timeout_seconds": 25,
+          "normal_exit": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "operation_outcome": "natural_exit",
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "physical_input_desktop_unchanged": true,
+          "owned_physical_foreground_seen": false,
+          "native_playback_marker_reached": true
+        },
+        {
+          "case": "self-contained31-hidden-r1",
+          "raw_receipt": {
+            "path": "receipts/public-replay-1/self-contained31-hidden-r1/result.json",
+            "sha256": "fc47dd9d8a20a6f33a4857d6d575e2d99615202934cab5c8d2cbe4a73e28516f"
+          },
+          "result": "PASS",
+          "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+          "arguments": [
+            "--music-check"
+          ],
+          "surface": "private_desktop_never_activated",
+          "elapsed_seconds": 9.541,
+          "timeout_seconds": 25,
+          "normal_exit": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "operation_outcome": "natural_exit",
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "physical_input_desktop_unchanged": true,
+          "owned_physical_foreground_seen": false,
+          "native_playback_marker_reached": true
+        }
+      ],
+      "visible_window_runs": [
+        {
+          "case": "visible-fixed31-r1",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/visible-fixed31-r1/result.json",
+            "sha256": "542aa38504250011483011a75974919aac49b158cd5ef2619111fe5d2855f16b"
+          },
+          "result": "PASS",
+          "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+          "surface": "visible_windows_on_private_desktop_never_activated",
+          "elapsed_seconds": 3.455,
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "normal_visible_exit_codes": [
+            0
+          ],
+          "wav_exclusive_read_after_close": true,
+          "silent_generated_wav_only": true,
+          "interactive_default_ime_window_present": true,
+          "interactive_default_ime_window_still_present": true,
+          "checks": [
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "已暂停",
+              "status": "已暂停：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "继续播放",
+              "status": "继续播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-beta.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "natural_end_advances_queue",
+              "result": "PASS"
+            }
+          ]
+        },
+        {
+          "case": "visible-original31-r1",
+          "raw_receipt": {
+            "path": "receipts/diagnosis/visible-original31-r1/result.json",
+            "sha256": "a5d5f97963259719f177cf38336e789f1e03b369b5f879ad1fa9e086b4e01681"
+          },
+          "result": "PASS",
+          "exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+          "surface": "visible_windows_on_private_desktop_never_activated",
+          "elapsed_seconds": 2.91,
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "normal_visible_exit_codes": [
+            0
+          ],
+          "wav_exclusive_read_after_close": true,
+          "silent_generated_wav_only": true,
+          "interactive_default_ime_window_present": true,
+          "interactive_default_ime_window_still_present": true,
+          "checks": [
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "已暂停",
+              "status": "已暂停：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "继续播放",
+              "status": "继续播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-beta.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "natural_end_advances_queue",
+              "result": "PASS"
+            }
+          ]
+        },
+        {
+          "case": "self-contained-final31-visible-r1",
+          "raw_receipt": {
+            "path": "receipts/public-replay-1/self-contained-final31-visible-r1/result.json",
+            "sha256": "ca0bb7ca15871f82929438d49aff00f27902212fa46520040203b32967a1abc6"
+          },
+          "result": "PASS",
+          "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+          "surface": "visible_windows_on_private_desktop_never_activated",
+          "elapsed_seconds": 2.958,
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "normal_visible_exit_codes": [
+            0
+          ],
+          "wav_exclusive_read_after_close": true,
+          "silent_generated_wav_only": true,
+          "interactive_default_ime_window_present": true,
+          "interactive_default_ime_window_still_present": true,
+          "checks": [
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "已暂停",
+              "status": "已暂停：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "继续播放",
+              "status": "继续播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-beta.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "natural_end_advances_queue",
+              "result": "PASS"
+            }
+          ]
+        },
+        {
+          "case": "self-contained31-visible-r1",
+          "raw_receipt": {
+            "path": "receipts/public-replay-1/self-contained31-visible-r1/result.json",
+            "sha256": "4471a672fa2bac8d577cc9fbf5ac8a4c9b57151352d8c3f60de6643bde199bf2"
+          },
+          "result": "PASS",
+          "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+          "surface": "visible_windows_on_private_desktop_never_activated",
+          "elapsed_seconds": 3.214,
+          "forced_owned_cleanup": false,
+          "private_desktop_closed": true,
+          "physical_foreground_unchanged": true,
+          "normal_visible_exit_codes": [
+            0
+          ],
+          "wav_exclusive_read_after_close": true,
+          "silent_generated_wav_only": true,
+          "interactive_default_ime_window_present": true,
+          "interactive_default_ime_window_still_present": true,
+          "checks": [
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "已暂停",
+              "status": "已暂停：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "继续播放",
+              "status": "继续播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-beta.wav"
+            },
+            {
+              "action": "正在播放",
+              "status": "正在播放：音乐自检-silent-alpha.wav"
+            },
+            {
+              "action": "natural_end_advances_queue",
+              "result": "PASS"
+            }
+          ]
+        }
+      ],
+      "complete_native_tests": {
+        "case": "fixed31-native-tests-r1",
+        "raw_receipt": {
+          "path": "receipts/diagnosis/fixed31-native-tests-r1/result.json",
+          "sha256": "35e0a3bdf7241064a3bbe10de7961f4e847853f441e6a5ea75977f96ddb1bda7"
+        },
+        "result": "PASS",
+        "exe_sha256": "e95518cd9c47e7f63a601fa5454656ae34228285c25db284804db8f29905a6a2",
+        "arguments": [
+          "--test-threads=1",
+          "--nocapture"
+        ],
+        "surface": "private_desktop_never_activated",
+        "elapsed_seconds": 11.943,
+        "timeout_seconds": 25,
+        "normal_exit": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "operation_outcome": "natural_exit",
+        "forced_owned_cleanup": false,
+        "private_desktop_closed": true,
+        "physical_foreground_unchanged": true,
+        "physical_input_desktop_unchanged": true,
+        "owned_physical_foreground_seen": false,
+        "native_playback_marker_reached": true,
+        "passed": 19,
+        "failed": 0,
+        "ignored": 0,
+        "filtered_out": 0
+      },
+      "offline_build": {
+        "result": "PASS",
+        "executed": true,
+        "command": [
+          "cargo",
+          "build",
+          "--offline",
+          "--locked",
+          "-j2",
+          "-p",
+          "harbor-dock-preview"
+        ],
+        "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+        "source_file_count": 836,
+        "source_digest": "ee068d52b454da79a5d059a0df76efcd2e7486fcc442a817c27d601ef4b028e1",
+        "source_replay_receipt": {
+          "path": "receipts/diagnosis/replayed31-replay.json",
+          "sha256": "4a01a7c866570387ebd9e7c8d922e79f9ea2c6717c3c19e69c78d2c07e9420dd"
+        },
+        "fresh_target": false,
+        "archive_build_record": {
+          "archive": "music31-hidden-fix-1",
+          "path": "variants/fixed31-final/build.json",
+          "sha256": "9279c927053c410b8919cc578a0208dc98d5b04c54703428e2c525058035de90"
+        },
+        "target_policy": "isolated_target_reused_between_diagnostic_variants",
+        "archive_build_log": {
+          "archive": "music31-hidden-fix-1",
+          "path": "variants/fixed31-final/build.log",
+          "sha256": "1b299b9668e2390985fa58e0da0d1eb96c0804d03dea16bc53ab3e4c88b1786d"
+        }
+      },
+      "public_tree_replay": {
+        "schema": 2,
+        "result": "PASS",
+        "kind": "published-tree-hidden-music-fix-replay",
+        "version": "0.6.0-preview.31",
+        "publication_commit": "eb82d435c6b6119dc9abef33d7bde3d7f4e25d8a",
+        "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+        "before_file_count": 836,
+        "before_source_digest": "c23688089c7226acd09d46a0b40a007432e0539ec752b253378ea50ac48d8f28",
+        "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+        "changed_files": [
+          "crates/music-panel/Cargo.toml",
+          "crates/music-panel/src/win32.rs"
+        ],
+        "changed_file_sha256": {
+          "crates/music-panel/Cargo.toml": {
+            "before": "ec899074581375b805bd4692ac13a86cfbdd14090cf7fc0b804ad9b638ea7024",
+            "after": "2ff05a3b81221f4677d2378b6be57c362e730e9b0189bbbf0ee5b82f1d863bb1"
+          },
+          "crates/music-panel/src/win32.rs": {
+            "before": "3c5b22574099adb6a29b292f6a172959d7ae32aed1e53c9d92da1e592b90baa0",
+            "after": "852040fb15abcfbff1db04c4a78cf70a8af6a0b260caa0b41e51b0feda770e33"
+          }
+        },
+        "after_source_digest": "ee068d52b454da79a5d059a0df76efcd2e7486fcc442a817c27d601ef4b028e1",
+        "unchanged_file_count": 834,
+        "source_input_unchanged": true,
+        "scope": {
+          "interactive_code_identical": true,
+          "all_existing_self_check_assertions_identical": true,
+          "joined_worker_only": true,
+          "explicit_ime_feature_only": true,
+          "diagnostic_stage_logging": false
+        },
+        "build_executed": false,
+        "raw_receipt": {
+          "path": "receipts/public-replay-1/public31-fixed-final-replay.json",
+          "sha256": "918a29c433cddee8affb0f912c1acd13ef91688926f203c7b8e82648c2b70e15"
+        },
+        "public_readback_receipt": {
+          "path": "receipts/public-replay-1/upstream31-readback.json",
+          "sha256": "1b312bf54789e68510fa3520c6d157f2c12ba7adbc4fc201121fdfcd9006f34b"
+        },
+        "all_files_match_previously_built_input": true,
+        "public_reader_url": "https://raw.githubusercontent.com/gypg/HarborDesk/eb82d435c6b6119dc9abef33d7bde3d7f4e25d8a/tools/development-replay/read_public.py"
+      }
+    }
+  },
+  "diagnostic_controls": [
+    {
+      "case": "stages-r1",
+      "raw_receipt": {
+        "path": "receipts/diagnosis/stages-r1/result.json",
+        "sha256": "7dfaac422a84a2327bb7a12ad86da7349ff125868ad4ffb8520a3ed48d649f28"
+      },
+      "result": "FAIL",
+      "exe_sha256": "11c1f300b7e17e20c9394c24631c89eaa3fb7b0796bdd88e2800da476466d05e",
+      "arguments": [
+        "--music-check"
+      ],
+      "surface": "private_desktop_never_activated",
+      "elapsed_seconds": 27.033,
+      "timeout_seconds": 25,
+      "normal_exit": false,
+      "timed_out": true,
+      "operation_outcome": "timeout_before_natural_exit",
+      "failure": "owned_window_message_timeout:16",
+      "forced_owned_cleanup": true,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "native_playback_marker_reached": true
+    },
+    {
+      "case": "worker-r1",
+      "raw_receipt": {
+        "path": "receipts/diagnosis/worker-r1/result.json",
+        "sha256": "c608b31d3b5969646e2b0c9f9094e923a35473c3a418c417905e8905ef6e5759"
+      },
+      "result": "FAIL",
+      "exe_sha256": "12ea1fbe6bce4da9d65646c0b22ab8f7392e43d9af7da6eea77631185aa14463",
+      "arguments": [
+        "--music-check"
+      ],
+      "surface": "private_desktop_never_activated",
+      "elapsed_seconds": 27.035,
+      "timeout_seconds": 25,
+      "normal_exit": false,
+      "timed_out": true,
+      "operation_outcome": "timeout_before_natural_exit",
+      "failure": "owned_window_message_timeout:16",
+      "forced_owned_cleanup": true,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "native_playback_marker_reached": true
+    },
+    {
+      "case": "ime-r1",
+      "raw_receipt": {
+        "path": "receipts/diagnosis/ime-r1/result.json",
+        "sha256": "736d7ba21911a3649289583424fbe00f8a44bfbe8f92186cd58014124bb7a397"
+      },
+      "result": "FAIL",
+      "exe_sha256": "651bc25aa6bb0c82f92119a0f6a51fb5c4dc59c6ea36ced3dba944175cf7a34d",
+      "arguments": [
+        "--music-check"
+      ],
+      "surface": "private_desktop_never_activated",
+      "elapsed_seconds": 6.719,
+      "timeout_seconds": 25,
+      "normal_exit": false,
+      "timed_out": false,
+      "failure": "input_foreground_changed",
+      "forced_owned_cleanup": true,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": false,
+      "native_playback_marker_reached": true
+    },
+    {
+      "case": "ime-r2",
+      "raw_receipt": {
+        "path": "receipts/diagnosis/ime-r2/result.json",
+        "sha256": "c9216afae6de02facdf8712a438390a311d9b5a70f5c7c18bee014f014b346ca"
+      },
+      "result": "PASS",
+      "exe_sha256": "651bc25aa6bb0c82f92119a0f6a51fb5c4dc59c6ea36ced3dba944175cf7a34d",
+      "arguments": [
+        "--music-check"
+      ],
+      "surface": "private_desktop_never_activated",
+      "elapsed_seconds": 10.319,
+      "timeout_seconds": 25,
+      "normal_exit": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "operation_outcome": "natural_exit",
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "physical_input_desktop_unchanged": true,
+      "owned_physical_foreground_seen": false,
+      "native_playback_marker_reached": true
+    }
+  ],
+  "attempt_totals": {
+    "initial": {
+      "total": 17,
+      "pass": 11,
+      "fail": 6
+    },
+    "standalone_rechecks": {
+      "total": 7,
+      "pass": 6,
+      "fail": 1
+    },
+    "all": {
+      "total": 24,
+      "pass": 17,
+      "fail": 7
+    }
+  },
+  "cause": "关闭最后一个隐藏音乐 IME 窗口时在 IMM32/MSCTF 等待；专用线程本身仍失败，首个 HWND 前隔离该线程 IME 后两版自然退出。",
+  "cause_boundary": "符号与阶段证据定位本机窗口销毁等待；Windows 内部 COM 初始化停滞的更深原因尚无内部符号证据。",
+  "original_archive": {
+    "existing_files": 122,
+    "legacy_checksum_members": 121,
+    "content_digest_before_and_after_additions": "2448cbcdb353ae986f8c0bb15d8d2b5a36ceddb3baaef222b03073b61dd76a54",
+    "all_existing_bytes_retained": true,
+    "legacy_checksums": {
+      "path": "SHA256SUMS",
+      "sha256": "0040a5b36596572135edb7ec32c67dce9c664c30ab0631d79ee7792932c62599"
+    },
+    "legacy_checksum_readback": {
+      "matching": 120,
+      "mismatches": [
+        {
+          "path": "SUBMIT-WHITELIST.txt",
+          "recorded_sha256": "7ada663c0edbfa2051c33af4775f703f109a8efb4787ff39cebdafae308a1b39",
+          "actual_sha256": "180ef785cd2c09de57cefc6d7d161c6e8519c60127087fbc2f5ab9abb9369e48"
+        }
+      ],
+      "observed_before_public_additions": true,
+      "legacy_files_left_unchanged": true
+    }
+  },
+  "tool_tests": {
+    "full_existing_suite": {
+      "passed": 24,
+      "failed": 0
+    },
+    "minimal_public_subset": {
+      "passed": 15,
+      "failed": 0,
+      "execution": "copied exact source subset into independent Unicode temporary directory; unrelated cwd"
+    }
+  },
+  "public_files": [
+    ".gitattributes",
+    "PUBLIC.md",
+    "baselines.json",
+    "helper-provenance.json",
+    "music-hidden-only.patch",
+    "replay_fix.py",
+    "replay_support.py",
+    "native_api.py",
+    "native_policy.py",
+    "native_session.py",
+    "owned_stack.py",
+    "run_hidden.py",
+    "visible_smoke.py",
+    "test_replay.py",
+    "test_scope.py",
+    "test_policy.py",
+    "receipts/public-summary.json"
+  ],
+  "public_payload_sha256": {
+    ".gitattributes": "d3efb748ce101bdfd6ecf7230206f246739e24cdd735371b027f0c00e3dae846",
+    "PUBLIC.md": "86ad9f410f940cc32d3c0b5d917c778e83cd2b186d5a74aa309117410a5f7f64",
+    "baselines.json": "4b148ef590e88dafac26315168750d1918d870880dcd434b53b269e45e192b71",
+    "helper-provenance.json": "e4a72eae6bacf38744bb14588eed47d558111c7886ec45576284eb1ec9a778ab",
+    "music-hidden-only.patch": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+    "replay_fix.py": "bf48fb11416bea722374e97631c10c885e4bd98bed5d9f2488b69215deecd9c3",
+    "replay_support.py": "44885be4c160b7eaa9c086c0a9a14567e947b24935feb913aba7ace1b127a1f5",
+    "native_api.py": "a2600b7d103079acd9725ef4eddcf8378b9847ef343da11f6d3e5eb01a5bf277",
+    "native_policy.py": "df484dccb1d013200c0d28804ef12569a23be0dcf5fdaf70ceddc4ae1f2a50a2",
+    "native_session.py": "2e41a52bc57d2b521a3e0e759ec0f336c315660625d6fa632b8bed28c1b89c50",
+    "owned_stack.py": "29096c83688b77fdc4396fe3da84db68ac98e5e157f764e6c14722fdcddb6eef",
+    "run_hidden.py": "9ba79f6ffe38c337ff31e2027efc5bb0f3e760497fce72d63879b098dacade96",
+    "visible_smoke.py": "799c3d111a121800a4b248292c352a0b8c2151fb2a01a8742000c1a2fb39b83e",
+    "test_replay.py": "beff9dc479d8c81b6e550f7828643d8e92a49a394bcd7d4e6d74c8ce4865d945",
+    "test_scope.py": "72e61e306e4214d7d2a3dfc6db673f09e61933422d61498c502bc831a9ef3aac",
+    "test_policy.py": "4f194d629d09a1078b0ff747f19bb4a768a821ac7095ca96216bcc2efe914f3f"
+  }
+}

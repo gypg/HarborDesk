@@ -1,0 +1,41 @@
+--- a/crates/music-panel/src/win32.rs
++++ b/crates/music-panel/src/win32.rs
+@@ -1127,6 +1127,28 @@
+ }
+ 
+ pub(super) fn self_check() -> Result<(), String> {
++    std::thread::Builder::new()
++        .name("HarborMusicHiddenCheck".into())
++        .spawn(|| {
++            // This short-lived worker creates only hidden, synthetic self-check
++            // controls. The interactive music window never uses this path.
++            if unsafe {
++                windows_sys::Win32::UI::Input::Ime::ImmDisableIME(
++                    windows_sys::Win32::System::Threading::GetCurrentThreadId(),
++                )
++            } == 0
++            {
++                return Err("无法隔离隐藏音乐自检线程的输入法".into());
++            }
++
++            self_check_on_hidden_thread()
++        })
++        .map_err(|error| format!("无法创建隐藏音乐自检线程：{error}"))?
++        .join()
++        .map_err(|_| "隐藏音乐自检线程意外退出".to_string())?
++}
++
++fn self_check_on_hidden_thread() -> Result<(), String> {
+     let temp = SelfCheckDir::new()?;
+     let profile = temp.0.join("LOCALAPPDATA").join("HarborDesk").join("Music");
+     let media_dir = temp.0.join("fixtures");
+--- a/crates/music-panel/Cargo.toml
++++ b/crates/music-panel/Cargo.toml
+@@ -25,6 +25,7 @@
+     "Win32_System_LibraryLoader",
+     "Win32_System_Threading",
+     "Win32_UI_Controls_Dialogs",
++    "Win32_UI_Input_Ime",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_Shell",
+     "Win32_UI_WindowsAndMessaging",

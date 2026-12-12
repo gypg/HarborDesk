@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "method": "extracted used Session methods; local imports only; existing owner/cleanup/timeout code retained",
+  "inputs": {
+    "tools/spectrum30-native/native_smoke.py": "4b1d674bd3c1ebb33eeaa4cbfdffc221ccfe16087d8ec704b29db27897979868",
+    "tools/island31-native/native_smoke.py": "bd0bb5201d6a5fc73842bb7ea63b53cfdb941d9c321fb3eb375072c65c83fa23",
+    "tools/spectrum30-native/_support/win_panel.py": "cb2f9533492a920a0a9e755126209a952411e8947cc9c581644a366fe84bfd0a",
+    "tools/spectrum30-native/_support/policy.py": "08ff9f76ea66b50bb68d02d37988bf40a04ad77a7ff78b063f6db602169eb689"
+  }
+}

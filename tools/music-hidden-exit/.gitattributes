@@ -1,0 +1,4 @@
+# Receipts and logs cross-reference the SHA256 of their exact original bytes.
+receipts/** -text whitespace=cr-at-eol
+# Unified diff context intentionally contains a single-space blank line.
+music-hidden-only.patch -text whitespace=-blank-at-eol
