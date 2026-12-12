@@ -59,15 +59,15 @@ def valid_record():
             'ownership': [{'component': {'kind': 'monitor', 'monitor_id': 'QA-RIGHT'}, 'status': 'owned'}]}
 
 
-def run(new, old, probe, out):
+def run(new, old, probe, out, *, expected_new=DEV, expected_old=BASE):
     new, old, probe = [p.resolve(strict=True) for p in (new, old, probe)]
     out = out.resolve(); out.mkdir(parents=True, exist_ok=False)
     base_env = {k:v for k,v in os.environ.items() if not k.startswith('HARBORDOCK_')}
     base_env.update(profile_env(out/'commands')); checks = []
     def ok(condition,name):
         require(condition, name); checks.append(name)
-    ok(cli(new,['--version'],base_env) == DEV, 'development version with distinct build label')
-    ok(cli(old,['--version'],base_env) == BASE, 'unmodified previous Dock')
+    ok(cli(new,['--version'],base_env) == expected_new, 'development version with distinct build label')
+    ok(cli(old,['--version'],base_env) == expected_old, 'unmodified previous Dock')
     require(digest(new) != digest(old), 'identical executables')
     hashes = {p: digest(p) for p in (new, old, probe)}
     fresh = out/'fresh'; protected = out/'protected'; recovery = out/'recovery'

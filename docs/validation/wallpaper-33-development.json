@@ -1,0 +1,63 @@
+{
+  "explorer_restart": "not_tested",
+  "physical_mixed_dpi": "not_tested",
+  "physical_wallpaper_apply_restore": "not_tested",
+  "release_qualification": false,
+  "runs": [
+    {
+      "adjacent_exe_sha256": "f8efe296b8efce7bb25906b942969b935580727bda6e359ea1bfdfe50f16cd35",
+      "component_log_sha256": "cc405fc873cd4c1b44b73dc5c9658d2548daa796edac24452c3183ad17bd1323",
+      "component_tests": 42,
+      "exe_sha256": "50e6d81605e3d24a8a5598f2d3add984a5c3fff048715ce7b2ab4b1a218e9041",
+      "first_driver_outcome": "stopped_after_success_line_due_to_trailing_newline",
+      "independent_recovery_processes": 11,
+      "native_checks": 26,
+      "native_receipt_sha256": "b8462b09c4ddb78895ed51c37f39aa7124c5acaa23bad6e18e6b8781203ef9ea",
+      "normal_dock_panel_pairs": 6,
+      "physical_wallpaper_writes": 0,
+      "previous_origin": "sealed_binary",
+      "probe_sha256": "1cd8c71bcc547a912d3c388a108e632ef4ded5e138e2578cc6193b9b0832ac88",
+      "recovery_receipt_sha256": "268a220053d7fac47eb7db1f84df2f3d52b72dd411de536ffe7af59cd1bc3a46",
+      "screenshot_sha256": "404da63afb4e4a10064211cb72084b684c74b854a40939cfe44256763c799d05",
+      "source_files": 856,
+      "source_tree_sha256": "ca7ac7fd41939b5d36d4893d72c63af21544f7b8079f3496614fb95b61179318"
+    },
+    {
+      "adjacent_exe_sha256": "f8efe296b8efce7bb25906b942969b935580727bda6e359ea1bfdfe50f16cd35",
+      "component_log_sha256": "3ce959491f5c1c821e3ed9ef6d9ccafa6f2ec352daa82b3894fa447b3eed9b76",
+      "component_tests": 42,
+      "exe_sha256": "086a315ed779bf38c74300e8b518db9f989eba0792638f6d859029b1474ba6db",
+      "first_driver_outcome": "passed",
+      "independent_recovery_processes": 11,
+      "native_checks": 26,
+      "native_receipt_sha256": "fd105dd0f84bf39c28ceeb4944d5c6f5ad4e48e51ad786cbe97dea99c7b76fcf",
+      "normal_dock_panel_pairs": 6,
+      "physical_wallpaper_writes": 0,
+      "previous_origin": "sealed_binary",
+      "probe_sha256": "0bf1a1508166c504b57feaf26df9247dcd8d5a9fdf92d9e91e5891028e54f125",
+      "recovery_receipt_sha256": "2b423762076bd1cea8f2724c10abe3c7497d36252532f235f4487b796be4c612",
+      "screenshot_sha256": "404da63afb4e4a10064211cb72084b684c74b854a40939cfe44256763c799d05",
+      "source_files": 856,
+      "source_tree_sha256": "ca7ac7fd41939b5d36d4893d72c63af21544f7b8079f3496614fb95b61179318"
+    },
+    {
+      "adjacent_exe_sha256": "9e06c5764f2fbb96289e58cebf4db63c8b1a49a836bb86d6911a1561c38b3528",
+      "component_log_sha256": "4c8571004a037a4a75ed70041174e50e5b0c6294d71907a7d34153fb0e2786de",
+      "component_tests": 42,
+      "exe_sha256": "e0c7d8fb6b30553aa3dc575c4c9cecdcff4f2e92c057e06bc0550e33e1834f9c",
+      "first_driver_outcome": "passed",
+      "independent_recovery_processes": 11,
+      "native_checks": 26,
+      "native_receipt_sha256": "15e65ae6bb664a75d826179928810f3959fac31dfffa74e95e31b1cedb390dba",
+      "normal_dock_panel_pairs": 6,
+      "physical_wallpaper_writes": 0,
+      "previous_origin": "fresh_adjacent_build",
+      "probe_sha256": "3aa7b0de706a008996eee98534e820fee99cd16dc38f58056f713e786ad419be",
+      "recovery_receipt_sha256": "fe3a9494c848362f366d555f466303b68abd16ab21325bf7be4cfd1f5d4f91ec",
+      "screenshot_sha256": "404da63afb4e4a10064211cb72084b684c74b854a40939cfe44256763c799d05",
+      "source_files": 856,
+      "source_tree_sha256": "ca7ac7fd41939b5d36d4893d72c63af21544f7b8079f3496614fb95b61179318"
+    }
+  ],
+  "scope": "development_windows10_single_display"
+}
