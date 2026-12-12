@@ -1,0 +1,86 @@
+{
+  "status": "static_audit_passed",
+  "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product36-3\\source",
+  "copy": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal36-organizer\\organizer39-20261212\\HarborDesk",
+  "source_file_count": 885,
+  "unchanged_original_files": 880,
+  "changed_existing": [
+    "Cargo.lock",
+    "Cargo.toml",
+    "crates/dock-preview/Cargo.toml",
+    "crates/dock-preview/src/actions.rs",
+    "crates/dock-preview/src/main.rs"
+  ],
+  "new_files": [
+    "crates/icon-collections/Cargo.toml",
+    "crates/icon-collections/README.md",
+    "crates/icon-collections/src/bin/organizer39.rs",
+    "crates/icon-collections/src/lib.rs",
+    "crates/icon-collections/src/model.rs",
+    "crates/icon-collections/src/native.rs",
+    "crates/icon-collections/src/native_stub.rs",
+    "crates/icon-collections/src/qa.rs",
+    "crates/icon-collections/src/scope.rs",
+    "crates/icon-collections/src/session.rs",
+    "crates/icon-collections/src/shortcut.rs",
+    "crates/icon-collections/src/store.rs",
+    "crates/icon-collections/tests/contracts.rs",
+    "tools/icon-collections39-qa/README.md",
+    "tools/icon-collections39-qa/audit.py",
+    "tools/icon-collections39-qa/delivery.json",
+    "tools/icon-collections39-qa/run.py",
+    "tools/icon-collections39-qa/static-audit.json",
+    "tools/icon-collections39-qa/verify.py"
+  ],
+  "forbidden_changes": [],
+  "rust_test_functions_authored": 21,
+  "source_tree_sha256": "307d22425adb83e4fa367870eb0165b70788b3537c118288811403d85b36c3f3",
+  "changed_existing_sha256": {
+    "Cargo.lock": {
+      "source": "c9838d752d06f59c301f2c62eb66b32875c1ea6cb091a0327570b37251c21d8b",
+      "copy": "b33d0c4d7b483b9a45f58ed566f87b9cd3f98618658a7315dfadeb3b29397008"
+    },
+    "Cargo.toml": {
+      "source": "3c1f9370a789266e4ce27a113da5fbedd4a9f376f7a26ef4c6021a33bb7eec8a",
+      "copy": "81cd8603617f2132f580625481c77f8451dad3d640f68fa7635fd64307d29052"
+    },
+    "crates/dock-preview/Cargo.toml": {
+      "source": "a14d454de987899f7d8a0665023d15caca7c4439c367defcabc44d69e9dc86f8",
+      "copy": "332436cfad3f8b414cf143980a441ee066ef5fe5ffa7634918deb36f82c54822"
+    },
+    "crates/dock-preview/src/actions.rs": {
+      "source": "6b0a798c8d9e3a9e7b22ab9c372689e0dc27b981f1bc8002d887120ddc49edf2",
+      "copy": "5db6118b64422f9e4a6e32240a6cb09591f368d866da99c3883bef667920d4aa"
+    },
+    "crates/dock-preview/src/main.rs": {
+      "source": "36de9ff49569217b45a26f8084c1b0a3be3a51a41ae74541fea40bd12dd1aa61",
+      "copy": "1e11c05828a1391936643cf8b2c03b7382adb50e9529838a84c998ea44d63009"
+    }
+  },
+  "payload_files_sha256": {
+    "Cargo.lock": "b33d0c4d7b483b9a45f58ed566f87b9cd3f98618658a7315dfadeb3b29397008",
+    "Cargo.toml": "81cd8603617f2132f580625481c77f8451dad3d640f68fa7635fd64307d29052",
+    "crates/dock-preview/Cargo.toml": "332436cfad3f8b414cf143980a441ee066ef5fe5ffa7634918deb36f82c54822",
+    "crates/dock-preview/src/actions.rs": "5db6118b64422f9e4a6e32240a6cb09591f368d866da99c3883bef667920d4aa",
+    "crates/dock-preview/src/main.rs": "1e11c05828a1391936643cf8b2c03b7382adb50e9529838a84c998ea44d63009",
+    "crates/icon-collections/Cargo.toml": "b10c8ab8b2fd829ecd555b5151caf1751fe606deeb1b74460dca0554a6839558",
+    "crates/icon-collections/README.md": "81aef3b6b84d704744fa039e062031edbbad67488c7af8f49999a41decf31c58",
+    "crates/icon-collections/src/bin/organizer39.rs": "f4e8c6df9f3ecdb4903fff84abadc6849a141d0da9e483bcf860d2ea0b02cd2c",
+    "crates/icon-collections/src/lib.rs": "3f66ea94cfbf5a31007fd3466b90caac3c6e2d6469111a045353c7d8a9a901d5",
+    "crates/icon-collections/src/model.rs": "383b5b6ed89f04cd3a6dcf301569d490986d0f728f75ddf049ab040ec7a77c9e",
+    "crates/icon-collections/src/native.rs": "673a0412cd7cec2bf9ba535ecb5cd289063e3acac151da752e74b5002cfe87ab",
+    "crates/icon-collections/src/native_stub.rs": "7c23cb9f4c93dbd41fe0bdaec8fece9e0352bce214371bf349343ba8b729a9a9",
+    "crates/icon-collections/src/qa.rs": "faa8334a3a20e4703b289fcdd5e3b2400bcd5cc4eeda34830a017599bb86aeda",
+    "crates/icon-collections/src/scope.rs": "ba9a26a58c320e2fab5a21bbb150b8c15ec307b2a5d4fab0863bacc971fda5e7",
+    "crates/icon-collections/src/session.rs": "ef68e5de920fe11a81b72d0d6460fceb2e151e49024c392a88bdbe3f3e3430a7",
+    "crates/icon-collections/src/shortcut.rs": "499453dd60e5a4bf71954e1ad214e5e2f8e0a5bd95bf0e32e86e170ccb8ac76e",
+    "crates/icon-collections/src/store.rs": "da7d301b75367b708bcda99b513f57c19d22d2e6eac06fe19295cb60c6adb51a",
+    "crates/icon-collections/tests/contracts.rs": "f1c49b700e09c0026dd3fbc86e73764f369a0a4866e939d22954e1215bc77514",
+    "tools/icon-collections39-qa/README.md": "82b1a51e124933efcb16686570bb98d2d16e49c064c3cdf05b5707c5098da381",
+    "tools/icon-collections39-qa/audit.py": "14dedb96f5dc286945fdb91569a78f60c4dc9d4e7a0144fd314ea25b4e244672",
+    "tools/icon-collections39-qa/run.py": "cb846bba4a332b46fa1b4c3968d3356b9d6ce57212d632b4183ebc3648511503",
+    "tools/icon-collections39-qa/verify.py": "b230ea013fc9f9177ff4c3e919c239618565ff786914d758db84a73ab90379c1"
+  },
+  "payload_sha256": "7822a84add834d0c4bd7a3839af1c21680adc38563447f3a49e9a099fc7136ef",
+  "audit_mode": "read_only_static"
+}

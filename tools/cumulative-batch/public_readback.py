@@ -64,7 +64,18 @@ def archive_members(raw, count):
         return {entry.filename: archive.read(entry) for entry in entries}
 
 
-def run(worktree, product, previous, commit, whitelist, out):
+def artifact_names(current, previous, revision=1, rebuild_entry="rebuild_source.py"):
+    require(type(current) is int and current > 0 and type(previous) is int and previous > 0
+            and current != previous, "Distinct positive artifact versions required")
+    require(type(revision) is int and 1 <= revision <= 99, "Explicit bounded archive revision required")
+    require(isinstance(rebuild_entry, str) and re.fullmatch(r"rebuild_source(?:_[1-9][0-9]?)?\.py", rebuild_entry),
+            "Explicit standalone rebuild basename required")
+    return dict(trial=f"docs/downloads/HarborDock-preview{current}-{previous}-trial-{revision}.zip",
+                source=f"docs/downloads/HarborDock-preview{current}-development-source-{revision}.zip",
+                document=f"docs/validation/preview{current}.json", rebuild=f"tools/preview{current}/{rebuild_entry}")
+
+
+def run(worktree, product, previous, commit, whitelist, out, archive_revision=1, rebuild_entry="rebuild_source.py"):
     worktree, product = worktree.resolve(strict=True), product.resolve(strict=True)
     require(re.fullmatch("[0-9a-f]{40}", commit), "Fixed full commit required")
     require(git(worktree, "rev-parse", commit).decode().strip() == commit, "Unknown fixed publication commit")
@@ -127,9 +138,8 @@ def run(worktree, product, previous, commit, whitelist, out):
     with ThreadPoolExecutor(max_workers=4) as pool:
         rows = list(pool.map(fetch, files))
     save(out / "downloads.json", rows)
-    trial_name = f"docs/downloads/HarborDock-preview{current}-{previous}-trial-1.zip"
-    source_name = f"docs/downloads/HarborDock-preview{current}-development-source-1.zip"
-    doc_name = f"docs/validation/preview{current}.json"
+    names = artifact_names(current, previous, archive_revision, rebuild_entry)
+    trial_name, source_name, doc_name = (names[key] for key in ("trial", "source", "document"))
     require(all(name in expected for name in (trial_name, source_name, doc_name)), "Published batch artifacts required")
     trial_receipt = json.loads((product / "trial-verified.json").read_bytes())
     require(trial_receipt["passed"] and digest(expected[trial_name]) == trial_receipt["zip_sha256"], "Trial ZIP binding mismatch")
@@ -149,7 +159,7 @@ def run(worktree, product, previous, commit, whitelist, out):
     require(all(name.startswith("HarborDesk/") for name in source_members), "Source archive root mismatch")
     require({name.removeprefix("HarborDesk/"): digest(data) for name, data in source_members.items()} == source_before,
             "Public source member bytes mismatch")
-    rebuild = downloads / f"tools/preview{current}/rebuild_source.py"
+    rebuild = downloads / names["rebuild"]
     require(rebuild.is_file(), "Downloaded standalone rebuild entry required")
     rebuilt = out / "rebuilt-source-only"
     with (out / "source-only.log").open("xb") as log:
@@ -174,6 +184,7 @@ def run(worktree, product, previous, commit, whitelist, out):
         downloaded_source_only_entry=dict(passed=True, executed=True, compiled=False,
             log_sha256=digest((out / "source-only.log").read_bytes())),
         original_frozen_source_preserved=True, unrelated_tracked_changes_and_index_preserved=True,
+        archive_revision=archive_revision, downloaded_rebuild_entry=names["rebuild"],
         existing_local_workspace=proof["stages"]["workspace"], verification_scope=proof["verification_scope"],
         pending_qualifications=proof["pending_qualifications"], release_qualification=False)
     if "functional_parity_remaining" in proof:
@@ -190,5 +201,8 @@ if __name__ == "__main__":
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--previous", type=int, required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--archive-revision", type=int, default=1)
+    parser.add_argument("--rebuild-entry", default="rebuild_source.py")
     options = parser.parse_args()
-    run(options.worktree, options.product, options.previous, options.commit, options.whitelist, options.out)
+    run(options.worktree, options.product, options.previous, options.commit, options.whitelist, options.out,
+        options.archive_revision, options.rebuild_entry)

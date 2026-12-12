@@ -1,0 +1,130 @@
+{
+  "schema_version": 2,
+  "status": "runtime_verified",
+  "updated_at": "2026-12-12T11:04:11.734196+00:00",
+  "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product36-3\\source",
+  "copy": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal36-organizer\\organizer39-20261212\\HarborDesk",
+  "evidence_root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\organizer39-runtime-632060d732ff",
+  "state_detail": "21项crate单测和1项Dock菜单契约通过；独立与集成CLI各50/50隐藏自检通过；单面板差异单独记账。",
+  "source_tree_sha256": "307d22425adb83e4fa367870eb0165b70788b3537c118288811403d85b36c3f3",
+  "payload_sha256": "7822a84add834d0c4bd7a3839af1c21680adc38563447f3a49e9a099fc7136ef",
+  "static_audit_sha256": "937d63d832716b2d7385cc2e80c3c21745333e7f84fe4e1b62dcae0203510200",
+  "changed_existing": [
+    "Cargo.lock",
+    "Cargo.toml",
+    "crates/dock-preview/Cargo.toml",
+    "crates/dock-preview/src/actions.rs",
+    "crates/dock-preview/src/main.rs"
+  ],
+  "new_files": [
+    "crates/icon-collections/Cargo.toml",
+    "crates/icon-collections/README.md",
+    "crates/icon-collections/src/bin/organizer39.rs",
+    "crates/icon-collections/src/lib.rs",
+    "crates/icon-collections/src/model.rs",
+    "crates/icon-collections/src/native.rs",
+    "crates/icon-collections/src/native_stub.rs",
+    "crates/icon-collections/src/qa.rs",
+    "crates/icon-collections/src/scope.rs",
+    "crates/icon-collections/src/session.rs",
+    "crates/icon-collections/src/shortcut.rs",
+    "crates/icon-collections/src/store.rs",
+    "crates/icon-collections/tests/contracts.rs",
+    "tools/icon-collections39-qa/README.md",
+    "tools/icon-collections39-qa/audit.py",
+    "tools/icon-collections39-qa/delivery.json",
+    "tools/icon-collections39-qa/run.py",
+    "tools/icon-collections39-qa/static-audit.json",
+    "tools/icon-collections39-qa/verify.py"
+  ],
+  "runtime": {
+    "rust_tests_passed": 21,
+    "dock_integration_tests_passed": 1,
+    "unique_rust_tests_passed": 22,
+    "failed": 0,
+    "ignored": 0,
+    "test_case_executions_including_first_pass": 43,
+    "hidden_unique_cases": 50,
+    "hidden_case_executions": 100,
+    "hidden_checks": {
+      "model_cases": 19,
+      "file_cases": 12,
+      "storage_cases": 6,
+      "crash_cases": 3,
+      "native_cases": 10
+    },
+    "native_standalone_passed": true,
+    "native_dock_cli_passed": true,
+    "natural_exit_all": true,
+    "job_active_after_exit_all": 0,
+    "foreground_preserved_all": true,
+    "input_desktop_preserved_all": true,
+    "fixture_bytes_preserved": true,
+    "source_preserved_during_dock_build_and_native": true
+  },
+  "binaries": {
+    "organizer39.exe": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\organizer39-runtime-632060d732ff\\binaries\\organizer39.exe",
+      "build_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\organizer39-runtime-632060d732ff\\target\\debug\\organizer39.exe",
+      "sha256": "816ded4017b03ad38169a9b1d486ffc1b947e25d4e1b0b3624b94a7ad7e69ab0",
+      "bytes": 1576448,
+      "validated_by": "native-1"
+    },
+    "HarborDock.exe": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\organizer39-runtime-632060d732ff\\binaries\\HarborDock.exe",
+      "build_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\organizer39-runtime-632060d732ff\\target\\debug\\HarborDock.exe",
+      "sha256": "3e5cdd000259d5b0ff7969cc857cdb0711615c07be75a27f160d90597ec1679e",
+      "bytes": 19637248,
+      "validated_by": "dock-native-1"
+    }
+  },
+  "behavior_differences": [
+    {
+      "feature": "host_windows",
+      "lume": "每个host一个HWND，可同时显示多个窗口",
+      "organizer39": "单个原生HWND通过组合框切换host，各host独立保存几何",
+      "parity": "single_panel_entry_verified_multiwindow_pending",
+      "reference": "01 apps/shell/organizer_session.cpp:185"
+    },
+    {
+      "feature": "tab_interaction",
+      "lume": "拖动标签、跨窗口合并/拖出分离",
+      "organizer39": "原生标签切换及显式菜单分离、合并、重排",
+      "parity": "menu_and_model_verified_cross_window_drag_not_implemented",
+      "reference": "01 core/organizer/organizer_model.cpp:199"
+    },
+    {
+      "feature": "data_scope",
+      "lume": "用户/公共桌面快照与桌面Shell操作",
+      "organizer39": "用户指定测试目录内直接子项引用、可逆文件事务，不自动连接系统桌面",
+      "parity": "owned_directory_verified",
+      "reference": "01 platform/windows/organizer/desktop_organizer_source.cpp:56"
+    },
+    {
+      "feature": "appearance",
+      "lume": "材质、图标大小、锁定等原版外观设置",
+      "organizer39": "标准Win32 tabs/list，图标/列表与展开/折叠",
+      "parity": "native_functional_entry_verified_original_appearance_not_matched"
+    }
+  ],
+  "source_hashes_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\organizer39-runtime-632060d732ff\\source_hashes.json",
+  "binary_hashes_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\organizer39-runtime-632060d732ff\\binary_hashes.json",
+  "runtime_results_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\organizer39-runtime-632060d732ff\\runtime-results.json",
+  "build_contract": {
+    "jobs": 2,
+    "test_threads": 2,
+    "linker": "Rust bundled LLD",
+    "target": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\organizer39-runtime-632060d732ff\\target",
+    "job": "KILL_ON_JOB_CLOSE; CREATE_SUSPENDED before assignment; hidden/no console",
+    "cargo_timeout_seconds": 900,
+    "native_timeout_seconds": 90
+  },
+  "changes_this_runtime": [
+    "清理新crate qa.rs未使用导入",
+    "专属QA支持Cargo/隐藏入口统一Job运行、编译源哈希和逐次原始日志",
+    "文档和回执更新实际测试与行为差异"
+  ],
+  "failure_log_status": "Cargo/QA无失败，test-1原始stderr保留已修正的未使用导入警告；没有失败日志被删除或覆盖。",
+  "git_commit_created": false,
+  "git_push_executed": false
+}

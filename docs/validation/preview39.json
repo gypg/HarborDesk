@@ -1,0 +1,436 @@
+{
+  "schema": 1,
+  "kind": "cumulative39_organizer_core_delivery",
+  "passed": true,
+  "version": "HarborDesk Dock 0.6.0-preview.39",
+  "product": {
+    "schema": 1,
+    "kind": "hash_pinned_cumulative_rust_batch",
+    "version": "HarborDesk Dock 0.6.0-preview.39",
+    "base_version": "0.6.0-preview.38",
+    "files": 920,
+    "tree": "d56f4076e35d3723de556ceb07e9626055ca48524a044312c802245cb0d115cb",
+    "source_preserved": true,
+    "base_tree_sha256": "5bf02fd7714e0a00e19aa1a9c0124adbb63c973d3b016777b19e1db14c59ca50",
+    "manifest_sha256": "fdc4501f2b393781c4ab00683927a8965e51260fdf90812e0e43d5087443527d",
+    "exe_sha256": "129ebbeb40eeff8e2cb7e563cac2d9dcbb49f46e95ff2d32b4334fe06d40baad",
+    "cargo_build_jobs": 2,
+    "rust_test_threads": 2,
+    "direct_fixture_compiler_proxy": {
+      "schema": 1,
+      "kind": "direct_fixture_rustc_lld_proxy",
+      "passed": true,
+      "source_sha256": "9ae68c4bf7a19cd3461c575b26cb69e2b79ce3387cef62cfcbb7c7823dc47e45",
+      "real_rustc_sha256": "ba03e3ba03a73d9fef19ab3659140f94b43615ec1d587fe9befc9aed3bd5aa72",
+      "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+      "exe_sha256": "354bed0643497170604229ebcac909ccb8b05d59e607baec663404347fe8a34c",
+      "tests": 4,
+      "stages": {
+        "compile": {
+          "natural_exit": true,
+          "receipt_sha256": "e4df68eee4dbb80920e8723238bfd1e31e09c039ec090f7fe340a62b0757cd3b"
+        },
+        "compile-tests": {
+          "natural_exit": true,
+          "receipt_sha256": "425a7895ac8cd4d4f77246f7aafce5369c50ea37fbd6d8a021cbee4be99bbcb9"
+        },
+        "tests": {
+          "natural_exit": true,
+          "receipt_sha256": "fd1f42951db776143db1ce2bffd5804e644e1408432ef7186f60a5377a3e1fa3"
+        }
+      }
+    },
+    "linker": "installed Rust bundled Windows LLD",
+    "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+    "stages": {
+      "organizer": {
+        "passed": true,
+        "receipt": "organizer/receipt.json",
+        "receipt_sha256": "cff8b8fafe3e58bfb1b2c7eb8cdc32c17bcccb911ce8efb191e048b0a59b4d8c",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "counts": {
+          "passed": 21,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 3
+      },
+      "workspace": {
+        "passed": true,
+        "receipt": "workspace/receipt.json",
+        "receipt_sha256": "fbd95884782cfc9ab04b84f8292500dd04b37c1d8dd03f7df737a12ea265d581",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "counts": {
+          "passed": 1128,
+          "failed": 0,
+          "ignored": 5,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 96
+      },
+      "doctests": {
+        "passed": true,
+        "receipt": "doctests/receipt.json",
+        "receipt_sha256": "0a589b76809a7a91c9584b444adddedc170aad320d03f7c370c330c54cb4811b",
+        "natural_exit": true,
+        "input_desktop_unchanged": true,
+        "counts": {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered_out": 0
+        },
+        "targets": 55
+      },
+      "build": {
+        "passed": true,
+        "receipt": "build/receipt.json",
+        "receipt_sha256": "d8447f0f35e3601aed80409741f20448fefafd92cbab4bad995f47d85b476896",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "version": {
+        "passed": true,
+        "receipt": "version/receipt.json",
+        "receipt_sha256": "ecdfb512427c89666d46cfcc864cd984363db7beac595040dbb504511d090860",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "organizer-model": {
+        "passed": true,
+        "receipt": "organizer-model/receipt.json",
+        "receipt_sha256": "be0130a02aa17808492fad754b1f886d512bf609c0c0881a4561433c2c6b0f14",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "organizer-native": {
+        "passed": true,
+        "receipt": "organizer-native/receipt.json",
+        "receipt_sha256": "3d7c65b3deb9f9b73ea8d1489f1a507fc393cb5c73feb9d8a252dfca96d011c1",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "calendar-check": {
+        "passed": true,
+        "receipt": "calendar-check/receipt.json",
+        "receipt_sha256": "9fe93596c34453d29591a1ad6ad3180fa010198cd86936485fcf937af4b4c821",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "capture-check": {
+        "passed": true,
+        "receipt": "capture-check/receipt.json",
+        "receipt_sha256": "bd92e97248c6ed83ce46f5e1434ce465e5069ab16a660997fe239748e4213bb8",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "countdown-check": {
+        "passed": true,
+        "receipt": "countdown-check/receipt.json",
+        "receipt_sha256": "5e561f1adc3793c99e84ce8761086ae6d3f291529380af4e4f27a8099e71c26c",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      },
+      "taskbar-check": {
+        "passed": true,
+        "receipt": "taskbar-check/receipt.json",
+        "receipt_sha256": "7c0b63a563f04b2f6931efa44857417f8588510b2b00d5a06408fea0bd83169e",
+        "natural_exit": true,
+        "input_desktop_unchanged": true
+      }
+    },
+    "passed": true,
+    "verification_scope": "core_development",
+    "pending_qualifications": [
+      {
+        "id": "clipboard-native",
+        "status": "pending_execution_conditions",
+        "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+        "evidence": [
+          {
+            "label": "own-process Station capabilities: three creation modes returned error 5",
+            "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+          },
+          {
+            "label": "original independent-Station clipboard attempt",
+            "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+          }
+        ]
+      }
+    ],
+    "release_qualification": false,
+    "functional_parity_remaining": [
+      "Day/Week timed schedule timeline needs shared task start/end time fields",
+      "Lume All next/upcoming two-week presentation is not in this date-list batch",
+      "Organizer uses one switching panel; Lume has simultaneous independent host windows",
+      "Organizer tab split/merge/reorder is explicit; cross-window drag remains",
+      "Organizer operates selected owned directories; user/public desktop maintenance remains",
+      "Organizer native tabs/list are functional; original material/icon/lock appearance remains"
+    ],
+    "component_tests": {
+      "harbor-capture-editor": 46,
+      "harbor-capture-panel": 23,
+      "harbor-calendar-widget": 92,
+      "harbor-icon-collections": 21
+    },
+    "product_only_paths": [
+      "Cargo.toml",
+      "Cargo.lock",
+      "crates/dock-preview/Cargo.toml",
+      "crates/dock-preview/src/main.rs",
+      "crates/dock-preview/src/actions.rs"
+    ]
+  },
+  "pair": {
+    "schema": 1,
+    "kind": "preview39_38_organizer_native_pair",
+    "passed": true,
+    "new_version": "HarborDesk Dock 0.6.0-preview.39",
+    "old_version": "HarborDesk Dock 0.6.0-preview.38",
+    "sequence": [
+      38,
+      39,
+      38,
+      39
+    ],
+    "completed_roundtrips": 5,
+    "profiles": [
+      "empty",
+      "future",
+      "corrupt",
+      "persisted",
+      "nested"
+    ],
+    "lifecycle": {
+      "total_processes": 44,
+      "natural_exit0": 44,
+      "forced_cleanup_sessions": 0
+    },
+    "protected_files": 22,
+    "input_desktop_unchanged": true,
+    "binary_preserved": true,
+    "global_input_used": false,
+    "new_state_preserved_by_old": true,
+    "elapsed_seconds": 38.13
+  },
+  "trial": {
+    "schema": 1,
+    "kind": "preview39_38_extracted_trial",
+    "passed": true,
+    "version": "0.6.0-preview.39",
+    "rollback_version": "HarborDesk Dock 0.6.0-preview.38",
+    "zip_sha256": "9d24fc8a11790e40f90f76eeeb0d763355e34092eb4c64b0d27f7fa6d79420bf",
+    "zip_bytes": 13372267,
+    "members": 23,
+    "hosts": [
+      {
+        "host": "WindowsPowerShell51",
+        "identity_and_checks": [
+          "HarborDesk Dock 0.6.0-preview.39",
+          "图标收纳检查完成：QaReport { model_cases: 19, file_cases: 12, storage_cases: 6, crash_cases: 3, native_cases: 10, foreground_preserved: true, input_desktop_preserved: true, fixture_bytes_preserved: true }",
+          "PASS calendar rules and hidden native controls",
+          "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save",
+          "PASS countdown-days rules, storage and hidden native controls",
+          "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+          "HarborDesk Dock 0.6.0-preview.38",
+          "HarborDesk Dock 0.6.0-preview.39"
+        ],
+        "cmd_checks": 5,
+        "tamper_rejections": 6,
+        "all_member_bytes_preserved": true,
+        "owned_native_qa_files": 66,
+        "owned_profile_windows_shell_cache_files": 3
+      },
+      {
+        "host": "pwsh",
+        "identity_and_checks": [
+          "HarborDesk Dock 0.6.0-preview.39",
+          "图标收纳检查完成：QaReport { model_cases: 19, file_cases: 12, storage_cases: 6, crash_cases: 3, native_cases: 10, foreground_preserved: true, input_desktop_preserved: true, fixture_bytes_preserved: true }",
+          "PASS calendar rules and hidden native controls",
+          "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save",
+          "PASS countdown-days rules, storage and hidden native controls",
+          "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters",
+          "HarborDesk Dock 0.6.0-preview.38",
+          "HarborDesk Dock 0.6.0-preview.39"
+        ],
+        "cmd_checks": 5,
+        "tamper_rejections": 6,
+        "all_member_bytes_preserved": true,
+        "owned_native_qa_files": 66,
+        "owned_profile_windows_shell_cache_files": 3
+      }
+    ]
+  },
+  "gui": {
+    "schema": 1,
+    "kind": "extracted39_38_gui_launchers",
+    "passed": true,
+    "zip_sha256": "9d24fc8a11790e40f90f76eeeb0d763355e34092eb4c64b0d27f7fa6d79420bf",
+    "launches": [
+      {
+        "cmd": "Organizer-39.cmd",
+        "version": "39",
+        "product_arguments": [
+          "--icon-collections",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\gui39-38-1\\所选目录 [39] & GUI"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_controls_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Start-39.cmd",
+        "version": "39",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_controls_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Rollback-38.cmd",
+        "version": "38",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_controls_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      },
+      {
+        "cmd": "Start-39.cmd",
+        "version": "39",
+        "product_arguments": [
+          "--windowed"
+        ],
+        "system_cmd_and_powershell_lineage": true,
+        "native_controls_or_menu_verified": true,
+        "wrapper_and_product_exit0": true,
+        "job_empty": true
+      }
+    ],
+    "physical_input_desktop_unchanged": true,
+    "all_package_bytes_preserved": true,
+    "additional_trial_profile_files": 1,
+    "owned_organizer_file_preserved": true,
+    "screen_acquisition_commands_sent": 0,
+    "clipboard_commands_sent": 0,
+    "system_mutation_buttons_invoked": 0
+  },
+  "source_archive": {
+    "schema": 1,
+    "kind": "complete39_source_archive",
+    "version": "0.6.0-preview.39",
+    "files": 920,
+    "tree": "d56f4076e35d3723de556ceb07e9626055ca48524a044312c802245cb0d115cb",
+    "zip_sha256": "23a0ff1ba77a476584b9ed1070ec892f28c5388a5e9761d8063cd062b0463260",
+    "zip_bytes": 4206455,
+    "source_preserved": true
+  },
+  "tool_contracts": [
+    {
+      "schema": 1,
+      "kind": "cumulative_batch_tool_contracts",
+      "passed": true,
+      "tests": 34,
+      "execution_scope": "Python unit tests; mock Rust products never executed",
+      "observed_exec_session": 13874,
+      "observed_exit_code": 0,
+      "log_sha256": "d6c7bee1bc695d68e34b9d178e2a554601e7def81a0e232e9cece5c18e07e618",
+      "source_hashes": {
+        "tools/cumulative-batch/build.py": "73ae80a3c377449983ac49cc0e2bc0b1ac42564f5d192a9810fc9f58aa9e3212",
+        "tools/cumulative-batch/test_build.py": "31b6ffa8e386db96e5cea460be0c5fd62502f82fa177c41c8e347f8e7d5f1823"
+      }
+    },
+    {
+      "schema": 1,
+      "kind": "preview39_package_tool_contracts",
+      "passed": true,
+      "exit_code": 0,
+      "tests": 17,
+      "execution_scope": "Python unit tests; mock Rust product never executed",
+      "log_sha256": "bfa249569953b52f1db4b3ec9f1dd08e9c267ba70408fc0cd0db9b59c06c90b9",
+      "source_hashes": {
+        "tools/preview39/config.py": "634c43066afeaf76d1046ace11476d374fa9ae651752265dc0f1f842857a0fdb",
+        "tools/preview39/prepare_input.py": "53e057071a7e2b59678dffea33629bb328bef2387db03d78fabec435e9e5909d",
+        "tools/preview39/native_check.py": "a70fbe1698fda03833d3948c12bea6e08137bf331d1ca538d5027112b1f861b2",
+        "tools/preview39/owned_controls.py": "24621514d99ac99940b04c8fe32b05be382717915ece14739a84b2a9e7c412ea",
+        "tools/preview39/pair.py": "af076bead4bbcd95c9cdd377a53ed6ab2be88129aa318a529e203f37fb898fcc",
+        "tools/preview39/package.py": "3d861efa72904b8f703895a7368a90f8d5910fd405f82abece04bb559aa3516a",
+        "tools/preview39/test_package.py": "aa7fe03d94e805f1d5a5b63f42a7db633dc2cd832532fc3ceb9340e2a5e6e3a1",
+        "tools/preview39/verify_gui.py": "283e2b98025b60390e6daaeeaea9691744dcd5194b7d787be58cc93165f4a728",
+        "tools/preview39/record_delivery.py": "d20e1facb330c979a30c0a57c766b8fd2f5325f79d999290d406cb774a11e54d",
+        "tools/preview39/integrate.py": "4331bcb22f363b0deba8ae2a28be802eb055634a1ef475a189756c7c927ef319",
+        "tools/preview39/rebuild_source_2.py": "d378d0f1b4aec7b1a0b118257907452add4978ab32d6d96d916691177637577f"
+      }
+    },
+    {
+      "schema": 1,
+      "kind": "explicit_public_artifact_names_contracts",
+      "passed": true,
+      "exit_code": 0,
+      "tests": 7,
+      "log_sha256": "4e3bed87663dd0626cf3270baee1265495755c3c2f9f84e666b8e28b2af9851d",
+      "source_hashes": {
+        "tools/cumulative-batch/public_readback.py": "07b433ce11c1d86a7d2f223cd7504bb01b03959efa6c6ab131e179d14b71d92b",
+        "tools/cumulative-batch/test_public_names.py": "37acdb6eceba0dd11fc80601133b286a71e150d1e15f084331ad95be58c69d26"
+      }
+    }
+  ],
+  "rust_crates": 56,
+  "rust_files": 339,
+  "mainline_fixes": [
+    {
+      "path": "crates/icon-collections/src/native.rs",
+      "before_sha256": "673a0412cd7cec2bf9ba535ecb5cd289063e3acac151da752e74b5002cfe87ab",
+      "after_sha256": "c3d43f39fc4f903e9dd24bc3e94306434b18c28fedf033ff920800b97e8914ba",
+      "original_failure_receipt_sha256": "bd830ab6fa85dd698dbfb7c0e3e53f82bba2405870cbc5e7119c87a6d4569048",
+      "original_failure_log_sha256": "5980b0f7015748ba8b4debf4fdc0bd513e43b457cea08be361dfaf828a86bcfb",
+      "mechanism": "RefCell mutable borrow was held across synchronous DefWindowProc reentry; SC_CLOSE destroyed HWND without the owned WM_DESTROY quit path",
+      "references": [
+        "01 platform/windows/widget_ui/native_widget_window.cpp:285,460,462,466",
+        "02 src/GlassBoard/WidgetWindow.cs:816-843"
+      ],
+      "parent_candidate_manifest_sha256": "3cd3580497348eb41ed0b255a620a88701eca2ee9ab8e30931b5b971b3cf6a47",
+      "original_frozen_product_preserved": true
+    }
+  ],
+  "verification_scope": "core_development",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    }
+  ],
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Organizer uses one switching panel; Lume has simultaneous independent host windows",
+    "Organizer tab split/merge/reorder is explicit; cross-window drag remains",
+    "Organizer operates selected owned directories; user/public desktop maintenance remains",
+    "Organizer native tabs/list are functional; original material/icon/lock appearance remains"
+  ],
+  "release_qualification": false,
+  "overall_goal_complete": false
+}

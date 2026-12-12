@@ -83,6 +83,47 @@ class BatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "prefix"):
             build.validate(self.plan)
 
+    def metadata_overlay(self):
+        self.plan["allowed_files"] = ["Cargo.lock", "crates/dock-preview/Cargo.toml"]
+        self.plan["product_only_paths"] = list(self.plan["allowed_files"])
+        for name in self.plan["allowed_files"]:
+            path = self.candidate / name
+            path.write_bytes(path.read_bytes().replace(b"preview.36", b"preview.37"))
+            self.plan["overlay"].append(dict(path=name, before_sha256=build.sha(self.base / name),
+                                            after_sha256=build.sha(path)))
+
+    def test_exact_metadata_file_is_allowed(self):
+        self.metadata_overlay()
+        self.assertEqual(build.validate(self.plan), self.plan)
+
+    def test_exact_file_does_not_allow_neighbour(self):
+        self.plan["allowed_files"] = ["Cargo.lock"]
+        self.plan["overlay"][0]["path"] = "Cargo.toml"
+        with self.assertRaisesRegex(ValueError, "prefix/file"):
+            build.validate(self.plan)
+
+    def test_product_only_requires_reviewed_metadata(self):
+        self.plan["product_only_paths"] = ["crates/capture-editor/src/lib.rs"]
+        with self.assertRaisesRegex(ValueError, "Product-only"):
+            build.validate(self.plan)
+
+    def test_already_versioned_reviewed_metadata_is_kept(self):
+        self.metadata_overlay()
+        out, source, _ = self.prepared()
+        self.assertEqual((source / "Cargo.lock").read_bytes(), (self.candidate / "Cargo.lock").read_bytes())
+        self.assertEqual((source / "crates/dock-preview/Cargo.toml").read_bytes(),
+                         (self.candidate / "crates/dock-preview/Cargo.toml").read_bytes())
+        proof = json.loads((out / "source.json").read_bytes())
+        self.assertEqual(proof["product_only_paths"], self.plan["product_only_paths"])
+
+    def test_unrelated_candidate_version_is_rejected(self):
+        self.metadata_overlay()
+        path = self.candidate / "Cargo.lock"
+        path.write_bytes(path.read_bytes().replace(b"preview.37", b"preview.77"))
+        self.plan["overlay"][-2]["after_sha256"] = build.sha(path)
+        with self.assertRaisesRegex(ValueError, "version anchor"):
+            self.prepared()
+
     def test_duplicate_casefold_rejected(self):
         row = copy.deepcopy(self.plan["overlay"][0])
         row["path"] = row["path"].upper()
@@ -106,6 +147,21 @@ class BatchTests(unittest.TestCase):
         self.plan["stages"][0]["timeout_seconds"] = 1801
         with self.assertRaisesRegex(ValueError, "Bounded"):
             build.validate(self.plan)
+
+    def test_long_native_test_idle_window_stays_bounded(self):
+        self.plan["stages"][0].update(timeout_seconds=600, idle_timeout_seconds=360)
+        self.assertEqual(build.validate(self.plan), self.plan)
+        self.plan["stages"][0]["idle_timeout_seconds"] = 601
+        with self.assertRaisesRegex(ValueError, "hard deadline"):
+            build.validate(self.plan)
+
+    def test_fixture_is_one_named_debug_executable(self):
+        self.plan["fixture_executable"] = "performance-panel-self-check.exe"
+        self.assertEqual(build.validate(self.plan), self.plan)
+        for name in ("../outside.exe", "debug/example.exe", "C:/outside.exe", "wrapper.cmd"):
+            self.plan["fixture_executable"] = name
+            with self.assertRaisesRegex(ValueError, "executable basename"):
+                build.validate(self.plan)
 
     def gap(self):
         return dict(id="clipboard-native", status="pending_execution_conditions",
@@ -214,6 +270,22 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(result["outside_allowed"], [])
         self.assertEqual(result["files"], [row["path"] for row in self.plan["overlay"]])
         self.assertNotIn("0.6.0-preview.37", (worktree / "Cargo.lock").read_text("utf8"))
+
+    def test_product_only_metadata_never_overwrites_dirty_worktree(self):
+        self.metadata_overlay()
+        out, source, _ = self.prepared()
+        worktree = self.root / "worktree-product-only"
+        shutil.copytree(self.base, worktree)
+        subprocess.check_call(["git", "-C", str(worktree), "init", "-q"])
+        lock = worktree / "Cargo.lock"
+        lock.write_bytes(b"independent in-progress lockfile, not the frozen product\n")
+        original = lock.read_bytes()
+        result = build.integrate(source, worktree, out / "integration.json", self.plan)
+        self.assertEqual(lock.read_bytes(), original)
+        self.assertEqual(result["product_only_paths"], self.plan["product_only_paths"])
+        self.assertNotIn("Cargo.lock", result["files"])
+        self.assertEqual((worktree / "crates/capture-editor/src/lib.rs").read_bytes(),
+                         (source / "crates/capture-editor/src/lib.rs").read_bytes())
 
     def mock_executor(self, fail_calls=()):
         out, source, files = self.prepared()

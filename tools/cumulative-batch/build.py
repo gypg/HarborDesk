@@ -105,12 +105,14 @@ def validate(plan):
     require(plan["base_files"] > 0 and re.fullmatch("[0-9a-f]{64}", plan["base_tree_sha256"]),
             "Pinned baseline required")
     allowed = [valid_path(prefix.rstrip("/")) + "/" for prefix in plan["allowed_prefixes"]]
-    require(allowed and len(set(allowed)) == len(allowed), "Explicit allowed prefixes required")
+    exact = [valid_path(name) for name in plan.get("allowed_files", [])]
+    require((allowed or exact) and len({name.casefold() for name in allowed}) == len(allowed)
+            and len({name.casefold() for name in exact}) == len(exact), "Explicit unique allowed paths required")
     require(plan["overlay"] and len({row["path"].casefold() for row in plan["overlay"]}) == len(plan["overlay"]),
             "Empty or duplicate whitelist")
     for row in plan["overlay"]:
         name = valid_path(row["path"])
-        require(any(name.startswith(prefix) for prefix in allowed), "Outside allowed prefix: " + name)
+        require(name in exact or any(name.startswith(prefix) for prefix in allowed), "Outside allowed prefix/file: " + name)
         require(row["before_sha256"] is None or re.fullmatch("[0-9a-f]{64}", row["before_sha256"]),
                 "Invalid original hash")
         require(re.fullmatch("[0-9a-f]{64}", row["after_sha256"]), "Pinned replacement required")
@@ -121,6 +123,9 @@ def validate(plan):
         require(re.fullmatch("[a-z][a-z0-9-]{1,60}", stage["name"]), "Invalid stage name")
         require(stage["program"] in ("cargo", "product", "fixture", "python"), "Unknown stage program")
         require(1 <= stage["timeout_seconds"] <= 1800, "Bounded stage timeout required")
+        if "idle_timeout_seconds" in stage:
+            require(30 <= stage["idle_timeout_seconds"] <= stage["timeout_seconds"],
+                    "Bounded stage idle timeout must fit its hard deadline")
         require(isinstance(stage["args"], list) and all(isinstance(arg, str) for arg in stage["args"]),
                 "Argument array required")
         if stage["program"] == "cargo":
@@ -133,6 +138,16 @@ def validate(plan):
                     and expect["passed"] >= 0 and expect["ignored"] >= 0 and expect["targets"] > 0,
                     "Invalid expected test contract")
     require(any(stage["program"] == "product" for stage in stages), "Actual Rust product checks required")
+    if "fixture_executable" in plan:
+        require(isinstance(plan["fixture_executable"], str)
+                and re.fullmatch(r"[a-z][a-z0-9-]*\.exe", plan["fixture_executable"]),
+                "Fixture must be one explicit debug executable basename")
+    product_only = plan.get("product_only_paths", [])
+    require(isinstance(product_only, list) and len(set(product_only)) == len(product_only)
+            and set(product_only).issubset({row["path"] for row in plan["overlay"]})
+            and set(product_only).issubset({"Cargo.toml", "Cargo.lock", "crates/dock-preview/Cargo.toml",
+                                           "crates/dock-preview/src/main.rs", "crates/dock-preview/src/actions.rs"}),
+            "Product-only paths must be explicit reviewed product metadata/entry files")
     qualification_summary(plan)
     return plan
 
@@ -183,8 +198,11 @@ def prepare(base, candidate, out, plan, plan_sha):
         path = source / name
         data = path.read_bytes()
         text = data.decode("utf8")
-        require(text.count(old) == 1, "Wrong version anchor: " + name)
-        atomic_bytes(path, text.replace(old, new).encode("utf8"), data)
+        if text.count(old) == 1:
+            atomic_bytes(path, text.replace(old, new).encode("utf8"), data)
+        else:
+            require(text.count(old) == 0 and text.count(new) == 1
+                    and any(row["path"] == name for row in plan["overlay"]), "Wrong reviewed version anchor: " + name)
     files = inventory(source)
     changes = [{"path": name, "before_sha256": before.get(name), "after_sha256": files.get(name)}
                for name in sorted(before.keys() | files.keys()) if before.get(name) != files.get(name)]
@@ -196,7 +214,7 @@ def prepare(base, candidate, out, plan, plan_sha):
     json_new(out / "source.json", dict(schema=1, version=plan["version"], base_version=plan["base_version"],
         base_files=plan["base_files"], base_tree_sha256=plan["base_tree_sha256"], baseline_preserved=True,
         manifest_sha256=plan_sha, files=len(files), tree=tree_digest(files), changes=changes,
-        overlay_files=len(plan["overlay"]), outside_allowed=[]))
+        overlay_files=len(plan["overlay"]), product_only_paths=plan.get("product_only_paths", []), outside_allowed=[]))
     return source, files
 
 
@@ -212,6 +230,8 @@ def execute(source, files, out, target, cargo_home, plan, plan_sha):
                 and sha(out / "HarborDock.exe") == old["exe_sha256"], "Completed output identity changed")
         require(all(old.get(key) == value for key, value in qualification_summary(plan).items()),
                 "Completed qualification scope changed")
+        require(old.get("product_only_paths", []) == plan.get("product_only_paths", []),
+                "Completed product-only integration scope changed")
         for stage in old["stages"].values():
             require(sha(out / stage["receipt"]) == stage["receipt_sha256"], "Completed stage receipt changed")
             stage_path = out / stage["receipt"]
@@ -232,7 +252,8 @@ def execute(source, files, out, target, cargo_home, plan, plan_sha):
         PATH=str(Path(cargo).parent) + os.pathsep + os.environ["PATH"])
     stages = {}
     binary = out / "HarborDock.exe"
-    fixture = out / "capture-panel-self-check.exe"
+    fixture_name = plan.get("fixture_executable", "capture-panel-self-check.exe")
+    fixture = out / fixture_name
 
     def copy_exe(name, dest):
         original = target / "debug" / name
@@ -251,7 +272,7 @@ def execute(source, files, out, target, cargo_home, plan, plan_sha):
                 copy_exe("HarborDock.exe", binary)
         if config["program"] in ("fixture", "python") and any("$FIXTURE" in arg for arg in config["args"]):
             if not fixture.exists():
-                copy_exe("capture-panel-self-check.exe", fixture)
+                copy_exe(fixture_name, fixture)
         replacements = {"$SOURCE": str(source), "$PRODUCT": str(binary), "$FIXTURE": str(fixture),
                         "$VERSION": version, "$PYTHON": str(Path(sys.executable))}
         args = list(config["args"])
@@ -263,7 +284,7 @@ def execute(source, files, out, target, cargo_home, plan, plan_sha):
             args = [str(binary), *args]
         elif config["program"] == "fixture":
             if not fixture.exists():
-                copy_exe("capture-panel-self-check.exe", fixture)
+                copy_exe(fixture_name, fixture)
             args = [str(fixture), *args]
         else:
             args = [sys.executable, "-B", "-X", "utf8", *args]
@@ -301,8 +322,9 @@ def execute(source, files, out, target, cargo_home, plan, plan_sha):
             folder = out / (name + "-attempt-" + str(index))
         folder.mkdir()
         print("Running " + name, flush=True)
-        execution = run(source, target, folder, config["timeout_seconds"], command=args, extra_env=env,
-                        idle_timeout=120, test_idle_only="tests" in config)
+        execution = run(source, target, folder, config["timeout_seconds"], command=args,
+                        extra_env={**env, "HARBOR_BATCH_STAGE_DIRECTORY": str(folder)},
+                        idle_timeout=config.get("idle_timeout_seconds", 120), test_idle_only="tests" in config)
         preserved = inventory(source) == files
         row = dict(schema=1, version=version, stage=name, manifest_sha256=plan_sha, command=args,
             tested_files=len(files), tested_tree=source_tree, tested_tree_preserved=preserved,
@@ -345,6 +367,8 @@ def execute(source, files, out, target, cargo_home, plan, plan_sha):
         result["native_fixture_sha256"] = sha(fixture)
     if "component_tests" in plan:
         result["component_tests"] = plan["component_tests"]
+    if "product_only_paths" in plan:
+        result["product_only_paths"] = plan["product_only_paths"]
     json_new(verified, result)
     print(json.dumps(dict(passed=result["passed"], version=version, files=len(files), tree=source_tree,
                          exe_sha256=result["exe_sha256"]), ensure_ascii=False), flush=True)
@@ -354,6 +378,8 @@ def execute(source, files, out, target, cargo_home, plan, plan_sha):
 def integrate(source, worktree, receipt, plan):
     originals = {}
     for row in plan["overlay"]:
+        if row["path"] in plan.get("product_only_paths", []):
+            continue
         path = worktree / row["path"]
         data = path.read_bytes() if path.is_file() else None
         digest = hashlib.sha256(data).hexdigest() if data is not None else None
@@ -375,6 +401,7 @@ def integrate(source, worktree, receipt, plan):
     require(git("diff", "--cached", "--raw") == index, "Integration altered Git index")
     result = dict(schema=1, version=plan["version"], files=list(originals),
         file_hashes={name: sha(worktree / name) for name in originals}, outside_allowed=[],
+        product_only_paths=plan.get("product_only_paths", []),
         unrelated_tracked_dirty_preserved=len(protected), index_preserved=True)
     json_new(receipt, result)
     return result
