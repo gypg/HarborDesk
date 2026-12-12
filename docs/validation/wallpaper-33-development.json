@@ -57,6 +57,24 @@
       "screenshot_sha256": "404da63afb4e4a10064211cb72084b684c74b854a40939cfe44256763c799d05",
       "source_files": 856,
       "source_tree_sha256": "ca7ac7fd41939b5d36d4893d72c63af21544f7b8079f3496614fb95b61179318"
+    },
+    {
+      "adjacent_exe_sha256": "d2f0f995d7593fd65a157f3ba877659f0b764a26ae5893549ead3bb16479974d",
+      "component_log_sha256": "8c118a214357c5b738fe3cb4028183f72aa822658a288fdc48d8ffa162883ea0",
+      "component_tests": 42,
+      "exe_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+      "first_driver_outcome": "passed",
+      "independent_recovery_processes": 11,
+      "native_checks": 26,
+      "native_receipt_sha256": "e9df184def8a58ebd97f50cf13b2374b94dd4087ebf80bb7decbc13dc26e32e0",
+      "normal_dock_panel_pairs": 6,
+      "physical_wallpaper_writes": 0,
+      "previous_origin": "fresh_adjacent_build",
+      "probe_sha256": "3b12644273e48e203878328a2cb041ab0a96af927298d997433cf49015055979",
+      "recovery_receipt_sha256": "d13f06dc56f7fd1e2a5de73131e8a2dbc1866740bd14319e8b079071cbdbe39f",
+      "screenshot_sha256": "404da63afb4e4a10064211cb72084b684c74b854a40939cfe44256763c799d05",
+      "source_files": 856,
+      "source_tree_sha256": "e05dddc07ec231c571418d137e4bebfd70dede2bad6f78553e379835699b4805"
     }
   ],
   "scope": "development_windows10_single_display"

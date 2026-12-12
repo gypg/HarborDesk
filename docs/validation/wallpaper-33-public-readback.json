@@ -1,0 +1,29 @@
+{
+  "commit": "1e5c7c1909fcd8e556fa844fa6d91dace9a1a2a1",
+  "download_bytes": 4047570,
+  "release_qualification": false,
+  "scope": "anonymous_source_readback_only",
+  "source": {
+    "base_digest": "63cc6e490599e590d45a16c2a64cdb7aa8a2c95a3e80c82a8455041e207e84fe",
+    "base_files": 855,
+    "base_source_zip_sha256": "6eeda4dfe721d687c94da41c56d07a8ae86f02ca9873c7df04fc27f0d6e92ff4",
+    "changed_paths": [
+      "Cargo.lock",
+      "crates/dock-preview/Cargo.toml",
+      "crates/wallpaper-core/src/store.rs",
+      "crates/wallpaper-core/src/tests.rs",
+      "crates/wallpaper-panel/Cargo.toml",
+      "crates/wallpaper-panel/README.md",
+      "crates/wallpaper-panel/src/lib.rs",
+      "crates/wallpaper-panel/src/panel.rs",
+      "crates/wallpaper-panel/src/self_check.rs",
+      "crates/wallpaper-panel/src/win32.rs",
+      "crates/wallpaper-windows/examples/match-monitor.rs",
+      "crates/wallpaper-windows/src/lib.rs",
+      "crates/wallpaper-windows/src/native.rs"
+    ],
+    "digest": "e05dddc07ec231c571418d137e4bebfd70dede2bad6f78553e379835699b4805",
+    "files": 856,
+    "wallpaper_patch_sha256": "f5859f5afd3d27c4dd26fad042aff761c8d5e15c948fd44dd1e69c61986c37bf"
+  }
+}
