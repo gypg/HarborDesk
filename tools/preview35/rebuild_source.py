@@ -20,6 +20,7 @@ TARGET = 'x86_64-pc-windows-msvc'
 DOCK = 'harbor-dock-preview'
 VERSION = 'HarborDesk Dock 0.6.0-preview.35'
 CHECK = 'PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters'
+TEST_THREADS = 2
 
 
 def require(ok, message):
@@ -73,15 +74,20 @@ def unpack(archive, out):
     return source
 
 
-def build(source, out):
-    require(os.name == 'nt', 'the Dock build and native checks require Windows')
+def build_environment(out):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(
         ('HARBOR', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC_WRAPPER', 'RUSTC_WORKSPACE_WRAPPER'))}
     for key, name in [('APPDATA', 'roaming'), ('LOCALAPPDATA', 'local'), ('TEMP', 'temp')]:
         (out / name).mkdir()
         env[key] = str(out / name)
     env.update(TMP=env['TEMP'], CARGO_TARGET_DIR=str(out / 'target'), CARGO_NET_OFFLINE='true',
-               CARGO_BUILD_JOBS='2', CARGO_TERM_COLOR='never')
+               CARGO_BUILD_JOBS='2', RUST_TEST_THREADS=str(TEST_THREADS), CARGO_TERM_COLOR='never')
+    return env
+
+
+def build(source, out):
+    require(os.name == 'nt', 'the Dock build and native checks require Windows')
+    env = build_environment(out)
 
     def run(stage, args, seconds):
         log = out / (stage + '.log')
@@ -121,7 +127,7 @@ def build(source, out):
     save(out / 'verified.json', dict(scope='development_source_build', version=VERSION, target=TARGET, passed=True,
          cargo=cargo, rustc=rustc, zip_sha256=ZIP_SHA, source_files=FILES, source_tree_sha256=TREE_SHA,
          source_unchanged=True, exe_sha256=binary_sha, taskbar_check=CHECK, component_tests=components,
-         release_qualification=False))
+         cargo_build_jobs=2, rust_test_threads=TEST_THREADS, release_qualification=False))
     print(f'Verified {VERSION}; {sum(components.values())} component tests; EXE {binary_sha}', flush=True)
 
 

@@ -936,13 +936,14 @@
     "real_system_buttons_clicked": 0
   },
   "public_source_archive_tests": {
-    "passed": 7,
+    "passed": 8,
     "failed": 0,
     "groups": {
       "reconstruction": 4,
-      "source_archive": 3
+      "source_archive": 3,
+      "pinned_build_environment": 1
     },
-    "log_sha256": "d69c0340a8ff6078124d8be50ee47a9f6b7b675be962b7770b5d2033aff9435d"
+    "log_sha256": "6332301239df836371c07d1a8cb0ee88db01e9a937e8b0f21b8114502ff70d1f"
   },
   "historical_ci": {
     "record": "../../tools/ci34-replay/receipts/resume-review.json",
@@ -969,6 +970,78 @@
       "passed": 12,
       "failed": 0,
       "log_sha256": "6c4433a5197bbc146ad61e6e56dc615f6fa4a5d916f5b2198e1bcff1476331ba"
+    }
+  },
+  "source_build_parallelism": {
+    "cargo_build_jobs": 2,
+    "rust_test_threads": 2,
+    "independent_race_child_processes": 2,
+    "product_lock_wait_ms": 250
+  },
+  "initial_public_source_attempt": {
+    "source_commit": "3cd437c30819544b47f501163c8b92e1c4f9efe6",
+    "source_archive_sha256": "4ba3161b40c258566f1cdcb2278974f2b41565b4516d8712816c9e1413950f57",
+    "compiled": true,
+    "version_check": true,
+    "taskbar_check": true,
+    "rust_test_threads": "libtest_default_not_pinned",
+    "appearance": {
+      "passed": 31,
+      "failed": 1,
+      "ignored": 1,
+      "failed_test": "tests::independent_process_race_has_exactly_one_winner",
+      "child_result": "Err(Busy)",
+      "log_sha256": "94747c01321de0b3c2d650be9c5c8bbe8a290c86d5deaa1a93a63ce6636a9f8e"
+    },
+    "remaining_component_tests": "not_started",
+    "original_failure_preserved": true,
+    "two_thread_controlled_rechecks": {
+      "schema": 1,
+      "test_threads": 2,
+      "explicit_race_children_unchanged": true,
+      "exe_sha256": "3e27859309e35d092bf091729728a666f9844b5a6460632cead29b4a5e9512e3",
+      "rounds": [
+        {
+          "round": 1,
+          "exit_code": 0,
+          "counts": [
+            [
+              "ok",
+              "32",
+              "0",
+              "1"
+            ]
+          ],
+          "log_sha256": "32eaa04b4e4cf2ae31626ccacee392094201e77ad2da8901c403920d710f574c"
+        },
+        {
+          "round": 2,
+          "exit_code": 0,
+          "counts": [
+            [
+              "ok",
+              "32",
+              "0",
+              "1"
+            ]
+          ],
+          "log_sha256": "6b7846ee2984edef267ab8407aef54349b1eb31e848f12156c0a9ea682ddbcbc"
+        },
+        {
+          "round": 3,
+          "exit_code": 0,
+          "counts": [
+            [
+              "ok",
+              "32",
+              "0",
+              "1"
+            ]
+          ],
+          "log_sha256": "c69a89e89292dc35f6198b5fccbf7f2f41aa12d572c82bd2c79d5ce07cc08080"
+        }
+      ],
+      "passed": true
     }
   }
 }

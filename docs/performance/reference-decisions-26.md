@@ -128,4 +128,6 @@
 
 [原始证据ZIP](../downloads/dock-frame-active-evidence-1.zip)与[精简验证记录](../validation/dock-frame-active-26.json)提供应用提交、WGC观察和退出的原始记录。[离线复算入口](../../tools/dock-frame-active/README.md)核对每帧内容及唯一提交；Python65项、Rust13项、C++24项及一次真实硬超时回收检查均通过。
 
-这一步确定了新诊断窗口的同帧内容身份。WGC原始时间戳在本机晚于接收QPC，目前用于保存原值和检查流内顺序；下一步校准时钟后再拆分提交与合成延迟。冻结件的六轮发行结果、历史R2第四轮缺测和Dock动效参数均保持原样。
+这一步确定了新诊断窗口的同帧内容身份。[Microsoft对 `SystemRelativeTime` 的定义](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframe.systemrelativetime)是合成器渲染该帧时的QPC时间。本机365帧中339帧的原始时间戳晚于读回后采集的QPC，差值中位数为 **+13.4443 ms**，范围为 **−16.1321～+19.1679 ms**；目前保存原值并检查流内顺序。
+
+下一次诊断分别记录 `FrameArrived`、`TryGetNextFrame` 前后和GPU纹理读回前后的QPC，核对捕获时间戳的采样关系后再拆分提交与合成延迟。冻结件的六轮发行结果、历史R2第四轮缺测和Dock动效参数均保持原样。

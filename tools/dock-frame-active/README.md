@@ -78,3 +78,5 @@ Pop-Location
 ```
 
 65项Python测试由原59项内容关联契约与新增6项证据包契约组成。新增检查覆盖原始字节保持、记录和stderr篡改、伪造汇总、机器路径、额外图片与重复ZIP成员。
+
+主控原始365帧中339帧的WGC时间戳晚于读回后QPC，差值中位数为+13.4443ms、范围−16.1321～+19.1679ms。[API定义](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframe.systemrelativetime)使用合成器QPC时间；下一次诊断补齐回调、取帧和纹理读回各边界的QPC，先核对采样关系，再计算提交与合成延迟。

@@ -72,3 +72,12 @@ Pop-Location
 四项重建契约检查版本更新、错误输入拒收、实际补丁摘要和变更清单；
 三项公开源码包检查核对882文件、拒收同大小篡改，并验证已有输出目录保持原样。
 本轮完整测试与试用结果见 [`.35` 说明](../../docs/preview-35.md)。
+
+独立ZIP重建与完整验收统一固定 `CARGO_BUILD_JOBS=2`、`RUST_TEST_THREADS=2`。
+新增环境契约覆盖继承的高并发设置和测试入口清理，工具测试合计8项。
+跨进程竞态的两个独立子进程、250ms写锁期限和全部原断言保持。
+首次公开ZIP编译、版本、自检通过；未固定libtest并发时，外观组件为31通过、1失败、1 ignored，
+失败子进程返回 `Err(Busy)`。原始失败另记；固定两线程的三轮对照各32通过、0失败、1个原有 ignored。
+01的 `native-rebuild/tests/unit/application_settings_file_test.cpp:106` 在独立main中顺序检查文件替换，
+02的 `src/GlassBoard/Store.cs:307` 在保存锁中串行提交；两者没有Rust libtest并发入口。
+本次对照统一采用完整验收的两线程运行条件，源码ZIP和产品EXE保持原样。

@@ -102,7 +102,24 @@
     },
     "original_record_preserved": true
   },
-  "clock_calibration": "pending",
   "motion_parameters_changed": false,
-  "release_qualification": false
+  "release_qualification": false,
+  "raw_clock_relation": {
+    "schema": 1,
+    "scope": "raw_clock_relation_only",
+    "frames": 365,
+    "qpc_frequency": 10000000,
+    "wgc_minus_receive_ms": {
+      "min": -16.1321,
+      "median": 13.4443,
+      "p95_observed_order_statistic": 18.0785,
+      "max": 19.1679,
+      "positive": 339
+    },
+    "clock_calibrated": false,
+    "compositor_latency_measured": false,
+    "product_parameters_changed": false
+  },
+  "clock_definition_url": "https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframe.systemrelativetime",
+  "capture_timestamp_validation": "pending"
 }
