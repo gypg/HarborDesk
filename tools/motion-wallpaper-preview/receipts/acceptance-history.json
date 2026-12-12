@@ -1,0 +1,87 @@
+{
+  "scope": "preview_acceptance_attempts",
+  "outcomes": [
+    {
+      "attempt": 1,
+      "exit_code": 1,
+      "natural_exit": true,
+      "passed": false,
+      "checks": [
+        "empty_startup_owned_top_level_window",
+        "close_releases_file_exclusive_open"
+      ],
+      "failure": "QA step 1 timed out"
+    },
+    {
+      "attempt": 2,
+      "exit_code": 1,
+      "natural_exit": true,
+      "passed": false,
+      "checks": [
+        "empty_startup_owned_top_level_window",
+        "close_releases_file_exclusive_open"
+      ],
+      "failure": "QA step 1 timed out"
+    },
+    {
+      "attempt": 3,
+      "exit_code": 1,
+      "natural_exit": true,
+      "passed": false,
+      "checks": [
+        "empty_startup_owned_top_level_window",
+        "close_releases_file_exclusive_open"
+      ],
+      "failure": "QA step 1 timed out"
+    },
+    {
+      "attempt": 4,
+      "exit_code": 1,
+      "natural_exit": true,
+      "passed": false,
+      "checks": [
+        "empty_startup_owned_top_level_window",
+        "close_releases_file_exclusive_open"
+      ],
+      "failure": "QA step 1 timed out; messages=1, frames=1, serial=1, paints=0, GDI=0"
+    },
+    {
+      "attempt": 5,
+      "exit_code": 0,
+      "natural_exit": true,
+      "passed": true,
+      "checks": [
+        "empty_startup_owned_top_level_window",
+        "selected_synthetic_video_poster_painted",
+        "selection_stays_paused",
+        "continue_changes_decoded_and_painted_pixels",
+        "user_pause_freezes_frames",
+        "hidden_window_pauses_decoder",
+        "shown_window_resumes_and_paints_new_frame",
+        "stop_joins_worker_and_releases_file",
+        "reopen_and_continue_after_stop",
+        "close_releases_file_exclusive_open"
+      ],
+      "failure": null
+    },
+    {
+      "attempt": 6,
+      "exit_code": 0,
+      "natural_exit": true,
+      "passed": true,
+      "checks": [
+        "empty_startup_owned_top_level_window",
+        "selected_synthetic_video_poster_painted",
+        "selection_stays_paused",
+        "continue_changes_decoded_and_painted_pixels",
+        "user_pause_freezes_frames",
+        "hidden_window_pauses_decoder",
+        "shown_window_resumes_and_paints_new_frame",
+        "stop_joins_worker_and_releases_file",
+        "reopen_and_continue_after_stop",
+        "close_releases_file_exclusive_open"
+      ],
+      "failure": null
+    }
+  ]
+}

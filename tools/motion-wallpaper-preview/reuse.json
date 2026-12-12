@@ -1,0 +1,27 @@
+{
+  "existing_modules": [
+    {
+      "path": "crates/moments-media/Cargo.toml",
+      "sha256": "eded2ff462f3f8af39b796c3ea048f120d0ff1768fbc3ef37ab23cd7a2ede8f1"
+    },
+    {
+      "path": "crates/moments-media/src/lib.rs",
+      "sha256": "cd7ea766e4a5b565a3a759f404378228d6b1e7b6f77af53a05a3d911f0cb5930"
+    },
+    {
+      "path": "crates/moments-playback/Cargo.toml",
+      "sha256": "a52371cb9afeb4e0bc62e550a3d3837d082d7e54c3eb8e4cdb2ea220bf3141c0"
+    },
+    {
+      "path": "crates/moments-playback/src/lib.rs",
+      "sha256": "4713c92d861f780caa1f4253dbfb9adbbd3e63beef8e3cc9171ffe8570947402"
+    },
+    {
+      "path": "crates/moments-widget/src/win32.rs",
+      "sha256": "f6c1b8671c7ec418b154f5673013016a461f7e52889dba496b8980fa3606a5f1"
+    }
+  ],
+  "synthetic_fixture_sha256": "ff7c1f2e24893e547a94a90ffb9c3f3bb3872e8d7e502ff57b256bcaf37af820",
+  "generator_source": "crates/moments-media/tests/generate_synthetic_media.py",
+  "generator_sha256": "b5bd48233809f1aded450c69c1d6381a44c3df109c1e47dfd18324d778c66f68"
+}

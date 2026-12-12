@@ -1,0 +1,73 @@
+{
+  "sources": [
+    {
+      "project": "Lume",
+      "path": "native-rebuild/platform/windows/mpv_process_controller.cpp",
+      "sha256": "1456f2d508b51378f958be94c33073196e44ef147cbbeaf275f951db9e2a5b06",
+      "read_line_ranges": [
+        [
+          194,
+          230
+        ],
+        [
+          814,
+          824
+        ],
+        [
+          972,
+          998
+        ],
+        [
+          1038,
+          1054
+        ]
+      ]
+    },
+    {
+      "project": "Lume",
+      "path": "native-rebuild/apps/shell/wallpaper_session.cpp",
+      "sha256": "43f8a67669c2483edd1a29e07727bbcad993c25771202c8507ecaf8b4c3b1d3a",
+      "read_line_ranges": [
+        [
+          943,
+          984
+        ],
+        [
+          1310,
+          1334
+        ]
+      ]
+    },
+    {
+      "project": "GlassBoard",
+      "path": "src/GlassBoard/VideoWallpaper.cs",
+      "sha256": "fa341ac5661c8e8ac8ac7985c1e5d90572a024acad3c185d3729a9eb1f7dbb0b",
+      "read_line_ranges": [
+        [
+          431,
+          475
+        ],
+        [
+          605,
+          630
+        ],
+        [
+          929,
+          950
+        ],
+        [
+          1038,
+          1054
+        ],
+        [
+          1195,
+          1238
+        ],
+        [
+          1250,
+          1257
+        ]
+      ]
+    }
+  ]
+}

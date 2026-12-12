@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "passed": true,
+  "reuse_hashes_unchanged": 5,
+  "source_matches_tested_executable_receipt": true,
+  "private_desktop_only": true,
+  "raw_logs_in_bundle": 0,
+  "privacy_scan_findings": [],
+  "no_WorkerW_operations_in_preview": true,
+  "acceptance_checks_passed": 10
+}

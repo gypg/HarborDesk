@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "kind": "taskbar_preview_independent_development",
+  "status": "verified",
+  "exe_sha256": "4df9f5b9bd5a8bd3c82dd86087ba8c7a52526fcec5fdc2e717e636e5c50d103c",
+  "source_whitelist": [
+    "Cargo.lock",
+    "Cargo.toml",
+    "README.md",
+    "native_probe.py",
+    "src/core.rs",
+    "src/isolated.rs",
+    "src/journal.rs",
+    "src/lib.rs",
+    "src/main.rs",
+    "src/native.rs",
+    "src/system_read.rs",
+    "tests/transactions.rs",
+    "verification.json",
+    "verify.py"
+  ],
+  "unit_tests": { "passed": 22, "failed": 0 },
+  "independent_process_and_native_cases": { "passed": 28, "failed": 0 },
+  "native_desktop": "private_never_activated",
+  "mutations_backend": "isolated_file_only",
+  "ordinary_desktop_real_setter_calls": 0,
+  "system_backend": "read_only_ABM_GETSTATE",
+  "integration": {
+    "planned_preview": 34,
+    "planned_menu_id": 176,
+    "menu_actually_wired": false,
+    "pair_34_33": "not_run",
+    "status": "independent_module_delivered_dock_wiring_pending"
+  },
+  "baseline33": {
+    "verified": true,
+    "exe_sha256": "50e6d81605e3d24a8a5598f2d3add984a5c3fff048715ce7b2ab4b1a218e9041",
+    "source_files": 856,
+    "source_digest": "ca7ac7fd41939b5d36d4893d72c63af21544f7b8079f3496614fb95b61179318"
+  }
+}

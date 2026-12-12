@@ -1,0 +1,14 @@
+tools/motion-wallpaper-preview/Cargo.lock
+tools/motion-wallpaper-preview/Cargo.toml
+tools/motion-wallpaper-preview/README.md
+tools/motion-wallpaper-preview/REFERENCES.md
+tools/motion-wallpaper-preview/SUBMIT-FILES.txt
+tools/motion-wallpaper-preview/fixtures/synthetic-colors.avi
+tools/motion-wallpaper-preview/preview.py
+tools/motion-wallpaper-preview/private_desktop.py
+tools/motion-wallpaper-preview/receipts/acceptance-history.json
+tools/motion-wallpaper-preview/receipts/acceptance.json
+tools/motion-wallpaper-preview/receipts/checks.json
+tools/motion-wallpaper-preview/reference-sources.json
+tools/motion-wallpaper-preview/reuse.json
+tools/motion-wallpaper-preview/src/main.rs
