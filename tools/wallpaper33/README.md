@@ -26,4 +26,6 @@ python -B -X utf8 tools/wallpaper33/replay33.py docs/downloads/HarborDesk-develo
 
 [每一对实际 EXE 的验收记录](../../docs/validation/wallpaper-33-development.json) · [原生壁纸面板截图](../../docs/validation/wallpaper-33-panel.png)
 
+也可以从 `.31` 逐步生成上表的可移植 `.32` ZIP。先用 `tools/development-replay/replay.py 31` 生成完整的 `.31` 源码树，再解压[桌面图标重放工具](../../docs/downloads/desktop-icons-32-source-replay.zip)，在其中运行 `python -B -X utf8 replay.py prepare --baseline-tree <完整的.31源码目录> --out <新目录>`。从公开 `.31` 真实重放得到的 4,047,570 字节与上表可移植 ZIP 完全相同。[解包重放记录](../../docs/validation/desktop-icons-32-byte-replay.json) · [八份非运行时代码差异](../../docs/validation/desktop-icons-32-portability.json) · [`.32/.31` 原生回退](../../docs/validation/desktop-icons-32-public-development.json)。
+
 验收脚本在私有桌面打开实际窗口并只读查询当前物理屏；写入、恢复和冲突用隔离后端及独立进程复验。真实双屏改壁纸、恢复和 Explorer 重启留给可改系统外观的测试账户。直接在日常桌面点击两个预览按钮会更改该账户的壁纸。日常试用见 [`.25` 下载与回退](../../docs/preview-25.md)。

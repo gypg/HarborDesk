@@ -1,0 +1,10 @@
+{
+  "scope": "extracted_portable_carrier_public31_to_public32",
+  "public31_commit": "eb82d435c6b6119dc9abef33d7bde3d7f4e25d8a",
+  "input_files": 836,
+  "result_files": 855,
+  "identical_bytes": 4047570,
+  "carrier_sha256": "dbea671201db48fcea4bd1e4e6540f7676fa47d1ba2bdba861274c14747159dc",
+  "source_zip_sha256": "6eeda4dfe721d687c94da41c56d07a8ae86f02ca9873c7df04fc27f0d6e92ff4",
+  "release_qualification": false
+}

@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "mode": "portable",
+  "changed_files": [
+    {
+      "path": "tools/desktop-icons-integrated/README.md",
+      "category": "historical_documentation",
+      "frozen_sha256": "a368d161a41b15afa4eee691a4d0bf92a13483122c22019a897edd69af7d0e5c",
+      "portable_sha256": "8e2fd92cd700fbb58dfe4d1606922c8905fe2e1a7253a311b9218216c1ee4fe5",
+      "frozen_bytes": 7010,
+      "portable_bytes": 6947
+    },
+    {
+      "path": "crates/desktop-icon-visibility/README.md",
+      "category": "historical_documentation",
+      "frozen_sha256": "eae35770752a178cd10c3714d38917b868ced713d2458a9b36ee7e5fb9dd0e6b",
+      "portable_sha256": "bdc0db3988ed68fb0e6ec478f96673ed9f84640b45676cfad6e7b0a5e6cff1e4",
+      "frozen_bytes": 8573,
+      "portable_bytes": 8535
+    },
+    {
+      "path": "docs/validation/preview-18.json",
+      "category": "historical_documentation",
+      "frozen_sha256": "857ee98117aa8c813af4b54110e5e5ac721a638479de6ca879318b811eda5cff",
+      "portable_sha256": "ffa3b6aa70d064b76937b25c0dceec01194ded44828d9c8c51491c3971711fe8",
+      "frozen_bytes": 36135,
+      "portable_bytes": 36051
+    },
+    {
+      "path": "docs/validation/preview-19.json",
+      "category": "historical_documentation",
+      "frozen_sha256": "788519f41ca7bc8f15f1b3274b4577c2a80e6d6ddb53d3c7e2032a73bdb67439",
+      "portable_sha256": "f418c4ba9fad3ee90b63f488e20959f93aaa23eea244b06b2746923fcbeb718e",
+      "frozen_bytes": 40353,
+      "portable_bytes": 40269
+    },
+    {
+      "path": "tools/test_preview25_evidence.py",
+      "category": "test_fixture_only",
+      "frozen_sha256": "bce6671c167c897d1954b080490ed3dbea8afe3e2b1020a61b1de17d416a780e",
+      "portable_sha256": "80c66326c49397a43cef36e2f14d100e1ddf8c78b2290498d267e261dddb8f8d",
+      "frozen_bytes": 25348,
+      "portable_bytes": 25330
+    },
+    {
+      "path": "crates/dock-startup/README.md",
+      "category": "historical_documentation",
+      "frozen_sha256": "3e0cb8c94ccba56a93ab18a18d01c0da225c0e554bd8be2c6e02d0d08a8fe851",
+      "portable_sha256": "750c6af111b8c46d9ffecec6f24858e4abf407b1ec4e7d715de37ed9cc260def",
+      "frozen_bytes": 1180,
+      "portable_bytes": 1181
+    },
+    {
+      "path": "crates/wallpaper-core/README.md",
+      "category": "historical_documentation",
+      "frozen_sha256": "486acf1e72c7b1ecd1ed9cd14adced0c9c61b38cac146f90648a9fb355ebd374",
+      "portable_sha256": "a4e8cc2b410a96ddd409b8e3276eea5e70dadee6cdda91088f9951db6665d9e4",
+      "frozen_bytes": 3385,
+      "portable_bytes": 3386
+    },
+    {
+      "path": "crates/wallpaper-core/src/tests.rs",
+      "category": "test_fixture_only",
+      "frozen_sha256": "60c33bf87f65d818b32c61e8b3965e53a3e6c9edb466999770d45de90230baf1",
+      "portable_sha256": "cad857b63b5d0dfc739277c1ea0a2b97421490b92ced0ab97edde10c60442f83",
+      "frozen_bytes": 13115,
+      "portable_bytes": 13110
+    }
+  ],
+  "complete_files": 855,
+  "all_other_files_byte_identical": 847,
+  "runtime_source_changes": 0,
+  "frozen_inventory_digest": "1f5ab32035d9b00ec69c244777997ef2a4175178ef5e6630bad3d684d6b704d5",
+  "frozen_replay_digest": "c8b37fee52b6bf1754f221b50926bac26cdff2c5c3eb14fc9e6cdb7c8e969e74",
+  "portable_inventory_digest": "bf2d2dd13ad061191301b2d2990de20770842971533025129fd7d7acab499c16",
+  "portable_replay_digest": "63cc6e490599e590d45a16c2a64cdb7aa8a2c95a3e80c82a8455041e207e84fe"
+}
