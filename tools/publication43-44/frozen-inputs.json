@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "kind": "harbordock_publication43_44_frozen_bindings",
+  "repository": "https://github.com/gypg/HarborDesk.git",
+  "repository_slug": "gypg/HarborDesk",
+  "expected_branch": "feature/night9-edge-search",
+  "transport": {
+    "tls_backend": "openssl",
+    "http_version": "HTTP/1.1"
+  },
+  "versions": {
+    "43": {
+      "release_version": "0.6.0-preview.43",
+      "expected_branch": "feature/night9-edge-search",
+      "fixed_commit": null,
+      "product": {
+        "source_root": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product43-1/source",
+        "source_files": 979,
+        "exe_path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product43-1/HarborDock.exe",
+        "exe_sha256": "8ed152e2015483f96e99fcdc0036861c5154957ea46e3ac9adcd4d3573faba76"
+      },
+      "rollback": {
+        "exe_path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product42-1/HarborDock.exe",
+        "exe_sha256": "0b7ffe231346c0ba8bef7ef1d105eced436de300498da4eaeeb1e2f0b16f22eb"
+      },
+      "frozen_receipts": [
+        {
+          "kind": "product-verified",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product43-1/verified.json",
+          "sha256": "606d5f0a8b6f835b10afe1cd4d916c0a82622c8805e958c38bff320abd0457cf",
+          "repository_path": "tools/preview43/receipts/verified.json"
+        },
+        {
+          "kind": "source-manifest",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product43-1/source.json",
+          "sha256": "f0f85353dfac5f3f73013e36f32e3db30a1c2c4c3e95972c03d1a0c6078370ee",
+          "repository_path": "tools/preview43/receipts/source.json"
+        },
+        {
+          "kind": "rollback-verified",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product42-1/verified.json",
+          "sha256": "fa28f05474d3393a6d559263e5d33a993e00f22c1834451267fee1fa5d57fbda",
+          "repository_path": "tools/preview43/receipts/rollback-product.json"
+        },
+        {
+          "kind": "delivery",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d43/delivery43-20261213-live5/worker-verified.json",
+          "sha256": "d901a8cf06092810ae0405f1f6ccb349fcc198db391924b329e72dbd1c4cf81a",
+          "repository_path": "docs/validation/preview43.json"
+        },
+        {
+          "kind": "delivery-source-hashes",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d43/delivery43-20261213-live5/source_hashes.json",
+          "sha256": "535ab2995de17795c94f7dae04941b211314065ef30acfe192487db12548f5a8",
+          "repository_path": "tools/preview43/receipts/delivery-source-hashes.json"
+        },
+        {
+          "kind": "delivery-whitelist",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d43/delivery43-20261213-live5/whitelist.json",
+          "sha256": "309e81fb8208dc8ff213a8c7c383b773c326f203267c4510fcacf6c0f5ab2eb5",
+          "repository_path": "tools/preview43/receipts/whitelist.json"
+        },
+        {
+          "kind": "feature-manifest",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/settings43-manifest-1.json",
+          "sha256": "e3bbb04cab0ae5f3445a0289ef11dd9b33f33c384e59bc66a39c53af3072ce76",
+          "repository_path": "tools/preview43/receipts/manifest.json"
+        },
+        {
+          "kind": "delivery-readback",
+          "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\delivery43-readback-2\\verified.json",
+          "sha256": "5c7ebd540a50750915b810ef00ead6d54d1305770cf399f91ff6965de4ebe4c9",
+          "repository_path": "tools/preview43/receipts/delivery-readback.json"
+        }
+      ],
+      "archives": [
+        {
+          "role": "trial",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d43/k2-live2/HarborDock-preview43-42-trial.zip",
+          "repository_path": "docs/downloads/HarborDock-preview43-42-trial-1.zip",
+          "bytes": 14735557,
+          "sha256": "2ee67eaf1825a7c1fe77bcf4c6ec0b6b861e1d0761dbbe4d52224de22d7b0b12"
+        },
+        {
+          "role": "source",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d43/k2-live2/HarborDock-preview43-development-source.zip",
+          "repository_path": "docs/downloads/HarborDock-preview43-development-source-1.zip",
+          "bytes": 4465201,
+          "sha256": "fec8ecf6d66c9ed43268c6b285d0f4dc30642f6542c1440e52924ad57c19d631",
+          "source_prefix": "HarborDesk/"
+        },
+        {
+          "role": "tools",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d43/delivery43-20261213-live5/HarborDock-preview43-delivery-tools.zip",
+          "repository_path": "docs/downloads/HarborDock-preview43-delivery-tools-1.zip",
+          "bytes": 99788,
+          "sha256": "3cb922d8a2f9c682b7a62429cbafeead357538d30cd5cdffeb35f9148d9f6315"
+        }
+      ]
+    },
+    "44": {
+      "release_version": "0.6.0-preview.44",
+      "expected_branch": "feature/night9-edge-search",
+      "fixed_commit": null,
+      "product": {
+        "source_root": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product44-3/source",
+        "source_files": 1011,
+        "exe_path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product44-3/HarborDock.exe",
+        "exe_sha256": "d2bc19c8c6b8317ed8af61b144eee5ddc96f924e9228fc907056d651164c4b46"
+      },
+      "rollback": {
+        "exe_path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product43-1/HarborDock.exe",
+        "exe_sha256": "8ed152e2015483f96e99fcdc0036861c5154957ea46e3ac9adcd4d3573faba76"
+      },
+      "frozen_receipts": [
+        {
+          "kind": "product-verified",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product44-3/verified.json",
+          "sha256": "76f1fc44c9473813f6e89b69f24b5c676f5a4bfd9e7f0feabec0ea5c610094a1",
+          "repository_path": "tools/preview44/receipts/verified.json"
+        },
+        {
+          "kind": "source-manifest",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product44-3/source.json",
+          "sha256": "ded8177ffbae86b2a4e4d78ee19d5ebf7b2e065b3e9b7b19dfe81a7f9f2545ac",
+          "repository_path": "tools/preview44/receipts/source.json"
+        },
+        {
+          "kind": "rollback-verified",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/product43-1/verified.json",
+          "sha256": "606d5f0a8b6f835b10afe1cd4d916c0a82622c8805e958c38bff320abd0457cf",
+          "repository_path": "tools/preview44/receipts/rollback-product.json"
+        },
+        {
+          "kind": "delivery",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d44-46c279/delivery.json",
+          "sha256": "fd16de8ce3cb331986a3e1063c1eae4f8ec1f1ba850bef31b34c3da6ac33bb3b",
+          "repository_path": "docs/validation/preview44.json"
+        },
+        {
+          "kind": "delivery-source-hashes",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d44-46c279/source-hashes.json",
+          "sha256": "1bb68822a6972974fa8466f2342df8ae1affe9af86eac68e692f8432c8a4f976",
+          "repository_path": "tools/preview44/receipts/delivery-source-hashes.json"
+        },
+        {
+          "kind": "delivery-readback",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/delivery44-readback-1/verified.json",
+          "sha256": "e42290c566a3b94978a3826f816dadf0a257a168a0df31aba59e431b03830128",
+          "repository_path": "tools/preview44/receipts/delivery-readback.json"
+        },
+        {
+          "kind": "source-archive-receipt",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d44-46c279/archives-1/source-archive.json",
+          "sha256": "9b8c22c627be0a907e39e90b69e1acd82d80e425caf131144a80c7158c517228",
+          "repository_path": "tools/preview44/receipts/source-archive.json"
+        },
+        {
+          "kind": "feature-manifest",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/account44-manifest-3.json",
+          "sha256": "9d4b5ccf7e2c03f3adb4bb85b2fd3240fe56f86857c0bf36eb6e8e105d17756c",
+          "repository_path": "tools/preview44/receipts/manifest.json"
+        }
+      ],
+      "archives": [
+        {
+          "role": "trial",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d44-46c279/downloads/HarborDock-preview44-43-trial-1.zip",
+          "repository_path": "docs/downloads/HarborDock-preview44-43-trial-1.zip",
+          "bytes": 15285434,
+          "sha256": "e42e2c8962756423d3f22584597bc5f1aaa19ccd72ab9987a9d742392a9a075d"
+        },
+        {
+          "role": "source",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d44-46c279/downloads/HarborDock-preview44-development-source-1.zip",
+          "repository_path": "docs/downloads/HarborDock-preview44-development-source-1.zip",
+          "bytes": 4548109,
+          "sha256": "71499d3b3354b2fb5d15a4e2676ca9245cc2cdf25f14e1a84b472addedecbc53",
+          "source_prefix": "HarborDesk/"
+        },
+        {
+          "role": "tools",
+          "path": "F:/project/codex/rust桌面美化/GitHub/qa-next/resume-ci34-24cdbac3/d44-46c279/downloads/HarborDock-preview44-delivery-tools-1.zip",
+          "repository_path": "docs/downloads/HarborDock-preview44-delivery-tools-1.zip",
+          "bytes": 84746,
+          "sha256": "f5673b0d169e8f65a3f1f86c410817fbf1a40130d9c49e0a4cb41a0097f84959"
+        }
+      ]
+    }
+  }
+}

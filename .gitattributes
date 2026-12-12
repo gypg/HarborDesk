@@ -52,3 +52,8 @@ crates/countdown-days/Cargo.toml -text whitespace=cr-at-eol
 crates/widget-style/Cargo.toml -text whitespace=cr-at-eol
 tools/preview42/support/sandbox.py -text whitespace=cr-at-eol
 tools/widget-style42-qa/base-s38.json -text whitespace=cr-at-eol
+# Preserve exact preview43 source and release bytes after real filter comparison.
+tools/preview43/input-baseline.json -text whitespace=cr-at-eol
+tools/preview43/reference-audit.json -text whitespace=cr-at-eol
+tools/preview43/support/provenance.json -text whitespace=cr-at-eol
+tools/preview43/support/sandbox.py -text whitespace=cr-at-eol

@@ -1,0 +1,25 @@
+[
+  {
+    "source": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\taskbar34-qa\\support\\sandbox.py",
+    "source_sha256": "79c791abe71c0df541a1b7c8c56e920142b9f0cf238918ce2ad02ba78a3c61ea",
+    "path": "tools/preview43/support/sandbox.py",
+    "new_sha256": "79c791abe71c0df541a1b7c8c56e920142b9f0cf238918ce2ad02ba78a3c61ea"
+  },
+  {
+    "source": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\taskbar34-qa\\support\\p1_window_smoke.py",
+    "source_sha256": "bde54b7fb33f3e4d208bab7a8a8b94a86eafd6231c8a982ee7739ba3311ff3b7",
+    "path": "tools/preview43/support/p1_window_smoke.py",
+    "new_sha256": "bde54b7fb33f3e4d208bab7a8a8b94a86eafd6231c8a982ee7739ba3311ff3b7"
+  },
+  {
+    "source": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\taskbar34-qa\\native.py",
+    "source_sha256": "cc02bc05a29ce0a44a9d2e8d17412a3d08b0120af08210362d44837f2e5d5f01",
+    "path": "tools/preview43/support/native.py",
+    "new_sha256": "d04f3d81045d296f6316f9d2634145d14b89d06038460c057b5ed13609345061",
+    "local_changes": [
+      "self-contained support import",
+      "expected nonzero tamper exits explicitly recorded",
+      "bounded 15s WM_INITMENU budget; no product edits"
+    ]
+  }
+]

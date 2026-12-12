@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "topic": "unified application settings, preferences persistence, startup lifecycle",
+  "references": [
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\application_settings\\application_settings.h",
+      "lines": "17-29; 113-139",
+      "sha256": "9b9ab4af55ee3722c68db3733bcdcd4e277f52df31a58cfc07c66d1817c62083",
+      "purpose": "preference fields, service interfaces, and versioned state boundary"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\application_settings\\preferences_codec.cpp",
+      "lines": "7-73; 74-91",
+      "sha256": "aee5794782e3fcdcf8756dfb0befdd62f4d8ac4a6e6f97131c53bed15f553e93",
+      "purpose": "version-gated preference decoding, field validation, and encoding"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\application_settings\\service.cpp",
+      "lines": "105-145; 175-220; 243-277",
+      "sha256": "180f4956ac0fe436bbeeb5370b802e691a53495d7be6560bf2d14aa8ee7ccb12",
+      "purpose": "save transaction, conflict detection, startup readback, and rollback"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\preferences_file.cpp",
+      "lines": "1-121",
+      "sha256": "99f64a26b749e48d134dac650fda5311b47c4288bebdaf1666de6bac7eb3815f",
+      "purpose": "Windows preferences file persistence and atomic replacement"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\startup_registration.cpp",
+      "lines": "21-86; 95-97",
+      "sha256": "04ddc92eb65f40193de36e75e4f84ed31ae731761c4ea56de8fd6fdb227537de",
+      "purpose": "Run-key value read/write/remove with original type and bytes preserved"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Preferences.cs",
+      "lines": "10-44; 96-137; 153-180",
+      "sha256": "666d1d14552a5babc3833ae85d7249238233aa1caedf0f8dd65f456e7fd4e760",
+      "purpose": "preference schema fields, defaults, and normalization of loaded settings"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Store.cs",
+      "lines": "110-153; 209-235; 305-334",
+      "sha256": "5b7781cb139421a1b85e04dd009ebe3eb32b437576a5c32581c541663b745ba8",
+      "purpose": "load recovery, atomic File.Replace/Move persistence, backup, and saved-byte tracking"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Controller.cs",
+      "lines": "218-278; 585-650; 771-790; 3812-3898; 5548",
+      "sha256": "d6a5a996b951786c18ada79fdd6df5796a29f26cef672a749e6140242928c5e5",
+      "purpose": "startup preference application, persistence gating, settings UI readback, and reload"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\StartupService.cs",
+      "lines": "10-15; 69-121; 124-175",
+      "sha256": "c77aa8afca22f2f37e246f6a54cccab7ced741b24e96fc5304bc6606f307733b",
+      "purpose": "startup registration and launch-time path repair; lifecycle differs from explicit-save S43"
+    }
+  ],
+  "comparison": {
+    "lume": "Version-aware preferences use an atomic file update. Startup changes verify the current entry, preserve foreign values, read back the write, and restore the previous entry when the preference save fails.",
+    "glassboard": "Loaded settings are normalized and saved atomically with a backup. The controller applies preferences to the shell and reloads the settings UI after persistence. Startup registration also has an Ensure path that repairs the configured entry at launch.",
+    "harbordock_preview43": "The frozen Rust implementation uses explicit grouped save semantics. Its 13-case native settings receipt covers draft cancel/reload, persistence, startup conflict/failure recovery, neighbor preservation, and temporary-key cleanup. GlassBoard's launch-time startup repair was not added to this preview."
+  },
+  "difference": "The references do not provide HarborDock's cumulative two-host trial package or private-desktop QA. Those are verified by the preview43 carrier against the frozen product executables and actual native receipts."
+}

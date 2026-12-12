@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.43",
+  "base_version": "0.6.0-preview.42",
+  "base_files": 964,
+  "base_tree_sha256": "9f838b086313ea895d6873c4908a801f24642c83850f7bbc72adee3e4f28d8ff",
+  "baseline_preserved": true,
+  "manifest_sha256": "e3bbb04cab0ae5f3445a0289ef11dd9b33f33c384e59bc66a39c53af3072ce76",
+  "files": 979,
+  "tree": "d541256d57b054b0787eb996db44db29f43c27e13bb781519b6095ef977c2dec",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "6cd9021e50e399ffa0b07625c41d72844efa1d0eb8cd3dab9a5b3217697572f6",
+      "after_sha256": "60ecbce6140c56f809dcfca8fdd628f32a877e0a4a986da22a424e672adb77a6"
+    },
+    {
+      "path": "Cargo.toml",
+      "before_sha256": "0aee02111efc448844cbd9732ae43cc8f8b6cf84ad65139b801408001ac7da15",
+      "after_sha256": "e67fdf2802fcebd0d39948b4c00991a13d2640a29d1d97945e0b31bd6eecd3dd"
+    },
+    {
+      "path": "crates/app-preferences/Cargo.toml",
+      "before_sha256": null,
+      "after_sha256": "aaf3bccc069c246d01174169af98bf016abd036cba70c92bc9ebce998f5274d0"
+    },
+    {
+      "path": "crates/app-preferences/README.md",
+      "before_sha256": null,
+      "after_sha256": "d73cee47056cb045abbbfc6f385dac7fc2c82c75df063ce2c41bea9bd72def80"
+    },
+    {
+      "path": "crates/app-preferences/src/lib.rs",
+      "before_sha256": null,
+      "after_sha256": "28f16e98ad2d7c82ad645322215230c40224f7c00221eff6d9d1246a2084f74d"
+    },
+    {
+      "path": "crates/app-preferences/src/registry.rs",
+      "before_sha256": null,
+      "after_sha256": "9965d65c27d18f904439ab84a5ae1ec79c0ae69d46f56de7f2685e3aa835a72a"
+    },
+    {
+      "path": "crates/app-preferences/src/startup.rs",
+      "before_sha256": null,
+      "after_sha256": "086bd88434dc965c8b0ae2e4ddd6266af42c6100865ab1e09189f7e66aca2806"
+    },
+    {
+      "path": "crates/app-preferences/src/store.rs",
+      "before_sha256": null,
+      "after_sha256": "8c52057f7d1a602b5698e044eec8ed1eaca92cd7ea9df03edbe9810fa6ab4e46"
+    },
+    {
+      "path": "crates/app-preferences/src/tests.rs",
+      "before_sha256": null,
+      "after_sha256": "fea41d88069a22003e30b8bb925c745c7a43a59f6df7ca1c185d6251a5ce226d"
+    },
+    {
+      "path": "crates/app-preferences/src/transaction.rs",
+      "before_sha256": null,
+      "after_sha256": "ee37dcbf106f7ee865ee07bd6f9bd615adfeebfcd479ac33c8ce94e3e463805d"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "7552b44d514e5c705499f4789570079344478d8e99994e60ef1264ef2957bb53",
+      "after_sha256": "378edfc8954e8cb4968ab73b3bb2ea6fc39758893e90bb5a515a5dae3e0fdab4"
+    },
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "before_sha256": "8dbd7750e63e8e28602a025d8c2331c4f07ce95d6b88331d53abca8e2c72b3fa",
+      "after_sha256": "0e7f52bb0e7fccbbee77a78190061d68bb37db4daccbd38ceb9d3b19357ace9f"
+    },
+    {
+      "path": "crates/settings-panel/Cargo.toml",
+      "before_sha256": "84c48d7011202f62d8a6e97cf0da11c4d6fbe7cd0b78ad212a53db5822462032",
+      "after_sha256": "060fadc2096b7539bf8115b46311b0bb28664c0d84b42c8a75028e6ea4129233"
+    },
+    {
+      "path": "crates/settings-panel/README.md",
+      "before_sha256": "00fcebce60b68c1b59aac438de5609e9d8cf2ee25ee9adf7a43cb0c09256a9a0",
+      "after_sha256": "914efa50c5ec9f7c6e9ce185dfde6f8221d8babf009f0c4e9d316ff80359d3b5"
+    },
+    {
+      "path": "crates/settings-panel/src/lib.rs",
+      "before_sha256": "1af0e2c94abb15df8b3745ac88891e1f8cb3e25d7ea45fda96c2bb5212c49b68",
+      "after_sha256": "48e4f238c8694fd2f728e32a893af4bc258a34e1e61df85514f9ad22a16c3725"
+    },
+    {
+      "path": "crates/settings-panel/src/model.rs",
+      "before_sha256": "3a81d8e406fb75134ba234da3aefa9b5394396711540ee107a3b00cc57745e12",
+      "after_sha256": "3544be089d250ea7ea02c63ff7ed8ac1a7b2295099c6e77950b81f81c3a0c62a"
+    },
+    {
+      "path": "crates/settings-panel/src/profile.rs",
+      "before_sha256": "484d48ff1061ba2d7ec200e266148c55ed759507b81c367047ebd72572889c6d",
+      "after_sha256": "21eb8e1b8cc9679c765db945b7472f445179f25e26a1897fef662897ecc5c208"
+    },
+    {
+      "path": "crates/settings-panel/src/win32.rs",
+      "before_sha256": "46a88a1041b73498fb8043a88a5f9e3f68854c211ea38eff76fb108a81a20da7",
+      "after_sha256": "db807f3b82be559496ca1f33c2242e23da0038c170f13b061b3d47cbe77f4cdb"
+    },
+    {
+      "path": "crates/settings-panel/src/win32/general.rs",
+      "before_sha256": null,
+      "after_sha256": "f08e6024b20197a8002f72972e7cca53a25311bf6de2ba08caa038e5ea80184e"
+    },
+    {
+      "path": "crates/settings-panel/src/win32/general/verification.rs",
+      "before_sha256": null,
+      "after_sha256": "541d89b3ffae95ea71aaa55779ea7c3682aa542462043f10340600d3a86c7916"
+    },
+    {
+      "path": "crates/settings-panel/src/win32/verification.rs",
+      "before_sha256": "ad7087bdc664ee774762dfb36d7ec2a45a21a1223c664af75a37c3361cfd825d",
+      "after_sha256": "4d248632083859f4499408bd1952bb004309369561cdfe8a4e5c25c89d0438ea"
+    },
+    {
+      "path": "tools/settings43-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "21b06a0521f3fe54aad5a7838f990168c6c93ebe994aacaa598e7fd127df6174"
+    },
+    {
+      "path": "tools/settings43-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "14c49762e82b65699d97460cfea672691d1cc55e4934ff68eb7603d6cee06d7f"
+    },
+    {
+      "path": "tools/settings43-qa/run_qa.py",
+      "before_sha256": null,
+      "after_sha256": "f14e7487fff214b1395d6885e50017d77f0d46f05266f8b81f89279930c65b99"
+    },
+    {
+      "path": "tools/settings43-qa/seal.py",
+      "before_sha256": null,
+      "after_sha256": "24dd57978bd716df18e3922e2f62de5441b43c9285948c233cac10172f48da00"
+    },
+    {
+      "path": "tools/settings43-qa/test_run_qa.py",
+      "before_sha256": null,
+      "after_sha256": "2654aafc3f93866e8ed94f3c271c42e3e7e0cc7ee18ce3a030b5d5b25510031f"
+    }
+  ],
+  "overlay_files": 25,
+  "product_only_paths": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/dock-preview/src/main.rs"
+  ],
+  "outside_allowed": []
+}

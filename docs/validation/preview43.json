@@ -1,0 +1,289 @@
+{
+  "schema": 1,
+  "kind": "unified_settings_preview43_cumulative_delivery",
+  "passed": true,
+  "base_root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\source",
+  "new_root": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal43-delivery\\delivery43-20261212\\HarborDesk",
+  "changed_files": 19,
+  "whitelist": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\delivery43-20261213-live5\\whitelist.json",
+  "whitelist_sha256": "309e81fb8208dc8ff213a8c7c383b773c326f203267c4510fcacf6c0f5ab2eb5",
+  "source_hashes": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\delivery43-20261213-live5\\source_hashes.json",
+  "source_hashes_sha256": "535ab2995de17795c94f7dae04941b211314065ef30acfe192487db12548f5a8",
+  "raw_evidence_hashes": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\delivery43-20261213-live5\\raw-evidence-hashes.json",
+  "raw_evidence_sha256": "a08758d6d74cca9a14932e84edb9cc51eb6169822a7b630799294f2acef93596",
+  "frozen_source": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\source",
+    "files": 979,
+    "tree": "d541256d57b054b0787eb996db44db29f43c27e13bb781519b6095ef977c2dec",
+    "product_exe": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\HarborDock.exe",
+    "sha256": "8ed152e2015483f96e99fcdc0036861c5154957ea46e3ac9adcd4d3573faba76",
+    "verified_json": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\verified.json",
+    "verified_sha256": "606d5f0a8b6f835b10afe1cd4d916c0a82622c8805e958c38bff320abd0457cf"
+  },
+  "rollback42": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\HarborDock.exe",
+    "sha256": "0b7ffe231346c0ba8bef7ef1d105eced436de300498da4eaeeb1e2f0b16f22eb",
+    "verified_json": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product42-1\\verified.json",
+    "verified_sha256": "fa28f05474d3393a6d559263e5d33a993e00f22c1834451267fee1fa5d57fbda"
+  },
+  "mainline_cumulative": {
+    "workspace": {
+      "passed": 1219,
+      "failed": 0,
+      "targets": 102,
+      "ignored": 5,
+      "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\workspace\\receipt.json",
+      "sha256": "a8f308a21bf0b2bd327b5d675dbc9d9d47d02c05c7073b52daad4ef9ca082629",
+      "reused_verified_frozen_input": true
+    },
+    "doctests": {
+      "passed": 3,
+      "failed": 0,
+      "targets": 57,
+      "ignored": 0,
+      "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\doctests\\receipt.json",
+      "sha256": "367663dddebbbc9ffbeb87d2ee72610ae7943c7901a8cab06a9df18c72f54b27",
+      "reused_verified_frozen_input": true
+    },
+    "settings": {
+      "passed": 56,
+      "failed": 0,
+      "targets": 3,
+      "ignored": 1,
+      "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\settings\\receipt.json",
+      "sha256": "28806600b4f8e291205f4ab804e3ad2d36be013ab598bbec544257d7523c37aa",
+      "reused_verified_frozen_input": true
+    },
+    "widget-style": {
+      "passed": 128,
+      "failed": 0,
+      "targets": 8,
+      "ignored": 0,
+      "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\widget-style\\receipt.json",
+      "sha256": "842f4d97eedaa11000976f86d63eb062a03636b390f0f131875d1007f76a7183",
+      "reused_verified_frozen_input": true
+    },
+    "performance": {
+      "passed": 21,
+      "failed": 0,
+      "targets": 2,
+      "ignored": 0,
+      "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\performance\\receipt.json",
+      "sha256": "d723719701f81a8cd7b1c5d04bd9c89e96c2e16be6875014a1f6493d8acd6d4e",
+      "reused_verified_frozen_input": true
+    }
+  },
+  "settings_native": {
+    "passed": true,
+    "native_cases": 13,
+    "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\settings-native\\receipt.json",
+    "sha256": "21929bb948e315bec201a7b0c195cae1e3468cf832bc9c73adf34308bd81f525",
+    "detail_proof": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product43-1\\settings-native\\settings-product-verified.json",
+    "detail_proof_sha256": "c2490cce10c418c8f1b822775a637616cd3dcc30e359f965a5cdc1d7dbc21ebe",
+    "detailed_stdout_sha256": "e9ccf191a174e8871e73bbae1db3d492446fc962270fddd69f7501a68d1a256d",
+    "detailed_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "actual_pair": {
+    "sequence": [
+      42,
+      43,
+      42,
+      43
+    ],
+    "scenarios": 5,
+    "roundtrips": 5,
+    "protected_files": 39,
+    "processes": 44,
+    "natural_exit0": 44,
+    "independent_desktop_sessions": 21,
+    "forced_cleanup": 0,
+    "all_jobs_empty": true,
+    "all_handles_released": true,
+    "settings_native_cases": 13,
+    "reused_verified_attempt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\p1"
+  },
+  "package": {
+    "hosts": [
+      {
+        "host": "PS51",
+        "actual_host_identity": {
+          "exe": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "version": "5.1.19041.6456",
+          "major": 5
+        },
+        "direct_checks": 20,
+        "cmd_checks": 20,
+        "tamper_rejections": 76,
+        "process_count": 117,
+        "natural_exit0": 41,
+        "natural_expected_exit1": 76,
+        "job_active_before_close": 0,
+        "forced_cleanup": false,
+        "verification_receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\k2-live2\\v5\\verified.json"
+      },
+      {
+        "host": "PS7",
+        "actual_host_identity": {
+          "exe": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+          "major": 7,
+          "version": "7.7.0"
+        },
+        "direct_checks": 20,
+        "cmd_checks": 20,
+        "tamper_rejections": 76,
+        "process_count": 117,
+        "natural_exit0": 41,
+        "natural_expected_exit1": 76,
+        "job_active_before_close": 0,
+        "forced_cleanup": false,
+        "verification_receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\k2-live2\\v7\\verified.json"
+      }
+    ],
+    "direct_checks": 40,
+    "cmd_checks": 40,
+    "tamper_rejections": 152,
+    "natural_exit0": 82,
+    "natural_expected_exit1": 152,
+    "processes": 234,
+    "all_jobs_empty": true,
+    "expected_negative_exit_code": 1
+  },
+  "actual_extracted_CMD_GUI": {
+    "extractions": 4,
+    "verified_parent_chains": 4,
+    "natural_exit0": 16,
+    "unique_roots": true,
+    "unique_profiles": true,
+    "all_jobs_empty": true,
+    "global_input_used": false
+  },
+  "Python_unittest": {
+    "passed": 20,
+    "failed": 0,
+    "natural_exit": true,
+    "exit_code": 0
+  },
+  "source_only": {
+    "passed": true,
+    "files": 979,
+    "tree": "d541256d57b054b0787eb996db44db29f43c27e13bb781519b6095ef977c2dec",
+    "standalone_script_executed": true,
+    "cargo_executed": false,
+    "stage_receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\s1s\\receipt.json"
+  },
+  "artifacts": {
+    "trial_zip": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\k2-live2\\HarborDock-preview43-42-trial.zip",
+      "bytes": 14735557,
+      "sha256": "2ee67eaf1825a7c1fe77bcf4c6ec0b6b861e1d0761dbbe4d52224de22d7b0b12"
+    },
+    "source_zip": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\k2-live2\\HarborDock-preview43-development-source.zip",
+      "bytes": 4465201,
+      "sha256": "fec8ecf6d66c9ed43268c6b285d0f4dc30642f6542c1440e52924ad57c19d631"
+    },
+    "integration_zip": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\delivery43-20261213-live5\\HarborDock-preview43-delivery-tools.zip",
+      "bytes": 99788,
+      "sha256": "3cb922d8a2f9c682b7a62429cbafeead357538d30cd5cdffeb35f9148d9f6315"
+    },
+    "standalone_rebuild": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\k2-live2\\rebuild-preview43.py",
+      "bytes": 6595,
+      "sha256": "77716997e5486b341ea3790e40bcfc09a0e6dc1c4c94bec6f0e3cde4ced6b0cb"
+    }
+  },
+  "all_success_jobs_empty": true,
+  "forced_cleanup_on_pass": 0,
+  "release_qualification": false,
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    }
+  ],
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Organizer uses one switching panel; Lume has simultaneous independent host windows",
+    "Organizer tab split/merge/reorder is explicit; cross-window drag remains",
+    "Organizer operates selected owned directories; user/public desktop maintenance remains",
+    "Organizer native tabs/list are functional; original material/icon/lock appearance remains",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected",
+    "Shared widget-style consumers outside calendar/countdown remain unconnected",
+    "Material readbacks cover static owned backgrounds; upstream dynamic optics and physical DPI/visual qualification remain",
+    "Application preferences balanced/game/data/wallpaper/update production consumers remain partly unconnected",
+    "Application language/theme/scale are consumed by settings windows; full application consumers remain"
+  ],
+  "overall_goal": "active; not complete",
+  "public_draft": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal43-delivery\\delivery43-20261212\\HarborDesk\\docs\\preview-43.md",
+  "preserved_failed_attempts": [
+    "k2-build-live1",
+    "seal-attempt-20261213-01",
+    "seal-attempt-20261213-02",
+    "seal-attempt-20261213-03",
+    "seal-attempt-20261213-04",
+    "t1",
+    "t2"
+  ],
+  "retained_attempt_directories": [
+    "a1s",
+    "delivery43-20261213-live5",
+    "g5-live2",
+    "g5-stage-live2",
+    "k1",
+    "k1s",
+    "k2-build-live1",
+    "k2-build-live2",
+    "k2-live2",
+    "k2-ps51-live2",
+    "k2-ps7-live2",
+    "p1",
+    "p1s",
+    "s1",
+    "s1s",
+    "seal-attempt-20261213-01",
+    "seal-attempt-20261213-02",
+    "seal-attempt-20261213-03",
+    "seal-attempt-20261213-04",
+    "t1",
+    "t2",
+    "t3",
+    "t4-stage-live2",
+    "v5s",
+    "v7s"
+  ],
+  "product_package_stage": {
+    "passed": true,
+    "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\k2-build-live2\\receipt.json",
+    "package_manifest": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\k2-live2\\package.json",
+    "source_archive_kind": "frozen_preview43_source_archive"
+  },
+  "public42_readback": {
+    "passed": true,
+    "version": "HarborDesk Dock 0.6.0-preview.42",
+    "commit": "6cfdb936566ddb0e1e8fc355762c598a27b50e4b",
+    "anonymous": true,
+    "downloaded_blobs": 66,
+    "fixed_git_blob_equal": 66,
+    "registration": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\public42-readback-2\\registration.json",
+    "registration_sha256": "38e5f7226a5df6837f639517b51e585faa2b2275cce14a29378fa130e3197dc7",
+    "downloads": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\public42-readback-2\\downloads.json",
+    "downloads_sha256": "f1d7737d8c9f16bec60f96ee15d97cb15e8b8ba5fa4a798e8843773992491a80",
+    "public_receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\public42-readback-2\\public-receipt.json",
+    "public_receipt_sha256": "7d8b13dc02ed71ec3ff4c5b4ddcb901feee9d98d3fa7a873e9385da47a61057e",
+    "source_only_log": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\public42-readback-2\\source-only.log"
+  }
+}

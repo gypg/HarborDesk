@@ -2,9 +2,15 @@
 
 **HarborDock** 是 Windows x64 上用 Rust 实现的独立 Dock 和控制中心，使用 Direct3D、Direct2D 和显示器的帧时钟，保留 Windows 原任务栏。
 
-**当前预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
+<!-- cumulative-release -->
+**最新累计预览 `0.6.0-preview.43`：** [隔离试用及 `.42` 回退](docs/downloads/HarborDock-preview43-42-trial-1.zip) · [完整冻结Rust源码](docs/downloads/HarborDock-preview43-development-source-1.zip) · [发布与复验工具](docs/downloads/HarborDock-preview43-delivery-tools-1.zip) · [功能和验收](docs/preview-43.md)。
 
-**最新 Win10 候选：[`.25` 系统性能与 Edge 历史入口](docs/preview-25.md)。** 从「面板 → 系统性能」查看 CPU 和物理内存，最小化后停止采样。Edge 右键菜单可打开绑定配置，再按 Ctrl+H 查看该配置的历史记录。
+累计Rust回归 **1219项 / 102个目标通过，0失败、5个原有ignored**。试用包包含两版程序和双宿主启动器；源码ZIP与已验收产品逐文件绑定，构建的target和QA均放在源码外。P1–P7、真实服务平台和物理现场按对应验收记录继续推进。
+<!-- /cumulative-release -->
+
+**历史便携预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
+
+**日常 Win10 候选：[`.25` 系统性能与 Edge 历史入口](docs/preview-25.md)。** 从「面板 → 系统性能」查看 CPU 和物理内存，最小化后停止采样。Edge 右键菜单可打开绑定配置，再按 Ctrl+H 查看该配置的历史记录。
 
 [Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/HarborDock-0.6.0-preview.25-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/HarborDock-0.6.0-preview.25-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/SHA256SUMS.txt) · [真实解压、匿名下载与公开源码重建](docs/validation/portable-25.json)。解压到新目录，双击 `HarborDock.exe`。
 

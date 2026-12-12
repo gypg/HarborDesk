@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "passed": true,
+  "delivery_sha256": "d901a8cf06092810ae0405f1f6ccb349fcc198db391924b329e72dbd1c4cf81a",
+  "whitelist_sha256": "309e81fb8208dc8ff213a8c7c383b773c326f203267c4510fcacf6c0f5ab2eb5",
+  "source_hashes_sha256": "535ab2995de17795c94f7dae04941b211314065ef30acfe192487db12548f5a8",
+  "raw_evidence_sha256": "a08758d6d74cca9a14932e84edb9cc51eb6169822a7b630799294f2acef93596",
+  "raw_evidence_files": 1625,
+  "carrier_source_files": 19,
+  "download_archives": 3,
+  "integrated_paths": [
+    "docs/downloads/HarborDock-preview43-42-trial-1.zip",
+    "docs/downloads/HarborDock-preview43-delivery-tools-1.zip",
+    "docs/downloads/HarborDock-preview43-development-source-1.zip",
+    "docs/preview-43.md",
+    "tools/preview43/README.md",
+    "tools/preview43/Start-Trial.template.ps1",
+    "tools/preview43/config.py",
+    "tools/preview43/input-baseline.json",
+    "tools/preview43/owned_controls.py",
+    "tools/preview43/package.py",
+    "tools/preview43/pair.py",
+    "tools/preview43/probe_host.py",
+    "tools/preview43/rebuild_source.py",
+    "tools/preview43/record_delivery.py",
+    "tools/preview43/reference-audit.json",
+    "tools/preview43/run_stage.py",
+    "tools/preview43/support/native.py",
+    "tools/preview43/support/p1_window_smoke.py",
+    "tools/preview43/support/provenance.json",
+    "tools/preview43/support/sandbox.py",
+    "tools/preview43/test_package.py",
+    "tools/preview43/verify_gui.py"
+  ],
+  "file_hashes": {
+    "docs/preview-43.md": "2af1ef554707d854718b0bf9f8fe9aefb387c0c288319710c390429bcf3a8f0d",
+    "tools/preview43/README.md": "529a6ece4fc068d08bd290208a98ae937aebd11182ac1fcf737a3693f145f99c",
+    "tools/preview43/Start-Trial.template.ps1": "ea5adc266c18785b4f3e4d29b9f2012a853bc98c2c8ce1b0f8268cf7227e7af1",
+    "tools/preview43/config.py": "bf8056f3031250a28a47525f36ea74521bb17d08d67eff074835f2a6d7d62c0c",
+    "tools/preview43/input-baseline.json": "cb68ecf71a2d6762a50c00f846daf786f8138d7d6cd646c6306dc55d0c1e6088",
+    "tools/preview43/owned_controls.py": "9c06e2a4797691794d80b112a3c155aef5646386d9c3fc1d111d83302604950a",
+    "tools/preview43/package.py": "904340cf830e7616b9179e995558e6a7449fd37a183e551801edf9a0192fef57",
+    "tools/preview43/pair.py": "874c9296031e208f2f14346c837444fb9bbb30481d0c91385366e050a064afc9",
+    "tools/preview43/probe_host.py": "ad5dda8c18945bf523176b267384c6352e56490edbdd16e2283538824d32b48e",
+    "tools/preview43/rebuild_source.py": "77716997e5486b341ea3790e40bcfc09a0e6dc1c4c94bec6f0e3cde4ced6b0cb",
+    "tools/preview43/record_delivery.py": "6a93942c021d76fa4c14a5dee460961be087c8c3d3831ea417c53a1e8edfc743",
+    "tools/preview43/reference-audit.json": "c730e78d8e2331143b24cc26f699d37735546b3560f48c1c797c6d9438c31524",
+    "tools/preview43/run_stage.py": "4b2ac4ec46effd3bcd3b05e65147d620910a64c56fe4e042129e4a89a102ce26",
+    "tools/preview43/support/native.py": "d04f3d81045d296f6316f9d2634145d14b89d06038460c057b5ed13609345061",
+    "tools/preview43/support/p1_window_smoke.py": "bde54b7fb33f3e4d208bab7a8a8b94a86eafd6231c8a982ee7739ba3311ff3b7",
+    "tools/preview43/support/provenance.json": "9859409bf7c81cbee939d4ee0994f08af9659d5aed025e16d4b0100abdaa7c0c",
+    "tools/preview43/support/sandbox.py": "79c791abe71c0df541a1b7c8c56e920142b9f0cf238918ce2ad02ba78a3c61ea",
+    "tools/preview43/test_package.py": "9b518e34bb6afeea5884be32c02afb217b6571ead2dee2e18e8396c4913184ec",
+    "tools/preview43/verify_gui.py": "8359fdf28b889e4c03e190836cfc9191e1bb11a6ae3540c2c5c86672117ea3b2",
+    "docs/downloads/HarborDock-preview43-42-trial-1.zip": "2ee67eaf1825a7c1fe77bcf4c6ec0b6b861e1d0761dbbe4d52224de22d7b0b12",
+    "docs/downloads/HarborDock-preview43-development-source-1.zip": "fec8ecf6d66c9ed43268c6b285d0f4dc30642f6542c1440e52924ad57c19d631",
+    "docs/downloads/HarborDock-preview43-delivery-tools-1.zip": "3cb922d8a2f9c682b7a62429cbafeead357538d30cd5cdffeb35f9148d9f6315"
+  },
+  "preserved_input_tools": {
+    "tools/preview43/prepare_input.py": "8e73f9ce597f948b8134238e29f0388f72ce466905d7f3adc66da85d266c9084"
+  },
+  "unrelated_worktree_preserved": true,
+  "index_preserved": true,
+  "frozen_source_preserved": true,
+  "source_archive_members": 979,
+  "trial_archive_members": 49,
+  "published": false,
+  "release_qualification": false,
+  "actual_pair": {
+    "sequence": [
+      42,
+      43,
+      42,
+      43
+    ],
+    "scenarios": 5,
+    "roundtrips": 5,
+    "protected_files": 39,
+    "processes": 44,
+    "natural_exit0": 44,
+    "independent_desktop_sessions": 21,
+    "forced_cleanup": 0,
+    "all_jobs_empty": true,
+    "all_handles_released": true,
+    "settings_native_cases": 13,
+    "reused_verified_attempt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\p1"
+  },
+  "package": {
+    "hosts": [
+      {
+        "host": "PS51",
+        "actual_host_identity": {
+          "exe": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "version": "5.1.19041.6456",
+          "major": 5
+        },
+        "direct_checks": 20,
+        "cmd_checks": 20,
+        "tamper_rejections": 76,
+        "process_count": 117,
+        "natural_exit0": 41,
+        "natural_expected_exit1": 76,
+        "job_active_before_close": 0,
+        "forced_cleanup": false,
+        "verification_receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\k2-live2\\v5\\verified.json"
+      },
+      {
+        "host": "PS7",
+        "actual_host_identity": {
+          "exe": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+          "major": 7,
+          "version": "7.7.0"
+        },
+        "direct_checks": 20,
+        "cmd_checks": 20,
+        "tamper_rejections": 76,
+        "process_count": 117,
+        "natural_exit0": 41,
+        "natural_expected_exit1": 76,
+        "job_active_before_close": 0,
+        "forced_cleanup": false,
+        "verification_receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d43\\k2-live2\\v7\\verified.json"
+      }
+    ],
+    "direct_checks": 40,
+    "cmd_checks": 40,
+    "tamper_rejections": 152,
+    "natural_exit0": 82,
+    "natural_expected_exit1": 152,
+    "processes": 234,
+    "all_jobs_empty": true,
+    "expected_negative_exit_code": 1
+  },
+  "gui_launches": 4,
+  "contract_tests": 20,
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    }
+  ]
+}

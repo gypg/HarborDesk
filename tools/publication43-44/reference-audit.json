@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "scope": "version-source-and-update-metadata-rules",
+  "references": [
+    {
+      "project": "01 Lume",
+      "root": "F:/project/codex/rust桌面美化/01-桌面外观参考源码（Lume）/Lumedesktop-main",
+      "files": [
+        {
+          "path": "README.md",
+          "sha256": "7fb860ba8d9172ea3fa74deb4acaf50b8cf47b1cd1511bfaffe26eae34d07f6a",
+          "lines": "7",
+          "finding": "The displayed public release is 1.1.6 and the download/tag URLs carry the same version."
+        },
+        {
+          "path": "native-rebuild/core/application_settings/application_settings.h",
+          "sha256": "9b9ab4af55ee3722c68db3733bcdcd4e277f52df31a58cfc07c66d1817c62083",
+          "lines": "12-15",
+          "finding": "CurrentVersion is 1.1.6; the native update channel and HTTPS manifest URL are explicit constants."
+        },
+        {
+          "path": "native-rebuild/core/application_settings/update_policy.cpp",
+          "sha256": "073290c05782811f27724dbf50e6c68de74b7dbccc5c74f1c96c75812122154a",
+          "lines": "8-62",
+          "finding": "Versions parse as two to four numeric segments. A newer offer must match runtime and channel and provide an official HTTPS EXE URL, SHA-256, and bounded size."
+        },
+        {
+          "path": "native-rebuild/core/application_settings/README.md",
+          "sha256": "8b3466c7b459b34b97aa1edaa6ce03e6063633cf111d6e49e41c648592cba9ed",
+          "lines": "69-94",
+          "finding": "The manifest source, HTTPS/no-redirect rule, channel/runtime keys, and validation limits are documented. The current native verification build deliberately leaves download/install disabled."
+        }
+      ],
+      "application": "Bind preview number to the frozen verified/source receipt, and require explicit versioned metadata plus immutable hashes before publication."
+    },
+    {
+      "project": "02 GlassBoard",
+      "root": "F:/project/codex/rust桌面美化/02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main",
+      "files": [
+        {
+          "path": "src/Properties/AssemblyInfo.cs",
+          "sha256": "6cf33e0b69ccbb789d932929a7f8f92fa226ceb301b476a3190586a82147f2b2",
+          "lines": "6-7",
+          "finding": "AssemblyFileVersion and AssemblyVersion both provide 0.9.22.11."
+        },
+        {
+          "path": "pack-release.ps1",
+          "sha256": "1e14d8c42b72ac6dc05530306de6ef5667d9492c43eccb1708c58e318e1df792",
+          "lines": "48-56, 114-123",
+          "finding": "The packer reads AssemblyFileVersion unless explicitly overridden and names the user ZIP with that version."
+        },
+        {
+          "path": "src/GlassBoard/UpdateRules.cs",
+          "sha256": "757a45a1767891dbac30d417f06ce8db8d132ee0840d20df17dc6d3d8af178f6",
+          "lines": "13-28, 39-109, 112-168",
+          "finding": "The updater pins repository/manifest endpoints, parses a strict versioned ZIP name, restricts trusted HTTPS hosts, accepts SHA-256 or Git blob SHA, and selects the highest eligible stable release."
+        },
+        {
+          "path": "src/GlassBoard/OnlineUpdate.cs",
+          "sha256": "6cf406d6b0ed31a270990de26307aadf351b4be47b5eef668a565ee5835442fa",
+          "lines": "28-29, 74-80, 132-167, 205-249",
+          "finding": "The updater queries GitHub releases/latest, takes the executing assembly version as current, and considers a same-version release newer when the asset/release timestamp exceeds the local EXE timestamp by two minutes."
+        },
+        {
+          "path": "AGENTS.md",
+          "sha256": "2a6866b379122a8adb036f38b6a034d416a82ecbde575abb2faeb4adaa145145",
+          "lines": "34-49, 58-59",
+          "finding": "The release checklist bumps assembly versions and documents the asset filename regex. The repository root update.json referenced by the updater is absent from this checkout; the updater also has the GitHub Release API path."
+        }
+      ],
+      "application": "Use versioned artifact filenames, pinned file hashes, and explicit fixed-commit lookup; do not resolve a readback through a moving latest endpoint."
+    }
+  ]
+}
