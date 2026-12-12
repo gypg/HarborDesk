@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
-description = "Standalone Windows system CPU and physical memory panel"
+description = "Windows CPU, memory, GPU and network panel with shared sampling"
 
 [lib]
 name = "harbor_performance_panel"
@@ -18,7 +18,10 @@ path = "src/bin/self_check.rs"
 windows-sys = { version = "=0.52.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
     "Win32_System_LibraryLoader",
+    "Win32_System_Performance",
     "Win32_System_SystemInformation",
     "Win32_System_SystemServices",
     "Win32_System_Threading",

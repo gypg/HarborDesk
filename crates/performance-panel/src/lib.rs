@@ -1,19 +1,27 @@
-//! Small, read-only Windows CPU and physical-memory panel.
+//! Read-only Windows CPU, memory, GPU and network panel with shared sampling.
 //!
 //! CPU usage is the non-idle system processor-time delta over total system
 //! processor-time delta. The first read after activation establishes a fresh
 //! baseline. Physical memory reports used and total bytes from the same sample.
-//! Sampling is UI-timer driven at one-second cadence only while visible and not
-//! minimized. Hide/minimize/close stop the timer; resume clears the CPU baseline.
+//! GPU is the busiest physical engine; network rates compare stable interface
+//! identities over monotonic time. A shared hub coalesces active consumers at
+//! one-second cadence. The last hidden/minimized consumer releases the query;
+//! the first resumed read establishes fresh CPU, GPU and network baselines.
 
 #[cfg(windows)]
 mod sampler;
 #[cfg(windows)]
 mod win32;
 
+mod metrics;
 mod model;
+mod shared;
 
+pub use metrics::{gpu_usage, GpuEngine, MetricStatus, NetworkCounters, NetworkRates};
 pub use model::{CpuCounters, MemoryReading, Metrics, RawSample, Sampler, SamplerState};
+#[cfg(windows)]
+pub use sampler::{shared_system_sampler, WindowsSampler};
+pub use shared::{SamplingStats, SamplingSubscription, SharedSampler};
 
 /// Opens the native Windows performance panel without activating it.
 pub fn run() -> Result<(), String> {

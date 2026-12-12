@@ -1,0 +1,300 @@
+{
+  "schema": 1,
+  "kind": "performance41_cumulative_delivery",
+  "passed": true,
+  "source_root": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal41-delivery\\delivery41-20261212\\HarborDesk",
+  "source_files": 20,
+  "source_hashes_sha256": "d7c9a018f3347f5ec7cabafbb0375ce5799901907a09a13e8823e2c5e5436f14",
+  "whitelist_sha256": "fb97c62df00d2e61db7dacf699895bffe365f04b850776fe459f51d50c555429",
+  "raw_evidence_sha256": "a2310544fed646108e2c346b45425b86b42ebd9800a508c49fc6abe3b4f4fee7",
+  "frozen_source_files": 943,
+  "frozen_source_tree": "6ee6f99412635acf1b4942f47c067e7fb2855f455f96dadbd87db09da14772f3",
+  "all_frozen_source_bytes_preserved": true,
+  "product41_sha256": "e3662f2de7ea199716593f3ffe6983c9f4bb158e3aa7643e8f1aa71f487833f0",
+  "rollback40_sha256": "160abbceea575340a63da255f7de21e47611d90c2bc9bf9fef0efea460c57d12",
+  "mainline_cumulative": {
+    "workspace": {
+      "passed": 1173,
+      "failed": 0,
+      "targets": 97,
+      "ignored": 5,
+      "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product41-1\\workspace\\receipt.json",
+      "sha256": "cf7a7ceb80c8d66fbf83180e63c7fbbf4bef52386447842d6428f259fbb2fd92",
+      "execution": "reused_verified_mainline_cumulative"
+    },
+    "doctests": {
+      "passed": 3,
+      "failed": 0,
+      "targets": 55,
+      "ignored": 0,
+      "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product41-1\\doctests\\receipt.json",
+      "sha256": "78af54a25ed764a1e2064a6f6c27f427e5ee8d076115d7aa2500a9d0f067c148",
+      "execution": "reused_verified_mainline_cumulative"
+    },
+    "performance": {
+      "passed": 21,
+      "failed": 0,
+      "targets": 2,
+      "ignored": 0,
+      "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product41-1\\performance\\receipt.json",
+      "sha256": "9f7e78b2b9a3bfffab6907d2cc2098f2c726435c06248716fd4cb287366d68a0",
+      "execution": "reused_verified_mainline_cumulative"
+    }
+  },
+  "rollback40_verified_input": {
+    "source_files": 936,
+    "source_tree": "d01bc7e2c10d2ef8757ceeea3ecb790ffc2b16f7d50491dea9ec899864b0a255",
+    "workspace_passed": 1160,
+    "receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product40-1\\verified.json",
+    "receipt_sha256": "4236a23d01eb85a9ebecfe4e907ac2f6c431614a1a99230666460ae6e8bcd9ae"
+  },
+  "actual_pair": {
+    "schema": 1,
+    "kind": "preview41_40_actual_performance_pair",
+    "passed": true,
+    "sequence": [
+      40,
+      41,
+      40,
+      41
+    ],
+    "completed_roundtrips": 5,
+    "protected_files": 27,
+    "total_processes": 44,
+    "natural_exit0": 44,
+    "forced_cleanup_sessions": 0,
+    "input_desktop_unchanged": true,
+    "all_jobs_empty": true,
+    "all_handles_released": true,
+    "global_input_used": false,
+    "binary_preserved": true,
+    "shared_sampling_scope": "process-local; fixture verifies shared source/resource counts",
+    "elapsed_seconds": 158.717
+  },
+  "package": {
+    "hosts": [
+      {
+        "host": "PS51",
+        "identity": {
+          "exe": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "version": "5.1.19041.6456",
+          "major": 5
+        },
+        "direct_checks": 16,
+        "cmd_checks": 16,
+        "tamper_rejections": 64,
+        "natural_exit0": 33,
+        "natural_expected_exit1": 64,
+        "job_active_before_close": 0,
+        "forced_cleanup": false
+      },
+      {
+        "host": "PS7",
+        "identity": {
+          "exe": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+          "version": "7.7.0",
+          "major": 7
+        },
+        "direct_checks": 16,
+        "cmd_checks": 16,
+        "tamper_rejections": 64,
+        "natural_exit0": 33,
+        "natural_expected_exit1": 64,
+        "job_active_before_close": 0,
+        "forced_cleanup": false
+      }
+    ],
+    "direct_checks": 32,
+    "cmd_checks": 32,
+    "tamper_rejections": 128,
+    "driver_processes_natural": 194
+  },
+  "actual_extracted_CMD_GUI": {
+    "launches": 4,
+    "verified_parent_chains": 4,
+    "natural_exit0": 16,
+    "all_jobs_empty": true,
+    "global_input_used": false,
+    "screenshot_acquisition_commands": 0,
+    "clipboard_commands": 0
+  },
+  "Python_unittest": {
+    "passed": 15,
+    "failed": 0,
+    "natural_exit": true,
+    "exit_code": 0
+  },
+  "source_only": {
+    "passed": true,
+    "files": 943,
+    "tree": "6ee6f99412635acf1b4942f47c067e7fb2855f455f96dadbd87db09da14772f3",
+    "standalone_script_executed": true,
+    "cargo_executed": false
+  },
+  "real_native_device_observation": {
+    "samples": 5,
+    "gpu_available_samples": 4,
+    "network_available_samples": 4,
+    "gpu_device_qualification": "observed",
+    "network_device_qualification": "observed",
+    "gpu_statuses": [
+      {
+        "state": "warming-up"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      }
+    ],
+    "network_statuses": [
+      {
+        "state": "warming-up"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      }
+    ],
+    "backend_resources_after_close": 0,
+    "active_consumers_after_close": 0
+  },
+  "all_success_jobs_empty": true,
+  "forced_cleanup_on_pass": 0,
+  "artifacts": {
+    "trial_zip": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\k7\\HarborDock-preview41-40-trial.zip",
+      "bytes": 14176873,
+      "sha256": "36da1b863b5d9f793b2ed4b38bbc457f08ac3fb56f7fb7fc58de50dfa4bde5b2"
+    },
+    "source_zip": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\k7\\HarborDock-preview41-development-source.zip",
+      "bytes": 4316874,
+      "sha256": "baea337b578f709811922a4dba84950bbfac789bb33a71d9c50a761a349b4bd4"
+    },
+    "standalone_rebuild": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\k7\\rebuild-preview41.py",
+      "bytes": 6593,
+      "sha256": "40da5fef7d7e00ef49c4278bc657202ebea81af11d59dd16b8e472b31797bbc0"
+    },
+    "integration_zip": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\f1\\HarborDock-preview41-delivery-tools.zip",
+      "bytes": 94107,
+      "sha256": "7c44fb5509a8ab88656ed46d05cce4f2124b8edf6337bf0b4c6ccac24668fdae"
+    }
+  },
+  "release_qualification": false,
+  "pending": [
+    "灵动岛/频谱生产消费者接入",
+    "跨进程共享",
+    "真实多DPI/睡眠恢复",
+    "干净Windows11",
+    "公开发布读回"
+  ],
+  "upstream_pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    }
+  ],
+  "upstream_functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Organizer uses one switching panel; Lume has simultaneous independent host windows",
+    "Organizer tab split/merge/reorder is explicit; cross-window drag remains",
+    "Organizer operates selected owned directories; user/public desktop maintenance remains",
+    "Organizer native tabs/list are functional; original material/icon/lock appearance remains",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected"
+  ],
+  "overall_goal": "active; P5 not closed",
+  "README_line_endings": "exact -text handled by mainline",
+  "preserved_failed_attempts": [
+    "b1",
+    "b2",
+    "b3",
+    "b4",
+    "b5",
+    "b6",
+    "g1",
+    "g2",
+    "g3",
+    "h1",
+    "h2",
+    "h3",
+    "k1",
+    "k2",
+    "k3",
+    "k4",
+    "k5",
+    "k6",
+    "p1"
+  ],
+  "retained_attempt_directories": [
+    "a1",
+    "b1",
+    "b2",
+    "b3",
+    "b4",
+    "b5",
+    "b6",
+    "b7",
+    "c1",
+    "e1",
+    "e2",
+    "e3",
+    "e4",
+    "f1",
+    "g1",
+    "g2",
+    "g3",
+    "g4",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "k1",
+    "k2",
+    "k3",
+    "k4",
+    "k5",
+    "k6",
+    "k7",
+    "p1",
+    "p2",
+    "r1",
+    "r2",
+    "s1",
+    "s2",
+    "t1",
+    "t2",
+    "t3",
+    "z1"
+  ]
+}

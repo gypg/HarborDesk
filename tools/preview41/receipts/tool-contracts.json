@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "passed": true,
+  "command": [
+    "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+    "-B",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "F:\\project\\codex\\rust桌面美化\\workcopies\\goal41-delivery\\delivery41-20261212\\HarborDesk\\tools\\preview41",
+    "-p",
+    "test_package.py",
+    "-v"
+  ],
+  "native": {
+    "desktop": "owned_never_activated",
+    "activated": false,
+    "processes": [
+      {
+        "pid": 28888,
+        "args": [
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "F:\\project\\codex\\rust桌面美化\\workcopies\\goal41-delivery\\delivery41-20261212\\HarborDesk\\tools\\preview41",
+          "-p",
+          "test_package.py",
+          "-v"
+        ],
+        "origin": "driver",
+        "natural_exit": true,
+        "exit_wait_seconds": 3.190807,
+        "exit_wait_result": 0,
+        "exit_code": 0,
+        "allowed_exit_codes": [
+          0
+        ]
+      }
+    ],
+    "messages": [],
+    "forced_cleanup": false,
+    "active_before_cleanup": 0,
+    "input_desktop_unchanged": true,
+    "foreground_unchanged_observed": true,
+    "handle_close_results": [
+      {
+        "kind": "job",
+        "returned": true
+      },
+      {
+        "kind": "process",
+        "returned": true
+      },
+      {
+        "kind": "thread",
+        "returned": true
+      },
+      {
+        "kind": "desktop",
+        "returned": true
+      }
+    ],
+    "desktop_handle_released": true
+  },
+  "exit_code": 0,
+  "natural_exit": true,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "9b3b03252daa596c77be609e54c37e2d11648ae33266e74397a9c42623245b42",
+  "forced_cleanup": false,
+  "job_active_before_close": 0,
+  "desktop_closed": true,
+  "frozen_product_bytes_preserved": true
+}

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.41",
+  "files": [
+    "crates/performance-panel/Cargo.toml",
+    "crates/performance-panel/README.md",
+    "crates/performance-panel/src/bin/self_check.rs",
+    "crates/performance-panel/src/lib.rs",
+    "crates/performance-panel/src/metrics.rs",
+    "crates/performance-panel/src/model.rs",
+    "crates/performance-panel/src/sampler.rs",
+    "crates/performance-panel/src/sampler/gpu.rs",
+    "crates/performance-panel/src/shared.rs",
+    "crates/performance-panel/src/win32.rs",
+    "tools/performance41-qa/README.md",
+    "tools/performance41-qa/batch_check.py",
+    "tools/performance41-qa/run_native_checks.py",
+    "tools/performance41-qa/test_native_receipts.py"
+  ],
+  "file_hashes": {
+    "crates/performance-panel/Cargo.toml": "774219f1560028844b7002cb29453f7d1f758deb7db8a96fcb5b2b60fc489960",
+    "crates/performance-panel/README.md": "f13bbb94658254f77ceb965c779317e5d7cfdbeb740b749258552398acfa71d4",
+    "crates/performance-panel/src/bin/self_check.rs": "253b27ceca0d841c0f2c0b672bf5c7fe23b75191eb8399dc6b565aa4acebca3c",
+    "crates/performance-panel/src/lib.rs": "9d41807f04b6fcdcc5356cc380c8fc0e017ab7f0e12302ac758eb9027eee9b88",
+    "crates/performance-panel/src/metrics.rs": "1892fa9a2b9c226a18a98398ab1fda11787db187af77266f0162049a1cf0c272",
+    "crates/performance-panel/src/model.rs": "c9de1194042c9457173761762edae7c32c3d9a993bba421fd70cbb0969d26f08",
+    "crates/performance-panel/src/sampler.rs": "a3863762f13c08a28fcacf82e3c4a874b59341f8dfca008a6d88bc9c57f16a1a",
+    "crates/performance-panel/src/sampler/gpu.rs": "e563815a5ba21a56cf2564c9121d49eebff726885d65d4c55a2149a1c74c3ada",
+    "crates/performance-panel/src/shared.rs": "f5f66c5a5ce8bf32d797aec2b27f6f58d447a86ee3feb8331216d1f148da4b3b",
+    "crates/performance-panel/src/win32.rs": "76471b3197ce74a15bef1efa3d26db8f82b8945be6211c26a6817e32d084d341",
+    "tools/performance41-qa/README.md": "08c4ec462af94e1ca33855da61e566292d289ce27b7c29270b5fceaf89ee3239",
+    "tools/performance41-qa/batch_check.py": "18f4c0dc0059db7a2be5beaadf750f6bbec6c65780d6cbd184a4f2c21551f272",
+    "tools/performance41-qa/run_native_checks.py": "7ff4b59a553a3b168ef62eb4738cfbdfc206cb3bc328894a6552b8f44084d505",
+    "tools/performance41-qa/test_native_receipts.py": "51d35a8f436a9fb1caac4a0ccd860696df5a2e9303161c6df2de114cf3b8cd2e"
+  },
+  "outside_allowed": [],
+  "product_only_paths": [
+    "crates/dock-preview/src/main.rs"
+  ],
+  "unrelated_tracked_dirty_preserved": 24,
+  "index_preserved": true
+}

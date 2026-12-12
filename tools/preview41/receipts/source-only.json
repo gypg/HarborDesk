@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "passed": true,
+  "command": [
+    "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+    "-B",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\k6\\rebuild-preview41.py",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\k6\\HarborDock-preview41-development-source.zip",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\s2",
+    "--source-only"
+  ],
+  "native": {
+    "desktop": "owned_never_activated",
+    "activated": false,
+    "processes": [
+      {
+        "pid": 24308,
+        "args": [
+          "-B",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\k6\\rebuild-preview41.py",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\k6\\HarborDock-preview41-development-source.zip",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\s2",
+          "--source-only"
+        ],
+        "origin": "driver",
+        "natural_exit": true,
+        "exit_wait_seconds": 4.071716,
+        "exit_wait_result": 0,
+        "exit_code": 0,
+        "allowed_exit_codes": [
+          0
+        ]
+      }
+    ],
+    "messages": [],
+    "forced_cleanup": false,
+    "active_before_cleanup": 0,
+    "input_desktop_unchanged": true,
+    "foreground_unchanged_observed": true,
+    "handle_close_results": [
+      {
+        "kind": "job",
+        "returned": true
+      },
+      {
+        "kind": "process",
+        "returned": true
+      },
+      {
+        "kind": "thread",
+        "returned": true
+      },
+      {
+        "kind": "desktop",
+        "returned": true
+      }
+    ],
+    "desktop_handle_released": true
+  },
+  "exit_code": 0,
+  "natural_exit": true,
+  "stdout_sha256": "e2396a2c9210cfca6618813ac8eb1775e79291dff4788306aae7bda6751640f2",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "forced_cleanup": false,
+  "job_active_before_close": 0,
+  "desktop_closed": true,
+  "frozen_product_bytes_preserved": true
+}

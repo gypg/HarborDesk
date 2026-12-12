@@ -1,4 +1,7 @@
 //! Injectable source and deterministic sampling/lifecycle model.
+use crate::metrics::{
+    gpu_usage, network_rates, GpuEngine, MetricStatus, NetworkCounters, NetworkRates,
+};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CpuCounters {
@@ -15,32 +18,55 @@ pub struct MemoryReading {
     pub total_bytes: u64,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct RawSample {
     pub cpu: Option<CpuCounters>,
     /// None means the system call failed or returned an unusable total.
     pub memory: Option<MemoryReading>,
+    pub monotonic_ms: u64,
+    pub processor_count: u32,
+    pub interfaces: Option<Vec<NetworkCounters>>,
+    pub engines: Option<Vec<GpuEngine>>,
+    pub cpu_status: MetricStatus,
+    pub memory_status: MetricStatus,
+    pub network_status: MetricStatus,
+    pub gpu_status: MetricStatus,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Metrics {
-    /// None is either the first baseline sample or unavailable CPU counters;
-    /// see [`SamplerState::cpu_available`] to distinguish the two.
+    /// None is either a baseline or unavailable counters; `cpu_status`
+    /// distinguishes baseline, API failure and invalid counter deltas.
     pub cpu_percent: Option<f64>,
     pub cpu_available: bool,
     pub memory: Option<MemoryReading>,
+    pub monotonic_ms: u64,
+    pub gpu_percent: Option<f64>,
+    pub network: Option<NetworkRates>,
+    pub cpu_status: MetricStatus,
+    pub memory_status: MetricStatus,
+    pub network_status: MetricStatus,
+    pub gpu_status: MetricStatus,
+    pub interface_count: usize,
+    pub engine_count: usize,
 }
 
 pub trait Sampler {
     fn sample(&mut self) -> RawSample;
+    /// Release queries and discard rate baselines when the last consumer stops.
+    fn reset(&mut self) {}
+    fn resource_count(&self) -> usize {
+        0
+    }
 }
 
-/// A UI-thread sampler with an explicit hidden/active lifetime.
-/// `tick` is a no-op while inactive. Resuming starts with a CPU baseline only.
+/// An injectable sampler with an explicit hidden/active lifetime.
+/// `tick` is a no-op while inactive. Resuming clears all rate baselines.
 pub struct SamplerState<S> {
     source: S,
     active: bool,
     previous_cpu: Option<CpuCounters>,
+    previous: Option<RawSample>,
     metrics: Metrics,
     sample_count: u64,
 }
@@ -51,6 +77,7 @@ impl<S: Sampler> SamplerState<S> {
             source,
             active: false,
             previous_cpu: None,
+            previous: None,
             metrics: Metrics::default(),
             sample_count: 0,
         }
@@ -84,6 +111,8 @@ impl<S: Sampler> SamplerState<S> {
         }
         self.active = active;
         self.previous_cpu = None;
+        self.previous = None;
+        self.source.reset();
         self.metrics = Metrics::default();
         true
     }
@@ -101,10 +130,54 @@ impl<S: Sampler> SamplerState<S> {
             memory: raw
                 .memory
                 .filter(|m| m.total_bytes > 0 && m.used_bytes <= m.total_bytes),
+            monotonic_ms: raw.monotonic_ms,
+            cpu_status: raw.cpu_status,
+            memory_status: raw.memory_status,
+            gpu_status: raw.gpu_status,
+            network_status: raw.network_status,
+            interface_count: raw.interfaces.as_ref().map_or(0, Vec::len),
+            engine_count: raw.engines.as_ref().map_or(0, Vec::len),
             ..Metrics::default()
         };
+        if raw.cpu.is_none()
+            && matches!(
+                metrics.cpu_status,
+                MetricStatus::Available | MetricStatus::Inactive
+            )
+        {
+            metrics.cpu_status = MetricStatus::Unavailable;
+        }
+        if raw.memory.is_none()
+            && matches!(
+                metrics.memory_status,
+                MetricStatus::Available | MetricStatus::Inactive
+            )
+        {
+            metrics.memory_status = MetricStatus::Unavailable;
+        }
+        if raw.interfaces.is_none()
+            && matches!(
+                metrics.network_status,
+                MetricStatus::Available | MetricStatus::Inactive
+            )
+        {
+            metrics.network_status = MetricStatus::Unavailable;
+        }
+        if raw.engines.is_none()
+            && matches!(
+                metrics.gpu_status,
+                MetricStatus::Available | MetricStatus::Inactive
+            )
+        {
+            metrics.gpu_status = MetricStatus::Unavailable;
+        }
         if let Some(current) = raw.cpu {
-            if let Some(previous) = self.previous_cpu {
+            metrics.cpu_status = MetricStatus::WarmingUp;
+            if let Some(previous) = self.previous_cpu.filter(|_| {
+                self.previous
+                    .as_ref()
+                    .is_some_and(|p| p.processor_count == raw.processor_count)
+            }) {
                 let old_total = previous.kernel.checked_add(previous.user);
                 let new_total = current.kernel.checked_add(current.user);
                 if let (Some(old_total), Some(new_total)) = (old_total, new_total) {
@@ -121,7 +194,52 @@ impl<S: Sampler> SamplerState<S> {
                 }
             }
         }
+        if metrics.cpu_percent.is_some() {
+            metrics.cpu_status = MetricStatus::Available;
+        } else if raw.cpu.is_some()
+            && self.previous_cpu.is_some()
+            && self
+                .previous
+                .as_ref()
+                .is_some_and(|p| p.processor_count == raw.processor_count)
+        {
+            metrics.cpu_status = MetricStatus::InvalidData;
+        }
+        if metrics.memory.is_some() {
+            metrics.memory_status = MetricStatus::Available;
+        } else if raw.memory.is_some() {
+            metrics.memory_status = MetricStatus::InvalidData;
+        }
+        if let Some(engines) = &raw.engines {
+            metrics.gpu_percent = gpu_usage(engines);
+            metrics.gpu_status = if metrics.gpu_percent.is_some() {
+                MetricStatus::Available
+            } else {
+                MetricStatus::Unavailable
+            };
+        }
+        if let Some(interfaces) = &raw.interfaces {
+            metrics.network_status = if interfaces.is_empty() {
+                MetricStatus::Unavailable
+            } else {
+                MetricStatus::WarmingUp
+            };
+            if let Some(previous) = &self.previous {
+                if let Some(old_interfaces) = &previous.interfaces {
+                    let (rates, status) = network_rates(
+                        interfaces,
+                        old_interfaces,
+                        raw.monotonic_ms
+                            .checked_sub(previous.monotonic_ms)
+                            .unwrap_or(0),
+                    );
+                    metrics.network = rates;
+                    metrics.network_status = status;
+                }
+            }
+        }
         self.previous_cpu = raw.cpu;
+        self.previous = Some(raw);
         self.metrics = metrics;
         Some(metrics)
     }
@@ -152,6 +270,7 @@ mod tests {
                 used_bytes: used,
                 total_bytes: total,
             }),
+            ..RawSample::default()
         }
     }
 
@@ -225,6 +344,7 @@ mod tests {
                 RawSample {
                     cpu: None,
                     memory: None,
+                    ..RawSample::default()
                 },
             ]),
             calls: 0,
@@ -260,5 +380,97 @@ mod tests {
         assert!(!state.set_active(true));
         assert!(state.set_active(false));
         assert_eq!(state.metrics(), Metrics::default());
+    }
+
+    fn extended(n: u64) -> RawSample {
+        RawSample {
+            monotonic_ms: n * 1000,
+            processor_count: 8,
+            cpu: Some(CpuCounters {
+                idle: n,
+                kernel: n * 10,
+                user: n * 2,
+            }),
+            memory: Some(MemoryReading {
+                used_bytes: 2,
+                total_bytes: 8,
+            }),
+            interfaces: Some(vec![NetworkCounters {
+                id: 7,
+                received: n * 400,
+                sent: n * 100,
+            }]),
+            engines: Some(vec![GpuEngine {
+                name: "pid_1_luid_0x0_0x1_phys_0_eng_0_engtype_3D".into(),
+                percent: 0.0,
+            }]),
+            ..RawSample::default()
+        }
+    }
+    #[test]
+    fn failed_backend_clears_stale_values_and_recovery_rebaselines_network() {
+        let error = MetricStatus::Error {
+            api: "GetIfTable2",
+            code: 5,
+        };
+        let gpu_error = MetricStatus::Error {
+            api: "PdhCollectQueryData",
+            code: 0xC0000BB8,
+        };
+        let bad = RawSample {
+            monotonic_ms: 3000,
+            network_status: error,
+            gpu_status: gpu_error,
+            ..RawSample::default()
+        };
+        let source = FakeSampler {
+            samples: VecDeque::from([extended(1), extended(2), bad, extended(4), extended(5)]),
+            calls: 0,
+        };
+        let mut state = SamplerState::new(source);
+        state.set_active(true);
+        state.tick();
+        let valid = state.tick().unwrap();
+        assert_eq!(valid.network.unwrap().download_bytes_per_sec, 400.0);
+        assert_eq!(valid.gpu_percent, Some(0.0));
+        let failed = state.tick().unwrap();
+        assert_eq!(failed.network, None);
+        assert_eq!(failed.gpu_percent, None);
+        assert_eq!(failed.network_status, error);
+        assert_eq!(failed.gpu_status, gpu_error);
+        assert_eq!(failed.cpu_status, MetricStatus::Unavailable);
+        let recovered = state.tick().unwrap();
+        assert_eq!(recovered.network, None);
+        assert_eq!(recovered.network_status, MetricStatus::WarmingUp);
+        assert_eq!(recovered.cpu_percent, None);
+        assert_eq!(
+            state
+                .tick()
+                .unwrap()
+                .network
+                .unwrap()
+                .download_bytes_per_sec,
+            400.0
+        );
+    }
+    #[test]
+    fn processor_topology_change_and_clock_rollback_do_not_publish_bad_rates() {
+        let mut changed = extended(2);
+        changed.processor_count = 16;
+        let mut rollback = extended(3);
+        rollback.monotonic_ms = 500;
+        let source = FakeSampler {
+            samples: VecDeque::from([extended(1), changed, rollback]),
+            calls: 0,
+        };
+        let mut state = SamplerState::new(source);
+        state.set_active(true);
+        state.tick();
+        let changed = state.tick().unwrap();
+        assert_eq!(changed.cpu_percent, None);
+        assert_eq!(changed.cpu_status, MetricStatus::WarmingUp);
+        let rollback = state.tick().unwrap();
+        assert_eq!(rollback.network, None);
+        assert_eq!(rollback.network_status, MetricStatus::InvalidData);
     }
 }

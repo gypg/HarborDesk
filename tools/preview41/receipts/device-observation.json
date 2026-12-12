@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "passed": true,
+  "binary_sha256": "e270748c3591adff90076092fa6f565478afecc39bd876533f45c2306531b644",
+  "hidden_native": {
+    "command": [
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product41-1\\performance-panel-self-check.exe"
+    ],
+    "exit_code": 0,
+    "natural_exit": true,
+    "elapsed_seconds": 1.642,
+    "stdout_sha256": "2e5ebf445645d29193be9eec18ccf24d66d8503f20d9054223dee0c8a7665559",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "real_device_observation": {
+    "command": [
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product41-1\\performance-panel-self-check.exe",
+      "--observe",
+      "5"
+    ],
+    "exit_code": 0,
+    "natural_exit": true,
+    "elapsed_seconds": 6.806,
+    "stdout_sha256": "fc4b496a7f263402348d05580f6797ace26171654487e35b83a23850c8771dac",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "device_qualification": {
+    "samples": 5,
+    "gpu_available_samples": 4,
+    "network_available_samples": 4,
+    "gpu_device_qualification": "observed",
+    "network_device_qualification": "observed",
+    "gpu_statuses": [
+      {
+        "state": "warming-up"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      }
+    ],
+    "network_statuses": [
+      {
+        "state": "warming-up"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      },
+      {
+        "state": "available"
+      }
+    ],
+    "backend_resources_after_close": 0,
+    "active_consumers_after_close": 0
+  },
+  "source": "real Win32 counters; no generated workload",
+  "cross_module_consumers_connected": false
+}

@@ -1,0 +1,328 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.41",
+  "base_version": "0.6.0-preview.40",
+  "base_files": 936,
+  "base_tree_sha256": "d01bc7e2c10d2ef8757ceeea3ecb790ffc2b16f7d50491dea9ec899864b0a255",
+  "allowed_prefixes": [
+    "crates/performance-panel/",
+    "tools/performance41-qa/"
+  ],
+  "allowed_files": [
+    "crates/dock-preview/src/main.rs"
+  ],
+  "product_only_paths": [
+    "crates/dock-preview/src/main.rs"
+  ],
+  "checked_feature_prefixes": [
+    "crates/performance-panel"
+  ],
+  "fixture_executable": "performance-panel-self-check.exe",
+  "overlay": [
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "before_sha256": "1e11c05828a1391936643cf8b2c03b7382adb50e9529838a84c998ea44d63009",
+      "after_sha256": "07011ec3e67339ee047c019e6636081fd83649e90eb0f4a2223affed44027e2c"
+    },
+    {
+      "path": "crates/performance-panel/Cargo.toml",
+      "before_sha256": "74bc1468a8dccd3ca11b454d797fa5051fd7c300c77693ae0b597b410f39a993",
+      "after_sha256": "774219f1560028844b7002cb29453f7d1f758deb7db8a96fcb5b2b60fc489960"
+    },
+    {
+      "path": "crates/performance-panel/README.md",
+      "before_sha256": "c6497a5f520f26ad8c5da10ca1bc63322d1af4c716fe6974062c07af239a84b3",
+      "after_sha256": "f13bbb94658254f77ceb965c779317e5d7cfdbeb740b749258552398acfa71d4"
+    },
+    {
+      "path": "crates/performance-panel/src/bin/self_check.rs",
+      "before_sha256": "cd21101f3b489cd687e611e9b7a132d7c890c9ad1e1e02667ddbb0f8089029e8",
+      "after_sha256": "253b27ceca0d841c0f2c0b672bf5c7fe23b75191eb8399dc6b565aa4acebca3c"
+    },
+    {
+      "path": "crates/performance-panel/src/lib.rs",
+      "before_sha256": "8d9b3e1406c69c2ed40118dfdf41a3a1b2ba97177061af5f184965179d74bd72",
+      "after_sha256": "9d41807f04b6fcdcc5356cc380c8fc0e017ab7f0e12302ac758eb9027eee9b88"
+    },
+    {
+      "path": "crates/performance-panel/src/metrics.rs",
+      "before_sha256": null,
+      "after_sha256": "1892fa9a2b9c226a18a98398ab1fda11787db187af77266f0162049a1cf0c272"
+    },
+    {
+      "path": "crates/performance-panel/src/model.rs",
+      "before_sha256": "f119428ad23c0294febb8140ee8c2e62ab99203689183910d1f29ea792958e96",
+      "after_sha256": "c9de1194042c9457173761762edae7c32c3d9a993bba421fd70cbb0969d26f08"
+    },
+    {
+      "path": "crates/performance-panel/src/sampler.rs",
+      "before_sha256": "a741aaae9642b8d8c387a9ae92825b981d9333c23748e9ed099d7919d03a1ea9",
+      "after_sha256": "a3863762f13c08a28fcacf82e3c4a874b59341f8dfca008a6d88bc9c57f16a1a"
+    },
+    {
+      "path": "crates/performance-panel/src/sampler/gpu.rs",
+      "before_sha256": null,
+      "after_sha256": "e563815a5ba21a56cf2564c9121d49eebff726885d65d4c55a2149a1c74c3ada"
+    },
+    {
+      "path": "crates/performance-panel/src/shared.rs",
+      "before_sha256": null,
+      "after_sha256": "f5f66c5a5ce8bf32d797aec2b27f6f58d447a86ee3feb8331216d1f148da4b3b"
+    },
+    {
+      "path": "crates/performance-panel/src/win32.rs",
+      "before_sha256": "dbdd518c8f3560fc52e5084c8767c4d7d50334f5d3370d22bf8aced9f6b78f8c",
+      "after_sha256": "76471b3197ce74a15bef1efa3d26db8f82b8945be6211c26a6817e32d084d341"
+    },
+    {
+      "path": "tools/performance41-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "08c4ec462af94e1ca33855da61e566292d289ce27b7c29270b5fceaf89ee3239"
+    },
+    {
+      "path": "tools/performance41-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "18f4c0dc0059db7a2be5beaadf750f6bbec6c65780d6cbd184a4f2c21551f272"
+    },
+    {
+      "path": "tools/performance41-qa/run_native_checks.py",
+      "before_sha256": null,
+      "after_sha256": "7ff4b59a553a3b168ef62eb4738cfbdfc206cb3bc328894a6552b8f44084d505"
+    },
+    {
+      "path": "tools/performance41-qa/test_native_receipts.py",
+      "before_sha256": null,
+      "after_sha256": "51d35a8f436a9fb1caac4a0ccd860696df5a2e9303161c6df2de114cf3b8cd2e"
+    }
+  ],
+  "stages": [
+    {
+      "name": "performance",
+      "program": "cargo",
+      "args": [
+        "test",
+        "-p",
+        "harbor-performance-panel",
+        "--all-targets"
+      ],
+      "timeout_seconds": 900,
+      "tests": {
+        "passed": 21,
+        "ignored": 0,
+        "targets": 2
+      }
+    },
+    {
+      "name": "workspace",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--workspace",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 1800,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 1173,
+        "ignored": 5,
+        "targets": 97
+      }
+    },
+    {
+      "name": "doctests",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--workspace",
+        "--doc"
+      ],
+      "timeout_seconds": 600,
+      "tests": {
+        "passed": 3,
+        "ignored": 0,
+        "targets": 55
+      }
+    },
+    {
+      "name": "build",
+      "program": "cargo",
+      "args": [
+        "build",
+        "-p",
+        "harbor-dock-preview",
+        "--bin",
+        "HarborDock"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "fixture-build",
+      "program": "cargo",
+      "args": [
+        "build",
+        "-p",
+        "harbor-performance-panel",
+        "--bin",
+        "performance-panel-self-check"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "version",
+      "program": "product",
+      "args": [
+        "--version"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "$VERSION"
+      ]
+    },
+    {
+      "name": "performance-check",
+      "program": "product",
+      "args": [
+        "--performance-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS hidden performance panel: CPU, physical memory, GPU and network, shared sampling, pause and resume"
+      ]
+    },
+    {
+      "name": "performance-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/performance41-qa/batch_check.py",
+        "--exe",
+        "$FIXTURE"
+      ],
+      "timeout_seconds": 180,
+      "stdout": [
+        "PASS performance41: hidden native lifecycle and five real counter samples; source and resources released"
+      ]
+    },
+    {
+      "name": "clock-check",
+      "program": "product",
+      "args": [
+        "--clock-check"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "stdout": [
+        "PASS clock rules, native controls and in-window expiry"
+      ]
+    },
+    {
+      "name": "organizer-model",
+      "program": "product",
+      "args": [
+        "--icon-collections-model-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "图标收纳纯模型契约通过：19 项"
+      ]
+    },
+    {
+      "name": "organizer-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/icon-collections39-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 180,
+      "stdout": [
+        "PASS organizer39: 50 model/file/storage/crash/native checks; natural exit and owned fixture preserved"
+      ]
+    },
+    {
+      "name": "calendar-check",
+      "program": "product",
+      "args": [
+        "--calendar-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS calendar rules and hidden native controls"
+      ]
+    },
+    {
+      "name": "capture-check",
+      "program": "product",
+      "args": [
+        "--capture-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save"
+      ]
+    },
+    {
+      "name": "countdown-check",
+      "program": "product",
+      "args": [
+        "--countdown-days-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS countdown-days rules, storage and hidden native controls"
+      ]
+    },
+    {
+      "name": "taskbar-check",
+      "program": "product",
+      "args": [
+        "--taskbar-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters"
+      ]
+    }
+  ],
+  "component_tests": {
+    "harbor-capture-editor": 46,
+    "harbor-capture-panel": 23,
+    "harbor-calendar-widget": 92,
+    "harbor-icon-collections": 21,
+    "harbor-clock-widget": 47,
+    "harbor-performance-panel": 21
+  },
+  "verification_scope": "core_development",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    }
+  ],
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Organizer uses one switching panel; Lume has simultaneous independent host windows",
+    "Organizer tab split/merge/reorder is explicit; cross-window drag remains",
+    "Organizer operates selected owned directories; user/public desktop maintenance remains",
+    "Organizer native tabs/list are functional; original material/icon/lock appearance remains",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected"
+  ],
+  "worker_verification_sha256": "eebed1288867d0315823b2dcf43588226882df765616a625fe27388e21ddfbb0",
+  "references": [
+    "01 Lume platform/windows/performance/performance_sampler.cpp:45,61; core/performance/performance_metrics.cpp:9,39; performance_monitor.cpp:13,47",
+    "02 GlassBoard WidgetManager.cs:31; WidgetWindow.cs:714,843,2236; no GPU/network sampler equivalent"
+  ]
+}

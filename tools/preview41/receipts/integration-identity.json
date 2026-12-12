@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "passed": true,
+  "version": "0.6.0-preview.41",
+  "manifest_sha256": "f862687b2c8bb8b61fb5b5b52cf944bd55d1fff6d218bfc835249960a374ce19",
+  "source_tree": "6ee6f99412635acf1b4942f47c067e7fb2855f455f96dadbd87db09da14772f3",
+  "base_tree": "d01bc7e2c10d2ef8757ceeea3ecb790ffc2b16f7d50491dea9ec899864b0a255",
+  "integration_receipt_sha256": "b3884f335f08521ea3eeea301c8fd017d80fec07db379ab122f8aaecea212ac3",
+  "integrated_files": 14,
+  "product_only_paths": [
+    "crates/dock-preview/src/main.rs"
+  ],
+  "original_tracked_dirty_preserved": 17,
+  "index_preserved": true,
+  "full_verified_builds_reused": true
+}

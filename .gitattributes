@@ -39,3 +39,10 @@ tools/clock40-qa/run.py -text whitespace=cr-at-eol
 tools/clock40-qa/self-audit.md -text whitespace=cr-at-eol
 # Preserve exact preview40 delivery receipt and tool bytes.
 tools/preview40/support/sandbox.py -text whitespace=cr-at-eol
+# Preserve exact preview41 carrier and feature bytes.
+crates/performance-panel/README.md -text whitespace=cr-at-eol
+tools/performance41-qa/README.md -text whitespace=cr-at-eol
+tools/preview41/README.md -text whitespace=cr-at-eol
+tools/preview41/input-baseline.json -text whitespace=cr-at-eol
+tools/preview41/support/provenance.json -text whitespace=cr-at-eol
+tools/preview41/support/sandbox.py -text whitespace=cr-at-eol

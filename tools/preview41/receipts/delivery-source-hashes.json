@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "source_root": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal41-delivery\\delivery41-20261212\\HarborDesk",
+  "base_tree": "6ee6f99412635acf1b4942f47c067e7fb2855f455f96dadbd87db09da14772f3",
+  "files": {
+    "docs/preview-41.md": "edc30a22cafa035b6e227e063af314ca08547cc7743962d9228930370685e298",
+    "tools/preview41/README.md": "2cc1c5a644c3218ea164a8fb09553123ca0d38ea777fa77dd19b4ea9e8ac7079",
+    "tools/preview41/Start-Trial.template.ps1": "66be589dd82a3e44911f24e7f37654300cc088adb5a5b3392a1c65a76b158a8c",
+    "tools/preview41/config.py": "49be5a8fd928b6666327104d2aafe7e27d07e4c63fd37691f3066a8174d97494",
+    "tools/preview41/input-baseline.json": "54dd47936a51d545a460eea0bb6ba2c95cbe4117ea86af6cab7050b0d561db78",
+    "tools/preview41/owned_controls.py": "0c415eed255a5b74b77f1578f0450cd28efbf6b1aee6bf3de97f2356227e1e6c",
+    "tools/preview41/package.py": "3528dc02f7838138cedc30e381d3eaf5876c5ae06d05d57314d45cef25c83ca1",
+    "tools/preview41/pair.py": "387372e1bc67d918f4810db66adf771f2356821a2eb55ca3ee97c6a66bb14d04",
+    "tools/preview41/probe_host.py": "d5f306b017642617efaf7bf7e884f8ccd703b8941ba0d83683470c1147f3cf5f",
+    "tools/preview41/rebuild_source.py": "40da5fef7d7e00ef49c4278bc657202ebea81af11d59dd16b8e472b31797bbc0",
+    "tools/preview41/record_delivery.py": "b10992b11ce1bf3e283ede1327fbc5499df14f7619bb6e7d89bca7c02728c5a0",
+    "tools/preview41/reference-audit.json": "58686b787825154431a2f04286ead4cbb2a639378cc631db38c478df3ca0d1f7",
+    "tools/preview41/resume_package.py": "2cbf0df4f5892f8790bf7de81a4cedf9913621634db3aba08847cfc7cd31d400",
+    "tools/preview41/run_stage.py": "17b8846c63dd0fa60306428f6676de964d04ae1d1035999d42a9230b99beaf4f",
+    "tools/preview41/support/native.py": "d04f3d81045d296f6316f9d2634145d14b89d06038460c057b5ed13609345061",
+    "tools/preview41/support/p1_window_smoke.py": "bde54b7fb33f3e4d208bab7a8a8b94a86eafd6231c8a982ee7739ba3311ff3b7",
+    "tools/preview41/support/provenance.json": "f8b21759633a5b6eef7c7178b372cd1e67f11b803d6fc3789e84e496fe606c24",
+    "tools/preview41/support/sandbox.py": "79c791abe71c0df541a1b7c8c56e920142b9f0cf238918ce2ad02ba78a3c61ea",
+    "tools/preview41/test_package.py": "198af860cb13791dc05dbdcdf78b8cead668d419a5cdffe4f344ee5065282373",
+    "tools/preview41/verify_gui.py": "630c0eb97f6fd73e6df4c7de411626c69f900e4440760a993c5ad9c6cefc2b5f"
+  },
+  "preserved_mainline_tools": {
+    "tools/preview41/prepare_input.py": "397b3cf0fb0cab3be7e24e9f8776a8fbfe935a91242b245c33209dfe12115391",
+    "tools/preview41/native_check.py": "18f4c0dc0059db7a2be5beaadf750f6bbec6c65780d6cbd184a4f2c21551f272"
+  },
+  "digest": "073e5cc9626ec48ac65922455a82e54dd14ab3a8f51920856db92173cd3385ea"
+}

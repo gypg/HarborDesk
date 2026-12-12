@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "kind": "preview41_40_actual_performance_pair",
+  "passed": true,
+  "sequence": [
+    40,
+    41,
+    40,
+    41
+  ],
+  "completed_roundtrips": 5,
+  "protected_files": 27,
+  "total_processes": 44,
+  "natural_exit0": 44,
+  "forced_cleanup_sessions": 0,
+  "input_desktop_unchanged": true,
+  "all_jobs_empty": true,
+  "all_handles_released": true,
+  "global_input_used": false,
+  "binary_preserved": true,
+  "shared_sampling_scope": "process-local; fixture verifies shared source/resource counts",
+  "elapsed_seconds": 158.717
+}

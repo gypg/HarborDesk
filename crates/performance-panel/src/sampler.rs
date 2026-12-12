@@ -1,54 +1,172 @@
 //! Thin Win32 source. Every failed API call maps to an unavailable metric.
 
-use crate::model::{CpuCounters, MemoryReading, RawSample, Sampler};
+use crate::{
+    CpuCounters, MemoryReading, MetricStatus, NetworkCounters, RawSample, Sampler, SharedSampler,
+};
 use std::mem::zeroed;
+use std::sync::OnceLock;
+use std::time::Duration;
+use windows_sys::Win32::Foundation::GetLastError;
+use windows_sys::Win32::NetworkManagement::{
+    IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2},
+    Ndis::IfOperStatusUp,
+};
 use windows_sys::Win32::System::{
-    SystemInformation::{GlobalMemoryStatusEx, GROUP_AFFINITY, MEMORYSTATUSEX},
+    SystemInformation::{GetTickCount64, GlobalMemoryStatusEx, GROUP_AFFINITY, MEMORYSTATUSEX},
     Threading::{
         GetActiveProcessorCount, GetActiveProcessorGroupCount, GetCurrentThread, GetSystemTimes,
         GetThreadGroupAffinity, SetThreadGroupAffinity,
     },
 };
+mod gpu;
 
 fn ticks(value: windows_sys::Win32::Foundation::FILETIME) -> u64 {
     (u64::from(value.dwHighDateTime) << 32) | u64::from(value.dwLowDateTime)
 }
 
 #[derive(Default)]
-pub(crate) struct WindowsSampler;
+pub struct WindowsSampler {
+    gpu: gpu::GpuQuery,
+}
+
+/// Process-local hub shared by the panel and future consumers in this crate's API.
+/// Dormant hubs own no PDH query; the last inactive subscription releases it.
+pub fn shared_system_sampler() -> SharedSampler<WindowsSampler> {
+    static HUB: OnceLock<SharedSampler<WindowsSampler>> = OnceLock::new();
+    HUB.get_or_init(|| SharedSampler::new(WindowsSampler::default(), Duration::from_secs(1)))
+        .clone()
+}
+
+fn error(api: &'static str) -> MetricStatus {
+    MetricStatus::Error {
+        api,
+        code: unsafe { GetLastError() },
+    }
+}
 
 impl Sampler for WindowsSampler {
     fn sample(&mut self) -> RawSample {
-        let cpu = read_cpu();
-        let memory = unsafe {
+        let monotonic_ms = unsafe { GetTickCount64() };
+        let (cpu, processor_count, cpu_status) = match read_cpu() {
+            Ok((cpu, count)) => (Some(cpu), count, MetricStatus::Available),
+            Err(status) => (None, 0, status),
+        };
+        let (memory, memory_status) = unsafe {
             let mut status: MEMORYSTATUSEX = zeroed();
             status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
-            (GlobalMemoryStatusEx(&mut status) != 0 && status.ullTotalPhys > 0).then_some(
-                MemoryReading {
-                    total_bytes: status.ullTotalPhys,
-                    used_bytes: status.ullTotalPhys.saturating_sub(status.ullAvailPhys),
-                },
-            )
+            if GlobalMemoryStatusEx(&mut status) == 0 {
+                (None, error("GlobalMemoryStatusEx"))
+            } else if status.ullTotalPhys == 0 || status.ullAvailPhys > status.ullTotalPhys {
+                (None, MetricStatus::InvalidData)
+            } else {
+                (
+                    Some(MemoryReading {
+                        total_bytes: status.ullTotalPhys,
+                        used_bytes: status.ullTotalPhys - status.ullAvailPhys,
+                    }),
+                    MetricStatus::Available,
+                )
+            }
         };
-        RawSample { cpu, memory }
+        let (interfaces, network_status) = match read_network() {
+            Ok(rows) => {
+                let status = if rows.is_empty() {
+                    MetricStatus::Unavailable
+                } else {
+                    MetricStatus::Available
+                };
+                (Some(rows), status)
+            }
+            Err(status) => (None, status),
+        };
+        let (engines, gpu_status) = self.gpu.read(monotonic_ms);
+        RawSample {
+            cpu,
+            memory,
+            monotonic_ms,
+            processor_count,
+            interfaces,
+            engines,
+            cpu_status,
+            memory_status,
+            network_status,
+            gpu_status,
+        }
+    }
+    fn reset(&mut self) {
+        self.gpu.reset();
+    }
+    fn resource_count(&self) -> usize {
+        usize::from(self.gpu.is_open())
+    }
+}
+
+struct InterfaceTable(*mut MIB_IF_TABLE2);
+impl Drop for InterfaceTable {
+    fn drop(&mut self) {
+        unsafe {
+            FreeMibTable(self.0.cast());
+        }
+    }
+}
+
+fn read_network() -> Result<Vec<NetworkCounters>, MetricStatus> {
+    unsafe {
+        let mut table = std::ptr::null_mut();
+        let code = GetIfTable2(&mut table);
+        if code != 0 {
+            return Err(MetricStatus::Error {
+                api: "GetIfTable2",
+                code,
+            });
+        }
+        if table.is_null() {
+            return Err(MetricStatus::InvalidData);
+        }
+        let table = InterfaceTable(table);
+        let count = (*table.0).NumEntries as usize;
+        if count > 4096 {
+            return Err(MetricStatus::InvalidData);
+        }
+        let rows = std::slice::from_raw_parts(
+            std::ptr::addr_of!((*table.0).Table)
+                .cast::<windows_sys::Win32::NetworkManagement::IpHelper::MIB_IF_ROW2>(),
+            count,
+        );
+        Ok(rows
+            .iter()
+            .filter(|r| {
+                r.OperStatus == IfOperStatusUp
+                    && r.InterfaceAndOperStatusFlags._bitfield & 1 != 0
+                    && r.Type != 24
+                    && r.Type != 131
+            })
+            .map(|r| NetworkCounters {
+                id: r.InterfaceLuid.Value,
+                received: r.InOctets,
+                sent: r.OutOctets,
+            })
+            .collect())
     }
 }
 
 /// `GetSystemTimes` is processor-group scoped on large Windows systems. Visit
 /// each active group and restore this UI thread's original affinity on every
 /// success and error path so CPU utilization remains system-wide.
-fn read_cpu() -> Option<CpuCounters> {
+fn read_cpu() -> Result<(CpuCounters, u32), MetricStatus> {
     unsafe {
         let thread = GetCurrentThread();
         let mut original: GROUP_AFFINITY = zeroed();
         if GetThreadGroupAffinity(thread, &mut original) == 0 {
-            return None;
+            return Err(error("GetThreadGroupAffinity"));
         }
         let groups = GetActiveProcessorGroupCount();
         if groups == 0 {
-            return None;
+            return Err(MetricStatus::Unavailable);
         }
         let mut result = CpuCounters::default();
+        let mut count = 0u32;
+        let mut failure = MetricStatus::InvalidData;
         let mut valid = true;
         for group in 0..groups {
             let selected = GROUP_AFFINITY {
@@ -58,12 +176,14 @@ fn read_cpu() -> Option<CpuCounters> {
             };
             if groups > 1 && SetThreadGroupAffinity(thread, &selected, std::ptr::null_mut()) == 0 {
                 valid = false;
+                failure = error("SetThreadGroupAffinity");
                 break;
             }
             let (mut idle, mut kernel, mut user) = (zeroed(), zeroed(), zeroed());
             let sampled = GetSystemTimes(&mut idle, &mut kernel, &mut user) != 0;
             if !sampled {
                 valid = false;
+                failure = error("GetSystemTimes");
                 break;
             }
             let Some(next_idle) = result.idle.checked_add(ticks(idle)) else {
@@ -81,13 +201,23 @@ fn read_cpu() -> Option<CpuCounters> {
             result.idle = next_idle;
             result.kernel = next_kernel;
             result.user = next_user;
-            if GetActiveProcessorCount(group) == 0 {
+            let processors = GetActiveProcessorCount(group);
+            if processors == 0 || processors == u32::MAX {
                 valid = false;
+                failure = error("GetActiveProcessorCount");
                 break;
             }
+            count = count.saturating_add(processors);
         }
         let restored =
             groups == 1 || SetThreadGroupAffinity(thread, &original, std::ptr::null_mut()) != 0;
-        (valid && restored).then_some(result)
+        if !restored {
+            return Err(error("SetThreadGroupAffinity(restore)"));
+        }
+        if valid {
+            Ok((result, count))
+        } else {
+            Err(failure)
+        }
     }
 }

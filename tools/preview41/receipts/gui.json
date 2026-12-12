@@ -1,0 +1,3016 @@
+{
+  "schema": 1,
+  "kind": "extracted41_40_performance_dock_gui",
+  "passed": true,
+  "launches": [
+    {
+      "cmd": "Performance-41.cmd",
+      "version": "41",
+      "product_arguments": [
+        "--performance"
+      ],
+      "host": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 11112,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-EncodedCommand",
+              "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AFMAZQB0AC0ATABvAGMAYQB0AGkAbwBuACAALQBMAGkAdABlAHIAYQBsAFAAYQB0AGgAIAAkAGUAbgB2ADoASABBAFIAQgBPAFIAXwBUAFIASQBBAEwAXwBRAEEAXwBEAEkAUgBFAEMAVABPAFIAWQA7ACAAJgAgACQAZQBuAHYAOgBDAG8AbQBTAHAAZQBjACAALwBkACAALwBjACAAUABlAHIAZgBvAHIAbQBhAG4AYwBlAC0ANAAxAC4AYwBtAGQAOwAgAGUAeABpAHQAIAAkAEwAQQBTAFQARQBYAEkAVABDAE8ARABFAA=="
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "exit_wait_seconds": 0.03272,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 41644,
+            "parent_pid": 19572,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "command_line": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-EncodedCommand",
+              "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AHQAcgB5ACAAewAgACQAcABhAHQAaAA9AEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAnAFMAdABhAHIAdAAtAFQAcgBpAGEAbAAuAHAAcwAxACcAOwAkAGkAbgB2AG8AawBlAD0AaQBmACgAJABQAFMAVgBlAHIAcwBpAG8AbgBUAGEAYgBsAGUALgBQAFMAVgBlAHIAcwBpAG8AbgAuAE0AYQBqAG8AcgAgAC0AZwBlACAANwApAHsAJABwAGEAdABoAH0AZQBsAHMAZQB7AFsATQBhAG4AYQBnAGUAbQBlAG4AdAAuAEEAdQB0AG8AbQBhAHQAaQBvAG4ALgBXAGkAbABkAGMAYQByAGQAUABhAHQAdABlAHIAbgBdADoAOgBFAHMAYwBhAHAAZQAoACQAcABhAHQAaAApAH0AOwAmACAAJABpAG4AdgBvAGsAZQAgAC0AVAByAGkAYQBsAEQAaQByAGUAYwB0AG8AcgB5ACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAtAFYAZQByAHMAaQBvAG4AIAAnADQAMQAnACAALQBQAGUAcgBmAG8AcgBtAGEAbgBjAGUAOwAgAGUAeABpAHQAIAAwACAAfQAgAGMAYQB0AGMAaAAgAHsAIABbAEMAbwBuAHMAbwBsAGUAXQA6ADoARQByAHIAbwByAC4AVwByAGkAdABlAEwAaQBuAGUAKAAkAF8ALgBUAG8AUwB0AHIAaQBuAGcAKAApACkAOwAgAGUAeABpAHQAIAAxACAAfQA="
+            ],
+            "origin": "actual_cmd_ancestor",
+            "job_member": true,
+            "natural_exit": true,
+            "exit_wait_seconds": 0.044424,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 19572,
+            "parent_pid": 11112,
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "command_line": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Performance-41.cmd"
+            ],
+            "origin": "actual_cmd_ancestor",
+            "job_member": true,
+            "natural_exit": true,
+            "exit_wait_seconds": 0.010333,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 14936,
+            "parent_pid": 41644,
+            "args": [
+              "--performance"
+            ],
+            "origin": "real_menu",
+            "same_executable_path": true,
+            "image_sha256": "e3662f2de7ea199716593f3ffe6983c9f4bb158e3aa7643e8f1aa71f487833f0",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "close_route": "wm_close",
+            "exit_wait_seconds": 0.008107,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000265
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000146
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000118
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000194
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000111
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.00012
+          },
+          {
+            "message": 275,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000265
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.4e-05
+          },
+          {
+            "message": 275,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000113
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000101
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000191
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000196
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000127
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000219
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.0004
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000816
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000197
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000332
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.00031
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 16,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.001168
+          }
+        ],
+        "forced_cleanup": false,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "lineage": {
+        "product_pid": 14936,
+        "product_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\g4\\中[]&G\\41\\HarborDock.exe",
+        "product_command_line": [
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\g4\\中[]&G\\41\\HarborDock.exe",
+          "--performance"
+        ],
+        "inner_ps_pid": 41644,
+        "inner_ps_image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "inner_ps_args": [
+          "powershell.exe",
+          "-NoLogo",
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-EncodedCommand",
+          "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AHQAcgB5ACAAewAgACQAcABhAHQAaAA9AEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAnAFMAdABhAHIAdAAtAFQAcgBpAGEAbAAuAHAAcwAxACcAOwAkAGkAbgB2AG8AawBlAD0AaQBmACgAJABQAFMAVgBlAHIAcwBpAG8AbgBUAGEAYgBsAGUALgBQAFMAVgBlAHIAcwBpAG8AbgAuAE0AYQBqAG8AcgAgAC0AZwBlACAANwApAHsAJABwAGEAdABoAH0AZQBsAHMAZQB7AFsATQBhAG4AYQBnAGUAbQBlAG4AdAAuAEEAdQB0AG8AbQBhAHQAaQBvAG4ALgBXAGkAbABkAGMAYQByAGQAUABhAHQAdABlAHIAbgBdADoAOgBFAHMAYwBhAHAAZQAoACQAcABhAHQAaAApAH0AOwAmACAAJABpAG4AdgBvAGsAZQAgAC0AVAByAGkAYQBsAEQAaQByAGUAYwB0AG8AcgB5ACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAtAFYAZQByAHMAaQBvAG4AIAAnADQAMQAnACAALQBQAGUAcgBmAG8AcgBtAGEAbgBjAGUAOwAgAGUAeABpAHQAIAAwACAAfQAgAGMAYQB0AGMAaAAgAHsAIABbAEMAbwBuAHMAbwBsAGUAXQA6ADoARQByAHIAbwByAC4AVwByAGkAdABlAEwAaQBuAGUAKAAkAF8ALgBUAG8AUwB0AHIAaQBuAGcAKAApACkAOwAgAGUAeABpAHQAIAAxACAAfQA="
+        ],
+        "cmd_pid": 19572,
+        "cmd_image": "C:\\Windows\\System32\\cmd.exe",
+        "cmd_args": [
+          "C:\\WINDOWS\\system32\\cmd.exe",
+          "/d",
+          "/c",
+          "Performance-41.cmd"
+        ],
+        "outer_ps_pid": 11112
+      },
+      "performance": {
+        "before": {
+          "title": "HarborDesk · 性能",
+          "class_name": "HarborDesk.PerformancePanel.v1",
+          "client": [
+            724,
+            401
+          ],
+          "controls": {
+            "4101": {
+              "text": "CPU · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                30,
+                354,
+                62
+              ],
+              "class": "Static"
+            },
+            "4102": {
+              "text": "17.2 / 31.9 GB",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                30,
+                692,
+                62
+              ],
+              "class": "Static"
+            },
+            "4103": {
+              "text": "CPU 使用率 · 全系统差分\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                66,
+                354,
+                126
+              ],
+              "class": "Static"
+            },
+            "4104": {
+              "text": "物理内存 · 已用 / 总量\r\n实时",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                66,
+                692,
+                126
+              ],
+              "class": "Static"
+            },
+            "4105": {
+              "text": "GPU · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                152,
+                354,
+                184
+              ],
+              "class": "Static"
+            },
+            "4106": {
+              "text": "下载 · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                152,
+                692,
+                184
+              ],
+              "class": "Static"
+            },
+            "4107": {
+              "text": "上传 · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                192,
+                692,
+                224
+              ],
+              "class": "Static"
+            },
+            "4108": {
+              "text": "GPU · 最忙物理引擎\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                196,
+                354,
+                280
+              ],
+              "class": "Static"
+            },
+            "4109": {
+              "text": "物理网络接口 · 1\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                232,
+                692,
+                296
+              ],
+              "class": "Static"
+            },
+            "4110": {
+              "text": "实时 · 1 秒采样",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                310,
+                692,
+                346
+              ],
+              "class": "Static"
+            }
+          }
+        },
+        "after": {
+          "title": "HarborDesk · 性能",
+          "class_name": "HarborDesk.PerformancePanel.v1",
+          "client": [
+            724,
+            401
+          ],
+          "controls": {
+            "4101": {
+              "text": "CPU · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                30,
+                354,
+                62
+              ],
+              "class": "Static"
+            },
+            "4102": {
+              "text": "17.3 / 31.9 GB",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                30,
+                692,
+                62
+              ],
+              "class": "Static"
+            },
+            "4103": {
+              "text": "CPU 使用率 · 全系统差分\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                66,
+                354,
+                126
+              ],
+              "class": "Static"
+            },
+            "4104": {
+              "text": "物理内存 · 已用 / 总量\r\n实时",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                66,
+                692,
+                126
+              ],
+              "class": "Static"
+            },
+            "4105": {
+              "text": "GPU · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                152,
+                354,
+                184
+              ],
+              "class": "Static"
+            },
+            "4106": {
+              "text": "下载 · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                152,
+                692,
+                184
+              ],
+              "class": "Static"
+            },
+            "4107": {
+              "text": "上传 · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                192,
+                692,
+                224
+              ],
+              "class": "Static"
+            },
+            "4108": {
+              "text": "GPU · 最忙物理引擎\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                196,
+                354,
+                280
+              ],
+              "class": "Static"
+            },
+            "4109": {
+              "text": "物理网络接口 · 1\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                232,
+                692,
+                296
+              ],
+              "class": "Static"
+            },
+            "4110": {
+              "text": "实时 · 1 秒采样",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                310,
+                692,
+                346
+              ],
+              "class": "Static"
+            }
+          }
+        },
+        "hidden_pause_observed": true,
+        "minimized_pause_observed": true,
+        "resumed": true,
+        "shared_resource_counts": "verified separately by actual fixture; not inferred from UI text"
+      },
+      "system_cmd_and_selected_host_lineage": true,
+      "all_four_processes_natural_exit0": true,
+      "job_empty": true
+    },
+    {
+      "cmd": "Start-41.cmd",
+      "version": "41",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "host": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 16684,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-EncodedCommand",
+              "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AFMAZQB0AC0ATABvAGMAYQB0AGkAbwBuACAALQBMAGkAdABlAHIAYQBsAFAAYQB0AGgAIAAkAGUAbgB2ADoASABBAFIAQgBPAFIAXwBUAFIASQBBAEwAXwBRAEEAXwBEAEkAUgBFAEMAVABPAFIAWQA7ACAAJgAgACQAZQBuAHYAOgBDAG8AbQBTAHAAZQBjACAALwBkACAALwBjACAAUwB0AGEAcgB0AC0ANAAxAC4AYwBtAGQAOwAgAGUAeABpAHQAIAAkAEwAQQBTAFQARQBYAEkAVABDAE8ARABFAA=="
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "exit_wait_seconds": 0.122098,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 15880,
+            "parent_pid": 19868,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "command_line": [
+              "pwsh.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-EncodedCommand",
+              "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AHQAcgB5ACAAewAgACQAcABhAHQAaAA9AEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAnAFMAdABhAHIAdAAtAFQAcgBpAGEAbAAuAHAAcwAxACcAOwAkAGkAbgB2AG8AawBlAD0AaQBmACgAJABQAFMAVgBlAHIAcwBpAG8AbgBUAGEAYgBsAGUALgBQAFMAVgBlAHIAcwBpAG8AbgAuAE0AYQBqAG8AcgAgAC0AZwBlACAANwApAHsAJABwAGEAdABoAH0AZQBsAHMAZQB7AFsATQBhAG4AYQBnAGUAbQBlAG4AdAAuAEEAdQB0AG8AbQBhAHQAaQBvAG4ALgBXAGkAbABkAGMAYQByAGQAUABhAHQAdABlAHIAbgBdADoAOgBFAHMAYwBhAHAAZQAoACQAcABhAHQAaAApAH0AOwAmACAAJABpAG4AdgBvAGsAZQAgAC0AVAByAGkAYQBsAEQAaQByAGUAYwB0AG8AcgB5ACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAtAFYAZQByAHMAaQBvAG4AIAAnADQAMQAnADsAIABlAHgAaQB0ACAAMAAgAH0AIABjAGEAdABjAGgAIAB7ACAAWwBDAG8AbgBzAG8AbABlAF0AOgA6AEUAcgByAG8AcgAuAFcAcgBpAHQAZQBMAGkAbgBlACgAJABfAC4AVABvAFMAdAByAGkAbgBnACgAKQApADsAIABlAHgAaQB0ACAAMQAgAH0A"
+            ],
+            "origin": "actual_cmd_ancestor",
+            "job_member": true,
+            "natural_exit": true,
+            "exit_wait_seconds": 0.135243,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 19868,
+            "parent_pid": 16684,
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "command_line": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Start-41.cmd"
+            ],
+            "origin": "actual_cmd_ancestor",
+            "job_member": true,
+            "natural_exit": true,
+            "exit_wait_seconds": 0.013555,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 21776,
+            "parent_pid": 15880,
+            "args": [
+              "--windowed"
+            ],
+            "origin": "real_menu",
+            "same_executable_path": true,
+            "image_sha256": "e3662f2de7ea199716593f3ffe6983c9f4bb158e3aa7643e8f1aa71f487833f0",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "close_route": "wm_close",
+            "exit_wait_seconds": 2.144551,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 1.550839
+          },
+          {
+            "message": 16,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.001318
+          }
+        ],
+        "forced_cleanup": false,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "lineage": {
+        "product_pid": 21776,
+        "product_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\g4\\中[]&G\\41\\HarborDock.exe",
+        "product_command_line": [
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\g4\\中[]&G\\41\\HarborDock.exe",
+          "--windowed"
+        ],
+        "inner_ps_pid": 15880,
+        "inner_ps_image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+        "inner_ps_args": [
+          "pwsh.exe",
+          "-NoLogo",
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-EncodedCommand",
+          "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AHQAcgB5ACAAewAgACQAcABhAHQAaAA9AEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAnAFMAdABhAHIAdAAtAFQAcgBpAGEAbAAuAHAAcwAxACcAOwAkAGkAbgB2AG8AawBlAD0AaQBmACgAJABQAFMAVgBlAHIAcwBpAG8AbgBUAGEAYgBsAGUALgBQAFMAVgBlAHIAcwBpAG8AbgAuAE0AYQBqAG8AcgAgAC0AZwBlACAANwApAHsAJABwAGEAdABoAH0AZQBsAHMAZQB7AFsATQBhAG4AYQBnAGUAbQBlAG4AdAAuAEEAdQB0AG8AbQBhAHQAaQBvAG4ALgBXAGkAbABkAGMAYQByAGQAUABhAHQAdABlAHIAbgBdADoAOgBFAHMAYwBhAHAAZQAoACQAcABhAHQAaAApAH0AOwAmACAAJABpAG4AdgBvAGsAZQAgAC0AVAByAGkAYQBsAEQAaQByAGUAYwB0AG8AcgB5ACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAtAFYAZQByAHMAaQBvAG4AIAAnADQAMQAnADsAIABlAHgAaQB0ACAAMAAgAH0AIABjAGEAdABjAGgAIAB7ACAAWwBDAG8AbgBzAG8AbABlAF0AOgA6AEUAcgByAG8AcgAuAFcAcgBpAHQAZQBMAGkAbgBlACgAJABfAC4AVABvAFMAdAByAGkAbgBnACgAKQApADsAIABlAHgAaQB0ACAAMQAgAH0A"
+        ],
+        "cmd_pid": 19868,
+        "cmd_image": "C:\\Windows\\System32\\cmd.exe",
+        "cmd_args": [
+          "C:\\WINDOWS\\system32\\cmd.exe",
+          "/d",
+          "/c",
+          "Start-41.cmd"
+        ],
+        "outer_ps_pid": 16684
+      },
+      "dock_menu": [
+        {
+          "id": 151,
+          "label": "天气与地点",
+          "disabled": false
+        },
+        {
+          "id": 152,
+          "label": "控制中心",
+          "disabled": false
+        },
+        {
+          "id": 153,
+          "label": "时钟与倒计时",
+          "disabled": false
+        },
+        {
+          "id": 154,
+          "label": "日历",
+          "disabled": false
+        },
+        {
+          "id": 155,
+          "label": "倒数日",
+          "disabled": false
+        },
+        {
+          "id": 156,
+          "label": "番茄钟",
+          "disabled": false
+        },
+        {
+          "id": 157,
+          "label": "全部待办",
+          "disabled": false
+        },
+        {
+          "id": 158,
+          "label": "今日待办",
+          "disabled": false
+        },
+        {
+          "id": 159,
+          "label": "黄历",
+          "disabled": false
+        },
+        {
+          "id": 160,
+          "label": "时光 · 照片与视频",
+          "disabled": false
+        },
+        {
+          "id": 161,
+          "label": "重复待办",
+          "disabled": false
+        },
+        {
+          "id": 162,
+          "label": "本地音乐队列",
+          "disabled": false
+        },
+        {
+          "id": 174,
+          "label": "活动小岛",
+          "disabled": false
+        },
+        {
+          "id": 163,
+          "label": "静态壁纸预览与恢复",
+          "disabled": false
+        },
+        {
+          "id": 164,
+          "label": "系统性能",
+          "disabled": false
+        },
+        {
+          "id": 165,
+          "label": "检查更新",
+          "disabled": false
+        },
+        {
+          "id": 168,
+          "label": "截图与标注",
+          "disabled": false
+        },
+        {
+          "id": 169,
+          "label": "统一设置",
+          "disabled": false
+        },
+        {
+          "id": 173,
+          "label": "音频频谱",
+          "disabled": false
+        },
+        {
+          "id": 175,
+          "label": "桌面图标管理",
+          "disabled": false
+        },
+        {
+          "id": 176,
+          "label": "任务栏",
+          "disabled": false
+        },
+        {
+          "id": 177,
+          "label": "图标收纳 · 指定目录",
+          "disabled": false
+        }
+      ],
+      "system_cmd_and_selected_host_lineage": true,
+      "all_four_processes_natural_exit0": true,
+      "job_empty": true
+    },
+    {
+      "cmd": "Rollback-40.cmd",
+      "version": "40",
+      "product_arguments": [
+        "--windowed"
+      ],
+      "host": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 27232,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-EncodedCommand",
+              "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AFMAZQB0AC0ATABvAGMAYQB0AGkAbwBuACAALQBMAGkAdABlAHIAYQBsAFAAYQB0AGgAIAAkAGUAbgB2ADoASABBAFIAQgBPAFIAXwBUAFIASQBBAEwAXwBRAEEAXwBEAEkAUgBFAEMAVABPAFIAWQA7ACAAJgAgACQAZQBuAHYAOgBDAG8AbQBTAHAAZQBjACAALwBkACAALwBjACAAUgBvAGwAbABiAGEAYwBrAC0ANAAwAC4AYwBtAGQAOwAgAGUAeABpAHQAIAAkAEwAQQBTAFQARQBYAEkAVABDAE8ARABFAA=="
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "exit_wait_seconds": 0.026925,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 31240,
+            "parent_pid": 40120,
+            "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "command_line": [
+              "powershell.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-EncodedCommand",
+              "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AHQAcgB5ACAAewAgACQAcABhAHQAaAA9AEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAnAFMAdABhAHIAdAAtAFQAcgBpAGEAbAAuAHAAcwAxACcAOwAkAGkAbgB2AG8AawBlAD0AaQBmACgAJABQAFMAVgBlAHIAcwBpAG8AbgBUAGEAYgBsAGUALgBQAFMAVgBlAHIAcwBpAG8AbgAuAE0AYQBqAG8AcgAgAC0AZwBlACAANwApAHsAJABwAGEAdABoAH0AZQBsAHMAZQB7AFsATQBhAG4AYQBnAGUAbQBlAG4AdAAuAEEAdQB0AG8AbQBhAHQAaQBvAG4ALgBXAGkAbABkAGMAYQByAGQAUABhAHQAdABlAHIAbgBdADoAOgBFAHMAYwBhAHAAZQAoACQAcABhAHQAaAApAH0AOwAmACAAJABpAG4AdgBvAGsAZQAgAC0AVAByAGkAYQBsAEQAaQByAGUAYwB0AG8AcgB5ACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAtAFYAZQByAHMAaQBvAG4AIAAnADQAMAAnADsAIABlAHgAaQB0ACAAMAAgAH0AIABjAGEAdABjAGgAIAB7ACAAWwBDAG8AbgBzAG8AbABlAF0AOgA6AEUAcgByAG8AcgAuAFcAcgBpAHQAZQBMAGkAbgBlACgAJABfAC4AVABvAFMAdAByAGkAbgBnACgAKQApADsAIABlAHgAaQB0ACAAMQAgAH0A"
+            ],
+            "origin": "actual_cmd_ancestor",
+            "job_member": true,
+            "natural_exit": true,
+            "exit_wait_seconds": 0.03666,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 40120,
+            "parent_pid": 27232,
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "command_line": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Rollback-40.cmd"
+            ],
+            "origin": "actual_cmd_ancestor",
+            "job_member": true,
+            "natural_exit": true,
+            "exit_wait_seconds": 0.005956,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 20508,
+            "parent_pid": 31240,
+            "args": [
+              "--windowed"
+            ],
+            "origin": "real_menu",
+            "same_executable_path": true,
+            "image_sha256": "160abbceea575340a63da255f7de21e47611d90c2bc9bf9fef0efea460c57d12",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "close_route": "wm_close",
+            "exit_wait_seconds": 1.672602,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "message": 279,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 1.615793
+          },
+          {
+            "message": 16,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.002215
+          }
+        ],
+        "forced_cleanup": false,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "lineage": {
+        "product_pid": 20508,
+        "product_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\g4\\中[]&G\\40\\HarborDock.exe",
+        "product_command_line": [
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\g4\\中[]&G\\40\\HarborDock.exe",
+          "--windowed"
+        ],
+        "inner_ps_pid": 31240,
+        "inner_ps_image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "inner_ps_args": [
+          "powershell.exe",
+          "-NoLogo",
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-EncodedCommand",
+          "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AHQAcgB5ACAAewAgACQAcABhAHQAaAA9AEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAnAFMAdABhAHIAdAAtAFQAcgBpAGEAbAAuAHAAcwAxACcAOwAkAGkAbgB2AG8AawBlAD0AaQBmACgAJABQAFMAVgBlAHIAcwBpAG8AbgBUAGEAYgBsAGUALgBQAFMAVgBlAHIAcwBpAG8AbgAuAE0AYQBqAG8AcgAgAC0AZwBlACAANwApAHsAJABwAGEAdABoAH0AZQBsAHMAZQB7AFsATQBhAG4AYQBnAGUAbQBlAG4AdAAuAEEAdQB0AG8AbQBhAHQAaQBvAG4ALgBXAGkAbABkAGMAYQByAGQAUABhAHQAdABlAHIAbgBdADoAOgBFAHMAYwBhAHAAZQAoACQAcABhAHQAaAApAH0AOwAmACAAJABpAG4AdgBvAGsAZQAgAC0AVAByAGkAYQBsAEQAaQByAGUAYwB0AG8AcgB5ACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAtAFYAZQByAHMAaQBvAG4AIAAnADQAMAAnADsAIABlAHgAaQB0ACAAMAAgAH0AIABjAGEAdABjAGgAIAB7ACAAWwBDAG8AbgBzAG8AbABlAF0AOgA6AEUAcgByAG8AcgAuAFcAcgBpAHQAZQBMAGkAbgBlACgAJABfAC4AVABvAFMAdAByAGkAbgBnACgAKQApADsAIABlAHgAaQB0ACAAMQAgAH0A"
+        ],
+        "cmd_pid": 40120,
+        "cmd_image": "C:\\Windows\\System32\\cmd.exe",
+        "cmd_args": [
+          "C:\\WINDOWS\\system32\\cmd.exe",
+          "/d",
+          "/c",
+          "Rollback-40.cmd"
+        ],
+        "outer_ps_pid": 27232
+      },
+      "dock_menu": [
+        {
+          "id": 151,
+          "label": "天气与地点",
+          "disabled": false
+        },
+        {
+          "id": 152,
+          "label": "控制中心",
+          "disabled": false
+        },
+        {
+          "id": 153,
+          "label": "时钟与倒计时",
+          "disabled": false
+        },
+        {
+          "id": 154,
+          "label": "日历",
+          "disabled": false
+        },
+        {
+          "id": 155,
+          "label": "倒数日",
+          "disabled": false
+        },
+        {
+          "id": 156,
+          "label": "番茄钟",
+          "disabled": false
+        },
+        {
+          "id": 157,
+          "label": "全部待办",
+          "disabled": false
+        },
+        {
+          "id": 158,
+          "label": "今日待办",
+          "disabled": false
+        },
+        {
+          "id": 159,
+          "label": "黄历",
+          "disabled": false
+        },
+        {
+          "id": 160,
+          "label": "时光 · 照片与视频",
+          "disabled": false
+        },
+        {
+          "id": 161,
+          "label": "重复待办",
+          "disabled": false
+        },
+        {
+          "id": 162,
+          "label": "本地音乐队列",
+          "disabled": false
+        },
+        {
+          "id": 174,
+          "label": "活动小岛",
+          "disabled": false
+        },
+        {
+          "id": 163,
+          "label": "静态壁纸预览与恢复",
+          "disabled": false
+        },
+        {
+          "id": 164,
+          "label": "系统性能",
+          "disabled": false
+        },
+        {
+          "id": 165,
+          "label": "检查更新",
+          "disabled": false
+        },
+        {
+          "id": 168,
+          "label": "截图与标注",
+          "disabled": false
+        },
+        {
+          "id": 169,
+          "label": "统一设置",
+          "disabled": false
+        },
+        {
+          "id": 173,
+          "label": "音频频谱",
+          "disabled": false
+        },
+        {
+          "id": 175,
+          "label": "桌面图标管理",
+          "disabled": false
+        },
+        {
+          "id": 176,
+          "label": "任务栏",
+          "disabled": false
+        },
+        {
+          "id": 177,
+          "label": "图标收纳 · 指定目录",
+          "disabled": false
+        }
+      ],
+      "system_cmd_and_selected_host_lineage": true,
+      "all_four_processes_natural_exit0": true,
+      "job_empty": true
+    },
+    {
+      "cmd": "Performance-41.cmd",
+      "version": "41",
+      "product_arguments": [
+        "--performance"
+      ],
+      "host": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+      "native": {
+        "desktop": "owned_never_activated",
+        "activated": false,
+        "processes": [
+          {
+            "pid": 32824,
+            "args": [
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-EncodedCommand",
+              "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AFMAZQB0AC0ATABvAGMAYQB0AGkAbwBuACAALQBMAGkAdABlAHIAYQBsAFAAYQB0AGgAIAAkAGUAbgB2ADoASABBAFIAQgBPAFIAXwBUAFIASQBBAEwAXwBRAEEAXwBEAEkAUgBFAEMAVABPAFIAWQA7ACAAJgAgACQAZQBuAHYAOgBDAG8AbQBTAHAAZQBjACAALwBkACAALwBjACAAUABlAHIAZgBvAHIAbQBhAG4AYwBlAC0ANAAxAC4AYwBtAGQAOwAgAGUAeABpAHQAIAAkAEwAQQBTAFQARQBYAEkAVABDAE8ARABFAA=="
+            ],
+            "origin": "driver",
+            "natural_exit": true,
+            "exit_wait_seconds": 0.084173,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 7924,
+            "parent_pid": 31076,
+            "image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            "command_line": [
+              "pwsh.exe",
+              "-NoLogo",
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-EncodedCommand",
+              "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AHQAcgB5ACAAewAgACQAcABhAHQAaAA9AEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAnAFMAdABhAHIAdAAtAFQAcgBpAGEAbAAuAHAAcwAxACcAOwAkAGkAbgB2AG8AawBlAD0AaQBmACgAJABQAFMAVgBlAHIAcwBpAG8AbgBUAGEAYgBsAGUALgBQAFMAVgBlAHIAcwBpAG8AbgAuAE0AYQBqAG8AcgAgAC0AZwBlACAANwApAHsAJABwAGEAdABoAH0AZQBsAHMAZQB7AFsATQBhAG4AYQBnAGUAbQBlAG4AdAAuAEEAdQB0AG8AbQBhAHQAaQBvAG4ALgBXAGkAbABkAGMAYQByAGQAUABhAHQAdABlAHIAbgBdADoAOgBFAHMAYwBhAHAAZQAoACQAcABhAHQAaAApAH0AOwAmACAAJABpAG4AdgBvAGsAZQAgAC0AVAByAGkAYQBsAEQAaQByAGUAYwB0AG8AcgB5ACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAtAFYAZQByAHMAaQBvAG4AIAAnADQAMQAnACAALQBQAGUAcgBmAG8AcgBtAGEAbgBjAGUAOwAgAGUAeABpAHQAIAAwACAAfQAgAGMAYQB0AGMAaAAgAHsAIABbAEMAbwBuAHMAbwBsAGUAXQA6ADoARQByAHIAbwByAC4AVwByAGkAdABlAEwAaQBuAGUAKAAkAF8ALgBUAG8AUwB0AHIAaQBuAGcAKAApACkAOwAgAGUAeABpAHQAIAAxACAAfQA="
+            ],
+            "origin": "actual_cmd_ancestor",
+            "job_member": true,
+            "natural_exit": true,
+            "exit_wait_seconds": 0.075268,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 31076,
+            "parent_pid": 32824,
+            "image": "C:\\Windows\\System32\\cmd.exe",
+            "command_line": [
+              "C:\\WINDOWS\\system32\\cmd.exe",
+              "/d",
+              "/c",
+              "Performance-41.cmd"
+            ],
+            "origin": "actual_cmd_ancestor",
+            "job_member": true,
+            "natural_exit": true,
+            "exit_wait_seconds": 0.007811,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          },
+          {
+            "pid": 4504,
+            "parent_pid": 7924,
+            "args": [
+              "--performance"
+            ],
+            "origin": "real_menu",
+            "same_executable_path": true,
+            "image_sha256": "e3662f2de7ea199716593f3ffe6983c9f4bb158e3aa7643e8f1aa71f487833f0",
+            "job_member": true,
+            "command_line_verified": true,
+            "natural_exit": true,
+            "close_route": "wm_close",
+            "exit_wait_seconds": 0.013075,
+            "exit_wait_result": 0,
+            "exit_code": 0,
+            "allowed_exit_codes": [
+              0
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000241
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000108
+          },
+          {
+            "message": 275,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.2e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.2e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 4.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.5e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.4e-05
+          },
+          {
+            "message": 275,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000109
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.4e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.00012
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.5e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.9e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.9e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.3e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 5.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000341
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.00045
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000123
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000355
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000146
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000125
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000798
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000983
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000214
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000875
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.1e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 6.6e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.1e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000165
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.6e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.7e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 8.7e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 0.000288
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 9.8e-05
+          },
+          {
+            "message": 14,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.8e-05
+          },
+          {
+            "message": 13,
+            "budget_ms": 2000,
+            "returned": true,
+            "elapsed_seconds": 7.8e-05
+          },
+          {
+            "message": 16,
+            "budget_ms": 15000,
+            "returned": true,
+            "elapsed_seconds": 0.001883
+          }
+        ],
+        "forced_cleanup": false,
+        "active_before_cleanup": 0,
+        "input_desktop_unchanged": true,
+        "foreground_unchanged_observed": true,
+        "handle_close_results": [
+          {
+            "kind": "job",
+            "returned": true
+          },
+          {
+            "kind": "process",
+            "returned": true
+          },
+          {
+            "kind": "thread",
+            "returned": true
+          },
+          {
+            "kind": "desktop",
+            "returned": true
+          }
+        ],
+        "desktop_handle_released": true
+      },
+      "lineage": {
+        "product_pid": 4504,
+        "product_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\g4\\中[]&G\\41\\HarborDock.exe",
+        "product_command_line": [
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d41\\g4\\中[]&G\\41\\HarborDock.exe",
+          "--performance"
+        ],
+        "inner_ps_pid": 7924,
+        "inner_ps_image": "C:\\Users\\GYP\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+        "inner_ps_args": [
+          "pwsh.exe",
+          "-NoLogo",
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-EncodedCommand",
+          "JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsAWwBDAG8AbgBzAG8AbABlAF0AOgA6AE8AdQB0AHAAdQB0AEUAbgBjAG8AZABpAG4AZwA9AFsAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnAF0AOgA6AG4AZQB3ACgAJABmAGEAbABzAGUAKQA7AHQAcgB5ACAAewAgACQAcABhAHQAaAA9AEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAnAFMAdABhAHIAdAAtAFQAcgBpAGEAbAAuAHAAcwAxACcAOwAkAGkAbgB2AG8AawBlAD0AaQBmACgAJABQAFMAVgBlAHIAcwBpAG8AbgBUAGEAYgBsAGUALgBQAFMAVgBlAHIAcwBpAG8AbgAuAE0AYQBqAG8AcgAgAC0AZwBlACAANwApAHsAJABwAGEAdABoAH0AZQBsAHMAZQB7AFsATQBhAG4AYQBnAGUAbQBlAG4AdAAuAEEAdQB0AG8AbQBhAHQAaQBvAG4ALgBXAGkAbABkAGMAYQByAGQAUABhAHQAdABlAHIAbgBdADoAOgBFAHMAYwBhAHAAZQAoACQAcABhAHQAaAApAH0AOwAmACAAJABpAG4AdgBvAGsAZQAgAC0AVAByAGkAYQBsAEQAaQByAGUAYwB0AG8AcgB5ACAAJABlAG4AdgA6AEgAQQBSAEIATwBSAF8AVABSAEkAQQBMAF8ARABJAFIARQBDAFQATwBSAFkAIAAtAFYAZQByAHMAaQBvAG4AIAAnADQAMQAnACAALQBQAGUAcgBmAG8AcgBtAGEAbgBjAGUAOwAgAGUAeABpAHQAIAAwACAAfQAgAGMAYQB0AGMAaAAgAHsAIABbAEMAbwBuAHMAbwBsAGUAXQA6ADoARQByAHIAbwByAC4AVwByAGkAdABlAEwAaQBuAGUAKAAkAF8ALgBUAG8AUwB0AHIAaQBuAGcAKAApACkAOwAgAGUAeABpAHQAIAAxACAAfQA="
+        ],
+        "cmd_pid": 31076,
+        "cmd_image": "C:\\Windows\\System32\\cmd.exe",
+        "cmd_args": [
+          "C:\\WINDOWS\\system32\\cmd.exe",
+          "/d",
+          "/c",
+          "Performance-41.cmd"
+        ],
+        "outer_ps_pid": 32824
+      },
+      "performance": {
+        "before": {
+          "title": "HarborDesk · 性能",
+          "class_name": "HarborDesk.PerformancePanel.v1",
+          "client": [
+            724,
+            401
+          ],
+          "controls": {
+            "4101": {
+              "text": "CPU · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                30,
+                354,
+                62
+              ],
+              "class": "Static"
+            },
+            "4102": {
+              "text": "17.1 / 31.9 GB",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                30,
+                692,
+                62
+              ],
+              "class": "Static"
+            },
+            "4103": {
+              "text": "CPU 使用率 · 全系统差分\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                66,
+                354,
+                126
+              ],
+              "class": "Static"
+            },
+            "4104": {
+              "text": "物理内存 · 已用 / 总量\r\n实时",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                66,
+                692,
+                126
+              ],
+              "class": "Static"
+            },
+            "4105": {
+              "text": "GPU · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                152,
+                354,
+                184
+              ],
+              "class": "Static"
+            },
+            "4106": {
+              "text": "下载 · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                152,
+                692,
+                184
+              ],
+              "class": "Static"
+            },
+            "4107": {
+              "text": "上传 · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                192,
+                692,
+                224
+              ],
+              "class": "Static"
+            },
+            "4108": {
+              "text": "GPU · 最忙物理引擎\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                196,
+                354,
+                280
+              ],
+              "class": "Static"
+            },
+            "4109": {
+              "text": "物理网络接口 · 1\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                232,
+                692,
+                296
+              ],
+              "class": "Static"
+            },
+            "4110": {
+              "text": "实时 · 1 秒采样",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                310,
+                692,
+                346
+              ],
+              "class": "Static"
+            }
+          }
+        },
+        "after": {
+          "title": "HarborDesk · 性能",
+          "class_name": "HarborDesk.PerformancePanel.v1",
+          "client": [
+            724,
+            401
+          ],
+          "controls": {
+            "4101": {
+              "text": "CPU · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                30,
+                354,
+                62
+              ],
+              "class": "Static"
+            },
+            "4102": {
+              "text": "17.2 / 31.9 GB",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                30,
+                692,
+                62
+              ],
+              "class": "Static"
+            },
+            "4103": {
+              "text": "CPU 使用率 · 全系统差分\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                66,
+                354,
+                126
+              ],
+              "class": "Static"
+            },
+            "4104": {
+              "text": "物理内存 · 已用 / 总量\r\n实时",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                66,
+                692,
+                126
+              ],
+              "class": "Static"
+            },
+            "4105": {
+              "text": "GPU · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                152,
+                354,
+                184
+              ],
+              "class": "Static"
+            },
+            "4106": {
+              "text": "下载 · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                152,
+                692,
+                184
+              ],
+              "class": "Static"
+            },
+            "4107": {
+              "text": "上传 · 采样中",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                192,
+                692,
+                224
+              ],
+              "class": "Static"
+            },
+            "4108": {
+              "text": "GPU · 最忙物理引擎\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                196,
+                354,
+                280
+              ],
+              "class": "Static"
+            },
+            "4109": {
+              "text": "物理网络接口 · 1\r\n正在建立基线",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                370,
+                232,
+                692,
+                296
+              ],
+              "class": "Static"
+            },
+            "4110": {
+              "text": "实时 · 1 秒采样",
+              "enabled": true,
+              "visible": true,
+              "bounds": [
+                32,
+                310,
+                692,
+                346
+              ],
+              "class": "Static"
+            }
+          }
+        },
+        "hidden_pause_observed": true,
+        "minimized_pause_observed": true,
+        "resumed": true,
+        "shared_resource_counts": "verified separately by actual fixture; not inferred from UI text"
+      },
+      "system_cmd_and_selected_host_lineage": true,
+      "all_four_processes_natural_exit0": true,
+      "job_empty": true
+    }
+  ],
+  "zip_sha256": "36da1b863b5d9f793b2ed4b38bbc457f08ac3fb56f7fb7fc58de50dfa4bde5b2",
+  "launches_passed": 4,
+  "actual_parent_chains": 4,
+  "natural_exit0": 16,
+  "all_jobs_empty": true,
+  "all_package_bytes_preserved": true,
+  "input_desktop_unchanged": true,
+  "global_input_used": false,
+  "screenshot_acquisition_commands": 0,
+  "clipboard_commands": 0,
+  "additional_owned_runtime_files": [
+    "Microsoft/Windows/PowerShell/ModuleAnalysisCache"
+  ]
+}

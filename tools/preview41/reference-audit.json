@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "read_only": true,
+  "references": [
+    {
+      "project": "01",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\performance\\performance_sampler.cpp",
+      "sha256": "40cc886c9ce4d95cc6687959057ddf23786f015c737f19ec42deab612b07b82f",
+      "lines": [
+        {
+          "line": 45,
+          "text": "std::optional<std::vector<performance::NetworkCounters>> Network() {"
+        },
+        {
+          "line": 47,
+          "text": "    if (GetIfTable2(&table) != NO_ERROR) return {};"
+        },
+        {
+          "line": 48,
+          "text": "    struct Release { PMIB_IF_TABLE2 table; ~Release() { FreeMibTable(table); } } release{table};"
+        },
+        {
+          "line": 68,
+          "text": "        if (query) PdhCloseQuery(query);"
+        },
+        {
+          "line": 79,
+          "text": "                PdhAddEnglishCounterW(query, L\"\\\\GPU Engine(*)\\\\Utilization Percentage\", 0, &counter) != ERROR_SUCCESS) {"
+        }
+      ],
+      "basis": "GetIfTable2 with scoped table release; PDH English GPU counter with query release"
+    },
+    {
+      "project": "01",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\performance\\performance_metrics.cpp",
+      "sha256": "26cb0959298db6392ca4a0e3b5b7719b3e08204d1bc6ce6217f6a82792be69cf",
+      "lines": [
+        {
+          "line": 9,
+          "text": "std::optional<double> GpuUsage(const std::optional<std::vector<GpuEngine>>& engines) {"
+        },
+        {
+          "line": 39,
+          "text": "    if (current.interfaces && previous->interfaces) {"
+        }
+      ],
+      "basis": "physical-engine aggregation and monotonic network deltas by adapter identity"
+    },
+    {
+      "project": "01",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\performance\\performance_monitor.cpp",
+      "sha256": "cf48d2d0749b0cabe1204907ad8eb75b78fe2ce92f6a0fd2554e1d056d2a0567",
+      "lines": [
+        {
+          "line": 13,
+          "text": "struct SharedSampler {"
+        },
+        {
+          "line": 46,
+          "text": "                    if (!active) {"
+        },
+        {
+          "line": 103,
+          "text": "void PerformanceMonitor::Stop() {"
+        }
+      ],
+      "basis": "shared monitor, inactive source release, Stop joins worker"
+    },
+    {
+      "project": "02",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetManager.cs",
+      "sha256": "0987e53b06d15bc761cad982457d6be09f64a6423ed1a08df09d79775724e49c",
+      "lines": [
+        {
+          "line": 31,
+          "text": "\tprivate readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Send)"
+        },
+        {
+          "line": 471,
+          "text": "\tprivate void TryStop(WidgetWindow w)"
+        },
+        {
+          "line": 545,
+          "text": "\tpublic void Dispose()"
+        }
+      ],
+      "basis": "DispatcherTimer lifecycle and window Stop/Dispose"
+    },
+    {
+      "project": "02",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+      "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+      "lines": [
+        {
+          "line": 714,
+          "text": "\t\t// 时钟帧钩生命周期跟随可见性：隐藏即脱钩（Rendering 订阅存在会让 WPF 渲染时钟"
+        },
+        {
+          "line": 843,
+          "text": "\tpublic void Stop()"
+        },
+        {
+          "line": 2236,
+          "text": "\t\tif (vizTimer != null)"
+        }
+      ],
+      "basis": "visibility unhooks rendering, Stop and visualization timer release"
+    },
+    {
+      "project": "41",
+      "path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal41-delivery\\delivery41-20261212\\HarborDesk\\crates\\performance-panel\\src\\win32.rs",
+      "sha256": "76471b3197ce74a15bef1efa3d26db8f82b8945be6211c26a6817e32d084d341",
+      "lines": [
+        {
+          "line": 25,
+          "text": "pub const ID_CPU_VALUE: i32 = 4101;"
+        },
+        {
+          "line": 333,
+          "text": "        WM_SHOWWINDOW => {"
+        },
+        {
+          "line": 338,
+          "text": "        WM_SIZE => {"
+        },
+        {
+          "line": 389,
+          "text": "        WM_CLOSE => {"
+        },
+        {
+          "line": 394,
+          "text": "        WM_DESTROY => {"
+        },
+        {
+          "line": 547,
+          "text": "pub fn self_check() -> Result<(), String> {"
+        }
+      ],
+      "basis": "actual ten STATIC controls, hide/minimize/resume/close and native self-check"
+    },
+    {
+      "project": "41",
+      "path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal41-delivery\\delivery41-20261212\\HarborDesk\\crates\\performance-panel\\src\\metrics.rs",
+      "sha256": "1892fa9a2b9c226a18a98398ab1fda11787db187af77266f0162049a1cf0c272",
+      "lines": [
+        {
+          "line": 99,
+          "text": "/// Sum process instances on each physical engine, then take the busiest engine."
+        },
+        {
+          "line": 126,
+          "text": ") -> (Option<NetworkRates>, MetricStatus) {"
+        }
+      ],
+      "basis": "GPU and network derivation"
+    },
+    {
+      "project": "41",
+      "path": "F:\\project\\codex\\rust桌面美化\\workcopies\\goal41-delivery\\delivery41-20261212\\HarborDesk\\crates\\performance-panel\\src\\shared.rs",
+      "sha256": "f5f66c5a5ce8bf32d797aec2b27f6f58d447a86ee3feb8331216d1f148da4b3b",
+      "lines": [
+        {
+          "line": 105,
+          "text": "            if inner.consumers == 0 {"
+        },
+        {
+          "line": 113,
+          "text": "            if inner.consumers == 0 {"
+        },
+        {
+          "line": 183,
+          "text": "    fn subscribers_share_reads_and_last_hide_releases_resources() {"
+        }
+      ],
+      "basis": "shared reads and last hidden consumer release"
+    }
+  ],
+  "glassboard_difference": "No equivalent GPU/network backend; real Windows counter fixture supplies device/resource evidence"
+}

@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.41",
+  "base_version": "0.6.0-preview.40",
+  "base_files": 936,
+  "base_tree_sha256": "d01bc7e2c10d2ef8757ceeea3ecb790ffc2b16f7d50491dea9ec899864b0a255",
+  "baseline_preserved": true,
+  "manifest_sha256": "f862687b2c8bb8b61fb5b5b52cf944bd55d1fff6d218bfc835249960a374ce19",
+  "files": 943,
+  "tree": "6ee6f99412635acf1b4942f47c067e7fb2855f455f96dadbd87db09da14772f3",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "568000dadae948f0fefb7de6ac92023d5b1eae5c0b4b14693e0e86260aeb2c5f",
+      "after_sha256": "f3f8f1a5fb8cb324a2f25ba8e5b1d77bae99197ea2c2918000f2778fac038286"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "361d1f8ad4130bc1cc8fb5ad0f0023c01fc74e8cd9c4e20ab74c2897dc330abe",
+      "after_sha256": "4708978c5f6e600a6804e7c588e5fb0ad68ef92e5680dfebbc9ddce8b5d21ffa"
+    },
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "before_sha256": "1e11c05828a1391936643cf8b2c03b7382adb50e9529838a84c998ea44d63009",
+      "after_sha256": "07011ec3e67339ee047c019e6636081fd83649e90eb0f4a2223affed44027e2c"
+    },
+    {
+      "path": "crates/performance-panel/Cargo.toml",
+      "before_sha256": "74bc1468a8dccd3ca11b454d797fa5051fd7c300c77693ae0b597b410f39a993",
+      "after_sha256": "774219f1560028844b7002cb29453f7d1f758deb7db8a96fcb5b2b60fc489960"
+    },
+    {
+      "path": "crates/performance-panel/README.md",
+      "before_sha256": "c6497a5f520f26ad8c5da10ca1bc63322d1af4c716fe6974062c07af239a84b3",
+      "after_sha256": "f13bbb94658254f77ceb965c779317e5d7cfdbeb740b749258552398acfa71d4"
+    },
+    {
+      "path": "crates/performance-panel/src/bin/self_check.rs",
+      "before_sha256": "cd21101f3b489cd687e611e9b7a132d7c890c9ad1e1e02667ddbb0f8089029e8",
+      "after_sha256": "253b27ceca0d841c0f2c0b672bf5c7fe23b75191eb8399dc6b565aa4acebca3c"
+    },
+    {
+      "path": "crates/performance-panel/src/lib.rs",
+      "before_sha256": "8d9b3e1406c69c2ed40118dfdf41a3a1b2ba97177061af5f184965179d74bd72",
+      "after_sha256": "9d41807f04b6fcdcc5356cc380c8fc0e017ab7f0e12302ac758eb9027eee9b88"
+    },
+    {
+      "path": "crates/performance-panel/src/metrics.rs",
+      "before_sha256": null,
+      "after_sha256": "1892fa9a2b9c226a18a98398ab1fda11787db187af77266f0162049a1cf0c272"
+    },
+    {
+      "path": "crates/performance-panel/src/model.rs",
+      "before_sha256": "f119428ad23c0294febb8140ee8c2e62ab99203689183910d1f29ea792958e96",
+      "after_sha256": "c9de1194042c9457173761762edae7c32c3d9a993bba421fd70cbb0969d26f08"
+    },
+    {
+      "path": "crates/performance-panel/src/sampler.rs",
+      "before_sha256": "a741aaae9642b8d8c387a9ae92825b981d9333c23748e9ed099d7919d03a1ea9",
+      "after_sha256": "a3863762f13c08a28fcacf82e3c4a874b59341f8dfca008a6d88bc9c57f16a1a"
+    },
+    {
+      "path": "crates/performance-panel/src/sampler/gpu.rs",
+      "before_sha256": null,
+      "after_sha256": "e563815a5ba21a56cf2564c9121d49eebff726885d65d4c55a2149a1c74c3ada"
+    },
+    {
+      "path": "crates/performance-panel/src/shared.rs",
+      "before_sha256": null,
+      "after_sha256": "f5f66c5a5ce8bf32d797aec2b27f6f58d447a86ee3feb8331216d1f148da4b3b"
+    },
+    {
+      "path": "crates/performance-panel/src/win32.rs",
+      "before_sha256": "dbdd518c8f3560fc52e5084c8767c4d7d50334f5d3370d22bf8aced9f6b78f8c",
+      "after_sha256": "76471b3197ce74a15bef1efa3d26db8f82b8945be6211c26a6817e32d084d341"
+    },
+    {
+      "path": "tools/performance41-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "08c4ec462af94e1ca33855da61e566292d289ce27b7c29270b5fceaf89ee3239"
+    },
+    {
+      "path": "tools/performance41-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "18f4c0dc0059db7a2be5beaadf750f6bbec6c65780d6cbd184a4f2c21551f272"
+    },
+    {
+      "path": "tools/performance41-qa/run_native_checks.py",
+      "before_sha256": null,
+      "after_sha256": "7ff4b59a553a3b168ef62eb4738cfbdfc206cb3bc328894a6552b8f44084d505"
+    },
+    {
+      "path": "tools/performance41-qa/test_native_receipts.py",
+      "before_sha256": null,
+      "after_sha256": "51d35a8f436a9fb1caac4a0ccd860696df5a2e9303161c6df2de114cf3b8cd2e"
+    }
+  ],
+  "overlay_files": 15,
+  "product_only_paths": [
+    "crates/dock-preview/src/main.rs"
+  ],
+  "outside_allowed": []
+}
