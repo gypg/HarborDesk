@@ -5,12 +5,17 @@
 //! native child-control routing without showing a window or writing settings.
 
 mod almanac_link;
+mod board;
+mod lunar;
+mod preferences;
+mod presentation;
 mod settings;
 mod state;
 
 pub mod civil;
 pub mod task_link;
 pub use civil::Date;
+pub use preferences::{BoardView, CalendarPreferences, CalendarTheme};
 pub use state::{CalendarAction, CalendarState};
 
 #[cfg(windows)]
@@ -36,9 +41,25 @@ pub mod control_ids {
     pub const ALMANAC: u32 = 0x1108;
     /// Open the recurring-task view for the selected date.
     pub const RECURRING: u32 = 0x1109;
-    /// Monday-first weekday heading controls start here, in Monday-to-Sunday order.
+    /// Select the previous calendar theme.
+    pub const THEME_PREVIOUS: u32 = 0x110a;
+    /// Select the active calendar theme (native label/control).
+    pub const THEME_NAME: u32 = 0x110b;
+    /// Select the next calendar theme.
+    pub const THEME_NEXT: u32 = 0x110c;
+    /// Todo board view buttons.
+    pub const VIEW_ALL: u32 = 0x1110;
+    pub const VIEW_DAY: u32 = 0x1111;
+    pub const VIEW_WEEK: u32 = 0x1112;
+    pub const VIEW_MONTH: u32 = 0x1113;
+    pub const THEME_HEADING: u32 = 0x1114;
+    pub const THEME_DAY: u32 = 0x1115;
+    pub const THEME_DETAIL: u32 = 0x1116;
+    pub const BOARD_HEADING: u32 = 0x1117;
+    pub const BOARD_ROWS: u32 = 0x1118;
+    /// Weekday heading controls follow the active theme's week origin.
     pub const WEEKDAY_FIRST: u32 = 0x1120;
-    /// 42 consecutive day buttons start here, row-major in Monday-first order.
+    /// 42 consecutive day buttons, row-major using the active theme's week origin.
     pub const DAY_FIRST: u32 = 0x1200;
     /// Number of date buttons in the six-row month grid.
     pub const DAY_COUNT: usize = 42;
@@ -86,6 +107,18 @@ mod tests {
             crate::control_ids::DAY_TODOS,
             crate::control_ids::ALMANAC,
             crate::control_ids::RECURRING,
+            crate::control_ids::THEME_PREVIOUS,
+            crate::control_ids::THEME_NAME,
+            crate::control_ids::THEME_NEXT,
+            crate::control_ids::VIEW_ALL,
+            crate::control_ids::VIEW_DAY,
+            crate::control_ids::VIEW_WEEK,
+            crate::control_ids::VIEW_MONTH,
+            crate::control_ids::THEME_HEADING,
+            crate::control_ids::THEME_DAY,
+            crate::control_ids::THEME_DETAIL,
+            crate::control_ids::BOARD_HEADING,
+            crate::control_ids::BOARD_ROWS,
         ] {
             assert!(ids.insert(id));
         }

@@ -1,0 +1,144 @@
+[
+  {
+    "project": "01 Lume",
+    "absolute_path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\calendar\\calendar_types.h",
+    "sha256": "88e7bd05c3acfc7806ba2130511abeed674ab80add5895f5ac74e51da42b3182",
+    "length": 3469,
+    "finding": "八主题、四视图、周起始",
+    "lines": [
+      {
+        "line": 13,
+        "text": "enum class Theme { Spacious, Split, Todo, Island, Tile, Grid, Countdown, Remaining };"
+      },
+      {
+        "line": 38,
+        "text": "enum class BoardView { All, Day, Week, Month };"
+      },
+      {
+        "line": 84,
+        "text": "constexpr int WeekStartsOn(Theme theme) noexcept {"
+      }
+    ]
+  },
+  {
+    "project": "01 Lume",
+    "absolute_path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\calendar\\calendar_controller.cpp",
+    "sha256": "522621e01fa8aa3f3959ad5139f5d533444951a1f51072a88ac6b3041d56f8b0",
+    "length": 3707,
+    "finding": "主题保留位置与偏好事务",
+    "lines": [
+      {
+        "line": 26,
+        "text": "        // A visible calendar changes look in place: the new theme takes the"
+      },
+      {
+        "line": 46,
+        "text": "        next.boardView = static_cast<BoardView>(action.value);"
+      },
+      {
+        "line": 50,
+        "text": "        next.locked = action.value != 0;"
+      }
+    ]
+  },
+  {
+    "project": "01 Lume",
+    "absolute_path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\calendar\\calendar_renderer.cpp",
+    "sha256": "ec6b87c7ca05770a0af21a8c29c83b4d9ca5de2a04b254ae49b6e6ce137fe9a8",
+    "length": 72078,
+    "finding": "看板与今日四主题",
+    "lines": [
+      {
+        "line": 377,
+        "text": "void DrawTimeGrid(Canvas& c,const CalendarLayout& l,const calendar::CalendarModel& model,"
+      },
+      {
+        "line": 506,
+        "text": "        for(int i=0;i<4;++i){const auto r=v[static_cast<std::size_t>(i)];const bool on=static_cast<int>(prefs.boardView)==i;"
+      },
+      {
+        "line": 521,
+        "text": "    // Next item: the earliest unfinished scheduled task that has not ended, up to two weeks ahead."
+      },
+      {
+        "line": 655,
+        "text": "void DrawSquareCalendar(Canvas& c,float w,float h,const calendar::CalendarModel& model,const calendar::Preferences& prefs){"
+      },
+      {
+        "line": 668,
+        "text": "    case calendar::Theme::Tile:{"
+      },
+      {
+        "line": 676,
+        "text": "    case calendar::Theme::Grid:{"
+      },
+      {
+        "line": 692,
+        "text": "    case calendar::Theme::Countdown:{"
+      },
+      {
+        "line": 699,
+        "text": "    case calendar::Theme::Remaining:{"
+      }
+    ]
+  },
+  {
+    "project": "01 Lume",
+    "absolute_path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\ui\\calendar.js",
+    "sha256": "609b1c561b8baa0e3927a1e56d87f2d2abd95cd00f029069f43b224979307758",
+    "length": 7465,
+    "finding": "原生主题 UI 选项及状态同步",
+    "lines": [
+      {
+        "line": 39,
+        "text": "    settingsGroup(`<div class=\"setting-row\"><label for=\"calendar-theme\">${t('日历样式','Calendar style')}</label>${settingsSelect('calendar-theme',t('日历样式','Calendar style'),p.theme,themes(),disabled)}</div>`+"
+      },
+      {
+        "line": 55,
+        "text": "  syncSettingsSelect(root,'calendar-theme',state.calendar.theme,themes(),disabled);"
+      }
+    ]
+  },
+  {
+    "project": "02 GlassBoard",
+    "absolute_path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\ClockCatalog.cs",
+    "sha256": "8f37c848649274e6af8b8977b662a1e292f45dd8295b1c89b029dc67b51432c9",
+    "length": 1457,
+    "finding": "横向日历名称、日期格式、日进度",
+    "lines": [
+      {
+        "line": 9,
+        "text": "\tpublic static readonly string[] Names = new string[13]"
+      },
+      {
+        "line": 27,
+        "text": "\tpublic static string DateLabel(DateTime now, int style)"
+      },
+      {
+        "line": 49,
+        "text": "\tpublic static double DayFraction(DateTime now)"
+      }
+    ]
+  },
+  {
+    "project": "02 GlassBoard",
+    "absolute_path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+    "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+    "length": 107951,
+    "finding": "通用拖动与天气 calendar 图标；未发现对应八主题四看板",
+    "lines": [
+      {
+        "line": 188,
+        "text": "\t\tRoot.PreviewMouseLeftButtonDown += (object a, MouseButtonEventArgs e) =>"
+      },
+      {
+        "line": 206,
+        "text": "\t\t\t\t\t\tDragMove();"
+      },
+      {
+        "line": 693,
+        "text": "\t\t\treturn Polish.Icon((icon == \"sun\") ? \"sun\" : \"calendar\", StyleInk(\"weather\"), 44.0);"
+      }
+    ]
+  }
+]

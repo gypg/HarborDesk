@@ -188,6 +188,7 @@ impl SeriesSource for SeriesStore {
 
 /// Cached, read-only connection to the shared todo store.
 pub struct TaskLink {
+    revision: u64,
     source: Box<dyn TaskSource>,
     series_source: Box<dyn SeriesSource>,
     todo_path: PathBuf,
@@ -208,6 +209,19 @@ pub struct TaskLink {
 }
 
 impl TaskLink {
+    pub(crate) fn revision(&self) -> u64 {
+        self.revision
+    }
+    pub(crate) fn board(&self, state: &crate::CalendarState) -> crate::board::Board {
+        match (&self.last_known_tasks, &self.last_known_series) {
+            (Some(tasks), Some(series)) => crate::board::project(state, tasks, series),
+            _ => crate::board::Board {
+                error: Some("等待共享待办的有效快照".into()),
+                ..Default::default()
+            },
+        }
+    }
+
     /// Open the shared `%LOCALAPPDATA%/HarborDesk/Todo` store without creating
     /// its directory or file. The first `refresh` performs one `Query::All`.
     pub fn open_default() -> Result<Self, TaskLinkError> {
@@ -217,7 +231,11 @@ impl TaskLink {
             return Err(TaskLinkError::Store(TodoError::InvalidInput));
         }
         let todo_dir = PathBuf::from(root).join("HarborDesk").join("Todo");
-        let store = Store::open_default().map_err(TaskLinkError::Store)?;
+        Self::open_in(&todo_dir)
+    }
+
+    pub(crate) fn open_in(todo_dir: &Path) -> Result<Self, TaskLinkError> {
+        let store = Store::open(todo_dir).map_err(TaskLinkError::Store)?;
         let series_store = SeriesStore::open(&todo_dir).map_err(TaskLinkError::Series)?;
         let todo_path = todo_dir.join(TODO_STORE_FILE);
         let series_path = series_store.path();
@@ -236,6 +254,7 @@ impl TaskLink {
         series_path: PathBuf,
     ) -> Self {
         Self {
+            revision: 0,
             source,
             series_source,
             todo_path,
@@ -310,6 +329,9 @@ impl TaskLink {
                 }
                 self.transient_error = None;
                 if self.todo_error.is_none() && self.series_error.is_none() {
+                    if self.pending_tasks.is_some() || self.pending_series.is_some() {
+                        self.revision = self.revision.wrapping_add(1);
+                    }
                     if let Some(tasks) = self.pending_tasks.take() {
                         self.last_known_tasks = Some(tasks);
                     }
@@ -553,7 +575,10 @@ fn apply_skipped_anchor_exceptions(
     }
 }
 
-fn anchor_is_occurrence(frequency: &harbor_task_series::Frequency, anchor: Date) -> bool {
+pub(crate) fn anchor_is_occurrence(
+    frequency: &harbor_task_series::Frequency,
+    anchor: Date,
+) -> bool {
     match frequency {
         harbor_task_series::Frequency::Weekdays => anchor.weekday_mon0() < 5,
         harbor_task_series::Frequency::Daily { .. }
@@ -579,6 +604,10 @@ fn format_date(date: Date) -> Option<String> {
 pub fn open_day(date: Date) -> io::Result<Child> {
     let executable = std::env::current_exe()?;
     todo_command(executable, date)?.spawn()
+}
+
+pub(crate) fn open_all() -> io::Result<Child> {
+    Command::new(std::env::current_exe()?).arg("--todo").spawn()
 }
 
 /// Launch the current executable with `--recurring-date YYYY-MM-DD`, without

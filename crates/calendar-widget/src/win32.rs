@@ -5,8 +5,11 @@ mod paint;
 #[cfg(test)]
 use crate::task_link::TaskLinkError;
 use crate::{
+    board::{self, Board},
     control_ids as ids,
-    settings::{Restored, SettingsStore},
+    preferences::{BoardView, CalendarPreferences, CalendarTheme},
+    presentation::{self, Layout, Rect},
+    settings::{PreferencesStore, Restored, SettingsStore},
     state::{CalendarAction, CalendarState},
     task_link::{DayCounts, TaskLink, TaskLinkView, VISIBLE_DAY_COUNT},
     Date,
@@ -45,19 +48,15 @@ const CLASS: &str = "HarborDesk.Calendar.v1";
 const TITLE: &str = "HarborDesk · 日历";
 const TIMER_ID: usize = 1;
 const REFRESH_MS: u32 = 1_000;
-const BASE: [i32; 2] = [560, 512];
+const BASE: [i32; 2] = [920, 680];
 const HEADER_Y: i32 = 12;
 const HEADER_H: i32 = 32;
-const DOW_Y: i32 = 56;
-const GRID_Y: i32 = 84;
-const CELL_W: i32 = 72;
-const CELL_H: i32 = 48;
-const COL_STEP: i32 = 76;
-const ROW_STEP: i32 = 52;
-const STATUS_Y: i32 = 402;
-const STATUS_H: i32 = 38;
-const HINT_Y: i32 = 480;
-const HINT_H: i32 = 20;
+const STATUS_Y: i32 = 540;
+const STATUS_H: i32 = 80;
+const HINT_Y: i32 = 632;
+const HINT_H: i32 = 32;
+const THEME_MENU_FIRST: u32 = 0x4800;
+const VIEW_MENU_FIRST: u32 = 0x4810;
 
 fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain([0]).collect()
@@ -71,15 +70,35 @@ fn id(value: u32) -> i32 {
     value as i32
 }
 
+struct LargeFont(HFONT);
+impl Drop for LargeFont {
+    fn drop(&mut self) {
+        if self.0 != 0 {
+            unsafe {
+                DeleteObject(self.0);
+            }
+        }
+    }
+}
+
 struct Widget {
     state: CalendarState,
     settings: Option<SettingsStore>,
+    preferences: Option<PreferencesStore>,
     layout: Option<Store>,
     prefs: Prefs,
     position: Option<(i32, i32)>,
     notice: String,
     task_link: Option<TaskLink>,
     task_view: TaskLinkView,
+    board: Board,
+    board_key: Option<(
+        Date,
+        CalendarPreferences,
+        u64,
+        Option<crate::task_link::TaskLinkError>,
+    )>,
+    large_font: Option<LargeFont>,
     fonts: Option<ControlFonts>,
     font_scale: Option<f32>,
     post_quit: bool,
@@ -91,6 +110,13 @@ impl Widget {
         let (settings, restored, mut notice) = match SettingsStore::open_default() {
             Ok((settings, restored)) => (Some(settings), restored, String::new()),
             Err(error) => (None, None, format!("日历设置只读：{error}")),
+        };
+        let (preferences, restored_preferences) = match PreferencesStore::open_default() {
+            Ok((store, restored)) => (Some(store), restored),
+            Err(error) => {
+                append_notice(&mut notice, format!("日历主题/看板只读：{error}"));
+                (None, None)
+            }
         };
         let layout = match Store::open(Kind::Calendar) {
             Ok(layout) => Some(layout),
@@ -105,10 +131,14 @@ impl Widget {
             .unwrap_or_default();
         let selected = restored.map_or(today, |saved| saved.selected);
         let position = restored.and_then(|saved| saved.position);
-        let state = CalendarState::new(today, selected)?;
+        let state = CalendarState::new_with_preferences(
+            today,
+            selected,
+            restored_preferences.unwrap_or_default(),
+        )?;
         let (task_link, task_view) = match TaskLink::open_default() {
             Ok(mut task_link) => {
-                let view = task_link.refresh(&state.grid());
+                let view = task_link.refresh(&state.display_grid());
                 (Some(task_link), view)
             }
             Err(error) => (None, TaskLinkView::unavailable(error)),
@@ -116,12 +146,16 @@ impl Widget {
         Ok(Self {
             state,
             settings,
+            preferences,
             layout,
             prefs,
             position,
             notice,
             task_link,
             task_view,
+            board: Board::default(),
+            board_key: None,
+            large_font: None,
             fonts: None,
             font_scale: None,
             post_quit: true,
@@ -134,38 +168,77 @@ impl Widget {
         Ok(Self {
             state,
             settings: None,
+            preferences: None,
             layout: None,
             prefs: Prefs::default(),
             position: None,
             notice: String::new(),
             task_link: None,
             task_view,
+            board: Board::default(),
+            board_key: None,
+            large_font: None,
             fonts: None,
             font_scale: None,
             post_quit: false,
         })
     }
 
-    fn save_user_change(&mut self) {
+    fn save_user_change(&mut self) -> Result<(), String> {
+        if !self.post_quit && self.settings.is_none() {
+            return Ok(());
+        }
         let Some(store) = &mut self.settings else {
-            return;
+            return Err("日历日期/位置配置为只读".into());
         };
         let saved = Restored {
             selected: self.state.selected(),
             position: self.position,
         };
         if let Err(error) = store.save_if_changed(saved) {
-            self.notice = format!("日历设置只读：{error}");
+            self.notice = format!("日历日期/位置只读：{error}");
             self.settings = None;
+            return Err(error);
         }
+        Ok(())
+    }
+
+    fn save_preferences(&mut self, value: CalendarPreferences) -> Result<(), String> {
+        let Some(store) = &mut self.preferences else {
+            return Err("日历主题/看板配置为只读".into());
+        };
+        if let Err(error) = store.save_if_changed(value) {
+            self.notice = format!("日历主题/看板只读：{error}");
+            self.preferences = None;
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    fn set_preferences(&mut self, value: CalendarPreferences) -> Result<bool, String> {
+        let before = self.state.clone();
+        if self.state.preferences() == value {
+            return Ok(false);
+        }
+        if self.post_quit || self.preferences.is_some() {
+            self.save_preferences(value)?;
+        }
+        if !self.state.set_preferences(value) {
+            self.state = before;
+            return Ok(false);
+        }
+        Ok(true)
     }
 
     fn save_position(&mut self, position: (i32, i32)) {
         if self.position == Some(position) {
             return;
         }
+        let before = self.position;
         self.position = Some(position);
-        self.save_user_change();
+        if self.save_user_change().is_err() {
+            self.position = before;
+        }
     }
 
     fn save_layout(&mut self, next: Prefs) -> Result<(), String> {
@@ -305,12 +378,33 @@ fn rebuild_fonts(hwnd: HWND) {
         ids::DAY_TODOS,
         ids::ALMANAC,
         ids::RECURRING,
+        ids::THEME_PREVIOUS,
+        ids::THEME_NEXT,
+        ids::VIEW_ALL,
+        ids::VIEW_DAY,
+        ids::VIEW_WEEK,
+        ids::VIEW_MONTH,
         ids::STATUS,
+        ids::BOARD_ROWS,
+        ids::BOARD_HEADING,
+        ids::THEME_DETAIL,
     ] {
         next.apply(unsafe { GetDlgItem(hwnd, id(control_id)) }, FontRole::Body);
     }
     next.apply(
         unsafe { GetDlgItem(hwnd, id(ids::MONTH_TITLE)) },
+        FontRole::Heading,
+    );
+    next.apply(
+        unsafe { GetDlgItem(hwnd, id(ids::THEME_NAME)) },
+        FontRole::Heading,
+    );
+    next.apply(
+        unsafe { GetDlgItem(hwnd, id(ids::THEME_HEADING)) },
+        FontRole::Heading,
+    );
+    next.apply(
+        unsafe { GetDlgItem(hwnd, id(ids::THEME_DAY)) },
         FontRole::Heading,
     );
     next.apply(
@@ -327,6 +421,37 @@ fn rebuild_fonts(hwnd: HWND) {
         next.apply(unsafe { GetDlgItem(hwnd, date_id(index)) }, FontRole::Day);
     }
 
+    let face = wide("Microsoft YaHei UI");
+    let large = unsafe {
+        CreateFontW(
+            -px(82, scale).max(1),
+            0,
+            0,
+            0,
+            FW_SEMIBOLD as i32,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET as u32,
+            OUT_DEFAULT_PRECIS as u32,
+            CLIP_DEFAULT_PRECIS as u32,
+            CLEARTYPE_QUALITY as u32,
+            (DEFAULT_PITCH | FF_SWISS) as u32,
+            face.as_ptr(),
+        )
+    };
+    if large != 0 {
+        unsafe {
+            SendMessageW(
+                GetDlgItem(hwnd, id(ids::THEME_DAY)),
+                WM_SETFONT,
+                large as usize,
+                1,
+            );
+        }
+    }
+    let old_large = with_widget(|widget| widget.large_font.replace(LargeFont(large))).flatten();
+    drop(old_large);
     let previous = with_widget(|widget| {
         widget.font_scale = Some(scale);
         widget.fonts.replace(next)
@@ -352,13 +477,20 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
     let mut controls = vec![
         previous, heading, next, today, day_todos, almanac, recurring,
     ];
-    for (index, weekday) in ["一", "二", "三", "四", "五", "六", "日"]
-        .into_iter()
-        .enumerate()
-    {
+    controls.push(add_button(hwnd, "‹", ids::THEME_PREVIOUS)?);
+    controls.push(add_centered_static(hwnd, "", ids::THEME_NAME)?);
+    controls.push(add_button(hwnd, "›", ids::THEME_NEXT)?);
+    for (index, view) in BoardView::ALL.into_iter().enumerate() {
+        controls.push(add_button(
+            hwnd,
+            view.menu_label(),
+            ids::VIEW_ALL + index as u32,
+        )?);
+    }
+    for index in 0..7 {
         controls.push(add_centered_static(
             hwnd,
-            weekday,
+            "",
             ids::WEEKDAY_FIRST + index as u32,
         )?);
     }
@@ -371,10 +503,26 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
             (BS_OWNERDRAW | BS_NOTIFY) as u32 | WS_TABSTOP,
         )?);
     }
+    controls.push(add_centered_static(hwnd, "", ids::THEME_HEADING)?);
+    controls.push(add_centered_static(hwnd, "", ids::THEME_DAY)?);
+    controls.push(add_static(hwnd, "", ids::THEME_DETAIL)?);
+    controls.push(add_static(hwnd, "", ids::BOARD_HEADING)?);
+    controls.push(create_control(
+        hwnd,
+        "LISTBOX",
+        "任务看板：双击打开日期待办",
+        ids::BOARD_ROWS,
+        WS_TABSTOP
+            | WS_BORDER
+            | WS_VSCROLL
+            | WS_HSCROLL
+            | LBS_NOTIFY as u32
+            | LBS_NOINTEGRALHEIGHT as u32,
+    )?);
     controls.push(add_static(hwnd, "", ids::STATUS)?);
     controls.push(add_static(
         hwnd,
-        "Tab 到日期格；←/→ 按天，↑/↓ 按周，PgUp/PgDn 按月，Home 回今天。",
+        "日期格：←/→ 按天，↑/↓ 按周，PgUp/PgDn 按月，Home 今天；看板：↑/↓ 选择，Enter/双击打开。",
         ids::KEY_HINT,
     )?);
     drop(controls);
@@ -423,6 +571,31 @@ fn task_status(state: &CalendarState, task_view: TaskLinkView, notice: &str) -> 
 }
 
 fn update_controls(hwnd: HWND) {
+    let board_changed = with_widget(|widget| {
+        let key = (
+            widget.state.selected(),
+            widget.state.preferences(),
+            widget.task_link.as_ref().map_or(0, TaskLink::revision),
+            widget.task_view.error,
+        );
+        if widget.board_key == Some(key) {
+            return false;
+        }
+        widget.board = widget
+            .task_link
+            .as_ref()
+            .map(|link| link.board(&widget.state))
+            .unwrap_or_default();
+        if let Some(error) = widget.task_view.error_message() {
+            widget.board.error = Some(error);
+        }
+        widget.board_key = Some(key);
+        true
+    })
+    .unwrap_or(false);
+    if board_changed {
+        update_board_rows(hwnd);
+    }
     let Some((state, task_view, notice)) = with_widget(|widget| {
         (
             widget.state.clone(),
@@ -440,7 +613,37 @@ fn update_controls(hwnd: HWND) {
     );
     let status = task_status(&state, task_view, &notice);
     set_caption(hwnd, ids::STATUS, &status);
-    for (index, cell) in state.grid().into_iter().enumerate() {
+    set_caption(
+        hwnd,
+        ids::THEME_NAME,
+        &format!(
+            "{} · {}",
+            state.preferences().theme.menu_label(),
+            state.preferences().view.menu_label()
+        ),
+    );
+    for column in 0..7 {
+        set_caption(
+            hwnd,
+            ids::WEEKDAY_FIRST + column as u32,
+            state.weekday_heading(column).trim_start_matches("星期"),
+        );
+    }
+    for (index, view) in BoardView::ALL.into_iter().enumerate() {
+        let control = unsafe { GetDlgItem(hwnd, id(ids::VIEW_ALL + index as u32)) };
+        if control != 0 {
+            unsafe {
+                EnableWindow(control, i32::from(state.preferences().view != view));
+            }
+        }
+    }
+    let display_grid = state.display_grid();
+    let tab_date = if display_grid.contains(&Some(selected)) {
+        selected
+    } else {
+        state.today()
+    };
+    for (index, cell) in display_grid.into_iter().enumerate() {
         let control = unsafe { GetDlgItem(hwnd, date_id(index)) };
         if control == 0 {
             continue;
@@ -475,7 +678,7 @@ fn update_controls(hwnd: HWND) {
                     task_name
                 );
                 set_control_text(control, &caption);
-                if date == selected {
+                if date == tab_date {
                     style |= WS_TABSTOP;
                 } else {
                     style &= !WS_TABSTOP;
@@ -491,9 +694,24 @@ fn update_controls(hwnd: HWND) {
             SetWindowLongW(control, GWL_STYLE, style as i32);
         }
     }
-    let (prefs, writable) =
-        with_widget(|widget| (widget.prefs.clone(), widget.layout.is_some())).unwrap_or_default();
+    let (prefs, writable, calendar_preferences, calendar_writable) = with_widget(|widget| {
+        (
+            widget.prefs.clone(),
+            widget.layout.is_some(),
+            widget.state.preferences(),
+            widget.preferences.is_some() || !widget.post_quit,
+        )
+    })
+    .unwrap_or_default();
     native::sync_menu(hwnd, prefs, writable);
+    sync_calendar_menu(hwnd, calendar_preferences, calendar_writable);
+    for cid in [ids::THEME_PREVIOUS, ids::THEME_NEXT] {
+        unsafe {
+            EnableWindow(GetDlgItem(hwnd, id(cid)), i32::from(calendar_writable));
+        }
+    }
+    update_card(hwnd);
+    layout_controls(hwnd);
 }
 
 fn set_control_text(control: HWND, value: &str) {
@@ -501,70 +719,324 @@ fn set_control_text(control: HWND, value: &str) {
     unsafe { SetWindowTextW(control, value.as_ptr()) };
 }
 
-fn logical_position(index: usize) -> (i32, i32) {
-    let row = index as i32 / 7;
-    let column = index as i32 % 7;
-    (16 + column * COL_STEP, GRID_Y + row * ROW_STEP)
+fn append_calendar_menus(root: HMENU) -> Result<(), String> {
+    unsafe {
+        for (title, entries) in [
+            (
+                "日历主题(&T)",
+                CalendarTheme::ALL
+                    .iter()
+                    .enumerate()
+                    .map(|(i, t)| (THEME_MENU_FIRST + i as u32, t.menu_label()))
+                    .collect::<Vec<_>>(),
+            ),
+            (
+                "看板视图(&V)",
+                BoardView::ALL
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| (VIEW_MENU_FIRST + i as u32, v.menu_label()))
+                    .collect::<Vec<_>>(),
+            ),
+        ] {
+            let popup = CreatePopupMenu();
+            if popup == 0 {
+                return Err("创建日历菜单失败".into());
+            }
+            let ok = entries.into_iter().all(|(command, label)| {
+                AppendMenuW(popup, MF_STRING, command as usize, wide(label).as_ptr()) != 0
+            }) && AppendMenuW(root, MF_POPUP, popup as usize, wide(title).as_ptr()) != 0;
+            if !ok {
+                DestroyMenu(popup);
+                return Err("写入日历菜单失败".into());
+            }
+            // root owns each successfully attached popup and frees it on failure/close.
+        }
+    }
+    Ok(())
 }
 
-fn place(hwnd: HWND, control_id: u32, x: i32, y: i32, width: i32, height: i32, scale: f32) {
-    let control = unsafe { GetDlgItem(hwnd, id(control_id)) };
-    if control == 0 {
-        return;
-    }
+fn sync_calendar_menu(hwnd: HWND, preferences: CalendarPreferences, writable: bool) {
     unsafe {
-        SetWindowPos(
-            control,
-            0,
-            px(x, scale),
-            px(y, scale),
-            px(width, scale).max(1),
-            px(height, scale).max(1),
-            SWP_NOACTIVATE | SWP_NOZORDER,
+        let root = GetMenu(hwnd);
+        if root == 0 {
+            return;
+        }
+        let themes = GetSubMenu(root, 1);
+        let views = GetSubMenu(root, 2);
+        if themes == 0 || views == 0 {
+            return;
+        }
+        for (index, _) in CalendarTheme::ALL.into_iter().enumerate() {
+            EnableMenuItem(
+                themes,
+                THEME_MENU_FIRST + index as u32,
+                MF_BYCOMMAND | if writable { MF_ENABLED } else { MF_GRAYED },
+            );
+        }
+        CheckMenuRadioItem(
+            themes,
+            THEME_MENU_FIRST,
+            THEME_MENU_FIRST + CalendarTheme::ALL.len() as u32 - 1,
+            THEME_MENU_FIRST + preferences.theme as u32,
+            MF_BYCOMMAND,
+        );
+        for (index, _) in BoardView::ALL.into_iter().enumerate() {
+            EnableMenuItem(
+                views,
+                VIEW_MENU_FIRST + index as u32,
+                MF_BYCOMMAND | if writable { MF_ENABLED } else { MF_GRAYED },
+            );
+        }
+        let view_index = BoardView::ALL
+            .iter()
+            .position(|view| *view == preferences.view)
+            .unwrap_or(0);
+        CheckMenuRadioItem(
+            views,
+            VIEW_MENU_FIRST,
+            VIEW_MENU_FIRST + BoardView::ALL.len() as u32 - 1,
+            VIEW_MENU_FIRST + view_index as u32,
+            MF_BYCOMMAND,
         );
     }
 }
 
+fn select_theme(hwnd: HWND, theme: CalendarTheme) {
+    let changed = with_widget(|widget| {
+        let mut next = widget.state.preferences();
+        next.theme = theme;
+        match widget.set_preferences(next) {
+            Ok(changed) => changed,
+            Err(error) => {
+                widget.notice = format!("日历主题切换失败，已恢复原设置：{error}");
+                false
+            }
+        }
+    })
+    .unwrap_or(false);
+    if changed {
+        refresh_task_view();
+        update_controls(hwnd);
+        invalidate_day_grid(hwnd);
+    } else {
+        update_controls(hwnd);
+    }
+}
+
+fn select_view(hwnd: HWND, view: BoardView) {
+    let changed = with_widget(|widget| {
+        let mut next = widget.state.preferences();
+        next.view = view;
+        match widget.set_preferences(next) {
+            Ok(changed) => changed,
+            Err(error) => {
+                widget.notice = format!("看板视图切换失败，已恢复原设置：{error}");
+                false
+            }
+        }
+    })
+    .unwrap_or(false);
+    if changed {
+        refresh_task_view();
+    }
+    update_controls(hwnd);
+    if changed {
+        invalidate_day_grid(hwnd);
+    }
+}
+
+fn cycle_theme(hwnd: HWND, direction: i8) {
+    let current = with_widget(|widget| widget.state.preferences().theme);
+    let Some(current) = current else { return };
+    let index = current as i16;
+    let len = CalendarTheme::ALL.len() as i16;
+    let next = CalendarTheme::ALL[((index + i16::from(direction)).rem_euclid(len)) as usize];
+    select_theme(hwnd, next);
+}
+
+fn place(hwnd: HWND, control_id: u32, rect: Rect, scale: f32) {
+    let control = unsafe { GetDlgItem(hwnd, id(control_id)) };
+    let Rect(x, y, w, h) = rect;
+    if control != 0 {
+        unsafe {
+            SetWindowPos(
+                control,
+                0,
+                px(x, scale),
+                px(y, scale),
+                px(w, scale).max(1),
+                px(h, scale).max(1),
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            );
+        }
+    }
+}
+fn show_control(hwnd: HWND, control_id: u32, show: bool) {
+    unsafe {
+        ShowWindow(
+            GetDlgItem(hwnd, id(control_id)),
+            if show { SW_SHOWNA } else { SW_HIDE },
+        );
+    }
+}
 fn layout_controls(hwnd: HWND) {
+    let Some(theme) = with_widget(|w| w.state.preferences().theme) else {
+        return;
+    };
     let scale = native::client_scale(hwnd, BASE);
-    place(hwnd, ids::PREVIOUS_MONTH, 16, HEADER_Y, 64, HEADER_H, scale);
-    place(hwnd, ids::MONTH_TITLE, 88, HEADER_Y, 172, HEADER_H, scale);
-    place(hwnd, ids::NEXT_MONTH, 268, HEADER_Y, 64, HEADER_H, scale);
-    place(hwnd, ids::TODAY, 340, HEADER_Y, 72, HEADER_H, scale);
-    place(hwnd, ids::DAY_TODOS, 420, HEADER_Y, 124, HEADER_H, scale);
-    place(hwnd, ids::ALMANAC, 420, 444, 124, 28, scale);
-    place(hwnd, ids::RECURRING, 220, 444, 184, 28, scale);
-    for column in 0..7 {
+    let layout = Layout::for_theme(theme);
+    for (cid, rect) in [
+        (ids::PREVIOUS_MONTH, Rect(16, HEADER_Y, 64, HEADER_H)),
+        (ids::MONTH_TITLE, Rect(88, HEADER_Y, 172, HEADER_H)),
+        (ids::NEXT_MONTH, Rect(268, HEADER_Y, 64, HEADER_H)),
+        (ids::TODAY, Rect(340, HEADER_Y, 72, HEADER_H)),
+        (ids::DAY_TODOS, Rect(420, HEADER_Y, 124, HEADER_H)),
+        (ids::ALMANAC, Rect(552, HEADER_Y, 124, HEADER_H)),
+        (ids::RECURRING, Rect(684, HEADER_Y, 220, HEADER_H)),
+        (ids::THEME_PREVIOUS, Rect(16, 52, 44, 32)),
+        (ids::THEME_NAME, Rect(68, 52, 620, 32)),
+        (ids::THEME_NEXT, Rect(696, 52, 44, 32)),
+        (ids::THEME_HEADING, layout.heading),
+        (ids::THEME_DAY, layout.day),
+        (ids::THEME_DETAIL, layout.detail),
+        (ids::BOARD_HEADING, layout.board_heading),
+        (ids::BOARD_ROWS, layout.board_rows),
+        (ids::STATUS, Rect(16, STATUS_Y, 888, STATUS_H)),
+        (ids::KEY_HINT, Rect(16, HINT_Y, 888, HINT_H)),
+    ] {
+        place(hwnd, cid, rect, scale);
+    }
+    for index in 0..4 {
         place(
             hwnd,
-            ids::WEEKDAY_FIRST + column as u32,
-            16 + column as i32 * COL_STEP,
-            DOW_Y,
-            CELL_W,
-            22,
+            ids::VIEW_ALL + index,
+            Rect(16 + index as i32 * 224, 92, 216, 28),
             scale,
         );
+    }
+    let Rect(x, y, w, _) = layout.grid;
+    for column in 0..7 {
+        let cid = ids::WEEKDAY_FIRST + column;
+        place(
+            hwnd,
+            cid,
+            Rect(x + column as i32 * w / 7, y, w / 7 - 4, 24),
+            scale,
+        );
+        show_control(hwnd, cid, layout.show_grid);
     }
     for index in 0..ids::DAY_COUNT {
-        let (x, y) = logical_position(index);
-        place(
-            hwnd,
-            ids::DAY_FIRST + index as u32,
-            x,
-            y,
-            CELL_W,
-            CELL_H,
-            scale,
-        );
+        let cid = ids::DAY_FIRST + index as u32;
+        place(hwnd, cid, layout.day_cell(index), scale);
+        show_control(hwnd, cid, layout.show_grid);
     }
-    place(hwnd, ids::STATUS, 16, STATUS_Y, 528, STATUS_H, scale);
-    place(hwnd, ids::KEY_HINT, 16, HINT_Y, 396, HINT_H, scale);
+    show_control(
+        hwnd,
+        ids::THEME_DAY,
+        !matches!(
+            theme,
+            CalendarTheme::Spacious | CalendarTheme::Todo | CalendarTheme::Grid
+        ),
+    );
+}
+
+fn local_seconds() -> u32 {
+    let mut local: SYSTEMTIME = unsafe { zeroed() };
+    unsafe {
+        GetLocalTime(&mut local);
+    }
+    u32::from(local.wHour) * 3600 + u32::from(local.wMinute) * 60 + u32::from(local.wSecond)
+}
+fn update_card(hwnd: HWND) {
+    let Some((card, heading)) = with_widget(|w| {
+        (
+            presentation::card(&w.state, &w.board, local_seconds()),
+            board::heading(&w.state, &w.board),
+        )
+    }) else {
+        return;
+    };
+    for (cid, text) in [
+        (ids::THEME_HEADING, card.heading),
+        (ids::THEME_DAY, card.day),
+        (ids::THEME_DETAIL, card.detail),
+        (ids::BOARD_HEADING, heading),
+    ] {
+        set_caption(hwnd, cid, &text);
+    }
+}
+fn update_board_rows(hwnd: HWND) {
+    let Some(board) = with_widget(|w| w.board.clone()) else {
+        return;
+    };
+    let list = unsafe { GetDlgItem(hwnd, id(ids::BOARD_ROWS)) };
+    let selected = unsafe { SendMessageW(list, LB_GETCURSEL, 0, 0) };
+    let top = unsafe { SendMessageW(list, LB_GETTOPINDEX, 0, 0) };
+    unsafe {
+        SendMessageW(list, WM_SETREDRAW, 0, 0);
+        SendMessageW(list, LB_RESETCONTENT, 0, 0);
+    }
+    let mut rows: Vec<String> = board.rows.iter().map(|r| r.caption()).collect();
+    if rows.is_empty() {
+        rows.push(
+            board
+                .error
+                .clone()
+                .unwrap_or_else(|| "当前范围没有待办；可用“当日待办”添加".into()),
+        );
+    } else if let Some(error) = board.error {
+        rows.push(error);
+    }
+    let max_len = rows.iter().map(|r| r.chars().count()).max().unwrap_or(1);
+    for row in rows {
+        unsafe {
+            SendMessageW(list, LB_ADDSTRING, 0, wide(&row).as_ptr() as LPARAM);
+        }
+    }
+    let scale = native::client_scale(hwnd, BASE);
+    unsafe {
+        SendMessageW(
+            list,
+            LB_SETHORIZONTALEXTENT,
+            px((max_len as i32).saturating_mul(14) + 24, scale).max(1) as usize,
+            0,
+        );
+        if selected >= 0 {
+            SendMessageW(list, LB_SETCURSEL, selected as usize, 0);
+        }
+        if top >= 0 {
+            SendMessageW(list, LB_SETTOPINDEX, top as usize, 0);
+        }
+        SendMessageW(list, WM_SETREDRAW, 1, 0);
+        InvalidateRect(list, null(), 1);
+    }
+}
+fn open_board_selection(hwnd: HWND) {
+    let index = unsafe { SendMessageW(GetDlgItem(hwnd, id(ids::BOARD_ROWS)), LB_GETCURSEL, 0, 0) };
+    let date = with_widget(|w| w.board.rows.get(index as usize).map(|r| r.date)).flatten();
+    let Some(date) = date else {
+        return;
+    };
+    if TEST_TODAY.with(Cell::get).is_some() {
+        TEST_OPEN_REQUEST.with(|r| r.set(date));
+        return;
+    }
+    let result = match date {
+        Some(date) => crate::task_link::open_day(date),
+        None => crate::task_link::open_all(),
+    };
+    if let Err(e) = result {
+        with_widget(|w| w.notice = format!("打开看板任务失败：{e}"));
+        update_controls(hwnd);
+    }
 }
 
 fn selected_control(hwnd: HWND) -> HWND {
-    let selected = with_widget(|widget| widget.state.selected());
-    let Some(selected) = selected else { return 0 };
-    let grid = selected.grid();
+    let selected = with_widget(|widget| (widget.state.selected(), widget.state.display_grid()));
+    let Some((selected, grid)) = selected else {
+        return 0;
+    };
     grid.iter()
         .position(|date| *date == Some(selected))
         .map(|index| unsafe { GetDlgItem(hwnd, date_id(index)) })
@@ -573,8 +1045,14 @@ fn selected_control(hwnd: HWND) -> HWND {
 
 fn focus_selected(hwnd: HWND) {
     let control = selected_control(hwnd);
-    if control != 0 {
-        unsafe { SetFocus(control) };
+    let theme = with_widget(|w| w.state.preferences().theme).unwrap_or(CalendarTheme::Spacious);
+    let target = if control != 0 && Layout::for_theme(theme).show_grid {
+        control
+    } else {
+        unsafe { GetDlgItem(hwnd, id(ids::TODAY)) }
+    };
+    if target != 0 {
+        unsafe { SetFocus(target) };
     }
 }
 
@@ -613,17 +1091,26 @@ fn rescale_for_user_choice(hwnd: HWND, prefs: Prefs, dpi: u32) -> Result<(), Str
 }
 
 fn apply_action(hwnd: HWND, action: CalendarAction) {
-    let changed = with_widget(|widget| widget.state.apply(action)).unwrap_or(false);
+    let changed = with_widget(|widget| {
+        let before = widget.state.clone();
+        let old_position = widget.position;
+        if !widget.state.apply(action) {
+            return false;
+        }
+        if let Some(position) = origin(hwnd) {
+            widget.position = Some(position);
+        }
+        if let Err(error) = widget.save_user_change() {
+            widget.state = before;
+            widget.position = old_position;
+            widget.notice = format!("日历操作未保存，已恢复原状态：{error}");
+            return false;
+        }
+        true
+    })
+    .unwrap_or(false);
     if changed {
         refresh_task_view();
-        if let Some(position) = origin(hwnd) {
-            with_widget(|widget| {
-                widget.position = Some(position);
-                widget.save_user_change();
-            });
-        } else {
-            with_widget(|widget| widget.save_user_change());
-        }
         update_controls(hwnd);
         focus_selected(hwnd);
     } else {
@@ -636,29 +1123,36 @@ fn select_grid_cell(hwnd: HWND, index: usize) {
         return;
     }
     let changed = with_widget(|widget| {
-        let cell = widget.state.grid()[index];
-        cell.is_some_and(|date| widget.state.select(date))
+        let before = widget.state.clone();
+        let old_position = widget.position;
+        let cell = widget.state.display_grid()[index];
+        let changed = cell.is_some_and(|date| widget.state.select(date));
+        if !changed {
+            return false;
+        }
+        if let Some(position) = origin(hwnd) {
+            widget.position = Some(position);
+        }
+        if let Err(error) = widget.save_user_change() {
+            widget.state = before;
+            widget.position = old_position;
+            widget.notice = format!("日期选择未保存，已恢复原状态：{error}");
+            return false;
+        }
+        true
     })
     .unwrap_or(false);
     if changed {
         refresh_task_view();
-        if let Some(position) = origin(hwnd) {
-            with_widget(|widget| {
-                widget.position = Some(position);
-                widget.save_user_change();
-            });
-        } else {
-            with_widget(|widget| widget.save_user_change());
-        }
-        update_controls(hwnd);
         focus_selected(hwnd);
     }
+    update_controls(hwnd);
 }
 
 fn refresh_task_view() -> bool {
     with_widget(|widget| {
-        let visible_days = widget.state.grid();
-        if !widget.post_quit {
+        let visible_days = widget.state.display_grid();
+        if !widget.post_quit && widget.task_link.is_none() {
             let next = empty_task_view(&visible_days);
             let changed = next != widget.task_view;
             widget.task_view = next;
@@ -666,31 +1160,21 @@ fn refresh_task_view() -> bool {
         }
         if widget.task_link.is_none() {
             match TaskLink::open_default() {
-                Ok(mut task_link) => {
-                    widget.task_view = task_link.refresh(&visible_days);
-                    widget.task_link = Some(task_link);
-                    return true;
-                }
+                Ok(link) => widget.task_link = Some(link),
                 Err(error) => {
                     let next = TaskLinkView::unavailable(error);
-                    let changed = widget.task_view != next;
+                    let changed = next != widget.task_view;
                     widget.task_view = next;
                     return changed;
                 }
             }
         }
-
-        let next = widget
-            .task_link
-            .as_mut()
-            .expect("task link was initialized above")
-            .refresh(&visible_days);
-        if next == widget.task_view {
-            false
-        } else {
-            widget.task_view = next;
-            true
-        }
+        let link = widget.task_link.as_mut().expect("initialized link");
+        let before = link.revision();
+        let next = link.refresh(&visible_days);
+        let changed = next != widget.task_view || before != link.revision();
+        widget.task_view = next;
+        changed
     })
     .unwrap_or(false)
 }
@@ -785,6 +1269,9 @@ fn action_for_key(key: WPARAM) -> Option<CalendarAction> {
 }
 
 fn action_for_message(hwnd: HWND, target: HWND, key: WPARAM) -> Option<CalendarAction> {
+    if target != 0 && target == unsafe { GetDlgItem(hwnd, id(ids::BOARD_ROWS)) } {
+        return None;
+    }
     message_targets_calendar(hwnd, target)
         .then(|| action_for_key(key))
         .flatten()
@@ -1070,36 +1557,17 @@ unsafe extern "system" fn wnd_proc(
     }
     match message {
         WM_DRAWITEM if lparam != 0 => {
-            let (selected, today, task_view) = with_widget(|widget| {
-                (
-                    widget.state.selected(),
-                    widget.state.today(),
-                    widget.task_view,
-                )
-            })
-            .unwrap_or((
-                Date::MIN,
-                Date::MIN,
-                TaskLinkView {
-                    days: None,
-                    stale: false,
-                    error: None,
-                },
-            ));
+            let Some((state, task_view)) = with_widget(|w| (w.state.clone(), w.task_view)) else {
+                return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) };
+            };
             let item =
                 unsafe { &*(lparam as *const windows_sys::Win32::UI::Controls::DRAWITEMSTRUCT) };
-            let day_counts =
-                if (ids::DAY_FIRST..ids::DAY_FIRST + ids::DAY_COUNT as u32).contains(&item.CtlID) {
-                    selected
-                        .grid()
-                        .get((item.CtlID - ids::DAY_FIRST) as usize)
-                        .copied()
-                        .flatten()
-                        .and_then(|date| task_view.counts_for(date))
-                } else {
-                    None
-                };
-            if unsafe { paint::draw_day(lparam, selected, today, day_counts) } {
+            let day_counts = item
+                .CtlID
+                .checked_sub(ids::DAY_FIRST)
+                .and_then(|i| state.display_grid().get(i as usize).copied().flatten())
+                .and_then(|d| task_view.counts_for(d));
+            if unsafe { paint::draw_day(lparam, &state, day_counts) } {
                 1
             } else {
                 unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
@@ -1150,12 +1618,50 @@ unsafe extern "system" fn wnd_proc(
                 with_widget(|widget| (widget.prefs.clone(), widget.layout.is_some()))
                     .unwrap_or_default();
             native::sync_menu(hwnd, prefs, writable);
+            let (choices, write) = with_widget(|w| {
+                (
+                    w.state.preferences(),
+                    w.preferences.is_some() || !w.post_quit,
+                )
+            })
+            .unwrap_or_default();
+            sync_calendar_menu(hwnd, choices, write);
             0
         }
         WM_COMMAND => {
             let command_id = (wparam as u32) & 0xffff;
             let notification = ((wparam as u32) >> 16) & 0xffff;
+            if command_id == ids::BOARD_ROWS && notification == LBN_DBLCLK {
+                open_board_selection(hwnd);
+                return 0;
+            }
             if notification == 0 {
+                if (THEME_MENU_FIRST..THEME_MENU_FIRST + 8).contains(&command_id) {
+                    select_theme(
+                        hwnd,
+                        CalendarTheme::ALL[(command_id - THEME_MENU_FIRST) as usize],
+                    );
+                    return 0;
+                }
+                if (VIEW_MENU_FIRST..VIEW_MENU_FIRST + 4).contains(&command_id) {
+                    select_view(
+                        hwnd,
+                        BoardView::ALL[(command_id - VIEW_MENU_FIRST) as usize],
+                    );
+                    return 0;
+                }
+                if (ids::VIEW_ALL..=ids::VIEW_MONTH).contains(&command_id) {
+                    select_view(hwnd, BoardView::ALL[(command_id - ids::VIEW_ALL) as usize]);
+                    return 0;
+                }
+                if command_id == ids::THEME_PREVIOUS {
+                    cycle_theme(hwnd, -1);
+                    return 0;
+                }
+                if command_id == ids::THEME_NEXT {
+                    cycle_theme(hwnd, 1);
+                    return 0;
+                }
                 let day = ids::DAY_FIRST..ids::DAY_FIRST + ids::DAY_COUNT as u32;
                 if is_day_todos_command(command_id, notification) {
                     open_selected_day(hwnd);
@@ -1200,13 +1706,18 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         WM_TIMER if wparam == TIMER_ID => {
-            let mut changed = refresh_task_view();
+            let mut changed = false;
             if let Ok(today) = local_today() {
-                changed |= with_widget(|widget| widget.state.refresh_today(today)).unwrap_or(false);
+                changed = with_widget(|w| w.state.refresh_today(today)).unwrap_or(false);
             }
+            changed |= refresh_task_view();
             if changed {
                 update_controls(hwnd);
                 invalidate_day_grid(hwnd);
+            } else if with_widget(|w| w.state.preferences().theme == CalendarTheme::Remaining)
+                .unwrap_or(false)
+            {
+                update_card(hwnd);
             }
             0
         }
@@ -1290,6 +1801,15 @@ fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
             return Err(error);
         }
     };
+    if let Err(error) = append_calendar_menus(menu) {
+        unsafe {
+            DestroyMenu(menu);
+        }
+        WIDGET.with(|s| {
+            s.borrow_mut().take();
+        });
+        return Err(error);
+    }
     let rect = match initial_rect(prefs, position) {
         Ok(rect) => rect,
         Err(error) => {
@@ -1356,6 +1876,12 @@ fn loop_messages(hwnd: HWND) -> Result<(), String> {
                 return Ok(());
             }
             if message.message == WM_KEYDOWN {
+                if message.hwnd == GetDlgItem(hwnd, id(ids::BOARD_ROWS))
+                    && message.wParam as u16 == VK_RETURN
+                {
+                    open_board_selection(hwnd);
+                    continue;
+                }
                 if handle_recurring_key(hwnd, message.hwnd, message.wParam)
                     || handle_almanac_key(hwnd, message.hwnd, message.wParam)
                     || handle_almanac_shortcut(hwnd, message.hwnd, message.wParam)
@@ -1416,7 +1942,14 @@ fn count_grid_tabstops(hwnd: HWND) -> usize {
 /// stores. The test sends button notifications, validates all 42 date controls
 /// and the single roving tab stop, then destroys the HWND without touching
 /// settings or the process singleton.
+#[cfg(test)]
+mod test_thread;
+
+mod calendar38_check;
+
 pub(super) fn self_check() -> Result<(), String> {
+    #[cfg(test)]
+    let isolated = test_thread::prepare_registered()?;
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
@@ -1442,6 +1975,10 @@ pub(super) fn self_check() -> Result<(), String> {
         }
     };
     let result = (|| {
+        #[cfg(test)]
+        test_thread::isolate_controls(hwnd, isolated)?;
+        #[cfg(test)]
+        test_thread::verify_controls(&[hwnd], isolated)?;
         for control_id in [
             ids::PREVIOUS_MONTH,
             ids::NEXT_MONTH,
@@ -1698,10 +2235,11 @@ pub(super) fn self_check() -> Result<(), String> {
         }
         Ok(())
     })();
+    let result = result.and_then(|()| calendar38_check::verify(hwnd));
     unsafe { DestroyWindow(hwnd) };
     TEST_TODAY.with(|slot| slot.set(None));
     TEST_OPEN_REQUEST.with(|slot| slot.set(None));
     TEST_ALMANAC_REQUEST.with(|slot| slot.set(None));
     TEST_RECURRING_REQUEST.with(|slot| slot.set(None));
-    result
+    result.and_then(|()| calendar38_check::restart())
 }

@@ -139,6 +139,14 @@ class BatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "core development"):
             build.validate(self.plan)
 
+    def test_remaining_functional_parity_is_explicit(self):
+        self.plan["functional_parity_remaining"] = ["Timed Day/Week needs task start/end fields"]
+        self.assertEqual(build.qualification_summary(self.plan)["functional_parity_remaining"],
+                         self.plan["functional_parity_remaining"])
+        self.plan["functional_parity_remaining"] = [""]
+        with self.assertRaisesRegex(ValueError, "functional parity"):
+            build.validate(self.plan)
+
     def test_base_hash_mismatch_rejected(self):
         self.plan["base_tree_sha256"] = "f" * 64
         with self.assertRaisesRegex(ValueError, "baseline"):

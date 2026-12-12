@@ -88,7 +88,13 @@ def qualification_summary(plan):
         for row in evidence:
             require(isinstance(row["label"], str) and row["label"].strip()
                     and re.fullmatch("[0-9a-f]{64}", row["sha256"]), "Pinned qualification evidence required")
-    return dict(verification_scope=scope, pending_qualifications=gaps, release_qualification=False)
+    result = dict(verification_scope=scope, pending_qualifications=gaps, release_qualification=False)
+    if "functional_parity_remaining" in plan:
+        remaining = plan["functional_parity_remaining"]
+        require(isinstance(remaining, list) and all(isinstance(item, str) and item.strip() for item in remaining),
+                "Specific remaining functional parity required")
+        result["functional_parity_remaining"] = remaining
+    return result
 
 
 def validate(plan):

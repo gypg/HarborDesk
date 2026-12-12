@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.38",
+  "files": [
+    "crates/calendar-widget/examples/calendar38.rs",
+    "crates/calendar-widget/src/board.rs",
+    "crates/calendar-widget/src/lib.rs",
+    "crates/calendar-widget/src/lunar.rs",
+    "crates/calendar-widget/src/paint.rs",
+    "crates/calendar-widget/src/preferences.rs",
+    "crates/calendar-widget/src/presentation.rs",
+    "crates/calendar-widget/src/settings.rs",
+    "crates/calendar-widget/src/state.rs",
+    "crates/calendar-widget/src/task_link.rs",
+    "crates/calendar-widget/src/win32.rs",
+    "crates/calendar-widget/src/win32/calendar38_check.rs",
+    "crates/calendar-widget/src/win32/test_thread.rs",
+    "tools/calendar38-qa/README.md",
+    "tools/calendar38-qa/reference-evidence.json",
+    "tools/calendar38-qa/run-qa.ps1"
+  ],
+  "file_hashes": {
+    "crates/calendar-widget/examples/calendar38.rs": "aa9ee2b7bf25a0b51009da5c165ab8b044205b88f5af5d0b7cb54df0d6bdfcc8",
+    "crates/calendar-widget/src/board.rs": "ad84848514331d5dffd270068795a4d90f152405a912bc577042c79e859db0b9",
+    "crates/calendar-widget/src/lib.rs": "39099b20bb040e7877850fd7fd098eb268da73acce7a844348dee753a85c7f98",
+    "crates/calendar-widget/src/lunar.rs": "de3eeb6d16cb3d8a1b1672a02e369f858a6b61f00408a77cbcb64e7fcaaf59c4",
+    "crates/calendar-widget/src/paint.rs": "67db728f372631d1dab66b38f35bfdcce1b8200aeb5de887c2bba665a04e0c4d",
+    "crates/calendar-widget/src/preferences.rs": "fc776e5061ec833baf3e2a9d37562bffbf273b8d7bde65a9d5fae48178c09517",
+    "crates/calendar-widget/src/presentation.rs": "05ce33944dcc181250f7b0feb38637efc42de0b2d631c5f1ef0c664223340045",
+    "crates/calendar-widget/src/settings.rs": "9f99c7a4ae2aaaf7b7e1eb1ef0dd3032a456fade83125182d4b71d0defd3658c",
+    "crates/calendar-widget/src/state.rs": "e5b065ed48dded0506da7f72119f0363a418248ca512ccf94f433d5427586cde",
+    "crates/calendar-widget/src/task_link.rs": "331710b559f0c9cd84504a494879234a2defe3d7d07d695ea38e8e18ca5d8883",
+    "crates/calendar-widget/src/win32.rs": "2b1c6734c5bd1e2879f37b4ae62940ddcd9a08561fb2d7f4ece67ef20404e221",
+    "crates/calendar-widget/src/win32/calendar38_check.rs": "2f0fc7b6ea7db5aaa107429c3173d193f8be3ca2f7b7a218314a097003a19518",
+    "tools/calendar38-qa/README.md": "8290c8d31af71b59c4d234c8025f09906bc4006622e187fe851487ae9baca74f",
+    "tools/calendar38-qa/reference-evidence.json": "c0e9760148cb2ec09f57e3050c38a4cec55633fee88e890193a5fda05b0ce2a3",
+    "tools/calendar38-qa/run-qa.ps1": "84932b758119287edea08a71f51e3ed79293d780961dd87e57d9be0893923900",
+    "crates/calendar-widget/src/win32/test_thread.rs": "ca495a7d01ca87b65992ab6d87cf285d89592672d50043473b07fa0ac8cf4324"
+  },
+  "outside_allowed": [],
+  "unrelated_tracked_dirty_preserved": 20,
+  "index_preserved": true,
+  "reviewed_legacy_tracked_preimage": {
+    "path": "crates/calendar-widget/src/win32.rs",
+    "sha256": "ee3215b97953bff86898b57918d282d996f247cf99540c89d24b37b933197c9a",
+    "used": true
+  },
+  "unchanged_cumulative_guard_added": {
+    "path": "crates/calendar-widget/src/win32/test_thread.rs",
+    "sha256": "ca495a7d01ca87b65992ab6d87cf285d89592672d50043473b07fa0ac8cf4324",
+    "provenance": "frozen preview37 test guard"
+  }
+}

@@ -1,5 +1,8 @@
 //! Deterministic calendar selection and keyboard-navigation state.
-use crate::Date;
+use crate::{
+    preferences::{weekday_label, BoardView, CalendarPreferences},
+    Date,
+};
 
 /// Actions exposed by the arrow keys, PageUp/PageDown, and native month buttons.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -18,6 +21,7 @@ pub enum CalendarAction {
 pub struct CalendarState {
     selected: Date,
     today: Date,
+    preferences: CalendarPreferences,
     status: String,
 }
 
@@ -25,6 +29,14 @@ impl CalendarState {
     /// Create the state using caller-supplied local-today and restored selection.
     /// Invalid dates are rejected before they can become UI state.
     pub fn new(today: Date, selected: Date) -> Result<Self, String> {
+        Self::new_with_preferences(today, selected, CalendarPreferences::default())
+    }
+
+    pub fn new_with_preferences(
+        today: Date,
+        selected: Date,
+        preferences: CalendarPreferences,
+    ) -> Result<Self, String> {
         if !today.is_valid() {
             return Err("系统本地日期超出日历支持范围".into());
         }
@@ -34,6 +46,7 @@ impl CalendarState {
         let mut state = Self {
             selected,
             today,
+            preferences,
             status: String::new(),
         };
         state.update_status();
@@ -55,9 +68,93 @@ impl CalendarState {
         &self.status
     }
 
-    /// Monday-first, six-row grid for the selected date's month.
+    /// Six-row grid for the selected month, starting on the active theme's weekday.
     pub fn grid(&self) -> [Option<Date>; 42] {
-        self.selected.grid()
+        let Some(first) = self.selected.first_of_month() else {
+            return [None; 42];
+        };
+        let leading = i32::from(self.preferences.theme.weekday_index(first));
+        std::array::from_fn(|index| first.add_days(index as i32 - leading))
+    }
+
+    /// Grid square follows local today; browsing selection remains independent.
+    pub fn display_grid(&self) -> [Option<Date>; 42] {
+        if self.preferences.theme == crate::CalendarTheme::Grid {
+            let first = self.today.first_of_month().expect("validated today");
+            let leading = i32::from(self.preferences.theme.weekday_index(first));
+            std::array::from_fn(|index| first.add_days(index as i32 - leading))
+        } else {
+            self.grid()
+        }
+    }
+
+    /// Bounded inclusive projection window. All includes every source task,
+    /// with recurring occurrences projected for the selected month.
+    pub fn board_range(&self) -> (Date, Date) {
+        match self.preferences.view {
+            BoardView::Day => (self.selected, self.selected),
+            BoardView::Week => {
+                let offset = i32::from(self.preferences.theme.weekday_index(self.selected));
+                (
+                    self.selected.add_days(-offset).unwrap_or(Date::MIN),
+                    self.selected.add_days(6 - offset).unwrap_or(Date::MAX),
+                )
+            }
+            BoardView::All | BoardView::Month => (
+                self.selected.first_of_month().expect("validated selection"),
+                self.selected.last_of_month().expect("validated selection"),
+            ),
+        }
+    }
+
+    pub const fn preferences(&self) -> CalendarPreferences {
+        self.preferences
+    }
+
+    /// Apply both presentation choices together; selection and widget geometry remain intact.
+    pub fn set_preferences(&mut self, preferences: CalendarPreferences) -> bool {
+        if self.preferences == preferences {
+            return false;
+        }
+        self.preferences = preferences;
+        self.update_status();
+        true
+    }
+
+    /// Persist first, then commit the UI state. A failed save leaves the complete
+    /// state unchanged, providing a small transaction boundary for native menus.
+    pub fn try_set_preferences(
+        &mut self,
+        preferences: CalendarPreferences,
+        persist: impl FnOnce(CalendarPreferences) -> Result<(), String>,
+    ) -> Result<bool, String> {
+        if self.preferences == preferences {
+            return Ok(false);
+        }
+        persist(preferences)?;
+        Ok(self.set_preferences(preferences))
+    }
+
+    /// Whether the visible board scope includes this grid date.
+    pub fn includes_date(&self, date: Date) -> bool {
+        match self.preferences.view {
+            BoardView::All => true,
+            BoardView::Day => date == self.selected,
+            BoardView::Month => {
+                date.year == self.selected.year && date.month == self.selected.month
+            }
+            BoardView::Week => {
+                let offset = i32::from(self.preferences.theme.weekday_index(self.selected));
+                self.selected
+                    .days_until(date)
+                    .is_some_and(|distance| (-offset..7 - offset).contains(&distance))
+            }
+        }
+    }
+
+    pub fn weekday_heading(&self, column: usize) -> &'static str {
+        let index = (usize::from(self.preferences.theme.week_starts_on()) + column) % 7;
+        weekday_label(index as u8)
     }
 
     /// Execute a keyboard or button action.
@@ -184,6 +281,7 @@ pub fn self_check() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::CalendarTheme;
 
     fn d(year: i32, month: u8, day: u8) -> Date {
         Date::new(year, month, day).unwrap()
@@ -316,6 +414,68 @@ mod tests {
         assert_eq!(state.selected(), d(2024, 1, 1));
         assert!(!state.select(d(2024, 1, 1)));
         assert_eq!(state.selected(), d(2024, 1, 1));
+    }
+
+    #[test]
+    fn theme_switch_rebuilds_grid_without_changing_selected_date() {
+        let mut state = CalendarState::new(d(2024, 1, 1), d(2024, 1, 1)).unwrap();
+        let monday_first = state.grid();
+        assert_eq!(monday_first[0], Some(d(2024, 1, 1)));
+
+        let next = CalendarPreferences {
+            theme: CalendarTheme::Split,
+            view: BoardView::All,
+        };
+        assert!(state.set_preferences(next));
+        assert_eq!(state.selected(), d(2024, 1, 1));
+        assert_eq!(state.grid()[0], Some(d(2023, 12, 31)));
+        assert_eq!(state.weekday_heading(0), "星期日");
+        assert_eq!(state.grid()[1], Some(d(2024, 1, 1)));
+    }
+
+    #[test]
+    fn all_day_week_and_month_views_filter_dates_across_year_edges() {
+        let mut state = CalendarState::new(d(2024, 1, 1), d(2024, 1, 1)).unwrap();
+        assert!(state.includes_date(d(2023, 12, 31)));
+        assert!(state.includes_date(d(2024, 1, 1)));
+
+        let mut prefs = state.preferences();
+        prefs.view = BoardView::Day;
+        state.set_preferences(prefs);
+        assert!(state.includes_date(d(2024, 1, 1)));
+        assert!(!state.includes_date(d(2023, 12, 31)));
+
+        prefs.view = BoardView::Week;
+        prefs.theme = CalendarTheme::Split;
+        state.set_preferences(prefs);
+        assert!(state.includes_date(d(2023, 12, 31)));
+        assert!(state.includes_date(d(2024, 1, 6)));
+        assert!(!state.includes_date(d(2024, 1, 7)));
+
+        prefs.theme = CalendarTheme::Spacious;
+        state.set_preferences(prefs);
+        assert!(state.includes_date(d(2024, 1, 1)));
+        assert!(state.includes_date(d(2024, 1, 7)));
+        assert!(!state.includes_date(d(2023, 12, 31)));
+
+        prefs.view = BoardView::Month;
+        state.set_preferences(prefs);
+        assert!(state.includes_date(d(2024, 1, 31)));
+        assert!(!state.includes_date(d(2023, 12, 31)));
+        assert!(!state.includes_date(d(2024, 2, 1)));
+    }
+
+    #[test]
+    fn failed_preference_save_keeps_the_entire_prior_state() {
+        let mut state = CalendarState::new(d(2024, 2, 29), d(2024, 2, 29)).unwrap();
+        let before = state.clone();
+        let next = CalendarPreferences {
+            theme: CalendarTheme::Countdown,
+            view: BoardView::Week,
+        };
+        let result = state.try_set_preferences(next, |_| Err("snapshot changed".into()));
+        assert_eq!(result.unwrap_err(), "snapshot changed");
+        assert_eq!(state, before);
     }
 
     #[test]

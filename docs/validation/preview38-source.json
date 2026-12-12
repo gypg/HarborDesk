@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.38",
+  "base_version": "0.6.0-preview.37",
+  "base_files": 891,
+  "base_tree_sha256": "4bcd999411b3a795254a8dafd5d8abdf01736cbeabaf3bbad647d7cf11881aca",
+  "baseline_preserved": true,
+  "manifest_sha256": "a1b2899412fff758f79a1ebc5dec4ad474456863c7a6b41b3c861cf90c54982f",
+  "files": 900,
+  "tree": "5bf02fd7714e0a00e19aa1a9c0124adbb63c973d3b016777b19e1db14c59ca50",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "f3bd97c416a2a4e1746efed715b42720f1f42cdd04ca8df6872af0dfb032ab7a",
+      "after_sha256": "fceb2c33a732616f06e78dd0d62ec19bc6bf70b9a3c0a4fdc0c50295de4e5c9d"
+    },
+    {
+      "path": "crates/calendar-widget/examples/calendar38.rs",
+      "before_sha256": null,
+      "after_sha256": "aa9ee2b7bf25a0b51009da5c165ab8b044205b88f5af5d0b7cb54df0d6bdfcc8"
+    },
+    {
+      "path": "crates/calendar-widget/src/board.rs",
+      "before_sha256": null,
+      "after_sha256": "ad84848514331d5dffd270068795a4d90f152405a912bc577042c79e859db0b9"
+    },
+    {
+      "path": "crates/calendar-widget/src/lib.rs",
+      "before_sha256": "9075c62d0cdb9cd0833c5476310f6f5abb7ffce7cd6f0e5e0ba9326b7bf102ae",
+      "after_sha256": "39099b20bb040e7877850fd7fd098eb268da73acce7a844348dee753a85c7f98"
+    },
+    {
+      "path": "crates/calendar-widget/src/lunar.rs",
+      "before_sha256": null,
+      "after_sha256": "de3eeb6d16cb3d8a1b1672a02e369f858a6b61f00408a77cbcb64e7fcaaf59c4"
+    },
+    {
+      "path": "crates/calendar-widget/src/paint.rs",
+      "before_sha256": "66a3a6a4f8517e87e93852b67400ce2a587e5479f1c6f864bf49c16d4336bf34",
+      "after_sha256": "67db728f372631d1dab66b38f35bfdcce1b8200aeb5de887c2bba665a04e0c4d"
+    },
+    {
+      "path": "crates/calendar-widget/src/preferences.rs",
+      "before_sha256": null,
+      "after_sha256": "fc776e5061ec833baf3e2a9d37562bffbf273b8d7bde65a9d5fae48178c09517"
+    },
+    {
+      "path": "crates/calendar-widget/src/presentation.rs",
+      "before_sha256": null,
+      "after_sha256": "05ce33944dcc181250f7b0feb38637efc42de0b2d631c5f1ef0c664223340045"
+    },
+    {
+      "path": "crates/calendar-widget/src/settings.rs",
+      "before_sha256": "1c7b1dd736c46f5b06c84ebb8e727088c4957e36eb91d388693c544c5f422f94",
+      "after_sha256": "9f99c7a4ae2aaaf7b7e1eb1ef0dd3032a456fade83125182d4b71d0defd3658c"
+    },
+    {
+      "path": "crates/calendar-widget/src/state.rs",
+      "before_sha256": "6ff4bbf1326d7626d6fa9cf8753d79b5093ea281c76267418e02b98e8fd66f28",
+      "after_sha256": "e5b065ed48dded0506da7f72119f0363a418248ca512ccf94f433d5427586cde"
+    },
+    {
+      "path": "crates/calendar-widget/src/task_link.rs",
+      "before_sha256": "3d99f37926c246d6a75cf30eaeef7e5a44e1a80b2c113a13139936321ef53d62",
+      "after_sha256": "331710b559f0c9cd84504a494879234a2defe3d7d07d695ea38e8e18ca5d8883"
+    },
+    {
+      "path": "crates/calendar-widget/src/win32.rs",
+      "before_sha256": "eb6973591106a324bdfe360e6d4e6d589e8dd89b3403f363d3e0a1e70a31f141",
+      "after_sha256": "2b1c6734c5bd1e2879f37b4ae62940ddcd9a08561fb2d7f4ece67ef20404e221"
+    },
+    {
+      "path": "crates/calendar-widget/src/win32/calendar38_check.rs",
+      "before_sha256": null,
+      "after_sha256": "2f0fc7b6ea7db5aaa107429c3173d193f8be3ca2f7b7a218314a097003a19518"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "ac257fe6bd651fa114eca8f2640e4950cea4f43f98fe46c6fbf469e5ab03ebc5",
+      "after_sha256": "0d66f0cf290b6f0e4f047c51b6eed987b12b6f170c6df4a6f301e1d7cb7f70d8"
+    },
+    {
+      "path": "tools/calendar38-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "8290c8d31af71b59c4d234c8025f09906bc4006622e187fe851487ae9baca74f"
+    },
+    {
+      "path": "tools/calendar38-qa/reference-evidence.json",
+      "before_sha256": null,
+      "after_sha256": "c0e9760148cb2ec09f57e3050c38a4cec55633fee88e890193a5fda05b0ce2a3"
+    },
+    {
+      "path": "tools/calendar38-qa/run-qa.ps1",
+      "before_sha256": null,
+      "after_sha256": "84932b758119287edea08a71f51e3ed79293d780961dd87e57d9be0893923900"
+    }
+  ],
+  "overlay_files": 15,
+  "outside_allowed": []
+}

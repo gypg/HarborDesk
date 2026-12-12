@@ -1,7 +1,7 @@
 //! Draw a light month grid while retaining native, focusable BUTTONs, hit
 //! testing, accessible names and high-contrast system colours. No GDI object
 //! is created in the draw path.
-use crate::{control_ids as ids, task_link::DayCounts, Date};
+use crate::{control_ids as ids, task_link::DayCounts, CalendarState, Date};
 use windows_sys::Win32::{
     Foundation::{LPARAM, LRESULT, RECT},
     Graphics::Gdi::*,
@@ -16,9 +16,8 @@ pub fn static_background(dc: HDC) -> LRESULT {
     }
 }
 
-fn date_at(selected: Date, index: usize) -> Option<Date> {
-    let first = selected.first_of_month()?;
-    first.add_days(index as i32 - first.weekday_mon0() as i32)
+fn date_at(state: &CalendarState, index: usize) -> Option<Date> {
+    state.display_grid().get(index).copied().flatten()
 }
 
 unsafe fn rounded(dc: HDC, r: RECT, color: u32, radius: i32) {
@@ -51,7 +50,7 @@ unsafe fn marker(dc: HDC, r: RECT, color: u32, rounded_shape: bool) {
 
 /// # Safety
 /// `l` must be the application's WM_DRAWITEM LPARAM, used only inside its WndProc.
-pub unsafe fn draw_day(l: LPARAM, selected: Date, today: Date, counts: Option<DayCounts>) -> bool {
+pub unsafe fn draw_day(l: LPARAM, state: &CalendarState, counts: Option<DayCounts>) -> bool {
     if l == 0 {
         return false;
     }
@@ -70,7 +69,9 @@ pub unsafe fn draw_day(l: LPARAM, selected: Date, today: Date, counts: Option<Da
     let dc = d.hDC;
     let mut r = d.rcItem;
     FillRect(dc, &r, GetSysColorBrush(COLOR_WINDOW));
-    if let Some(day) = date_at(selected, (d.CtlID - ids::DAY_FIRST) as usize) {
+    let selected = state.selected();
+    let today = state.today();
+    if let Some(day) = date_at(state, (d.CtlID - ids::DAY_FIRST) as usize) {
         let height = (r.bottom - r.top).max(1);
         let inset = (height / 13).clamp(1, 7);
         r.left += inset;
@@ -82,7 +83,14 @@ pub unsafe fn draw_day(l: LPARAM, selected: Date, today: Date, counts: Option<Da
         let text = if picked || pressing {
             rounded(dc, r, GetSysColor(COLOR_HIGHLIGHT), (height / 3).max(4));
             GetSysColor(COLOR_HIGHLIGHTTEXT)
-        } else if day.month != selected.month || day.year != selected.year {
+        } else if !state.includes_date(day)
+            || day.month
+                != (if state.preferences().theme == crate::CalendarTheme::Grid {
+                    today.month
+                } else {
+                    selected.month
+                })
+        {
             GetSysColor(COLOR_GRAYTEXT)
         } else {
             GetSysColor(COLOR_WINDOWTEXT)
@@ -172,8 +180,15 @@ mod tests {
             Date::new(2024, 2, 29).unwrap(),
             Date::new(2023, 1, 1).unwrap(),
         ] {
-            for (i, date) in day.grid().into_iter().enumerate() {
-                assert_eq!(date_at(day, i), date);
+            for theme in crate::CalendarTheme::ALL {
+                let mut state = CalendarState::new(day, day).unwrap();
+                state.set_preferences(crate::CalendarPreferences {
+                    theme,
+                    view: crate::BoardView::All,
+                });
+                for (i, date) in state.display_grid().into_iter().enumerate() {
+                    assert_eq!(date_at(&state, i), date);
+                }
             }
         }
     }

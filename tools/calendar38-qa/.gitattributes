@@ -1,0 +1,4 @@
+# Preserve the reviewed worker's exact source-bound reference and launcher bytes.
+README.md -text whitespace=cr-at-eol
+reference-evidence.json -text whitespace=cr-at-eol
+run-qa.ps1 -text whitespace=cr-at-eol

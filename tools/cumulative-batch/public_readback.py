@@ -176,6 +176,8 @@ def run(worktree, product, previous, commit, whitelist, out):
         original_frozen_source_preserved=True, unrelated_tracked_changes_and_index_preserved=True,
         existing_local_workspace=proof["stages"]["workspace"], verification_scope=proof["verification_scope"],
         pending_qualifications=proof["pending_qualifications"], release_qualification=False)
+    if "functional_parity_remaining" in proof:
+        result["functional_parity_remaining"] = proof["functional_parity_remaining"]
     save(out / "public-receipt.json", result)
     print(json.dumps({name: result[name] for name in ("passed", "downloaded_blobs", "trial_members", "source_files",
                                                     "rust_workspace_crates", "rust_source_files")}, ensure_ascii=False), flush=True)
