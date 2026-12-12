@@ -1,0 +1,310 @@
+{
+  "schema": 1,
+  "kind": "hash_pinned_cumulative_rust_batch",
+  "version": "HarborDesk Dock 0.6.0-preview.44",
+  "base_version": "0.6.0-preview.43",
+  "files": 1011,
+  "tree": "9c986459bef09cedd40f5706ec8fb8a41cbc4650aedb9f253cfc74239d753cdd",
+  "source_preserved": true,
+  "base_tree_sha256": "d541256d57b054b0787eb996db44db29f43c27e13bb781519b6095ef977c2dec",
+  "manifest_sha256": "9d4b5ccf7e2c03f3adb4bb85b2fd3240fe56f86857c0bf36eb6e8e105d17756c",
+  "exe_sha256": "d2bc19c8c6b8317ed8af61b144eee5ddc96f924e9228fc907056d651164c4b46",
+  "cargo_build_jobs": 2,
+  "rust_test_threads": 2,
+  "direct_fixture_compiler_proxy": {
+    "schema": 1,
+    "kind": "direct_fixture_rustc_lld_proxy",
+    "passed": true,
+    "source_sha256": "9ae68c4bf7a19cd3461c575b26cb69e2b79ce3387cef62cfcbb7c7823dc47e45",
+    "real_rustc_sha256": "ba03e3ba03a73d9fef19ab3659140f94b43615ec1d587fe9befc9aed3bd5aa72",
+    "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+    "exe_sha256": "8465a9e7163a86da7743bc8f880ec1f8ffa87cee64ffe051c8d352cc6e1ecf94",
+    "tests": 4,
+    "stages": {
+      "compile": {
+        "natural_exit": true,
+        "receipt_sha256": "ce15ea2c44d95f3ad57dc5ae4e310ada55d1a97d161d553da115953c37ef2760"
+      },
+      "compile-tests": {
+        "natural_exit": true,
+        "receipt_sha256": "137dc7e2d3d145a26175ff16cff477cc839293a7fb9826151c2543829966ec16"
+      },
+      "tests": {
+        "natural_exit": true,
+        "receipt_sha256": "81f25e123acee6fdc44d1a8bb60c4d6150e98a4863e135051334d9c4af00139b"
+      }
+    }
+  },
+  "linker": "installed Rust bundled Windows LLD",
+  "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+  "stages": {
+    "account": {
+      "passed": true,
+      "receipt": "account/receipt.json",
+      "receipt_sha256": "84a4698922a15c41fdeee195aa55c9c6735ce3acde0c99b13a2fee16c0218332",
+      "natural_exit": true,
+      "input_desktop_unchanged": true,
+      "counts": {
+        "passed": 28,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "targets": 5
+    },
+    "settings": {
+      "passed": true,
+      "receipt": "settings/receipt.json",
+      "receipt_sha256": "77adc1778607dfc5422acc7e0b60ab545ed185637c10db3a5fc84b45ee9d809b",
+      "natural_exit": true,
+      "input_desktop_unchanged": true,
+      "counts": {
+        "passed": 56,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "targets": 3
+    },
+    "widget-style": {
+      "passed": true,
+      "receipt": "widget-style/receipt.json",
+      "receipt_sha256": "1024ad551e2fc45f03fba8eba7aa502d16a630eafe9d531fdee71af4704faf59",
+      "natural_exit": true,
+      "input_desktop_unchanged": true,
+      "counts": {
+        "passed": 128,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "targets": 8
+    },
+    "performance": {
+      "passed": true,
+      "receipt": "performance/receipt.json",
+      "receipt_sha256": "f2023d0cc7bab8e71b8a7674ade1ed37cd2d9d2936f7d0592087a33fd7b52af8",
+      "natural_exit": true,
+      "input_desktop_unchanged": true,
+      "counts": {
+        "passed": 21,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "targets": 2
+    },
+    "workspace": {
+      "passed": true,
+      "receipt": "workspace/receipt.json",
+      "receipt_sha256": "1577dfeeca5f2d9175882c934f88f0635dc914b3c5a0be3b64e152ba30a3b51c",
+      "natural_exit": true,
+      "input_desktop_unchanged": true,
+      "counts": {
+        "passed": 1247,
+        "failed": 0,
+        "ignored": 5,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "targets": 107
+    },
+    "doctests": {
+      "passed": true,
+      "receipt": "doctests/receipt.json",
+      "receipt_sha256": "d309f0ce0ed52d016cbbf0553dc9ae6be1e7310737752afa65dfaa0ca8308fd4",
+      "natural_exit": true,
+      "input_desktop_unchanged": true,
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      "targets": 59
+    },
+    "build": {
+      "passed": true,
+      "receipt": "build/receipt.json",
+      "receipt_sha256": "e0e0407ab9297b1f3800d1abb20bcafbec23a176e778ce3089bcde6c954edb11",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "fixture-build": {
+      "passed": true,
+      "receipt": "fixture-build/receipt.json",
+      "receipt_sha256": "0b5f661c6533497f3e2948f3260467a93493362d6d799ca113482c83f307c2b6",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "version": {
+      "passed": true,
+      "receipt": "version/receipt.json",
+      "receipt_sha256": "c96490b51e0443543050b03ad392fd11b71afc190eee08ad2a45e217f58ecb33",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "account-native": {
+      "passed": true,
+      "receipt": "account-native/receipt.json",
+      "receipt_sha256": "ac95e6b7140ff8e8207ebeb4c99da93ec0a303c27703f46db33f0ac7f9daddd6",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "settings-native": {
+      "passed": true,
+      "receipt": "settings-native/receipt.json",
+      "receipt_sha256": "2cc8e8adb383d205b77f8ae8920a38321460908c774dc0c24e627422cea872fb",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "widget-style-native": {
+      "passed": true,
+      "receipt": "widget-style-native/receipt.json",
+      "receipt_sha256": "1ed7b503387b2e9904ede293d7ead8ea0d5f93e1b59640ccdf2cfa40f9ea8751",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "performance-check": {
+      "passed": true,
+      "receipt": "performance-check/receipt.json",
+      "receipt_sha256": "a994fae1d71f3b2ad50c124d52fb9b42161c438629c3ea3bcd8e120ce4c492c0",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "performance-native": {
+      "passed": true,
+      "receipt": "performance-native/receipt.json",
+      "receipt_sha256": "3d3479872a23ced9e5d443d22e1aa642f94f4d42f307c7b51c2fb1576558b94e",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "clock-check": {
+      "passed": true,
+      "receipt": "clock-check/receipt.json",
+      "receipt_sha256": "ff15d91a1877fdf2cd298844e28d9e9c6a955f17449c76b5928cdc9f450285bd",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "organizer-model": {
+      "passed": true,
+      "receipt": "organizer-model/receipt.json",
+      "receipt_sha256": "73035574305915d7d98b5dd3f86ea6c2208077d5dbf15be6fa8f241e8a5a3400",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "organizer-native": {
+      "passed": true,
+      "receipt": "organizer-native/receipt.json",
+      "receipt_sha256": "105bc7e50994452a0bfbea4f7e4d8498422ea27e65ba683a8f7a7d9ae8294fda",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "calendar-check": {
+      "passed": true,
+      "receipt": "calendar-check/receipt.json",
+      "receipt_sha256": "1658e6823824a10d3b6ccd21feed9392c8dd11c4c79510605dea0227e9c5f9e7",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "capture-check": {
+      "passed": true,
+      "receipt": "capture-check/receipt.json",
+      "receipt_sha256": "06066b090c2ca4b016dd87925db0cf90542048f028de648b85f4ff3c090c4454",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "countdown-check": {
+      "passed": true,
+      "receipt": "countdown-check/receipt.json",
+      "receipt_sha256": "884eb4576aa4a2236c8102e53bc12503297aefc0448795fd6dc264ffab075a36",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    },
+    "taskbar-check": {
+      "passed": true,
+      "receipt": "taskbar-check/receipt.json",
+      "receipt_sha256": "e973e5cd88f6829c5cd2c2d683a05331e476e3c3648f780ed1ad71201bbfec89",
+      "natural_exit": true,
+      "input_desktop_unchanged": true
+    }
+  },
+  "passed": true,
+  "verification_scope": "core_development",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    },
+    {
+      "id": "account-platform",
+      "status": "pending_execution_conditions",
+      "condition": "A real pre-registered HarborDock client/account with reachable deployed OIDC/account/static endpoints is required for production login, refresh, callback, avatar, device replacement and server quota qualification.",
+      "evidence": [
+        {
+          "label": "sealed account44 explicit real-platform pending qualification",
+          "sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+        },
+        {
+          "label": "actual account44 Rust/native/DPAPI/owned-loopback results",
+          "sha256": "b3f01b9b116f4380d2230ebe21b72f912ca4a777cbd9d9e33abd9b65e663deac"
+        }
+      ]
+    }
+  ],
+  "release_qualification": false,
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Organizer uses one switching panel; Lume has simultaneous independent host windows",
+    "Organizer tab split/merge/reorder is explicit; cross-window drag remains",
+    "Organizer operates selected owned directories; user/public desktop maintenance remains",
+    "Organizer native tabs/list are functional; original material/icon/lock appearance remains",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected",
+    "Shared widget-style consumers outside calendar/countdown remain unconnected",
+    "Material readbacks cover static owned backgrounds; upstream dynamic optics and physical DPI/visual qualification remain",
+    "Application preferences balanced/game/data/wallpaper/update production consumers remain partly unconnected",
+    "Application language/theme/scale are consumed by settings windows; full application consumers remain",
+    "Real independently registered HarborDock platform login/refresh/avatar/device/quota remain qualified separately",
+    "Installer custom-protocol ownership and callback forwarding remain; native relay and explicit registered callback configuration are supported",
+    "Account JWT validation currently uses Windows UTC; upstream HTTP Date clock calibration remains to align"
+  ],
+  "native_fixture_sha256": "e270748c3591adff90076092fa6f565478afecc39bd876533f45c2306531b644",
+  "component_tests": {
+    "harbor-capture-editor": 46,
+    "harbor-capture-panel": 23,
+    "harbor-calendar-widget": 92,
+    "harbor-icon-collections": 21,
+    "harbor-clock-widget": 47,
+    "harbor-performance-panel": 21,
+    "harbor-widget-style": 14,
+    "harbor-app-preferences": 32,
+    "harbor-settings-panel": 24,
+    "harbor-account-core": 23,
+    "harbor-account-panel": 5
+  },
+  "product_only_paths": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/dock-preview/Cargo.toml",
+    "crates/dock-preview/src/main.rs",
+    "crates/dock-preview/src/actions.rs"
+  ]
+}

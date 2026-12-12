@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "kind": "preview45_desktop_collection_reference_index",
+  "reviewed_before_carrier_design": true,
+  "references": [
+    {
+      "project": "01 Lume",
+      "path": "F:/project/codex/rust桌面美化/01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/apps/shell/organizer_session.cpp",
+      "sha256": "48a9408f5a9a4c29f2b415628ce4f20d2e2c81543762221738dd3827d3c1713b",
+      "symbols": [
+        "SynchronizeDesktop:1714",
+        "Shutdown:2056"
+      ],
+      "findings": [
+        "只接收完整快照；应用、拖动、框选、移动、编辑器或菜单期间不覆盖现有状态。",
+        "同步仅更新引用和自动集合，保留已存在窗口的几何。",
+        "关闭先停止桌面来源并 join worker，再清 pending merge，最后关闭宿主窗口。"
+      ]
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:/project/codex/rust桌面美化/01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/platform/windows/organizer/desktop_organizer_source.cpp",
+      "sha256": "f94e3e967f40e2c648cea858bcee02656e977a5415564629193b53f40c37c6b2",
+      "symbols": [
+        "ReadDesktop:63",
+        "Changed timer:103",
+        "Start:121",
+        "Stop:152"
+      ],
+      "findings": [
+        "扫描 User/Public 桌面直接子项，跳过 hidden/system 项并规范化去重。",
+        "文件系统通知经 250 ms 定时器合并，并每 30 秒做完整对账；不完整快照标记为失败。",
+        "停止时 join worker、注销 Shell watcher 并销毁消息窗口。"
+      ]
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:/project/codex/rust桌面美化/02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/DesktopWatcher.cs",
+      "sha256": "666ae018c6c48b3dd735ec0186b682636b04910aeda972cd24fb0df35151e50",
+      "symbols": [
+        "Start:31",
+        "Queue:75",
+        "Flush:96"
+      ],
+      "findings": [
+        "监听 User/Public 桌面的 Created 与 Renamed 事件，2.5 秒防抖。",
+        "忽略 .tmp、.crdownload、.part、.partial；补录受 AutoDesktopImport 控制。",
+        "单 Board 与 HarborDock 多个独立顶层 HWND 的状态模型不同。"
+      ]
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:/project/codex/rust桌面美化/02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/Controller.cs",
+      "sha256": "d6a5a996b951786c18ada79fdd6df5796a29f26cef672a749e6140242928c5e5",
+      "symbols": [
+        "CompleteDeferredStartup:420",
+        "ShutdownEngines:4917"
+      ],
+      "findings": [
+        "Board 构造完成后才启动 DesktopWatcher；关闭流程显式停止后台引擎。"
+      ]
+    }
+  ],
+  "carrier_decisions": [
+    "45 的用户/公共来源使用显式受控目录与只读文件样本；hidden/system 文件通过属性夹具检验。",
+    "五轮 44→45→44→45 在同一私有场景目录中断言 45 状态在 44 运行期间字节不变。",
+    "多 HWND 通过真实 --desktop-collections 启动，并逐窗发送 WM_CLOSE/SC_CLOSE，检查最后窗口自然退出。",
+    "旧菜单 177 与 --icon-collections 指定目录路径独立登记；future/corrupt 状态保留原始字节或损坏侧车。",
+    "旧菜单177无目录参数时先显示SHBrowseForFolderW，必须选独占目录后再观察旧收纳窗口。",
+    "五组往返中future按实际产品行为自然exit1且显示保护原因；corrupt恢复时验证原损坏字节侧车。",
+    "固定面板项直接读取实际HMENU，菜单交互另走真实Popup/Down/Enter；保留原2秒SendMessageTimeout。",
+    "完整批次冻结载体并在每阶段前后校验，新增字节创建新批次；产品45-2和44-3源码/EXE保持同一身份。"
+  ],
+  "continuation_review": [
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\preferences_file.cpp",
+      "symbols": [
+        "WriteAtomically:72"
+      ],
+      "findings": [
+        "独占临时文件、FlushFileBuffers 和 MoveFileEx 写回；HarborDock 新老偏好读取关闭应保持原字节。"
+      ],
+      "sha256": "99f64a26b749e48d134dac650fda5311b47c4288bebdaf1666de6bac7eb3815f"
+    },
+    {
+      "project": "01 Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\tests\\scripts\\package-verification-cache.ps1",
+      "symbols": [
+        "Get-PackageFileSetHash:9",
+        "Get-PackageCachedPass:31"
+      ],
+      "findings": [
+        "成功记录必须绑定同一输入及日志哈希；本载体使用整批冻结输入与逐文件证据。"
+      ],
+      "sha256": "87dc4c858477569a4773e34d077b3264fab1452a4039768869ff5147a9171eb2"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Store.cs",
+      "symbols": [
+        "ReadLayout:114",
+        "Atomic:137",
+        "Save:305"
+      ],
+      "findings": [
+        "读取 BOM 和旧版配置、验证后原子保存；进程内 saveLock 与 HarborDock 跨进程锁语义不同。"
+      ],
+      "sha256": "5b7781cb139421a1b85e04dd009ebe3eb32b437576a5c32581c541663b745ba8"
+    },
+    {
+      "project": "02 GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\pack-release.ps1",
+      "symbols": [
+        "required:75"
+      ],
+      "findings": [
+        "显式必需文件清单与独立 staging；没有同等双版本多HWND往返、双宿主CMD、source-only冻结树验收。"
+      ],
+      "sha256": "1e14d8c42b72ac6dc05530306de6ef5667d9492c43eccb1708c58e318e1df792"
+    }
+  ]
+}

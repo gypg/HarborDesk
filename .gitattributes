@@ -67,3 +67,15 @@ tools/account44-qa/run.py -text whitespace=cr-at-eol
 tools/account44-qa/workspace.patch -text whitespace=cr-at-eol
 tools/preview44/references.json -text whitespace=cr-at-eol
 tools/preview44/support/sandbox.py -text whitespace=cr-at-eol
+# preview.45 exact bytes
+"crates/icon-collections/Cargo.toml" -text whitespace=cr-at-eol
+"crates/icon-collections/README.md" -text whitespace=cr-at-eol
+"crates/icon-collections/src/lib.rs" -text whitespace=cr-at-eol
+"crates/icon-collections/src/store.rs" -text whitespace=cr-at-eol
+"tools/icon-collections45-qa/README.md" -text whitespace=cr-at-eol
+"tools/icon-collections45-qa/deliver.py" -text whitespace=cr-at-eol
+"tools/icon-collections45-qa/job.py" -text whitespace=cr-at-eol
+"tools/icon-collections45-qa/verify.py" -text whitespace=cr-at-eol
+"tools/preview45/references.json" -text whitespace=cr-at-eol
+"tools/preview45/support/sandbox.py" -text whitespace=cr-at-eol
+"tools/publication45-48/support/binding.json" -text whitespace=cr-at-eol

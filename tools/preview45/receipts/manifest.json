@@ -1,0 +1,527 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.45",
+  "base_version": "0.6.0-preview.44",
+  "base_files": 1011,
+  "base_tree_sha256": "9c986459bef09cedd40f5706ec8fb8a41cbc4650aedb9f253cfc74239d753cdd",
+  "allowed_prefixes": [
+    "crates/icon-collections/",
+    "tools/icon-collections45-qa/"
+  ],
+  "allowed_files": [
+    "crates/dock-preview/src/main.rs",
+    "crates/dock-preview/src/actions.rs"
+  ],
+  "product_only_paths": [
+    "crates/dock-preview/src/main.rs",
+    "crates/dock-preview/src/actions.rs"
+  ],
+  "checked_feature_prefixes": [
+    "crates/icon-collections"
+  ],
+  "fixture_executable": "performance-panel-self-check.exe",
+  "overlay": [
+    {
+      "path": "crates/dock-preview/src/actions.rs",
+      "before_sha256": "1159fd90f6f91a1581de443fd724900b20ca2bebdc160bf82c03cb0528e63313",
+      "after_sha256": "0cdad1e7c3d6a7e892adc470bd2304bb3257ebd4c19650a44363ad6b48c15988"
+    },
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "before_sha256": "dc55d18f9306a53dc02de9d1927e3590ddff757be06c3f9605dc91f0051b2067",
+      "after_sha256": "2cbb10f0c9a77c39772e3a654698370e9b2be158aa96ecf2ef4f6c2406b189cc"
+    },
+    {
+      "path": "crates/icon-collections/Cargo.toml",
+      "before_sha256": "b10c8ab8b2fd829ecd555b5151caf1751fe606deeb1b74460dca0554a6839558",
+      "after_sha256": "be28a2f2eba029a2c481fa18d897f9cf3d527eac7b1617c06a435726b90bade5"
+    },
+    {
+      "path": "crates/icon-collections/README.md",
+      "before_sha256": "81aef3b6b84d704744fa039e062031edbbad67488c7af8f49999a41decf31c58",
+      "after_sha256": "d36d7794a730e5c7072b3d919a56dc8f4fb68a193d6384705d8ee3b9d1c5615f"
+    },
+    {
+      "path": "crates/icon-collections/src/bin/organizer45.rs",
+      "before_sha256": null,
+      "after_sha256": "1d60d30e9837b35e7a6e77ee34bfce3e210e8a60b4a970158cb6bb580f729aa7"
+    },
+    {
+      "path": "crates/icon-collections/src/desktop.rs",
+      "before_sha256": null,
+      "after_sha256": "472eb9070243a0e8b7e400f56254b092a7685c5e9e6a476bd12d7232f84ca6f6"
+    },
+    {
+      "path": "crates/icon-collections/src/hosts.rs",
+      "before_sha256": null,
+      "after_sha256": "c1808553fd28f9ffdeb8c48e72383923d2ddc97c738b9c0fdb35f1caada3fed4"
+    },
+    {
+      "path": "crates/icon-collections/src/lib.rs",
+      "before_sha256": "3f66ea94cfbf5a31007fd3466b90caac3c6e2d6469111a045353c7d8a9a901d5",
+      "after_sha256": "6ce6d9ae8f18da39ca02b093898e812994362564be6135817bec68900a6434d7"
+    },
+    {
+      "path": "crates/icon-collections/src/model.rs",
+      "before_sha256": "383b5b6ed89f04cd3a6dcf301569d490986d0f728f75ddf049ab040ec7a77c9e",
+      "after_sha256": "33d88b133efd5584d2ac5e4e3c58126a1c4608e8c3c2d9440955286837a67db2"
+    },
+    {
+      "path": "crates/icon-collections/src/parity_qa.rs",
+      "before_sha256": null,
+      "after_sha256": "9d671d8690fe4b8860d8d2c71f5805327292ba5194c6752c297e5ee786221383"
+    },
+    {
+      "path": "crates/icon-collections/src/scope.rs",
+      "before_sha256": "ba9a26a58c320e2fab5a21bbb150b8c15ec307b2a5d4fab0863bacc971fda5e7",
+      "after_sha256": "d959606bece12f909e3dd26bf358d2482064399b3f74c1e15c4e1920854df492"
+    },
+    {
+      "path": "crates/icon-collections/src/session.rs",
+      "before_sha256": "ef68e5de920fe11a81b72d0d6460fceb2e151e49024c392a88bdbe3f3e3430a7",
+      "after_sha256": "cfe1b99ba9b5ace94590b1fdcc5a1bd5270e83c2dc441ce5f1e4b53f21b7a630"
+    },
+    {
+      "path": "crates/icon-collections/src/store.rs",
+      "before_sha256": "da7d301b75367b708bcda99b513f57c19d22d2e6eac06fe19295cb60c6adb51a",
+      "after_sha256": "82ab4a646bfdc8fb741a17b71e65de5bff487e497394a54a407a915d3d252e7f"
+    },
+    {
+      "path": "crates/icon-collections/src/view.rs",
+      "before_sha256": null,
+      "after_sha256": "677e1ae488ddfaeb59c7698e4bad4c1955cf400cb39de28f805fefa71a4634d8"
+    },
+    {
+      "path": "crates/icon-collections/tests/parity45.rs",
+      "before_sha256": null,
+      "after_sha256": "cbc3135d59c90c6c61faa76b1eb4e5079509da620ec4e63d01bb63624d769490"
+    },
+    {
+      "path": "tools/icon-collections45-qa/INTEGRATION.md",
+      "before_sha256": null,
+      "after_sha256": "3441a1cb18c24b0c3741238b2fb6f9ac3bf270e6eec5caa32e6062c55653bb29"
+    },
+    {
+      "path": "tools/icon-collections45-qa/README.md",
+      "before_sha256": null,
+      "after_sha256": "236bf176d59c5443cd13d84805b5b2f0148b382f2653318b11cd181e6b10635f"
+    },
+    {
+      "path": "tools/icon-collections45-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "d4a26a45fa510efdaff80c7abfc4d3c857bd2a56cd6084fec41d928830386f84"
+    },
+    {
+      "path": "tools/icon-collections45-qa/deliver.py",
+      "before_sha256": null,
+      "after_sha256": "fe189cd68c9d82cdea276395bf5e23e6254a06715e245728d8e85606779a1469"
+    },
+    {
+      "path": "tools/icon-collections45-qa/job.py",
+      "before_sha256": null,
+      "after_sha256": "8f0968b9f95de3fb52d55c6839788b4d5d47bd3698c00bde5fa4360abd91ea2c"
+    },
+    {
+      "path": "tools/icon-collections45-qa/test_batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "19400d9024cbb773f69839c04b4c642892cc0484c766fc36757bb7d37d975509"
+    },
+    {
+      "path": "tools/icon-collections45-qa/verify.py",
+      "before_sha256": null,
+      "after_sha256": "9987ff739e495f3bfca69188d8c6bd2276a2e451d7b94b6a6650da025766e0bf"
+    }
+  ],
+  "stages": [
+    {
+      "name": "organizer45",
+      "program": "cargo",
+      "args": [
+        "test",
+        "-p",
+        "harbor-icon-collections",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 43,
+        "ignored": 0,
+        "targets": 5
+      }
+    },
+    {
+      "name": "account",
+      "program": "cargo",
+      "args": [
+        "test",
+        "-p",
+        "harbor-account-core",
+        "-p",
+        "harbor-account-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 28,
+        "ignored": 0,
+        "targets": 5
+      }
+    },
+    {
+      "name": "settings",
+      "program": "cargo",
+      "args": [
+        "test",
+        "-p",
+        "harbor-app-preferences",
+        "-p",
+        "harbor-settings-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 56,
+        "ignored": 1,
+        "targets": 3
+      }
+    },
+    {
+      "name": "widget-style",
+      "program": "cargo",
+      "args": [
+        "test",
+        "-p",
+        "harbor-widget-style",
+        "-p",
+        "harbor-calendar-widget",
+        "-p",
+        "harbor-countdown-days",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 128,
+        "ignored": 0,
+        "targets": 8
+      }
+    },
+    {
+      "name": "performance",
+      "program": "cargo",
+      "args": [
+        "test",
+        "-p",
+        "harbor-performance-panel",
+        "--all-targets"
+      ],
+      "timeout_seconds": 900,
+      "tests": {
+        "passed": 21,
+        "ignored": 0,
+        "targets": 2
+      }
+    },
+    {
+      "name": "workspace",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--workspace",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 1800,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 1269,
+        "ignored": 5,
+        "targets": 109
+      }
+    },
+    {
+      "name": "doctests",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--workspace",
+        "--doc"
+      ],
+      "timeout_seconds": 600,
+      "tests": {
+        "passed": 3,
+        "ignored": 0,
+        "targets": 59
+      }
+    },
+    {
+      "name": "build",
+      "program": "cargo",
+      "args": [
+        "build",
+        "-p",
+        "harbor-dock-preview",
+        "--bin",
+        "HarborDock"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "fixture-build",
+      "program": "cargo",
+      "args": [
+        "build",
+        "-p",
+        "harbor-performance-panel",
+        "--bin",
+        "performance-panel-self-check"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "version",
+      "program": "product",
+      "args": [
+        "--version"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "$VERSION"
+      ]
+    },
+    {
+      "name": "account-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/account44-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 180,
+      "idle_timeout_seconds": 120,
+      "stdout": [
+        "PASS account44: actual product native entry, 19 controls and external WM_CLOSE/SC_CLOSE; profiles and workers released"
+      ]
+    },
+    {
+      "name": "settings-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/settings43-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 240,
+      "idle_timeout_seconds": 180,
+      "stdout": [
+        "PASS settings43: 13 native cases, language/theme/scale consumers, own HKCU cleanup and natural product exit"
+      ]
+    },
+    {
+      "name": "widget-style-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/widget-style42-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 600,
+      "idle_timeout_seconds": 360,
+      "stdout": [
+        "PASS widget-style42: calendar/countdown material matrices, 16 queued closes and 36 GDI readbacks"
+      ]
+    },
+    {
+      "name": "performance-check",
+      "program": "product",
+      "args": [
+        "--performance-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS hidden performance panel: CPU, physical memory, GPU and network, shared sampling, pause and resume"
+      ]
+    },
+    {
+      "name": "performance-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/performance41-qa/batch_check.py",
+        "--exe",
+        "$FIXTURE"
+      ],
+      "timeout_seconds": 180,
+      "stdout": [
+        "PASS performance41: hidden native lifecycle and five real counter samples; source and resources released"
+      ]
+    },
+    {
+      "name": "clock-check",
+      "program": "product",
+      "args": [
+        "--clock-check"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "stdout": [
+        "PASS clock rules, native controls and in-window expiry"
+      ]
+    },
+    {
+      "name": "organizer-model",
+      "program": "product",
+      "args": [
+        "--icon-collections-model-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "图标收纳纯模型契约通过：19 项"
+      ]
+    },
+    {
+      "name": "organizer-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/icon-collections39-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 180,
+      "stdout": [
+        "PASS organizer39: 50 model/file/storage/crash/native checks; natural exit and owned fixture preserved"
+      ]
+    },
+    {
+      "name": "organizer45-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/icon-collections45-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 300,
+      "idle_timeout_seconds": 240,
+      "stdout": [
+        "PASS organizer45: 129 actual file/window/desktop/migration checks and two-process restart; source and neighbours preserved"
+      ]
+    },
+    {
+      "name": "calendar-check",
+      "program": "product",
+      "args": [
+        "--calendar-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS calendar rules and hidden native controls"
+      ]
+    },
+    {
+      "name": "capture-check",
+      "program": "product",
+      "args": [
+        "--capture-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save"
+      ]
+    },
+    {
+      "name": "countdown-check",
+      "program": "product",
+      "args": [
+        "--countdown-days-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS countdown-days rules, storage and hidden native controls"
+      ]
+    },
+    {
+      "name": "taskbar-check",
+      "program": "product",
+      "args": [
+        "--taskbar-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters"
+      ]
+    }
+  ],
+  "component_tests": {
+    "harbor-capture-editor": 46,
+    "harbor-capture-panel": 23,
+    "harbor-calendar-widget": 92,
+    "harbor-icon-collections": 43,
+    "harbor-clock-widget": 47,
+    "harbor-performance-panel": 21,
+    "harbor-widget-style": 14,
+    "harbor-app-preferences": 32,
+    "harbor-settings-panel": 24,
+    "harbor-account-core": 23,
+    "harbor-account-panel": 5
+  },
+  "verification_scope": "core_development",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    },
+    {
+      "id": "account-platform",
+      "status": "pending_execution_conditions",
+      "condition": "A real pre-registered HarborDock client/account with reachable deployed OIDC/account/static endpoints is required for production login, refresh, callback, avatar, device replacement and server quota qualification.",
+      "evidence": [
+        {
+          "label": "sealed account44 explicit real-platform pending qualification",
+          "sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+        },
+        {
+          "label": "actual account44 Rust/native/DPAPI/owned-loopback results",
+          "sha256": "b3f01b9b116f4380d2230ebe21b72f912ca4a777cbd9d9e33abd9b65e663deac"
+        }
+      ]
+    }
+  ],
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected",
+    "Shared widget-style consumers outside calendar/countdown remain unconnected",
+    "Material readbacks cover static owned backgrounds; upstream dynamic optics and physical DPI/visual qualification remain",
+    "Application preferences balanced/game/data/wallpaper/update production consumers remain partly unconnected",
+    "Application language/theme/scale are consumed by settings windows; full application consumers remain",
+    "Real independently registered HarborDock platform login/refresh/avatar/device/quota remain qualified separately",
+    "Installer custom-protocol ownership and callback forwarding remain; native relay and explicit registered callback configuration are supported",
+    "Account JWT validation currently uses Windows UTC; upstream HTTP Date clock calibration remains to align",
+    "Organizer multiwindow desktop source and material/icon/lock functions are implemented; real desktop writes and optical pixels remain qualified separately"
+  ],
+  "worker_verification_sha256": "4ba8f5b6bcc69e6910a455b7bf81f4d53ef355020652d9e37375d7cb8f5bd60d",
+  "references": [
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\organizer_session.cpp:1683",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\organizer\\desktop_organizer_source.cpp:103",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\DesktopWatcher.cs:28",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Controller.cs:1701"
+  ]
+}

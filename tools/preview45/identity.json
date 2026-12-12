@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "kind": "preview45_delivery_input_identity",
+  "product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product45-2",
+  "rollback": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product44-3",
+  "product_files": 1024,
+  "product_tree": "4048818a71e44ac3f4414b5df693d621981c474bdbd0ea7711dcaaf1fdc97564",
+  "product_manifest_sha256": "98dd5a8464ea7c6ea14c28a46acd8ba6a8b246f00cf868e24c92631c9ca1b330",
+  "product_verified_sha256": "fd166c7aa18c2e6f83e15808945afd96ae3da6159d7d6ea8f542017046dfb03e",
+  "product_exe_sha256": "d0ab67083b212e21613e0e902acdffccd655696848eb9dfd61c98eec2d31ccc1",
+  "rollback_files": 1011,
+  "rollback_tree": "9c986459bef09cedd40f5706ec8fb8a41cbc4650aedb9f253cfc74239d753cdd",
+  "rollback_manifest_sha256": "9d4b5ccf7e2c03f3adb4bb85b2fd3240fe56f86857c0bf36eb6e8e105d17756c",
+  "rollback_verified_sha256": "76f1fc44c9473813f6e89b69f24b5c676f5a4bfd9e7f0feabec0ea5c610094a1",
+  "rollback_exe_sha256": "d2bc19c8c6b8317ed8af61b144eee5ddc96f924e9228fc907056d651164c4b46",
+  "copy_receipt": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\d45-goal45-delivery-20261213\\copy-receipt.json",
+  "worktree_inputs_read_only": [
+    "tools/preview45/prepare_input.py",
+    "tools/preview45/batch_check.py",
+    "tools/preview45/test_batch_check.py"
+  ],
+  "existing_organizer45_native_checks_reused": 129,
+  "source_only_preserves_release_qualification_false": true
+}

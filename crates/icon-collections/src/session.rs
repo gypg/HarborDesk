@@ -2,7 +2,7 @@ use crate::{
     model::{path_key, valid_id, ItemKind},
     scope::{self, ScopedRoot},
     store::{self, Store},
-    State,
+    Snapshot, State,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -104,7 +104,15 @@ pub struct Session {
 }
 impl Session {
     pub fn open(root: &Path) -> Result<Self, String> {
-        let scope = ScopedRoot::open(root)?;
+        Self::open_scope(ScopedRoot::open(root)?)
+    }
+    pub fn open_desktops(
+        state_root: &Path,
+        roots: &crate::desktop::DesktopRoots,
+    ) -> Result<Self, String> {
+        Self::open_scope(ScopedRoot::with_references(state_root, &roots.paths())?)
+    }
+    fn open_scope(scope: ScopedRoot) -> Result<Self, String> {
         let (store, state) = Store::open(scope.clone())?;
         let mut result = Self {
             scope,
@@ -155,6 +163,9 @@ impl Session {
         self.store.commit(&next)?;
         self.state = next;
         Ok(output)
+    }
+    pub fn sync_desktop(&mut self, snapshot: &Snapshot) -> Result<usize, String> {
+        self.edit(|state| state.desktop_sync(snapshot))
     }
     pub fn sync_root(&mut self) -> Result<usize, String> {
         let snapshot = self.scope.snapshot()?;
@@ -223,9 +234,7 @@ impl Session {
             return Err("请先还原归档项目；文件夹使用集合改名".into());
         }
         let source = self.scope.direct_child(Path::new(&item.path), true)?;
-        let destination = self
-            .scope
-            .direct_child(&self.scope.filename(name)?, false)?;
+        let destination = self.scope.sibling_name(&source, name)?;
         if source.extension().map(|e| e.to_ascii_lowercase())
             != destination.extension().map(|e| e.to_ascii_lowercase())
         {
@@ -248,9 +257,7 @@ impl Session {
         } else {
             format!("{name}.lnk")
         };
-        let destination = self
-            .scope
-            .direct_child(&self.scope.filename(&name)?, false)?;
+        let destination = self.scope.sibling_name(&target, &name)?;
         let temporary = self
             .scope
             .data_path()

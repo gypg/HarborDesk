@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:harbordock:publication45-48:spec:1",
+  "title": "HarborDock .45–.48 显式发布 spec",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "repository", "branch", "expected_head", "product_root", "base_root", "manifest", "verified", "source", "base_verified", "base_source", "delivery", "delivery_claims", "delivery_sessions", "archive_claims", "artifacts", "archives", "release_files", "published_receipts", "rebuild", "readme_block", "release_qualification"],
+  "properties": {
+    "schema": {"const": 1},
+    "version": {"enum": [45, 46, 47, 48]},
+    "repository": {"const": "https://github.com/gypg/HarborDesk.git"},
+    "branch": {"const": "feature/night9-edge-search"},
+    "expected_head": {"$ref": "#/$defs/sha1"},
+    "product_root": {"$ref": "#/$defs/absolute"},
+    "base_root": {"$ref": "#/$defs/absolute"},
+    "manifest": {"$ref": "#/$defs/pin"},
+    "verified": {"$ref": "#/$defs/pin"},
+    "source": {"$ref": "#/$defs/pin"},
+    "base_verified": {"$ref": "#/$defs/pin"},
+    "base_source": {"$ref": "#/$defs/pin"},
+    "delivery": {"$ref": "#/$defs/pin"},
+    "artifact_evidence": {"$ref": "#/$defs/pin"},
+    "integration": {"$ref": "#/$defs/pin"},
+    "archive_adaptation": {"$ref": "#/$defs/pin"},
+    "archive_claims": {"type": "object", "required": ["trial", "source", "tools"], "additionalProperties": {"$ref": "#/$defs/pointer"}},
+    "delivery_sessions": {"type": "array", "minItems": 1, "items": {"allOf": [{"$ref": "#/$defs/pin"}, {"type": "object", "required": ["selectors"], "properties": {"selectors": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/pointer"}}, "delivery_wrapper": {"$ref": "#/$defs/pin"}}}]}},
+    "delivery_claims": {
+      "type": "object", "additionalProperties": false,
+      "required": ["product_sha256", "base_sha256", "source_tree", "source_files", "verified_sha256", "pending_qualifications", "jobs_empty"],
+      "properties": {
+        "product_sha256": {"$ref": "#/$defs/pointer"}, "base_sha256": {"$ref": "#/$defs/pointer"},
+        "source_tree": {"$ref": "#/$defs/pointer"}, "source_files": {"$ref": "#/$defs/pointer"},
+        "verified_sha256": {"$ref": "#/$defs/pointer"}, "pending_qualifications": {"$ref": "#/$defs/pointer"},
+        "natural_exit": {"$ref": "#/$defs/pointer"}, "jobs_empty": {"$ref": "#/$defs/pointer"}, "forced_cleanup": {"$ref": "#/$defs/pointer"}
+      }
+    },
+    "artifacts": {"type": "object", "additionalProperties": false, "required": ["exe"], "properties": {"exe": {"$ref": "#/$defs/pin"}, "installer": {"$ref": "#/$defs/pin"}}},
+    "archives": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/archive"}},
+    "release_files": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/releaseFile"}},
+    "extra_input_tools": {"type": "array", "items": {"$ref": "#/$defs/releaseFile"}},
+    "published_receipts": {"type": "array", "minItems": 6, "items": {"allOf": [{"$ref": "#/$defs/pin"}, {"type": "object", "required": ["repository_path"], "properties": {"repository_path": {"$ref": "#/$defs/repositoryPath"}}}]}},
+    "support_source_paths": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/repositoryPath"}},
+    "readme_block": {"$ref": "#/$defs/pin"},
+    "rebuild": {"type": "object", "additionalProperties": false, "required": ["member", "sha256", "args", "source_subdir", "timeout_seconds"], "properties": {
+      "member": {"$ref": "#/$defs/repositoryPath"}, "sha256": {"$ref": "#/$defs/sha256"},
+      "args": {"enum": [["{source_zip}", "{output}", "--source-only"], ["{source_zip}", "{output}"]]}, "source_subdir": {"$ref": "#/$defs/repositoryPath"},
+      "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 1800}
+    }},
+    "release_qualification": {"const": false}
+  },
+  "allOf": [{"if": {"properties": {"version": {"enum": [46, 47, 48]}}}, "then": {"required": ["artifact_evidence"], "properties": {"artifacts": {"required": ["exe", "installer"]}}}}, {"if": {"properties": {"version": {"enum": [45, 46]}}}, "then": {"required": ["integration"]}}],
+  "$defs": {
+    "absolute": {"type": "string", "pattern": "^(?:[A-Za-z]:[\\\\/]|/)"},
+    "sha1": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "pointer": {"type": "string", "pattern": "^/"},
+    "repositoryPath": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*[\\\\:*?\\[\\]<>|]).+$"},
+    "pin": {"type": "object", "required": ["path", "sha256"], "properties": {"path": {"$ref": "#/$defs/absolute"}, "sha256": {"$ref": "#/$defs/sha256"}, "bytes": {"type": "integer", "minimum": 0}}},
+    "archive": {"allOf": [{"$ref": "#/$defs/pin"}, {"type": "object", "required": ["role", "repository_path", "source_prefix"], "properties": {"role": {"enum": ["trial", "source", "tools"]}, "repository_path": {"$ref": "#/$defs/repositoryPath"}, "source_prefix": {"type": "string"}}}]},
+    "releaseFile": {"type": "object", "additionalProperties": false, "required": ["path", "origin", "sha256", "bytes"], "properties": {"path": {"$ref": "#/$defs/repositoryPath"}, "origin": {"$ref": "#/$defs/absolute"}, "sha256": {"$ref": "#/$defs/sha256"}, "bytes": {"type": "integer", "minimum": 0}}}
+  }
+}

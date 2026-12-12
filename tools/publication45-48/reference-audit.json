@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "references": [
+    {
+      "project": "Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\tools\\release\\bump-version.mjs",
+      "sha256": "7cc693a0be2ee1ca121a5e8dbaad28d7ce3d0e8c44e9dbcf6a2e0319392a65bd",
+      "bytes": 3466,
+      "line": 31,
+      "adopted": "固定版本文件表，先完整验证再写入"
+    },
+    {
+      "project": "GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\pack-release.ps1",
+      "sha256": "1e14d8c42b72ac6dc05530306de6ef5667d9492c43eccb1708c58e318e1df792",
+      "bytes": 7268,
+      "line": 79,
+      "adopted": "版本解析与显式required成员表"
+    },
+    {
+      "project": "publication43_44",
+      "path": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\publication43-44\\publication43_44.py",
+      "sha256": "8c1361cda2a04a957ba60184d48dc5c68c075ff11d02ad143aaf1da0eca1ab8b",
+      "bytes": 46543,
+      "line": 1,
+      "adopted": "raw白名单、ZIP与固定提交核验"
+    },
+    {
+      "project": "seal_test",
+      "path": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\publication43-44\\test_seal.py",
+      "sha256": "55d217d4b8d16eaa7379ef85dc2eb97c66f5b24d7083434ddd5fc2ba5377d035",
+      "bytes": 4222,
+      "line": 1,
+      "adopted": "seal先audit再validate"
+    }
+  ],
+  "difference": "01/02没有等同固定Git提交的匿名全路径raw/blob读回封装；以显式spec、冻结inventory、原始receipt及精确路径作最小输入契约。",
+  "execution_chain": {
+    "builder": {
+      "path": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\cumulative-batch\\build.py",
+      "sha256": "73ae80a3c377449983ac49cc0e2bc0b1ac42564f5d192a9810fc9f58aa9e3212",
+      "bytes": 25702
+    },
+    "shared": {
+      "path": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\preview36\\build.py",
+      "sha256": "82d795fdee76f8766fce9f675be53c26ef6fd86eeb1b0c7e553dc0a6cac97015",
+      "bytes": 17376
+    },
+    "runner": {
+      "path": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\ci34-replay\\private_desktop.py",
+      "sha256": "fd57cc98ed7dc8b2b6cb62bf0f54d05d9b3482d503d6cc78de685e6b4c8f2029",
+      "bytes": 13961
+    }
+  },
+  "target_flow_lines": {
+    "builder": [
+      258,
+      325
+    ],
+    "shared": [
+      15
+    ],
+    "runner": [
+      153
+    ]
+  },
+  "paths_are_readonly_audit_provenance_not_runtime_dependencies": true,
+  "crlf_contract_review": {
+    "references": [
+      {
+        "project": "01 Lume",
+        "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\.gitattributes",
+        "sha256": "27d444f643dd2cf7e76b890f2fd0dd9e60def6af1959b55851d277fdf2a4981b",
+        "bytes": 896,
+        "line": 1,
+        "adopted": "原字节校验覆盖混合换行；对特定源码保留-text并设置精确空白规则。"
+      },
+      {
+        "project": "01 Lume",
+        "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\ui\\music-visualizers\\.gitattributes",
+        "sha256": "543ea7c6921a1ad4a4ae17857a52a7e96f18df8d8fb82693fe4a66e171db54fd",
+        "bytes": 324,
+        "line": 2,
+        "adopted": "已有cr-at-eol属性，保持CRLF原字节与空白检查同时成立。"
+      },
+      {
+        "project": "02 GlassBoard",
+        "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\pack-release.ps1",
+        "sha256": "1e14d8c42b72ac6dc05530306de6ef5667d9492c43eccb1708c58e318e1df792",
+        "bytes": 7268,
+        "line": 73,
+        "adopted": "显式必需成员表及ZIP读取；未实现raw Git外置index属性来源检查。"
+      }
+    ],
+    "difference": "两参考均未实现保护dirty工作树的外置raw index；用原失败的隔离仓库契约验证提议树属性，原stage输入与W属性字节不改。",
+    "changed_contract": "GitTests.test_real_isolated_git_raw_index_and_worktree_guard",
+    "stage_index_kept": true,
+    "worktree_attributes_kept": true
+  }
+}

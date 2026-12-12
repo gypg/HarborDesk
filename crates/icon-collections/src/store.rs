@@ -11,8 +11,8 @@ use std::{
 };
 
 pub const STORE_FILE_NAME: &str = "collections.json";
-pub(crate) const MAX_BYTES: u64 = 8 * 1024 * 1024;
-const VERSION: u32 = 1;
+pub(crate) const MAX_BYTES: u64 = 32 * 1024 * 1024;
+const VERSION: u32 = 2;
 static NONCE: AtomicUsize = AtomicUsize::new(0);
 pub(crate) fn nonce() -> String {
     format!(
@@ -199,7 +199,7 @@ impl Store {
         })
         .map_err(|e| e.to_string())?;
         if bytes.len() as u64 > MAX_BYTES {
-            return Err("集合状态超过 8 MiB，未保存".into());
+            return Err("集合状态超过 32 MiB，未保存".into());
         }
         if self.baseline.as_ref() == Some(&bytes) {
             return Ok(());
@@ -255,7 +255,7 @@ fn decode(bytes: &[u8], scope: &ScopedRoot) -> Result<State, DecodeError> {
     }
     let doc: Document =
         serde_json::from_slice(bytes).map_err(|e| DecodeError::Corrupt(e.to_string()))?;
-    if doc.version != VERSION {
+    if doc.version == 0 || doc.version > VERSION {
         return Err(DecodeError::Corrupt("状态版本无效".into()));
     }
     if doc.root != scope.identity() {
@@ -297,13 +297,13 @@ pub(crate) fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, String> {
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err("状态文件超过 8 MiB，已保护原文件".into());
+        return Err("状态文件超过 32 MiB，已保护原文件".into());
     }
     Ok(Some(bytes))
 }
 pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BYTES {
-        return Err("事务证据超过 8 MiB".into());
+        return Err("事务证据超过 32 MiB".into());
     }
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);

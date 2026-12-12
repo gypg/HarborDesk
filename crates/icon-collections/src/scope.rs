@@ -10,6 +10,7 @@ pub const DATA_DIR: &str = ".HarborDock39";
 #[derive(Debug, Clone)]
 pub struct ScopedRoot {
     path: PathBuf,
+    references: Vec<PathBuf>,
 }
 impl ScopedRoot {
     pub fn open(path: &Path) -> Result<Self, String> {
@@ -41,13 +42,54 @@ impl ScopedRoot {
                 }
             }
         }
-        Ok(Self { path })
+        Ok(Self {
+            path,
+            references: Vec::new(),
+        })
+    }
+    pub fn with_references(path: &Path, roots: &[PathBuf]) -> Result<Self, String> {
+        let mut result = Self::open(path)?;
+        for root in roots {
+            let root = plain(root)?;
+            if !root.is_absolute()
+                || root
+                    .components()
+                    .any(|c| matches!(c, Component::ParentDir | Component::CurDir))
+            {
+                return Err("桌面来源须为绝对路径".into());
+            }
+            if !result
+                .references
+                .iter()
+                .any(|p| path_key(&p.to_string_lossy()) == path_key(&root.to_string_lossy()))
+            {
+                result.references.push(root);
+            }
+        }
+        Ok(result)
+    }
+    pub fn references(&self) -> &[PathBuf] {
+        &self.references
+    }
+    fn owner(&self, path: &Path) -> Option<&Path> {
+        if path.starts_with(&self.path) {
+            return Some(&self.path);
+        }
+        self.references
+            .iter()
+            .find(|root| path.parent() == Some(root.as_path()))
+            .map(PathBuf::as_path)
     }
     pub fn path(&self) -> &Path {
         &self.path
     }
     pub fn identity(&self) -> String {
-        path_key(&self.path.to_string_lossy())
+        let mut id = path_key(&self.path.to_string_lossy());
+        for root in &self.references {
+            id.push('|');
+            id.push_str(&path_key(&root.to_string_lossy()));
+        }
+        id
     }
     pub fn data_path(&self) -> PathBuf {
         self.path.join(DATA_DIR)
@@ -67,8 +109,9 @@ impl ScopedRoot {
     }
     pub fn checked(&self, path: &Path, must_exist: bool) -> Result<PathBuf, String> {
         let path = plain(path)?;
+        let owner = self.owner(&path).ok_or("路径越出状态根及已绑定桌面来源")?;
         let relative = path
-            .strip_prefix(&self.path)
+            .strip_prefix(owner)
             .map_err(|_| "路径越出指定测试目录")?;
         if relative.as_os_str().is_empty()
             || relative
@@ -88,13 +131,27 @@ impl ScopedRoot {
     }
     pub fn direct_child(&self, path: &Path, must_exist: bool) -> Result<PathBuf, String> {
         let result = self.checked(path, must_exist)?;
-        if result.parent() != Some(self.path()) {
+        if result.parent() != Some(self.path())
+            && !self
+                .references
+                .iter()
+                .any(|root| result.parent() == Some(root.as_path()))
+        {
             return Err("该操作只接受测试根目录的直接子项".into());
         }
         if result.file_name().and_then(|s| s.to_str()) == Some(DATA_DIR) {
             return Err("收纳状态目录不能作为文件项目".into());
         }
         Ok(result)
+    }
+    pub fn sibling_name(&self, source: &Path, name: &str) -> Result<PathBuf, String> {
+        self.direct_child(source, true)?;
+        let validated = self.filename(name)?;
+        let destination = source
+            .parent()
+            .ok_or("源路径无父目录")?
+            .join(validated.file_name().ok_or("文件名为空")?);
+        self.direct_child(&destination, false)
     }
     pub fn filename(&self, name: &str) -> Result<PathBuf, String> {
         if name.trim() != name
@@ -155,7 +212,7 @@ impl ScopedRoot {
                 };
             entries.push((item, application));
             if entries.len() > MAX_ITEMS {
-                return Err("测试根目录超过 4096 项，本次快照未准入，原引用保持不变".into());
+                return Err("目录超过项目资源预算，本次快照未准入，原引用保持不变".into());
             }
         }
         entries.sort_by_key(|(item, _)| path_key(&item.path));
@@ -168,8 +225,9 @@ impl ScopedRoot {
         state.validate()?;
         for item in state.collections.iter().flat_map(|c| &c.items) {
             let path = Path::new(&item.path);
+            let owner = self.owner(path).ok_or("状态引用越出绑定来源")?;
             let relative = path
-                .strip_prefix(&self.path)
+                .strip_prefix(owner)
                 .map_err(|_| "状态项目越出测试根目录")?;
             if relative
                 .components()
@@ -179,7 +237,11 @@ impl ScopedRoot {
             }
             if let Some(original) = &item.original_path {
                 let original = Path::new(original);
-                if original.parent() != Some(self.path())
+                if (original.parent() != Some(self.path())
+                    && !self
+                        .references
+                        .iter()
+                        .any(|root| original.parent() == Some(root.as_path())))
                     || !path.starts_with(self.data_path().join("collections"))
                 {
                     return Err("归档项目路径与原路径不匹配测试根目录".into());
@@ -197,7 +259,12 @@ impl ScopedRoot {
                 {
                     return Err("归档路径须为集合目录内的原文件名".into());
                 }
-            } else if path.parent() != Some(self.path()) {
+            } else if path.parent() != Some(self.path())
+                && !self
+                    .references
+                    .iter()
+                    .any(|root| path.parent() == Some(root.as_path()))
+            {
                 return Err("普通引用不是测试根目录的直接子项".into());
             }
         }

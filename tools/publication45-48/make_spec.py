@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""从显式 request 计算 spec 哈希；不扫描 W，不创建合格发布。"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import json
+import sys
+import zipfile
+
+sys.dont_write_bytecode = True
+from contracts import (VERSIONS, REMOTE, BRANCH, HEX40, Error, need, absolute, safe_path, file_sha,
+                       sha, load, save_new, disjoint, unique_paths)
+
+
+def make_pin(value):
+    p = absolute(value)
+    need(p.is_file(), "显式输入不存在：" + str(p))
+    return {"path": str(p), "sha256": file_sha(p), "bytes": p.stat().st_size}
+
+
+def build(request):
+    number = request.get("version")
+    need(type(number) is int and number in VERSIONS, "要求整数版本45..48")
+    need(HEX40.fullmatch(str(request.get("expected_head", ""))), "expected_head 必须是主线审阅的实际40位父提交")
+    root, base = absolute(request["product_root"]), absolute(request["base_root"])
+    pins = {"manifest": make_pin(request["manifest"]), "delivery": make_pin(request["delivery"]),
+            "verified": make_pin(str(root / "verified.json")), "source": make_pin(str(root / "source.json")),
+            "base_verified": make_pin(str(base / "verified.json")), "base_source": make_pin(str(base / "source.json"))}
+    if number >= 46:
+        pins["artifact_evidence"] = make_pin(request["artifact_evidence"])
+    if number in (45, 46) or request.get("integration"):
+        pins["integration"] = make_pin(request.get("integration") or str(root / "integration.json"))
+    if request.get("archive_adaptation"):
+        pins["archive_adaptation"] = make_pin(request["archive_adaptation"])
+    spec = {"schema": 1, "version": number, "repository": REMOTE, "branch": BRANCH,
+            "expected_head": request["expected_head"], "product_root": str(root), "base_root": str(base), **pins,
+            "delivery_claims": request["delivery_claims"], "archives": [], "release_files": [], "published_receipts": [],
+            "delivery_sessions": request["delivery_sessions"], "archive_claims": request["archive_claims"],
+            "extra_input_tools": [],
+            "support_source_paths": request.get("support_source_paths", []), "readme_block": make_pin(request["readme_block"]),
+            "release_qualification": False, "artifacts": {"exe": make_pin(str(root / "HarborDock.exe"))}}
+    if number >= 46:
+        spec["artifacts"]["installer"] = make_pin(str(root / "harbor-update-installer.exe"))
+    receipt_paths = request.get("receipt_paths", {})
+    for role, row in pins.items():
+        name = safe_path(receipt_paths.get(role, f"tools/preview{number}/receipts/{role}.json"))
+        spec["published_receipts"].append({**row, "repository_path": name})
+        spec["release_files"].append({"path": name, "origin": row["path"], "sha256": row["sha256"], "bytes": row["bytes"]})
+    for row in request["archives"]:
+        pin = make_pin(row["path"])
+        ar = {**pin, "role": row["role"], "repository_path": safe_path(row["repository_path"]),
+              "source_prefix": row.get("source_prefix", "")}
+        spec["archives"].append(ar)
+        spec["release_files"].append({"path": ar["repository_path"], "origin": ar["path"],
+                                      "sha256": ar["sha256"], "bytes": ar["bytes"]})
+    for row in request.get("release_files", []):
+        pin = make_pin(row["origin"])
+        spec["release_files"].append({"path": safe_path(row["path"]), "origin": pin["path"],
+                                      "sha256": pin["sha256"], "bytes": pin["bytes"]})
+    for row in request.get("extra_input_tools", []):
+        pin = make_pin(row["origin"])
+        precise = {"path": safe_path(row["path"]), "origin": pin["path"], "sha256": pin["sha256"], "bytes": pin["bytes"]}
+        spec["extra_input_tools"].append(precise)
+        if precise["path"] not in {r["path"] for r in spec["release_files"]}:
+            spec["release_files"].append(precise)
+    unique_paths(r["path"] for r in spec["release_files"])
+    tools = [a for a in spec["archives"] if a["role"] == "tools"]
+    need(len(tools) == 1, "要求一个 tools ZIP")
+    rebuild = request["rebuild"]
+    member = safe_path(rebuild["member"])
+    with zipfile.ZipFile(tools[0]["path"]) as package:
+        data = package.read(member)
+    spec["rebuild"] = {"member": member, "sha256": sha(data),
+                       "args": rebuild.get("args", ["{source_zip}", "{output}", "--source-only"]),
+                       "source_subdir": safe_path(rebuild["source_subdir"]), "timeout_seconds": rebuild["timeout_seconds"]}
+    return spec
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--request", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    opts = parser.parse_args(argv)
+    try:
+        request = load(opts.request)
+        out = opts.out.resolve()
+        for name in ("product_root", "base_root"):
+            need(disjoint(out, request[name]), "spec 不能写入冻结 product")
+        value = build(request)
+        save_new(out, value)
+        print(json.dumps({"written": str(out), "version": value["version"], "spec_sha256": file_sha(out),
+                          "status": "input_created_requires_check", "release_qualification": False}, ensure_ascii=False))
+        return 0
+    except (Error, OSError, KeyError, TypeError, ValueError, zipfile.BadZipFile) as exc:
+        print("make_spec: " + str(exc), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

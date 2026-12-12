@@ -1,0 +1,535 @@
+"""HarborDock .45–.48 的显式输入、冻结树、回执和 ZIP 契约。仅使用标准库。"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import zipfile
+
+VERSIONS = (45, 46, 47, 48)
+BRANCH = "feature/night9-edge-search"
+SLUG = "gypg/HarborDesk"
+REMOTE = "https://github.com/" + SLUG + ".git"
+RAW = "https://raw.githubusercontent.com/" + SLUG
+HEX256 = re.compile(r"[0-9a-f]{64}\Z")
+HEX40 = re.compile(r"[0-9a-f]{40}\Z")
+PRODUCT_ONLY = {"Cargo.toml", "Cargo.lock", "crates/dock-preview/Cargo.toml",
+                "crates/dock-preview/src/main.rs", "crates/dock-preview/src/actions.rs"}
+PREFIXES = {
+    45: ("crates/icon-collections/", "tools/icon-collections45-qa/"),
+    46: ("crates/update-installer/", "crates/update-panel/", "tools/update46-qa/"),
+    47: ("crates/online-music/", "crates/music-lyrics/", "crates/music-panel/",
+         "tools/media47-qa/"),
+    48: ("crates/calendar-widget/", "crates/shared-widgets/", "tools/calendar48-qa/"),
+}
+EXTRA46 = {"crates/settings-panel/src/tests.rs", "crates/widget-layout/src/store.rs",
+           "crates/widget-layout/src/store/tests.rs"}
+EXTRA47 = {"crates/dock-appearance/src/lib.rs", "crates/dock-appearance/src/storage.rs",
+           "crates/dock-appearance/src/tests.rs", "crates/update-installer/src/bin/qa.rs",
+           "crates/update-panel/src/loopback_qa.rs", "tools/update46-qa/batch_check.py",
+           "tools/update46-qa/helper_native.py", "tools/update46-qa/test_batch_check.py"}
+EXTRA48 = {"crates/update-installer/src/bin/qa.rs", "crates/update-panel/src/loopback_qa.rs",
+           "tools/update46-qa/batch_check.py", "tools/update46-qa/helper_native.py", "tools/update46-qa/test_batch_check.py"}
+COMMON_STAGES = {"workspace", "doctests", "build", "fixture-build", "version", "settings",
+                 "account", "widget-style", "performance", "account-native", "settings-native",
+                 "widget-style-native", "performance-check", "performance-native", "clock-check",
+                 "organizer-model", "organizer-native",
+                 "calendar-check", "capture-check", "countdown-check", "taskbar-check"}
+MAX_FILE = 512 * 1024 * 1024
+MAX_UNPACKED = 2 * 1024 * 1024 * 1024
+
+
+class Error(RuntimeError):
+    pass
+
+
+def need(ok, message):
+    if not ok:
+        raise Error(message)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def file_sha(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def blob_sha(data):
+    return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+
+
+def load(path):
+    try:
+        return json.loads(Path(path).read_bytes())
+    except (OSError, ValueError) as exc:
+        raise Error(f"JSON 读取失败：{path}: {exc}") from exc
+
+
+def save_new(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("xb") as stream:
+        stream.write((json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf8"))
+
+
+def safe_path(name):
+    need(isinstance(name, str) and name, "路径必须为非空字符串")
+    need(not any(c in name for c in "\\:*?[]\"<>|\0") and all(ord(c) >= 32 for c in name),
+         f"路径含非法字符：{name!r}")
+    path = PurePosixPath(name)
+    need(not path.is_absolute() and path.as_posix() == name and
+         all(p not in (".", "..", "") and not p.endswith((".", " ")) for p in path.parts),
+         f"路径必须是规范相对路径：{name}")
+    need(all(p.casefold() != ".git" and p.split(".")[0].upper() not in
+             {"CON", "PRN", "AUX", "NUL", *[f"COM{i}" for i in range(10)],
+              *[f"LPT{i}" for i in range(10)]} for p in path.parts), f"保留路径：{name}")
+    return name
+
+
+def unique_paths(names):
+    names = list(names)
+    for name in names:
+        safe_path(name)
+    lowered = [n.casefold() for n in names]
+    need(len(lowered) == len(set(lowered)), "路径重复或大小写碰撞")
+    all_names = set(lowered)
+    for name in lowered:
+        need(not any(str(p) in all_names for p in PurePosixPath(name).parents if str(p) != "."),
+             f"文件与父目录碰撞：{name}")
+    return names
+
+
+def no_links(path):
+    path = Path(path).absolute()
+    for item in (path, *path.parents):
+        if item.exists():
+            meta = item.lstat()
+            need(not item.is_symlink() and not getattr(meta, "st_file_attributes", 0) & 0x400,
+                 f"输入含链接或重解析点：{item}")
+
+
+def absolute(value, exists=True):
+    need(isinstance(value, str) and Path(value).is_absolute(), f"要求绝对路径：{value!r}")
+    path = Path(value)
+    no_links(path)
+    return path.resolve(strict=exists)
+
+
+def disjoint(a, b):
+    a, b = Path(a).resolve(), Path(b).resolve()
+    return not (a == b or a.is_relative_to(b) or b.is_relative_to(a))
+
+
+def pin(row, within=None):
+    need(isinstance(row, dict), "要求 path/sha256 输入绑定")
+    path = absolute(row.get("path"))
+    need(path.is_file(), f"输入文件不存在：{path}")
+    if within is not None:
+        need(path.is_relative_to(within), f"输入超出指定根：{path}")
+    need(HEX256.fullmatch(str(row.get("sha256", ""))), f"无效 SHA256：{path}")
+    need(file_sha(path) == row["sha256"], f"输入哈希变化：{path}")
+    if "bytes" in row:
+        need(type(row["bytes"]) is int and path.stat().st_size == row["bytes"], f"输入长度变化：{path}")
+    return path
+
+
+def inventory(root):
+    root = absolute(str(root))
+    need(root.is_dir(), f"源码根不存在：{root}")
+    rows = {}
+    for folder, dirs, files in os.walk(root, followlinks=False):
+        for leaf in dirs + files:
+            p = Path(folder) / leaf
+            no_links(p)
+        for leaf in files:
+            p = Path(folder) / leaf
+            rows[p.relative_to(root).as_posix()] = file_sha(p)
+    unique_paths(rows)
+    need(rows, "源码树为空")
+    return rows
+
+
+def tree_digest(rows):
+    return sha(json.dumps(sorted(rows.items()), ensure_ascii=False, separators=(",", ":")).encode("utf8"))
+
+
+def pointer(value, selector):
+    need(isinstance(selector, str) and selector.startswith("/"), "JSON pointer 必须以 / 开始")
+    try:
+        for part in selector[1:].split("/"):
+            part = part.replace("~1", "/").replace("~0", "~")
+            value = value[int(part)] if isinstance(value, list) else value[part]
+        return value
+    except (KeyError, IndexError, ValueError, TypeError) as exc:
+        raise Error(f"回执缺少字段：{selector}") from exc
+
+
+def clean_execution(execution):
+    need(isinstance(execution, dict), "缺少原始 execution")
+    required = ("test_command_passed", "natural_exit", "job_empty_before_close",
+                "job_empty_after_cleanup", "isolation_checks_passed", "assigned_before_resume",
+                "input_desktop_never_activated", "input_desktop_unchanged")
+    need(all(execution.get(k) is True for k in required), "阶段未自然退出或隔离/Job不完整")
+    need(execution.get("exit_code") == 0 and execution.get("timed_out") is False and
+         not execution.get("termination_reason") and not execution.get("error_type") and
+         not execution.get("cleanup_errors"), "阶段退出码、超时或清理状态失败")
+
+
+def check_product(root, verified_pin, source_pin, number, manifest=None):
+    root = absolute(str(root))
+    verified_path, source_path = pin(verified_pin, root), pin(source_pin, root)
+    need(verified_path == root / "verified.json" and source_path == root / "source.json",
+         "累计身份必须绑定本 product 的 verified.json/source.json")
+    verified, meta = load(verified_path), load(source_path)
+    version = f"0.6.0-preview.{number}"
+    need(verified.get("schema") == 1 and verified.get("kind") == "hash_pinned_cumulative_rust_batch" and
+         verified.get("version") == "HarborDesk Dock " + version and verified.get("passed") is True and
+         verified.get("source_preserved") is True and verified.get("release_qualification") is False,
+         "累计 verified 身份或资格不符")
+    need(meta.get("version") == version and meta.get("baseline_preserved") is True and
+         meta.get("outside_allowed") == [], "冻结 source 元数据不符")
+    rows = inventory(root / "source")
+    need(len(rows) == meta.get("files") == verified.get("files") and
+         tree_digest(rows) == meta.get("tree") == verified.get("tree"), "完整 source inventory/tree 不符")
+    exe = root / "HarborDock.exe"
+    no_links(exe)
+    need(exe.is_file() and file_sha(exe) == verified.get("exe_sha256"), "累计 EXE 哈希不符")
+    stages = verified.get("stages")
+    need(isinstance(stages, dict) and COMMON_STAGES <= set(stages), "累计阶段缺失")
+    if number >= 45:
+        need({"organizer45", "organizer45-native"} <= set(stages), "累计缺少收纳 .45 阶段")
+    if number >= 46:
+        need({"update46", "update46-tools", "update46-native"} <= set(stages), "累计缺少更新安装阶段")
+    if number >= 47:
+        need({"media47-tools", "media47-native"} <= set(stages), "累计缺少媒体 .47 阶段")
+    if number >= 48:
+        need({"calendar48", "calendar48-tools", "calendar48-native", "calendar48-material-contracts"} <= set(stages),
+             "累计缺少日历 .48 阶段")
+    definitions = {}
+    if manifest is not None:
+        definitions = {r["name"]: r for r in manifest["stages"]}
+        need(len(definitions) == len(manifest["stages"]) and set(stages) == set(definitions),
+             "verified 阶段必须精确等于 manifest 全部阶段")
+    checked = {}
+    for name, summary in stages.items():
+        safe_path(name)
+        need("/" not in name and summary.get("passed") is True and summary.get("natural_exit") is True,
+             f"累计阶段失败：{name}")
+        rel = safe_path(summary.get("receipt", name + "/receipt.json"))
+        raw_path = pin({"path": str(root / rel), "sha256": summary.get("receipt_sha256")}, root)
+        raw = load(raw_path)
+        need(raw.get("passed") is True and raw.get("stage") == name and
+             raw.get("version") == verified["version"] and raw.get("tested_tree_preserved") is True and
+             raw.get("tested_tree") == verified["tree"] and raw.get("tested_files") == len(rows) and
+             raw.get("manifest_sha256") == verified.get("manifest_sha256"), f"阶段输入身份不符：{name}")
+        execution = raw.get("execution")
+        clean_execution(execution)
+        for leaf, digest in raw.get("logs", {}).items():
+            safe_path(leaf)
+            pin({"path": str(raw_path.parent / leaf), "sha256": digest}, root)
+        need({"stdout.log", "stderr.log"} <= set(raw.get("logs", {})), f"缺少原始日志：{name}")
+        if name in definitions:
+            definition = definitions[name]
+            need(execution.get("timeout_seconds") == definition["timeout_seconds"], f"原总时限变化：{name}")
+            if "idle_timeout_seconds" in definition:
+                need(execution.get("idle_timeout_seconds") == definition["idle_timeout_seconds"], f"闲置时限变化：{name}")
+            if "tests" in definition:
+                counts = summary.get("counts", {})
+                need(counts.get("failed") == 0 and counts.get("passed") == definition["tests"]["passed"] and
+                     counts.get("ignored") == definition["tests"].get("ignored", 0) and
+                     summary.get("targets") == definition["tests"]["targets"], f"计数不符：{name}")
+                audit = raw.get("audit", {})
+                need(audit.get("top_level_summary") == counts and
+                     audit.get("top_level_completed_targets") == summary["targets"], f"原始计数不符：{name}")
+        checked[name] = {"path": str(raw_path), "sha256": file_sha(raw_path)}
+    need(verified.get("stages", {}).get("workspace", {}).get("counts", {}).get("failed") == 0,
+         "workspace 未完整通过")
+    return {"root": str(root), "verified": verified, "source_meta": meta, "inventory": rows,
+            "tree": tree_digest(rows), "exe_sha256": file_sha(exe), "stages": checked}
+
+
+def zip_inventory(data):
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            infos = package.infolist()
+            unique_paths(i.filename.rstrip("/") for i in infos)
+            need(sum(i.file_size for i in infos) <= MAX_UNPACKED, "ZIP 解压总长越界")
+            need(package.testzip() is None, "ZIP 实际 CRC 失败")
+            rows = {}
+            for info in infos:
+                mode = info.external_attr >> 16
+                need(not stat.S_ISLNK(mode) and (not stat.S_IFMT(mode) or
+                     stat.S_ISREG(mode) or stat.S_ISDIR(mode)), "ZIP 含链接/特殊文件")
+                need(not info.flag_bits & 1, "ZIP 含加密成员")
+                if info.is_dir():
+                    continue
+                need(info.file_size <= MAX_FILE, "ZIP 成员越界")
+                rows[info.filename] = sha(package.read(info))
+            return rows
+    except (zipfile.BadZipFile, RuntimeError, OSError) as exc:
+        if isinstance(exc, Error):
+            raise
+        raise Error(f"ZIP 无效：{exc}") from exc
+
+
+def verify_zip(data, archive, source, current_sha, base_sha, installer_sha=None):
+    rows = zip_inventory(data)
+    role = archive["role"]
+    if role == "source":
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            need(not any(i.is_dir() for i in package.infolist()), "source ZIP 所有成员必须精确为冻结源码文件")
+        prefix = archive["source_prefix"]
+        need(prefix.endswith("/") and safe_path(prefix[:-1]), "源码前缀不符")
+        need(rows == {prefix + n: h for n, h in source.items()}, "源码 ZIP 成员/字节不等于冻结 source")
+    elif role == "trial":
+        exes = {n: h for n, h in rows.items() if PurePosixPath(n).name.casefold() == "harbordock.exe"}
+        need(len(exes) == 2 and current_sha != base_sha and
+             sorted(exes.values()) == sorted([current_sha, base_sha]), "试用 ZIP 必须恰有两个唯一累计 EXE")
+        installers = {n: h for n, h in rows.items() if PurePosixPath(n).name.casefold() == "harbor-update-installer.exe"}
+        if installer_sha is not None:
+            need(len(installers) == 1 and list(installers.values()) == [installer_sha], "试用 ZIP 安装器身份不符")
+    else:
+        need(role == "tools" and rows, "必须为非空 tools ZIP")
+    return rows
+
+
+def select_feature_paths(number, manifest, source_meta, rows):
+    overlay = manifest.get("overlay")
+    need(isinstance(overlay, list) and overlay, "manifest 缺少精确 overlay")
+    unique_paths(r["path"] for r in overlay)
+    changes = {r["path"]: r for r in source_meta["changes"]}
+    unique_paths(r["path"] for r in source_meta["changes"])
+    prefixes = PREFIXES[number]
+    selected = set()
+    for row in overlay:
+        name = row["path"]
+        if name in PRODUCT_ONLY or name in manifest.get("product_only_paths", []):
+            continue
+        need(rows.get(name) == row.get("after_sha256"), f"overlay 字节不符：{name}")
+        need(name.startswith(prefixes) or number == 46 and name in EXTRA46 or
+             number == 47 and name in EXTRA47 or number == 48 and name in EXTRA48, f"该版 overlay 越界：{name}")
+        if row.get("before_sha256") != row.get("after_sha256"):
+            need(changes.get(name) == row, f"overlay 与 source.json changes 不符：{name}")
+        selected.add(name)
+    return sorted(selected)
+
+
+def check_integration(binding, root, number, selected, source):
+    if binding is None:
+        need(number not in (45, 46), ".45/.46 必须显式绑定 product/integration.json 功能路径")
+        return {}
+    path = pin(binding, root)
+    need(path == root / "integration.json", "integration 必须来自同一个完整 product")
+    record = load(path)
+    names = unique_paths(record.get("files", []))
+    hashes = record.get("file_hashes", {})
+    need(record.get("schema") == 1 and record.get("version") == f"0.6.0-preview.{number}" and
+         record.get("outside_allowed") == [] and record.get("index_preserved") is True and
+         set(names) == set(hashes) == set(selected), "integration 与精确功能发布集合不符")
+    need(all(name not in PRODUCT_ONLY and hashes[name] == source.get(name) for name in names),
+         "integration 的 source/current hashes 不符或含 product-only")
+    if number in (45, 46):
+        need(len(names) == {45: 20, 46: 32}[number], ".45/.46 实际集成功能路径数不符")
+    return hashes
+
+
+def check_spec(spec_path):
+    spec_path = absolute(str(spec_path))
+    s = load(spec_path)
+    n = s.get("version")
+    need(s.get("schema") == 1 and type(n) is int and n in VERSIONS, "只接受 schema1 和整数版本45..48")
+    need(s.get("repository") == REMOTE and s.get("branch") == BRANCH and
+         HEX40.fullmatch(str(s.get("expected_head", ""))), "仓库、分支或精确父提交不符")
+    root, base = absolute(s["product_root"]), absolute(s["base_root"])
+    need(root.name == {45: "product45-2", 46: "product46-8"}.get(n, root.name), ".45/.46 冻结 product 身份不符")
+    need(disjoint(root, base), "累计与回退 product 根必须分离")
+    manifest_path = pin(s["manifest"])
+    manifest = load(manifest_path)
+    current = check_product(root, s["verified"], s["source"], n, manifest)
+    previous = check_product(base, s["base_verified"], s["base_source"], n - 1)
+    need(manifest.get("version") == f"0.6.0-preview.{n}" and manifest.get("base_version") == f"0.6.0-preview.{n-1}",
+         "manifest 累计/回退版本不符")
+    for obj in (manifest, current["verified"], current["source_meta"]):
+        need(obj.get("base_tree_sha256") == previous["tree"], "base 完整 source tree 绑定不符")
+    need(manifest.get("base_files") == len(previous["inventory"]), "manifest base 文件数不符")
+    need(current["verified"].get("base_version") == manifest["base_version"] and
+         current["source_meta"].get("base_version") == manifest["base_version"], "累计 base 版本断裂")
+    for obj in (current["verified"], current["source_meta"]):
+        need(obj.get("manifest_sha256") == s["manifest"]["sha256"], "manifest SHA 不符")
+    before, after = previous["inventory"], current["inventory"]
+    changes = [{"path": p, "before_sha256": before.get(p), "after_sha256": after.get(p)}
+               for p in sorted(before.keys() | after.keys()) if before.get(p) != after.get(p)]
+    need(changes == current["source_meta"].get("changes"), "source.json changes 不等于实际累计差异")
+    pending = current["verified"].get("pending_qualifications")
+    need(isinstance(pending, list) and pending == manifest.get("pending_qualifications"), "pending 条件必须原样继承")
+    need(all(item in pending for item in previous["verified"].get("pending_qualifications", [])), "回退版 pending 被消除")
+    delivery_path = pin(s["delivery"])
+    delivery = load(delivery_path)
+    need(delivery.get("passed") is True and delivery.get("release_qualification") is False,
+         "真实 delivery 尚未通过或资格被放宽")
+    expected = {"product_sha256": current["exe_sha256"], "base_sha256": previous["exe_sha256"],
+                "source_tree": current["tree"], "source_files": len(after),
+                "verified_sha256": s["verified"]["sha256"], "pending_qualifications": pending,
+                "jobs_empty": True}
+    claims = s.get("delivery_claims", {})
+    need(set(expected) <= set(claims) <= set(expected) | {"forced_cleanup", "natural_exit"},
+         "delivery_claims 必须绑定产品/回退/冻结树/verified/pending/自然退出/Job")
+    if "forced_cleanup" in claims:
+        expected["forced_cleanup"] = False
+    if "natural_exit" in claims:
+        expected["natural_exit"] = True
+    for key, value in expected.items():
+        actual = pointer(delivery, claims[key])
+        need(type(actual) is type(value) and actual == value, f"delivery 绑定不符：{key}")
+    from evidence import check_delivery_sessions, check_archive_bindings
+    session_audit = check_delivery_sessions(s, delivery)
+    selected = select_feature_paths(n, manifest, current["source_meta"], after)
+    support = s.get("support_source_paths", [])
+    unique_paths(support)
+    for name in support:
+        need(name not in PRODUCT_ONLY and name.startswith(PREFIXES[n]) and name in after and name not in selected,
+             f"支持源码超出同 prefix 或重复：{name}")
+        selected.append(name)
+    integration_hashes = check_integration(s.get("integration"), root, n, selected, after)
+    artifacts = s.get("artifacts", {})
+    need(set(artifacts) == ({"exe", "installer"} if n >= 46 else {"exe"}), "显式产品 artifacts 不完整")
+    need(pin(artifacts["exe"], root) == root / "HarborDock.exe" and
+         artifacts["exe"]["sha256"] == current["exe_sha256"], "产品 EXE artifact 不符")
+    installer, artifact_audit = None, None
+    if n >= 46:
+        need(pin(artifacts["installer"], root) == root / "harbor-update-installer.exe", "安装器必须在该 product 根")
+        installer = artifacts["installer"]["sha256"]
+        evidence_path = pin(s["artifact_evidence"])
+        evidence = load(evidence_path)
+        if evidence.get("kind") == "cumulative_target_artifact_links":
+            from evidence import check_cumulative_artifacts
+            artifact_audit = check_cumulative_artifacts(evidence, s, current, previous, installer)
+            evidence = None
+        if evidence is not None:
+            check_pointer_artifacts(evidence, s, current, base, root, n, installer, artifacts)
+    archives = s.get("archives")
+    need(isinstance(archives, list) and len(archives) == 3 and
+         {a.get("role") for a in archives} == {"trial", "source", "tools"}, "必须精确提供三种 archive")
+    zip_rows = {}
+    for a in archives:
+        path = pin(a)
+        safe_path(a["repository_path"])
+        need(a["repository_path"].startswith("docs/downloads/") and a["repository_path"].endswith(".zip"), "ZIP 发布路径越界")
+        zip_rows[a["role"]] = verify_zip(path.read_bytes(), a, after, current["exe_sha256"], previous["exe_sha256"], installer)
+    check_archive_bindings(s, delivery, zip_rows)
+    rebuild = s["rebuild"]
+    member = safe_path(rebuild["member"])
+    need(PurePosixPath(member).name == "rebuild_source.py" and zip_rows["tools"].get(member) == rebuild["sha256"],
+         "tools ZIP 重建入口不存在或哈希不符")
+    need(rebuild["args"] in (["{source_zip}", "{output}", "--source-only"], ["{source_zip}", "{output}"]) and
+         type(rebuild.get("timeout_seconds")) is int and 0 < rebuild["timeout_seconds"] <= 1800,
+         "要求可复现的 source-only 位置参数和原总时限")
+    safe_path(rebuild["source_subdir"])
+    payloads = {p: {"path": p, "origin": str(root / "source" / p), "sha256": after[p],
+                    "bytes": (root / "source" / p).stat().st_size, "kind": "feature"} for p in sorted(selected)}
+    releases = s.get("release_files")
+    need(isinstance(releases, list) and releases, "release_files 必须显式填写")
+    unique_paths(r["path"] for r in releases)
+    published_pins = {}
+    unique_paths(row["repository_path"] for row in s.get("published_receipts", []))
+    for row in s.get("published_receipts", []):
+        path = pin(row)
+        need(path.suffix == ".json", "published_receipts 必须为真实JSON回执")
+        published_pins[row["repository_path"]] = row
+    required_pins = [s[k] for k in ("manifest", "verified", "source", "base_verified", "base_source", "delivery")]
+    if s.get("integration"):
+        required_pins.append(s["integration"])
+    if n >= 46:
+        required_pins.append(s["artifact_evidence"])
+    if s.get("archive_adaptation"):
+        required_pins.append(s["archive_adaptation"])
+    extras = s.get("extra_input_tools", [])
+    unique_paths(r["path"] for r in extras)
+    extra_by_name = {}
+    for row in extras:
+        name = safe_path(row["path"])
+        need(name.startswith("tools/") and name not in PRODUCT_ONLY, "额外输入工具必须为精确 tools 路径")
+        pin({**row, "path": row["origin"]})
+        extra_by_name[name] = row
+    for row in required_pins:
+        need(any(p["path"] == row["path"] and p["sha256"] == row["sha256"] for p in published_pins.values()),
+             "必需冻结回执必须在 published_receipts/release_files 发布")
+    for row in releases:
+        name = safe_path(row["path"])
+        need(name not in PRODUCT_ONLY and name not in ("README.md", ".gitattributes"),
+             f"release_files 碰撞或 product-only 越界：{name}")
+        path = pin({**row, "path": row["origin"]})
+        need(type(row.get("bytes")) is int, "release_files 必须绑定长度")
+        if name in payloads:
+            need(row["sha256"] == after[name] and row["bytes"] == payloads[name]["bytes"], "显式功能源与冻结 source 不符")
+            payloads[name]["origin"] = str(path)
+            continue
+        need(name == f"docs/preview-{n}.md" or name.startswith(f"tools/preview{n}/") or
+             name.startswith("tools/publication45-48/") or name in published_pins or name in extra_by_name or
+             name in {a["repository_path"] for a in archives}, f"release_files 超出本版发布载体：{name}")
+        if name in extra_by_name:
+            need(row == extra_by_name[name], "额外输入工具未匹配显式批准的逐文件绑定")
+        payloads[name] = {**row, "origin": str(path), "kind": "release"}
+    need(set(extra_by_name) <= set(payloads), "额外精确工具缺少 release_files")
+    # tools ZIP 内每个 carrier 成员也必须按精确字节发布，避免只更新 ZIP 遗漏对应源码/文档。
+    for name, digest in zip_rows["tools"].items():
+        if name == member == "rebuild_source.py":
+            continue  # ZIP 根的已实例化 source-only helper 由 rebuild.sha256 绑定，不覆盖仓库根。
+        need(payloads.get(name, {}).get("sha256") == digest, "tools ZIP carrier 成员未在 release_files 精确绑定：" + name)
+    readme = pin(s["readme_block"])
+    text = readme.read_text("utf8")
+    need(text.startswith("<!-- cumulative-release -->") and text.rstrip().endswith("<!-- /cumulative-release -->") and
+         f"0.6.0-preview.{n}" in text, "README 显式累计块缺少本版标记/版本")
+    for a in archives:
+        row = payloads.get(a["repository_path"], {})
+        need(row.get("sha256") == a["sha256"] and row.get("origin") == str(Path(a["path"]).resolve()), "archive 不在显式发布列表")
+    for name, p in published_pins.items():
+        row = payloads.get(name, {})
+        need(row.get("origin") == str(Path(p["path"]).resolve()) and row.get("sha256") == p["sha256"], "公开回执不在发布列表")
+    unique_paths(payloads)
+    need(s.get("release_qualification") is False, "spec 必须保留 release_qualification=false")
+    return {"spec": s, "spec_sha256": file_sha(spec_path), "version": n, "product": current, "base": previous,
+            "payloads": payloads, "archives": archives, "zip_inventories": zip_rows,
+            "integration_hashes": integration_hashes, "delivery_sessions": session_audit,
+            "artifact_copy_binding": artifact_audit,
+            "installer_sha256": installer, "pending_qualifications": pending,
+            "pending_conditions": delivery.get("pending_conditions", []),
+            "functional_parity_remaining": delivery.get("functional_parity_remaining", []), "release_qualification": False}
+
+
+def check_pointer_artifacts(evidence, s, current, base, root, n, installer, artifacts):
+        target = absolute(evidence.get("target_root"))
+        need(disjoint(target, root / "source") and disjoint(target, base / "source"), "target 必须外置")
+        need(evidence.get("schema") == 1 and evidence.get("kind") == "same_target_product_artifacts" and
+             evidence.get("passed") is True and evidence.get("version") == n and
+             evidence.get("manifest_sha256") == s["manifest"]["sha256"] and
+             evidence.get("source_tree") == current["tree"] and
+             evidence.get("verified_sha256") == s["verified"]["sha256"] and
+             evidence.get("exe_sha256") == current["exe_sha256"] and
+             evidence.get("installer_sha256") == installer, "same-target artifact 证据不符")
+        for role in ("exe", "installer"):
+            target_file = pin(evidence["target_artifacts"][role], target)
+            need(file_sha(target_file) == artifacts[role]["sha256"], "same-target 输出字节不符")
+        need(set(evidence.get("receipts", {})) == {"build", "native"}, "缺少 same-target build/native 原始回执")
+        for role, row in evidence["receipts"].items():
+            rp = pin(row)
+            record = load(rp)
+            need(record.get("passed") is True and record.get("tested_tree") == current["tree"] and
+                 record.get("manifest_sha256") == s["manifest"]["sha256"], "artifact 原始输入不符")
+            clean_execution(record.get("execution"))
+            need(str(target).casefold() == str(pointer(record, row["target_pointer"])).casefold(), "artifact target 断裂")
+            for key in ("exe_sha256", "installer_sha256"):
+                need(pointer(record, row[key + "_pointer"]) == evidence[key], "artifact 回执未绑定实际 EXE/安装器")
+            for leaf, digest in record.get("logs", {}).items():
+                safe_path(leaf)
+                pin({"path": str(rp.parent / leaf), "sha256": digest})
