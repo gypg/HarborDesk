@@ -9,17 +9,17 @@ use std::{
 };
 fn offer(hash: &str) -> harbor_update_catalog::Offer {
     let text = format!(
-        r#"{{"schema":1,"repository":"gypg/HarborDesk","channel":"candidate","version":"0.6.0-preview.46","artifact_commit":"{}","portable_sha256":"{hash}","source_sha256":"{}"}}"#,
+        r#"{{"schema":1,"repository":"gypg/HarborDesk","channel":"candidate","version":"0.6.0-preview.47","artifact_commit":"{}","portable_sha256":"{hash}","source_sha256":"{}"}}"#,
         "a".repeat(40),
         "b".repeat(64)
     );
-    match harbor_update_catalog::evaluate(text.as_bytes(), "0.6.0-preview.45").unwrap() {
+    match harbor_update_catalog::evaluate(text.as_bytes(), "0.6.0-preview.46").unwrap() {
         harbor_update_catalog::Assessment::Newer(o) => o,
         _ => unreachable!(),
     }
 }
 fn make_package(new: &Path, root: &Path) -> Result<Prepared, String> {
-    let archive = root.join("controlled46.zip");
+    let archive = root.join("controlled47.zip");
     let file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -27,7 +27,7 @@ fn make_package(new: &Path, root: &Path) -> Result<Prepared, String> {
         .map_err(|e| e.to_string())?;
     let mut zip = zip::ZipWriter::new(file);
     zip.set_comment("a".repeat(40));
-    let proof=serde_json::to_vec(&serde_json::json!({"version":"HarborDesk Dock 0.6.0-preview.46","binary_sha256":hash_file(new)?})).unwrap();
+    let proof=serde_json::to_vec(&serde_json::json!({"version":"HarborDesk Dock 0.6.0-preview.47","binary_sha256":hash_file(new)?})).unwrap();
     let entries = BTreeMap::from([
         ("HarborDock.exe", fs::read(new).map_err(|e| e.to_string())?),
         (
@@ -79,7 +79,7 @@ fn snapshot(root: &Path) -> Result<BTreeMap<String, String>, String> {
 fn run() -> Result<(), String> {
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     if args.len() != 3 {
-        return Err("update-installer-qa OLD45 NEW46 QA_OUTPUT".into());
+        return Err("update-installer-qa OLD46 NEW47 QA_OUTPUT".into());
     }
     safe_directory(&args[2])?;
     let root = args[2].join(format!("installation-{}", nonce()));
@@ -106,7 +106,7 @@ fn run() -> Result<(), String> {
     println!("actual install: probing owned .45 copy");
     let old_probe = probe(
         &target,
-        "0.6.0-preview.45",
+        "0.6.0-preview.46",
         std::time::Duration::from_secs(8),
     )?;
     println!("actual install: creating controlled package from actual .46 bytes");
@@ -114,7 +114,7 @@ fn run() -> Result<(), String> {
     println!("actual install: probing staged .46 copy");
     let new_probe = probe(
         &prepared.directory.join("HarborDock.exe"),
-        "0.6.0-preview.46",
+        "0.6.0-preview.47",
         std::time::Duration::from_secs(8),
     )?;
     println!("actual install: executing successful transaction");
@@ -148,7 +148,7 @@ fn run() -> Result<(), String> {
     }
     let restored_probe = probe(
         &target,
-        "0.6.0-preview.45",
+        "0.6.0-preview.46",
         std::time::Duration::from_secs(8),
     )?;
     // A real Windows sharing violation must restore earlier replaced metadata.
@@ -190,7 +190,7 @@ fn run() -> Result<(), String> {
         &root.join("helper-plan.json"),
         &InstallPlan::new(&target, prepared.clone())?,
     )?;
-    let summary = serde_json::json!({"status":"PASS","kind":"actual_product45_to46_controlled_package","root":root,"inputs":{"old":args[0],"old_sha256":hash_file(&args[0])?,"new":args[1],"new_sha256":hash_file(&args[1])?},"old_probe":old_probe,"new_probe":new_probe,"install":success,"health_failure":failure,"sharing_violation":locked_failure,"interrupted_recovery":"rolled_back","restored_probe":restored_probe,"profile_preserved":true,"neighbor_preserved":true,"old_binary_retained":true,"public_https":"pending","clean_win11":"pending"});
+    let summary = serde_json::json!({"status":"PASS","kind":"actual_product46_to47_controlled_package","root":root,"inputs":{"old":args[0],"old_sha256":hash_file(&args[0])?,"new":args[1],"new_sha256":hash_file(&args[1])?},"old_probe":old_probe,"new_probe":new_probe,"install":success,"health_failure":failure,"sharing_violation":locked_failure,"interrupted_recovery":"rolled_back","restored_probe":restored_probe,"profile_preserved":true,"neighbor_preserved":true,"old_binary_retained":true,"public_https":"pending","clean_win11":"pending"});
     atomic_json(&root.join("actual-install.json"), &summary)?;
     println!("{}", serde_json::to_string(&summary).unwrap());
     Ok(())

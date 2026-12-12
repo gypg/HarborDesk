@@ -1,4 +1,4 @@
-"""Real .45 clock on an owned non-input Desktop; bounded helper .46 handoff.
+"""Real .46 clock on an owned non-input Desktop; bounded helper .47 handoff.
 
 No clipboard, shared desktop enumeration, input injection or user profile paths.
 The outer run_qa Job observes descendants before its own kill-on-close handle.
@@ -127,7 +127,7 @@ def main():
     try:
         desktop=checked(U.CreateDesktopW(name,None,None,0,0x0002|0x0001|0x0040|0x0080,None))
         parent=spawn(target,["--clock"],name,env);processes.append(parent)
-        wait_until(lambda: windows(desktop,parent.pid),10,"actual .45 owned clock window was not created")
+        wait_until(lambda: windows(desktop,parent.pid),10,"actual .46 owned clock window was not created")
         actual=image(parent)
         if os.path.normcase(actual)!=os.path.normcase(str(target.resolve())):raise AssertionError("actual parent path mismatch")
         request={"plan":plan,"parent":{"pid":parent.pid,"created":created(parent),"image":plan["target"]}}

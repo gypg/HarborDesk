@@ -6,6 +6,8 @@ mod queue;
 #[cfg(windows)]
 mod smtc;
 
+#[cfg(all(windows, test))]
+mod test_thread;
 #[cfg(windows)]
 mod win32;
 
@@ -29,6 +31,7 @@ pub mod control_ids {
     pub const QUEUE_LABEL: u32 = 5811;
     pub const NOW_PLAYING_LABEL: u32 = 5812;
     pub const DESKTOP_LYRICS: u32 = 5813;
+    pub const STOP: u32 = 5814;
 }
 
 /// Open the profile-local queue in a native Win32 window.
@@ -71,10 +74,11 @@ fn check_public_ids() -> Result<(), String> {
         control_ids::QUEUE_LABEL,
         control_ids::NOW_PLAYING_LABEL,
         control_ids::DESKTOP_LYRICS,
+        control_ids::STOP,
     ];
     if ids
         != [
-            5801, 5802, 5803, 5804, 5805, 5806, 5807, 5808, 5809, 5810, 5811, 5812, 5813,
+            5801, 5802, 5803, 5804, 5805, 5806, 5807, 5808, 5809, 5810, 5811, 5812, 5813, 5814,
         ]
     {
         return Err("Music Panel public control IDs changed unexpectedly".into());
@@ -89,6 +93,26 @@ fn check_public_ids() -> Result<(), String> {
 mod tests {
     #[test]
     fn public_window_contract_and_isolated_queue_self_check() {
+        #[cfg(windows)]
+        crate::test_thread::prepare_registered().unwrap();
         super::self_check().unwrap();
+    }
+}
+
+/// Independent media batch entry with an explicit profile and provider config.
+pub fn run_media47(
+    profile: &std::path::Path,
+    config: &std::path::Path,
+    visible: bool,
+    report: Option<&std::path::Path>,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        win32::run_media47(profile, config, visible, report)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (profile, config, visible, report);
+        Err("Windows native music panel required".into())
     }
 }

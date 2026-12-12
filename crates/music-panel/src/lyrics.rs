@@ -39,6 +39,8 @@ pub(crate) struct LyricsSession {
     cue: Option<CueRange>,
     last: Option<LyricsUpdate>,
     last_status: Option<PlaybackStatus>,
+    document: Option<harbor_music_lyrics::timed::Document>,
+    last_extended: Option<LyricsUpdate>,
 }
 
 impl LyricsSession {
@@ -51,12 +53,14 @@ impl LyricsSession {
         });
         if self.track != track {
             self.cached = None;
+            self.document = None;
         }
         self.track = track;
         self.open = true;
         self.cue = None;
         self.last = None;
         self.last_status = None;
+        self.last_extended = None;
     }
 
     pub(crate) fn dismiss(&mut self) {
@@ -64,6 +68,7 @@ impl LyricsSession {
         self.cue = None;
         self.last = None;
         self.last_status = None;
+        self.last_extended = None;
     }
 
     pub(crate) fn follows(&self, active_id: Option<&str>) -> bool {
@@ -77,7 +82,76 @@ impl LyricsSession {
         status: PlaybackStatus,
         position: impl FnOnce() -> Option<u64>,
     ) -> LyricsAction {
-        self.update_with(visible, same_track, status, position, load_for_track)
+        let sampled = std::cell::Cell::new(None);
+        let mut loaded = None;
+        let action = self.update_with(
+            visible,
+            same_track,
+            status,
+            || {
+                let time = position();
+                sampled.set(time);
+                time
+            },
+            |track| {
+                let document =
+                    harbor_music_lyrics::timed::load(track).map_err(|e| LyricsError::Extended {
+                        code: e.code,
+                        line: e.line,
+                    })?;
+                let lyrics = if let Some(document) = &document {
+                    TrackLyrics::Loaded {
+                        sidecar: track.with_extension("extended"),
+                        lyrics: harbor_music_lyrics::Lyrics::parse(document.to_lrc().as_bytes())?,
+                    }
+                } else {
+                    load_for_track(track)?
+                };
+                loaded = Some(document);
+                Ok(lyrics)
+            },
+        );
+        if let Some(document) = loaded {
+            self.document = document;
+        }
+        if let (Some(document), Some(time)) = (&self.document, sampled.get()) {
+            let current = document.at_ms(time).collect::<Vec<_>>();
+            let mut update = self.last.clone().unwrap_or_else(LyricsUpdate::no_lyrics);
+            update.current = current
+                .iter()
+                .map(|l| l.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\r\n");
+            let mut details = Vec::new();
+            for line in current {
+                let words = line
+                    .words_at_ms(time)
+                    .map(|w| w.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("");
+                if !words.is_empty() {
+                    details.push(format!("♪ {words}"));
+                }
+                if let Some(translation) = &line.translation {
+                    details.push(translation.clone());
+                }
+                if let Some(romanization) = &line.romanization {
+                    details.push(romanization.clone());
+                }
+            }
+            if let Some(next) = document.lines.iter().find(|l| l.start_ms > time) {
+                details.push(next.text.clone());
+            }
+            update.next = details.join("\r\n");
+            if self.last_extended.as_ref() == Some(&update) {
+                LyricsAction::Unchanged
+            } else {
+                self.last_extended = Some(update.clone());
+                LyricsAction::Update(update)
+            }
+        } else {
+            action
+        }
     }
 
     fn update_with(
@@ -454,5 +528,49 @@ mod tests {
         ));
         assert_eq!(reads.get(), 1);
         assert_eq!(update.current, "第二句\r\n译文");
+    }
+    #[test]
+    fn extended_words_seek_and_future_sidecar_error_reach_native_update() {
+        let base = std::env::var_os("HARBOR_MEDIA47_TEST_ROOT")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir);
+        let folder = base.join(format!(
+            "media47-lyrics-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&folder).unwrap();
+        let track = folder.join("owned.wav");
+        std::fs::write(&track, b"owned").unwrap();
+        let doc = harbor_music_lyrics::timed::Document::parse(
+            harbor_music_lyrics::timed::Format::Yrc,
+            b"[0,200](0,100,0)A(100,100,0)B",
+        )
+        .unwrap();
+        let path = track.with_extension("lyrics-v1.json");
+        std::fs::write(&path, serde_json::to_vec(&doc).unwrap()).unwrap();
+        let mut session = LyricsSession::default();
+        session.open(Some(("owned", &track)));
+        let first = snapshot(session.update(true, true, PlaybackStatus::Playing, || Some(50)));
+        assert_eq!(first.current, "AB");
+        assert!(first.next.contains("♪ A"));
+        let second = snapshot(session.update(true, true, PlaybackStatus::Playing, || Some(150)));
+        assert!(second.next.contains("♪ B"));
+        let back = snapshot(session.update(true, true, PlaybackStatus::Playing, || Some(50)));
+        assert!(back.next.contains("♪ A"));
+        let future = br#"{"version":2,"format":"yrc","lines":[]}"#;
+        std::fs::write(&path, future).unwrap();
+        let mut fresh = LyricsSession::default();
+        fresh.open(Some(("owned", &track)));
+        let failed = snapshot(fresh.update(true, true, PlaybackStatus::Playing, || {
+            panic!("future lyrics queried media clock")
+        }));
+        assert!(failed.next.contains("Version"));
+        assert_eq!(std::fs::read(&path).unwrap(), future);
+        assert!(folder.starts_with(base));
+        std::fs::remove_dir_all(folder).unwrap();
     }
 }

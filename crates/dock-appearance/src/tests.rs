@@ -555,10 +555,9 @@ fn windows_blocked_atomic_replace_keeps_old_record_cache_and_cleans_temporary() 
         .open(&path)
         .unwrap();
     let started = Instant::now();
-    assert!(matches!(
-        store.save(prefs(Preset::Liquid)),
-        Err(Error::Io(_))
-    ));
+    let blocked_result = store.save(prefs(Preset::Liquid));
+    eprintln!("APPEARANCE_BLOCKED_RESULT {blocked_result:?} elapsed={:?}", started.elapsed());
+    assert!(matches!(blocked_result, Err(Error::Io(_))));
     assert!(started.elapsed() < Duration::from_secs(3));
     assert_eq!(store.prefs(), Some(prefs(Preset::Transparent)));
     assert_eq!(stamp(&path), before);
@@ -587,6 +586,7 @@ fn independent_threads_have_exactly_one_snapshot_winner() {
         .into_iter()
         .map(|worker| worker.join().unwrap())
         .collect();
+    eprintln!("APPEARANCE_RACE_RESULTS {results:?}");
     assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
     assert_eq!(
         results
@@ -632,6 +632,7 @@ fn concurrent_readers_never_observe_partial_json_during_atomic_replacements() {
         }
         Ok(())
     })();
+    eprintln!("APPEARANCE_WRITER_RESULT {result:?}");
     done.store(true, Ordering::Release);
     assert!(reader.join().unwrap() >= 100);
     result.unwrap();
@@ -1004,4 +1005,34 @@ fn windows_directory_guard_prevents_ancestor_rename_until_released() {
     drop(guard);
     fs::rename(&ancestor, &moved).unwrap();
     assert!(moved.join("Appearance").is_dir());
+}
+
+#[test]
+fn held_writer_changed_snapshot_is_conflict_after_lock_wait() {
+    let root = Scratch::new();
+    let mut first = Store::open_in(root.path()).unwrap();
+    first.save(prefs(Preset::Transparent)).unwrap();
+    let expected = fs::read(root.path().join(FILE_NAME)).unwrap();
+    let mut stale = Store::open_in(root.path()).unwrap();
+    let directory = root.path().to_owned();
+    let ready = Arc::new(Barrier::new(2));
+    let child_ready = Arc::clone(&ready);
+    let owner = thread::spawn(move || {
+        let _directory = DirectoryGuard::open(&directory, true).unwrap();
+        let _lock = WriterLock::acquire(&directory).unwrap();
+        child_ready.wait();
+        thread::sleep(Duration::from_millis(150));
+        let bytes = encode(Some(prefs(Preset::Frosted))).unwrap();
+        storage::commit_atomic(&directory, &bytes, Some(&expected)).unwrap();
+        thread::sleep(Duration::from_millis(500));
+    });
+    ready.wait();
+    let started = Instant::now();
+    let result = stale.save(prefs(Preset::Liquid));
+    eprintln!("APPEARANCE_HELD_WRITER_RESULT {result:?} elapsed={:?}", started.elapsed());
+    owner.join().unwrap();
+    assert_eq!(result, Err(Error::Conflict));
+    assert_eq!(stale.prefs(), Some(prefs(Preset::Transparent)));
+    assert_eq!(Store::open_in(root.path()).unwrap().prefs(), Some(prefs(Preset::Frosted)));
+    assert_eq!(names(root.path()), [LOCK_FILE, FILE_NAME]);
 }

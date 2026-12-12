@@ -38,9 +38,10 @@
     "archives": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/archive"}},
     "release_files": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/releaseFile"}},
     "extra_input_tools": {"type": "array", "items": {"$ref": "#/$defs/releaseFile"}},
-    "published_receipts": {"type": "array", "minItems": 6, "items": {"allOf": [{"$ref": "#/$defs/pin"}, {"type": "object", "required": ["repository_path"], "properties": {"repository_path": {"$ref": "#/$defs/repositoryPath"}}}]}},
+    "published_receipts": {"type": "array", "minItems": 6, "items": {"$ref": "#/$defs/publishedReceipt"}},
     "support_source_paths": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/repositoryPath"}},
     "readme_block": {"$ref": "#/$defs/pin"},
+    "standalone_rebuild": {"$ref": "#/$defs/standaloneRebuild"},
     "rebuild": {"type": "object", "additionalProperties": false, "required": ["member", "sha256", "args", "source_subdir", "timeout_seconds"], "properties": {
       "member": {"$ref": "#/$defs/repositoryPath"}, "sha256": {"$ref": "#/$defs/sha256"},
       "args": {"enum": [["{source_zip}", "{output}", "--source-only"], ["{source_zip}", "{output}"]]}, "source_subdir": {"$ref": "#/$defs/repositoryPath"},
@@ -48,7 +49,13 @@
     }},
     "release_qualification": {"const": false}
   },
-  "allOf": [{"if": {"properties": {"version": {"enum": [46, 47, 48]}}}, "then": {"required": ["artifact_evidence"], "properties": {"artifacts": {"required": ["exe", "installer"]}}}}, {"if": {"properties": {"version": {"enum": [45, 46]}}}, "then": {"required": ["integration"]}}],
+  "allOf": [
+    {"if": {"properties": {"version": {"enum": [46, 47, 48]}}}, "then": {"required": ["artifact_evidence"], "properties": {"artifacts": {"required": ["exe", "installer"]}}}},
+    {"if": {"properties": {"version": {"enum": [45, 46]}}}, "then": {"required": ["integration"]}},
+    {"if": {"required": ["standalone_rebuild"]}, "then": {"properties": {"version": {"enum": [47, 48]}}}},
+    {"if": {"required": ["standalone_rebuild"], "properties": {"version": {"const": 47}}}, "then": {"properties": {"standalone_rebuild": {"properties": {"repository_path": {"const": "docs/downloads/rebuild_source47.py"}}}, "rebuild": {"properties": {"member": {"enum": ["rebuild_source.py", "tools/preview47/rebuild_source.py"]}}}}}},
+    {"if": {"required": ["standalone_rebuild"], "properties": {"version": {"const": 48}}}, "then": {"properties": {"standalone_rebuild": {"properties": {"repository_path": {"const": "docs/downloads/rebuild_source48.py"}}}, "rebuild": {"properties": {"member": {"enum": ["rebuild_source.py", "tools/preview48/rebuild_source.py"]}}}}}}
+  ],
   "$defs": {
     "absolute": {"type": "string", "pattern": "^(?:[A-Za-z]:[\\\\/]|/)"},
     "sha1": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
@@ -56,6 +63,15 @@
     "pointer": {"type": "string", "pattern": "^/"},
     "repositoryPath": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*[\\\\:*?\\[\\]<>|]).+$"},
     "pin": {"type": "object", "required": ["path", "sha256"], "properties": {"path": {"$ref": "#/$defs/absolute"}, "sha256": {"$ref": "#/$defs/sha256"}, "bytes": {"type": "integer", "minimum": 0}}},
+    "publishedReceipt": {"type": "object", "additionalProperties": false, "required": ["path", "repository_path", "sha256", "bytes"], "properties": {
+      "path": {"$ref": "#/$defs/absolute"}, "repository_path": {"$ref": "#/$defs/repositoryPath"},
+      "sha256": {"$ref": "#/$defs/sha256"}, "bytes": {"type": "integer", "minimum": 0}
+    }},
+    "standaloneRebuild": {"type": "object", "additionalProperties": false, "required": ["origin", "repository_path", "sha256", "bytes"], "properties": {
+      "origin": {"$ref": "#/$defs/absolute"},
+      "repository_path": {"enum": ["docs/downloads/rebuild_source47.py", "docs/downloads/rebuild_source48.py"]},
+      "sha256": {"$ref": "#/$defs/sha256"}, "bytes": {"type": "integer", "minimum": 0}
+    }},
     "archive": {"allOf": [{"$ref": "#/$defs/pin"}, {"type": "object", "required": ["role", "repository_path", "source_prefix"], "properties": {"role": {"enum": ["trial", "source", "tools"]}, "repository_path": {"$ref": "#/$defs/repositoryPath"}, "source_prefix": {"type": "string"}}}]},
     "releaseFile": {"type": "object", "additionalProperties": false, "required": ["path", "origin", "sha256", "bytes"], "properties": {"path": {"$ref": "#/$defs/repositoryPath"}, "origin": {"$ref": "#/$defs/absolute"}, "sha256": {"$ref": "#/$defs/sha256"}, "bytes": {"type": "integer", "minimum": 0}}}
   }

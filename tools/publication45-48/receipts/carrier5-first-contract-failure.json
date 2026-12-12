@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "kind": "offline_publication_c5_contracts",
+  "passed": false,
+  "discovered": 54,
+  "executed": 53,
+  "inherited_unchanged": 1,
+  "inherited": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\spec47-preparation-1\\contracts-c5-1\\inherited-git.json",
+    "sha256": "87f5eaafa3e17b28d74c668da7c19bf127e5f29d3c2e219cb1bcd8dfa90916ab",
+    "bytes": 1813
+  },
+  "failures": 0,
+  "errors": 3,
+  "skips": [
+    "C4 真实通过已单独绑定，本轮禁止 Git"
+  ],
+  "elapsed_seconds": 223.288,
+  "git_invoked": false,
+  "network": false,
+  "cargo": false,
+  "product_executed": false,
+  "actual_source_only_python_invoked": false,
+  "subprocesses": [],
+  "log_sha256": "28cc51deff65de74b265462754fc984e1f3706af481d8bcf3383457fc22829ce",
+  "release_qualification": false
+}

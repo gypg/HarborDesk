@@ -3,20 +3,20 @@
 **HarborDock** 是 Windows x64 上用 Rust 实现的独立 Dock 和控制中心，使用 Direct3D、Direct2D 和显示器的帧时钟，保留 Windows 原任务栏。
 
 <!-- cumulative-release -->
-## HarborDock 0.6.0-preview.46
+## HarborDock 0.6.0-preview.47
 
-累计加入更新下载、安装、健康失败回退、中断恢复和验证父进程助手；试用包保留 .45 回退。
+累计加入在线媒体搜索、完整预取播放、歌词与受控媒体会话；试用包保留 .46 回退。
 
-- 完整累计 Rust 回归：1289 通过 / 113 目标，0 失败，5 个原有 ignored；28 个累计阶段通过。
-- 冻结源码：61 个 Rust crate、405 个 crate 内 Rust 文件、1046 个源文件。
-- 五组 45→46→45→46、双宿主各25直接/14实际CMD/222篡改拒收、4次提取GUI及源码读回通过。
-- 设置双进程冲突按真实子日志修复，保留一次保存/一次冲突和原10秒断言；原失败批次全部保持。
-- [试用及 .45 回退](docs/downloads/HarborDock-preview46-45-trial-1.zip)
-- [完整冻结 Rust 源码](docs/downloads/HarborDock-preview46-development-source-1.zip)
-- [交付工具与源码重建脚本](docs/downloads/HarborDock-preview46-delivery-tools-2.zip)
-- [使用与验证记录](docs/preview-46.md)
+- 完整累计 Rust 回归：1301 通过 / 116 目标，0 失败，5 个原有 ignored；31 个累计阶段通过。
+- 冻结源码：62 个 Rust crate、412 个 crate 内 Rust 文件、1064 个源文件。
+- 五组 46→47→46→47、双宿主各25直接/14实际CMD/222篡改拒收、4次提取GUI和源码逐文件解压通过。
+- [试用及 .46 回退](docs/downloads/HarborDock-preview47-46-trial-1.zip)
+- [完整冻结 Rust 源码](docs/downloads/HarborDock-preview47-development-source-1.zip)
+- [交付工具](docs/downloads/HarborDock-preview47-delivery-tools-1.zip)
+- [独立源码重建脚本](docs/downloads/rebuild_source47.py)
+- [使用与验证记录](docs/preview-47.md)
 
-普通长 profile 时钟关闭、公开 HTTPS、真实平台/设备与 P1–P7 现场条件继续按台账验收。
+真实媒体平台、QQ/酷狗与流式、普通长 profile、物理设备及 P1–P7 现场条件继续按台账验收。
 <!-- /cumulative-release -->
 
 **历史便携预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。

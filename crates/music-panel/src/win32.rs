@@ -36,6 +36,9 @@ use windows_sys::Win32::{
     },
 };
 
+#[path = "online.rs"]
+mod online;
+
 const TITLE: &str = "HarborDesk · 本地音乐";
 const TIMER_POLL: usize = 1;
 const POLL_INTERVAL_MS: u32 = 120;
@@ -109,53 +112,155 @@ struct Widget {
 
 struct NativeTransport {
     player: Playback,
+    activity: ActivityBridge,
 }
 
 impl NativeTransport {
-    fn new() -> Result<Self, String> {
+    fn new(profile_dir: Option<&Path>) -> Result<Self, String> {
+        let activity = ActivityBridge::new(profile_dir);
         Playback::new()
-            .map(|player| Self { player })
+            .map(|player| Self { player, activity })
             .map_err(|error| format!("启动 Windows 音频服务失败：{error}"))
+    }
+}
+
+struct ActivityBridge {
+    publisher: Option<harbor_activity_island::MusicPublisher>,
+    _registration: Option<harbor_activity_island::MusicRegistration>,
+    title: Option<String>,
+    ended: u64,
+    warning: Option<String>,
+}
+impl ActivityBridge {
+    fn new(profile_dir: Option<&Path>) -> Self {
+        use harbor_activity_island::{MusicPublisher, MusicRegistration, Profile};
+        let create = || -> Result<_, String> {
+            let profile = match profile_dir {
+                Some(p) => Profile::open_in(
+                    p.parent()
+                        .ok_or("音乐 profile 缺少父目录")?
+                        .join("ActivityIsland"),
+                )?,
+                None => Profile::default_profile()?,
+            };
+            let publisher = MusicPublisher::new(&profile).map_err(|e| e.to_string())?;
+            let registration = MusicRegistration::new(&profile, &publisher.binding())
+                .map_err(|e| format!("音乐活动源：{e}"))?;
+            Ok((publisher, registration))
+        };
+        let (publisher, registration, warning) = match create() {
+            Ok((publisher, registration)) => (Some(publisher), Some(registration), None),
+            Err(issue) => (None, None, Some(format!("活动小岛状态不可发布：{issue}"))),
+        };
+        Self {
+            publisher,
+            _registration: registration,
+            title: None,
+            ended: 0,
+            warning,
+        }
+    }
+    fn sample(&mut self, player: &mut Playback) {
+        use harbor_activity_island::{MusicSnapshot, MusicState};
+        let Some(publisher) = self.publisher.as_mut() else {
+            return;
+        };
+        let state = match player.status() {
+            PlaybackStatus::Empty => MusicState::Idle,
+            PlaybackStatus::Loading => MusicState::Loading,
+            PlaybackStatus::Ready => MusicState::Ready,
+            PlaybackStatus::Playing => MusicState::Playing,
+            PlaybackStatus::Paused => MusicState::Paused,
+            PlaybackStatus::Stopped => MusicState::Stopped,
+            PlaybackStatus::Ended => MusicState::Ended,
+            PlaybackStatus::Failed => MusicState::Failed,
+        };
+        let sample = if state == MusicState::Idle {
+            MusicSnapshot::idle()
+        } else {
+            let progress = if matches!(state, MusicState::Loading | MusicState::Failed) {
+                None
+            } else {
+                player.progress().ok()
+            };
+            MusicSnapshot {
+                version: 1,
+                generation: player.generation().max(1),
+                state,
+                title: self.title.clone(),
+                position_ms: progress.map(|p| p.position.as_millis() as u64),
+                duration_ms: progress
+                    .and_then(|p| p.duration)
+                    .map(|d| d.as_millis() as u64),
+            }
+        };
+        self.warning = publisher
+            .publish(sample)
+            .err()
+            .map(|e| format!("活动小岛状态不可发布：{e}"));
     }
 }
 
 impl AudioTransport for NativeTransport {
     fn open(&mut self, path: &Path) -> Result<(), String> {
-        self.player
-            .open(path)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        self.activity.title = Some(
+            path.file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(512)
+                .collect(),
+        );
+        self.player.open(path).map_err(|e| e.to_string())?;
+        self.activity.sample(&mut self.player);
+        Ok(())
     }
-
     fn play(&mut self) -> Result<(), String> {
-        self.player.play().map_err(|error| error.to_string())
+        self.player.play().map_err(|e| e.to_string())?;
+        self.activity.sample(&mut self.player);
+        Ok(())
     }
-
     fn pause(&mut self) -> Result<(), String> {
-        self.player.pause().map_err(|error| error.to_string())
+        self.player.pause().map_err(|e| e.to_string())?;
+        self.activity.sample(&mut self.player);
+        Ok(())
     }
-
     fn resume(&mut self) -> Result<(), String> {
-        self.player.resume().map_err(|error| error.to_string())
+        self.player.resume().map_err(|e| e.to_string())?;
+        self.activity.sample(&mut self.player);
+        Ok(())
     }
-
+    fn stop(&mut self) -> Result<(), String> {
+        self.player.stop().map_err(|e| e.to_string())?;
+        self.activity.sample(&mut self.player);
+        Ok(())
+    }
     fn poll(&mut self) -> Result<Option<PlaybackEventKind>, String> {
-        self.player
-            .poll()
-            .map(|event| event.map(|event| event.kind))
-            .map_err(|error| error.to_string())
+        let event = self.player.poll().map_err(|e| e.to_string())?;
+        if let Some(ref e) = event {
+            if matches!(e.kind, PlaybackEventKind::Ended) {
+                self.activity.ended += 1;
+            }
+            self.activity.sample(&mut self.player);
+        }
+        Ok(event.map(|e| e.kind))
     }
-
     fn status(&self) -> PlaybackStatus {
         self.player.status()
     }
-
     fn position_ms(&mut self) -> Option<u64> {
         self.player.position_ms()
     }
-
+    fn activity_ended(&self) -> u64 {
+        self.activity.ended
+    }
+    fn activity_warning(&self) -> Option<&str> {
+        self.activity.warning.as_deref()
+    }
     fn close(&mut self) {
         self.player.close();
+        self.activity.sample(&mut self.player);
     }
 }
 
@@ -347,13 +452,15 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
     add_button(hwnd, "上一曲", ids::PREVIOUS)?;
     add_button(hwnd, "下一曲", ids::NEXT)?;
     add_button(hwnd, "桌面歌词", ids::DESKTOP_LYRICS)?;
+    add_button(hwnd, "停止", ids::STOP)?;
     create_control(hwnd, "STATIC", "", ids::STATUS, STATIC_LEFT_STYLE)?;
+    online::create(hwnd)?;
     layout_controls(hwnd);
     refresh_list(hwnd);
     update_status(hwnd);
     update_timer(hwnd);
     let font = with_widget(|widget| widget.font.handle()).unwrap_or(0);
-    for id in ids::QUEUE..=ids::DESKTOP_LYRICS {
+    for id in ids::QUEUE..=ids::STOP {
         let ctrl = child(hwnd, id);
         if ctrl != 0 && font != 0 {
             unsafe { SendMessageW(ctrl, WM_SETFONT, font as usize, 1) };
@@ -429,7 +536,17 @@ fn layout_controls(hwnd: HWND) {
             34,
         );
     }
+    move_child(hwnd, ids::STOP, width - 120, 8, 100, 28);
+    move_child(
+        hwnd,
+        ids::NOW_PLAYING,
+        margin + 235,
+        13,
+        (inner_width - 355).max(1),
+        22,
+    );
     move_child(hwnd, ids::STATUS, margin, height - 26, inner_width, 20);
+    online::layout(hwnd, width, height);
 }
 
 fn set_text(hwnd: HWND, id: u32, text: &str) {
@@ -512,10 +629,14 @@ fn update_status(hwnd: HWND) {
             .and_then(|id| widget.queue.tracks().iter().find(|track| track.id() == id))
             .map(|track| display_track_title(track, widget.queue.tracks()))
             .unwrap_or_else(|| "暂无播放".into());
-        let status = match widget.media.warning() {
+        let mut status = match widget.media.warning() {
             Some(warning) => format!("{}　{warning}", widget.queue.status_text()),
             None => widget.queue.status_text().to_owned(),
         };
+        if let Some(warning) = widget.queue.activity_warning() {
+            status.push_str("　");
+            status.push_str(warning);
+        }
         (status, active)
     });
     if let Some((status, active)) = status {
@@ -543,6 +664,7 @@ fn update_controls(hwnd: HWND) {
     update_status(hwnd);
     update_timer(hwnd);
     update_lyrics(hwnd);
+    online::record(hwnd, "controls-updated");
 }
 
 fn parse_file_dialog_buffer(buffer: &[u16]) -> Vec<PathBuf> {
@@ -632,6 +754,14 @@ fn add_selected_files(hwnd: HWND) {
 
 fn command(hwnd: HWND, id: u32) -> bool {
     match id {
+        ids::STOP => {
+            with_widget(|widget| {
+                if let Err(e) = widget.queue.stop() {
+                    widget.queue.show_error(e);
+                }
+            });
+            update_controls(hwnd);
+        }
         ids::REFRESH => {
             with_widget(|widget| {
                 if let Err(error) = widget.queue.refresh() {
@@ -728,6 +858,9 @@ fn keyboard_action_with_ctrl(hwnd: HWND, target: HWND, key: WPARAM, ctrl: bool) 
     if target == child(hwnd, ids::DESKTOP_LYRICS) && matches!(key as u16, VK_RETURN | VK_SPACE) {
         return command(hwnd, ids::DESKTOP_LYRICS);
     }
+    if target == child(hwnd, ids::STOP) && matches!(key as u16, VK_RETURN | VK_SPACE) {
+        return command(hwnd, ids::STOP);
+    }
     false
 }
 
@@ -751,7 +884,7 @@ unsafe extern "system" fn window_proc(
                 left: 0,
                 top: 0,
                 right: 520,
-                bottom: 350,
+                bottom: if online::enabled() { 650 } else { 350 },
             };
             unsafe { AdjustWindowRectEx(&mut min, WS_OVERLAPPEDWINDOW, 0, WS_EX_APPWINDOW) };
             limits.ptMinTrackSize.x = min.right - min.left;
@@ -765,11 +898,22 @@ unsafe extern "system" fn window_proc(
         WM_COMMAND => {
             let id = (wparam as u32) & 0xffff;
             let notification = ((wparam as u32) >> 16) & 0xffff;
+            if notification == 0 && online::command(hwnd, id) {
+                return 0;
+            }
+            if id == 5892 && notification == 2 {
+                online::command(hwnd, 5895);
+                return 0;
+            }
             if id == ids::QUEUE && notification == 1 {
                 select_list_index(hwnd);
             } else if notification == 0 && command(hwnd, id) {
                 return 0;
             }
+            0
+        }
+        WM_TIMER if wparam == online::TIMER => {
+            online::poll(hwnd);
             0
         }
         WM_TIMER if wparam == TIMER_POLL => {
@@ -794,6 +938,7 @@ unsafe extern "system" fn window_proc(
                 update_status(hwnd);
             }
             update_lyrics(hwnd);
+            online::record(hwnd, "tick");
             0
         }
         crate::smtc::WAKE => {
@@ -803,7 +948,13 @@ unsafe extern "system" fn window_proc(
             0
         }
         WM_KEYDOWN if keyboard_action(hwnd, hwnd, wparam) => 0,
+        m if m == WM_APP + 0x4d1 => with_widget(|widget| match wparam {
+            0 => widget.queue.activity_ended() as isize,
+            _ => -1,
+        })
+        .unwrap_or(-1),
         WM_CLOSE => {
+            online::record(hwnd, "WM_CLOSE");
             unsafe { DestroyWindow(hwnd) };
             0
         }
@@ -811,25 +962,36 @@ unsafe extern "system" fn window_proc(
             unsafe { KillTimer(hwnd, TIMER_POLL) };
             let surface = LYRICS.with(|slot| slot.borrow_mut().take());
             drop(surface);
-            with_widget(|widget| {
+            online::close(hwnd);
+            // Take first, then release TLS before COM/decoder teardown can reenter USER32.
+            let widget = WINDOW.with(|slot| slot.borrow_mut().take());
+            let post_quit = widget.as_ref().is_some_and(|widget| !widget.test_mode);
+            if let Some(mut widget) = widget {
                 widget.media = Default::default();
                 widget.queue.close();
-            });
-            let post_quit = with_widget(|widget| !widget.test_mode).unwrap_or(false);
+                drop(widget);
+            }
             if post_quit {
                 unsafe { PostQuitMessage(0) };
             }
             0
         }
         WM_NCDESTROY => {
-            let result = unsafe { DefWindowProcW(hwnd, message, wparam, lparam) };
-            WINDOW.with(|slot| {
-                slot.borrow_mut().take();
-            });
+            online::record(hwnd, "WM_NCDESTROY");
+            let widget = WINDOW.with(|slot| slot.borrow_mut().take());
             MAIN_HWND.with(|slot| slot.set(0));
+            drop(widget);
+            // No Ref/RefMut survives the default procedure, including NC teardown.
+            let result = unsafe { DefWindowProcW(hwnd, message, wparam, lparam) };
+            online::record(hwnd, "DefWindowProc(WM_NCDESTROY)");
             result
         }
-        _ => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
+        _ => {
+            if message == WM_SYSCOMMAND && wparam & 0xfff0 == SC_CLOSE as usize {
+                online::record(hwnd, "SC_CLOSE/default");
+            }
+            unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
+        }
     }
 }
 
@@ -863,7 +1025,7 @@ fn create_window(
     visible: bool,
 ) -> Result<HWND, String> {
     register_window_class()?;
-    let player = NativeTransport::new()?;
+    let player = NativeTransport::new(profile_dir)?;
     let queue = match profile_dir {
         Some(profile) => MusicQueue::open_in(profile, player)?,
         None => MusicQueue::open_default(player)?,
@@ -890,7 +1052,7 @@ fn create_window(
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             780,
-            560,
+            if online::enabled() { 800 } else { 560 },
             0,
             0,
             module,
@@ -995,6 +1157,28 @@ pub(super) fn run() -> Result<(), String> {
 }
 
 pub(super) fn self_check() -> Result<(), String> {
+    std::thread::Builder::new()
+        .name("HarborMusicHiddenCheck".into())
+        .spawn(|| {
+            // This short-lived worker creates only hidden, synthetic self-check
+            // controls. The interactive music window never uses this path.
+            if unsafe {
+                windows_sys::Win32::UI::Input::Ime::ImmDisableIME(
+                    windows_sys::Win32::System::Threading::GetCurrentThreadId(),
+                )
+            } == 0
+            {
+                return Err("无法隔离隐藏音乐自检线程的输入法".into());
+            }
+
+            self_check_on_hidden_thread()
+        })
+        .map_err(|error| format!("无法创建隐藏音乐自检线程：{error}"))?
+        .join()
+        .map_err(|_| "隐藏音乐自检线程意外退出".to_string())?
+}
+
+fn self_check_on_hidden_thread() -> Result<(), String> {
     let temp = SelfCheckDir::new()?;
     let profile = temp.0.join("LOCALAPPDATA").join("HarborDesk").join("Music");
     let media_dir = temp.0.join("fixtures");
@@ -1056,6 +1240,7 @@ pub(super) fn self_check() -> Result<(), String> {
             ids::PREVIOUS,
             ids::NEXT,
             ids::DESKTOP_LYRICS,
+            ids::STOP,
         ]
         .into_iter()
         .map(|id| child(hwnd, id))
@@ -1069,6 +1254,12 @@ pub(super) fn self_check() -> Result<(), String> {
         }
         if unsafe { GetNextDlgTabItem(hwnd, tab, 0) } != buttons[0] {
             return Err("音乐窗口 Tab 顺序不能循环".into());
+        }
+        for expected in buttons.iter().rev().skip(1).chain(buttons.last()) {
+            tab = unsafe { GetNextDlgTabItem(hwnd, tab, 1) };
+            if tab != *expected {
+                return Err("音乐窗口 Shift+Tab 顺序不能循环".into());
+            }
         }
         // Empty/idle still opens only on an explicit button command, without
         // starting the playback event timer.
@@ -1475,4 +1666,27 @@ mod tests {
             ]
         );
     }
+}
+
+pub(super) fn run_media47(
+    profile: &Path,
+    config: &Path,
+    visible: bool,
+    report: Option<&Path>,
+) -> Result<(), String> {
+    online::configure(config, profile, report)?;
+    let app_id = wide("HarborDesk.Media47");
+    unsafe {
+        windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(app_id.as_ptr());
+    }
+    let hwnd = create_window(Some(profile), false, visible)?;
+    online::record(hwnd, "ready");
+    let result = message_loop();
+    if unsafe { IsWindow(hwnd) } != 0 {
+        unsafe {
+            DestroyWindow(hwnd);
+        }
+    }
+    online::record(hwnd, "message-loop-exit");
+    result
 }

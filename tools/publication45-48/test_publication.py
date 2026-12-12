@@ -524,6 +524,180 @@ class PathZipTests(LocalCase):
             self.rejects(lambda: C.verify_zip(zip_bytes(mutation), {"role": "trial"}, {}, cur, old, inst))
 
 
+def request_from_spec(spec):
+    request = {key: copy.deepcopy(spec[key]) for key in
+               ("version", "expected_head", "product_root", "base_root", "delivery_claims",
+                "delivery_sessions", "archive_claims", "archives", "rebuild", "support_source_paths")}
+    for key in ("manifest", "delivery", "readme_block", "artifact_evidence", "integration"):
+        if key in spec:
+            request[key] = spec[key]["path"]
+    generated = {row["repository_path"] for row in spec["published_receipts"]} | {
+        row["repository_path"] for row in spec["archives"]}
+    request["release_files"] = [copy.deepcopy(row) for row in spec["release_files"] if row["path"] not in generated]
+    if "standalone_rebuild" in spec:
+        request["standalone_rebuild"] = copy.deepcopy(spec["standalone_rebuild"])
+    return request
+
+
+class StandaloneRebuildTests(LocalCase):
+    def declared(self, number=47, folder=None):
+        path, spec = fixture(folder or self.folder, number)
+        origin = put((folder or self.folder) / f"rebuild_source{number}.py", REBUILD_SCRIPT)
+        declaration = {"origin": str(origin), "repository_path": f"docs/downloads/rebuild_source{number}.py",
+                       "sha256": C.file_sha(origin), "bytes": origin.stat().st_size}
+        spec["standalone_rebuild"] = declaration
+        spec["release_files"].append({"path": declaration["repository_path"], **{
+            key: declaration[key] for key in ("origin", "sha256", "bytes")}})
+        dump(path, spec)
+        return path, spec
+
+    def test_exact_47_48_pin_accepts_and_generator_preserves(self):
+        for number in (47, 48):
+            with self.subTest(version=number):
+                folder = self.folder / str(number)
+                folder.mkdir()
+                path, spec = self.declared(number, folder)
+                full = C.check_spec(path)
+                self.assertTrue(full["standalone_rebuild"]["full_bytes_equal"])
+                self.assertIn(spec["standalone_rebuild"]["repository_path"], full["payloads"])
+                generated = M.build(request_from_spec(spec))
+                self.assertEqual(generated["standalone_rebuild"], spec["standalone_rebuild"])
+                C.check_spec(dump(folder / "generated.json", generated))
+
+    def test_no_declaration_and_extra_download_python_rejected(self):
+        path, spec = self.declared()
+        original = copy.deepcopy(spec)
+        del spec["standalone_rebuild"]
+        dump(path, spec)
+        self.rejects(lambda: C.check_spec(path))
+        self.rejects(lambda: M.build(request_from_spec(spec)))
+        for extra in ("docs/downloads/extra.py", "docs/downloads/extra.PY"):
+            spec = copy.deepcopy(original)
+            spec["release_files"].append({**spec["release_files"][-1], "path": extra})
+            dump(path, spec)
+            self.rejects(lambda: C.check_spec(path))
+
+    def test_45_46_declaration_and_wrong_47_path_rejected(self):
+        for number in (45, 46, 47):
+            folder = self.folder / str(number)
+            folder.mkdir()
+            path, spec = self.declared(number, folder)
+            for name in ((f"docs/downloads/rebuild_source{number}.py",) if number != 47 else
+                         ("docs/downloads/rebuild_source48.py", "docs/downloads/rebuild_source47-other.py",
+                          "docs/downloads/Rebuild_source47.py", "docs/downloads/../rebuild_source47.py")):
+                spec["standalone_rebuild"]["repository_path"] = name
+                spec["release_files"][-1]["path"] = name
+                dump(path, spec)
+                self.rejects(lambda: C.check_spec(path))
+                self.rejects(lambda: M.build(request_from_spec(spec)))
+
+    def test_wrong_hash_length_shape_and_origin_are_not_recomputed(self):
+        path, original = self.declared()
+        for key, value in (("sha256", "0" * 64), ("bytes", len(REBUILD_SCRIPT) + 1),
+                           ("bytes", True), ("origin", "relative.py"), ("extra", "unapproved")):
+            with self.subTest(field=key, value=value):
+                spec = copy.deepcopy(original)
+                spec["standalone_rebuild"][key] = value
+                dump(path, spec)
+                self.rejects(lambda: C.check_spec(path))
+                self.rejects(lambda: M.build(request_from_spec(spec)))
+        for key in ("origin", "sha256", "bytes", "repository_path"):
+            spec = copy.deepcopy(original)
+            del spec["standalone_rebuild"][key]
+            dump(path, spec)
+            self.rejects(lambda: C.check_spec(path))
+
+    def test_different_full_bytes_and_wrong_tools_member_rejected(self):
+        path, spec = self.declared()
+        original = copy.deepcopy(spec)
+        changed = REBUILD_SCRIPT.replace(b"assert a.source_only", b"assert a.source_onlz")
+        self.assertEqual(len(changed), len(REBUILD_SCRIPT))
+        put(spec["standalone_rebuild"]["origin"], changed)
+        spec["standalone_rebuild"]["sha256"] = C.sha(changed)
+        spec["release_files"][-1]["sha256"] = C.sha(changed)
+        dump(path, spec)
+        self.rejects(lambda: C.check_spec(path))
+        self.rejects(lambda: M.build(request_from_spec(spec)))
+        put(spec["standalone_rebuild"]["origin"], REBUILD_SCRIPT)
+        spec = original
+        spec["rebuild"]["member"] = "tools/preview48/rebuild_source.py"
+        dump(path, spec)
+        self.rejects(lambda: C.check_spec(path))
+        self.rejects(lambda: C.check_standalone_rebuild(spec, REBUILD_SCRIPT))
+        spec["rebuild"]["member"] = f"tools/preview47/rebuild_source.py"
+        spec["rebuild"]["sha256"] = "0" * 64
+        dump(path, spec)
+        self.rejects(lambda: C.check_spec(path))
+
+    def test_release_missing_wrong_binding_and_collision_rejected(self):
+        path, original = self.declared()
+        other = put(self.folder / "same-bytes-different-origin.py", REBUILD_SCRIPT)
+        variants = []
+        absent = copy.deepcopy(original)
+        absent["release_files"].pop()
+        variants.append(absent)
+        for key, value in (("origin", str(other)), ("sha256", "0" * 64), ("bytes", len(REBUILD_SCRIPT) - 1)):
+            changed = copy.deepcopy(original)
+            changed["release_files"][-1][key] = value
+            variants.append(changed)
+        collision = copy.deepcopy(original)
+        collision["release_files"].append(copy.deepcopy(collision["release_files"][-1]))
+        variants.append(collision)
+        for spec in variants:
+            dump(path, spec)
+            self.rejects(lambda: C.check_spec(path))
+
+
+class PublishedReceiptTests(LocalCase):
+    def prepared(self):
+        _, spec = self.make(47)
+        request = request_from_spec(spec)
+        request["receipt_paths"] = {"verified": "tools/preview47/receipts/cumulative-verified.json"}
+        origin = dump(self.folder / "carrier-total.json", {"schema": 1, "passed": True, "kind": "contract_only"})
+        row = pinned(origin, repository_path="tools/preview47/receipts/verified.json")
+        request["published_receipts"] = [row]
+        request["release_files"].append({"path": row["repository_path"], "origin": row["path"],
+                                         "sha256": row["sha256"], "bytes": row["bytes"]})
+        return request
+
+    def test_extra_public_receipt_pin_keeps_unique_exact_release(self):
+        request = self.prepared()
+        spec = M.build(request)
+        self.assertEqual(spec["published_receipts"][-1], request["published_receipts"][0])
+        full = C.check_spec(dump(self.folder / "with-total.json", spec))
+        name = request["published_receipts"][0]["repository_path"]
+        self.assertEqual(full["payloads"][name]["sha256"], request["published_receipts"][0]["sha256"])
+        self.assertEqual(sum(row["path"] == name for row in spec["release_files"]), 1)
+
+    def test_extra_public_receipt_wrong_pin_missing_and_conflict_rejected(self):
+        original = self.prepared()
+        other = put(self.folder / "same-receipt-other-origin.json", Path(original["published_receipts"][0]["path"]).read_bytes())
+        for key, value in (("sha256", "0" * 64), ("bytes", 0), ("path", str(other)),
+                           ("repository_path", "tools/preview47/receipts/missing.json")):
+            request = copy.deepcopy(original)
+            request["published_receipts"][0][key] = value
+            self.rejects(lambda: M.build(request))
+        request = copy.deepcopy(original)
+        request["release_files"].pop()
+        self.rejects(lambda: M.build(request))
+        request = copy.deepcopy(original)
+        request["published_receipts"].append(copy.deepcopy(request["published_receipts"][0]))
+        self.rejects(lambda: M.build(request))
+        request = copy.deepcopy(original)
+        request["release_files"][-1]["sha256"] = "0" * 64
+        self.rejects(lambda: M.build(request))
+
+    def test_complete_spec_receipt_length_and_duplicate_path_rejected(self):
+        original = M.build(self.prepared())
+        for key, value in (("bytes", original["published_receipts"][-1]["bytes"] + 1), ("sha256", "0" * 64)):
+            spec = copy.deepcopy(original)
+            spec["published_receipts"][-1][key] = value
+            path = dump(self.folder / (key + ".json"), spec)
+            self.rejects(lambda: C.check_spec(path))
+        original["published_receipts"].append(copy.deepcopy(original["published_receipts"][-1]))
+        self.rejects(lambda: C.check_spec(dump(self.folder / "duplicate.json", original)))
+
+
 def staged_fixture(full, folder):
     raws = {n: Path(row["origin"]).read_bytes() for n, row in full["payloads"].items()}
     raws["README.md"] = b"<!-- cumulative-release -->\nrelease\n<!-- /cumulative-release -->"

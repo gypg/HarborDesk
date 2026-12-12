@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\application_settings\\update_policy.cpp",
+      "sha256": "073290c05782811f27724dbf50e6c68de74b7dbccc5c74f1c96c75812122154a",
+      "bytes": 3584,
+      "use": "版本、长度与 SHA256 绑定"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\preferences_file.cpp",
+      "sha256": "99f64a26b749e48d134dac650fda5311b47c4288bebdaf1666de6bac7eb3815f",
+      "bytes": 4433,
+      "use": "独占新临时文件、FlushFileBuffers、MoveFileExW"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\local_settings_file_store.cpp",
+      "sha256": "84a3bfda4d510a682ab4863161f7d8dc50837a013de2f1fd5138776389ddc0c7",
+      "bytes": 14639,
+      "use": "落盘刷新与原子重命名"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\tools\\release\\bump-version.mjs",
+      "sha256": "7cc693a0be2ee1ca121a5e8dbaad28d7ce3d0e8c44e9dbcf6a2e0319392a65bd",
+      "bytes": 3466,
+      "use": "明确版本写入文件表和缺失锚点拒收"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\packaging\\LumeSetup.iss",
+      "sha256": "f109d46ea186e05dac925ca0b1a9b7a3be7c1deced4ceb501462c9a3926e266d",
+      "bytes": 14746,
+      "use": "明确程序组件；Data 与音乐数据保持"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\music_online_session.cpp",
+      "sha256": "593974937204d4fd0145b533b44029d4fe7285f014e30b640ec9ef81024a59db",
+      "bytes": 31902,
+      "use": "多供应商在线音乐命令、结果和边界"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\pack-release.ps1",
+      "sha256": "1e14d8c42b72ac6dc05530306de6ef5667d9492c43eccb1708c58e318e1df792",
+      "bytes": 7268,
+      "use": "明确程序/依赖/数据文件表；压缩后成员核对"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\UpdateRules.cs",
+      "sha256": "757a45a1767891dbac30d417f06ce8db8d132ee0840d20df17dc6d3d8af178f6",
+      "bytes": 6019,
+      "use": "版本文件名、归档白名单与 SHA256"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\OnlineUpdate.cs",
+      "sha256": "6cf406d6b0ed31a270990de26307aadf351b4be47b5eef668a565ee5835442fa",
+      "bytes": 17452,
+      "use": "下载与退出后独立更新"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Store.cs",
+      "sha256": "5b7781cb139421a1b85e04dd009ebe3eb32b437576a5c32581c541663b745ba8",
+      "bytes": 11820,
+      "use": "FileMode.CreateNew、Flush(true)、Replace/Move；进程内 saveLock"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\MusicPlatforms.cs",
+      "sha256": "20361cca2333a5b2122602e02949372065d42fe2cc823874e08cf5a5f8ff47a0",
+      "bytes": 7412,
+      "use": "系统媒体平台识别与播放器匹配"
+    }
+  ],
+  "decisions": [
+    "01 的 Win32 原子提交与 02 的独占临时文件+刷新+Replace/Move 都保留旧数据；02 的 saveLock 只有进程内范围。",
+    "两参考没有 46→47→46→47 的冻结 Rust 双版本交付矩阵；沿用已通过 .46 载体原断言/时限，以新字节身份复验。",
+    "Lume 在线会话包括多平台读写与队列；GlassBoard 此处重在系统会话平台识别；.47 是有界预取播放，.50 承接流式/QQ/酷狗。",
+    "版本替换仅从原字节单遍映射 45→46 与 46→47；安装阶段实际目录 update46-native 保持原名。",
+    "设置 profile 保持普通绝对路径；Clock 保持 Windows 扩展绝对路径；不改原时限和 settings lifecycle 函数。",
+    "仓库链接首次生成即为 docs/downloads、相对 receipts 和版本独立 rebuild_source47.py。"
+  ]
+}

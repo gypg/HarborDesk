@@ -1,0 +1,63 @@
+{
+  "passed": true,
+  "native": {
+    "desktop": "owned_never_activated",
+    "activated": false,
+    "processes": [
+      {
+        "pid": 24784,
+        "args": [
+          "-B",
+          "-X",
+          "utf8",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery47\\b2\\downloads\\rebuild_source47.py",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery47\\b2\\downloads\\HarborDock-preview47-development-source-1.zip",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery47\\b2\\source-only\\unpacked",
+          "--source-only"
+        ],
+        "origin": "driver",
+        "natural_exit": true,
+        "image": "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+        "creation_filetime": 134415801360563240,
+        "exit_code": 0,
+        "exit_wait_seconds": 4.995932,
+        "expected_exit": 0,
+        "exit_matched": true
+      }
+    ],
+    "messages": [],
+    "forced_cleanup": false,
+    "hard_timeout_seconds": 240,
+    "hard_timeout_triggered": false,
+    "global_input_used": false,
+    "job_empty": true,
+    "active_before_cleanup": 0,
+    "input_desktop_unchanged": true,
+    "foreground_unchanged_observed": true,
+    "handle_close_results": [
+      {
+        "kind": "job",
+        "returned": true
+      },
+      {
+        "kind": "process",
+        "returned": true
+      },
+      {
+        "kind": "thread",
+        "returned": true
+      },
+      {
+        "kind": "desktop",
+        "returned": true
+      }
+    ],
+    "desktop_handle_released": true
+  },
+  "files": 1064,
+  "tree": "33ea5bc9b7d17f32136d223f33b903cdc5817d8dd26635a842131a4cd16e0630",
+  "source_receipt": "unpacked/source.json",
+  "zip_sha256": "ae1b57f3a39e5d7438ed2e7ac41323b4f95441f0eb7cda8875ad001cbc55ce87",
+  "rebuild_sha256": "cc8d3c4fc741f77f24f91c8a6810fd2021dc1a06a29f0b5195d0b3766023126d",
+  "source_preserved": true
+}

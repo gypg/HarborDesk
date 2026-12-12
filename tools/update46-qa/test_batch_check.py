@@ -13,10 +13,10 @@ def probe(version, digest):
 
 
 def installation():
-    return dict(status='PASS', kind='actual_product45_to46_controlled_package',
-        inputs=dict(old_sha256=OLD, new_sha256=NEW), old_probe=probe('0.6.0-preview.45', OLD),
-        restored_probe=probe('0.6.0-preview.45', OLD), new_probe=probe('0.6.0-preview.46', NEW),
-        install=dict(status='installed', backup_sha256=OLD, probe=probe('0.6.0-preview.46', NEW)),
+    return dict(status='PASS', kind='actual_product46_to47_controlled_package',
+        inputs=dict(old_sha256=OLD, new_sha256=NEW), old_probe=probe('0.6.0-preview.46', OLD),
+        restored_probe=probe('0.6.0-preview.46', OLD), new_probe=probe('0.6.0-preview.47', NEW),
+        install=dict(status='installed', backup_sha256=OLD, probe=probe('0.6.0-preview.47', NEW)),
         health_failure=dict(status='rolled_back'), sharing_violation=dict(status='rolled_back'),
         interrupted_recovery='rolled_back', profile_preserved=True, neighbor_preserved=True, old_binary_retained=True)
 
@@ -26,7 +26,7 @@ def handoff():
         native_parent_natural_exit=True, helper_natural_exit=True, profile_preserved=True,
         profile_before_install={'sentinel': OLD}, profile_after_install={'sentinel': OLD},
         parent_identity=dict(identity_verified=True), helper_receipt=dict(status='installed',
-        result=dict(status='installed', backup_sha256=OLD, probe=probe('0.6.0-preview.46', NEW))))
+        result=dict(status='installed', backup_sha256=OLD, probe=probe('0.6.0-preview.47', NEW))))
 
 
 class Contracts(unittest.TestCase):
@@ -69,7 +69,7 @@ class Contracts(unittest.TestCase):
                 C.verify_install(value, OLD, NEW)
 
     def test_actual_winhttp_content_and_join(self):
-        value = dict(status='PASS', version='0.6.0-preview.46', transport='actual async WinHTTP over 127.0.0.1',
+        value = dict(status='PASS', version='0.6.0-preview.47', transport='actual async WinHTTP over 127.0.0.1',
                      archive_sha256=OLD, received=123, prepared_binary_sha256=NEW,
                      content_and_hash_verified=True, server_joined=True)
         C.verify_transfer(value, OLD, 123, NEW)

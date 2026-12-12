@@ -39,7 +39,11 @@ fn ordinary_file(metadata: &Metadata) -> Result<(), Error> {
 }
 
 fn metadata_if_present(path: &Path) -> Result<Option<Metadata>, Error> {
-    match retry_read_io(|| fs::symlink_metadata(path)) {
+    metadata_if_present_until(path, Instant::now() + LOCK_WAIT)
+}
+
+fn metadata_if_present_until(path: &Path, deadline: Instant) -> Result<Option<Metadata>, Error> {
+    match retry_read_io_until(deadline, || fs::symlink_metadata(path)) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),
@@ -53,6 +57,10 @@ pub(super) struct DirectoryGuard {
 
 impl DirectoryGuard {
     pub(super) fn open(directory: &Path, create: bool) -> Result<Option<Self>, Error> {
+        Self::open_until(directory, create, Instant::now() + LOCK_WAIT)
+    }
+
+    fn open_until(directory: &Path, create: bool, deadline: Instant) -> Result<Option<Self>, Error> {
         let mut guard = Self {
             _directories: Vec::new(),
         };
@@ -60,7 +68,7 @@ impl DirectoryGuard {
             if path.as_os_str().is_empty() {
                 continue;
             }
-            let metadata = match metadata_if_present(path)? {
+            let metadata = match metadata_if_present_until(path, deadline)? {
                 Some(metadata) => metadata,
                 None if !create => return Ok(None),
                 None => {
@@ -87,7 +95,7 @@ impl DirectoryGuard {
                     .share_mode(0x1 | 0x2)
                     .custom_flags(OPEN_REPARSE_POINT | BACKUP_SEMANTICS);
             }
-            let handle = retry_read_io(|| options.open(path))?;
+            let handle = retry_read_io_until(deadline, || options.open(path))?;
             let metadata = handle.metadata()?;
             if is_reparse(&metadata) || !metadata.is_dir() {
                 return Err(Error::UnsafePath);
@@ -112,10 +120,10 @@ impl Snapshot {
 pub(super) fn read_snapshot(directory: &Path) -> Result<Snapshot, Error> {
     let deadline = Instant::now() + LOCK_WAIT;
     loop {
-        let snapshot = read_snapshot_once(directory)?;
+        let snapshot = read_snapshot_once(directory, deadline)?;
         if snapshot.bytes.is_some()
             || Instant::now() >= deadline
-            || metadata_if_present(&directory.join(LOCK_FILE))?.is_none()
+            || metadata_if_present_until(&directory.join(LOCK_FILE), deadline)?.is_none()
         {
             return Ok(snapshot);
         }
@@ -125,15 +133,15 @@ pub(super) fn read_snapshot(directory: &Path) -> Result<Snapshot, Error> {
     }
 }
 
-fn read_snapshot_once(directory: &Path) -> Result<Snapshot, Error> {
-    let Some(_guard) = DirectoryGuard::open(directory, false)? else {
+fn read_snapshot_once(directory: &Path, deadline: Instant) -> Result<Snapshot, Error> {
+    let Some(_guard) = DirectoryGuard::open_until(directory, false, deadline)? else {
         return Ok(Snapshot {
             bytes: None,
             read_only: false,
         });
     };
     let path = directory.join(FILE_NAME);
-    let Some(metadata) = metadata_if_present(&path)? else {
+    let Some(metadata) = metadata_if_present_until(&path, deadline)? else {
         return Ok(Snapshot {
             bytes: None,
             read_only: false,
@@ -143,7 +151,7 @@ fn read_snapshot_once(directory: &Path) -> Result<Snapshot, Error> {
     if metadata.len() > MAX_BYTES {
         return Err(Error::CorruptConfig);
     }
-    let file = match open_snapshot_file(&path) {
+    let file = match open_snapshot_file_until(&path, deadline) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return Ok(Snapshot {
@@ -170,6 +178,10 @@ fn read_snapshot_once(directory: &Path) -> Result<Snapshot, Error> {
 }
 
 pub(super) fn open_snapshot_file(path: &Path) -> io::Result<File> {
+    open_snapshot_file_until(path, Instant::now() + LOCK_WAIT)
+}
+
+fn open_snapshot_file_until(path: &Path, deadline: Instant) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(windows)]
@@ -181,7 +193,7 @@ pub(super) fn open_snapshot_file(path: &Path) -> io::Result<File> {
             .share_mode(0x1 | 0x4)
             .custom_flags(OPEN_REPARSE_POINT);
     }
-    retry_read_io(|| options.open(path))
+    retry_read_io_until(deadline, || options.open(path))
 }
 
 /// 永久锁文件避免删除重建导致不同写入者锁住不同文件；关闭即释放锁。
@@ -194,7 +206,7 @@ impl WriterLock {
         let path = directory.join(LOCK_FILE);
         let deadline = Instant::now() + LOCK_WAIT;
         loop {
-            if let Some(metadata) = metadata_if_present(&path)? {
+            if let Some(metadata) = metadata_if_present_until(&path, deadline)? {
                 ordinary_file(&metadata)?;
                 if metadata.permissions().readonly() {
                     return Err(Error::ReadOnly);
@@ -321,7 +333,7 @@ pub(super) fn commit_atomic(
     let deadline = Instant::now() + LOCK_WAIT;
     loop {
         // 已持有写入锁；首次创建没有旧文件，不等待自身的名称切换。
-        let current = read_snapshot_once(directory)?;
+        let current = read_snapshot_once(directory, deadline)?;
         current.preferences()?;
         if current.bytes.as_deref() != expected {
             return Err(Error::Conflict);
@@ -406,8 +418,7 @@ fn transient_replace_conflict(error: &io::Error) -> bool {
     }
 }
 
-fn retry_read_io<T>(mut read: impl FnMut() -> io::Result<T>) -> io::Result<T> {
-    let deadline = Instant::now() + LOCK_WAIT;
+fn retry_read_io_until<T>(deadline: Instant, mut read: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     loop {
         match read() {
             Err(error) if transient_replace_conflict(&error) && Instant::now() < deadline => {
@@ -415,5 +426,26 @@ fn retry_read_io<T>(mut read: impl FnMut() -> io::Result<T>) -> io::Result<T> {
             }
             result => return result,
         }
+    }
+}
+
+
+#[cfg(test)]
+mod retry_budget_tests {
+    use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_snapshot_deadline_is_not_reset_between_read_steps() {
+        let deadline = Instant::now() + LOCK_WAIT;
+        let first: io::Result<()> = retry_read_io_until(deadline, || Err(io::Error::from_raw_os_error(32)));
+        assert_eq!(first.unwrap_err().raw_os_error(), Some(32));
+        let mut calls = 0;
+        let second: io::Result<()> = retry_read_io_until(deadline, || {
+            calls += 1;
+            Err(io::Error::from_raw_os_error(32))
+        });
+        assert_eq!(second.unwrap_err().raw_os_error(), Some(32));
+        assert_eq!(calls, 1);
     }
 }

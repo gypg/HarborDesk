@@ -88,3 +88,12 @@ tools/preview44/support/sandbox.py -text whitespace=cr-at-eol
 "tools/preview46/support/sandbox.py" -text whitespace=cr-at-eol
 "tools/preview46/test_package.py" -text whitespace=cr-at-eol
 "tools/update46-qa/extra-baseline43.json" -text whitespace=cr-at-eol
+# preview.47 exact bytes
+"crates/music-panel/Cargo.toml" -text whitespace=cr-at-eol
+"tools/media47-qa/provider.example.json" -text whitespace=cr-at-eol
+"tools/preview47/Start-Trial.template.ps1" -text whitespace=cr-at-eol
+"tools/preview47/package.py" -text whitespace=cr-at-eol
+"tools/preview47/pair.py" -text whitespace=cr-at-eol
+"tools/preview47/settings_controls.py" -text whitespace=cr-at-eol
+"tools/preview47/support/sandbox.py" -text whitespace=cr-at-eol
+"tools/preview47/test_package.py" -text whitespace=cr-at-eol

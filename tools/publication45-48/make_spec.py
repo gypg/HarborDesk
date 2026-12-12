@@ -10,7 +10,7 @@ import zipfile
 
 sys.dont_write_bytecode = True
 from contracts import (VERSIONS, REMOTE, BRANCH, HEX40, Error, need, absolute, safe_path, file_sha,
-                       sha, load, save_new, disjoint, unique_paths)
+                       sha, load, save_new, disjoint, unique_paths, check_standalone_rebuild, check_published_receipt)
 
 
 def make_pin(value):
@@ -65,6 +65,16 @@ def build(request):
         if precise["path"] not in {r["path"] for r in spec["release_files"]}:
             spec["release_files"].append(precise)
     unique_paths(r["path"] for r in spec["release_files"])
+    for row in request.get("published_receipts", []):
+        # 已生成的必需 pins 不重复列；额外 pin 原样校验并发布，禁止重算掩盖输入错误。
+        declared = next((r for r in request.get("release_files", []) if r["path"] == row["repository_path"]), None)
+        if declared is not None:
+            for key in ("sha256", "bytes"):
+                if key in declared:
+                    need(declared[key] == row[key], "额外公开回执与 request.release_files 显式 pin 不符")
+        check_published_receipt(row, spec["release_files"])
+        spec["published_receipts"].append(dict(row))
+    unique_paths(r["repository_path"] for r in spec["published_receipts"])
     tools = [a for a in spec["archives"] if a["role"] == "tools"]
     need(len(tools) == 1, "要求一个 tools ZIP")
     rebuild = request["rebuild"]
@@ -74,6 +84,11 @@ def build(request):
     spec["rebuild"] = {"member": member, "sha256": sha(data),
                        "args": rebuild.get("args", ["{source_zip}", "{output}", "--source-only"]),
                        "source_subdir": safe_path(rebuild["source_subdir"]), "timeout_seconds": rebuild["timeout_seconds"]}
+    if "standalone_rebuild" in request:
+        # 显式 pin 原样保留；错误声明不能通过重新计算哈希或长度被修正为通过。
+        spec["standalone_rebuild"] = request["standalone_rebuild"]
+    check_standalone_rebuild({**request, "rebuild": spec["rebuild"]}, data)
+    check_standalone_rebuild(spec, data)
     return spec
 
 

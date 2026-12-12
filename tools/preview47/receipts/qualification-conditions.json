@@ -1,0 +1,182 @@
+{
+  "schema": 1,
+  "settings_pair_profiles": [
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax",
+    "ordinary absolute path: preferences reject Windows extended syntax"
+  ],
+  "helper_profile_path_mode": "Windows extended absolute path",
+  "helper_original_fixture": "../product47-2/update46-native/u46/helper_native.py",
+  "helper_parent_image": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product47-2\\update46-native\\u46\\installation-24732-1797101210666285000-0\\installed\\HarborDock.exe",
+  "helper_desktop": "HarborUpdate46-7c03aed0198944a98c04bf90972172da",
+  "helper_profile_before": {
+    "sentinel.bin": "dd947d3da1ad74374e6d0771b9d3bdf59bf25e97755cfb388dfe31a56f1ccd4e",
+    "HarborDesk\\Clock\\.clock-appearance-v1.json.writer.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "HarborDesk\\Clock\\.clock-instances-v1.json.writer.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "HarborDesk\\Clock\\clock-appearance-v1.json": "298c315a4b96d9e128dbd618ddbe5ec25b4a695415cfbb2d78665b2b9cdeedc5",
+    "HarborDesk\\Clock\\clock-instances-v1.json": "14a1b79d5aec1d2ed68433a39d276db8df6c5c3b29f1890a82e1e227c81cdc18",
+    "HarborDesk\\Clock\\clock-widget.instance.lock": "38faf61f97cc3c6300de14b354c400fc2a9fe8501ebbce0d50baa62d8e410d2c"
+  },
+  "helper_profile_after": {
+    "sentinel.bin": "dd947d3da1ad74374e6d0771b9d3bdf59bf25e97755cfb388dfe31a56f1ccd4e",
+    "HarborDesk\\Clock\\.clock-appearance-v1.json.writer.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "HarborDesk\\Clock\\.clock-instances-v1.json.writer.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "HarborDesk\\Clock\\clock-appearance-v1.json": "298c315a4b96d9e128dbd618ddbe5ec25b4a695415cfbb2d78665b2b9cdeedc5",
+    "HarborDesk\\Clock\\clock-instances-v1.json": "14a1b79d5aec1d2ed68433a39d276db8df6c5c3b29f1890a82e1e227c81cdc18",
+    "HarborDesk\\Clock\\clock-widget.instance.lock": "38faf61f97cc3c6300de14b354c400fc2a9fe8501ebbce0d50baa62d8e410d2c"
+  },
+  "ordinary_long_profile_clock_WM_CLOSE": "Original .45 failure remains P7",
+  "references": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\application_settings\\update_policy.cpp",
+      "sha256": "073290c05782811f27724dbf50e6c68de74b7dbccc5c74f1c96c75812122154a",
+      "bytes": 3584,
+      "use": "版本、长度与 SHA256 绑定"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\preferences_file.cpp",
+      "sha256": "99f64a26b749e48d134dac650fda5311b47c4288bebdaf1666de6bac7eb3815f",
+      "bytes": 4433,
+      "use": "独占新临时文件、FlushFileBuffers、MoveFileExW"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\local_settings_file_store.cpp",
+      "sha256": "84a3bfda4d510a682ab4863161f7d8dc50837a013de2f1fd5138776389ddc0c7",
+      "bytes": 14639,
+      "use": "落盘刷新与原子重命名"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\tools\\release\\bump-version.mjs",
+      "sha256": "7cc693a0be2ee1ca121a5e8dbaad28d7ce3d0e8c44e9dbcf6a2e0319392a65bd",
+      "bytes": 3466,
+      "use": "明确版本写入文件表和缺失锚点拒收"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\packaging\\LumeSetup.iss",
+      "sha256": "f109d46ea186e05dac925ca0b1a9b7a3be7c1deced4ceb501462c9a3926e266d",
+      "bytes": 14746,
+      "use": "明确程序组件；Data 与音乐数据保持"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\music_online_session.cpp",
+      "sha256": "593974937204d4fd0145b533b44029d4fe7285f014e30b640ec9ef81024a59db",
+      "bytes": 31902,
+      "use": "多供应商在线音乐命令、结果和边界"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\pack-release.ps1",
+      "sha256": "1e14d8c42b72ac6dc05530306de6ef5667d9492c43eccb1708c58e318e1df792",
+      "bytes": 7268,
+      "use": "明确程序/依赖/数据文件表；压缩后成员核对"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\UpdateRules.cs",
+      "sha256": "757a45a1767891dbac30d417f06ce8db8d132ee0840d20df17dc6d3d8af178f6",
+      "bytes": 6019,
+      "use": "版本文件名、归档白名单与 SHA256"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\OnlineUpdate.cs",
+      "sha256": "6cf406d6b0ed31a270990de26307aadf351b4be47b5eef668a565ee5835442fa",
+      "bytes": 17452,
+      "use": "下载与退出后独立更新"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Store.cs",
+      "sha256": "5b7781cb139421a1b85e04dd009ebe3eb32b437576a5c32581c541663b745ba8",
+      "bytes": 11820,
+      "use": "FileMode.CreateNew、Flush(true)、Replace/Move；进程内 saveLock"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\MusicPlatforms.cs",
+      "sha256": "20361cca2333a5b2122602e02949372065d42fe2cc823874e08cf5a5f8ff47a0",
+      "bytes": 7412,
+      "use": "系统媒体平台识别与播放器匹配"
+    }
+  ],
+  "package_path_qualification": {
+    "schema": 1,
+    "same_trial_zip_sha256": "3cbee0300a0e9eab72a4a661ac88d8b3ba3e1500fa555d2786dfb7fcc16b9ade",
+    "same_input_freeze": "752ac2335cfe53b64cbc72a05b1ad5daf3131311e507df15a68b8035923d00b4",
+    "prior_failed_attempt": {
+      "host": "WindowsPowerShell51",
+      "version": 46,
+      "mode": "SettingsCheck",
+      "extraction_root_length": 109,
+      "natural_exit_code": 1,
+      "job_active_before_cleanup": 0,
+      "forced_cleanup": false,
+      "stderr": "trial_check_failed: 设置面板自检：组件锁定/五档缩放保存不符",
+      "evidence": [
+        {
+          "path": "q47-030435-1855/package/extracted/verified.json",
+          "sha256": "0b285f698aeb819a7bd21c73680eab2a855ab9eb302b947ed2dc2f696891f0db",
+          "bytes": 15996
+        },
+        {
+          "path": "q47-030435-1855/launch-package/execution.json",
+          "sha256": "2c37f8ac8f2ee8ea2392b464b7a3443acfcc7d4663dd4fa1369df11edd629271",
+          "bytes": 1746
+        },
+        {
+          "path": "q47-030435-1855/package/extracted/WindowsPowerShell51-job/process-11.stderr.log",
+          "sha256": "2a0e9ac6cee12af1fac600c67006facf29e444c0b54be6e28a68ca3122f04a60",
+          "bytes": 671
+        },
+        {
+          "path": "q47-030435-1855/package/extracted/failure.local.txt",
+          "sha256": "794a0f107804bf0b25dc4b7b358880f055643ac66336f9b31a388b8cb7443d97",
+          "bytes": 1034
+        }
+      ]
+    },
+    "current_passed_attempt": {
+      "qa": "b2",
+      "host_roots": [
+        {
+          "host": "WindowsPowerShell51",
+          "path": "b2/package/中[47]&w",
+          "length": 96
+        },
+        {
+          "host": "PowerShell7",
+          "path": "b2/package/中[47]&p",
+          "length": 96
+        }
+      ],
+      "counts_per_host": {
+        "direct": 25,
+        "actual_cmd": 14,
+        "tamper_rejections": 222
+      }
+    },
+    "changed": "QA path identity only; products, source, launcher bytes, assertions and timeouts preserved",
+    "causal_diagnosis": "Path-dependent observation; production root cause remains unestablished",
+    "qualification": "The complete host matrix passed at the recorded 96-character roots; the 109-character-root failure is retained",
+    "attempt_change": {
+      "path": "b2/attempt-change.json",
+      "sha256": "ef7fb4904b664cf087af173174835aed65a47c9f72930ed0857ba292411c2fc6",
+      "bytes": 739
+    }
+  },
+  "media_public_platform_qualification": "pending",
+  "source_only": "ZIP verification and extraction; no compilation",
+  "downloaded_source_build": "Generic publication readback invokes downloaded rebuild_source47.py without --source-only"
+}

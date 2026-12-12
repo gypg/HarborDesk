@@ -17,11 +17,11 @@ pub fn actual_package(archive: &Path, root: &Path) -> Result<serde_json::Value, 
     let bytes = fs::read(archive).map_err(|e| e.to_string())?;
     let hash = harbor_update_installer::hash_bytes(&bytes);
     let text = format!(
-        r#"{{"schema":1,"repository":"gypg/HarborDesk","channel":"candidate","version":"0.6.0-preview.46","artifact_commit":"{}","portable_sha256":"{hash}","source_sha256":"{}"}}"#,
+        r#"{{"schema":1,"repository":"gypg/HarborDesk","channel":"candidate","version":"0.6.0-preview.47","artifact_commit":"{}","portable_sha256":"{hash}","source_sha256":"{}"}}"#,
         "a".repeat(40),
         "b".repeat(64)
     );
-    let offer = match harbor_update_catalog::evaluate(text.as_bytes(), "0.6.0-preview.45")
+    let offer = match harbor_update_catalog::evaluate(text.as_bytes(), "0.6.0-preview.46")
         .map_err(|e| e.to_string())?
     {
         crate::Assessment::Newer(o) => o,

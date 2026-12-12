@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "same_trial_zip_sha256": "3cbee0300a0e9eab72a4a661ac88d8b3ba3e1500fa555d2786dfb7fcc16b9ade",
+  "same_input_freeze": "752ac2335cfe53b64cbc72a05b1ad5daf3131311e507df15a68b8035923d00b4",
+  "prior_failed_attempt": {
+    "host": "WindowsPowerShell51",
+    "version": 46,
+    "mode": "SettingsCheck",
+    "extraction_root_length": 109,
+    "natural_exit_code": 1,
+    "job_active_before_cleanup": 0,
+    "forced_cleanup": false,
+    "stderr": "trial_check_failed: 设置面板自检：组件锁定/五档缩放保存不符",
+    "evidence": [
+      {
+        "path": "q47-030435-1855/package/extracted/verified.json",
+        "sha256": "0b285f698aeb819a7bd21c73680eab2a855ab9eb302b947ed2dc2f696891f0db",
+        "bytes": 15996
+      },
+      {
+        "path": "q47-030435-1855/launch-package/execution.json",
+        "sha256": "2c37f8ac8f2ee8ea2392b464b7a3443acfcc7d4663dd4fa1369df11edd629271",
+        "bytes": 1746
+      },
+      {
+        "path": "q47-030435-1855/package/extracted/WindowsPowerShell51-job/process-11.stderr.log",
+        "sha256": "2a0e9ac6cee12af1fac600c67006facf29e444c0b54be6e28a68ca3122f04a60",
+        "bytes": 671
+      },
+      {
+        "path": "q47-030435-1855/package/extracted/failure.local.txt",
+        "sha256": "794a0f107804bf0b25dc4b7b358880f055643ac66336f9b31a388b8cb7443d97",
+        "bytes": 1034
+      }
+    ]
+  },
+  "current_passed_attempt": {
+    "qa": "b2",
+    "host_roots": [
+      {
+        "host": "WindowsPowerShell51",
+        "path": "b2/package/中[47]&w",
+        "length": 96
+      },
+      {
+        "host": "PowerShell7",
+        "path": "b2/package/中[47]&p",
+        "length": 96
+      }
+    ],
+    "counts_per_host": {
+      "direct": 25,
+      "actual_cmd": 14,
+      "tamper_rejections": 222
+    }
+  },
+  "changed": "QA path identity only; products, source, launcher bytes, assertions and timeouts preserved",
+  "causal_diagnosis": "Path-dependent observation; production root cause remains unestablished",
+  "qualification": "The complete host matrix passed at the recorded 96-character roots; the 109-character-root failure is retained",
+  "attempt_change": {
+    "path": "b2/attempt-change.json",
+    "sha256": "ef7fb4904b664cf087af173174835aed65a47c9f72930ed0857ba292411c2fc6",
+    "bytes": 739
+  }
+}

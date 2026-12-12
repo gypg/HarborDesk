@@ -1,0 +1,1259 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.47",
+  "base_version": "0.6.0-preview.46",
+  "base_files": 1046,
+  "base_tree_sha256": "a3985a3edcbe7e0117b07ee58fc029152d89cea238caf811eefa488df5280205",
+  "allowed_prefixes": [
+    "crates/music-lyrics/",
+    "crates/music-panel/",
+    "crates/online-music/",
+    "tools/media47-qa/"
+  ],
+  "allowed_files": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/dock-preview/Cargo.toml",
+    "crates/dock-preview/src/main.rs",
+    "crates/update-installer/src/bin/qa.rs",
+    "crates/update-panel/src/loopback_qa.rs",
+    "tools/update46-qa/batch_check.py",
+    "tools/update46-qa/test_batch_check.py",
+    "tools/update46-qa/helper_native.py",
+    "crates/dock-appearance/src/lib.rs",
+    "crates/dock-appearance/src/storage.rs",
+    "crates/dock-appearance/src/tests.rs"
+  ],
+  "product_only_paths": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/dock-preview/Cargo.toml",
+    "crates/dock-preview/src/main.rs"
+  ],
+  "checked_feature_prefixes": [
+    "crates/music-lyrics",
+    "crates/music-panel",
+    "crates/online-music",
+    "crates/dock-appearance"
+  ],
+  "fixture_executable": "performance-panel-self-check.exe",
+  "overlay": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "076705bd9191ef8e2d14fbbeca7636a6f443f5103c704bf532be55cd837a3679",
+      "after_sha256": "b40c52a5c3066970b0458702f261bdb769e26aea4aaeefb9240fd68010c35beb"
+    },
+    {
+      "path": "Cargo.toml",
+      "before_sha256": "efc924578ecd4a9021ecacc20aec379ef5fe8e77e6c4bda2b0403abec1fdc8b5",
+      "after_sha256": "684c61ebe2a09b42a3c3d2286441b18b7d44d010045b571f54f85f92c8ade7f4"
+    },
+    {
+      "path": "crates/dock-appearance/src/lib.rs",
+      "before_sha256": "75f6c70759342321ce112c40d344ddec5fe501d947dcd47c5da0caa288bd829a",
+      "after_sha256": "43e68a147c200a81e235ed54b3a312af2b0288624a1a86abbfa903d8fef4556f"
+    },
+    {
+      "path": "crates/dock-appearance/src/storage.rs",
+      "before_sha256": "9bd9d488bd3fdf5b431867c34b3a71358ed0e62d61caa63fbe57548456b52934",
+      "after_sha256": "b5dc1c002bea45c56e66ddea480aecc33799c5c0c037b2a01a455d9307efec94"
+    },
+    {
+      "path": "crates/dock-appearance/src/tests.rs",
+      "before_sha256": "c59d0a1b3b4c6f19c0f91abbb7ad2f2f6a81f4349e08300d1dd9d02ca90ec05a",
+      "after_sha256": "fbf28ecf2ceaaf603cbb0f7651e633b63be048a9883852602fcd7c78e6750942"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "fa460c04daa7438561b3d43845ad56757979620eb64abc702b9b320bcd79d05b",
+      "after_sha256": "bb2b773b73bb19bf87a4181228acb4de5634453f8e59a34b5726d34c3dbb2fbf"
+    },
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "before_sha256": "2cbb10f0c9a77c39772e3a654698370e9b2be158aa96ecf2ef4f6c2406b189cc",
+      "after_sha256": "246c2fbaabe93145bfd25bc93fe57bf9bcb6070922aed26f7c897d608c3d55d7"
+    },
+    {
+      "path": "crates/music-lyrics/Cargo.toml",
+      "before_sha256": "8e81041cdc0c22065af8b04be3b01b086690d582226b298132de64bbd8313686",
+      "after_sha256": "1bf94f54be491a8bef7de7fad6dd24991e361be2203462f891e1685398c833fb"
+    },
+    {
+      "path": "crates/music-lyrics/schema/timed-v1.schema.json",
+      "before_sha256": null,
+      "after_sha256": "13a643cc1703ea268c9c882f9f8c20b6a9f2c1822e2a7eff789229e9ecc7b320"
+    },
+    {
+      "path": "crates/music-lyrics/src/lib.rs",
+      "before_sha256": "dfcc9caf5fa3dd3bef905b43cd2c1170bf0aee31b681222abec04851cc3e6e64",
+      "after_sha256": "c2d87f78fd3eb7fa85dedb3b9223a231126db05e1a59612d14840d97923c24b0"
+    },
+    {
+      "path": "crates/music-lyrics/src/qrc.rs",
+      "before_sha256": null,
+      "after_sha256": "917312701c3941ec67c43665d1c65e82a3d317a22fdfe60e8602f6650e388ec4"
+    },
+    {
+      "path": "crates/music-lyrics/src/timed.rs",
+      "before_sha256": null,
+      "after_sha256": "e86b695b3f7f847b5f743ad156fc90b948925223ba51061ef9f3df20df740482"
+    },
+    {
+      "path": "crates/music-lyrics/tests/fixtures/owned.krc",
+      "before_sha256": null,
+      "after_sha256": "fb312e0b5e95735c5d5c7d78fe155e20d10a1d007ff528ab88c44282dc4b1fc7"
+    },
+    {
+      "path": "crates/music-lyrics/tests/fixtures/owned.qrc.enc",
+      "before_sha256": null,
+      "after_sha256": "e8cc1c8188e9b4a9b803008a8892be6a6c37a89bb76787896c20174c04dd4897"
+    },
+    {
+      "path": "crates/music-panel/Cargo.toml",
+      "before_sha256": "e1e6d40e980cb089d0edab95fe6cd7028798e02386d0d5d7d13b5a6e32472d17",
+      "after_sha256": "162cdbf6a444b5332bc2912b77358e83bbc23f2c9b6955bfbb9ad64366ec6cca"
+    },
+    {
+      "path": "crates/music-panel/src/bin/harbor-media47.rs",
+      "before_sha256": null,
+      "after_sha256": "5e74a0e6cce06577b6f95374e86cc602e4a86706d5c526179a63a01dc899b98d"
+    },
+    {
+      "path": "crates/music-panel/src/lib.rs",
+      "before_sha256": "79afe4b4bee0e89330616964be1c886c850e23d7762a0a9245faf172525583d3",
+      "after_sha256": "df613a5d75ab5aad878c957456ca4e66c230686586bfdcad720e3aab289592a9"
+    },
+    {
+      "path": "crates/music-panel/src/lyrics.rs",
+      "before_sha256": "52a0e22b040d716c7806b476e8f1dcec0d30a7bfb09693a248094938d7559544",
+      "after_sha256": "ae67a27d3b6561d916fbb209994dc78982a9c67d1eefe26761c34f9783b59557"
+    },
+    {
+      "path": "crates/music-panel/src/online.rs",
+      "before_sha256": null,
+      "after_sha256": "903b031d964bca51c14c56fac62f2b0dfb77c0dc505c45a0d67cd3c1166b9abf"
+    },
+    {
+      "path": "crates/music-panel/src/win32.rs",
+      "before_sha256": "852040fb15abcfbff1db04c4a78cf70a8af6a0b260caa0b41e51b0feda770e33",
+      "after_sha256": "48cb17f93795edea17e8c6d1be3dbafbedb88357094807631bce3d63904a85f4"
+    },
+    {
+      "path": "crates/online-music/Cargo.toml",
+      "before_sha256": null,
+      "after_sha256": "e5ebf480692baa4af385d4168abaccadeff0802f459093472254f87b7c3f3eaf"
+    },
+    {
+      "path": "crates/online-music/schema/provider-v1.schema.json",
+      "before_sha256": null,
+      "after_sha256": "264b7be660eaef420938fa29d66c7b6f483889bd2edc97a03f56950a7eaeaaf9"
+    },
+    {
+      "path": "crates/online-music/src/bin/media47-probe.rs",
+      "before_sha256": null,
+      "after_sha256": "26b64a5f4e5e87defc2847a366d286c34cfd6d20a10597ac2adbf81f6c604b92"
+    },
+    {
+      "path": "crates/online-music/src/http.rs",
+      "before_sha256": null,
+      "after_sha256": "a66592e5920154f8253292414e1ea83c1fda8a5b8c18c9caaaa16ab391694f65"
+    },
+    {
+      "path": "crates/online-music/src/lib.rs",
+      "before_sha256": null,
+      "after_sha256": "f2aeeb1678652370d11605eac42e10434c4ef6a331cb7561ee453f441452a47a"
+    },
+    {
+      "path": "crates/update-installer/src/bin/qa.rs",
+      "before_sha256": "fe80a34887c975aa9b55072c8ff8f2e9e2a925fc60da2095fe50b8c4bef6fcfb",
+      "after_sha256": "36293d6c93d386a1216a374acb95d5b2b47371bd202800637dd250a9e402945e"
+    },
+    {
+      "path": "crates/update-panel/src/loopback_qa.rs",
+      "before_sha256": "9b728e198cc16ded8baad4a500de6a27242e70ad48c9b45419aa1374a23ea713",
+      "after_sha256": "ac8834364524699059770784e545f89fe0198d857d9e584b839be9c56bb72e44"
+    },
+    {
+      "path": "tools/media47-qa/INTEGRATION.md",
+      "before_sha256": null,
+      "after_sha256": "620de5e02c92ce26e58d7fedb7a920c7e2b4c33119447b65e3bfa96116e16fd6"
+    },
+    {
+      "path": "tools/media47-qa/REFERENCE-PROTOCOL.md",
+      "before_sha256": null,
+      "after_sha256": "ee4fed94a58cbbfcd7eed22268cfe0d69e21e2cd552ada67bf8d7c91eb434850"
+    },
+    {
+      "path": "tools/media47-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "47168569e8ff18149ffc84faca60a838674d1328ce968227ea316ceba79a9975"
+    },
+    {
+      "path": "tools/media47-qa/contract_ui.py",
+      "before_sha256": null,
+      "after_sha256": "e00976cbad8c486185054f2ebb9bb5e755dfe45a08e821c5e5d38956eef24899"
+    },
+    {
+      "path": "tools/media47-qa/provider.example.json",
+      "before_sha256": null,
+      "after_sha256": "8efd2a53144b519fc26f1f35d385a3da9f5e4ccd50b93f8424e6d8480fcc5d32"
+    },
+    {
+      "path": "tools/media47-qa/reference-hashes.json",
+      "before_sha256": null,
+      "after_sha256": "0aad9430a639e067ac3718a66704f897afe9dba8382345f43ee8c171656155d2"
+    },
+    {
+      "path": "tools/update46-qa/batch_check.py",
+      "before_sha256": "72682d4b3d047a290502a61e3006a9d5e4eaeb63e9c6db1f60b7e9d3fe98672e",
+      "after_sha256": "dc1f3d00830cf00ecfc4ae7758c7b28029fa0470229e8307035f71bf404abc21"
+    },
+    {
+      "path": "tools/update46-qa/helper_native.py",
+      "before_sha256": "2912701166d5140d2d4ef684def69b9434b42462a2aca3ac80f218e11ac3c60c",
+      "after_sha256": "c8bbb51feaea77352000d63109ff90f13798abb5e25617d9eb54a79033447980"
+    },
+    {
+      "path": "tools/update46-qa/test_batch_check.py",
+      "before_sha256": "b10b20df0a7dc69178ba09ea3b76f7cbf7b1ac2776215f837f69cd5d721d58f3",
+      "after_sha256": "5e7722a26537234f56a149d3f9726aea3aaa031a9e24303c516a187fcf7d45b0"
+    }
+  ],
+  "stages": [
+    {
+      "name": "layout-lock-regression",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-widget-layout",
+        "--lib",
+        "held_writer",
+        "--",
+        "--nocapture"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 2,
+        "ignored": 0,
+        "targets": 1
+      }
+    },
+    {
+      "name": "settings-diagnostic",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-app-preferences",
+        "-p",
+        "harbor-settings-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 56,
+        "ignored": 1,
+        "targets": 3
+      }
+    },
+    {
+      "name": "appearance47-regression",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-dock-appearance",
+        "--lib",
+        "--",
+        "--nocapture"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 34,
+        "ignored": 1,
+        "targets": 1
+      }
+    },
+    {
+      "name": "update46",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-update-catalog",
+        "-p",
+        "harbor-update-installer",
+        "-p",
+        "harbor-update-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 71,
+        "ignored": 0,
+        "targets": 9
+      }
+    },
+    {
+      "name": "organizer45",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-icon-collections",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 43,
+        "ignored": 0,
+        "targets": 5
+      }
+    },
+    {
+      "name": "account",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-account-core",
+        "-p",
+        "harbor-account-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 28,
+        "ignored": 0,
+        "targets": 5
+      }
+    },
+    {
+      "name": "settings",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-app-preferences",
+        "-p",
+        "harbor-settings-panel",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 56,
+        "ignored": 1,
+        "targets": 3
+      }
+    },
+    {
+      "name": "widget-style",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-widget-style",
+        "-p",
+        "harbor-calendar-widget",
+        "-p",
+        "harbor-countdown-days",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 128,
+        "ignored": 0,
+        "targets": 8
+      }
+    },
+    {
+      "name": "performance",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-performance-panel",
+        "--all-targets"
+      ],
+      "timeout_seconds": 900,
+      "tests": {
+        "passed": 21,
+        "ignored": 0,
+        "targets": 2
+      }
+    },
+    {
+      "name": "workspace",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "--workspace",
+        "--all-targets",
+        "--no-fail-fast"
+      ],
+      "timeout_seconds": 1800,
+      "idle_timeout_seconds": 360,
+      "tests": {
+        "passed": 1301,
+        "ignored": 5,
+        "targets": 116
+      }
+    },
+    {
+      "name": "doctests",
+      "program": "cargo",
+      "args": [
+        "test",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "--workspace",
+        "--doc"
+      ],
+      "timeout_seconds": 600,
+      "tests": {
+        "passed": 3,
+        "ignored": 0,
+        "targets": 61
+      }
+    },
+    {
+      "name": "build",
+      "program": "cargo",
+      "args": [
+        "build",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-dock-preview",
+        "--bin",
+        "HarborDock"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "media47-tools",
+      "program": "cargo",
+      "args": [
+        "build",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-online-music",
+        "--bin",
+        "media47-probe"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360
+    },
+    {
+      "name": "update46-tools",
+      "program": "cargo",
+      "args": [
+        "build",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-update-panel",
+        "-p",
+        "harbor-update-installer",
+        "--features",
+        "harbor-update-panel/qa-loopback",
+        "--bins"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360
+    },
+    {
+      "name": "fixture-build",
+      "program": "cargo",
+      "args": [
+        "build",
+        "--config",
+        "profile.dev.package.sha2.opt-level=3",
+        "--config",
+        "profile.dev.package.miniz_oxide.opt-level=3",
+        "-p",
+        "harbor-performance-panel",
+        "--bin",
+        "performance-panel-self-check"
+      ],
+      "timeout_seconds": 900
+    },
+    {
+      "name": "version",
+      "program": "product",
+      "args": [
+        "--version"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "$VERSION"
+      ]
+    },
+    {
+      "name": "media47-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/media47-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 600,
+      "idle_timeout_seconds": 540,
+      "stdout": [
+        "PASS media47: cumulative Dock route, 45 owned loopback contracts and 5 native lifecycles; source and inputs preserved"
+      ]
+    },
+    {
+      "name": "update46-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/update46-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT",
+        "--old",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product46-8\\HarborDock.exe",
+        "--old-proof",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product46-8\\verified.json"
+      ],
+      "timeout_seconds": 600,
+      "idle_timeout_seconds": 540,
+      "stdout": [
+        "PASS update46: actual cumulative native controls, 46-to47 installation/rollback, WinHTTP loopback and verified-parent helper; source and profiles preserved"
+      ]
+    },
+    {
+      "name": "account-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/account44-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 180,
+      "idle_timeout_seconds": 120,
+      "stdout": [
+        "PASS account44: actual product native entry, 19 controls and external WM_CLOSE/SC_CLOSE; profiles and workers released"
+      ]
+    },
+    {
+      "name": "settings-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/settings43-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 240,
+      "idle_timeout_seconds": 180,
+      "stdout": [
+        "PASS settings43: 13 native cases, language/theme/scale consumers, own HKCU cleanup and natural product exit"
+      ]
+    },
+    {
+      "name": "widget-style-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/widget-style42-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 600,
+      "idle_timeout_seconds": 360,
+      "stdout": [
+        "PASS widget-style42: calendar/countdown material matrices, 16 queued closes and 36 GDI readbacks"
+      ]
+    },
+    {
+      "name": "performance-check",
+      "program": "product",
+      "args": [
+        "--performance-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS hidden performance panel: CPU, physical memory, GPU and network, shared sampling, pause and resume"
+      ]
+    },
+    {
+      "name": "performance-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/performance41-qa/batch_check.py",
+        "--exe",
+        "$FIXTURE"
+      ],
+      "timeout_seconds": 180,
+      "stdout": [
+        "PASS performance41: hidden native lifecycle and five real counter samples; source and resources released"
+      ]
+    },
+    {
+      "name": "clock-check",
+      "program": "product",
+      "args": [
+        "--clock-check"
+      ],
+      "timeout_seconds": 900,
+      "idle_timeout_seconds": 360,
+      "stdout": [
+        "PASS clock rules, native controls and in-window expiry"
+      ]
+    },
+    {
+      "name": "organizer-model",
+      "program": "product",
+      "args": [
+        "--icon-collections-model-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "图标收纳纯模型契约通过：19 项"
+      ]
+    },
+    {
+      "name": "organizer-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/icon-collections39-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 180,
+      "stdout": [
+        "PASS organizer39: 50 model/file/storage/crash/native checks; natural exit and owned fixture preserved"
+      ]
+    },
+    {
+      "name": "organizer45-native",
+      "program": "python",
+      "args": [
+        "$SOURCE/tools/icon-collections45-qa/batch_check.py",
+        "--exe",
+        "$PRODUCT"
+      ],
+      "timeout_seconds": 300,
+      "idle_timeout_seconds": 240,
+      "stdout": [
+        "PASS organizer45: 129 actual file/window/desktop/migration checks and two-process restart; source and neighbours preserved"
+      ]
+    },
+    {
+      "name": "calendar-check",
+      "program": "product",
+      "args": [
+        "--calendar-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS calendar rules and hidden native controls"
+      ]
+    },
+    {
+      "name": "capture-check",
+      "program": "product",
+      "args": [
+        "--capture-check"
+      ],
+      "timeout_seconds": 90,
+      "stdout": [
+        "PASS hidden screenshot editor: generated image, crop, annotations and explicit PNG save"
+      ]
+    },
+    {
+      "name": "countdown-check",
+      "program": "product",
+      "args": [
+        "--countdown-days-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS countdown-days rules, storage and hidden native controls"
+      ]
+    },
+    {
+      "name": "taskbar-check",
+      "program": "product",
+      "args": [
+        "--taskbar-check"
+      ],
+      "timeout_seconds": 60,
+      "stdout": [
+        "PASS taskbar: isolated preview, adjacent flag preserved and journal cleared; zero system setters"
+      ]
+    }
+  ],
+  "component_tests": {
+    "harbor-capture-editor": 46,
+    "harbor-capture-panel": 23,
+    "harbor-calendar-widget": 92,
+    "harbor-icon-collections": 43,
+    "harbor-clock-widget": 47,
+    "harbor-performance-panel": 21,
+    "harbor-widget-style": 14,
+    "harbor-app-preferences": 32,
+    "harbor-settings-panel": 24,
+    "harbor-account-core": 23,
+    "harbor-account-panel": 5,
+    "harbor-update-catalog": 28,
+    "harbor-update-installer": 9,
+    "harbor-update-panel": 34,
+    "harbor-music-library": 9,
+    "harbor-music-lyrics": 19,
+    "harbor-music-panel": 24,
+    "harbor-music-playback": 9,
+    "harbor-music-transport": 14,
+    "harbor-online-music": 2,
+    "harbor-dock-appearance": 34
+  },
+  "verification_scope": "core_development",
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    },
+    {
+      "id": "account-platform",
+      "status": "pending_execution_conditions",
+      "condition": "A real pre-registered HarborDock client/account with reachable deployed OIDC/account/static endpoints is required for production login, refresh, callback, avatar, device replacement and server quota qualification.",
+      "evidence": [
+        {
+          "label": "sealed account44 explicit real-platform pending qualification",
+          "sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+        },
+        {
+          "label": "actual account44 Rust/native/DPAPI/owned-loopback results",
+          "sha256": "b3f01b9b116f4380d2230ebe21b72f912ca4a777cbd9d9e33abd9b65e663deac"
+        }
+      ]
+    },
+    {
+      "id": "media47-external-platform",
+      "status": "pending_execution_conditions",
+      "condition": "Actual external NetEase-compatible gateway, platform account and media-host entitlement evidence are required for search/playback/quality qualification.",
+      "evidence": [
+        {
+          "label": "sealed .47 actual external qualification remains pending",
+          "sha256": "8aa9d283d5e59eb82de8096304464c61ece35655842e19610f4129ab48ceb05e"
+        }
+      ]
+    }
+  ],
+  "functional_parity_remaining": [
+    "Day/Week timed schedule timeline needs shared task start/end time fields",
+    "Lume All next/upcoming two-week presentation is not in this date-list batch",
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected",
+    "Shared widget-style consumers outside calendar/countdown remain unconnected",
+    "Material readbacks cover static owned backgrounds; upstream dynamic optics and physical DPI/visual qualification remain",
+    "Application preferences balanced/game/data/wallpaper/update production consumers remain partly unconnected",
+    "Application language/theme/scale are consumed by settings windows; full application consumers remain",
+    "Real independently registered HarborDock platform login/refresh/avatar/device/quota remain qualified separately",
+    "Installer custom-protocol ownership and callback forwarding remain; native relay and explicit registered callback configuration are supported",
+    "Account JWT validation currently uses Windows UTC; upstream HTTP Date clock calibration remains to align",
+    "Organizer multiwindow desktop source and material/icon/lock functions are implemented; real desktop writes and optical pixels remain qualified separately",
+    "Update download/install/recovery and verified-parent helper implemented; public HTTPS and host-wide reminder session remain qualified separately",
+    "Media47 uses bounded whole-file prefetch before Media Foundation playback; real external platform, QQ/Kugou playback and streaming remain in the separate media50 task"
+  ],
+  "worker_verification_sha256": "d74d0da270f8fc9782a127ec418798919a1779a2d9d0e8421c921ee7ee9da587",
+  "references": [
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\update_notification\\update_notification.h:8",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\update_notification\\update_notification.cpp:94",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\update_notification\\update_notification.cpp:105",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\update_notification\\update_notification.cpp:137",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\update_notification_session.cpp:255",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:193",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:226",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:267",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:301",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\update_transport.cpp:311",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Controller.cs:748",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\OnlineUpdate.cs:331",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\OnlineUpdate.cs:396",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\OnlineUpdate.cs:443",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\preferences_file.cpp:38-77",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Controller.cs:771-785",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Store.cs:305-340",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\music\\music_provider.h",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\music\\music_lyrics.h",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\music\\music_online_lyrics.cpp",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\music_online_provider.cpp",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\music_providers\\ONLINE_PROVENANCE.md",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\music_online_session.cpp",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\music-runtime\\vendor\\folia\\src\\services\\onlineMusic\\netease\\netease.ts",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\music-runtime\\vendor\\folia\\src\\services\\onlineMusic\\qq\\qrcDecrypt.ts",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\music-runtime\\vendor\\folia\\src\\services\\onlineMusic\\kugou\\krcDecrypt.ts",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\MusicEngine.cs",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\MusicPlatforms.cs",
+    "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\IslandLyrics.cs",
+    "F:\\project\\codex\\rust桌面美化\\03-桌面美化工程（Win10开发交接包）\\HarborDesk-Dev\\HarborDesk\\docs\\port\\parity-catalog.md",
+    "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\music-runtime\\vendor\\folia\\src\\utils\\lyrics\\parserCore.ts"
+  ],
+  "build_profile_overrides": {
+    "sha2": 3,
+    "miniz_oxide": 3
+  },
+  "settings_child_diagnostic": {
+    "schema": 1,
+    "passed": true,
+    "kind": "exact_settings_child_log_instrumentation",
+    "original_manifest": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\update46-manifest-5.json",
+    "original_manifest_sha256": "7901fad1bd067b3a78cb9851fe3aad80f88f53675b5a4b0eb37e56a51799a76b",
+    "original_worker_proof": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\worker-update46-verified-5.json",
+    "original_worker_proof_sha256": "15abce5dfe7e8926f7d70c0804221133eb165ab84e12e87f14090efaf9deb010",
+    "diagnostics": [
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\diag46-0001\\diagnostic.json",
+        "sha256": "3ddc478666320318e0ad4f2398a8f812fa1b7b69ad9e58e1d21fcb52b86ff61e",
+        "protocol_passed": true
+      },
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\diag46-0002\\diagnostic.json",
+        "sha256": "30dd781fc490f8a92bad8731dd3299bdc62c96ffa40ec15d7f8b3a00ce569e50",
+        "protocol_passed": true
+      }
+    ],
+    "original_failure_preserved": true,
+    "original_10_second_boundary_preserved": true,
+    "original_one_saved_one_conflict_assertions_preserved": true,
+    "extra_exact_path": "crates/settings-panel/src/tests.rs",
+    "before_sha256": "4106076589873e1ed14e8135fe2c3932efe1542a6ab756000825a06728e2f818",
+    "after_sha256": "03cb4af2ae060330eff937692ceaeb1777824f4c550035fdc5cee95eb2b8e552",
+    "production_logic_changed": false,
+    "original_failure_cause": "not yet reproduced",
+    "original_candidate_files": 35,
+    "frozen_source_files": 1046
+  },
+  "settings_layout_conflict_repair": {
+    "schema": 1,
+    "passed": true,
+    "kind": "settings_layout_busy_conflict_minimal_fix",
+    "previous_manifest": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\update46-manifest-7.json",
+    "previous_manifest_sha256": "4086ffe8142a2a8d075bd772e5acaf03e158fbd0a4136ec2c5fa7d2f24ec7919",
+    "previous_worker_proof_sha256": "ea51e695f24b45d4042f64b7747ce80714cec32b5bee6b4b35a75a40af8751e3",
+    "original_parent_failure": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product46-6\\settings-diagnostic\\receipt.json",
+    "original_parent_failure_sha256": "6df8313fe3bfff38e90334e3679c03ed49bc6a5a47f4bb109ec2b90b86056259",
+    "child_stderr": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product46-6\\settings-diagnostic\\settings-writers-11952-1797096433517671200-layout\\writer1.stderr.log",
+    "child_stderr_sha256": "7b838db905324e22ed4c7794cb4de719d0279d8de81038c8250114f0f8964343",
+    "actual_error": "layout writer1: 组件布局正忙，请稍后重试",
+    "exact_added_path": "crates/widget-layout/src/store.rs",
+    "before_sha256": "01e49a2699a28bede1bbb3461817396b0a4bc27abbcdccef4953725029def43b",
+    "after_sha256": "3375da4b966f9978c52fe828f9448a5cb373aca31529cab4b69df8f947e38cdf",
+    "original_10_second_boundary_preserved": true,
+    "original_saved_conflict_assertions_preserved": true,
+    "layout_lock_wait_milliseconds": 250,
+    "all_previous_failed_inputs_preserved": true,
+    "frozen_source_files": 1046,
+    "expected_workspace_passed": 1289,
+    "regression_failure": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product46-7\\layout-lock-regression\\receipt.json",
+    "regression_failure_sha256": "a61f7f7315cfce5bc80c0fef5e8409549dbb666d05f11ca1b71bd8b565fea278",
+    "fix": "Compare exact target snapshot before lock/no-op and again if lock acquisition fails; still recheck under lock"
+  },
+  "input_preparation": {
+    "status": "prepared_awaiting_cumulative_verification",
+    "cumulative_passed": false,
+    "base_verified_sha256": "6d18b4a12387acee06c3add2749ab71fb520dae4566292e3af00fa658e59d664",
+    "counts": {
+      "delta": {
+        "workspace": {
+          "passed": 10,
+          "ignored": 0,
+          "targets": 3
+        },
+        "doctests": {
+          "passed": 0,
+          "ignored": 0,
+          "targets": 1
+        }
+      },
+      "target_rows": [
+        {
+          "kind": "workspace",
+          "target": "unittests src/lib.rs@harbor_music_library",
+          "before": {
+            "passed": 7,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 7,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "workspace",
+          "target": "tests/process_races.rs@harbor_music_library",
+          "before": {
+            "passed": 2,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 2,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "workspace",
+          "target": "unittests src/lib.rs@harbor_music_lyrics",
+          "before": {
+            "passed": 12,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 19,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 7,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "workspace",
+          "target": "unittests src/lib.rs@harbor_music_panel",
+          "before": {
+            "passed": 23,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 24,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 1,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "workspace",
+          "target": "unittests src/bin/harbor-media47.rs@harbor_media47",
+          "before": null,
+          "after": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 1
+          }
+        },
+        {
+          "kind": "workspace",
+          "target": "unittests src/lib.rs@harbor_music_playback",
+          "before": {
+            "passed": 8,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 8,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "workspace",
+          "target": "tests/windows_self_check.rs@harbor_music_playback",
+          "before": {
+            "passed": 1,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 1,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "workspace",
+          "target": "unittests src/lib.rs@harbor_music_transport",
+          "before": {
+            "passed": 14,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 14,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "workspace",
+          "target": "unittests src/lib.rs@harbor_online_music",
+          "before": null,
+          "after": {
+            "passed": 2,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 2,
+            "ignored": 0,
+            "targets": 1
+          }
+        },
+        {
+          "kind": "workspace",
+          "target": "unittests src/bin/media47-probe.rs@media47_probe",
+          "before": null,
+          "after": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 1
+          }
+        },
+        {
+          "kind": "doctests",
+          "target": "Doc-tests harbor_music_library",
+          "before": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "doctests",
+          "target": "Doc-tests harbor_music_lyrics",
+          "before": {
+            "passed": 1,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 1,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "doctests",
+          "target": "Doc-tests harbor_music_panel",
+          "before": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "doctests",
+          "target": "Doc-tests harbor_music_playback",
+          "before": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "doctests",
+          "target": "Doc-tests harbor_music_transport",
+          "before": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "after": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 0
+          }
+        },
+        {
+          "kind": "doctests",
+          "target": "Doc-tests harbor_online_music",
+          "before": null,
+          "after": {
+            "passed": 0,
+            "ignored": 0
+          },
+          "delta": {
+            "passed": 0,
+            "ignored": 0,
+            "targets": 1
+          }
+        }
+      ]
+    },
+    "integration_differences": [
+      "17 sealed media files keep exact worker bytes; lyrics Cargo flate2 pin alone aligns 1.1.11 to base46 1.1.9; two root Cargo files are workspace/dependency merges.",
+      "Dock Cargo version and main.rs help/--music-online route use exact .46 anchors; four root/Dock files are product_only.",
+      "Cargo.lock reuses base flate2 1.1.9/miniz_oxide 0.8.9 and adds 30 media dependency packages; 1.1.11/0.9.1/zlib-rs worker-only nodes are omitted.",
+      "All existing Cargo stage package-only sha2/miniz_oxide opt-level=3 flags and root profile remain unchanged.",
+      "Only five update QA carriers adapt 45->46 payload constants/labels to 46->47 and bind old arguments to verified46; old stage order/deadlines remain.",
+      "Media QA writes to external stage and uses cumulative HarborDock --music-online plus same-target probe; business/media/network algorithms remain sealed.",
+      "All 28 prior stages retained; only media47-tools/media47-native added. Independent 78/45/5 evidence is read, not rerun here.",
+      "Both metadata overlays already contain version 47; compare post-prepare source.json/tree or check_prepared instead of old pre-bump resume equality.",
+      "W integration of product_only metadata/entry requires mainline review and exact minimal edits; sidecar never writes W or .49/.50."
+    ]
+  },
+  "appearance47_repair": {
+    "schema": 1,
+    "cumulative_passed": false,
+    "exact_paths": [
+      "crates/dock-appearance/src/lib.rs",
+      "crates/dock-appearance/src/storage.rs",
+      "crates/dock-appearance/src/tests.rs"
+    ],
+    "original_source": {
+      "crates/dock-appearance/src/lib.rs": "75f6c70759342321ce112c40d344ddec5fe501d947dcd47c5da0caa288bd829a",
+      "crates/dock-appearance/src/storage.rs": "9bd9d488bd3fdf5b431867c34b3a71358ed0e62d61caa63fbe57548456b52934",
+      "crates/dock-appearance/src/tests.rs": "c59d0a1b3b4c6f19c0f91abbb7ad2f2f6a81f4349e08300d1dd9d02ca90ec05a"
+    },
+    "replacement_hashes": {
+      "crates/dock-appearance/src/lib.rs": "43e68a147c200a81e235ed54b3a312af2b0288624a1a86abbfa903d8fef4556f",
+      "crates/dock-appearance/src/storage.rs": "b5dc1c002bea45c56e66ddea480aecc33799c5c0c037b2a01a455d9307efec94",
+      "crates/dock-appearance/src/tests.rs": "fbf28ecf2ceaaf603cbb0f7651e633b63be048a9883852602fcd7c78e6750942"
+    },
+    "original_full_failure_sha256": "8d4216d368fb70c3f2e955933808f4c3ba9f0943a0f9ca7249cbea93c3570377",
+    "diagnostic_before_sha256": "8b8b66bce196975d26293bc494acfc9f4f41be9b2f83caa0c23b829d5193123a",
+    "original_three_failed_tests_preserved": true,
+    "original_3_second_assertion_preserved": true,
+    "lock_wait_milliseconds": 250,
+    "new_tests": 2,
+    "changes": [
+      "Recheck the unchanged raw snapshot after a busy writer lock before returning Conflict/Busy",
+      "One absolute 250ms retry deadline for all steps of a snapshot, writer-lock scan and atomic recheck",
+      "Retain original snapshot/type/reparse/read-only rules and file sharing; add raw result/timing diagnostics"
+    ],
+    "references": [
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\application_settings\\preferences_file.cpp",
+        "sha256": "99f64a26b749e48d134dac650fda5311b47c4288bebdaf1666de6bac7eb3815f"
+      },
+      {
+        "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\Store.cs",
+        "sha256": "5b7781cb139421a1b85e04dd009ebe3eb32b437576a5c32581c541663b745ba8"
+      }
+    ],
+    "unrelated_diagnostic_scope": "Original 32 tests passed in quiet isolated diagnostic3; this does not replace product47-1 failure"
+  }
+}

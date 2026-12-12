@@ -15,6 +15,8 @@
 //! ```
 
 mod parse;
+mod qrc;
+pub mod timed;
 
 use std::fmt;
 use std::fs::{self, File};
@@ -63,6 +65,7 @@ pub enum LyricsError {
     EncodingMismatch { requested: Encoding, bom: Encoding },
     UnsupportedBom,
     EmbeddedNul,
+    Extended { code: timed::ErrorCode, line: usize },
     LimitExceeded { limit: Limit, line: Option<usize> },
 }
 
@@ -78,6 +81,7 @@ impl fmt::Display for LyricsError {
                 write!(f, "指定编码 {requested:?} 与 BOM {bom:?} 不一致")
             }
             Self::UnsupportedBom => f.write_str("不支持 UTF-32 歌词"),
+            Self::Extended { code, line } => write!(f, "lyrics-{code:?}:line={line}"),
             Self::EmbeddedNul => f.write_str("歌词含 NUL 字符"),
             Self::LimitExceeded { limit, line } => {
                 write!(f, "歌词超过输入界限：{limit:?}")?;

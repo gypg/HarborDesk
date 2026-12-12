@@ -16,7 +16,12 @@
 - `release_files`：配对代理封存的精确 `{ "path": "仓库相对路径", "origin": "绝对路径" }` 列表，可以是功能源码、carrier、公开回执及额外精确输入工具。功能源仍必须属于 manifest.overlay 或显式同 prefix 支持源，且等于冻结源码。功能 overlay 会自动补入发布输入，不能只发布 carrier 漏掉功能。生成器自动补三 ZIP 与必需公开回执，不重复列入；不扫描 W 的 untracked。额外工具同时列入 `extra_input_tools`，逐文件哈希绑定。
 - `integration`：`.45/.46` 必须绑定各自 product 根的 `integration.json`，分别精确20/32功能路径；stage 核对 W current 与冻结 source 哈希。
 - `delivery_claims`：原 delivery 中产品/回退 EXE SHA、源码 tree/文件数、本版 verified SHA、原样 pending、jobs_empty 的 JSON pointer；顶层有自然退出/forced_cleanup 时可补其 pointer。`delivery_sessions` 显式绑定真实原始回执及 selector，通过原进程字段判定自然退出和预期非零。旧回执不增写字段。`archive_claims` 为三ZIP原始哈希的 pointer。
+- `published_receipts`（request 可选）：额外公开 JSON 回执的 `{path,repository_path,sha256,bytes}` 精确 pin，例如 carrier 总回执 `tools/preview46/receipts/verified.json`。`path` 是原回执绝对路径；对应 `release_files` 必须已经存在唯一同目标路径行，且源绝对路径、完整字节、长度、哈希一致。生成器将这些 pin 原样并入自动生成的必需公开回执，拒绝重复目标、缺失文件和任何错误声明。必需回执不重复填写；门禁以合并后的精确公开路径解析文档适配目标。
 - `rebuild.member`：tools ZIP 内真实 `rebuild_source.py` 精确成员名；`source_subdir` 是 source-only 输出中源码根相对目录；`timeout_seconds` 保持既有总时限。`.45` 使用根 `rebuild_source.py` 和 `["{source_zip}", "{output}"]`；`.46` 使用 `tools/preview46/rebuild_source.py` 和 `["{source_zip}", "{output}", "--source-only"]`。
+
+`.47/.48` 可在 request 和完整 spec 中显式填写 `standalone_rebuild`，字段必须恰为 `origin`（绝对路径）、`repository_path`、`sha256`、`bytes`。仓库目标只能是该版本精确的 `docs/downloads/rebuild_source47.py` 或 `docs/downloads/rebuild_source48.py`；同一行还须以 `{path,origin,sha256,bytes}` 列入 `release_files`。生成器原样验证声明的哈希与长度，不替错误 pin 重算。门禁读取真实 tools ZIP 的 `rebuild.member`，比较完整字节、长度和 SHA256；额外或未声明的下载 Python 入口均拒收，`.45/.46` 原门保持。声明独立入口时 `rebuild.member` 只接受 ZIP 实有的根 `rebuild_source.py` 或本版 `tools/preview{n}/rebuild_source.py`；`.47` 本批为后者。独立入口参加相同的 raw-index、固定提交 proof 和匿名全路径逐字节/Git blob SHA1 读回。
+
+本批 `.47` 的 `rebuild.args` 使用 `["{source_zip}", "{output}", "--source-only"]`。这会核验并解压冻结源码；真实 cold 编译使用 delivery 中另存的无 `--source-only` 调用，由主线单独记录，`actual_source_build_call.status=pending_generic_publication_readback` 持续继承。
 
 `.46/.47/.48` request 额外填写 `artifact_evidence` 的绝对路径，契约见 `artifact-evidence.schema.json`。`cumulative_target_artifact_links` 将历史 `target_root` 与冻结产品分开：`frozen_artifacts.exe/installer` pin 实际 product 根副本；`build_runs` pin 完整累计里的 build、update46-tools、update46-native、version 四份原始 receipt；`native` pin 同阶段的 update46-product-verified.json，核对 installer_sha256、side_by_side_installer、fixture hashes 及原 QA command 的 target/debug 路径。`native_script` pin 冻结 batch_check.py；`provenance` 为 reference-audit.json 内 builder/shared/runner 原实现的哈希副本。可用 `cumulative_run` pin 原始 run.json 并以 `command_pointer` 取真实 argv，核对 --target-cache/--out/--manifest。原始run文件未定位时，门禁使用已审查构建器的 target 传递与原 native commands，并在 copy binding 明确记录该证据类型。门禁不读取或改写后来复用的 target/cache，也不生成旧 build 通过记录。安装器必须已在冻结 product 根，trial 中恰有一个同字节副本。
 
@@ -80,6 +85,8 @@ python -B -X utf8 bundle.py verify --root 'F:\外置QA\carrier-new'
 ```
 
 单元测试使用临时合成产品，明确标为测试数据；不创建真实 release。Git 实验只在临时仓库写 raw object/index，合成父 commit 作为输入，不执行 commit、commit-tree、push 或网络操作。测试保留每个夹具和拒收响应。source-only 脚本使用本地注入的匿名响应并实际执行；版本 EXE 以明确测试响应替代，本轮不启动 Cargo/GUI/真实产品。
+
+C5 新增6项独立入口契约和3项额外公开回执契约，累计54项。本轮按“不 Git”约束，sidecar 的 `run_c5_offline.py` 实际执行其余53项；原隔离 raw-index 用例单独读取 C4 的45项通过回执和日志，并核对该用例函数、git_release.py、transport.py、publication.py 逐字节未变。该继承记录与本轮实际执行数分别落盘，未把旧 Git 执行改记为新执行。完整 `test_publication.py --out` 入口保留，主线可在其允许的隔离环境实际运行全部54项。
 
 载体 ZIP 显式包含16个代码/文档/依赖文件及 carrier-manifest.json；校验 manifest 后可在其他路径直接运行。支持代码为 preview36/build.py 导出的同一 `run` 原始实现的逐字节复制，绑定在 support/binding.json。参考审计见 reference-audit.json；其中绝对路径用于审计原件，CLI 无操作者路径依赖。
 

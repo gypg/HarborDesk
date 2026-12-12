@@ -343,6 +343,52 @@ def check_integration(binding, root, number, selected, source):
     return hashes
 
 
+def check_standalone_rebuild(spec, member_bytes):
+    """仅为 .47/.48 接受一个显式下载入口，逐字节绑定真实 tools ZIP 成员。"""
+    downloads = [row for row in spec.get("release_files", [])
+                 if safe_path(row["path"]).casefold().startswith("docs/downloads/") and
+                 PurePosixPath(row["path"]).suffix.casefold() == ".py"]
+    if "standalone_rebuild" not in spec:
+        need(not downloads, "下载 Python 入口缺少显式 standalone_rebuild 声明")
+        return None
+    row = spec["standalone_rebuild"]
+    need(isinstance(row, dict) and set(row) == {"origin", "repository_path", "sha256", "bytes"},
+         "standalone_rebuild 必须精确声明 origin/repository_path/sha256/bytes")
+    number = spec.get("version")
+    need(type(number) is int and number in (47, 48), "standalone_rebuild 仅接受 .47/.48")
+    name = safe_path(row["repository_path"])
+    need(name == f"docs/downloads/rebuild_source{number}.py", "standalone_rebuild 版本或下载路径不符")
+    need(type(row["bytes"]) is int and row["bytes"] >= 0, "standalone_rebuild 必须绑定真实长度")
+    origin = pin({"path": row["origin"], "sha256": row["sha256"], "bytes": row["bytes"]})
+    rebuild = spec["rebuild"]
+    member = safe_path(rebuild["member"])
+    need(member in ("rebuild_source.py", f"tools/preview{number}/rebuild_source.py") and
+         sha(member_bytes) == rebuild["sha256"], "standalone_rebuild 的 tools ZIP member 绑定不符")
+    need(len(member_bytes) == row["bytes"] and sha(member_bytes) == row["sha256"] and
+         origin.read_bytes() == member_bytes, "standalone_rebuild 与真实 tools ZIP 成员完整字节/长度/哈希不同")
+    expected = {"path": name, "origin": row["origin"], "sha256": row["sha256"], "bytes": row["bytes"]}
+    need(downloads == [expected], "standalone_rebuild 必须作为唯一下载 Python 入口在 release_files 精确绑定")
+    return {**row, "member": member, "full_bytes_equal": True}
+
+
+def check_published_receipt(row, releases):
+    """公开回执 pin 必须与唯一显式发布文件完全相同，不能由目标路径授权其他字节。"""
+    need(isinstance(row, dict) and set(row) == {"path", "repository_path", "sha256", "bytes"},
+         "published_receipts 必须精确声明 path/repository_path/sha256/bytes")
+    path = pin(row)
+    need(path.suffix == ".json" and type(row["bytes"]) is int and row["bytes"] >= 0,
+         "published_receipts 必须为真实 JSON 回执并绑定长度")
+    need(isinstance(load(path), dict), "published_receipts 必须绑定真实 JSON 对象")
+    name = safe_path(row["repository_path"])
+    matching = [r for r in releases if r["path"] == name]
+    need(len(matching) == 1, "公开回执必须在 release_files 唯一路径发布：" + name)
+    published = matching[0]
+    source = pin({"path": published["origin"], "sha256": published["sha256"], "bytes": published.get("bytes")})
+    need(path == source and row["sha256"] == published["sha256"] and row["bytes"] == published["bytes"],
+         "公开回执与 release_files 源路径/字节/长度/哈希不符：" + name)
+    return path
+
+
 def check_spec(spec_path):
     spec_path = absolute(str(spec_path))
     s = load(spec_path)
@@ -435,6 +481,9 @@ def check_spec(spec_path):
          type(rebuild.get("timeout_seconds")) is int and 0 < rebuild["timeout_seconds"] <= 1800,
          "要求可复现的 source-only 位置参数和原总时限")
     safe_path(rebuild["source_subdir"])
+    tools_archive = next(a for a in archives if a["role"] == "tools")
+    with zipfile.ZipFile(tools_archive["path"]) as package:
+        standalone = check_standalone_rebuild(s, package.read(member))
     payloads = {p: {"path": p, "origin": str(root / "source" / p), "sha256": after[p],
                     "bytes": (root / "source" / p).stat().st_size, "kind": "feature"} for p in sorted(selected)}
     releases = s.get("release_files")
@@ -443,8 +492,7 @@ def check_spec(spec_path):
     published_pins = {}
     unique_paths(row["repository_path"] for row in s.get("published_receipts", []))
     for row in s.get("published_receipts", []):
-        path = pin(row)
-        need(path.suffix == ".json", "published_receipts 必须为真实JSON回执")
+        check_published_receipt(row, releases)
         published_pins[row["repository_path"]] = row
     required_pins = [s[k] for k in ("manifest", "verified", "source", "base_verified", "base_source", "delivery")]
     if s.get("integration"):
@@ -476,6 +524,7 @@ def check_spec(spec_path):
             continue
         need(name == f"docs/preview-{n}.md" or name.startswith(f"tools/preview{n}/") or
              name.startswith("tools/publication45-48/") or name in published_pins or name in extra_by_name or
+             standalone is not None and name == standalone["repository_path"] or
              name in {a["repository_path"] for a in archives}, f"release_files 超出本版发布载体：{name}")
         if name in extra_by_name:
             need(row == extra_by_name[name], "额外输入工具未匹配显式批准的逐文件绑定")
@@ -495,13 +544,15 @@ def check_spec(spec_path):
         need(row.get("sha256") == a["sha256"] and row.get("origin") == str(Path(a["path"]).resolve()), "archive 不在显式发布列表")
     for name, p in published_pins.items():
         row = payloads.get(name, {})
-        need(row.get("origin") == str(Path(p["path"]).resolve()) and row.get("sha256") == p["sha256"], "公开回执不在发布列表")
+        need(row.get("origin") == str(Path(p["path"]).resolve()) and row.get("sha256") == p["sha256"] and
+             row.get("bytes") == p["bytes"], "公开回执不在发布列表")
     unique_paths(payloads)
     need(s.get("release_qualification") is False, "spec 必须保留 release_qualification=false")
     return {"spec": s, "spec_sha256": file_sha(spec_path), "version": n, "product": current, "base": previous,
             "payloads": payloads, "archives": archives, "zip_inventories": zip_rows,
             "integration_hashes": integration_hashes, "delivery_sessions": session_audit,
             "artifact_copy_binding": artifact_audit,
+            "standalone_rebuild": standalone,
             "installer_sha256": installer, "pending_qualifications": pending,
             "pending_conditions": delivery.get("pending_conditions", []),
             "functional_parity_remaining": delivery.get("functional_parity_remaining", []), "release_qualification": False}

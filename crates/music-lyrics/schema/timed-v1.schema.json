@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:harbordesk:timed-lyrics:1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "format", "lines"],
+  "properties": {
+    "version": {"const": 1},
+    "format": {"enum": ["lrc", "yrc", "qrc", "krc"]},
+    "lines": {"type": "array", "maxItems": 2000, "items": {"$ref": "#/$defs/line"}}
+  },
+  "$defs": {
+    "time": {"type": "integer", "minimum": 0, "maximum": 86400000},
+    "text": {"type": "string", "maxLength": 16384},
+    "word": {
+      "type": "object", "additionalProperties": false,
+      "required": ["start_ms", "end_ms", "text"],
+      "properties": {"start_ms": {"$ref": "#/$defs/time"}, "end_ms": {"$ref": "#/$defs/time"}, "text": {"$ref": "#/$defs/text"}}
+    },
+    "line": {
+      "type": "object", "additionalProperties": false,
+      "required": ["start_ms", "end_ms", "text", "words"],
+      "properties": {
+        "start_ms": {"$ref": "#/$defs/time"}, "end_ms": {"$ref": "#/$defs/time"}, "text": {"$ref": "#/$defs/text"},
+        "words": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/word"}},
+        "translation": {"type": ["string", "null"], "maxLength": 16384},
+        "romanization": {"type": ["string", "null"], "maxLength": 16384}
+      }
+    }
+  },
+  "$comment": "Rust additionally enforces UTF-8 byte limits, aggregate bytes/words, strictly positive line duration, sorted starts, word containment, and word-text concatenation. Future versions are rejected before deserialization."
+}

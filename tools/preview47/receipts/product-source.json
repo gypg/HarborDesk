@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "version": "0.6.0-preview.47",
+  "base_version": "0.6.0-preview.46",
+  "base_files": 1046,
+  "base_tree_sha256": "a3985a3edcbe7e0117b07ee58fc029152d89cea238caf811eefa488df5280205",
+  "baseline_preserved": true,
+  "manifest_sha256": "f118e410ca5bbfe161375b42d7320fa27a8aa4db0d79b0d195831ebad7761bdc",
+  "files": 1064,
+  "tree": "33ea5bc9b7d17f32136d223f33b903cdc5817d8dd26635a842131a4cd16e0630",
+  "changes": [
+    {
+      "path": "Cargo.lock",
+      "before_sha256": "076705bd9191ef8e2d14fbbeca7636a6f443f5103c704bf532be55cd837a3679",
+      "after_sha256": "b40c52a5c3066970b0458702f261bdb769e26aea4aaeefb9240fd68010c35beb"
+    },
+    {
+      "path": "Cargo.toml",
+      "before_sha256": "efc924578ecd4a9021ecacc20aec379ef5fe8e77e6c4bda2b0403abec1fdc8b5",
+      "after_sha256": "684c61ebe2a09b42a3c3d2286441b18b7d44d010045b571f54f85f92c8ade7f4"
+    },
+    {
+      "path": "crates/dock-appearance/src/lib.rs",
+      "before_sha256": "75f6c70759342321ce112c40d344ddec5fe501d947dcd47c5da0caa288bd829a",
+      "after_sha256": "43e68a147c200a81e235ed54b3a312af2b0288624a1a86abbfa903d8fef4556f"
+    },
+    {
+      "path": "crates/dock-appearance/src/storage.rs",
+      "before_sha256": "9bd9d488bd3fdf5b431867c34b3a71358ed0e62d61caa63fbe57548456b52934",
+      "after_sha256": "b5dc1c002bea45c56e66ddea480aecc33799c5c0c037b2a01a455d9307efec94"
+    },
+    {
+      "path": "crates/dock-appearance/src/tests.rs",
+      "before_sha256": "c59d0a1b3b4c6f19c0f91abbb7ad2f2f6a81f4349e08300d1dd9d02ca90ec05a",
+      "after_sha256": "fbf28ecf2ceaaf603cbb0f7651e633b63be048a9883852602fcd7c78e6750942"
+    },
+    {
+      "path": "crates/dock-preview/Cargo.toml",
+      "before_sha256": "fa460c04daa7438561b3d43845ad56757979620eb64abc702b9b320bcd79d05b",
+      "after_sha256": "bb2b773b73bb19bf87a4181228acb4de5634453f8e59a34b5726d34c3dbb2fbf"
+    },
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "before_sha256": "2cbb10f0c9a77c39772e3a654698370e9b2be158aa96ecf2ef4f6c2406b189cc",
+      "after_sha256": "246c2fbaabe93145bfd25bc93fe57bf9bcb6070922aed26f7c897d608c3d55d7"
+    },
+    {
+      "path": "crates/music-lyrics/Cargo.toml",
+      "before_sha256": "8e81041cdc0c22065af8b04be3b01b086690d582226b298132de64bbd8313686",
+      "after_sha256": "1bf94f54be491a8bef7de7fad6dd24991e361be2203462f891e1685398c833fb"
+    },
+    {
+      "path": "crates/music-lyrics/schema/timed-v1.schema.json",
+      "before_sha256": null,
+      "after_sha256": "13a643cc1703ea268c9c882f9f8c20b6a9f2c1822e2a7eff789229e9ecc7b320"
+    },
+    {
+      "path": "crates/music-lyrics/src/lib.rs",
+      "before_sha256": "dfcc9caf5fa3dd3bef905b43cd2c1170bf0aee31b681222abec04851cc3e6e64",
+      "after_sha256": "c2d87f78fd3eb7fa85dedb3b9223a231126db05e1a59612d14840d97923c24b0"
+    },
+    {
+      "path": "crates/music-lyrics/src/qrc.rs",
+      "before_sha256": null,
+      "after_sha256": "917312701c3941ec67c43665d1c65e82a3d317a22fdfe60e8602f6650e388ec4"
+    },
+    {
+      "path": "crates/music-lyrics/src/timed.rs",
+      "before_sha256": null,
+      "after_sha256": "e86b695b3f7f847b5f743ad156fc90b948925223ba51061ef9f3df20df740482"
+    },
+    {
+      "path": "crates/music-lyrics/tests/fixtures/owned.krc",
+      "before_sha256": null,
+      "after_sha256": "fb312e0b5e95735c5d5c7d78fe155e20d10a1d007ff528ab88c44282dc4b1fc7"
+    },
+    {
+      "path": "crates/music-lyrics/tests/fixtures/owned.qrc.enc",
+      "before_sha256": null,
+      "after_sha256": "e8cc1c8188e9b4a9b803008a8892be6a6c37a89bb76787896c20174c04dd4897"
+    },
+    {
+      "path": "crates/music-panel/Cargo.toml",
+      "before_sha256": "e1e6d40e980cb089d0edab95fe6cd7028798e02386d0d5d7d13b5a6e32472d17",
+      "after_sha256": "162cdbf6a444b5332bc2912b77358e83bbc23f2c9b6955bfbb9ad64366ec6cca"
+    },
+    {
+      "path": "crates/music-panel/src/bin/harbor-media47.rs",
+      "before_sha256": null,
+      "after_sha256": "5e74a0e6cce06577b6f95374e86cc602e4a86706d5c526179a63a01dc899b98d"
+    },
+    {
+      "path": "crates/music-panel/src/lib.rs",
+      "before_sha256": "79afe4b4bee0e89330616964be1c886c850e23d7762a0a9245faf172525583d3",
+      "after_sha256": "df613a5d75ab5aad878c957456ca4e66c230686586bfdcad720e3aab289592a9"
+    },
+    {
+      "path": "crates/music-panel/src/lyrics.rs",
+      "before_sha256": "52a0e22b040d716c7806b476e8f1dcec0d30a7bfb09693a248094938d7559544",
+      "after_sha256": "ae67a27d3b6561d916fbb209994dc78982a9c67d1eefe26761c34f9783b59557"
+    },
+    {
+      "path": "crates/music-panel/src/online.rs",
+      "before_sha256": null,
+      "after_sha256": "903b031d964bca51c14c56fac62f2b0dfb77c0dc505c45a0d67cd3c1166b9abf"
+    },
+    {
+      "path": "crates/music-panel/src/win32.rs",
+      "before_sha256": "852040fb15abcfbff1db04c4a78cf70a8af6a0b260caa0b41e51b0feda770e33",
+      "after_sha256": "48cb17f93795edea17e8c6d1be3dbafbedb88357094807631bce3d63904a85f4"
+    },
+    {
+      "path": "crates/online-music/Cargo.toml",
+      "before_sha256": null,
+      "after_sha256": "e5ebf480692baa4af385d4168abaccadeff0802f459093472254f87b7c3f3eaf"
+    },
+    {
+      "path": "crates/online-music/schema/provider-v1.schema.json",
+      "before_sha256": null,
+      "after_sha256": "264b7be660eaef420938fa29d66c7b6f483889bd2edc97a03f56950a7eaeaaf9"
+    },
+    {
+      "path": "crates/online-music/src/bin/media47-probe.rs",
+      "before_sha256": null,
+      "after_sha256": "26b64a5f4e5e87defc2847a366d286c34cfd6d20a10597ac2adbf81f6c604b92"
+    },
+    {
+      "path": "crates/online-music/src/http.rs",
+      "before_sha256": null,
+      "after_sha256": "a66592e5920154f8253292414e1ea83c1fda8a5b8c18c9caaaa16ab391694f65"
+    },
+    {
+      "path": "crates/online-music/src/lib.rs",
+      "before_sha256": null,
+      "after_sha256": "f2aeeb1678652370d11605eac42e10434c4ef6a331cb7561ee453f441452a47a"
+    },
+    {
+      "path": "crates/update-installer/src/bin/qa.rs",
+      "before_sha256": "fe80a34887c975aa9b55072c8ff8f2e9e2a925fc60da2095fe50b8c4bef6fcfb",
+      "after_sha256": "36293d6c93d386a1216a374acb95d5b2b47371bd202800637dd250a9e402945e"
+    },
+    {
+      "path": "crates/update-panel/src/loopback_qa.rs",
+      "before_sha256": "9b728e198cc16ded8baad4a500de6a27242e70ad48c9b45419aa1374a23ea713",
+      "after_sha256": "ac8834364524699059770784e545f89fe0198d857d9e584b839be9c56bb72e44"
+    },
+    {
+      "path": "tools/media47-qa/INTEGRATION.md",
+      "before_sha256": null,
+      "after_sha256": "620de5e02c92ce26e58d7fedb7a920c7e2b4c33119447b65e3bfa96116e16fd6"
+    },
+    {
+      "path": "tools/media47-qa/REFERENCE-PROTOCOL.md",
+      "before_sha256": null,
+      "after_sha256": "ee4fed94a58cbbfcd7eed22268cfe0d69e21e2cd552ada67bf8d7c91eb434850"
+    },
+    {
+      "path": "tools/media47-qa/batch_check.py",
+      "before_sha256": null,
+      "after_sha256": "47168569e8ff18149ffc84faca60a838674d1328ce968227ea316ceba79a9975"
+    },
+    {
+      "path": "tools/media47-qa/contract_ui.py",
+      "before_sha256": null,
+      "after_sha256": "e00976cbad8c486185054f2ebb9bb5e755dfe45a08e821c5e5d38956eef24899"
+    },
+    {
+      "path": "tools/media47-qa/provider.example.json",
+      "before_sha256": null,
+      "after_sha256": "8efd2a53144b519fc26f1f35d385a3da9f5e4ccd50b93f8424e6d8480fcc5d32"
+    },
+    {
+      "path": "tools/media47-qa/reference-hashes.json",
+      "before_sha256": null,
+      "after_sha256": "0aad9430a639e067ac3718a66704f897afe9dba8382345f43ee8c171656155d2"
+    },
+    {
+      "path": "tools/update46-qa/batch_check.py",
+      "before_sha256": "72682d4b3d047a290502a61e3006a9d5e4eaeb63e9c6db1f60b7e9d3fe98672e",
+      "after_sha256": "dc1f3d00830cf00ecfc4ae7758c7b28029fa0470229e8307035f71bf404abc21"
+    },
+    {
+      "path": "tools/update46-qa/helper_native.py",
+      "before_sha256": "2912701166d5140d2d4ef684def69b9434b42462a2aca3ac80f218e11ac3c60c",
+      "after_sha256": "c8bbb51feaea77352000d63109ff90f13798abb5e25617d9eb54a79033447980"
+    },
+    {
+      "path": "tools/update46-qa/test_batch_check.py",
+      "before_sha256": "b10b20df0a7dc69178ba09ea3b76f7cbf7b1ac2776215f837f69cd5d721d58f3",
+      "after_sha256": "5e7722a26537234f56a149d3f9726aea3aaa031a9e24303c516a187fcf7d45b0"
+    }
+  ],
+  "overlay_files": 36,
+  "product_only_paths": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/dock-preview/Cargo.toml",
+    "crates/dock-preview/src/main.rs"
+  ],
+  "outside_allowed": []
+}

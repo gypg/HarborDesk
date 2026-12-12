@@ -220,7 +220,21 @@ impl Store {
         }
 
         let _directory = storage::DirectoryGuard::open(&self.directory, true)?;
-        let _lock = storage::WriterLock::acquire(&self.directory)?;
+        let _lock = match storage::WriterLock::acquire(&self.directory) {
+            Ok(lock) => lock,
+            Err(Error::Busy) => {
+                // A writer may have committed while still holding its lock.
+                // Keep the old cache and classify the now-stale snapshot.
+                let current = storage::read_snapshot(&self.directory)?;
+                current.preferences()?;
+                return Err(if current.bytes != self.snapshot {
+                    Error::Conflict
+                } else {
+                    Error::Busy
+                });
+            }
+            Err(error) => return Err(error),
+        };
         let bytes = encode(preferences)?;
         storage::commit_atomic(&self.directory, &bytes, self.snapshot.as_deref())?;
         self.preferences = preferences;

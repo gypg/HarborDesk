@@ -1,0 +1,58 @@
+[
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\music\\music_provider.h",
+    "sha256": "e3768e2529e7cbb822f38d72b05f36437a3abbcfd4cf0d21c618df7f0ec06d3f"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\music\\music_lyrics.h",
+    "sha256": "bdaaed8ab937081354e6acbca15ef6c35a161bfd389789e12537c2a9ec150c9f"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\core\\music\\music_online_lyrics.cpp",
+    "sha256": "5cdeca61ccecb4c8f4a10f4fff9dba94ffe4b10db7ff255f928a5d5844e135ff"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\music_online_provider.cpp",
+    "sha256": "a3d72283a91f5caf03a5523ba0040a2696568e4a3a0952be7c4644d847c37607"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\music_providers\\ONLINE_PROVENANCE.md",
+    "sha256": "96c4bfa04ba70347475399d9a60fb4a377c5a9299e8bd3fd25cf4169def31a41"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\apps\\shell\\music_online_session.cpp",
+    "sha256": "593974937204d4fd0145b533b44029d4fe7285f014e30b640ec9ef81024a59db"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\music-runtime\\vendor\\folia\\src\\services\\onlineMusic\\netease\\netease.ts",
+    "sha256": "54b68faebf9177cda20e61a34494a0d18664a89bb8ebdde990531500f26503e1"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\music-runtime\\vendor\\folia\\src\\services\\onlineMusic\\qq\\qrcDecrypt.ts",
+    "sha256": "3ca2ef61e7105b1bb0e32a81083de8f33a4506a629e634343b6c74810300a399"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\music-runtime\\vendor\\folia\\src\\services\\onlineMusic\\kugou\\krcDecrypt.ts",
+    "sha256": "f6288cafe96da454a4cfa847595337dbbebc209814a062dfc3fdd5452ca5ad9d"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\MusicEngine.cs",
+    "sha256": "83ab8dbe5be17617efe26e6d3c149bcbee284d63a26a3d29fb4ea04e985aeb20"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\MusicPlatforms.cs",
+    "sha256": "20361cca2333a5b2122602e02949372065d42fe2cc823874e08cf5a5f8ff47a0"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\IslandLyrics.cs",
+    "sha256": "a294f2ebdcd868c4d381a045d3f6f0da086ed02edadaef07e02a8f231625ec9d"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\03-桌面美化工程（Win10开发交接包）\\HarborDesk-Dev\\HarborDesk\\docs\\port\\parity-catalog.md",
+    "sha256": "a3a2a57904ad07a983106df5fb9b43c509f8772dc2fcc04b5be4864a8a07430e"
+  },
+  {
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\music-runtime\\vendor\\folia\\src\\utils\\lyrics\\parserCore.ts",
+    "sha256": "e419cb41439aed5b0d7939ab6027b8f351857df1a390d08a68f30c50eaa0d76d"
+  }
+]

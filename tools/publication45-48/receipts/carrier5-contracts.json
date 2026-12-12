@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "kind": "offline_publication_c5_contracts",
+  "passed": true,
+  "discovered": 54,
+  "executed": 53,
+  "inherited_unchanged": 1,
+  "inherited": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\spec47-preparation-1\\contracts-c5-2\\inherited-git.json",
+    "sha256": "87f5eaafa3e17b28d74c668da7c19bf127e5f29d3c2e219cb1bcd8dfa90916ab",
+    "bytes": 1813
+  },
+  "failures": 0,
+  "errors": 0,
+  "skips": [
+    "C4 真实通过已单独绑定，本轮禁止 Git"
+  ],
+  "elapsed_seconds": 236.391,
+  "git_invoked": false,
+  "network": false,
+  "cargo": false,
+  "product_executed": false,
+  "actual_source_only_python_invoked": true,
+  "subprocesses": [
+    {
+      "command": [
+        "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\spec47-preparation-1\\contracts-c5-2\\temporary-fixtures\\contract-0wnp0bag\\readback\\tools-extracted\\tools\\preview46\\rebuild_source.py",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\spec47-preparation-1\\contracts-c5-2\\temporary-fixtures\\contract-0wnp0bag\\readback\\downloads\\path-0033\\attempt-1.raw",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\spec47-preparation-1\\contracts-c5-2\\temporary-fixtures\\contract-0wnp0bag\\readback\\rebuild-source-only",
+        "--source-only"
+      ],
+      "script_sha256": "1b3f2bf2b14a0df6e5c35efea85f09b7e748e92e777807bbf995b736cece6a93",
+      "kind": "synthetic_source_only_python"
+    }
+  ],
+  "log_sha256": "810924e5c60fbbe887c06446e355cdf8ab287cdb5cffd0b1abc20fa47e52362f",
+  "release_qualification": false
+}

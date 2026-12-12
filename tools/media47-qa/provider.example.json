@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "provider": "netease-gateway",
+  "gateway_url": "https://your-netease-api.example.invalid",
+  "media_hosts": [
+    "m801.music.126.net",
+    "m701.music.126.net"
+  ],
+  "allow_loopback_http": false,
+  "cookie_env": null,
+  "timeout_ms": 30000,
+  "max_media_bytes": 134217728
+}

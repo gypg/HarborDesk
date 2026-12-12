@@ -11,6 +11,9 @@ name = "harbor_music_panel"
 path = "src/lib.rs"
 
 [dependencies]
+harbor-online-music = { path = "../online-music" }
+serde_json = "1"
+harbor-activity-island = { path = "../activity-island" }
 harbor-music-library = { path = "../music-library" }
 harbor-music-lyrics = { path = "../music-lyrics" }
 harbor-music-lyrics-window = { path = "../music-lyrics-window" }
@@ -24,7 +27,14 @@ windows-sys = { version = "=0.52.0", features = [
     "Win32_System_LibraryLoader",
     "Win32_System_Threading",
     "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_Ime",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "=0.52.0", features = [
+    "Win32_System_StationsAndDesktops",
+    "Win32_UI_Input_Ime",
 ] }

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "kind": "inherited_unchanged_isolated_git_contract",
+  "passed": true,
+  "method": "test_real_isolated_git_raw_index_and_worktree_guard",
+  "method_sha256": "ef87ad3025d05b6b87522ba5f6918a9daad782cdf0a883a56fbc970707f91fbb",
+  "original_verified": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\integration-contracts-4\\verified.json",
+    "sha256": "51a91c40a3163e4e2509e694e9c0048a0376a018327fda784bbaa06c17d9c342",
+    "bytes": 489
+  },
+  "original_log": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\integration-contracts-4\\unittest.log",
+    "sha256": "8fa14d233f2c3ff930f4ca7732c96229aa0704303261a2f1d05455f8eeb2a867",
+    "bytes": 5664
+  },
+  "unchanged_modules": {
+    "git_release.py": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-5\\git_release.py",
+      "sha256": "bed9c9016876871beb85e379fdf26eedf9e8c64b85c3c8e001b1fc78ff1980e0",
+      "bytes": 18745
+    },
+    "transport.py": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-5\\transport.py",
+      "sha256": "39f41c274d01bacf13899438796def32689bc1f20f8b11a9b650ee32b63dfb46",
+      "bytes": 9056
+    },
+    "publication.py": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\carrier-5\\publication.py",
+      "sha256": "14bc37d253aa0e2592d9814736e5516528188b70f3339bb79f2205d28a92c520",
+      "bytes": 17748
+    }
+  },
+  "executed_in_this_run": false,
+  "reason": "本轮明确不调用 Git；使用 C4 已过原用例及逐字节未变实现"
+}

@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "files": 38,
+  "rows": [
+    {
+      "path": "46/HarborDock.exe",
+      "sha256": "816a5a0d6d39215d7b4184ad5baa8a010917cef00b361629666b69b1f6f1c7f2",
+      "bytes": 25658368
+    },
+    {
+      "path": "47/HarborDock.exe",
+      "sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+      "bytes": 27088384
+    },
+    {
+      "path": "47/harbor-update-installer.exe",
+      "sha256": "f49907f60c16b74b4ce1bcf3dd4cf9a7e30b1cbf0ea78462db0563fea949c7df",
+      "bytes": 947712
+    },
+    {
+      "path": "Account-47.cmd",
+      "sha256": "980d160e9fdec14c06df456de8cdd4d10249f63996c21d393188953ca8842d30",
+      "bytes": 347
+    },
+    {
+      "path": "Account-Check-47.cmd",
+      "sha256": "6a12719afdead1e021a3dc0d34cf839b64613d203d42d09064b1d8519ca54207",
+      "bytes": 352
+    },
+    {
+      "path": "Calendar-47.cmd",
+      "sha256": "bd501c3056cf03548b422bdcfffa642fc160ad67cb0bf854a543bbfd44f8ca2c",
+      "bytes": 348
+    },
+    {
+      "path": "Calendar-Check-47.cmd",
+      "sha256": "6b9c2b91aa290200d0cfd1702f2b8c584dcbe9089be22312e5bbf264b5691d0b",
+      "bytes": 353
+    },
+    {
+      "path": "Capture-47.cmd",
+      "sha256": "a34d199bddd3e389ea1f6cf66c0ecc73009b0ce577a971e620a43747c3c43d73",
+      "bytes": 347
+    },
+    {
+      "path": "Capture-Check-47.cmd",
+      "sha256": "02d8d0eb55f03daf1b1c6555d8ae11772887d66c751a65c770c5a9db13e8d6f9",
+      "bytes": 352
+    },
+    {
+      "path": "Clock-47.cmd",
+      "sha256": "259642aca19ea979a8bd8e476dc6e0a692a22a23ffe1dfeea6b31e738bfbb827",
+      "bytes": 345
+    },
+    {
+      "path": "Clock-Check-47.cmd",
+      "sha256": "5ddcfba5a1396c0ee3106b7869ebf262ab54ff3cf43106724e160c18f1da487e",
+      "bytes": 350
+    },
+    {
+      "path": "Countdown-47.cmd",
+      "sha256": "7b05d1abd1e83474e3c7850181bf023c9821f6bae7f43e0bed6c771f5d86c25b",
+      "bytes": 349
+    },
+    {
+      "path": "Countdown-Check-47.cmd",
+      "sha256": "c898985fb62c49251aadea3549ba9916141cd55f357b86587321ecbb83d35c56",
+      "bytes": 354
+    },
+    {
+      "path": "Helper-Check-47.cmd",
+      "sha256": "f0505252586b38db1e7359bddc4d6eb0e74d04f172ff8249b90b17713e7a30f2",
+      "bytes": 351
+    },
+    {
+      "path": "Organizer-47.cmd",
+      "sha256": "860df90517ceb635dea186262e6bd2ce4e889a3523864fb2ab8c830418c1f80f",
+      "bytes": 411
+    },
+    {
+      "path": "Organizer-Check-47.cmd",
+      "sha256": "296146418d5a31fa0972951809947741185598a84172a06314f8d68bb9ca0e73",
+      "bytes": 354
+    },
+    {
+      "path": "Performance-47.cmd",
+      "sha256": "f1566b2a39da7107016994b69d4ec7bb4762a2e92b011df739f4e9da801d6773",
+      "bytes": 351
+    },
+    {
+      "path": "Performance-Check-47.cmd",
+      "sha256": "04e372620903887fc6a84bf9e087c3c35128196a630519a4e1b1493be2f9d490",
+      "bytes": 356
+    },
+    {
+      "path": "README.txt",
+      "sha256": "52d6e0799f04b4c085938596d30e4e9a32f9d3d74af48569af22350a37981c9a",
+      "bytes": 700
+    },
+    {
+      "path": "Rollback-46.cmd",
+      "sha256": "0a7dad3c88465ab82cd43f0d27de28eb6df5460913ce2ba56759bc81dc25d311",
+      "bytes": 338
+    },
+    {
+      "path": "SHA256SUMS",
+      "sha256": "c9bf9b819c415e07205b96f3530f2442a48609a99d8d8d7aad9cdc3bb9df4fbe",
+      "bytes": 3131
+    },
+    {
+      "path": "Settings-47.cmd",
+      "sha256": "d3035245e493e7e3793d6ea42d0d1bfcd6d3dcbfb57f9b57d941c8a8c4db226a",
+      "bytes": 348
+    },
+    {
+      "path": "Settings-Check-47.cmd",
+      "sha256": "d42ceac3f9c3636385b24ac6faadbc9fbed7c9535e6945da33fad0f9b4047d35",
+      "bytes": 353
+    },
+    {
+      "path": "Start-47.cmd",
+      "sha256": "133146e951d740f40dd324e8206850f541f54c7adb3b64702763d2e3d6aeb57a",
+      "bytes": 338
+    },
+    {
+      "path": "Start-Trial.ps1",
+      "sha256": "823392a8f6fab76d57114ebbc4a16a3803f11de78583f64b648d352d1d65cf7d",
+      "bytes": 14355
+    },
+    {
+      "path": "Taskbar-47.cmd",
+      "sha256": "756eca67bf0741020b2b59bb03e6887e90f9f21854a22c52a53ed13676cae7bc",
+      "bytes": 347
+    },
+    {
+      "path": "Taskbar-Check-47.cmd",
+      "sha256": "fe5aed7deaf16d635e18ca7e12b3c0a798762e4264197cfe92798b31c88cb0dc",
+      "bytes": 352
+    },
+    {
+      "path": "Updates-47.cmd",
+      "sha256": "bdcb81514ac125c52ccfa9b7aab812121a2e0cda3bf9d1665a40d0a9619cb489",
+      "bytes": 347
+    },
+    {
+      "path": "Updates-Check-47.cmd",
+      "sha256": "b19444e80c16f90d786031aef5f81ced242049e53cc4211b66ee81111f4fc46d",
+      "bytes": 352
+    },
+    {
+      "path": "Version-46.cmd",
+      "sha256": "41b40c3311a46314b59bf3426379fba4c3bd13dfe980439b926f6ed9374f3936",
+      "bytes": 351
+    },
+    {
+      "path": "Version-47.cmd",
+      "sha256": "b7d7647a34f8d711030339bb9ec1408a1bdb1108a57274d05e653d936388a3f8",
+      "bytes": 351
+    },
+    {
+      "path": "WidgetStyle-Check-47.cmd",
+      "sha256": "4238f37b579c97f7a582b69007f7c79cb1466ae82cb7cb3eeda108e464ea2272",
+      "bytes": 356
+    },
+    {
+      "path": "evidence.json",
+      "sha256": "cf0b4daa8899a0ecf5a6427378edb740aea227b4cdf287a051392f50f9c9a9e6",
+      "bytes": 5348
+    },
+    {
+      "path": "profile/common/.keep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "profile/home/.keep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "profile/local/.keep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "profile/roaming/.keep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "profile/temp/.keep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  ]
+}
