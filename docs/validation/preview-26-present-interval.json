@@ -1,0 +1,59 @@
+{
+  "diagnostic_only": true,
+  "release_qualification": false,
+  "device": {
+    "build": 19045,
+    "width": 1920,
+    "height": 1080,
+    "refresh_hz": 60,
+    "system_dpi": 96,
+    "displays": 1
+  },
+  "runs": [
+    {
+      "interval": 0,
+      "layout_percent": 100,
+      "p95_ms": 33.4,
+      "changes_per_second": 34.37,
+      "idle_changes": 0,
+      "motion_presents": 171,
+      "cpu_median": 92.417,
+      "adequate_clean_sample": false
+    },
+    {
+      "interval": 1,
+      "layout_percent": 100,
+      "p95_ms": 26.519,
+      "changes_per_second": 48.94,
+      "idle_changes": 0,
+      "motion_presents": 235,
+      "cpu_median": 68.75,
+      "adequate_clean_sample": true
+    },
+    {
+      "interval": 1,
+      "layout_percent": 150,
+      "p95_ms": 29.609,
+      "changes_per_second": 41.61,
+      "idle_changes": 0,
+      "motion_presents": 200,
+      "cpu_median": 73.386,
+      "adequate_clean_sample": false
+    },
+    {
+      "interval": 0,
+      "layout_percent": 150,
+      "p95_ms": 29.974,
+      "changes_per_second": 40.54,
+      "idle_changes": 0,
+      "motion_presents": 196,
+      "cpu_median": 80.5805,
+      "adequate_clean_sample": false
+    }
+  ],
+  "exe_sha256": "32ef69eca50c6a332acedfc05c8219acade4166c2fbb8cb6fe31e2d07cd3da9a",
+  "frozen_sha256": "07fa40edcd113f214abf629a59fd6ee797e5c3a273b6a902331c91e9a13bd40c",
+  "observer_sha256": "992f54f8a584144cef010678c861d9c6d8d468e842e1b278a1102ede24b4641b",
+  "archive_sha256": "0b891ab27fe5c113b60e69e34ecd8ceda859b3842f9f149c5072fe02e88b869e",
+  "members": 27
+}

@@ -98,3 +98,18 @@
 六轮均命中十个入口、移出后观察到归位、保持前台，静止段均为 0 次变化。前三轮只失败在 P95；按“六轮全部达标”的规则，公开候选保留 `.25`。这次登记已用完，不补跑。历史诊断第四轮仍是单独的缺测记录。
 
 [完整回执](../validation/preview-26-quiet-series-2.json)与[34 个原始数据文件](../downloads/preview-26-quiet-series-2.zip)一起提供。ZIP 包含登记、准入、退出状态和复算所需的六组观测记录。下载后在源码根目录运行 `python -B tools/replay_quiet26.py audit docs/downloads/preview-26-quiet-series-2.zip`，可离线从 CSV 重算各轮结果，不启动 Dock。
+
+### 改为等待一次刷新能否直接解决卡顿？
+
+01 Lume 的 `material_engine.cpp:1515,1566` 使用 `Present(0,0)`，并另外等待输出的垂直刷新；02 GlassBoard 的 `DockWindow.cs:2427–2446` 由 `CompositionTarget.Rendering` 和 `RenderingTime` 推进缩放。两者都将动画推进与屏幕时序关联，但没有依据直接替 HarborDock 选 `Present(1)`。我们保留弹簧和帧时钟，在独立 EXE 中仅对照 `Present` 的同步间隔，并在第一次真实调用返回后记录实际分支。
+
+| 预定顺序（间隔 / 窗内布局） | 可见帧间隔 P95 | 变化/秒 | 整机 CPU 中位数 |
+|---|---:|---:|---:|
+| 0 / 100% | 33.400 ms | 34.37 | 92.4% |
+| 1 / 100% | 26.519 ms | 48.94 | 68.8% |
+| 1 / 150% | 29.609 ms | 41.61 | 73.4% |
+| 0 / 150% | 29.974 ms | 40.54 | 80.6% |
+
+四轮均命中十个入口、静止变化为零，八个进程自然退出。**两种同步间隔在本次开发负载下都未达到 22 ms。** 四轮 CPU 负载明显不同，且只有第二轮达到原门槛所需的有效像素样本数；两档数据不足以把差异归因于同步间隔。本轮不改产品默认值，也不覆盖上面的六轮发行结果和历史缺测。要进一步归因，应先核对同一帧的自有窗口内容和桌面合成，而不是继续改弹簧参数。
+
+[复算摘要](../validation/preview-26-present-interval.json) · [四轮的 27 个原始文件](../downloads/present-interval-diagnostic-1.zip)。运行 `python -B tools/present-interval/evidence.py audit docs/downloads/present-interval-diagnostic-1.zip` 可从原始 CSV 分别复算可见像素和 DXGI 调用，不启动 Dock。
