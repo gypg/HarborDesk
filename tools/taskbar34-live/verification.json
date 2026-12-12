@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "kind": "taskbar34_live_stable_delivery",
+  "status": "verified_injected_shell_only",
+  "source_manifest_sha256": "c1666940e3216e10ab2b79a32cf75b3e7d5c97c62f135ed6b68c4b506965c9e7",
+  "source_digest": "cd098a384c574d23b57d822dd4fd039107bce8da69cac53721be98191a13cd44",
+  "product_source_digest": "ad145c9bcaa4bc720924ae2c10351d68c31e10c2c4d9c794bd92212420eb21ff",
+  "source_payload_files": 16,
+  "unit_tests": {
+    "transactions_and_files": 33,
+    "native_paths_and_session_lease": 4,
+    "total": 37,
+    "failed": 0
+  },
+  "independent": {
+    "cases": 27,
+    "passed": 27,
+    "failed": 0,
+    "processes": 95,
+    "summary": "verification-stale-wal/summary.json",
+    "summary_sha256": "67c477465c92ec5437b24966004853fba97c20375c8cf626e86195279486bf36",
+    "native_desktop": "private_never_activated",
+    "title_getwindowtext_wm_gettext": "matched",
+    "stale_wal_reopen_new_setter_calls": 0,
+    "real_system_setter_calls": 0
+  },
+  "product": {
+    "entry": "harbor_taskbar34_live::run_product() -> Result<(), String>",
+    "default_exe_sha256": "2b2618887ace45d118c200fc84ffd726daa4e4748af0b8eb65e1b8dab7d28896",
+    "test_shell_exe_sha256": "e0b189adb331f19303efda39c20282bc76aee064f073ea44535eb38a72181ace",
+    "default_build_boundary_cases_passed": 2,
+    "test_shell_cli_rejected_before_storage": true,
+    "system_appbar": "compiled_not_exercised",
+    "dock_context_gate": "host_owned",
+    "menu_176_and_pair_34_33": "host_owned_not_certified_here",
+    "real_system_acceptance": "not_run"
+  },
+  "strategy": {
+    "cross_restart": "no_ownership_explicit_restore_or_abandon",
+    "stale_explorer_identity": "yield_even_when_autohide_bit_matches",
+    "observed_external_change": "persist_yield_no_auto_reassert",
+    "unobserved_aba": "not_attributable_public_appbar_has_no_token",
+    "restore_bit_scope": "merge_autohide_only_from_latest_flags",
+    "reparse_paths": "reject_ancestors_and_leaf_pin_directories"
+  },
+  "input_source_files": 14,
+  "input_source_unchanged": true,
+  "ordinary_desktop_used": false
+}

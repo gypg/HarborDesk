@@ -1,0 +1,126 @@
+{
+  "schema": 2,
+  "kind": "taskbar34_live_stable_source_manifest",
+  "root": "tools/taskbar34-live",
+  "file_count": 16,
+  "files": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "7d35f40ac5466046c8657fcb363304db19c082b279ccd66738077c4e91a5d0a0",
+      "bytes": 4980
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "b45245db0bea75717bcc8ff76fa9f8e8604afc48c026755639adc92bb538f785",
+      "bytes": 860
+    },
+    {
+      "path": "README.md",
+      "sha256": "5feb6f7a9ba3b6f1ff58300163dc5c0b5d3d21a352b5c1ecf6d905311fbb48b1",
+      "bytes": 8802
+    },
+    {
+      "path": "input-inventory.json",
+      "sha256": "f3827c4fec0d28e734a4441317ac57d5f5d4bd0a794c884b823d73f217adc4c8",
+      "bytes": 1728
+    },
+    {
+      "path": "native_probe.py",
+      "sha256": "94f3fccee9b16ec70c0b2819f29f8fe652c878c2d9972bb95a017f6abf6d777e",
+      "bytes": 13253
+    },
+    {
+      "path": "src/core.rs",
+      "sha256": "85bbc971679c21041a60cb5dd1fc47e33e1133d790d007c78c03449431e87cfa",
+      "bytes": 9549
+    },
+    {
+      "path": "src/guarded.rs",
+      "sha256": "37fff9bdbd5f6d91f0d0428db458f7912d2696d233e1adfa603508e1e8871bf2",
+      "bytes": 1978
+    },
+    {
+      "path": "src/injected.rs",
+      "sha256": "d48211ef9836c430cf1be280e74d058b9cbd849f8f831a5dc87c5e8545f72917",
+      "bytes": 3319
+    },
+    {
+      "path": "src/journal.rs",
+      "sha256": "c4122e75baed724c4d82870bf620cb7277f7782a132d8eb07f8dea768a94e0e4",
+      "bytes": 6196
+    },
+    {
+      "path": "src/lib.rs",
+      "sha256": "01f17fdad3a98a6cf66ddef8ae0a9de355fef83ba48a47083655cb842ddc6462",
+      "bytes": 814
+    },
+    {
+      "path": "src/main.rs",
+      "sha256": "4892243a25e607e3da6eb5c78be93f7ce2c6ce270148f7811d8263fb9d5f566a",
+      "bytes": 5256
+    },
+    {
+      "path": "src/native.rs",
+      "sha256": "399a79cf5a082a99ada413b3f63cda0bb6a0a2db798d55d589c012f9300290c3",
+      "bytes": 24521
+    },
+    {
+      "path": "src/paths.rs",
+      "sha256": "9d7a8f1ca068571637298c809ab7a6223e456b465fb9a6754d7cb648d36c3e02",
+      "bytes": 7030
+    },
+    {
+      "path": "src/system.rs",
+      "sha256": "7fd1ef1d99cc930d497aec745c93f5d7a8151cddbd28a30d1001a3f55bbbf7d8",
+      "bytes": 8948
+    },
+    {
+      "path": "tests/transactions.rs",
+      "sha256": "e3325536234cb38f0b7b34112af7eba067d84f587bf948c1b2103a70dac49bdb",
+      "bytes": 16881
+    },
+    {
+      "path": "verify.py",
+      "sha256": "368e7d39555505849ad4283088c6dfcfbff67c2faa5708d2d9b787f3d2f7ae54",
+      "bytes": 18674
+    }
+  ],
+  "source_digest": "cd098a384c574d23b57d822dd4fd039107bce8da69cac53721be98191a13cd44",
+  "digest_algorithm": "sha256(compact_utf8_json(sorted(relative_posix_path,sha256),ensure_ascii=false))",
+  "product_files": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "src/lib.rs",
+    "src/core.rs",
+    "src/guarded.rs",
+    "src/journal.rs",
+    "src/paths.rs",
+    "src/system.rs",
+    "src/native.rs",
+    "src/main.rs"
+  ],
+  "product_source_digest": "ad145c9bcaa4bc720924ae2c10351d68c31e10c2c4d9c794bd92212420eb21ff",
+  "test_only_files": [
+    "src/injected.rs",
+    "tests/transactions.rs",
+    "verify.py",
+    "native_probe.py"
+  ],
+  "documentation_files": [
+    "README.md",
+    "input-inventory.json"
+  ],
+  "envelopes_excluded_from_payload_digest": [
+    "source-manifest.json",
+    "verification.json"
+  ],
+  "input_source": {
+    "root": "tools/taskbar-preview",
+    "files": 14,
+    "unchanged": true,
+    "sha256_inventory_match": true
+  },
+  "product_entry": "harbor_taskbar34_live::run_product() -> Result<(), String>",
+  "product_features": [],
+  "injected_feature": "test-shell"
+}

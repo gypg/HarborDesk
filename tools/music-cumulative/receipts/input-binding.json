@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "kind": "cumulative-music-input-binding",
+  "result": "PASS",
+  "cases": [
+    {
+      "case": "33-original",
+      "registered_baseline": {
+        "files": 856,
+        "source_digest": "ca7ac7fd41939b5d36d4893d72c63af21544f7b8079f3496614fb95b61179318",
+        "record_sha256": "547fdeef020d4fae42cdd760512420029fd66486250186536e0262b25413f9e6"
+      },
+      "original_music_inputs_match31": true,
+      "original_tree_unchanged": true,
+      "fresh_copy_applied": true,
+      "already_patched_refused": true,
+      "apply": {
+        "schema": 1,
+        "result": "PASS",
+        "kind": "cumulative-hidden-music-fix",
+        "dry_run": false,
+        "applied": true,
+        "source_version": "0.6.0-preview.33",
+        "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+        "public_summary_sha256": "4dbab233cec47b25d157220a1697603a718ea9afe533d12baf04a096e32ceb9c",
+        "source_file_count": 856,
+        "before_source_digest": "ca7ac7fd41939b5d36d4893d72c63af21544f7b8079f3496614fb95b61179318",
+        "after_source_digest": "bb7519af7d4736759d7b2a394bed847919066c31cdd5d02ea338e19877be69f7",
+        "changed_files": [
+          "crates/music-panel/Cargo.toml",
+          "crates/music-panel/src/win32.rs"
+        ],
+        "changed_file_sha256": {
+          "crates/music-panel/Cargo.toml": {
+            "before": "ec899074581375b805bd4692ac13a86cfbdd14090cf7fc0b804ad9b638ea7024",
+            "after": "2ff05a3b81221f4677d2378b6be57c362e730e9b0189bbbf0ee5b82f1d863bb1"
+          },
+          "crates/music-panel/src/win32.rs": {
+            "before": "3c5b22574099adb6a29b292f6a172959d7ae32aed1e53c9d92da1e592b90baa0",
+            "after": "852040fb15abcfbff1db04c4a78cf70a8af6a0b260caa0b41e51b0feda770e33"
+          }
+        },
+        "other_file_count": 854,
+        "other_files_unchanged": true,
+        "source_receipt_written": false,
+        "build_executed": false
+      }
+    },
+    {
+      "case": "33-public",
+      "registered_baseline": {
+        "files": 856,
+        "source_digest": "e05dddc07ec231c571418d137e4bebfd70dede2bad6f78553e379835699b4805",
+        "record_sha256": "f6121fbf14e6a1465dd19201d2ee98b8f66bc07178ae4adc75c4bc9d8950e549"
+      },
+      "original_music_inputs_match31": true,
+      "original_tree_unchanged": true,
+      "fresh_copy_applied": true,
+      "already_patched_refused": true,
+      "apply": {
+        "schema": 1,
+        "result": "PASS",
+        "kind": "cumulative-hidden-music-fix",
+        "dry_run": false,
+        "applied": true,
+        "source_version": "0.6.0-preview.33",
+        "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+        "public_summary_sha256": "4dbab233cec47b25d157220a1697603a718ea9afe533d12baf04a096e32ceb9c",
+        "source_file_count": 856,
+        "before_source_digest": "e05dddc07ec231c571418d137e4bebfd70dede2bad6f78553e379835699b4805",
+        "after_source_digest": "debff05866ebceb174c1b11da614a9ba13b591e9ed2aebc5f7272434b1cbd67e",
+        "changed_files": [
+          "crates/music-panel/Cargo.toml",
+          "crates/music-panel/src/win32.rs"
+        ],
+        "changed_file_sha256": {
+          "crates/music-panel/Cargo.toml": {
+            "before": "ec899074581375b805bd4692ac13a86cfbdd14090cf7fc0b804ad9b638ea7024",
+            "after": "2ff05a3b81221f4677d2378b6be57c362e730e9b0189bbbf0ee5b82f1d863bb1"
+          },
+          "crates/music-panel/src/win32.rs": {
+            "before": "3c5b22574099adb6a29b292f6a172959d7ae32aed1e53c9d92da1e592b90baa0",
+            "after": "852040fb15abcfbff1db04c4a78cf70a8af6a0b260caa0b41e51b0feda770e33"
+          }
+        },
+        "other_file_count": 854,
+        "other_files_unchanged": true,
+        "source_receipt_written": false,
+        "build_executed": false
+      }
+    },
+    {
+      "case": "34-entry",
+      "registered_baseline": {
+        "files": 865,
+        "source_digest": "a7184830a42289a8f8ac2989e5c15a1a5657e4718d242fd94342846ffac2eff3",
+        "record_sha256": "9a54d57ce526f7cb11c59156309e5ae0cdbe19ec81991f6ae95f1673afaf12ef"
+      },
+      "original_music_inputs_match31": true,
+      "original_tree_unchanged": true,
+      "fresh_copy_applied": true,
+      "already_patched_refused": true,
+      "apply": {
+        "schema": 1,
+        "result": "PASS",
+        "kind": "cumulative-hidden-music-fix",
+        "dry_run": false,
+        "applied": true,
+        "source_version": "0.6.0-preview.34+taskbar-entry.1",
+        "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+        "public_summary_sha256": "4dbab233cec47b25d157220a1697603a718ea9afe533d12baf04a096e32ceb9c",
+        "source_file_count": 865,
+        "before_source_digest": "a7184830a42289a8f8ac2989e5c15a1a5657e4718d242fd94342846ffac2eff3",
+        "after_source_digest": "87add2625294b9fbf882e1515003e2074c67ffd2fa889a5b81db5713496c1dd1",
+        "changed_files": [
+          "crates/music-panel/Cargo.toml",
+          "crates/music-panel/src/win32.rs"
+        ],
+        "changed_file_sha256": {
+          "crates/music-panel/Cargo.toml": {
+            "before": "ec899074581375b805bd4692ac13a86cfbdd14090cf7fc0b804ad9b638ea7024",
+            "after": "2ff05a3b81221f4677d2378b6be57c362e730e9b0189bbbf0ee5b82f1d863bb1"
+          },
+          "crates/music-panel/src/win32.rs": {
+            "before": "3c5b22574099adb6a29b292f6a172959d7ae32aed1e53c9d92da1e592b90baa0",
+            "after": "852040fb15abcfbff1db04c4a78cf70a8af6a0b260caa0b41e51b0feda770e33"
+          }
+        },
+        "other_file_count": 863,
+        "other_files_unchanged": true,
+        "source_receipt_written": false,
+        "build_executed": false
+      }
+    }
+  ],
+  "build_executed": false,
+  "final_exe_observation": "pending_main_supplied_final34_exe",
+  "physical_desktop_operation": false,
+  "audio_used": false
+}

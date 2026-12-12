@@ -17,3 +17,5 @@ tools/wallpaper-target/*.patch -text whitespace=-blank-at-eol
 tools/ci29-replay/patches/*.patch -text whitespace=-blank-at-eol
 tools/ci29-replay/baseline-files.json -text whitespace=cr-at-eol
 tools/ci29-replay/manifest.json -text whitespace=cr-at-eol
+# This original Windows inventory is included byte-for-byte in the live backend's manifest.
+tools/taskbar34-live/input-inventory.json -text whitespace=cr-at-eol
