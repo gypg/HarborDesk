@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "passed": true,
+  "version": 49,
+  "files": 71,
+  "protected_paths": 1840,
+  "root_changes": 0,
+  "source_files": 1133,
+  "stages": 45,
+  "workspace": {
+    "passed": true,
+    "receipt": "workspace/receipt.json",
+    "receipt_sha256": "8b9b40907e84ba1074801e799de6466fad3fe53bfcb224f3317084ebef93d0b9",
+    "natural_exit": true,
+    "input_desktop_unchanged": true,
+    "counts": {
+      "passed": 1370,
+      "failed": 0,
+      "ignored": 5,
+      "measured": 0,
+      "filtered_out": 0
+    },
+    "targets": 120
+  },
+  "six_tests": [
+    {
+      "name": "monitor_migration_updates_metadata_without_losing_restoration",
+      "stage": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\policy49-1\\receipt.json",
+        "sha256": "99001b9e686b6bf6cdc94d1a4711b2d2d977b04f32b54792ca373081fafde4d1",
+        "bytes": 3154
+      }
+    },
+    {
+      "name": "secondary_bar_added_while_enabled_is_enrolled_and_restored",
+      "stage": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\policy49-2\\receipt.json",
+        "sha256": "6fe65155d54f81c0d22f667cc600e2691ac033a0993a4e5f4da22786c2d5c659",
+        "bytes": 3146
+      }
+    },
+    {
+      "name": "appbar_and_full_hide_transitions_settle_before_window_change",
+      "stage": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\policy49-3\\receipt.json",
+        "sha256": "035b64c79526496519f9bb796ce03010e388369b5e9b7fdc7e3905b24857e85e",
+        "bytes": 3151
+      }
+    },
+    {
+      "name": "unreadable_accent_write_and_best_effort_restore_are_reported",
+      "stage": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\policy49-4\\receipt.json",
+        "sha256": "2bb6571f5e54422893d9bcb56e76caa049f51d0e41a4a5d726f31cfafaedc1f9",
+        "bytes": 3151
+      }
+    },
+    {
+      "name": "unreadable_accent_does_not_mask_other_external_window_edits",
+      "stage": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\policy49-5\\receipt.json",
+        "sha256": "6f50d875f4b6b919289cfeac96a1561c3e5942b0c5e00cfe3a3ad0cf01f0f80e",
+        "bytes": 3149
+      }
+    },
+    {
+      "name": "old_taskbar_journal_without_accent_readable_remains_compatible",
+      "stage": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\policy49-6\\receipt.json",
+        "sha256": "0cd4fe48a92b9a6ff15852d7d36cc8d843157ea937d3946fbecaad59fa755464",
+        "bytes": 3155
+      }
+    }
+  ],
+  "native_assertions": 16,
+  "auxiliary_members": 40,
+  "index_empty": true,
+  "source_preserved": true,
+  "parent_preserved": true,
+  "integration": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\integration.json",
+    "sha256": "6a16b2f28c2ffc5ebf8c5be4f109198c13385ddbf8075df2819c172e56e4ab97",
+    "bytes": 13293
+  },
+  "auxiliary": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\auxiliary49.json",
+    "sha256": "093f2a508b1ac2912b65f7a2ccb0c7cbcd7eafab91498e09039f3d14d33b006e",
+    "bytes": 20837
+  },
+  "publication_passed": false
+}

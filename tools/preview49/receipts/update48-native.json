@@ -1,0 +1,253 @@
+{
+  "schema": 1,
+  "passed": true,
+  "kind": "actual_cumulative_update46_product",
+  "exe_sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+  "old_exe_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+  "old_receipt_sha256": "c2a90fbecc02b59991e29f863ee10ea0065449207557f047ca6ef86c6ea38fdf",
+  "actual_processes": [
+    {
+      "label": "native",
+      "pid": 16468,
+      "command": [
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\HarborDock.exe",
+        "--updates-check"
+      ],
+      "exit_code": 0,
+      "forced_cleanup": false,
+      "natural_exit": true,
+      "elapsed_seconds": 0.729
+    },
+    {
+      "label": "actual-install",
+      "pid": 23604,
+      "command": [
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product35\\target\\debug\\update-installer-qa.exe",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product47-2\\HarborDock.exe",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\HarborDock.exe",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46"
+      ],
+      "exit_code": 0,
+      "forced_cleanup": false,
+      "natural_exit": true,
+      "elapsed_seconds": 28.172
+    },
+    {
+      "label": "transfer",
+      "pid": 25688,
+      "command": [
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product35\\target\\debug\\update-download-qa.exe",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\controlled48.zip",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\transfer"
+      ],
+      "exit_code": 0,
+      "forced_cleanup": false,
+      "natural_exit": true,
+      "elapsed_seconds": 3.11
+    },
+    {
+      "label": "helper",
+      "pid": 18708,
+      "command": [
+        "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\helper_native.py",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\helper-plan.json"
+      ],
+      "exit_code": 0,
+      "forced_cleanup": false,
+      "natural_exit": true,
+      "elapsed_seconds": 4.001
+    }
+  ],
+  "direct_process_count": 4,
+  "fixture_sha256": {
+    "harbor-update-installer.exe": "570865478cc98b52af114bba4a3c0d85085ee59aaf0e73bcb1132d39533d198d",
+    "update-installer-qa.exe": "ec3db68bf498ef97cd4cae2078b4bc4e2923a120a1817224a35b30c97fe6cdb9",
+    "update-download-qa.exe": "cf5c2f6f2f0653028b010b71e87ebe965ec186883d49a3f33c38e154d024d6ce"
+  },
+  "side_by_side_installer": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\harbor-update-installer.exe",
+  "installer_sha256": "570865478cc98b52af114bba4a3c0d85085ee59aaf0e73bcb1132d39533d198d",
+  "native_controls_passed": true,
+  "native_controls_report": {
+    "native_case": "explicit_download_cancel_enter_close_release",
+    "passed": true,
+    "workers_released": 2,
+    "visible": false
+  },
+  "actual_install": {
+    "clean_win11": "pending",
+    "health_failure": {
+      "backup_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+      "error": "QA injected health failure after actual .48 version probe",
+      "new_sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+      "old_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+      "probe": {
+        "actual_image": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+        "exit_code": 0,
+        "job_active_before_close": 0,
+        "natural_exit": true,
+        "requested": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+        "sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+        "version": "0.6.0-preview.48"
+      },
+      "profile_paths_touched": 0,
+      "rollback_error": null,
+      "status": "rolled_back",
+      "target": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+      "transaction": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\.harbor-update-23604-1797102943879838300-14"
+    },
+    "inputs": {
+      "new": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\HarborDock.exe",
+      "new_sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+      "old": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product47-2\\HarborDock.exe",
+      "old_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d"
+    },
+    "install": {
+      "backup_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+      "error": null,
+      "new_sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+      "old_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+      "probe": {
+        "actual_image": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+        "exit_code": 0,
+        "job_active_before_close": 0,
+        "natural_exit": true,
+        "requested": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+        "sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+        "version": "0.6.0-preview.48"
+      },
+      "profile_paths_touched": 0,
+      "rollback_error": null,
+      "status": "installed",
+      "target": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+      "transaction": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\.harbor-update-23604-1797102939272892900-5"
+    },
+    "interrupted_recovery": "rolled_back",
+    "kind": "actual_product47_to48_controlled_package",
+    "neighbor_preserved": true,
+    "new_probe": {
+      "actual_image": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\HarborUpdate-stage-23604-1797102936745227300-2\\HarborDock.exe",
+      "exit_code": 0,
+      "job_active_before_close": 0,
+      "natural_exit": true,
+      "requested": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\HarborUpdate-stage-23604-1797102936745227300-2\\HarborDock.exe",
+      "sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+      "version": "0.6.0-preview.48"
+    },
+    "old_binary_retained": true,
+    "old_probe": {
+      "actual_image": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+      "exit_code": 0,
+      "job_active_before_close": 0,
+      "natural_exit": true,
+      "requested": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+      "sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+      "version": "0.6.0-preview.47"
+    },
+    "profile_preserved": true,
+    "public_https": "pending",
+    "restored_probe": {
+      "actual_image": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+      "exit_code": 0,
+      "job_active_before_close": 0,
+      "natural_exit": true,
+      "requested": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+      "sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+      "version": "0.6.0-preview.47"
+    },
+    "root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0",
+    "sharing_violation": {
+      "backup_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+      "error": "拒绝访问。 (os error 5)",
+      "new_sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+      "old_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+      "probe": null,
+      "profile_paths_touched": 0,
+      "rollback_error": null,
+      "status": "rolled_back",
+      "target": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+      "transaction": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\.harbor-update-23604-1797102951801191100-26"
+    },
+    "status": "PASS"
+  },
+  "actual_transfer": {
+    "archive_sha256": "74240b080e1f02a48e10ab396f84b6a4f07f36d8b76f6bb212ff3eeddb21a85e",
+    "content_and_hash_verified": true,
+    "elapsed_seconds": 1.9904220000000001,
+    "prepared_binary_sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+    "received": 8757255,
+    "server_joined": true,
+    "status": "PASS",
+    "transport": "actual async WinHTTP over 127.0.0.1",
+    "version": "0.6.0-preview.48"
+  },
+  "actual_helper": {
+    "status": "PASS",
+    "private_desktop": "HarborUpdate46-1fb4abc9a3c844f49f064b549c981a82",
+    "forced_cleanup": false,
+    "desktop_closed": true,
+    "native_parent_natural_exit": true,
+    "helper_natural_exit": true,
+    "parent_identity": {
+      "created": 134415765635888753,
+      "identity_verified": true,
+      "image": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+      "pid": 27632,
+      "waiting": true
+    },
+    "helper_receipt": {
+      "error": null,
+      "parent_wait_seconds": 60,
+      "result": {
+        "backup_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+        "error": null,
+        "new_sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+        "old_sha256": "362f598aea14fb87ea95ca4f3734b76e809b41bbee58a3d60d676e759a836d2d",
+        "probe": {
+          "actual_image": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+          "exit_code": 0,
+          "job_active_before_close": 0,
+          "natural_exit": true,
+          "requested": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+          "sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+          "version": "0.6.0-preview.48"
+        },
+        "profile_paths_touched": 0,
+        "rollback_error": null,
+        "status": "installed",
+        "target": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\HarborDock.exe",
+        "transaction": "\\\\?\\F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\update46-native\\u46\\installation-23604-1797102933129579100-0\\installed\\.harbor-update-2348-1797102964548166200-1"
+      },
+      "status": "installed"
+    },
+    "profile_before_host": {
+      "sentinel.bin": "dd947d3da1ad74374e6d0771b9d3bdf59bf25e97755cfb388dfe31a56f1ccd4e"
+    },
+    "profile_before_install": {
+      "sentinel.bin": "dd947d3da1ad74374e6d0771b9d3bdf59bf25e97755cfb388dfe31a56f1ccd4e",
+      "HarborDesk\\Clock\\.clock-appearance-v1.json.writer.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "HarborDesk\\Clock\\.clock-instances-v1.json.writer.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "HarborDesk\\Clock\\clock-appearance-v1.json": "298c315a4b96d9e128dbd618ddbe5ec25b4a695415cfbb2d78665b2b9cdeedc5",
+      "HarborDesk\\Clock\\clock-instances-v1.json": "14a1b79d5aec1d2ed68433a39d276db8df6c5c3b29f1890a82e1e227c81cdc18",
+      "HarborDesk\\Clock\\clock-widget.instance.lock": "52e1ea551d6361adbaa4f90d889011c69888c787f6fdf3fb44671d506288583b"
+    },
+    "profile_after_install": {
+      "sentinel.bin": "dd947d3da1ad74374e6d0771b9d3bdf59bf25e97755cfb388dfe31a56f1ccd4e",
+      "HarborDesk\\Clock\\.clock-appearance-v1.json.writer.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "HarborDesk\\Clock\\.clock-instances-v1.json.writer.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "HarborDesk\\Clock\\clock-appearance-v1.json": "298c315a4b96d9e128dbd618ddbe5ec25b4a695415cfbb2d78665b2b9cdeedc5",
+      "HarborDesk\\Clock\\clock-instances-v1.json": "14a1b79d5aec1d2ed68433a39d276db8df6c5c3b29f1890a82e1e227c81cdc18",
+      "HarborDesk\\Clock\\clock-widget.instance.lock": "52e1ea551d6361adbaa4f90d889011c69888c787f6fdf3fb44671d506288583b"
+    },
+    "profile_preserved": true,
+    "cleanup_errors": []
+  },
+  "neighbour_preserved": true,
+  "input_products_preserved": true,
+  "public_https": "pending",
+  "host_wide_reminder_session": "pending",
+  "clean_win11": "pending"
+}

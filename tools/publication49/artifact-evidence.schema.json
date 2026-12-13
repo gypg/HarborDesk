@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:harbordock:publication45-48:artifact-evidence:1",
+  "title": ".46–.48 同一 target 构建及原生安装验收绑定",
+  "type": "object",
+  "required": ["schema", "kind", "version", "manifest_sha256", "verified_sha256", "source_tree", "target_root"],
+  "oneOf": [
+    {"properties": {"kind": {"const": "same_target_product_artifacts"}}, "required": ["passed", "exe_sha256", "installer_sha256", "target_artifacts", "receipts"]},
+    {"properties": {"kind": {"const": "cumulative_target_artifact_links"}}, "required": ["frozen_artifacts", "build_runs", "provenance", "native_script", "native"]}
+  ],
+  "properties": {
+    "schema": {"const": 1}, "kind": {"enum": ["same_target_product_artifacts", "cumulative_target_artifact_links"]}, "passed": {"const": true},
+    "version": {"enum": [46, 47, 48]},
+    "manifest_sha256": {"$ref": "#/$defs/sha"}, "verified_sha256": {"$ref": "#/$defs/sha"},
+    "source_tree": {"$ref": "#/$defs/sha"}, "exe_sha256": {"$ref": "#/$defs/sha"}, "installer_sha256": {"$ref": "#/$defs/sha"},
+    "target_root": {"type": "string"},
+    "frozen_artifacts": {"type": "object", "required": ["exe", "installer"], "additionalProperties": {"$ref": "#/$defs/pin"}},
+    "build_runs": {"type": "object", "required": ["build", "update46-tools", "update46-native", "version"], "additionalProperties": {"$ref": "#/$defs/pin"}},
+    "provenance": {"type": "object", "required": ["builder", "shared", "runner"], "additionalProperties": {"$ref": "#/$defs/pin"}},
+    "native_script": {"$ref": "#/$defs/pin"}, "native": {"$ref": "#/$defs/pin"},
+    "cumulative_run": {"allOf": [{"$ref": "#/$defs/pin"}, {"required": ["command_pointer"], "properties": {"command_pointer": {"$ref": "#/$defs/pointer"}}}]},
+    "target_artifacts": {"type": "object", "required": ["exe", "installer"], "properties": {"exe": {"$ref": "#/$defs/pin"}, "installer": {"$ref": "#/$defs/pin"}}},
+    "receipts": {"type": "object", "additionalProperties": false, "required": ["build", "native"], "properties": {"build": {"$ref": "#/$defs/receipt"}, "native": {"$ref": "#/$defs/receipt"}}}
+  },
+  "$defs": {
+    "sha": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "pin": {"type": "object", "required": ["path", "sha256"], "properties": {"path": {"type": "string"}, "sha256": {"$ref": "#/$defs/sha"}, "bytes": {"type": "integer", "minimum": 0}}},
+    "pointer": {"type": "string", "pattern": "^/"},
+    "receipt": {"allOf": [{"$ref": "#/$defs/pin"}, {"type": "object", "required": ["target_pointer", "exe_sha256_pointer", "installer_sha256_pointer"], "properties": {"target_pointer": {"$ref": "#/$defs/pointer"}, "exe_sha256_pointer": {"$ref": "#/$defs/pointer"}, "installer_sha256_pointer": {"$ref": "#/$defs/pointer"}}}]}
+  }
+}

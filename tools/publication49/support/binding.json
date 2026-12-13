@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "copied_from": "tools/ci34-replay/private_desktop.py",
+  "shared_export": "tools/preview36/build.py:run",
+  "files": {
+    "private_desktop.py": "fd57cc98ed7dc8b2b6cb62bf0f54d05d9b3482d503d6cc78de685e6b4c8f2029"
+  }
+}

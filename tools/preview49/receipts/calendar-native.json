@@ -1,0 +1,583 @@
+{
+  "schema": 1,
+  "passed": true,
+  "kind": "actual_cumulative_calendar48_example",
+  "product_sha256": "3eb085c780452ba4a71368d6d8261ceb39bab9c7c7abe82f069895e83dba325a",
+  "example_sha256": "0db666d1586530c55b98eddfb7c6615a836877d21d9b4d4f619415a7aeb1f031",
+  "processes": [
+    {
+      "command": [
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\target-product49-1\\debug\\examples\\calendar48.exe",
+        "--check"
+      ],
+      "pid": 26016,
+      "exit_code": 0,
+      "natural_exit": true,
+      "forced_cleanup": false,
+      "elapsed_seconds": 6.437
+    },
+    {
+      "command": [
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\target-product49-1\\debug\\examples\\calendar48.exe",
+        "--style-check"
+      ],
+      "pid": 24640,
+      "exit_code": 0,
+      "natural_exit": true,
+      "forced_cleanup": false,
+      "elapsed_seconds": 17.219
+    },
+    {
+      "command": [
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\target-product49-1\\debug\\examples\\calendar48.exe",
+        "--process-seed",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\calendar48-native\\c48\\restart"
+      ],
+      "pid": 1476,
+      "exit_code": 0,
+      "natural_exit": true,
+      "forced_cleanup": false,
+      "elapsed_seconds": 0.354
+    },
+    {
+      "command": [
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\target-product49-1\\debug\\examples\\calendar48.exe",
+        "--process-read",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\calendar48-native\\c48\\restart"
+      ],
+      "pid": 10556,
+      "exit_code": 0,
+      "natural_exit": true,
+      "forced_cleanup": false,
+      "elapsed_seconds": 0.197
+    }
+  ],
+  "theme_board_cases": 32,
+  "queued_natural_closes": 16,
+  "saved_scales": [
+    75,
+    100,
+    125,
+    150,
+    200
+  ],
+  "timeline_readbacks": [
+    {
+      "name": "theme-0-1.ppm",
+      "sha256": "cb4d604cf34d620bb157d0839876f81f1757c113ec6482b9c906478f6c12722a",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 22714,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-0-2.ppm",
+      "sha256": "3be31830ae8207c207644369ae51a2589397ef1fa4eea9ae2ac01a1eb29a96b9",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 24118,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-1-1.ppm",
+      "sha256": "cb4d604cf34d620bb157d0839876f81f1757c113ec6482b9c906478f6c12722a",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 22714,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-1-2.ppm",
+      "sha256": "168c001f732836e5449330d728473473f83eff3dd24622c4400a8b30ee8e91e2",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 24361,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-2-1.ppm",
+      "sha256": "0861ada64866550abc3737bf3962dc53c0cb1495a30012d2f500890d4a3da43e",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 22706,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-2-2.ppm",
+      "sha256": "5b00349ed8959baff0147c26330d55f83de1b6c326ed3f4cd27d6a00c4bd2709",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 24353,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-3-1.ppm",
+      "sha256": "cb4d604cf34d620bb157d0839876f81f1757c113ec6482b9c906478f6c12722a",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 22714,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-3-2.ppm",
+      "sha256": "3be31830ae8207c207644369ae51a2589397ef1fa4eea9ae2ac01a1eb29a96b9",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 24118,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-4-1.ppm",
+      "sha256": "0861ada64866550abc3737bf3962dc53c0cb1495a30012d2f500890d4a3da43e",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 22706,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-4-2.ppm",
+      "sha256": "5b00349ed8959baff0147c26330d55f83de1b6c326ed3f4cd27d6a00c4bd2709",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 24353,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-5-1.ppm",
+      "sha256": "0861ada64866550abc3737bf3962dc53c0cb1495a30012d2f500890d4a3da43e",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 22706,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-5-2.ppm",
+      "sha256": "5b00349ed8959baff0147c26330d55f83de1b6c326ed3f4cd27d6a00c4bd2709",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 24353,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-6-1.ppm",
+      "sha256": "0861ada64866550abc3737bf3962dc53c0cb1495a30012d2f500890d4a3da43e",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 22706,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-6-2.ppm",
+      "sha256": "5b00349ed8959baff0147c26330d55f83de1b6c326ed3f4cd27d6a00c4bd2709",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 24353,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-7-1.ppm",
+      "sha256": "0861ada64866550abc3737bf3962dc53c0cb1495a30012d2f500890d4a3da43e",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 22706,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "theme-7-2.ppm",
+      "sha256": "5b00349ed8959baff0147c26330d55f83de1b6c326ed3f4cd27d6a00c4bd2709",
+      "bytes": 888435,
+      "width": 871,
+      "height": 340,
+      "distinct_colors": 24353,
+      "expected_flat_rgb": null
+    }
+  ],
+  "material_readbacks": [
+    {
+      "name": "calendar-0-material-0.ppm",
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1776,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-0-material-1.ppm",
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 2198,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-0-material-2.ppm",
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        44,
+        44,
+        46
+      ]
+    },
+    {
+      "name": "calendar-0-material-3.ppm",
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "calendar-1-material-0.ppm",
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1776,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-1-material-1.ppm",
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 2198,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-1-material-2.ppm",
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        44,
+        44,
+        46
+      ]
+    },
+    {
+      "name": "calendar-1-material-3.ppm",
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "calendar-2-material-0.ppm",
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1776,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-2-material-1.ppm",
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 2198,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-2-material-2.ppm",
+      "sha256": "920b685c0a1ec032d307bc4d85a61bb941fd4cefd03eba28922bedf725bd5cae",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "calendar-2-material-3.ppm",
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "calendar-3-material-0.ppm",
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1776,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-3-material-1.ppm",
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 2198,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-3-material-2.ppm",
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        44,
+        44,
+        46
+      ]
+    },
+    {
+      "name": "calendar-3-material-3.ppm",
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "calendar-4-material-0.ppm",
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1776,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-4-material-1.ppm",
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 2198,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-4-material-2.ppm",
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        44,
+        44,
+        46
+      ]
+    },
+    {
+      "name": "calendar-4-material-3.ppm",
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "calendar-5-material-0.ppm",
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1776,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-5-material-1.ppm",
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 2198,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-5-material-2.ppm",
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        44,
+        44,
+        46
+      ]
+    },
+    {
+      "name": "calendar-5-material-3.ppm",
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "calendar-6-material-0.ppm",
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1776,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-6-material-1.ppm",
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 2198,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-6-material-2.ppm",
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        44,
+        44,
+        46
+      ]
+    },
+    {
+      "name": "calendar-6-material-3.ppm",
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "calendar-7-material-0.ppm",
+      "sha256": "de4aa8b9e8aaac7fb23ae662e38f9e0ba78ccd34e555868393e9e8ddf55350c8",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1776,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-7-material-1.ppm",
+      "sha256": "ea881eea13232b6ea424ec149ae0a84ba22320fc21e3f0a9e29e686a8d19ed26",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 2198,
+      "expected_flat_rgb": null
+    },
+    {
+      "name": "calendar-7-material-2.ppm",
+      "sha256": "7a918850e9e745fdc065a4300eca62981023b8cfb0f02cacec587f4942d8dd1b",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        44,
+        44,
+        46
+      ]
+    },
+    {
+      "name": "calendar-7-material-3.ppm",
+      "sha256": "e9fd44205b6c94884898244fa24ff23e74f06b6cc211b58818b9328582908a11",
+      "bytes": 73743,
+      "width": 192,
+      "height": 128,
+      "distinct_colors": 1,
+      "expected_flat_rgb": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "restart_before": {
+    ".calendar-schedule.writer": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "calendar-schedule-v1.json": "721c7825c5cc2c5a3b8666a2b90a6512ef73c154d4b9fd872af27ece43741aaf",
+    "process-task-id": "338a4bef0c0c4c1040ba7aebc32721a9653d12c2c12c06d4a6d36f778898d08e",
+    "task-series-v1.json": "53b3f48092dbd2f16575041e8a317a1671234c981a5766dd7e38dabae51262f4",
+    "task-series-v1.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tasks-v1.json": "aec92d0268b36273b31fb15cb6220225f4dbd52a39dbcedfe83221a8d210b08f",
+    "tasks-v1.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "restart_after": {
+    ".calendar-schedule.writer": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "calendar-schedule-v1.json": "721c7825c5cc2c5a3b8666a2b90a6512ef73c154d4b9fd872af27ece43741aaf",
+    "process-task-id": "338a4bef0c0c4c1040ba7aebc32721a9653d12c2c12c06d4a6d36f778898d08e",
+    "task-series-v1.json": "53b3f48092dbd2f16575041e8a317a1671234c981a5766dd7e38dabae51262f4",
+    "task-series-v1.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tasks-v1.json": "aec92d0268b36273b31fb15cb6220225f4dbd52a39dbcedfe83221a8d210b08f",
+    "tasks-v1.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "physical_visual_qualification": "pending original field conditions"
+}

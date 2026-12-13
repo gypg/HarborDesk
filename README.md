@@ -3,20 +3,21 @@
 **HarborDock** 是 Windows x64 上用 Rust 实现的独立 Dock 和控制中心，使用 Direct3D、Direct2D 和显示器的帧时钟，保留 Windows 原任务栏。
 
 <!-- cumulative-release -->
-## HarborDock 0.6.0-preview.48
+## HarborDock 0.6.0-preview.49
 
-累计加入日历起止时间轴、跨日与重叠日程、近期两周/下一项；试用包保留 .47 回退。
+累计加入图标空闲/输入/空白双击策略、任务栏迁屏/副栏与恢复；保留 .48 回退。
 
-- 完整累计 Rust 回归：1323 通过 / 117 目标，0 失败，5 个原有 ignored；35 个累计阶段通过。
-- 冻结源码：62 个 Rust crate、421 个 crate 内 Rust 文件、1077 个源文件。
-- 五组 47→48→47→48、62 进程自然退出 0、64 保护文件；双宿主各28直接/16实际CMD/336篡改拒收、4次提取GUI通过。
-- [试用及 .47 回退](docs/downloads/HarborDock-preview48-47-trial-1.zip)
-- [完整冻结 Rust 源码](docs/downloads/HarborDock-preview48-development-source-1.zip)
-- [交付工具](docs/downloads/HarborDock-preview48-delivery-tools-2.zip)
-- [独立源码重建脚本](docs/downloads/rebuild_source48.py)
-- [使用与验证记录](docs/preview-48.md)
+- 当前同输入完整Rust回归：1370通过/120目标、0失败、5原有ignored；45累计阶段。
+- 六policy49逐名通过，三crate137/10；当前图标5项及任务栏11项原生复验通过。
+- 精确71功能/QA路径与17同字节模块支持文件；根元数据保持。产品携带两守护助手及38项taskbar载荷。
+- 五组48→49→48→49、62进程自然退出0、74保护文件；双宿主各28直接/16实际CMD/336原篡改及40辅助资产拒收、4次提取GUI通过。
+- [试用与.48回退](docs/downloads/HarborDock-preview49-48-trial-1.zip)
+- [完整冻结源码：1133文件](docs/downloads/HarborDock-preview49-development-source-1.zip)
+- [交付工具](docs/downloads/HarborDock-preview49-delivery-tools-1.zip)
+- [独立四EXE源码重建](docs/downloads/rebuild_source49.py)
+- [使用和原始验证记录](docs/preview-49.md)
 
-.49 桌面策略、.50 QQ/酷狗与流式、真实外部平台/物理设备及 P1–P7 现场条件按台账继续验收。
+.50音乐扩展、原P1–P7、物理设备与真实账号/公网条件按剩余计划逐项验收。
 <!-- /cumulative-release -->
 
 **历史便携预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。

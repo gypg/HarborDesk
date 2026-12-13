@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "passed": true,
+  "current_product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\HarborDock.exe",
+  "product_sha256": "3eb085c780452ba4a71368d6d8261ceb39bab9c7c7abe82f069895e83dba325a",
+  "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\source",
+  "target": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\target-product49-1",
+  "binaries": [
+    {
+      "name": "desktop-icons-manager.exe",
+      "sha256": "3830b39386759dd8908d47a810e20816ca20d41c5542b840144141f8d107200f",
+      "built": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\target-product49-1\\debug\\desktop-icons-manager.exe",
+      "copied": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\desktop49-native\\bin49\\desktop-icons-manager.exe",
+      "assertions": 5,
+      "runner": {
+        "command": "\"F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\desktop49-native\\bin49\\desktop-icons-manager.exe\" --qa-native \"F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\desktop49-native\\native49-desktop-icons-manager\"",
+        "binary_sha256": "3830b39386759dd8908d47a810e20816ca20d41c5542b840144141f8d107200f",
+        "desktop": "HarborDesktop49-172631c6894b46f78e5ec5f4ba6f5fcf",
+        "exit_code": 0,
+        "timeout": false,
+        "seconds": 3.876,
+        "job_active": 0,
+        "job_total": 5,
+        "input_desktop_switched": false,
+        "actual_explorer_mutations": 0,
+        "system_ABM_calls": 0
+      },
+      "closes": {
+        "desktop": [
+          {
+            "ok": true,
+            "error": 0
+          }
+        ],
+        "handles": [
+          {
+            "ok": true,
+            "error": 0
+          },
+          {
+            "ok": true,
+            "error": 0
+          },
+          {
+            "ok": true,
+            "error": 0
+          }
+        ]
+      },
+      "field_pending": [
+        "actual Explorer IFolderView2",
+        "actual passive mouse hook",
+        "Explorer restart",
+        "full-screen app",
+        "sleep/resume"
+      ]
+    },
+    {
+      "name": "desktop49-taskbar.exe",
+      "sha256": "a9dc4867badd999157f403b7b6baed9d8fbe30e563ee032eb41998ca3d344801",
+      "built": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\target-product49-1\\debug\\desktop49-taskbar.exe",
+      "copied": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\desktop49-native\\bin49\\desktop49-taskbar.exe",
+      "assertions": 11,
+      "runner": {
+        "command": "\"F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\desktop49-native\\bin49\\desktop49-taskbar.exe\" --qa-native \"F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\desktop49-native\\native49-desktop49-taskbar\"",
+        "binary_sha256": "a9dc4867badd999157f403b7b6baed9d8fbe30e563ee032eb41998ca3d344801",
+        "desktop": "HarborDesktop49-8253c81870064ed2a956e173b736c6ba",
+        "exit_code": 0,
+        "timeout": false,
+        "seconds": 5.934,
+        "job_active": 0,
+        "job_total": 5,
+        "input_desktop_switched": false,
+        "actual_explorer_mutations": 0,
+        "system_ABM_calls": 0
+      },
+      "closes": {
+        "desktop": [
+          {
+            "ok": true,
+            "error": 0
+          }
+        ],
+        "handles": [
+          {
+            "ok": true,
+            "error": 0
+          },
+          {
+            "ok": true,
+            "error": 0
+          },
+          {
+            "ok": true,
+            "error": 0
+          }
+        ]
+      },
+      "field_pending": [
+        "Windows10 Accent readback/effect",
+        "Windows11 x64/ARM64 core effect",
+        "real multi-monitor",
+        "Explorer restart",
+        "sleep/resume",
+        "system ABM"
+      ]
+    }
+  ],
+  "original_runner_sha256": "b1953932a3930e1fcfe7b472508291a5463bc573a9e84e2de3a6acbe94fb2a8d",
+  "actual_explorer_writes": 0,
+  "system_ABM_calls": 0,
+  "physical_and_external_qualification": "pending original conditions"
+}

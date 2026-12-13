@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "version": 49,
+  "passed": true,
+  "parent_commit": "f2176b8a0379e4fd0a65bdacae89e65d8d2eef5a",
+  "files": [
+    "crates/desktop-icon-visibility/src/fixture.rs",
+    "crates/desktop-icon-visibility/tests/transactions.rs",
+    "crates/taskbar-preview/Cargo.toml",
+    "crates/taskbar-preview/src/core.rs",
+    "crates/taskbar-preview/src/isolated.rs",
+    "crates/taskbar-preview/src/journal.rs",
+    "crates/taskbar-preview/src/lib.rs",
+    "crates/taskbar-preview/src/native.rs",
+    "crates/taskbar-preview/src/system_read.rs",
+    "crates/taskbar-preview/tests/transactions.rs",
+    "crates/taskbar34-live/src/context.rs",
+    "crates/taskbar34-live/src/core.rs",
+    "crates/taskbar34-live/src/guarded.rs",
+    "crates/taskbar34-live/src/journal.rs",
+    "crates/taskbar34-live/src/native.rs",
+    "crates/taskbar34-live/src/paths.rs",
+    "crates/taskbar34-live/tests/transactions.rs"
+  ],
+  "file_hashes": {
+    "crates/desktop-icon-visibility/src/fixture.rs": "ab7a5e9301daedcae6dde545f2fc1389c82f53320dfbdfaf7d153d5593029e29",
+    "crates/desktop-icon-visibility/tests/transactions.rs": "6dc13a6d73b01542ad67425dd0554477526c6d315c9aaa5afce5d444c5620f33",
+    "crates/taskbar-preview/Cargo.toml": "4bcd2003f59455addc0f529009b8a1ffb25d6dba0b186f7f8b2457cf78348d4a",
+    "crates/taskbar-preview/src/core.rs": "ce769069813334c618fdbf6158303d4f4f29f321176bb48824d3c7c7989ad7c7",
+    "crates/taskbar-preview/src/isolated.rs": "8042b7810916e08bf0411dac54f78fce19d0058467e9ad11706460ec2be33693",
+    "crates/taskbar-preview/src/journal.rs": "e5397334172bab77038e3f68b2d1094c5b8d82c5a37a3ef524a3409e21bdc01e",
+    "crates/taskbar-preview/src/lib.rs": "0ffbf1654400ed9985baab0648fbdea82c769e5445c81555a02647c29d09fbb9",
+    "crates/taskbar-preview/src/native.rs": "ee587660e540132edad9a3ee751611cdeeb4b8bd39f68842e56c264a2a7cd5cb",
+    "crates/taskbar-preview/src/system_read.rs": "948a2d4a4892080b2b58dc327a401d229358a9a20233ff26068d4a865cf76fb0",
+    "crates/taskbar-preview/tests/transactions.rs": "5371abd5519caf31b7eb60114eca18a626d55a5df56e31173a02e90a299fcb2f",
+    "crates/taskbar34-live/src/context.rs": "133267926cdc9d5f0c836fb20f6173f681499aa231058e6522ada9a32bab8677",
+    "crates/taskbar34-live/src/core.rs": "85bbc971679c21041a60cb5dd1fc47e33e1133d790d007c78c03449431e87cfa",
+    "crates/taskbar34-live/src/guarded.rs": "37fff9bdbd5f6d91f0d0428db458f7912d2696d233e1adfa603508e1e8871bf2",
+    "crates/taskbar34-live/src/journal.rs": "c4122e75baed724c4d82870bf620cb7277f7782a132d8eb07f8dea768a94e0e4",
+    "crates/taskbar34-live/src/native.rs": "399a79cf5a082a99ada413b3f63cda0bb6a0a2db798d55d589c012f9300290c3",
+    "crates/taskbar34-live/src/paths.rs": "9d7a8f1ca068571637298c809ab7a6223e456b465fb9a6754d7cb648d36c3e02",
+    "crates/taskbar34-live/tests/transactions.rs": "e3325536234cb38f0b7b34112af7eba067d84f587bf948c1b2103a70dac49bdb"
+  },
+  "created": [
+    "crates/taskbar-preview/Cargo.toml",
+    "crates/taskbar-preview/src/core.rs",
+    "crates/taskbar-preview/src/isolated.rs",
+    "crates/taskbar-preview/src/journal.rs",
+    "crates/taskbar-preview/src/lib.rs",
+    "crates/taskbar-preview/src/native.rs",
+    "crates/taskbar-preview/src/system_read.rs",
+    "crates/taskbar-preview/tests/transactions.rs",
+    "crates/taskbar34-live/src/context.rs",
+    "crates/taskbar34-live/src/core.rs",
+    "crates/taskbar34-live/src/guarded.rs",
+    "crates/taskbar34-live/src/journal.rs",
+    "crates/taskbar34-live/src/native.rs",
+    "crates/taskbar34-live/src/paths.rs",
+    "crates/taskbar34-live/tests/transactions.rs"
+  ],
+  "same_bytes": [
+    "crates/desktop-icon-visibility/src/fixture.rs",
+    "crates/desktop-icon-visibility/tests/transactions.rs"
+  ],
+  "source": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\source.json",
+    "sha256": "d16286791500c3e09a1c396508f3505c8f9dc491d8d2569adc3db3fe621f81fc",
+    "bytes": 16101
+  },
+  "verified": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\verified.json",
+    "sha256": "64fbfc4cc6aafff87b37034702ac2f50cc8ab9918cfdcbfd673814a0c1e18640",
+    "bytes": 24634
+  },
+  "original_integration": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\integration.json",
+    "sha256": "6a16b2f28c2ffc5ebf8c5be4f109198c13385ddbf8075df2819c172e56e4ab97",
+    "bytes": 13293
+  },
+  "manifest_sha256": "c100e00e5d2c8f5c8c0744fdabcb28ae81f69f64bd44f36d2d040782406c90b2",
+  "before": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\integration49-support-1\\before.json",
+    "sha256": "2ae493e489873f4f7db2605571458133a92184baca2c30ab6d8b73881a88c90a",
+    "bytes": 350977
+  },
+  "after": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\integration49-support-1\\after.json",
+    "sha256": "d43a22dc3236b041c91130be61ec983cdd601aa9d4d7ce19776bac924e5be5e7",
+    "bytes": 352734
+  },
+  "root_changes": 0,
+  "index_empty": true,
+  "outside_allowed": [],
+  "protected_paths": 1845,
+  "protected_preserved": true,
+  "source_preserved": true,
+  "parent_preserved": true,
+  "different_desktop_readme_preserved": {
+    "path": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\crates\\desktop-icon-visibility\\README.md",
+    "sha256": "68a6779e9e0d74bcdf300cfdb8646846b78fd963d66f3538643133930beaa897",
+    "bytes": 8218
+  }
+}

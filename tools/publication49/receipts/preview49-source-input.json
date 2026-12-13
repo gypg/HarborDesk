@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1",
+  "source_readonly": true,
+  "source_files": 1133,
+  "source_tree": "198b3fef054c24ef092e7205eab7f9b4f61eaeca530d55c2800cc9dfb52d746c",
+  "stages": 45,
+  "workspace_expected": {
+    "passed": 1370,
+    "ignored": 5,
+    "targets": 120
+  },
+  "module_expected": {
+    "passed": 137,
+    "ignored": 0,
+    "targets": 10
+  },
+  "target": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\target-product49-1",
+  "manifest": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\prepared49-1\\manifest.json",
+  "cumulative_verified": false
+}

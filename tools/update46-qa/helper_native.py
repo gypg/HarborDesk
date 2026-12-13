@@ -127,7 +127,7 @@ def main():
     try:
         desktop=checked(U.CreateDesktopW(name,None,None,0,0x0002|0x0001|0x0040|0x0080,None))
         parent=spawn(target,["--clock"],name,env);processes.append(parent)
-        wait_until(lambda: windows(desktop,parent.pid),10,"actual .47 owned clock window was not created")
+        wait_until(lambda: windows(desktop,parent.pid),10,"actual .48 owned clock window was not created")
         actual=image(parent)
         if os.path.normcase(actual)!=os.path.normcase(str(target.resolve())):raise AssertionError("actual parent path mismatch")
         request={"plan":plan,"parent":{"pid":parent.pid,"created":created(parent),"image":plan["target"]}}

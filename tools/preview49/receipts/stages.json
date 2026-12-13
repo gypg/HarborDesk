@@ -1,0 +1,164 @@
+[
+  {
+    "stage": "contracts",
+    "command": [
+      "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "-B",
+      "-X",
+      "utf8",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\carrier2\\tools\\preview49\\test_contracts.py",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\contracts"
+    ],
+    "pid": 6592,
+    "exit_code": 0,
+    "elapsed_seconds": 25.72,
+    "carrier_unchanged": true,
+    "stdout": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\contracts.stdout.log",
+      "sha256": "08c5a0df1ebfd444d39d17df70eef30874768ddc618eb69e66bc2182ed6cfe7c",
+      "bytes": 59
+    },
+    "stderr": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\contracts.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  },
+  {
+    "stage": "pair",
+    "command": [
+      "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "-B",
+      "-X",
+      "utf8",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\carrier2\\tools\\preview49\\pair.py",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\HarborDock.exe",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\p",
+      "--batch",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2"
+    ],
+    "pid": 27460,
+    "exit_code": 0,
+    "elapsed_seconds": 110.594,
+    "carrier_unchanged": true,
+    "stdout": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\pair.stdout.log",
+      "sha256": "deb7dda26c6e16b4c38587a85ddf5aca2c66f25334842981d98519aaf9a631a4",
+      "bytes": 1094
+    },
+    "stderr": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\pair.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  },
+  {
+    "stage": "package",
+    "command": [
+      "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "-B",
+      "-X",
+      "utf8",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\carrier2\\tools\\preview49\\package.py",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-2\\HarborDock.exe",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\d",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\k",
+      "--batch",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2"
+    ],
+    "pid": 2980,
+    "exit_code": 0,
+    "elapsed_seconds": 2406.082,
+    "carrier_unchanged": true,
+    "stdout": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\package.stdout.log",
+      "sha256": "74571197d817f7b50d1e7b8abba81006cf5f28e80c1cae6ff415ae681f10bb4a",
+      "bytes": 3967
+    },
+    "stderr": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\package.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  },
+  {
+    "stage": "gui",
+    "command": [
+      "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "-B",
+      "-X",
+      "utf8",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\carrier2\\tools\\preview49\\verify_gui.py",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\d\\HarborDock-preview49-48-trial-1.zip",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\g",
+      "--batch",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2"
+    ],
+    "pid": 13024,
+    "exit_code": 0,
+    "elapsed_seconds": 57.371,
+    "carrier_unchanged": true,
+    "stdout": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\gui.stdout.log",
+      "sha256": "86b7febe0126541c43d42658a6120b5b4f370ade0211a805f4b702b8dc8d95b8",
+      "bytes": 303
+    },
+    "stderr": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\gui.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  },
+  {
+    "stage": "archives",
+    "command": [
+      "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "-B",
+      "-X",
+      "utf8",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\carrier2\\tools\\preview49\\prepare_archives.py",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2"
+    ],
+    "pid": 16996,
+    "exit_code": 0,
+    "elapsed_seconds": 25.486,
+    "carrier_unchanged": true,
+    "stdout": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\archives.stdout.log",
+      "sha256": "13a3b6bac3dcebd4224c14f8ea7d7a6dc96f712a02ac3513183dd340df32783b",
+      "bytes": 50
+    },
+    "stderr": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\archives.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  },
+  {
+    "stage": "source-only",
+    "command": [
+      "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "-B",
+      "-X",
+      "utf8",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\carrier2\\tools\\preview49\\verify_source.py",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2"
+    ],
+    "pid": 12532,
+    "exit_code": 0,
+    "elapsed_seconds": 23.471,
+    "carrier_unchanged": true,
+    "stdout": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\source-only.stdout.log",
+      "sha256": "5308dda768993b44c8102523836ae22ab1fa2e7c9ae1577441a5c44be3c61667",
+      "bytes": 383
+    },
+    "stderr": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery49\\b2\\source-only.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  }
+]
