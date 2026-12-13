@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "passed": false,
+  "errors": [
+    {
+      "path": [
+        "version"
+      ],
+      "message": "50 is not one of [47, 48, 49]"
+    },
+    {
+      "path": [
+        "support_source_paths"
+      ],
+      "message": "['crates/music-library/Cargo.toml', 'crates/music-library/README.md', 'crates/music-library/schema/music-queue-v1.schema.json', 'crates/music-library/tests/process_races.rs', 'crates/music-library/tools/test-isolated.ps1', 'crates/music-lyrics-window/Cargo.toml', 'crates/music-lyrics-window/README.md', 'crates/music-lyrics-window/src/lib.rs', 'crates/music-lyrics-window/src/test_thread.rs', 'crates/music-lyrics-window/src/win32.rs', 'crates/music-lyrics/Cargo.toml', 'crates/music-lyrics/README.md', 'crates/music-lyrics/schema/timed-v1.schema.json', 'crates/music-lyrics/src/lib.rs', 'crates/music-lyrics/src/parse.rs', 'crates/music-lyrics/src/qrc.rs', 'crates/music-lyrics/src/tests.rs', 'crates/music-lyrics/src/timed.rs', 'crates/music-lyrics/tests/fixtures/owned.krc', 'crates/music-lyrics/tests/fixtures/owned.qrc.enc', 'crates/music-panel/src/bin/harbor-media47.rs', 'crates/music-panel/src/lyrics.rs', 'crates/music-panel/src/smtc.rs', 'crates/music-panel/src/test_thread.rs', 'crates/music-playback/README.md', 'crates/music-playback/src/tests.rs', 'crates/music-playback/tests/windows_self_check.rs', 'crates/music-playback/tools/test-isolated.ps1', 'crates/music-transport/Cargo.toml', 'crates/music-transport/README.md', 'crates/music-transport/examples/smtc_probe.rs', 'crates/music-transport/src/lib.rs', 'crates/music-transport/src/wake.rs', 'crates/music-transport/src/windows_backend.rs', 'crates/music-transport/tools/test-isolated.ps1', 'crates/online-music/src/bin/media47-probe.rs'] is too long"
+    }
+  ],
+  "schema_pin": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\carrier-11-2\\spec.schema.json",
+    "sha256": "bd377bb9207f22cff71ab9308abeb0aea39d9696939cecc7724e1cb7561b6d8b",
+    "bytes": 33347
+  },
+  "spec_pin": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-1\\spec.json",
+    "sha256": "8a6eaeacece6a47733d65833c2a8869e4e5c6b6e053fa44f8409af1b19a4010a",
+    "bytes": 110470
+  },
+  "validator": "jsonschema 4.26.0"
+}

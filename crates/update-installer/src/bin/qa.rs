@@ -9,17 +9,17 @@ use std::{
 };
 fn offer(hash: &str) -> harbor_update_catalog::Offer {
     let text = format!(
-        r#"{{"schema":1,"repository":"gypg/HarborDesk","channel":"candidate","version":"0.6.0-preview.49","artifact_commit":"{}","portable_sha256":"{hash}","source_sha256":"{}"}}"#,
+        r#"{{"schema":1,"repository":"gypg/HarborDesk","channel":"candidate","version":"0.6.0-preview.50","artifact_commit":"{}","portable_sha256":"{hash}","source_sha256":"{}"}}"#,
         "a".repeat(40),
         "b".repeat(64)
     );
-    match harbor_update_catalog::evaluate(text.as_bytes(), "0.6.0-preview.48").unwrap() {
+    match harbor_update_catalog::evaluate(text.as_bytes(), "0.6.0-preview.49").unwrap() {
         harbor_update_catalog::Assessment::Newer(o) => o,
         _ => unreachable!(),
     }
 }
 fn make_package(new: &Path, root: &Path) -> Result<Prepared, String> {
-    let archive = root.join("controlled49.zip");
+    let archive = root.join("controlled50.zip");
     let file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -27,7 +27,7 @@ fn make_package(new: &Path, root: &Path) -> Result<Prepared, String> {
         .map_err(|e| e.to_string())?;
     let mut zip = zip::ZipWriter::new(file);
     zip.set_comment("a".repeat(40));
-    let proof=serde_json::to_vec(&serde_json::json!({"version":"HarborDesk Dock 0.6.0-preview.49","binary_sha256":hash_file(new)?})).unwrap();
+    let proof=serde_json::to_vec(&serde_json::json!({"version":"HarborDesk Dock 0.6.0-preview.50","binary_sha256":hash_file(new)?})).unwrap();
     let entries = BTreeMap::from([
         ("HarborDock.exe", fs::read(new).map_err(|e| e.to_string())?),
         (
@@ -79,7 +79,7 @@ fn snapshot(root: &Path) -> Result<BTreeMap<String, String>, String> {
 fn run() -> Result<(), String> {
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     if args.len() != 3 {
-        return Err("update-installer-qa OLD48 NEW49 QA_OUTPUT".into());
+        return Err("update-installer-qa OLD49 NEW50 QA_OUTPUT".into());
     }
     safe_directory(&args[2])?;
     let root = args[2].join(format!("installation-{}", nonce()));
@@ -103,18 +103,18 @@ fn run() -> Result<(), String> {
     fs::copy(&args[0], &target).map_err(|e| e.to_string())?;
     let profile_before = snapshot(&profile)?;
     let neighbor = hash_file(&install.join("neighbor.bin"))?;
-    println!("actual install: probing owned .48 copy");
+    println!("actual install: probing owned .49 copy");
     let old_probe = probe(
         &target,
-        "0.6.0-preview.48",
+        "0.6.0-preview.49",
         std::time::Duration::from_secs(8),
     )?;
-    println!("actual install: creating controlled package from actual .49 bytes");
+    println!("actual install: creating controlled package from actual .50 bytes");
     let prepared = make_package(&args[1], &root)?;
-    println!("actual install: probing staged .49 copy");
+    println!("actual install: probing staged .50 copy");
     let new_probe = probe(
         &prepared.directory.join("HarborDock.exe"),
-        "0.6.0-preview.49",
+        "0.6.0-preview.50",
         std::time::Duration::from_secs(8),
     )?;
     println!("actual install: executing successful transaction");
@@ -127,7 +127,7 @@ fn run() -> Result<(), String> {
     {
         return Err("success bytes/old backup mismatch".into());
     }
-    // Restore the owned installation to .48 before testing a post-swap fault.
+    // Restore the owned installation to .49 before testing a post-swap fault.
     fs::copy(success.transaction.join("backup/HarborDock.exe"), &target)
         .map_err(|e| e.to_string())?;
     fs::write(
@@ -138,7 +138,7 @@ fn run() -> Result<(), String> {
     let old_license = hash_file(&install.join("LICENSE"))?;
     println!("actual install: executing post-probe health failure and rollback");
     let failure = execute(&InstallPlan::new(&target, prepared.clone())?, |_| {
-        Err("QA injected health failure after actual .49 version probe".into())
+        Err("QA injected health failure after actual .50 version probe".into())
     })?;
     if failure.status != "rolled_back"
         || hash_file(&target)? != hash_file(&args[0])?
@@ -148,7 +148,7 @@ fn run() -> Result<(), String> {
     }
     let restored_probe = probe(
         &target,
-        "0.6.0-preview.48",
+        "0.6.0-preview.49",
         std::time::Duration::from_secs(8),
     )?;
     // A real Windows sharing violation must restore earlier replaced metadata.
@@ -190,7 +190,7 @@ fn run() -> Result<(), String> {
         &root.join("helper-plan.json"),
         &InstallPlan::new(&target, prepared.clone())?,
     )?;
-    let summary = serde_json::json!({"status":"PASS","kind":"actual_product48_to49_controlled_package","root":root,"inputs":{"old":args[0],"old_sha256":hash_file(&args[0])?,"new":args[1],"new_sha256":hash_file(&args[1])?},"old_probe":old_probe,"new_probe":new_probe,"install":success,"health_failure":failure,"sharing_violation":locked_failure,"interrupted_recovery":"rolled_back","restored_probe":restored_probe,"profile_preserved":true,"neighbor_preserved":true,"old_binary_retained":true,"public_https":"pending","clean_win11":"pending"});
+    let summary = serde_json::json!({"status":"PASS","kind":"actual_product49_to50_controlled_package","root":root,"inputs":{"old":args[0],"old_sha256":hash_file(&args[0])?,"new":args[1],"new_sha256":hash_file(&args[1])?},"old_probe":old_probe,"new_probe":new_probe,"install":success,"health_failure":failure,"sharing_violation":locked_failure,"interrupted_recovery":"rolled_back","restored_probe":restored_probe,"profile_preserved":true,"neighbor_preserved":true,"old_binary_retained":true,"public_https":"pending","clean_win11":"pending"});
     atomic_json(&root.join("actual-install.json"), &summary)?;
     println!("{}", serde_json::to_string(&summary).unwrap());
     Ok(())

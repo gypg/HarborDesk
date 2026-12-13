@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "passed": true,
+  "tests": 16,
+  "failures": 0,
+  "errors": 0,
+  "validator": "jsonschema 4.26.0",
+  "test": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\test_schema_c12.py",
+    "sha256": "6eef516156bb100d1a1397bf5a01c73bc7eb0ac7a5aeb16e2e3698f993e389b7",
+    "bytes": 5508
+  },
+  "carrier_manifest": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\carrier-12\\carrier-manifest.json",
+    "sha256": "33a546927beadb72fd8123600b26e3b6abd05edfc316e285c35f705d1d82f7be",
+    "bytes": 4297
+  },
+  "spec_schema": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\carrier-12\\spec.schema.json",
+    "sha256": "b726aa83c2f15adf5923392ee6f282a4ed194cf0f1be95e2dd22e8ac327a7c4e",
+    "bytes": 33365
+  },
+  "real_specs": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication45-1\\spec.json",
+      "sha256": "b1abd4e34f13b5ba36387305be9c70a64ddb662d3bc2be99097c9c8064398aa0",
+      "bytes": 31183
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication46-2\\spec.json",
+      "sha256": "9287ee9d696350417a90910b02297d44f58cebab66eeba0cf05c0f1c0ae1ab34",
+      "bytes": 58309
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication47-1\\spec.json",
+      "sha256": "9b8ed780d7d236fe0cef34b7da5e2e9b65e10e42acce1e3d9deb4b2722d56d0b",
+      "bytes": 53721
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication48-1\\spec.json",
+      "sha256": "143502d262096bbb7ba1bb0281616201b47ac8086bd40b7d0a96f47353083248",
+      "bytes": 61674
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\spec.json",
+      "sha256": "f525c3068387c0f6847bff082a79d7e41a99d137aae522ec318dc1cb5e0cd47e",
+      "bytes": 79577
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-1\\spec.json",
+      "sha256": "8a6eaeacece6a47733d65833c2a8869e4e5c6b6e053fa44f8409af1b19a4010a",
+      "bytes": 110470
+    }
+  ],
+  "original_schema_failure": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-1\\schema-validation.json",
+    "sha256": "e56cfc9fe1a443b43a5127655144b0b8201e11ec025ccf122dfeb72af011a910",
+    "bytes": 2373
+  },
+  "W_written": false,
+  "frozen_sources_written": false,
+  "log": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\contracts-schema-c12-1\\unittest.log",
+    "sha256": "1875d35b4fef6e762ad5e6c77979be9dada7eb2cbbe10560379bf6f818078a20",
+    "bytes": 1726
+  }
+}

@@ -102,6 +102,10 @@ impl From<BackendError> for PlaybackError {
 /// `open` replaces and releases any previously selected source.
 pub trait PlaybackBackend {
     fn open(&mut self, path: &Path) -> Result<(), BackendError>;
+    fn open_stream(&mut self, _: harbor_online_music::stream::Source) -> Result<(), BackendError> {
+        Err(BackendError("this backend has no HTTP stream decoder".into()))
+    }
+    fn stream_stats(&self) -> Option<harbor_online_music::stream::Stats> { None }
     fn play(&mut self) -> Result<(), BackendError>;
     fn pause(&mut self) -> Result<(), BackendError>;
     fn stop(&mut self) -> Result<(), BackendError>;
@@ -123,6 +127,17 @@ pub struct Player<B: PlaybackBackend> {
 }
 
 impl<B: PlaybackBackend> Player<B> {
+    pub fn stream_stats(&self) -> Option<harbor_online_music::stream::Stats> { self.backend.stream_stats() }
+    /// The source already passed URL, range, length and media-signature validation.
+    pub fn open_stream(&mut self, source:harbor_online_music::stream::Source)->Result<u64,PlaybackError> {
+        self.generation=self.generation.wrapping_add(1).max(1);
+        self.status=PlaybackStatus::Loading;
+        self.last_failure=None;
+        if let Err(e)=self.backend.open_stream(source){
+            self.status=PlaybackStatus::Failed;self.last_failure=Some(e.0.clone());return Err(e.into());
+        }
+        Ok(self.generation)
+    }
     pub fn with_backend(backend: B) -> Self {
         Self {
             backend,

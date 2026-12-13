@@ -1,0 +1,65 @@
+{
+  "passed": true,
+  "native": {
+    "desktop": "owned_never_activated",
+    "activated": false,
+    "processes": [
+      {
+        "pid": 19796,
+        "args": [
+          "-B",
+          "-X",
+          "utf8",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\d\\rebuild_source.py",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\d\\HarborDock-preview50-development-source-1.zip",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\s\\unpacked",
+          "--source-only"
+        ],
+        "origin": "driver",
+        "natural_exit": true,
+        "image": "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+        "creation_filetime": 134416402947209999,
+        "exit_code": 0,
+        "exit_wait_seconds": 8.580953,
+        "expected_exit": 0,
+        "exit_matched": true
+      }
+    ],
+    "messages": [],
+    "forced_cleanup": false,
+    "hard_timeout_seconds": 240,
+    "hard_timeout_triggered": false,
+    "global_input_used": false,
+    "job_empty": true,
+    "active_before_cleanup": 0,
+    "input_desktop_unchanged": true,
+    "foreground_unchanged_observed": true,
+    "handle_close_results": [
+      {
+        "kind": "job",
+        "returned": true
+      },
+      {
+        "kind": "process",
+        "returned": true
+      },
+      {
+        "kind": "thread",
+        "returned": true
+      },
+      {
+        "kind": "desktop",
+        "returned": true
+      }
+    ],
+    "desktop_handle_released": true
+  },
+  "files": 1915,
+  "tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
+  "zip_sha256": "dd88951262d4ee7ad44d6a2ef858ef5d101491d6f030bdf250bef7911c93e9a9",
+  "rebuild_sha256": "dfd7c0409bd442b47a91e1713e6c1ee34aded0c171c3a1d005f2e6ed94e1ba65",
+  "source_root": "HarborDesk/",
+  "cargo_executed": false,
+  "source_preserved": true,
+  "target_created": false
+}

@@ -1,0 +1,30 @@
+{
+  "version": 45,
+  "expected_head": null,
+  "product_root": null,
+  "base_root": null,
+  "manifest": null,
+  "integration": null,
+  "delivery": null,
+  "delivery_claims": {
+    "product_sha256": null,
+    "base_sha256": null,
+    "source_tree": null,
+    "source_files": null,
+    "verified_sha256": null,
+    "pending_qualifications": "/pending_qualifications",
+    "jobs_empty": null
+  },
+  "delivery_sessions": [{"path": null, "sha256": null, "bytes": null, "selectors": []}],
+  "archive_claims": {"trial": null, "source": null, "tools": null},
+  "archives": [
+    {"role": "trial", "path": null, "repository_path": null, "source_prefix": ""},
+    {"role": "source", "path": null, "repository_path": null, "source_prefix": "HarborDesk/"},
+    {"role": "tools", "path": null, "repository_path": null, "source_prefix": ""}
+  ],
+  "release_files": [],
+  "extra_input_tools": [],
+  "support_source_paths": [],
+  "readme_block": null,
+  "rebuild": {"member": "rebuild_source.py", "args": ["{source_zip}", "{output}"], "source_subdir": "HarborDesk", "timeout_seconds": 1800}
+}

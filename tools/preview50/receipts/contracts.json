@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "passed": true,
+  "tests": 20,
+  "failures": 0,
+  "errors": 0,
+  "scope": "pure_release_input_and_tool_contracts",
+  "product_verified": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\verified.json",
+    "sha256": "ab3d57321b36011ea0e353a9b714e3923eb3a2f1cadd9eb04c4a0f762cd9dbde",
+    "bytes": 28757
+  },
+  "rollback_verified": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\verified.json",
+    "sha256": "64fbfc4cc6aafff87b37034702ac2f50cc8ab9918cfdcbfd673814a0c1e18640",
+    "bytes": 24634
+  },
+  "raw": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\contracts\\raw.log",
+    "sha256": "53e532bd63055d5a6390914ef94797a77e83d2300af9de5e0b8de8416578e9ea",
+    "bytes": 2116
+  },
+  "product_executed": false,
+  "gui_executed": false,
+  "cargo_executed": false
+}

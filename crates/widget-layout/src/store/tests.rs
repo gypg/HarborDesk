@@ -482,3 +482,30 @@ fn legacy_clock_timer_file_remains_untouched() {
         prefs(true, 125)
     );
 }
+
+#[cfg(windows)]
+#[test]
+fn ordinary_long_layout_paths_preserve_create_overwrite_conflict_and_neighbor() {
+    use std::os::windows::ffi::OsStrExt;
+    let scratch = Scratch::new();
+    let mut directory = scratch.path().to_owned();
+    while directory.as_os_str().encode_wide().count() < 300 {
+        directory.push("ordinary-layout-path-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+    }
+    fs::create_dir_all(&directory).unwrap();
+    let target = directory.join("clock-v1.json");
+    let neighbor = directory.join("untouched-neighbor.json");
+    assert!(target.is_absolute());
+    assert!(!target.as_os_str().encode_wide().collect::<Vec<_>>().starts_with(&[92,92,63,92]));
+    assert!(target.as_os_str().encode_wide().count() > 260);
+    fs::write(&neighbor, b"layout neighbor").unwrap();
+    let mut first = Store::open_in(&directory, Kind::Clock).unwrap();
+    let mut stale = Store::open_in(&directory, Kind::Clock).unwrap();
+    first.save(prefs(true, 125)).unwrap();
+    let saved = fs::read(&target).unwrap();
+    assert!(stale.save(prefs(false, 200)).is_err());
+    assert_eq!(fs::read(&target).unwrap(), saved);
+    first.save(prefs(false, 200)).unwrap();
+    assert_eq!(Store::open_in(&directory, Kind::Clock).unwrap().prefs(), prefs(false,200));
+    assert_eq!(fs::read(&neighbor).unwrap(), b"layout neighbor");
+}

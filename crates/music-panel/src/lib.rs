@@ -116,3 +116,12 @@ pub fn run_media47(
         Err("Windows native music panel required".into())
     }
 }
+
+/// Music50 entry: version 1 config remains prefetch; version 2 offers native providers and HTTP ranges.
+pub fn run_music50(profile:&std::path::Path,config:&std::path::Path,visible:bool,report:Option<&std::path::Path>)->Result<(),String>{run_media47(profile,config,visible,report)}
+
+pub fn run_music50_visual(profile:&std::path::Path,config:&std::path::Path,visual:Option<&std::path::Path>,visible:bool,report:Option<&std::path::Path>)->Result<(),String>{
+    #[cfg(windows)]{win32::configure_visual(visual,profile)?;}
+    #[cfg(not(windows))]let _=visual;
+    run_music50(profile,config,visible,report)
+}

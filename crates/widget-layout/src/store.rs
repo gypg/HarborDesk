@@ -417,8 +417,15 @@ fn commit_atomic(
             return Err(std::io::Error::other("组件布局在原子提交前发生更改"));
         }
 
-        let from: Vec<u16> = temp.as_os_str().encode_wide().chain(Some(0)).collect();
-        let to: Vec<u16> = target.as_os_str().encode_wide().chain(Some(0)).collect();
+        // Keep the original exact-snapshot check and flags; normalize only the
+        // two raw Win32 operands so ordinary long profile paths remain usable.
+        let native_temp = fs::canonicalize(&temp)?;
+        let native_parent = fs::canonicalize(target.parent()
+            .ok_or_else(|| std::io::Error::other("组件布局目标缺少目录"))?)?;
+        let native_target = native_parent.join(target.file_name()
+            .ok_or_else(|| std::io::Error::other("组件布局目标缺少文件名"))?);
+        let from: Vec<u16> = native_temp.as_os_str().encode_wide().chain(Some(0)).collect();
+        let to: Vec<u16> = native_target.as_os_str().encode_wide().chain(Some(0)).collect();
         // Commit via a same-directory atomic rename and request durable completion.
         let committed = unsafe {
             MoveFileExW(

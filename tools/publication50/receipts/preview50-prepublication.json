@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "passed": true,
+  "version": 50,
+  "source_files": 1915,
+  "stages": 60,
+  "selected_features": 808,
+  "same_byte_support": 36,
+  "current_complete_input": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\verified.json",
+    "sha256": "ab3d57321b36011ea0e353a9b714e3923eb3a2f1cadd9eb04c4a0f762cd9dbde",
+    "bytes": 28757
+  },
+  "integration": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\integration.json",
+    "sha256": "639fcdf63be8b58ff71bbf599ee9eef8018b9e84697851f1bbde570389918de5",
+    "bytes": 216344
+  },
+  "qualified_parent": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\verified.json",
+    "sha256": "64fbfc4cc6aafff87b37034702ac2f50cc8ab9918cfdcbfd673814a0c1e18640",
+    "bytes": 24634
+  },
+  "carrier_manifest": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\carrier-11-2\\carrier-manifest.json",
+    "sha256": "97abdfe70f85415fc3baaa676cfe189ebf9d7f6919a01c8b8984ac41e127db5b",
+    "bytes": 3803
+  },
+  "publication_executed": false,
+  "frozen_sources_written": false
+}

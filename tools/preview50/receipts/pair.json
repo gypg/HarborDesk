@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "kind": "preview50_49_settings_calendar_shared_profile_pair",
+  "passed": true,
+  "sequence": [
+    49,
+    50,
+    49,
+    50
+  ],
+  "completed_roundtrips": 5,
+  "protected_files": 74,
+  "total_processes": 62,
+  "natural_exit0": 62,
+  "all_jobs_empty": true,
+  "desktop_sessions": 21,
+  "binary_preserved": true,
+  "raw_receipt_sha256": "3709a8457633e19713d265da6a68503e1184e6e33189714c2cdca464893b4204",
+  "production_save_invocations": 0,
+  "profile_path_mode": "ordinary absolute path: required by preferences validation",
+  "ordinary_long_profile_clock_WM_CLOSE": "P7 pending; clock is not opened by the settings pair fixture"
+}

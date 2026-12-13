@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "passed": true,
+  "features": 808,
+  "support": 36,
+  "root_changes": 3,
+  "protected_paths": 2543,
+  "source_files": 1915,
+  "source_tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
+  "product_integration": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\integration.json",
+  "root_metadata_preserved": true,
+  "index_empty": true,
+  "groups2_4_started": false
+}

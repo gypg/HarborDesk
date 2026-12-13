@@ -4,14 +4,17 @@ version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
-description = "Folia-compatible configurable NetEase gateway and bounded media prefetch"
+description = "Native NetEase gateway, QQ and KuGou providers, protected sessions and seekable HTTP audio"
 
 [dependencies]
 harbor-music-lyrics = { path = "../music-lyrics" }
+harbor-account-core = { path = "../account-core" }
+base64 = "=0.22.1"
+zeroize = "=1.8.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "=0.10.9"
 url = "=2.5.8"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.52.0", features = ["Win32_Foundation", "Win32_Networking_WinHttp"] }
+windows-sys = { version = "=0.52.0", features = ["Win32_Foundation", "Win32_Networking_WinHttp", "Win32_Security_Cryptography", "Win32_Storage_FileSystem"] }

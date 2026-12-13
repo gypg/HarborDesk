@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "passed": true,
+  "tests": 21,
+  "failures": 0,
+  "errors": 0,
+  "test_sha256": "78c2783cda7c768a21b3d303ee79926b905ecce8242f81c5d010fd7b5fddb041",
+  "carrier_manifest_sha256": "33a546927beadb72fd8123600b26e3b6abd05edfc316e285c35f705d1d82f7be",
+  "log_sha256": "802b77e8d226f34d380d2d88dd1ff7bc91471b9e893caa7fa52481d84b26f60a",
+  "product_executed": false,
+  "cargo": false,
+  "network": false,
+  "W_written": false
+}

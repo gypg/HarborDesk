@@ -3,6 +3,8 @@
 //! not enumerate folders or read the music-library queue.
 
 mod player;
+#[cfg(windows)]
+mod http_stream;
 
 #[cfg(windows)]
 mod windows_backend;

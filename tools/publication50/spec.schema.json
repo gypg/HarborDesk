@@ -1,0 +1,1464 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:harbordock:publication45-48:spec:1",
+  "title": "HarborDock .45–.48 显式发布 spec",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "repository",
+    "branch",
+    "expected_head",
+    "product_root",
+    "base_root",
+    "manifest",
+    "verified",
+    "source",
+    "base_verified",
+    "base_source",
+    "delivery",
+    "delivery_claims",
+    "delivery_sessions",
+    "archive_claims",
+    "artifacts",
+    "archives",
+    "release_files",
+    "published_receipts",
+    "rebuild",
+    "readme_block",
+    "release_qualification"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "version": {
+      "enum": [
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ]
+    },
+    "repository": {
+      "const": "https://github.com/gypg/HarborDesk.git"
+    },
+    "branch": {
+      "const": "feature/night9-edge-search"
+    },
+    "expected_head": {
+      "$ref": "#/$defs/sha1"
+    },
+    "product_root": {
+      "$ref": "#/$defs/absolute"
+    },
+    "base_root": {
+      "$ref": "#/$defs/absolute"
+    },
+    "manifest": {
+      "$ref": "#/$defs/pin"
+    },
+    "verified": {
+      "$ref": "#/$defs/pin"
+    },
+    "source": {
+      "$ref": "#/$defs/pin"
+    },
+    "base_verified": {
+      "$ref": "#/$defs/pin"
+    },
+    "base_source": {
+      "$ref": "#/$defs/pin"
+    },
+    "delivery": {
+      "$ref": "#/$defs/pin"
+    },
+    "artifact_evidence": {
+      "$ref": "#/$defs/pin"
+    },
+    "integration": {
+      "$ref": "#/$defs/pin"
+    },
+    "archive_adaptation": {
+      "$ref": "#/$defs/pin"
+    },
+    "archive_claims": {
+      "type": "object",
+      "required": [
+        "trial",
+        "source",
+        "tools"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/pointer"
+      }
+    },
+    "delivery_sessions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/pin"
+          },
+          {
+            "type": "object",
+            "required": [
+              "selectors"
+            ],
+            "properties": {
+              "selectors": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/pointer"
+                }
+              },
+              "delivery_wrapper": {
+                "$ref": "#/$defs/pin"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "delivery_claims": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_sha256",
+        "base_sha256",
+        "source_tree",
+        "source_files",
+        "verified_sha256",
+        "pending_qualifications",
+        "jobs_empty"
+      ],
+      "properties": {
+        "product_sha256": {
+          "$ref": "#/$defs/pointer"
+        },
+        "base_sha256": {
+          "$ref": "#/$defs/pointer"
+        },
+        "source_tree": {
+          "$ref": "#/$defs/pointer"
+        },
+        "source_files": {
+          "$ref": "#/$defs/pointer"
+        },
+        "verified_sha256": {
+          "$ref": "#/$defs/pointer"
+        },
+        "pending_qualifications": {
+          "$ref": "#/$defs/pointer"
+        },
+        "natural_exit": {
+          "$ref": "#/$defs/pointer"
+        },
+        "jobs_empty": {
+          "$ref": "#/$defs/pointer"
+        },
+        "forced_cleanup": {
+          "$ref": "#/$defs/pointer"
+        }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exe"
+      ],
+      "properties": {
+        "exe": {
+          "$ref": "#/$defs/pin"
+        },
+        "installer": {
+          "$ref": "#/$defs/pin"
+        }
+      }
+    },
+    "archives": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/$defs/archive"
+      }
+    },
+    "release_files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/releaseFile"
+      }
+    },
+    "extra_input_tools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/releaseFile"
+      }
+    },
+    "published_receipts": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "$ref": "#/$defs/publishedReceipt"
+      }
+    },
+    "support_source_paths": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/repositoryPath"
+      }
+    },
+    "readme_block": {
+      "$ref": "#/$defs/pin"
+    },
+    "standalone_rebuild": {
+      "$ref": "#/$defs/standaloneRebuild"
+    },
+    "rebuild": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "member",
+        "sha256",
+        "args",
+        "source_subdir",
+        "timeout_seconds"
+      ],
+      "properties": {
+        "member": {
+          "$ref": "#/$defs/repositoryPath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "args": {
+          "enum": [
+            [
+              "{source_zip}",
+              "{output}",
+              "--source-only"
+            ],
+            [
+              "{source_zip}",
+              "{output}"
+            ]
+          ]
+        },
+        "source_subdir": {
+          "$ref": "#/$defs/repositoryPath"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1800
+        }
+      }
+    },
+    "release_qualification": {
+      "const": false
+    },
+    "support_integration": {
+      "$ref": "#/$defs/pin"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "enum": [
+              46,
+              47,
+              48,
+              49,
+              50
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "artifact_evidence"
+        ],
+        "properties": {
+          "artifacts": {
+            "required": [
+              "exe",
+              "installer"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "enum": [
+              45,
+              46
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "integration"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "standalone_rebuild"
+        ]
+      },
+      "then": {
+        "properties": {
+          "version": {
+            "enum": [
+              47,
+              48,
+              49,
+              50
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "standalone_rebuild"
+        ],
+        "properties": {
+          "version": {
+            "const": 47
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "standalone_rebuild": {
+            "properties": {
+              "repository_path": {
+                "const": "docs/downloads/rebuild_source47.py"
+              }
+            }
+          },
+          "rebuild": {
+            "properties": {
+              "member": {
+                "enum": [
+                  "rebuild_source.py",
+                  "tools/preview47/rebuild_source.py"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "standalone_rebuild"
+        ],
+        "properties": {
+          "version": {
+            "const": 48
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "standalone_rebuild": {
+            "properties": {
+              "repository_path": {
+                "const": "docs/downloads/rebuild_source48.py"
+              }
+            }
+          },
+          "rebuild": {
+            "properties": {
+              "member": {
+                "enum": [
+                  "rebuild_source.py",
+                  "tools/preview48/rebuild_source.py"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "archives": {
+            "contains": {
+              "required": [
+                "paired_installers48"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "version": {
+            "const": 48
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "standalone_rebuild"
+        ],
+        "properties": {
+          "version": {
+            "const": 49
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "standalone_rebuild": {
+            "properties": {
+              "repository_path": {
+                "const": "docs/downloads/rebuild_source49.py"
+              }
+            }
+          },
+          "rebuild": {
+            "properties": {
+              "member": {
+                "enum": [
+                  "rebuild_source.py",
+                  "tools/preview49/rebuild_source.py"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "const": 49
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "integration"
+        ],
+        "properties": {
+          "archives": {
+            "contains": {
+              "required": [
+                "paired_installers49",
+                "auxiliary49"
+              ],
+              "properties": {
+                "role": {
+                  "const": "trial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "archives": {
+            "contains": {
+              "required": [
+                "paired_installers49"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "version": {
+            "const": 49
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "const": 49
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "support_integration",
+          "support_source_paths"
+        ],
+        "properties": {
+          "support_source_paths": {
+            "type": "array",
+            "minItems": 17,
+            "maxItems": 17,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "crates/desktop-icon-visibility/src/fixture.rs",
+                "crates/desktop-icon-visibility/tests/transactions.rs",
+                "crates/taskbar-preview/Cargo.toml",
+                "crates/taskbar-preview/src/core.rs",
+                "crates/taskbar-preview/src/isolated.rs",
+                "crates/taskbar-preview/src/journal.rs",
+                "crates/taskbar-preview/src/lib.rs",
+                "crates/taskbar-preview/src/native.rs",
+                "crates/taskbar-preview/src/system_read.rs",
+                "crates/taskbar-preview/tests/transactions.rs",
+                "crates/taskbar34-live/src/context.rs",
+                "crates/taskbar34-live/src/core.rs",
+                "crates/taskbar34-live/src/guarded.rs",
+                "crates/taskbar34-live/src/journal.rs",
+                "crates/taskbar34-live/src/native.rs",
+                "crates/taskbar34-live/src/paths.rs",
+                "crates/taskbar34-live/tests/transactions.rs"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "standalone_rebuild"
+        ],
+        "properties": {
+          "version": {
+            "const": 50
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "standalone_rebuild": {
+            "properties": {
+              "repository_path": {
+                "const": "docs/downloads/rebuild_source50.py"
+              }
+            }
+          },
+          "rebuild": {
+            "properties": {
+              "member": {
+                "enum": [
+                  "rebuild_source.py",
+                  "tools/preview50/rebuild_source.py"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "const": 50
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "integration"
+        ],
+        "properties": {
+          "archives": {
+            "contains": {
+              "required": [
+                "paired_installers50",
+                "auxiliary50"
+              ],
+              "properties": {
+                "role": {
+                  "const": "trial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "archives": {
+            "contains": {
+              "required": [
+                "paired_installers50"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "version": {
+            "const": 50
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "const": 50
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "support_integration",
+          "support_source_paths"
+        ],
+        "properties": {
+          "support_source_paths": {
+            "type": "array",
+            "minItems": 36,
+            "maxItems": 36,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "crates/music-library/Cargo.toml",
+                "crates/music-library/README.md",
+                "crates/music-library/schema/music-queue-v1.schema.json",
+                "crates/music-library/tests/process_races.rs",
+                "crates/music-library/tools/test-isolated.ps1",
+                "crates/music-lyrics-window/Cargo.toml",
+                "crates/music-lyrics-window/README.md",
+                "crates/music-lyrics-window/src/lib.rs",
+                "crates/music-lyrics-window/src/test_thread.rs",
+                "crates/music-lyrics-window/src/win32.rs",
+                "crates/music-lyrics/Cargo.toml",
+                "crates/music-lyrics/README.md",
+                "crates/music-lyrics/schema/timed-v1.schema.json",
+                "crates/music-lyrics/src/lib.rs",
+                "crates/music-lyrics/src/parse.rs",
+                "crates/music-lyrics/src/qrc.rs",
+                "crates/music-lyrics/src/tests.rs",
+                "crates/music-lyrics/src/timed.rs",
+                "crates/music-lyrics/tests/fixtures/owned.krc",
+                "crates/music-lyrics/tests/fixtures/owned.qrc.enc",
+                "crates/music-panel/src/bin/harbor-media47.rs",
+                "crates/music-panel/src/lyrics.rs",
+                "crates/music-panel/src/smtc.rs",
+                "crates/music-panel/src/test_thread.rs",
+                "crates/music-playback/README.md",
+                "crates/music-playback/src/tests.rs",
+                "crates/music-playback/tests/windows_self_check.rs",
+                "crates/music-playback/tools/test-isolated.ps1",
+                "crates/music-transport/Cargo.toml",
+                "crates/music-transport/README.md",
+                "crates/music-transport/examples/smtc_probe.rs",
+                "crates/music-transport/src/lib.rs",
+                "crates/music-transport/src/wake.rs",
+                "crates/music-transport/src/windows_backend.rs",
+                "crates/music-transport/tools/test-isolated.ps1",
+                "crates/online-music/src/bin/media47-probe.rs"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "absolute": {
+      "type": "string",
+      "pattern": "^(?:[A-Za-z]:[\\\\/]|/)"
+    },
+    "sha1": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "pointer": {
+      "type": "string",
+      "pattern": "^/"
+    },
+    "repositoryPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*[\\\\:*?\\[\\]<>|]).+$"
+    },
+    "pin": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/absolute"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "publishedReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "repository_path",
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/absolute"
+        },
+        "repository_path": {
+          "$ref": "#/$defs/repositoryPath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "standaloneRebuild": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "repository_path",
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/absolute"
+        },
+        "repository_path": {
+          "enum": [
+            "docs/downloads/rebuild_source47.py",
+            "docs/downloads/rebuild_source48.py",
+            "docs/downloads/rebuild_source49.py",
+            "docs/downloads/rebuild_source50.py"
+          ]
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "archive": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/pin"
+        },
+        {
+          "type": "object",
+          "required": [
+            "role",
+            "repository_path",
+            "source_prefix"
+          ],
+          "properties": {
+            "role": {
+              "enum": [
+                "trial",
+                "source",
+                "tools"
+              ]
+            },
+            "repository_path": {
+              "$ref": "#/$defs/repositoryPath"
+            },
+            "source_prefix": {
+              "type": "string"
+            },
+            "paired_installers48": {
+              "$ref": "#/$defs/pairedInstallers48"
+            },
+            "paired_installers49": {
+              "$ref": "#/$defs/pairedInstallers49"
+            },
+            "auxiliary49": {
+              "type": "object",
+              "required": [
+                "schema",
+                "version",
+                "members",
+                "native_stage",
+                "native",
+                "source",
+                "verified"
+              ],
+              "properties": {
+                "schema": {
+                  "const": 1
+                },
+                "version": {
+                  "const": 49
+                },
+                "members": {
+                  "type": "array",
+                  "minItems": 3
+                },
+                "native_stage": {
+                  "type": "object"
+                },
+                "native": {
+                  "type": "object"
+                },
+                "source": {
+                  "type": "object"
+                },
+                "verified": {
+                  "type": "object"
+                }
+              },
+              "additionalProperties": false
+            },
+            "paired_installers50": {
+              "$ref": "#/$defs/pairedInstallers50"
+            },
+            "auxiliary50": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "schema",
+                "version",
+                "members",
+                "products"
+              ],
+              "properties": {
+                "schema": {
+                  "const": 1
+                },
+                "version": {
+                  "const": 50
+                },
+                "members": {
+                  "type": "array",
+                  "minItems": 3
+                },
+                "products": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "version",
+                      "frozen_root",
+                      "source",
+                      "verified",
+                      "native_stage",
+                      "native"
+                    ],
+                    "properties": {
+                      "version": {
+                        "enum": [
+                          49,
+                          50
+                        ]
+                      },
+                      "frozen_root": {
+                        "$ref": "#/$defs/absolute"
+                      },
+                      "source": {
+                        "$ref": "#/$defs/pin"
+                      },
+                      "verified": {
+                        "$ref": "#/$defs/pin"
+                      },
+                      "native_stage": {
+                        "$ref": "#/$defs/pin"
+                      },
+                      "native": {
+                        "$ref": "#/$defs/pin"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "paired_installers48"
+            ]
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "const": "trial"
+              },
+              "repository_path": {
+                "const": "docs/downloads/HarborDock-preview48-47-trial-1.zip"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "paired_installers49"
+            ]
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "const": "trial"
+              },
+              "repository_path": {
+                "const": "docs/downloads/HarborDock-preview49-48-trial-1.zip"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "paired_installers50"
+            ]
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "const": "trial"
+              },
+              "repository_path": {
+                "const": "docs/downloads/HarborDock-preview50-49-trial-1.zip"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "releaseFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "origin",
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/repositoryPath"
+        },
+        "origin": {
+          "$ref": "#/$defs/absolute"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "exactPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/absolute"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "pairedInstaller48": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "member",
+        "frozen_root",
+        "artifact",
+        "verified",
+        "native_stage",
+        "native"
+      ],
+      "properties": {
+        "version": {
+          "enum": [
+            47,
+            48
+          ]
+        },
+        "member": {
+          "enum": [
+            "47/harbor-update-installer.exe",
+            "48/harbor-update-installer.exe"
+          ]
+        },
+        "frozen_root": {
+          "$ref": "#/$defs/absolute"
+        },
+        "artifact": {
+          "$ref": "#/$defs/exactPin"
+        },
+        "verified": {
+          "$ref": "#/$defs/exactPin"
+        },
+        "native_stage": {
+          "$ref": "#/$defs/exactPin"
+        },
+        "native": {
+          "$ref": "#/$defs/exactPin"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "const": 47
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "member": {
+                "const": "47/harbor-update-installer.exe"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "const": 48
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "member": {
+                "const": "48/harbor-update-installer.exe"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "pairedInstallers48": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "version",
+        "members",
+        "base_publication"
+      ],
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "version": {
+          "const": 48
+        },
+        "members": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/pairedInstaller48"
+                },
+                {
+                  "properties": {
+                    "version": {
+                      "const": 47
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/pairedInstaller48"
+                },
+                {
+                  "properties": {
+                    "version": {
+                      "const": 48
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "base_publication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "commit",
+            "proof"
+          ],
+          "properties": {
+            "commit": {
+              "$ref": "#/$defs/sha1"
+            },
+            "proof": {
+              "$ref": "#/$defs/exactPin"
+            }
+          }
+        }
+      }
+    },
+    "pairedInstaller49": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "member",
+        "frozen_root",
+        "artifact",
+        "verified",
+        "native_stage",
+        "native"
+      ],
+      "properties": {
+        "version": {
+          "enum": [
+            48,
+            49
+          ]
+        },
+        "member": {
+          "enum": [
+            "48/harbor-update-installer.exe",
+            "49/harbor-update-installer.exe"
+          ]
+        },
+        "frozen_root": {
+          "$ref": "#/$defs/absolute"
+        },
+        "artifact": {
+          "$ref": "#/$defs/exactPin"
+        },
+        "verified": {
+          "$ref": "#/$defs/exactPin"
+        },
+        "native_stage": {
+          "$ref": "#/$defs/exactPin"
+        },
+        "native": {
+          "$ref": "#/$defs/exactPin"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "const": 48
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "member": {
+                "const": "48/harbor-update-installer.exe"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "const": 49
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "member": {
+                "const": "49/harbor-update-installer.exe"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "pairedInstallers49": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "version",
+        "members",
+        "base_publication"
+      ],
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "version": {
+          "const": 49
+        },
+        "members": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/pairedInstaller49"
+                },
+                {
+                  "properties": {
+                    "version": {
+                      "const": 48
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/pairedInstaller49"
+                },
+                {
+                  "properties": {
+                    "version": {
+                      "const": 49
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "base_publication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "commit",
+            "proof"
+          ],
+          "properties": {
+            "commit": {
+              "$ref": "#/$defs/sha1"
+            },
+            "proof": {
+              "$ref": "#/$defs/exactPin"
+            }
+          }
+        }
+      }
+    },
+    "pairedInstallers50": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "version",
+        "members",
+        "base_publication"
+      ],
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "version": {
+          "const": 50
+        },
+        "members": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/pairedInstaller50"
+                },
+                {
+                  "properties": {
+                    "version": {
+                      "const": 49
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/pairedInstaller50"
+                },
+                {
+                  "properties": {
+                    "version": {
+                      "const": 50
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "base_publication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "commit",
+            "proof"
+          ],
+          "properties": {
+            "commit": {
+              "$ref": "#/$defs/sha1"
+            },
+            "proof": {
+              "$ref": "#/$defs/exactPin"
+            }
+          }
+        }
+      }
+    },
+    "pairedInstaller50": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "member",
+        "frozen_root",
+        "artifact",
+        "verified",
+        "native_stage",
+        "native"
+      ],
+      "properties": {
+        "version": {
+          "enum": [
+            49,
+            50
+          ]
+        },
+        "member": {
+          "enum": [
+            "49/harbor-update-installer.exe",
+            "50/harbor-update-installer.exe"
+          ]
+        },
+        "frozen_root": {
+          "$ref": "#/$defs/absolute"
+        },
+        "artifact": {
+          "$ref": "#/$defs/exactPin"
+        },
+        "verified": {
+          "$ref": "#/$defs/exactPin"
+        },
+        "native_stage": {
+          "$ref": "#/$defs/exactPin"
+        },
+        "native": {
+          "$ref": "#/$defs/exactPin"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "const": 49
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "member": {
+                "const": "49/harbor-update-installer.exe"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "const": 50
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "member": {
+                "const": "50/harbor-update-installer.exe"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

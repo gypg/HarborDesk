@@ -1,0 +1,184 @@
+{
+  "schema": 1,
+  "release_qualification": false,
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    },
+    {
+      "id": "account-platform",
+      "status": "pending_execution_conditions",
+      "condition": "A real pre-registered HarborDock client/account with reachable deployed OIDC/account/static endpoints is required for production login, refresh, callback, avatar, device replacement and server quota qualification.",
+      "evidence": [
+        {
+          "label": "sealed account44 explicit real-platform pending qualification",
+          "sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+        },
+        {
+          "label": "actual account44 Rust/native/DPAPI/owned-loopback results",
+          "sha256": "b3f01b9b116f4380d2230ebe21b72f912ca4a777cbd9d9e33abd9b65e663deac"
+        }
+      ]
+    },
+    {
+      "id": "media47-external-platform",
+      "status": "pending_execution_conditions",
+      "condition": "Actual external NetEase-compatible gateway, platform account and media-host entitlement evidence are required for search/playback/quality qualification.",
+      "evidence": [
+        {
+          "label": "sealed .47 actual external qualification remains pending",
+          "sha256": "8aa9d283d5e59eb82de8096304464c61ece35655842e19610f4129ab48ceb05e"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-icons-explorer-ifolderview2",
+      "status": "pending_execution_conditions",
+      "condition": "实际 Explorer IFolderView2 图标视图",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-icons-passive-hook",
+      "status": "pending_execution_conditions",
+      "condition": "实际被动鼠标钩子",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-explorer-restart",
+      "status": "pending_execution_conditions",
+      "condition": "Explorer 重启与目标替换恢复",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-fullscreen",
+      "status": "pending_execution_conditions",
+      "condition": "真实全屏应用下空闲策略",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-sleep-resume",
+      "status": "pending_execution_conditions",
+      "condition": "真实睡眠与恢复",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-multi-monitor",
+      "status": "pending_execution_conditions",
+      "condition": "真实多屏迁移与新增副任务栏",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-win10-accent",
+      "status": "pending_execution_conditions",
+      "condition": "Win10 Accent Getter/Setter 实效与回读",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-win11-x64-core",
+      "status": "pending_execution_conditions",
+      "condition": "Win11 x64 core 真实效果",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-win11-arm64-core",
+      "status": "pending_execution_conditions",
+      "condition": "Win11 ARM64 物理设备 core 真实效果",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-system-abm",
+      "status": "pending_execution_conditions",
+      "condition": "真实系统 ABM 自动隐藏与恢复",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    }
+  ],
+  "functional_parity_remaining": [
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected",
+    "Shared widget-style consumers outside calendar/countdown remain unconnected",
+    "Material readbacks cover static owned backgrounds; upstream dynamic optics and physical DPI/visual qualification remain",
+    "Application preferences balanced/game/data/wallpaper/update production consumers remain partly unconnected",
+    "Application language/theme/scale are consumed by settings windows; full application consumers remain",
+    "Real independently registered HarborDock platform login/refresh/avatar/device/quota remain qualified separately",
+    "Installer custom-protocol ownership and callback forwarding remain; native relay and explicit registered callback configuration are supported",
+    "Account JWT validation currently uses Windows UTC; upstream HTTP Date clock calibration remains to align",
+    "Organizer multiwindow desktop source and material/icon/lock functions are implemented; real desktop writes and optical pixels remain qualified separately",
+    "Update download/install/recovery and verified-parent helper implemented; public HTTPS and host-wide reminder session remain qualified separately"
+  ],
+  "pending_ledgers": [
+    "P1-P7",
+    "D02-D20",
+    "F01-F10",
+    "L01-L13",
+    "X01-X09",
+    "C01-C04"
+  ],
+  "ordinary_long_profile_clock_WM_CLOSE": "current50 original202 profile/WM_CLOSE10s passed; old49 uses qualified extended spelling",
+  "clock_profile": "current50 ordinary absolute; old49 original extended spelling retained",
+  "settings_profile": "ordinary absolute path, original preferences validation",
+  "public_https_and_host_reminder": "pending original environment",
+  "clean_windows_install_uninstall": "pending physical system",
+  "source_rebuild": "source-only executed here; Cargo reconstruction deferred to mainline download verification"
+}

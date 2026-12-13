@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "passed": true,
+  "files": {
+    "Cargo.toml": {
+      "before": "24c76b329b021c0f83e8ddc72bfd391583e62bba904ad8bf9f13626687cfc8d1",
+      "after": "f7d31843b5044f13c40bc1ec2d9a92d98c01e80254b85f78b04eca0ad3a1b7f6"
+    },
+    "Cargo.lock": {
+      "before": "b3a2f3950c9032319e31c0d31734112813df6c3e8509e6f3ca35cb03e4c44660",
+      "after": "8d19e508a919dcf8e2e10f6c3b5f35df23f447a994d14988e6471f49c01523d6"
+    },
+    "crates/dock-preview/src/main.rs": {
+      "before": "8eea38325940a4798cd732aeaa5dffae00dab673efccd85693eec68d613d3c23",
+      "after": "6d1b81996b5ebedd194fdf86bfe5d87cd67baf32a4f66d4d8dda678308aa3318"
+    }
+  },
+  "lock_packages": [
+    "harbor-music-panel",
+    "harbor-music-playback",
+    "harbor-online-music",
+    "harbor-music-visuals"
+  ],
+  "Cargo_pairs": [
+    [
+      "    \"crates/music-panel\",\n",
+      "    \"crates/music-panel\",\n    \"crates/music-visuals\",\n"
+    ]
+  ],
+  "main_pairs": [
+    [
+      "[--hidden] [--state-report 绝对JSON]",
+      "[--hidden] [--state-report 绝对JSON] [--visual-config 绝对JSON]"
+    ],
+    [
+      "            let (visible, report) = match rest {",
+      "            let (rest, visual) = match rest {\n                [before @ .., flag, path] if flag == \"--visual-config\" =>\n                    (before, Some(Path::new(path))),\n                _ => (rest, None),\n            };\n            let (visible, report) = match rest {"
+    ],
+    [
+      "                || report.is_some_and(|path| !path.is_absolute())",
+      "                || report.is_some_and(|path| !path.is_absolute())\n                || visual.is_some_and(|path| !path.is_absolute())"
+    ],
+    [
+      "            harbor_music_panel::run_media47(profile, config, visible, report)",
+      "            harbor_music_panel::run_music50_visual(profile, config, visual, visible, report)"
+    ]
+  ],
+  "unrelated_bytes_exactly_reversible": true,
+  "published_root_metadata": false
+}

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "passed": true,
+  "tests": 7,
+  "failures": 0,
+  "errors": 0,
+  "carrier_manifest": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\carrier-12\\carrier-manifest.json",
+    "sha256": "33a546927beadb72fd8123600b26e3b6abd05edfc316e285c35f705d1d82f7be",
+    "bytes": 4297
+  },
+  "log": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\contracts-support-c12-1\\unittest.log",
+    "sha256": "9fe6911112f18f2f240fb43758d4e004fdac6ee5e845c5f77449d6a7ab87fd62",
+    "bytes": 725
+  },
+  "source_preserved": true,
+  "W_written": false,
+  "cargo": false,
+  "network": false
+}

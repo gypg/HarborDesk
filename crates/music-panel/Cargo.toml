@@ -11,6 +11,7 @@ name = "harbor_music_panel"
 path = "src/lib.rs"
 
 [dependencies]
+harbor-music-visuals = { path = "../music-visuals" }
 harbor-online-music = { path = "../online-music" }
 serde_json = "1"
 harbor-activity-island = { path = "../activity-island" }

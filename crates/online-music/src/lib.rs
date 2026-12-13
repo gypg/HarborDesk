@@ -1,6 +1,9 @@
-//! Real NetEaseCloudMusicApi-compatible gateway. Download completion precedes
-//! queue insertion, so the existing local queue, decoder and SMTC stay intact.
+//! Native online provider adapters, protected sessions, immutable prefetch and HTTP range streaming.
 mod http;
+pub mod credentials;
+mod providers;
+pub mod stream;
+pub mod settings;
 use harbor_music_lyrics::timed::{Document, Format};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -81,6 +84,10 @@ pub struct Config {
     pub timeout_ms: u32,
     #[serde(default = "default_media_limit")]
     pub max_media_bytes: usize,
+    #[serde(default)]
+    pub credential_store: Option<PathBuf>,
+    #[serde(default)]
+    pub allow_quality_fallback: bool,
 }
 fn default_timeout() -> u32 {
     30_000
@@ -113,9 +120,10 @@ impl Config {
         if self.version != 1 {
             return Err(error(Code::Version, "config"));
         }
-        if self.provider != "netease-gateway" {
+        if !matches!(self.provider.as_str(), "netease-gateway" | "qq-native" | "kugou-native") {
             return Err(error(Code::Provider, "config"));
         }
+        if self.credential_store.as_ref().is_some_and(|p| !p.is_absolute()) { return Err(error(Code::Config,"credential-root")); }
         let url = Url::parse(&self.gateway_url).map_err(|_| error(Code::Config, "gateway-url"))?;
         validate_url(&url, self.allow_loopback_http)?;
         if url.query().is_some()
@@ -139,7 +147,7 @@ impl Config {
             }
         }
         if self.cookie_env.as_ref().is_some_and(|s| {
-            !s.starts_with("HARBOR_MEDIA47_")
+            !(s.starts_with("HARBOR_MEDIA47_") || s.starts_with("HARBOR_MUSIC50_"))
                 || s.len() > 128
                 || s.chars().any(|c| !c.is_ascii_alphanumeric() && c != '_')
         }) {
@@ -181,16 +189,23 @@ pub enum Quality {
     Sky,
     Jymaster,
 }
+const NETEASE_QUALITY_OPTIONS:[Quality;7]=[
+    Quality::Standard,Quality::High,Quality::Lossless,Quality::Hires,
+    Quality::Jyeffect,Quality::Sky,Quality::Jymaster,
+];
+const NATIVE_QUALITY_OPTIONS:[Quality;4]=[
+    Quality::Standard,Quality::High,Quality::Lossless,Quality::Hires,
+];
 impl Quality {
-    pub const ALL: [Self; 7] = [
-        Self::Standard,
-        Self::High,
-        Self::Lossless,
-        Self::Hires,
-        Self::Jyeffect,
-        Self::Sky,
-        Self::Jymaster,
-    ];
+    pub const ALL: [Self; 7] = NETEASE_QUALITY_OPTIONS;
+    /// Return the selectable quality contract for a configured provider.
+    pub fn for_provider(provider:&str)->Result<&'static [Self],Error>{
+        match provider{
+            "netease-gateway"=>Ok(&NETEASE_QUALITY_OPTIONS),
+            "qq-native"|"kugou-native"=>Ok(&NATIVE_QUALITY_OPTIONS),
+            _=>Err(error(Code::Provider,"provider-quality")),
+        }
+    }
     pub fn wire(self) -> &'static str {
         match self {
             Self::Standard => "standard",
@@ -232,7 +247,7 @@ pub struct Resolved {
     pub extension: &'static str,
     pub size: Option<u64>,
 }
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cached {
     pub version: u32,
@@ -245,15 +260,37 @@ pub struct Cached {
     pub bytes: usize,
     pub lyrics_path: Option<PathBuf>,
     pub lyric_warning: Option<String>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub account_scope: Option<String>,
+}
+impl Cached {
+    pub fn load(path:&Path)->Result<Self,Error>{
+        let bytes=harbor_account_core::storage::read_bounded(path,16384).map_err(|_|error(Code::Contract,"prefetch-index-read"))?;
+        let v=harbor_account_core::strict_json::parse(&bytes,16384).map_err(|_|error(Code::Contract,"prefetch-index-json"))?;
+        if v["version"].as_u64()!=Some(1){return Err(error(Code::Version,"prefetch-index"));}
+        serde_json::from_value(v).map_err(|_|error(Code::Contract,"prefetch-index-fields"))
+    }
+}
+#[derive(Default)]
+struct Cancellation {
+    stopped: AtomicBool,
+    active: std::sync::Mutex<Vec<std::sync::Weak<http::Active>>>,
 }
 #[derive(Clone, Default)]
-pub struct Cancel(Arc<AtomicBool>);
+pub struct Cancel(Arc<Cancellation>);
 impl Cancel {
+    pub(crate) fn register(&self,a:&Arc<http::Active>)->Result<(),Error> {
+        let mut active=self.0.active.lock().unwrap_or_else(|e|e.into_inner());
+        if self.0.stopped.load(Ordering::Acquire) { a.close(); return Err(error(Code::Cancelled,"request")); }
+        active.retain(|a|a.strong_count()>0);active.push(Arc::downgrade(a));Ok(())
+    }
     pub fn cancel(&self) {
-        self.0.store(true, Ordering::Release);
+        self.0.stopped.store(true, Ordering::Release);
+        let mut active=self.0.active.lock().unwrap_or_else(|e|e.into_inner());
+        for a in active.drain(..).filter_map(|a|a.upgrade()) { a.close(); }
     }
     pub fn check(&self) -> Result<(), Error> {
-        if self.0.load(Ordering::Acquire) {
+        if self.0.stopped.load(Ordering::Acquire) {
             Err(error(Code::Cancelled, "cancel"))
         } else {
             Ok(())
@@ -265,6 +302,18 @@ pub struct Client {
     config: Config,
 }
 impl Client {
+    pub fn verify_cached(&self,cached:&Cached,path:&Path)->Result<(),Error>{
+        if cached.provider!=self.config.provider{return Err(error(Code::Provider,"prefetch-provider"));}
+        if cached.account_scope.as_deref()!=Some(self.cache_scope()?.as_str()) {
+            // Legacy .47 anonymous bundles retain their local playback contract.
+            if cached.account_scope.is_some()||self.config.credential_store.is_some()||self.config.cookie_env.is_some(){return Err(error(Code::Unauthorized,"prefetch-account-generation"));}
+        }
+        if cached.bytes>self.config.max_media_bytes||cached.sha256.len()!=64||fs::canonicalize(&cached.media_path).map_err(io)?!=fs::canonicalize(path).map_err(io)?{return Err(error(Code::Contract,"prefetch-cache-origin"));}
+        let mut f=fs::File::open(path).map_err(io)?;
+        if f.metadata().map_err(io)?.len()!=cached.bytes as u64{return Err(error(Code::Contract,"prefetch-cache-size"));}
+        let mut hash=Sha256::new();let mut bytes=[0u8;32768];loop{let n=f.read(&mut bytes).map_err(io)?;if n==0{break;}hash.update(&bytes[..n]);}
+        if format!("{:x}",hash.finalize())!=cached.sha256{return Err(error(Code::Contract,"prefetch-cache-hash"));}Ok(())
+    }
     pub fn new(config: Config) -> Result<Self, Error> {
         config.validate()?;
         Ok(Self { config })
@@ -282,6 +331,10 @@ impl Client {
             let mut q = url.query_pairs_mut();
             for (k, v) in params {
                 q.append_pair(k, v);
+            }
+            if let Some(root)=&self.config.credential_store {
+                let (_,session)=credentials::Vault::open(root)?.load(&self.config.provider)?;
+                q.append_pair("cookie",&session.secret);
             }
             if let Some(name) = &self.config.cookie_env {
                 let cookie = std::env::var(name)
@@ -320,6 +373,7 @@ impl Client {
         {
             return Err(error(Code::Config, "search-bounds"));
         }
+        if self.config.provider != "netease-gateway" { return providers::search(self,query,offset,limit,cancel); }
         let v = self.json(
             "/cloudsearch",
             &[
@@ -397,6 +451,7 @@ impl Client {
         })
     }
     pub fn resolve(&self, id: &str, quality: Quality, cancel: &Cancel) -> Result<Resolved, Error> {
+        if self.config.provider != "netease-gateway" { return providers::resolve(self,id,quality,cancel); }
         valid_id(id)?;
         let v = self.json(
             "/song/url/v1",
@@ -465,6 +520,7 @@ impl Client {
         })
     }
     pub fn lyrics(&self, id: &str, cancel: &Cancel) -> Result<Option<Document>, Error> {
+        if self.config.provider != "netease-gateway" { return providers::lyrics(self,id,cancel); }
         valid_id(id)?;
         let v = self.json("/lyric/new", &[("id", id.into())], cancel)?;
         if v["pureMusic"].as_bool() == Some(true) || v["nolyric"].as_bool() == Some(true) {
@@ -520,6 +576,7 @@ impl Client {
         cancel: &Cancel,
     ) -> Result<Cached, Error> {
         cancel.check()?;
+        let scope=self.cache_scope()?;
         let resolved = self.resolve(&track.id, quality, cancel)?;
         if now() >= resolved.expires_at {
             return Err(error(Code::Expired, "before-download"));
@@ -573,6 +630,7 @@ impl Client {
         fingerprint.update(hash.as_bytes());
         fingerprint.update(quality.wire());
         fingerprint.update(resolved.actual.wire());
+        fingerprint.update(scope.as_bytes());
         fingerprint.update(
             serde_json::to_vec(track).map_err(|_| error(Code::Contract, "track-metadata"))?,
         );
@@ -598,7 +656,7 @@ impl Client {
             let path = cache.join(format!(
                 "{}-{}-{}-{}{}.{}",
                 title,
-                track.id,
+                track.id.replace(':',"_"),
                 quality.wire(),
                 &key[..20],
                 suffix,
@@ -618,6 +676,7 @@ impl Client {
                 bytes: response.bytes.len(),
                 lyrics_path: lyrics_path.clone(),
                 lyric_warning: lyric_warning.clone(),
+                account_scope: Some(scope.clone()),
             };
             let result = (|| {
                 atomic_write(&path, &response.bytes)?;
@@ -780,6 +839,8 @@ mod tests {
             cookie_env: None,
             timeout_ms: 5000,
             max_media_bytes: 4096,
+            credential_store: None,
+            allow_quality_fallback: false,
         }
     }
     #[test]
@@ -808,6 +869,10 @@ mod tests {
         for q in Quality::ALL {
             assert_eq!(Quality::parse(q.wire()).unwrap(), q);
         }
+        assert_eq!(Quality::for_provider("netease-gateway").unwrap(),&Quality::ALL);
+        assert_eq!(Quality::for_provider("qq-native").unwrap(),&[Quality::Standard,Quality::High,Quality::Lossless,Quality::Hires]);
+        assert_eq!(Quality::for_provider("kugou-native").unwrap(),&[Quality::Standard,Quality::High,Quality::Lossless,Quality::Hires]);
+        assert_eq!(Quality::for_provider("unknown").unwrap_err().code,Code::Provider);
         assert_eq!(service_error(301, "x").code, Code::Unauthorized);
         assert_eq!(service_error(403, "x").code, Code::Entitlement);
         assert_eq!(service_error(429, "x").code, Code::RateLimited);

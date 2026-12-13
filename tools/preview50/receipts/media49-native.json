@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "passed": true,
+  "kind": "actual_cumulative_dock_online_music",
+  "route": "--music-online",
+  "input_sha256": {
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\HarborDock.exe": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1\\debug\\media47-probe.exe": "67d59da92994141f39da77df54f0008772d963b2ae2803df3ce1a0ddd176eb6d",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\source\\tools\\media47-qa\\contract_ui.py": "e00976cbad8c486185054f2ebb9bb5e755dfe45a08e821c5e5d38956eef24899"
+  },
+  "execution": {
+    "pid": 28996,
+    "exit_code": 0,
+    "natural_exit": true,
+    "forced_cleanup": false
+  },
+  "owned_loopback_contracts": 45,
+  "native_ui_lifecycles": 5,
+  "results_sha256": "bb81ae282fc8d4710b663f158124b42cfe4fdcab06528d74ae081ad419922ff9",
+  "qualifications": {
+    "owned_loopback": {
+      "user": "media47-owned-qa",
+      "registered": true,
+      "tests": 50,
+      "passed": 50
+    },
+    "external_netease": {
+      "search": "pending",
+      "playback": "pending",
+      "quality_entitlements": "pending",
+      "reason": "No real external gateway/platform account configured for this batch"
+    },
+    "qq_playback": "unsupported",
+    "kugou_playback": "unsupported"
+  },
+  "public_platform_qualification": "pending",
+  "streaming": "separate_media50_task"
+}

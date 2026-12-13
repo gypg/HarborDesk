@@ -136,3 +136,7 @@ tools/preview44/support/sandbox.py -text whitespace=cr-at-eol
 "tools/desktop49-qa/private-native-original.py" -text whitespace=cr-at-eol
 "tools/preview49/receipts/explicit-release.json" -text whitespace=cr-at-eol
 "tools/publication49/support/binding.json" -text whitespace=cr-at-eol
+# preview.50 exact bytes
+"tools/music50-qa/regression47.py" -text whitespace=cr-at-eol
+"tools/preview50/receipts/explicit-release.json" -text whitespace=cr-at-eol
+"tools/publication50/support/binding.json" -text whitespace=cr-at-eol

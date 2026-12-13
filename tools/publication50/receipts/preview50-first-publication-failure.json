@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "passed": false,
+  "group": "G1",
+  "phases": [
+    {
+      "phase": "prepare-publication",
+      "command": [
+        "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepare_publication50.py",
+        "--out",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-1"
+      ],
+      "pid": 7848,
+      "natural_exit": true,
+      "exit_code": 1,
+      "elapsed_seconds": 50.578,
+      "logs": {
+        "stdout": {
+          "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\orchestration50-1\\prepare-publication.stdout.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "stderr": {
+          "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\orchestration50-1\\prepare-publication.stderr.log",
+          "sha256": "1fab91f519c8636e705afcd79333961fe7c313599ea3b49025e35cfae8cddcf9",
+          "bytes": 2406
+        }
+      }
+    }
+  ],
+  "error": "ValueError: 本阶段自然非零退出，原件保持：prepare-publication",
+  "failure_originals_preserved": true,
+  "groups2_4_started": false
+}

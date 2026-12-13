@@ -139,6 +139,12 @@ fn replace(from: &Path, to: &Path, existing: bool) -> Result<(), String> {
     use windows_sys::Win32::Storage::FileSystem::{
         MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
     };
+    // Rust file I/O accepts ordinary long paths. Match it at the raw Win32
+    // rename boundary without changing writer locks, snapshots or flags.
+    let from = fs::canonicalize(from).map_err(|e| e.to_string())?;
+    let parent = fs::canonicalize(to.parent().ok_or("配置目标缺少目录")?)
+        .map_err(|e| e.to_string())?;
+    let to = parent.join(to.file_name().ok_or("配置目标缺少文件名")?);
     let a: Vec<u16> = from.as_os_str().encode_wide().chain([0]).collect();
     let b: Vec<u16> = to.as_os_str().encode_wide().chain([0]).collect();
     if unsafe {

@@ -236,11 +236,19 @@ impl PreparedSave {
             {
                 use std::os::windows::ffi::OsStrExt;
                 use windows_sys::Win32::Storage::FileSystem::*;
+                // Preserve the original snapshot guard, lock and durable flags.
+                // Rust I/O accepts an ordinary long temporary path; use the same
+                // canonical Windows spelling at the raw native rename boundary.
+                let native_temp = fs::canonicalize(temp).map_err(|e| e.to_string())?;
+                let native_parent = fs::canonicalize(self.path.parent()
+                    .ok_or("preferences target missing parent")?).map_err(|e| e.to_string())?;
+                let native_path = native_parent.join(self.path.file_name()
+                    .ok_or("preferences target missing filename")?);
                 let w = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
                 if unsafe {
                     MoveFileExW(
-                        w(temp).as_ptr(),
-                        w(&self.path).as_ptr(),
+                        w(&native_temp).as_ptr(),
+                        w(&native_path).as_ptr(),
                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
                     )
                 } == 0

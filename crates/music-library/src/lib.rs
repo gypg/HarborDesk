@@ -589,6 +589,7 @@ fn is_supported_audio(path: &Path) -> bool {
     matches!(
         extension.to_ascii_lowercase().as_str(),
         "mp3"
+            | "hstream" // versioned online descriptor, decoded only by the configured native transport
             | "m4a"
             | "m4b"
             | "aac"
@@ -813,6 +814,12 @@ fn atomic_replace(source: &Path, destination: &Path) -> Result<(), LibraryError>
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
+        // std file I/O accepts long ordinary paths; the raw Win32 rename must
+        // use the same canonical extended absolute spelling for both operands.
+        let source = fs::canonicalize(source).map_err(|_| LibraryError::Io)?;
+        let parent = fs::canonicalize(destination.parent().ok_or(LibraryError::Io)?)
+            .map_err(|_| LibraryError::Io)?;
+        let destination = parent.join(destination.file_name().ok_or(LibraryError::Io)?);
         let from: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
         let to: Vec<u16> = destination
             .as_os_str()
@@ -1025,6 +1032,37 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
+
+    #[cfg(windows)]
+    #[test]
+    fn native_atomic_replace_preserves_new_existing_and_neighbor_long_paths() {
+        use std::os::windows::ffi::OsStrExt;
+        let base = std::env::var_os("HARBOR_BATCH_STAGE_DIRECTORY")
+            .map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        assert!(base.is_absolute());
+        let id = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
+        let mut directory = base.join(format!("music-native-path-{}-{id}", std::process::id()));
+        while directory.as_os_str().encode_wide().count() < 300 {
+            directory.push("ordinary-path-segment-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+        }
+        fs::create_dir_all(&directory).unwrap();
+        let source = directory.join("queue-index-owned-temporary.json");
+        let target = directory.join("music-queue-v1.json");
+        let neighbor = directory.join("untouched-neighbor.json");
+        assert!(source.is_absolute());
+        assert!(!source.as_os_str().encode_wide().collect::<Vec<_>>().starts_with(&[92, 92, 63, 92]));
+        assert!(source.as_os_str().encode_wide().count() > 260);
+        fs::write(&neighbor, b"keep neighbor").unwrap();
+        fs::write(&source, b"new queue preimage").unwrap();
+        atomic_replace(&source, &target).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"new queue preimage");
+        assert!(!source.exists());
+        fs::write(&source, b"replacement queue").unwrap();
+        atomic_replace(&source, &target).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"replacement queue");
+        assert_eq!(fs::read(&neighbor).unwrap(), b"keep neighbor");
+        assert!(!source.exists());
+    }
 
     struct TestDir(PathBuf);
 

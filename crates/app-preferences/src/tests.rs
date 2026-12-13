@@ -575,3 +575,42 @@ fn real_hkcu_backend_enable_disable_foreign_value_and_neighbor_cleanup() {
 }
 #[cfg(windows)]
 const REG_BINARY_FOR_TEST: u32 = 3;
+
+#[cfg(windows)]
+#[test]
+fn ordinary_long_preferences_commit_preserves_create_overwrite_cas_and_neighbor() {
+    use std::os::windows::ffi::OsStrExt;
+    let temp = Temp::new();
+    let mut root = temp.0.join("ordinary-preferences-boundary");
+    while root.as_os_str().encode_wide().count() < 300 {
+        root.push("owned-preferences-path-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+    }
+    assert!(root.is_absolute());
+    assert!(!root.as_os_str().encode_wide().collect::<Vec<_>>().starts_with(&[92,92,63,92]));
+    fs::create_dir_all(&root).unwrap();
+    let neighbor = root.join("untouched-neighbor.bin");
+    fs::write(&neighbor, b"preferences neighbor").unwrap();
+    let original = Store::open_in(&root).unwrap();
+    assert!(!original.path().exists());
+    assert!(original.path().as_os_str().encode_wide().count() > 260);
+    let mut first = original.preferences().clone();
+    first.language = Language::English;
+    first.ui_theme = Theme::Dark;
+    first.interface_scale = 125;
+    assert!(original.prepare(&first).unwrap().commit().unwrap().is_none());
+    let stale = Store::open_in(&root).unwrap();
+    let live = Store::open_in(&root).unwrap();
+    assert_eq!(live.preferences(), &first);
+    let mut second = first.clone();
+    second.interface_scale = 200;
+    let backup = live.prepare(&second).unwrap().commit().unwrap().unwrap();
+    assert_eq!(decode(&fs::read(backup).unwrap()).unwrap().0, first);
+    assert!(stale.prepare(&first).is_err());
+    let current = Store::open_in(&root).unwrap();
+    assert_eq!(current.preferences(), &second);
+    let pending = current.prepare(&first).unwrap();
+    fs::write(current.path(), b"concurrent external preferences").unwrap();
+    assert!(pending.commit().is_err());
+    assert_eq!(fs::read(current.path()).unwrap(), b"concurrent external preferences");
+    assert_eq!(fs::read(neighbor).unwrap(), b"preferences neighbor");
+}

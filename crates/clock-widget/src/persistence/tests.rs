@@ -135,3 +135,31 @@ fn real_writer_lock_blocks_an_independent_writer() {
         assert!(!d.0.join(NAME).exists());
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn ordinary_long_native_replace_preserves_create_overwrite_and_neighbor() {
+    use std::os::windows::ffi::OsStrExt;
+    let scratch = Scratch::new();
+    let mut directory = scratch.0.clone();
+    while directory.as_os_str().encode_wide().count() < 300 {
+        directory.push("ordinary-clock-path-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+    }
+    fs::create_dir_all(&directory).unwrap();
+    let source = directory.join(".clock-instances-owned-temporary.json");
+    let target = directory.join("clock-instances-v1.json");
+    let neighbor = directory.join("untouched-neighbor.json");
+    assert!(source.is_absolute());
+    assert!(!source.as_os_str().encode_wide().collect::<Vec<_>>().starts_with(&[92,92,63,92]));
+    assert!(source.as_os_str().encode_wide().count() > 260);
+    fs::write(&neighbor, b"clock neighbor").unwrap();
+    fs::write(&source, b"new clock").unwrap();
+    replace(&source, &target, false).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"new clock");
+    assert!(!source.exists());
+    fs::write(&source, b"replacement clock").unwrap();
+    replace(&source, &target, true).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"replacement clock");
+    assert_eq!(fs::read(&neighbor).unwrap(), b"clock neighbor");
+    assert!(!source.exists());
+}

@@ -25,6 +25,17 @@ pub trait AudioTransport {
     fn position_ms(&mut self) -> Option<u64> {
         None
     }
+    fn stop(&mut self) -> Result<(), String> {
+        self.close();
+        Ok(())
+    }
+    fn activity_ended(&self) -> u64 {
+        0
+    }
+    fn activity_warning(&self) -> Option<&str> {
+        None
+    }
+    fn stream_evidence(&self)->Option<serde_json::Value>{None}
     fn close(&mut self);
 }
 
@@ -72,6 +83,7 @@ impl<P: AudioTransport> MusicQueue<P> {
         queue
     }
 
+    pub fn stream_evidence(&self)->Option<serde_json::Value>{self.player.stream_evidence()}
     pub fn tracks(&self) -> &[Track] {
         self.library.tracks()
     }
@@ -311,6 +323,20 @@ impl<P: AudioTransport> MusicQueue<P> {
             PlaybackEventKind::Failed(error) => self.skip_failed_track(error),
         }
         Ok(true)
+    }
+
+    pub(crate) fn activity_ended(&self) -> u64 {
+        self.player.activity_ended()
+    }
+
+    pub(crate) fn activity_warning(&self) -> Option<&str> {
+        self.player.activity_warning()
+    }
+
+    pub fn stop(&mut self) -> Result<(), String> {
+        self.player.stop()?;
+        self.status_text = self.active_title("已停止");
+        Ok(())
     }
 
     pub fn close(&mut self) {
@@ -687,6 +713,11 @@ mod tests {
             self.status = PlaybackStatus::Playing;
             Ok(())
         }
+        fn stop(&mut self) -> Result<(), String> {
+            self.calls.push("stop");
+            self.status = PlaybackStatus::Stopped;
+            Ok(())
+        }
         fn poll(&mut self) -> Result<Option<PlaybackEventKind>, String> {
             Ok(self.events.pop_front())
         }
@@ -758,6 +789,32 @@ mod tests {
         assert_eq!(queue.status_text(), "已暂停：two.wav");
         queue.toggle_pause().unwrap();
         assert!(queue.needs_poll());
+    }
+
+    #[test]
+    fn explicit_stop_keeps_active_track_queue_and_can_play_again() {
+        let _guard = TEST_MUTEX.lock().unwrap();
+        let data = TestData::new();
+        let first = data.wav("a", "stop-keep.wav");
+        let mut queue = data.queue(FakeTransport::default());
+        queue.add_files([&first]).unwrap();
+        queue.play_selected().unwrap();
+        queue.poll_once().unwrap();
+        let active = queue.active_id().unwrap().to_owned();
+        queue.stop().unwrap();
+        assert_eq!(queue.playback_status(), PlaybackStatus::Stopped);
+        assert!(!queue.needs_poll());
+        assert_eq!(queue.active_id(), Some(active.as_str()));
+        assert_eq!(queue.tracks().len(), 1);
+        assert!(first.is_file());
+        queue.toggle_pause().unwrap();
+        assert_eq!(queue.playback_status(), PlaybackStatus::Stopped);
+        queue.play_selected().unwrap();
+        assert!(queue.needs_poll());
+        queue.poll_once().unwrap();
+        assert_eq!(queue.playback_status(), PlaybackStatus::Playing);
+        assert_eq!(queue.active_id(), Some(active.as_str()));
+        assert_eq!(queue.tracks().len(), 1);
     }
 
     #[test]

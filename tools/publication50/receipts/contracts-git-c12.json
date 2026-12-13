@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "passed": true,
+  "tests": 4,
+  "failures": 0,
+  "errors": 0,
+  "actual_temporary_git_stage_commit_seal": true,
+  "git_commit_command": true,
+  "network": false,
+  "main_worktree_written": false,
+  "cargo": false,
+  "product_executed": false,
+  "log": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\contracts-git-c12-1\\unittest.log",
+    "sha256": "d3ab19c0296690918e90d0ab85d8603e2c65392948477647dd63a7afd44a99e6",
+    "bytes": 722
+  },
+  "carrier_manifest": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\carrier-12\\carrier-manifest.json",
+    "sha256": "33a546927beadb72fd8123600b26e3b6abd05edfc316e285c35f705d1d82f7be",
+    "bytes": 4297
+  }
+}

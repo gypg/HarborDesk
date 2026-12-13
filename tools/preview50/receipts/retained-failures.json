@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "originals_preserved": true,
+  "mixed_into_current_pass": false,
+  "rows": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product48-1\\calendar48-native\\c48\\failure.json",
+      "sha256": "6b60563d9b20298b799237cb41e22c4a52f48e7000894cb9f2433402654fe5dc",
+      "bytes": 803
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\full-product50-1-failure.json",
+      "sha256": "143d0ab796ec3cc4196a9f2457bf99916010e7ee124f9ddd47420ce480465379",
+      "bytes": 204913
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-2\\settings-diagnostic\\receipt.json",
+      "sha256": "2782c6fdf7ba509f1c0f310fa85170417e62bb6a2bf4a72fc213eec693c05f64",
+      "bytes": 3260
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-3\\settings\\receipt.json",
+      "sha256": "3378c61e4cb98de8ed8d531c44af02589a41e697a8d18d6861b1ea56761631d5",
+      "bytes": 3248
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\music50-io-diagnostic-1\\diagnosis.json",
+      "sha256": "b3873d3c6cb1a2e8ca51e2022ab5ecba33f1fd26454b385ff5c02f48a9ad3112",
+      "bytes": 4919
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\music50-ui-diagnostic-1\\diagnosis.json",
+      "sha256": "44b58ffa8a8bc6f84108a9192f27caf4b56c2d4d0732f0acc14f7b52fe4b8371",
+      "bytes": 3997
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\music50-diagnostic-3\\music-visual\\receipt.json",
+      "sha256": "b18826120377d362ffc5fd0ac225aede57b6024077404b4b24c31c979870333e",
+      "bytes": 1872
+    }
+  ]
+}

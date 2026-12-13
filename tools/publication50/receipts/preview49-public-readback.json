@@ -1,0 +1,2447 @@
+{
+  "schema": 1,
+  "kind": "anonymous_fixed_commit_readback",
+  "passed": true,
+  "version": 49,
+  "commit": "a0d50bcec2f11934108f5001e29c45c030347403",
+  "downloads": {
+    "schema": 1,
+    "passed": true,
+    "commit": "a0d50bcec2f11934108f5001e29c45c030347403",
+    "anonymous": true,
+    "threads": 4,
+    "files": [
+      {
+        "path": ".gitattributes",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/.gitattributes",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 8461,
+        "sha256": "9d11a4df70783b4f77f8c798f5576cc963367106d1bf71e7d1afce837f5107ad",
+        "git_blob_sha1": "11e8d749e10fcdcf35370e3bb145616ff3b7858c",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0000\\attempt-1.raw",
+        "elapsed_seconds": 1.424
+      },
+      {
+        "path": "README.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/README.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 7532,
+        "sha256": "f4dfc12bb3a16fdbfec3a786c24f9da0910a0c28d3ad235bec3abac73c57355d",
+        "git_blob_sha1": "438d2eee572e9c266567eaa639bf7971c4158ad0",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0001\\attempt-1.raw",
+        "elapsed_seconds": 1.165
+      },
+      {
+        "path": "crates/desktop-icon-visibility/Cargo.toml",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/Cargo.toml",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1254,
+        "sha256": "f4f8d1b89c547784802d403e02d38b7d9e0ba52674179cd445387ee41301ef3e",
+        "git_blob_sha1": "cc4ebaa2629d94f458b3af88297d6f6559478441",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0002\\attempt-1.raw",
+        "elapsed_seconds": 1.123
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/fixture.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/fixture.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3578,
+        "sha256": "ab7a5e9301daedcae6dde545f2fc1389c82f53320dfbdfaf7d153d5593029e29",
+        "git_blob_sha1": "22b873766171b59854f0142ed6abfc9b76ddf3ca",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0003\\attempt-1.raw",
+        "elapsed_seconds": 3.987
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/guardian.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/guardian.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 6162,
+        "sha256": "4b90b7f96231efe73705498e7e2a7c2048c78b0941ae1cc39758faa623e2e4cc",
+        "git_blob_sha1": "3c0af012ac2e4ee4bfc9e10e282fb37640a8e294",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0004\\attempt-1.raw",
+        "elapsed_seconds": 1.237
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/lib.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/lib.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1455,
+        "sha256": "859acd8950c50c1194eab0d634842b6f84433a27225731276b2af9ff9ec0d961",
+        "git_blob_sha1": "57866b0a55bd40ac4d5b7e9a43b43ec48178c313",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0005\\attempt-1.raw",
+        "elapsed_seconds": 4.177
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/main.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/main.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3546,
+        "sha256": "fd4ff14ff37b2aac55e4f19372a0bbe7368698f4b75609ec641b41b924ced96c",
+        "git_blob_sha1": "39730ab0978de056faef3df81ac107aec001715f",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0006\\attempt-1.raw",
+        "elapsed_seconds": 2.921
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/model.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/model.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 12703,
+        "sha256": "d8ceae4577ca453903a09ee7c4d16e7ecf831dbb32d511c3027a03ef2a533538",
+        "git_blob_sha1": "7519f2dc6396c3b813ab7b91edea1185e9f6323d",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0007\\attempt-1.raw",
+        "elapsed_seconds": 1.444
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/policy.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/policy.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 7751,
+        "sha256": "fa39381c2c7618736266294a0aefc950e1ea5a41b20b0c27003de42266113f4b",
+        "git_blob_sha1": "73db5696f489c43a3e4a1487c7e978e104338202",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0008\\attempt-1.raw",
+        "elapsed_seconds": 2.214
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/policy_input.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/policy_input.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 4436,
+        "sha256": "4f094df5ae008136f0b3365e9243fb3b2f9df15424453538a25f0f3af0d97aa4",
+        "git_blob_sha1": "0109ae2efa51a620a74ff72a5b264e75799f2eaa",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0009\\attempt-1.raw",
+        "elapsed_seconds": 1.27
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/qa_native.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/qa_native.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 15340,
+        "sha256": "98f41722ea20ab9b9147cf5ec50fc3f17d2c1521c83b903ff8fd01821e522f87",
+        "git_blob_sha1": "43b178669498cf1a9edb677bbe5e2a51c47de79d",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0010\\attempt-1.raw",
+        "elapsed_seconds": 2.345
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/shell.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/shell.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 11209,
+        "sha256": "2b7789ba6346eb36b0d8cc20c391b5096b9a59091fe9029f152165fe001fb6a1",
+        "git_blob_sha1": "6dcdc614448c7f6ec3c152a566813160e78c59ef",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0011\\attempt-1.raw",
+        "elapsed_seconds": 1.473
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/store.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/store.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 6775,
+        "sha256": "1e4388425d4dcc765720f6ff39834df73cb86d2a43a877f3177691cb775dc8cc",
+        "git_blob_sha1": "59df781f99d2a324b72059ff0d7d4b0048a611f8",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0012\\attempt-1.raw",
+        "elapsed_seconds": 1.664
+      },
+      {
+        "path": "crates/desktop-icon-visibility/src/window.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/src/window.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 26952,
+        "sha256": "925d757bc696767271199582ae3228188e7b403e2712760d4021c8a6ba355707",
+        "git_blob_sha1": "db269bf28624bdd107ad37cedc11738f8699e482",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0013\\attempt-1.raw",
+        "elapsed_seconds": 2.013
+      },
+      {
+        "path": "crates/desktop-icon-visibility/tests/policy49.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/tests/policy49.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 6113,
+        "sha256": "37e684dca228c92b1d2892a64247842b2b645f37f3b2d034a14e265c971c356e",
+        "git_blob_sha1": "ce4f8fdba010d7999c5621a25862003036ee49d0",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0014\\attempt-1.raw",
+        "elapsed_seconds": 2.05
+      },
+      {
+        "path": "crates/desktop-icon-visibility/tests/transactions.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/desktop-icon-visibility/tests/transactions.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 14123,
+        "sha256": "6dc13a6d73b01542ad67425dd0554477526c6d315c9aaa5afce5d444c5620f33",
+        "git_blob_sha1": "db25ec365a8e8fafebc37281e2caa0c0bea00357",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0015\\attempt-1.raw",
+        "elapsed_seconds": 1.261
+      },
+      {
+        "path": "crates/taskbar-preview/Cargo.toml",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar-preview/Cargo.toml",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 619,
+        "sha256": "4bcd2003f59455addc0f529009b8a1ffb25d6dba0b186f7f8b2457cf78348d4a",
+        "git_blob_sha1": "d240c403998ae829288119944568798bcc99c2da",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0016\\attempt-1.raw",
+        "elapsed_seconds": 2.385
+      },
+      {
+        "path": "crates/taskbar-preview/src/core.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar-preview/src/core.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 8364,
+        "sha256": "ce769069813334c618fdbf6158303d4f4f29f321176bb48824d3c7c7989ad7c7",
+        "git_blob_sha1": "a4ee8f849667064281f033a5148b0bc5aba30bb0",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0017\\attempt-1.raw",
+        "elapsed_seconds": 4.262
+      },
+      {
+        "path": "crates/taskbar-preview/src/isolated.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar-preview/src/isolated.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 4985,
+        "sha256": "8042b7810916e08bf0411dac54f78fce19d0058467e9ad11706460ec2be33693",
+        "git_blob_sha1": "475c9e0a6027c414075a9d7c344c537909be72a2",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0018\\attempt-1.raw",
+        "elapsed_seconds": 2.676
+      },
+      {
+        "path": "crates/taskbar-preview/src/journal.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar-preview/src/journal.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 4576,
+        "sha256": "e5397334172bab77038e3f68b2d1094c5b8d82c5a37a3ef524a3409e21bdc01e",
+        "git_blob_sha1": "4d711a4ff7e95d8d233d36fc4da6c8f0f89cbae8",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0019\\attempt-1.raw",
+        "elapsed_seconds": 4.069
+      },
+      {
+        "path": "crates/taskbar-preview/src/lib.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar-preview/src/lib.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 375,
+        "sha256": "0ffbf1654400ed9985baab0648fbdea82c769e5445c81555a02647c29d09fbb9",
+        "git_blob_sha1": "e8707f1876ca1e47ce61ee713b3d0805c9cafa66",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0020\\attempt-1.raw",
+        "elapsed_seconds": 0.97
+      },
+      {
+        "path": "crates/taskbar-preview/src/native.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar-preview/src/native.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 18765,
+        "sha256": "ee587660e540132edad9a3ee751611cdeeb4b8bd39f68842e56c264a2a7cd5cb",
+        "git_blob_sha1": "3777d90f2eccfd825161c9691cb5b9b5262f07fd",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0021\\attempt-1.raw",
+        "elapsed_seconds": 1.302
+      },
+      {
+        "path": "crates/taskbar-preview/src/system_read.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar-preview/src/system_read.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3100,
+        "sha256": "948a2d4a4892080b2b58dc327a401d229358a9a20233ff26068d4a865cf76fb0",
+        "git_blob_sha1": "2baa507f6db252b028f93f8e30ec0196021f0c3a",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0022\\attempt-1.raw",
+        "elapsed_seconds": 1.209
+      },
+      {
+        "path": "crates/taskbar-preview/tests/transactions.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar-preview/tests/transactions.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 10903,
+        "sha256": "5371abd5519caf31b7eb60114eca18a626d55a5df56e31173a02e90a299fcb2f",
+        "git_blob_sha1": "97da593b7bccd82ae5f4bf11ff3c09d14c7dc48d",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0023\\attempt-1.raw",
+        "elapsed_seconds": 7.02
+      },
+      {
+        "path": "crates/taskbar34-live/Cargo.toml",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/Cargo.toml",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 853,
+        "sha256": "6a20d9fa3c95dc3d77f110e0c5ef7a4bafc2555800c2fd39570a7d93ef3dcdc7",
+        "git_blob_sha1": "92d8a8b96d3f58cbcd63707d490ae5b572d59680",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0024\\attempt-1.raw",
+        "elapsed_seconds": 0.98
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/FRAMEWORKS-SOURCES.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/FRAMEWORKS-SOURCES.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3277,
+        "sha256": "17330f0a829c236f1aa32a0aa6c3a80a63cca5fb6089f6202e23e7ae667d46ea",
+        "git_blob_sha1": "c83b5fd41753b78d268968dad238b12a8e0d4b74",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0025\\attempt-1.raw",
+        "elapsed_seconds": 2.202
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/LICENSE.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/LICENSE.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 32815,
+        "sha256": "5c30b33202453dfa813e7660eacf015487a06d34248fe04932e0e41cee5a932a",
+        "git_blob_sha1": "9578c398ba188e599dc691e0c3592773ad921387",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0026\\attempt-1.raw",
+        "elapsed_seconds": 5.571
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/MSVC-RUNTIME-DEPENDENCIES.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/MSVC-RUNTIME-DEPENDENCIES.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 41105,
+        "sha256": "392dbf56d5091f9b424b5eb423a069e5ef671e4ca8a3832ba6dd733fcfeafe3f",
+        "git_blob_sha1": "22da68f8a3d86414215cd7d927dd97ae1e900fff",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0027\\attempt-1.raw",
+        "elapsed_seconds": 2.976
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/MSVC-RUNTIME-LICENSE.docx",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/MSVC-RUNTIME-LICENSE.docx",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 39644,
+        "sha256": "f1e3d56ceb2ad68aae0711b910375009e651ac5530fa0760f0dea6e81e54fae1",
+        "git_blob_sha1": "5622a8124015234720540e1a83633ff215ac129a",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0028\\attempt-1.raw",
+        "elapsed_seconds": 1.508
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/MSVC-RUNTIME-SOURCES.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/MSVC-RUNTIME-SOURCES.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 5105,
+        "sha256": "5f9c4df5cba1555ff80f920879d2f4e41f0d316d6f7b54786b306c7fca9821ee",
+        "git_blob_sha1": "9a79644457c4cf9a9cadfe1e64aaad0a3c5bb227",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0029\\attempt-1.raw",
+        "elapsed_seconds": 1.456
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/NOTICE.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/NOTICE.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1248,
+        "sha256": "7642dc60c7104accf5cc17b4d1d79430d0145cccd2753914f7ba7390afed3cfa",
+        "git_blob_sha1": "c04df110cfc0af239345b95ede694e67a06aa863",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0030\\attempt-1.raw",
+        "elapsed_seconds": 0.991
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/SHA256SUMS.txt",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/SHA256SUMS.txt",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3358,
+        "sha256": "754cacdf1d8b353abd6d54437416770b112d777806377f80ca76fd302c3855b8",
+        "git_blob_sha1": "d1d1ccaa5f2a376ece4f52e511e713730174b929",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0031\\attempt-1.raw",
+        "elapsed_seconds": 1.232
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/SOURCE.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/SOURCE.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3679,
+        "sha256": "56dbfe8762a41d0424bb07ac3f63ed39ce5092d538df5ebfe6cbc1599bcedb5f",
+        "git_blob_sha1": "2f059f2a454612d77805a0a368b5ab4106ec33ad",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0032\\attempt-1.raw",
+        "elapsed_seconds": 2.227
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/WINUI-LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/WINUI-LICENSE.txt",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 14449,
+        "sha256": "394500b97c5f2f7cbb18fd9aa3a9bcc4e11f48b6423aa1e48f3e9c1bbe4a9fea",
+        "git_blob_sha1": "6067b371a7135c764554d4b6e8eddd9e307967e5",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0033\\attempt-1.raw",
+        "elapsed_seconds": 2.325
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/Assets/SplashScreen.jpeg",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/Assets/SplashScreen.jpeg",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 163489,
+        "sha256": "2e18f60892b528de45b01a79dd07c45cbf5760539663f5fea74115dedb137cc4",
+        "git_blob_sha1": "3f1bf514f1b505c32043a61f9b6e0b93282de604",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0034\\attempt-1.raw",
+        "elapsed_seconds": 2.225
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/Assets/SplashScreen.scale-400.jpeg",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/Assets/SplashScreen.scale-400.jpeg",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 206597,
+        "sha256": "4c9634ac99ef09ba7a503e269c6fe388323d9c20627e04c5db339bbf5ca3b738",
+        "git_blob_sha1": "3a5aa7f17ad0206e35169a407e706d944fb5494e",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0035\\attempt-1.raw",
+        "elapsed_seconds": 5.89
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/ExplorerHooks.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/ExplorerHooks.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 165888,
+        "sha256": "4204c6af06bc48b7e4b5fb917c851e68441c9c92c5d64871d6d1cbb6733e574b",
+        "git_blob_sha1": "82b1a5793f8705b745ffeb5786f6c06509496702",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0036\\attempt-1.raw",
+        "elapsed_seconds": 3.081
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/ExplorerTAP.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/ExplorerTAP.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 542720,
+        "sha256": "b4a843bd285de24138879235fb2b7af9206603951d8fd7d898aefcb23e9f3182",
+        "git_blob_sha1": "51d5b057af6ffaa61f4bc9b5a1a36a4b4c6a9805",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0037\\attempt-1.raw",
+        "elapsed_seconds": 4.098
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/LumeTaskbarCore.exe",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/LumeTaskbarCore.exe",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 739840,
+        "sha256": "6e679e79b9132c679ca9970faabf48d2146bb92da579d0b07662c007a82be9dd",
+        "git_blob_sha1": "8257aa19c351862f40642c580bba7599c1f60807",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0038\\attempt-1.raw",
+        "elapsed_seconds": 5.012
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/ProgramLog.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/ProgramLog.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 381440,
+        "sha256": "e2e255126a1d120ddf0160231717e02a1fa6749926617ab0a11863c935d70245",
+        "git_blob_sha1": "e9076074427dd637615f3d61e21f881a717ae687",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0039\\attempt-1.raw",
+        "elapsed_seconds": 3.131
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/Xaml.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/Xaml.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1329664,
+        "sha256": "9b4bc015e4e654e26f5fa8e1e929422b64eb0bf279331eb2f41c4dd88592b6c3",
+        "git_blob_sha1": "8a45116c8ea0c3cccdae74df6bb25d0585455765",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0040\\attempt-1.raw",
+        "elapsed_seconds": 4.863
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/frameworks/Microsoft.UI.Xaml.2.8.appx",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/frameworks/Microsoft.UI.Xaml.2.8.appx",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 5051718,
+        "sha256": "052ab1507191902467340a3856be4a77c3a6ad51a7a33cae54cc1f5c813e500a",
+        "git_blob_sha1": "72e19b03a81dbdc939a19f2243febdc4cbe00d9e",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0041\\attempt-1.raw",
+        "elapsed_seconds": 10.285
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/frameworks/VCLibs.appx",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/frameworks/VCLibs.appx",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1570406,
+        "sha256": "c73d0f55dda331f9dcbefc99ff5a420b62120773d2917387639382aa478533ee",
+        "git_blob_sha1": "90f5bd2c05a92f1ed5b60e1a5cc69be1627cff13",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0042\\attempt-1.raw",
+        "elapsed_seconds": 7.741
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/msvcp140.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/msvcp140.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1372216,
+        "sha256": "045faeab0b5710816ae160ea20dae8495ffc11bb51feca15d22aaf7ff3752cb3",
+        "git_blob_sha1": "db2422b1e0d19986e2ec911196b84f05225e7b8c",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0043\\attempt-1.raw",
+        "elapsed_seconds": 5.626
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/msvcp140_atomic_wait.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/msvcp140_atomic_wait.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 86048,
+        "sha256": "4384e35592b7be1f0b80718eba2f779060d73c3e232eb1bfadf8a4cb9b14601f",
+        "git_blob_sha1": "bad5954ca55423ad2aa01e8df96927658bdbc561",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0044\\attempt-1.raw",
+        "elapsed_seconds": 3.352
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/resources.pri",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/resources.pri",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 115824,
+        "sha256": "18e547bcd38f54c8380baf8a1781347262ddcac480c6d27d1bfc7489c23257ac",
+        "git_blob_sha1": "4dd3c0178ccc6c447b69454c51591f163f4afa19",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0045\\attempt-1.raw",
+        "elapsed_seconds": 3.702
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/arm64/vcruntime140.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/arm64/vcruntime140.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 199200,
+        "sha256": "d8a8513921544569837e400d37cc71302819967ae6defa932266a7ecb41dbaf9",
+        "git_blob_sha1": "9d9a92e4f1aeeddef6fdd0aa975bc8490cacd1ec",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0046\\attempt-1.raw",
+        "elapsed_seconds": 4.107
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/lume-taskbar-core.patch",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/lume-taskbar-core.patch",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 18882,
+        "sha256": "1187e36628323315c1684dae4601a0983a4063e4aadd15417befcba25ba22869",
+        "git_blob_sha1": "3d8054e1b90d8811f96b2f52c97c5de41f2e8642",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0047\\attempt-1.raw",
+        "elapsed_seconds": 2.921
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/settings.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/settings.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1311,
+        "sha256": "a315ca5250a566015eccc0fe6d7e21c2b4ef571e70b878667c85f3e6d4054aaa",
+        "git_blob_sha1": "4c14d80b266de250b85aba603605f8b8dbf3c87a",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0048\\attempt-1.raw",
+        "elapsed_seconds": 2.499
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/Assets/SplashScreen.jpeg",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/Assets/SplashScreen.jpeg",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 163489,
+        "sha256": "2e18f60892b528de45b01a79dd07c45cbf5760539663f5fea74115dedb137cc4",
+        "git_blob_sha1": "3f1bf514f1b505c32043a61f9b6e0b93282de604",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0049\\attempt-1.raw",
+        "elapsed_seconds": 3.15
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/Assets/SplashScreen.scale-400.jpeg",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/Assets/SplashScreen.scale-400.jpeg",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 206597,
+        "sha256": "4c9634ac99ef09ba7a503e269c6fe388323d9c20627e04c5db339bbf5ca3b738",
+        "git_blob_sha1": "3a5aa7f17ad0206e35169a407e706d944fb5494e",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0050\\attempt-1.raw",
+        "elapsed_seconds": 2.777
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/ExplorerHooks.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/ExplorerHooks.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 189440,
+        "sha256": "6d58f3c95df0157ad357ae6954a657de92ccb7cd0f0589817cc2964bc34cc589",
+        "git_blob_sha1": "6b3c9e997d9fcba5042c16d1dbe18098ffed7212",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0051\\attempt-1.raw",
+        "elapsed_seconds": 3.025
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/ExplorerTAP.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/ExplorerTAP.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 571392,
+        "sha256": "c7ea1523c3a695e33784d0d4d06b62e92e7b4b317fb8c83b1d4add8fafbf9f6e",
+        "git_blob_sha1": "f75c24d9baeda00113a0d2185b98d359cff0514f",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0052\\attempt-1.raw",
+        "elapsed_seconds": 3.049
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/LumeTaskbarCore.exe",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/LumeTaskbarCore.exe",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 752640,
+        "sha256": "9205b384b72bf734802b39492c06277c862519d4a978c4b9542e54b463aef23c",
+        "git_blob_sha1": "78d36e13c906ced7386bc7eb60a33d1d8eb58417",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0053\\attempt-1.raw",
+        "elapsed_seconds": 3.519
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/ProgramLog.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/ProgramLog.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 393216,
+        "sha256": "0a15895ed3f9456af75dc8ad4ec70769429b1734c8c2ecbdace322c2547c8629",
+        "git_blob_sha1": "17703945958a138a3a189e5effbeb1c2c4953d88",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0054\\attempt-1.raw",
+        "elapsed_seconds": 4.081
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/Xaml.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/Xaml.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1096704,
+        "sha256": "e5bbb0767e5735466f9e13f4c6a441cc50df891ceb8e39d23b676c676a9511e3",
+        "git_blob_sha1": "53657c4bae3807c8a1297e4f8e677202538fa8f7",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0055\\attempt-1.raw",
+        "elapsed_seconds": 5.383
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/frameworks/Microsoft.UI.Xaml.2.8.appx",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/frameworks/Microsoft.UI.Xaml.2.8.appx",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 4932225,
+        "sha256": "1421dba0b7f1da87e6ad52e17c25d38bcd2159bd7f91c85034cfa837238abaaa",
+        "git_blob_sha1": "9f8805aede7da052af5f4f554006e229ec70b55f",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0056\\attempt-1.raw",
+        "elapsed_seconds": 13.139
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/frameworks/VCLibs.appx",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/frameworks/VCLibs.appx",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 896581,
+        "sha256": "9c17b521f9d690a1f504da5108ed6eec5669eb3a8fd1331eef43e40d84e74283",
+        "git_blob_sha1": "3112f116e0cebdf5b1ead2da347f516406e2a365",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0057\\attempt-1.raw",
+        "elapsed_seconds": 4.902
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/msvcp140.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/msvcp140.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 557728,
+        "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
+        "git_blob_sha1": "bea9c37ee20e39a9aac72d558f48016239c54d72",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0058\\attempt-1.raw",
+        "elapsed_seconds": 3.488
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/msvcp140_atomic_wait.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/msvcp140_atomic_wait.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 50304,
+        "sha256": "640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479",
+        "git_blob_sha1": "077981c84124ae86b936a14bcca44399e1b78169",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0059\\attempt-1.raw",
+        "elapsed_seconds": 2.476
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/resources.pri",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/resources.pri",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 115824,
+        "sha256": "18e547bcd38f54c8380baf8a1781347262ddcac480c6d27d1bfc7489c23257ac",
+        "git_blob_sha1": "4dd3c0178ccc6c447b69454c51591f163f4afa19",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0060\\attempt-1.raw",
+        "elapsed_seconds": 2.132
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/vcruntime140.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/vcruntime140.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 124544,
+        "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
+        "git_blob_sha1": "5786e9386ca41c772931d508615e185b8f67f55c",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0061\\attempt-1.raw",
+        "elapsed_seconds": 2.235
+      },
+      {
+        "path": "crates/taskbar34-live/payload/2026.1/x64/vcruntime140_1.dll",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/payload/2026.1/x64/vcruntime140_1.dll",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 49792,
+        "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f",
+        "git_blob_sha1": "0b660f9b4513d6f7346533e761f40cc9b5d58879",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0062\\attempt-1.raw",
+        "elapsed_seconds": 1.733
+      },
+      {
+        "path": "crates/taskbar34-live/src/context.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/context.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 6023,
+        "sha256": "133267926cdc9d5f0c836fb20f6173f681499aa231058e6522ada9a32bab8677",
+        "git_blob_sha1": "4d3a48a2ff11ecbaa2f305a128ee6110d4a425e7",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0063\\attempt-1.raw",
+        "elapsed_seconds": 1.268
+      },
+      {
+        "path": "crates/taskbar34-live/src/core.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/core.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 9549,
+        "sha256": "85bbc971679c21041a60cb5dd1fc47e33e1133d790d007c78c03449431e87cfa",
+        "git_blob_sha1": "87551dd974795e1956abe2de48f80153cce3a578",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0064\\attempt-1.raw",
+        "elapsed_seconds": 5.308
+      },
+      {
+        "path": "crates/taskbar34-live/src/core_process.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/core_process.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 14305,
+        "sha256": "d650176d800ca5a74be588e81b59bc3f781d0475eb65f495dbb5dcae6eccb7b3",
+        "git_blob_sha1": "5109da0aff5137348877a8395a8735a735efe9dc",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0065\\attempt-1.raw",
+        "elapsed_seconds": 3.118
+      },
+      {
+        "path": "crates/taskbar34-live/src/guarded.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/guarded.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1978,
+        "sha256": "37fff9bdbd5f6d91f0d0428db458f7912d2696d233e1adfa603508e1e8871bf2",
+        "git_blob_sha1": "8055ea2de75b37587e4732ee3b9e7a80b92ec98d",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0066\\attempt-1.raw",
+        "elapsed_seconds": 0.915
+      },
+      {
+        "path": "crates/taskbar34-live/src/guardian.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/guardian.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 6162,
+        "sha256": "4b90b7f96231efe73705498e7e2a7c2048c78b0941ae1cc39758faa623e2e4cc",
+        "git_blob_sha1": "3c0af012ac2e4ee4bfc9e10e282fb37640a8e294",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0067\\attempt-1.raw",
+        "elapsed_seconds": 2.346
+      },
+      {
+        "path": "crates/taskbar34-live/src/journal.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/journal.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 6196,
+        "sha256": "c4122e75baed724c4d82870bf620cb7277f7782a132d8eb07f8dea768a94e0e4",
+        "git_blob_sha1": "56f6dedf2c0399b1ec8912d94d5fc355416de66e",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0068\\attempt-1.raw",
+        "elapsed_seconds": 1.035
+      },
+      {
+        "path": "crates/taskbar34-live/src/lib.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/lib.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1134,
+        "sha256": "85a8e7d1dd93c35d60b9353da6af3c0d99761dd9e70c75d1e6765c0b222bc56a",
+        "git_blob_sha1": "b88ea804f1cdbae00bbf7a573429d6788de41e16",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0069\\attempt-1.raw",
+        "elapsed_seconds": 1.166
+      },
+      {
+        "path": "crates/taskbar34-live/src/main.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/main.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1908,
+        "sha256": "558f009f7995da46ac674c798405cbc42d989644ee420cc5de283e8134e5fe3e",
+        "git_blob_sha1": "039364afc7e29efbc76cc28341aeeb06ecc3d3a2",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0070\\attempt-1.raw",
+        "elapsed_seconds": 4.206
+      },
+      {
+        "path": "crates/taskbar34-live/src/native.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/native.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 24521,
+        "sha256": "399a79cf5a082a99ada413b3f63cda0bb6a0a2db798d55d589c012f9300290c3",
+        "git_blob_sha1": "84dd2889f2e881170677151d66a74ce8c9a41669",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0071\\attempt-1.raw",
+        "elapsed_seconds": 1.637
+      },
+      {
+        "path": "crates/taskbar34-live/src/paths.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/paths.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 7030,
+        "sha256": "9d7a8f1ca068571637298c809ab7a6223e456b465fb9a6754d7cb648d36c3e02",
+        "git_blob_sha1": "c892fcb6c1a33018cfeb09fe7f3c7ba1e4e0b7bd",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0072\\attempt-1.raw",
+        "elapsed_seconds": 1.908
+      },
+      {
+        "path": "crates/taskbar34-live/src/payload_hashes.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/payload_hashes.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3948,
+        "sha256": "59ab0efaf1ebbade52a2e4e077d71c22013a13c6c2c85d96850eb1019e3b6d5d",
+        "git_blob_sha1": "bab54c56b5306d5cd7534cff5343eb29fb5caa5e",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0073\\attempt-1.raw",
+        "elapsed_seconds": 0.974
+      },
+      {
+        "path": "crates/taskbar34-live/src/policy.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/policy.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 17789,
+        "sha256": "e94a006d2197da664f37e09750d19ded1d64d7a1516f947a1d3be6162bb41f97",
+        "git_blob_sha1": "bb90d8ae9a99dd790149792245db180d2cb4280b",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0074\\attempt-1.raw",
+        "elapsed_seconds": 2.047
+      },
+      {
+        "path": "crates/taskbar34-live/src/policy_native.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/policy_native.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 15651,
+        "sha256": "b39ed4426f85bd689fc52127094ba7bbdbea7e982b88690e2b5814d916352595",
+        "git_blob_sha1": "8a98676d04b7ea696c3a618bbe522304c5391021",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0075\\attempt-1.raw",
+        "elapsed_seconds": 3.772
+      },
+      {
+        "path": "crates/taskbar34-live/src/policy_window.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/policy_window.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 12533,
+        "sha256": "dd0a181cfaf635effde7d3e6b5165ed005215948a664b3a28ed0d65511e38a70",
+        "git_blob_sha1": "72f94064b3e5dee9253fe940a1cb0abce8a8c563",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0076\\attempt-1.raw",
+        "elapsed_seconds": 5.716
+      },
+      {
+        "path": "crates/taskbar34-live/src/qa.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/qa.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 13136,
+        "sha256": "d9814cd451e9a406c8d7a83a91e3fae483bef466b2743f39c8333cfdaac2938b",
+        "git_blob_sha1": "afb79234c07057b66a24531c8766e7ee0f40a778",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0077\\attempt-1.raw",
+        "elapsed_seconds": 1.017
+      },
+      {
+        "path": "crates/taskbar34-live/src/system.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/src/system.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 2,
+        "bytes": 9346,
+        "sha256": "5f4ffebd215d3fa2b4d4f0484a44687f79e6796fab4b5a3d3ee0ea35a3ee92ff",
+        "git_blob_sha1": "09cca73439f7d37da753548193b17f94a3469433",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0078\\attempt-2.raw",
+        "elapsed_seconds": 2.34
+      },
+      {
+        "path": "crates/taskbar34-live/tests/policy49.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/tests/policy49.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 13740,
+        "sha256": "1eb57a4f9083541c3a2954e8192aec36e4c75c50b13d1f39adcf244a385b8500",
+        "git_blob_sha1": "f8f93b44a2cc132d70fa74f08fc935f049c0ee0f",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0079\\attempt-1.raw",
+        "elapsed_seconds": 2.12
+      },
+      {
+        "path": "crates/taskbar34-live/tests/transactions.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/taskbar34-live/tests/transactions.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 16881,
+        "sha256": "e3325536234cb38f0b7b34112af7eba067d84f587bf948c1b2103a70dac49bdb",
+        "git_blob_sha1": "7f2e3e2938bb4fc46f09128618341c4b5aa82566",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0080\\attempt-1.raw",
+        "elapsed_seconds": 2.682
+      },
+      {
+        "path": "crates/update-installer/src/bin/qa.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/update-installer/src/bin/qa.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 8743,
+        "sha256": "1d3666fbf6d4dc581e0d90477dae953e7779e1206f10bb6a4a9fda7f746a7ea0",
+        "git_blob_sha1": "599cb177d22328c07dbbc73b2d511031b749019b",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0081\\attempt-1.raw",
+        "elapsed_seconds": 2.763
+      },
+      {
+        "path": "crates/update-panel/src/loopback_qa.rs",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/crates/update-panel/src/loopback_qa.rs",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3835,
+        "sha256": "cedc42be1e40719479cc506ca6c5f79ec080a51dbbe6b380ddf99fff11320a3f",
+        "git_blob_sha1": "ee96ffeb0ac00f082e2a7773a3e1191eec71a2aa",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0082\\attempt-1.raw",
+        "elapsed_seconds": 4.063
+      },
+      {
+        "path": "docs/downloads/HarborDock-preview49-48-trial-1.zip",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/docs/downloads/HarborDock-preview49-48-trial-1.zip",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 36943622,
+        "sha256": "c4f165efa213eabf299a58ad5f0123c8ff749a9b68e4eaaeffa22cd25cc655d8",
+        "git_blob_sha1": "8abf42c9b1f96b2fb56f9227da34b5f6e4399faa",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0083\\attempt-1.raw",
+        "elapsed_seconds": 76.464
+      },
+      {
+        "path": "docs/downloads/HarborDock-preview49-delivery-tools-1.zip",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/docs/downloads/HarborDock-preview49-delivery-tools-1.zip",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 558183,
+        "sha256": "302178284e010b1b86a714992eafa4a19f7351eafe341fc29e334763898d7579",
+        "git_blob_sha1": "2d4717973c20743ee710c717de419520b4cbc41b",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0084\\attempt-1.raw",
+        "elapsed_seconds": 4.294
+      },
+      {
+        "path": "docs/downloads/HarborDock-preview49-development-source-1.zip",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/docs/downloads/HarborDock-preview49-development-source-1.zip",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 21301677,
+        "sha256": "380f0ba2947d143235a72686116343bdf3be0613e344bbbfcbb957576d9467ca",
+        "git_blob_sha1": "ca728bb5ac3c61ca483a388ec6782ccaeaf19cfc",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0085\\attempt-1.raw",
+        "elapsed_seconds": 31.064
+      },
+      {
+        "path": "docs/downloads/rebuild_source49.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/docs/downloads/rebuild_source49.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 26721,
+        "sha256": "a4ea1e6d3dabd6c79aba2ee929a7669935de8f80196d632b55de6a6aa5c6d5f3",
+        "git_blob_sha1": "20ce59fe28954d66fa4ae36c2e90b5af715f1d29",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0086\\attempt-1.raw",
+        "elapsed_seconds": 3.289
+      },
+      {
+        "path": "docs/preview-49.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/docs/preview-49.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 2121,
+        "sha256": "8613ac3a3bc565b9224e15ba86e6939c7669565efe5e5ddc575488f4297f907f",
+        "git_blob_sha1": "525d4ff10bd02a8973b84c53e6d17b2b46447600",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0087\\attempt-1.raw",
+        "elapsed_seconds": 0.942
+      },
+      {
+        "path": "tools/desktop49-qa/REFERENCES.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/desktop49-qa/REFERENCES.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 2950,
+        "sha256": "fec99865a65c2faeee3b5ac18b328edf4b44958f4ca1427e9e32bc9f908f6cbb",
+        "git_blob_sha1": "23e388ad6c5f0ce01d00c3fee82aa3a1e90af3ea",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0088\\attempt-1.raw",
+        "elapsed_seconds": 3.64
+      },
+      {
+        "path": "tools/desktop49-qa/batch_check.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/desktop49-qa/batch_check.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 5628,
+        "sha256": "3b28598bf96755e85a86f6004cadf9d440c54419c4fed46a0feac899263d8738",
+        "git_blob_sha1": "4651495a8fbc5619bfba5e7467050845249e990d",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0089\\attempt-1.raw",
+        "elapsed_seconds": 1.431
+      },
+      {
+        "path": "tools/desktop49-qa/private-native-original.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/desktop49-qa/private-native-original.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 5519,
+        "sha256": "b1953932a3930e1fcfe7b472508291a5463bc573a9e84e2de3a6acbe94fb2a8d",
+        "git_blob_sha1": "6fea7cfd36e8e00ba5aca54247022dcdbed68734",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0090\\attempt-1.raw",
+        "elapsed_seconds": 1.93
+      },
+      {
+        "path": "tools/desktop49-qa/test_batch_check.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/desktop49-qa/test_batch_check.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 2059,
+        "sha256": "7ffb8f109d4b4c64eeb254af3d4233ae30d1b30a92e0b550c27c7c499a13abc1",
+        "git_blob_sha1": "81125a99cdb30ba2dd53a1680170ecfda6d86e99",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0091\\attempt-1.raw",
+        "elapsed_seconds": 1.261
+      },
+      {
+        "path": "tools/preview49/README.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/README.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1068,
+        "sha256": "012b9b0adb8c5cfbd39944b5a2fef861436e9a0b94bc399fb9bf13377c60b2e0",
+        "git_blob_sha1": "b3ff65315b1e801cf2cc4b0bbf9bbfaf70514be9",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0092\\attempt-1.raw",
+        "elapsed_seconds": 1.809
+      },
+      {
+        "path": "tools/preview49/Start-Trial.template.ps1",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/Start-Trial.template.ps1",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 15136,
+        "sha256": "ac3945a1b4fbffe5b0f81436005e116c1138118670bef764c72c1df4bc2a51ae",
+        "git_blob_sha1": "96b193b915c2a3d0471481bc4ddd96882830107c",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0093\\attempt-1.raw",
+        "elapsed_seconds": 2.661
+      },
+      {
+        "path": "tools/preview49/config.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/config.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 9275,
+        "sha256": "037ad72145bbde0b2844e27589dcd676573e289981b5f6b9e10e2d74e3b8bc02",
+        "git_blob_sha1": "88c515d4e492f48e7f817e481d4e376b966cc54a",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0094\\attempt-1.raw",
+        "elapsed_seconds": 3.245
+      },
+      {
+        "path": "tools/preview49/input-policy.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/input-policy.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 4516,
+        "sha256": "654860f0edcf9f7f2364c4c8d3a6412da31fedd2bf80023ec915c5255c5f2aa9",
+        "git_blob_sha1": "cf336319640025bf279bb98a29f1ff3b17bc7f81",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0095\\attempt-1.raw",
+        "elapsed_seconds": 2.352
+      },
+      {
+        "path": "tools/preview49/input_contract.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/input_contract.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 16437,
+        "sha256": "2ef29603c7ebae88b1a7dc0508af7d0b1ec84fa241454027f4eaef4d0663dde2",
+        "git_blob_sha1": "17873883af22fced99d845c72972bb2c6d715aca",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0096\\attempt-1.raw",
+        "elapsed_seconds": 3.196
+      },
+      {
+        "path": "tools/preview49/integrate.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/integrate.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 4048,
+        "sha256": "e2c3793c15eaed6822c44a4374b4392e4c0596e4f0f702bbcf134099a1c31126",
+        "git_blob_sha1": "41328b85785791daad46ae9a73f8db3422701740",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0097\\attempt-1.raw",
+        "elapsed_seconds": 2.71
+      },
+      {
+        "path": "tools/preview49/owned_controls.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/owned_controls.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 9010,
+        "sha256": "22e50d83c605e25705567563d266a1cec41f110be18dbb46edc7f6c332cb29bf",
+        "git_blob_sha1": "fa32c8cc999756ab6491f95b37b66f3b5969f006",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0098\\attempt-1.raw",
+        "elapsed_seconds": 1.969
+      },
+      {
+        "path": "tools/preview49/package.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/package.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 16066,
+        "sha256": "4be99e313d28f8c0d7d5792fdfbef1bf5baff99079a4511075e4a92f0f4b2daa",
+        "git_blob_sha1": "3d24423ec039a7e5f18afd3686309f2afad9b723",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0099\\attempt-1.raw",
+        "elapsed_seconds": 2.182
+      },
+      {
+        "path": "tools/preview49/pair.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/pair.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 9018,
+        "sha256": "694e9632de560efc1e8693d1bb201ef5929b112a8d600df574105bffa26332a6",
+        "git_blob_sha1": "ff73706e600c87594c0b41ad7dcf0212009a2e3d",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0100\\attempt-1.raw",
+        "elapsed_seconds": 2.277
+      },
+      {
+        "path": "tools/preview49/prepare_archives.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/prepare_archives.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 2704,
+        "sha256": "94d9a0bcc616a2b268f552af999ce82635921572a30d37c2add64152bfb01d71",
+        "git_blob_sha1": "d9a2f693a00bd347c197c593585578291fff1b68",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0101\\attempt-1.raw",
+        "elapsed_seconds": 1.471
+      },
+      {
+        "path": "tools/preview49/prepare_input.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/prepare_input.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 2448,
+        "sha256": "aadaa1c7b225a1bd2453d0aaf875a53b864647bbc519fc965d6623956f1d0beb",
+        "git_blob_sha1": "cf92ce38888bdb571d94d0b4aa8821f33a03b859",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0102\\attempt-1.raw",
+        "elapsed_seconds": 3.173
+      },
+      {
+        "path": "tools/preview49/rebuild_source.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/rebuild_source.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 7265,
+        "sha256": "bc332feb6d7efaadc0de7fae997203965b60dd318caa99ea48af7ffd90f4f6f4",
+        "git_blob_sha1": "0268e12ed2b6d3dc63ff9815905743d54a9d85ed",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0103\\attempt-1.raw",
+        "elapsed_seconds": 1.173
+      },
+      {
+        "path": "tools/preview49/receipts/artifact_evidence.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/artifact_evidence.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3581,
+        "sha256": "a7075bc43596bca1cdae79ac9663972feb076174b8fc867096ec1409613ae0e8",
+        "git_blob_sha1": "791078655be6fae2ebfb26a86a3a91cfd0622119",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0104\\attempt-1.raw",
+        "elapsed_seconds": 3.737
+      },
+      {
+        "path": "tools/preview49/receipts/auxiliary49.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/auxiliary49.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 2,
+        "bytes": 20837,
+        "sha256": "093f2a508b1ac2912b65f7a2ccb0c7cbcd7eafab91498e09039f3d14d33b006e",
+        "git_blob_sha1": "26d85e1a49742a3b58352be51cf37d91c4e71979",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0105\\attempt-2.raw",
+        "elapsed_seconds": 2.468
+      },
+      {
+        "path": "tools/preview49/receipts/batch-summary.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/batch-summary.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 21987,
+        "sha256": "3881cd6d97654a6d2cb85fb5d64cee5b9386fddc1ba4cdb10a86eca94dd1aac5",
+        "git_blob_sha1": "68666a8fc8916a988225b9305c15e667361705a8",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0106\\attempt-1.raw",
+        "elapsed_seconds": 1.322
+      },
+      {
+        "path": "tools/preview49/receipts/calendar-native.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/calendar-native.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 16849,
+        "sha256": "b3e8ffa774b75190818f797fb26e3ac2550fd6de28e792938636d8ae21b2ce63",
+        "git_blob_sha1": "b5985e869ae6843f21280df2176f28e444954ead",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0107\\attempt-1.raw",
+        "elapsed_seconds": 2.46
+      },
+      {
+        "path": "tools/preview49/receipts/contracts.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/contracts.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 963,
+        "sha256": "202503563be2068484e47115ac1ca7981ddd49b2c8fc46051d154a22a1209fc9",
+        "git_blob_sha1": "32edc4fbe0dcd38e7541b94d6230f7da865c6f4d",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0108\\attempt-1.raw",
+        "elapsed_seconds": 1.461
+      },
+      {
+        "path": "tools/preview49/receipts/delivery.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/delivery.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 74464,
+        "sha256": "d4b6ce3980b01c67f8a4134a91e76c719c85a2b29ab12a9e4f20ef2eafe12c31",
+        "git_blob_sha1": "0915e6cf41b534eb4923890478d95b35b67c2132",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0109\\attempt-1.raw",
+        "elapsed_seconds": 1.771
+      },
+      {
+        "path": "tools/preview49/receipts/desktop49-native.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/desktop49-native.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 4403,
+        "sha256": "952aea611134c5b0752b75143cc148cd326440fa34fa03022742d1e6ed78306b",
+        "git_blob_sha1": "8d8e6313bf29fe89d9a89b724d1252579b5bfd70",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0110\\attempt-1.raw",
+        "elapsed_seconds": 0.958
+      },
+      {
+        "path": "tools/preview49/receipts/explicit-release.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/explicit-release.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 301,
+        "sha256": "4ffbd9fb10e978c7a9eb3aea42609d0f6c54d5e60f9fb862f31c21450a503d79",
+        "git_blob_sha1": "f199af556e31267dabadae4261f04292db312a04",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0111\\attempt-1.raw",
+        "elapsed_seconds": 2.102
+      },
+      {
+        "path": "tools/preview49/receipts/final-input.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/final-input.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 780,
+        "sha256": "cc55a931b9aa5ba9f72a8e2d832824c842bd8a756215725292c9b684fb38a2f0",
+        "git_blob_sha1": "445e9d5a154556c16f18b9c80c055523ea6fd23b",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0112\\attempt-1.raw",
+        "elapsed_seconds": 1.468
+      },
+      {
+        "path": "tools/preview49/receipts/frozen-source-files.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/frozen-source-files.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 194816,
+        "sha256": "5483fbbc16d6f10064493ef38e863441f36137e9fff2e32d453b66e43935d4d7",
+        "git_blob_sha1": "b76411d8c117a59a9a158a0361270292fa03b147",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0113\\attempt-1.raw",
+        "elapsed_seconds": 2.297
+      },
+      {
+        "path": "tools/preview49/receipts/gui.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/gui.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 31122,
+        "sha256": "6552150c714c2bff4670ac2df845c61da77fda60f20b7d70a3d5efd3387bba8c",
+        "git_blob_sha1": "116da000c37cc69db9520e8ad705e13f370e12d3",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0114\\attempt-1.raw",
+        "elapsed_seconds": 2.282
+      },
+      {
+        "path": "tools/preview49/receipts/input.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/input.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 531548,
+        "sha256": "614bbbf23f79ac85798ad7a39548c94dddb49575516d4c2f04f64a4b72ad088a",
+        "git_blob_sha1": "a878ee7025cb9efcc645221ffae6c721103a3f31",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0115\\attempt-1.raw",
+        "elapsed_seconds": 4.663
+      },
+      {
+        "path": "tools/preview49/receipts/integration.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/integration.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 13293,
+        "sha256": "6a16b2f28c2ffc5ebf8c5be4f109198c13385ddbf8075df2819c172e56e4ab97",
+        "git_blob_sha1": "795186959be49718eb7bb03f516c50ec9cbadda0",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0116\\attempt-1.raw",
+        "elapsed_seconds": 1.24
+      },
+      {
+        "path": "tools/preview49/receipts/integration49.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/integration49.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 13293,
+        "sha256": "6a16b2f28c2ffc5ebf8c5be4f109198c13385ddbf8075df2819c172e56e4ab97",
+        "git_blob_sha1": "795186959be49718eb7bb03f516c50ec9cbadda0",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0117\\attempt-1.raw",
+        "elapsed_seconds": 1.559
+      },
+      {
+        "path": "tools/preview49/receipts/manifest.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/manifest.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 69485,
+        "sha256": "c100e00e5d2c8f5c8c0744fdabcb28ae81f69f64bd44f36d2d040782406c90b2",
+        "git_blob_sha1": "20b9c137c7e89f64908e77be8858d33ef864ce08",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0118\\attempt-1.raw",
+        "elapsed_seconds": 3.279
+      },
+      {
+        "path": "tools/preview49/receipts/media48-native.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/media48-native.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1514,
+        "sha256": "c979a0dbf58dfaeb13cf66d7736e63e68d78f5dbfcb2f0cee97dbf25f9663a76",
+        "git_blob_sha1": "efa7ac9bbb3591637516d8052d40a0dc9dcddd32",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0119\\attempt-1.raw",
+        "elapsed_seconds": 1.442
+      },
+      {
+        "path": "tools/preview49/receipts/media49-native.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/media49-native.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1548,
+        "sha256": "d820a10f323959949bd9c7adb9ef4b512fda0092e8bdf20c166ee60f17bba54a",
+        "git_blob_sha1": "f96b4f48dc99cd9b089a96e726273db0b8f1c578",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0120\\attempt-1.raw",
+        "elapsed_seconds": 2.217
+      },
+      {
+        "path": "tools/preview49/receipts/package.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/package.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 991299,
+        "sha256": "1bf5164f36404b78ddefa6a825abdb23b43845a9875647feae6766cdee26d829",
+        "git_blob_sha1": "174009cf95b8cbfd2aa20277c6afe4012d9d8652",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0121\\attempt-1.raw",
+        "elapsed_seconds": 4.487
+      },
+      {
+        "path": "tools/preview49/receipts/pair-raw.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/pair-raw.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1687065,
+        "sha256": "8c4ca9f2d61592e75620476173b08a1ba17b89827d0eb8b78e43e10609c062e4",
+        "git_blob_sha1": "26c5cab858d49cae83fce6bab9d58d5a239d8367",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0122\\attempt-1.raw",
+        "elapsed_seconds": 10.161
+      },
+      {
+        "path": "tools/preview49/receipts/pair.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/pair.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 653,
+        "sha256": "6f5f4fd50aa4d8ca89dd0be5738641ab6b11c00aa54d67f8b42957ab576a3938",
+        "git_blob_sha1": "c667870fe33ecf9ce82ba71df1c49dd6538e340e",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0123\\attempt-1.raw",
+        "elapsed_seconds": 1.711
+      },
+      {
+        "path": "tools/preview49/receipts/product-source.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/product-source.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 16101,
+        "sha256": "d16286791500c3e09a1c396508f3505c8f9dc491d8d2569adc3db3fe621f81fc",
+        "git_blob_sha1": "1ea805b4c627ccb4af54b24ccc98aa0489dd07ca",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0124\\attempt-1.raw",
+        "elapsed_seconds": 1.255
+      },
+      {
+        "path": "tools/preview49/receipts/product.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/product.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 24634,
+        "sha256": "64fbfc4cc6aafff87b37034702ac2f50cc8ab9918cfdcbfd673814a0c1e18640",
+        "git_blob_sha1": "de1da326ec1031184382d8ece4c44c7309f5a2a1",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0125\\attempt-1.raw",
+        "elapsed_seconds": 1.926
+      },
+      {
+        "path": "tools/preview49/receipts/qualification-conditions.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/qualification-conditions.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 7901,
+        "sha256": "6d1570a5ab0868d07a8775138bfa346aec669a35eb7071bb44c65b597a836940",
+        "git_blob_sha1": "8878715b609e36b89ac03384b4e4f747fb8dd79b",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0126\\attempt-1.raw",
+        "elapsed_seconds": 2.189
+      },
+      {
+        "path": "tools/preview49/receipts/raw-evidence-whitelist.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/raw-evidence-whitelist.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1240598,
+        "sha256": "02c225710821f3ac8f01b2bc8e49b2a5d22a30f4b60a6d0596c450822885c813",
+        "git_blob_sha1": "395fcbd5efc6e18a8e534e9143802015af2937d8",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0127\\attempt-1.raw",
+        "elapsed_seconds": 7.831
+      },
+      {
+        "path": "tools/preview49/receipts/retained-failures.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/retained-failures.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 945,
+        "sha256": "d16d76b549a3af02c9a9cedd45079c31af866a66caaf8123fa846aa1f280bb3e",
+        "git_blob_sha1": "525a6c41dd3e835420f9fc81e8d82f3d523e7190",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0128\\attempt-1.raw",
+        "elapsed_seconds": 3.137
+      },
+      {
+        "path": "tools/preview49/receipts/rollback-product.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/rollback-product.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 17248,
+        "sha256": "a5c7e00408a1497f322745e4ba2979be51263f0a0111ca3be173f682bff18aeb",
+        "git_blob_sha1": "9dcd2f1a56dfaabeba06e5f38180653706c80530",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0129\\attempt-1.raw",
+        "elapsed_seconds": 1.069
+      },
+      {
+        "path": "tools/preview49/receipts/rollback-source-files.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/rollback-source-files.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 184197,
+        "sha256": "8dea73fe9817b2c932f2273c3a282e193a575e21aafef7aafd9aae00d926a750",
+        "git_blob_sha1": "3976256c4e0db5ce7da20fdfef4e175876f794c7",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0130\\attempt-1.raw",
+        "elapsed_seconds": 2.247
+      },
+      {
+        "path": "tools/preview49/receipts/rollback-source.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/rollback-source.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 5513,
+        "sha256": "1c511ba251c3ff5d7f0dbd200ba662d7ce3daa676f355b1c0c9edc95a197e8cb",
+        "git_blob_sha1": "69a15df2e8d867ab29d6199fcb178d30e5a16ba4",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0131\\attempt-1.raw",
+        "elapsed_seconds": 4.147
+      },
+      {
+        "path": "tools/preview49/receipts/source-only.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/source-only.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 2016,
+        "sha256": "62115173d413daaf4331be50ad4d1a8715d866a138de64e934117694582d2664",
+        "git_blob_sha1": "145f46692e553b04ca3d78f77c7335c638ee6dfd",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0132\\attempt-1.raw",
+        "elapsed_seconds": 2.897
+      },
+      {
+        "path": "tools/preview49/receipts/stages.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/stages.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 7333,
+        "sha256": "f3ad9e62eaadd787dd8a7f44c2b7a1e8b8f061f6865495e245b26f82b03f207d",
+        "git_blob_sha1": "253b0af085592bc0ba4b24248da85cd4c31f834e",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0133\\attempt-1.raw",
+        "elapsed_seconds": 1.734
+      },
+      {
+        "path": "tools/preview49/receipts/support_integration.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/support_integration.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 5536,
+        "sha256": "2b6d843a1e7c478af91d0fc62b856f7733301d702eef937a895593481c1c5690",
+        "git_blob_sha1": "9f703c4108c0764ff0a875ffe9d931678b158bf2",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0134\\attempt-1.raw",
+        "elapsed_seconds": 2.471
+      },
+      {
+        "path": "tools/preview49/receipts/trial-files.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/trial-files.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 2,
+        "bytes": 13984,
+        "sha256": "fc9b90f546ca1349c4a690fb02b6c654a3127fbfa2afa8a6872a0e1583922772",
+        "git_blob_sha1": "bf6111199d00182935aff5c69e6e0b560d3da1cc",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0135\\attempt-2.raw",
+        "elapsed_seconds": 2.551
+      },
+      {
+        "path": "tools/preview49/receipts/update48-native.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/update48-native.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 15058,
+        "sha256": "7266c2478bc1f51f381dd8605b7bb934291259f01d1beb7b08b5e345b771d403",
+        "git_blob_sha1": "f80a20c8a692be859d84dadde10bc328df57ab01",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0136\\attempt-1.raw",
+        "elapsed_seconds": 2.271
+      },
+      {
+        "path": "tools/preview49/receipts/update49-native.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/receipts/update49-native.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 15089,
+        "sha256": "7fc8c75c53a2f6e900587c1e39cf10692f7922777d623975fce829295bc70e50",
+        "git_blob_sha1": "969cc0ddc8fc4cec2715950697959b9af8f551cb",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0137\\attempt-1.raw",
+        "elapsed_seconds": 1.008
+      },
+      {
+        "path": "tools/preview49/record_delivery.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/record_delivery.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 17727,
+        "sha256": "d19c967ac15a868f3e35073a30143ca0f686090529fffa6009fd9d2b84d1a44d",
+        "git_blob_sha1": "0e4aa6fe41b07ae0cad305be8f9085ec74520e9a",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0138\\attempt-1.raw",
+        "elapsed_seconds": 2.093
+      },
+      {
+        "path": "tools/preview49/references.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/references.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 5695,
+        "sha256": "248149e9bd6db62351cee2acb9ec68fc9dfdab7c955ed7a87be17c4eb3eb5dd0",
+        "git_blob_sha1": "f7a2f7856810f9215640438195a2fb05f21f99b2",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0139\\attempt-1.raw",
+        "elapsed_seconds": 1.735
+      },
+      {
+        "path": "tools/preview49/run_batch.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/run_batch.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3115,
+        "sha256": "3980726e5295fe787cde5f718717d4fa73b2b77136aadbfc4f31eb89cef41666",
+        "git_blob_sha1": "367f36ef66fa03129f8279d0ea10a1d1ce7bbdcf",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0140\\attempt-1.raw",
+        "elapsed_seconds": 1.173
+      },
+      {
+        "path": "tools/preview49/settings_controls.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/settings_controls.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3883,
+        "sha256": "5d391edef4d8d02071a39ee3532b5d35b004270fa4ccc5f48cb38853af5f6ee9",
+        "git_blob_sha1": "d33a14340409e41a9dfa2b2a65d76135727d1b88",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0141\\attempt-1.raw",
+        "elapsed_seconds": 1.019
+      },
+      {
+        "path": "tools/preview49/support/native.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/support/native.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 17925,
+        "sha256": "cc02bc05a29ce0a44a9d2e8d17412a3d08b0120af08210362d44837f2e5d5f01",
+        "git_blob_sha1": "e5d34382815670aa98f061929f63d399697bd087",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0142\\attempt-1.raw",
+        "elapsed_seconds": 1.499
+      },
+      {
+        "path": "tools/preview49/support/p1_window_smoke.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/support/p1_window_smoke.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 5282,
+        "sha256": "bde54b7fb33f3e4d208bab7a8a8b94a86eafd6231c8a982ee7739ba3311ff3b7",
+        "git_blob_sha1": "4eb5d9d4135ec10a65495e8fc1a36466146b97c2",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0143\\attempt-1.raw",
+        "elapsed_seconds": 4.566
+      },
+      {
+        "path": "tools/preview49/support/sandbox.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/support/sandbox.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 10416,
+        "sha256": "4df683ef7f0f6d5a61b83a816744c5a7c32d35b8be5f146f276ca6c6d957494f",
+        "git_blob_sha1": "daf50c2bdba1ebefe2a7bf43a371c83a3d800785",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0144\\attempt-1.raw",
+        "elapsed_seconds": 1.449
+      },
+      {
+        "path": "tools/preview49/test_contracts.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/test_contracts.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 9974,
+        "sha256": "c73bf6b9b04cb361ac23c5f27466a375da6de2ec48094523c517808bb15a12e4",
+        "git_blob_sha1": "aaf9f800049af58136dc61be60f2e66d3948d059",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0145\\attempt-1.raw",
+        "elapsed_seconds": 1.425
+      },
+      {
+        "path": "tools/preview49/verify_gui.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/verify_gui.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 4721,
+        "sha256": "b35181ef3f035bb277ce11df6bc11916b6e1e58db21774e7e47d14d40685de60",
+        "git_blob_sha1": "4cafea8053384dcc0a956a9761614fe1a5dd3f91",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0146\\attempt-1.raw",
+        "elapsed_seconds": 2.64
+      },
+      {
+        "path": "tools/preview49/verify_source.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/preview49/verify_source.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 2246,
+        "sha256": "dd2fe3fb1f91aece2b4bcdd275b7b289d08563fa9ee805f8a6e1ff963e43fc7d",
+        "git_blob_sha1": "c5dc0bb5c483a97b90379ed63323034fca289a34",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0147\\attempt-1.raw",
+        "elapsed_seconds": 1.16
+      },
+      {
+        "path": "tools/publication49/README.md",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/README.md",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 17969,
+        "sha256": "0160f25cecd674dc1ded8b82419138891177dcc30eb4acc20517de60cf3b6d8c",
+        "git_blob_sha1": "0bc3cb256594c72ae946e820b0c214535611e692",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0148\\attempt-1.raw",
+        "elapsed_seconds": 1.503
+      },
+      {
+        "path": "tools/publication49/artifact-evidence.schema.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/artifact-evidence.schema.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 2799,
+        "sha256": "06fef354c1bd96c71e02950e7babfca63e589518f87f1224a0927976e7760b51",
+        "git_blob_sha1": "16aa13099d9b9ff7e0bf7cae570b9e52ec5bb5e4",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0149\\attempt-1.raw",
+        "elapsed_seconds": 0.967
+      },
+      {
+        "path": "tools/publication49/audit_inputs.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/audit_inputs.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 9227,
+        "sha256": "fdbf60b6a46cc411e66ed1a63ad6f23e9f87be9334c4b98a1bf45d7685bab9f3",
+        "git_blob_sha1": "d04873a87260a219acfc26530e5fd8a2fd23a7d6",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0150\\attempt-1.raw",
+        "elapsed_seconds": 1.027
+      },
+      {
+        "path": "tools/publication49/bundle.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/bundle.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 2891,
+        "sha256": "6376237823fe73ab7e970c73d207e11bcf0afd5b05e200d0d58e9e0e4cbbd42a",
+        "git_blob_sha1": "a94964c2e3479fdff4d5f1c75624a8d2bf1dc6c2",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0151\\attempt-1.raw",
+        "elapsed_seconds": 1.603
+      },
+      {
+        "path": "tools/publication49/carrier-manifest.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/carrier-manifest.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3589,
+        "sha256": "e275a816958e2d1c3c14599ab23dc8b890bbb3f0738fd34dcebe0736e224e27b",
+        "git_blob_sha1": "91adda5fe3c2e6cf6746e64729460b63bd91b9e8",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0152\\attempt-1.raw",
+        "elapsed_seconds": 0.943
+      },
+      {
+        "path": "tools/publication49/contracts.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/contracts.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 55502,
+        "sha256": "fd5222415ca5a14b8f1600d0884312f6eb71ef690c381024f8e22844c8a23260",
+        "git_blob_sha1": "a4188034f2b8228ff37614db8cce9bdda40a3a9e",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0153\\attempt-1.raw",
+        "elapsed_seconds": 1.716
+      },
+      {
+        "path": "tools/publication49/evidence.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/evidence.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 18105,
+        "sha256": "36e28cf0e5549184cad24b7de6f0dba847e888ebd842ed838dd14b956a4eb8a4",
+        "git_blob_sha1": "f229346104602d3c5651b95b5ea36a01cbc8be12",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0154\\attempt-1.raw",
+        "elapsed_seconds": 2.048
+      },
+      {
+        "path": "tools/publication49/git_release.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/git_release.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 19295,
+        "sha256": "13100d64320c912908fd5a8c0b68285025c00fc8ba3d2fb4a965f844fc48d70c",
+        "git_blob_sha1": "1f52b71e2df15243ded11c574427d3b716c9d85b",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0155\\attempt-1.raw",
+        "elapsed_seconds": 2.449
+      },
+      {
+        "path": "tools/publication49/make_spec.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/make_spec.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 8423,
+        "sha256": "34c726f1aed331234781488f2cd9c5c76b46c011196cd0389523ffa337bdc072",
+        "git_blob_sha1": "a317bcbd5e55b6f7ff24a1f19d5ab1e5431e660a",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0156\\attempt-1.raw",
+        "elapsed_seconds": 1.441
+      },
+      {
+        "path": "tools/publication49/publication.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/publication.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 17748,
+        "sha256": "14bc37d253aa0e2592d9814736e5516528188b70f3339bb79f2205d28a92c520",
+        "git_blob_sha1": "e7ddfef67e8459ef4ecb8e7573ce73cc61e99099",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0157\\attempt-1.raw",
+        "elapsed_seconds": 2.829
+      },
+      {
+        "path": "tools/publication49/receipts/c7-retained-failure.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/c7-retained-failure.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 490,
+        "sha256": "db641892a0bf6f87f7d3a71361c7150b97a086753c6869ae7b151071419c01d3",
+        "git_blob_sha1": "48600b350d687b364568adf758e8f09dee4f48a0",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0158\\attempt-1.raw",
+        "elapsed_seconds": 2.968
+      },
+      {
+        "path": "tools/publication49/receipts/contracts-49-assets-c10.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/contracts-49-assets-c10.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 438,
+        "sha256": "738dd4d30ab0fb1fc55a52f1f829030cfb74f4b751e96eb5d67031b94312b510",
+        "git_blob_sha1": "7517c67d685d158c0989e0de75149da566565d6c",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0159\\attempt-1.raw",
+        "elapsed_seconds": 1.199
+      },
+      {
+        "path": "tools/publication49/receipts/contracts-49-support-c10.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/contracts-49-support-c10.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 778,
+        "sha256": "5019fb26f614c5b3fc6a0d27659c1565ec8a38bb478a30ba18a2448b603b8c2e",
+        "git_blob_sha1": "95d7ebaf8099c569dca374846090143722224267",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0160\\attempt-1.raw",
+        "elapsed_seconds": 1.173
+      },
+      {
+        "path": "tools/publication49/receipts/contracts-git-progress-c10.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/contracts-git-progress-c10.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 876,
+        "sha256": "d2cf5b8e6e94a1dd48933b1bf49f0f8ca978dab6dac694edda3224f04812fb85",
+        "git_blob_sha1": "3a1fd2d63d612ed62fac836ef8cc3206cfd70578",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0161\\attempt-1.raw",
+        "elapsed_seconds": 1.265
+      },
+      {
+        "path": "tools/publication49/receipts/contracts-legacy-c10.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/contracts-legacy-c10.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 489,
+        "sha256": "21b03e1ac49649c5e5a8ce3186d2818479e91682c0584279076725b6cff4a21e",
+        "git_blob_sha1": "f87314e55d6181edba9c84c8ceed402e7aa61155",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0162\\attempt-1.raw",
+        "elapsed_seconds": 5.996
+      },
+      {
+        "path": "tools/publication49/receipts/preview48-public-readback.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/preview48-public-readback.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 88567,
+        "sha256": "93934c766b0ada4750b4fd5c6a86b302db33f34a2aed2acfc811aa3e672c6677",
+        "git_blob_sha1": "7be8429d1445b60dd73faa75770fac1cd259d8fa",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0163\\attempt-1.raw",
+        "elapsed_seconds": 3.422
+      },
+      {
+        "path": "tools/publication49/receipts/preview48-readback-verified.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/preview48-readback-verified.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 6025,
+        "sha256": "2998b404607830a22c7ecfaf97265b4a0298840bf4468e65f4c22b80c90751cf",
+        "git_blob_sha1": "223d05309960e89b0d18213510d4e799a9f6ccb8",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0164\\attempt-1.raw",
+        "elapsed_seconds": 2.275
+      },
+      {
+        "path": "tools/publication49/receipts/preview49-c9-commit-idle.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/preview49-c9-commit-idle.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 9828,
+        "sha256": "67ec2f0e522c99f4f47b894437bfdce89da12e3d11763c9fcedbff7f15c0f723",
+        "git_blob_sha1": "ed9e1a019cc63ddfdaa89e6452356118fb6872e0",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0165\\attempt-1.raw",
+        "elapsed_seconds": 3.813
+      },
+      {
+        "path": "tools/publication49/receipts/preview49-integration.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/preview49-integration.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 3365,
+        "sha256": "769b19e5ac0490e41163733bd304e41e1f51638f75cc49ca1b9dfb268a0bd124",
+        "git_blob_sha1": "7addd1c1ca5352c18e478db81deba383d4e468a8",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0166\\attempt-1.raw",
+        "elapsed_seconds": 1.216
+      },
+      {
+        "path": "tools/publication49/receipts/preview49-source-input.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/preview49-source-input.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 780,
+        "sha256": "cc55a931b9aa5ba9f72a8e2d832824c842bd8a756215725292c9b684fb38a2f0",
+        "git_blob_sha1": "445e9d5a154556c16f18b9c80c055523ea6fd23b",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0167\\attempt-1.raw",
+        "elapsed_seconds": 0.972
+      },
+      {
+        "path": "tools/publication49/receipts/preview49-support.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/receipts/preview49-support.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 5536,
+        "sha256": "2b6d843a1e7c478af91d0fc62b856f7733301d702eef937a895593481c1c5690",
+        "git_blob_sha1": "9f703c4108c0764ff0a875ffe9d931678b158bf2",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0168\\attempt-1.raw",
+        "elapsed_seconds": 1.955
+      },
+      {
+        "path": "tools/publication49/reference-audit.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/reference-audit.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 6592,
+        "sha256": "9d1039c764f6b70613200aac21d9437488867381ccf5eccad048cd9ad730a0fd",
+        "git_blob_sha1": "e0853b85ae4f8d4749b04b267bca85eee148953c",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0169\\attempt-1.raw",
+        "elapsed_seconds": 1.252
+      },
+      {
+        "path": "tools/publication49/spec-request45.example.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/spec-request45.example.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 1076,
+        "sha256": "18ba37070657ef4c260304b9624929ac67b43ad375eae3f32674fd73e6381490",
+        "git_blob_sha1": "4ce1fff2198fae4c78a76172d9a72daee713f620",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0170\\attempt-1.raw",
+        "elapsed_seconds": 2.225
+      },
+      {
+        "path": "tools/publication49/spec.schema.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/spec.schema.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 23466,
+        "sha256": "70ed125ce83a80ecb975ac31f5d7a348827ea54780532b3deaa7f2bf5ae7bc75",
+        "git_blob_sha1": "72b4b72df1ae1c636f224fa5bbbeb9a33d05f3e2",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0171\\attempt-1.raw",
+        "elapsed_seconds": 2.225
+      },
+      {
+        "path": "tools/publication49/support/binding.json",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/support/binding.json",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 245,
+        "sha256": "db62566dfa2142a79c2f7c23e26b8d43febea17eb739d610d1aedfcd8f19d33d",
+        "git_blob_sha1": "c4c9f7a275dc27524226e5ace2d0c4bf57ffa6a9",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0172\\attempt-1.raw",
+        "elapsed_seconds": 1.448
+      },
+      {
+        "path": "tools/publication49/support/private_desktop.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/support/private_desktop.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 13961,
+        "sha256": "fd57cc98ed7dc8b2b6cb62bf0f54d05d9b3482d503d6cc78de685e6b4c8f2029",
+        "git_blob_sha1": "a7d8741b40f1bc7b207ef4665b26801d2cd1540f",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0173\\attempt-1.raw",
+        "elapsed_seconds": 3.913
+      },
+      {
+        "path": "tools/publication49/test_git_progress49.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/test_git_progress49.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 7704,
+        "sha256": "b8d8196b40ddf253e5672795e197fdd633231af2bd22770f401a188804089855",
+        "git_blob_sha1": "d21487ad94dba6808cdc4ef2f957f7cd82e86f5a",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0174\\attempt-1.raw",
+        "elapsed_seconds": 2.639
+      },
+      {
+        "path": "tools/publication49/test_publication.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/test_publication.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 69450,
+        "sha256": "2a09ecbf9911c7ba6486ef888366d363c5506af10d859b055a61d82af48611ff",
+        "git_blob_sha1": "8555e019238f6f14856b8d1925390a98502414d3",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0175\\attempt-1.raw",
+        "elapsed_seconds": 2.368
+      },
+      {
+        "path": "tools/publication49/transport.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/publication49/transport.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 9056,
+        "sha256": "39f41c274d01bacf13899438796def32689bc1f20f8b11a9b650ee32b63dfb46",
+        "git_blob_sha1": "d84969ca80bc9559bf05ad225e936581cd964652",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0176\\attempt-1.raw",
+        "elapsed_seconds": 1.617
+      },
+      {
+        "path": "tools/update46-qa/batch_check.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/update46-qa/batch_check.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 10619,
+        "sha256": "6d0f3f885171c6b845fe86d81ba2da02d465c6ed0a16501047a2805228b14560",
+        "git_blob_sha1": "199c25ffac0e6d57678dbc2bdd02b3316b1e51d3",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0177\\attempt-1.raw",
+        "elapsed_seconds": 2.37
+      },
+      {
+        "path": "tools/update46-qa/helper_native.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/update46-qa/helper_native.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 10319,
+        "sha256": "9c40c516812a306789bb71ac8f5fc0ab74e135b30f862526c45adaf1f7719cd6",
+        "git_blob_sha1": "a57a039541c5c7ffb9bf7cfa0c6a73d25c2f61d7",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0178\\attempt-1.raw",
+        "elapsed_seconds": 1.721
+      },
+      {
+        "path": "tools/update46-qa/test_batch_check.py",
+        "url": "https://raw.githubusercontent.com/gypg/HarborDesk/a0d50bcec2f11934108f5001e29c45c030347403/tools/update46-qa/test_batch_check.py",
+        "http_status": 200,
+        "anonymous": true,
+        "attempt": 1,
+        "bytes": 4744,
+        "sha256": "492eeae5aceb135520ad2895cf5e0386e786b5b416e943e87f6c93db38d2aabf",
+        "git_blob_sha1": "41cb6ee17792077015fb7021965167716dffb628",
+        "raw_path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0179\\attempt-1.raw",
+        "elapsed_seconds": 3.307
+      }
+    ],
+    "errors": []
+  },
+  "all_raw_bytes_and_git_blob_sha1_equal": true,
+  "extracted": {
+    "trial": {
+      "root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\trial-extracted",
+      "files": 84,
+      "tree": "736404b7c96a5a733338cfddef6a18a94da6d53bbd3befad93938641ec183617"
+    },
+    "source": {
+      "root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\source-extracted",
+      "files": 1133,
+      "tree": "3ae3b4f0fced871b06cf6384e2c564444a8c2d0c9bec6bd351f3782a93c2653a"
+    },
+    "tools": {
+      "root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\tools-extracted",
+      "files": 54,
+      "tree": "cff24fb89dcf0a7b001b54eea22dd37f80c2c1a7b2c6f23f9f0114399b53fe20"
+    }
+  },
+  "source_only_command": [
+    "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+    "-B",
+    "-X",
+    "utf8",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\tools-extracted\\rebuild_source.py",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0085\\attempt-1.raw",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\rebuild-source-only",
+    "--source-only"
+  ],
+  "source_only_execution": {
+    "command": [
+      "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+      "-B",
+      "-X",
+      "utf8",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\tools-extracted\\rebuild_source.py",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\downloads\\path-0085\\attempt-1.raw",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\rebuild-source-only",
+      "--source-only"
+    ],
+    "timeout_seconds": 1800,
+    "natural_exit": true,
+    "passed": true,
+    "exit_code": 0,
+    "forced_cleanup": false,
+    "elapsed_seconds": 4.964,
+    "logs": {
+      "stdout.log": "c3056dbecbe0360d2d7f367012c2b0585c594c30e3b77d37b2b61f149eb74ed4",
+      "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "natural_version_probes": [
+    {
+      "version": 49,
+      "exe_sha256": "3eb085c780452ba4a71368d6d8261ceb39bab9c7c7abe82f069895e83dba325a",
+      "execution": {
+        "command": [
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\trial-extracted\\49\\HarborDock.exe",
+          "--version"
+        ],
+        "timeout_seconds": 45,
+        "natural_exit": true,
+        "passed": true,
+        "exit_code": 0,
+        "forced_cleanup": false,
+        "elapsed_seconds": 0.085,
+        "logs": {
+          "stdout.log": "8b9c6578eb8abb1ec17bb506dde3d77079be2b057a0fcaadf1ceeb415ef7c11f",
+          "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "version": 48,
+      "exe_sha256": "7859bcdc663fbbab9670783886a4c4f26af5c85d473586642944e070c9b0e516",
+      "execution": {
+        "command": [
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication49-3\\readback\\trial-extracted\\48\\HarborDock.exe",
+          "--version"
+        ],
+        "timeout_seconds": 45,
+        "natural_exit": true,
+        "passed": true,
+        "exit_code": 0,
+        "forced_cleanup": false,
+        "elapsed_seconds": 0.076,
+        "logs": {
+          "stdout.log": "32e7df0576d7fde662438764d1c04a4457ee63f7bca37206a524dd96b1bcd2f3",
+          "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    }
+  ],
+  "pending_qualifications": [
+    {
+      "id": "clipboard-native",
+      "status": "pending_execution_conditions",
+      "condition": "An execution environment that can create an owned noninteractive Window Station is required for native EDIT selection/image clipboard isolation; this host returned error 5 before clipboard access.",
+      "evidence": [
+        {
+          "label": "own-process Station capabilities: three creation modes returned error 5",
+          "sha256": "7f84a32074199d2e390d39de8b6c015e180ad958f7a8d571ae22a5b1d0462d06"
+        },
+        {
+          "label": "original independent-Station clipboard attempt",
+          "sha256": "d5fa8bca73b11667dddf9f486b2bc5623ef39b7a112ebe1710598e1b0b23764c"
+        }
+      ]
+    },
+    {
+      "id": "account-platform",
+      "status": "pending_execution_conditions",
+      "condition": "A real pre-registered HarborDock client/account with reachable deployed OIDC/account/static endpoints is required for production login, refresh, callback, avatar, device replacement and server quota qualification.",
+      "evidence": [
+        {
+          "label": "sealed account44 explicit real-platform pending qualification",
+          "sha256": "5e394b3f571aa46cfa6f0579856a6568caf6938fd19daf55165618b9ee017cb6"
+        },
+        {
+          "label": "actual account44 Rust/native/DPAPI/owned-loopback results",
+          "sha256": "b3f01b9b116f4380d2230ebe21b72f912ca4a777cbd9d9e33abd9b65e663deac"
+        }
+      ]
+    },
+    {
+      "id": "media47-external-platform",
+      "status": "pending_execution_conditions",
+      "condition": "Actual external NetEase-compatible gateway, platform account and media-host entitlement evidence are required for search/playback/quality qualification.",
+      "evidence": [
+        {
+          "label": "sealed .47 actual external qualification remains pending",
+          "sha256": "8aa9d283d5e59eb82de8096304464c61ece35655842e19610f4129ab48ceb05e"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-icons-explorer-ifolderview2",
+      "status": "pending_execution_conditions",
+      "condition": "实际 Explorer IFolderView2 图标视图",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-icons-passive-hook",
+      "status": "pending_execution_conditions",
+      "condition": "实际被动鼠标钩子",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-explorer-restart",
+      "status": "pending_execution_conditions",
+      "condition": "Explorer 重启与目标替换恢复",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-fullscreen",
+      "status": "pending_execution_conditions",
+      "condition": "真实全屏应用下空闲策略",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-sleep-resume",
+      "status": "pending_execution_conditions",
+      "condition": "真实睡眠与恢复",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-multi-monitor",
+      "status": "pending_execution_conditions",
+      "condition": "真实多屏迁移与新增副任务栏",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-win10-accent",
+      "status": "pending_execution_conditions",
+      "condition": "Win10 Accent Getter/Setter 实效与回读",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-win11-x64-core",
+      "status": "pending_execution_conditions",
+      "condition": "Win11 x64 core 真实效果",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-win11-arm64-core",
+      "status": "pending_execution_conditions",
+      "condition": "Win11 ARM64 物理设备 core 真实效果",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    },
+    {
+      "id": "desktop49-system-abm",
+      "status": "pending_execution_conditions",
+      "condition": "真实系统 ABM 自动隐藏与恢复",
+      "evidence": [
+        {
+          "label": "Original .49 field condition retained independently",
+          "sha256": "3a5e476cda1f8af7f826e643327ccec5f755c4cc95acf40f3214d51fd921e7ed"
+        }
+      ]
+    }
+  ],
+  "pending_conditions": [
+    "P1–P7 and ten real scenes",
+    "37 original field conditions",
+    "50 sequential media task; desktop49 real-field conditions remain",
+    "Real external account/media platform and physical devices",
+    "Ordinary long-profile clock WM_CLOSE",
+    "Public HTTPS and host-wide reminders",
+    "Clean Windows installation/uninstallation",
+    "Downloaded source Cargo reconstruction by mainline"
+  ],
+  "functional_parity_remaining": [
+    "Clock requests DWM blur with GDI fallback; Lume optical refraction runtime remains a visual difference",
+    "Performance sharing is process-local; activity-island and spectrum production consumers remain unconnected",
+    "Shared widget-style consumers outside calendar/countdown remain unconnected",
+    "Material readbacks cover static owned backgrounds; upstream dynamic optics and physical DPI/visual qualification remain",
+    "Application preferences balanced/game/data/wallpaper/update production consumers remain partly unconnected",
+    "Application language/theme/scale are consumed by settings windows; full application consumers remain",
+    "Real independently registered HarborDock platform login/refresh/avatar/device/quota remain qualified separately",
+    "Installer custom-protocol ownership and callback forwarding remain; native relay and explicit registered callback configuration are supported",
+    "Account JWT validation currently uses Windows UTC; upstream HTTP Date clock calibration remains to align",
+    "Organizer multiwindow desktop source and material/icon/lock functions are implemented; real desktop writes and optical pixels remain qualified separately",
+    "Update download/install/recovery and verified-parent helper implemented; public HTTPS and host-wide reminder session remain qualified separately",
+    "Media47 uses bounded whole-file prefetch before Media Foundation playback; real external platform, QQ/Kugou playback and streaming remain in the separate media50 task"
+  ],
+  "release_qualification": false
+}

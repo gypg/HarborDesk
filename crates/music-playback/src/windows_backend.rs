@@ -94,6 +94,7 @@ mod imp {
         events: Arc<Events>,
         com_initialized_here: bool,
         mf_started: bool,
+        stream_source: Option<harbor_online_music::stream::Source>,
     }
 
     impl WindowsBackend {
@@ -140,6 +141,7 @@ mod imp {
                 events: Arc::new(Events::default()),
                 com_initialized_here,
                 mf_started: true,
+                stream_source: None,
             })
         }
 
@@ -191,6 +193,9 @@ mod imp {
         }
 
         fn native_status(&mut self) -> Result<BackendStatus, BackendError> {
+            if let Some(failure)=self.stream_source.as_ref().and_then(|s|s.stats().failure){
+                return Ok(BackendStatus{ready:false,ended:false,failure:Some(failure.to_string())});
+            }
             let engine = self.engine()?;
             let events = self.events.take();
             let event_error = events
@@ -243,6 +248,7 @@ mod imp {
         }
 
         fn shutdown_engine(&mut self) {
+            if let Some(source)=self.stream_source.take(){source.cancel();}
             if let Some(engine) = self.engine.take() {
                 unsafe {
                     let _ = engine.Shutdown();
@@ -254,6 +260,24 @@ mod imp {
     }
 
     impl PlaybackBackend for WindowsBackend {
+        fn stream_stats(&self)->Option<harbor_online_music::stream::Stats>{self.stream_source.as_ref().map(|s|s.stats())}
+        fn open_stream(&mut self, source:harbor_online_music::stream::Source)->Result<(),BackendError> {
+            self.close();
+            let hint=BSTR::from(format!("file:///harbor-owned-http.{}",source.extension()).as_str());
+            self.stream_source=Some(source.clone());
+            let result=(||->Result<IMFMediaEngine,BackendError>{
+                let engine=self.create_engine()?;
+                // Own the engine before loading so every failure runs Shutdown.
+                self.engine=Some(engine.clone());
+                let stream=crate::http_stream::create(source);
+                let bytes=unsafe{MFCreateMFByteStreamOnStreamEx(&stream)}.map_err(|e|win_error("HTTP byte stream",e))?;
+                let ex:IMFMediaEngineEx=engine.cast().map_err(|e|win_error("HTTP engine interface",e))?;
+                unsafe{engine.SetPreload(MF_MEDIA_ENGINE_PRELOAD_METADATA)}.map_err(|e|win_error("HTTP metadata",e))?;
+                unsafe{ex.SetSourceFromByteStream(&bytes,&hint)}.map_err(|e|win_error("HTTP media source",e))?;
+                Ok(engine)
+            })();
+            match result{Ok(engine)=>{self.engine=Some(engine);Ok(())},Err(e)=>{self.shutdown_engine();Err(e)}}
+        }
         fn open(&mut self, path: &Path) -> Result<(), BackendError> {
             self.close();
             let canonical = path

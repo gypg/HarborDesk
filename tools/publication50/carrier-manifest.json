@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "kind": "standalone_publication45_48_carrier",
+  "files": {
+    "README.md": "da48f5b0b5cbfbb0335506b6c8076cd70c356c6ee3efba41ed93a52a2eb4ee10",
+    "artifact-evidence.schema.json": "06fef354c1bd96c71e02950e7babfca63e589518f87f1224a0927976e7760b51",
+    "audit_inputs.py": "fdbf60b6a46cc411e66ed1a63ad6f23e9f87be9334c4b98a1bf45d7685bab9f3",
+    "bundle.py": "6376237823fe73ab7e970c73d207e11bcf0afd5b05e200d0d58e9e0e4cbbd42a",
+    "contracts.py": "f492f4bf0d23e3e1ed1ef45b9d5783e7ecb4843b2437c83e9ce5061fcd574279",
+    "evidence.py": "36e28cf0e5549184cad24b7de6f0dba847e888ebd842ed838dd14b956a4eb8a4",
+    "git_release.py": "13100d64320c912908fd5a8c0b68285025c00fc8ba3d2fb4a965f844fc48d70c",
+    "make_spec.py": "f87146b1ee0144684c955c1948574e3770fb2b51d962fcb9ce0118015e471d26",
+    "publication.py": "14bc37d253aa0e2592d9814736e5516528188b70f3339bb79f2205d28a92c520",
+    "reference-audit.json": "84a0d0bbdbe13a7edf34cb12518db13c7fac70d2f40efa0279de0ff9d924ab88",
+    "spec-request45.example.json": "18ba37070657ef4c260304b9624929ac67b43ad375eae3f32674fd73e6381490",
+    "spec.schema.json": "b726aa83c2f15adf5923392ee6f282a4ed194cf0f1be95e2dd22e8ac327a7c4e",
+    "support/binding.json": "db62566dfa2142a79c2f7c23e26b8d43febea17eb739d610d1aedfcd8f19d33d",
+    "support/private_desktop.py": "fd57cc98ed7dc8b2b6cb62bf0f54d05d9b3482d503d6cc78de685e6b4c8f2029",
+    "test_git_progress49.py": "b8d8196b40ddf253e5672795e197fdd633231af2bd22770f401a188804089855",
+    "test_publication.py": "2a09ecbf9911c7ba6486ef888366d363c5506af10d859b055a61d82af48611ff",
+    "transport.py": "39f41c274d01bacf13899438796def32689bc1f20f8b11a9b650ee32b63dfb46"
+  },
+  "requires": "Python 3.11+; installed Git; Windows x64 for run",
+  "operator_paths_embedded": false,
+  "identity": "carrier-12-group1-exact50-49-schema-repair",
+  "parent_manifest_sha256": "97abdfe70f85415fc3baaa676cfe189ebf9d7f6919a01c8b8984ac41e127db5b",
+  "changed_files": [
+    "contracts.py",
+    "make_spec.py",
+    "spec.schema.json"
+  ],
+  "original_45_48_gates_retained": true,
+  "changed_from_c7": [
+    "spec.schema.json",
+    "test_publication.py"
+  ],
+  "retained_failure": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\publication-local-1\\contracts-legacy-1\\verified.json",
+  "legacy_fixture_versions": [
+    45,
+    46,
+    47,
+    48
+  ],
+  "new49_suite_required": true,
+  "changed_from_c8": [
+    "README.md",
+    "contracts.py",
+    "make_spec.py",
+    "spec.schema.json"
+  ],
+  "current49_support_files": [
+    "crates/desktop-icon-visibility/src/fixture.rs",
+    "crates/desktop-icon-visibility/tests/transactions.rs",
+    "crates/taskbar-preview/Cargo.toml",
+    "crates/taskbar-preview/src/core.rs",
+    "crates/taskbar-preview/src/isolated.rs",
+    "crates/taskbar-preview/src/journal.rs",
+    "crates/taskbar-preview/src/lib.rs",
+    "crates/taskbar-preview/src/native.rs",
+    "crates/taskbar-preview/src/system_read.rs",
+    "crates/taskbar-preview/tests/transactions.rs",
+    "crates/taskbar34-live/src/context.rs",
+    "crates/taskbar34-live/src/core.rs",
+    "crates/taskbar34-live/src/guarded.rs",
+    "crates/taskbar34-live/src/journal.rs",
+    "crates/taskbar34-live/src/native.rs",
+    "crates/taskbar34-live/src/paths.rs",
+    "crates/taskbar34-live/tests/transactions.rs"
+  ],
+  "original71_binding_preserved": true,
+  "changed_from_c9": [
+    "README.md",
+    "git_release.py",
+    "reference-audit.json"
+  ],
+  "actual_git_contracts_required": true,
+  "same_original_timeouts": true,
+  "original_git_commands_preserved": true,
+  "changed_from_c10": [
+    "README.md",
+    "contracts.py",
+    "make_spec.py",
+    "reference-audit.json",
+    "spec.schema.json"
+  ],
+  "git_transport_desktop_runtime_changed": false,
+  "old45_49_gates_retained": true,
+  "changed_from_c11": [
+    "spec.schema.json"
+  ],
+  "schema_repair_branches": [
+    "allOf[2].then.properties.version.enum",
+    "allOf[13].then.properties.support_source_paths"
+  ],
+  "retained_schema_failure": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-1\\schema-validation.json",
+    "sha256": "e56cfc9fe1a443b43a5127655144b0b8201e11ec025ccf122dfeb72af011a910",
+    "bytes": 2373
+  }
+}

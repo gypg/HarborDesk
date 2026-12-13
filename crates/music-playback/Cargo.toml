@@ -10,6 +10,10 @@ description = "Windows Media Foundation playback core for explicitly selected lo
 name = "harbor_music_playback"
 path = "src/lib.rs"
 
+[dependencies]
+harbor-online-music = { path = "../online-music" }
+serde_json = "1"
+
 [target.'cfg(windows)'.dependencies]
 windows-core = { version = "=0.62.2" }
 windows = { version = "=0.62.2", features = [

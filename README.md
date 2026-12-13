@@ -3,21 +3,23 @@
 **HarborDock** 是 Windows x64 上用 Rust 实现的独立 Dock 和控制中心，使用 Direct3D、Direct2D 和显示器的帧时钟，保留 Windows 原任务栏。
 
 <!-- cumulative-release -->
-## HarborDock 0.6.0-preview.49
+## HarborDock 0.6.0-preview.50：第1组软件交付
 
-累计加入图标空闲/输入/空白双击策略、任务栏迁屏/副栏与恢复；保留 .48 回退。
+音乐离线恢复、普通长 profile 时钟关闭及 SettingsCheck 路径边界使用同一冻结累计输入，保留 .49 回退。
 
-- 当前同输入完整Rust回归：1370通过/120目标、0失败、5原有ignored；45累计阶段。
-- 六policy49逐名通过，三crate137/10；当前图标5项及任务栏11项原生复验通过。
-- 精确71功能/QA路径与17同字节模块支持文件；根元数据保持。产品携带两守护助手及38项taskbar载荷。
-- 五组48→49→48→49、62进程自然退出0、74保护文件；双宿主各28直接/16实际CMD/336原篡改及40辅助资产拒收、4次提取GUI通过。
-- [试用与.48回退](docs/downloads/HarborDock-preview49-48-trial-1.zip)
-- [完整冻结源码：1133文件](docs/downloads/HarborDock-preview49-development-source-1.zip)
-- [交付工具](docs/downloads/HarborDock-preview49-delivery-tools-1.zip)
-- [独立四EXE源码重建](docs/downloads/rebuild_source49.py)
-- [使用和原始验证记录](docs/preview-49.md)
+- 完整 Rust 回归：1385通过/126目标、0失败、5原有ignored；60阶段，1915源文件。
+- 音乐 provider48、缓存40、原 media47 入口50、独立UI13、实际Dock UI13、视觉15均本输入通过。
+- 时钟普通202/扩展202/普通短104；SettingsCheck普通109/96根全部通过，原关闭10秒和SettingsCheck180秒保持。
+- 精确808功能/QA、36同字节支持及三处可逆最小根合并；无关工作树改动保持。
+- 五组49→50→49→50、62进程自然退出0、74保护文件；双宿主各28直接/16实际CMD/336四EXE篡改与80辅助资产拒收，4次提取GUI通过。
+- 两版各携带安装器、两个桌面助手及38项taskbar载荷；视觉资源在完整冻结源码内。
+- [试用与.49回退](docs/downloads/HarborDock-preview50-49-trial-1.zip)
+- [完整冻结源码：1915文件](docs/downloads/HarborDock-preview50-development-source-1.zip)
+- [交付工具](docs/downloads/HarborDock-preview50-delivery-tools-1.zip)
+- [独立四EXE及音乐源码重建](docs/downloads/rebuild_source50.py)
+- [使用和真实验证记录](docs/preview-50.md)
 
-.50音乐扩展、原P1–P7、物理设备与真实账号/公网条件按剩余计划逐项验收。
+按四组计划顺序执行，第2–4组保持待启动；P1–P7及真实平台、物理现场资格分别登记。
 <!-- /cumulative-release -->
 
 **历史便携预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。

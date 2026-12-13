@@ -8,6 +8,8 @@ use std::fmt;
 
 #[cfg(windows)]
 mod win32;
+#[cfg(all(windows, test))]
+mod test_thread;
 
 pub const WINDOW_CLASS: &str = "HarborDesk.MusicLyricsWindow.v1";
 
@@ -266,6 +268,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn native_hidden_window_two_toggle_self_check() {
+        crate::test_thread::prepare_registered().unwrap();
         self_check().unwrap();
     }
 }

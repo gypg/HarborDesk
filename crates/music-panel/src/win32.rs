@@ -113,13 +113,17 @@ struct Widget {
 struct NativeTransport {
     player: Playback,
     activity: ActivityBridge,
+    settings:Option<harbor_online_music::settings::Settings>,
+    pending_stream:Option<PendingStream>,
+    stream_detail:Option<String>,
 }
+struct PendingStream {cancel:harbor_online_music::Cancel,rx:std::sync::mpsc::Receiver<Result<harbor_online_music::stream::Prepared,harbor_online_music::Error>>}
 
 impl NativeTransport {
     fn new(profile_dir: Option<&Path>) -> Result<Self, String> {
         let activity = ActivityBridge::new(profile_dir);
         Playback::new()
-            .map(|player| Self { player, activity })
+            .map(|player| Self { player, activity,settings:online::settings(),pending_stream:None,stream_detail:None })
             .map_err(|error| format!("启动 Windows 音频服务失败：{error}"))
     }
 }
@@ -203,6 +207,32 @@ impl ActivityBridge {
 
 impl AudioTransport for NativeTransport {
     fn open(&mut self, path: &Path) -> Result<(), String> {
+        if path.extension().and_then(|e|e.to_str()).is_some_and(|e|e.eq_ignore_ascii_case("hstream")) {
+            self.close();
+            let entry=harbor_online_music::stream::Entry::load(path).map_err(|e|e.to_string())?;
+            let client=self.settings.as_ref().ok_or("online-settings-required")?.client(&entry.provider).map_err(|e|e.to_string())?;
+            self.activity.title=Some(entry.track.title.clone());
+            let cache_warning=match client.cached_stream(&entry,path){
+                Ok(Some(cached))=>{
+                    self.stream_detail=Some(format!("已恢复校验通过的同账户流式缓存（请求 {}）",entry.quality.wire()));
+                    self.player.open(cached).map_err(|e|e.to_string())?;
+                    self.activity.sample(&mut self.player);
+                    return Ok(());
+                }
+                Ok(None)=>None,Err(e)=>Some(e.to_string()),
+            };
+            let cancel=harbor_online_music::Cancel::default();let worker=cancel.clone();
+            let path=path.to_owned();let (tx,rx)=std::sync::mpsc::channel();
+            std::thread::Builder::new().name("HarborMusic50StreamResolve".into()).spawn(move||{let _=tx.send(client.open_stream(&entry,&path,&worker));}).map_err(|e|e.to_string())?;
+            self.pending_stream=Some(PendingStream{cancel,rx});
+            self.stream_detail=Some(cache_warning.map(|e|format!("{e}；重新解析流式源")).unwrap_or_else(||"流式解析中".into()));return Ok(());
+        }
+        let meta=path.with_extension("online-v1.json");
+        if meta.is_file(){
+            let cached=harbor_online_music::Cached::load(&meta).map_err(|e|e.to_string())?;
+            let client=self.settings.as_ref().ok_or("online-settings-required")?.client(&cached.provider).map_err(|e|e.to_string())?;
+            client.verify_cached(&cached,path).map_err(|e|e.to_string())?;
+        }
         self.activity.title = Some(
             path.file_stem()
                 .unwrap_or_default()
@@ -237,6 +267,22 @@ impl AudioTransport for NativeTransport {
         Ok(())
     }
     fn poll(&mut self) -> Result<Option<PlaybackEventKind>, String> {
+        if let Some(p)=self.pending_stream.as_ref() {
+            let answer=match p.rx.try_recv(){
+                Ok(a)=>Some(a),Err(std::sync::mpsc::TryRecvError::Empty)=>None,
+                Err(_)=>{self.pending_stream.take();return Ok(Some(PlaybackEventKind::Failed("stream-worker-disconnected".into())));}
+            };
+            if let Some(answer)=answer {
+                self.pending_stream.take();
+                match answer {
+                    Ok(prepared)=>{
+                        self.stream_detail=Some(format!("流式：请求 {}，实际 {}；{}",prepared.requested.wire(),prepared.actual.wire(),prepared.lyric_warning.as_deref().unwrap_or("歌词就绪")));
+                        if let Err(e)=self.player.open_stream(prepared.source){return Ok(Some(PlaybackEventKind::Failed(e.to_string())));}
+                    },
+                    Err(e)=>{self.stream_detail=Some(e.to_string());return Ok(Some(PlaybackEventKind::Failed(e.to_string())));}
+                }
+            }else{return Ok(None);}
+        }
         let event = self.player.poll().map_err(|e| e.to_string())?;
         if let Some(ref e) = event {
             if matches!(e.kind, PlaybackEventKind::Ended) {
@@ -247,6 +293,7 @@ impl AudioTransport for NativeTransport {
         Ok(event.map(|e| e.kind))
     }
     fn status(&self) -> PlaybackStatus {
+        if self.pending_stream.is_some(){return PlaybackStatus::Loading;}
         self.player.status()
     }
     fn position_ms(&mut self) -> Option<u64> {
@@ -258,7 +305,13 @@ impl AudioTransport for NativeTransport {
     fn activity_warning(&self) -> Option<&str> {
         self.activity.warning.as_deref()
     }
+    fn stream_evidence(&self)->Option<serde_json::Value>{
+        if self.pending_stream.is_none()&&self.stream_detail.is_none(){return None;}
+        Some(serde_json::json!({"pending":self.pending_stream.is_some(),"detail":self.stream_detail,"ranges":self.player.stream_stats()}))
+    }
     fn close(&mut self) {
+        if let Some(p)=self.pending_stream.take(){p.cancel.cancel();}
+        self.stream_detail=None;
         self.player.close();
         self.activity.sample(&mut self.player);
     }
@@ -637,6 +690,7 @@ fn update_status(hwnd: HWND) {
             status.push_str("　");
             status.push_str(warning);
         }
+        if let Some(s)=widget.queue.stream_evidence().and_then(|v|v["detail"].as_str().map(str::to_owned)){status.push_str("　");status.push_str(&s);}
         (status, active)
     });
     if let Some((status, active)) = status {
@@ -898,6 +952,7 @@ unsafe extern "system" fn window_proc(
         WM_COMMAND => {
             let id = (wparam as u32) & 0xffff;
             let notification = ((wparam as u32) >> 16) & 0xffff;
+            if notification == 1 && online::selection(hwnd,id) { return 0; }
             if notification == 0 && online::command(hwnd, id) {
                 return 0;
             }
@@ -938,6 +993,7 @@ unsafe extern "system" fn window_proc(
                 update_status(hwnd);
             }
             update_lyrics(hwnd);
+            online::visual_tick();
             online::record(hwnd, "tick");
             0
         }
@@ -1690,3 +1746,5 @@ pub(super) fn run_media47(
     online::record(hwnd, "message-loop-exit");
     result
 }
+
+pub(super) fn configure_visual(config:Option<&Path>,profile:&Path)->Result<(),String>{online::configure_visual(config,profile)}
