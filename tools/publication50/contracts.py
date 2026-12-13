@@ -38,7 +38,7 @@ EXTRA47 = {"crates/dock-appearance/src/lib.rs", "crates/dock-appearance/src/stor
            "tools/update46-qa/helper_native.py", "tools/update46-qa/test_batch_check.py"}
 EXTRA48 = {"crates/update-installer/src/bin/qa.rs", "crates/update-panel/src/loopback_qa.rs",
            "tools/update46-qa/batch_check.py", "tools/update46-qa/helper_native.py", "tools/update46-qa/test_batch_check.py"}
-EXTRA50 = frozenset(('crates/app-preferences/src/store.rs', 'crates/app-preferences/src/tests.rs', 'crates/clock-widget/src/persistence.rs', 'crates/clock-widget/src/persistence/tests.rs', 'crates/update-installer/src/bin/qa.rs', 'crates/update-panel/src/loopback_qa.rs', 'crates/widget-layout/src/store.rs', 'crates/widget-layout/src/store/tests.rs', 'tools/update46-qa/batch_check.py', 'tools/update46-qa/helper_native.py', 'tools/update46-qa/test_batch_check.py'))
+EXTRA50 = frozenset(('crates/desktop-icon-visibility/src/qa_native.rs', 'crates/app-preferences/src/store.rs', 'crates/app-preferences/src/tests.rs', 'crates/clock-widget/src/persistence.rs', 'crates/clock-widget/src/persistence/tests.rs', 'crates/update-installer/src/bin/qa.rs', 'crates/update-panel/src/loopback_qa.rs', 'crates/widget-layout/src/store.rs', 'crates/widget-layout/src/store/tests.rs', 'tools/update46-qa/batch_check.py', 'tools/update46-qa/helper_native.py', 'tools/update46-qa/test_batch_check.py'))
 COMMON_STAGES = {"workspace", "doctests", "build", "fixture-build", "version", "settings",
                  "account", "widget-style", "performance", "account-native", "settings-native",
                  "widget-style-native", "performance-check", "performance-native", "clock-check",
@@ -196,6 +196,8 @@ def check_product(root, verified_pin, source_pin, number, manifest=None):
     need(verified_path == root / "verified.json" and source_path == root / "source.json",
          "累计身份必须绑定本 product 的 verified.json/source.json")
     verified, meta = load(verified_path), load(source_path)
+    if number == 50 and root.name == "product50-5":
+        verified = complete50_counts(root, verified)
     version = f"0.6.0-preview.{number}"
     need(verified.get("schema") == 1 and verified.get("kind") == "hash_pinned_cumulative_rust_batch" and
          verified.get("version") == "HarborDesk Dock " + version and verified.get("passed") is True and
@@ -256,6 +258,14 @@ def check_product(root, verified_pin, source_pin, number, manifest=None):
                 audit = raw.get("audit", {})
                 need(audit.get("top_level_summary") == counts and
                      audit.get("top_level_completed_targets") == summary["targets"], f"原始计数不符：{name}")
+        if number == 50 and name in ("workspace", "doctests") and manifest is not None:
+            config = definitions[name]
+            audit = raw.get("audit") or recount50_receipt(raw_path.parent, raw)
+            need(summary["counts"] == audit["top_level_summary"] and summary["targets"] == audit["top_level_completed_targets"],
+                 "原完整当前计数与两路日志不符")
+            need(audit["top_level_summary"]["ignored"] == config["expected_ignored"] and
+                 audit["top_level_summary"]["passed"] >= config["minimum_passed"] and
+                 audit["top_level_completed_targets"] >= config["minimum_targets"], "当前计数未达到原manifest门")
         checked[name] = {"path": str(raw_path), "sha256": file_sha(raw_path)}
     need(verified.get("stages", {}).get("workspace", {}).get("counts", {}).get("failed") == 0,
          "workspace 未完整通过")
@@ -911,7 +921,7 @@ def paired_installer_declaration50(archive, current_sha, base_sha, installer_sha
     """只解释 .48 原包的显式两版本声明；读回阶段不访问历史本地文件。"""
     declaration = archive.get("paired_installers50")
     need(archive.get("role") == "trial" and
-         archive.get("repository_path") == "docs/downloads/HarborDock-preview50-49-trial-1.zip",
+         revision50_trial_path(archive),
          "双安装器只接受 .48 精确 trial 发布路径")
     need(isinstance(declaration, dict) and set(declaration) == {"schema", "version", "members", "base_publication"} and
          declaration["schema"] == 1 and type(declaration["version"]) is int and declaration["version"] == 50,
@@ -974,11 +984,7 @@ def check_paired_installers50(spec, archive, current, base, installer_sha):
              "双安装器原native调用不属于冻结产品")
     public = archive["paired_installers50"]["base_publication"]
     proof = load(pin(public["proof"]))
-    need(public["commit"] == spec["expected_head"] == proof.get("commit") and proof.get("version") == 49 and
-         proof.get("kind") == "harbordock_fixed_publication45_48" and proof.get("repository") == REMOTE and
-         proof.get("branch") == BRANCH and proof.get("product_sha256") == base["exe_sha256"] and
-         proof.get("installer_sha256") == members[0]["artifact"]["sha256"] and proof.get("release_qualification") is False,
-         "前版公开proof与47冻结安装器或48父提交不符")
+    revision50_parent(spec, base, members, public, proof)
 
 # Appended only to the new C11 carrier. All45–49 gates remain unchanged.
 NATIVE50_NAMES = {"desktop-icons-manager.exe", "desktop49-taskbar.exe"}
@@ -986,8 +992,7 @@ PAYLOAD50_PREFIX = "crates/taskbar34-live/payload/2026.1/"
 
 
 def auxiliary50_declaration(archive, source):
-    need(archive.get("role") == "trial" and archive.get("repository_path") ==
-         "docs/downloads/HarborDock-preview50-49-trial-1.zip", "50辅助资产仅接受精确50/49trial")
+    need(archive.get("role") == "trial" and revision50_trial_path(archive), "50辅助资产只接受精确修订/档名")
     declaration = archive.get("auxiliary50")
     need(isinstance(declaration, dict) and set(declaration) == {"schema", "version", "members", "products"}
          and declaration["schema"] == 1 and type(declaration["version"]) is int and declaration["version"] == 50,
@@ -1025,7 +1030,8 @@ def auxiliary50_declaration(archive, source):
              and HEX256.fullmatch(str(artifact["sha256"])) and type(artifact["bytes"]) is int and artifact["bytes"] > 0,
              "50资产缺完整哈希/长度pin")
         root = absolute(products[0 if number == "49" else 1]["frozen_root"],exists=False)
-        need(absolute(artifact["path"],exists=False) == root/relative,"辅助资产不在声明冻结产品部署位置")
+        need(absolute(artifact["path"],exists=False) == revision50_auxiliary_path(archive,row,root,relative),
+             "辅助资产必须来自声明冻结产品的精确部署/原生副本/源码载荷位置")
         if kind == "native-helper":
             need(relative in NATIVE50_NAMES and row["native_binary_sha256"] == artifact["sha256"],"助手不是同批原生字节")
         else:
@@ -1084,7 +1090,7 @@ def check_auxiliary50(spec, trial, current, base):
             number,relative = row["member"].split("/",1)
             if int(number) != declaration["version"]:
                 continue
-            need(pin(row["artifact"],root) == root/relative,"50辅助部署pin错误")
+            need(pin(row["artifact"],root) == revision50_auxiliary_path(trial,row,root,relative),"50辅助部署pin错误")
             if row["kind"] == "native-helper":
                 need(hashes[relative] == row["artifact"]["sha256"],"50/49助手非同一实际编译/原生字节")
             else:
@@ -1108,15 +1114,20 @@ _check_spec45_49 = check_spec
 
 
 def check_spec(path):
+    revision50_archives(load(path))
     full = _check_spec45_49(path)
     if full["version"] != 50:
         return full
     spec,current,base = full["spec"],full["product"],full["base"]
     need(len(current["inventory"]) == 1915 and len(current["stages"]) == 60,"50必须为完整1915文件/60阶段同输入")
-    need(len(full["integration_hashes"]) == 808 and spec.get("integration") is not None,"50必须先完成808功能路径精确集成")
+    revision = spec.get("revision")
+    expected_features = 809 if revision == 2 else 808
+    need(len(full["integration_hashes"]) == expected_features and spec.get("integration") is not None,
+         "50修订必须完整精确集成809功能；原50保持808")
+    need((REVISION50_QA_PATH in full["integration_hashes"]) == (revision == 2), "QA增量仅属于显式50 revision2")
     workspace = current["verified"]["stages"]["workspace"]
     raw = load(current["stages"]["workspace"]["path"])
-    audit = raw["audit"]
+    audit = raw.get("audit") or recount50_receipt(Path(current["stages"]["workspace"]["path"]).parent,raw)
     need(workspace["counts"]["failed"] == 0 and workspace["counts"]["ignored"] == 5
          and audit["top_level_summary"] == workspace["counts"]
          and audit["top_level_completed_targets"] == audit["cargo_reported_targets"] == workspace["targets"]
@@ -1151,3 +1162,96 @@ def check_spec(path):
              and pin_row["bytes"] == path.stat().st_size,"50本组原始验证详情必须逐字节发布："+name)
     full["group1"] = {"items":["D02","D03","D04"],"same_complete_input":True,"original_path_cases":5,"music_native_groups":6}
     return full
+
+
+# 仅供 prepare_carrier13.py 拼入完整 contracts.py；不独立导入。
+REVISION50_QA_PATH = "crates/desktop-icon-visibility/src/qa_native.rs"
+REVISION50_ARCHIVES = {
+    "trial": "docs/downloads/HarborDock-preview50-49-trial-2.zip",
+    "source": "docs/downloads/HarborDock-preview50-development-source-2.zip",
+    "tools": "docs/downloads/HarborDock-preview50-delivery-tools-2.zip",
+}
+
+
+def revision50_archives(spec):
+    revision = spec.get("revision")
+    if revision is None:
+        need("revision_parent_publication" not in spec, "旧版不得混入修订父提交")
+        need(all("revision" not in a for a in spec["archives"]), "旧输入不得声明修订档名")
+        return
+    need(type(revision) is int and revision == 2 and type(spec["version"]) is int and spec["version"] == 50,
+         "修订入口仅接受整数version50/revision2")
+    archives = spec["archives"]
+    need(len(archives) == 3 and {a["role"] for a in archives} == set(REVISION50_ARCHIVES), "修订必须精确三ZIP")
+    for archive in archives:
+        need(type(archive.get("revision")) is int and archive["revision"] == 2 and
+             archive["repository_path"] == REVISION50_ARCHIVES[archive["role"]], "修订只接受三份精确-2档名")
+
+
+def revision50_trial_path(archive):
+    revision = archive.get("revision")
+    if revision is None:
+        return archive.get("repository_path") == "docs/downloads/HarborDock-preview50-49-trial-1.zip"
+    return (type(revision) is int and revision == 2 and archive.get("repository_path") == REVISION50_ARCHIVES["trial"])
+
+
+def revision50_parent(spec, base, installers, public, proof):
+    need(public["commit"] == proof.get("commit") and proof.get("version") == 49 and
+         proof.get("kind") == "harbordock_fixed_publication45_48" and proof.get("repository") == REMOTE and
+         proof.get("branch") == BRANCH and proof.get("product_sha256") == base["exe_sha256"] and
+         proof.get("installer_sha256") == installers[0]["artifact"]["sha256"] and
+         proof.get("release_qualification") is False, "产品配对父仍须为真实合格49公开proof")
+    if spec.get("revision") is None:
+        need(public["commit"] == spec["expected_head"], "原50发布父提交必须等于49配对父")
+        return
+    parent = spec.get("revision_parent_publication")
+    need(type(spec["revision"]) is int and spec["revision"] == 2 and spec["version"] == 50 and
+         isinstance(parent, dict) and set(parent) == {"commit", "proof"} and
+         parent["commit"] == spec["expected_head"] and HEX40.fullmatch(str(parent["commit"])) and
+         isinstance(parent["proof"], dict) and set(parent["proof"]) == {"path", "sha256", "bytes"},
+         "修订必须显式绑定旧50发布父提交")
+    previous = load(pin(parent["proof"]))
+    need(previous.get("commit") == parent["commit"] and previous.get("version") == 50 and
+         previous.get("kind") == "harbordock_fixed_publication45_48" and previous.get("repository") == REMOTE and
+         previous.get("branch") == BRANCH and previous.get("base_sha256") == base["exe_sha256"] and
+         previous.get("release_qualification") is False, "修订Git父必须是已公开旧50且使用同一49配对父")
+    published = {r["repository_path"]: r for r in spec["published_receipts"]}
+    row = published.get("tools/publication50/receipts/revision-parent50-proof.json")
+    need(row is not None and {k: row[k] for k in ("path", "sha256", "bytes")} == parent["proof"],
+         "旧50固定proof必须逐字节进入公开白名单")
+
+
+
+def revision50_auxiliary_path(archive, row, root, relative):
+    if archive.get("revision") == 2 and row["member"].startswith("50/"):
+        if row["kind"] == "native-helper":
+            return root / "desktop49-native/bin49" / relative
+        return root / "source" / row["source_relative"]
+    return root / relative
+
+
+# 由修订载体读取原始日志；不改写verified/receipt/source。
+def complete50_counts(root, verified):
+    import copy
+    result = copy.deepcopy(verified)
+    for name in ("workspace", "doctests"):
+        summary = result["stages"][name]
+        if "counts" in summary and "targets" in summary:
+            continue
+        receipt_path = pin({"path": str(root / summary["receipt"]), "sha256": summary["receipt_sha256"]}, root)
+        receipt = load(receipt_path)
+        audit = recount50_receipt(receipt_path.parent, receipt)
+        summary.update(counts=audit["top_level_summary"], targets=audit["top_level_completed_targets"])
+    return result
+
+
+def recount50_receipt(folder, receipt):
+    import audit_counts as original_parser
+    for leaf in ("stdout.log", "stderr.log"):
+        pin({"path": str(folder / leaf), "sha256": receipt["logs"][leaf]})
+    audit = original_parser.summarize(folder)
+    need(audit["top_level_summary"]["failed"] == 0 and audit["all_reported_targets_completed"] and
+         audit["top_level_completed_targets"] == audit["cargo_reported_targets"] > 0 and
+         not audit["pending_suites"] and not audit["failed_tests"], "原日志计数/target不完整")
+    clean_execution(receipt["execution"])
+    return audit

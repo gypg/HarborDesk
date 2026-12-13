@@ -2,7 +2,7 @@
   "schema": 1,
   "kind": "extracted49_48_gui",
   "passed": true,
-  "zip_sha256": "bf62ac019a16aa903c9ed163c3a3b060f5f774154072d385d345e22da533424d",
+  "zip_sha256": "d6d62ea5a10b0f3ba159e731adafb7359d4f84ebdff88f77b25537be76c03a2c",
   "launches": [
     {
       "cmd": "Calendar-50.cmd",
@@ -15,7 +15,7 @@
         "activated": false,
         "processes": [
           {
-            "pid": 32744,
+            "pid": 23708,
             "args": [
               "-NoLogo",
               "-NoProfile",
@@ -26,15 +26,15 @@
             "origin": "driver",
             "natural_exit": true,
             "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-            "creation_filetime": 134416401298928955,
+            "creation_filetime": 134416608264585723,
             "exit_code": 0,
-            "exit_wait_seconds": 0.025877,
+            "exit_wait_seconds": 2.8e-05,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 27504,
-            "parent_pid": 32744,
+            "pid": 20740,
+            "parent_pid": 23708,
             "argv": [
               "C:\\WINDOWS\\system32\\cmd.exe",
               "/d",
@@ -42,18 +42,18 @@
               "Calendar-50.cmd"
             ],
             "image": "C:\\Windows\\System32\\cmd.exe",
-            "creation_filetime": 134416401305575678,
+            "creation_filetime": 134416608270251424,
             "origin": "actual_packaged_ancestor",
             "natural_exit": true,
             "job_member": true,
             "exit_code": 0,
-            "exit_wait_seconds": 2.9e-05,
+            "exit_wait_seconds": 0.025782,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 24920,
-            "parent_pid": 27504,
+            "pid": 9928,
+            "parent_pid": 20740,
             "argv": [
               "powershell.exe",
               "-NoLogo",
@@ -63,18 +63,18 @@
               "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '50' -Calendar"
             ],
             "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-            "creation_filetime": 134416401306503492,
+            "creation_filetime": 134416608270954757,
             "origin": "actual_packaged_ancestor",
             "natural_exit": true,
             "job_member": true,
             "exit_code": 0,
-            "exit_wait_seconds": 0.02569,
+            "exit_wait_seconds": 0.025961,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 4644,
-            "parent_pid": 24920,
+            "pid": 9276,
+            "parent_pid": 9928,
             "args": [
               "--calendar"
             ],
@@ -82,13 +82,13 @@
             "job_member": true,
             "command_line_verified": true,
             "natural_exit": true,
-            "image_sha256": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
-            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g0\\50\\HarborDock.exe",
-            "creation_filetime": 134416401357645065,
+            "image_sha256": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g0\\50\\HarborDock.exe",
+            "creation_filetime": 134416608320781011,
             "input_idle_wait_seconds": 2.7e-05,
             "close_route": "wm_close",
             "exit_code": 0,
-            "exit_wait_seconds": 0.02533,
+            "exit_wait_seconds": 0.026033,
             "expected_exit": 0,
             "exit_matched": true
           }
@@ -98,14 +98,14 @@
             "message": 16,
             "budget_ms": 15000,
             "returned": true,
-            "elapsed_seconds": 0.664862
+            "elapsed_seconds": 0.603024
           }
         ],
         "forced_cleanup": false,
         "hard_timeout_seconds": 240,
         "hard_timeout_triggered": false,
         "global_input_used": false,
-        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\observer0\\ps-cache\\ModuleAnalysisCache",
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\observer0\\ps-cache\\ModuleAnalysisCache",
         "job_empty": true,
         "active_before_cleanup": 0,
         "input_desktop_unchanged": true,
@@ -132,8 +132,8 @@
       },
       "actual_lineage": [
         {
-          "pid": 32744,
-          "parent_pid": 30600,
+          "pid": 23708,
+          "parent_pid": 28876,
           "argv": [
             "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
             "-NoLogo",
@@ -143,11 +143,11 @@
             "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Calendar-50.cmd; exit $LASTEXITCODE"
           ],
           "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-          "creation_filetime": 134416401298928955
+          "creation_filetime": 134416608264585723
         },
         {
-          "pid": 27504,
-          "parent_pid": 32744,
+          "pid": 20740,
+          "parent_pid": 23708,
           "argv": [
             "C:\\WINDOWS\\system32\\cmd.exe",
             "/d",
@@ -155,11 +155,11 @@
             "Calendar-50.cmd"
           ],
           "image": "C:\\Windows\\System32\\cmd.exe",
-          "creation_filetime": 134416401305575678
+          "creation_filetime": 134416608270251424
         },
         {
-          "pid": 24920,
-          "parent_pid": 27504,
+          "pid": 9928,
+          "parent_pid": 20740,
           "argv": [
             "powershell.exe",
             "-NoLogo",
@@ -169,17 +169,17 @@
             "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '50' -Calendar"
           ],
           "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-          "creation_filetime": 134416401306503492
+          "creation_filetime": 134416608270954757
         },
         {
-          "pid": 4644,
-          "parent_pid": 24920,
+          "pid": 9276,
+          "parent_pid": 9928,
           "argv": [
-            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g0\\50\\HarborDock.exe",
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g0\\50\\HarborDock.exe",
             "--calendar"
           ],
-          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g0\\50\\HarborDock.exe",
-          "creation_filetime": 134416401357645065
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g0\\50\\HarborDock.exe",
+          "creation_filetime": 134416608320781011
         }
       ],
       "passed": true,
@@ -197,7 +197,7 @@
         "activated": false,
         "processes": [
           {
-            "pid": 31812,
+            "pid": 15340,
             "args": [
               "-NoLogo",
               "-NoProfile",
@@ -208,15 +208,15 @@
             "origin": "driver",
             "natural_exit": true,
             "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-            "creation_filetime": 134416401394390728,
+            "creation_filetime": 134416608353136474,
             "exit_code": 0,
-            "exit_wait_seconds": 0.025889,
+            "exit_wait_seconds": 1.2e-05,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 15248,
-            "parent_pid": 31812,
+            "pid": 1708,
+            "parent_pid": 15340,
             "argv": [
               "C:\\WINDOWS\\system32\\cmd.exe",
               "/d",
@@ -224,18 +224,18 @@
               "Start-50.cmd"
             ],
             "image": "C:\\Windows\\System32\\cmd.exe",
-            "creation_filetime": 134416401400410752,
+            "creation_filetime": 134416608358298946,
             "origin": "actual_packaged_ancestor",
             "natural_exit": true,
             "job_member": true,
             "exit_code": 0,
-            "exit_wait_seconds": 3e-05,
+            "exit_wait_seconds": 0.025142,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 32056,
-            "parent_pid": 15248,
+            "pid": 28912,
+            "parent_pid": 1708,
             "argv": [
               "powershell.exe",
               "-NoLogo",
@@ -245,18 +245,18 @@
               "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '50'"
             ],
             "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-            "creation_filetime": 134416401401139845,
+            "creation_filetime": 134416608358974465,
             "origin": "actual_packaged_ancestor",
             "natural_exit": true,
             "job_member": true,
             "exit_code": 0,
-            "exit_wait_seconds": 0.051131,
+            "exit_wait_seconds": 0.025951,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 10504,
-            "parent_pid": 32056,
+            "pid": 32676,
+            "parent_pid": 28912,
             "args": [
               "--windowed"
             ],
@@ -264,13 +264,13 @@
             "job_member": true,
             "command_line_verified": true,
             "natural_exit": true,
-            "image_sha256": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
-            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g1\\50\\HarborDock.exe",
-            "creation_filetime": 134416401451651126,
+            "image_sha256": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g1\\50\\HarborDock.exe",
+            "creation_filetime": 134416608405381685,
             "input_idle_wait_seconds": 1.9e-05,
             "close_route": "system_close",
             "exit_code": 0,
-            "exit_wait_seconds": 1.496863,
+            "exit_wait_seconds": 1.318453,
             "expected_exit": 0,
             "exit_matched": true
           }
@@ -280,20 +280,20 @@
             "message": 279,
             "budget_ms": 15000,
             "returned": true,
-            "elapsed_seconds": 1.354541
+            "elapsed_seconds": 1.150664
           },
           {
             "message": 274,
             "budget_ms": 2000,
             "returned": true,
-            "elapsed_seconds": 0.001583
+            "elapsed_seconds": 0.001237
           }
         ],
         "forced_cleanup": false,
         "hard_timeout_seconds": 240,
         "hard_timeout_triggered": false,
         "global_input_used": false,
-        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\observer1\\ps-cache\\ModuleAnalysisCache",
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\observer1\\ps-cache\\ModuleAnalysisCache",
         "job_empty": true,
         "active_before_cleanup": 0,
         "input_desktop_unchanged": true,
@@ -320,8 +320,8 @@
       },
       "actual_lineage": [
         {
-          "pid": 31812,
-          "parent_pid": 30600,
+          "pid": 15340,
+          "parent_pid": 28876,
           "argv": [
             "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
             "-NoLogo",
@@ -331,11 +331,11 @@
             "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Start-50.cmd; exit $LASTEXITCODE"
           ],
           "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-          "creation_filetime": 134416401394390728
+          "creation_filetime": 134416608353136474
         },
         {
-          "pid": 15248,
-          "parent_pid": 31812,
+          "pid": 1708,
+          "parent_pid": 15340,
           "argv": [
             "C:\\WINDOWS\\system32\\cmd.exe",
             "/d",
@@ -343,11 +343,11 @@
             "Start-50.cmd"
           ],
           "image": "C:\\Windows\\System32\\cmd.exe",
-          "creation_filetime": 134416401400410752
+          "creation_filetime": 134416608358298946
         },
         {
-          "pid": 32056,
-          "parent_pid": 15248,
+          "pid": 28912,
+          "parent_pid": 1708,
           "argv": [
             "powershell.exe",
             "-NoLogo",
@@ -357,17 +357,17 @@
             "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '50'"
           ],
           "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-          "creation_filetime": 134416401401139845
+          "creation_filetime": 134416608358974465
         },
         {
-          "pid": 10504,
-          "parent_pid": 32056,
+          "pid": 32676,
+          "parent_pid": 28912,
           "argv": [
-            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g1\\50\\HarborDock.exe",
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g1\\50\\HarborDock.exe",
             "--windowed"
           ],
-          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g1\\50\\HarborDock.exe",
-          "creation_filetime": 134416401451651126
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g1\\50\\HarborDock.exe",
+          "creation_filetime": 134416608405381685
         }
       ],
       "dock_menu": [
@@ -507,7 +507,7 @@
         "activated": false,
         "processes": [
           {
-            "pid": 25056,
+            "pid": 32136,
             "args": [
               "-NoLogo",
               "-NoProfile",
@@ -518,15 +518,15 @@
             "origin": "driver",
             "natural_exit": true,
             "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-            "creation_filetime": 134416401510166556,
+            "creation_filetime": 134416608459014224,
             "exit_code": 0,
-            "exit_wait_seconds": 0.025444,
+            "exit_wait_seconds": 1.4e-05,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 7836,
-            "parent_pid": 25056,
+            "pid": 14660,
+            "parent_pid": 32136,
             "argv": [
               "C:\\WINDOWS\\system32\\cmd.exe",
               "/d",
@@ -534,18 +534,18 @@
               "Rollback-49.cmd"
             ],
             "image": "C:\\Windows\\System32\\cmd.exe",
-            "creation_filetime": 134416401515370968,
+            "creation_filetime": 134416608464817276,
             "origin": "actual_packaged_ancestor",
             "natural_exit": true,
             "job_member": true,
             "exit_code": 0,
-            "exit_wait_seconds": 0.025785,
+            "exit_wait_seconds": 0.025503,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 31740,
-            "parent_pid": 7836,
+            "pid": 4332,
+            "parent_pid": 14660,
             "argv": [
               "powershell.exe",
               "-NoLogo",
@@ -555,18 +555,18 @@
               "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '49'"
             ],
             "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-            "creation_filetime": 134416401516082038,
+            "creation_filetime": 134416608465509283,
             "origin": "actual_packaged_ancestor",
             "natural_exit": true,
             "job_member": true,
             "exit_code": 0,
-            "exit_wait_seconds": 0.025549,
+            "exit_wait_seconds": 0.025961,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 30852,
-            "parent_pid": 31740,
+            "pid": 28476,
+            "parent_pid": 4332,
             "args": [
               "--windowed"
             ],
@@ -575,12 +575,12 @@
             "command_line_verified": true,
             "natural_exit": true,
             "image_sha256": "3eb085c780452ba4a71368d6d8261ceb39bab9c7c7abe82f069895e83dba325a",
-            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g2\\49\\HarborDock.exe",
-            "creation_filetime": 134416401566745140,
-            "input_idle_wait_seconds": 2.6e-05,
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g2\\49\\HarborDock.exe",
+            "creation_filetime": 134416608510043866,
+            "input_idle_wait_seconds": 2.8e-05,
             "close_route": "wm_close",
             "exit_code": 0,
-            "exit_wait_seconds": 1.828533,
+            "exit_wait_seconds": 1.574621,
             "expected_exit": 0,
             "exit_matched": true
           }
@@ -590,20 +590,20 @@
             "message": 279,
             "budget_ms": 15000,
             "returned": true,
-            "elapsed_seconds": 1.350183
+            "elapsed_seconds": 1.330208
           },
           {
             "message": 16,
             "budget_ms": 15000,
             "returned": true,
-            "elapsed_seconds": 0.00119
+            "elapsed_seconds": 0.001393
           }
         ],
         "forced_cleanup": false,
         "hard_timeout_seconds": 240,
         "hard_timeout_triggered": false,
         "global_input_used": false,
-        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\observer2\\ps-cache\\ModuleAnalysisCache",
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\observer2\\ps-cache\\ModuleAnalysisCache",
         "job_empty": true,
         "active_before_cleanup": 0,
         "input_desktop_unchanged": true,
@@ -630,8 +630,8 @@
       },
       "actual_lineage": [
         {
-          "pid": 25056,
-          "parent_pid": 30600,
+          "pid": 32136,
+          "parent_pid": 28876,
           "argv": [
             "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
             "-NoLogo",
@@ -641,11 +641,11 @@
             "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Rollback-49.cmd; exit $LASTEXITCODE"
           ],
           "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-          "creation_filetime": 134416401510166556
+          "creation_filetime": 134416608459014224
         },
         {
-          "pid": 7836,
-          "parent_pid": 25056,
+          "pid": 14660,
+          "parent_pid": 32136,
           "argv": [
             "C:\\WINDOWS\\system32\\cmd.exe",
             "/d",
@@ -653,11 +653,11 @@
             "Rollback-49.cmd"
           ],
           "image": "C:\\Windows\\System32\\cmd.exe",
-          "creation_filetime": 134416401515370968
+          "creation_filetime": 134416608464817276
         },
         {
-          "pid": 31740,
-          "parent_pid": 7836,
+          "pid": 4332,
+          "parent_pid": 14660,
           "argv": [
             "powershell.exe",
             "-NoLogo",
@@ -667,17 +667,17 @@
             "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '49'"
           ],
           "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-          "creation_filetime": 134416401516082038
+          "creation_filetime": 134416608465509283
         },
         {
-          "pid": 30852,
-          "parent_pid": 31740,
+          "pid": 28476,
+          "parent_pid": 4332,
           "argv": [
-            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g2\\49\\HarborDock.exe",
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g2\\49\\HarborDock.exe",
             "--windowed"
           ],
-          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g2\\49\\HarborDock.exe",
-          "creation_filetime": 134416401566745140
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g2\\49\\HarborDock.exe",
+          "creation_filetime": 134416608510043866
         }
       ],
       "dock_menu": [
@@ -817,7 +817,7 @@
         "activated": false,
         "processes": [
           {
-            "pid": 29832,
+            "pid": 8964,
             "args": [
               "-NoLogo",
               "-NoProfile",
@@ -828,15 +828,15 @@
             "origin": "driver",
             "natural_exit": true,
             "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-            "creation_filetime": 134416401628147729,
+            "creation_filetime": 134416608567648641,
             "exit_code": 0,
-            "exit_wait_seconds": 0.025988,
+            "exit_wait_seconds": 0.025958,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 27280,
-            "parent_pid": 29832,
+            "pid": 3664,
+            "parent_pid": 8964,
             "argv": [
               "C:\\WINDOWS\\system32\\cmd.exe",
               "/d",
@@ -844,18 +844,18 @@
               "Updates-50.cmd"
             ],
             "image": "C:\\Windows\\System32\\cmd.exe",
-            "creation_filetime": 134416401633528900,
+            "creation_filetime": 134416608573114833,
             "origin": "actual_packaged_ancestor",
             "natural_exit": true,
             "job_member": true,
             "exit_code": 0,
-            "exit_wait_seconds": 1.3e-05,
+            "exit_wait_seconds": 1.2e-05,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 28084,
-            "parent_pid": 27280,
+            "pid": 31928,
+            "parent_pid": 3664,
             "argv": [
               "powershell.exe",
               "-NoLogo",
@@ -865,18 +865,18 @@
               "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '50' -Updates"
             ],
             "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-            "creation_filetime": 134416401634162231,
+            "creation_filetime": 134416608573823172,
             "origin": "actual_packaged_ancestor",
             "natural_exit": true,
             "job_member": true,
             "exit_code": 0,
-            "exit_wait_seconds": 0.025566,
+            "exit_wait_seconds": 0.025945,
             "expected_exit": 0,
             "exit_matched": true
           },
           {
-            "pid": 23028,
-            "parent_pid": 28084,
+            "pid": 24892,
+            "parent_pid": 31928,
             "args": [
               "--updates"
             ],
@@ -884,13 +884,13 @@
             "job_member": true,
             "command_line_verified": true,
             "natural_exit": true,
-            "image_sha256": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
-            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g3\\50\\HarborDock.exe",
-            "creation_filetime": 134416401681473353,
-            "input_idle_wait_seconds": 2.6e-05,
+            "image_sha256": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
+            "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g3\\50\\HarborDock.exe",
+            "creation_filetime": 134416608621125883,
+            "input_idle_wait_seconds": 1.6e-05,
             "close_route": "system_close",
             "exit_code": 0,
-            "exit_wait_seconds": 0.025803,
+            "exit_wait_seconds": 0.025541,
             "expected_exit": 0,
             "exit_matched": true
           }
@@ -900,14 +900,14 @@
             "message": 274,
             "budget_ms": 2000,
             "returned": true,
-            "elapsed_seconds": 0.001674
+            "elapsed_seconds": 0.002041
           }
         ],
         "forced_cleanup": false,
         "hard_timeout_seconds": 240,
         "hard_timeout_triggered": false,
         "global_input_used": false,
-        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\observer3\\ps-cache\\ModuleAnalysisCache",
+        "powershell_module_analysis_cache": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\observer3\\ps-cache\\ModuleAnalysisCache",
         "job_empty": true,
         "active_before_cleanup": 0,
         "input_desktop_unchanged": true,
@@ -934,8 +934,8 @@
       },
       "actual_lineage": [
         {
-          "pid": 29832,
-          "parent_pid": 30600,
+          "pid": 8964,
+          "parent_pid": 28876,
           "argv": [
             "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
             "-NoLogo",
@@ -945,11 +945,11 @@
             "Set-Location -LiteralPath $env:HARBOR_TRIAL_QA_DIRECTORY; & $env:ComSpec /d /c Updates-50.cmd; exit $LASTEXITCODE"
           ],
           "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-          "creation_filetime": 134416401628147729
+          "creation_filetime": 134416608567648641
         },
         {
-          "pid": 27280,
-          "parent_pid": 29832,
+          "pid": 3664,
+          "parent_pid": 8964,
           "argv": [
             "C:\\WINDOWS\\system32\\cmd.exe",
             "/d",
@@ -957,11 +957,11 @@
             "Updates-50.cmd"
           ],
           "image": "C:\\Windows\\System32\\cmd.exe",
-          "creation_filetime": 134416401633528900
+          "creation_filetime": 134416608573114833
         },
         {
-          "pid": 28084,
-          "parent_pid": 27280,
+          "pid": 31928,
+          "parent_pid": 3664,
           "argv": [
             "powershell.exe",
             "-NoLogo",
@@ -971,17 +971,17 @@
             "& ([Management.Automation.WildcardPattern]::Escape($env:HARBOR_TRIAL_START)) -TrialDirectory ([IO.Path]::GetDirectoryName($env:HARBOR_TRIAL_START)) -Version '50' -Updates"
           ],
           "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-          "creation_filetime": 134416401634162231
+          "creation_filetime": 134416608573823172
         },
         {
-          "pid": 23028,
-          "parent_pid": 28084,
+          "pid": 24892,
+          "parent_pid": 31928,
           "argv": [
-            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g3\\50\\HarborDock.exe",
+            "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g3\\50\\HarborDock.exe",
             "--updates"
           ],
-          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\中 [50] & g3\\50\\HarborDock.exe",
-          "creation_filetime": 134416401681473353
+          "image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\中 [50] & g3\\50\\HarborDock.exe",
+          "creation_filetime": 134416608621125883
         }
       ],
       "passed": true,

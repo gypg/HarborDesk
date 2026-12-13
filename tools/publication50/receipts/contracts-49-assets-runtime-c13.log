@@ -1,0 +1,17 @@
+test_extra_exe (final_c13_49.Contracts49.test_extra_exe) ... ok
+test_identical_frozen_helpers (final_c13_49.Contracts49.test_identical_frozen_helpers) ... ok
+test_missing_auxiliary (final_c13_49.Contracts49.test_missing_auxiliary) ... ok
+test_missing_core (final_c13_49.Contracts49.test_missing_core) ... ok
+test_missing_pair (final_c13_49.Contracts49.test_missing_pair) ... ok
+test_reordered_installers (final_c13_49.Contracts49.test_reordered_installers) ... ok
+test_valid49 (final_c13_49.Contracts49.test_valid49) ... ok
+test_wrong_asset_length (final_c13_49.Contracts49.test_wrong_asset_length) ... ok
+test_wrong_installer_member (final_c13_49.Contracts49.test_wrong_installer_member) ... ok
+test_wrong_native_helper (final_c13_49.Contracts49.test_wrong_native_helper) ... ok
+test_wrong_payload_hash (final_c13_49.Contracts49.test_wrong_payload_hash) ... ok
+test_wrong_trial_version (final_c13_49.Contracts49.test_wrong_trial_version) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.898s
+
+OK

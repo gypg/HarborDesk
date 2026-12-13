@@ -1,0 +1,13 @@
+test_actual_counts_are_reconstructed_from_both_original_logs (__main__.OriginalCountsContracts.test_actual_counts_are_reconstructed_from_both_original_logs) ... ok
+test_failed_original_execution_rejected (__main__.OriginalCountsContracts.test_failed_original_execution_rejected) ... ok
+test_no_original_cargo_targets_rejected (__main__.OriginalCountsContracts.test_no_original_cargo_targets_rejected) ... ok
+test_original_manifest_count_threshold_still_required (__main__.OriginalCountsContracts.test_original_manifest_count_threshold_still_required) ... ok
+test_original_stderr_byte_change_rejected (__main__.OriginalCountsContracts.test_original_stderr_byte_change_rejected) ... ok
+test_original_stdout_byte_change_rejected (__main__.OriginalCountsContracts.test_original_stdout_byte_change_rejected) ... ok
+test_real_full60_product_passes_original_manifest_gates (__main__.OriginalCountsContracts.test_real_full60_product_passes_original_manifest_gates) ... ok
+test_unfinished_original_suite_rejected (__main__.OriginalCountsContracts.test_unfinished_original_suite_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 45.503s
+
+OK

@@ -1,0 +1,12 @@
+test_current_real_support_passes (final_c13_support49.Support49.test_current_real_support_passes) ... ok
+test_missing_declaration_rejected (final_c13_support49.Support49.test_missing_declaration_rejected) ... ok
+test_missing_file_rejected (final_c13_support49.Support49.test_missing_file_rejected) ... ok
+test_protected_change_rejected (final_c13_support49.Support49.test_protected_change_rejected) ... ok
+test_root_write_rejected (final_c13_support49.Support49.test_root_write_rejected) ... ok
+test_wrong_parent_rejected (final_c13_support49.Support49.test_wrong_parent_rejected) ... ok
+test_wrong_source_hash_rejected (final_c13_support49.Support49.test_wrong_source_hash_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 75.516s
+
+OK

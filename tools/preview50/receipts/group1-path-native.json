@@ -2,22 +2,22 @@
   "schema": 1,
   "kind": "verify",
   "passed": true,
-  "product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\HarborDock.exe",
-  "product_sha256": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
+  "product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\HarborDock.exe",
+  "product_sha256": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
   "product_preserved": true,
   "cases": [
     {
       "label": "deep_plain",
-      "profile": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-4\\clock-data\\deep_plain-ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+      "profile": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-5\\clock-data\\deep_plain-ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
       "profile_length": 202,
       "extended_environment": false,
       "close_wait_ms": 10000,
       "natural_exit": true,
       "forced_cleanup": false,
       "desktop_closed": true,
-      "pid": 30936,
+      "pid": 23432,
       "window_count_before_close": 1,
-      "actual_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\HarborDock.exe",
+      "actual_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\HarborDock.exe",
       "close_results": [
         {
           "delivered": true,
@@ -28,7 +28,7 @@
       "wait_status": 0,
       "window_count_after_close": 0,
       "exit_code": 0,
-      "elapsed_seconds": 0.519,
+      "elapsed_seconds": 0.558,
       "sentinel_preserved": true,
       "clock_json_files": [
         "HarborDesk\\Clock\\clock-appearance-v1.json",
@@ -39,16 +39,16 @@
     },
     {
       "label": "deep_extended",
-      "profile": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-4\\clock-data\\deep_extended-pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+      "profile": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-5\\clock-data\\deep_extended-pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
       "profile_length": 202,
       "extended_environment": true,
       "close_wait_ms": 10000,
       "natural_exit": true,
       "forced_cleanup": false,
       "desktop_closed": true,
-      "pid": 16008,
+      "pid": 20424,
       "window_count_before_close": 1,
-      "actual_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\HarborDock.exe",
+      "actual_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\HarborDock.exe",
       "close_results": [
         {
           "delivered": true,
@@ -59,7 +59,7 @@
       "wait_status": 0,
       "window_count_after_close": 0,
       "exit_code": 0,
-      "elapsed_seconds": 0.363,
+      "elapsed_seconds": 0.37,
       "sentinel_preserved": true,
       "clock_json_files": [
         "HarborDesk\\Clock\\clock-appearance-v1.json",
@@ -70,16 +70,16 @@
     },
     {
       "label": "short_plain",
-      "profile": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-4\\clock-data\\short_plain-pp",
+      "profile": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-5\\clock-data\\short_plain-pp",
       "profile_length": 104,
       "extended_environment": false,
       "close_wait_ms": 10000,
       "natural_exit": true,
       "forced_cleanup": false,
       "desktop_closed": true,
-      "pid": 25976,
+      "pid": 14432,
       "window_count_before_close": 1,
-      "actual_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\HarborDock.exe",
+      "actual_image": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\HarborDock.exe",
       "close_results": [
         {
           "delivered": true,
@@ -90,7 +90,7 @@
       "wait_status": 0,
       "window_count_after_close": 0,
       "exit_code": 0,
-      "elapsed_seconds": 0.331,
+      "elapsed_seconds": 0.378,
       "sentinel_preserved": true,
       "clock_json_files": [
         "HarborDesk\\Clock\\clock-appearance-v1.json",
@@ -102,12 +102,12 @@
     {
       "label": "settings109",
       "passed": true,
-      "root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-4\\settings109[50]&w-pppppppppppp",
+      "root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-5\\settings109[50]&w-pppppppppppp",
       "extraction_root_length": 109,
       "host": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
       "host_exit_code": 0,
       "process": {
-        "pid": 26196,
+        "pid": 16536,
         "exit_code": 0,
         "natural_exit": true,
         "forced_cleanup": false,
@@ -166,7 +166,7 @@
         {
           "native_case": "qa_key_cleanup",
           "status": "PASS",
-          "key": "Software\\HarborDesk.Settings43QA-7863072c87d74de98496fd4ce6a0a8a1",
+          "key": "Software\\HarborDesk.Settings43QA-aac995115507422d9ebce73fb0f3b3b3",
           "temporary_hkcu": true,
           "neighbor_preserved": true,
           "real_run_written": false
@@ -183,18 +183,18 @@
       ],
       "stderr": "",
       "sentinel_preserved": true,
-      "elapsed_seconds": 8.003,
+      "elapsed_seconds": 8.437,
       "native_errors": []
     },
     {
       "label": "settings96",
       "passed": true,
-      "root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-4\\settings96[50]&w-",
+      "root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-5\\settings96[50]&w-",
       "extraction_root_length": 96,
       "host": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
       "host_exit_code": 0,
       "process": {
-        "pid": 22360,
+        "pid": 20864,
         "exit_code": 0,
         "natural_exit": true,
         "forced_cleanup": false,
@@ -253,7 +253,7 @@
         {
           "native_case": "qa_key_cleanup",
           "status": "PASS",
-          "key": "Software\\HarborDesk.Settings43QA-98a4b3c8823c4a7a97adc193cf7b14a7",
+          "key": "Software\\HarborDesk.Settings43QA-3deea25147bb47c68d62281539cc4c8d",
           "temporary_hkcu": true,
           "neighbor_preserved": true,
           "real_run_written": false
@@ -270,7 +270,7 @@
       ],
       "stderr": "",
       "sentinel_preserved": true,
-      "elapsed_seconds": 6.551,
+      "elapsed_seconds": 6.838,
       "native_errors": []
     }
   ]

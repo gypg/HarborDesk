@@ -1,0 +1,25 @@
+test_extra_asset_declaration (final_c13_50.Contracts50.test_extra_asset_declaration) ... ok
+test_extra_executable (final_c13_50.Contracts50.test_extra_executable) ... ok
+test_identical_frozen_installers_permitted (final_c13_50.Contracts50.test_identical_frozen_installers_permitted) ... ok
+test_missing_auxiliary (final_c13_50.Contracts50.test_missing_auxiliary) ... ok
+test_missing_current_payload (final_c13_50.Contracts50.test_missing_current_payload) ... ok
+test_missing_old_helper (final_c13_50.Contracts50.test_missing_old_helper) ... ok
+test_missing_pair (final_c13_50.Contracts50.test_missing_pair) ... ok
+test_mixed_old_declaration (final_c13_50.Contracts50.test_mixed_old_declaration) ... ok
+test_non_trial_scope (final_c13_50.Contracts50.test_non_trial_scope) ... ok
+test_old_git_transport_desktop_runtime_bytes_retained (final_c13_50.Contracts50.test_old_git_transport_desktop_runtime_bytes_retained) ... ok
+test_reordered_installers (final_c13_50.Contracts50.test_reordered_installers) ... ok
+test_reordered_products (final_c13_50.Contracts50.test_reordered_products) ... ok
+test_valid_both_frozen_deployments (final_c13_50.Contracts50.test_valid_both_frozen_deployments) ... ok
+test_wrong_archive_version (final_c13_50.Contracts50.test_wrong_archive_version) ... ok
+test_wrong_asset_length (final_c13_50.Contracts50.test_wrong_asset_length) ... ok
+test_wrong_auxiliary_version (final_c13_50.Contracts50.test_wrong_auxiliary_version) ... ok
+test_wrong_frozen_asset_root (final_c13_50.Contracts50.test_wrong_frozen_asset_root) ... ok
+test_wrong_installer_member (final_c13_50.Contracts50.test_wrong_installer_member) ... ok
+test_wrong_native_hash (final_c13_50.Contracts50.test_wrong_native_hash) ... ok
+test_wrong_payload_source_hash (final_c13_50.Contracts50.test_wrong_payload_source_hash) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 2.251s
+
+OK

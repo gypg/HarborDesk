@@ -1,0 +1,9 @@
+test_all_actual45_50_schemas_preserved (__main__.RevisionContracts.test_all_actual45_50_schemas_preserved) ... ok
+test_all_other_schema_rules_preserved (__main__.RevisionContracts.test_all_other_schema_rules_preserved) ... ok
+test_missing_revision_rejects_new_names (__main__.RevisionContracts.test_missing_revision_rejects_new_names) ... ok
+test_revision2_full_schema (__main__.RevisionContracts.test_revision2_full_schema) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.391s
+
+OK

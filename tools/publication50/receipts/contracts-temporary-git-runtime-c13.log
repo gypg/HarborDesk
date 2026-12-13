@@ -1,0 +1,9 @@
+test_actual_commands_produce_rate_limited_progress_and_original_raw (final_c13_git.GitProgressContracts.test_actual_commands_produce_rate_limited_progress_and_original_raw) ... ok
+test_failed_git_command_does_not_emit_completion (final_c13_git.GitProgressContracts.test_failed_git_command_does_not_emit_completion) ... ok
+test_real_git_stage_commit_seal_exact_bytes_and_dirty_guard (final_c13_git.GitProgressContracts.test_real_git_stage_commit_seal_exact_bytes_and_dirty_guard) ... ok
+test_timed_out_git_command_does_not_emit_completion (final_c13_git.GitProgressContracts.test_timed_out_git_command_does_not_emit_completion) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 40.522s
+
+OK

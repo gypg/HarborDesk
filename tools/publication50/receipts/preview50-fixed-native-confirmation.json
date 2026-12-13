@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "passed": true,
+  "purpose": "fixed_same_byte_three_run_confirmation",
+  "worker": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-native50-diagnostic-1\\fixed-confirmation-1\\worker-result.json",
+    "sha256": "e2ed1cb4d65b908d8821c70c698cfda9b26767a14a51cec26e161f3c215461d1",
+    "bytes": 4375
+  },
+  "execution": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-native50-diagnostic-1\\fixed-confirmation-1\\execution.json",
+    "sha256": "517bd78f274b31530106d6626c5b52e604d1619a5c127782044477ff133ddb3a",
+    "bytes": 1206
+  },
+  "source_preserved": true,
+  "qualification": false,
+  "groups2_4_started": false
+}

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "files": 1915,
-  "tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
+  "tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
   "rows": [
     {
       "path": ".cargo/config.toml",
@@ -1010,7 +1010,7 @@
     },
     {
       "path": "crates/desktop-icon-visibility/src/qa_native.rs",
-      "sha256": "98f41722ea20ab9b9147cf5ec50fc3f17d2c1521c83b903ff8fd01821e522f87",
+      "sha256": "c35ee70ea9737f2f79c53ad28cb802133414776775e85c8bd4769f57f2d609b4",
       "bytes": 15340
     },
     {

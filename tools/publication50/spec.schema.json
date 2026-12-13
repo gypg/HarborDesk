@@ -269,6 +269,26 @@
     },
     "support_integration": {
       "$ref": "#/$defs/pin"
+    },
+    "revision": {
+      "const": 2,
+      "type": "integer"
+    },
+    "revision_parent_publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "proof"
+      ],
+      "properties": {
+        "commit": {
+          "$ref": "#/$defs/sha1"
+        },
+        "proof": {
+          "$ref": "#/$defs/exactPin"
+        }
+      }
     }
   },
   "allOf": [
@@ -692,6 +712,102 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "required": [
+          "revision"
+        ]
+      },
+      "then": {
+        "required": [
+          "revision_parent_publication"
+        ],
+        "properties": {
+          "version": {
+            "const": 50
+          },
+          "revision": {
+            "const": 2,
+            "type": "integer"
+          },
+          "archives": {
+            "items": {
+              "required": [
+                "revision"
+              ],
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "role": {
+                        "const": "trial"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "repository_path": {
+                        "const": "docs/downloads/HarborDock-preview50-49-trial-2.zip"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "role": {
+                        "const": "source"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "repository_path": {
+                        "const": "docs/downloads/HarborDock-preview50-development-source-2.zip"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "role": {
+                        "const": "tools"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "repository_path": {
+                        "const": "docs/downloads/HarborDock-preview50-delivery-tools-2.zip"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "revision_parent_publication"
+          ]
+        },
+        "properties": {
+          "archives": {
+            "items": {
+              "not": {
+                "required": [
+                  "revision"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -923,6 +1039,10 @@
                   }
                 }
               }
+            },
+            "revision": {
+              "const": 2,
+              "type": "integer"
             }
           }
         },
@@ -967,12 +1087,35 @@
             ]
           },
           "then": {
-            "properties": {
-              "role": {
-                "const": "trial"
-              },
-              "repository_path": {
-                "const": "docs/downloads/HarborDock-preview50-49-trial-1.zip"
+            "if": {
+              "required": [
+                "revision"
+              ],
+              "properties": {
+                "revision": {
+                  "const": 2,
+                  "type": "integer"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "role": {
+                  "const": "trial"
+                },
+                "repository_path": {
+                  "const": "docs/downloads/HarborDock-preview50-49-trial-2.zip"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "role": {
+                  "const": "trial"
+                },
+                "repository_path": {
+                  "const": "docs/downloads/HarborDock-preview50-49-trial-1.zip"
+                }
               }
             }
           }

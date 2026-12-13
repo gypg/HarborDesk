@@ -49,12 +49,12 @@ COMMANDS = {'Start-50.cmd':'','Rollback-49.cmd':'',
  **{name.removesuffix('Check')+'-Check-50.cmd':name for name in CHECKS},
  'Version-50.cmd':'VersionOnly','Version-49.cmd':'VersionOnly',
  'Helper-Check-50.cmd':'HelperCheck','Helper-Check-49.cmd':'HelperCheck'}
-TRIAL_NAME='HarborDock-preview50-49-trial-1.zip'
-SOURCE_NAME='HarborDock-preview50-development-source-1.zip'
-TOOLS_NAME='HarborDock-preview50-delivery-tools-1.zip'
+TRIAL_NAME='HarborDock-preview50-49-trial-2.zip'
+SOURCE_NAME='HarborDock-preview50-development-source-2.zip'
+TOOLS_NAME='HarborDock-preview50-delivery-tools-2.zip'
 GUI_SPECS=(('Calendar-50.cmd','50','--calendar'),('Start-50.cmd','50','--windowed'),
            ('Rollback-49.cmd','49','--windowed'),('Updates-50.cmd','50','--updates'))
-AUXILIARY49=json.loads((PRODUCT/'auxiliary50.json').read_bytes())
+AUXILIARY49=json.loads(Path(POLICY['auxiliary_manifest']).read_bytes())
 AUXILIARY_MEMBERS={r['member']:Path(r['artifact']['path']).read_bytes() for r in AUXILIARY49['members']}
 TRIAL_MEMBERS=14+len(COMMANDS)+len(AUXILIARY_MEMBERS)
 NEW_SHA=OLD_SHA=INSTALLER_SHA=OLD_INSTALLER_SHA=''

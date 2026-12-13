@@ -46,5 +46,12 @@
     ]
   ],
   "unrelated_bytes_exactly_reversible": true,
-  "published_root_metadata": false
+  "published_root_metadata": false,
+  "inherited": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\integration50-4\\root-merge.json",
+    "sha256": "39f7c8d1953fa266080f82608a9852aa7bac96495f0d862b3c966862089bc21c",
+    "bytes": 1961
+  },
+  "revision_root_changes": 0,
+  "current_roots_equal_to_inherited_after": true
 }

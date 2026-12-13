@@ -44,6 +44,11 @@ def build(request):
             "extra_input_tools": [],
             "support_source_paths": request.get("support_source_paths", []), "readme_block": make_pin(request["readme_block"]),
             "release_qualification": False, "artifacts": {"exe": make_pin(str(root / "HarborDock.exe"))}}
+    if "revision" in request:
+        from contracts import revision50_archives
+        revision50_archives(request)
+        spec["revision"] = request["revision"]
+        spec["revision_parent_publication"] = copy.deepcopy(request["revision_parent_publication"])
     if number >= 46:
         spec["artifacts"]["installer"] = make_pin(str(root / "harbor-update-installer.exe"))
     receipt_paths = request.get("receipt_paths", {})
@@ -55,6 +60,8 @@ def build(request):
         pin = make_pin(row["path"])
         ar = {**pin, "role": row["role"], "repository_path": safe_path(row["repository_path"]),
               "source_prefix": row.get("source_prefix", "")}
+        if "revision" in row:
+            ar["revision"] = row["revision"]
         if "paired_installers48" in row:
             need(number == 48, "双安装器声明仅可用于 .48")
             ar["paired_installers48"] = copy.deepcopy(row["paired_installers48"])

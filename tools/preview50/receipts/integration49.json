@@ -7,6 +7,7 @@
     "crates/app-preferences/src/tests.rs",
     "crates/clock-widget/src/persistence.rs",
     "crates/clock-widget/src/persistence/tests.rs",
+    "crates/desktop-icon-visibility/src/qa_native.rs",
     "crates/music-library/src/lib.rs",
     "crates/music-panel/Cargo.toml",
     "crates/music-panel/README.md",
@@ -817,6 +818,7 @@
     "crates/app-preferences/src/tests.rs": "af975fadea727d6df15707a40907e51e4a3c8514385b7001ffc9aff9007a432d",
     "crates/clock-widget/src/persistence.rs": "a1ebf493f00928345717957b46c703c0db52db1795e47145514ec9b76f1e07aa",
     "crates/clock-widget/src/persistence/tests.rs": "8d368880f0e891322a0724c697707f02a5abe3eb4430cd3679c8a6275d393cdc",
+    "crates/desktop-icon-visibility/src/qa_native.rs": "c35ee70ea9737f2f79c53ad28cb802133414776775e85c8bd4769f57f2d609b4",
     "crates/music-library/src/lib.rs": "6051c467f7e61cf1ed7ea5c90f78107d2d2e22e0692c2e71fbdbd80eeaeff157",
     "crates/music-panel/Cargo.toml": "e29d057c6142971ded35eeb285fc9e9af55c66053b4ab95298109b24fa6a0bda",
     "crates/music-panel/README.md": "fc44eb488388d3ad6ed9b461c76fe74aa4835f21e206f4b7d3606d47df16b0df",
@@ -1630,8 +1632,8 @@
     "crates/dock-preview/Cargo.toml",
     "crates/dock-preview/src/main.rs"
   ],
-  "source_tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
-  "manifest_sha256": "358a940e59d44d017e122e2a2becdc3ca300ac2ea041c4bbc4c09e0a017cfa3f",
+  "source_tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
+  "manifest_sha256": "bf8a5087b79d41415d9614352703176483e2dfa502f6433ee2d4b8880a566d50",
   "support_paths": [
     "crates/music-library/Cargo.toml",
     "crates/music-library/README.md",
@@ -1676,7 +1678,26 @@
     "crates/dock-preview/src/main.rs"
   ],
   "root_version_preserved": true,
-  "protected_paths": 2543,
+  "protected_paths": 3493,
   "protected_preserved": true,
-  "all_three_same_input": true
+  "all_three_same_input": true,
+  "revision_written_paths": [
+    "crates/desktop-icon-visibility/src/qa_native.rs"
+  ],
+  "revision_root_changes": 0,
+  "inherited_integration": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\integration50-4\\verified.json",
+    "sha256": "8b67cefabb06d0d3570658474f3f636d48c7f3e3b6db6087b903669a85293801",
+    "bytes": 452
+  },
+  "inherited_product_integration": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\integration.json",
+    "sha256": "639fcdf63be8b58ff71bbf599ee9eef8018b9e84697851f1bbde570389918de5",
+    "bytes": 216344
+  },
+  "native_completion_diagnosis": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-native50-diagnostic-1\\diagnosis.json",
+    "sha256": "aa88e3626bd6a1fdd01b14232a5c40183cc676e2090915007620c6f67dff2b2c",
+    "bytes": 3405
+  }
 }

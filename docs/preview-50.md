@@ -8,7 +8,7 @@
 - 可选视觉资源来自完整冻结源码。运行独立source-only脚本解压后，用绝对JSON指定`crates/music-visuals/assets`；Start-Trial.ps1支持当前50的`-MusicOnline -VisualConfig`。
 - 外部真实音乐平台、物理设备与P1–P7按原台账继续验收；第2–4组保持待启动。
 
-- [试用和49回退](downloads/HarborDock-preview50-49-trial-1.zip)
-- [完整冻结源码](downloads/HarborDock-preview50-development-source-1.zip)
-- [交付工具](downloads/HarborDock-preview50-delivery-tools-1.zip)
+- [试用和49回退](downloads/HarborDock-preview50-49-trial-2.zip)
+- [完整冻结源码](downloads/HarborDock-preview50-development-source-2.zip)
+- [交付工具](downloads/HarborDock-preview50-delivery-tools-2.zip)
 - [独立源码重建](downloads/rebuild_source50.py)

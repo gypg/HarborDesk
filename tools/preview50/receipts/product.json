@@ -4,11 +4,11 @@
   "version": "HarborDesk Dock 0.6.0-preview.50",
   "base_version": "0.6.0-preview.49",
   "files": 1915,
-  "tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
+  "tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
   "source_preserved": true,
   "base_tree_sha256": "198b3fef054c24ef092e7205eab7f9b4f61eaeca530d55c2800cc9dfb52d746c",
-  "manifest_sha256": "358a940e59d44d017e122e2a2becdc3ca300ac2ea041c4bbc4c09e0a017cfa3f",
-  "exe_sha256": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
+  "manifest_sha256": "bf8a5087b79d41415d9614352703176483e2dfa502f6433ee2d4b8880a566d50",
+  "exe_sha256": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
   "cargo_build_jobs": 2,
   "rust_test_threads": 2,
   "direct_fixture_compiler_proxy": {
@@ -18,20 +18,20 @@
     "source_sha256": "9ae68c4bf7a19cd3461c575b26cb69e2b79ce3387cef62cfcbb7c7823dc47e45",
     "real_rustc_sha256": "ba03e3ba03a73d9fef19ab3659140f94b43615ec1d587fe9befc9aed3bd5aa72",
     "linker_sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
-    "exe_sha256": "a40fff3f81da48a584615b680ced7d49a3b06488cc1a492c29aab2173a5887e3",
+    "exe_sha256": "12dafddf6d0e5614243e95f86779ba01ea7c1aef9de09bfdfc73c5c2b2156450",
     "tests": 4,
     "stages": {
       "compile": {
         "natural_exit": true,
-        "receipt_sha256": "83af82d070ce8ed539a8b939efe0a1cc16b003bd206083dc8f0c82676798a4c9"
+        "receipt_sha256": "88b93c17088968fecfd8f3667f0c947f34e8a0bed4eadf26539c0efe09342f93"
       },
       "compile-tests": {
         "natural_exit": true,
-        "receipt_sha256": "54c9600d5bdc00e6a7d10feeea70fd2bc4897a264347f456a94771b1784db9d0"
+        "receipt_sha256": "b1024e7b97c496cb28cc1ddb5438c564fda617dbc964e47e1f80facbded2b293"
       },
       "tests": {
         "natural_exit": true,
-        "receipt_sha256": "b93c9d23dcc67e04f78dc06f60a0ea7d833816edc915dce2cdfb40447795cad4"
+        "receipt_sha256": "629b2e3383a96edcb974d7b6a7c1f8042773421d74823b6591c2b2e776a84aa0"
       }
     }
   },
@@ -41,14 +41,14 @@
     "group1-contracts": {
       "passed": true,
       "receipt": "group1-contracts/receipt.json",
-      "receipt_sha256": "5eb6885ea86096a511a35ed89de22a91e3e717848141372924f05cea4d7eede9",
+      "receipt_sha256": "d6bd2a7ab15ade0fc2051a6b2721c62f84becbc2bd94c1a6cfae770de85cc0cb",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "clock50-longpath": {
       "passed": true,
       "receipt": "clock50-longpath/receipt.json",
-      "receipt_sha256": "dc9c4da8cab11cd57cce3cfc1ba4f88a76de0ec21640b71fd940d7015e820465",
+      "receipt_sha256": "ed0efaf5afdc4a8aaf2084c924fb238f821811bbe1bc5db4bf053e32c89a37e2",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -63,7 +63,7 @@
     "layout50-longpath": {
       "passed": true,
       "receipt": "layout50-longpath/receipt.json",
-      "receipt_sha256": "1a280af142d0696f47a5b2bb265c387ddf82987805f4ce29978469dd03ac78b4",
+      "receipt_sha256": "56567a334cd56b21c51603c66272fff91ff07fbd2da8546dd161b47322212fb8",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -78,7 +78,7 @@
     "music50-cache": {
       "passed": true,
       "receipt": "music50-cache/receipt.json",
-      "receipt_sha256": "3209d89bd0f2fc2793a70d977f3f568a349ea03dc669945d09d4fcd487124420",
+      "receipt_sha256": "2a6ac07f61635d29065536a2dd2f6e1c58753831c8e7bdbb18b1f5fc018f9236",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -93,7 +93,7 @@
     "music50-url": {
       "passed": true,
       "receipt": "music50-url/receipt.json",
-      "receipt_sha256": "95efeaa859f99752dc1b66f0b731f2745d824e73f932da6ff3522e687578e45c",
+      "receipt_sha256": "68968d2d561aff8218d2c2a203be90affa66f2ab2a725cc5dcab4670a29be00c",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -108,7 +108,7 @@
     "music50-audio": {
       "passed": true,
       "receipt": "music50-audio/receipt.json",
-      "receipt_sha256": "7b18c0f5405825914ef4496640e35f528a4562ee48ba166662d6ee7eb874f8de",
+      "receipt_sha256": "6ba4d069e63ce2695524cf4a536da60ddcbfed56b80024af74843ca61a5117ee",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -123,7 +123,7 @@
     "music50-module": {
       "passed": true,
       "receipt": "music50-module/receipt.json",
-      "receipt_sha256": "47b14f1409a2a14afdac5238a7763db81072021739142bf8f086557b8f889e4d",
+      "receipt_sha256": "17d04341d7e51b6ebc812c8973e7580c95993b87abe816b1896ff5e7928d558f",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -138,7 +138,7 @@
     "policy49-1": {
       "passed": true,
       "receipt": "policy49-1/receipt.json",
-      "receipt_sha256": "a510ca5f8b30e8fea7a3faf73b093389ab904ad829621166f5a111ac1193d421",
+      "receipt_sha256": "b0586646aeaaa4c4b82ad84e585adc01b7445357d5a39e85fa4c66e4032d9fcf",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -153,7 +153,7 @@
     "policy49-2": {
       "passed": true,
       "receipt": "policy49-2/receipt.json",
-      "receipt_sha256": "02eaefe14f8aaf357a3cd8477dd081bcfce4f0c489e38e46488f6d38abe608f0",
+      "receipt_sha256": "e569e4391d2d06c98c69710b57807a1889df48df6ef0de78c35fd0bfe96da8e4",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -168,7 +168,7 @@
     "policy49-3": {
       "passed": true,
       "receipt": "policy49-3/receipt.json",
-      "receipt_sha256": "ce29a4d286a0c68cf50c2e4bf1a490cbd0670b54c545f3136a86fe54daf465cb",
+      "receipt_sha256": "de0d21de754da2ebb0537e7b8d7b513082b4bb9d8acc881b3453b090560dcdd5",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -183,7 +183,7 @@
     "policy49-4": {
       "passed": true,
       "receipt": "policy49-4/receipt.json",
-      "receipt_sha256": "1fe38c9e38cb7fe75f29475bb2a16cdd68452281e76bbb6dc7bbe74dce3f0fa7",
+      "receipt_sha256": "ab1d535271e041c58053ec1e325818c68a1f71c8644889214627e110b8cddeb6",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -198,7 +198,7 @@
     "policy49-5": {
       "passed": true,
       "receipt": "policy49-5/receipt.json",
-      "receipt_sha256": "de228a294d3e19c1055346be779175c05a2d556755d9bbed7299731fea285aa3",
+      "receipt_sha256": "891422702a36c69c0f96ca3d67a7e96f55f4ae432d04534daa090761c59dc746",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -213,7 +213,7 @@
     "policy49-6": {
       "passed": true,
       "receipt": "policy49-6/receipt.json",
-      "receipt_sha256": "762610b863bb8ebdb1c8c8cef6a0e0a1a8456de22fe8f6c30b55b509bffe479a",
+      "receipt_sha256": "3938187d7759b829c1c129fe0f015a6fa65d463f00f4c012191f1d5c41475d8d",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -228,7 +228,7 @@
     "desktop49-module": {
       "passed": true,
       "receipt": "desktop49-module/receipt.json",
-      "receipt_sha256": "0134e91ae710fb151428763fb167ba25ac0698ebf1d1bd55a13cbbabb3ed3010",
+      "receipt_sha256": "ee4f7329ed04ef2317e732dd5bf3f2b0fe12b8dca375e107e15718d47871375d",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -243,7 +243,7 @@
     "calendar48": {
       "passed": true,
       "receipt": "calendar48/receipt.json",
-      "receipt_sha256": "64543bfac3abf9a22ebe041bd0dcadf8f0b8863a26423bccf0cd15b256df4e98",
+      "receipt_sha256": "6c0961749d72029c86cf9aafc214b07ce0929b5e18c7dac045f66c14d29b252a",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -258,7 +258,7 @@
     "layout-lock-regression": {
       "passed": true,
       "receipt": "layout-lock-regression/receipt.json",
-      "receipt_sha256": "920dba43bda27ea8d9d82292588dba81a4bc8a8f897409dfb00756a36c9cede5",
+      "receipt_sha256": "702e0a2e4a16b2034c67252b2345ae0153fcbef34bad5272cc022a6ab59a8fa0",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -273,7 +273,7 @@
     "settings-diagnostic": {
       "passed": true,
       "receipt": "settings-diagnostic/receipt.json",
-      "receipt_sha256": "a8f8f42edb70046900f5b3e470da9af9ad7e427abd551269b5a31482329c6cfa",
+      "receipt_sha256": "0912a823f0fa0de08e40a326d89934abbf1d7e6088a38ef30a289d4605dedd3e",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -288,7 +288,7 @@
     "appearance47-regression": {
       "passed": true,
       "receipt": "appearance47-regression/receipt.json",
-      "receipt_sha256": "1e584306e558222a3e4c06bdebbff0a994313d3f8b575354b17c266bd589e380",
+      "receipt_sha256": "cd98b6c7feecfcba9a58cbe58a45c0d329025e84ab278cd71239a85f72ca5e3a",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -303,7 +303,7 @@
     "update46": {
       "passed": true,
       "receipt": "update46/receipt.json",
-      "receipt_sha256": "bb18099982aaf21de01695928d501978fe4bccf30025f193986557eddfd00365",
+      "receipt_sha256": "bebb4f976773319320bb303eb564765fec8961de2dd046971da4343b1a964e69",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -318,7 +318,7 @@
     "organizer45": {
       "passed": true,
       "receipt": "organizer45/receipt.json",
-      "receipt_sha256": "5fc514a4a638905f525581df40f8c0b7e001fb00c3e836b870f7e981bd615101",
+      "receipt_sha256": "c0c36ce210295a84df97bef2a64d541d5f3d4b4a2dcdc3e54465d9184267bc71",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -333,7 +333,7 @@
     "account": {
       "passed": true,
       "receipt": "account/receipt.json",
-      "receipt_sha256": "77a0f04651bc95f90bb32149c7d9f310f9fd50b8916b8ce98b93ad35ce8afeeb",
+      "receipt_sha256": "88cb6c23605f2a892f23ced3a3f052a7adf1f924ef59fef824c252cd561f7377",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -348,7 +348,7 @@
     "settings": {
       "passed": true,
       "receipt": "settings/receipt.json",
-      "receipt_sha256": "e87642fddda78e6a29e1714793e4a66459e731c467f5bbe62ea8f211fcaa8b91",
+      "receipt_sha256": "9fa0ff5958d50a92a360b64dcefcad794f7a3572cf39ef1107b43664409ed390",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -363,7 +363,7 @@
     "widget-style": {
       "passed": true,
       "receipt": "widget-style/receipt.json",
-      "receipt_sha256": "a08b5c5f3ebd482a97c92b75248ec67f46bc506a9a35cdf5aab4c3cca0d4e615",
+      "receipt_sha256": "defc680f1f186fde7266adc9564d274cb8329445de5263d29dab69754cd64a7b",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -378,7 +378,7 @@
     "performance": {
       "passed": true,
       "receipt": "performance/receipt.json",
-      "receipt_sha256": "e4f67adffd40c9ecd67891149cca0eeaf11e6cc5cc19416f855ad6365bde203d",
+      "receipt_sha256": "9cbfbdd0f72e41c26592ee08ac5937a0a8c1fedcb85173f20f58d80aa6290739",
       "natural_exit": true,
       "input_desktop_unchanged": true,
       "counts": {
@@ -393,268 +393,252 @@
     "workspace": {
       "passed": true,
       "receipt": "workspace/receipt.json",
-      "receipt_sha256": "5afab58dacec1ea7c791ff9aa9ca76e4031989299f0d003915a9ee9a7eff7c84",
+      "receipt_sha256": "683bd30fd8f4a320dbdb1c2d10114579a543cfea923638bf6c2e1474d3767c97",
       "natural_exit": true,
-      "input_desktop_unchanged": true,
-      "counts": {
-        "passed": 1385,
-        "failed": 0,
-        "ignored": 5,
-        "measured": 0,
-        "filtered_out": 0
-      },
-      "targets": 126
+      "input_desktop_unchanged": true
     },
     "doctests": {
       "passed": true,
       "receipt": "doctests/receipt.json",
-      "receipt_sha256": "7faca413b852a8bf8a0597317898065ac1d16cefce1d3d1eac999a82e42f22ee",
+      "receipt_sha256": "3cec044efae9d41cefef6c8f29ed10ae3720feead1af4b0f6bcc5ef5661f297b",
       "natural_exit": true,
-      "input_desktop_unchanged": true,
-      "counts": {
-        "passed": 3,
-        "failed": 0,
-        "ignored": 0,
-        "measured": 0,
-        "filtered_out": 0
-      },
-      "targets": 62
+      "input_desktop_unchanged": true
     },
     "build": {
       "passed": true,
       "receipt": "build/receipt.json",
-      "receipt_sha256": "c384638f3382ffc095f0e6410894d8bf91d1a6930367d6e9c461ee603b6127e0",
+      "receipt_sha256": "289bee0e0716d7a848e39d725ee97ffab1610f735433191999106e915e2e5d2b",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "desktop49-tools": {
       "passed": true,
       "receipt": "desktop49-tools/receipt.json",
-      "receipt_sha256": "f1b537b07f2bef1a161879f6c5a3bc8403b390a669888c661527ccea3fcab8ca",
+      "receipt_sha256": "10fd1e08554fdebdd2a4cc7007593b073957249aa15732e4ba882bb01b39aeea",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "calendar48-tools": {
       "passed": true,
       "receipt": "calendar48-tools/receipt.json",
-      "receipt_sha256": "5d69c1af1b5a993e32f28161d64e93fc1ffae78ab3e4e0136eb03874dfe3fb40",
+      "receipt_sha256": "b7d3bb6f126deb03b7d203a2fcf9ce2998cf1bdc48e030096db50b6587c189b4",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "calendar48-material-contracts": {
       "passed": true,
       "receipt": "calendar48-material-contracts/receipt.json",
-      "receipt_sha256": "e5ef3efab10f8a2f455e6545b81cc317505cc42a0abac02b18723773142f2673",
+      "receipt_sha256": "f49a09e4e6fe22ac7db1158de197a4d0f9d14facba9cf2921a976061e40705f3",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "media47-tools": {
       "passed": true,
       "receipt": "media47-tools/receipt.json",
-      "receipt_sha256": "a638095ca2b579f610954743fbf81fc26c0b88fe0f6b03db9a3f103e10fb78c6",
+      "receipt_sha256": "5433101ebd3441989ae517d0d96a03e32bac98391bc7d63607855031ec4f115a",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "music50-tools": {
       "passed": true,
       "receipt": "music50-tools/receipt.json",
-      "receipt_sha256": "dfa4382d9b348a66c27a73d84927bc76e4045ccf8f543ed9bd4992e96959d7f4",
+      "receipt_sha256": "28aa362c5532008b5f83f2e24272ea69e29e2c3b88b463fd981d57de9f8ceaec",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "update46-tools": {
       "passed": true,
       "receipt": "update46-tools/receipt.json",
-      "receipt_sha256": "5f699ef823680686f73ebd38b4a7d151b33c746d769fa8070cf5ec53c9ae44c5",
+      "receipt_sha256": "1a362fc2a7111663613dd4fe03878f60d0476ad776cc420023922a2c53f42672",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "fixture-build": {
       "passed": true,
       "receipt": "fixture-build/receipt.json",
-      "receipt_sha256": "123ba483bb3ef531a5d59b71c2b10735ad607d3016a8799948b4fb0dd7e5c21d",
+      "receipt_sha256": "32537a6913586d80321d06a535e25bfad3b4db8cedcbcc963f197e962c2fd393",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "version": {
       "passed": true,
       "receipt": "version/receipt.json",
-      "receipt_sha256": "5ede21c8c4bbb90a71ede473f9af4c8f068527ac883b9085c12b501417a64ddc",
+      "receipt_sha256": "de3c993ab824a751a6d52c1e85a0217d50b4ca959138661650b0b95d6a7edddd",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "desktop49-native-contracts": {
       "passed": true,
       "receipt": "desktop49-native-contracts/receipt.json",
-      "receipt_sha256": "f5c64e2ac3bf261e9ad7296ec870acf01b242141c70f81693bb635a3331af0dc",
+      "receipt_sha256": "0c01c4dfde6b86d1bed680491e991d389355349c00eaad758b3465233d3b8b77",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "desktop49-native": {
       "passed": true,
       "receipt": "desktop49-native/receipt.json",
-      "receipt_sha256": "db592d1f0127c8e545c39d3932c7a2b0a581ca4fa8af74a388b2f586e8f406b8",
+      "receipt_sha256": "7b1f105de5b1437fddb2f58fc65a3b4fc1f8abb6bdd6023a829030c3b9ce3abf",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "calendar48-native": {
       "passed": true,
       "receipt": "calendar48-native/receipt.json",
-      "receipt_sha256": "d53592751e1b75d0b5da70fedb5be0bceb3170c8e9f2a8bce773649c47fa49e3",
+      "receipt_sha256": "f42b87dd0a9f74d07828cfb170a482f92db012cc7520cc024ab5aa1e87e41071",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "media47-native": {
       "passed": true,
       "receipt": "media47-native/receipt.json",
-      "receipt_sha256": "356bfd10d9d04ea227fd3e3c61d19cf1771cfc1d418829b2103aac49d7bbeeae",
+      "receipt_sha256": "3a63215329ee8cbca2ac9f6dae76123cf14e4c6597891d2e601f5d3773337ae2",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "update46-native": {
       "passed": true,
       "receipt": "update46-native/receipt.json",
-      "receipt_sha256": "575f43c9a49a50a63b94847cd9942e515f24a61e705b641304d381a2ff3fafa9",
+      "receipt_sha256": "f0adbff516afb1289ade7e58ebf27412f2ed7ea4b0da4fc3162453f6dd9f24ba",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "account-native": {
       "passed": true,
       "receipt": "account-native/receipt.json",
-      "receipt_sha256": "4470d6a4b772a4beffa8fe8900778170c030c406f4053c65c2336c966f74346b",
+      "receipt_sha256": "f27fba97ece16e6352e85c7e092ac3fbc48758fd5bf71eeb218783c0d7957244",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "settings-native": {
       "passed": true,
       "receipt": "settings-native/receipt.json",
-      "receipt_sha256": "fb19b857a1af6d3276a786b77e7f8228615ca0f39295df2c0313574576789fdd",
+      "receipt_sha256": "c81f8031373d5967327d4bb753d9bdcca320d560f0e924da3c18ee238aee699a",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "widget-style-native": {
       "passed": true,
       "receipt": "widget-style-native/receipt.json",
-      "receipt_sha256": "ef037b27636b6dcef3ac492f442798d1898855acee268c428347c736d68c1970",
+      "receipt_sha256": "e30e27b54206c5e7e49f11817809f368c4e9183a92f813768f6ac3bfb6cfa7fc",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "performance-check": {
       "passed": true,
       "receipt": "performance-check/receipt.json",
-      "receipt_sha256": "268d0bdba9aeafa9710f74881cedae46272e2c56f553b7b9d8f7ded1c4c866c8",
+      "receipt_sha256": "0a5e09875c2534568421932ca4de5d759de16e6f8c567a542952a322a711cdd7",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "performance-native": {
       "passed": true,
       "receipt": "performance-native/receipt.json",
-      "receipt_sha256": "003cd365afd85852a991034749eed5838ec19b5e7d350ac6168858074cde76f2",
+      "receipt_sha256": "5e726652f94ba0b5b9c0565edb676331a6c6c64f43d0f97c8a18fc7b28f9acbb",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "clock-check": {
       "passed": true,
       "receipt": "clock-check/receipt.json",
-      "receipt_sha256": "4ed9e7be08f8c8cdcf6708038650968d499fade811c9629d8aec223c45764065",
+      "receipt_sha256": "4772ef1389d02cde3961104b9711aa243c2f2c2ddf47ca0d38291b5dadc5b1ef",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "organizer-model": {
       "passed": true,
       "receipt": "organizer-model/receipt.json",
-      "receipt_sha256": "c8ddb84b62d2ff318c9f5c9672902691c0ec08247e591615d5b3ec6c56fc5b5d",
+      "receipt_sha256": "1140b952c3975454f5b5958afb3fb069d026c029a5e8b9b5167da2bdf6364fb9",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "organizer-native": {
       "passed": true,
       "receipt": "organizer-native/receipt.json",
-      "receipt_sha256": "fbaf13763f0805f7061951323f6f16e71233e51d49b415b8bf2b5de22f0205b0",
+      "receipt_sha256": "31df8b25daf762e11a174f9053feb2b884aebfa1c73954539687091025f7fc98",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "organizer45-native": {
       "passed": true,
       "receipt": "organizer45-native/receipt.json",
-      "receipt_sha256": "4a11f5005e5d58b46f552e530e488aaf1de0c95e13476c2e055e20c346ed9e40",
+      "receipt_sha256": "d3ae9f4a3b08721ea5ce03130abccebb76f5500fe6abe53d0b64df91e05aabb5",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "calendar-check": {
       "passed": true,
       "receipt": "calendar-check/receipt.json",
-      "receipt_sha256": "736716e732f4fd1b48041540602d695c8c0a5133e60bbd5e79b076c24b82ede6",
+      "receipt_sha256": "f9573ce9d083efd80c9b85ee7bf6d7336cac9eb3c8824f57a0a8ef3d925ee6df",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "capture-check": {
       "passed": true,
       "receipt": "capture-check/receipt.json",
-      "receipt_sha256": "d26c4dacce56e18852b85ad4588fc9a0f9ddfba2ee4c3cd7eaa77d7651e64aee",
+      "receipt_sha256": "1c84adb505e558e3fdc85c6e0f92ba75fa057414f087d0985d0a408d508cc054",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "countdown-check": {
       "passed": true,
       "receipt": "countdown-check/receipt.json",
-      "receipt_sha256": "7b36f0b4f64471969fbd1c49ff9639f0dee59925063e3d80c7e7e3248649f099",
+      "receipt_sha256": "d2e7cc27d57c3465ba294f373d28948f010e309d4a546d3da145b2a500dfcbe7",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "taskbar-check": {
       "passed": true,
       "receipt": "taskbar-check/receipt.json",
-      "receipt_sha256": "19be33074b151062c84ab58c79b8fe7e218138ac61e7578979e8be5ef2c52ef1",
+      "receipt_sha256": "94f6ea97cd144eae94ec1fd859bc5724697d75893e4c0fc5fe3b783adcd9a113",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "music50-provider-native": {
       "passed": true,
       "receipt": "music50-provider-native/receipt.json",
-      "receipt_sha256": "e978c507f5f5b135c9e0f415e91621e7ea9706a223825f7934d079fe4484c41d",
+      "receipt_sha256": "22832a9e7bbf294a5cccc2057bb9a4b6b4efe2d4078c0c5ca8507209700bc243",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "music50-cache-native": {
       "passed": true,
       "receipt": "music50-cache-native/receipt.json",
-      "receipt_sha256": "654031fb478ee80c2daaf9a6dee261ad5e9e90ecff13d933fd1031ce4fab8f7c",
+      "receipt_sha256": "dea8724b63a62f2afad5985b11d104eda707b170e064ccfbb4377f7656f1870c",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "music50-media47-native": {
       "passed": true,
       "receipt": "music50-media47-native/receipt.json",
-      "receipt_sha256": "831a3cd963c6ddb089f1f36d4dafa1e2ec1ab6c450085e54bfe5adcc51bb433d",
+      "receipt_sha256": "d75412d10d12d1051b88bbb886eac99ba20148fc76ecb2db0e98a01f4299b8f5",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "music50-ui-native": {
       "passed": true,
       "receipt": "music50-ui-native/receipt.json",
-      "receipt_sha256": "68b68dadbedf0571d53c0c7c1a9b418c38ca467e323bac895c021549e2d34d16",
+      "receipt_sha256": "25940c3cf95e0b0c11c8f7e142b5c136b89c8d3f2e6b28ffa024997746763a1d",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "music50-product-ui-native": {
       "passed": true,
       "receipt": "music50-product-ui-native/receipt.json",
-      "receipt_sha256": "892e19f60383a9cc69a59ba37bcd6c5fc9bc506bcc555c18c26f79e7c3713224",
+      "receipt_sha256": "27739e07d378720ec7bdf19c8347755c2062a4c260569e7d2835a13543b300be",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "music50-visual-native": {
       "passed": true,
       "receipt": "music50-visual-native/receipt.json",
-      "receipt_sha256": "f465e7fa842f573124a68bd8a5918527b0ee584c9f746347188c635f6a8b693c",
+      "receipt_sha256": "76d0cd15ea8065e8940a4deea6d60d3887a38ec7def29d1ed01eed4c7d597576",
       "natural_exit": true,
       "input_desktop_unchanged": true
     },
     "group1-path-native": {
       "passed": true,
       "receipt": "group1-path-native/receipt.json",
-      "receipt_sha256": "62102060d9225060dfef39e23f7cea4d14e9340cdb1a54010e4e77db8714ec0b",
+      "receipt_sha256": "c1b581c254d4ffd028918d345c16fd08383b73b27790a45181227517c3bc6a2a",
       "natural_exit": true,
       "input_desktop_unchanged": true
     }

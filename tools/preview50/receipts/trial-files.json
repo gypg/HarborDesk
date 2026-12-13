@@ -214,22 +214,22 @@
     },
     {
       "path": "50/HarborDock.exe",
-      "sha256": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
+      "sha256": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
       "bytes": 29387264
     },
     {
       "path": "50/desktop-icons-manager.exe",
-      "sha256": "6bf7edd3f00228e3f79ec70470a3ede50d40c30f767d6cd742ec21c369e82d10",
+      "sha256": "9b4d5700d9ca27ddd24fb25eeca11b6fefeacf2b7b0d99bbcaa8af5951e887c0",
       "bytes": 1248768
     },
     {
       "path": "50/desktop49-taskbar.exe",
-      "sha256": "1f1cbfb93c7d3163c6019f562a338c877d9707745743c4405b0cee474ec6c95d",
+      "sha256": "914758040a4eb1f96b8b8046cdda73cef91a262583fe4b74748949131ab53a0f",
       "bytes": 1661952
     },
     {
       "path": "50/harbor-update-installer.exe",
-      "sha256": "2a944db0cb74f79b4fa12ce4fe3855421c3df1d142f10ae4052e7f50efed8594",
+      "sha256": "222ef3e08b53e388695f72a206d09c82ddc04efa142e580d6e1cbd16b130f3cf",
       "bytes": 947712
     },
     {
@@ -529,7 +529,7 @@
     },
     {
       "path": "SHA256SUMS",
-      "sha256": "2cc1cbc603c3fdcf9c206ad26a6651dfd1fb62e7978959a73a62831154cd4397",
+      "sha256": "523e508d7b0809de6de3a0451a418eddcb54b8e70e138942479387e9a24eac8a",
       "bytes": 12573
     },
     {
@@ -549,7 +549,7 @@
     },
     {
       "path": "Start-Trial.ps1",
-      "sha256": "8bb327dae9d868e4d7aad40dea181b12958c22bb7a0aa1a245d852443f43725b",
+      "sha256": "65c696863eceb7d403825d307c690dae822bfeb85faaf7f0edfab85dee3965b0",
       "bytes": 26810
     },
     {
@@ -589,7 +589,7 @@
     },
     {
       "path": "evidence.json",
-      "sha256": "6416e64eda2b3f6bdebfaf677f2a61970ea3fdc40709fa538357dc75b05cbafa",
+      "sha256": "fdf66c5d2e310e55e68e5164a5db3e30ab675aa79ec0bf9972e5755bbf5d6101",
       "bytes": 9731
     },
     {

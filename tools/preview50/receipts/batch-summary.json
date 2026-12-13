@@ -2,15 +2,15 @@
   "schema": 1,
   "kind": "preview50_49_single_input_paired_delivery",
   "passed": true,
-  "product_sha256": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
+  "product_sha256": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
   "base_sha256": "3eb085c780452ba4a71368d6d8261ceb39bab9c7c7abe82f069895e83dba325a",
-  "source_tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
+  "source_tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
   "source_files": 1915,
-  "verified_sha256": "ab3d57321b36011ea0e353a9b714e3923eb3a2f1cadd9eb04c4a0f762cd9dbde",
-  "installer_sha256": "2a944db0cb74f79b4fa12ce4fe3855421c3df1d142f10ae4052e7f50efed8594",
+  "verified_sha256": "edee13846a9ee5659cb794a4be7d231f2c65c3ea31156e23c850fe7279423aeb",
+  "installer_sha256": "222ef3e08b53e388695f72a206d09c82ddc04efa142e580d6e1cbd16b130f3cf",
   "rollback_installer_sha256": "d413df93493fc15a570005fa79624dd64d9fd8d101e40d2b328eff3945cd3c5c",
-  "input_sha256": "43a1a3c0b30c01f6503e03410f4062db42ea59ad31a9e6e5291826e805204d19",
-  "carrier_tree": "cb79ae6362a3c569b2a3988a87b2fbd3ea2f78d9f5edb3ac2124de35c87238ee",
+  "input_sha256": "874b39fbc6942f32523b73eecdd4ee4ab53d7dc28c73d8207aa79b011e139014",
+  "carrier_tree": "5fb20e85a53597d439d63358789859a0e65e3022180567a183c1bd1c0ee0e711",
   "jobs_empty": true,
   "forced_cleanup": false,
   "natural_exit": true,
@@ -53,24 +53,24 @@
   },
   "receipt_index": [
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-5\\manifest.json",
-      "sha256": "358a940e59d44d017e122e2a2becdc3ca300ac2ea041c4bbc4c09e0a017cfa3f",
-      "bytes": 352953
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-6\\manifest.json",
+      "sha256": "bf8a5087b79d41415d9614352703176483e2dfa502f6433ee2d4b8880a566d50",
+      "bytes": 354244
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-5\\prepared.json",
-      "sha256": "bfa1d775cbf6f87a9d28d0a9f3d487cea683d41703bf871730cd064d4214e988",
-      "bytes": 662
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-6\\prepared.json",
+      "sha256": "0723967b65a00fe8117961888d3e1f0c12b464ec4b6b7b525074c434262fd93b",
+      "bytes": 768
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\verified.json",
-      "sha256": "ab3d57321b36011ea0e353a9b714e3923eb3a2f1cadd9eb04c4a0f762cd9dbde",
-      "bytes": 28757
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\verified.json",
+      "sha256": "edee13846a9ee5659cb794a4be7d231f2c65c3ea31156e23c850fe7279423aeb",
+      "bytes": 28431
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\source.json",
-      "sha256": "879aa2b5cbb17d912ff65c462ba3466c99b93d7f497bd5e6a92df40cd2806625",
-      "bytes": 196599
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source.json",
+      "sha256": "1d8f1ddecacefc59719ed4086b4cf91acf6a4e74944d61ee3cffeec2f33947e8",
+      "bytes": 196857
     },
     {
       "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\verified.json",
@@ -83,14 +83,14 @@
       "bytes": 16101
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\calendar48-native\\calendar48-native-verified.json",
-      "sha256": "f573b4e5d0468725d138646ec9ea269e0a7a396d59267035fe39e2417c1f41f1",
-      "bytes": 16718
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\calendar48-native\\calendar48-native-verified.json",
+      "sha256": "e7a05c0f680ea4f6bfe4d449ce262bda32ff597c1079991bd8d0b8873a997968",
+      "bytes": 16715
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\update46-native\\update46-product-verified.json",
-      "sha256": "ac596c4a445b7e2686fee0773503cb97686576b4807287bd76f83893591d75f7",
-      "bytes": 15050
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\update46-native\\update46-product-verified.json",
+      "sha256": "987c405a25fd11a12ddbc37655597956f734fb871f6edd56fd55c1a22f302b40",
+      "bytes": 15053
     },
     {
       "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\update46-native\\update46-product-verified.json",
@@ -98,8 +98,8 @@
       "bytes": 15089
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\media47-native\\media47-cumulative-native.json",
-      "sha256": "aaf4763776f081fba0a4566a5c482da951f80b4b70d35a99ff5c64db2b2c956d",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\media47-native\\media47-cumulative-native.json",
+      "sha256": "2921b9aba96b55187c67073c61434de6b31ae4e3d13c3e1f97c3b76e03c4776b",
       "bytes": 1515
     },
     {
@@ -108,86 +108,86 @@
       "bytes": 1548
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\p\\public-receipt.json",
-      "sha256": "b5ba29d6e38356b79df63cb076dffe3d96483af950c9898d84dcfacc8e4e259e",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\p\\public-receipt.json",
+      "sha256": "73c1efc03cebd2e04f3ffe2c43365a5c57fe3e1a401d687e3f2f2d3f87377470",
       "bytes": 653
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\p\\receipt.json",
-      "sha256": "3709a8457633e19713d265da6a68503e1184e6e33189714c2cdca464893b4204",
-      "bytes": 1687395
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\p\\receipt.json",
+      "sha256": "4607241579c339f5ef6d522cda61c82022ff028e888ca44bfa8171e2231c2a7f",
+      "bytes": 1687566
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\k\\extracted\\verified.json",
-      "sha256": "f9869a67353b984af38881f1a399d604132214f4785e6e7a51e79662b640e876",
-      "bytes": 1087901
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\k\\extracted\\verified.json",
+      "sha256": "c2ce1449e640b86bd448c634125038704a705fe0d607ae2cb95ff7aa5b444775",
+      "bytes": 1087928
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\verified.json",
-      "sha256": "9f8f9e95b06e6d02a774bb871c9160fd09e3cd81228b7580b9c56d90b020b40b",
-      "bytes": 31167
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\verified.json",
+      "sha256": "7cbe5faf51eb625841fed7e3b75f88baf1361682f0c3bbe285c0dff0cc64a911",
+      "bytes": 31155
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\s\\verified.json",
-      "sha256": "011bb08cca5829d4f08c334aa5eb985e73a3ccb4d8226aefa88047c5b34c6ed9",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\s\\verified.json",
+      "sha256": "aa850813ebea54d78f41714da5577c0480d4c01a5de6b40a3a85d5afe858cd13",
       "bytes": 2023
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\contracts\\verified.json",
-      "sha256": "f31db5dfdf6d1b3a1ff2ecb04e7ce300a53ddc81621892111a1f3eb9819609dc",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\contracts\\verified.json",
+      "sha256": "eda83b134d905e63e3b1ede0878bd5c8e9e4fe0645e88bb45719db4ef0e9b419",
       "bytes": 965
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\desktop49-native\\desktop49-current-verified.json",
-      "sha256": "f021ebd823b6263fc32939bb9ae867827bab0480de56e103e5af4c6be71047cd",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\desktop49-native\\desktop49-current-verified.json",
+      "sha256": "5af3e9035d87b10ddecd3564e9af09bd248f5ccfcea04ef2d8dad3cf1db9c731",
       "bytes": 4304
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\auxiliary50.json",
-      "sha256": "ba2861c00718e5e8ce338b2c3681cac31d02280da0c97b1d63920e47bc906fca",
-      "bytes": 169269
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-input2.json",
+      "sha256": "2a0e89a1cac6a09f9cf344c3027c495a7a095c5cd1ced6e3ef665cb0ad03615f",
+      "bytes": 170324
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\integration.json",
-      "sha256": "639fcdf63be8b58ff71bbf599ee9eef8018b9e84697851f1bbde570389918de5",
-      "bytes": 216344
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\integration.json",
+      "sha256": "850cb2c2498d6a3de917a39d801d12e4e50e5c504a2ce23b68a8e1c44333d6e0",
+      "bytes": 217500
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\input.json",
-      "sha256": "43a1a3c0b30c01f6503e03410f4062db42ea59ad31a9e6e5291826e805204d19",
-      "bytes": 3277651
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\input.json",
+      "sha256": "874b39fbc6942f32523b73eecdd4ee4ab53d7dc28c73d8207aa79b011e139014",
+      "bytes": 3344463
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\explicit-release.json",
-      "sha256": "019da4d2c78e2a03ba833bc56e8b450c1af426a82e5c88cafe4ca0b8f2ebb379",
-      "bytes": 350
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\explicit-release.json",
+      "sha256": "9aa678f39b8d47f78d52d6cd1726dffe91a7424dba7d02b381fb67ded4a416eb",
+      "bytes": 309
     },
     {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\stages.json",
-      "sha256": "17f748919c0d061541cbb92bd8959cc769731fc1dad190a138e78d1fb3442652",
-      "bytes": 7389
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\stages.json",
+      "sha256": "4e4f2d25db263dcb4c217ae2f1d55e6cc2fe1aed1e5091e6503555e0bade9c3a",
+      "bytes": 7386
     }
   ],
   "receipts": {
     "manifest.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-5\\manifest.json",
-      "sha256": "358a940e59d44d017e122e2a2becdc3ca300ac2ea041c4bbc4c09e0a017cfa3f",
-      "bytes": 352953
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-6\\manifest.json",
+      "sha256": "bf8a5087b79d41415d9614352703176483e2dfa502f6433ee2d4b8880a566d50",
+      "bytes": 354244
     },
     "prepared-input.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-5\\prepared.json",
-      "sha256": "bfa1d775cbf6f87a9d28d0a9f3d487cea683d41703bf871730cd064d4214e988",
-      "bytes": 662
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-6\\prepared.json",
+      "sha256": "0723967b65a00fe8117961888d3e1f0c12b464ec4b6b7b525074c434262fd93b",
+      "bytes": 768
     },
     "product.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\verified.json",
-      "sha256": "ab3d57321b36011ea0e353a9b714e3923eb3a2f1cadd9eb04c4a0f762cd9dbde",
-      "bytes": 28757
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\verified.json",
+      "sha256": "edee13846a9ee5659cb794a4be7d231f2c65c3ea31156e23c850fe7279423aeb",
+      "bytes": 28431
     },
     "product-source.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\source.json",
-      "sha256": "879aa2b5cbb17d912ff65c462ba3466c99b93d7f497bd5e6a92df40cd2806625",
-      "bytes": 196599
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source.json",
+      "sha256": "1d8f1ddecacefc59719ed4086b4cf91acf6a4e74944d61ee3cffeec2f33947e8",
+      "bytes": 196857
     },
     "rollback-product.json": {
       "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\verified.json",
@@ -200,14 +200,14 @@
       "bytes": 16101
     },
     "calendar-native.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\calendar48-native\\calendar48-native-verified.json",
-      "sha256": "f573b4e5d0468725d138646ec9ea269e0a7a396d59267035fe39e2417c1f41f1",
-      "bytes": 16718
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\calendar48-native\\calendar48-native-verified.json",
+      "sha256": "e7a05c0f680ea4f6bfe4d449ce262bda32ff597c1079991bd8d0b8873a997968",
+      "bytes": 16715
     },
     "update49-native.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\update46-native\\update46-product-verified.json",
-      "sha256": "ac596c4a445b7e2686fee0773503cb97686576b4807287bd76f83893591d75f7",
-      "bytes": 15050
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\update46-native\\update46-product-verified.json",
+      "sha256": "987c405a25fd11a12ddbc37655597956f734fb871f6edd56fd55c1a22f302b40",
+      "bytes": 15053
     },
     "update48-native.json": {
       "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\update46-native\\update46-product-verified.json",
@@ -215,8 +215,8 @@
       "bytes": 15089
     },
     "media49-native.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\media47-native\\media47-cumulative-native.json",
-      "sha256": "aaf4763776f081fba0a4566a5c482da951f80b4b70d35a99ff5c64db2b2c956d",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\media47-native\\media47-cumulative-native.json",
+      "sha256": "2921b9aba96b55187c67073c61434de6b31ae4e3d13c3e1f97c3b76e03c4776b",
       "bytes": 1515
     },
     "media48-native.json": {
@@ -225,64 +225,64 @@
       "bytes": 1548
     },
     "pair.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\p\\public-receipt.json",
-      "sha256": "b5ba29d6e38356b79df63cb076dffe3d96483af950c9898d84dcfacc8e4e259e",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\p\\public-receipt.json",
+      "sha256": "73c1efc03cebd2e04f3ffe2c43365a5c57fe3e1a401d687e3f2f2d3f87377470",
       "bytes": 653
     },
     "pair-raw.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\p\\receipt.json",
-      "sha256": "3709a8457633e19713d265da6a68503e1184e6e33189714c2cdca464893b4204",
-      "bytes": 1687395
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\p\\receipt.json",
+      "sha256": "4607241579c339f5ef6d522cda61c82022ff028e888ca44bfa8171e2231c2a7f",
+      "bytes": 1687566
     },
     "package.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\k\\extracted\\verified.json",
-      "sha256": "f9869a67353b984af38881f1a399d604132214f4785e6e7a51e79662b640e876",
-      "bytes": 1087901
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\k\\extracted\\verified.json",
+      "sha256": "c2ce1449e640b86bd448c634125038704a705fe0d607ae2cb95ff7aa5b444775",
+      "bytes": 1087928
     },
     "gui.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\g\\verified.json",
-      "sha256": "9f8f9e95b06e6d02a774bb871c9160fd09e3cd81228b7580b9c56d90b020b40b",
-      "bytes": 31167
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\g\\verified.json",
+      "sha256": "7cbe5faf51eb625841fed7e3b75f88baf1361682f0c3bbe285c0dff0cc64a911",
+      "bytes": 31155
     },
     "source-only.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\s\\verified.json",
-      "sha256": "011bb08cca5829d4f08c334aa5eb985e73a3ccb4d8226aefa88047c5b34c6ed9",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\s\\verified.json",
+      "sha256": "aa850813ebea54d78f41714da5577c0480d4c01a5de6b40a3a85d5afe858cd13",
       "bytes": 2023
     },
     "contracts.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\contracts\\verified.json",
-      "sha256": "f31db5dfdf6d1b3a1ff2ecb04e7ce300a53ddc81621892111a1f3eb9819609dc",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\contracts\\verified.json",
+      "sha256": "eda83b134d905e63e3b1ede0878bd5c8e9e4fe0645e88bb45719db4ef0e9b419",
       "bytes": 965
     },
     "desktop49-native.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\desktop49-native\\desktop49-current-verified.json",
-      "sha256": "f021ebd823b6263fc32939bb9ae867827bab0480de56e103e5af4c6be71047cd",
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\desktop49-native\\desktop49-current-verified.json",
+      "sha256": "5af3e9035d87b10ddecd3564e9af09bd248f5ccfcea04ef2d8dad3cf1db9c731",
       "bytes": 4304
     },
     "auxiliary50.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\auxiliary50.json",
-      "sha256": "ba2861c00718e5e8ce338b2c3681cac31d02280da0c97b1d63920e47bc906fca",
-      "bytes": 169269
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-input2.json",
+      "sha256": "2a0e89a1cac6a09f9cf344c3027c495a7a095c5cd1ced6e3ef665cb0ad03615f",
+      "bytes": 170324
     },
     "integration49.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\integration.json",
-      "sha256": "639fcdf63be8b58ff71bbf599ee9eef8018b9e84697851f1bbde570389918de5",
-      "bytes": 216344
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\integration.json",
+      "sha256": "850cb2c2498d6a3de917a39d801d12e4e50e5c504a2ce23b68a8e1c44333d6e0",
+      "bytes": 217500
     },
     "input.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\input.json",
-      "sha256": "43a1a3c0b30c01f6503e03410f4062db42ea59ad31a9e6e5291826e805204d19",
-      "bytes": 3277651
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\input.json",
+      "sha256": "874b39fbc6942f32523b73eecdd4ee4ab53d7dc28c73d8207aa79b011e139014",
+      "bytes": 3344463
     },
     "explicit-release.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\explicit-release.json",
-      "sha256": "019da4d2c78e2a03ba833bc56e8b450c1af426a82e5c88cafe4ca0b8f2ebb379",
-      "bytes": 350
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\explicit-release.json",
+      "sha256": "9aa678f39b8d47f78d52d6cd1726dffe91a7424dba7d02b381fb67ded4a416eb",
+      "bytes": 309
     },
     "stages.json": {
-      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\stages.json",
-      "sha256": "17f748919c0d061541cbb92bd8959cc769731fc1dad190a138e78d1fb3442652",
-      "bytes": 7389
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\stages.json",
+      "sha256": "4e4f2d25db263dcb4c217ae2f1d55e6cc2fe1aed1e5091e6503555e0bade9c3a",
+      "bytes": 7386
     }
   },
   "pending_qualifications": [

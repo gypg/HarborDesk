@@ -1,0 +1,702 @@
+{
+  "schema": 1,
+  "passed": true,
+  "version": 50,
+  "revision": 2,
+  "kind": "same_input_external_frozen_auxiliary_equivalence",
+  "product_root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5",
+  "source": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source.json",
+    "sha256": "1d8f1ddecacefc59719ed4086b4cf91acf6a4e74944d61ee3cffeec2f33947e8",
+    "bytes": 196857
+  },
+  "verified": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\verified.json",
+    "sha256": "edee13846a9ee5659cb794a4be7d231f2c65c3ea31156e23c850fe7279423aeb",
+    "bytes": 28431
+  },
+  "native": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\desktop49-native\\desktop49-current-verified.json",
+    "sha256": "5af3e9035d87b10ddecd3564e9af09bd248f5ccfcea04ef2d8dad3cf1db9c731",
+    "bytes": 4304
+  },
+  "native_stage": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\desktop49-native\\receipt.json",
+    "sha256": "7b1f105de5b1437fddb2f58fc65a3b4fc1f8abb6bdd6023a829030c3b9ce3abf",
+    "bytes": 2162
+  },
+  "three_run_confirmation": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-native50-diagnostic-1\\fixed-confirmation-1\\verified.json",
+    "sha256": "50c25d889128015437e1b2f74595ea980cef441a64989667187b89fbd950b57d",
+    "bytes": 796
+  },
+  "three_run_worker": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-native50-diagnostic-1\\fixed-confirmation-1\\worker-result.json",
+    "sha256": "e2ed1cb4d65b908d8821c70c698cfda9b26767a14a51cec26e161f3c215461d1",
+    "bytes": 4375
+  },
+  "publication_auxiliary_declaration": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-input2.json",
+    "sha256": "2a0e89a1cac6a09f9cf344c3027c495a7a095c5cd1ced6e3ef665cb0ad03615f",
+    "bytes": 170324
+  },
+  "external_same_byte_declaration": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\auxiliary50.json",
+    "sha256": "2a0e89a1cac6a09f9cf344c3027c495a7a095c5cd1ced6e3ef665cb0ad03615f",
+    "bytes": 170324
+  },
+  "members": [
+    {
+      "member": "50/desktop-icons-manager.exe",
+      "kind": "native-helper",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\desktop49-native\\bin49\\desktop-icons-manager.exe",
+        "sha256": "9b4d5700d9ca27ddd24fb25eeca11b6fefeacf2b7b0d99bbcaa8af5951e887c0",
+        "bytes": 1248768
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\desktop-icons-manager.exe",
+        "sha256": "9b4d5700d9ca27ddd24fb25eeca11b6fefeacf2b7b0d99bbcaa8af5951e887c0",
+        "bytes": 1248768
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\desktop-icons-manager.exe"
+    },
+    {
+      "member": "50/desktop49-taskbar.exe",
+      "kind": "native-helper",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\desktop49-native\\bin49\\desktop49-taskbar.exe",
+        "sha256": "914758040a4eb1f96b8b8046cdda73cef91a262583fe4b74748949131ab53a0f",
+        "bytes": 1661952
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\desktop49-taskbar.exe",
+        "sha256": "914758040a4eb1f96b8b8046cdda73cef91a262583fe4b74748949131ab53a0f",
+        "bytes": 1661952
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\desktop49-taskbar.exe"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/FRAMEWORKS-SOURCES.md",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\FRAMEWORKS-SOURCES.md",
+        "sha256": "17330f0a829c236f1aa32a0aa6c3a80a63cca5fb6089f6202e23e7ae667d46ea",
+        "bytes": 3277
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\FRAMEWORKS-SOURCES.md",
+        "sha256": "17330f0a829c236f1aa32a0aa6c3a80a63cca5fb6089f6202e23e7ae667d46ea",
+        "bytes": 3277
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\FRAMEWORKS-SOURCES.md"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/LICENSE.md",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\LICENSE.md",
+        "sha256": "5c30b33202453dfa813e7660eacf015487a06d34248fe04932e0e41cee5a932a",
+        "bytes": 32815
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\LICENSE.md",
+        "sha256": "5c30b33202453dfa813e7660eacf015487a06d34248fe04932e0e41cee5a932a",
+        "bytes": 32815
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\LICENSE.md"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/MSVC-RUNTIME-DEPENDENCIES.json",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\MSVC-RUNTIME-DEPENDENCIES.json",
+        "sha256": "392dbf56d5091f9b424b5eb423a069e5ef671e4ca8a3832ba6dd733fcfeafe3f",
+        "bytes": 41105
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\MSVC-RUNTIME-DEPENDENCIES.json",
+        "sha256": "392dbf56d5091f9b424b5eb423a069e5ef671e4ca8a3832ba6dd733fcfeafe3f",
+        "bytes": 41105
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\MSVC-RUNTIME-DEPENDENCIES.json"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/MSVC-RUNTIME-LICENSE.docx",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\MSVC-RUNTIME-LICENSE.docx",
+        "sha256": "f1e3d56ceb2ad68aae0711b910375009e651ac5530fa0760f0dea6e81e54fae1",
+        "bytes": 39644
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\MSVC-RUNTIME-LICENSE.docx",
+        "sha256": "f1e3d56ceb2ad68aae0711b910375009e651ac5530fa0760f0dea6e81e54fae1",
+        "bytes": 39644
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\MSVC-RUNTIME-LICENSE.docx"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/MSVC-RUNTIME-SOURCES.md",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\MSVC-RUNTIME-SOURCES.md",
+        "sha256": "5f9c4df5cba1555ff80f920879d2f4e41f0d316d6f7b54786b306c7fca9821ee",
+        "bytes": 5105
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\MSVC-RUNTIME-SOURCES.md",
+        "sha256": "5f9c4df5cba1555ff80f920879d2f4e41f0d316d6f7b54786b306c7fca9821ee",
+        "bytes": 5105
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\MSVC-RUNTIME-SOURCES.md"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/NOTICE.md",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\NOTICE.md",
+        "sha256": "7642dc60c7104accf5cc17b4d1d79430d0145cccd2753914f7ba7390afed3cfa",
+        "bytes": 1248
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\NOTICE.md",
+        "sha256": "7642dc60c7104accf5cc17b4d1d79430d0145cccd2753914f7ba7390afed3cfa",
+        "bytes": 1248
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\NOTICE.md"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/SHA256SUMS.txt",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\SHA256SUMS.txt",
+        "sha256": "754cacdf1d8b353abd6d54437416770b112d777806377f80ca76fd302c3855b8",
+        "bytes": 3358
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\SHA256SUMS.txt",
+        "sha256": "754cacdf1d8b353abd6d54437416770b112d777806377f80ca76fd302c3855b8",
+        "bytes": 3358
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\SHA256SUMS.txt"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/SOURCE.md",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\SOURCE.md",
+        "sha256": "56dbfe8762a41d0424bb07ac3f63ed39ce5092d538df5ebfe6cbc1599bcedb5f",
+        "bytes": 3679
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\SOURCE.md",
+        "sha256": "56dbfe8762a41d0424bb07ac3f63ed39ce5092d538df5ebfe6cbc1599bcedb5f",
+        "bytes": 3679
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\SOURCE.md"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/WINUI-LICENSE.txt",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\WINUI-LICENSE.txt",
+        "sha256": "394500b97c5f2f7cbb18fd9aa3a9bcc4e11f48b6423aa1e48f3e9c1bbe4a9fea",
+        "bytes": 14449
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\WINUI-LICENSE.txt",
+        "sha256": "394500b97c5f2f7cbb18fd9aa3a9bcc4e11f48b6423aa1e48f3e9c1bbe4a9fea",
+        "bytes": 14449
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\WINUI-LICENSE.txt"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/Assets/SplashScreen.jpeg",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\Assets\\SplashScreen.jpeg",
+        "sha256": "2e18f60892b528de45b01a79dd07c45cbf5760539663f5fea74115dedb137cc4",
+        "bytes": 163489
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\Assets\\SplashScreen.jpeg",
+        "sha256": "2e18f60892b528de45b01a79dd07c45cbf5760539663f5fea74115dedb137cc4",
+        "bytes": 163489
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\Assets\\SplashScreen.jpeg"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/Assets/SplashScreen.scale-400.jpeg",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\Assets\\SplashScreen.scale-400.jpeg",
+        "sha256": "4c9634ac99ef09ba7a503e269c6fe388323d9c20627e04c5db339bbf5ca3b738",
+        "bytes": 206597
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\Assets\\SplashScreen.scale-400.jpeg",
+        "sha256": "4c9634ac99ef09ba7a503e269c6fe388323d9c20627e04c5db339bbf5ca3b738",
+        "bytes": 206597
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\Assets\\SplashScreen.scale-400.jpeg"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/ExplorerHooks.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\ExplorerHooks.dll",
+        "sha256": "4204c6af06bc48b7e4b5fb917c851e68441c9c92c5d64871d6d1cbb6733e574b",
+        "bytes": 165888
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\ExplorerHooks.dll",
+        "sha256": "4204c6af06bc48b7e4b5fb917c851e68441c9c92c5d64871d6d1cbb6733e574b",
+        "bytes": 165888
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\ExplorerHooks.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/ExplorerTAP.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\ExplorerTAP.dll",
+        "sha256": "b4a843bd285de24138879235fb2b7af9206603951d8fd7d898aefcb23e9f3182",
+        "bytes": 542720
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\ExplorerTAP.dll",
+        "sha256": "b4a843bd285de24138879235fb2b7af9206603951d8fd7d898aefcb23e9f3182",
+        "bytes": 542720
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\ExplorerTAP.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/LumeTaskbarCore.exe",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\LumeTaskbarCore.exe",
+        "sha256": "6e679e79b9132c679ca9970faabf48d2146bb92da579d0b07662c007a82be9dd",
+        "bytes": 739840
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\LumeTaskbarCore.exe",
+        "sha256": "6e679e79b9132c679ca9970faabf48d2146bb92da579d0b07662c007a82be9dd",
+        "bytes": 739840
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\LumeTaskbarCore.exe"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/ProgramLog.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\ProgramLog.dll",
+        "sha256": "e2e255126a1d120ddf0160231717e02a1fa6749926617ab0a11863c935d70245",
+        "bytes": 381440
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\ProgramLog.dll",
+        "sha256": "e2e255126a1d120ddf0160231717e02a1fa6749926617ab0a11863c935d70245",
+        "bytes": 381440
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\ProgramLog.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/Xaml.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\Xaml.dll",
+        "sha256": "9b4bc015e4e654e26f5fa8e1e929422b64eb0bf279331eb2f41c4dd88592b6c3",
+        "bytes": 1329664
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\Xaml.dll",
+        "sha256": "9b4bc015e4e654e26f5fa8e1e929422b64eb0bf279331eb2f41c4dd88592b6c3",
+        "bytes": 1329664
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\Xaml.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/frameworks/Microsoft.UI.Xaml.2.8.appx",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\frameworks\\Microsoft.UI.Xaml.2.8.appx",
+        "sha256": "052ab1507191902467340a3856be4a77c3a6ad51a7a33cae54cc1f5c813e500a",
+        "bytes": 5051718
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\frameworks\\Microsoft.UI.Xaml.2.8.appx",
+        "sha256": "052ab1507191902467340a3856be4a77c3a6ad51a7a33cae54cc1f5c813e500a",
+        "bytes": 5051718
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\frameworks\\Microsoft.UI.Xaml.2.8.appx"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/frameworks/VCLibs.appx",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\frameworks\\VCLibs.appx",
+        "sha256": "c73d0f55dda331f9dcbefc99ff5a420b62120773d2917387639382aa478533ee",
+        "bytes": 1570406
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\frameworks\\VCLibs.appx",
+        "sha256": "c73d0f55dda331f9dcbefc99ff5a420b62120773d2917387639382aa478533ee",
+        "bytes": 1570406
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\frameworks\\VCLibs.appx"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/msvcp140.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\msvcp140.dll",
+        "sha256": "045faeab0b5710816ae160ea20dae8495ffc11bb51feca15d22aaf7ff3752cb3",
+        "bytes": 1372216
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\msvcp140.dll",
+        "sha256": "045faeab0b5710816ae160ea20dae8495ffc11bb51feca15d22aaf7ff3752cb3",
+        "bytes": 1372216
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\msvcp140.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/msvcp140_atomic_wait.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\msvcp140_atomic_wait.dll",
+        "sha256": "4384e35592b7be1f0b80718eba2f779060d73c3e232eb1bfadf8a4cb9b14601f",
+        "bytes": 86048
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\msvcp140_atomic_wait.dll",
+        "sha256": "4384e35592b7be1f0b80718eba2f779060d73c3e232eb1bfadf8a4cb9b14601f",
+        "bytes": 86048
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\msvcp140_atomic_wait.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/resources.pri",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\resources.pri",
+        "sha256": "18e547bcd38f54c8380baf8a1781347262ddcac480c6d27d1bfc7489c23257ac",
+        "bytes": 115824
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\resources.pri",
+        "sha256": "18e547bcd38f54c8380baf8a1781347262ddcac480c6d27d1bfc7489c23257ac",
+        "bytes": 115824
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\resources.pri"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/arm64/vcruntime140.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\arm64\\vcruntime140.dll",
+        "sha256": "d8a8513921544569837e400d37cc71302819967ae6defa932266a7ecb41dbaf9",
+        "bytes": 199200
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\arm64\\vcruntime140.dll",
+        "sha256": "d8a8513921544569837e400d37cc71302819967ae6defa932266a7ecb41dbaf9",
+        "bytes": 199200
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\arm64\\vcruntime140.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/lume-taskbar-core.patch",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\lume-taskbar-core.patch",
+        "sha256": "1187e36628323315c1684dae4601a0983a4063e4aadd15417befcba25ba22869",
+        "bytes": 18882
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\lume-taskbar-core.patch",
+        "sha256": "1187e36628323315c1684dae4601a0983a4063e4aadd15417befcba25ba22869",
+        "bytes": 18882
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\lume-taskbar-core.patch"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/settings.json",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\settings.json",
+        "sha256": "a315ca5250a566015eccc0fe6d7e21c2b4ef571e70b878667c85f3e6d4054aaa",
+        "bytes": 1311
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\settings.json",
+        "sha256": "a315ca5250a566015eccc0fe6d7e21c2b4ef571e70b878667c85f3e6d4054aaa",
+        "bytes": 1311
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\settings.json"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/Assets/SplashScreen.jpeg",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\Assets\\SplashScreen.jpeg",
+        "sha256": "2e18f60892b528de45b01a79dd07c45cbf5760539663f5fea74115dedb137cc4",
+        "bytes": 163489
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\Assets\\SplashScreen.jpeg",
+        "sha256": "2e18f60892b528de45b01a79dd07c45cbf5760539663f5fea74115dedb137cc4",
+        "bytes": 163489
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\Assets\\SplashScreen.jpeg"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/Assets/SplashScreen.scale-400.jpeg",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\Assets\\SplashScreen.scale-400.jpeg",
+        "sha256": "4c9634ac99ef09ba7a503e269c6fe388323d9c20627e04c5db339bbf5ca3b738",
+        "bytes": 206597
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\Assets\\SplashScreen.scale-400.jpeg",
+        "sha256": "4c9634ac99ef09ba7a503e269c6fe388323d9c20627e04c5db339bbf5ca3b738",
+        "bytes": 206597
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\Assets\\SplashScreen.scale-400.jpeg"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/ExplorerHooks.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\ExplorerHooks.dll",
+        "sha256": "6d58f3c95df0157ad357ae6954a657de92ccb7cd0f0589817cc2964bc34cc589",
+        "bytes": 189440
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\ExplorerHooks.dll",
+        "sha256": "6d58f3c95df0157ad357ae6954a657de92ccb7cd0f0589817cc2964bc34cc589",
+        "bytes": 189440
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\ExplorerHooks.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/ExplorerTAP.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\ExplorerTAP.dll",
+        "sha256": "c7ea1523c3a695e33784d0d4d06b62e92e7b4b317fb8c83b1d4add8fafbf9f6e",
+        "bytes": 571392
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\ExplorerTAP.dll",
+        "sha256": "c7ea1523c3a695e33784d0d4d06b62e92e7b4b317fb8c83b1d4add8fafbf9f6e",
+        "bytes": 571392
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\ExplorerTAP.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/LumeTaskbarCore.exe",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\LumeTaskbarCore.exe",
+        "sha256": "9205b384b72bf734802b39492c06277c862519d4a978c4b9542e54b463aef23c",
+        "bytes": 752640
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\LumeTaskbarCore.exe",
+        "sha256": "9205b384b72bf734802b39492c06277c862519d4a978c4b9542e54b463aef23c",
+        "bytes": 752640
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\LumeTaskbarCore.exe"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/ProgramLog.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\ProgramLog.dll",
+        "sha256": "0a15895ed3f9456af75dc8ad4ec70769429b1734c8c2ecbdace322c2547c8629",
+        "bytes": 393216
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\ProgramLog.dll",
+        "sha256": "0a15895ed3f9456af75dc8ad4ec70769429b1734c8c2ecbdace322c2547c8629",
+        "bytes": 393216
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\ProgramLog.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/Xaml.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\Xaml.dll",
+        "sha256": "e5bbb0767e5735466f9e13f4c6a441cc50df891ceb8e39d23b676c676a9511e3",
+        "bytes": 1096704
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\Xaml.dll",
+        "sha256": "e5bbb0767e5735466f9e13f4c6a441cc50df891ceb8e39d23b676c676a9511e3",
+        "bytes": 1096704
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\Xaml.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/frameworks/Microsoft.UI.Xaml.2.8.appx",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\frameworks\\Microsoft.UI.Xaml.2.8.appx",
+        "sha256": "1421dba0b7f1da87e6ad52e17c25d38bcd2159bd7f91c85034cfa837238abaaa",
+        "bytes": 4932225
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\frameworks\\Microsoft.UI.Xaml.2.8.appx",
+        "sha256": "1421dba0b7f1da87e6ad52e17c25d38bcd2159bd7f91c85034cfa837238abaaa",
+        "bytes": 4932225
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\frameworks\\Microsoft.UI.Xaml.2.8.appx"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/frameworks/VCLibs.appx",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\frameworks\\VCLibs.appx",
+        "sha256": "9c17b521f9d690a1f504da5108ed6eec5669eb3a8fd1331eef43e40d84e74283",
+        "bytes": 896581
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\frameworks\\VCLibs.appx",
+        "sha256": "9c17b521f9d690a1f504da5108ed6eec5669eb3a8fd1331eef43e40d84e74283",
+        "bytes": 896581
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\frameworks\\VCLibs.appx"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/msvcp140.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\msvcp140.dll",
+        "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
+        "bytes": 557728
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\msvcp140.dll",
+        "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
+        "bytes": 557728
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\msvcp140.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/msvcp140_atomic_wait.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\msvcp140_atomic_wait.dll",
+        "sha256": "640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479",
+        "bytes": 50304
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\msvcp140_atomic_wait.dll",
+        "sha256": "640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479",
+        "bytes": 50304
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\msvcp140_atomic_wait.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/resources.pri",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\resources.pri",
+        "sha256": "18e547bcd38f54c8380baf8a1781347262ddcac480c6d27d1bfc7489c23257ac",
+        "bytes": 115824
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\resources.pri",
+        "sha256": "18e547bcd38f54c8380baf8a1781347262ddcac480c6d27d1bfc7489c23257ac",
+        "bytes": 115824
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\resources.pri"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/vcruntime140.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\vcruntime140.dll",
+        "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
+        "bytes": 124544
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\vcruntime140.dll",
+        "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
+        "bytes": 124544
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\vcruntime140.dll"
+    },
+    {
+      "member": "50/taskbar-core/2026.1/x64/vcruntime140_1.dll",
+      "kind": "taskbar-payload",
+      "original": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\crates\\taskbar34-live\\payload\\2026.1\\x64\\vcruntime140_1.dll",
+        "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f",
+        "bytes": 49792
+      },
+      "external_frozen": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1\\x64\\vcruntime140_1.dll",
+        "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f",
+        "bytes": 49792
+      },
+      "equivalent_product_deployment": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\taskbar-core\\2026.1\\x64\\vcruntime140_1.dll"
+    }
+  ],
+  "current_members": 40,
+  "paired_members": 80,
+  "counts_adapter": {
+    "call": "contracts.complete50_counts(product_root, raw_verified)",
+    "carrier": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13",
+    "audit": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\count-audit-1\\verified.json",
+      "sha256": "586160d52e035b20bba1bb3b44b71db6e3d50aae4588463e787a275b98bf7025",
+      "bytes": 112538
+    },
+    "stages": [
+      "workspace",
+      "doctests"
+    ],
+    "product_original_rewritten": false
+  },
+  "mainline_mapping": {
+    "publication_product_auxiliary_json": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-input2.json",
+    "cold_product_native_helpers": {
+      "desktop-icons-manager.exe": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\desktop-icons-manager.exe",
+        "sha256": "9b4d5700d9ca27ddd24fb25eeca11b6fefeacf2b7b0d99bbcaa8af5951e887c0",
+        "bytes": 1248768
+      },
+      "desktop49-taskbar.exe": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\desktop49-taskbar.exe",
+        "sha256": "914758040a4eb1f96b8b8046cdda73cef91a262583fe4b74748949131ab53a0f",
+        "bytes": 1661952
+      }
+    },
+    "cold_payload_root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-freeze-1\\taskbar-core\\2026.1",
+    "c13_trial_asset_paths": "declaration original artifact paths; do not rebind to external copies",
+    "product_root_writes": 0
+  },
+  "originals_preserved": {
+    "new_product_verified": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\verified.json",
+      "sha256": "edee13846a9ee5659cb794a4be7d231f2c65c3ea31156e23c850fe7279423aeb",
+      "bytes": 28431
+    },
+    "new_product_source": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source.json",
+      "sha256": "1d8f1ddecacefc59719ed4086b4cf91acf6a4e74944d61ee3cffeec2f33947e8",
+      "bytes": 196857
+    },
+    "old_delivery": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\seal\\delivery.json",
+      "sha256": "ecab4f7a38412a58dfd918e24f6d02e4380dc1530428c49f263112f9e64cd508",
+      "bytes": 74731
+    }
+  },
+  "explanation": "辅助声明原字节仍引用本批native/bin49与完整冻结source；此处40份只读副本供主线冷构建/发布准备显式映射。产品根和source未改写，旧50助手未复用。"
+}

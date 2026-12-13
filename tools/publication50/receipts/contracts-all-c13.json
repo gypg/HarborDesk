@@ -1,0 +1,597 @@
+{
+  "schema": 1,
+  "kind": "final_c13_actual_contracts",
+  "passed": true,
+  "total_actual_tests": 141,
+  "runtime_contract_tests": 136,
+  "schema_contract_tests": 5,
+  "tests": 141,
+  "failures": 0,
+  "errors": 0,
+  "carrier_manifest": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+    "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+    "bytes": 6644
+  },
+  "carrier": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+    "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+    "bytes": 6644
+  },
+  "suites": [
+    {
+      "schema": 1,
+      "suite": "legacy",
+      "category": "runtime",
+      "passed": true,
+      "tests": 60,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 276.099,
+      "test_ids": [
+        "final_c13_legacy.GitTests.test_index_wrong_blob_rejected",
+        "final_c13_legacy.GitTests.test_original_index_nonempty_rejected",
+        "final_c13_legacy.GitTests.test_proof_symbolic_commit_and_tampered_paths_rejected",
+        "final_c13_legacy.GitTests.test_protected_dirty_deleted_and_untracked_target_state",
+        "final_c13_legacy.GitTests.test_readme_only_marked_block_changes",
+        "final_c13_legacy.GitTests.test_real_isolated_git_raw_index_and_worktree_guard",
+        "final_c13_legacy.GitTests.test_seal_audits_real_blobs_before_validate_all_versions",
+        "final_c13_legacy.GitTests.test_seal_failed_audit_never_writes_proof",
+        "final_c13_legacy.GitTests.test_verify_index_reads_every_blob_and_exact_paths",
+        "final_c13_legacy.InputTests.test_all_four_complete_specs_accept",
+        "final_c13_legacy.InputTests.test_delivery_cannot_be_rebound_to_other_exe",
+        "final_c13_legacy.InputTests.test_explicit_feature_release_and_exact_extra_tool",
+        "final_c13_legacy.InputTests.test_explicit_request_generator_and_pure_check_cli",
+        "final_c13_legacy.InputTests.test_failure_receipt_output_cannot_write_frozen_source",
+        "final_c13_legacy.InputTests.test_incomplete_cumulative_rejected",
+        "final_c13_legacy.InputTests.test_integration_hash_path_and_missing_feature_rejected",
+        "final_c13_legacy.InputTests.test_legacy_native_zero_requires_real_job_close_and_explicit_false_rejected",
+        "final_c13_legacy.InputTests.test_manifest_hash_changed",
+        "final_c13_legacy.InputTests.test_missing_installer_and_wrong_same_target",
+        "final_c13_legacy.InputTests.test_natural_exit_false_cannot_be_overridden_by_summary",
+        "final_c13_legacy.InputTests.test_pinned_receipt_hash_and_source_tree",
+        "final_c13_legacy.InputTests.test_rebuild_member_and_args_exact",
+        "final_c13_legacy.InputTests.test_release_files_root_collision_and_unrelated_crate",
+        "final_c13_legacy.InputTests.test_release_qualification_and_pending_preserved",
+        "final_c13_legacy.InputTests.test_same_target_native_links_reject_missing_build_provenance",
+        "final_c13_legacy.InputTests.test_session_natural_wrong_exit_and_forced_cleanup_rejected",
+        "final_c13_legacy.InputTests.test_source_extra_file_rejected",
+        "final_c13_legacy.InputTests.test_source_only_two_position_arguments_are_supported",
+        "final_c13_legacy.InputTests.test_stage_log_byte_change_rejected",
+        "final_c13_legacy.InputTests.test_support_source_is_same_prefix_only",
+        "final_c13_legacy.InputTests.test_tools_new_identity_accepts_only_six_exact_document_links",
+        "final_c13_legacy.InputTests.test_version_and_real_product_identity",
+        "final_c13_legacy.InputTests.test_wrong_base_version_rejected",
+        "final_c13_legacy.PairedInstaller48Tests.test_48_two_frozen_installers_accept_make_spec_and_portable_archive_row",
+        "final_c13_legacy.PairedInstaller48Tests.test_exact_48_six_link_adapter_accepts_and_rejects_any_other_edit",
+        "final_c13_legacy.PairedInstaller48Tests.test_two_installers_undeclared_and_45_46_47_declarations_rejected",
+        "final_c13_legacy.PairedInstaller48Tests.test_wrong_archive_role_path_missing_member_and_extra_exe_rejected",
+        "final_c13_legacy.PairedInstaller48Tests.test_wrong_member_version_root_hash_bytes_shape_rejected",
+        "final_c13_legacy.PairedInstaller48Tests.test_wrong_native_stage_detail_and_public_proof_rejected",
+        "final_c13_legacy.PathZipTests.test_case_and_parent_collisions",
+        "final_c13_legacy.PathZipTests.test_path_traversal_and_windows_names",
+        "final_c13_legacy.PathZipTests.test_source_zip_extra_member_and_wrong_bytes",
+        "final_c13_legacy.PathZipTests.test_trial_two_unique_exes_and_installer_exact",
+        "final_c13_legacy.PathZipTests.test_zip_crc_is_actually_checked",
+        "final_c13_legacy.PathZipTests.test_zip_duplicate_case_and_symlink",
+        "final_c13_legacy.PublishedReceiptTests.test_complete_spec_receipt_length_and_duplicate_path_rejected",
+        "final_c13_legacy.PublishedReceiptTests.test_extra_public_receipt_pin_keeps_unique_exact_release",
+        "final_c13_legacy.PublishedReceiptTests.test_extra_public_receipt_wrong_pin_missing_and_conflict_rejected",
+        "final_c13_legacy.StandaloneRebuildTests.test_45_46_declaration_and_wrong_47_path_rejected",
+        "final_c13_legacy.StandaloneRebuildTests.test_different_full_bytes_and_wrong_tools_member_rejected",
+        "final_c13_legacy.StandaloneRebuildTests.test_exact_47_48_pin_accepts_and_generator_preserves",
+        "final_c13_legacy.StandaloneRebuildTests.test_no_declaration_and_extra_download_python_rejected",
+        "final_c13_legacy.StandaloneRebuildTests.test_release_missing_wrong_binding_and_collision_rejected",
+        "final_c13_legacy.StandaloneRebuildTests.test_wrong_hash_length_shape_and_origin_are_not_recomputed",
+        "final_c13_legacy.TransportTests.test_all_failed_retries_retained",
+        "final_c13_legacy.TransportTests.test_anonymous_headers_and_no_trace_credentials",
+        "final_c13_legacy.TransportTests.test_existing_host_credential_is_used_only_for_fixed_repository",
+        "final_c13_legacy.TransportTests.test_push_worker_reports_only_completed_real_phases_and_keeps_bounds",
+        "final_c13_legacy.TransportTests.test_readback_calls_downloaded_source_only_and_both_versions",
+        "final_c13_legacy.TransportTests.test_retry_keeps_each_failed_response"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\legacy-runtime\\unittest.log",
+        "sha256": "1950eabdc1175785b13502a41e8dfbd46e8fb7e29f0f01aab371f47ff0b0ece5",
+        "bytes": 8577
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\test_publication.py",
+        "sha256": "2a09ecbf9911c7ba6486ef888366d363c5506af10d859b055a61d82af48611ff",
+        "bytes": 69450
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\legacy-runtime\\verified.json",
+        "sha256": "995d2f5e2d9b78c4be99ce2fa9f067df9c75dd09743d959ca3b54e8f07acd2b7",
+        "bytes": 6463
+      }
+    },
+    {
+      "schema": 1,
+      "suite": "49-assets",
+      "category": "runtime",
+      "passed": true,
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 0.9,
+      "test_ids": [
+        "final_c13_49.Contracts49.test_extra_exe",
+        "final_c13_49.Contracts49.test_identical_frozen_helpers",
+        "final_c13_49.Contracts49.test_missing_auxiliary",
+        "final_c13_49.Contracts49.test_missing_core",
+        "final_c13_49.Contracts49.test_missing_pair",
+        "final_c13_49.Contracts49.test_reordered_installers",
+        "final_c13_49.Contracts49.test_valid49",
+        "final_c13_49.Contracts49.test_wrong_asset_length",
+        "final_c13_49.Contracts49.test_wrong_installer_member",
+        "final_c13_49.Contracts49.test_wrong_native_helper",
+        "final_c13_49.Contracts49.test_wrong_payload_hash",
+        "final_c13_49.Contracts49.test_wrong_trial_version"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\49-assets-runtime\\unittest.log",
+        "sha256": "39945da543829d41060f810e73394d0b6cc43fb9871bbe4b44d7074cb81d2ab1",
+        "bytes": 1062
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\test_c12_49.py",
+        "sha256": "0d48898f8f625244a5f208910a9f6155689c8a3d41961c013ef7d28b5dfdb8c7",
+        "bytes": 5405
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\49-assets-runtime\\verified.json",
+        "sha256": "49fd1be86ad1a21efae72064d870d1ecfbc4d7f06911cf2f874e8e47b96b6637",
+        "bytes": 1781
+      }
+    },
+    {
+      "schema": 1,
+      "suite": "49-support",
+      "category": "runtime",
+      "passed": true,
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 75.545,
+      "test_ids": [
+        "final_c13_support49.Support49.test_current_real_support_passes",
+        "final_c13_support49.Support49.test_missing_declaration_rejected",
+        "final_c13_support49.Support49.test_missing_file_rejected",
+        "final_c13_support49.Support49.test_protected_change_rejected",
+        "final_c13_support49.Support49.test_root_write_rejected",
+        "final_c13_support49.Support49.test_wrong_parent_rejected",
+        "final_c13_support49.Support49.test_wrong_source_hash_rejected"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\49-support-runtime\\unittest.log",
+        "sha256": "5253e164d8a258d78978b45e1adc99a78f17e96c79c323e7f4a43060a9e96c65",
+        "bytes": 802
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\test_c12_support49.py",
+        "sha256": "35a9d2feeea66f8cad149a84ac55072d64a470744b98fb7812e3941b29046cab",
+        "bytes": 3414
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\49-support-runtime\\verified.json",
+        "sha256": "b3b6030ddc2bc4f2442da5b22d640f03ae752b5241404af0127e1d07b96dacab",
+        "bytes": 1606
+      }
+    },
+    {
+      "schema": 1,
+      "suite": "temporary-git",
+      "category": "runtime",
+      "passed": true,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 40.524,
+      "test_ids": [
+        "final_c13_git.GitProgressContracts.test_actual_commands_produce_rate_limited_progress_and_original_raw",
+        "final_c13_git.GitProgressContracts.test_failed_git_command_does_not_emit_completion",
+        "final_c13_git.GitProgressContracts.test_real_git_stage_commit_seal_exact_bytes_and_dirty_guard",
+        "final_c13_git.GitProgressContracts.test_timed_out_git_command_does_not_emit_completion"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\temporary-git-runtime\\unittest.log",
+        "sha256": "b21b61b379478e85c9aa13d0a53726b5343bf3582ef4940d49598456c086919a",
+        "bytes": 742
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\test_git_progress49.py",
+        "sha256": "b8d8196b40ddf253e5672795e197fdd633231af2bd22770f401a188804089855",
+        "bytes": 7704
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\temporary-git-runtime\\verified.json",
+        "sha256": "5ec5c0a925a76e9fd5a6e7c01c84461d733d326b35d101c37e01e9f6ce1d2a08",
+        "bytes": 1580
+      }
+    },
+    {
+      "schema": 1,
+      "suite": "50-assets",
+      "category": "runtime",
+      "passed": true,
+      "tests": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 2.253,
+      "test_ids": [
+        "final_c13_50.Contracts50.test_extra_asset_declaration",
+        "final_c13_50.Contracts50.test_extra_executable",
+        "final_c13_50.Contracts50.test_identical_frozen_installers_permitted",
+        "final_c13_50.Contracts50.test_missing_auxiliary",
+        "final_c13_50.Contracts50.test_missing_current_payload",
+        "final_c13_50.Contracts50.test_missing_old_helper",
+        "final_c13_50.Contracts50.test_missing_pair",
+        "final_c13_50.Contracts50.test_mixed_old_declaration",
+        "final_c13_50.Contracts50.test_non_trial_scope",
+        "final_c13_50.Contracts50.test_old_git_transport_desktop_runtime_bytes_retained",
+        "final_c13_50.Contracts50.test_reordered_installers",
+        "final_c13_50.Contracts50.test_reordered_products",
+        "final_c13_50.Contracts50.test_valid_both_frozen_deployments",
+        "final_c13_50.Contracts50.test_wrong_archive_version",
+        "final_c13_50.Contracts50.test_wrong_asset_length",
+        "final_c13_50.Contracts50.test_wrong_auxiliary_version",
+        "final_c13_50.Contracts50.test_wrong_frozen_asset_root",
+        "final_c13_50.Contracts50.test_wrong_installer_member",
+        "final_c13_50.Contracts50.test_wrong_native_hash",
+        "final_c13_50.Contracts50.test_wrong_payload_source_hash"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\50-assets-runtime\\unittest.log",
+        "sha256": "ad6c5636ed5cee232ea2be36de2e01e3fb55934e95821e79548c0b3ff974ea9e",
+        "bytes": 1936
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\test_c12_50.py",
+        "sha256": "78c2783cda7c768a21b3d303ee79926b905ecce8242f81c5d010fd7b5fddb041",
+        "bytes": 7648
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\50-assets-runtime\\verified.json",
+        "sha256": "cb4793f27c52b91dad6a5513d8e455e5810c257265727467aec281bb44694baf",
+        "bytes": 2336
+      }
+    },
+    {
+      "schema": 1,
+      "suite": "50-assets",
+      "category": "schema",
+      "passed": true,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 0.003,
+      "test_ids": [
+        "final_c13_50.Contracts50.test_all_local_schema_refs_exist"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\50-assets-schema\\unittest.log",
+        "sha256": "5828e9d11f83df61d0f0ba619ee0ba5d81c0bcc6d2384c24dba79ce28e871bbc",
+        "bytes": 203
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\test_c12_50.py",
+        "sha256": "78c2783cda7c768a21b3d303ee79926b905ecce8242f81c5d010fd7b5fddb041",
+        "bytes": 7648
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\50-assets-schema\\verified.json",
+        "sha256": "64adc0927cdbee4a518803d5d2fe9cebe94c6ddc8a1183fa5d0badd1400bb8f6",
+        "bytes": 1191
+      }
+    },
+    {
+      "schema": 1,
+      "suite": "revision2-schema-parent",
+      "category": "runtime",
+      "passed": true,
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 8.992,
+      "test_ids": [
+        "__main__.RevisionContracts.test_809_feature_selection_includes_exact_qa",
+        "__main__.RevisionContracts.test_each_new_name_is_exact",
+        "__main__.RevisionContracts.test_missing_archive_revision_rejected",
+        "__main__.RevisionContracts.test_new_name_needs_explicit_revision",
+        "__main__.RevisionContracts.test_old49_trial2_still_rejected",
+        "__main__.RevisionContracts.test_old50_trial1_still_accepted",
+        "__main__.RevisionContracts.test_other_version_cannot_use_revision",
+        "__main__.RevisionContracts.test_parent_proof_must_be_published",
+        "__main__.RevisionContracts.test_parent_proof_tamper_rejected",
+        "__main__.RevisionContracts.test_parent_wrong_commit_rejected",
+        "__main__.RevisionContracts.test_parent_wrong_product_version_rejected",
+        "__main__.RevisionContracts.test_product_parent49_git_parent50",
+        "__main__.RevisionContracts.test_revision2_full_trial_zip",
+        "__main__.RevisionContracts.test_revision2_trial1_rejected",
+        "__main__.RevisionContracts.test_revision_parent_required",
+        "__main__.RevisionContracts.test_runtime_bytes_preserved",
+        "__main__.RevisionContracts.test_unrelated_extra_qa_rejected",
+        "__main__.RevisionContracts.test_wrong_revision_rejected"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\revision2-schema-parent-runtime\\unittest.log",
+        "sha256": "6c23ecbc8a67bfa8fcbf90172cb8e260a3a768f942c55cf773e658fc52076509",
+        "bytes": 2008
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\run_contracts2.py",
+        "sha256": "00affdac62b77c27b6d01cc1740797f2c6f70980896b7a324bc3c402fc098141",
+        "bytes": 12696
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\revision2-schema-parent-runtime\\verified.json",
+        "sha256": "fa42fd3333ef7b2346f77dd2bb9efa8b1a8d0745b81f4176c04ded22a6c89fbb",
+        "bytes": 2419
+      }
+    },
+    {
+      "schema": 1,
+      "suite": "revision2-schema-parent",
+      "category": "schema",
+      "passed": true,
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 0.393,
+      "test_ids": [
+        "__main__.RevisionContracts.test_all_actual45_50_schemas_preserved",
+        "__main__.RevisionContracts.test_all_other_schema_rules_preserved",
+        "__main__.RevisionContracts.test_missing_revision_rejects_new_names",
+        "__main__.RevisionContracts.test_revision2_full_schema"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\revision2-schema-parent-schema\\unittest.log",
+        "sha256": "a895b2b26b611fad83bd480839950cf7840e0528426504deaf9ee7842d149fa7",
+        "bytes": 539
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\run_contracts2.py",
+        "sha256": "00affdac62b77c27b6d01cc1740797f2c6f70980896b7a324bc3c402fc098141",
+        "bytes": 12696
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\revision2-schema-parent-schema\\verified.json",
+        "sha256": "9e2b4374708b68f79ead097fea95210876ea47ba8a8b6e6eaab218ebe078b1c5",
+        "bytes": 1464
+      }
+    },
+    {
+      "schema": 1,
+      "suite": "readonly-assets",
+      "category": "runtime",
+      "passed": true,
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 1.189,
+      "test_ids": [
+        "__main__.ReadonlyAssetsContracts.test_legacy50_cannot_use_relocated_revision_assets",
+        "__main__.ReadonlyAssetsContracts.test_legacy50_root_assets_still_accept",
+        "__main__.ReadonlyAssetsContracts.test_readonly_new50_helpers_and_payload_are_accepted",
+        "__main__.ReadonlyAssetsContracts.test_revision2_cannot_relocate_old49_assets",
+        "__main__.ReadonlyAssetsContracts.test_revision2_old50_root_helper_is_rejected",
+        "__main__.ReadonlyAssetsContracts.test_revision2_old50_root_payload_is_rejected",
+        "__main__.ReadonlyAssetsContracts.test_wrong_revision_helper_location_is_rejected"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\readonly-assets-runtime\\unittest.log",
+        "sha256": "be15437b84436961532b959609d71263fdef7387feaa8981d5ed5aeb2dde1343",
+        "bytes": 1056
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\run_contracts2.py",
+        "sha256": "00affdac62b77c27b6d01cc1740797f2c6f70980896b7a324bc3c402fc098141",
+        "bytes": 12696
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\readonly-assets-runtime\\verified.json",
+        "sha256": "e1ad8be80a619be5ad3701aec79e3c9321b4e5b9017235b8ec017b95b9198003",
+        "bytes": 1777
+      }
+    },
+    {
+      "schema": 1,
+      "suite": "original-log-counts",
+      "category": "runtime",
+      "passed": true,
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 45.505,
+      "test_ids": [
+        "__main__.OriginalCountsContracts.test_actual_counts_are_reconstructed_from_both_original_logs",
+        "__main__.OriginalCountsContracts.test_failed_original_execution_rejected",
+        "__main__.OriginalCountsContracts.test_no_original_cargo_targets_rejected",
+        "__main__.OriginalCountsContracts.test_original_manifest_count_threshold_still_required",
+        "__main__.OriginalCountsContracts.test_original_stderr_byte_change_rejected",
+        "__main__.OriginalCountsContracts.test_original_stdout_byte_change_rejected",
+        "__main__.OriginalCountsContracts.test_real_full60_product_passes_original_manifest_gates",
+        "__main__.OriginalCountsContracts.test_unfinished_original_suite_rejected"
+      ],
+      "log": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\original-log-counts-runtime\\unittest.log",
+        "sha256": "06c48009f28301577756ae66fff25f622a573c226981b8739266e38ccb1181a6",
+        "bytes": 1198
+      },
+      "carrier_manifest": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+        "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+        "bytes": 6644
+      },
+      "test_source": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\run_contracts2.py",
+        "sha256": "00affdac62b77c27b6d01cc1740797f2c6f70980896b7a324bc3c402fc098141",
+        "bytes": 12696
+      },
+      "execution": "actually_executed_for_final_c13",
+      "receipt": {
+        "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\original-log-counts-runtime\\verified.json",
+        "sha256": "11ab9964bc01b00dc03996f9f7ebea7b86f171a92f8a5786471bcd1e2de2525b",
+        "bytes": 1875
+      }
+    }
+  ],
+  "sub_contracts": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\legacy-runtime\\verified.json",
+      "sha256": "995d2f5e2d9b78c4be99ce2fa9f067df9c75dd09743d959ca3b54e8f07acd2b7",
+      "bytes": 6463
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\49-assets-runtime\\verified.json",
+      "sha256": "49fd1be86ad1a21efae72064d870d1ecfbc4d7f06911cf2f874e8e47b96b6637",
+      "bytes": 1781
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\49-support-runtime\\verified.json",
+      "sha256": "b3b6030ddc2bc4f2442da5b22d640f03ae752b5241404af0127e1d07b96dacab",
+      "bytes": 1606
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\temporary-git-runtime\\verified.json",
+      "sha256": "5ec5c0a925a76e9fd5a6e7c01c84461d733d326b35d101c37e01e9f6ce1d2a08",
+      "bytes": 1580
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\50-assets-runtime\\verified.json",
+      "sha256": "cb4793f27c52b91dad6a5513d8e455e5810c257265727467aec281bb44694baf",
+      "bytes": 2336
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\50-assets-schema\\verified.json",
+      "sha256": "64adc0927cdbee4a518803d5d2fe9cebe94c6ddc8a1183fa5d0badd1400bb8f6",
+      "bytes": 1191
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\revision2-schema-parent-runtime\\verified.json",
+      "sha256": "fa42fd3333ef7b2346f77dd2bb9efa8b1a8d0745b81f4176c04ded22a6c89fbb",
+      "bytes": 2419
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\revision2-schema-parent-schema\\verified.json",
+      "sha256": "9e2b4374708b68f79ead097fea95210876ea47ba8a8b6e6eaab218ebe078b1c5",
+      "bytes": 1464
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\readonly-assets-runtime\\verified.json",
+      "sha256": "e1ad8be80a619be5ad3701aec79e3c9321b4e5b9017235b8ec017b95b9198003",
+      "bytes": 1777
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\contracts-2\\original-log-counts-runtime\\verified.json",
+      "sha256": "11ab9964bc01b00dc03996f9f7ebea7b86f171a92f8a5786471bcd1e2de2525b",
+      "bytes": 1875
+    }
+  ],
+  "inherited_test_count_in_total": 0,
+  "same_byte_runtime_files": {
+    "README.md": "da48f5b0b5cbfbb0335506b6c8076cd70c356c6ee3efba41ed93a52a2eb4ee10",
+    "artifact-evidence.schema.json": "06fef354c1bd96c71e02950e7babfca63e589518f87f1224a0927976e7760b51",
+    "audit_inputs.py": "fdbf60b6a46cc411e66ed1a63ad6f23e9f87be9334c4b98a1bf45d7685bab9f3",
+    "bundle.py": "6376237823fe73ab7e970c73d207e11bcf0afd5b05e200d0d58e9e0e4cbbd42a",
+    "evidence.py": "36e28cf0e5549184cad24b7de6f0dba847e888ebd842ed838dd14b956a4eb8a4",
+    "git_release.py": "13100d64320c912908fd5a8c0b68285025c00fc8ba3d2fb4a965f844fc48d70c",
+    "publication.py": "14bc37d253aa0e2592d9814736e5516528188b70f3339bb79f2205d28a92c520",
+    "reference-audit.json": "84a0d0bbdbe13a7edf34cb12518db13c7fac70d2f40efa0279de0ff9d924ab88",
+    "spec-request45.example.json": "18ba37070657ef4c260304b9624929ac67b43ad375eae3f32674fd73e6381490",
+    "support/binding.json": "db62566dfa2142a79c2f7c23e26b8d43febea17eb739d610d1aedfcd8f19d33d",
+    "support/private_desktop.py": "fd57cc98ed7dc8b2b6cb62bf0f54d05d9b3482d503d6cc78de685e6b4c8f2029",
+    "test_git_progress49.py": "b8d8196b40ddf253e5672795e197fdd633231af2bd22770f401a188804089855",
+    "test_publication.py": "2a09ecbf9911c7ba6486ef888366d363c5506af10d859b055a61d82af48611ff",
+    "transport.py": "39f41c274d01bacf13899438796def32689bc1f20f8b11a9b650ee32b63dfb46"
+  },
+  "inheritance": {
+    "source": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-local-1\\carrier-12\\carrier-manifest.json",
+      "sha256": "33a546927beadb72fd8123600b26e3b6abd05edfc316e285c35f705d1d82f7be",
+      "bytes": 4297
+    },
+    "bytes_inherited": true,
+    "old_test_receipts_counted_as_current": false,
+    "legacy_runtime_contracts": "all listed suites actually executed again; no inherited pass receipts"
+  },
+  "temporary_git_only": true,
+  "formal_git_publication_executed": false,
+  "product_cargo_or_cold_executed": false,
+  "W_written": false,
+  "runner": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\run_contracts2.py",
+    "sha256": "00affdac62b77c27b6d01cc1740797f2c6f70980896b7a324bc3c402fc098141",
+    "bytes": 12696
+  },
+  "runner_base": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\run_contracts.py",
+    "sha256": "62b730b45585405f157b4cc277c881bfed1704776336c7ef712b7bf30d266d6e",
+    "bytes": 11011
+  }
+}

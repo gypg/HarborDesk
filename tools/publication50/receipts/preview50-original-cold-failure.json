@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "version": 50,
+  "passed": false,
+  "cargo_invoked": true,
+  "qa": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-build50-8\\attempt-c1",
+  "status": "failed_attempt_preserved",
+  "release_qualification": false,
+  "identity": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-build50-8\\identity.json",
+    "sha256": "2c3acf692f14bacbd8512e3a1190e557cf9bdbd87913dfc7c32d7b2a073dc389",
+    "bytes": 691402
+  },
+  "runner_binding": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-build50-8\\runner-files.json",
+    "sha256": "d786da4e1cd79ed023e3e2f57b50d889637209e7a1372e000e6f77d39a183a67",
+    "bytes": 1134
+  },
+  "commit": "08d82396ba87ff18be4d23e9c42530583bc1d63a",
+  "readback": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-2\\readback-2",
+  "selected_inputs": {
+    "source_zip": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-2\\readback-2\\downloads\\path-0830\\attempt-1.raw",
+      "sha256": "dd88951262d4ee7ad44d6a2ef858ef5d101491d6f030bdf250bef7911c93e9a9",
+      "bytes": 29777267,
+      "repository_path": "docs/downloads/HarborDock-preview50-development-source-1.zip"
+    },
+    "standalone_script": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-2\\readback-2\\downloads\\path-0831\\attempt-1.raw",
+      "sha256": "dfd7c0409bd442b47a91e1713e6c1ee34aded0c171c3a1d005f2e6ed94e1ba65",
+      "bytes": 26972,
+      "repository_path": "docs/downloads/rebuild_source50.py"
+    },
+    "tools_zip": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-2\\readback-2\\downloads\\path-0829\\attempt-1.raw",
+      "sha256": "2246cce26e84d0fd70e90a562c325cc5e5b53f56fed69be45e7bf830c93f6e24",
+      "bytes": 1354281,
+      "repository_path": "docs/downloads/HarborDock-preview50-delivery-tools-1.zip"
+    }
+  },
+  "protected_before": {
+    "passed": true,
+    "sources": {
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4": {
+        "files": 1915,
+        "tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
+        "readonly_files": 1915
+      },
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1": {
+        "files": 1133,
+        "tree": "198b3fef054c24ef092e7205eab7f9b4f61eaeca530d55c2800cc9dfb52d746c",
+        "readonly_files": 1133
+      }
+    },
+    "protected_pins": 77
+  },
+  "host_linker_adaptation": {
+    "diagnosis": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\cold-host-linker49-1\\diagnosis.json",
+      "sha256": "6562564682fd0f9a2b82c5150e26ddbff917aaed763b9ab2505c7b1371dc92e5",
+      "bytes": 10102
+    },
+    "old49_cold_receipt": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-sequential-development49-1\\cold-host-linker49-1\\run-c2\\verified.json",
+      "sha256": "7bb1705a0087f4162cb504bf386e6892382fbf34ade7001222fbfe4c867adccf",
+      "bytes": 9098
+    },
+    "compiler": {
+      "path": "C:\\Users\\GYP\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\rustc.exe",
+      "sha256": "ba03e3ba03a73d9fef19ab3659140f94b43615ec1d587fe9befc9aed3bd5aa72",
+      "bytes": 110592
+    },
+    "linker": {
+      "path": "C:\\Users\\GYP\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\lib\\rustlib\\x86_64-pc-windows-msvc\\bin\\rust-lld.exe",
+      "sha256": "53d7ea9474ddbb0f0eda351f2dace3259e77f1175537f64d321c232bc8d29b68",
+      "bytes": 122606592
+    },
+    "environment_change": {
+      "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER": {
+        "before": null,
+        "after": "C:\\Users\\GYP\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\lib\\rustlib\\x86_64-pc-windows-msvc\\bin\\rust-lld.exe"
+      }
+    },
+    "downloaded_bytes_changed": false,
+    "original_bounds_preserved": true
+  },
+  "execution": {
+    "command": [
+      "python",
+      "-B",
+      "-X",
+      "utf8",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-build50-8\\cold50.py",
+      "worker",
+      "--request",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-build50-8\\attempt-c1\\request.json"
+    ],
+    "jobs": 2,
+    "rust_test_threads": 2,
+    "desktop": "owned_never_activated",
+    "registered": true,
+    "timeout_seconds": 4470,
+    "idle_timeout_seconds": 0,
+    "idle_timeout_after_test_start_only": false,
+    "timed_out": false,
+    "termination_reason": null,
+    "exit_code": 1,
+    "cleanup_errors": [],
+    "error_type": null,
+    "job_empty_before_close": true,
+    "natural_exit": true,
+    "assigned_before_resume": true,
+    "input_desktop_never_activated": true,
+    "remaining_owned_processes": 0,
+    "remaining_owned_image_names": [],
+    "job_empty_after_cleanup": true,
+    "desktop_handle_closed": true,
+    "profile_removed": true,
+    "elapsed_seconds": 335.005,
+    "input_desktop_unchanged": true,
+    "foreground_unchanged": true,
+    "test_command_passed": false,
+    "isolation_checks_passed": true
+  },
+  "error": "Error: 阶段未自然退出或隔离/Job不完整"
+}

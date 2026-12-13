@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "passed": true,
+  "carrier": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+    "sha256": "3e64dfaa78306ec4dfdcda88c38deaa2b8023a34a69727f4c72386e44c684554",
+    "bytes": 5064
+  },
+  "changed": [
+    "contracts.py",
+    "make_spec.py",
+    "spec.schema.json"
+  ],
+  "runtime_files_same_bytes": [
+    "README.md",
+    "artifact-evidence.schema.json",
+    "audit_inputs.py",
+    "bundle.py",
+    "evidence.py",
+    "git_release.py",
+    "publication.py",
+    "reference-audit.json",
+    "spec-request45.example.json",
+    "support/binding.json",
+    "support/private_desktop.py",
+    "test_git_progress49.py",
+    "test_publication.py",
+    "transport.py"
+  ],
+  "references": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\references.json",
+    "sha256": "c981e01617fd3d78acefc6c3f3e2babb8feeb37ad3c0a69908bbd7494ecb2542",
+    "bytes": 6701
+  },
+  "contracts_executed": false,
+  "new_product_verified": false,
+  "publication_target": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-mainline-publication\\publication50-3",
+  "git_parent": "08d82396ba87ff18be4d23e9c42530583bc1d63a",
+  "paired_product_parent": 49
+}

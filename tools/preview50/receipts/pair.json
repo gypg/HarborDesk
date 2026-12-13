@@ -15,7 +15,7 @@
   "all_jobs_empty": true,
   "desktop_sessions": 21,
   "binary_preserved": true,
-  "raw_receipt_sha256": "3709a8457633e19713d265da6a68503e1184e6e33189714c2cdca464893b4204",
+  "raw_receipt_sha256": "4607241579c339f5ef6d522cda61c82022ff028e888ca44bfa8171e2231c2a7f",
   "production_save_invocations": 0,
   "profile_path_mode": "ordinary absolute path: required by preferences validation",
   "ordinary_long_profile_clock_WM_CLOSE": "P7 pending; clock is not opened by the settings pair fixture"

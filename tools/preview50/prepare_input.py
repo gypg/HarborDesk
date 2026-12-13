@@ -13,7 +13,7 @@ SOURCE_PATHS=(
  'test_contracts.py','Start-Trial.template.ps1','package.py','pair.py','verify_gui.py',
  'owned_controls.py','settings_controls.py','prepare_archives.py','rebuild_source.py',
  'verify_source.py','run_batch.py','record_delivery.py','integrate.py','README.md',
- 'support/native.py','support/sandbox.py','support/p1_window_smoke.py')))
+ 'support/native.py','support/sandbox.py','support/p1_window_smoke.py','support/audit_counts.py')))
 
 def main(out):
     out=owned_output(out);files=inventory(CARRIER)

@@ -1,0 +1,12 @@
+test_legacy50_cannot_use_relocated_revision_assets (__main__.ReadonlyAssetsContracts.test_legacy50_cannot_use_relocated_revision_assets) ... ok
+test_legacy50_root_assets_still_accept (__main__.ReadonlyAssetsContracts.test_legacy50_root_assets_still_accept) ... ok
+test_readonly_new50_helpers_and_payload_are_accepted (__main__.ReadonlyAssetsContracts.test_readonly_new50_helpers_and_payload_are_accepted) ... ok
+test_revision2_cannot_relocate_old49_assets (__main__.ReadonlyAssetsContracts.test_revision2_cannot_relocate_old49_assets) ... ok
+test_revision2_old50_root_helper_is_rejected (__main__.ReadonlyAssetsContracts.test_revision2_old50_root_helper_is_rejected) ... ok
+test_revision2_old50_root_payload_is_rejected (__main__.ReadonlyAssetsContracts.test_revision2_old50_root_payload_is_rejected) ... ok
+test_wrong_revision_helper_location_is_rejected (__main__.ReadonlyAssetsContracts.test_wrong_revision_helper_location_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.187s
+
+OK

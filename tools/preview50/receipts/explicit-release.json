@@ -2,6 +2,7 @@
   "schema": 1,
   "phase": "actual-pair-package-source-only",
   "explicit_mainline_release": true,
-  "input_sha256": "43a1a3c0b30c01f6503e03410f4062db42ea59ad31a9e6e5291826e805204d19",
-  "scope": "G1 D02–D04, actual50/49 controlled pair/package/GUI/full source-only; G2–G4 pending and original physical/platform conditions independent"
+  "input_sha256": "874b39fbc6942f32523b73eecdd4ee4ab53d7dc28c73d8207aa79b011e139014",
+  "revision": 2,
+  "authorization": "user instructed new complete next-delivery50-3/b1 through seal; no Git publication"
 }

@@ -2,7 +2,7 @@
   "schema": 1,
   "passed": true,
   "kind": "actual_cumulative_calendar48_example",
-  "product_sha256": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
+  "product_sha256": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
   "example_sha256": "1fd4c69abbf959ab69073e5c9d551cf39b56daa511dac659719221692656a54a",
   "processes": [
     {
@@ -10,46 +10,46 @@
         "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1\\debug\\examples\\calendar48.exe",
         "--check"
       ],
-      "pid": 23384,
+      "pid": 9752,
       "exit_code": 0,
       "natural_exit": true,
       "forced_cleanup": false,
-      "elapsed_seconds": 5.609
+      "elapsed_seconds": 5.55
     },
     {
       "command": [
         "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1\\debug\\examples\\calendar48.exe",
         "--style-check"
       ],
-      "pid": 25928,
+      "pid": 17936,
       "exit_code": 0,
       "natural_exit": true,
       "forced_cleanup": false,
-      "elapsed_seconds": 19.799
+      "elapsed_seconds": 18.989
     },
     {
       "command": [
         "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1\\debug\\examples\\calendar48.exe",
         "--process-seed",
-        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\calendar48-native\\c48\\restart"
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\calendar48-native\\c48\\restart"
       ],
-      "pid": 13756,
+      "pid": 26800,
       "exit_code": 0,
       "natural_exit": true,
       "forced_cleanup": false,
-      "elapsed_seconds": 0.437
+      "elapsed_seconds": 0.379
     },
     {
       "command": [
         "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1\\debug\\examples\\calendar48.exe",
         "--process-read",
-        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\calendar48-native\\c48\\restart"
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\calendar48-native\\c48\\restart"
       ],
-      "pid": 21288,
+      "pid": 1120,
       "exit_code": 0,
       "natural_exit": true,
       "forced_cleanup": false,
-      "elapsed_seconds": 0.212
+      "elapsed_seconds": 0.181
     }
   ],
   "theme_board_cases": 32,
@@ -563,20 +563,20 @@
   ],
   "restart_before": {
     ".calendar-schedule.writer": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "calendar-schedule-v1.json": "81783a67278cd76ee11527d770575bc59bbc63ec5f446dabf598ea839f1d1f71",
-    "process-task-id": "953dc36dee5a7043fb7567fd0f337e6eb3929eab2763b8b2afc8656b020bc99d",
-    "task-series-v1.json": "be130ac0e68484da2d2c882d1526e0b906e32cc2051af84eca213282d0e28017",
+    "calendar-schedule-v1.json": "13558da4215d3e9fee1633fa0b951a3167cb6410ace3893aa29abdf18205c446",
+    "process-task-id": "a9db1789495a85353b05352b0012615090adbc56a1b2f4087b0846f1666690a0",
+    "task-series-v1.json": "1017c7773fda923d730a6837d1e6725525802f4b471076cff6277b91a906c7e1",
     "task-series-v1.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tasks-v1.json": "a41981db35515905030da60877b4ce7ddefa2568738d8f78fbc38d349f251a95",
+    "tasks-v1.json": "9413aa640a8a1eedca48a65a0f10479664b63ebf0b97c595b408fbd19450cf32",
     "tasks-v1.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "restart_after": {
     ".calendar-schedule.writer": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "calendar-schedule-v1.json": "81783a67278cd76ee11527d770575bc59bbc63ec5f446dabf598ea839f1d1f71",
-    "process-task-id": "953dc36dee5a7043fb7567fd0f337e6eb3929eab2763b8b2afc8656b020bc99d",
-    "task-series-v1.json": "be130ac0e68484da2d2c882d1526e0b906e32cc2051af84eca213282d0e28017",
+    "calendar-schedule-v1.json": "13558da4215d3e9fee1633fa0b951a3167cb6410ace3893aa29abdf18205c446",
+    "process-task-id": "a9db1789495a85353b05352b0012615090adbc56a1b2f4087b0846f1666690a0",
+    "task-series-v1.json": "1017c7773fda923d730a6837d1e6725525802f4b471076cff6277b91a906c7e1",
     "task-series-v1.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tasks-v1.json": "a41981db35515905030da60877b4ce7ddefa2568738d8f78fbc38d349f251a95",
+    "tasks-v1.json": "9413aa640a8a1eedca48a65a0f10479664b63ebf0b97c595b408fbd19450cf32",
     "tasks-v1.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "physical_visual_qualification": "pending original field conditions"

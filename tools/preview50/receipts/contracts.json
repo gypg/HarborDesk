@@ -6,9 +6,9 @@
   "errors": 0,
   "scope": "pure_release_input_and_tool_contracts",
   "product_verified": {
-    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\verified.json",
-    "sha256": "ab3d57321b36011ea0e353a9b714e3923eb3a2f1cadd9eb04c4a0f762cd9dbde",
-    "bytes": 28757
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\verified.json",
+    "sha256": "edee13846a9ee5659cb794a4be7d231f2c65c3ea31156e23c850fe7279423aeb",
+    "bytes": 28431
   },
   "rollback_verified": {
     "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1\\verified.json",
@@ -16,8 +16,8 @@
     "bytes": 24634
   },
   "raw": {
-    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\contracts\\raw.log",
-    "sha256": "53e532bd63055d5a6390914ef94797a77e83d2300af9de5e0b8de8416578e9ea",
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\contracts\\raw.log",
+    "sha256": "546384bc608e5907218dfb21de3745f3c7b37ec66a96987fae5524c134a5099b",
     "bytes": 2116
   },
   "product_executed": false,

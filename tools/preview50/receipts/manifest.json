@@ -12,6 +12,7 @@
     "crates/app-preferences/src/tests.rs",
     "crates/clock-widget/src/persistence.rs",
     "crates/clock-widget/src/persistence/tests.rs",
+    "crates/desktop-icon-visibility/src/qa_native.rs",
     "crates/dock-preview/Cargo.toml",
     "crates/dock-preview/src/main.rs",
     "crates/music-library/src/lib.rs",
@@ -869,6 +870,11 @@
       "path": "crates/clock-widget/src/persistence/tests.rs",
       "before_sha256": "86cc484f6f978333efdfa044f4c522ef9f7e21d31e993707e1d864851b6f3613",
       "after_sha256": "8d368880f0e891322a0724c697707f02a5abe3eb4430cd3679c8a6275d393cdc"
+    },
+    {
+      "path": "crates/desktop-icon-visibility/src/qa_native.rs",
+      "before_sha256": "98f41722ea20ab9b9147cf5ec50fc3f17d2c1521c83b903ff8fd01821e522f87",
+      "after_sha256": "c35ee70ea9737f2f79c53ad28cb802133414776775e85c8bd4769f57f2d609b4"
     },
     {
       "path": "crates/dock-preview/Cargo.toml",
@@ -6020,9 +6026,9 @@
         "--source",
         "$SOURCE",
         "--out",
-        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\group1-path-cases-1",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\group1-path-cases-1",
         "--root-base",
-        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-4",
+        "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\g1path-final50-5",
         "--kind",
         "verify"
       ],
@@ -6873,5 +6879,22 @@
     "new_test": "tests::ordinary_long_preferences_commit_preserves_create_overwrite_cas_and_neighbor",
     "source_bytes_changed": false,
     "original_failure_retained": true
+  },
+  "native_fixture_completion_repair": {
+    "diagnosis": {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-native50-diagnostic-1\\diagnosis.json",
+      "sha256": "aa88e3626bd6a1fdd01b14232a5c40183cc676e2090915007620c6f67dff2b2c",
+      "bytes": 3405
+    },
+    "path": "crates/desktop-icon-visibility/src/qa_native.rs",
+    "before_sha256": "98f41722ea20ab9b9147cf5ec50fc3f17d2c1521c83b903ff8fd01821e522f87",
+    "after_sha256": "c35ee70ea9737f2f79c53ad28cb802133414776775e85c8bd4769f57f2d609b4",
+    "call_before": "PostMessageW(target,crate::policy_input::CLICK,w,packed as isize);",
+    "call_after": "SendMessageW(target,crate::policy_input::CLICK,w,packed as isize);",
+    "original_assertions_unchanged": true,
+    "original_timeouts_unchanged": true,
+    "production_observer_unchanged": true,
+    "original_publication_preserved": true,
+    "complete_cumulative_input_required": true
   }
 }

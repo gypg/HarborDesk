@@ -59,7 +59,7 @@ def validate_stage(root, summary, name, row):
              'raw_stage_log_hash_mismatch:'+name+'/'+log)
         logs.append(binding(target))
     if name in ('workspace','doctests','calendar48'):
-        audit=receipt['audit']
+        audit=receipt.get('audit') or raw_current_audit(root,name,receipt)
         need(audit['top_level_summary']==row['counts']
              and audit['top_level_completed_targets']==audit['cargo_reported_targets']==row['targets']
              and audit['all_reported_targets_completed'] is True
@@ -141,7 +141,7 @@ def verify_helper(root,proof,old_hash=None):
 def verify_product(root,requirement,pinned_verified=None):
     need((root/'verified.json').is_file(),'complete_verified_product_missing:'+str(root))
     if pinned_verified: need(sha(root/'verified.json')==pinned_verified,'rollback_verified_changed')
-    proof=read(root/'verified.json');validate_summary(proof,requirement)
+    proof=read_product_proof(root);validate_summary(proof,requirement)
     need(sha(root/'HarborDock.exe')==proof['exe_sha256'],'product_exe_hash_mismatch')
     files=inventory(root/'source')
     need(len(files)==proof['files'] and tree_digest(files)==proof['tree'],'product_source_tree_mismatch')
@@ -206,7 +206,7 @@ def verify_products(product,rollback,policy=None):
          and all(r['passed'] for r in paths['cases']),'current50_original_path_matrix')
     need([r.get('profile_length',r.get('extraction_root_length')) for r in paths['cases']]==[202,202,104,109,96],
          'original_path_boundaries_changed')
-    assets=read(product/'auxiliary50.json')
+    assets=read(Path(policy['auxiliary_manifest']))
     need(assets['passed'] and len(assets['members'])==80,'both_frozen_desktop_deployments_required')
     for row in assets['members']:need(sha(row['artifact']['path'])==row['artifact']['sha256'],'paired_auxiliary_changed')
     for p,v in ((product,proof),(rollback,previous)):
@@ -220,7 +220,7 @@ def verify_products(product,rollback,policy=None):
         paths={root/'verified.json',root/'source.json'}
         for row in value['stages'].values():paths.update(p for p in (root/row['receipt']).parent.rglob('*') if p.is_file())
         raw.extend(binding(p) for p in sorted(paths))
-    raw.extend(binding(product/n) for n in ('auxiliary50.json','integration.json'))
+    raw.extend((binding(Path(policy['auxiliary_manifest'])),binding(product/'integration.json')))
     raw.extend(binding(p) for p in sorted((product/'group1-path-cases-1').rglob('*')) if p.is_file())
     return dict(schema=1,kind='preview50_verified_product_pair',current=current,rollback=old,
         exact_product_delta=[dict(path=n,before=a,after=b) for n,(a,b) in sorted(changed.items())],raw_evidence=raw,
@@ -253,3 +253,30 @@ def main(out):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('out',type=Path)
     raise SystemExit(0 if main(p.parse_args().out) else 1)
+
+
+def raw_current_audit(root, name, row):
+    from support.audit_counts import summarize
+    summary = read(root/'verified.json')['stages'][name]
+    path = root/summary['receipt']
+    need(sha(path)==summary['receipt_sha256'],'original_current_receipt_changed:'+name)
+    for leaf in ('stdout.log','stderr.log'):
+        need(sha(path.parent/leaf)==row['logs'][leaf],'original_current_log_changed:'+name)
+    audit=summarize(path.parent)
+    need(audit['top_level_summary']['failed']==0 and audit['all_reported_targets_completed']
+         and audit['top_level_completed_targets']==audit['cargo_reported_targets']>0
+         and not audit['pending_suites'] and not audit['failed_tests'],'original_current_log_audit_incomplete')
+    validate_execution(row['execution'])
+    return audit
+
+
+def read_product_proof(root):
+    proof=read(root/'verified.json')
+    if root==PRODUCT:
+        for name in ('workspace','doctests'):
+            summary=proof['stages'][name]
+            if 'counts' not in summary or 'targets' not in summary:
+                row=read(root/summary['receipt'])
+                audit=raw_current_audit(root,name,row)
+                summary.update(counts=audit['top_level_summary'],targets=audit['top_level_completed_targets'])
+    return proof

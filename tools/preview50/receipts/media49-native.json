@@ -4,19 +4,19 @@
   "kind": "actual_cumulative_dock_online_music",
   "route": "--music-online",
   "input_sha256": {
-    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\HarborDock.exe": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
-    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1\\debug\\media47-probe.exe": "67d59da92994141f39da77df54f0008772d963b2ae2803df3ce1a0ddd176eb6d",
-    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\source\\tools\\media47-qa\\contract_ui.py": "e00976cbad8c486185054f2ebb9bb5e755dfe45a08e821c5e5d38956eef24899"
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\HarborDock.exe": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1\\debug\\media47-probe.exe": "00b175c1009fa3a74d119bb203286f3b19c389ee0913458b88ded2808733dca0",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\tools\\media47-qa\\contract_ui.py": "e00976cbad8c486185054f2ebb9bb5e755dfe45a08e821c5e5d38956eef24899"
   },
   "execution": {
-    "pid": 28996,
+    "pid": 26064,
     "exit_code": 0,
     "natural_exit": true,
     "forced_cleanup": false
   },
   "owned_loopback_contracts": 45,
   "native_ui_lifecycles": 5,
-  "results_sha256": "bb81ae282fc8d4710b663f158124b42cfe4fdcab06528d74ae081ad419922ff9",
+  "results_sha256": "281589b41a39765ee32c726c4b07bcad0efba5c5229860ea75f3282e8f6861fa",
   "qualifications": {
     "owned_loopback": {
       "user": "media47-owned-qa",

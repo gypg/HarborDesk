@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "passed": true,
+  "purpose": "native_fixture_completion_diagnosis",
+  "original_cold_failure": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-build50-8\\attempt-c1\\verified.json",
+    "sha256": "552a17f65fd870e75c02a13af8f672afe2019b3425c6572c6f917de95d7f7d3d",
+    "bytes": 5701
+  },
+  "observation": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-native50-diagnostic-1\\native-observation-1\\verified.json",
+    "sha256": "f216a07dce1b86536f863a69dc28640d6acf1497145f43e3020023068fa3e3f5",
+    "bytes": 777
+  },
+  "worker": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\cold-native50-diagnostic-1\\native-observation-1\\worker-result.json",
+    "sha256": "4f816fce6deebe36a6531be7a0dddeee09f889d0c9e6685bc800134e7e03f028",
+    "bytes": 4750
+  },
+  "same_binary_runs": [
+    false,
+    true,
+    true
+  ],
+  "original_failure": "qa_blank_double_not_consumed",
+  "first_late_hide_observed_seconds": 2.0433,
+  "Lume": "平台输入先入队，ProcessInputs逐一处理；MSAA完成后再应用并读回；私有窗口测试使用同进程Win32消息与pump。",
+  "GlassBoard": "桌面图标为注册表/窗口两阶段同步，没有空白双击策略；菜单输入异步BeginInvoke，完成时再核对布局与状态。",
+  "references": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\desktop_icons\\desktop_icons_runtime.cpp",
+      "sha256": "e93c7e56a1f83e6fa885e2eeee427a04a9256c88da0f97eb80fcaa4dd87a066b",
+      "bytes": 24306
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\desktop_icons\\desktop_icons_port.cpp",
+      "sha256": "7701b5061cac9ae8ae5bef71e6fe0cbd74ece0cd2a5336806c0f0e034a93f1ae",
+      "bytes": 6695
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\tests\\unit\\desktop_icons_windows_test.cpp",
+      "sha256": "276f215de7c4f719cce512d0ff36fca9afd44032a8d5aa712c4df4a2f19be5af",
+      "bytes": 10309
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\DesktopVisibility.cs",
+      "sha256": "a15756e091c9031dfee26f7ffee3036d7c7450b2e61301153b5e70171ce5d77c",
+      "bytes": 36113
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\MenuAutoDismiss.cs",
+      "sha256": "23e1e9c537ec0a1fd70a86c32db716dbd6f44168f7aafd59b6235af59fb45c44",
+      "bytes": 5120
+    }
+  ],
+  "repair": "Only controlled view_proc uses synchronous SendMessageW for the same CLICK callback; production passive observer unchanged.",
+  "unchanged": [
+    "all original native assertions",
+    "80ms item/100ms blank observation sleeps",
+    "45s private runner",
+    "180s native stage",
+    "8s driver deadline",
+    "production policy and mouse observer",
+    "all G1 fixes"
+  ],
+  "qualification": false,
+  "groups2_4_started": false
+}

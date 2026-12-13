@@ -3,19 +3,19 @@
 **HarborDock** 是 Windows x64 上用 Rust 实现的独立 Dock 和控制中心，使用 Direct3D、Direct2D 和显示器的帧时钟，保留 Windows 原任务栏。
 
 <!-- cumulative-release -->
-## HarborDock 0.6.0-preview.50：第1组软件交付
+## HarborDock 0.6.0-preview.50：第1组软件交付 · 同源修订2
 
 音乐离线恢复、普通长 profile 时钟关闭及 SettingsCheck 路径边界使用同一冻结累计输入，保留 .49 回退。
 
 - 完整 Rust 回归：1385通过/126目标、0失败、5原有ignored；60阶段，1915源文件。
 - 音乐 provider48、缓存40、原 media47 入口50、独立UI13、实际Dock UI13、视觉15均本输入通过。
 - 时钟普通202/扩展202/普通短104；SettingsCheck普通109/96根全部通过，原关闭10秒和SettingsCheck180秒保持。
-- 精确808功能/QA、36同字节支持及三处可逆最小根合并；无关工作树改动保持。
+- 精确809功能/QA与36同字节支持；本修订只新增一处受控QA同步，原三处根合并和无关改动保持。
 - 五组49→50→49→50、62进程自然退出0、74保护文件；双宿主各28直接/16实际CMD/336四EXE篡改与80辅助资产拒收，4次提取GUI通过。
 - 两版各携带安装器、两个桌面助手及38项taskbar载荷；视觉资源在完整冻结源码内。
-- [试用与.49回退](docs/downloads/HarborDock-preview50-49-trial-1.zip)
-- [完整冻结源码：1915文件](docs/downloads/HarborDock-preview50-development-source-1.zip)
-- [交付工具](docs/downloads/HarborDock-preview50-delivery-tools-1.zip)
+- [试用与.49回退](docs/downloads/HarborDock-preview50-49-trial-2.zip)
+- [完整冻结源码：1915文件](docs/downloads/HarborDock-preview50-development-source-2.zip)
+- [交付工具](docs/downloads/HarborDock-preview50-delivery-tools-2.zip)
 - [独立四EXE及音乐源码重建](docs/downloads/rebuild_source50.py)
 - [使用和真实验证记录](docs/preview-50.md)
 

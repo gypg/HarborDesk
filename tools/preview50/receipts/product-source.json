@@ -5,9 +5,9 @@
   "base_files": 1133,
   "base_tree_sha256": "198b3fef054c24ef092e7205eab7f9b4f61eaeca530d55c2800cc9dfb52d746c",
   "baseline_preserved": true,
-  "manifest_sha256": "358a940e59d44d017e122e2a2becdc3ca300ac2ea041c4bbc4c09e0a017cfa3f",
+  "manifest_sha256": "bf8a5087b79d41415d9614352703176483e2dfa502f6433ee2d4b8880a566d50",
   "files": 1915,
-  "tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
+  "tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
   "changes": [
     {
       "path": "Cargo.lock",
@@ -38,6 +38,11 @@
       "path": "crates/clock-widget/src/persistence/tests.rs",
       "before_sha256": "86cc484f6f978333efdfa044f4c522ef9f7e21d31e993707e1d864851b6f3613",
       "after_sha256": "8d368880f0e891322a0724c697707f02a5abe3eb4430cd3679c8a6275d393cdc"
+    },
+    {
+      "path": "crates/desktop-icon-visibility/src/qa_native.rs",
+      "before_sha256": "98f41722ea20ab9b9147cf5ec50fc3f17d2c1521c83b903ff8fd01821e522f87",
+      "after_sha256": "c35ee70ea9737f2f79c53ad28cb802133414776775e85c8bd4769f57f2d609b4"
     },
     {
       "path": "crates/dock-preview/Cargo.toml",
@@ -4070,7 +4075,7 @@
       "after_sha256": "4969141ec91a217a56758d433340bac2f925cef16b4625e61218b83f67eb8363"
     }
   ],
-  "overlay_files": 812,
+  "overlay_files": 813,
   "product_only_paths": [
     "Cargo.toml",
     "Cargo.lock",

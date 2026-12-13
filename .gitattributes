@@ -140,3 +140,14 @@ tools/preview44/support/sandbox.py -text whitespace=cr-at-eol
 "tools/music50-qa/regression47.py" -text whitespace=cr-at-eol
 "tools/preview50/receipts/explicit-release.json" -text whitespace=cr-at-eol
 "tools/publication50/support/binding.json" -text whitespace=cr-at-eol
+# preview.50 exact bytes
+"tools/publication50/receipts/contracts-49-assets-runtime-c13.log" -text whitespace=cr-at-eol
+"tools/publication50/receipts/contracts-49-support-runtime-c13.log" -text whitespace=cr-at-eol
+"tools/publication50/receipts/contracts-50-assets-runtime-c13.log" -text whitespace=cr-at-eol
+"tools/publication50/receipts/contracts-50-assets-schema-c13.log" -text whitespace=cr-at-eol
+"tools/publication50/receipts/contracts-legacy-runtime-c13.log" -text whitespace=cr-at-eol
+"tools/publication50/receipts/contracts-original-log-counts-runtime-c13.log" -text whitespace=cr-at-eol
+"tools/publication50/receipts/contracts-readonly-assets-runtime-c13.log" -text whitespace=cr-at-eol
+"tools/publication50/receipts/contracts-revision2-schema-parent-runtime-c13.log" -text whitespace=cr-at-eol
+"tools/publication50/receipts/contracts-revision2-schema-parent-schema-c13.log" -text whitespace=cr-at-eol
+"tools/publication50/receipts/contracts-temporary-git-runtime-c13.log" -text whitespace=cr-at-eol

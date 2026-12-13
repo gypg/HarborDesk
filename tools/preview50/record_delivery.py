@@ -86,7 +86,7 @@ def main(batch):
         'package.json':batch/'k/extracted/verified.json','gui.json':batch/'g/verified.json',
         'source-only.json':batch/'s/verified.json','contracts.json':batch/'contracts/verified.json',
         'desktop49-native.json':PRODUCT/'desktop49-native/desktop49-current-verified.json',
-        'auxiliary50.json':PRODUCT/'auxiliary50.json','integration49.json':PRODUCT/'integration.json',
+        'auxiliary50.json':Path(POLICY['auxiliary_manifest']),'integration49.json':PRODUCT/'integration.json',
         'input.json':batch/'input.json','explicit-release.json':batch/'explicit-release.json','stages.json':batch/'stages.json'}
     for name,path in receipts.items():shutil.copyfile(path,public/name)
     for tag,root in (('frozen',PRODUCT),('rollback',ROLLBACK)):
@@ -125,7 +125,8 @@ def main(batch):
     failures.extend(pin(r['path']) for r in baseline.get('retained_failures',[]))
     write_json(public/'retained-failures.json',dict(schema=1,originals_preserved=True,
         mixed_into_current_pass=False,rows=list({r['path']:r for r in failures}.values())))
-    current=read(PRODUCT/'verified.json')
+    from input_contract import read_product_proof
+    current=read_product_proof(PRODUCT)
     summary=dict(schema=1,kind='preview50_49_single_input_paired_delivery',passed=True,
         product_sha256=NEW_SHA,base_sha256=OLD_SHA,source_tree=SOURCE_TREE,source_files=SOURCE_FILES,
         verified_sha256=sha(PRODUCT/'verified.json'),installer_sha256=INSTALLER_SHA,
@@ -197,7 +198,7 @@ def main(batch):
         extra_input_tools=[],support_source_paths=[],rebuild=result['rebuild'])
     block=out/'readme49-block.md'
     with block.open('x',encoding='utf8',newline='\n') as stream:
-        stream.write('<!-- cumulative-release -->\nHarborDock 当前累计版本：0.6.0-preview.50，保留 .48 回退。\n\n'+
+        stream.write('<!-- cumulative-release -->\nHarborDock 当前累计版本：0.6.0-preview.50，保留 .49 回退。\n\n'+
             '\n'.join('- ['+Path(a['path']).name+']('+a['target_path']+')' for a in archives)+'\n<!-- /cumulative-release -->\n')
     request['readme_block']=str(block)
     write_json(out/'publication-request-fields.json',dict(request=request,

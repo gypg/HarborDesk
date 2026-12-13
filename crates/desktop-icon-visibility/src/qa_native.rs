@@ -46,7 +46,7 @@ unsafe extern "system" fn view_proc(h:HWND,m:u32,w:WPARAM,l:LPARAM)->LRESULT{
  if m==WM_LBUTTONDOWN {
   // Actual local mouse message routes through the same passive click delivery.
   let mut point=POINT{x:l as u16 as i16 as i32,y:(l as u32>>16) as i16 as i32};ClientToScreen(h,&mut point);
-  let target=FindWindowW(wide(crate::window::CLASS).as_ptr(),std::ptr::null());if target!=0{let packed=point.x as u32 as u64|((point.y as u32 as u64)<<32);PostMessageW(target,crate::policy_input::CLICK,w,packed as isize);}return 0;
+  let target=FindWindowW(wide(crate::window::CLASS).as_ptr(),std::ptr::null());if target!=0{let packed=point.x as u32 as u64|((point.y as u32 as u64)<<32);SendMessageW(target,crate::policy_input::CLICK,w,packed as isize);}return 0;
  }
  DefWindowProcW(h,m,w,l)
 }

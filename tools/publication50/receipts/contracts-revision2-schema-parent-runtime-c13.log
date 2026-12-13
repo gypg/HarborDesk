@@ -1,0 +1,23 @@
+test_809_feature_selection_includes_exact_qa (__main__.RevisionContracts.test_809_feature_selection_includes_exact_qa) ... ok
+test_each_new_name_is_exact (__main__.RevisionContracts.test_each_new_name_is_exact) ... ok
+test_missing_archive_revision_rejected (__main__.RevisionContracts.test_missing_archive_revision_rejected) ... ok
+test_new_name_needs_explicit_revision (__main__.RevisionContracts.test_new_name_needs_explicit_revision) ... ok
+test_old49_trial2_still_rejected (__main__.RevisionContracts.test_old49_trial2_still_rejected) ... ok
+test_old50_trial1_still_accepted (__main__.RevisionContracts.test_old50_trial1_still_accepted) ... ok
+test_other_version_cannot_use_revision (__main__.RevisionContracts.test_other_version_cannot_use_revision) ... ok
+test_parent_proof_must_be_published (__main__.RevisionContracts.test_parent_proof_must_be_published) ... ok
+test_parent_proof_tamper_rejected (__main__.RevisionContracts.test_parent_proof_tamper_rejected) ... ok
+test_parent_wrong_commit_rejected (__main__.RevisionContracts.test_parent_wrong_commit_rejected) ... ok
+test_parent_wrong_product_version_rejected (__main__.RevisionContracts.test_parent_wrong_product_version_rejected) ... ok
+test_product_parent49_git_parent50 (__main__.RevisionContracts.test_product_parent49_git_parent50) ... ok
+test_revision2_full_trial_zip (__main__.RevisionContracts.test_revision2_full_trial_zip) ... ok
+test_revision2_trial1_rejected (__main__.RevisionContracts.test_revision2_trial1_rejected) ... ok
+test_revision_parent_required (__main__.RevisionContracts.test_revision_parent_required) ... ok
+test_runtime_bytes_preserved (__main__.RevisionContracts.test_runtime_bytes_preserved) ... ok
+test_unrelated_extra_qa_rejected (__main__.RevisionContracts.test_unrelated_extra_qa_rejected) ... ok
+test_wrong_revision_rejected (__main__.RevisionContracts.test_wrong_revision_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 8.990s
+
+OK

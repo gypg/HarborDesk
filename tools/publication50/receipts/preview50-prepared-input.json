@@ -1,16 +1,19 @@
 {
   "schema": 1,
   "passed": true,
-  "product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4",
-  "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\source",
-  "target": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1",
+  "product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5",
+  "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source",
   "files": 1915,
-  "tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
-  "overlay_paths": 812,
+  "tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
+  "overlay_paths": 813,
   "stages": 60,
+  "changed_from_public50_paths": [
+    "crates/desktop-icon-visibility/src/qa_native.rs"
+  ],
   "source_readonly": true,
-  "old_full_failures_preserved": true,
-  "source_bytes_changed": false,
+  "original_publication_preserved": true,
+  "original_cold_failure_retained": true,
+  "target": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1",
   "full_product_verified": false,
   "groups2_4_started": false
 }

@@ -7,27 +7,27 @@
     "-B",
     "-X",
     "utf8",
-    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\source\\tools\\music50-qa\\cache50_qa.py",
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source\\tools\\music50-qa\\cache50_qa.py",
     "current-cache"
   ],
   "exit_code": 0,
-  "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\source",
+  "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\source",
   "target": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\target-product50-1",
   "current_binaries": {
     "harbor-music50.exe": "28a63a1ce462fdb1cceecd0ef4e6eab65e265c3123923977671960755221739e",
-    "music50-stream-probe.exe": "216525715772df59b89c245641ab3dfccacc11093132c19c836fe80ae9fd0971",
+    "music50-stream-probe.exe": "493b2e19a55171ef6ca68c6c1bf1be5b0bb2d8ca496ad401509e94d5cdd7a08e",
     "music50-cache-probe.exe": "d7974fb617f9f6dde90dc983e9cc3aa8085a620d0d2043e67e8e0613a782a353",
     "music50-session.exe": "80e88b3287070547be7fca5bfeeed9e3a8b8d509881bb9e9d6faad4387ab9fc5",
     "music50-visual-probe.exe": "9bb94a68fba971f92fe3410251f45ff5899f569e187e553086b3ce7e5bd904c3",
-    "media47-probe.exe": "67d59da92994141f39da77df54f0008772d963b2ae2803df3ce1a0ddd176eb6d"
+    "media47-probe.exe": "00b175c1009fa3a74d119bb203286f3b19c389ee0913458b88ded2808733dca0"
   },
-  "product_sha256": "2249ae592d71554f444e9dbdf0f17d781083214952f027307dfc50e0b83549fa",
+  "product_sha256": "25b69854aa8aea2e717107a38a0628c407eb37ce1c6584ba4f3a0e3afe474673",
   "records": 40,
   "expected_records": 40,
-  "results": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\music50-cache-native\\runs\\current-cache\\results.json",
+  "results": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\music50-cache-native\\runs\\current-cache\\results.json",
   "original_logs": {
-    "original.stdout.log": "6ba8a0e27d27d89c21246340c5a58d18056b822db581ca2118462da63b941b1f",
+    "original.stdout.log": "8bfc02d422b22569bd38a96729ca1e6747f7fc214add7d4a2af7aa9dd7908ea5",
     "original.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
-  "results_sha256": "4dd9b878117ca505f1aa86b9d918b25f79b4cb331b7ab03b8f66a3d0ea76c310"
+  "results_sha256": "b8fa0bc6453f1443f27ec2d6b5f3bbce4868ec4963beb55ca2d397f21a1d03ca"
 }

@@ -5,22 +5,22 @@
     "activated": false,
     "processes": [
       {
-        "pid": 19796,
+        "pid": 23752,
         "args": [
           "-B",
           "-X",
           "utf8",
-          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\d\\rebuild_source.py",
-          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\d\\HarborDock-preview50-development-source-1.zip",
-          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2\\b1\\s\\unpacked",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\d\\rebuild_source.py",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\d\\HarborDock-preview50-development-source-2.zip",
+          "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\b1\\s\\unpacked",
           "--source-only"
         ],
         "origin": "driver",
         "natural_exit": true,
         "image": "C:\\Users\\GYP\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
-        "creation_filetime": 134416402947209999,
+        "creation_filetime": 134416609915279967,
         "exit_code": 0,
-        "exit_wait_seconds": 8.580953,
+        "exit_wait_seconds": 8.382881,
         "expected_exit": 0,
         "exit_matched": true
       }
@@ -55,9 +55,9 @@
     "desktop_handle_released": true
   },
   "files": 1915,
-  "tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
-  "zip_sha256": "dd88951262d4ee7ad44d6a2ef858ef5d101491d6f030bdf250bef7911c93e9a9",
-  "rebuild_sha256": "dfd7c0409bd442b47a91e1713e6c1ee34aded0c171c3a1d005f2e6ed94e1ba65",
+  "tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
+  "zip_sha256": "117a47f4187b638ad5ed40c8818d1224126c29da40043e1c7b97cee1fd186906",
+  "rebuild_sha256": "56641066e069bc6a698089639a24adc722001d02bbfa05e026ef426e5bb5f195",
   "source_root": "HarborDesk/",
   "cargo_executed": false,
   "source_preserved": true,

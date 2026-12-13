@@ -2,22 +2,22 @@
   "schema": 1,
   "kind": "preview50_required_input_policy",
   "requirements_are_not_results": true,
-  "owned_root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-2",
-  "product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4",
+  "owned_root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3",
+  "product": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5",
   "rollback": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product49-1",
-  "prepared": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-5",
-  "prepared_manifest_sha256": "358a940e59d44d017e122e2a2becdc3ca300ac2ea041c4bbc4c09e0a017cfa3f",
+  "prepared": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\prepared50-g1-6",
+  "prepared_manifest_sha256": "bf8a5087b79d41415d9614352703176483e2dfa502f6433ee2d4b8880a566d50",
   "prepared_worker_sha256": "cc55a931b9aa5ba9f72a8e2d832824c842bd8a756215725292c9b684fb38a2f0",
   "rollback_verified_sha256": "64fbfc4cc6aafff87b37034702ac2f50cc8ab9918cfdcbfd673814a0c1e18640",
   "current": {
     "version": "HarborDesk Dock 0.6.0-preview.50",
     "base_version": "0.6.0-preview.49",
-    "tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
+    "tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
     "files": 1915,
-    "manifest_sha256": "358a940e59d44d017e122e2a2becdc3ca300ac2ea041c4bbc4c09e0a017cfa3f",
+    "manifest_sha256": "bf8a5087b79d41415d9614352703176483e2dfa502f6433ee2d4b8880a566d50",
     "short_version": "0.6.0-preview.50",
     "source_files": 1915,
-    "source_tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
+    "source_tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
     "workspace": {
       "passed": 1385,
       "ignored": 5,
@@ -181,5 +181,7 @@
     "C01-C04"
   ],
   "product_verified_status": "complete_current_product_pinned",
-  "overlay_paths": 812
+  "overlay_paths": 813,
+  "revision": 2,
+  "auxiliary_manifest": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-delivery50-3\\auxiliary50-input2.json"
 }

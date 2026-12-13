@@ -1,13 +1,19 @@
 {
   "schema": 1,
   "passed": true,
-  "features": 808,
+  "features": 809,
   "support": 36,
   "root_changes": 3,
-  "protected_paths": 2543,
+  "inherited_root_changes": 3,
+  "revision_root_changes": 0,
+  "revision_written_paths": [
+    "crates/desktop-icon-visibility/src/qa_native.rs"
+  ],
+  "protected_paths": 3493,
+  "original_protected_integration_paths": 2543,
   "source_files": 1915,
-  "source_tree": "e43ca903962376875ced26590369575bbf2fa360765072b50b363698dac2851c",
-  "product_integration": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-4\\integration.json",
+  "source_tree": "d68ac4ce0c91af32c8c371cd12b9203539505ed2b4594cc35bf95ae2993b45b0",
+  "product_integration": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\integration.json",
   "root_metadata_preserved": true,
   "index_empty": true,
   "groups2_4_started": false

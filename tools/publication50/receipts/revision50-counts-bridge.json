@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "passed": true,
+  "carrier": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13\\carrier-manifest.json",
+    "sha256": "329e6ed822fa1f70765ced1c25e2fa91bf93e89994f0a1999b5de347fe869c01",
+    "bytes": 6644
+  },
+  "previous_candidate": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\carrier-13-candidate2\\carrier-manifest.json",
+    "sha256": "e1ec87e33754ee201e522bce11fcc6d933d11a3776f51e4eb7f4819045db4ab5",
+    "bytes": 5644
+  },
+  "count_audit": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\next-four-group-development-1\\publication-revision50-1\\count-audit-1\\verified.json",
+    "sha256": "586160d52e035b20bba1bb3b44b71db6e3d50aae4588463e787a275b98bf7025",
+    "bytes": 112538
+  },
+  "raw_proof_preserved": {
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\resume-ci34-24cdbac3\\product50-5\\verified.json",
+    "sha256": "edee13846a9ee5659cb794a4be7d231f2c65c3ea31156e23c850fe7279423aeb",
+    "bytes": 28431
+  },
+  "contracts_pending": true,
+  "product_written": false
+}

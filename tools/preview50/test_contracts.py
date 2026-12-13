@@ -15,7 +15,7 @@ import package as pk
 from config import *
 
 class Contracts(unittest.TestCase):
-    def summary(self):return read(PRODUCT/'verified.json')
+    def summary(self):return ic.read_product_proof(PRODUCT)
     def test_preparation_is_not_complete_product(self):
         for value in ({'passed':True},read(Path(POLICY['prepared'])/'prepared.json')):
             with self.assertRaises(ValueError):ic.validate_summary(value,POLICY['current'])
