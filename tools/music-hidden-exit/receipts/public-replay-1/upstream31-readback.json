@@ -1,0 +1,51 @@
+{
+  "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+  "base_zip_sha256": "c8bd370f420cc77626e95c3c95ed2b46cc9054ac6ef2b6e54682faeb279ce766",
+  "commit": "eb82d435c6b6119dc9abef33d7bde3d7f4e25d8a",
+  "matching_versions": [
+    27,
+    28,
+    29,
+    30,
+    31
+  ],
+  "release_qualification": false,
+  "scope": "anonymous_source_readback",
+  "steps": [
+    {
+      "files": 774,
+      "patch": "capture27.patch",
+      "preview": 27,
+      "sha256": "6e733b2a80bc22ff96254e43a3911211ce41c354acc8dd49b833d75e9d3de8e7",
+      "source_digest": "8c904b20eba7f42fae35f4fe6c4f8129b09f0952325fead912ec3dc7c831f2e0"
+    },
+    {
+      "files": 786,
+      "patch": "settings28.patch",
+      "preview": 28,
+      "sha256": "3d660e6b218c800709eda60ea4b41ddce4d65acf8edf8c65bc03774280e81225",
+      "source_digest": "590ec5174264a00bab0028b18c8ae9c4e7d3f4b68738aae2d08a76fa8194068b"
+    },
+    {
+      "files": 797,
+      "patch": "theme29.patch",
+      "preview": 29,
+      "sha256": "5af0bd2d40fb7671e45f3c2e388b077530ae918dc7e7dae61363a7e8c649941a",
+      "source_digest": "f9bbc3414e7a2d45ce0dae1a6c40026751dd12d592ebaa5b7fe3a6fe70d9961f"
+    },
+    {
+      "files": 822,
+      "patch": "spectrum30.patch",
+      "preview": 30,
+      "sha256": "59a80d376953622f0c5a15a4adc0f3825b10b470000afcd87d75e9f70eda7535",
+      "source_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39"
+    },
+    {
+      "files": 836,
+      "patch": "island31.patch",
+      "preview": 31,
+      "sha256": "06d0828efe84831145331916f5950d79a7754b1018e5c5cc687f73522ee51e4a",
+      "source_digest": "c23688089c7226acd09d46a0b40a007432e0539ec752b253378ea50ac48d8f28"
+    }
+  ]
+}

@@ -56,6 +56,14 @@ function Rejects([scriptblock]$Body, [string]$ExpectedReason) {
     Check $caught 'Invalid input was unexpectedly accepted'
 }
 
+function Rejects-ExistingFile([scriptblock]$Body) {
+    $failure = $null
+    try { $null = & $Body } catch { $failure = $_.Exception }
+    Check ($null -ne $failure) 'An existing file was unexpectedly overwritten'
+    while ($null -ne $failure -and $failure -isnot [IO.IOException]) { $failure = $failure.InnerException }
+    Check ($null -ne $failure -and ($failure.HResult -band 0xffff) -in @(80,183)) 'Refusal was not a file-exists IOException'
+}
+
 function Manifest([string]$Contents) {
     $path = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString('N') + '-SHA256SUMS.txt')
     [IO.File]::WriteAllText($path, $Contents, [Text.UTF8Encoding]::new($false, $true))
@@ -206,7 +214,7 @@ try {
         Copy-VerifiedArtifact $localFixture $copy $localHash
         Check ((Get-Sha256 $copy) -ceq $localHash) 'Copy bytes changed'
         Assert-LocalFingerprint $before
-        Rejects { Copy-VerifiedArtifact $localFixture $copy $localHash } 'already exists'
+        Rejects-ExistingFile { Copy-VerifiedArtifact $localFixture $copy $localHash }
         Check ((Get-Sha256 $copy) -ceq $localHash) 'Refused overwrite changed the existing copy'
     }
     Case 'local-copy-rejects-wrong-trust-before-creating-output' {
@@ -340,6 +348,104 @@ try {
             $junction = $null
         }
     }
+    # These are deliberately non-product ZIP fixtures. No formal .26 release is
+    # needed to test input refusals, and no successful installation is attempted.
+    $fixturePairRoot = Join-Path $test.Path 'synthetic-pair-25-26'
+    [void][IO.Directory]::CreateDirectory($fixturePairRoot)
+    $fixtureFirst = Join-Path $fixturePairRoot 'HarborDock-0.6.0-preview.25-windows-x64-candidate.zip'
+    $fixtureSecond = Join-Path $fixturePairRoot 'HarborDock-0.6.0-preview.26-windows-x64-candidate.zip'
+    $fixtureArchive = FixtureZip @('preflight-fixture.txt')
+    Copy-VerifiedArtifact $fixtureArchive $fixtureFirst (Get-Sha256 $fixtureArchive)
+    Copy-VerifiedArtifact $fixtureArchive $fixtureSecond (Get-Sha256 $fixtureArchive)
+    $fixtureInputs = [ordered]@{
+        FirstZip=$fixtureFirst;FirstZipSHA256=(Get-Sha256 $fixtureFirst);FirstVersion='0.6.0-preview.25'
+        SecondZip=$fixtureSecond;SecondZipSHA256=(Get-Sha256 $fixtureSecond);SecondVersion='0.6.0-preview.26'
+    }
+    $fixtureFingerprints = @((Get-LocalFingerprint $fixtureFirst), (Get-LocalFingerprint $fixtureSecond))
+    $fixtureEnvironment = @{
+        LOCALAPPDATA=(Join-Path $fixturePairRoot 'Local');APPDATA=(Join-Path $fixturePairRoot 'Roaming')
+        TEMP=(Join-Path $fixturePairRoot 'Temp');TMP=(Join-Path $fixturePairRoot 'Temp')
+        PSModulePath=(Join-Path $PSHOME 'Modules')
+    }
+    foreach ($directory in @($fixtureEnvironment.LOCALAPPDATA,$fixtureEnvironment.APPDATA,$fixtureEnvironment.TEMP)) {
+        [void][IO.Directory]::CreateDirectory($directory)
+    }
+    foreach ($directory in @($fixtureEnvironment.LOCALAPPDATA,$fixtureEnvironment.APPDATA)) {
+        $profile = Join-Path $directory 'HarborDesk'
+        [void][IO.Directory]::CreateDirectory($profile)
+        $sentinel = Join-Path $profile 'guard-sentinel.json'
+        [IO.File]::WriteAllText($sentinel, '{"fixture":"guard-preserve-v1"}', [Text.UTF8Encoding]::new($false))
+        $fixtureFingerprints += Get-LocalFingerprint $sentinel
+    }
+    Case 'synthetic-25-26-explicit-adjacent-contract-is-supported' {
+        Check ((Resolve-InputMode $fixtureInputs) -ceq 'local-verified-packages') 'Explicit .25/.26 inputs did not select local mode'
+        foreach ($role in @('First','Second')) {
+            $descriptor = Read-LocalPortableInput $fixtureInputs[($role + 'Zip')] $fixtureInputs[($role + 'ZipSHA256')] $fixtureInputs[($role + 'Version')]
+            Check ($descriptor.Version -ceq $fixtureInputs[($role + 'Version')] -and
+                $descriptor.ZipSHA256 -ceq $fixtureInputs[($role + 'ZipSHA256')]) 'Preflight changed the expected .25/.26 version or digest'
+        }
+    }
+    foreach ($badVersion in @('0.6.0-preview.026','0.6.0-preview.26-dev','0.6.0-preview.26+repacked')) {
+        $alias = $badVersion
+        Case ('synthetic-25-26-refuses-version-alias-' + $alias) {
+            Rejects { Compare-ReleaseVersions '0.6.0-preview.25' $alias } 'outside the supported'
+        }
+    }
+    Case 'synthetic-25-26-reversed-order-is-rejected' {
+        Rejects { Compare-ReleaseVersions '0.6.0-preview.26' '0.6.0-preview.25' } 'must be newer'
+    }
+    Case 'synthetic-25-26-trusted-copy-does-not-recompute-wrong-digest' {
+        $destination = Join-Path $fixturePairRoot 'refused.zip'
+        Rejects { Copy-VerifiedArtifact $fixtureSecond $destination ('0' * 64) } 'trusted digest before copying'
+        Check (-not (Test-Path -LiteralPath $destination)) 'A refused package created an output copy'
+    }
+    $fixtureEntry = Join-Path $PSScriptRoot 'Invoke-UserInstallPairQa.ps1'
+    $fixtureHost = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') {'pwsh.exe'} else {'powershell.exe'})
+    $fixtureReport = Join-Path $realQaRoot ('QA\refused-synthetic-25-26-' + [guid]::NewGuid().ToString('N') + '.json')
+    $history24 = Join-Path $realQaRoot 'QA\user-install-pair-24-25-local-20261212.json'
+    $history24Fingerprint = Get-LocalFingerprint $history24
+    $fixtureCliCases = @(
+        @{Name='missing-first-trusted-hash';Omit='FirstZipSHA256';Change=@{};Reason='missing FirstZipSHA256'},
+        @{Name='missing-second-trusted-hash';Omit='SecondZipSHA256';Change=@{};Reason='missing SecondZipSHA256'},
+        @{Name='wrong-first-trusted-hash';Omit='';Change=@{FirstZipSHA256=('0' * 64)};Reason='explicit trusted SHA256'},
+        @{Name='wrong-second-trusted-hash';Omit='';Change=@{SecondZipSHA256=('0' * 64)};Reason='explicit trusted SHA256'},
+        @{Name='old-package-as-new';Omit='';Change=@{SecondZip=$fixtureFirst};Reason='filename does not match'},
+        @{Name='new-package-as-old';Omit='';Change=@{FirstZip=$fixtureSecond};Reason='filename does not match'},
+        @{Name='skip-26';Omit='';Change=@{SecondVersion='0.6.0-preview.27'};Reason='adjacent previews of the same core'},
+        @{Name='same-version';Omit='';Change=@{SecondVersion='0.6.0-preview.25'};Reason='must be newer'},
+        @{Name='different-core';Omit='';Change=@{SecondVersion='0.7.0-preview.26'};Reason='adjacent previews of the same core'},
+        @{Name='development-version';Omit='';Change=@{SecondVersion='0.6.0-preview.26-dev'};Reason='outside the supported'},
+        @{Name='directory-instead-of-archive';Omit='';Change=@{SecondZip=$fixturePairRoot};Reason='does not exist'},
+        @{Name='historical-24-25-receipt-overwrite';Omit='';Change=@{ReportPath=$history24};Reason='overwrite an existing independent QA report'},
+        @{Name='report-outside-qa';Omit='';Change=@{ReportPath=(Join-Path $test.Path 'outside-report.json')};Reason='inside tools/user-install-qa'}
+    )
+    foreach ($cliCase in $fixtureCliCases) {
+        Case ('synthetic-25-26-cli-' + $cliCase.Name) {
+            $inputs = [ordered]@{}
+            foreach ($key in $fixtureInputs.Keys) { if ($key -cne $cliCase.Omit) { $inputs[$key] = $fixtureInputs[$key] } }
+            $inputs['ReportPath'] = $fixtureReport
+            # Should an earlier guard regress, this invalid commit stops before
+            # any download. It cannot turn a synthetic fixture into real QA.
+            $inputs['InstallerCommit'] = 'synthetic-no-network'
+            foreach ($key in $cliCase.Change.Keys) { $inputs[$key] = $cliCase.Change[$key] }
+            $childArgs = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$fixtureEntry)
+            foreach ($key in $inputs.Keys) { $childArgs += @([string]('-' + $key),[string]$inputs[$key]) }
+            $response = Invoke-Process $fixtureHost $childArgs $test.Path $fixtureEnvironment 30000
+            Check ($response.ExitCode -ne 0 -and $response.Stderr -like ('*' + $cliCase.Reason + '*')) ('Synthetic CLI refused for the wrong reason: ' + (Redact-LocalPaths $response.Stderr))
+            Check ([string]::IsNullOrWhiteSpace($response.Stdout)) 'Rejected synthetic input wrote a success response'
+            Check (-not (Test-Path -LiteralPath $fixtureReport)) 'Rejected synthetic input created a success receipt'
+            Assert-LocalFingerprint $history24Fingerprint
+            foreach ($fingerprint in $fixtureFingerprints) { Assert-LocalFingerprint $fingerprint }
+            Check (-not (Test-Path -LiteralPath (Join-Path $fixtureEnvironment.LOCALAPPDATA 'Programs'))) 'Rejected synthetic input created an installation tree'
+            foreach ($directory in @($fixtureEnvironment.LOCALAPPDATA,$fixtureEnvironment.APPDATA)) {
+                Check (@(Get-PlainFiles $directory).Count -eq 1) 'Rejected synthetic input created extra configuration files'
+            }
+        }
+    }
+    Case 'synthetic-25-26-original-fixtures-and-history-remain-unchanged' {
+        Assert-LocalFingerprint $history24Fingerprint
+        foreach ($fingerprint in $fixtureFingerprints) { Assert-LocalFingerprint $fingerprint }
+    }
     if ($guardRealInputs.Count -gt 0) {
         $null = Resolve-InputMode $guardRealInputs
         Check ($guardRealInputs.Contains('InstallerZipPath') -and -not [string]::IsNullOrWhiteSpace($guardRealInputs.InstallerZipPath)) 'Actual CLI refusals require the original local InstallerZipPath for offline execution'
@@ -414,12 +520,15 @@ $receipt = [ordered]@{
     completed=$script:Cases.Count - $failed.Count
     failed=$failed.Count
     actual_original_zip_cli_refusals=@($script:Cases.ToArray() | Where-Object { $_.name.StartsWith('actual-cli-') -and $_.result -ceq 'passed' }).Count
+    synthetic_25_26_cli_refusals=@($script:Cases.ToArray() | Where-Object { $_.name.StartsWith('synthetic-25-26-cli-') -and $_.result -ceq 'passed' }).Count
     original_pair=$(if ($guardRealInputs.Count -gt 0) { @(
         [ordered]@{version=$guardRealInputs.FirstVersion;zip_sha256=$guardRealInputs.FirstZipSHA256.ToLowerInvariant()},
         [ordered]@{version=$guardRealInputs.SecondVersion;zip_sha256=$guardRealInputs.SecondZipSHA256.ToLowerInvariant()}
     ) } else { @() })
     temporary_tree_removed=$cleanupCompleted
     product_ui_launched=$false
+    product_executable_launched=$false
+    formal_installation_acceptance_executed=$false
 }
 if ($guardReport) { $json = Write-QaReport $guardReport $receipt }
 else { $json = $receipt | ConvertTo-Json -Depth 12 }

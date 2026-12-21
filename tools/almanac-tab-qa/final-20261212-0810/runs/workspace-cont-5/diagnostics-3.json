@@ -1,0 +1,44 @@
+[
+  {
+    "pid": 22872,
+    "image": "save_transaction-7791a30d7f5e7548.exe",
+    "handle_count": 82,
+    "threads": [
+      {
+        "tid": 28588,
+        "stack": {
+          "symbol_error": -2147483635
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 2280,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 26196,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 36984,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 29268,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      }
+    ]
+  }
+]

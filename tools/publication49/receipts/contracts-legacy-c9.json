@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kind": "offline_publication_contract_tests",
+  "passed": true,
+  "tests": 60,
+  "failures": 0,
+  "errors": 0,
+  "network": false,
+  "main_worktree_written": false,
+  "isolated_git_raw_index_tested": true,
+  "git_commit_command": false,
+  "git_push": false,
+  "cargo": false,
+  "product_executed": false,
+  "real_release_qualified": false,
+  "actual_source_only_python_invoked": true,
+  "log_sha256": "d9890825c54e4b0de0d8cf3db8c8a3cc3a41d1cd26d51bd89e56ac2a7ad53311"
+}

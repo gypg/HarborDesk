@@ -1,0 +1,49 @@
+{
+  "recipe": "exact .29 archive plus the ordered patch prefix; SHA256 of sorted path/hash JSON pairs",
+  "runs": {
+    "workspace-cont-1": {
+      "patch_prefix": 3,
+      "source_hash_pairs_sha256": "fc9d0a913ebe4a44f94ffc66e59b18d3a5f191f26bb5511b4618f76c90f041f6"
+    },
+    "visual-thread-prepare-1": {
+      "patch_prefix": 4,
+      "source_hash_pairs_sha256": "d220815b60cae9e834d7d43ebd538496c4558b4d6fcb150065d3b1422aa20748"
+    },
+    "workspace-cont-2": {
+      "patch_prefix": 4,
+      "source_hash_pairs_sha256": "d220815b60cae9e834d7d43ebd538496c4558b4d6fcb150065d3b1422aa20748"
+    },
+    "lyrics-thread-prepare-1": {
+      "patch_prefix": 5,
+      "source_hash_pairs_sha256": "6865c8a3814c70cad4325499ba80a487d88bd58ac78e90a67f8caf0e56c6919b"
+    },
+    "workspace-cont-3": {
+      "patch_prefix": 5,
+      "source_hash_pairs_sha256": "6865c8a3814c70cad4325499ba80a487d88bd58ac78e90a67f8caf0e56c6919b"
+    },
+    "music-panel-thread-prepare-1": {
+      "patch_prefix": 6,
+      "source_hash_pairs_sha256": "ebc5b434dc9f2a41f21a0b8570e3bdcf39661bcce73abde70344a09c8cd8eccb"
+    },
+    "workspace-cont-4": {
+      "patch_prefix": 6,
+      "source_hash_pairs_sha256": "ebc5b434dc9f2a41f21a0b8570e3bdcf39661bcce73abde70344a09c8cd8eccb"
+    },
+    "subtasks-thread-prepare-1": {
+      "patch_prefix": 7,
+      "source_hash_pairs_sha256": "1644ab5c44af961ac9e9fc47bb38f7cce2612ebe2459dd305c12e00b4a4c6315"
+    },
+    "workspace-cont-5": {
+      "patch_prefix": 7,
+      "source_hash_pairs_sha256": "1644ab5c44af961ac9e9fc47bb38f7cce2612ebe2459dd305c12e00b4a4c6315"
+    },
+    "wallpaper-thread-prepare-1": {
+      "patch_prefix": 8,
+      "source_hash_pairs_sha256": "b7b9b90f51fa89de122e86021985c687630a1f85f1b4a4c8051b06823d358c0a"
+    },
+    "workspace-cont-6": {
+      "patch_prefix": 8,
+      "source_hash_pairs_sha256": "b7b9b90f51fa89de122e86021985c687630a1f85f1b4a4c8051b06823d358c0a"
+    }
+  }
+}

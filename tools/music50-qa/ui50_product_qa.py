@@ -1,6 +1,7 @@
 """Actual provider selection/playback, queue restart, optional renderers and retry."""
 import ctypes as C,json,shutil,sys,time,os
 from pathlib import Path
+from ctypes import wintypes as W
 from music50_qa import Suite,BIN,ROOT,REQUESTS
 from native_process import Native
 suite=Suite(sys.argv[1])
@@ -10,6 +11,36 @@ U.PostMessageW.argtypes=U.SendMessageW.argtypes;U.PostMessageW.restype=C.c_int
 U.GetDlgItem.argtypes=[C.c_void_p,C.c_int];U.GetDlgItem.restype=C.c_void_p
 U.IsWindowVisible.argtypes=[C.c_void_p];U.IsWindowVisible.restype=C.c_int
 U.IsWindow.argtypes=[C.c_void_p];U.IsWindow.restype=C.c_int
+K = C.WinDLL("kernel32", use_last_error=True)
+K.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
+K.CreateFileW.restype = W.HANDLE
+K.ReadFile.argtypes = [W.HANDLE, C.c_void_p, W.DWORD, C.POINTER(W.DWORD), C.c_void_p]
+K.ReadFile.restype = W.BOOL
+K.GetFileSizeEx.argtypes = [W.HANDLE, C.POINTER(C.c_longlong)]
+K.GetFileSizeEx.restype = W.BOOL
+K.CloseHandle.argtypes = [W.HANDLE]
+K.CloseHandle.restype = W.BOOL
+
+
+def shared_text(path):
+    handle = K.CreateFileW(str(path), 0x80000000, 7, None, 3, 0x80, None)
+    if handle == C.c_void_p(-1).value:
+        raise C.WinError(C.get_last_error())
+    try:
+        size = C.c_longlong()
+        if not K.GetFileSizeEx(handle, C.byref(size)):
+            raise C.WinError(C.get_last_error())
+        if not 0 <= size.value <= 1024 * 1024:
+            raise OSError("State report exceeded 1 MiB")
+        raw = C.create_string_buffer(size.value)
+        got = W.DWORD()
+        if not K.ReadFile(handle, raw, size.value, C.byref(got), None) or got.value != size.value:
+            raise C.WinError(C.get_last_error())
+        return raw.raw.decode("utf8")
+    finally:
+        K.CloseHandle(handle)
+
+
 class UI:
     def __init__(self,label,profile=None,visual=None):
         self.label=label;self.folder=suite.folder/label;self.folder.mkdir();self.profile=profile or self.folder/'profile/Music';self.report=self.folder/'state.json'
@@ -18,7 +49,7 @@ class UI:
         self.p=Native(args,ROOT);self.p.enter();self.hwnd=0;self.passed=False
         s=self.wait(lambda s:'ready' in s.get('events',[]));self.hwnd=s['hwnd'];assert not U.IsWindowVisible(self.hwnd)
     def snap(self):
-        try:return json.loads(self.report.read_text(encoding='utf-8'))
+        try:return json.loads(shared_text(self.report))
         except (OSError,json.JSONDecodeError):return {}
     def wait(self,pred,limit=22):
         end=time.time()+limit

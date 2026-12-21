@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "checks": [
+    {
+      "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+      "version_stdout": "HarborDesk Dock 0.6.0-preview.30",
+      "exit_code": 0,
+      "stderr_empty": true
+    },
+    {
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "version_stdout": "HarborDesk Dock 0.6.0-preview.31",
+      "exit_code": 0,
+      "stderr_empty": true
+    }
+  ]
+}

@@ -1,0 +1,857 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "kind": "isolated-hidden-music-fix-validation",
+  "originals": {
+    "30": {
+      "exe_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+      "full_timeout_receipt": "original30-stack-r2/result.json",
+      "stack_evidence": [
+        {
+          "sample": "stack-1.json",
+          "elapsed_seconds": 10.009,
+          "last_ime_window_destroy_wait": true,
+          "other_threads_without_readable_stack": 0,
+          "same_process_wait_peer": true,
+          "wct_cycle_reported": false
+        },
+        {
+          "sample": "stack-2.json",
+          "elapsed_seconds": 18.081,
+          "last_ime_window_destroy_wait": true,
+          "other_threads_without_readable_stack": 0,
+          "same_process_wait_peer": true,
+          "wct_cycle_reported": false
+        }
+      ]
+    },
+    "31": {
+      "exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+      "full_timeout_receipt": "original31-stack-r1/result.json",
+      "stack_evidence": [
+        {
+          "sample": "stack-1.json",
+          "elapsed_seconds": 10.106,
+          "last_ime_window_destroy_wait": true,
+          "other_threads_without_readable_stack": 3,
+          "same_process_wait_peer": true,
+          "wct_cycle_reported": false
+        },
+        {
+          "sample": "stack-2.json",
+          "elapsed_seconds": 18.098,
+          "last_ime_window_destroy_wait": true,
+          "other_threads_without_readable_stack": 0,
+          "same_process_wait_peer": true,
+          "wct_cycle_reported": false
+        }
+      ]
+    }
+  },
+  "fixed_development_builds": {
+    "30": {
+      "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+      "hidden_repeats_seconds": [
+        10.582,
+        9.144
+      ],
+      "natural_exit_code": 0,
+      "replay_receipt": "replayed30-replay.json",
+      "source_files": 822,
+      "scope": {
+        "interactive_code_identical": true,
+        "all_existing_self_check_assertions_identical": true,
+        "joined_worker_only": true,
+        "explicit_ime_feature_only": true,
+        "diagnostic_stage_logging": false
+      }
+    },
+    "31": {
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "hidden_repeats_seconds": [
+        9.234,
+        9.016
+      ],
+      "natural_exit_code": 0,
+      "replay_receipt": "replayed31-replay.json",
+      "source_files": 836,
+      "scope": {
+        "interactive_code_identical": true,
+        "all_existing_self_check_assertions_identical": true,
+        "joined_worker_only": true,
+        "explicit_ime_feature_only": true,
+        "diagnostic_stage_logging": false
+      }
+    }
+  },
+  "native_module_tests": {
+    "30": {
+      "passed": 18,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 0,
+      "receipt": "fixed30-native-tests-r1/result.json",
+      "exe_sha256": "a90d1c37a6e35b2200470da03ff966579a6e543287088e07c69b795357663632"
+    },
+    "31": {
+      "passed": 19,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 0,
+      "receipt": "fixed31-native-tests-r1/result.json",
+      "exe_sha256": "e95518cd9c47e7f63a601fa5454656ae34228285c25db284804db8f29905a6a2"
+    }
+  },
+  "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+  "changed_files": [
+    "crates/music-panel/src/win32.rs",
+    "crates/music-panel/Cargo.toml"
+  ],
+  "scope": {
+    "interactive_code_identical": true,
+    "all_existing_self_check_assertions_identical": true,
+    "joined_worker_only": true,
+    "explicit_ime_feature_only": true,
+    "diagnostic_stage_logging": false
+  },
+  "cause": "隐藏自检关闭最后一个 IME 窗口时在 IMM32/MSCTF 等待；专用线程单独对照仍失败，线程首个 HWND 前禁用 IME 后两版原命令均连续两次自然退出。",
+  "evidence_boundary": "已定位本机最后 IME 窗口销毁等待；尚无 Windows 内部 COM 初始化停滞的更深层符号证据。",
+  "screen": "全部 GUI 在从未切换为输入桌面的私有桌面运行；最终件所有隐藏和可见运行物理前台均保持。",
+  "all_attempts": [
+    {
+      "case": "fixed30-hidden-r1",
+      "receipt": "fixed30-hidden-r1/result.json",
+      "receipt_sha256": "cf37b12494b7bae4d4e71527364496c1feb307e4e927b9ff22ac9e1d8a68c432",
+      "result": "PASS",
+      "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 10.582,
+      "timeout_seconds": 25,
+      "normal_exit": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "operation_outcome": "natural_exit",
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "physical_input_desktop_unchanged": true,
+      "owned_physical_foreground_seen": false,
+      "native_playback_marker_reached": true,
+      "stages": [],
+      "stack_samples": [
+        {
+          "path": "stack-1.json",
+          "sha256": "be05f8a555affd86f37dc99ff9bf22407ea2090a8c2339c66972baead3fdce24"
+        }
+      ],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "a48790bc42b89c78559295a8c481af506847b0c6a22d9110595b934a5fb7ab67"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "case": "fixed30-hidden-r2",
+      "receipt": "fixed30-hidden-r2/result.json",
+      "receipt_sha256": "0f2cad04d23daa96d206c99b6227cb34d86e3665243e4db8c0e3528564b287a7",
+      "result": "PASS",
+      "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 9.144,
+      "timeout_seconds": 25,
+      "normal_exit": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "operation_outcome": "natural_exit",
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "physical_input_desktop_unchanged": true,
+      "owned_physical_foreground_seen": false,
+      "native_playback_marker_reached": true,
+      "stages": [],
+      "stack_samples": [],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "65b5d25c5be01e7cdcaef1525d038b5560094ac0709f211d1258a13f9e3730b9"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "case": "fixed30-native-tests-r1",
+      "receipt": "fixed30-native-tests-r1/result.json",
+      "receipt_sha256": "6be503756003aeaa3bd2321df5612f7756fda6465cc989f4cee80e6d0511081f",
+      "result": "PASS",
+      "exe_sha256": "a90d1c37a6e35b2200470da03ff966579a6e543287088e07c69b795357663632",
+      "arguments": [
+        "--test-threads=1",
+        "--nocapture"
+      ],
+      "elapsed_seconds": 12.184,
+      "timeout_seconds": 25,
+      "normal_exit": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "operation_outcome": "natural_exit",
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "physical_input_desktop_unchanged": true,
+      "owned_physical_foreground_seen": false,
+      "native_playback_marker_reached": true,
+      "stages": [],
+      "stack_samples": [
+        {
+          "path": "stack-1.json",
+          "sha256": "e71494c51ba466047eb4c5e2909661c78de2ef88a911234105c1c5d5cae8f392"
+        }
+      ],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "3a17e6669104f62873c60899a653b9f940ea1d5f7e18f8cb39d06628218379cc"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "case": "fixed31-hidden-r1",
+      "receipt": "fixed31-hidden-r1/result.json",
+      "receipt_sha256": "efb4b5d5c123aaca637a63d572fc8838d82b198ae8fb0909a602f18fafceb30e",
+      "result": "PASS",
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 9.234,
+      "timeout_seconds": 25,
+      "normal_exit": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "operation_outcome": "natural_exit",
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "physical_input_desktop_unchanged": true,
+      "owned_physical_foreground_seen": false,
+      "native_playback_marker_reached": true,
+      "stages": [],
+      "stack_samples": [],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "5c5433cfb781c0266aae993ea61cbe5821edfe448376d1b37a9f7dab5970259e"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "case": "fixed31-hidden-r2",
+      "receipt": "fixed31-hidden-r2/result.json",
+      "receipt_sha256": "19edc8e9d350870e9eb03c30bb960435fc024a69abe23a701624a00627fb9ebd",
+      "result": "PASS",
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 9.016,
+      "timeout_seconds": 25,
+      "normal_exit": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "operation_outcome": "natural_exit",
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "physical_input_desktop_unchanged": true,
+      "owned_physical_foreground_seen": false,
+      "native_playback_marker_reached": true,
+      "stages": [],
+      "stack_samples": [],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "65f6636cc33c02d25cc32924dfea387fda8a5f779a16812e9503df23814d7d3a"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "case": "fixed31-native-tests-r1",
+      "receipt": "fixed31-native-tests-r1/result.json",
+      "receipt_sha256": "35e0a3bdf7241064a3bbe10de7961f4e847853f441e6a5ea75977f96ddb1bda7",
+      "result": "PASS",
+      "exe_sha256": "e95518cd9c47e7f63a601fa5454656ae34228285c25db284804db8f29905a6a2",
+      "arguments": [
+        "--test-threads=1",
+        "--nocapture"
+      ],
+      "elapsed_seconds": 11.943,
+      "timeout_seconds": 25,
+      "normal_exit": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "operation_outcome": "natural_exit",
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "physical_input_desktop_unchanged": true,
+      "owned_physical_foreground_seen": false,
+      "native_playback_marker_reached": true,
+      "stages": [],
+      "stack_samples": [
+        {
+          "path": "stack-1.json",
+          "sha256": "9cb6f0ae62e382dd45095b14a14c765b8259e97134f0d0547ca5e16f62eadd7f"
+        }
+      ],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "1a24cc032da395066bb6ca75e1fa19a738d8ea23da52c25a5e008f71a987e5f7"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "case": "ime-r1",
+      "receipt": "ime-r1/result.json",
+      "receipt_sha256": "736d7ba21911a3649289583424fbe00f8a44bfbe8f92186cd58014124bb7a397",
+      "result": "FAIL",
+      "exe_sha256": "651bc25aa6bb0c82f92119a0f6a51fb5c4dc59c6ea36ced3dba944175cf7a34d",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 6.719,
+      "timeout_seconds": 25,
+      "normal_exit": false,
+      "timed_out": false,
+      "failure": "input_foreground_changed",
+      "forced_owned_cleanup": true,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": false,
+      "native_playback_marker_reached": true,
+      "stages": [
+        "MUSIC_HIDDEN_STAGE window.create.begin",
+        "MUSIC_HIDDEN_STAGE window.create.end",
+        "MUSIC_HIDDEN_STAGE close.send.begin",
+        "MUSIC_HIDDEN_STAGE wm_close.destroy.begin",
+        "MUSIC_HIDDEN_STAGE wm_destroy.enter",
+        "MUSIC_HIDDEN_STAGE lyrics_drop.begin",
+        "MUSIC_HIDDEN_STAGE lyrics_drop.end",
+        "MUSIC_HIDDEN_STAGE media_reset.begin",
+        "MUSIC_HIDDEN_STAGE media_reset.end",
+        "MUSIC_HIDDEN_STAGE queue_close.begin",
+        "MUSIC_HIDDEN_STAGE queue_close.end",
+        "MUSIC_HIDDEN_STAGE wm_ncdestroy.default.begin",
+        "MUSIC_HIDDEN_STAGE wm_ncdestroy.default.end",
+        "MUSIC_HIDDEN_STAGE widget_drop.begin",
+        "MUSIC_HIDDEN_STAGE widget_drop.end",
+        "MUSIC_HIDDEN_STAGE wm_close.destroy.end",
+        "MUSIC_HIDDEN_STAGE close.send.end",
+        "MUSIC_HIDDEN_STAGE playback.self_check.begin"
+      ],
+      "stack_samples": [],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "2719ad9fb3ff9086576229fa22c6afb4c5c486a8814d06c112ad2ce56cb0328e"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "f2b421f6c5e6e449f7700c7d512dfc5f9452097edf424414588f7bee6a3c914c"
+        }
+      ]
+    },
+    {
+      "case": "ime-r2",
+      "receipt": "ime-r2/result.json",
+      "receipt_sha256": "c9216afae6de02facdf8712a438390a311d9b5a70f5c7c18bee014f014b346ca",
+      "result": "PASS",
+      "exe_sha256": "651bc25aa6bb0c82f92119a0f6a51fb5c4dc59c6ea36ced3dba944175cf7a34d",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 10.319,
+      "timeout_seconds": 25,
+      "normal_exit": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "operation_outcome": "natural_exit",
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "physical_input_desktop_unchanged": true,
+      "owned_physical_foreground_seen": false,
+      "native_playback_marker_reached": true,
+      "stages": [
+        "MUSIC_HIDDEN_STAGE window.create.begin",
+        "MUSIC_HIDDEN_STAGE window.create.end",
+        "MUSIC_HIDDEN_STAGE close.send.begin",
+        "MUSIC_HIDDEN_STAGE wm_close.destroy.begin",
+        "MUSIC_HIDDEN_STAGE wm_destroy.enter",
+        "MUSIC_HIDDEN_STAGE lyrics_drop.begin",
+        "MUSIC_HIDDEN_STAGE lyrics_drop.end",
+        "MUSIC_HIDDEN_STAGE media_reset.begin",
+        "MUSIC_HIDDEN_STAGE media_reset.end",
+        "MUSIC_HIDDEN_STAGE queue_close.begin",
+        "MUSIC_HIDDEN_STAGE queue_close.end",
+        "MUSIC_HIDDEN_STAGE wm_ncdestroy.default.begin",
+        "MUSIC_HIDDEN_STAGE wm_ncdestroy.default.end",
+        "MUSIC_HIDDEN_STAGE widget_drop.begin",
+        "MUSIC_HIDDEN_STAGE widget_drop.end",
+        "MUSIC_HIDDEN_STAGE wm_close.destroy.end",
+        "MUSIC_HIDDEN_STAGE close.send.end",
+        "MUSIC_HIDDEN_STAGE playback.self_check.begin",
+        "MUSIC_HIDDEN_STAGE playback.self_check.end",
+        "MUSIC_HIDDEN_STAGE self_check.success"
+      ],
+      "stack_samples": [
+        {
+          "path": "stack-1.json",
+          "sha256": "e6ea089809a7059c99c4e5d4088479680e9df16a7fc9b0ea3818aaefdd4530df"
+        }
+      ],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "a48790bc42b89c78559295a8c481af506847b0c6a22d9110595b934a5fb7ab67"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e62fbbcfa1da3dfd73f30f33e09943c20682c53eebecfc78ec19fabc12cbd6b2"
+        }
+      ]
+    },
+    {
+      "case": "original30-stack-r1",
+      "receipt": "original30-stack-r1/result.json",
+      "receipt_sha256": "cfa17023f6e0cc625036ad7af40909424610a805cab2ccc65096f9af639e90cf",
+      "result": "FAIL",
+      "exe_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 23.739,
+      "timeout_seconds": 25,
+      "normal_exit": false,
+      "timed_out": false,
+      "failure": "input_foreground_changed",
+      "forced_owned_cleanup": true,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": false,
+      "native_playback_marker_reached": true,
+      "stages": [],
+      "stack_samples": [
+        {
+          "path": "stack-1.json",
+          "sha256": "1f440bb4184b3c0aee01b2d6b5f613b77a521e1d8f4da4f2a6d71823060fe65e"
+        },
+        {
+          "path": "stack-2.json",
+          "sha256": "3eddffba2f7ca9a8f54cdfc19f209afe8f12763e4277bb9956bd4a205850c4a6"
+        }
+      ],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "2719ad9fb3ff9086576229fa22c6afb4c5c486a8814d06c112ad2ce56cb0328e"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "case": "original30-stack-r2",
+      "receipt": "original30-stack-r2/result.json",
+      "receipt_sha256": "bece2481ad7e1a83c44ff2160c79c180e485bda93efa40114cd606b84b65c112",
+      "result": "FAIL",
+      "exe_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 27.04,
+      "timeout_seconds": 25,
+      "normal_exit": false,
+      "timed_out": true,
+      "operation_outcome": "timeout_before_natural_exit",
+      "failure": "owned_window_message_timeout:16",
+      "forced_owned_cleanup": true,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "physical_input_desktop_unchanged": true,
+      "owned_physical_foreground_seen": false,
+      "native_playback_marker_reached": true,
+      "stages": [],
+      "stack_samples": [
+        {
+          "path": "stack-1.json",
+          "sha256": "e8952c073213a95ec5698026518b0f9c742bcb7ae36d93f410458a54ca5fef6a"
+        },
+        {
+          "path": "stack-2.json",
+          "sha256": "f5de0290592bff76ae4ccd9908b642cccd4d885996d4eec9c71ac7b35792ce56"
+        }
+      ],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "2719ad9fb3ff9086576229fa22c6afb4c5c486a8814d06c112ad2ce56cb0328e"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "case": "original31-stack-r1",
+      "receipt": "original31-stack-r1/result.json",
+      "receipt_sha256": "65fd15fc0988d823f5cf30eab5cb612c51839e808d3cabe17ec8f50e7de9a612",
+      "result": "FAIL",
+      "exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 27.05,
+      "timeout_seconds": 25,
+      "normal_exit": false,
+      "timed_out": true,
+      "operation_outcome": "timeout_before_natural_exit",
+      "failure": "owned_window_message_timeout:16",
+      "forced_owned_cleanup": true,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "native_playback_marker_reached": true,
+      "stages": [],
+      "stack_samples": [
+        {
+          "path": "stack-1.json",
+          "sha256": "b05c1904a56445de5f7e78c4d77dc7beff5b2d24d7fbeffd214d64d520cffdb5"
+        },
+        {
+          "path": "stack-2.json",
+          "sha256": "3914612cc6af26150369c5ab6e1df939dc7674e8ec6f913d40a773e3569943be"
+        }
+      ],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "2719ad9fb3ff9086576229fa22c6afb4c5c486a8814d06c112ad2ce56cb0328e"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "case": "stages-r1",
+      "receipt": "stages-r1/result.json",
+      "receipt_sha256": "7dfaac422a84a2327bb7a12ad86da7349ff125868ad4ffb8520a3ed48d649f28",
+      "result": "FAIL",
+      "exe_sha256": "11c1f300b7e17e20c9394c24631c89eaa3fb7b0796bdd88e2800da476466d05e",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 27.033,
+      "timeout_seconds": 25,
+      "normal_exit": false,
+      "timed_out": true,
+      "operation_outcome": "timeout_before_natural_exit",
+      "failure": "owned_window_message_timeout:16",
+      "forced_owned_cleanup": true,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "native_playback_marker_reached": true,
+      "stages": [
+        "MUSIC_HIDDEN_STAGE window.create.begin",
+        "MUSIC_HIDDEN_STAGE window.create.end",
+        "MUSIC_HIDDEN_STAGE close.send.begin",
+        "MUSIC_HIDDEN_STAGE wm_close.destroy.begin",
+        "MUSIC_HIDDEN_STAGE wm_destroy.enter",
+        "MUSIC_HIDDEN_STAGE lyrics_drop.begin",
+        "MUSIC_HIDDEN_STAGE lyrics_drop.end",
+        "MUSIC_HIDDEN_STAGE media_reset.begin",
+        "MUSIC_HIDDEN_STAGE media_reset.end",
+        "MUSIC_HIDDEN_STAGE queue_close.begin",
+        "MUSIC_HIDDEN_STAGE queue_close.end"
+      ],
+      "stack_samples": [
+        {
+          "path": "stack-1.json",
+          "sha256": "06bbf3326d6991235f108a7769be6aa587887dd5fb271c81a85b3e11ffbb35cc"
+        },
+        {
+          "path": "stack-2.json",
+          "sha256": "e58471b5a1f96775b39ac587df30f5c87c7bc058f7ce487810b01552c2afc5ac"
+        }
+      ],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "2719ad9fb3ff9086576229fa22c6afb4c5c486a8814d06c112ad2ce56cb0328e"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "ea21991bf960844cf9a921ad6d49917001fbff47c77e07527f91bc640a493aef"
+        }
+      ]
+    },
+    {
+      "case": "visible-fixed30-r1",
+      "receipt": "visible-fixed30-r1/result.json",
+      "receipt_sha256": "b72d6357c9310a91bf89135c146eba792cf479d836d8c81f4ed0290e492647d1",
+      "result": "PASS",
+      "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+      "elapsed_seconds": 3.115,
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "interactive_default_ime_window_present": true,
+      "interactive_default_ime_window_still_present": true,
+      "normal_visible_exit_codes": [
+        0
+      ],
+      "wav_exclusive_read_after_close": true,
+      "checks": [
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "已暂停",
+          "status": "已暂停：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "继续播放",
+          "status": "继续播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-beta.wav"
+        },
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "natural_end_advances_queue",
+          "result": "PASS"
+        }
+      ]
+    },
+    {
+      "case": "visible-fixed31-r1",
+      "receipt": "visible-fixed31-r1/result.json",
+      "receipt_sha256": "542aa38504250011483011a75974919aac49b158cd5ef2619111fe5d2855f16b",
+      "result": "PASS",
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "elapsed_seconds": 3.455,
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "interactive_default_ime_window_present": true,
+      "interactive_default_ime_window_still_present": true,
+      "normal_visible_exit_codes": [
+        0
+      ],
+      "wav_exclusive_read_after_close": true,
+      "checks": [
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "已暂停",
+          "status": "已暂停：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "继续播放",
+          "status": "继续播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-beta.wav"
+        },
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "natural_end_advances_queue",
+          "result": "PASS"
+        }
+      ]
+    },
+    {
+      "case": "visible-original30-r1",
+      "receipt": "visible-original30-r1/result.json",
+      "receipt_sha256": "c5911cc721150e9c6e3e0ced515fc5eb9006328ed2e6c483a641f20c4fc3be0d",
+      "result": "PASS",
+      "exe_sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+      "elapsed_seconds": 3.248,
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "interactive_default_ime_window_present": true,
+      "interactive_default_ime_window_still_present": true,
+      "normal_visible_exit_codes": [
+        0
+      ],
+      "wav_exclusive_read_after_close": true,
+      "checks": [
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "已暂停",
+          "status": "已暂停：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "继续播放",
+          "status": "继续播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-beta.wav"
+        },
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "natural_end_advances_queue",
+          "result": "PASS"
+        }
+      ]
+    },
+    {
+      "case": "visible-original31-r1",
+      "receipt": "visible-original31-r1/result.json",
+      "receipt_sha256": "a5d5f97963259719f177cf38336e789f1e03b369b5f879ad1fa9e086b4e01681",
+      "result": "PASS",
+      "exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+      "elapsed_seconds": 2.91,
+      "forced_owned_cleanup": false,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "interactive_default_ime_window_present": true,
+      "interactive_default_ime_window_still_present": true,
+      "normal_visible_exit_codes": [
+        0
+      ],
+      "wav_exclusive_read_after_close": true,
+      "checks": [
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "已暂停",
+          "status": "已暂停：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "继续播放",
+          "status": "继续播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-beta.wav"
+        },
+        {
+          "action": "正在播放",
+          "status": "正在播放：音乐自检-silent-alpha.wav"
+        },
+        {
+          "action": "natural_end_advances_queue",
+          "result": "PASS"
+        }
+      ]
+    },
+    {
+      "case": "worker-r1",
+      "receipt": "worker-r1/result.json",
+      "receipt_sha256": "c608b31d3b5969646e2b0c9f9094e923a35473c3a418c417905e8905ef6e5759",
+      "result": "FAIL",
+      "exe_sha256": "12ea1fbe6bce4da9d65646c0b22ab8f7392e43d9af7da6eea77631185aa14463",
+      "arguments": [
+        "--music-check"
+      ],
+      "elapsed_seconds": 27.035,
+      "timeout_seconds": 25,
+      "normal_exit": false,
+      "timed_out": true,
+      "operation_outcome": "timeout_before_natural_exit",
+      "failure": "owned_window_message_timeout:16",
+      "forced_owned_cleanup": true,
+      "private_desktop_closed": true,
+      "physical_foreground_unchanged": true,
+      "native_playback_marker_reached": true,
+      "stages": [
+        "MUSIC_HIDDEN_STAGE window.create.begin",
+        "MUSIC_HIDDEN_STAGE window.create.end",
+        "MUSIC_HIDDEN_STAGE close.send.begin",
+        "MUSIC_HIDDEN_STAGE wm_close.destroy.begin",
+        "MUSIC_HIDDEN_STAGE wm_destroy.enter",
+        "MUSIC_HIDDEN_STAGE lyrics_drop.begin",
+        "MUSIC_HIDDEN_STAGE lyrics_drop.end",
+        "MUSIC_HIDDEN_STAGE media_reset.begin",
+        "MUSIC_HIDDEN_STAGE media_reset.end",
+        "MUSIC_HIDDEN_STAGE queue_close.begin",
+        "MUSIC_HIDDEN_STAGE queue_close.end"
+      ],
+      "stack_samples": [
+        {
+          "path": "stack-1.json",
+          "sha256": "f8edad7d9c839356deb63391f1b66d3ad2568adc452fd30694794c17618b5edc"
+        },
+        {
+          "path": "stack-2.json",
+          "sha256": "dc2e8cef2368995f7767b87cac732938dd66302540400707657a5895bd7f2ce1"
+        }
+      ],
+      "logs": [
+        {
+          "path": "stdout.log",
+          "sha256": "2719ad9fb3ff9086576229fa22c6afb4c5c486a8814d06c112ad2ce56cb0328e"
+        },
+        {
+          "path": "stderr.log",
+          "sha256": "ea21991bf960844cf9a921ad6d49917001fbff47c77e07527f91bc640a493aef"
+        }
+      ]
+    }
+  ],
+  "earlier_failures_preserved": true,
+  "release_state": "independent_development_fix_original_frozen_bytes_retained"
+}

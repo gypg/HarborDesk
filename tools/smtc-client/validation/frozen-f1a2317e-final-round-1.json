@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "run_id": "643ad8ab35cd",
+  "validation_kind": "product_external_acceptance",
+  "started_utc": "2026-12-11T15:18:28.009923+00:00",
+  "os": "Windows",
+  "os_version": "10.0.19045",
+  "private_desktop": false,
+  "digital_silence_only": true,
+  "helper_build_mode": "provided_offline_binary",
+  "tool_source_sha256": {
+    "music_transport_smoke.py": "1d2546f86fc848bdc37df941e992d76a698883d8add666e466f645faaa7ca148",
+    "smtc-client/Cargo.toml": "f1f44f03239a4b9f99caa4a6df378a0ede9e72ee298d6c8cd2e740f29d893b22",
+    "smtc-client/src/main.rs": "cddbf868b4752301c26cba8f885bc5ebccdca8baf501e5f2e575441f23075d6d",
+    "smtc-client/src/native.rs": "591e34dbd32c426cb418bbdc8bfd9f0069d1d4ab14a86c7f0dbc02cf90209ab2",
+    "smtc-client/src/fixture.rs": "5577e8e460f4ad93a6e57e3d1e3e1dcf262c8feee9468f811fa0b17f11f868df"
+  },
+  "exe_sha256": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95",
+  "client_sha256": "0672f37be5dcbdc7bd8d30eee260b96c38bc0e419a0a3c75759f4ea409f405ca",
+  "launched_process_executable_verified": true,
+  "product_native_window_hidden": true,
+  "no_session_before_ui_play": true,
+  "initial_native_window_playing": true,
+  "configured_source": "HarborDesk.HarborDock.Music",
+  "source_match_kind": "verified_running_product_executable_name",
+  "synthetic_titles": [
+    "HD23-643ad8ab35cd-A.wav",
+    "HD23-643ad8ab35cd-B.wav",
+    "HD23-643ad8ab35cd-C.wav"
+  ],
+  "negative_controls": {
+    "count": 5,
+    "api_calls": 0,
+    "decoy_unchanged": true
+  },
+  "steps": [
+    {
+      "action": "pause",
+      "title": "HD23-643ad8ab35cd-A.wav",
+      "state": "Paused",
+      "accepted": true,
+      "native_window_matched": true,
+      "session_metadata_matched": true
+    },
+    {
+      "action": "play",
+      "title": "HD23-643ad8ab35cd-A.wav",
+      "state": "Playing",
+      "accepted": true,
+      "native_window_matched": true,
+      "session_metadata_matched": true
+    },
+    {
+      "action": "next",
+      "title": "HD23-643ad8ab35cd-B.wav",
+      "state": "Playing",
+      "accepted": true,
+      "native_window_matched": true,
+      "session_metadata_matched": true
+    },
+    {
+      "action": "previous",
+      "title": "HD23-643ad8ab35cd-A.wav",
+      "state": "Playing",
+      "accepted": true,
+      "native_window_matched": true,
+      "session_metadata_matched": true
+    },
+    {
+      "action": "stop",
+      "accepted": true,
+      "native_window_matched": true,
+      "session_unregistered": true
+    }
+  ],
+  "ui_play_recreated_session_after_stop": true,
+  "closed_test_session_disappeared": true,
+  "decoy_session_disappeared": true,
+  "directed_api_calls": 5,
+  "silent_media_unchanged_and_released": true,
+  "hidden_window_checks_passed": true,
+  "window_audits": [
+    {
+      "owner_role": "decoy",
+      "scope": "created_pid_all_ui_threads",
+      "monitor_started_before_resume": true,
+      "samples": 296,
+      "event_counts": {
+        "foreground": 0,
+        "top_level_show": 0
+      },
+      "violations": [],
+      "event_monitor_error": null
+    },
+    {
+      "owner_role": "product",
+      "scope": "created_pid_all_ui_threads",
+      "monitor_started_before_resume": true,
+      "samples": 238,
+      "event_counts": {
+        "foreground": 0,
+        "top_level_show": 0
+      },
+      "violations": [],
+      "event_monitor_error": null
+    }
+  ],
+  "status": "passed",
+  "finished_utc": "2026-12-11T15:18:52.413573+00:00",
+  "temporary_artifact_name": "HarborSMTC-smoke-olatvple"
+}

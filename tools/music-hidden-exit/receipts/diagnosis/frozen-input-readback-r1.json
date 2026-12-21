@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "inputs": [
+    {
+      "input": "source31_zip",
+      "sha256": "566cff7d191a6548a5c5b8b184f70a8fe4530c95a9b0423b764604c3e7d9a524",
+      "matches_frozen": true
+    },
+    {
+      "input": "source31_manifest",
+      "sha256": "3cac826a78a5fe46eab446f5c142290431ae2087f473b4abe580f60dc048e3ef",
+      "matches_frozen": true
+    },
+    {
+      "input": "original31_exe",
+      "sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+      "matches_frozen": true
+    },
+    {
+      "input": "source30_zip",
+      "sha256": "8623b01bdf6cae63ca8c5403a1cbc43933d3dae789356496e3ed6211e691cd6b",
+      "matches_frozen": true
+    },
+    {
+      "input": "source30_manifest",
+      "sha256": "aa29daf3e04f00ce639e45a5429702f2d195cf7350588510644c23bf5ddab95e",
+      "matches_frozen": true
+    },
+    {
+      "input": "original30_exe",
+      "sha256": "0a1af31f63a06ea26e643f03e572e3c5798b2dd1ab661a6f372668dc31c746ef",
+      "matches_frozen": true
+    },
+    {
+      "input": "base31",
+      "file_count": 836,
+      "all_original_hashes_match": true
+    },
+    {
+      "input": "fixed31_source",
+      "file_count": 836,
+      "matches_replay": true
+    },
+    {
+      "input": "fixed30_source",
+      "file_count": 822,
+      "matches_replay": true
+    }
+  ]
+}

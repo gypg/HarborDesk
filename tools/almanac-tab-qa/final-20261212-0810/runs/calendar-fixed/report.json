@@ -1,0 +1,61 @@
+{
+  "command": [
+    "C:\\Users\\GYP\\.cargo\\bin\\cargo.exe",
+    "test",
+    "--offline",
+    "--locked",
+    "-p",
+    "harbor-calendar-widget",
+    "-j2"
+  ],
+  "desktop": "owned_never_activated",
+  "registered": true,
+  "jobs": 2,
+  "rust_test_threads": 2,
+  "timeout_seconds": 100.0,
+  "diagnostics": [
+    [
+      {
+        "pid": 700,
+        "image": "harbor_calendar_widget-d7e155207e31b139.exe",
+        "handle_count": 21,
+        "threads": [
+          {
+            "tid": 39444,
+            "stack": {
+              "symbol_error": -2147483635
+            },
+            "wait_chain": [
+              {
+                "kind": 8,
+                "status": 2,
+                "pid": 700,
+                "tid": 39444,
+                "wait_ms": 0
+              }
+            ],
+            "cycle": false
+          }
+        ]
+      }
+    ]
+  ],
+  "exit_code": 0,
+  "profile_removed": true,
+  "desktop_handle_closed": true,
+  "passed": 69,
+  "failed": 0,
+  "ignored": 0,
+  "measured": 0,
+  "filtered_out": 0,
+  "timed_out": false,
+  "elapsed_seconds": 15.503,
+  "foreground_unchanged": true,
+  "lock_unchanged": true,
+  "observed_test_lines": {
+    "ok": 69,
+    "FAILED": 0,
+    "ignored": 0
+  },
+  "passed_run": true
+}

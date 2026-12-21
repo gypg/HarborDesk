@@ -1,0 +1,25 @@
+{
+  "command": [
+    "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\baseline29\\HarborDock.exe",
+    "--almanac-check"
+  ],
+  "desktop": "owned_never_activated",
+  "registered": false,
+  "jobs": 2,
+  "rust_test_threads": 2,
+  "timeout_seconds": 18.0,
+  "diagnostics": [],
+  "exit_code": 0,
+  "profile_removed": true,
+  "desktop_handle_closed": true,
+  "passed": 0,
+  "failed": 0,
+  "ignored": 0,
+  "measured": 0,
+  "filtered_out": 0,
+  "timed_out": false,
+  "elapsed_seconds": 0.936,
+  "foreground_unchanged": true,
+  "lock_unchanged": true,
+  "passed_run": true
+}

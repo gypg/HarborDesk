@@ -1,0 +1,25 @@
+   Compiling harbor-music-lyrics-window v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\music-lyrics-window)
+   Compiling harbor-location-provider v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\location-provider)
+   Compiling harbor-widget-layout v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\widget-layout)
+   Compiling harbor-radio-panel v0.4.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\radio-panel)
+   Compiling harbor-performance-panel v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\performance-panel)
+   Compiling harbor-browser-pin v0.3.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\browser-pin)
+   Compiling harbor-wallpaper-core v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\wallpaper-core)
+   Compiling harbor-moments-library v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\moments-library)
+   Compiling harbor-tray-favorites v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\tray-favorites)
+   Compiling harbor-dock-theme v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\dock-theme)
+   Compiling harbor-almanac-core v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\almanac-core)
+   Compiling harbor-capture-editor v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\capture-editor)
+   Compiling harbor-dock-core v0.4.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\dock-core)
+   Compiling harbor-task-recurrence v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\task-recurrence)
+   Compiling harbor-places v0.2.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\places)
+   Compiling harbor-music-lyrics v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\music-lyrics)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 26.38s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_almanac_core-df5625cbf01a880d.exe)
+     Running unittests src\bin\dump.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\almanac_dump-c2bea6f06eafad5b.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_almanac_widget-8e2b7cece62093a4.exe)
+error: test failed, to rerun pass `-p harbor-almanac-widget --lib`
+
+Caused by:
+  process didn't exit successfully: `F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_almanac_widget-8e2b7cece62093a4.exe` (exit code: 0xe0000003)
+note: test exited abnormally; to see the full output pass --no-capture to the harness.

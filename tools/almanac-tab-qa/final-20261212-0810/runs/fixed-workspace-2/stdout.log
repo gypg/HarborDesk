@@ -1,0 +1,301 @@
+
+running 3 tests
+test tests::endpoints_leap_days_and_invalid_dates ... ok
+test tests::selected_source_semantics ... ok
+test tests::complete_date_table_is_addressable ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.98s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 17 tests
+test model::tests::missing_holiday_schedule_is_not_presented_as_no_schedule_or_workday ... ok
+test model::tests::original_activity_order_and_source_records_are_visible ... ok
+test model::tests::previous_next_cross_month_leap_year_and_supported_endpoints ... ok
+test model::tests::source_year_label_is_not_given_a_duplicate_year_suffix ... ok
+test model::tests::strict_input_and_data_range_are_distinct ... ok
+test win32::test_thread::tests::malformed_registration_never_reaches_desktop_or_ime_apis ... ok
+test win32::test_thread::tests::mismatched_or_input_desktop_preserves_ime ... ok
+test win32::test_thread::tests::only_verified_never_input_registration_can_isolate_current_thread ... ok
+test win32::test_thread::tests::unregistered_thread_never_inspects_desktops_or_disables_ime ... ok
+test win32::tests::date_instances_have_independent_stable_profile_directories ... ok
+test win32::tests::explicit_enter_targets_only_date_editor_and_submit_button ... ok
+test win32::tests::exported_control_ids_are_unique ... ok
+test win32::tests::lock_only_layout_change_does_not_rescale_or_clamp_outside_window ... ok
+test win32::tests::native_tab_navigation_moves_through_enabled_controls_both_ways ... ok
+test win32::tests::only_unlocked_completed_drag_with_changed_origin_is_persisted ... ok
+test tests::pure_and_native_almanac_self_check ... ok
+test win32::tests::public_self_check_exercises_real_hidden_controls ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 18 tests
+test config_roundtrip_overwrites_and_has_no_temp_file_left ... ok
+test config_roundtrip_preserves_unicode_profile_name ... ok
+test direct_executables_map_to_edge_chrome_firefox ... ok
+test executable_matching_is_case_insensitive_and_ignores_empty_arguments ... ok
+test chrome_shortcut_keeps_profile_argument_with_spaces ... ok
+test firefox_shortcut_keeps_profile_pair ... ok
+test load_rejects_oversized_and_non_utf8_config ... ok
+test load_rejects_unknown_duplicate_and_wrong_typed_fields ... ok
+test load_defaults_missing_config_and_rejects_bad_config ... ok
+test load_validates_that_the_configured_executable_still_exists ... ok
+test rejects_invalid_shortcut_file_and_missing_inputs ... ok
+test rejects_remote_relative_and_directory_inputs_without_touching_them ... ok
+test rejects_non_browser_files_and_shortcuts ... ok
+test save_failure_leaves_existing_config_intact ... ok
+test save_rejects_non_browser_and_bad_profile_spelling ... ok
+test save_rejects_wrong_slot_and_bad_firefox_arguments ... ok
+test rejects_urls_unknown_arguments_and_packaged_aliases ... ok
+test unquoted_profile_spaces_are_rejected_instead_of_joined ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+
+
+running 24 tests
+test app_id_and_unknown_fields_are_validated ... ok
+test automatic_entries_are_one_per_browser_and_have_no_app_id ... ok
+test app_id_limits_count_utf16_code_units ... ok
+test corrupt_unsupported_and_oversized_v2_does_not_fall_back_to_v1 ... ok
+test empty_dir_argument_is_rejected ... ok
+test empty_order_roundtrips_as_empty_not_defaults ... ok
+test legacy_v1_is_converted_in_slot_order_and_never_rewritten ... ok
+test load_missing_subdirectory_returns_defaults_without_creating_it ... ok
+test duplicate_identity_rejects_same_app_id_but_allows_distinct_app_ids ... ok
+test missing_config_returns_three_entries_in_old_order_without_writing ... ok
+test missing_local_browser_is_kept_and_removable_without_locking_the_rest ... ok
+test max_pins_boundary_is_enforced_without_touching_existing_file ... ok
+test partial_invalid_v2_is_rejected_without_discarding_any_entry ... ok
+test rejects_bad_paths_and_arguments ... ok
+test rejects_invalid_browser_slots ... ok
+test oversized_serialized_layout_is_rejected_before_writing ... ok
+test same_identity_compares_browser_exe_argv_and_app_id ... ok
+test roundtrip_preserves_order_duplicate_exe_profiles_and_app_id ... ok
+test save_failure_keeps_previous_v2_and_leaves_no_temp ... ok
+test save_writes_v2_only_and_leaves_v1_untouched ... ok
+test unicode_paths_and_app_id_roundtrip ... ok
+test v2_directory_is_rejected_without_removal_or_temp ... ok
+test v2_pin_null_is_preserved ... ok
+test v2_is_preferred_and_v1_is_not_read ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.07s
+
+
+running 69 tests
+test almanac_link::tests::open_day_rejects_invalid_gregorian_dates ... ok
+test almanac_link::tests::open_day_builds_a_shell_free_canonical_argument_list ... ok
+test civil::tests::add_days_checks_boundaries_and_extreme_offsets ... ok
+test civil::tests::add_days_crosses_months_years_and_centuries ... ok
+test civil::tests::add_months_checks_boundaries_and_extreme_offsets ... ok
+test civil::tests::add_days_round_trips_large_signed_offsets ... ok
+test civil::tests::add_months_clamps_to_target_month_end ... ok
+test civil::tests::add_months_crosses_years_in_both_directions ... ok
+test civil::tests::an_entire_four_hundred_year_cycle_preserves_dates_and_weekdays ... ok
+test civil::tests::constructor_accepts_supported_endpoints ... ok
+test civil::tests::constructor_rejects_invalid_components ... ok
+test civil::tests::date_is_copy_ordered_and_const_constructible ... ok
+test civil::tests::days_until_is_signed_and_antisymmetric ... ok
+test civil::tests::every_supported_month_grid_matches_independent_ordinals ... ok
+test civil::tests::all_supported_days_match_an_independent_gregorian_walk ... ok
+test civil::tests::first_and_last_days_follow_month_and_leap_rules ... ok
+test civil::tests::gregorian_dates_have_no_locale_calendar_cutover ... ok
+test civil::tests::gregorian_leap_year_and_century_rules ... ok
+test civil::tests::grid_always_has_six_rows_even_for_four_week_february ... ok
+test civil::tests::grid_clips_only_dates_outside_supported_range ... ok
+test civil::tests::grid_includes_adjacent_years ... ok
+test civil::tests::invalid_weekday_is_an_explicit_precondition_failure - should panic ... ok
+test civil::tests::known_weekdays_use_monday_zero ... ok
+test civil::tests::monday_first_month_has_no_unnecessary_leading_week ... ok
+test civil::tests::month_clamping_is_per_operation ... ok
+test civil::tests::public_invalid_fields_are_rejected_by_checked_methods ... ok
+test civil::tests::sunday_first_month_has_six_leading_adjacent_dates ... ok
+test civil::tests::thirty_one_day_sunday_month_reaches_the_sixth_row ... ok
+test settings::tests::invalid_dates_and_malformed_settings_never_replace_saved_bytes ... ok
+test settings::tests::newer_settings_are_restored_read_only_and_preserved ... ok
+test settings::tests::persisted_date_limits_are_validated ... ok
+test settings::tests::selection_and_position_restore_without_writing_on_open ... ok
+test settings::tests::self_check_is_deterministic ... ok
+test settings::tests::unchanged_state_does_not_write_and_next_user_change_does ... ok
+test state::tests::arrows_move_by_day_and_week_across_leap_months ... ok
+test state::tests::boundary_actions_report_the_limit_and_retain_valid_state ... ok
+test state::tests::date_click_can_select_adjacent_month_and_refreshes_visible_grid ... ok
+test state::tests::local_midnight_updates_today_without_changing_the_selection ... ok
+test state::tests::month_navigation_clamps_and_recovers_without_cascading_clamps ... ok
+test state::tests::month_navigation_keeps_leap_day_when_target_is_leap_year ... ok
+test state::tests::selecting_invalid_or_current_date_does_not_change_valid_selection ... ok
+test state::tests::self_check_is_deterministic ... ok
+test state::tests::state_rejects_invalid_restored_dates ... ok
+test state::tests::state_restores_the_saved_date_and_reports_both_dates_readably ... ok
+test task_link::tests::aggregates_pending_completed_and_returns_selection_payload ... ok
+test task_link::tests::anchor_exceptions_update_one_source_row_without_affecting_ordinary_or_inapplicable_rows ... ok
+test task_link::tests::corrupt_and_future_errors_keep_last_known_counts_and_mark_stale ... ok
+test task_link::tests::first_read_error_is_visible_and_never_faked_as_empty_counts ... ok
+test task_link::tests::hot_snapshot_refresh_applies_anchor_done_skip_and_undo_to_one_source_count ... ok
+test task_link::tests::leap_day_monthly_done_then_daily_skip_refreshes_hot_series_snapshot_once ... ok
+test task_link::tests::one_query_per_fingerprint_and_read_only_store_file ... ok
+test task_link::tests::open_day_builds_a_shell_free_canonical_argument_list ... ok
+test task_link::tests::recurring_counts_borrow_sources_skip_anchor_apply_exceptions_and_cross_month ... ok
+test tests::local_self_check_covers_settings_and_native_controls ... ok
+test tests::public_control_ids_are_unique_and_stable ... ok
+test win32::native_tests::almanac_uses_the_stable_button_command_id_and_keyboard_activation ... ok
+test win32::native_tests::anchor_done_bucket_is_visible_in_native_selected_date_status ... ok
+test win32::native_tests::day_todos_uses_the_stable_button_command_id ... ok
+test win32::native_tests::keyboard_navigation_uses_standard_virtual_key_codes ... ok
+test win32::native_tests::locked_move_filter_follows_the_saved_preference ... ok
+test win32::native_tests::queued_keyboard_messages_targeting_the_parent_are_navigated ... ok
+test win32::native_tests::recurring_button_uses_the_stable_command_id_and_keyboard_activation ... ok
+test win32::native_tests::selected_task_status_reports_counts_and_stale_errors_without_faking_zero ... ok
+test win32::paint::tests::painted_cells_always_describe_the_same_days_as_the_buttons ... ok
+test win32::test_thread::tests::malformed_registration_never_reaches_desktop_or_ime_apis ... ok
+test win32::test_thread::tests::mismatched_or_input_desktop_preserves_ime ... ok
+test win32::test_thread::tests::only_verified_never_input_registration_can_isolate_current_thread ... ok
+test win32::test_thread::tests::unregistered_thread_never_inspects_desktops_or_disables_ime ... ok
+test civil::tests::every_supported_month_shift_matches_reference_and_unclamped_inverse ... ok
+
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.13s
+
+
+running 7 tests
+test save::tests::mid_encode_write_failure_closes_and_removes_partial_staging ... ok
+test save::tests::flush_failure_does_not_publish_and_leaves_no_staging ... ok
+test save::tests::publish_failure_removes_complete_staging ... ok
+test save::tests::raced_existing_target_is_never_replaced ... ok
+test save::tests::sync_failure_does_not_publish_and_leaves_no_staging ... ok
+test save::tests::windows_path_contract_accepts_unicode_but_rejects_remote_device_parent_and_ads ... ok
+test save::tests::target_lexical_checks_reject_before_any_file_creation ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+
+running 20 tests
+test arrows_clip_all_directions_and_handle_extreme_coordinates ... ok
+test crop_clips_geometry_without_inventing_new_rectangle_edges ... ok
+test crop_coordinates_stay_in_source_space_after_later_annotations ... ok
+test extreme_rectangle_is_clipped_using_original_edges ... ok
+test hollow_rectangle_has_exact_exclusive_edges_and_color ... ok
+test history_and_document_are_bounded ... ok
+test horizontal_arrow_has_deterministic_shaft_and_filled_head ... ok
+test invalid_public_strokes_are_rejected_even_without_constructor ... ok
+test new_branch_clears_redo_but_noops_and_rejections_do_not ... ok
+test one_pixel_crop_at_bottom_right_is_valid ... ok
+test preview_does_not_commit_or_change_history ... ok
+test rejected_or_unchanged_crop_preserves_redo ... ok
+test reverse_drag_clamps_all_edges_and_copies_exact_rows ... ok
+test rgba_identity_uses_top_down_straight_alpha_and_keeps_source ... ok
+test source_over_alpha_blends_once_at_corners_and_in_insertion_order ... ok
+test straight_alpha_retains_annotation_color_over_transparent_pixels ... ok
+test thick_rectangle_is_inward_and_small_rectangles_fill ... ok
+test undo_redo_roundtrips_crop_and_pixels_exactly ... ok
+test validates_dimensions_length_and_resource_bounds ... ok
+test vertical_arrow_is_transpose_of_horizontal_arrow ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 4 tests
+test handles_short_writes_and_propagates_write_zero ... ok
+test one_pixel_matches_independent_python_zlib_level_zero_golden ... ok
+test preserves_channel_order_alpha_and_top_down_rows ... ok
+test blocks_cross_rows_and_include_exact_and_partial_boundaries ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+
+running 6 tests
+test file_in_parent_position_fails_without_touching_it ... ok
+test existing_file_directory_and_hardlink_are_not_overwritten ... ok
+test missing_parent_returns_create_failure_without_partial_destination ... ok
+test subprocess_export_worker ... ok
+test saves_unicode_png_without_changing_source_or_editor_history ... ok
+test two_processes_racing_same_name_publish_one_complete_image ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+
+running 20 tests
+test tests::crop_outline_is_uncommitted_until_release ... ok
+test tests::arrows_clamp_to_last_pixel_and_style_is_frozen_for_gesture ... ok
+test tests::empty_drag_is_noop_and_keeps_redo ... ok
+test tests::initial_state_has_no_image_or_export ... ok
+test tests::live_annotation_then_cancel_retains_history_and_pixels ... ok
+test tests::monitor_rect_supports_negative_origin_and_rejects_invalid_or_oversized_bounds ... ok
+test tests::preview_bgra_preserves_order_and_composites_straight_alpha_once ... ok
+test tests::replacing_capture_resets_previous_edits_and_pending_gesture ... ok
+test tests::reset_crop_preserves_marks_and_is_undoable ... ok
+test tests::reverse_crop_and_later_marks_use_original_pixels ... ok
+test tests::toolbar_canvas_status_and_help_do_not_overlap_or_escape_at_five_scales ... ok
+test tests::undo_redo_and_branching_share_crop_and_annotation_history ... ok
+test tests::viewport_keeps_exact_crop_edges_at_five_scales ... ok
+test tests::viewport_letterboxes_and_rejects_outside_start ... ok
+test win32::ime::tests::failed_desktop_query_and_non_unicode_registration_keep_ime ... ok
+test win32::ime::tests::invalid_registration_or_input_desktop_cannot_disable_ime ... ok
+test win32::ime::tests::only_an_exact_registered_never_input_test_desktop_is_accepted ... ok
+test win32::ime::tests::ordinary_launch_never_queries_desktops_or_changes_ime ... ok
+test win32::verification::tests::dib_capture_channel_conversion_is_top_down_and_opaque ... ok
+test tests::hidden_native_workflow_generated_input_and_cross_thread_exit ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.30s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 6 tests
+test format::tests::date_and_weekday_are_stable ... ok
+test rules::tests::synthetic_epoch_is_known ... ok
+test format::tests::duration_matches_original_rounding ... ok
+test store::tests::stale_owner_or_invalid_next_record_cannot_replace_a_saved_timer ... ok
+test store::tests::unsupported_or_damaged_records_are_left_intact ... ok
+test store::tests::restart_pause_subsecond_resume_and_durable_disarm ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+
+running 9 tests
+test cancel_clears_every_phase ... ok
+test deadline_is_inclusive_and_fires_once ... ok
+test display_matches_source_timer_branch ... ok
+test formatters_use_fixed_inputs ... ok
+test pause_freezes_and_resume_rebases ... ok
+test start_clamps_and_counts_down ... ok
+test subsecond_pause_resumes_at_one_second_floor ... ok
+test unpause_keeps_the_exact_subsecond_remainder ... ok
+test public_self_check_is_headless ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+
+running 22 tests
+test model::tests::browsing_tabs_is_read_free_and_only_radio_pages_have_refresh ... ok
+test model::tests::display_name_limits_unicode_scalars_and_removes_controls_and_bidi_overrides ... ok
+test model::tests::results_are_page_scoped_and_timeouts_do_not_look_empty ... ok
+test model::tests::failed_refresh_keeps_the_successful_rows_visible_and_marks_them_as_old ... ok
+test tests::anchors_require_exactly_four_bounded_coordinates ... ok
+test win::tray_page::rows::tests::duplicate_selection_and_scroll_survive_reorder ... ok
+test win::tray_page::rows::tests::typing_filters_without_changing_the_source_order_or_fabricating_rows ... ok
+test win::tray_page::shortlist::tests::all_retains_shell_order_filter_reuses_unfiltered_ordinal ... ok
+test win::tray_page::shortlist::tests::initial_badges_and_accessible_empty_state_are_not_fabricated_icons ... ok
+test win::tray_page::shortlist::tests::saved_view_preserves_its_order_and_identifies_missing_occurrences ... ok
+test win::tests::hidden_tab_controls_only_dispatch_explicit_synthetic_requests ... ok
+test win::tray_qa::tests::hidden_native_tray_at_two_layout_dpis ... ok
+test win::tray_qa::tests::hover::hover_is_visible_without_selecting_and_never_follows_a_recycled_row ... ok
+test win::tray_qa::tests::pending_first_read_keeps_an_operable_focus_on_return_and_completion ... ok
+test win::tray_qa::tests::private_capture_completes_all_four_dpis_and_preserves_ordinary_filter_ime ... ok
+test win::tray_read::tests::refresh_keeps_last_snapshot_while_waiting_and_after_error ... ok
+test win::tray_read::tests::successful_empty_replaces_even_a_stale_snapshot ... ok
+test win::tray_read::tests::timeout_is_not_empty_and_a_stuck_provider_is_not_started_twice ... ok
+test win::tray_read::tests::tray_names_keep_up_to_256_unicode_scalars_including_surrogate_pairs ... ok
+test win::tray_read::tests::unlabelled_is_not_empty_and_duplicates_keep_their_order ... ok
+test win::visual::tests::cards_keep_not_read_read_and_timeout_distinct ... ok

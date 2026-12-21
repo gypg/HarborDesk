@@ -1,0 +1,220 @@
+{
+  "schema": 1,
+  "kind": "taskbar34_live_injected_verification",
+  "exe_sha256": "e0b189adb331f19303efda39c20282bc76aee064f073ea44535eb38a72181ace",
+  "passed": 27,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "explicit_roundtrip",
+      "ok": true,
+      "details": {
+        "wal_before_both_setters": true,
+        "reopen_requires_explicit_restore": true
+      },
+      "elapsed_ms": 725
+    },
+    {
+      "name": "original_on_noop",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 261
+    },
+    {
+      "name": "crash_after_wal",
+      "ok": true,
+      "details": {
+        "actual_crash_exit": 86,
+        "checkpoint": "after_wal",
+        "recovered_by_new_process": true
+      },
+      "elapsed_ms": 494
+    },
+    {
+      "name": "crash_after_set",
+      "ok": true,
+      "details": {
+        "actual_crash_exit": 86,
+        "checkpoint": "after_set",
+        "recovered_by_new_process": true
+      },
+      "elapsed_ms": 661
+    },
+    {
+      "name": "crash_after_applied",
+      "ok": true,
+      "details": {
+        "actual_crash_exit": 86,
+        "checkpoint": "after_applied",
+        "recovered_by_new_process": true
+      },
+      "elapsed_ms": 707
+    },
+    {
+      "name": "crash_before_restore_set",
+      "ok": true,
+      "details": {
+        "actual_crash_exit": 86,
+        "checkpoint": "before_restore_set",
+        "recovered_by_new_process": true
+      },
+      "elapsed_ms": 885
+    },
+    {
+      "name": "crash_after_restore_set",
+      "ok": true,
+      "details": {
+        "actual_crash_exit": 86,
+        "checkpoint": "after_restore_set",
+        "recovered_by_new_process": true
+      },
+      "elapsed_ms": 822
+    },
+    {
+      "name": "merge_other_bits",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 709
+    },
+    {
+      "name": "explorer_changed",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 876
+    },
+    {
+      "name": "bad_json",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 321
+    },
+    {
+      "name": "future",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 348
+    },
+    {
+      "name": "duplicate",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 360
+    },
+    {
+      "name": "oversize",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 316
+    },
+    {
+      "name": "fault_reject",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 686
+    },
+    {
+      "name": "fault_ignore",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 1790
+    },
+    {
+      "name": "fault_unavailable",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 640
+    },
+    {
+      "name": "report_no_overwrite",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 251
+    },
+    {
+      "name": "native_roundtrip",
+      "ok": true,
+      "details": {
+        "native_windows": 2,
+        "space_enter_escape": true,
+        "geometry_and_tab": true,
+        "getwindowtext_wm_gettext_title_match": true,
+        "foreground_preserved": true,
+        "input_desktop_preserved": true
+      },
+      "elapsed_ms": 1249
+    },
+    {
+      "name": "native_crash_reopen",
+      "ok": true,
+      "details": {
+        "intentional_owned_job_exit": 86,
+        "reopened_windows": 2,
+        "recovery_requires_click": true
+      },
+      "elapsed_ms": 1117
+    },
+    {
+      "name": "native_observed_aba",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 984
+    },
+    {
+      "name": "native_explorer_restart",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 994
+    },
+    {
+      "name": "native_merge_other_bits",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 661
+    },
+    {
+      "name": "native_lock_spoof",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 477
+    },
+    {
+      "name": "native_crash_abandon",
+      "ok": true,
+      "details": {
+        "explicit_keep_current": true,
+        "new_setter_calls": 0
+      },
+      "elapsed_ms": 565
+    },
+    {
+      "name": "native_stale_wal_reopen",
+      "ok": true,
+      "details": {
+        "new_processes": 2,
+        "stale_identity_detected": true,
+        "same_autohide_bit_grants_ownership": false,
+        "new_setter_calls": 0,
+        "explicit_keep_current": true
+      },
+      "elapsed_ms": 887
+    },
+    {
+      "name": "native_future_readable",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 335
+    },
+    {
+      "name": "native_unavailable_readable",
+      "ok": true,
+      "details": {},
+      "elapsed_ms": 479
+    }
+  ],
+  "independent_processes": 95,
+  "native_desktop": "private_never_activated",
+  "real_system_setter_calls": 0,
+  "ordinary_desktop_test": "not_run",
+  "system_integration": "not_tested",
+  "aba_boundary": "unobserved_AppBar_writes_are_not_attributable"
+}

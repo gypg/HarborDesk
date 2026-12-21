@@ -1,0 +1,12 @@
+{
+  "local": "2026-12-12T08:12:55.995015+08:00",
+  "action": "verify",
+  "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\source",
+  "bundle": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810",
+  "baseline_file_count": 797,
+  "checked_source_files": 804,
+  "patch_count": 8,
+  "payload_count": 23,
+  "written": [],
+  "passed": true
+}

@@ -1,0 +1,40 @@
+{
+  "command": [
+    "C:\\Users\\GYP\\.cargo\\bin\\cargo.exe",
+    "test",
+    "--offline",
+    "--locked",
+    "-p",
+    "harbor-almanac-widget",
+    "native_tab_navigation_moves_through_enabled_controls_both_ways",
+    "-j2",
+    "--",
+    "--exact",
+    "win32::tests::native_tab_navigation_moves_through_enabled_controls_both_ways",
+    "--nocapture"
+  ],
+  "desktop": "owned_never_activated",
+  "registered": true,
+  "jobs": 2,
+  "rust_test_threads": 2,
+  "timeout_seconds": 80.0,
+  "diagnostics": [],
+  "exit_code": 0,
+  "profile_removed": true,
+  "desktop_handle_closed": true,
+  "passed": 1,
+  "failed": 0,
+  "ignored": 0,
+  "measured": 0,
+  "filtered_out": 16,
+  "timed_out": false,
+  "elapsed_seconds": 10.918,
+  "foreground_unchanged": true,
+  "lock_unchanged": true,
+  "observed_test_lines": {
+    "ok": 1,
+    "FAILED": 0,
+    "ignored": 0
+  },
+  "passed_run": true
+}

@@ -1,0 +1,250 @@
+[
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "--check",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\001-almanac-private-ime.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\001-almanac-private-ime.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "--check",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\002-calendar-private-ime.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\002-calendar-private-ime.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "--check",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\003-control-center-private-ime.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\003-control-center-private-ime.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "--check",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\004-visual-api-test-thread.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\004-visual-api-test-thread.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "--check",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\005-lyrics-window-test-thread.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\005-lyrics-window-test-thread.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "--check",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\006-music-panel-test-thread.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\006-music-panel-test-thread.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "--check",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\007-subtasks-private-ime.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\007-subtasks-private-ime.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "--check",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\008-wallpaper-panel-test-thread.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "git",
+      "-c",
+      "core.autocrlf=false",
+      "-C",
+      "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\continuation-20261212-0742\\patch-replay-1\\source",
+      "apply",
+      "--whitespace=nowarn",
+      "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810\\patches\\008-wallpaper-panel-test-thread.patch"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]

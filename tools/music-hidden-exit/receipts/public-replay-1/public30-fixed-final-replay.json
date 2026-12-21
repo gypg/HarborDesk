@@ -1,0 +1,36 @@
+{
+  "schema": 2,
+  "result": "PASS",
+  "kind": "published-tree-hidden-music-fix-replay",
+  "version": "0.6.0-preview.30",
+  "publication_commit": "01b49f5548dbf2d17d92ed706b57a6dfcdcb88f7",
+  "base_commit": "f487c95a5169fdc9245c4974789baffa46aa894f",
+  "before_file_count": 822,
+  "before_source_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39",
+  "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+  "changed_files": [
+    "crates/music-panel/Cargo.toml",
+    "crates/music-panel/src/win32.rs"
+  ],
+  "changed_file_sha256": {
+    "crates/music-panel/Cargo.toml": {
+      "before": "2397d9d9d1d9e2c1b831d78765d34d40f50a22db84dba05c94272242d6771898",
+      "after": "9ac11e622a3faf668025ea2d1f19cd4002efef228d293bdfbb03bd1e49dbf633"
+    },
+    "crates/music-panel/src/win32.rs": {
+      "before": "bfe097e5dab16bf28a1a338633b8bcd2175f5513fa6f81ef4bdb9371c688e80b",
+      "after": "d7a37642727a898787dfc2d098e12deef1a38810e20ac0f0287c140e15661540"
+    }
+  },
+  "after_source_digest": "ea623bf3e9604b84cd9b021566680ffcd74b3555cf7ffc1ffd68b332759ba0e7",
+  "unchanged_file_count": 820,
+  "source_input_unchanged": true,
+  "scope": {
+    "interactive_code_identical": true,
+    "all_existing_self_check_assertions_identical": true,
+    "joined_worker_only": true,
+    "explicit_ime_feature_only": true,
+    "diagnostic_stage_logging": false
+  },
+  "build_executed": false
+}

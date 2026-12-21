@@ -1,0 +1,10 @@
+{
+  "baseline-workspace": "260s build timeout, no test execution yet; retained separately",
+  "baseline-workspace-2": "Original full command reproduced almanac DestroyWindow/IME wait; secondary stack sampled then only owned test terminated",
+  "fixed-filter": "Thread-only ImmDisableIME was insufficient; wait moved to FLS thread cleanup",
+  "fixed-filter-2": "Compile error: ImmAssociateContextEx requires windows-sys Win32_Globalization; no tests ran",
+  "fixed-filter-final": "Final almanac guard isolates contexts before focus, retaining every original assertion",
+  "calendar-followup": "An edit precondition failed before saving any change; this run is a separate unmodified calendar reproduction, not a fixed run",
+  "fixed-workspace": "Exposed same-cause calendar self-check blocker after almanac passed",
+  "fixed-workspace-2": "Exposed same-cause control-center fixture blocker after calendar passed"
+}

@@ -1,11 +1,21 @@
 [CmdletBinding()]
-param([switch]$Offline)
+param(
+    [switch]$Offline,
+    [ValidateRange(0, 1048576)]
+    [decimal]$PeakCGiB,
+    [ValidateRange(0, 1048576)]
+    [decimal]$PeakFGiB,
+    [string]$RunLabel,
+    [string]$RunId,
+    [string]$EvidenceRoot,
+    [string]$CacheLedgerRoot
+)
 
 # Build the distributable executable without embedding the checkout or user profile.
 # Source paths remain useful in panic messages on other machines.
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'BuildGuard.psm1') -Force
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$previous = $env:CARGO_ENCODED_RUSTFLAGS
 Push-Location -LiteralPath $root
 try {
     $targetDir = $env:CARGO_TARGET_DIR
@@ -19,13 +29,16 @@ try {
         "--remap-path-prefix=$($env:USERPROFILE)=/build-user", "--remap-path-prefix=$root=/src/HarborDesk",
         "--remap-path-prefix=$cargoHome=/cargo", "--remap-path-prefix=$rustupHome=/rustup",
         "--remap-path-prefix=$targetDir=/target")
-    $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
     $arguments = @('build','--release','--locked','--target','x86_64-pc-windows-msvc','-p','harbor-dock-preview')
     if ($Offline) { $arguments += '--offline' }
-    & cargo @arguments
-    if ($LASTEXITCODE -ne 0) { throw "cargo build exited with $LASTEXITCODE" }
+    $cPeak = $null
+    if ($PSBoundParameters.ContainsKey('PeakCGiB')) { $cPeak = $PeakCGiB }
+    $fPeak = $null
+    if ($PSBoundParameters.ContainsKey('PeakFGiB')) { $fPeak = $PeakFGiB }
+    Invoke-HarborGuardedBuild -SourceRoot $root -TargetDir $targetDir -CargoArguments $arguments `
+        -RustFlags $flags -RunLabel $RunLabel -RunId $RunId -EvidenceRoot $EvidenceRoot `
+        -CacheLedgerRoot $CacheLedgerRoot -PeakCGiB $cPeak -PeakFGiB $fPeak
     Write-Output (Join-Path $targetDir 'x86_64-pc-windows-msvc/release/HarborDock.exe')
 } finally {
-    $env:CARGO_ENCODED_RUSTFLAGS = $previous
     Pop-Location
 }

@@ -1,0 +1,11 @@
+MUSIC_HIDDEN_STAGE window.create.begin
+MUSIC_HIDDEN_STAGE window.create.end
+MUSIC_HIDDEN_STAGE close.send.begin
+MUSIC_HIDDEN_STAGE wm_close.destroy.begin
+MUSIC_HIDDEN_STAGE wm_destroy.enter
+MUSIC_HIDDEN_STAGE lyrics_drop.begin
+MUSIC_HIDDEN_STAGE lyrics_drop.end
+MUSIC_HIDDEN_STAGE media_reset.begin
+MUSIC_HIDDEN_STAGE media_reset.end
+MUSIC_HIDDEN_STAGE queue_close.begin
+MUSIC_HIDDEN_STAGE queue_close.end

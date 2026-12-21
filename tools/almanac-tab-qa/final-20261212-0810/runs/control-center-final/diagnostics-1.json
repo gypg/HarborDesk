@@ -1,0 +1,114 @@
+[
+  {
+    "pid": 6408,
+    "image": "harbor_control_center-2d9ac88f4ca02614.exe",
+    "handle_count": 21,
+    "threads": [
+      {
+        "tid": 15372,
+        "stack": [
+          {
+            "symbol": "ZwCreateFile",
+            "offset": 20,
+            "address": "0x7ffa2baae044"
+          },
+          {
+            "symbol": "ZwCreateFile",
+            "offset": 20,
+            "address": "0x7ffa2baae044"
+          },
+          {
+            "symbol": "WriteConsoleW",
+            "offset": 4215,
+            "address": "0x7ffa2934b4d7"
+          },
+          {
+            "symbol": "WriteConsoleW",
+            "offset": 859,
+            "address": "0x7ffa2934a7bb"
+          },
+          {
+            "symbol": "SetConsoleCursorPosition",
+            "offset": 3826,
+            "address": "0x7ffa29349b22"
+          },
+          {
+            "symbol": "SetConsoleCursorPosition",
+            "offset": 2333,
+            "address": "0x7ffa2934954d"
+          },
+          {
+            "symbol": "RtlActivateActivationContextUnsafeFast",
+            "offset": 285,
+            "address": "0x7ffa2ba29a1d"
+          },
+          {
+            "symbol": "LdrGetProcedureAddressEx",
+            "offset": 727,
+            "address": "0x7ffa2ba7d2f7"
+          },
+          {
+            "symbol": "LdrGetProcedureAddressEx",
+            "offset": 106,
+            "address": "0x7ffa2ba7d08a"
+          },
+          {
+            "symbol": "LdrGetProcedureAddressEx",
+            "offset": 240,
+            "address": "0x7ffa2ba7d110"
+          },
+          {
+            "symbol": "RtlSwitchedVVI",
+            "offset": 3335,
+            "address": "0x7ffa2ba4d947"
+          },
+          {
+            "symbol": "RtlGetFullPathName_UstrEx",
+            "offset": 8990,
+            "address": "0x7ffa2ba2fbae"
+          },
+          {
+            "symbol": "RtlDosPathNameToNtPathName_U",
+            "offset": 212,
+            "address": "0x7ffa2ba273e4"
+          },
+          {
+            "symbol": "LdrLoadDll",
+            "offset": 228,
+            "address": "0x7ffa2ba26af4"
+          },
+          {
+            "symbol": "LdrInitShimEngineDynamic",
+            "offset": 13198,
+            "address": "0x7ffa2bae388e"
+          },
+          {
+            "symbol": "LdrInitializeThunk",
+            "offset": 475,
+            "address": "0x7ffa2ba85deb"
+          },
+          {
+            "symbol": "LdrInitializeThunk",
+            "offset": 99,
+            "address": "0x7ffa2ba85c73"
+          },
+          {
+            "symbol": "LdrInitializeThunk",
+            "offset": 14,
+            "address": "0x7ffa2ba85c1e"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 6408,
+            "tid": 15372,
+            "wait_ms": 14170336
+          }
+        ],
+        "cycle": false
+      }
+    ]
+  }
+]

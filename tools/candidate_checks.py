@@ -11,8 +11,14 @@ from pathlib import Path
 
 from rebuild_candidate import rebuild
 
-COUNTS = re.compile(r"^test result: ok\. (\d+) passed; (\d+) failed; (\d+) ignored;", re.M)
+RUNNING = re.compile(r"^running (\d+) tests?$")
+RESULT = re.compile(
+    r"^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; "
+    r"(\d+) measured;"
+)
+FAILED = re.compile(r"(?<![A-Za-z0-9_])FAILED(?![A-Za-z0-9_])")
 LOCAL_PROBES = {
+    "harbor-capture-panel": "--capture-check",
     "harbor-subtasks-widget": "--subtasks-check",
     "harbor-music-panel": "--music-check",
     "harbor-performance-panel": "--performance-check",
@@ -32,11 +38,42 @@ LOCAL_PROBES = {
 
 
 def test_counts(log):
-    if "test result: FAILED" in log:
-        raise ValueError("workspace log contains a failed suite")
-    rows = COUNTS.findall(log)
-    totals = [sum(int(row[i]) for row in rows) for i in range(3)]
-    if not rows or totals[0] <= 0 or totals[1]:
+    stack = []
+    totals = [0, 0, 0]
+    results = 0
+    for raw in log.splitlines():
+        if FAILED.search(raw):
+            raise ValueError("workspace log contains a failed suite")
+        line = raw.strip()
+        running = RUNNING.fullmatch(line)
+        if running:
+            stack.append(int(running.group(1)))
+            continue
+        if not line.startswith("test result:"):
+            continue
+        result = RESULT.match(line)
+        if result is None:
+            raise ValueError(f"workspace log contains an invalid suite result: {line}")
+        if not stack:
+            raise ValueError("workspace log contains a suite result without a running header")
+        expected = stack.pop()
+        status, passed, failed, ignored, measured = result.groups()
+        passed, failed, ignored, measured = map(int, (passed, failed, ignored, measured))
+        if passed + failed + ignored != expected:
+            raise ValueError(
+                f"workspace suite declared {expected} tests but reported "
+                f"{passed + failed + ignored}"
+            )
+        if status != "ok" or failed:
+            raise ValueError("workspace log contains a failed suite")
+        if not stack:
+            totals[0] += passed
+            totals[1] += failed
+            totals[2] += ignored
+        results += 1
+    if stack:
+        raise ValueError("workspace log contains an unterminated suite")
+    if not results or totals[0] <= 0 or totals[1]:
         raise ValueError(f"expected at least one passing test and zero failures: {totals}")
     return dict(zip(("passed", "failed", "ignored"), totals, strict=True))
 

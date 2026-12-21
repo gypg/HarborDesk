@@ -1,0 +1,25 @@
+[
+  {
+    "pid": 2764,
+    "image": "harbor_control_center-2d9ac88f4ca02614.exe",
+    "handle_count": 21,
+    "threads": [
+      {
+        "tid": 13380,
+        "stack": {
+          "symbol_error": -2147483635
+        },
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 2764,
+            "tid": 13380,
+            "wait_ms": 0
+          }
+        ],
+        "cycle": false
+      }
+    ]
+  }
+]

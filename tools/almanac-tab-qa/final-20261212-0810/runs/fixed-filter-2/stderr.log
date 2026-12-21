@@ -1,0 +1,9 @@
+   Compiling harbor-almanac-widget v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\almanac-widget)
+error[E0432]: unresolved import `windows_sys::Win32::UI::Input::Ime::ImmAssociateContextEx`
+  --> crates\almanac-widget\src\win32\test_thread.rs:14:22
+   |
+14 |         Input::Ime::{ImmAssociateContextEx, ImmDisableIME, IACE_CHILDREN},
+   |                      ^^^^^^^^^^^^^^^^^^^^^ no `ImmAssociateContextEx` in `Win32::UI::Input::Ime`
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `harbor-almanac-widget` (lib test) due to 1 previous error

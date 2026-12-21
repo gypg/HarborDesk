@@ -1,0 +1,44 @@
+[
+  {
+    "pid": 11960,
+    "image": "harbor_calendar_widget-96a12471905c3e96.exe",
+    "handle_count": 115,
+    "threads": [
+      {
+        "tid": 40640,
+        "stack": {
+          "symbol_error": -2147483635
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 2672,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 9616,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 21132,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 17252,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      }
+    ]
+  }
+]

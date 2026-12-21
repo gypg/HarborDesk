@@ -1,0 +1,44 @@
+[
+  {
+    "pid": 18840,
+    "image": "harbor_control_center-4ba90a62f0eb7450.exe",
+    "handle_count": 161,
+    "threads": [
+      {
+        "tid": 2672,
+        "stack": {
+          "symbol_error": -2147483635
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 16948,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 7448,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 38508,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 26976,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      }
+    ]
+  }
+]

@@ -1,0 +1,6 @@
+   Compiling windows-sys v0.52.0
+   Compiling harbor-widget-layout v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\widget-layout)
+   Compiling harbor-subtasks-widget v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\subtasks-widget)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.56s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_subtasks_widget-7305c32baab82b87.exe)
+   Doc-tests harbor_subtasks_widget

@@ -1,0 +1,37 @@
+[
+  {
+    "pid": 36480,
+    "image": "harbor_dock_startup-a373bfbdd373c634.exe",
+    "handle_count": 84,
+    "threads": [
+      {
+        "tid": 30800,
+        "stack": {
+          "symbol_error": -2147483635
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 14516,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 23872,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 34688,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      }
+    ]
+  }
+]

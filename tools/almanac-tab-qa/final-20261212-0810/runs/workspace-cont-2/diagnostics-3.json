@@ -1,0 +1,270 @@
+[
+  {
+    "pid": 8760,
+    "image": "harbor_control_center-4ba90a62f0eb7450.exe",
+    "handle_count": 163,
+    "threads": [
+      {
+        "tid": 20088,
+        "stack": [
+          {
+            "symbol": "NtWaitForAlertByThreadId",
+            "offset": 20,
+            "address": "0x7ffa2bab0fd4"
+          },
+          {
+            "symbol": "NtWaitForAlertByThreadId",
+            "offset": 20,
+            "address": "0x7ffa2bab0fd4"
+          },
+          {
+            "symbol": "RtlWaitOnAddress",
+            "offset": 1101,
+            "address": "0x7ffa2ba74d6d"
+          },
+          {
+            "symbol": "RtlWaitOnAddress",
+            "offset": 770,
+            "address": "0x7ffa2ba74c22"
+          },
+          {
+            "symbol": "RtlWaitOnAddress",
+            "offset": 19,
+            "address": "0x7ffa2ba74933"
+          },
+          {
+            "symbol": "WaitOnAddress",
+            "offset": 47,
+            "address": "0x7ffa2936ee2f"
+          },
+          {
+            "symbol": "std::thread::thread::Thread::park_timeout",
+            "offset": 117,
+            "address": "0x7ff6736f90d5"
+          },
+          {
+            "symbol": "std::sync::mpmc::list::impl$3::recv::closure$1<test::event::CompletedTest>",
+            "offset": 191,
+            "address": "0x7ff67363b3cf"
+          },
+          {
+            "symbol": "std::sync::mpmc::list::Channel::recv<test::event::CompletedTest>",
+            "offset": 714,
+            "address": "0x7ff67364d0ca"
+          },
+          {
+            "symbol": "test::console::run_tests_console",
+            "offset": 9221,
+            "address": "0x7ff673659e35"
+          },
+          {
+            "symbol": "test::test_main_static",
+            "offset": 849,
+            "address": "0x7ff67363fe81"
+          },
+          {
+            "symbol": "harbor_control_center::main",
+            "offset": 21,
+            "address": "0x7ff673618565"
+          },
+          {
+            "symbol": "core::ops::function::FnOnce::call_once<void (*)(),tuple$<> >",
+            "offset": 11,
+            "address": "0x7ff67359ee3b"
+          },
+          {
+            "symbol": "std::sys::backtrace::__rust_begin_short_backtrace<void (*)(),tuple$<> >",
+            "offset": 14,
+            "address": "0x7ff67360ed1e"
+          },
+          {
+            "symbol": "std::rt::lang_start::closure$0<tuple$<> >",
+            "offset": 17,
+            "address": "0x7ff673600fe1"
+          },
+          {
+            "symbol": "std::rt::lang_start_internal",
+            "offset": 176,
+            "address": "0x7ff673700360"
+          },
+          {
+            "symbol": "std::rt::lang_start<tuple$<> >",
+            "offset": 58,
+            "address": "0x7ff673600fca"
+          },
+          {
+            "symbol": "main",
+            "offset": 25,
+            "address": "0x7ff673618589"
+          },
+          {
+            "symbol": "__scrt_common_main_seh",
+            "offset": 268,
+            "address": "0x7ff673723270"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 8760,
+            "tid": 20088,
+            "wait_ms": 14324645
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 26176,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 8760,
+            "tid": 26176,
+            "wait_ms": 14324647
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 10220,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 8760,
+            "tid": 10220,
+            "wait_ms": 14324649
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 1384,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 8760,
+            "tid": 1384,
+            "wait_ms": 14324650
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 21236,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 16600,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 19628,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      }
+    ]
+  }
+]

@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "kind": "final-cumulative-music-input-binding",
+  "cases": [
+    {
+      "case": "33-original",
+      "music_inputs_match_original31": true,
+      "original_tree_unchanged": true,
+      "neighbor_bytes_and_file_identity_unchanged": true,
+      "result": "PASS",
+      "apply": {
+        "schema": 1,
+        "result": "PASS",
+        "kind": "cumulative-hidden-music-fix",
+        "dry_run": false,
+        "applied": true,
+        "source_version": "0.6.0-preview.33",
+        "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+        "public_summary_sha256": "4dbab233cec47b25d157220a1697603a718ea9afe533d12baf04a096e32ceb9c",
+        "source_file_count": 856,
+        "before_source_digest": "ca7ac7fd41939b5d36d4893d72c63af21544f7b8079f3496614fb95b61179318",
+        "after_source_digest": "bb7519af7d4736759d7b2a394bed847919066c31cdd5d02ea338e19877be69f7",
+        "changed_files": [
+          "crates/music-panel/Cargo.toml",
+          "crates/music-panel/src/win32.rs"
+        ],
+        "changed_file_sha256": {
+          "crates/music-panel/Cargo.toml": {
+            "before": "ec899074581375b805bd4692ac13a86cfbdd14090cf7fc0b804ad9b638ea7024",
+            "after": "2ff05a3b81221f4677d2378b6be57c362e730e9b0189bbbf0ee5b82f1d863bb1"
+          },
+          "crates/music-panel/src/win32.rs": {
+            "before": "3c5b22574099adb6a29b292f6a172959d7ae32aed1e53c9d92da1e592b90baa0",
+            "after": "852040fb15abcfbff1db04c4a78cf70a8af6a0b260caa0b41e51b0feda770e33"
+          }
+        },
+        "other_file_count": 854,
+        "other_files_unchanged": true,
+        "source_receipt_written": false,
+        "build_executed": false
+      }
+    },
+    {
+      "case": "33-public",
+      "music_inputs_match_original31": true,
+      "original_tree_unchanged": true,
+      "neighbor_bytes_and_file_identity_unchanged": true,
+      "result": "PASS",
+      "apply": {
+        "schema": 1,
+        "result": "PASS",
+        "kind": "cumulative-hidden-music-fix",
+        "dry_run": false,
+        "applied": true,
+        "source_version": "0.6.0-preview.33",
+        "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+        "public_summary_sha256": "4dbab233cec47b25d157220a1697603a718ea9afe533d12baf04a096e32ceb9c",
+        "source_file_count": 856,
+        "before_source_digest": "e05dddc07ec231c571418d137e4bebfd70dede2bad6f78553e379835699b4805",
+        "after_source_digest": "debff05866ebceb174c1b11da614a9ba13b591e9ed2aebc5f7272434b1cbd67e",
+        "changed_files": [
+          "crates/music-panel/Cargo.toml",
+          "crates/music-panel/src/win32.rs"
+        ],
+        "changed_file_sha256": {
+          "crates/music-panel/Cargo.toml": {
+            "before": "ec899074581375b805bd4692ac13a86cfbdd14090cf7fc0b804ad9b638ea7024",
+            "after": "2ff05a3b81221f4677d2378b6be57c362e730e9b0189bbbf0ee5b82f1d863bb1"
+          },
+          "crates/music-panel/src/win32.rs": {
+            "before": "3c5b22574099adb6a29b292f6a172959d7ae32aed1e53c9d92da1e592b90baa0",
+            "after": "852040fb15abcfbff1db04c4a78cf70a8af6a0b260caa0b41e51b0feda770e33"
+          }
+        },
+        "other_file_count": 854,
+        "other_files_unchanged": true,
+        "source_receipt_written": false,
+        "build_executed": false
+      }
+    },
+    {
+      "case": "34-entry",
+      "music_inputs_match_original31": true,
+      "original_tree_unchanged": true,
+      "neighbor_bytes_and_file_identity_unchanged": true,
+      "result": "PASS",
+      "apply": {
+        "schema": 1,
+        "result": "PASS",
+        "kind": "cumulative-hidden-music-fix",
+        "dry_run": false,
+        "applied": true,
+        "source_version": "0.6.0-preview.34+taskbar-entry.1",
+        "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+        "public_summary_sha256": "4dbab233cec47b25d157220a1697603a718ea9afe533d12baf04a096e32ceb9c",
+        "source_file_count": 865,
+        "before_source_digest": "a7184830a42289a8f8ac2989e5c15a1a5657e4718d242fd94342846ffac2eff3",
+        "after_source_digest": "87add2625294b9fbf882e1515003e2074c67ffd2fa889a5b81db5713496c1dd1",
+        "changed_files": [
+          "crates/music-panel/Cargo.toml",
+          "crates/music-panel/src/win32.rs"
+        ],
+        "changed_file_sha256": {
+          "crates/music-panel/Cargo.toml": {
+            "before": "ec899074581375b805bd4692ac13a86cfbdd14090cf7fc0b804ad9b638ea7024",
+            "after": "2ff05a3b81221f4677d2378b6be57c362e730e9b0189bbbf0ee5b82f1d863bb1"
+          },
+          "crates/music-panel/src/win32.rs": {
+            "before": "3c5b22574099adb6a29b292f6a172959d7ae32aed1e53c9d92da1e592b90baa0",
+            "after": "852040fb15abcfbff1db04c4a78cf70a8af6a0b260caa0b41e51b0feda770e33"
+          }
+        },
+        "other_file_count": 863,
+        "other_files_unchanged": true,
+        "source_receipt_written": false,
+        "build_executed": false
+      }
+    }
+  ],
+  "tool_sources": {
+    "music_cumulative_contract.py": "c2f43b0bb919863f4fbd6ca4bb517d75d1138070d1be3e2b53d3f788d88e82df",
+    "music_fix.py": "244be412afea57d5e2880c4a347c33f9aaf549c577314dd2d7b12c75de063317",
+    "observe.py": "bad244c6c65641e8fe62c2700a62916c01d331c0a88fc3c42a058d3e343d1388",
+    "README.md": "6ba6ac677b0b7df32301213ca449376cb1021d812fcaf4d302844bafe62720a2",
+    "test_music_fix.py": "2ca5be14df6e35af4c8b08b6edf48e49aee41c56369c95b7f5a86bfee61da91a",
+    "test_observe.py": "f4e388a197e494bb8f06788497019d6756d1457bc0295f6ff4cec616868b3332"
+  },
+  "tool_tests": {
+    "passed": 25,
+    "failed": 0,
+    "native_gui_launched": false,
+    "archive_log": {
+      "path": "tool-tests-r1.log",
+      "sha256": "ff741eb35f46da4406ae945380e7bfe58d11681050f4e0ea1e8e9d7a9792858e"
+    }
+  },
+  "build_executed": false,
+  "final_exe_observation": "pending_main_supplied_final34_exe",
+  "physical_desktop_operation": false,
+  "audio_used": false
+}

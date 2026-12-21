@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "HarborDock Browser Sessions",
+  "version": "0.6.51",
+  "description": "将此浏览器配置的原生最近关闭会话连接到HarborDock",
+  "permissions": [
+    "sessions",
+    "storage",
+    "alarms",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "options_page": "options.html",
+  "action": {
+    "default_title": "HarborDock 最近关闭配置"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "harbor-sessions@harbordock.local",
+      "strict_min_version": "109.0"
+    }
+  }
+}

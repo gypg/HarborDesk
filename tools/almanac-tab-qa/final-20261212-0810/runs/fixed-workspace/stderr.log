@@ -1,0 +1,10 @@
+   Compiling harbor-almanac-widget v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\almanac-widget)
+   Compiling harbor-dock-preview v0.6.0-preview.29 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\dock-preview)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.59s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_almanac_core-df5625cbf01a880d.exe)
+     Running unittests src\bin\dump.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\almanac_dump-c2bea6f06eafad5b.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_almanac_widget-8e2b7cece62093a4.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_browser_pin-f4ac6ad489a78d2c.exe)
+     Running tests\behavior.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\behavior-dc6cee12f4ad3276.exe)
+     Running tests\layout.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\layout-5e4c060c8ed550f4.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_calendar_widget-96a12471905c3e96.exe)

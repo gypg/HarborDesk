@@ -1,0 +1,4 @@
+   Compiling harbor-control-center v0.4.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\control-center)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.07s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_control_center-2d9ac88f4ca02614.exe)
+     Running tests\visual_api.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\visual_api-42eee3ead7cf301f.exe)

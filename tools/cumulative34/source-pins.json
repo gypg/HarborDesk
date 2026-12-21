@@ -1,0 +1,23 @@
+{
+  "inputs": {
+    "Cargo.lock": "7d35f40ac5466046c8657fcb363304db19c082b279ccd66738077c4e91a5d0a0",
+    "Cargo.toml": "b45245db0bea75717bcc8ff76fa9f8e8604afc48c026755639adc92bb538f785",
+    "src/core.rs": "85bbc971679c21041a60cb5dd1fc47e33e1133d790d007c78c03449431e87cfa",
+    "src/guarded.rs": "37fff9bdbd5f6d91f0d0428db458f7912d2696d233e1adfa603508e1e8871bf2",
+    "src/journal.rs": "c4122e75baed724c4d82870bf620cb7277f7782a132d8eb07f8dea768a94e0e4",
+    "src/lib.rs": "01f17fdad3a98a6cf66ddef8ae0a9de355fef83ba48a47083655cb842ddc6462",
+    "src/native.rs": "399a79cf5a082a99ada413b3f63cda0bb6a0a2db798d55d589c012f9300290c3",
+    "src/paths.rs": "9d7a8f1ca068571637298c809ab7a6223e456b465fb9a6754d7cb648d36c3e02",
+    "src/system.rs": "7fd1ef1d99cc930d497aec745c93f5d7a8151cddbd28a30d1001a3f55bbbf7d8",
+    "tests/transactions.rs": "e3325536234cb38f0b7b34112af7eba067d84f587bf948c1b2103a70dac49bdb"
+  },
+  "output": [
+    875,
+    "dca9fe77058577d1f0860d5b2e139c734ee6ec4d604e002353abbe244c394785"
+  ],
+  "tests": {
+    "harbor-dock-preview": 2,
+    "harbor-taskbar-preview": 22,
+    "harbor-taskbar34-live": 41
+  }
+}

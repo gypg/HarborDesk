@@ -1,0 +1,43 @@
+diff --git a/crates/control-center/tests/visual_api.rs b/crates/control-center/tests/visual_api.rs
+--- a/crates/control-center/tests/visual_api.rs
++++ b/crates/control-center/tests/visual_api.rs
+@@ -7,6 +7,15 @@
+ };
+ 
+ use harbor_control_center::{run_visual, snapshot_visual, Bounds};
++
++#[cfg(windows)]
++#[path = "../src/win/test_thread.rs"]
++mod test_thread;
++
++fn prepare_snapshot_thread() {
++    #[cfg(windows)]
++    test_thread::prepare_registered().expect("registered visual test thread");
++}
+ 
+ fn scratch(name: &str) -> PathBuf {
+     let dir = std::env::temp_dir().join(format!(
+@@ -23,6 +32,7 @@
+ 
+ #[test]
+ fn visual_snapshot_contains_the_dock_palette_and_card_fill() {
++    prepare_snapshot_thread();
+     let path = scratch("palette.bmp");
+     snapshot_visual(&path).expect("visual snapshot");
+     let bmp = fs::read(&path).expect("read snapshot");
+@@ -49,6 +59,7 @@
+ #[test]
+ #[ignore]
+ fn writes_preview_for_manual_inspection() {
++    prepare_snapshot_thread();
+     let path = scratch("preview.bmp");
+     let _ = fs::remove_file(&path);
+     snapshot_visual(&path).expect("visual snapshot");
+@@ -57,6 +68,7 @@
+ 
+ #[test]
+ fn snapshot_visual_is_a_deterministic_hidden_window_bmp() {
++    prepare_snapshot_thread();
+     let first = scratch("first.bmp");
+     let second = scratch("second.bmp");
+     snapshot_visual(&first).expect("first visual snapshot");

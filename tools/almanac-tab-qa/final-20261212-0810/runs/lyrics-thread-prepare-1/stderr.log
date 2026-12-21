@@ -1,0 +1,5 @@
+   Compiling windows-sys v0.52.0
+   Compiling harbor-music-lyrics-window v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\music-lyrics-window)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.95s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_music_lyrics_window-5548aa7c04c2ce97.exe)
+   Doc-tests harbor_music_lyrics_window

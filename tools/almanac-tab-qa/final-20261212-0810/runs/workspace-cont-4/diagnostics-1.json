@@ -1,0 +1,339 @@
+[
+  {
+    "pid": 32352,
+    "image": "harbor_almanac_core-df5625cbf01a880d.exe",
+    "handle_count": 62,
+    "threads": [
+      {
+        "tid": 10796,
+        "stack": [
+          {
+            "symbol": "NtWaitForAlertByThreadId",
+            "offset": 20,
+            "address": "0x7ffa2bab0fd4"
+          },
+          {
+            "symbol": "NtWaitForAlertByThreadId",
+            "offset": 20,
+            "address": "0x7ffa2bab0fd4"
+          },
+          {
+            "symbol": "RtlWaitOnAddress",
+            "offset": 1101,
+            "address": "0x7ffa2ba74d6d"
+          },
+          {
+            "symbol": "RtlWaitOnAddress",
+            "offset": 770,
+            "address": "0x7ffa2ba74c22"
+          },
+          {
+            "symbol": "RtlWaitOnAddress",
+            "offset": 19,
+            "address": "0x7ffa2ba74933"
+          },
+          {
+            "symbol": "WaitOnAddress",
+            "offset": 47,
+            "address": "0x7ffa2936ee2f"
+          },
+          {
+            "symbol": "std::thread::thread::Thread::park_timeout",
+            "offset": 117,
+            "address": "0x7ff67a35bbb5"
+          },
+          {
+            "symbol": "std::sync::mpmc::list::impl$3::recv::closure$1<test::event::CompletedTest>",
+            "offset": 191,
+            "address": "0x7ff67a311abf"
+          },
+          {
+            "symbol": "std::sync::mpmc::list::Channel::recv<test::event::CompletedTest>",
+            "offset": 714,
+            "address": "0x7ff67a3237ba"
+          },
+          {
+            "symbol": "test::console::run_tests_console",
+            "offset": 9221,
+            "address": "0x7ff67a330525"
+          },
+          {
+            "symbol": "test::test_main_static",
+            "offset": 849,
+            "address": "0x7ff67a316571"
+          },
+          {
+            "symbol": "harbor_almanac_core::main",
+            "offset": 21,
+            "address": "0x7ff67a2f2205"
+          },
+          {
+            "symbol": "core::ops::function::FnOnce::call_once<void (*)(),tuple$<> >",
+            "offset": 11,
+            "address": "0x7ff67a2ffa1b"
+          },
+          {
+            "symbol": "std::sys::backtrace::__rust_begin_short_backtrace<void (*)(),tuple$<> >",
+            "offset": 14,
+            "address": "0x7ff67a2fd5de"
+          },
+          {
+            "symbol": "std::rt::lang_start::closure$0<tuple$<> >",
+            "offset": 17,
+            "address": "0x7ff67a2fb361"
+          },
+          {
+            "symbol": "std::rt::lang_start_internal",
+            "offset": 176,
+            "address": "0x7ff67a362d00"
+          },
+          {
+            "symbol": "std::rt::lang_start<tuple$<> >",
+            "offset": 58,
+            "address": "0x7ff67a2fb34a"
+          },
+          {
+            "symbol": "main",
+            "offset": 25,
+            "address": "0x7ff67a2f50a9"
+          },
+          {
+            "symbol": "__scrt_common_main_seh",
+            "offset": 268,
+            "address": "0x7ff67a3812c0"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 32352,
+            "tid": 10796,
+            "wait_ms": 14364751
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 10596,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 32352,
+            "tid": 10596,
+            "wait_ms": 14364767
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 41256,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 32352,
+            "tid": 41256,
+            "wait_ms": 14364768
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 3024,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 32352,
+            "tid": 3024,
+            "wait_ms": 14364769
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 38592,
+        "stack": [
+          {
+            "symbol": "core::num::impl$8::from_le_bytes",
+            "offset": 16,
+            "address": "0x7ff67a2fbdc0"
+          },
+          {
+            "symbol": "core::num::impl$8::from_le_bytes",
+            "offset": 16,
+            "address": "0x7ff67a2fbdc0"
+          },
+          {
+            "symbol": "harbor_almanac_core::u32_at",
+            "offset": 423,
+            "address": "0x7ff67a2f3387"
+          },
+          {
+            "symbol": "harbor_almanac_core::Data::text",
+            "offset": 235,
+            "address": "0x7ff67a2f41eb"
+          },
+          {
+            "symbol": "harbor_almanac_core::lookup",
+            "offset": 1338,
+            "address": "0x7ff67a2f274a"
+          },
+          {
+            "symbol": "harbor_almanac_core::tests::complete_date_table_is_addressable",
+            "offset": 94,
+            "address": "0x7ff67a2fccce"
+          },
+          {
+            "symbol": "harbor_almanac_core::tests::complete_date_table_is_addressable::closure$0",
+            "offset": 24,
+            "address": "0x7ff67a2fd568"
+          },
+          {
+            "symbol": "core::ops::function::FnOnce::call_once<harbor_almanac_core::tests::complete_date_table_is_addressable::closure_env$0,tuple$<> >",
+            "offset": 22,
+            "address": "0x7ff67a2ffb66"
+          },
+          {
+            "symbol": "test::__rust_begin_short_backtrace<enum2$<core::result::Result<tuple$<>,alloc::string::String> >,enum2$<core::result::Result<tuple$<>,alloc::string::String> > (*)()>",
+            "offset": 16,
+            "address": "0x7ff67a3025b0"
+          },
+          {
+            "symbol": "test::run_test::closure$0",
+            "offset": 1531,
+            "address": "0x7ff67a31057b"
+          },
+          {
+            "symbol": "std::sys::backtrace::__rust_begin_short_backtrace<test::run_test::closure_env$1,tuple$<> >",
+            "offset": 173,
+            "address": "0x7ff67a30a9ed"
+          },
+          {
+            "symbol": "core::ops::function::FnOnce::call_once<std::thread::lifecycle::spawn_unchecked::closure_env$1<test::run_test::closure_env$1,tuple$<> >,tuple$<> >",
+            "offset": 85,
+            "address": "0x7ff67a3145f5"
+          },
+          {
+            "symbol": "std::sys::thread::windows::impl$0::new::thread_start",
+            "offset": 483,
+            "address": "0x7ff67a36a093"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 32352,
+            "tid": 38592,
+            "wait_ms": 14364771
+          }
+        ],
+        "cycle": false
+      }
+    ]
+  }
+]

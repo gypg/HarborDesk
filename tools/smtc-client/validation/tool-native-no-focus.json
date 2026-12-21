@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "run_id": "30e9e9db3562",
+  "validation_kind": "tool_native_self_check",
+  "started_utc": "2026-12-11T14:58:14.500602+00:00",
+  "os": "Windows",
+  "os_version": "10.0.19045",
+  "private_desktop": false,
+  "digital_silence_only": true,
+  "helper_build_mode": "provided_offline_binary",
+  "tool_source_sha256": {
+    "music_transport_smoke.py": "64c246955642b1f3f8b91cbf9174758716c4485a68c52740cf703cf97d8e9f21",
+    "smtc-client/Cargo.toml": "f1f44f03239a4b9f99caa4a6df378a0ede9e72ee298d6c8cd2e740f29d893b22",
+    "smtc-client/src/main.rs": "cddbf868b4752301c26cba8f885bc5ebccdca8baf501e5f2e575441f23075d6d",
+    "smtc-client/src/native.rs": "591e34dbd32c426cb418bbdc8bfd9f0069d1d4ab14a86c7f0dbc02cf90209ab2",
+    "smtc-client/src/fixture.rs": "5577e8e460f4ad93a6e57e3d1e3e1dcf262c8feee9468f811fa0b17f11f868df"
+  },
+  "client_sha256": "0267b0c18b9e0e5d464d54ff197e61fb9248f3721a03ef45c202cb004fb07ef3",
+  "launched_process_executable_verified": true,
+  "product_native_window_hidden": true,
+  "no_session_before_ui_play": true,
+  "initial_native_window_playing": true,
+  "configured_source": "HarborDesk.QA.SmtcFixture.30e9e9db3562",
+  "source_match_kind": "owned_fixture_executable",
+  "synthetic_titles": [
+    "HD23-30e9e9db3562-A.wav",
+    "HD23-30e9e9db3562-B.wav",
+    "HD23-30e9e9db3562-C.wav"
+  ],
+  "negative_controls": {
+    "count": 4,
+    "api_calls": 0,
+    "decoy_unchanged": true
+  },
+  "steps": [
+    {
+      "action": "pause",
+      "title": "HD23-30e9e9db3562-A.wav",
+      "state": "Paused",
+      "accepted": true,
+      "native_window_matched": true,
+      "session_metadata_matched": true
+    },
+    {
+      "action": "play",
+      "title": "HD23-30e9e9db3562-A.wav",
+      "state": "Playing",
+      "accepted": true,
+      "native_window_matched": true,
+      "session_metadata_matched": true
+    },
+    {
+      "action": "next",
+      "title": "HD23-30e9e9db3562-B.wav",
+      "state": "Playing",
+      "accepted": true,
+      "native_window_matched": true,
+      "session_metadata_matched": true
+    },
+    {
+      "action": "previous",
+      "title": "HD23-30e9e9db3562-A.wav",
+      "state": "Playing",
+      "accepted": true,
+      "native_window_matched": true,
+      "session_metadata_matched": true
+    },
+    {
+      "action": "stop",
+      "accepted": true,
+      "native_window_matched": true,
+      "state": "Stopped",
+      "session_metadata_matched": true
+    }
+  ],
+  "closed_test_session_disappeared": true,
+  "decoy_session_disappeared": true,
+  "directed_api_calls": 5,
+  "silent_media_unchanged_and_released": true,
+  "hidden_window_checks_passed": true,
+  "status": "tool_self_check_passed",
+  "finished_utc": "2026-12-11T14:58:31.371286+00:00",
+  "temporary_artifact_name": "HarborSMTC-smoke-srstercc"
+}

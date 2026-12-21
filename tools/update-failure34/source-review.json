@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "reviewed_at": "2026-12-12",
+  "network_used": false,
+  "references": [
+    {
+      "path": "01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/apps/shell/update_notification_session.cpp",
+      "sha256": "aea9c7f77e8beeec39fbbb537e4ad4aa1ad88424c283db98ead8e2952b619c37",
+      "reviewed_lines": [
+        [
+          193,
+          260
+        ]
+      ],
+      "findings": [
+        "Manual 设置 manualPending；inFlight 避免重复请求；完成清理 pending；Stop 停止后续投递。"
+      ]
+    },
+    {
+      "path": "01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/platform/windows/application_settings/update_transport.cpp",
+      "sha256": "fa71ea33fa0aa66d91f128b35d1cf08b845e824a9487f2e1718d0755ffb11133",
+      "reviewed_lines": [
+        [
+          29,
+          70
+        ],
+        [
+          100,
+          158
+        ],
+        [
+          226,
+          248
+        ],
+        [
+          290,
+          331
+        ]
+      ],
+      "findings": [
+        "检查使用固定 HTTPS、15 秒截止、拒绝重定向；错误区分取消/超时/TLS/离线。",
+        "安装包先写 installer.part，校验大小和 SHA-256 后重命名；Launch 再校验并启动安装器，失败返回错误。",
+        "上述源码没有证明安装器执行后的自动恢复旧程序；本 QA 不执行 Lume。"
+      ]
+    },
+    {
+      "path": "02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/OnlineUpdate.cs",
+      "sha256": "6cf406d6b0ed31a270990de26307aadf351b4be47b5eef668a565ee5835442fa",
+      "reviewed_lines": [
+        [
+          306,
+          369
+        ],
+        [
+          430,
+          504
+        ]
+      ],
+      "findings": [
+        "手动检查确认后下载，安装前再次确认；异常显示失败和手动下载地址。",
+        "下载失败会删除部分下载；目录不可写时返回。",
+        "安装阶段创建替换脚本，等待旧进程退出后 robocopy 并重新启动；没有看到事务式安装回滚校验。"
+      ]
+    },
+    {
+      "path": "02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/UpdateRules.cs",
+      "sha256": "757a45a1767891dbac30d417f06ce8db8d132ee0840d20df17dc6d3d8af178f6",
+      "reviewed_lines": [
+        [
+          168,
+          177
+        ]
+      ],
+      "findings": [
+        "Verify 检查包大小和提供的 SHA256/BlobSha；与 OnlineUpdate 路径分别记录，未假定所有下载调用均经过 Verify。"
+      ]
+    }
+  ],
+  "harbordock": [
+    {
+      "path": "crates/update-panel/src/lib.rs",
+      "sha256": "a4e41c39245f64f0c496e8ad0e6cfe0886e02badb017aaadc86ac8f8124a5353",
+      "reviewed_lines": [
+        [
+          20,
+          59
+        ]
+      ],
+      "findings": [
+        "run 打开窗口；点击 Check 才开始 HTTPS；self_check 使用合成目录和注入端口。"
+      ]
+    },
+    {
+      "path": "crates/update-panel/src/win32.rs",
+      "sha256": "5e11a5886efa57c7f3e4889d84d60319fd7cf56b7a740828a49f652ab5c9a2cb",
+      "reviewed_lines": [
+        [
+          286,
+          324
+        ],
+        [
+          497,
+          525
+        ],
+        [
+          598,
+          647
+        ]
+      ],
+      "findings": [
+        "失败显示具体原因、保留上次成功；关闭取消请求、停止计时器并退出独立循环。",
+        "生产 run 固定 WinHttp/ShellOpener，未提供离线 fixture/包安装入口。"
+      ]
+    },
+    {
+      "path": "crates/update-panel/src/win32/verification.rs",
+      "sha256": "5063d5d8ebf0b9d18a814c406a54d0a30ba5ea8118d9e7c23b8db4404134fb12",
+      "reviewed_lines": [
+        [
+          26,
+          35
+        ],
+        [
+          413,
+          445
+        ],
+        [
+          467,
+          597
+        ]
+      ],
+      "findings": [
+        "隐藏控件以固定 0.6.0-preview.23 为当前版本，不接入生产 CLI 版本。",
+        "合成传输 Timeout 和坏目录失败；检查重试和上次成功保留、迟到结果隔离、关闭释放。",
+        "同 EXE 成功总回执为这些内部断言的聚合证据，不输出各步骤截图。"
+      ]
+    },
+    {
+      "path": "crates/dock-preview/src/main.rs",
+      "sha256": "c2f6709f4880081a143e66a8a0ee60bfd88eed8a933445095f753046499e5ede",
+      "reviewed_lines": [
+        [
+          65,
+          70
+        ]
+      ],
+      "findings": [
+        "--updates 调 run(VERSION)；--updates-check 调固定 self_check 并输出总回执。"
+      ]
+    },
+    {
+      "path": "crates/dock-preview/src/actions.rs",
+      "sha256": "00f5f19cf6c840f943b6dff2a05f27ebbdaae8a86ab7f4beb0d6cec13062e47f",
+      "reviewed_lines": [
+        [
+          98,
+          103
+        ]
+      ],
+      "findings": [
+        "165 对应启动同 EXE --updates 子进程；真实菜单命令分发可单独核验。"
+      ]
+    },
+    {
+      "path": "crates/update-catalog/src/version.rs",
+      "sha256": "26294a0726736fee60fbdf46ae519a999a52d8abc65bc1719720e09c7477e0f0",
+      "reviewed_lines": [
+        [
+          14,
+          32
+        ],
+        [
+          52,
+          59
+        ]
+      ],
+      "findings": [
+        "版本仅接收 M.m.p 或 M.m.p-preview.N；入口开发版本的 +taskbar-entry.2 应保留原值实测，不静默规范化。"
+      ]
+    }
+  ],
+  "claims": {
+    "real_production_http_failure": "not_exercised_no_offline_injection",
+    "package_install_rollback": "not_exercised_no_product_installer",
+    "native_test": "exact_exe_hidden_injected_ports_plus_separate_visible_idle_panel",
+    "rollback": "explicit_process_restart_candidate_previous_candidate_in_owned_profile"
+  }
+}

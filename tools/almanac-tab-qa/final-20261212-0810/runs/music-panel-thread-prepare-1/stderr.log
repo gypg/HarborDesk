@@ -1,0 +1,10 @@
+   Compiling windows-numerics v0.3.1
+   Compiling windows-sys v0.52.0
+   Compiling windows v0.62.2
+   Compiling harbor-music-lyrics-window v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\music-lyrics-window)
+   Compiling harbor-music-playback v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\music-playback)
+   Compiling harbor-music-transport v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\music-transport)
+   Compiling harbor-music-panel v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\music-panel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 21s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_music_panel-1c2c00b9df1a55ed.exe)
+   Doc-tests harbor_music_panel

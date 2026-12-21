@@ -1,0 +1,4 @@
+   Compiling harbor-almanac-widget v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\almanac-widget)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.19s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_almanac_widget-ee246115bde92309.exe)
+   Doc-tests harbor_almanac_widget

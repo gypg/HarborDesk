@@ -1,0 +1,10 @@
+{
+  "created_local": "2026-12-12T06:35:33.143799+08:00",
+  "source_files": 797,
+  "baseline_manifest_sha256": "51c8f101601d87785980788779277acbcd4ef682a0e2c843190234391760ed0a",
+  "baseline_exe_sha256": "aea8045813457f97d27d394c4b5e4f93487d979eb91fff3bbb305288af84e2a2",
+  "source_zip_sha256": "c76a1ee43ddf67cebebdc3e37ca749562e4254b9b1f8c1d7d70dcca21fe98945",
+  "source": "exact_final29_preserved_archive",
+  "offline": true,
+  "jobs": 2
+}

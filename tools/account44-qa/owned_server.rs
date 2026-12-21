@@ -151,6 +151,8 @@ pub struct Controls {
     pub avatar_put_status: u32,
     pub access_expiry_seconds: i64,
     pub duplicate_token_json: bool,
+    pub emit_date_header: bool,
+    pub server_time_offset_seconds: i64,
     pub once: BTreeMap<String, u32>,
     registered: BTreeSet<String>,
     codes: BTreeMap<String, (String, String)>,
@@ -180,6 +182,8 @@ impl Default for Controls {
             avatar_put_status: 200,
             access_expiry_seconds: 3600,
             duplicate_token_json: false,
+            emit_date_header: false,
+            server_time_offset_seconds: 0,
             once: BTreeMap::new(),
             registered: BTreeSet::new(),
             codes: BTreeMap::new(),
@@ -259,7 +263,7 @@ impl OwnedServer {
                             continue;
                         }
                     };
-                    let (status, body, location, delay) = {
+                    let (status, body, location, delay, date_header) = {
                         let mut s = ctl.lock().unwrap();
                         let response = route(&c, &signer, &mut s, &r);
                         let delay = if r.path.starts_with("/api/login/oauth/access_token") {
@@ -267,15 +271,25 @@ impl OwnedServer {
                         } else {
                             0
                         };
+                        let date_header = if s.emit_date_header {
+                            Some(format_http_date(
+                                harbor_account_core::now() + s.server_time_offset_seconds,
+                            ))
+                        } else {
+                            None
+                        };
                         s.events.push(json!({"method":r.method,"path":r.path.split('?').next().unwrap(),"bearer":r.headers.contains_key("authorization"),"device":r.headers.contains_key("x-lume-device-id"),"status":response.0}));
-                        (response.0, response.1, response.2, delay)
+                        (response.0, response.1, response.2, delay, date_header)
                     };
                     if delay > 0 {
                         thread::sleep(Duration::from_millis(delay));
                     }
-                    let extra = location
+                    let mut extra = location
                         .map(|s| format!("Location: {s}\r\n"))
                         .unwrap_or_default();
+                    if let Some(date) = date_header {
+                        extra.push_str(&format!("Date: {date}\r\n"));
+                    }
                     let reason = match status {
                         200 => "OK",
                         201 => "Created",
@@ -545,7 +559,7 @@ fn route(
             "owned-qa-access-{}",
             crypto::b64(&crypto::random(16).unwrap())
         );
-        let now = harbor_account_core::now();
+        let now = harbor_account_core::now() + s.server_time_offset_seconds;
         let mut claims = json!({"iss":c.issuer,"aud":c.client_id,"sub":if refresh && s.bad_refresh_subject{"foreign-qa-user"}else{USER},"iat":now,"exp":now+s.access_expiry_seconds,"at_hash":crypto::b64(&crypto::digest(s.access.as_bytes(),false)[..16])});
         if let Some(nonce) = nonce {
             claims["nonce"] = nonce.into();
@@ -654,6 +668,39 @@ fn route(
         _ => reply(404, json!({"error":"unknown_qa_route"})),
     }
 }
+fn format_http_date(unix: i64) -> String {
+    let days = unix.div_euclid(86400);
+    let secs = unix.rem_euclid(86400);
+    let hour = secs / 3600;
+    let min = (secs % 3600) / 60;
+    let sec = secs % 60;
+    let wday = ((days + 4).rem_euclid(7)) as usize;
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = (z - era * 146097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    const WDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    format!(
+        "{}, {:02} {} {:04} {:02}:{:02}:{:02} GMT",
+        WDAYS[wday],
+        d,
+        MONTHS[(m - 1) as usize],
+        year,
+        hour,
+        min,
+        sec
+    )
+}
+
 pub fn raw(
     origin: &str,
     method: &str,

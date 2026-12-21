@@ -1,0 +1,269 @@
+[
+  {
+    "pid": 9064,
+    "image": "harbor_music_panel-7b794fdaa39d4dce.exe",
+    "handle_count": 689,
+    "threads": [
+      {
+        "tid": 33576,
+        "stack": [
+          {
+            "symbol": "NtWaitForAlertByThreadId",
+            "offset": 20,
+            "address": "0x7ffa2bab0fd4"
+          },
+          {
+            "symbol": "NtWaitForAlertByThreadId",
+            "offset": 20,
+            "address": "0x7ffa2bab0fd4"
+          },
+          {
+            "symbol": "RtlWaitOnAddress",
+            "offset": 1101,
+            "address": "0x7ffa2ba74d6d"
+          },
+          {
+            "symbol": "RtlWaitOnAddress",
+            "offset": 770,
+            "address": "0x7ffa2ba74c22"
+          },
+          {
+            "symbol": "RtlWaitOnAddress",
+            "offset": 19,
+            "address": "0x7ffa2ba74933"
+          },
+          {
+            "symbol": "WaitOnAddress",
+            "offset": 47,
+            "address": "0x7ffa2936ee2f"
+          },
+          {
+            "symbol": "std::thread::thread::Thread::park_timeout",
+            "offset": 117,
+            "address": "0x7ff6836e9255"
+          },
+          {
+            "symbol": "std::sync::mpmc::list::impl$3::recv::closure$1<test::event::CompletedTest>",
+            "offset": 191,
+            "address": "0x7ff6835baf8f"
+          },
+          {
+            "symbol": "std::sync::mpmc::list::Channel::recv<test::event::CompletedTest>",
+            "offset": 714,
+            "address": "0x7ff6835ccc8a"
+          },
+          {
+            "symbol": "test::console::run_tests_console",
+            "offset": 9221,
+            "address": "0x7ff6835d99f5"
+          },
+          {
+            "symbol": "test::test_main_static",
+            "offset": 849,
+            "address": "0x7ff6835bfa41"
+          },
+          {
+            "symbol": "harbor_music_panel::main",
+            "offset": 21,
+            "address": "0x7ff6835931f5"
+          },
+          {
+            "symbol": "core::ops::function::FnOnce::call_once<void (*)(),tuple$<> >",
+            "offset": 11,
+            "address": "0x7ff68355b45b"
+          },
+          {
+            "symbol": "std::sys::backtrace::__rust_begin_short_backtrace<void (*)(),tuple$<> >",
+            "offset": 14,
+            "address": "0x7ff68357cfae"
+          },
+          {
+            "symbol": "std::rt::lang_start::closure$0<tuple$<> >",
+            "offset": 17,
+            "address": "0x7ff683598bc1"
+          },
+          {
+            "symbol": "std::rt::lang_start_internal",
+            "offset": 176,
+            "address": "0x7ff6836f04e0"
+          },
+          {
+            "symbol": "std::rt::lang_start<tuple$<> >",
+            "offset": 58,
+            "address": "0x7ff683598baa"
+          },
+          {
+            "symbol": "main",
+            "offset": 25,
+            "address": "0x7ff683593219"
+          },
+          {
+            "symbol": "__scrt_common_main_seh",
+            "offset": 268,
+            "address": "0x7ff683713210"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 9064,
+            "tid": 33576,
+            "wait_ms": 14387549
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 34344,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 30908,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 29084,
+        "stack": {
+          "error": 5
+        },
+        "wait_chain_error": 1444
+      },
+      {
+        "tid": 33640,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 25556,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 1796,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 34648,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 10284,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 9304,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 31196,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 1408,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 19832,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 18184,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 3824,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 18840,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 772,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 25924,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 13360,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 28896,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 2416,
+        "stack": {
+          "error": 87
+        },
+        "wait_chain_error": 87
+      }
+    ]
+  }
+]

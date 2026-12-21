@@ -1,0 +1,38 @@
+{
+  "scope": "read_only_context_command",
+  "exe_sha256": "75dc898ff620774ffa4993368051c745145bd55c72f0c7bd61cf66581dbd73b4",
+  "cases": [
+    {
+      "case": "active_desktop_normal_profile",
+      "route": "interactive-profile"
+    },
+    {
+      "case": "active_desktop_redirected_APPDATA",
+      "route": "read-only-profile"
+    },
+    {
+      "case": "active_desktop_redirected_LOCALAPPDATA",
+      "route": "read-only-profile"
+    },
+    {
+      "case": "active_desktop_redirected_USERPROFILE",
+      "route": "read-only-profile"
+    },
+    {
+      "case": "explicit_read_only",
+      "route": "read-only-requested"
+    },
+    {
+      "case": "private_desktop_isolated_profile",
+      "route": "read-only-desktop"
+    },
+    {
+      "case": "private_desktop_normal_profile_names",
+      "route": "read-only-desktop"
+    }
+  ],
+  "private_processes_exit0": 2,
+  "private_job_empty": true,
+  "input_desktop_unchanged": true,
+  "real_system_mutation_acceptance": "not_tested"
+}

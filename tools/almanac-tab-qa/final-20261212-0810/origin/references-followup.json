@@ -1,0 +1,73 @@
+[
+  {
+    "label": "Lume native calendar",
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\calendar\\native_calendar_window.cpp",
+    "sha256": "15690c963c85b3d296f60e1b9c5f33cb2150ce1f33b304f10f10352d46fc88f4",
+    "lines": [
+      92,
+      329,
+      581
+    ]
+  },
+  {
+    "label": "Lume calendar native controls/IME",
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\calendar\\calendar_todo_ui.cpp",
+    "sha256": "01aa4ba11a414c6841edd345f4437aeb2474fd6b6e80263dd1f4302d57793ce2",
+    "lines": [
+      30,
+      40,
+      46,
+      404
+    ]
+  },
+  {
+    "label": "Lume calendar editor close",
+    "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\calendar\\todo_sheet_window.cpp",
+    "sha256": "7a5d3d7fec09587c8aed3ae9bd67e998d591f7f4e8e5ab16d710c1c2ce869d00",
+    "lines": [
+      452,
+      575
+    ]
+  },
+  {
+    "label": "GlassBoard widget lifecycle",
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+    "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+    "lines": [
+      714,
+      816,
+      843
+    ]
+  },
+  {
+    "label": "GlassBoard manager disposal",
+    "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetManager.cs",
+    "sha256": "0987e53b06d15bc761cad982457d6be09f64a6423ed1a08df09d79775724e49c",
+    "lines": [
+      530,
+      545
+    ]
+  },
+  {
+    "label": "Existing development settings IME policy",
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\source\\crates\\settings-panel\\src\\win32\\ime.rs",
+    "sha256": "84b39e41858c619b59c965e3e3f0055d568887633c287d5b0b9dbe7a40bd295a",
+    "lines": [
+      74,
+      113,
+      123,
+      134
+    ]
+  },
+  {
+    "label": "Existing .29 private tray screenshot IME and EDIT context policy",
+    "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\source\\crates\\control-center\\src\\win\\tray_qa.rs",
+    "sha256": "1a2f31a1e50311b88c40171d94eb4723081ddbae6707e1e8c3983fd4d86cc68a",
+    "lines": [
+      72,
+      126,
+      132,
+      140
+    ]
+  }
+]

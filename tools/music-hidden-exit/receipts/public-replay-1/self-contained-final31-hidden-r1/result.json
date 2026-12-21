@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+  "arguments": [
+    "--music-check"
+  ],
+  "surface": "private_desktop_never_activated",
+  "timeout_seconds": 25,
+  "diagnostic_scope": "owned_job_exact_exe_sha256_own_threads_local_symbols_only",
+  "stack_samples": [],
+  "normal_exit": true,
+  "timed_out": false,
+  "exit_code": 0,
+  "operation_outcome": "natural_exit",
+  "forced_owned_cleanup": false,
+  "private_desktop_closed": true,
+  "physical_foreground_unchanged": true,
+  "physical_input_desktop_unchanged": true,
+  "owned_physical_foreground_seen": false,
+  "elapsed_seconds": 9.849,
+  "native_playback_marker_reached": true,
+  "stages": [],
+  "logs": [
+    {
+      "path": "stdout.log",
+      "sha256": "2e8f6b32cbf24f6216796a1d0a30c2630d72bcc7397e398e4b977415dd54654e"
+    },
+    {
+      "path": "stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

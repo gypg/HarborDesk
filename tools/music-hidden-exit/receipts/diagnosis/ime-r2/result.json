@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "exe_sha256": "651bc25aa6bb0c82f92119a0f6a51fb5c4dc59c6ea36ced3dba944175cf7a34d",
+  "arguments": [
+    "--music-check"
+  ],
+  "surface": "private_desktop_never_activated",
+  "timeout_seconds": 25,
+  "diagnostic_scope": "owned_job_exact_exe_sha256_own_threads_local_symbols_only",
+  "stack_samples": [
+    {
+      "path": "stack-1.json",
+      "sha256": "e6ea089809a7059c99c4e5d4088479680e9df16a7fc9b0ea3818aaefdd4530df"
+    }
+  ],
+  "normal_exit": true,
+  "timed_out": false,
+  "exit_code": 0,
+  "operation_outcome": "natural_exit",
+  "forced_owned_cleanup": false,
+  "private_desktop_closed": true,
+  "physical_foreground_unchanged": true,
+  "physical_input_desktop_unchanged": true,
+  "owned_physical_foreground_seen": false,
+  "elapsed_seconds": 10.319,
+  "native_playback_marker_reached": true,
+  "stages": [
+    "MUSIC_HIDDEN_STAGE window.create.begin",
+    "MUSIC_HIDDEN_STAGE window.create.end",
+    "MUSIC_HIDDEN_STAGE close.send.begin",
+    "MUSIC_HIDDEN_STAGE wm_close.destroy.begin",
+    "MUSIC_HIDDEN_STAGE wm_destroy.enter",
+    "MUSIC_HIDDEN_STAGE lyrics_drop.begin",
+    "MUSIC_HIDDEN_STAGE lyrics_drop.end",
+    "MUSIC_HIDDEN_STAGE media_reset.begin",
+    "MUSIC_HIDDEN_STAGE media_reset.end",
+    "MUSIC_HIDDEN_STAGE queue_close.begin",
+    "MUSIC_HIDDEN_STAGE queue_close.end",
+    "MUSIC_HIDDEN_STAGE wm_ncdestroy.default.begin",
+    "MUSIC_HIDDEN_STAGE wm_ncdestroy.default.end",
+    "MUSIC_HIDDEN_STAGE widget_drop.begin",
+    "MUSIC_HIDDEN_STAGE widget_drop.end",
+    "MUSIC_HIDDEN_STAGE wm_close.destroy.end",
+    "MUSIC_HIDDEN_STAGE close.send.end",
+    "MUSIC_HIDDEN_STAGE playback.self_check.begin",
+    "MUSIC_HIDDEN_STAGE playback.self_check.end",
+    "MUSIC_HIDDEN_STAGE self_check.success"
+  ],
+  "logs": [
+    {
+      "path": "stdout.log",
+      "sha256": "a48790bc42b89c78559295a8c481af506847b0c6a22d9110595b934a5fb7ab67"
+    },
+    {
+      "path": "stderr.log",
+      "sha256": "e62fbbcfa1da3dfd73f30f33e09943c20682c53eebecfc78ec19fabc12cbd6b2"
+    }
+  ]
+}

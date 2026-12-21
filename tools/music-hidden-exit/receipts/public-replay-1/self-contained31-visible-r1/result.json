@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+  "checks": [
+    {
+      "action": "正在播放",
+      "status": "正在播放：音乐自检-silent-alpha.wav"
+    },
+    {
+      "action": "已暂停",
+      "status": "已暂停：音乐自检-silent-alpha.wav"
+    },
+    {
+      "action": "继续播放",
+      "status": "继续播放：音乐自检-silent-alpha.wav"
+    },
+    {
+      "action": "正在播放",
+      "status": "正在播放：音乐自检-silent-beta.wav"
+    },
+    {
+      "action": "正在播放",
+      "status": "正在播放：音乐自检-silent-alpha.wav"
+    },
+    {
+      "action": "natural_end_advances_queue",
+      "result": "PASS"
+    }
+  ],
+  "surface": "visible_windows_on_private_desktop_never_activated",
+  "silent_generated_wav_only": true,
+  "interactive_default_ime_window_present": true,
+  "initial_resources": {
+    "handles": 238,
+    "gdi": 7,
+    "user": 17
+  },
+  "playing_resources": {
+    "handles": 541,
+    "gdi": 10,
+    "user": 39
+  },
+  "interactive_default_ime_window_still_present": true,
+  "normal_visible_exit_codes": [
+    0
+  ],
+  "wav_exclusive_read_after_close": true,
+  "forced_owned_cleanup": false,
+  "private_desktop_closed": true,
+  "physical_foreground_unchanged": true,
+  "elapsed_seconds": 3.214
+}

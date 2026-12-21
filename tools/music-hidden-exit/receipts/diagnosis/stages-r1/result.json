@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "result": "FAIL",
+  "exe_sha256": "11c1f300b7e17e20c9394c24631c89eaa3fb7b0796bdd88e2800da476466d05e",
+  "arguments": [
+    "--music-check"
+  ],
+  "surface": "private_desktop_never_activated",
+  "timeout_seconds": 25,
+  "diagnostic_scope": "owned_job_exact_exe_sha256_own_threads_local_symbols_only",
+  "stack_samples": [
+    {
+      "path": "stack-1.json",
+      "sha256": "06bbf3326d6991235f108a7769be6aa587887dd5fb271c81a85b3e11ffbb35cc"
+    },
+    {
+      "path": "stack-2.json",
+      "sha256": "e58471b5a1f96775b39ac587df30f5c87c7bc058f7ce487810b01552c2afc5ac"
+    }
+  ],
+  "normal_exit": false,
+  "timed_out": true,
+  "operation_outcome": "timeout_before_natural_exit",
+  "failure": "owned_window_message_timeout:16",
+  "forced_owned_cleanup": true,
+  "private_desktop_closed": true,
+  "physical_foreground_unchanged": true,
+  "elapsed_seconds": 27.033,
+  "native_playback_marker_reached": true,
+  "stages": [
+    "MUSIC_HIDDEN_STAGE window.create.begin",
+    "MUSIC_HIDDEN_STAGE window.create.end",
+    "MUSIC_HIDDEN_STAGE close.send.begin",
+    "MUSIC_HIDDEN_STAGE wm_close.destroy.begin",
+    "MUSIC_HIDDEN_STAGE wm_destroy.enter",
+    "MUSIC_HIDDEN_STAGE lyrics_drop.begin",
+    "MUSIC_HIDDEN_STAGE lyrics_drop.end",
+    "MUSIC_HIDDEN_STAGE media_reset.begin",
+    "MUSIC_HIDDEN_STAGE media_reset.end",
+    "MUSIC_HIDDEN_STAGE queue_close.begin",
+    "MUSIC_HIDDEN_STAGE queue_close.end"
+  ],
+  "logs": [
+    {
+      "path": "stdout.log",
+      "sha256": "2719ad9fb3ff9086576229fa22c6afb4c5c486a8814d06c112ad2ce56cb0328e"
+    },
+    {
+      "path": "stderr.log",
+      "sha256": "ea21991bf960844cf9a921ad6d49917001fbff47c77e07527f91bc640a493aef"
+    }
+  ]
+}

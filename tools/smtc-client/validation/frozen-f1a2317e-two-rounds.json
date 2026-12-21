@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "exe_sha256": "d55d1bfb128fd07f71f047f91719ef9b03e2bdef86b33e49f8e8b62169a34b95",
+  "tool_files_sha256": {
+    "tools/music_transport_smoke.py": "80092464a61b87044e0cb59aedd7f3ed9d4d768a5a18576f0de3be3ac8ef67ec",
+    "tools/smtc-client/src/fixture.rs": "5577e8e460f4ad93a6e57e3d1e3e1dcf262c8feee9468f811fa0b17f11f868df",
+    "tools/smtc-client/src/main.rs": "cddbf868b4752301c26cba8f885bc5ebccdca8baf501e5f2e575441f23075d6d",
+    "tools/smtc-client/src/native.rs": "591e34dbd32c426cb418bbdc8bfd9f0069d1d4ab14a86c7f0dbc02cf90209ab2",
+    "tools/smtc-client/Cargo.toml": "f1f44f03239a4b9f99caa4a6df378a0ede9e72ee298d6c8cd2e740f29d893b22",
+    "tools/smtc-client/README.md": "aeb7d0941cd52980092035ee305f4325c041940daa6ad44fed2cf830577e5b99"
+  },
+  "scenario": "input_desktop_SW_HIDE_read_only_out_of_context_observer",
+  "negative_control": "product-hwnd-no-focus.json",
+  "rounds": [
+    {
+      "round": 1,
+      "run_id": "ce07da80dcc1",
+      "result_file": "frozen-f1a2317e-round-1.json",
+      "status": "passed",
+      "exit_code": 0,
+      "started_utc": "2026-12-11T15:14:40.252041+00:00",
+      "finished_utc": "2026-12-11T15:15:01.343489+00:00",
+      "foreground_before_after_same": true,
+      "foreground_changed_during": true,
+      "foreground_event_count": 5,
+      "focus_observer_error": null,
+      "window_audits": [
+        {
+          "owner_role": "decoy",
+          "scope": "created_pid_all_ui_threads",
+          "monitor_started_before_resume": true,
+          "samples": 279,
+          "event_counts": {
+            "foreground": 0,
+            "top_level_show": 0
+          },
+          "violations": [],
+          "event_monitor_error": null
+        },
+        {
+          "owner_role": "product",
+          "scope": "created_pid_all_ui_threads",
+          "monitor_started_before_resume": true,
+          "samples": 227,
+          "event_counts": {
+            "foreground": 0,
+            "top_level_show": 0
+          },
+          "violations": [],
+          "event_monitor_error": null
+        }
+      ],
+      "api_calls": 5,
+      "negative_controls": {
+        "count": 5,
+        "api_calls": 0,
+        "decoy_unchanged": true
+      },
+      "closed_test_session_disappeared": true,
+      "failure": null,
+      "tool_files_unchanged": true
+    },
+    {
+      "round": 2,
+      "run_id": "cc14a51eae33",
+      "result_file": "frozen-f1a2317e-round-2.json",
+      "status": "passed",
+      "exit_code": 0,
+      "started_utc": "2026-12-11T15:15:01.348570+00:00",
+      "finished_utc": "2026-12-11T15:15:22.350728+00:00",
+      "foreground_before_after_same": true,
+      "foreground_changed_during": true,
+      "foreground_event_count": 9,
+      "focus_observer_error": null,
+      "window_audits": [
+        {
+          "owner_role": "decoy",
+          "scope": "created_pid_all_ui_threads",
+          "monitor_started_before_resume": true,
+          "samples": 281,
+          "event_counts": {
+            "foreground": 0,
+            "top_level_show": 0
+          },
+          "violations": [],
+          "event_monitor_error": null
+        },
+        {
+          "owner_role": "product",
+          "scope": "created_pid_all_ui_threads",
+          "monitor_started_before_resume": true,
+          "samples": 230,
+          "event_counts": {
+            "foreground": 0,
+            "top_level_show": 0
+          },
+          "violations": [],
+          "event_monitor_error": null
+        }
+      ],
+      "api_calls": 5,
+      "negative_controls": {
+        "count": 5,
+        "api_calls": 0,
+        "decoy_unchanged": true
+      },
+      "closed_test_session_disappeared": true,
+      "failure": null,
+      "tool_files_unchanged": true
+    }
+  ],
+  "both_passed": true
+}

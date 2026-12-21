@@ -1,0 +1,1367 @@
+{
+  "elapsed_seconds": 10.1,
+  "processes": [
+    {
+      "pid": 3944,
+      "image": "harbor_music_panel-6d0044bcff700630.exe",
+      "handle_count": 676,
+      "threads": [
+        {
+          "tid": 19932,
+          "stack": [
+            {
+              "symbol": "NtWaitForAlertByThreadId",
+              "offset": 20,
+              "address": "0x7ffa2bab0fd4",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "NtWaitForAlertByThreadId",
+              "offset": 20,
+              "address": "0x7ffa2bab0fd4",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "RtlWaitOnAddress",
+              "offset": 1101,
+              "address": "0x7ffa2ba74d6d",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "RtlWaitOnAddress",
+              "offset": 770,
+              "address": "0x7ffa2ba74c22",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "RtlWaitOnAddress",
+              "offset": 19,
+              "address": "0x7ffa2ba74933",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "WaitOnAddress",
+              "offset": 47,
+              "address": "0x7ffa2936ee2f",
+              "module": "KERNELBASE.dll"
+            },
+            {
+              "symbol": "std::thread::thread::Thread::park",
+              "offset": 113,
+              "address": "0x7ff681ad6ec1",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::sync::mpmc::list::impl$3::recv::closure$1<test::event::CompletedTest>",
+              "offset": 216,
+              "address": "0x7ff6819a7f18",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::sync::mpmc::list::Channel::recv<test::event::CompletedTest>",
+              "offset": 714,
+              "address": "0x7ff6819b9bfa",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "test::console::run_tests_console",
+              "offset": 4071,
+              "address": "0x7ff6819c5547",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "test::test_main_static",
+              "offset": 849,
+              "address": "0x7ff6819ac9b1",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_panel::main",
+              "offset": 21,
+              "address": "0x7ff681932ae5",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "core::ops::function::FnOnce::call_once<void (*)(),tuple$<> >",
+              "offset": 11,
+              "address": "0x7ff6819265cb",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::sys::backtrace::__rust_begin_short_backtrace<void (*)(),tuple$<> >",
+              "offset": 14,
+              "address": "0x7ff68192e1ce",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::rt::lang_start::closure$0<tuple$<> >",
+              "offset": 17,
+              "address": "0x7ff681952a81",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::rt::lang_start_internal",
+              "offset": 176,
+              "address": "0x7ff681addf90",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::rt::lang_start<tuple$<> >",
+              "offset": 58,
+              "address": "0x7ff681952a6a",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "main",
+              "offset": 25,
+              "address": "0x7ff681932b09",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "__scrt_common_main_seh",
+              "offset": 268,
+              "address": "0x7ff681b00cf0",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 3,
+              "pid": 3944,
+              "tid": 19932,
+              "wait_ms": 14433049
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 19824,
+          "stack": [
+            {
+              "symbol": "ZwWaitForSingleObject",
+              "offset": 20,
+              "address": "0x7ffa2baad624",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForSingleObject",
+              "offset": 20,
+              "address": "0x7ffa2baad624",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "WaitForSingleObjectEx",
+              "offset": 142,
+              "address": "0x7ffa2931b6ae",
+              "module": "KERNELBASE.dll"
+            },
+            {
+              "symbol": "std::sys::thread::windows::Thread::join",
+              "offset": 33,
+              "address": "0x7ff681acdb31",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::thread::lifecycle::JoinInner<enum2$<core::result::Result<tuple$<>,alloc::string::String> > >::join<enum2$<core::result::Result<tuple$<>,alloc::string::String> > >",
+              "offset": 64,
+              "address": "0x7ff681932530",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::thread::join_handle::JoinHandle<enum2$<core::result::Result<tuple$<>,alloc::string::String> > >::join<enum2$<core::result::Result<tuple$<>,alloc::string::String> > >",
+              "offset": 48,
+              "address": "0x7ff68194c2b0",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_panel::win32::self_check",
+              "offset": 380,
+              "address": "0x7ff68197f71c",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_panel::self_check",
+              "offset": 358,
+              "address": "0x7ff6819328b6",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_panel::tests::public_window_contract_and_isolated_queue_self_check",
+              "offset": 27,
+              "address": "0x7ff681955d4b",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_panel::tests::public_window_contract_and_isolated_queue_self_check::closure$0",
+              "offset": 24,
+              "address": "0x7ff681927a98",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "core::ops::function::FnOnce::call_once<harbor_music_panel::tests::public_window_contract_and_isolated_queue_self_check::closure_env$0,tuple$<> >",
+              "offset": 22,
+              "address": "0x7ff681926846",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "test::__rust_begin_short_backtrace<enum2$<core::result::Result<tuple$<>,alloc::string::String> >,enum2$<core::result::Result<tuple$<>,alloc::string::String> > (*)()>",
+              "offset": 16,
+              "address": "0x7ff6819989f0",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "test::run_test::closure$0",
+              "offset": 1531,
+              "address": "0x7ff6819a69bb",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::sys::backtrace::__rust_begin_short_backtrace<test::run_test::closure_env$1,tuple$<> >",
+              "offset": 173,
+              "address": "0x7ff6819a0e2d",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "core::ops::function::FnOnce::call_once<std::thread::lifecycle::spawn_unchecked::closure_env$1<test::run_test::closure_env$1,tuple$<> >,tuple$<> >",
+              "offset": 85,
+              "address": "0x7ff6819aaa35",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::sys::thread::windows::impl$0::new::thread_start",
+              "offset": 483,
+              "address": "0x7ff681ae72a3",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 3,
+              "pid": 3944,
+              "tid": 19824,
+              "wait_ms": 14433066
+            },
+            {
+              "kind": 6,
+              "status": 6
+            },
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 15212,
+              "wait_ms": 14433067
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 15212,
+          "stack": [
+            {
+              "symbol": "ZwWaitForSingleObject",
+              "offset": 20,
+              "address": "0x7ffa2baad624",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForSingleObject",
+              "offset": 20,
+              "address": "0x7ffa2baad624",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "WaitForSingleObjectEx",
+              "offset": 142,
+              "address": "0x7ffa2931b6ae",
+              "module": "KERNELBASE.dll"
+            },
+            {
+              "symbol": "std::sys::thread::windows::sleep",
+              "offset": 234,
+              "address": "0x7ff681ae570a",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_playback::windows_backend::imp::wait_for_event<harbor_music_playback::windows_backend::imp::run_native_check::closure_env$16>",
+              "offset": 852,
+              "address": "0x7ff681a7f9b4",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_playback::windows_backend::imp::run_native_check",
+              "offset": 6436,
+              "address": "0x7ff681a7a204",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_playback::windows_backend::imp::self_check",
+              "offset": 973,
+              "address": "0x7ff681a7853d",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_playback::self_check",
+              "offset": 17,
+              "address": "0x7ff681a745d1",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_panel::win32::self_check_on_hidden_thread",
+              "offset": 4833,
+              "address": "0x7ff681985291",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "harbor_music_panel::win32::self_check::closure$0",
+              "offset": 43,
+              "address": "0x7ff681960c8b",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::sys::backtrace::__rust_begin_short_backtrace<harbor_music_panel::win32::self_check::closure_env$0,enum2$<core::result::Result<tuple$<>,alloc::string::String> > >",
+              "offset": 17,
+              "address": "0x7ff68192e201",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::thread::lifecycle::spawn_unchecked::closure$1::closure$0<harbor_music_panel::win32::self_check::closure_env$0,enum2$<core::result::Result<tuple$<>,alloc::string::String> > >",
+              "offset": 91,
+              "address": "0x7ff68193240b",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "core::panic::unwind_safe::impl$25::call_once<enum2$<core::result::Result<tuple$<>,alloc::string::String> >,std::thread::lifecycle::spawn_unchecked::closure$1::closure_env$0<harbor_music_panel::win32::self_check::closure_env$0,enum2$<core::result::Result<tuple$<>,alloc::string::String> > > >",
+              "offset": 57,
+              "address": "0x7ff6819577f9",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::panicking::catch_unwind::do_call<core::panic::unwind_safe::AssertUnwindSafe<std::thread::lifecycle::spawn_unchecked::closure$1::closure_env$0<harbor_music_panel::win32::self_check::closure_env$0,enum2$<core::result::Result<tuple$<>,alloc::string::String> > > >,enum2$<core::result::Result<tuple$<>,alloc::string::String> > >",
+              "offset": 70,
+              "address": "0x7ff68195a5b6",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::thread::lifecycle::JoinInner<enum2$<core::result::Result<tuple$<>,alloc::string::String> > >::join<enum2$<core::result::Result<tuple$<>,alloc::string::String> > >",
+              "offset": 483,
+              "address": "0x7ff6819326d3",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::thread::lifecycle::spawn_unchecked::closure$1<harbor_music_panel::win32::self_check::closure_env$0,enum2$<core::result::Result<tuple$<>,alloc::string::String> > >",
+              "offset": 269,
+              "address": "0x7ff68193212d",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "core::ops::function::FnOnce::call_once<std::thread::lifecycle::spawn_unchecked::closure_env$1<harbor_music_panel::win32::self_check::closure_env$0,enum2$<core::result::Result<tuple$<>,alloc::string::String> > >,tuple$<> >",
+              "offset": 14,
+              "address": "0x7ff6819258ae",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "std::sys::thread::windows::impl$0::new::thread_start",
+              "offset": 483,
+              "address": "0x7ff681ae72a3",
+              "module": "harbor_music_panel-6d0044bcff700630.exe"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 15212,
+              "wait_ms": 14433068
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 36100,
+          "stack": [
+            {
+              "symbol": "NtWaitForMultipleObjects",
+              "offset": 20,
+              "address": "0x7ffa2baae0f4",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "NtWaitForMultipleObjects",
+              "offset": 20,
+              "address": "0x7ffa2baae0f4",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "WaitForMultipleObjectsEx",
+              "offset": 240,
+              "address": "0x7ffa29350d00",
+              "module": "KERNELBASE.dll"
+            },
+            {
+              "symbol": "CoRevokeInitializeSpy",
+              "offset": 3606,
+              "address": "0x7ffa2a65f876",
+              "module": "combase.dll"
+            },
+            {
+              "symbol": "CoRevokeInitializeSpy",
+              "offset": 3216,
+              "address": "0x7ffa2a65f6f0",
+              "module": "combase.dll"
+            },
+            {
+              "symbol": "CoRevokeInitializeSpy",
+              "offset": 2720,
+              "address": "0x7ffa2a65f500",
+              "module": "combase.dll"
+            },
+            {
+              "symbol": "CoRevokeInitializeSpy",
+              "offset": 2601,
+              "address": "0x7ffa2a65f489",
+              "module": "combase.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 3,
+              "pid": 3944,
+              "tid": 36100,
+              "wait_ms": 14433070
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 16600,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 16600,
+              "wait_ms": 14433071
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 5124,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 5124,
+              "wait_ms": 14433073
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 19092,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 19092,
+              "wait_ms": 14433074
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 19368,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 19368,
+              "wait_ms": 14433076
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 13900,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 13900,
+              "wait_ms": 14433077
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 36048,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 36048,
+              "wait_ms": 14433078
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 2860,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 2860,
+              "wait_ms": 14433080
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 30580,
+          "stack": [
+            {
+              "symbol": "NtWaitForMultipleObjects",
+              "offset": 20,
+              "address": "0x7ffa2baae0f4",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "NtWaitForMultipleObjects",
+              "offset": 20,
+              "address": "0x7ffa2baae0f4",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "WaitForMultipleObjectsEx",
+              "offset": 240,
+              "address": "0x7ffa29350d00",
+              "module": "KERNELBASE.dll"
+            },
+            {
+              "symbol": "WaitForMultipleObjects",
+              "offset": 14,
+              "address": "0x7ffa29350bfe",
+              "module": "KERNELBASE.dll"
+            },
+            {
+              "symbol": "DllGetClassObject",
+              "offset": 16411,
+              "address": "0x7ffa1268114b",
+              "module": "Windows.Media.Devices.dll"
+            },
+            {
+              "symbol": "DllGetClassObject",
+              "offset": 20254,
+              "address": "0x7ffa1268204e",
+              "module": "Windows.Media.Devices.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 3,
+              "pid": 3944,
+              "tid": 30580,
+              "wait_ms": 14433081
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 23656,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 23656,
+              "wait_ms": 14433083
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 35292,
+          "stack": [
+            {
+              "symbol": "NtUserMsgWaitForMultipleObjectsEx",
+              "offset": 20,
+              "address": "0x7ffa29a0a124",
+              "module": "win32u.dll"
+            },
+            {
+              "symbol": "NtUserMsgWaitForMultipleObjectsEx",
+              "offset": 20,
+              "address": "0x7ffa29a0a124",
+              "module": "win32u.dll"
+            },
+            {
+              "symbol": "MsgWaitForMultipleObjectsEx",
+              "offset": 158,
+              "address": "0x7ffa2a400cae",
+              "module": "USER32.dll"
+            },
+            {
+              "symbol": "SHTaskPoolQueueTask",
+              "offset": 6944,
+              "address": "0x7ffa29a47530",
+              "module": "shcore.dll"
+            },
+            {
+              "symbol": "SHTaskPoolQueueTask",
+              "offset": 4476,
+              "address": "0x7ffa29a46b8c",
+              "module": "shcore.dll"
+            },
+            {
+              "symbol": "SHStrDupW",
+              "offset": 673,
+              "address": "0x7ffa29a45381",
+              "module": "shcore.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 3,
+              "pid": 3944,
+              "tid": 35292,
+              "wait_ms": 14433085
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 7572,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 7572,
+              "wait_ms": 14433087
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 37984,
+          "stack": [
+            {
+              "symbol": "NtUserMsgWaitForMultipleObjectsEx",
+              "offset": 20,
+              "address": "0x7ffa29a0a124",
+              "module": "win32u.dll"
+            },
+            {
+              "symbol": "NtUserMsgWaitForMultipleObjectsEx",
+              "offset": 20,
+              "address": "0x7ffa29a0a124",
+              "module": "win32u.dll"
+            },
+            {
+              "symbol": "MsgWaitForMultipleObjectsEx",
+              "offset": 158,
+              "address": "0x7ffa2a400cae",
+              "module": "USER32.dll"
+            },
+            {
+              "symbol": "SHTaskPoolQueueTask",
+              "offset": 7313,
+              "address": "0x7ffa29a476a1",
+              "module": "shcore.dll"
+            },
+            {
+              "symbol": "SHTaskPoolQueueTask",
+              "offset": 4476,
+              "address": "0x7ffa29a46b8c",
+              "module": "shcore.dll"
+            },
+            {
+              "symbol": "SHTaskPoolGetCurrentThreadLifetime",
+              "offset": 1033,
+              "address": "0x7ffa29a49289",
+              "module": "shcore.dll"
+            },
+            {
+              "symbol": "RtlDeactivateActivationContext",
+              "offset": 713,
+              "address": "0x7ffa2ba81d09",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 2778,
+              "address": "0x7ffa2ba5d79a",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 3,
+              "pid": 3944,
+              "tid": 37984,
+              "wait_ms": 14433088
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 34064,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 34064,
+              "wait_ms": 14433089
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 2408,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 2408,
+              "wait_ms": 14433091
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 27424,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 27424,
+              "wait_ms": 14433092
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 41924,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 41924,
+              "wait_ms": 14433093
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 38560,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 38560,
+              "wait_ms": 14433095
+            }
+          ],
+          "cycle": false
+        },
+        {
+          "tid": 21948,
+          "stack": [
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "ZwWaitForWorkViaWorkerFactory",
+              "offset": 20,
+              "address": "0x7ffa2bab1034",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "TpReleaseCleanupGroupMembers",
+              "offset": 1863,
+              "address": "0x7ffa2ba5d407",
+              "module": "ntdll.dll"
+            },
+            {
+              "symbol": "BaseThreadInitThunk",
+              "offset": 20,
+              "address": "0x7ffa2a127374",
+              "module": "KERNEL32.DLL"
+            },
+            {
+              "symbol": "RtlUserThreadStart",
+              "offset": 33,
+              "address": "0x7ffa2ba5cc91",
+              "module": "ntdll.dll"
+            }
+          ],
+          "wait_chain": [
+            {
+              "kind": 8,
+              "status": 2,
+              "pid": 3944,
+              "tid": 21948,
+              "wait_ms": 14433096
+            }
+          ],
+          "cycle": false
+        }
+      ]
+    }
+  ]
+}

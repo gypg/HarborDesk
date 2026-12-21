@@ -110,7 +110,7 @@ def _integer(value, minimum=0):
 
 
 def _number(value, minimum=0):
-    return type(value) in (int, float) and math.isfinite(value) and value >= minimum
+    return (type(value) is int or type(value) is float and math.isfinite(value)) and value >= minimum
 
 
 def _sha(value):
@@ -168,6 +168,10 @@ def _suite(report, exe_sha, previous_sha):
           'suite:hash_pair')
     _need(report.get('passed') is True, 'suite:not_passed')
     _no_errors(report, 'suite:error_present')
+    for key, expected in (('candidate_version', CURRENT), ('exe_version', CURRENT), ('previous_version', PREVIOUS)):
+        _need(key not in report or report[key] == expected, 'suite:version_mismatch')
+    _need('native_case_count' not in report or type(report['native_case_count']) is int
+          and report['native_case_count'] == 28, 'suite:case_count_mismatch')
     cases = _object(report.get('cases'), 'suite:cases')
     _need(set(cases) == SUITE_CASES, 'suite:expected_28_cases')
     for name in sorted(SUITE_CASES):

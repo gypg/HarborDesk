@@ -1,0 +1,59 @@
+{
+  "pid": 38100,
+  "tid": 37348,
+  "handle_count": 211,
+  "symbols": [
+    "ZwWaitForSingleObject",
+    "ZwWaitForSingleObject",
+    "WaitForSingleObjectEx",
+    "DllUnregisterServer",
+    "UninitLocalMsCtfMonitor",
+    "CtfImeDispatchDefImeMessage",
+    "CtfImeDestroyThreadMgr",
+    "CtfImeDestroyThreadMgr",
+    "CtfImeDestroyThreadMgr",
+    "CtfImmLastEnabledWndDestroy",
+    "TF_Notify",
+    "IsThreadMessageQueueAttached",
+    "IsWindowVisible",
+    "IsWindowVisible",
+    "KiUserCallbackDispatcher",
+    "NtUserDestroyWindow",
+    "harbor_almanac_widget::win32::tests::native_tab_navigation_moves_through_enabled_controls_both_ways",
+    "harbor_almanac_widget::win32::tests::native_tab_navigation_moves_through_enabled_controls_both_ways::closure$0",
+    "core::ops::function::FnOnce::call_once<harbor_almanac_widget::win32::tests::native_tab_navigation_moves_through_enabled_controls_both_ways::closure_env$0,tuple$<> >",
+    "test::__rust_begin_short_backtrace<enum2$<core::result::Result<tuple$<>,alloc::string::String> >,enum2$<core::result::Result<tuple$<>,alloc::string::String> > (*)()>",
+    "test::run_test::closure$0",
+    "std::sys::backtrace::__rust_begin_short_backtrace<test::run_test::closure_env$1,tuple$<> >",
+    "core::ops::function::FnOnce::call_once<std::thread::lifecycle::spawn_unchecked::closure_env$1<test::run_test::closure_env$1,tuple$<> >,tuple$<> >",
+    "std::sys::thread::windows::impl$0::new::thread_start",
+    "BaseThreadInitThunk",
+    "RtlUserThreadStart"
+  ],
+  "wait_chain": [
+    {
+      "kind": 8,
+      "status": 3,
+      "pid": 38100,
+      "tid": 37348,
+      "wait_ms": 14063007
+    },
+    {
+      "kind": 6,
+      "status": 6
+    },
+    {
+      "kind": 8,
+      "status": 3,
+      "pid": 38100,
+      "tid": 34188,
+      "wait_ms": 14062706
+    }
+  ],
+  "cycle": false,
+  "classification": "MSCTF/COM wait during final IME-enabled HWND destruction after focus traversal",
+  "tab_assertions_reached_destroy": true,
+  "not_in_GetNextDlgTabItem_or_SetFocus": true,
+  "owned_process_only": true,
+  "object_names_collected": false
+}

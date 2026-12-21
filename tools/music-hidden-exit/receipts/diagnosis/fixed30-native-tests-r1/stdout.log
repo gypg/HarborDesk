@@ -1,0 +1,25 @@
+
+running 18 tests
+test lyrics::tests::changed_identity_invalidates_cache_and_unavailable_position_cannot_show_old_lines ... ok
+test lyrics::tests::hidden_loading_and_empty_do_not_load_or_query_the_media_clock ... ok
+test lyrics::tests::missing_invalid_and_untimed_results_are_cached_without_clock_queries ... ok
+test lyrics::tests::pause_samples_once_resumes_at_the_media_clock_and_reopen_keeps_cache ... ok
+test lyrics::tests::reads_once_reuses_cue_ranges_and_supports_backward_seek_and_duplicates ... ok
+test lyrics::tests::track_switch_closes_before_loading_next_track_even_when_paused ... ok
+test queue::tests::all_failed_tracks_stop_after_one_bounded_pass ... ok
+test queue::tests::decode_failures_try_each_track_at_most_once_per_attempt_chain ... ok
+test queue::tests::explicit_wav_self_check_uses_isolated_localappdata_shaped_profile ... ok
+test queue::tests::media_clock_sampling_preserves_events_and_same_track_replay_has_a_new_generation ... ok
+test queue::tests::navigation_and_natural_completion_follow_insertion_order_and_wrap ... ok
+test queue::tests::queue_removal_never_deletes_audio_and_refresh_keeps_stable_order ... ok
+test queue::tests::queue_selection_playback_pause_resume_and_idle_poll_contract ... ok
+test queue::tests::system_next_uses_the_playing_track_after_highlight_changes ... ok
+test queue::tests::two_ready_tracks_with_play_errors_stop_polling_and_close_transport ... ok
+test smtc::tests::commands_follow_actual_playback_and_queue_size ... ok
+test tests::public_window_contract_and_isolated_queue_self_check ... music-panel .23 native: backend position_ms, LRC cache, pause/resume, keyboard, missing/bad LRC, 64-row scroll anchor, source change, read-only files and close PASS
+synthetic PCM position_ms: ready=0, playing=166, paused=180, held=180, resumed=258, stopped=0, closed=None
+ok
+test win32::tests::multi_select_dialog_buffer_parses_single_and_multiple_files ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.98s
+

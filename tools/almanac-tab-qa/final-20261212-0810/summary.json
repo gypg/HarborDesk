@@ -1,0 +1,142 @@
+{
+  "status": "PASS",
+  "ci_finished_local": "2026-12-12T08:09:09.389124+08:00",
+  "finalized_local": "2026-12-12T08:15:38.299768+08:00",
+  "workspace_output": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810",
+  "continued_root": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1",
+  "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\source",
+  "target": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target",
+  "command": [
+    "C:\\Users\\GYP\\.cargo\\bin\\cargo.exe",
+    "test",
+    "--offline",
+    "--locked",
+    "--workspace",
+    "--all-targets",
+    "-j2"
+  ],
+  "top_level_counts": {
+    "passed": 901,
+    "failed": 0,
+    "ignored": 5,
+    "measured": 0,
+    "filtered_out": 0
+  },
+  "top_level_targets": 77,
+  "nested_counts": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0,
+    "measured": 0,
+    "filtered_out": 14
+  },
+  "raw_counts": {
+    "passed": 902,
+    "failed": 0,
+    "ignored": 5,
+    "measured": 0,
+    "filtered_out": 14
+  },
+  "new_guard_tests_passed": 32,
+  "existing_tests_passed": 869,
+  "natural_exit": true,
+  "exit_code": 0,
+  "elapsed_seconds": 71.126,
+  "job_active_pids_before_close": [],
+  "foreground_unchanged": true,
+  "input_desktop_unchanged": true,
+  "input_desktop_before": "Default",
+  "input_desktop_after": "Default",
+  "profile_removed": true,
+  "desktop_handle_closed": true,
+  "cargo_lock_unchanged": true,
+  "patch_count": 8,
+  "changed_or_added_files": 23,
+  "original_assertion_audit": {
+    "passed": true,
+    "files": [
+      {
+        "path": "crates/almanac-widget/src/win32.rs",
+        "original_complete_assertions": 26,
+        "operands_and_order_preserved": true
+      },
+      {
+        "path": "crates/calendar-widget/src/win32.rs",
+        "original_complete_assertions": 49,
+        "operands_and_order_preserved": true
+      },
+      {
+        "path": "crates/control-center/src/win/mod.rs",
+        "original_complete_assertions": 0,
+        "operands_and_order_preserved": true
+      },
+      {
+        "path": "crates/control-center/src/win/tray_qa.rs",
+        "original_complete_assertions": 12,
+        "operands_and_order_preserved": true
+      },
+      {
+        "path": "crates/control-center/src/win/tray_qa/tests/hover.rs",
+        "original_complete_assertions": 13,
+        "operands_and_order_preserved": true
+      },
+      {
+        "path": "crates/control-center/tests/visual_api.rs",
+        "original_complete_assertions": 7,
+        "operands_and_order_preserved": true
+      },
+      {
+        "path": "crates/music-lyrics-window/src/lib.rs",
+        "original_complete_assertions": 7,
+        "operands_and_order_preserved": true
+      },
+      {
+        "path": "crates/music-panel/src/lib.rs",
+        "original_complete_assertions": 0,
+        "operands_and_order_preserved": true
+      },
+      {
+        "path": "crates/subtasks-widget/src/win32.rs",
+        "original_complete_assertions": 0,
+        "operands_and_order_preserved": true
+      },
+      {
+        "path": "crates/wallpaper-panel/src/lib.rs",
+        "original_complete_assertions": 2,
+        "operands_and_order_preserved": true
+      }
+    ],
+    "original_complete_assertions": 116,
+    "unchanged_files_proved_by_manifest": 781
+  },
+  "preservation_audit": {
+    "passed": true,
+    "old_non_source_files_checked": 70,
+    "old_receipts_and_frozen_baseline_unchanged": true,
+    "drift": []
+  },
+  "patch_replay": {
+    "finished_local": "2026-12-12T08:11:09.811255+08:00",
+    "source_archive_sha256": "c76a1ee43ddf67cebebdc3e37ca749562e4254b9b1f8c1d7d70dcca21fe98945",
+    "patch_count": 8,
+    "changed_or_added_files": 23,
+    "git_checks_and_applies_passed": 16,
+    "git_apply_matches_payload": true,
+    "source_only_replay": true,
+    "replay_did_not_build_or_run_tests": true,
+    "passed": true
+  },
+  "final_live_source_verify": {
+    "local": "2026-12-12T08:12:55.995015+08:00",
+    "action": "verify",
+    "source": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\source",
+    "bundle": "C:\\Users\\GYP\\.codex\\worktrees\\harbor-night9\\HarborDesk\\tools\\almanac-tab-qa\\final-20261212-0810",
+    "baseline_file_count": 797,
+    "checked_source_files": 804,
+    "patch_count": 8,
+    "payload_count": 23,
+    "written": [],
+    "passed": true
+  },
+  "remaining_confirmed_blockers": []
+}

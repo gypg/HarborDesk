@@ -1,0 +1,30 @@
+{
+  "command": [
+    "C:\\Users\\GYP\\.cargo\\bin\\cargo.exe",
+    "test",
+    "--offline",
+    "--locked",
+    "--workspace",
+    "--all-targets",
+    "-j2"
+  ],
+  "desktop": "owned_never_activated",
+  "registered": false,
+  "jobs": 2,
+  "rust_test_threads": 2,
+  "timeout_seconds": 260.0,
+  "diagnostics": [],
+  "exit_code": 3758096385,
+  "profile_removed": true,
+  "desktop_handle_closed": true,
+  "passed": 0,
+  "failed": 0,
+  "ignored": 0,
+  "measured": 0,
+  "filtered_out": 0,
+  "timed_out": true,
+  "elapsed_seconds": 260.088,
+  "foreground_unchanged": true,
+  "lock_unchanged": true,
+  "passed_run": false
+}

@@ -1,0 +1,8 @@
+{
+  "reason": "exact known IME destroy wait confirmed by second sample",
+  "owned_test_pids": [
+    15996
+  ],
+  "only_owned_test_terminated": true,
+  "method": "TerminateProcess after capturing full stack/wait chain"
+}

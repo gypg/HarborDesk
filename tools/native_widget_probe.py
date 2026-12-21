@@ -113,7 +113,7 @@ def key(h, vk):
     assert post(h, 0x100, vk, 1) and post(h, 0x101, vk, 0xC0000001)
 
 
-def photograph(desk, h, path):
+def photograph(desk, h, path, *, min_height=101):
     """Capture only this owned QA window without switching the input desktop."""
     from PIL import ImageGrab
 
@@ -128,7 +128,7 @@ def photograph(desk, h, path):
         pic = pool.submit(grab).result(timeout=10)
     assert (
         pic.width > 120
-        and pic.height > 100
+        and pic.height >= min_height
         and len(pic.resize((160, 100)).getcolors(65536)) >= 8
     )
     with path.open("xb") as f:

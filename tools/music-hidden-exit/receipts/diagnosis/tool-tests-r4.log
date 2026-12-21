@@ -1,0 +1,20 @@
+test_bad_hash_never_creates_output_or_launches (test_policy.ExitPolicyTests.test_bad_hash_never_creates_output_or_launches) ... ok
+test_complete_actual_exit_is_required (test_policy.ExitPolicyTests.test_complete_actual_exit_is_required) ... ok
+test_existing_output_is_immutable (test_policy.ExitPolicyTests.test_existing_output_is_immutable) ... ok
+test_external_user_focus_is_recorded_separately_from_our_activation (test_policy.ExitPolicyTests.test_external_user_focus_is_recorded_separately_from_our_activation) ... ok
+test_missing_evidence_cannot_pass (test_policy.ExitPolicyTests.test_missing_evidence_cannot_pass) ... ok
+test_diagnostic_logging_and_unrelated_dependency_changes_are_rejected (test_scope.PatchScopeTests.test_diagnostic_logging_and_unrelated_dependency_changes_are_rejected) ... ok
+test_hidden_wrapper_preserves_all_existing_checks_and_interactive_code (test_scope.PatchScopeTests.test_hidden_wrapper_preserves_all_existing_checks_and_interactive_code) ... ok
+test_production_change_or_weakened_assertion_is_rejected (test_scope.PatchScopeTests.test_production_change_or_weakened_assertion_is_rejected) ... ok
+test_worker_without_ime_or_join_is_rejected (test_scope.PatchScopeTests.test_worker_without_ime_or_join_is_rejected) ... ok
+test_auxiliary_version_readback_is_not_counted_as_gui_attempt (test_summary.SummaryReadbackTests.test_auxiliary_version_readback_is_not_counted_as_gui_attempt) ... ok
+test_evidence_links_cannot_escape_case_directory (test_summary.SummaryReadbackTests.test_evidence_links_cannot_escape_case_directory) ... ok
+test_linked_evidence_detects_changed_bytes (test_summary.SummaryReadbackTests.test_linked_evidence_detects_changed_bytes) ... ok
+test_missing_other_thread_stack_stays_visible (test_summary.SummaryReadbackTests.test_missing_other_thread_stack_stays_visible) ... ok
+test_native_test_count_requires_unfiltered_hidden_self_check (test_summary.SummaryReadbackTests.test_native_test_count_requires_unfiltered_hidden_self_check) ... ok
+test_visible_close_and_ime_evidence_are_required (test_summary.SummaryReadbackTests.test_visible_close_and_ime_evidence_are_required) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.103s
+
+OK

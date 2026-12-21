@@ -8,6 +8,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import preview25_evidence as evidence
 
@@ -420,17 +421,28 @@ class EvidenceTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.reject(data)
 
-    def test_symlinked_report_outside_the_suite_is_rejected(self):
+    def test_resolved_report_outside_the_suite_is_rejected_before_read(self):
         report = self.root / 'music_lyrics.json'
         outside = Path(self.temp.name) / 'outside.json'
-        outside.write_bytes(report.read_bytes())
-        report.unlink()
-        try:
-            report.symlink_to(outside)
-        except OSError:
-            self.skipTest('symlink creation requires Windows developer mode or privilege')
-        with self.assertRaisesRegex(evidence.EvidenceError, '^json:outside_suite$'):
-            self.summarize()
+        resolve = Path.resolve
+
+        def redirected(path, *args, **kwargs):
+            return outside if path == report else resolve(path, *args, **kwargs)
+
+        # Model the OS resolution of a link without requiring symlink privilege.
+        with patch.object(Path, 'resolve', redirected), patch.object(Path, 'open') as opened:
+            with self.assertRaisesRegex(evidence.EvidenceError, '^json:outside_suite$'):
+                evidence._load(self.root.resolve(), 'music_lyrics')
+        opened.assert_not_called()
+
+    def test_optional_suite_metadata_cannot_contradict_the_reports(self):
+        baseline = copy.deepcopy(self.data)
+        for key, value in (('candidate_version', evidence.PREVIOUS), ('previous_version', evidence.CURRENT),
+                           ('native_case_count', 27), ('native_case_count', '28')):
+            data = copy.deepcopy(baseline)
+            data['summary'][key] = value
+            with self.subTest(key=key):
+                self.reject(data)
 
     def test_missing_bad_json_duplicate_keys_nonfinite_and_nonobjects_rejected(self):
         path = self.root / 'performance_panel.json'

@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "kind": "music-hidden-only-development-fix",
+  "summary": {
+    "path": "sanitized-summary-r1.json",
+    "sha256": "fcd4a16651bfc6dee80b97832c4614c22e3e6fe9313ca984b9e9edf856799834",
+    "gui_attempts": 17,
+    "pass": 11,
+    "fail_preserved": 6
+  },
+  "patch": {
+    "path": "music-hidden-only.patch",
+    "sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+    "changed_files": [
+      "crates/music-panel/src/win32.rs",
+      "crates/music-panel/Cargo.toml"
+    ]
+  },
+  "fixed_builds": {
+    "30": {
+      "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+      "hidden_repeats_seconds": [
+        10.582,
+        9.144
+      ],
+      "natural_exit_code": 0,
+      "replay_receipt": "replayed30-replay.json",
+      "source_files": 822,
+      "scope": {
+        "interactive_code_identical": true,
+        "all_existing_self_check_assertions_identical": true,
+        "joined_worker_only": true,
+        "explicit_ime_feature_only": true,
+        "diagnostic_stage_logging": false
+      }
+    },
+    "31": {
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "hidden_repeats_seconds": [
+        9.234,
+        9.016
+      ],
+      "natural_exit_code": 0,
+      "replay_receipt": "replayed31-replay.json",
+      "source_files": 836,
+      "scope": {
+        "interactive_code_identical": true,
+        "all_existing_self_check_assertions_identical": true,
+        "joined_worker_only": true,
+        "explicit_ime_feature_only": true,
+        "diagnostic_stage_logging": false
+      }
+    }
+  },
+  "complete_native_tests": {
+    "30": {
+      "passed": 18,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 0,
+      "receipt": "fixed30-native-tests-r1/result.json",
+      "exe_sha256": "a90d1c37a6e35b2200470da03ff966579a6e543287088e07c69b795357663632"
+    },
+    "31": {
+      "passed": 19,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 0,
+      "receipt": "fixed31-native-tests-r1/result.json",
+      "exe_sha256": "e95518cd9c47e7f63a601fa5454656ae34228285c25db284804db8f29905a6a2"
+    }
+  },
+  "tool_tests": {
+    "passed": 15,
+    "failed": 0,
+    "log": "tool-tests-r4.log",
+    "log_sha256": "847257d910a2d0228ed3d6ca5279361ab164eac33ff6b93aab7acb45241ea873"
+  },
+  "frozen_readback": {
+    "path": "frozen-input-readback-r1.json",
+    "sha256": "8460573290e29b476ee1314f3263eef4e62eaffef4b80fd677eea1c6898f1abc"
+  },
+  "versions": {
+    "path": "version-readback-r1/result.json",
+    "sha256": "26ed69633672445e4fda3288c56aff17cb49ab0a2aa6e3466758a9b905c64f4b"
+  },
+  "tool_sources": {
+    "path": "tool-source-manifest-r1.json",
+    "sha256": "8010c20dde5c82e19832639a6845a5d2467cd8ef084e102e20c2cf6e91db8af6"
+  },
+  "evidence_boundary": "已定位本机最后 IME 窗口销毁等待；尚无 Windows 内部 COM 初始化停滞的更深层符号证据。",
+  "release_state": "independent_fix_not_applied_to_frozen_30_or_31"
+}

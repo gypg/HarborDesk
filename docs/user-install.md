@@ -51,3 +51,11 @@ if ((Get-FileHash -LiteralPath $zip20 -Algorithm SHA256).Hash -ine $sha20) { thr
 以上顺序在隔离 `LOCALAPPDATA` 中分别由 Windows PowerShell 5.1 和 PowerShell 7.7 实跑。两份原始回执：[5.1](https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/receipts/windows-powershell-5.1.json)、[7.7](https://raw.githubusercontent.com/gypg/HarborDesk/fddefca39c840f5c2f300d4b10eaa000c0bcbcdb/artifacts/user-install20-1/receipts/pwsh-7.7.json)。每个宿主均通过 38 项断言，覆盖坏 SHA 拒绝、失败升级保留活动版本、外来目录和 junction 拒绝、损坏状态保持原字节、回退往返及卸载后配置哨兵保留。完整验证摘要：[user-install-20.json](validation/user-install-20.json)。
 
 安装位置为 `%LOCALAPPDATA%\Programs\HarborDock`，应用配置保留在原位置。`Status` 查看活动版本；`Launch` 打开当前活动程序；`Rollback` 切换到历史版本；`Uninstall` 移除受保护清单核对过的安装文件。
+
+## 统一修复、支持范围与所有权生命周期（D19）
+
+`tools\user-install\HarborDock-UserInstall.ps1` 现已统一提供 `SupportScope`、`Install`、`Upgrade`、`Repair`、`Rollback`、`Launch`、`Status`、`Uninstall` 八个入口：
+
+- `SupportScope`：校验当前系统为 Windows 10 19041+ / Windows 11 x64（明确拒绝 ARM64 / x86 / 旧版 Windows），并声明零 WebView2 / .NET / VC++ 运行库依赖；完整支持边界见 [docs/support-scope.md](support-scope.md)。
+- `Repair -ZipPath <zip> -ExpectedSHA256 <sha256>`：在活动版本文件缺失或损坏时，基于受保护 `state.bin` 核对同版本身份与散列后原地原子修复活动版本，并同步受管开机自启与 `harbordock://` 协议。
+- `-RegisterStartup` / `-RegisterProtocol`：按当前用户 `HKCU` 注册 `Run\HarborDesk` 与 `Classes\harbordock`（`--login-callback "%1"`）；拒绝覆盖外来程序占用的同名条目，`Upgrade` / `Rollback` / `Repair` 自动同步路径，`Uninstall` 温和结束受管目录进程并清理受管注册表项，同时完整保留 `%LOCALAPPDATA%\HarborDesk` 与 `%APPDATA%\HarborDesk`。

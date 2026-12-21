@@ -70,6 +70,14 @@ class DistributedSourceTests(unittest.TestCase):
             for name, data in extra:
                 archive.writestr(name, data)
 
+    def inspect(self):
+        return rebuild.inspect_source_zip(
+            self.source_zip,
+            hashlib.sha256(self.source_zip.read_bytes()).hexdigest(),
+            COMMIT,
+            EXE_SHA,
+        )
+
     def run_rebuild(self):
         built = self.root / "mock-built.exe"
 
@@ -180,6 +188,20 @@ class DistributedSourceTests(unittest.TestCase):
                 COMMIT,
                 EXE_SHA,
             )
+
+    def test_requires_build_guard_only_when_new_launcher_imports_it(self):
+        launcher = b"Import-Module (Join-Path $PSScriptRoot 'BuildGuard.psm1') -Force\n"
+        files = self.source_files(**{"tools/build-public.ps1": launcher})
+        self.write_archive(files=files)
+        with self.assertRaisesRegex(ValueError, "BuildGuard"):
+            self.inspect()
+
+        files["tools/BuildGuard.psm1"] = b"function Test-Guard {}\n"
+        self.write_archive(files=files)
+        self.assertEqual(self.inspect()["version"], VERSION)
+
+    def test_accepts_legacy_launcher_without_build_guard(self):
+        self.assertEqual(self.inspect()["version"], VERSION)
 
     def test_rejects_verification_or_version_mismatch(self):
         files = self.source_files()

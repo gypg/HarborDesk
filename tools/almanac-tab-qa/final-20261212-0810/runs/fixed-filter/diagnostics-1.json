@@ -1,0 +1,727 @@
+[
+  {
+    "pid": 40016,
+    "image": "harbor_almanac_widget-cf5d5641af43f99a.exe",
+    "handle_count": 187,
+    "threads": [
+      {
+        "tid": 40640,
+        "stack": [
+          {
+            "symbol": "ZwWaitForSingleObject",
+            "offset": 20,
+            "address": "0x7ffa2baad624"
+          },
+          {
+            "symbol": "ZwWaitForSingleObject",
+            "offset": 20,
+            "address": "0x7ffa2baad624"
+          },
+          {
+            "symbol": "WaitForSingleObjectEx",
+            "offset": 142,
+            "address": "0x7ffa2931b6ae"
+          },
+          {
+            "symbol": "std::sys::thread::windows::Thread::join",
+            "offset": 33,
+            "address": "0x7ff72d735e91"
+          },
+          {
+            "symbol": "test::run_tests::RunningTest::join",
+            "offset": 54,
+            "address": "0x7ff72d6d70a6"
+          },
+          {
+            "symbol": "test::console::run_tests_console",
+            "offset": 10140,
+            "address": "0x7ff72d6e968c"
+          },
+          {
+            "symbol": "test::test_main_static",
+            "offset": 849,
+            "address": "0x7ff72d6cf341"
+          },
+          {
+            "symbol": "harbor_almanac_widget::main",
+            "offset": 21,
+            "address": "0x7ff72d69bbf5"
+          },
+          {
+            "symbol": "core::ops::function::FnOnce::call_once<void (*)(),tuple$<> >",
+            "offset": 11,
+            "address": "0x7ff72d6a101b"
+          },
+          {
+            "symbol": "std::sys::backtrace::__rust_begin_short_backtrace<void (*)(),tuple$<> >",
+            "offset": 14,
+            "address": "0x7ff72d6a017e"
+          },
+          {
+            "symbol": "std::rt::lang_start::closure$0<tuple$<> >",
+            "offset": 17,
+            "address": "0x7ff72d698c21"
+          },
+          {
+            "symbol": "std::rt::lang_start_internal",
+            "offset": 176,
+            "address": "0x7ff72d746430"
+          },
+          {
+            "symbol": "std::rt::lang_start<tuple$<> >",
+            "offset": 58,
+            "address": "0x7ff72d698c0a"
+          },
+          {
+            "symbol": "main",
+            "offset": 25,
+            "address": "0x7ff72d69bc19"
+          },
+          {
+            "symbol": "__scrt_common_main_seh",
+            "offset": 268,
+            "address": "0x7ff72d766250"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 40016,
+            "tid": 40640,
+            "wait_ms": 14103275
+          },
+          {
+            "kind": 6,
+            "status": 6
+          },
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 40016,
+            "tid": 31484,
+            "wait_ms": 14102930
+          },
+          {
+            "kind": 6,
+            "status": 6
+          },
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 40016,
+            "tid": 41836,
+            "wait_ms": 14102931
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 36716,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 40016,
+            "tid": 36716,
+            "wait_ms": 14103292
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 23732,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 40016,
+            "tid": 23732,
+            "wait_ms": 14103293
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 18316,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 40016,
+            "tid": 18316,
+            "wait_ms": 14103294
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 31484,
+        "stack": [
+          {
+            "symbol": "ZwWaitForSingleObject",
+            "offset": 20,
+            "address": "0x7ffa2baad624"
+          },
+          {
+            "symbol": "ZwWaitForSingleObject",
+            "offset": 20,
+            "address": "0x7ffa2baad624"
+          },
+          {
+            "symbol": "WaitForSingleObjectEx",
+            "offset": 142,
+            "address": "0x7ffa2931b6ae"
+          },
+          {
+            "symbol": "DllUnregisterServer",
+            "offset": 1143,
+            "address": "0x7ffa01d4fc97"
+          },
+          {
+            "symbol": "UninitLocalMsCtfMonitor",
+            "offset": 19,
+            "address": "0x7ffa01d4fe33"
+          },
+          {
+            "symbol": "CtfImeDispatchDefImeMessage",
+            "offset": 2258,
+            "address": "0x7ffa2a8fdd22"
+          },
+          {
+            "symbol": "CtfImeDestroyThreadMgr",
+            "offset": 957,
+            "address": "0x7ffa2a8fd1bd"
+          },
+          {
+            "symbol": "CtfImeDestroyThreadMgr",
+            "offset": 206,
+            "address": "0x7ffa2a8fcece"
+          },
+          {
+            "symbol": "CtfImeDestroyThreadMgr",
+            "offset": 48,
+            "address": "0x7ffa2a8fce30"
+          },
+          {
+            "symbol": "CtfImmLastEnabledWndDestroy",
+            "offset": 152,
+            "address": "0x7ffa29d21e08"
+          },
+          {
+            "symbol": "CtfNotifyIME",
+            "offset": 1247,
+            "address": "0x7ffa2a8feb4f"
+          },
+          {
+            "symbol": "RtlProcessFlsData",
+            "offset": 309,
+            "address": "0x7ffa2ba6f3a5"
+          },
+          {
+            "symbol": "LdrShutdownThread",
+            "offset": 72,
+            "address": "0x7ffa2ba27498"
+          },
+          {
+            "symbol": "RtlExitUserThread",
+            "offset": 62,
+            "address": "0x7ffa2ba5ec6e"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 29,
+            "address": "0x7ffa2a12737d"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 40016,
+            "tid": 31484,
+            "wait_ms": 14103296
+          },
+          {
+            "kind": 6,
+            "status": 6
+          },
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 40016,
+            "tid": 41836,
+            "wait_ms": 14102931
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 41836,
+        "stack": [
+          {
+            "symbol": "NtUserMsgWaitForMultipleObjectsEx",
+            "offset": 20,
+            "address": "0x7ffa29a0a124"
+          },
+          {
+            "symbol": "NtUserMsgWaitForMultipleObjectsEx",
+            "offset": 20,
+            "address": "0x7ffa29a0a124"
+          },
+          {
+            "symbol": "MsgWaitForMultipleObjectsEx",
+            "offset": 158,
+            "address": "0x7ffa2a400cae"
+          },
+          {
+            "symbol": "Ordinal87",
+            "offset": 12601,
+            "address": "0x7ffa2a608219"
+          },
+          {
+            "symbol": "Ordinal87",
+            "offset": 12139,
+            "address": "0x7ffa2a60804b"
+          },
+          {
+            "symbol": "CoWaitForMultipleHandles",
+            "offset": 4838,
+            "address": "0x7ffa2a625206"
+          },
+          {
+            "symbol": "Ordinal87",
+            "offset": 13555,
+            "address": "0x7ffa2a6085d3"
+          },
+          {
+            "symbol": "CoWaitForMultipleObjects",
+            "offset": 555,
+            "address": "0x7ffa2a623b6b"
+          },
+          {
+            "symbol": "Ordinal87",
+            "offset": 11204,
+            "address": "0x7ffa2a607ca4"
+          },
+          {
+            "symbol": "CStdStubBuffer_Invoke",
+            "offset": 366,
+            "address": "0x7ffa2a64c72e"
+          },
+          {
+            "symbol": "NdrMesSimpleTypeEncodeAll",
+            "offset": 14644,
+            "address": "0x7ffa2b136aa4"
+          },
+          {
+            "symbol": "PropVariantClear",
+            "offset": 3080,
+            "address": "0x7ffa2a63c1b8"
+          },
+          {
+            "symbol": "ObjectStublessClient32",
+            "offset": 32354,
+            "address": "0x7ffa2a6c17a2"
+          },
+          {
+            "symbol": "RoGetAgileReference",
+            "offset": 8646,
+            "address": "0x7ffa2a5fac66"
+          },
+          {
+            "symbol": "NdrOleInitializeExtension",
+            "offset": 1722,
+            "address": "0x7ffa2a669e8a"
+          },
+          {
+            "symbol": "RoGetAgileReference",
+            "offset": 15205,
+            "address": "0x7ffa2a5fc605"
+          },
+          {
+            "symbol": "CoGetClassObject",
+            "offset": 14976,
+            "address": "0x7ffa2a5d8a40"
+          },
+          {
+            "symbol": "CoCreateInstance",
+            "offset": 6410,
+            "address": "0x7ffa2a5d216a"
+          },
+          {
+            "symbol": "CoCreateInstance",
+            "offset": 944,
+            "address": "0x7ffa2a5d0c10"
+          },
+          {
+            "symbol": "CoCreateInstance",
+            "offset": 268,
+            "address": "0x7ffa2a5d096c"
+          },
+          {
+            "symbol": "TF_InvalidAssemblyListCacheIfExist",
+            "offset": 4608,
+            "address": "0x7ffa2a92e360"
+          },
+          {
+            "symbol": "TF_SendLangBandMsg",
+            "offset": 102400,
+            "address": "0x7ffa2a968e10"
+          },
+          {
+            "symbol": "TF_SetDefaultRemoteKeyboardLayout",
+            "offset": 103780,
+            "address": "0x7ffa2a949f04"
+          },
+          {
+            "symbol": "TF_Notify",
+            "offset": 37864,
+            "address": "0x7ffa2a914cb8"
+          },
+          {
+            "symbol": "TF_CreateCicLoadMutex",
+            "offset": 1135,
+            "address": "0x7ffa2a91df6f"
+          },
+          {
+            "symbol": "TF_CreateCicLoadMutex",
+            "offset": 1841,
+            "address": "0x7ffa2a91e231"
+          },
+          {
+            "symbol": "TF_CreateCicLoadMutex",
+            "offset": 2281,
+            "address": "0x7ffa2a91e3e9"
+          },
+          {
+            "symbol": "TF_CreateCicLoadMutex",
+            "offset": 3826,
+            "address": "0x7ffa2a91e9f2"
+          },
+          {
+            "symbol": "TF_InitSystem",
+            "offset": 585,
+            "address": "0x7ffa2a91d879"
+          },
+          {
+            "symbol": "DoMsCtfMonitor",
+            "offset": 603,
+            "address": "0x7ffa01d439bb"
+          },
+          {
+            "symbol": "DllUnregisterServer",
+            "offset": 1266,
+            "address": "0x7ffa01d4fd12"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 40016,
+            "tid": 41836,
+            "wait_ms": 14103298
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 35920,
+        "stack": [
+          {
+            "symbol": "NtAlpcSendWaitReceivePort",
+            "offset": 20,
+            "address": "0x7ffa2baae714"
+          },
+          {
+            "symbol": "NtAlpcSendWaitReceivePort",
+            "offset": 20,
+            "address": "0x7ffa2baae714"
+          },
+          {
+            "symbol": "TF_Notify",
+            "offset": 25455,
+            "address": "0x7ffa2a911c3f"
+          },
+          {
+            "symbol": "TF_GetThreadFlags",
+            "offset": 2108,
+            "address": "0x7ffa2a8f8dcc"
+          },
+          {
+            "symbol": "TF_GetThreadFlags",
+            "offset": 1650,
+            "address": "0x7ffa2a8f8c02"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 40016,
+            "tid": 35920,
+            "wait_ms": 14103300
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 38324,
+        "stack": [
+          {
+            "symbol": "NtWaitForMultipleObjects",
+            "offset": 20,
+            "address": "0x7ffa2baae0f4"
+          },
+          {
+            "symbol": "NtWaitForMultipleObjects",
+            "offset": 20,
+            "address": "0x7ffa2baae0f4"
+          },
+          {
+            "symbol": "WaitForMultipleObjectsEx",
+            "offset": 240,
+            "address": "0x7ffa29350d00"
+          },
+          {
+            "symbol": "CoRevokeInitializeSpy",
+            "offset": 3606,
+            "address": "0x7ffa2a65f876"
+          },
+          {
+            "symbol": "CoRevokeInitializeSpy",
+            "offset": 3216,
+            "address": "0x7ffa2a65f6f0"
+          },
+          {
+            "symbol": "CoRevokeInitializeSpy",
+            "offset": 2720,
+            "address": "0x7ffa2a65f500"
+          },
+          {
+            "symbol": "CoRevokeInitializeSpy",
+            "offset": 2601,
+            "address": "0x7ffa2a65f489"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 3,
+            "pid": 40016,
+            "tid": 38324,
+            "wait_ms": 14103302
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 34916,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 40016,
+            "tid": 34916,
+            "wait_ms": 14103303
+          }
+        ],
+        "cycle": false
+      },
+      {
+        "tid": 9380,
+        "stack": [
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "ZwWaitForWorkViaWorkerFactory",
+            "offset": 20,
+            "address": "0x7ffa2bab1034"
+          },
+          {
+            "symbol": "TpReleaseCleanupGroupMembers",
+            "offset": 1863,
+            "address": "0x7ffa2ba5d407"
+          },
+          {
+            "symbol": "BaseThreadInitThunk",
+            "offset": 20,
+            "address": "0x7ffa2a127374"
+          },
+          {
+            "symbol": "RtlUserThreadStart",
+            "offset": 33,
+            "address": "0x7ffa2ba5cc91"
+          }
+        ],
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 40016,
+            "tid": 9380,
+            "wait_ms": 14103304
+          }
+        ],
+        "cycle": false
+      }
+    ]
+  }
+]

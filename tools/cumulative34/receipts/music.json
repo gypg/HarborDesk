@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "kind": "cumulative-music-paired-observation",
+  "result": "PASS",
+  "exe_sha256": "75dc898ff620774ffa4993368051c745145bd55c72f0c7bd61cf66581dbd73b4",
+  "public_summary_sha256": "4dbab233cec47b25d157220a1697603a718ea9afe533d12baf04a096e32ceb9c",
+  "hidden_timeout_seconds": 25,
+  "planned_rounds": [
+    "hidden-r1",
+    "hidden-r2",
+    "visible-r1"
+  ],
+  "rounds": [
+    {
+      "case": "hidden-r1",
+      "kind": "hidden",
+      "result": "PASS",
+      "exe_sha256": "75dc898ff620774ffa4993368051c745145bd55c72f0c7bd61cf66581dbd73b4",
+      "worker_exit_code": 0,
+      "raw_receipt": {
+        "path": "hidden-r1/result.json",
+        "sha256": "2e44ae480d500c417fa042e2160322e40bba2c85d7241677b8db5262103df4b7"
+      },
+      "observer_receipt": {
+        "path": "hidden-r1/observation.json",
+        "sha256": "1bd864c36ad3097b5eeea664a84597aab4f657d32b7949b7c2ffa36f6d9a2935"
+      },
+      "physical_input_desktop_unchanged": true,
+      "observation": {
+        "normal_exit": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 25,
+        "arguments": [
+          "--music-check"
+        ],
+        "native_playback_marker_reached": true,
+        "forced_owned_cleanup": false,
+        "private_desktop_closed": true,
+        "physical_foreground_unchanged": true,
+        "physical_input_desktop_unchanged": true,
+        "owned_physical_foreground_seen": false,
+        "elapsed_seconds": 9.371
+      }
+    },
+    {
+      "case": "hidden-r2",
+      "kind": "hidden",
+      "result": "PASS",
+      "exe_sha256": "75dc898ff620774ffa4993368051c745145bd55c72f0c7bd61cf66581dbd73b4",
+      "worker_exit_code": 0,
+      "raw_receipt": {
+        "path": "hidden-r2/result.json",
+        "sha256": "63699944fc7f6e43fc710560bb78ea96f2ae71cd534fd226b679bc6ed84c2a4c"
+      },
+      "observer_receipt": {
+        "path": "hidden-r2/observation.json",
+        "sha256": "0ff7dabaa21585ae6fc7b84063cb00e4688d7483faba1f954bc2d496a1e4ee5f"
+      },
+      "physical_input_desktop_unchanged": true,
+      "observation": {
+        "normal_exit": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 25,
+        "arguments": [
+          "--music-check"
+        ],
+        "native_playback_marker_reached": true,
+        "forced_owned_cleanup": false,
+        "private_desktop_closed": true,
+        "physical_foreground_unchanged": true,
+        "physical_input_desktop_unchanged": true,
+        "owned_physical_foreground_seen": false,
+        "elapsed_seconds": 9.159
+      }
+    },
+    {
+      "case": "visible-r1",
+      "kind": "visible",
+      "result": "PASS",
+      "exe_sha256": "75dc898ff620774ffa4993368051c745145bd55c72f0c7bd61cf66581dbd73b4",
+      "worker_exit_code": 0,
+      "raw_receipt": {
+        "path": "visible-r1/result.json",
+        "sha256": "88cd0fb1ae7866732e2b17ecb6e975fcfcb00bc8cd66fd39410515760c653be2"
+      },
+      "observer_receipt": {
+        "path": "visible-r1/observation.json",
+        "sha256": "aa359d938f55bc6ba8acf028d2e4ccdfb034ca424d896e549898cebe551d3b6a"
+      },
+      "physical_input_desktop_unchanged": true,
+      "observation": {
+        "normal_visible_exit_codes": [
+          0
+        ],
+        "silent_generated_wav_only": true,
+        "interactive_default_ime_window_present": true,
+        "interactive_default_ime_window_still_present": true,
+        "wav_exclusive_read_after_close": true,
+        "forced_owned_cleanup": false,
+        "private_desktop_closed": true,
+        "physical_foreground_unchanged": true,
+        "elapsed_seconds": 2.787,
+        "checks": [
+          {
+            "action": "正在播放",
+            "status": "正在播放：音乐自检-silent-alpha.wav"
+          },
+          {
+            "action": "已暂停",
+            "status": "已暂停：音乐自检-silent-alpha.wav"
+          },
+          {
+            "action": "继续播放",
+            "status": "继续播放：音乐自检-silent-alpha.wav"
+          },
+          {
+            "action": "正在播放",
+            "status": "正在播放：音乐自检-silent-beta.wav"
+          },
+          {
+            "action": "正在播放",
+            "status": "正在播放：音乐自检-silent-alpha.wav"
+          },
+          {
+            "action": "natural_end_advances_queue",
+            "result": "PASS"
+          }
+        ]
+      }
+    }
+  ],
+  "surface": "private_desktops_never_activated",
+  "audio": "generated_silent_wav_only",
+  "exe_sha256_after": "75dc898ff620774ffa4993368051c745145bd55c72f0c7bd61cf66581dbd73b4",
+  "same_exe_all_rounds": true,
+  "executable_read_handle_closed": true,
+  "elapsed_seconds": 23.889
+}

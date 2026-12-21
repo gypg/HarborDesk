@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "run_id": "3b8c6f223af3",
+  "validation_kind": "tool_native_self_check",
+  "started_utc": "2026-12-11T14:55:36.869198+00:00",
+  "os": "Windows",
+  "os_version": "10.0.19045",
+  "private_desktop": false,
+  "digital_silence_only": true,
+  "helper_build_mode": "provided_offline_binary",
+  "tool_source_sha256": {
+    "music_transport_smoke.py": "bd1381636a6898728d73dc6269fdca62c8d39ec43dca77376b799d29b8e60f30",
+    "smtc-client/Cargo.toml": "f1f44f03239a4b9f99caa4a6df378a0ede9e72ee298d6c8cd2e740f29d893b22",
+    "smtc-client/src/main.rs": "cddbf868b4752301c26cba8f885bc5ebccdca8baf501e5f2e575441f23075d6d",
+    "smtc-client/src/native.rs": "591e34dbd32c426cb418bbdc8bfd9f0069d1d4ab14a86c7f0dbc02cf90209ab2",
+    "smtc-client/src/fixture.rs": "5577e8e460f4ad93a6e57e3d1e3e1dcf262c8feee9468f811fa0b17f11f868df"
+  },
+  "client_sha256": "0267b0c18b9e0e5d464d54ff197e61fb9248f3721a03ef45c202cb004fb07ef3",
+  "failure": {
+    "stage": "hidden_window",
+    "reason": "owned_window_became_visible_or_foreground"
+  },
+  "status": "failed",
+  "finished_utc": "2026-12-11T14:55:40.830405+00:00",
+  "temporary_artifact_name": "HarborSMTC-smoke-k7coy4dq"
+}

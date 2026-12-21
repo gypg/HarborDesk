@@ -1,0 +1,44 @@
+[
+  {
+    "pid": 7448,
+    "image": "harbor_dock_appearance-8b3a40b499236c31.exe",
+    "handle_count": 79,
+    "threads": [
+      {
+        "tid": 28872,
+        "stack": {
+          "symbol_error": -2147483635
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 9500,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 37824,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 19532,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      },
+      {
+        "tid": 41336,
+        "stack": {
+          "symbol_error": 87
+        },
+        "wait_chain_error": 87
+      }
+    ]
+  }
+]

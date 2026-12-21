@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "scope": "P6_offline_update_failure_observation",
+  "release_qualification": false,
+  "reports": [
+    {
+      "report": "update-failure34-entry2-1/report.json",
+      "report_sha256": "a4e37ea06510378569bfcb405ab71380d07574d32ddb89ef85260828ba525736",
+      "exe_sha256": "0cd6ef7639d8c0c55bb3397c058462dc52774f5ec59dea5b737e33d6c7925070",
+      "previous_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+      "candidate_version": "HarborDesk Dock 0.6.0-preview.34+taskbar-entry.2",
+      "previous_version": "HarborDesk Dock 0.6.0-preview.33",
+      "observed_checks_passed": false,
+      "overall_status": "failed",
+      "passed_cases": 9,
+      "required_cases": 13,
+      "cases": {
+        "candidate_identity": {
+          "status": "passed"
+        },
+        "previous_identity": {
+          "status": "passed"
+        },
+        "candidate_injected_failure_recovery": {
+          "status": "passed"
+        },
+        "candidate_cli_after_failure": {
+          "status": "failed",
+          "reason": "updates_cli_panel_missing"
+        },
+        "candidate_dock_after_failure": {
+          "status": "failed",
+          "reason": "private_job_retained_processes"
+        },
+        "previous_injected_failure_recovery": {
+          "status": "passed"
+        },
+        "previous_cli_after_candidate": {
+          "status": "passed"
+        },
+        "previous_dock_after_candidate": {
+          "status": "passed"
+        },
+        "candidate_cli_after_previous": {
+          "status": "failed",
+          "reason": "updates_cli_panel_missing"
+        },
+        "candidate_dock_after_previous": {
+          "status": "failed",
+          "reason": "private_job_retained_processes"
+        },
+        "protected_files_unchanged": {
+          "status": "passed"
+        },
+        "binary_bytes_unchanged": {
+          "status": "passed"
+        },
+        "desktop_and_process_cleanup": {
+          "status": "passed"
+        }
+      },
+      "cleanup": {
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true,
+        "all_owned_jobs_empty": true,
+        "forced_cleanup_sessions": 4
+      },
+      "evidence_layers": {
+        "same_exe_injected_native_failure": "passed",
+        "production_panel_idle_and_command_dispatch": "failed",
+        "previous_executable_after_injected_failure": "passed",
+        "real_http_failure_in_production_panel": "not_run_no_offline_injection",
+        "download_install_failure_and_automatic_rollback": "not_run_product_has_no_installer",
+        "separate_rebuilt_backend": "not_run_exact_exe_checks_used"
+      },
+      "tested_runner_sha256": "d4cd0fc40513e959a752a4a0d823f6f329a07c67166345300714e71a1ac8f915"
+    },
+    {
+      "report": "update-failure34-entry2-diagnostic-1/report.json",
+      "report_sha256": "f0978da83df4f4dc34e9d7e48bf5755e7002a0339dcb32cb8a318d0266fb0db1",
+      "exe_sha256": "0cd6ef7639d8c0c55bb3397c058462dc52774f5ec59dea5b737e33d6c7925070",
+      "previous_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+      "candidate_version": "HarborDesk Dock 0.6.0-preview.34+taskbar-entry.2",
+      "previous_version": "HarborDesk Dock 0.6.0-preview.33",
+      "observed_checks_passed": false,
+      "overall_status": "failed",
+      "passed_cases": 9,
+      "required_cases": 13,
+      "cases": {
+        "candidate_identity": {
+          "status": "passed"
+        },
+        "previous_identity": {
+          "status": "passed"
+        },
+        "candidate_injected_failure_recovery": {
+          "status": "passed"
+        },
+        "candidate_cli_after_failure": {
+          "status": "failed",
+          "reason": "updates_cli_panel_missing"
+        },
+        "candidate_dock_after_failure": {
+          "status": "failed",
+          "reason": "menu_165_no_update_panel"
+        },
+        "previous_injected_failure_recovery": {
+          "status": "passed"
+        },
+        "previous_cli_after_candidate": {
+          "status": "passed"
+        },
+        "previous_dock_after_candidate": {
+          "status": "passed"
+        },
+        "candidate_cli_after_previous": {
+          "status": "failed",
+          "reason": "updates_cli_panel_missing"
+        },
+        "candidate_dock_after_previous": {
+          "status": "failed",
+          "reason": "menu_165_no_update_panel"
+        },
+        "protected_files_unchanged": {
+          "status": "passed"
+        },
+        "binary_bytes_unchanged": {
+          "status": "passed"
+        },
+        "desktop_and_process_cleanup": {
+          "status": "passed"
+        }
+      },
+      "cleanup": {
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true,
+        "all_owned_jobs_empty": true,
+        "forced_cleanup_sessions": 4
+      },
+      "evidence_layers": {
+        "same_exe_injected_native_failure": "passed",
+        "production_panel_idle_and_command_dispatch": "failed",
+        "previous_executable_after_injected_failure": "passed",
+        "real_http_failure_in_production_panel": "not_run_no_offline_injection",
+        "download_install_failure_and_automatic_rollback": "not_run_product_has_no_installer",
+        "separate_rebuilt_backend": "not_run_exact_exe_checks_used"
+      },
+      "tested_runner_sha256": "73148b57a36ebffe2f74581ee3947054fd1c8b390f3d1f693a40f7262e6712fb"
+    },
+    {
+      "report": "update-failure34-final-1/report.json",
+      "report_sha256": "e6a71692ae6e743cbc047c4d04cb2a71b8cad4f1c3c7a81669b7fc684bfb88c8",
+      "exe_sha256": "75dc898ff620774ffa4993368051c745145bd55c72f0c7bd61cf66581dbd73b4",
+      "previous_sha256": "ee9b8b6f1b16c908047230d7da000b361a8399df70bb59dc98363dde1a2379a1",
+      "candidate_version": "HarborDesk Dock 0.6.0-preview.34",
+      "previous_version": "HarborDesk Dock 0.6.0-preview.33",
+      "observed_checks_passed": true,
+      "overall_status": "partial",
+      "passed_cases": 13,
+      "required_cases": 13,
+      "cases": {
+        "candidate_identity": {
+          "status": "passed"
+        },
+        "previous_identity": {
+          "status": "passed"
+        },
+        "candidate_injected_failure_recovery": {
+          "status": "passed"
+        },
+        "candidate_cli_after_failure": {
+          "status": "passed"
+        },
+        "candidate_dock_after_failure": {
+          "status": "passed"
+        },
+        "previous_injected_failure_recovery": {
+          "status": "passed"
+        },
+        "previous_cli_after_candidate": {
+          "status": "passed"
+        },
+        "previous_dock_after_candidate": {
+          "status": "passed"
+        },
+        "candidate_cli_after_previous": {
+          "status": "passed"
+        },
+        "candidate_dock_after_previous": {
+          "status": "passed"
+        },
+        "protected_files_unchanged": {
+          "status": "passed"
+        },
+        "binary_bytes_unchanged": {
+          "status": "passed"
+        },
+        "desktop_and_process_cleanup": {
+          "status": "passed"
+        }
+      },
+      "cleanup": {
+        "input_desktop_unchanged": true,
+        "foreground_unchanged": true,
+        "all_owned_jobs_empty": true,
+        "forced_cleanup_sessions": 0
+      },
+      "evidence_layers": {
+        "same_exe_injected_native_failure": "passed",
+        "production_panel_idle_and_command_dispatch": "passed",
+        "previous_executable_after_injected_failure": "passed",
+        "real_http_failure_in_production_panel": "not_run_no_offline_injection",
+        "download_install_failure_and_automatic_rollback": "not_run_product_has_no_installer",
+        "separate_rebuilt_backend": "not_run_exact_exe_checks_used"
+      },
+      "tested_runner_sha256": "73148b57a36ebffe2f74581ee3947054fd1c8b390f3d1f693a40f7262e6712fb"
+    }
+  ],
+  "driver_unit_tests": {
+    "passed": 10,
+    "total": 10,
+    "log": "update-failure34-unit-2/unittest.log",
+    "test_file_sha256": "c9886ea4ce801d2ed2f3cc5665e9e7c5a0d33249238170574edc82d334eb0a6d"
+  },
+  "launcher_parse_checks": [
+    {
+      "host": "5.1.19041.6456",
+      "utf8_bom": true,
+      "parse_errors": []
+    },
+    {
+      "parse_errors": [],
+      "host": "7.7.0",
+      "utf8_bom": true
+    }
+  ],
+  "entry2_failure": "Production --updates rejects the +taskbar-entry.2 version metadata; observed owned native error dialog, hidden injected check passes.",
+  "final34_conclusion": "13/13 defined observations pass; injected timeout/invalid-catalog recovery and explicit .34/.33/.34 process reuse verified.",
+  "unexercised": [
+    "real production HTTPS failure",
+    "package download/install failure or automatic installer rollback"
+  ],
+  "source_review": "source-review.json",
+  "changes": [
+    "tools/update-failure34/run.py",
+    "tools/update-failure34/test_run.py",
+    "tools/update-failure34/replay.ps1",
+    "tools/update-failure34/source-review.json",
+    "tools/update-failure34/README.md",
+    "tools/update-failure34/handoff.json"
+  ]
+}

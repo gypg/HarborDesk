@@ -1,0 +1,11 @@
+{
+  "finished_local": "2026-12-12T08:11:09.811255+08:00",
+  "source_archive_sha256": "c76a1ee43ddf67cebebdc3e37ca749562e4254b9b1f8c1d7d70dcca21fe98945",
+  "patch_count": 8,
+  "changed_or_added_files": 23,
+  "git_checks_and_applies_passed": 16,
+  "git_apply_matches_payload": true,
+  "source_only_replay": true,
+  "replay_did_not_build_or_run_tests": true,
+  "passed": true
+}

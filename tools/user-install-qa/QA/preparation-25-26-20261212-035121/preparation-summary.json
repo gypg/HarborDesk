@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-12-11T19:57:38.653913+00:00",
+  "kind": "preview25-preview26 user-install preparation and dual-host QA-entry guard regressions",
+  "status": "prepared_waiting_for_mainline_formal_release_delivery",
+  "formal_pair_acceptance": {
+    "first_version": "0.6.0-preview.25",
+    "second_version": "0.6.0-preview.26",
+    "counted_complete": false,
+    "executed": false,
+    "preview26_archive_sha256": null,
+    "preview26_exe_sha256": null,
+    "waiting_for": "mainline notification of actual release extraction path and matching trusted archive/executable digests"
+  },
+  "trusted_previous": {
+    "version": "0.6.0-preview.25",
+    "distribution": "candidate",
+    "archive": "HarborDock-0.6.0-preview.25-windows-x64-candidate.zip",
+    "zip_sha256": "094c986517bd4ef88333efee556071a166033c68e04045579f26d4970c6e7068",
+    "exe_sha256": "f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773"
+  },
+  "original_installer_sha256": "a396795852953c16fef571d905643185fd31c6117f66a6d978c6e07a7a76ae90",
+  "qa_tool_sha256": "3c012ccee75951cd9f370736e632336c24d142ed7a96310cf378b867c62badcc",
+  "test_tool_sha256": "df3db1e9cb559d93aab5f48777c11711fefb4a92e527735c4d0d67768dd22cdf",
+  "entry_guard_regressions": {
+    "result": "passed",
+    "host_count": 2,
+    "cases_passed": 164,
+    "cases_failed": 0,
+    "synthetic_cli_refusals": 26,
+    "real_portable_pair_used": false,
+    "product_executable_launched": false,
+    "hosts": [
+      {
+        "edition": "Desktop",
+        "powershell_version": "5.1.19041.6456",
+        "result": "passed",
+        "completed": 82,
+        "failed": 0,
+        "synthetic_25_26_cli_refusals": 13,
+        "temporary_tree_removed": true,
+        "receipt": "QA/preparation-25-26-20261212-035121/guard-winps51-final.json",
+        "receipt_sha256": "77827fe2c652d6e56543b9c16108bf456abf0cf7fbcac3cee6d109cc9fe510ba"
+      },
+      {
+        "edition": "Core",
+        "powershell_version": "7.7.0",
+        "result": "passed",
+        "completed": 82,
+        "failed": 0,
+        "synthetic_25_26_cli_refusals": 13,
+        "temporary_tree_removed": true,
+        "receipt": "QA/preparation-25-26-20261212-035121/guard-pwsh-final.json",
+        "receipt_sha256": "13ee170db480109fef3ae1e4ab3ad8f9987e7b3453c37011dcbf762879783172"
+      }
+    ]
+  },
+  "preserved_earlier_attempt": {
+    "receipt": "QA/preparation-25-26-20261212-035121/guard-winps51.json",
+    "result": "failed",
+    "completed": 81,
+    "failed": 1,
+    "reason": "localized IOException text; final test checks error codes 80/183"
+  },
+  "preservation": {
+    "all_preexisting_qa_receipts_bytes_mtime_and_identity_unchanged": true,
+    "qa_entry_script_unchanged": true,
+    "formal_installer_tree_unchanged": true,
+    "temporary_profiles_removed": true,
+    "owned_files_staged": false,
+    "committed": false,
+    "diff_check_exit_code": 0
+  },
+  "changed_source_files": {
+    "tools/user-install-qa/README.md": "9f71e9dcfc9fa96cd44ed7927a51c96dfbf51cafe1767d1ba7dacfb908048c2a",
+    "tools/user-install-qa/Test-UserInstallPairQa.ps1": "df3db1e9cb559d93aab5f48777c11711fefb4a92e527735c4d0d67768dd22cdf"
+  }
+}

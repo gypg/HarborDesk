@@ -1,0 +1,7 @@
+   Compiling harbor-wallpaper-core v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\wallpaper-core)
+   Compiling windows-sys v0.52.0
+   Compiling harbor-wallpaper-windows v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\wallpaper-windows)
+   Compiling harbor-wallpaper-panel v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\wallpaper-panel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.46s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_wallpaper_panel-08fb9f3f023c4170.exe)
+   Doc-tests harbor_wallpaper_panel

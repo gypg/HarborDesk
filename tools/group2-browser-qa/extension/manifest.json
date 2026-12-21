@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "HarborDock Browser Sessions",
+  "version": "0.6.51",
+  "description": "将此浏览器配置的原生最近关闭会话连接到HarborDock",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAru76Xz2OiwFc6V7WwNDLx5wtbRz6G+ubv4YfCXCNdCDZ6j3wT0UPm97fxSc/HPju/eDj0PDfCGNLeV3l+7BGqBBEjBaaRnbjI5sDjIHLCW8t6g4XoUc/cShmMsrQPE01OWlQElRkSM9PjLKB/wZCVz0tIOBg9NTA93G+tUM+8Nvof06tXwjPrfdJwCt2Wssi5wJUHquoC+Nka/AaRODrt6dJEzDO1jsL9QPtKnRx9MkZgQ+vTwZ4QkzDB/rKfQwVOsUS94KdrDcOB8SCEDjRAIZr2pwkh6/emv0Ds66SwOjmG9PF9dCJXyI14hWi1wL3rPPS1oRXnXeRg09cQ1q16wIDAQAB",
+  "permissions": [
+    "sessions",
+    "storage",
+    "alarms",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_page": "options.html",
+  "action": {
+    "default_title": "HarborDock 最近关闭配置"
+  }
+}

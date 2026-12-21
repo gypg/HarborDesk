@@ -1,0 +1,13 @@
+
+running 8 tests
+test test_thread::tests::malformed_registration_never_reaches_desktop_or_ime_apis ... ok
+test test_thread::tests::mismatched_or_input_desktop_preserves_ime ... ok
+test test_thread::tests::only_verified_never_input_registration_can_isolate_current_thread ... ok
+test test_thread::tests::unregistered_thread_never_inspects_desktops_or_disables_ime ... ok
+test visual_api_signatures_are_public ... ok
+test visual_snapshot_contains_the_dock_palette_and_card_fill ... ok
+test writes_preview_for_manual_inspection ... ignored
+test snapshot_visual_is_a_deterministic_hidden_window_bmp ... ok
+
+test result: ok. 7 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.28s
+

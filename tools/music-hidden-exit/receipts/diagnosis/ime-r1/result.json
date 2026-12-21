@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "result": "FAIL",
+  "exe_sha256": "651bc25aa6bb0c82f92119a0f6a51fb5c4dc59c6ea36ced3dba944175cf7a34d",
+  "arguments": [
+    "--music-check"
+  ],
+  "surface": "private_desktop_never_activated",
+  "timeout_seconds": 25,
+  "diagnostic_scope": "owned_job_exact_exe_sha256_own_threads_local_symbols_only",
+  "stack_samples": [],
+  "normal_exit": false,
+  "timed_out": false,
+  "failure": "input_foreground_changed",
+  "forced_owned_cleanup": true,
+  "private_desktop_closed": true,
+  "physical_foreground_unchanged": false,
+  "elapsed_seconds": 6.719,
+  "native_playback_marker_reached": true,
+  "stages": [
+    "MUSIC_HIDDEN_STAGE window.create.begin",
+    "MUSIC_HIDDEN_STAGE window.create.end",
+    "MUSIC_HIDDEN_STAGE close.send.begin",
+    "MUSIC_HIDDEN_STAGE wm_close.destroy.begin",
+    "MUSIC_HIDDEN_STAGE wm_destroy.enter",
+    "MUSIC_HIDDEN_STAGE lyrics_drop.begin",
+    "MUSIC_HIDDEN_STAGE lyrics_drop.end",
+    "MUSIC_HIDDEN_STAGE media_reset.begin",
+    "MUSIC_HIDDEN_STAGE media_reset.end",
+    "MUSIC_HIDDEN_STAGE queue_close.begin",
+    "MUSIC_HIDDEN_STAGE queue_close.end",
+    "MUSIC_HIDDEN_STAGE wm_ncdestroy.default.begin",
+    "MUSIC_HIDDEN_STAGE wm_ncdestroy.default.end",
+    "MUSIC_HIDDEN_STAGE widget_drop.begin",
+    "MUSIC_HIDDEN_STAGE widget_drop.end",
+    "MUSIC_HIDDEN_STAGE wm_close.destroy.end",
+    "MUSIC_HIDDEN_STAGE close.send.end",
+    "MUSIC_HIDDEN_STAGE playback.self_check.begin"
+  ],
+  "logs": [
+    {
+      "path": "stdout.log",
+      "sha256": "2719ad9fb3ff9086576229fa22c6afb4c5c486a8814d06c112ad2ce56cb0328e"
+    },
+    {
+      "path": "stderr.log",
+      "sha256": "f2b421f6c5e6e449f7700c7d512dfc5f9452097edf424414588f7bee6a3c914c"
+    }
+  ]
+}

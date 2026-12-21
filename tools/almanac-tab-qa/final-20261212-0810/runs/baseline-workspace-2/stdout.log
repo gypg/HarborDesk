@@ -1,0 +1,28 @@
+
+running 3 tests
+test tests::endpoints_leap_days_and_invalid_dates ... ok
+test tests::selected_source_semantics ... ok
+test tests::complete_date_table_is_addressable ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.32s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 13 tests
+test model::tests::missing_holiday_schedule_is_not_presented_as_no_schedule_or_workday ... ok
+test model::tests::original_activity_order_and_source_records_are_visible ... ok
+test model::tests::previous_next_cross_month_leap_year_and_supported_endpoints ... ok
+test model::tests::source_year_label_is_not_given_a_duplicate_year_suffix ... ok
+test model::tests::strict_input_and_data_range_are_distinct ... ok
+test win32::tests::date_instances_have_independent_stable_profile_directories ... ok
+test win32::tests::explicit_enter_targets_only_date_editor_and_submit_button ... ok
+test win32::tests::exported_control_ids_are_unique ... ok
+test win32::tests::lock_only_layout_change_does_not_rescale_or_clamp_outside_window ... ok
+test tests::pure_and_native_almanac_self_check ... ok
+test win32::tests::only_unlocked_completed_drag_with_changed_origin_is_persisted ... ok
+test win32::tests::public_self_check_exercises_real_hidden_controls ... ok
+test win32::tests::native_tab_navigation_moves_through_enabled_controls_both_ways has been running for over 60 seconds

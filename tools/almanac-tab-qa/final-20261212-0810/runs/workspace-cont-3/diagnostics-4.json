@@ -1,0 +1,16 @@
+[
+  {
+    "pid": 31400,
+    "image": "harbor_dock_core-e8379770216f78e8.exe",
+    "handle_count": 21,
+    "threads": [
+      {
+        "tid": 14512,
+        "stack": {
+          "symbol_error": -2147483635
+        },
+        "wait_chain_error": 87
+      }
+    ]
+  }
+]

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "exe_sha256": "a90d1c37a6e35b2200470da03ff966579a6e543287088e07c69b795357663632",
+  "arguments": [
+    "--test-threads=1",
+    "--nocapture"
+  ],
+  "surface": "private_desktop_never_activated",
+  "timeout_seconds": 25,
+  "diagnostic_scope": "owned_job_exact_exe_sha256_own_threads_local_symbols_only",
+  "stack_samples": [
+    {
+      "path": "stack-1.json",
+      "sha256": "e71494c51ba466047eb4c5e2909661c78de2ef88a911234105c1c5d5cae8f392"
+    }
+  ],
+  "normal_exit": true,
+  "timed_out": false,
+  "exit_code": 0,
+  "operation_outcome": "natural_exit",
+  "forced_owned_cleanup": false,
+  "private_desktop_closed": true,
+  "physical_foreground_unchanged": true,
+  "physical_input_desktop_unchanged": true,
+  "owned_physical_foreground_seen": false,
+  "elapsed_seconds": 12.184,
+  "native_playback_marker_reached": true,
+  "stages": [],
+  "logs": [
+    {
+      "path": "stdout.log",
+      "sha256": "3a17e6669104f62873c60899a653b9f940ea1d5f7e18f8cb39d06628218379cc"
+    },
+    {
+      "path": "stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "references": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\calendar\\todo_sheet_window.cpp",
+      "sha256": "7a5d3d7fec09587c8aed3ae9bd67e998d591f7f4e8e5ab16d710c1c2ce869d00",
+      "excerpts": [
+        {
+          "first_line": 161,
+          "last_line": 168,
+          "text": "    void AddStepRow(const Json& item) {\n        const auto index=static_cast<int>(steps.size());const int id=StepFirst+index*3;\n        Step step;step.id=item[\"id\"].get<std::string>();step.completed=item.value(\"completed\",false);\n        step.check=Button(id,step.completed?L\"✓\":L\"○\");\n        step.title=Add(id+1,L\"EDIT\",todo_ui::Wide(item[\"title\"].get<std::string>()),ES_AUTOHSCROLL);\n        SendMessageW(step.title,EM_SETLIMITTEXT,500,0);\n        step.remove=Button(id+2,L\"×\");steps.push_back(std::move(step));\n    }"
+        },
+        {
+          "first_line": 394,
+          "last_line": 399,
+          "text": "    void NewStep() {\n        const auto title=todo::Trim(todo_ui::Utf8(todo_ui::Text(Get(StepInput))));if(title.empty())return;\n        if(steps.size()>=100)return Result(\"limit\");\n        AddStepRow({{\"id\",\"s\"+std::to_string(GetTickCount64())+\"-\"+std::to_string(++nextStep)},{\"title\",title},{\"completed\",false}});\n        SetWindowTextW(Get(StepInput),L\"\");Layout();Focus(Get(StepInput));SetFocus(Get(StepInput));\n    }"
+        },
+        {
+          "first_line": 573,
+          "last_line": 582,
+          "text": "    void Close(bool restore) {\n        auto keep=shared_from_this();if(closing)return;closing=true;\n        const auto old=window,oldOwner=owner,focus=returnFocus;const bool enable=ownerWasEnabled;auto notify=std::move(closed);picker.Close(false);\n        window=nullptr;ownerWasEnabled=false;\n        if(old){SetWindowLongPtrW(old,GWLP_USERDATA,0);if(form)SetWindowLongPtrW(form,GWLP_USERDATA,0);if(viewport)SetWindowLongPtrW(viewport,GWLP_USERDATA,0);DestroyWindow(old);}\n        form=nullptr;viewport=nullptr;tabs.clear();steps.clear();surface.reset();save={};nowProvider={};\n        if(titleFont){DeleteObject(titleFont);titleFont=nullptr;}\n        if(enable&&IsWindow(oldOwner))EnableWindow(oldOwner,TRUE);\n        if(restore&&IsWindow(oldOwner)&&IsWindowEnabled(oldOwner)){SetActiveWindow(oldOwner);SetFocus(IsWindow(focus)?focus:oldOwner);}\n        if(notify)notify();"
+        }
+      ]
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\TodoRepository.cs",
+      "sha256": "525b1be9d026bfcd203e2ec7be3d1c822a69671e37e315c523110d178cdf9bc9",
+      "excerpts": [
+        {
+          "first_line": 10,
+          "last_line": 29,
+          "text": "[DataContract]\npublic sealed class TodoItem\n{\n\t[DataMember(Name = \"id\", Order = 1)]\n\tpublic string Id = Guid.NewGuid().ToString(\"N\");\n\t[DataMember(Name = \"text\", Order = 2)]\n\tpublic string Text = \"\";\n\t[DataMember(Name = \"created\", Order = 3)]\n\tpublic long Created = DateTime.UtcNow.Ticks;\n\t[DataMember(Name = \"done\", Order = 4)]\n\tpublic long Done = 0;\n}\n\n// 随手记组件内置待办：todos.json 独立存储，与 notes.json 互不干扰。\n// 语义：Done==0 = 今日待办（进行中）；Done>0 = 历史待办（已完成，可一键清空）。\npublic sealed class TodoRepository : IDisposable\n{\n\tprivate readonly string path;\n\n\tpublic List<TodoItem> Items = new List<TodoItem>();"
+        }
+      ]
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+      "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+      "excerpts": [
+        {
+          "first_line": 2982,
+          "last_line": 3004,
+          "text": "\t\ttodoInput = new TextBox\n\t\t{\n\t\t\tFontSize = 13.0,\n\t\t\tMinHeight = 36.0,\n\t\t\tPadding = new Thickness(10.0, 6.0, 10.0, 6.0),\n\t\t\tVerticalContentAlignment = VerticalAlignment.Center,\n\t\t\tToolTip = \"输入待办，回车添加\"\n\t\t};\n\t\tGrid.SetColumn(todoInput, 0);\n\t\ttodoRow.Children.Add(todoInput);\n\t\ttodoInput.KeyDown += (object s, KeyEventArgs e) =>\n\t\t{\n\t\t\tif (e.Key == Key.Enter)\n\t\t\t{\n\t\t\t\tAddTodo();\n\t\t\t}\n\t\t};\n\t\tButton todoOk = Small(\"添加\", () =>\n\t\t{\n\t\t\tAddTodo();\n\t\t}, 51.0);\n\t\tGrid.SetColumn(todoOk, 1);\n\t\ttodoRow.Children.Add(todoOk);"
+        },
+        {
+          "first_line": 3048,
+          "last_line": 3070,
+          "text": "\tprivate void ToggleTodos()\n\t{\n\t\tif (todoZone == null)\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\ttodoOpen = !todoOpen;\n\t\ttodoZone.Visibility = (todoOpen ? Visibility.Visible : Visibility.Collapsed);\n\t\tif (todoOpen)\n\t\t{\n\t\t\tUpdateTodos();\n\t\t\ttodoInput.Focus();\n\t\t}\n\t\tFitContent();\n\t}\n\n\tprivate void AddTodo()\n\t{\n\t\tstring text = (todoInput?.Text ?? \"\").Trim();\n\t\tif (text.Length == 0)\n\t\t{\n\t\t\ttodoInput?.Focus();\n\t\t\treturn;"
+        }
+      ]
+    }
+  ],
+  "finding": "Lume 子步骤用原生 EDIT/NewStep/SetFocus 并在窗口 Close 时 DestroyWindow；GlassBoard TodoItem 是平面列表，WidgetWindow 用 WPF TextBox，未见独立子任务窗口或相同 Rust libtest IME teardown 保护。针对新捕获的确定性销毁栈，最小接入日历已验证的线程及 HWND 上下文隔离。"
+}

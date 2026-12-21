@@ -1,0 +1,42 @@
+{
+  "references": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\webview_page_window.cpp",
+      "sha256": "a507f4285a7c0e93bccbfabb78f4372b9c018adb0b024dd933f03e6bc28c6c4e",
+      "excerpts": [
+        {
+          "first_line": 243,
+          "last_line": 275,
+          "text": "    ~State() { Close(); if (loader) FreeLibrary(loader); }\n    void Close() {\n        if (closing) return;\n        lifecycle.Close();\n        wallpaperCommands.clear();\n        wallpaperDrops.clear();\n        musicDrops.clear();\n        applicationCommands.clear();\n        closing = true;\n        if (hwnd) KillTimer(hwnd, kStartupTimeout);\n        if (hwnd) KillTimer(hwnd, kCleanupTimeout);\n        if (hwnd) KillTimer(hwnd, kIntegrityPoll);\n        integrityTask.reset();\n        if (view) {\n            if (messageRegistered) view->remove_WebMessageReceived(messageToken);\n            if (navigationRegistered) view->remove_NavigationStarting(navigationToken);\n            if (popupRegistered) view->remove_NewWindowRequested(popupToken);\n            if (completedRegistered) view->remove_NavigationCompleted(completedToken);\n            if (fontResourceRegistered) view->remove_WebResourceRequested(fontResourceToken);\n            if (fontFilterRegistered) view->RemoveWebResourceRequestedFilter(kMusicFontFilter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);\n        }\n        if (controller) controller->Close();\n        suspendInFlight = false;\n        memoryView.Reset(); lifecycleView.Reset();\n        view.Reset(); controller.Reset(); environment.Reset();\n        handler = {};\n        wallpaperHandler = {};\n        wallpaperDropHandler = {};\n        musicDropHandler = {};\n        applicationHandler = {};\n        visibilityHandler = {};\n        musicFontAssetLookup = {};\n    }"
+        },
+        {
+          "first_line": 831,
+          "last_line": 839,
+          "text": "        const auto zoom=state->Zoom();\n        buffer.Present(state->fullscreen?0.f:static_cast<float>(34*zoom*dpi));\n        EndPaint(hwnd, &paint); return 0;\n    }\n    case WM_CLOSE: DestroyWindow(hwnd); return 0;\n    case WM_DESTROY: state->Close(); if(!state->ending)PostQuitMessage(state->result); return 0;\n    case WM_NCDESTROY: state->hwnd = nullptr; SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); break;\n    }\n    return DefWindowProcW(hwnd, message, wparam, lparam);"
+        },
+        {
+          "first_line": 908,
+          "last_line": 920,
+          "text": "            wakeHandler_();\n            continue;\n        }\n        TranslateMessage(&message); DispatchMessageW(&message);\n    }\n    const int result = state_->result;\n    // External quit can end Run while its HWND still exists. Destroy it without\n    // posting another low-priority quit into the caller's background loop.\n    state_->ending=true;\n    if(state_->hwnd)DestroyWindow(state_->hwnd);\n    state_->Close(); state_.reset(); CoUninitialize();\n    return result;\n}"
+        }
+      ]
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WallpaperSettingsUi.cs",
+      "sha256": "ac41ac0cccbbffeced6ff9d220c8c7cfc856aebd4835055478f802a4d552a7d8",
+      "excerpts": [
+        {
+          "first_line": 14,
+          "last_line": 31,
+          "text": "// “个性化 → 壁纸”设置页：一个总开关 + 样式 + 本地/官方图库 + 一键还原系统壁纸。\n// 改动立即写入 Prefs.Wallpaper；壁纸应用/还原在后台线程执行（COM 设置大图时\n// explorer 需要转码，放在主线程会卡界面），状态异步回写，不再二次应用。\npublic static class WallpaperSettingsUi\n{\n\tprivate static readonly string[] StyleNames = new string[5] { \"填充\", \"适应\", \"拉伸\", \"居中\", \"平铺\" };\n\n\t// 与 Controller.Settings() 内 func2/func3/func4 类型完全一致\n\tpublic static void Build(StackPanel p, Controller C, bool light,\n\t\tFunc<StackPanel, string, double, double, double, double, string, Action<double>, Slider> slider,\n\t\tFunc<StackPanel, string, bool, Action<bool>, System.Windows.Controls.CheckBox> check,\n\t\tFunc<StackPanel, string, string[], int, Action<int>, System.Windows.Controls.ComboBox> combo,\n\t\tAction applyLive)\n\t{\n\t\tWallpaperOptions d = (C.Prefs.Wallpaper ?? new WallpaperOptions()).Copy();\n\t\td.Normalize();\n\t\tList<WallpaperCatalog.Entry> catalog = null;\n\t\tbool catalogBusy = false;"
+        },
+        {
+          "first_line": 36,
+          "last_line": 60,
+          "text": "\t\tTextBlock videoStatus = null;\n\n\t\t// 后台线程安全地回写动态壁纸状态文字\n\t\tvoid PostVideo(string msg)\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tp.Dispatcher.BeginInvoke(new Action(delegate\n\t\t\t\t{\n\t\t\t\t\ttry\n\t\t\t\t\t{\n\t\t\t\t\t\tif (videoStatus != null)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tvideoStatus.Text = msg;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tcatch\n\t\t\t\t\t{\n\t\t\t\t\t}\n\t\t\t\t}));\n\t\t\t}\n\t\t\tcatch\n\t\t\t{\n\t\t\t}\n\t\t}"
+        }
+      ]
+    }
+  ],
+  "finding": "Lume 壁纸页由 WebViewPageWindow 承载，Close 清理壁纸命令与 handler，WM_CLOSE 正常 DestroyWindow；GlassBoard 壁纸页由 WPF StackPanel/Dispatcher 承载并把 COM 工作放后台。两者均无对应 Rust libtest 私有桌面最后 HWND 的 IME 保护，故只在实际失败的测试入口加入经登记核对的当前线程隔离。"
+}

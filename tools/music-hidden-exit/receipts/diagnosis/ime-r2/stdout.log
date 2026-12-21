@@ -1,0 +1,3 @@
+music-panel .23 native: backend position_ms, LRC cache, pause/resume, keyboard, missing/bad LRC, 64-row scroll anchor, source change, read-only files and close PASS
+synthetic PCM position_ms: ready=0, playing=166, paused=166, held=180, resumed=268, stopped=0, closed=None
+PASS isolated local music queue and native controls

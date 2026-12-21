@@ -1,0 +1,61 @@
+{
+  "elapsed_seconds": 10.072,
+  "processes": [
+    {
+      "pid": 7344,
+      "image": "HarborDock.exe",
+      "handle_count": 626,
+      "threads": [
+        {
+          "tid": 35360,
+          "stack": {
+            "symbol_error": -2147483635
+          },
+          "wait_chain_error": 87
+        },
+        {
+          "tid": 40072,
+          "stack": {
+            "symbol_error": 87
+          },
+          "wait_chain_error": 87
+        },
+        {
+          "tid": 4916,
+          "stack": {
+            "symbol_error": 87
+          },
+          "wait_chain_error": 87
+        },
+        {
+          "tid": 16072,
+          "stack": {
+            "symbol_error": 87
+          },
+          "wait_chain_error": 87
+        },
+        {
+          "tid": 31388,
+          "stack": {
+            "symbol_error": 87
+          },
+          "wait_chain_error": 87
+        },
+        {
+          "tid": 11092,
+          "stack": {
+            "symbol_error": 87
+          },
+          "wait_chain_error": 87
+        },
+        {
+          "tid": 1384,
+          "stack": {
+            "symbol_error": 87
+          },
+          "wait_chain_error": 87
+        }
+      ]
+    }
+  ]
+}

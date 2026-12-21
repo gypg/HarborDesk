@@ -1,0 +1,2195 @@
+diff --git a/Cargo.lock b/Cargo.lock
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -157,6 +157,16 @@
+ ]
+ 
+ [[package]]
++name = "harbor-desktop-icon-visibility"
++version = "0.1.0"
++dependencies = [
++ "serde",
++ "serde_json",
++ "windows",
++ "windows-sys",
++]
++
++[[package]]
+ name = "harbor-dock-appearance"
+ version = "0.1.0"
+ dependencies = [
+@@ -187,7 +197,7 @@
+ 
+ [[package]]
+ name = "harbor-dock-preview"
+-version = "0.6.0-preview.31"
++version = "0.6.0-preview.32"
+ dependencies = [
+  "harbor-activity-island",
+  "harbor-almanac-widget",
+@@ -198,6 +208,7 @@
+  "harbor-clock-widget",
+  "harbor-control-center",
+  "harbor-countdown-days",
++ "harbor-desktop-icon-visibility",
+  "harbor-dock-appearance",
+  "harbor-dock-core",
+  "harbor-dock-optics",
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -14,6 +14,7 @@
+     "crates/control-center",
+     "crates/countdown-days",
+     "crates/dock-appearance",
++    "crates/desktop-icon-visibility",
+     "crates/dock-core",
+     "crates/dock-optics",
+     "crates/dock-pins",
+diff --git a/crates/desktop-icon-visibility/Cargo.toml b/crates/desktop-icon-visibility/Cargo.toml
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/Cargo.toml
+@@ -0,0 +1,32 @@
++[package]
++name = "harbor-desktop-icon-visibility"
++version = "0.1.0"
++edition = "2021"
++license = "AGPL-3.0-only"
++publish = false
++description = "Explicit desktop icon visibility with conservative Shell ownership recovery"
++
++[dependencies]
++serde = { version = "=1.0.228", features = ["derive"] }
++serde_json = "=1.0.157"
++
++[target.'cfg(windows)'.dependencies]
++windows = { version = "=0.62.2", features = [
++    "Win32_Foundation", "Win32_System_Com", "Win32_System_Ole",
++    "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_Common",
++] }
++windows-sys = { version = "=0.52.0", features = [
++    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem",
++    "Win32_Security", "Win32_System_Threading", "Win32_System_LibraryLoader",
++    "Win32_System_Registry", "Win32_System_StationsAndDesktops", "Win32_System_RemoteDesktop",
++    "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_Ime",
++    "Win32_UI_HiDpi",
++] }
++
++[[bin]]
++name = "desktop-icons-manager"
++path = "src/main.rs"
++
++[features]
++# Explicit QA-only binary behavior: never resolves or writes a real Shell view.
++qa-fixture = []
+diff --git a/crates/desktop-icon-visibility/README.md b/crates/desktop-icon-visibility/README.md
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/README.md
+@@ -0,0 +1,126 @@
++# 桌面图标可见性开发模块
++
++独立 crate `harbor-desktop-icon-visibility`，Windows 原生窗口类
++`HarborDesk.DesktopIcons.v1`。入口 `run(profile: &Path) -> Result<(), String>`
++要求显式绝对配置目录；`self_check()` 使用内存 Shell 端口。
++本副本已在独立 .31 Dock 源码中加入 workspace；入口为 `HarborDock --desktop-icons`、`--desktop-icons-check` 和面板菜单 175，174 留给活动小岛。配置目录为 `%LOCALAPPDATA%/HarborDesk/DesktopIcons`。根锁文件只在本副本中更新。
++
++## 可复验入口
++
++在仓库根执行，`N` 为本次指定 QA 产物目录：
++
++```powershell
++$n = 'C:\HarborBuild\GitHub\qa-next\desktop-icons-development-1'
++cargo test --locked --offline --manifest-path crates/desktop-icon-visibility/Cargo.toml --target-dir "$n\target" -j 2
++cargo build --locked --offline --manifest-path crates/desktop-icon-visibility/Cargo.toml --target-dir "$n\target" -j 2
++& "$n\target\debug\desktop-icons-manager.exe" --self-check
++& "$n\target\debug\desktop-icons-manager.exe" --probe
++```
++
++管理窗口正常入口为：
++
++```powershell
++& "$n\final-bin\desktop-icons-manager.exe" --profile 'F:\YourExplicitTestProfile\DesktopIcons'
++```
++
++窗口打开、刷新、普通 Tab/Shift+Tab 导航均只观察 Shell。隐藏、显示及恢复按钮由用户明确操作；
++初始焦点为刷新，未指定隐藏/显示默认按钮。Esc、关闭按钮和标题栏关闭走同一个收尾路径。
++颜色使用原生控件和系统背景，字体随 DPI 更新，旧字体在全部子控件安装新字体后释放。
++
++## Shell 接口和目标
++
++通过 `IShellWindows::FindWindowSW(SWC_DESKTOP, SWFO_NEEDDISPATCH)` 获取桌面，
++`IServiceProvider::QueryService(SID_STopLevelBrowser)`、`IShellBrowser::QueryActiveShellView()`
++再查询 `IFolderView2`。读 `GetCurrentFolderFlags()`；写调用仅为
++`SetCurrentFolderFlags(0x1000, hidden ? 0x1000 : 0)`。
++Microsoft 定义 `FWF_NOICONS=0x1000` 为“视图不显示图标”；掩码保留其他文件夹 flags。
++
++- [FOLDERFLAGS](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/ne-shobjidl_core-folderflags)
++- [SetCurrentFolderFlags](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ifolderview2-setcurrentfolderflags)
++- [FindWindowSW](https://learn.microsoft.com/en-us/windows/win32/api/exdisp/nf-exdisp-ishellwindows-findwindowsw)
++- [官方桌面 IFolderView 示例](https://devblogs.microsoft.com/oldnewthing/20040720-00/?p=38393)
++
++目标快照包括会话 ID、线程桌面名、Explorer PID/进程创建时间、Shell HWND、视图 HWND、完整 flags，
++并只读 Explorer Advanced 注册表键的最后写入时间作为保守变更标记。
++验证 Shell 和当前线程位于同一桌面、同一会话，且进程文件名是 explorer.exe。
++模块不枚举桌面文件或图标名称。
++
++## 状态事务及持有
++
++每个 profile 独占 `desktop-icons.instance.lock` 文件句柄。
++另以当前会话和桌面范围的命名事件句柄持有整个桌面，阻止两个 profile 同时接管；冲突窗口显示原因并禁用修改。
++事件只协调本模块，进程故障后内核释放句柄。
++
++`desktop-icons-recovery-v1.json` 最大 16 KiB、严格 schema/version，未知字段也按只读处理。
++完整状态通过临时文件、flush、`MoveFileExW(REPLACE_EXISTING|WRITE_THROUGH)` 保存，替换前检查磁盘原字节。
++普通打开/关闭不创建恢复记录；同状态按钮不接管，也不写盘。
++
++| 阶段/情形 | 行为 |
++|---|---|
++| 首次明确操作 | 原始快照写为 `prepared`，之后才调用 Shell |
++| Shell 回读成功且持久化成功 | 保存 `applied`，本次窗口持有恢复权 |
++| 正常关闭 | 再观察完整目标/flags/变更标记；与 `applied` 完全一致才恢复原始可见性 |
++| 用户改变、其他 flags 改变、标记改变、Explorer/视图/桌面改变 | 放弃恢复权；不向新目标重放隐藏，也不恢复旧选择 |
++| 进程被终止后重开 | 只显示旧记录；需明确点击“恢复接管前状态” |
++| 恢复操作 | 恢复意图先写 `prepared`，Shell 验证成功后写空事务；可重复开关窗口 |
++| 留在 `prepared` 或 Shell 结果不确定 | 保留记录、暂停修改和自动恢复，由用户核查 |
++| 损坏/未来/未知字段/文件变更 | 保留内容；禁止用默认值覆盖；持久化失败发生在 Shell 写入前即取消 |
++| 恢复失败 | 保留事务并返回错误；管理程序退出码 1，stderr 说明原因 |
++
++外部变化后 `released` 可在关闭或明确恢复时收尾为空事务；这只结束旧记录，保留当前 Shell 选择。
++故障后程序不会在用户没有操作时自动修改桌面，也不会自动重启 Explorer。
++
++Shell 没有原子的 compare-and-set 或全局变化序号。实现会在 setter 前后重新查询，
++并以注册表键时间捕获原生菜单选择及保守放弃无关偏好变更。
++该标记不是完整的 Shell 操作日志；不写该键、且发生在两次观察之间的同值来回变更，以及外部写入与 setter 的极小并发窗口，
++公开接口无法证明来源。因此真实修改/恢复资格当前为 `pending_dedicated_test_account`，
++内存端口与文件夹具的精确事务测试不能升级成真实 Explorer 修改证据。
++
++## 控件 ID
++
++| ID | 功能 |
++|---|---|
++| `0x5701` | 隐藏 |
++| `0x5702` | 显示 |
++| `0x5703` | 恢复接管前状态 |
++| `0x5704` | 刷新 |
++| `0x5705` | 关闭 |
++| `0x5706` | 可读状态 |
++| `0x5707` | 说明 |
++
++## 证据层次
++
++- Rust 测试：内存 Shell 端口、故障注入、隔离文件及 Windows 内核持有冲突。
++- `tools/desktop-icons-qa/smoke.py`：真实原生窗口/按钮/Tab/Shift+Tab/Esc，`qa-fixture` 二进制读写合成 JSON Shell。
++  每次启动同时传绝对 `--profile`、`--fixture-shell`。不会解析真实 Explorer。
++- `tools/desktop-icons-qa/probe.py`：生产二进制 `--probe`，真实桌面公开接口只读能力和 `--self-check` 分列。
++- 真实隐藏/恢复和真实 Explorer 重启：待专用测试账户。当前用户桌面保持原状。
++
++QA 夹具线程仅在显式登记的、校验不等于输入桌面的私有桌面禁用本线程 IME，解决 Windows 10 最后一个 IME 窗口销毁等待。
++本叠加的普通二进制也接受 `HARBOR_DESKTOP_ICONS_QA_DESKTOP` 精确登记，仅在该线程确属登记的 `HarborCaptureQA-<32 hex>` 且不是输入桌面时隔离本线程 IME，供原生 Shell 不可用路径验收。未登记的正常启动保留 IME。QA 工具不切换桌面，不使用全局输入；原始失败单独保留。
++
++## 参考源码核对
++
++以下路径相对于 `C:\HarborBuild`；具体文件哈希和定位行由
++`tools/desktop-icons-qa/references.py` 生成到 QA 产物。
++
++01 Lume 基址：`01-桌面外观参考源码（Lume）/Lumedesktop-main/native-rebuild/`
++
++- `platform/windows/desktop_icons/desktop_icons_port.cpp`：`FindDesktopIconsTargets` 验证 Shell 所属进程及列表窗口；
++  `SetDesktopIconsVisible` 用 `ShowWindow/ShowWindowAsync` 并有界等待回读。
++- `platform/windows/desktop_icons/desktop_icons_runtime.cpp`：`Restore`、`Rescan`、`Run`、`Stop` 和 `TaskbarCreated`；
++  跟踪 touched 目标，停止时恢复为显示，目标失效后重新发现。
++- `core/desktop_icons/desktop_icons_policy.cpp`：手动/空闲隐藏、输入恢复，观察外部显示时取消自动隐藏。
++- `apps/shell/desktop_icons_session.cpp`：`Restore`、`Apply`、`Shutdown`；设置服务启动/停止及失败回滚。
++- `apps/shell/desktop_service_lifecycle.cpp`：按服务顺序关闭，保留失败状态供后续重试。
++
++02 GlassBoard 基址：`02-桌面功能参考源码（GlassBoard）/GlassBoard-Source-main/src/GlassBoard/`
++
++- `DesktopVisibility.cs`：`SetHidden` 写 `HideIcons`、切图标窗口，400ms 后广播 `WM_SETTINGCHANGE`；
++  `Maintain` 延迟观察原生菜单的外部选择；`Recover`、`RestoreOriginal` 处理恢复记录。
++- `ShellState.cs`：原窗口句柄/类/可见性及 HideIcons 恢复字段。
++- `Program.cs`：启动 `Recover(keepIconsHidden: ...)`，退出可保留隐藏偏好。
++
++两者都不是此模块的公开 COM 事务实现，也没有同等的 profile/Explorer 生命周期字节事务协议。
++本模块依据公开 SDK 接口独立实现；参考中自动重隐、注册表写入及全桌面广播路径均未移植。
++本 crate 按仓库 AGPL-3.0-only 声明发布；Windows 绑定来自现有锁定的 `windows 0.62.2` 和 `windows-sys 0.52.0`。
+diff --git a/crates/desktop-icon-visibility/src/fixture.rs b/crates/desktop-icon-visibility/src/fixture.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/src/fixture.rs
+@@ -0,0 +1,106 @@
++//! In-memory Shell port and explicit file-backed QA port. No Explorer access.
++use crate::model::{ShellPort, Snapshot, Target, NO_ICONS};
++use std::{
++    cell::{Cell, RefCell},
++    path::{Path, PathBuf},
++    rc::Rc,
++};
++
++#[derive(Clone)]
++pub struct MemoryShell {
++    pub state: Rc<RefCell<Snapshot>>,
++    pub writes: Rc<Cell<usize>>,
++    pub fail: Rc<Cell<bool>>,
++}
++impl MemoryShell {
++    pub fn new(hidden: bool) -> Self {
++        Self {
++            state: Rc::new(RefCell::new(Snapshot {
++                target: Target {
++                    session: 1,
++                    desktop: "synthetic-desktop".into(),
++                    explorer_pid: 42,
++                    explorer_started: 1234,
++                    shell_window: 10,
++                    view_window: 11,
++                },
++                flags: 0x20 | if hidden { NO_ICONS } else { 0 },
++                witness: 1,
++            })),
++            writes: Rc::new(Cell::new(0)),
++            fail: Rc::new(Cell::new(false)),
++        }
++    }
++    pub fn external_choice(&self, hidden: bool) {
++        let mut state = self.state.borrow_mut();
++        state.flags = (state.flags & !NO_ICONS) | if hidden { NO_ICONS } else { 0 };
++        state.witness += 1;
++    }
++}
++impl ShellPort for MemoryShell {
++    fn snapshot(&self) -> Result<Snapshot, String> {
++        Ok(self.state.borrow().clone())
++    }
++    fn compare_set(&mut self, expected: &Snapshot, hidden: bool) -> Result<Snapshot, String> {
++        if self.fail.get() {
++            return Err("injected Shell failure".into());
++        }
++        if &*self.state.borrow() != expected {
++            return Err("Shell compare conflict".into());
++        }
++        self.external_choice(hidden);
++        self.writes.set(self.writes.get() + 1);
++        self.snapshot()
++    }
++}
++
++/// Only compiled into the manager with qa-fixture; fixture location is explicit.
++/// Its JSON Snapshot must already exist, and is never a Shell lookup hint.
++pub struct FileShell {
++    path: PathBuf,
++}
++impl FileShell {
++    pub fn open(path: &Path) -> Result<Self, String> {
++        if !path.is_absolute() {
++            return Err("fixture path must be absolute".into());
++        }
++        let value = Self {
++            path: path.to_path_buf(),
++        };
++        value.snapshot()?;
++        Ok(value)
++    }
++}
++impl ShellPort for FileShell {
++    fn snapshot(&self) -> Result<Snapshot, String> {
++        use std::io::Read;
++        let mut bytes = Vec::new();
++        std::fs::File::open(&self.path)
++            .map_err(|e| e.to_string())?
++            .take(16_385)
++            .read_to_end(&mut bytes)
++            .map_err(|e| e.to_string())?;
++        if bytes.len() > 16_384 {
++            return Err("fixture too large".into());
++        }
++        let value: Snapshot = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
++        if !value.target.desktop.starts_with("synthetic-") {
++            return Err("not a synthetic target".into());
++        }
++        Ok(value)
++    }
++    fn compare_set(&mut self, expected: &Snapshot, hidden: bool) -> Result<Snapshot, String> {
++        if &self.snapshot()? != expected {
++            return Err("fixture compare conflict".into());
++        }
++        let mut next = expected.clone();
++        next.flags = (next.flags & !NO_ICONS) | if hidden { NO_ICONS } else { 0 };
++        next.witness = next
++            .witness
++            .checked_add(1)
++            .ok_or("fixture witness overflow")?;
++        let bytes = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
++        crate::store::atomic_write(&self.path, &bytes)?;
++        Ok(next)
++    }
++}
+diff --git a/crates/desktop-icon-visibility/src/lib.rs b/crates/desktop-icon-visibility/src/lib.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/src/lib.rs
+@@ -0,0 +1,38 @@
++//! Explicit Shell visibility transactions. Opening/probing never changes icons.
++//! See README.md for recovery states, scope and evidence requirements.
++pub mod fixture;
++pub mod model;
++#[cfg(windows)]
++pub mod shell;
++pub mod store;
++#[cfg(windows)]
++mod window;
++
++#[cfg(windows)]
++pub fn run(profile: &std::path::Path) -> Result<(), String> {
++    window::run(profile, None)
++}
++
++#[cfg(all(windows, feature = "qa-fixture"))]
++pub fn run_fixture(profile: &std::path::Path, fixture: &std::path::Path) -> Result<(), String> {
++    window::run(profile, Some(fixture))
++}
++
++pub fn self_check() -> Result<(), String> {
++    use model::{MemoryJournal, Session, ShellPort};
++    let port = fixture::MemoryShell::new(false);
++    let control = port.clone();
++    let mut session = Session::open(port, MemoryJournal::default())?;
++    if control.snapshot()?.hidden() {
++        return Err("fresh fixture changed".into());
++    }
++    session.set_hidden(true)?;
++    if !control.snapshot()?.hidden() {
++        return Err("hide not observed".into());
++    }
++    session.close()?;
++    if control.snapshot()?.hidden() {
++        return Err("close did not restore fixture".into());
++    }
++    Ok(())
++}
+diff --git a/crates/desktop-icon-visibility/src/main.rs b/crates/desktop-icon-visibility/src/main.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/src/main.rs
+@@ -0,0 +1,70 @@
++use harbor_desktop_icon_visibility as icons;
++use std::path::PathBuf;
++
++fn main() {
++    let result = execute();
++    if let Err(error) = result {
++        eprintln!("{error}");
++        std::process::exit(1);
++    }
++}
++fn execute() -> Result<(), String> {
++    let args: Vec<_> = std::env::args_os().skip(1).collect();
++    if args.as_slice() == ["--self-check"] {
++        icons::self_check()?;
++        println!("PASS synthetic Shell transaction and clean restoration");
++        return Ok(());
++    }
++    #[cfg(windows)]
++    if args.as_slice() == ["--probe"] {
++        use icons::model::ShellPort;
++        let snapshot = icons::shell::NativeShell::connect().and_then(|p| p.snapshot());
++        let value = match snapshot {
++            Ok(s) => {
++                serde_json::json!({"available":true,"interface":"IFolderView2","no_icons_mask":4096,"read_only":true,"shell_writes":0,"snapshot":s,"real_mutation_recovery":"pending_dedicated_test_account"})
++            }
++            Err(error) => {
++                serde_json::json!({"available":false,"read_only":true,"shell_writes":0,"reason":error,"real_mutation_recovery":"pending_dedicated_test_account"})
++            }
++        };
++        println!(
++            "{}",
++            serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?
++        );
++        return Ok(());
++    }
++    let mut profile = None;
++    let mut fixture: Option<PathBuf> = None;
++    let mut i = 0;
++    while i < args.len() {
++        let Some(value) = args.get(i + 1) else {
++            return Err("用法: desktop-icons-manager --profile ABSOLUTE_DIR [--fixture-shell ABSOLUTE_JSON] | --probe | --self-check".into());
++        };
++        match args[i].to_str() {
++            Some("--profile") if profile.is_none() => profile = Some(PathBuf::from(value)),
++            #[cfg(feature = "qa-fixture")]
++            Some("--fixture-shell") if fixture.is_none() => fixture = Some(PathBuf::from(value)),
++            _ => return Err("未知或重复参数".into()),
++        }
++        i += 2;
++    }
++    let profile = profile.ok_or("请显式提供独立的 --profile 绝对目录")?;
++    #[cfg(windows)]
++    {
++        if let Some(fixture) = fixture.take() {
++            #[cfg(feature = "qa-fixture")]
++            return icons::run_fixture(&profile, &fixture);
++            #[cfg(not(feature = "qa-fixture"))]
++            {
++                let _ = fixture;
++                return Err("未启用 QA 夹具".into());
++            }
++        }
++        icons::run(&profile)
++    }
++    #[cfg(not(windows))]
++    {
++        let _ = (profile, fixture);
++        Err("管理窗口需要 Windows".into())
++    }
++}
+diff --git a/crates/desktop-icon-visibility/src/model.rs b/crates/desktop-icon-visibility/src/model.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/src/model.rs
+@@ -0,0 +1,315 @@
++use serde::{Deserialize, Serialize};
++
++pub const NO_ICONS: u32 = 0x1000;
++pub const MAX_RECORD_BYTES: usize = 16 * 1024;
++
++#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct Target {
++    pub session: u32,
++    pub desktop: String,
++    pub explorer_pid: u32,
++    pub explorer_started: u64,
++    pub shell_window: u64,
++    pub view_window: u64,
++}
++
++#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct Snapshot {
++    pub target: Target,
++    pub flags: u32,
++    /// Conservative change witness. Native port uses the Explorer Advanced
++    /// key's last-write FILETIME, read only; fixture uses a monotonic counter.
++    pub witness: u64,
++}
++impl Snapshot {
++    pub fn hidden(&self) -> bool {
++        self.flags & NO_ICONS != 0
++    }
++}
++
++/// Every method must operate on the current desktop only. `compare_set` must
++/// re-observe and compare the complete expected snapshot before changing only
++/// NO_ICONS, then verify the result. An error may mean an uncertain side effect.
++/// Windows Shell has no atomic compare-and-set or externally visible revision.
++pub trait ShellPort {
++    fn snapshot(&self) -> Result<Snapshot, String>;
++    fn compare_set(&mut self, expected: &Snapshot, hidden: bool) -> Result<Snapshot, String>;
++}
++impl<T: ShellPort + ?Sized> ShellPort for Box<T> {
++    fn snapshot(&self) -> Result<Snapshot, String> {
++        (**self).snapshot()
++    }
++    fn compare_set(&mut self, expected: &Snapshot, hidden: bool) -> Result<Snapshot, String> {
++        (**self).compare_set(expected, hidden)
++    }
++}
++
++/// Writers must hold exclusive profile ownership for this journal's lifetime.
++/// `replace` compares the original bytes, writes/flushed a complete temp file,
++/// then atomically replaces; failed/foreign/malformed input stays untouched.
++pub trait Journal {
++    fn load(&self) -> Result<Option<Vec<u8>>, String>;
++    fn replace(&mut self, expected: &Option<Vec<u8>>, next: &[u8]) -> Result<(), String>;
++}
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
++#[serde(rename_all = "snake_case")]
++pub enum Phase {
++    Prepared,
++    Applied,
++    Released,
++}
++
++#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct Record {
++    pub before: Snapshot,
++    pub applied: Option<Snapshot>,
++    pub phase: Phase,
++}
++#[derive(Clone, Debug, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++struct Envelope {
++    version: u32,
++    record: Option<Record>,
++}
++
++fn decode(raw: &Option<Vec<u8>>) -> Result<Option<Record>, String> {
++    let Some(bytes) = raw else {
++        return Ok(None);
++    };
++    if bytes.len() > MAX_RECORD_BYTES {
++        return Err("恢复记录过大，保留原文件".into());
++    }
++    let value: Envelope =
++        serde_json::from_slice(bytes).map_err(|_| "恢复记录损坏或包含未知字段，保留原文件")?;
++    if value.version != 1 {
++        return Err("恢复记录版本不受支持，保留原文件".into());
++    }
++    if let Some(record) = &value.record {
++        let t = &record.before.target;
++        if t.desktop.is_empty()
++            || t.desktop.len() > 512
++            || t.explorer_pid == 0
++            || t.explorer_started == 0
++            || t.shell_window == 0
++            || t.view_window == 0
++        {
++            return Err("恢复目标无效，保留原文件".into());
++        }
++        match (&record.phase, &record.applied) {
++            (Phase::Prepared, None) => {}
++            (Phase::Applied | Phase::Released, Some(after))
++                if after.target == record.before.target
++                    && after.hidden() != record.before.hidden()
++                    && (after.flags ^ record.before.flags) == NO_ICONS => {}
++            _ => return Err("恢复事务不完整，保留原文件".into()),
++        }
++    }
++    Ok(value.record)
++}
++
++pub struct Session<P, J> {
++    pub port: P,
++    journal: J,
++    raw: Option<Vec<u8>>,
++    pub record: Option<Record>,
++    pub blocked: Option<String>,
++    /// Only a change initiated in this process may be undone on ordinary close.
++    owned_live: bool,
++    pub notice: String,
++}
++impl<P: ShellPort, J: Journal> Session<P, J> {
++    pub fn open(port: P, journal: J) -> Result<Self, String> {
++        let raw = journal.load()?;
++        let (record, blocked) = match decode(&raw) {
++            Ok(value) => (value, None),
++            Err(error) => (None, Some(error)),
++        };
++        let notice = if blocked.is_some() {
++            "记录只读；桌面状态保持不变"
++        } else if record.is_some() {
++            "发现旧事务；打开窗口不会恢复，请检查后明确点击恢复"
++        } else {
++            "点击隐藏或显示才改变桌面；关闭时按接管条件恢复"
++        }
++        .to_owned();
++        Ok(Self {
++            port,
++            journal,
++            raw,
++            record,
++            blocked,
++            owned_live: false,
++            notice,
++        })
++    }
++    fn persist(&mut self, record: Option<Record>) -> Result<(), String> {
++        let bytes = serde_json::to_vec_pretty(&Envelope {
++            version: 1,
++            record: record.clone(),
++        })
++        .map_err(|e| e.to_string())?;
++        self.journal.replace(&self.raw, &bytes)?;
++        self.raw = Some(bytes);
++        self.record = record;
++        Ok(())
++    }
++    fn writable(&self) -> Result<(), String> {
++        match &self.blocked {
++            Some(error) => Err(error.clone()),
++            None => Ok(()),
++        }
++    }
++    /// Read-only Shell observation. A witnessed external change irreversibly
++    /// relinquishes this transaction; it is never reasserted by a timer.
++    pub fn refresh(&mut self) -> Result<Snapshot, String> {
++        let now = self.port.snapshot()?;
++        if let Some(mut record) = self.record.clone() {
++            if record.phase == Phase::Applied && record.applied.as_ref() != Some(&now) {
++                let was_live = self.owned_live;
++                self.owned_live = false;
++                record.phase = Phase::Released;
++                if was_live {
++                    self.persist(Some(record))?;
++                } else {
++                    self.record = Some(record);
++                }
++                self.notice = "已观察到用户选择或 Explorer/视图变化，放弃自动恢复".into();
++            }
++        }
++        Ok(now)
++    }
++    /// Explicit user action. No automatic startup application of a saved choice.
++    pub fn set_hidden(&mut self, hidden: bool) -> Result<(), String> {
++        self.writable()?;
++        let now = self.refresh()?;
++        if let Some(record) = &self.record {
++            if record.phase == Phase::Prepared {
++                return Err("上次事务停在准备阶段，结果不确定；保留记录并暂停修改".into());
++            }
++            if record.phase == Phase::Applied {
++                if !self.owned_live {
++                    return Err("请先明确恢复旧事务，再开始新的操作".into());
++                }
++                if hidden == now.hidden() {
++                    return Ok(());
++                }
++                return self.restore();
++            }
++        }
++        if now.hidden() == hidden {
++            self.notice = "当前已是所选状态，未接管".into();
++            return Ok(());
++        }
++        // Durable intent before Shell mutation. A crash here never causes an
++        // unproven automatic rollback in another process.
++        self.persist(Some(Record {
++            before: now.clone(),
++            applied: None,
++            phase: Phase::Prepared,
++        }))?;
++        let after = self.port.compare_set(&now, hidden)?;
++        if after.target != now.target
++            || after.hidden() != hidden
++            || (after.flags ^ now.flags) != NO_ICONS
++        {
++            return Err("Shell 结果发生冲突，保留准备记录".into());
++        }
++        self.persist(Some(Record {
++            before: now,
++            applied: Some(after),
++            phase: Phase::Applied,
++        }))?;
++        self.owned_live = true;
++        self.notice = "已更改；关闭时仅在目标和状态均保持本次设置时恢复".into();
++        Ok(())
++    }
++    /// Explicit recovery, also usable after a crash/reopen. A stale/different
++    /// target, flags or witness relinquishes ownership without a Shell write.
++    pub fn restore(&mut self) -> Result<(), String> {
++        self.writable()?;
++        let now = self.refresh()?;
++        let Some(record) = self.record.clone() else {
++            return Ok(());
++        };
++        match record.phase {
++            Phase::Prepared => {
++                return Err("准备阶段事务无法证明已应用，保留记录，不自动恢复".into())
++            }
++            Phase::Released => {
++                self.persist(None)?;
++                self.notice = "保留当前桌面选择，旧事务已结束".into();
++                return Ok(());
++            }
++            Phase::Applied => {}
++        }
++        if record.applied.as_ref() != Some(&now) {
++            return Err("恢复条件已改变".into());
++        }
++        // Record restoration intent BEFORE restoring, too. A crash after the
++        // setter cannot repeat a stale applied transaction on the next open.
++        self.persist(Some(Record {
++            before: now.clone(),
++            applied: None,
++            phase: Phase::Prepared,
++        }))?;
++        self.owned_live = false;
++        let restored = self.port.compare_set(&now, record.before.hidden())?;
++        if restored.target != now.target
++            || restored.hidden() != record.before.hidden()
++            || (restored.flags ^ now.flags) != NO_ICONS
++        {
++            return Err("恢复后验证冲突，保留事务".into());
++        }
++        self.persist(None)?;
++        self.notice = "已恢复接管前状态".into();
++        Ok(())
++    }
++    pub fn close(&mut self) -> Result<(), String> {
++        if self.owned_live {
++            self.restore()?;
++        }
++        Ok(())
++    }
++    pub fn can_set(&self) -> bool {
++        self.blocked.is_none()
++            && self
++                .record
++                .as_ref()
++                .is_none_or(|r| r.phase == Phase::Released || self.owned_live)
++    }
++    pub fn can_restore(&self) -> bool {
++        self.blocked.is_none()
++            && self
++                .record
++                .as_ref()
++                .is_some_and(|r| r.phase != Phase::Prepared)
++    }
++}
++
++#[derive(Clone, Default)]
++pub struct MemoryJournal {
++    pub bytes: std::rc::Rc<std::cell::RefCell<Option<Vec<u8>>>>,
++    pub fail: std::rc::Rc<std::cell::Cell<bool>>,
++    pub writes: std::rc::Rc<std::cell::Cell<usize>>,
++    pub fail_on_write: std::rc::Rc<std::cell::Cell<Option<usize>>>,
++}
++impl Journal for MemoryJournal {
++    fn load(&self) -> Result<Option<Vec<u8>>, String> {
++        Ok(self.bytes.borrow().clone())
++    }
++    fn replace(&mut self, expected: &Option<Vec<u8>>, next: &[u8]) -> Result<(), String> {
++        if self.fail.get() || self.fail_on_write.get() == Some(self.writes.get() + 1) {
++            return Err("injected journal failure".into());
++        }
++        if &*self.bytes.borrow() != expected {
++            return Err("journal changed by another writer".into());
++        }
++        *self.bytes.borrow_mut() = Some(next.to_vec());
++        self.writes.set(self.writes.get() + 1);
++        Ok(())
++    }
++}
+diff --git a/crates/desktop-icon-visibility/src/shell.rs b/crates/desktop-icon-visibility/src/shell.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/src/shell.rs
+@@ -0,0 +1,240 @@
++//! Public Shell COM only; no injection, remote buffers or Explorer messages.
++use crate::model::{ShellPort, Snapshot, Target, NO_ICONS};
++use std::{marker::PhantomData, rc::Rc};
++use windows::{
++    core::Interface,
++    Win32::{
++        System::{
++            Com::{
++                CoCreateInstance, CoInitializeEx, CoUninitialize, IServiceProvider,
++                CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED,
++            },
++            Variant::VARIANT,
++        },
++        UI::Shell::{
++            IFolderView2, IShellBrowser, IShellWindows, SID_STopLevelBrowser, ShellWindows,
++            SWC_DESKTOP, SWFO_NEEDDISPATCH,
++        },
++    },
++};
++use windows_sys::Win32::{
++    Foundation::{CloseHandle, FILETIME},
++    System::{
++        Registry::{
++            RegCloseKey, RegOpenKeyExW, RegQueryInfoKeyW, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
++        },
++        RemoteDesktop::ProcessIdToSessionId,
++        StationsAndDesktops::{GetThreadDesktop, GetUserObjectInformationW, UOI_NAME},
++        Threading::{
++            GetCurrentProcessId, GetCurrentThreadId, GetProcessTimes, OpenProcess,
++            QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
++        },
++    },
++    UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId, IsWindow},
++};
++
++pub struct NativeShell {
++    // COM apartment belongs to the constructing thread; never move to a worker.
++    _thread: PhantomData<Rc<()>>,
++}
++impl NativeShell {
++    pub fn connect() -> Result<Self, String> {
++        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
++            .ok()
++            .map_err(|e| format!("需要 STA Shell 线程: {e}"))?;
++        Ok(Self {
++            _thread: PhantomData,
++        })
++    }
++    fn resolve(&self) -> Result<(IFolderView2, Snapshot), String> {
++        unsafe {
++            let shell = GetShellWindow();
++            if shell == 0 || IsWindow(shell) == 0 {
++                return Err("当前桌面没有可用的 Explorer Shell".into());
++            }
++            let mut pid = 0;
++            let thread = GetWindowThreadProcessId(shell, &mut pid);
++            if thread == 0 || pid == 0 {
++                return Err("无法识别 Explorer 生命周期".into());
++            }
++            let mut session = 0;
++            let mut ours = 0;
++            if ProcessIdToSessionId(pid, &mut session) == 0
++                || ProcessIdToSessionId(GetCurrentProcessId(), &mut ours) == 0
++                || ours != session
++            {
++                return Err("Shell 不属于当前会话".into());
++            }
++            let desktop = desktop_name(GetCurrentThreadId())?;
++            if desktop != desktop_name(thread)? {
++                return Err("Shell 不属于当前线程桌面".into());
++            }
++            let started = process_identity(pid)?;
++            let before_witness = settings_witness()?;
++            let windows: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_LOCAL_SERVER)
++                .map_err(|e| format!("IShellWindows: {e}"))?;
++            let empty = VARIANT::default();
++            let mut found = 0;
++            let dispatch = windows
++                .FindWindowSW(&empty, &empty, SWC_DESKTOP, &mut found, SWFO_NEEDDISPATCH)
++                .map_err(|e| format!("SWC_DESKTOP: {e}"))?;
++            let provider: IServiceProvider = dispatch.cast().map_err(|e| e.to_string())?;
++            let browser: IShellBrowser = provider
++                .QueryService(&SID_STopLevelBrowser)
++                .map_err(|e| format!("SID_STopLevelBrowser: {e}"))?;
++            let view = browser.QueryActiveShellView().map_err(|e| e.to_string())?;
++            let hwnd = view.GetWindow().map_err(|e| e.to_string())?.0 as isize;
++            let mut view_pid = 0;
++            if hwnd == 0
++                || GetWindowThreadProcessId(hwnd, &mut view_pid) != thread
++                || view_pid != pid
++            {
++                return Err("桌面视图身份不匹配".into());
++            }
++            let folder: IFolderView2 = view
++                .cast()
++                .map_err(|e| format!("IFolderView2 不可用: {e}"))?;
++            let flags = folder
++                .GetCurrentFolderFlags()
++                .map_err(|e| format!("读取 FOLDERFLAGS: {e}"))?;
++            let witness = settings_witness()?;
++            if before_witness != witness
++                || GetShellWindow() != shell
++                || process_identity(pid)? != started
++            {
++                return Err("探测期间 Shell 或偏好发生变化，请刷新".into());
++            }
++            Ok((
++                folder,
++                Snapshot {
++                    target: Target {
++                        session,
++                        desktop,
++                        explorer_pid: pid,
++                        explorer_started: started,
++                        shell_window: shell as u64,
++                        view_window: hwnd as u64,
++                    },
++                    flags,
++                    witness,
++                },
++            ))
++        }
++    }
++}
++impl Drop for NativeShell {
++    fn drop(&mut self) {
++        unsafe { CoUninitialize() };
++    }
++}
++impl ShellPort for NativeShell {
++    fn snapshot(&self) -> Result<Snapshot, String> {
++        self.resolve().map(|(_, s)| s)
++    }
++    fn compare_set(&mut self, expected: &Snapshot, hidden: bool) -> Result<Snapshot, String> {
++        let (view, before) = self.resolve()?;
++        if &before != expected {
++            return Err("Shell 状态已被外部改变，取消操作".into());
++        }
++        // FWF_NOICONS = 0x1000: the view should not display icons.
++        // dwMask changes only this flag; other folder preferences stay intact.
++        unsafe { view.SetCurrentFolderFlags(NO_ICONS, if hidden { NO_ICONS } else { 0 }) }
++            .map_err(|e| format!("设置 FWF_NOICONS 失败: {e}"))?;
++        let after = self.snapshot()?;
++        if after.target != before.target
++            || after.hidden() != hidden
++            || (after.flags & !NO_ICONS) != (before.flags & !NO_ICONS)
++        {
++            return Err("Shell 未确认目标状态，事务保持待核查".into());
++        }
++        Ok(after)
++    }
++}
++
++unsafe fn desktop_name(thread: u32) -> Result<String, String> {
++    let handle = GetThreadDesktop(thread);
++    let mut name = [0u16; 256];
++    let mut needed = 0;
++    if handle == 0
++        || GetUserObjectInformationW(
++            handle,
++            UOI_NAME,
++            name.as_mut_ptr().cast(),
++            std::mem::size_of_val(&name) as u32,
++            &mut needed,
++        ) == 0
++    {
++        return Err("无法验证当前桌面".into());
++    }
++    let end = name.iter().position(|x| *x == 0).ok_or("桌面名称过长")?;
++    String::from_utf16(&name[..end]).map_err(|_| "桌面名称无效".into())
++}
++unsafe fn process_identity(pid: u32) -> Result<u64, String> {
++    let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
++    if handle == 0 {
++        return Err("无法读取 Explorer 生命周期".into());
++    }
++    let result = (|| {
++        let mut name = [0u16; 1024];
++        let mut size = name.len() as u32;
++        if QueryFullProcessImageNameW(handle, 0, name.as_mut_ptr(), &mut size) == 0 {
++            return Err("无法确认 Shell 可执行文件".into());
++        }
++        let name = String::from_utf16_lossy(&name[..size as usize]);
++        if !name
++            .rsplit(['\\', '/'])
++            .next()
++            .is_some_and(|s| s.eq_ignore_ascii_case("explorer.exe"))
++        {
++            return Err("当前 Shell 不是 Explorer，暂停修改".into());
++        }
++        let mut created: FILETIME = std::mem::zeroed();
++        let mut exit = created;
++        let mut kernel = created;
++        let mut user = created;
++        if GetProcessTimes(handle, &mut created, &mut exit, &mut kernel, &mut user) == 0 {
++            return Err("无法确认 Explorer 启动时间".into());
++        }
++        Ok(((created.dwHighDateTime as u64) << 32) | created.dwLowDateTime as u64)
++    })();
++    CloseHandle(handle);
++    result
++}
++unsafe fn settings_witness() -> Result<u64, String> {
++    let key: Vec<_> = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
++        .encode_utf16()
++        .chain(Some(0))
++        .collect();
++    let mut handle = 0;
++    let status = RegOpenKeyExW(
++        HKEY_CURRENT_USER,
++        key.as_ptr(),
++        0,
++        KEY_QUERY_VALUE,
++        &mut handle,
++    );
++    if status != 0 {
++        return Err(format!("只读偏好变更标记不可用: {status}"));
++    }
++    let mut time: FILETIME = std::mem::zeroed();
++    use std::ptr::null_mut as nil;
++    let result = RegQueryInfoKeyW(
++        handle,
++        nil(),
++        nil(),
++        std::ptr::null(),
++        nil(),
++        nil(),
++        nil(),
++        nil(),
++        nil(),
++        nil(),
++        nil(),
++        &mut time,
++    );
++    RegCloseKey(handle);
++    if result != 0 {
++        return Err(format!("读取偏好变更标记失败: {result}"));
++    }
++    Ok(((time.dwHighDateTime as u64) << 32) | time.dwLowDateTime as u64)
++}
+diff --git a/crates/desktop-icon-visibility/src/store.rs b/crates/desktop-icon-visibility/src/store.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/src/store.rs
+@@ -0,0 +1,167 @@
++use crate::model::{Journal, MAX_RECORD_BYTES};
++use std::{
++    fs::{File, OpenOptions},
++    io::{Read, Write},
++    path::{Path, PathBuf},
++    sync::atomic::{AtomicUsize, Ordering},
++};
++
++pub const RECORD_NAME: &str = "desktop-icons-recovery-v1.json";
++pub struct FileJournal {
++    path: PathBuf,
++    _profile_lock: File,
++}
++impl FileJournal {
++    pub fn open(profile: &Path) -> Result<Self, String> {
++        if !profile.is_absolute() {
++            return Err("配置目录必须为绝对路径".into());
++        }
++        std::fs::create_dir_all(profile).map_err(|e| format!("配置目录不可用: {e}"))?;
++        let canonical = profile.canonicalize().map_err(|e| e.to_string())?;
++        let lock = canonical.join("desktop-icons.instance.lock");
++        let mut options = OpenOptions::new();
++        options.read(true).write(true).create(true).truncate(false);
++        #[cfg(windows)]
++        {
++            use std::os::windows::fs::OpenOptionsExt;
++            options.share_mode(0);
++        }
++        let file = options
++            .open(lock)
++            .map_err(|e| format!("配置已被另一管理窗口持有或无法加锁: {e}"))?;
++        Ok(Self {
++            path: canonical.join(RECORD_NAME),
++            _profile_lock: file,
++        })
++    }
++}
++impl Journal for FileJournal {
++    fn load(&self) -> Result<Option<Vec<u8>>, String> {
++        let file = match File::open(&self.path) {
++            Ok(value) => value,
++            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
++            Err(error) => return Err(format!("读取恢复记录失败: {error}")),
++        };
++        if self
++            .path
++            .symlink_metadata()
++            .map_err(|e| e.to_string())?
++            .file_type()
++            .is_symlink()
++        {
++            return Err("恢复记录为链接，暂停使用".into());
++        }
++        let mut bytes = Vec::new();
++        file.take(MAX_RECORD_BYTES as u64 + 1)
++            .read_to_end(&mut bytes)
++            .map_err(|e| e.to_string())?;
++        // Retain the bounded oversized input so the model can display read-only.
++        Ok(Some(bytes))
++    }
++    fn replace(&mut self, expected: &Option<Vec<u8>>, next: &[u8]) -> Result<(), String> {
++        if &self.load()? != expected {
++            return Err("恢复记录被外部改变，保留外部内容".into());
++        }
++        if next.len() > MAX_RECORD_BYTES {
++            return Err("恢复记录超出大小限制".into());
++        }
++        atomic_write(&self.path, next)
++    }
++}
++
++pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
++    static SERIAL: AtomicUsize = AtomicUsize::new(0);
++    let parent = path.parent().ok_or("缺少文件目录")?;
++    let tmp = parent.join(format!(
++        ".desktop-icons-{}-{}.tmp",
++        std::process::id(),
++        SERIAL.fetch_add(1, Ordering::Relaxed)
++    ));
++    let mut created = false;
++    let result = (|| {
++        let mut file = OpenOptions::new()
++            .write(true)
++            .create_new(true)
++            .open(&tmp)
++            .map_err(|e| e.to_string())?;
++        created = true;
++        file.write_all(bytes)
++            .and_then(|()| file.sync_all())
++            .map_err(|e| e.to_string())?;
++        drop(file);
++        #[cfg(windows)]
++        {
++            use std::os::windows::ffi::OsStrExt;
++            use windows_sys::Win32::Storage::FileSystem::{
++                MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
++            };
++            let from: Vec<_> = tmp.as_os_str().encode_wide().chain(Some(0)).collect();
++            let to: Vec<_> = path.as_os_str().encode_wide().chain(Some(0)).collect();
++            if unsafe {
++                MoveFileExW(
++                    from.as_ptr(),
++                    to.as_ptr(),
++                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
++                )
++            } == 0
++            {
++                return Err(format!("原子保存失败: {}", std::io::Error::last_os_error()));
++            }
++        }
++        #[cfg(not(windows))]
++        std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
++        Ok(())
++    })();
++    if result.is_err() && created {
++        let _ = std::fs::remove_file(tmp);
++    }
++    result
++}
++
++/// Kernel-held per-target lease, independent of profile. A process crash closes
++/// the handle. Named events avoid the same-thread recursive mutex loophole.
++#[cfg(windows)]
++pub struct TargetLease(windows_sys::Win32::Foundation::HANDLE);
++#[cfg(windows)]
++impl TargetLease {
++    pub fn acquire(scope: &str) -> Result<Self, String> {
++        use windows_sys::Win32::{
++            Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS},
++            System::Threading::CreateEventW,
++        };
++        // Two independent hashes keep the name bounded. A collision refuses
++        // ownership rather than allowing concurrent writers.
++        fn hash(bytes: &[u8], seed: u64) -> u64 {
++            bytes
++                .iter()
++                .fold(seed, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3))
++        }
++        let name = format!(
++            "Local\\HarborDesk.DesktopIcons.v1.{:016x}{:016x}",
++            hash(scope.as_bytes(), 0xcbf29ce484222325),
++            hash(scope.as_bytes(), 0x84222325cbf29ce4)
++        );
++        let name: Vec<_> = name.encode_utf16().chain(Some(0)).collect();
++        unsafe { windows_sys::Win32::Foundation::SetLastError(0) };
++        let handle = unsafe { CreateEventW(std::ptr::null(), 1, 0, name.as_ptr()) };
++        if handle == 0 {
++            return Err(format!(
++                "桌面所有权登记失败: {}",
++                std::io::Error::last_os_error()
++            ));
++        }
++        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
++            unsafe { CloseHandle(handle) };
++            return Err("此桌面已被另一个配置或管理窗口持有".into());
++        }
++        Ok(Self(handle))
++    }
++}
++#[cfg(windows)]
++impl Drop for TargetLease {
++    fn drop(&mut self) {
++        unsafe {
++            windows_sys::Win32::Foundation::CloseHandle(self.0);
++        }
++    }
++}
+diff --git a/crates/desktop-icon-visibility/src/window.rs b/crates/desktop-icon-visibility/src/window.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/src/window.rs
+@@ -0,0 +1,469 @@
++use crate::{
++    model::{Session, ShellPort},
++    store::{FileJournal, TargetLease},
++};
++use std::{cell::RefCell, path::Path};
++use windows_sys::Win32::{
++    Foundation::*,
++    Graphics::Gdi::*,
++    System::LibraryLoader::GetModuleHandleW,
++    UI::{
++        HiDpi::GetDpiForWindow,
++        Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled, SetFocus, VK_ESCAPE},
++        WindowsAndMessaging::*,
++    },
++};
++
++pub const CLASS: &str = "HarborDesk.DesktopIcons.v1";
++pub const HIDE: i32 = 0x5701;
++pub const SHOW: i32 = 0x5702;
++pub const RESTORE: i32 = 0x5703;
++pub const REFRESH: i32 = 0x5704;
++pub const CLOSE: i32 = 0x5705;
++pub const STATUS: i32 = 0x5706;
++pub const HELP: i32 = 0x5707;
++fn wide(value: &str) -> Vec<u16> {
++    value.encode_utf16().chain(Some(0)).collect()
++}
++
++struct App {
++    session: Session<Box<dyn ShellPort>, FileJournal>,
++    lease: Option<TargetLease>,
++    lease_scope: Option<String>,
++    fixture: bool,
++    controls: Vec<(i32, HWND)>,
++    font: HFONT,
++    error: Option<String>,
++    close_error: Option<String>,
++}
++impl App {
++    unsafe fn refresh(&mut self) {
++        let snapshot = match self.session.refresh() {
++            Ok(value) => value,
++            Err(error) => {
++                self.error = Some(error.clone());
++                self.text(STATUS, &format!("当前不可操作：{error}"));
++                self.enable(false);
++                return;
++            }
++        };
++        if self.lease.is_none() {
++            let scope = self.lease_scope.clone().unwrap_or_else(|| {
++                format!(
++                    "native:{}:{}",
++                    snapshot.target.session, snapshot.target.desktop
++                )
++            });
++            match TargetLease::acquire(&scope) {
++                Ok(lease) => self.lease = Some(lease),
++                Err(error) => {
++                    self.text(STATUS, &error);
++                    self.enable(false);
++                    return;
++                }
++            }
++        }
++        let visibility = if snapshot.hidden() {
++            "隐藏"
++        } else {
++            "显示"
++        };
++        let mode = if self.fixture {
++            "隔离夹具"
++        } else {
++            "Windows Shell"
++        };
++        let reason = self
++            .session
++            .blocked
++            .as_ref()
++            .or(self.error.as_ref())
++            .unwrap_or(&self.session.notice);
++        self.text(
++            STATUS,
++            &format!("{mode}：桌面图标{visibility}。\r\n{reason}"),
++        );
++        self.enable(true);
++    }
++    unsafe fn text(&self, id: i32, value: &str) {
++        if let Some((_, hwnd)) = self.controls.iter().find(|(n, _)| *n == id) {
++            SetWindowTextW(*hwnd, wide(value).as_ptr());
++        }
++    }
++    unsafe fn enable(&self, available: bool) {
++        for (id, hwnd) in &self.controls {
++            let enabled = match *id {
++                HIDE | SHOW => available && self.session.can_set(),
++                RESTORE => available && self.session.can_restore(),
++                _ => true,
++            };
++            EnableWindow(*hwnd, enabled as i32);
++        }
++    }
++    unsafe fn action(&mut self, id: i32) {
++        if self.lease.is_none() && matches!(id, HIDE | SHOW | RESTORE) {
++            return;
++        }
++        let result = match id {
++            HIDE => self.session.set_hidden(true),
++            SHOW => self.session.set_hidden(false),
++            RESTORE => self.session.restore(),
++            REFRESH => Ok(()),
++            _ => return,
++        };
++        self.error = result.err();
++        self.refresh();
++    }
++    unsafe fn layout(&mut self, hwnd: HWND, rebuild_font: bool) {
++        let dpi = GetDpiForWindow(hwnd).max(96) as i32;
++        let scale = |n: i32| (n * dpi + 48) / 96;
++        let mut rect: RECT = std::mem::zeroed();
++        GetClientRect(hwnd, &mut rect);
++        let width = rect.right;
++        let gap = scale(12);
++        let full = (width - gap * 2).max(20);
++        let half = (full - gap) / 2;
++        for (id, child) in &self.controls {
++            let (x, y, w, h) = match *id {
++                HELP => (gap, gap, full, scale(54)),
++                STATUS => (gap, scale(76), full, scale(80)),
++                HIDE => (gap, scale(170), half, scale(34)),
++                SHOW => (gap * 2 + half, scale(170), half, scale(34)),
++                RESTORE => (gap, scale(216), full, scale(34)),
++                REFRESH => (gap, scale(262), half, scale(34)),
++                _ => (gap * 2 + half, scale(262), half, scale(34)),
++            };
++            MoveWindow(*child, x, y, w, h, 1);
++        }
++        if rebuild_font {
++            let font = CreateFontW(
++                -scale(16),
++                0,
++                0,
++                0,
++                FW_NORMAL as i32,
++                0,
++                0,
++                0,
++                DEFAULT_CHARSET as u32,
++                OUT_DEFAULT_PRECIS as u32,
++                CLIP_DEFAULT_PRECIS as u32,
++                CLEARTYPE_QUALITY as u32,
++                DEFAULT_PITCH as u32,
++                wide("Segoe UI").as_ptr(),
++            );
++            if font != 0 {
++                for (_, child) in &self.controls {
++                    SendMessageW(*child, WM_SETFONT, font as usize, 1);
++                }
++                if self.font != 0 {
++                    DeleteObject(self.font);
++                }
++                self.font = font;
++            }
++        }
++    }
++}
++
++unsafe extern "system" fn procedure(
++    hwnd: HWND,
++    message: u32,
++    wparam: WPARAM,
++    lparam: LPARAM,
++) -> LRESULT {
++    if message == WM_NCCREATE {
++        let create = &*(lparam as *const CREATESTRUCTW);
++        SetWindowLongPtrW(hwnd, GWLP_USERDATA, create.lpCreateParams as isize);
++    }
++    if message == WM_DESTROY {
++        PostQuitMessage(0);
++        return 0;
++    }
++    if message == WM_NCDESTROY {
++        SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
++        return DefWindowProcW(hwnd, message, wparam, lparam);
++    }
++    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<App>;
++    if ptr.is_null() {
++        return DefWindowProcW(hwnd, message, wparam, lparam);
++    }
++    // Shell COM may pump messages during an outgoing call. Reentrant timer or
++    // command delivery must never borrow a second mutable App or start a second
++    // transaction. No RefCell borrow escapes this callback.
++    let Ok(mut app) = (&*ptr).try_borrow_mut() else {
++        if message == WM_CLOSE {
++            PostMessageW(hwnd, WM_CLOSE, 0, 0);
++            return 0;
++        }
++        if matches!(message, WM_TIMER | WM_COMMAND | WM_SIZE | WM_DPICHANGED) {
++            return 0;
++        }
++        return DefWindowProcW(hwnd, message, wparam, lparam);
++    };
++    match message {
++        WM_CREATE => {
++            for (id, text, button) in [
++                (HIDE, "隐藏图标 (&H)", true), (SHOW, "显示图标 (&S)", true),
++                (RESTORE, "恢复接管前状态 (&R)", true), (REFRESH, "刷新 (&F)", true), (CLOSE, "关闭 (&C)", true),
++                (STATUS, "正在只读检查…", false),
++                (HELP, "仅点击按钮才更改图标。正常关闭会按接管条件恢复。\r\n旧事务重开后需点击恢复；外部选择优先。", false),
++            ] {
++                let child = CreateWindowExW(0, wide(if button { "BUTTON" } else { "STATIC" }).as_ptr(), wide(text).as_ptr(),
++                    WS_CHILD | WS_VISIBLE | if button { WS_TABSTOP | BS_PUSHBUTTON as u32 } else { 0 /* SS_LEFT */ },
++                    0,0,10,10,hwnd,id as isize,GetModuleHandleW(std::ptr::null()),std::ptr::null());
++                if child == 0 { return -1; }
++                app.controls.push((id, child));
++            }
++            app.layout(hwnd, true);
++            app.refresh();
++            SetTimer(hwnd, 1, 750, None);
++            return 0;
++        }
++        WM_COMMAND if wparam >> 16 == BN_CLICKED as usize => {
++            let id = (wparam & 0xffff) as i32;
++            // Accept only a real, enabled child button belonging to this app.
++            if app
++                .controls
++                .iter()
++                .any(|(n, h)| *n == id && *h == lparam && IsWindowEnabled(*h) != 0)
++            {
++                if id == CLOSE {
++                    drop(app);
++                    SendMessageW(hwnd, WM_CLOSE, 0, 0);
++                } else {
++                    app.action(id);
++                }
++            }
++            return 0;
++        }
++        WM_TIMER => {
++            app.refresh();
++            return 0;
++        }
++        WM_SIZE => {
++            app.layout(hwnd, false);
++            return 0;
++        }
++        WM_DPICHANGED => {
++            if lparam != 0 {
++                let r = &*(lparam as *const RECT);
++                SetWindowPos(
++                    hwnd,
++                    0,
++                    r.left,
++                    r.top,
++                    r.right - r.left,
++                    r.bottom - r.top,
++                    SWP_NOACTIVATE | SWP_NOZORDER,
++                );
++            }
++            app.layout(hwnd, true);
++            return 0;
++        }
++        WM_GETMINMAXINFO if lparam != 0 => {
++            let info = &mut *(lparam as *mut MINMAXINFO);
++            let dpi = GetDpiForWindow(hwnd).max(96) as i32;
++            info.ptMinTrackSize = POINT {
++                x: 300 * dpi / 96,
++                y: 356 * dpi / 96,
++            };
++            return 0;
++        }
++        WM_CLOSE => {
++            KillTimer(hwnd, 1);
++            app.close_error = app.session.close().err();
++            drop(app);
++            DestroyWindow(hwnd);
++            return 0;
++        }
++        _ => {}
++    }
++    DefWindowProcW(hwnd, message, wparam, lparam)
++}
++
++pub fn run(profile: &Path, fixture: Option<&Path>) -> Result<(), String> {
++    if fixture.is_some() || std::env::var_os("HARBOR_DESKTOP_ICONS_QA_DESKTOP").is_some() {
++        prepare_fixture_thread()?;
++    }
++    let journal = FileJournal::open(profile)?;
++    let port: Box<dyn ShellPort> = if let Some(path) = fixture {
++        #[cfg(feature = "qa-fixture")]
++        {
++            Box::new(crate::fixture::FileShell::open(path)?)
++        }
++        #[cfg(not(feature = "qa-fixture"))]
++        {
++            let _ = path;
++            return Err("此二进制未启用夹具端口".into());
++        }
++    } else {
++        Box::new(crate::shell::NativeShell::connect()?)
++    };
++    let lease_scope = fixture
++        .map(|p| {
++            p.canonicalize()
++                .map(|p| format!("fixture:{}", p.to_string_lossy().to_lowercase()))
++        })
++        .transpose()
++        .map_err(|e| e.to_string())?;
++    let app = Box::new(RefCell::new(App {
++        session: Session::open(port, journal)?,
++        lease: None,
++        lease_scope,
++        fixture: fixture.is_some(),
++        controls: Vec::new(),
++        font: 0,
++        error: None,
++        close_error: None,
++    }));
++    unsafe {
++        let instance = GetModuleHandleW(std::ptr::null());
++        let class = wide(CLASS);
++        let mut wc: WNDCLASSEXW = std::mem::zeroed();
++        wc.cbSize = std::mem::size_of_val(&wc) as u32;
++        wc.hInstance = instance;
++        wc.lpfnWndProc = Some(procedure);
++        wc.lpszClassName = class.as_ptr();
++        wc.hCursor = LoadCursorW(0, IDC_ARROW);
++        wc.hbrBackground = (COLOR_WINDOW + 1) as HBRUSH;
++        if RegisterClassExW(&wc) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS {
++            return Err("无法注册桌面图标管理窗口".into());
++        }
++        let hwnd = CreateWindowExW(
++            WS_EX_CONTROLPARENT,
++            class.as_ptr(),
++            wide(if fixture.is_some() {
++                "桌面图标 · 隔离夹具"
++            } else {
++                "桌面图标"
++            })
++            .as_ptr(),
++            WS_OVERLAPPEDWINDOW,
++            CW_USEDEFAULT,
++            CW_USEDEFAULT,
++            540,
++            390,
++            0,
++            0,
++            instance,
++            (&*app as *const RefCell<App>).cast(),
++        );
++        if hwnd == 0 {
++            return Err(format!(
++                "创建管理窗口失败: {}",
++                std::io::Error::last_os_error()
++            ));
++        }
++        ShowWindow(hwnd, SW_SHOWNORMAL);
++        SetFocus(app.borrow().controls[3].1); // Refresh, never a destructive default action.
++        let mut message: MSG = std::mem::zeroed();
++        loop {
++            let result = GetMessageW(&mut message, 0, 0, 0);
++            if result == 0 {
++                break;
++            }
++            if result < 0 {
++                app.borrow_mut().close_error = Some("窗口消息循环失败".into());
++                SendMessageW(hwnd, WM_CLOSE, 0, 0);
++                break;
++            }
++            if message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE as usize {
++                SendMessageW(hwnd, WM_CLOSE, 0, 0);
++                continue;
++            }
++            if IsDialogMessageW(hwnd, &message) == 0 {
++                TranslateMessage(&message);
++                DispatchMessageW(&message);
++            }
++        }
++        // All child controls have been destroyed before releasing their font.
++        if app.borrow().font != 0 {
++            DeleteObject(app.borrow().font);
++        }
++    }
++    let result = match app.borrow_mut().close_error.take() {
++        Some(error) => Err(error),
++        None => Ok(()),
++    };
++    result
++}
++
++/// Only an explicitly registered manager on its exact owned, never-input
++/// desktop isolates its own IME thread, including read-only unavailable-Shell
++/// tests. Unregistered launches retain ordinary IME behavior.
++fn prepare_fixture_thread() -> Result<(), String> {
++    use windows_sys::Win32::{
++        System::{StationsAndDesktops::*, Threading::GetCurrentThreadId},
++        UI::Input::Ime::ImmDisableIME,
++    };
++    let expected = std::env::var("HARBOR_DESKTOP_ICONS_QA_DESKTOP")
++        .map_err(|_| "夹具端口需要显式登记自有私有桌面")?;
++    if !registered_test_name(&expected)
++    {
++        return Err("夹具桌面登记格式无效".into());
++    }
++    unsafe fn name(handle: HDESK) -> Result<String, String> {
++        let mut buffer = [0u16; 256];
++        let mut needed = 0;
++        if handle == 0
++            || GetUserObjectInformationW(
++                handle,
++                UOI_NAME,
++                buffer.as_mut_ptr().cast(),
++                std::mem::size_of_val(&buffer) as u32,
++                &mut needed,
++            ) == 0
++        {
++            return Err("无法核实夹具桌面".into());
++        }
++        let end = buffer.iter().position(|v| *v == 0).ok_or("桌面名称过长")?;
++        String::from_utf16(&buffer[..end]).map_err(|_| "桌面名称无效".into())
++    }
++    unsafe {
++        let actual = name(GetThreadDesktop(GetCurrentThreadId()))?;
++        let input = OpenInputDesktop(0, 0, DESKTOP_READOBJECTS);
++        if input == 0 {
++            return Err("无法核实输入桌面".into());
++        }
++        let input_name = name(input);
++        CloseDesktop(input);
++        verify_test_registration(&expected, &actual, &input_name?)?;
++        if ImmDisableIME(GetCurrentThreadId()) == 0 {
++            return Err("无法隔离夹具线程输入法".into());
++        }
++    }
++    Ok(())
++}
++
++fn registered_test_name(value: &str) -> bool {
++    value.strip_prefix("HarborCaptureQA-").is_some_and(|suffix| {
++        suffix.len() == 32 && suffix.bytes().all(|byte| byte.is_ascii_hexdigit())
++    })
++}
++
++fn verify_test_registration(expected: &str, actual: &str, input: &str) -> Result<(), String> {
++    if !registered_test_name(expected) || actual != expected || actual == input {
++        return Err("拒绝在输入桌面或未登记桌面运行夹具".into());
++    }
++    Ok(())
++}
++
++#[cfg(test)]
++mod registration_tests {
++    use super::*;
++    const OWN: &str = "HarborCaptureQA-0123456789abcdef0123456789abcdef";
++    #[test]
++    fn only_exact_owned_never_input_desktop_is_accepted() {
++        assert!(verify_test_registration(OWN, OWN, "Default").is_ok());
++        assert!(verify_test_registration(OWN, OWN, OWN).is_err());
++        assert!(verify_test_registration(OWN, "HarborCaptureQA-ffffffffffffffffffffffffffffffff", "Default").is_err());
++    }
++    #[test]
++    fn malformed_and_ordinary_names_are_rejected() {
++        for name in ["Default", "HarborCaptureQA-", "HarborCaptureQA-0123456789abcdef0123456789abcdeg",
++                     "HarborCaptureQA-0123456789abcdef0123456789abcdef0"] {
++            assert!(!registered_test_name(name));
++            assert!(verify_test_registration(name, name, "Default").is_err());
++        }
++    }
++}
+diff --git a/crates/desktop-icon-visibility/tests/transactions.rs b/crates/desktop-icon-visibility/tests/transactions.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/desktop-icon-visibility/tests/transactions.rs
+@@ -0,0 +1,368 @@
++use harbor_desktop_icon_visibility::{
++    fixture::MemoryShell,
++    model::{Journal, MemoryJournal, Phase, Session, ShellPort, Snapshot, NO_ICONS},
++    store::{FileJournal, RECORD_NAME},
++};
++use std::path::PathBuf;
++
++#[test]
++fn open_refresh_and_close_are_read_only_when_fresh() {
++    let shell = MemoryShell::new(false);
++    let journal = MemoryJournal::default();
++    let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++    session.refresh().unwrap();
++    session.close().unwrap();
++    assert_eq!(shell.writes.get(), 0);
++    assert_eq!(journal.writes.get(), 0);
++}
++#[test]
++fn hide_and_clean_close_restore_original_visible() {
++    let shell = MemoryShell::new(false);
++    let mut session = Session::open(shell.clone(), MemoryJournal::default()).unwrap();
++    let flags = shell.snapshot().unwrap().flags;
++    session.set_hidden(true).unwrap();
++    assert!(shell.snapshot().unwrap().hidden());
++    session.close().unwrap();
++    assert_eq!(shell.snapshot().unwrap().flags, flags);
++    assert_eq!(shell.writes.get(), 2);
++}
++#[test]
++fn explicit_show_can_restore_original_hidden() {
++    let shell = MemoryShell::new(true);
++    let mut session = Session::open(shell.clone(), MemoryJournal::default()).unwrap();
++    session.set_hidden(false).unwrap();
++    assert!(!shell.snapshot().unwrap().hidden());
++    session.close().unwrap();
++    assert!(shell.snapshot().unwrap().hidden());
++}
++#[test]
++fn same_choice_never_claims_or_writes() {
++    for hidden in [false, true] {
++        let shell = MemoryShell::new(hidden);
++        let journal = MemoryJournal::default();
++        let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++        session.set_hidden(hidden).unwrap();
++        session.close().unwrap();
++        assert_eq!(shell.writes.get(), 0);
++        assert_eq!(journal.writes.get(), 0);
++    }
++}
++#[test]
++fn original_state_is_durable_before_shell_write() {
++    let shell = MemoryShell::new(false);
++    let journal = MemoryJournal::default();
++    journal.fail.set(true);
++    let mut session = Session::open(shell.clone(), journal).unwrap();
++    assert!(session.set_hidden(true).is_err());
++    assert_eq!(shell.writes.get(), 0);
++    assert!(!shell.snapshot().unwrap().hidden());
++}
++#[test]
++fn shell_failure_leaves_prepared_no_automatic_recovery() {
++    let shell = MemoryShell::new(false);
++    shell.fail.set(true);
++    let journal = MemoryJournal::default();
++    let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++    assert!(session.set_hidden(true).is_err());
++    assert_eq!(session.record.as_ref().unwrap().phase, Phase::Prepared);
++    shell.fail.set(false);
++    drop(session);
++    let mut reopened = Session::open(shell.clone(), journal).unwrap();
++    assert!(reopened.restore().is_err());
++    reopened.close().unwrap();
++    assert_eq!(shell.writes.get(), 0);
++}
++#[test]
++fn applied_persist_failure_never_claims_an_uncertain_write() {
++    let shell = MemoryShell::new(false);
++    let journal = MemoryJournal::default();
++    journal.fail_on_write.set(Some(2));
++    let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++    assert!(session.set_hidden(true).is_err());
++    assert!(shell.snapshot().unwrap().hidden());
++    journal.fail_on_write.set(None);
++    session.close().unwrap();
++    let mut reopened = Session::open(shell.clone(), journal).unwrap();
++    assert!(reopened.restore().is_err());
++    assert_eq!(shell.writes.get(), 1);
++}
++#[test]
++fn fault_reopen_is_read_only_until_explicit_recovery() {
++    let shell = MemoryShell::new(false);
++    let journal = MemoryJournal::default();
++    let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++    session.set_hidden(true).unwrap();
++    drop(session); // model a killed owner
++    let writes = journal.writes.get();
++    let mut reopened = Session::open(shell.clone(), journal.clone()).unwrap();
++    reopened.refresh().unwrap();
++    reopened.close().unwrap();
++    assert!(shell.snapshot().unwrap().hidden());
++    assert_eq!(journal.writes.get(), writes);
++    assert!(reopened.set_hidden(false).is_err());
++    reopened.restore().unwrap();
++    assert!(!shell.snapshot().unwrap().hidden());
++}
++#[test]
++fn stale_reopen_observation_preserves_journal_until_user_action() {
++    let shell = MemoryShell::new(false);
++    let journal = MemoryJournal::default();
++    let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++    session.set_hidden(true).unwrap();
++    drop(session);
++    let bytes = journal.bytes.borrow().clone();
++    let writes = journal.writes.get();
++    shell.state.borrow_mut().target.explorer_started += 100;
++    let mut reopened = Session::open(shell.clone(), journal.clone()).unwrap();
++    reopened.refresh().unwrap();
++    reopened.close().unwrap();
++    assert_eq!(*journal.bytes.borrow(), bytes);
++    assert_eq!(journal.writes.get(), writes);
++    assert_eq!(shell.writes.get(), 1);
++    reopened.restore().unwrap();
++    assert!(
++        serde_json::from_slice::<serde_json::Value>(journal.bytes.borrow().as_ref().unwrap())
++            .unwrap()["record"]
++            .is_null()
++    );
++    assert_eq!(shell.writes.get(), 1);
++}
++#[test]
++fn manual_change_is_not_overwritten_on_close() {
++    let shell = MemoryShell::new(false);
++    let mut session = Session::open(shell.clone(), MemoryJournal::default()).unwrap();
++    session.set_hidden(true).unwrap();
++    shell.external_choice(false);
++    session.close().unwrap();
++    assert_eq!(shell.writes.get(), 1);
++    assert!(!shell.snapshot().unwrap().hidden());
++}
++#[test]
++fn observed_manual_aba_never_reacquires_ownership() {
++    let shell = MemoryShell::new(false);
++    let mut session = Session::open(shell.clone(), MemoryJournal::default()).unwrap();
++    session.set_hidden(true).unwrap();
++    shell.external_choice(false);
++    session.refresh().unwrap();
++    shell.external_choice(true);
++    session.close().unwrap();
++    assert_eq!(shell.writes.get(), 1);
++    assert!(shell.snapshot().unwrap().hidden());
++}
++#[test]
++fn witness_catches_unobserved_aba_and_unrelated_preference_changes() {
++    let shell = MemoryShell::new(false);
++    let journal = MemoryJournal::default();
++    let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++    session.set_hidden(true).unwrap();
++    drop(session);
++    shell.external_choice(false);
++    shell.external_choice(true);
++    let mut reopened = Session::open(shell.clone(), journal).unwrap();
++    reopened.restore().unwrap();
++    assert_eq!(shell.writes.get(), 1);
++}
++#[test]
++fn explorer_restart_or_new_view_never_receives_stale_restore() {
++    for change_pid in [true, false] {
++        let shell = MemoryShell::new(false);
++        let mut session = Session::open(shell.clone(), MemoryJournal::default()).unwrap();
++        session.set_hidden(true).unwrap();
++        if change_pid {
++            shell.state.borrow_mut().target.explorer_started += 1;
++        } else {
++            shell.state.borrow_mut().target.view_window += 1;
++        }
++        session.close().unwrap();
++        assert_eq!(shell.writes.get(), 1);
++        assert!(shell.snapshot().unwrap().hidden());
++    }
++}
++#[test]
++fn new_desktop_and_new_session_do_not_inherit_transaction() {
++    for session_changed in [true, false] {
++        let shell = MemoryShell::new(false);
++        let mut session = Session::open(shell.clone(), MemoryJournal::default()).unwrap();
++        session.set_hidden(true).unwrap();
++        if session_changed {
++            shell.state.borrow_mut().target.session += 1;
++        } else {
++            shell.state.borrow_mut().target.desktop.push_str("-new");
++        }
++        session.close().unwrap();
++        assert_eq!(shell.writes.get(), 1);
++    }
++}
++#[test]
++fn changed_other_folder_flags_are_conservative_and_not_reasserted() {
++    let shell = MemoryShell::new(false);
++    let mut session = Session::open(shell.clone(), MemoryJournal::default()).unwrap();
++    session.set_hidden(true).unwrap();
++    shell.state.borrow_mut().flags |= 0x400000;
++    session.close().unwrap();
++    assert_eq!(shell.writes.get(), 1);
++    assert_ne!(shell.snapshot().unwrap().flags & 0x400000, 0);
++}
++#[test]
++fn corrupt_future_and_unknown_fields_are_preserved() {
++    for raw in [
++        b"{".to_vec(),
++        b"{\"version\":2,\"record\":null}".to_vec(),
++        b"{\"version\":1,\"record\":null,\"unknown\":true}".to_vec(),
++        vec![b' '; 16_385],
++        vec![0xff],
++    ] {
++        let shell = MemoryShell::new(false);
++        let journal = MemoryJournal::default();
++        *journal.bytes.borrow_mut() = Some(raw.clone());
++        let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++        assert!(session.blocked.is_some());
++        assert!(session.set_hidden(true).is_err());
++        assert!(session.restore().is_err());
++        session.close().unwrap();
++        assert_eq!(*journal.bytes.borrow(), Some(raw));
++        assert_eq!(shell.writes.get(), 0);
++    }
++}
++#[test]
++fn foreign_journal_bytes_block_mutation_before_shell() {
++    let shell = MemoryShell::new(false);
++    let journal = MemoryJournal::default();
++    let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++    *journal.bytes.borrow_mut() = Some(b"foreign bytes".to_vec());
++    assert!(session.set_hidden(true).is_err());
++    assert_eq!(shell.writes.get(), 0);
++    assert_eq!(*journal.bytes.borrow(), Some(b"foreign bytes".to_vec()));
++}
++#[test]
++fn restore_intent_failure_does_not_touch_shell() {
++    let shell = MemoryShell::new(false);
++    let journal = MemoryJournal::default();
++    let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++    session.set_hidden(true).unwrap();
++    journal.fail.set(true);
++    assert!(session.close().is_err());
++    assert_eq!(shell.writes.get(), 1);
++}
++#[test]
++fn restore_commit_failure_leaves_uncertain_record_and_does_not_repeat() {
++    let shell = MemoryShell::new(false);
++    let journal = MemoryJournal::default();
++    let mut session = Session::open(shell.clone(), journal.clone()).unwrap();
++    session.set_hidden(true).unwrap();
++    journal.fail_on_write.set(Some(4));
++    assert!(session.restore().is_err());
++    assert!(!shell.snapshot().unwrap().hidden());
++    journal.fail_on_write.set(None);
++    drop(session);
++    let mut reopened = Session::open(shell.clone(), journal).unwrap();
++    assert!(reopened.restore().is_err());
++    assert_eq!(shell.writes.get(), 2);
++}
++struct Race(MemoryShell);
++impl ShellPort for Race {
++    fn snapshot(&self) -> Result<Snapshot, String> {
++        self.0.snapshot()
++    }
++    fn compare_set(&mut self, expected: &Snapshot, hidden: bool) -> Result<Snapshot, String> {
++        self.0.external_choice(false);
++        self.0.compare_set(expected, hidden)
++    }
++}
++#[test]
++fn compare_conflict_keeps_foreign_choice_and_prepared_record() {
++    let shell = MemoryShell::new(false);
++    let mut session = Session::open(Race(shell.clone()), MemoryJournal::default()).unwrap();
++    assert!(session.set_hidden(true).is_err());
++    assert_eq!(shell.writes.get(), 0);
++    assert_eq!(session.record.unwrap().phase, Phase::Prepared);
++}
++#[test]
++fn flag_mask_preserves_every_other_bit() {
++    for bits in [0, 0x20, 0xffffefff] {
++        let shell = MemoryShell::new(false);
++        shell.state.borrow_mut().flags = bits;
++        let mut session = Session::open(shell.clone(), MemoryJournal::default()).unwrap();
++        session.set_hidden(true).unwrap();
++        assert_eq!(shell.snapshot().unwrap().flags, bits | NO_ICONS);
++        session.close().unwrap();
++        assert_eq!(shell.snapshot().unwrap().flags, bits);
++    }
++}
++
++struct Temp(PathBuf);
++impl Temp {
++    fn new() -> Self {
++        let path = std::env::temp_dir().join(format!(
++            "harbor-icons-{}-{}",
++            std::process::id(),
++            std::time::SystemTime::now()
++                .duration_since(std::time::UNIX_EPOCH)
++                .unwrap()
++                .as_nanos()
++        ));
++        std::fs::create_dir(&path).unwrap();
++        Self(path)
++    }
++}
++impl Drop for Temp {
++    fn drop(&mut self) {
++        std::fs::remove_dir_all(&self.0).unwrap();
++    }
++}
++#[test]
++fn file_transactions_persist_and_reopen_with_isolated_profile() {
++    let tmp = Temp::new();
++    let shell = MemoryShell::new(false);
++    let mut first = Session::open(shell.clone(), FileJournal::open(&tmp.0).unwrap()).unwrap();
++    first.set_hidden(true).unwrap();
++    drop(first);
++    let saved = std::fs::read(tmp.0.join(RECORD_NAME)).unwrap();
++    let mut second = Session::open(shell.clone(), FileJournal::open(&tmp.0).unwrap()).unwrap();
++    second.close().unwrap();
++    assert_eq!(std::fs::read(tmp.0.join(RECORD_NAME)).unwrap(), saved);
++    second.restore().unwrap();
++    assert!(!shell.snapshot().unwrap().hidden());
++    drop(second);
++    assert!(std::fs::read_dir(&tmp.0).unwrap().all(|p| !p
++        .unwrap()
++        .path()
++        .extension()
++        .is_some_and(|s| s == "tmp")));
++}
++#[test]
++fn damaged_disk_record_unchanged() {
++    let tmp = Temp::new();
++    let path = tmp.0.join(RECORD_NAME);
++    std::fs::write(&path, b"broken").unwrap();
++    let mut session =
++        Session::open(MemoryShell::new(false), FileJournal::open(&tmp.0).unwrap()).unwrap();
++    assert!(session.set_hidden(true).is_err());
++    session.close().unwrap();
++    drop(session);
++    assert_eq!(std::fs::read(path).unwrap(), b"broken");
++}
++#[test]
++fn file_cas_rejects_external_edit() {
++    let tmp = Temp::new();
++    let mut journal = FileJournal::open(&tmp.0).unwrap();
++    std::fs::write(tmp.0.join(RECORD_NAME), b"other").unwrap();
++    assert!(journal.replace(&None, b"new").is_err());
++    assert_eq!(journal.load().unwrap().unwrap(), b"other");
++}
++#[cfg(windows)]
++#[test]
++fn profile_conflict_and_kernel_target_conflict_release_on_drop() {
++    use harbor_desktop_icon_visibility::store::TargetLease;
++    let tmp = Temp::new();
++    let first = FileJournal::open(&tmp.0).unwrap();
++    assert!(FileJournal::open(&tmp.0).is_err());
++    drop(first);
++    let second = FileJournal::open(&tmp.0).unwrap();
++    drop(second);
++    let scope = format!("synthetic-test:{}", tmp.0.display());
++    let owner = TargetLease::acquire(&scope).unwrap();
++    assert!(TargetLease::acquire(&scope).is_err());
++    drop(owner);
++    assert!(TargetLease::acquire(&scope).is_ok());
++}
+diff --git a/crates/dock-preview/Cargo.toml b/crates/dock-preview/Cargo.toml
+--- a/crates/dock-preview/Cargo.toml
++++ b/crates/dock-preview/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "harbor-dock-preview"
+-version = "0.6.0-preview.31"
++version = "0.6.0-preview.32"
+ edition = "2021"
+ license = "AGPL-3.0-only"
+ publish = false
+@@ -9,7 +9,12 @@
+ name = "HarborDock"
+ path = "src/main.rs"
+ 
++[features]
++# Explicit private-desktop file-Shell test port; absent from normal builds.
++desktop-icons-qa = ["harbor-desktop-icon-visibility/qa-fixture"]
++
+ [dependencies]
++harbor-desktop-icon-visibility = { path = "../desktop-icon-visibility" }
+ harbor-activity-island = { path = "../activity-island" }
+ harbor-audio-spectrum-panel = { path = "../audio-spectrum-panel" }
+ harbor-dock-theme = { path = "../dock-theme" }
+diff --git a/crates/dock-preview/src/actions.rs b/crates/dock-preview/src/actions.rs
+--- a/crates/dock-preview/src/actions.rs
++++ b/crates/dock-preview/src/actions.rs
+@@ -17,6 +17,7 @@
+     EdgeDocuments,
+     Wallpaper,
+     Spectrum,
++    DesktopIcons,
+     Performance,
+     Updates,
+     Capture,
+@@ -63,6 +64,7 @@
+     (168, "截图与标注", Action::Capture), // 166/167 belong to startup material preferences.
+     (169, "统一设置", Action::Settings),
+     (173, "音频频谱", Action::Spectrum),
++    (175, "桌面图标管理", Action::DesktopIcons), // 174 is reserved for the active island.
+ ];
+ 
+ pub fn panel(id: u32) -> Option<Action> {
+@@ -105,6 +107,7 @@
+         EdgeHistory => crate::edge::open_history(),
+         EdgeDocuments => launch_child("--edge-documents", "Edge 系统文档"),
+         Spectrum => launch_child("--spectrum", "音频频谱"),
++        DesktopIcons => launch_child("--desktop-icons", "桌面图标管理"),
+         Performance => launch_child("--performance", "系统性能"),
+         Updates => launch_child("--updates", "检查更新"),
+         Capture => launch_child("--capture", "截图与标注"),
+@@ -207,7 +210,7 @@
+         assert_eq!(
+             [
+                 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 174, 163, 164, 165,
+-                168, 169, 173
++                168, 169, 173, 175
+             ]
+             .map(panel),
+             [
+@@ -230,10 +233,13 @@
+                 Action::Capture,
+                 Action::Settings,
+                 Action::Spectrum,
++                Action::DesktopIcons,
+             ]
+             .map(Some)
+         );
+         assert_eq!(panel(113), None);
++        assert_eq!(panel(174), Some(Action::ActivityIsland));
++        assert_eq!(panel(175), Some(Action::DesktopIcons));
+     }
+     #[test]
+     fn every_live_slot_has_one_action() {
+diff --git a/crates/dock-preview/src/desktop_icons.rs b/crates/dock-preview/src/desktop_icons.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/dock-preview/src/desktop_icons.rs
+@@ -0,0 +1,34 @@
++//! Desktop-icon entry is explicit; merely running the Dock never opens the store.
++use std::path::{Path, PathBuf};
++
++fn profile(local: Option<&std::ffi::OsStr>) -> Result<PathBuf, String> {
++    let root = Path::new(local.ok_or("LOCALAPPDATA 不可用，桌面图标配置保持不变")?);
++    if !root.is_absolute() {
++        return Err("LOCALAPPDATA 必须为绝对路径".into());
++    }
++    Ok(root.join("HarborDesk").join("DesktopIcons"))
++}
++
++pub fn run() -> Result<(), String> {
++    let local = std::env::var_os("LOCALAPPDATA");
++    let dir = profile(local.as_deref())?;
++    // Available only in an explicitly fixture-enabled development build. The
++    // module verifies the registered never-input desktop before opening a port.
++    #[cfg(feature = "desktop-icons-qa")]
++    if let Some(fixture) = std::env::var_os("HARBOR_DESKTOP_ICONS_QA_FIXTURE") {
++        return harbor_desktop_icon_visibility::run_fixture(&dir, Path::new(&fixture));
++    }
++    harbor_desktop_icon_visibility::run(&dir)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn profile_is_absolute_dedicated_and_does_not_need_to_exist() {
++        let p = profile(Some(std::ffi::OsStr::new(r"C:\Synthetic AppData"))).unwrap();
++        assert_eq!(p, PathBuf::from(r"C:\Synthetic AppData\HarborDesk\DesktopIcons"));
++        assert!(profile(None).is_err());
++        assert!(profile(Some(std::ffi::OsStr::new("relative"))).is_err());
++    }
++}
+diff --git a/crates/dock-preview/src/main.rs b/crates/dock-preview/src/main.rs
+--- a/crates/dock-preview/src/main.rs
++++ b/crates/dock-preview/src/main.rs
+@@ -3,6 +3,7 @@
+ mod capture;
+ mod chrome;
+ mod edge;
++mod desktop_icons;
+ mod foreground;
+ mod frame_clock;
+ mod launcher;
+@@ -24,7 +25,7 @@
+     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
+     "--moments [本地媒体路径 ...] | --moments-check | ",
+     "--activity-island | --activity-island-check | --music | --music-add 本地音频路径 ... | --music-check | ",
+-    "--spectrum | --spectrum-check | --wallpaper | --wallpaper-check | --performance | --performance-check | ",
++    "--desktop-icons | --desktop-icons-check | --spectrum | --spectrum-check | --wallpaper | --wallpaper-check | --performance | --performance-check | ",
+     "--updates | --updates-check | --capture | --capture-check | --settings | --settings-check | ",
+     "--theme [dark-violet|light-blue|original] | --theme-check | --edge-documents | --edge-documents-check | ",
+     "--recurring | --recurring-date YYYY-MM-DD | --recurring-check | ",
+@@ -60,6 +61,12 @@
+         }
+         [a] if a == "--help" || a == "-h" => {
+             println!("{USAGE}");
++            Ok(())
++        }
++        [a] if a == "--desktop-icons" => desktop_icons::run(),
++        [a] if a == "--desktop-icons-check" => {
++            harbor_desktop_icon_visibility::self_check()?;
++            println!("PASS desktop icons: synthetic Shell transaction and clean restoration; no system changes");
+             Ok(())
+         }
+         [a] if a == "--spectrum" => harbor_audio_spectrum_panel::run(),
+@@ -275,6 +282,7 @@
+                             | "--activity-island"
+                             | "--music"
+                             | "--spectrum"
++                            | "--desktop-icons"
+                             | "--performance"
+                             | "--updates"
+                             | "--capture"
+diff --git a/crates/dock-preview/src/window.rs b/crates/dock-preview/src/window.rs
+--- a/crates/dock-preview/src/window.rs
++++ b/crates/dock-preview/src/window.rs
+@@ -314,7 +314,7 @@
+         return;
+     }
+     if id == 130 {
+-        MessageBoxW(h,wide("面板菜单的“音频频谱”默认不采音，点击开始后才读取默认播放设备；停止、隐藏或最小化会释放采样，恢复后需重新开始。\n\nF8：贴到屏幕底部，再按一次还原。贴边时右键也能返回窗口；前台应用全屏时 Dock 会让位。\n\n点九宫格搜索应用：输入名称，用 ↑/↓ 选择，Enter 打开。Esc 清空输入，再按关闭。\n\n把本地 .exe 或 .lnk 放到 Dock 上可以固定应用（最多 4 个）。Edge 图标专门接收 Edge 配置。拖动图标到竖线处松开排序，Esc 取消；右键自选图标可移除。\n\n1 / 2 / 3：透明、磨砂、液态\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出 Dock").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
++        MessageBoxW(h,wide("面板菜单的“桌面图标管理”仅在点击隐藏/显示时更改图标；正常关闭按接管条件恢复。旧恢复记录需明确点击恢复。\n\n面板菜单的“音频频谱”默认不采音，点击开始后才读取默认播放设备；停止、隐藏或最小化会释放采样，恢复后需重新开始。\n\nF8：贴到屏幕底部，再按一次还原。贴边时右键也能返回窗口；前台应用全屏时 Dock 会让位。\n\n点九宫格搜索应用：输入名称，用 ↑/↓ 选择，Enter 打开。Esc 清空输入，再按关闭。\n\n把本地 .exe 或 .lnk 放到 Dock 上可以固定应用（最多 4 个）。Edge 图标专门接收 Edge 配置。拖动图标到竖线处松开排序，Esc 取消；右键自选图标可移除。\n\n1 / 2 / 3：透明、磨砂、液态\nR：倒影　B：背景　A：减少动态效果\n方向键或 Tab：选图标　Enter：打开　Esc：退出 Dock").as_ptr(),wide("HarborDesk · 操作说明").as_ptr(),MB_OK|MB_ICONINFORMATION);
+         return;
+     }
+     with(|u| match id {

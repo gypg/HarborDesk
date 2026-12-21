@@ -1,0 +1,9 @@
+
+running 4 tests
+test visual_api_signatures_are_public ... ok
+test visual_snapshot_contains_the_dock_palette_and_card_fill ... ok
+test writes_preview_for_manual_inspection ... ignored
+test snapshot_visual_is_a_deterministic_hidden_window_bmp ... ok
+
+test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.33s
+

@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "result": "PASS",
+  "scope": "tools/music-hidden-exit/**",
+  "patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+  "public_tree_replays": {
+    "31": {
+      "public_readback_commit": "eb82d435c6b6119dc9abef33d7bde3d7f4e25d8a",
+      "source_files": 836,
+      "source_digest": "c23688089c7226acd09d46a0b40a007432e0539ec752b253378ea50ac48d8f28",
+      "patched_source_digest": "ee068d52b454da79a5d059a0df76efcd2e7486fcc442a817c27d601ef4b028e1",
+      "source_input_unchanged": true,
+      "all_patched_files_match_previously_tested_build_source": true,
+      "build_executed_this_replay": false,
+      "receipt": "public-replay-1/public31-fixed-final-replay.json",
+      "receipt_sha256": "918a29c433cddee8affb0f912c1acd13ef91688926f203c7b8e82648c2b70e15"
+    },
+    "30": {
+      "public_readback_commit": "01b49f5548dbf2d17d92ed706b57a6dfcdcb88f7",
+      "source_files": 822,
+      "source_digest": "0630708ca4dd759be6a4c8266181741b3a9787c209bcff050b409d90cce5cc39",
+      "patched_source_digest": "ea623bf3e9604b84cd9b021566680ffcd74b3555cf7ffc1ffd68b332759ba0e7",
+      "source_input_unchanged": true,
+      "all_patched_files_match_previously_tested_build_source": true,
+      "build_executed_this_replay": false,
+      "receipt": "public-replay-1/public30-fixed-final-replay.json",
+      "receipt_sha256": "5d510295de46a4d29e86bed0c0a587f73a197b0caff4e8a626089a3ea9e30124"
+    }
+  },
+  "earlier_gui_evidence": {
+    "attempts": 17,
+    "pass": 11,
+    "fail_preserved": 6,
+    "failed_receipts": [
+      {
+        "receipt": "diagnosis/ime-r1/result.json",
+        "sha256": "736d7ba21911a3649289583424fbe00f8a44bfbe8f92186cd58014124bb7a397",
+        "result": "FAIL",
+        "original_bytes_retained": true
+      },
+      {
+        "receipt": "diagnosis/original30-stack-r1/result.json",
+        "sha256": "cfa17023f6e0cc625036ad7af40909424610a805cab2ccc65096f9af639e90cf",
+        "result": "FAIL",
+        "original_bytes_retained": true
+      },
+      {
+        "receipt": "diagnosis/original30-stack-r2/result.json",
+        "sha256": "bece2481ad7e1a83c44ff2160c79c180e485bda93efa40114cd606b84b65c112",
+        "result": "FAIL",
+        "original_bytes_retained": true
+      },
+      {
+        "receipt": "diagnosis/original31-stack-r1/result.json",
+        "sha256": "65fd15fc0988d823f5cf30eab5cb612c51839e808d3cabe17ec8f50e7de9a612",
+        "result": "FAIL",
+        "original_bytes_retained": true
+      },
+      {
+        "receipt": "diagnosis/stages-r1/result.json",
+        "sha256": "7dfaac422a84a2327bb7a12ad86da7349ff125868ad4ffb8520a3ed48d649f28",
+        "result": "FAIL",
+        "original_bytes_retained": true
+      },
+      {
+        "receipt": "diagnosis/worker-r1/result.json",
+        "sha256": "c608b31d3b5969646e2b0c9f9094e923a35473c3a418c417905e8905ef6e5759",
+        "result": "FAIL",
+        "original_bytes_retained": true
+      }
+    ]
+  },
+  "standalone_gui_rechecks": [
+    {
+      "case": "self-contained-final31-hidden-r1",
+      "result": "PASS",
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "elapsed_seconds": 9.849,
+      "receipt": "public-replay-1/self-contained-final31-hidden-r1/result.json",
+      "receipt_sha256": "00dd2c9a33d83e6890e6589dc780b57b67b7875957d1bf5f317871ed11170e78"
+    },
+    {
+      "case": "self-contained-final31-visible-r1",
+      "result": "PASS",
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "elapsed_seconds": 2.958,
+      "receipt": "public-replay-1/self-contained-final31-visible-r1/result.json",
+      "receipt_sha256": "ca0bb7ca15871f82929438d49aff00f27902212fa46520040203b32967a1abc6"
+    },
+    {
+      "case": "self-contained-original31-fail-r1",
+      "result": "FAIL",
+      "exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+      "elapsed_seconds": 27.126,
+      "receipt": "public-replay-1/self-contained-original31-fail-r1/result.json",
+      "receipt_sha256": "bec52a153731e49052bb6baff951512e9bfd9d6e914830e3e49ec5293a787670"
+    },
+    {
+      "case": "self-contained30-hidden-r1",
+      "result": "PASS",
+      "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+      "elapsed_seconds": 10.788,
+      "receipt": "public-replay-1/self-contained30-hidden-r1/result.json",
+      "receipt_sha256": "9cbe2ce549f887dcc9aa044af9ae384676aef21f81f3a63234b9f078e35ce91d"
+    },
+    {
+      "case": "self-contained30-visible-r1",
+      "result": "PASS",
+      "exe_sha256": "e5d66ec3c10ad429d7b6d020e85a95046cdfecb218a180fa170557eef9560f42",
+      "elapsed_seconds": 4.249,
+      "receipt": "public-replay-1/self-contained30-visible-r1/result.json",
+      "receipt_sha256": "296158128993aaef1a49ff2d5e1e77ca70f1ee823a391e7bcf421ebbe316a2a6"
+    },
+    {
+      "case": "self-contained31-hidden-r1",
+      "result": "PASS",
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "elapsed_seconds": 9.541,
+      "receipt": "public-replay-1/self-contained31-hidden-r1/result.json",
+      "receipt_sha256": "fc47dd9d8a20a6f33a4857d6d575e2d99615202934cab5c8d2cbe4a73e28516f"
+    },
+    {
+      "case": "self-contained31-visible-r1",
+      "result": "PASS",
+      "exe_sha256": "74ce85d652597391b51f711d90c5b48c346a6c958edb8401fee1c07f3a09744c",
+      "elapsed_seconds": 3.214,
+      "receipt": "public-replay-1/self-contained31-visible-r1/result.json",
+      "receipt_sha256": "4471a672fa2bac8d577cc9fbf5ac8a4c9b57151352d8c3f60de6643bde199bf2"
+    }
+  ],
+  "tests": {
+    "passed": 24,
+    "failed": 0,
+    "log": "public-replay-1/unit-tests-r3-final.log",
+    "sha256": "67c431fdcccf416be73e4fed82626bf35bc0bd3130348060450b7a2d672bb807"
+  },
+  "replay_execution": "copied self-contained directory in independent Unicode path, unrelated current directory",
+  "public_receipts_absolute_paths": false,
+  "product_files_written_in_W": [],
+  "frozen_artifacts_modified": false,
+  "git_stage_or_commit_performed": false,
+  "git_evidence_line_endings": "directory-local .gitattributes: receipts/** and final patch -text; original CRLF retained",
+  "submit_whitelist": "SUBMIT-WHITELIST.txt",
+  "checksums": "SHA256SUMS"
+}

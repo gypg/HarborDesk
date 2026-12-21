@@ -1,0 +1,27 @@
+[package]
+name = "harbor-group2-reminder-qa"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+d08-style-adapter = ["harbor-todo-widget/d08-style-adapter"]
+
+[dependencies]
+harbor-todo-core = { path = "../../crates/todo-core" }
+harbor-task-series = { path = "../../crates/task-series" }
+harbor-task-recurrence = { path = "../../crates/task-recurrence" }
+harbor-todo-widget = { path = "../../crates/todo-widget" }
+harbor-calendar-widget = { path = "../../crates/calendar-widget" }
+harbor-activity-island = { path = "../../crates/activity-island" }
+harbor-music-playback = { path = "../../crates/music-playback" }
+harbor-widget-style = { path = "../../crates/widget-style" }
+serde_json = "=1.0.157"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.52.0", features = [
+  "Win32_Foundation", "Win32_System_Threading", "Win32_System_StationsAndDesktops",
+  "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"
+] }

@@ -13,6 +13,13 @@ from pathlib import Path, PurePosixPath
 from workspace_members import require_members
 
 ROOT = Path(__file__).resolve().parents[1]
+REQUIRED_FILES = (
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/dock-preview/Cargo.toml",
+    "tools/build-public.ps1",
+    "docs/verification.json",
+)
 
 
 def digest(path):
@@ -21,9 +28,21 @@ def digest(path):
 
 
 def check_tree(z, commit):
-    if z.comment.decode("ascii") != commit or z.testzip():
+    try:
+        comment = z.comment.decode("ascii")
+    except UnicodeDecodeError:
+        raise ValueError("source archive comment is not ASCII") from None
+    if comment != commit:
         raise ValueError("source archive does not match commit")
-    require_members(z.read("Cargo.toml"), z.namelist())
+    try:
+        damaged = z.testzip()
+    except (OSError, RuntimeError, zipfile.BadZipFile):
+        raise ValueError("source archive integrity check failed") from None
+    if damaged is not None:
+        raise ValueError("source archive integrity check failed")
+
+    entries = z.infolist()
+    names = set()
     for item in z.infolist():
         path = PurePosixPath(item.filename)
         if (
@@ -34,6 +53,20 @@ def check_tree(z, commit):
             or (item.external_attr >> 16) & 0o170000 not in (0, 0o100000, 0o040000)
         ):
             raise ValueError(f"invalid source entry: {item.filename}")
+        if not item.is_dir():
+            names.add(item.filename)
+
+    missing = [name for name in REQUIRED_FILES if name not in names]
+    if missing:
+        raise ValueError("source archive is missing required files: " + ", ".join(missing))
+    try:
+        launcher = z.read("tools/build-public.ps1")
+        manifest = z.read("Cargo.toml")
+    except (KeyError, OSError, RuntimeError, zipfile.BadZipFile):
+        raise ValueError("source archive could not be read") from None
+    if b"buildguard.psm1" in launcher.lower() and "tools/BuildGuard.psm1" not in names:
+        raise ValueError("source archive is missing required build helper: tools/BuildGuard.psm1")
+    require_members(manifest, [item.filename for item in entries if not item.is_dir()])
 
 
 def rebuild(commit, candidate, output):

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "result": "FAIL",
+  "exe_sha256": "e027d97515fb4c110a069b633f5d906ef6dfa3d99d51c34ba4fe19cfb22bfb0e",
+  "arguments": [
+    "--music-check"
+  ],
+  "surface": "private_desktop_never_activated",
+  "timeout_seconds": 25,
+  "diagnostic_scope": "owned_job_exact_exe_sha256_own_threads_local_symbols_only",
+  "stack_samples": [
+    {
+      "path": "stack-1.json",
+      "sha256": "b05c1904a56445de5f7e78c4d77dc7beff5b2d24d7fbeffd214d64d520cffdb5"
+    },
+    {
+      "path": "stack-2.json",
+      "sha256": "3914612cc6af26150369c5ab6e1df939dc7674e8ec6f913d40a773e3569943be"
+    }
+  ],
+  "normal_exit": false,
+  "timed_out": true,
+  "operation_outcome": "timeout_before_natural_exit",
+  "failure": "owned_window_message_timeout:16",
+  "forced_owned_cleanup": true,
+  "private_desktop_closed": true,
+  "physical_foreground_unchanged": true,
+  "elapsed_seconds": 27.05,
+  "native_playback_marker_reached": true,
+  "stages": [],
+  "logs": [
+    {
+      "path": "stdout.log",
+      "sha256": "2719ad9fb3ff9086576229fa22c6afb4c5c486a8814d06c112ad2ce56cb0328e"
+    },
+    {
+      "path": "stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

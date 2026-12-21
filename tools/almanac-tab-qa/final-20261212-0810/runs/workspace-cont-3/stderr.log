@@ -1,0 +1,62 @@
+   Compiling harbor-music-lyrics-window v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\music-lyrics-window)
+warning: function `isolate_controls` is never used
+   --> crates\control-center\tests\..\src\win\test_thread.rs:122:15
+    |
+122 | pub(super) fn isolate_controls(hwnd: HWND, registered: bool) -> Result<(), String> {
+    |               ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `verify_controls` is never used
+   --> crates\control-center\tests\..\src\win\test_thread.rs:142:15
+    |
+142 | pub(super) fn verify_controls(controls: &[HWND], registered: bool) -> Result<(), String> {
+    |               ^^^^^^^^^^^^^^^
+
+warning: `harbor-control-center` (test "visual_api") generated 2 warnings
+   Compiling harbor-music-panel v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\music-panel)
+   Compiling harbor-dock-preview v0.6.0-preview.29 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\dock-preview)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 25.14s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_almanac_core-df5625cbf01a880d.exe)
+     Running unittests src\bin\dump.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\almanac_dump-c2bea6f06eafad5b.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_almanac_widget-8e2b7cece62093a4.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_browser_pin-f4ac6ad489a78d2c.exe)
+     Running tests\behavior.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\behavior-dc6cee12f4ad3276.exe)
+     Running tests\layout.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\layout-5e4c060c8ed550f4.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_calendar_widget-96a12471905c3e96.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_capture_editor-3a4fdd610884742c.exe)
+     Running tests\pixels_history.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\pixels_history-5bceeb3585339dd8.exe)
+     Running tests\png_format.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\png_format-aeb82f1e382a0cb7.exe)
+     Running tests\save_transaction.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\save_transaction-7791a30d7f5e7548.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_capture_panel-e0b1713e2e8f98a0.exe)
+     Running unittests src\bin\self_check.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\capture_panel_self_check-109b0efa16f7704c.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_clock_widget-560f73988549d1e0.exe)
+     Running tests\timer_rules.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\timer_rules-9f7eed5b2b8c94fb.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_control_center-4ba90a62f0eb7450.exe)
+     Running tests\visual_api.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\visual_api-5e6dc717713cca5b.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_countdown_days-ba28aa2dfcbeecdd.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_dock_appearance-8b3a40b499236c31.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_dock_core-e8379770216f78e8.exe)
+     Running tests\parity.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\parity-f8220f0a2cac9cf7.exe)
+     Running tests\reflection.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\reflection-48c31dea6a8e2ac4.exe)
+     Running tests\surface.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\surface-2a9efa7ba9017730.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_dock_optics-5f95b1c95cb1396f.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_dock_pins-be02086e311aa3d1.exe)
+     Running tests\contract.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\contract-19e6c86c039285d2.exe)
+     Running unittests src\main.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\HarborDock-eb28df35e879478c.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_dock_startup-a373bfbdd373c634.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_dock_theme-52ff259d6c336eba.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_edge_destinations-608dec7ea7a17e56.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_edge_document_panel-5a666966771afed1.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_location_provider-42c67fa8324f645e.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_moments_library-1d43f308262ecf17.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_moments_media-bf5b2754ea6871e1.exe)
+     Running tests\windows_decode.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\windows_decode-31362e03f82f73ca.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_moments_playback-e995791fa96ac37f.exe)
+     Running tests\windows_playback.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\windows_playback-c9e1a124605e711d.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_moments_widget-086a5ba4c62359ba.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_music_library-f0bb99b8cd140ddf.exe)
+     Running tests\process_races.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\process_races-b7c98f9cca31124e.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_music_lyrics-fa4a79d15b9cb643.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_music_lyrics_window-804c6d2507f5e1cc.exe)
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_music_panel-7b794fdaa39d4dce.exe)

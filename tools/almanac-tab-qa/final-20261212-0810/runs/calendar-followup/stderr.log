@@ -1,0 +1,7 @@
+   Compiling harbor-todo-core v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\todo-core)
+   Compiling windows-sys v0.52.0
+   Compiling harbor-task-series v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\task-series)
+   Compiling harbor-widget-layout v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\widget-layout)
+   Compiling harbor-calendar-widget v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\calendar-widget)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.62s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_calendar_widget-ec2cabc1f7961888.exe)

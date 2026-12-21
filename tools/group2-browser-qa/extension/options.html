@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>HarborDock 浏览器会话连接</title>
+<style>body{font:16px system-ui;max-width:650px;margin:40px auto;padding:20px}input{width:100%;box-sizing:border-box;margin:8px 0;padding:10px}button{padding:10px 20px;margin:12px 0}#status{white-space:pre-wrap}label{display:block}</style>
+<h1>连接此浏览器配置</h1><p>从HarborDock的“最近关闭”窗口选择“连接会话扩展”。此页保存该配置专用连接；扩展用浏览器原生会话API读取和恢复选中的关闭项。</p>
+<label>连接数据<input id="connection" spellcheck="false" placeholder="粘贴Dock提供的连接JSON"></label>
+<button id="save">连接此配置</button><button id="disconnect">断开连接</button><p id="status">等待Dock连接数据</p>
+<script src="options.js"></script></html>

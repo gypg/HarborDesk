@@ -206,12 +206,16 @@ def inspect_source_zip(source_zip, trusted_sha256, expected_commit, executable_s
         if "Cargo.toml" not in file_entries:
             raise ValueError("workspace manifest is missing")
         _check_workspace(archive.read(file_entries["Cargo.toml"]), relative_names)
-        if any(
-            required not in file_entries
-            for required in REQUIRED_MEMBERS
-            if required != "Cargo.toml"
-        ):
+        if any(required not in file_entries for required in REQUIRED_MEMBERS):
             raise ValueError("source archive is missing required build or verification files")
+        launcher = archive.read(file_entries["tools/build-public.ps1"])
+        if (
+            b"buildguard.psm1" in launcher.lower()
+            and "tools/BuildGuard.psm1" not in file_entries
+        ):
+            raise ValueError(
+                "source archive is missing required build helper: tools/BuildGuard.psm1"
+            )
         try:
             lock = tomllib.loads(archive.read(file_entries["Cargo.lock"]).decode("utf-8"))
             product_manifest = tomllib.loads(

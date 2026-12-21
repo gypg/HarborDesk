@@ -1,0 +1,390 @@
+{
+  "local": "2026-12-12T08:12:57.977111+08:00",
+  "binaries": [
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_almanac_core-df5625cbf01a880d.exe",
+      "bytes": 1568768,
+      "sha256": "3ce5f37ea526515bc18b8308d508ad50db06814e62d182a3ef241873a4d5e73a"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\almanac_dump-c2bea6f06eafad5b.exe",
+      "bytes": 733696,
+      "sha256": "4fb7fdaffdf609f36eadfea394eb6faab7f4adabeaa5103a0a62b6bf1ac5cdf8"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_almanac_widget-8e2b7cece62093a4.exe",
+      "bytes": 1974784,
+      "sha256": "f22aeb3c73f867402387bc6bb7c2dccd09a096698f32fc1cdd26487118111e7c"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_browser_pin-f4ac6ad489a78d2c.exe",
+      "bytes": 733696,
+      "sha256": "6c899a2255fe9c8a00fdfda53930289b2881d92431072dd7ca9c4ceb320eee39"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\behavior-dc6cee12f4ad3276.exe",
+      "bytes": 1135616,
+      "sha256": "6f18e59c84a027fee6858410af8ca749a5ddf6362932101015eafab85ac32eb9"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\layout-5e4c060c8ed550f4.exe",
+      "bytes": 1190912,
+      "sha256": "3645979f93511eef74c3af0a42392ea67ba986c3578e19deca545039a2e21bc0"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_calendar_widget-96a12471905c3e96.exe",
+      "bytes": 2400256,
+      "sha256": "091d714f498155049e3c08d4f6b1f2c7cafa273e1e10ca0c90854ce19a423b3a"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_capture_editor-3a4fdd610884742c.exe",
+      "bytes": 905728,
+      "sha256": "cef1bbb10397e149e70a6a2abe12877d6b2ae4b4f6b7a380875ca3b832ed1a84"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\pixels_history-5bceeb3585339dd8.exe",
+      "bytes": 888832,
+      "sha256": "8e5032883bd24764b3622faf4939b30ecffaed7f20ba2d7d9443f8de4c4387c4"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\png_format-aeb82f1e382a0cb7.exe",
+      "bytes": 833024,
+      "sha256": "240c7fafeb2c4a57e9c4cdb8d6deee917bff9db130a0246af63c823c0e7eab3c"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\save_transaction-7791a30d7f5e7548.exe",
+      "bytes": 1004544,
+      "sha256": "e9caab148583b4e6e65c54d7f434ed26c5bc43cd21aee585e7ff3162f88f94a4"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_capture_panel-e0b1713e2e8f98a0.exe",
+      "bytes": 1378304,
+      "sha256": "d4c272850ddf3e2bb5515fff06364a7e9c80369e91238f69c900168aff5f2880"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\capture_panel_self_check-109b0efa16f7704c.exe",
+      "bytes": 733696,
+      "sha256": "f6d72f5fe3268edf2935a57a9eaf5f8483a7cd76f4823f1a80354aa8b727f703"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_clock_widget-560f73988549d1e0.exe",
+      "bytes": 1190400,
+      "sha256": "a5ec364d1966cbed6c4d2b6eb842b01e8d335ce9660fd065fd90c7df81c7fc49"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\timer_rules-9f7eed5b2b8c94fb.exe",
+      "bytes": 1393152,
+      "sha256": "ec5344ec5abc56ccc2dacf59eacd98345234f8c31af3930425ca7a065f5aafc0"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_control_center-4ba90a62f0eb7450.exe",
+      "bytes": 2274816,
+      "sha256": "d142b88f04a915e2ffe9a49220fad3823f84fff74ba7ca10f86a3498a50ac82a"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\visual_api-5e6dc717713cca5b.exe",
+      "bytes": 1869312,
+      "sha256": "d99dc3ce1e17ea3e014f20a99738348bc8906742a57f689dbb7afa4cbb507b36"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_countdown_days-ba28aa2dfcbeecdd.exe",
+      "bytes": 1604608,
+      "sha256": "80a7dab48d0d47570fac74df0008f0e69a69ace29c14a4cf95a9c0ce2f65ed3d"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_dock_appearance-8b3a40b499236c31.exe",
+      "bytes": 1466368,
+      "sha256": "64c50e5b98836533258a294a81995e97d945cb1c70dccea1ad2ece4370de9e7a"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_dock_core-e8379770216f78e8.exe",
+      "bytes": 751616,
+      "sha256": "36a34a31d6e5520e7b813dd9c7bbd4d0506c90eb13962c5945dd0b3c3f8a8c8d"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\parity-f8220f0a2cac9cf7.exe",
+      "bytes": 898560,
+      "sha256": "9b41ce689e7b4277df1cbff3d80b5931b50b48c6abb4779fac549ce2cd88839c"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\reflection-48c31dea6a8e2ac4.exe",
+      "bytes": 785920,
+      "sha256": "9dd3d6221f6fa16a17d197ee3c557bf273c6205d9faac336cfb3b45deedff22d"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\surface-2a9efa7ba9017730.exe",
+      "bytes": 754688,
+      "sha256": "6b4e1415504f91b29eaba68d9253c6b0bdc4384fc615a0b204ccb04c3e56de17"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_dock_optics-5f95b1c95cb1396f.exe",
+      "bytes": 1232384,
+      "sha256": "c1051b36f24ddc3aa4d04058ddf4c263058ea5269c4771fcec45bd10b648cb32"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_dock_pins-be02086e311aa3d1.exe",
+      "bytes": 754176,
+      "sha256": "65baba9b57202c0877e3c3d4f525a5a56735b6f9f178f54987609cc5191a0b99"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\contract-19e6c86c039285d2.exe",
+      "bytes": 1532416,
+      "sha256": "bdb73cdb776f10a42b94a669a5626f9e0890d3948a03fcdc196b86c9dd8ca124"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\HarborDock-eb28df35e879478c.exe",
+      "bytes": 5145088,
+      "sha256": "96109328a467459b8d42f295cf3de33d21cb1972e25fa4f700ce2454ba10b945"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_dock_startup-a373bfbdd373c634.exe",
+      "bytes": 1113088,
+      "sha256": "eeb51f82a5d0eb302990861118434b19315cd3a49fbbd3e37882bdfc31fa9d19"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_dock_theme-52ff259d6c336eba.exe",
+      "bytes": 1485312,
+      "sha256": "a526aa5531d163230fd791554da8b98e8f8ff86fcfded859570b37d3c501c980"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_edge_destinations-608dec7ea7a17e56.exe",
+      "bytes": 963072,
+      "sha256": "b27717aafaf6fa52fbf730945351cceee138ed88658fe7c36b22390f554fe458"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_edge_document_panel-5a666966771afed1.exe",
+      "bytes": 898048,
+      "sha256": "8cb8c1f2fb0333edf4555ec4d2d268a2447937e263c860d5c103d21b9e86a5b1"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_location_provider-42c67fa8324f645e.exe",
+      "bytes": 911360,
+      "sha256": "1d754f2f821386c1ca2fe89d5b4cc170b28f2aa2baf630460208273842e0d32e"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_moments_library-1d43f308262ecf17.exe",
+      "bytes": 1365504,
+      "sha256": "914a7a896a6bede93ed03d4e433a62e43e4fcf914f34f7caffe38d97523cc4e1"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_moments_media-bf5b2754ea6871e1.exe",
+      "bytes": 822784,
+      "sha256": "e74dfa6c3c035b0b926c7565913e969ed415247fee5eef8c99648fee13d5003e"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\windows_decode-31362e03f82f73ca.exe",
+      "bytes": 952832,
+      "sha256": "9079d7513b2e72bf0bd54fdac6b30980d486671f67a18c9f0e5077a52c7980df"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_moments_playback-e995791fa96ac37f.exe",
+      "bytes": 779264,
+      "sha256": "ab54aeb82fd00304142170a118513faa8f948c42378c662db787e8e0a7b621ff"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\windows_playback-c9e1a124605e711d.exe",
+      "bytes": 1095680,
+      "sha256": "7434bd3e8bb1fb7653bc008ad8aac3b75e3304aa41ab98090c0eb1e764dbc609"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_moments_widget-086a5ba4c62359ba.exe",
+      "bytes": 1840640,
+      "sha256": "911dbf69b80af20e47351b8b0682fd2aa1d4f0442bb4dbaf1c3262f32a6c5690"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_music_library-f0bb99b8cd140ddf.exe",
+      "bytes": 1388032,
+      "sha256": "665627cd57a6b8e4120ff9c649a1b7cc31c0768775ef563069fd27a203882a72"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\process_races-b7c98f9cca31124e.exe",
+      "bytes": 1308672,
+      "sha256": "9014beb02c1477e15ae6627ef970880d8906e6cadc08b394c51491354c488813"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_music_lyrics-fa4a79d15b9cb643.exe",
+      "bytes": 986624,
+      "sha256": "18a2368518628aca8ba5bc4472635f444e1066da1f43731cc21597ee3cefa151"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_music_lyrics_window-804c6d2507f5e1cc.exe",
+      "bytes": 868864,
+      "sha256": "9bbd0189fa3b41c6b314cafa20d9440331b9b178191b7d354333c7efa413e63d"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_music_panel-7b794fdaa39d4dce.exe",
+      "bytes": 2774016,
+      "sha256": "2f49834ff01e5966eb6c39f0caa61dfd677ea101f73ca3865057aa67e4034fbb"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_music_playback-e180a33af519a3c4.exe",
+      "bytes": 870400,
+      "sha256": "ffe8408173ea3b0b5e26f58c809298259fa6a906a29f5b7019010429de46bb57"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\windows_self_check-4e43503a622fadb1.exe",
+      "bytes": 998912,
+      "sha256": "4a274f2738845545117be6ed3a559be2c84e43d7e9ab9e8f703caeca2832af32"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_music_transport-c0d16f3645228c71.exe",
+      "bytes": 1105920,
+      "sha256": "d5b10f933446ad2c24402bae6ef2e1a75d47f582df3f9f05658db83401edbbfb"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\examples\\smtc_probe-30ab9d3d977abd1a.exe",
+      "bytes": 733696,
+      "sha256": "db197da32ff8c0996b6f9be6327694b39cd80844108e3342013d420e7930e2cc"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_performance_panel-fcb0256bc5bf0941.exe",
+      "bytes": 887296,
+      "sha256": "882ed4d83999cfa728c663f1854367e62b4bb4ff1b50bd4b57eec190bf58a87b"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\performance_panel_self_check-68aefe1e0442f99e.exe",
+      "bytes": 733696,
+      "sha256": "48bb820f2ce56f8cb0f41e0f123f9b006785386557808d9b510fce094dc60a10"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_places-d0953f2e38d99c2f.exe",
+      "bytes": 1201664,
+      "sha256": "9d6fbef38312255dbe68d3650cec78159b69b41a6e187ef5a4912a1062e8eb04"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_pomodoro_widget-84987df37f3b7435.exe",
+      "bytes": 1409024,
+      "sha256": "5df144c58f68198661ef59a3f3b2e6454be8464d4f1f66569b00415b903f597d"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_radio_panel-77a2729a0887b7cd.exe",
+      "bytes": 972288,
+      "sha256": "eaff8f85f015cec12a4247e8145e69099e2a33ac48ca800dbee3d4254ee4dfce"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\offline-0c209f016296f2b7.exe",
+      "bytes": 924672,
+      "sha256": "f73000fcc59af42c4343ed79122438f2a0ef7b256cfb6ad30ba1ea3337eb6883"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_series_widget-eeaa4ff83312212b.exe",
+      "bytes": 2146304,
+      "sha256": "c273da5d1baae3c9b355dbef181f74a6652ff5d609a6ea746516af7e505a74f4"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_settings_panel-c8cbe19c519a9792.exe",
+      "bytes": 1633280,
+      "sha256": "755cf45b3bf727d4daaedc9a94d245536876dfe2b2cdd89b4f8555aaa6588ec0"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\settings_panel_self_check-d430216161835055.exe",
+      "bytes": 733696,
+      "sha256": "621766ca80577bdf883e601109a5f1fca89da5eba34d1b0b25d3c0c928743611"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_subtasks_widget-9fcfc39b4f01cbb1.exe",
+      "bytes": 1675776,
+      "sha256": "07325eeda2e7cab7c197c3c384baef130d6d663705ff6331129b6d4204fe5f48"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_task_recurrence-79d4fe754a79be10.exe",
+      "bytes": 906240,
+      "sha256": "c4a3329712ff8f9718d2c6f29b853a6c9ebca9365d113990480bcaf635555e3e"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_task_series-65818daaa0da36c2.exe",
+      "bytes": 1994752,
+      "sha256": "baf2efbc7cb3ed6c3eda595dfaab32fa8f1a47bb44f5324f8674513afe9afdb9"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\examples\\series_projection_dump-81804d976e1ba589.exe",
+      "bytes": 733696,
+      "sha256": "4ba5d366ecdb8a6fb166793a04a5821e8f27ec2cd9c31606ac4a06cf135ab31a"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_todo_core-a87e7fbebefbc698.exe",
+      "bytes": 1658880,
+      "sha256": "62d88ca7f1dfd0f1a44f05d0f2f2f0e55d365e7ae9fe9290a8d33317fe1523b8"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\process_races-59a4c397ae4a66ac.exe",
+      "bytes": 1342976,
+      "sha256": "c3974cc94042746a50b7a3f051962e0662a873a70eaf268bcc448ee6b0af95a4"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\subtask_process_races-ec440038e8fd0391.exe",
+      "bytes": 1381376,
+      "sha256": "509d09d80b5f2bb35a5e82764be3e8424e0f91b31c598bf70fc21b5bb0b1d059"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_todo_widget-e83ab2d27dec3021.exe",
+      "bytes": 1937408,
+      "sha256": "06b2702dd2c643b337235c2fc38920ea78376f451cd0b15810ed3d84d4b5d44f"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_tray_bridge-a4246e84d9414586.exe",
+      "bytes": 834048,
+      "sha256": "5d315ce7773e9c0b4db1e5e14d500ca4f79d3cd5c11aed469c30837e6aee3170"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_tray_favorites-522a8e3437615b47.exe",
+      "bytes": 1169920,
+      "sha256": "76b70a54d814bedc8d5e5c6204471e1a2b4cafc74851e5bfeea78cf0cb6177db"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_update_catalog-97e2000938fbada2.exe",
+      "bytes": 733696,
+      "sha256": "8ecf609d02bf75afc4a463b0f4877307027cccdab850e238a26566ad36ad05c4"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\catalog-69d476231a75dc61.exe",
+      "bytes": 1331200,
+      "sha256": "ba5aa67c125b17632c025179f22b28dfca5c3144480b2cc21741c027d3f16b36"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\versions-e61d93b1600c2c16.exe",
+      "bytes": 820736,
+      "sha256": "fcec2b6da607bbc91768853c03a17f2cdc9c1e5bfd4b787337815d494f94244a"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_update_panel-0adb12ee09f24912.exe",
+      "bytes": 1614336,
+      "sha256": "2d48e6e1218dd6e119e97361933e79754e8305bd40b743e7e56fb0bd87e44845"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\update_panel_self_check-52ed1a3a723069aa.exe",
+      "bytes": 733696,
+      "sha256": "297ba376a473f3d6f0e42637bbc0dd3e861e5401b59e4472201e9954a981e4ad"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_wallpaper_core-d0678beb186b41d7.exe",
+      "bytes": 1533952,
+      "sha256": "2ccb629dde5911a8632b7e52e11828441def455147516e2b6e43f461193ca807"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_wallpaper_panel-8c2bcbf2b38189d0.exe",
+      "bytes": 1537536,
+      "sha256": "a6355ad9560882595e6d76e6ae639983d22cef136bc1f21284069c9246a4284d"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_wallpaper_windows-2dfc734329bcd928.exe",
+      "bytes": 1034240,
+      "sha256": "aebbc1cca8287b8cccc237d190080cc150443230b86a7e77008ef706da879a9d"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\wallpaper_self_check-c95db1a5bdee6fe8.exe",
+      "bytes": 733696,
+      "sha256": "7110ea1e49d68dca35230cb3fa3e271b98b367929ad79dcbbcf70e91d0c52ef3"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_weather_panel-8270f9d51417f2bb.exe",
+      "bytes": 2341376,
+      "sha256": "a0990883e466768b29c6fbcc1f089bd17cbcd9e5e359968c905159bac93ac4bd"
+    },
+    {
+      "path": "F:\\project\\codex\\rust桌面美化\\GitHub\\qa-next\\almanac-tab-ci-1\\target\\debug\\deps\\harbor_widget_layout-64fb1cc2b25c91a1.exe",
+      "bytes": 1374208,
+      "sha256": "482659b84e7abc7cc93b26b95e89e81e60c923a63bd7a47632b2292e6cc3270a"
+    }
+  ]
+}

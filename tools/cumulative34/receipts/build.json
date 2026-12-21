@@ -1,0 +1,39 @@
+{
+  "added": [
+    "crates/taskbar34-live/Cargo.toml",
+    "crates/taskbar34-live/src/context.rs",
+    "crates/taskbar34-live/src/core.rs",
+    "crates/taskbar34-live/src/guarded.rs",
+    "crates/taskbar34-live/src/journal.rs",
+    "crates/taskbar34-live/src/lib.rs",
+    "crates/taskbar34-live/src/native.rs",
+    "crates/taskbar34-live/src/paths.rs",
+    "crates/taskbar34-live/src/system.rs",
+    "crates/taskbar34-live/tests/transactions.rs"
+  ],
+  "base_tree": "6e4320cc440dc0a68115543d09bab8fb1a77bfcdfd668a89053a169fdff546cb",
+  "changed": [
+    "Cargo.lock",
+    "Cargo.toml",
+    "crates/dock-preview/Cargo.toml",
+    "crates/dock-preview/src/main.rs",
+    "crates/dock-preview/src/taskbar.rs",
+    "crates/dock-preview/src/window.rs",
+    "crates/music-panel/Cargo.toml",
+    "crates/music-panel/src/win32.rs"
+  ],
+  "component_tests": {
+    "harbor-dock-preview": 2,
+    "harbor-taskbar-preview": 22,
+    "harbor-taskbar34-live": 41
+  },
+  "exe_sha256": "75dc898ff620774ffa4993368051c745145bd55c72f0c7bd61cf66581dbd73b4",
+  "files": 875,
+  "isolated_self_check": true,
+  "kind": "cumulative_taskbar_and_music",
+  "music_patch_sha256": "589524fd0a54b730c6bbe604540b74daac2d4d1985e90f0d17ec9c0373221d73",
+  "real_appbar_mutation_acceptance": "not_tested",
+  "release_qualification": false,
+  "tree": "dca9fe77058577d1f0860d5b2e139c734ee6ec4d604e002353abbe244c394785",
+  "version": "0.6.0-preview.34"
+}

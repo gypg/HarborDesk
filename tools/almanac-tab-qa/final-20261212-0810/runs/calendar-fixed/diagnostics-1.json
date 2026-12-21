@@ -1,0 +1,25 @@
+[
+  {
+    "pid": 700,
+    "image": "harbor_calendar_widget-d7e155207e31b139.exe",
+    "handle_count": 21,
+    "threads": [
+      {
+        "tid": 39444,
+        "stack": {
+          "symbol_error": -2147483635
+        },
+        "wait_chain": [
+          {
+            "kind": 8,
+            "status": 2,
+            "pid": 700,
+            "tid": 39444,
+            "wait_ms": 0
+          }
+        ],
+        "cycle": false
+      }
+    ]
+  }
+]

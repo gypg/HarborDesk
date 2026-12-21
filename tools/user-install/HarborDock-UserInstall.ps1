@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position=0)]
-    [ValidateSet('Install', 'Upgrade', 'Rollback', 'Uninstall', 'Launch', 'Status')]
+    [ValidateSet('Install', 'Upgrade', 'Repair', 'Rollback', 'Uninstall', 'Launch', 'Status', 'SupportScope')]
     [string]$Action,
 
     [Parameter(Position=1)]
@@ -12,7 +12,17 @@ param(
     [ValidatePattern('^[a-fA-F0-9]{64}$')]
     [string]$ExpectedSHA256,
 
-    [switch]$VersionOnly
+    [switch]$VersionOnly,
+
+    [switch]$RegisterStartup,
+
+    [switch]$RegisterProtocol,
+
+    [string]$RegistryPrefix,
+
+    [string]$SimulateArch,
+
+    [int]$SimulateBuild = 0
 )
 
 Set-StrictMode -Version 3.0
@@ -23,10 +33,29 @@ Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Text;
 
 public static class HarborDockAtomicStateFile {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "MoveFileExW")]
     private static extern bool MoveFileExW(string existingName, string newName, int flags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SYSTEM_INFO {
+        public ushort wProcessorArchitecture;
+        public ushort wReserved;
+        public uint dwPageSize;
+        public IntPtr lpMinimumApplicationAddress;
+        public IntPtr lpMaximumApplicationAddress;
+        public UIntPtr dwActiveProcessorMask;
+        public uint dwNumberOfProcessors;
+        public uint dwProcessorType;
+        public uint dwAllocationGranularity;
+        public ushort wProcessorLevel;
+        public ushort wProcessorRevision;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = false)]
+    private static extern void GetNativeSystemInfo(out SYSTEM_INFO lpSystemInfo);
 
     public static void Replace(string existingName, string newName) {
         const int MOVEFILE_REPLACE_EXISTING = 0x1;
@@ -34,11 +63,27 @@ public static class HarborDockAtomicStateFile {
         if (!MoveFileExW(existingName, newName, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
             throw new Win32Exception(Marshal.GetLastWin32Error());
     }
+
+    public static string GetNativeArchitecture() {
+        SYSTEM_INFO info;
+        GetNativeSystemInfo(out info);
+        switch (info.wProcessorArchitecture) {
+            case 9: return "x86_64";
+            case 12: return "arm64";
+            case 0: return "x86";
+            default: return "unknown(" + info.wProcessorArchitecture + ")";
+        }
+    }
 }
 '@
-$script:SchemaVersion = 1
+$script:SchemaVersionV1 = 1
+$script:SchemaVersionV2 = 2
 $script:Entropy = [Text.Encoding]::UTF8.GetBytes('HarborDock.UserInstall.state.v1')
 $script:VersionPattern = '^\d+\.\d+\.\d+-preview\.\d+$'
+$script:MinWindowsBuild = 19041
+$script:StartupValueName = 'HarborDesk'
+$script:ProtocolScheme = 'harbordock'
+$script:QaRegistryPrefixPattern = '^Software\\HarborDock\.InstallQA-[A-Za-z0-9_-]{4,64}$'
 
 function Get-Sha256([string]$Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -66,6 +111,139 @@ function Assert-DirectoryOrMissing([string]$Path, [string]$Description) {
     Assert-NotReparsePoint $Path $Description
     if ((Test-Path -LiteralPath $Path) -and -not (Get-Item -LiteralPath $Path -Force).PSIsContainer) {
         throw "$Description is not a directory"
+    }
+}
+
+function Normalize-Arch([string]$Raw) {
+    if ([string]::IsNullOrWhiteSpace($Raw)) { return 'unknown' }
+    switch ($Raw.Trim().ToLowerInvariant()) {
+        'x86_64' { return 'x86_64' }
+        'amd64'  { return 'x86_64' }
+        'x64'    { return 'x86_64' }
+        'arm64'  { return 'arm64' }
+        'aarch64' { return 'arm64' }
+        'x86'    { return 'x86' }
+        'i386'   { return 'x86' }
+        'i686'   { return 'x86' }
+        'intel'  { return 'x86' }
+        default  { return $Raw.Trim().ToLowerInvariant() }
+    }
+}
+
+function Get-SupportScope([string]$OverrideArch, [int]$OverrideBuild) {
+    $isWindowsHost = ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT)
+    $detectedArch = if (-not [string]::IsNullOrWhiteSpace($OverrideArch)) {
+        Normalize-Arch $OverrideArch
+    } elseif ($isWindowsHost) {
+        [HarborDockAtomicStateFile]::GetNativeArchitecture()
+    } else {
+        'unknown'
+    }
+
+    $productName = ''
+    $displayVersion = ''
+    $osBuild = 0
+    $osUbr = $null
+    if ($isWindowsHost) {
+        $cvKey = $null
+        try {
+            $cvKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey(
+                [Microsoft.Win32.RegistryHive]::LocalMachine,
+                [Microsoft.Win32.RegistryView]::Registry64
+            ).OpenSubKey('SOFTWARE\Microsoft\Windows NT\CurrentVersion', $false)
+            if ($null -ne $cvKey) {
+                $buildText = [string]$cvKey.GetValue('CurrentBuildNumber', '')
+                if ([string]::IsNullOrWhiteSpace($buildText)) { $buildText = [string]$cvKey.GetValue('CurrentBuild', '') }
+                [void][int]::TryParse($buildText.Trim(), [ref]$osBuild)
+                $ubrVal = $cvKey.GetValue('UBR', $null)
+                if ($null -ne $ubrVal) { $osUbr = [int]$ubrVal }
+                $productName = [string]$cvKey.GetValue('ProductName', '')
+                $displayVersion = [string]$cvKey.GetValue('DisplayVersion', '')
+                if ([string]::IsNullOrWhiteSpace($displayVersion)) {
+                    $displayVersion = [string]$cvKey.GetValue('ReleaseId', '')
+                }
+            }
+        } finally {
+            if ($null -ne $cvKey) { $cvKey.Dispose() }
+        }
+    }
+    if ($OverrideBuild -gt 0) {
+        $osBuild = $OverrideBuild
+    }
+
+    $reasons = [Collections.Generic.List[string]]::new()
+    if (-not $isWindowsHost) {
+        $reasons.Add('The per-user installer requires Windows x64')
+    }
+    switch ($detectedArch) {
+        'x86_64' { }
+        'arm64'  { $reasons.Add('Windows ARM64 is not supported in this release (Windows x64 PE32+ only)') }
+        'x86'    { $reasons.Add('32-bit Windows x86 is not supported in this release (Windows x64 PE32+ only)') }
+        default  { $reasons.Add("CPU architecture '$detectedArch' is not supported (Windows x64 PE32+ only)") }
+    }
+    if ($osBuild -lt $script:MinWindowsBuild) {
+        $reasons.Add("Windows build $osBuild is below the minimum supported Windows 10 2004 build $($script:MinWindowsBuild)")
+    }
+
+    return [pscustomobject]@{
+        Action = 'SupportScope'
+        Supported = ($reasons.Count -eq 0)
+        TargetArchitecture = 'x86_64'
+        TargetBinaryFormat = 'Windows x64 PE32+ (static CRT)'
+        MinWindowsBuild = $script:MinWindowsBuild
+        DetectedArchitecture = $detectedArch
+        DetectedOsBuild = $osBuild
+        DetectedOsUbr = $osUbr
+        DetectedProductName = $productName
+        DetectedDisplayVersion = $displayVersion
+        UnsupportedReasons = @($reasons.ToArray())
+        UnsupportedTargets = @('arm64', 'x86', 'windows-lt-19041', 'macos', 'linux')
+        RuntimeDependencies = [pscustomobject]@{
+            RequiresWebView2 = $false
+            RequiresDotNet = $false
+            RequiresVcRedist = $false
+            RequiresAdmin = $false
+            ExternalRuntimes = @()
+            BuiltinWindowsApis = @('Win32', 'Direct3D 11', 'Direct2D', 'DirectWrite', 'DXGI', 'DWM', 'WASAPI', 'WinHTTP', 'DPAPI', 'Shell32', 'ComCtl32')
+        }
+        InstallContract = [pscustomobject]@{
+            InstallRoot = '%LOCALAPPDATA%\Programs\HarborDock'
+            UserDataPreserved = @('%LOCALAPPDATA%\HarborDesk', '%APPDATA%\HarborDesk')
+            StartupRegistryKey = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
+            StartupRegistryValue = $script:StartupValueName
+            CallbackProtocolScheme = $script:ProtocolScheme
+            CallbackProtocolKey = 'HKCU\Software\Classes\' + $script:ProtocolScheme
+            CallbackCommandTemplate = '"<active-HarborDock.exe>" --login-callback "%1"'
+        }
+    }
+}
+
+function Assert-SupportedPlatform([string]$OverrideArch, [int]$OverrideBuild) {
+    $scope = Get-SupportScope $OverrideArch $OverrideBuild
+    if (-not $scope.Supported) {
+        throw ('Unsupported platform: ' + ($scope.UnsupportedReasons -join '; '))
+    }
+    return $scope
+}
+
+function Get-RegistryScope([string]$Prefix) {
+    if ([string]::IsNullOrWhiteSpace($Prefix)) {
+        return [pscustomobject]@{
+            IsIsolated = $false
+            Prefix = ''
+            RunSubKey = 'Software\Microsoft\Windows\CurrentVersion\Run'
+            ProtocolSubKey = 'Software\Classes\' + $script:ProtocolScheme
+        }
+    }
+    $clean = $Prefix.Trim().Trim('\')
+    if ($clean -cnotmatch $script:QaRegistryPrefixPattern) {
+        throw "RegistryPrefix must match 'Software\HarborDock.InstallQA-<id>' for isolated QA"
+    }
+    return [pscustomobject]@{
+        IsIsolated = $true
+        Prefix = $clean
+        RunSubKey = $clean + '\Run'
+        ProtocolSubKey = $clean + '\Classes\' + $script:ProtocolScheme
     }
 }
 
@@ -134,6 +312,37 @@ function Assert-Fields($Object, [string[]]$Names, [string]$Description) {
     }
 }
 
+function New-EmptyIntegrations {
+    return [pscustomobject]@{
+        RegistryPrefix = ''
+        StartupOwned = $false
+        StartupCommand = ''
+        ProtocolOwned = $false
+        ProtocolCommand = ''
+    }
+}
+
+function Get-StateIntegrations($State) {
+    if ($null -ne $State -and ($State.PSObject.Properties.Name -ccontains 'Integrations') -and $null -ne $State.Integrations) {
+        return $State.Integrations
+    }
+    return New-EmptyIntegrations
+}
+
+function Set-StateIntegrations($State, $Integrations) {
+    $hasIntegrations = ($State.PSObject.Properties.Name -ccontains 'Integrations')
+    if ($Integrations.StartupOwned -or $Integrations.ProtocolOwned) {
+        $State.Schema = $script:SchemaVersionV2
+        if ($hasIntegrations) {
+            $State.Integrations = $Integrations
+        } else {
+            $State | Add-Member -NotePropertyName 'Integrations' -NotePropertyValue $Integrations -Force
+        }
+    } elseif ($hasIntegrations) {
+        $State.Integrations = $Integrations
+    }
+}
+
 function Read-State([string]$StatePath) {
     Assert-NotReparsePoint $StatePath 'Install state'
     if (-not (Test-Path -LiteralPath $StatePath -PathType Leaf)) {
@@ -155,10 +364,31 @@ function Read-State([string]$StatePath) {
     } catch {
         throw 'Install ownership state is corrupt or belongs to another user'
     }
-    Assert-Fields $state @('Schema', 'InstallId', 'RootDigest', 'ActiveVersion', 'Versions', 'History') 'Install ownership state'
+    if ($null -eq $state -or $state -isnot [pscustomobject]) {
+        throw 'Install ownership state is not an object'
+    }
+    $schema = if ($state.PSObject.Properties.Name -ccontains 'Schema') { $state.Schema } else { $null }
+    if (($schema -isnot [int] -and $schema -isnot [long]) -or ($schema -ne $script:SchemaVersionV1 -and $schema -ne $script:SchemaVersionV2)) {
+        throw 'Install ownership state has an unsupported schema'
+    }
+    if ($schema -eq $script:SchemaVersionV1) {
+        Assert-Fields $state @('Schema', 'InstallId', 'RootDigest', 'ActiveVersion', 'Versions', 'History') 'Install ownership state'
+    } else {
+        Assert-Fields $state @('Schema', 'InstallId', 'RootDigest', 'ActiveVersion', 'Versions', 'History', 'Integrations') 'Install ownership state'
+        Assert-Fields $state.Integrations @('RegistryPrefix', 'StartupOwned', 'StartupCommand', 'ProtocolOwned', 'ProtocolCommand') 'Install integrations state'
+        if ($state.Integrations.RegistryPrefix -isnot [string] -or
+            $state.Integrations.StartupOwned -isnot [bool] -or
+            $state.Integrations.StartupCommand -isnot [string] -or
+            $state.Integrations.ProtocolOwned -isnot [bool] -or
+            $state.Integrations.ProtocolCommand -isnot [string]) {
+            throw 'Install integrations state has invalid field types'
+        }
+        if ($state.Integrations.RegistryPrefix -and $state.Integrations.RegistryPrefix -cnotmatch $script:QaRegistryPrefixPattern) {
+            throw 'Install integrations state has an invalid RegistryPrefix'
+        }
+    }
     $installId = [guid]::Empty
-    if (($state.Schema -isnot [int] -and $state.Schema -isnot [long]) -or $state.Schema -ne $script:SchemaVersion -or
-        -not [guid]::TryParse([string]$state.InstallId, [ref]$installId) -or $installId -eq [guid]::Empty) {
+    if (-not [guid]::TryParse([string]$state.InstallId, [ref]$installId) -or $installId -eq [guid]::Empty) {
         throw 'Install ownership state has an unsupported schema'
     }
     if ($state.Versions -isnot [array] -or $state.History -isnot [array] -or @($state.History).Count -gt 50 -or
@@ -248,7 +478,7 @@ function Assert-VersionMatches($Record, [string]$Directory) {
     }
 }
 
-function Assert-OwnedRoot($Locations) {
+function Assert-OwnedRoot($Locations, [switch]$AllowDamagedVersion) {
     Assert-DirectoryOrMissing $Locations.Root 'HarborDock install directory'
     if (-not (Test-Path -LiteralPath $Locations.Root -PathType Container)) { return $null }
     if (-not (Test-Path -LiteralPath $Locations.State -PathType Leaf)) {
@@ -257,15 +487,25 @@ function Assert-OwnedRoot($Locations) {
     $state = Read-State $Locations.State
     Assert-DirectoryOrMissing $Locations.Versions 'Installed versions directory'
     if (-not (Test-Path -LiteralPath $Locations.Versions -PathType Container)) {
-        throw 'Owned install is missing its versions directory'
+        if (-not $AllowDamagedVersion) {
+            throw 'Owned install is missing its versions directory'
+        }
     }
     $rootNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($item in (Get-ChildItem -LiteralPath $Locations.Root -Force)) {
         Assert-NotReparsePoint $item.FullName 'Install entry'
         [void]$rootNames.Add($item.Name)
     }
-    if ($rootNames.Count -ne 2 -or -not $rootNames.Contains('state.bin') -or -not $rootNames.Contains('versions')) {
-        throw 'Install directory contains unowned or unexpected entries'
+    if ($AllowDamagedVersion) {
+        foreach ($name in $rootNames) {
+            if ($name -ine 'state.bin' -and $name -ine 'versions') {
+                throw 'Install directory contains unowned or unexpected entries'
+            }
+        }
+    } else {
+        if ($rootNames.Count -ne 2 -or -not $rootNames.Contains('state.bin') -or -not $rootNames.Contains('versions')) {
+            throw 'Install directory contains unowned or unexpected entries'
+        }
     }
 
     $records = @($state.Versions)
@@ -280,19 +520,25 @@ function Assert-OwnedRoot($Locations) {
             $record.Entries -isnot [array] -or $record.Entries.Count -eq 0) {
             throw 'Install state contains invalid package hashes'
         }
-        $versionDir = Join-Path $Locations.Versions $version
-        Assert-DirectoryOrMissing $versionDir 'Installed version directory'
-        Assert-VersionMatches $record $versionDir
-    }
-    $installedNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    foreach ($item in (Get-ChildItem -LiteralPath $Locations.Versions -Force)) {
-        Assert-NotReparsePoint $item.FullName 'Installed version entry'
-        if (-not $item.PSIsContainer -or -not $seenVersions.Contains($item.Name)) {
-            throw 'Versions directory contains an unowned entry'
+        if (-not $AllowDamagedVersion) {
+            $versionDir = Join-Path $Locations.Versions $version
+            Assert-DirectoryOrMissing $versionDir 'Installed version directory'
+            Assert-VersionMatches $record $versionDir
         }
-        [void]$installedNames.Add($item.Name)
     }
-    if ($installedNames.Count -ne $seenVersions.Count) { throw 'An owned version directory is missing' }
+    if (Test-Path -LiteralPath $Locations.Versions -PathType Container) {
+        $installedNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($item in (Get-ChildItem -LiteralPath $Locations.Versions -Force)) {
+            Assert-NotReparsePoint $item.FullName 'Installed version entry'
+            if (-not $item.PSIsContainer -or -not $seenVersions.Contains($item.Name)) {
+                throw 'Versions directory contains an unowned entry'
+            }
+            [void]$installedNames.Add($item.Name)
+        }
+        if (-not $AllowDamagedVersion -and $installedNames.Count -ne $seenVersions.Count) {
+            throw 'An owned version directory is missing'
+        }
+    }
 
     $active = [string]$state.ActiveVersion
     if (-not $active -or -not $seenVersions.Contains($active)) { throw 'Active version is not owned by this install' }
@@ -304,7 +550,7 @@ function Assert-OwnedRoot($Locations) {
 
 function Get-VerifiedPackage([string]$PackagePath, [string]$ExpectedHash) {
     if ([string]::IsNullOrWhiteSpace($PackagePath) -or [string]::IsNullOrWhiteSpace($ExpectedHash)) {
-        throw 'Install and Upgrade require a portable ZIP and its expected SHA-256'
+        throw 'Install, Upgrade, and Repair require a portable ZIP and its expected SHA-256'
     }
     $zip = (Resolve-Path -LiteralPath $PackagePath).ProviderPath
     Assert-NotReparsePoint $zip 'Portable ZIP'
@@ -358,7 +604,7 @@ function Get-ValidatedZipEntries($Archive) {
         for ($index = 0; $index -lt $parts.Count; $index++) {
             $part = $parts[$index]
             if (-not $part -or $part -in @('.', '..') -or
-                $part -match '[\\:\x00-\x1f<>"|?*]|[. ]$|^(CON|PRN|AUX|NUL|(?:COM|LPT)[0-9\u00b9\u00b2\u00b3])(?:\.|$)') {
+                $part -match '[\\:\x00-\x1f<>"|?*]|[. ]$|^(CON|PRN|AUX|NUL|(?:COM|LPT)[0-9¹²³])(?:\.|$)') {
                 throw 'Portable ZIP contains an unsafe path'
             }
             $prefix = if ($prefix) { "$prefix/$part" } else { $part }
@@ -448,7 +694,7 @@ function Get-ExecutableVersion([string]$Executable) {
 
 function New-InitialState([string]$Root) {
     return [pscustomobject]@{
-        Schema = $script:SchemaVersion
+        Schema = $script:SchemaVersionV1
         InstallId = [guid]::NewGuid().ToString('D')
         RootDigest = Get-PathDigest $Root
         ActiveVersion = ''
@@ -491,7 +737,248 @@ function Remove-DirectorySafely([string]$Directory) {
     [IO.Directory]::Delete($Directory, $false)
 }
 
-function Install-OrUpgrade($Locations, $State, [string]$Operation, [string]$PackagePath, [string]$ExpectedHash) {
+function Get-ActiveExecutablePath($Locations, $State) {
+    return Join-Path (Join-Path $Locations.Versions ([string]$State.ActiveVersion)) 'HarborDock.exe'
+}
+
+function Format-StartupCommand([string]$ExePath) {
+    return '"' + $ExePath + '"'
+}
+
+function Format-ProtocolCommand([string]$ExePath) {
+    return '"' + $ExePath + '" --login-callback "%1"'
+}
+
+function Test-CommandPointsInsideRoot([string]$Command, [string]$RootPath) {
+    if ([string]::IsNullOrWhiteSpace($Command)) { return $false }
+    $trimmed = $Command.Trim()
+    $exePart = if ($trimmed.StartsWith('"')) {
+        $endQuote = $trimmed.IndexOf('"', 1)
+        if ($endQuote -le 1) { return $false }
+        $trimmed.Substring(1, $endQuote - 1)
+    } else {
+        ($trimmed -split '\s+', 2)[0]
+    }
+    try {
+        $fullExe = [IO.Path]::GetFullPath($exePart)
+        $fullRoot = [IO.Path]::GetFullPath($RootPath).TrimEnd('\') + '\'
+        return $fullExe.StartsWith($fullRoot, [StringComparison]::OrdinalIgnoreCase)
+    } catch {
+        return $false
+    }
+}
+
+function Read-HkcuStringValue([string]$SubKey, [string]$ValueName) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($SubKey, $false)
+    if ($null -eq $key) { return $null }
+    try {
+        $val = $key.GetValue($ValueName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($null -eq $val) { return $null }
+        return [string]$val
+    } finally {
+        $key.Dispose()
+    }
+}
+
+function Assert-StartupRegistrationAllowed($Locations, $RegScope, $Integrations, [bool]$WantRegister, [switch]$AllowRepairDrift) {
+    $shouldManage = $WantRegister -or [bool]$Integrations.StartupOwned
+    if (-not $shouldManage) { return $false }
+    $existing = Read-HkcuStringValue $RegScope.RunSubKey $script:StartupValueName
+    if ($null -ne $existing) {
+        $ownedMatch = ([bool]$Integrations.StartupOwned -and ($existing -ieq $Integrations.StartupCommand))
+        $insideRoot = Test-CommandPointsInsideRoot $existing $Locations.Root
+        if (-not $ownedMatch -and -not $insideRoot) {
+            if ($AllowRepairDrift -and [bool]$Integrations.StartupOwned) {
+                throw 'Startup Run entry was modified to point outside this HarborDock install; refusing overwrite'
+            }
+            throw 'An existing foreign Run\HarborDesk startup entry points outside this HarborDock install; refusing overwrite'
+        }
+    }
+    return $true
+}
+
+function Assert-ProtocolRegistrationAllowed($Locations, $RegScope, $Integrations, [bool]$WantRegister, [switch]$AllowRepairDrift) {
+    $shouldManage = $WantRegister -or [bool]$Integrations.ProtocolOwned
+    if (-not $shouldManage) { return $false }
+    $cmdSubKey = $RegScope.ProtocolSubKey + '\shell\open\command'
+    $existingCmd = Read-HkcuStringValue $cmdSubKey ''
+    if ($null -ne $existingCmd) {
+        $ownedMatch = ([bool]$Integrations.ProtocolOwned -and ($existingCmd -ieq $Integrations.ProtocolCommand))
+        $insideRoot = Test-CommandPointsInsideRoot $existingCmd $Locations.Root
+        if (-not $ownedMatch -and -not $insideRoot) {
+            if ($AllowRepairDrift -and [bool]$Integrations.ProtocolOwned) {
+                throw 'Protocol harbordock:// handler was modified to point outside this HarborDock install; refusing overwrite'
+            }
+            throw 'An existing foreign harbordock:// protocol handler points outside this HarborDock install; refusing overwrite'
+        }
+    }
+    return $true
+}
+
+function Sync-StartupRegistration($Locations, $RegScope, $Integrations, [string]$ActiveExe, [bool]$WantRegister, [switch]$AllowRepairDrift) {
+    if (-not (Assert-StartupRegistrationAllowed $Locations $RegScope $Integrations $WantRegister -AllowRepairDrift:$AllowRepairDrift)) {
+        return 'unmanaged'
+    }
+    $desired = Format-StartupCommand $ActiveExe
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($RegScope.RunSubKey, $true)
+    try {
+        $key.SetValue($script:StartupValueName, $desired, [Microsoft.Win32.RegistryValueKind]::String)
+    } finally {
+        $key.Dispose()
+    }
+    $Integrations.StartupOwned = $true
+    $Integrations.StartupCommand = $desired
+    return 'registered'
+}
+
+function Sync-ProtocolRegistration($Locations, $RegScope, $Integrations, [string]$ActiveExe, [bool]$WantRegister, [switch]$AllowRepairDrift) {
+    if (-not (Assert-ProtocolRegistrationAllowed $Locations $RegScope $Integrations $WantRegister -AllowRepairDrift:$AllowRepairDrift)) {
+        return 'unmanaged'
+    }
+    $desiredCmd = Format-ProtocolCommand $ActiveExe
+    $cmdSubKey = $RegScope.ProtocolSubKey + '\shell\open\command'
+
+    $rootKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($RegScope.ProtocolSubKey, $true)
+    try {
+        $rootKey.SetValue('', 'URL:HarborDock Login Callback', [Microsoft.Win32.RegistryValueKind]::String)
+        $rootKey.SetValue('URL Protocol', '', [Microsoft.Win32.RegistryValueKind]::String)
+    } finally {
+        $rootKey.Dispose()
+    }
+    $iconKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($RegScope.ProtocolSubKey + '\DefaultIcon', $true)
+    try {
+        $iconKey.SetValue('', ($ActiveExe + ',0'), [Microsoft.Win32.RegistryValueKind]::String)
+    } finally {
+        $iconKey.Dispose()
+    }
+    $cmdKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($cmdSubKey, $true)
+    try {
+        $cmdKey.SetValue('', $desiredCmd, [Microsoft.Win32.RegistryValueKind]::String)
+    } finally {
+        $cmdKey.Dispose()
+    }
+    $Integrations.ProtocolOwned = $true
+    $Integrations.ProtocolCommand = $desiredCmd
+    return 'registered'
+}
+
+function Remove-OwnedRegistrations($Locations, $State, $ExplicitRegScope) {
+    $integrations = Get-StateIntegrations $State
+    $effectivePrefix = if (-not [string]::IsNullOrWhiteSpace($integrations.RegistryPrefix)) {
+        $integrations.RegistryPrefix
+    } elseif ($null -ne $ExplicitRegScope) {
+        $ExplicitRegScope.Prefix
+    } else {
+        ''
+    }
+    $regScope = Get-RegistryScope $effectivePrefix
+    $startupStatus = 'unmanaged'
+    $protocolStatus = 'unmanaged'
+
+    if ([bool]$integrations.StartupOwned) {
+        $existing = Read-HkcuStringValue $regScope.RunSubKey $script:StartupValueName
+        if ($null -eq $existing) {
+            $startupStatus = 'already-absent'
+        } elseif ($existing -ieq $integrations.StartupCommand -or (Test-CommandPointsInsideRoot $existing $Locations.Root)) {
+            $runKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regScope.RunSubKey, $true)
+            if ($null -ne $runKey) {
+                try { $runKey.DeleteValue($script:StartupValueName, $false) }
+                finally { $runKey.Dispose() }
+            }
+            $startupStatus = 'removed'
+        } else {
+            $startupStatus = 'preserved-foreign'
+        }
+    }
+
+    if ([bool]$integrations.ProtocolOwned) {
+        $cmdSubKey = $regScope.ProtocolSubKey + '\shell\open\command'
+        $existingCmd = Read-HkcuStringValue $cmdSubKey ''
+        if ($null -eq $existingCmd) {
+            $protoCheck = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regScope.ProtocolSubKey, $false)
+            if ($null -ne $protoCheck) {
+                $protoCheck.Dispose()
+                [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($regScope.ProtocolSubKey, $false)
+                $protocolStatus = 'removed'
+            } else {
+                $protocolStatus = 'already-absent'
+            }
+        } elseif ($existingCmd -ieq $integrations.ProtocolCommand -or (Test-CommandPointsInsideRoot $existingCmd $Locations.Root)) {
+            [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($regScope.ProtocolSubKey, $false)
+            $protocolStatus = 'removed'
+        } else {
+            $protocolStatus = 'preserved-foreign'
+        }
+    }
+
+    return [pscustomobject]@{
+        Startup = $startupStatus
+        Protocol = $protocolStatus
+    }
+}
+
+function Stop-OwnedProcesses([string]$RootPath) {
+    $prefix = [IO.Path]::GetFullPath($RootPath).TrimEnd('\') + '\'
+    $stopped = [Collections.Generic.List[int]]::new()
+    $owned = [Collections.Generic.List[Diagnostics.Process]]::new()
+    foreach ($proc in (Get-Process -ErrorAction SilentlyContinue)) {
+        try {
+            $exePath = $proc.MainModule.FileName
+            if ($exePath -and $exePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $owned.Add($proc)
+            } else {
+                $proc.Dispose()
+            }
+        } catch {
+            $proc.Dispose()
+        }
+    }
+    foreach ($proc in $owned) {
+        try {
+            if (-not $proc.HasExited) {
+                [void]$proc.CloseMainWindow()
+                if (-not $proc.WaitForExit(3000)) {
+                    $proc.Kill()
+                    [void]$proc.WaitForExit(5000)
+                }
+                $stopped.Add($proc.Id)
+            }
+        } finally {
+            $proc.Dispose()
+        }
+    }
+    return @($stopped.ToArray())
+}
+
+function Sync-IntegrationsForState($Locations, $State, $RegScope, [bool]$WantStartup, [bool]$WantProtocol, [switch]$AllowRepairDrift) {
+    $integrations = Get-StateIntegrations $State
+    if (-not [string]::IsNullOrWhiteSpace($integrations.RegistryPrefix) -and
+        -not [string]::IsNullOrWhiteSpace($RegScope.Prefix) -and
+        $integrations.RegistryPrefix -ine $RegScope.Prefix) {
+        throw 'RegistryPrefix does not match the recorded isolated QA prefix for this install'
+    }
+    $effectivePrefix = if (-not [string]::IsNullOrWhiteSpace($RegScope.Prefix)) {
+        $RegScope.Prefix
+    } else {
+        $integrations.RegistryPrefix
+    }
+    $effectiveScope = Get-RegistryScope $effectivePrefix
+    $activeExe = Get-ActiveExecutablePath $Locations $State
+    $null = Assert-StartupRegistrationAllowed $Locations $effectiveScope $integrations $WantStartup -AllowRepairDrift:$AllowRepairDrift
+    $null = Assert-ProtocolRegistrationAllowed $Locations $effectiveScope $integrations $WantProtocol -AllowRepairDrift:$AllowRepairDrift
+    $startupState = Sync-StartupRegistration $Locations $effectiveScope $integrations $activeExe $WantStartup -AllowRepairDrift:$AllowRepairDrift
+    $protocolState = Sync-ProtocolRegistration $Locations $effectiveScope $integrations $activeExe $WantProtocol -AllowRepairDrift:$AllowRepairDrift
+    if ($integrations.StartupOwned -or $integrations.ProtocolOwned) {
+        $integrations.RegistryPrefix = $effectiveScope.Prefix
+        Set-StateIntegrations $State $integrations
+    }
+    return [pscustomobject]@{
+        Startup = $startupState
+        Protocol = $protocolState
+    }
+}
+
+function Install-OrUpgrade($Locations, $State, [string]$Operation, [string]$PackagePath, [string]$ExpectedHash, $RegScope, [bool]$WantStartup, [bool]$WantProtocol) {
     if ($Operation -eq 'Upgrade' -and $null -eq $State) {
         throw 'Upgrade requires an already installed active version'
     }
@@ -502,11 +989,16 @@ function Install-OrUpgrade($Locations, $State, [string]$Operation, [string]$Pack
         if ($existing.ZipSHA256 -cne $package.ZipSHA256 -or $existing.ExeSHA256 -cne $package.ExeSHA256) {
             throw 'That version is already installed with different package bytes'
         }
+        $changed = $false
         if ([string]$State.ActiveVersion -cne $package.Version) {
             Set-ActiveVersion $State $package.Version
+            $changed = $true
+        }
+        $sync = Sync-IntegrationsForState $Locations $State $RegScope $WantStartup $WantProtocol
+        if ($changed -or $WantStartup -or $WantProtocol -or $sync.Startup -eq 'registered' -or $sync.Protocol -eq 'registered') {
             Write-State $Locations.State $State
         }
-        return $State
+        return [pscustomobject]@{ State = $State; Integrations = $sync }
     }
 
     $newRoot = $false
@@ -545,7 +1037,9 @@ function Install-OrUpgrade($Locations, $State, [string]$Operation, [string]$Pack
         }
         $State.Versions = @(@($State.Versions) + @($record))
         Set-ActiveVersion $State $package.Version
+        $sync = Sync-IntegrationsForState $Locations $State $RegScope $WantStartup $WantProtocol
         Write-State $Locations.State $State
+        return [pscustomobject]@{ State = $State; Integrations = $sync }
     } catch {
         if (Test-Path -LiteralPath $stage -PathType Container) { Remove-DirectorySafely $stage }
         if ($moved -and (Test-Path -LiteralPath $destination -PathType Container)) {
@@ -562,33 +1056,173 @@ function Install-OrUpgrade($Locations, $State, [string]$Operation, [string]$Pack
         }
         throw
     }
-    return $State
+}
+
+function Repair-ActiveVersion($Locations, $State, [string]$PackagePath, [string]$ExpectedHash, $RegScope, [bool]$WantStartup, [bool]$WantProtocol) {
+    if ($null -eq $State) {
+        throw 'Repair requires an already installed HarborDock ownership state'
+    }
+    $activeVersion = [string]$State.ActiveVersion
+    $record = Find-VersionRecord $State $activeVersion
+    if ($null -eq $record) {
+        throw 'Active version record is missing from ownership state'
+    }
+
+    $activeDir = Join-Path $Locations.Versions $activeVersion
+    $filesNeedRepair = $false
+    try {
+        if (-not (Test-Path -LiteralPath $Locations.Versions -PathType Container)) {
+            $filesNeedRepair = $true
+        } else {
+            Assert-DirectoryOrMissing $activeDir 'Installed version directory'
+            Assert-VersionMatches $record $activeDir
+        }
+    } catch {
+        $filesNeedRepair = $true
+    }
+
+    $repairedFiles = $false
+    if ($filesNeedRepair) {
+        if ([string]::IsNullOrWhiteSpace($PackagePath) -or [string]::IsNullOrWhiteSpace($ExpectedHash)) {
+            throw 'Active version files are missing or damaged; supply -ZipPath and -ExpectedSHA256 matching the active version to repair'
+        }
+        $package = Get-VerifiedPackage $PackagePath $ExpectedHash
+        if ($package.Version -cne $activeVersion -or $package.ZipSHA256 -cne $record.ZipSHA256 -or $package.ExeSHA256 -cne $record.ExeSHA256) {
+            throw 'Repair package does not match the recorded active version identity and hashes'
+        }
+        $null = Stop-OwnedProcesses $Locations.Root
+        if (-not (Test-Path -LiteralPath $Locations.Versions -PathType Container)) {
+            [void][IO.Directory]::CreateDirectory($Locations.Versions)
+        }
+        $stage = Join-Path $Locations.Versions ('.repair-' + [guid]::NewGuid().ToString('N'))
+        $backup = Join-Path $Locations.Versions ('.broken-' + [guid]::NewGuid().ToString('N'))
+        $backedUp = $false
+        $movedIn = $false
+        try {
+            [void][IO.Directory]::CreateDirectory($stage)
+            Expand-VerifiedPackage $package $stage
+            $exe = Join-Path $stage 'HarborDock.exe'
+            if (-not (Test-Path -LiteralPath $exe -PathType Leaf) -or (Get-Sha256 $exe) -cne $package.ExeSHA256) {
+                throw 'Repaired executable does not match the verified portable ZIP'
+            }
+            if ((Get-ExecutableVersion $exe) -cne $package.Title) {
+                throw 'Repaired executable version does not match portable metadata'
+            }
+            $tree = @(Get-TreeSnapshot $stage)
+            if (Test-Path -LiteralPath $activeDir -PathType Container) {
+                Assert-NotReparsePoint $activeDir 'Active version directory'
+                [IO.Directory]::Move($activeDir, $backup)
+                $backedUp = $true
+            }
+            [IO.Directory]::Move($stage, $activeDir)
+            $movedIn = $true
+            $record.Entries = $tree
+            $repairedFiles = $true
+            if ($backedUp -and (Test-Path -LiteralPath $backup -PathType Container)) {
+                Remove-DirectorySafely $backup
+                $backedUp = $false
+            }
+        } catch {
+            if ($movedIn -and (Test-Path -LiteralPath $activeDir -PathType Container)) {
+                Remove-DirectorySafely $activeDir
+            }
+            if ($backedUp -and (Test-Path -LiteralPath $backup -PathType Container)) {
+                [IO.Directory]::Move($backup, $activeDir)
+            }
+            if (Test-Path -LiteralPath $stage -PathType Container) {
+                Remove-DirectorySafely $stage
+            }
+            throw
+        }
+    } elseif ($PackagePath -or $ExpectedHash) {
+        $package = Get-VerifiedPackage $PackagePath $ExpectedHash
+        if ($package.Version -cne $activeVersion -or $package.ZipSHA256 -cne $record.ZipSHA256 -or $package.ExeSHA256 -cne $record.ExeSHA256) {
+            throw 'Repair package does not match the recorded active version identity and hashes'
+        }
+    }
+
+    $sync = Sync-IntegrationsForState $Locations $State $RegScope $WantStartup $WantProtocol -AllowRepairDrift
+    Write-State $Locations.State $State
+    return [pscustomobject]@{
+        State = $State
+        RepairedFiles = $repairedFiles
+        Integrations = $sync
+    }
 }
 
 function Invoke-Installer {
-    if ($VersionOnly -and $Action -cne 'Launch') { throw 'VersionOnly is valid only with Launch' }
-    if ($Action -notin @('Install', 'Upgrade') -and ($ZipPath -or $ExpectedSHA256)) {
-        throw 'Portable ZIP arguments are valid only with Install or Upgrade'
+    if ($Action -ceq 'SupportScope') {
+        if ($VersionOnly -or $ZipPath -or $ExpectedSHA256 -or $RegisterStartup -or $RegisterProtocol -or $RegistryPrefix) {
+            throw 'SupportScope accepts only optional -SimulateArch and -SimulateBuild'
+        }
+        $scope = Get-SupportScope $SimulateArch $SimulateBuild
+        if (-not $scope.Supported) {
+            [Console]::Out.WriteLine(($scope | ConvertTo-Json -Depth 8 -Compress))
+            throw ('Unsupported platform: ' + ($scope.UnsupportedReasons -join '; '))
+        }
+        return $scope
     }
+
+    if ($VersionOnly -and $Action -cne 'Launch') { throw 'VersionOnly is valid only with Launch' }
+    if ($Action -notin @('Install', 'Upgrade', 'Repair') -and ($ZipPath -or $ExpectedSHA256)) {
+        throw 'Portable ZIP arguments are valid only with Install, Upgrade, or Repair'
+    }
+    if (($RegisterStartup -or $RegisterProtocol) -and $Action -notin @('Install', 'Upgrade', 'Repair')) {
+        throw 'RegisterStartup and RegisterProtocol are valid only with Install, Upgrade, or Repair'
+    }
+
+    $regScope = Get-RegistryScope $RegistryPrefix
+    if ($Action -in @('Install', 'Upgrade', 'Repair')) {
+        $null = Assert-SupportedPlatform $SimulateArch $SimulateBuild
+    }
+
     $locations = Get-InstallLocations
     $mutex = Enter-InstallMutex $locations.Local
     try {
-        $state = Assert-OwnedRoot $locations
+        $state = if ($Action -ceq 'Repair') {
+            Assert-OwnedRoot $locations -AllowDamagedVersion
+        } else {
+            Assert-OwnedRoot $locations
+        }
+        $integrations = $null
         switch ($Action) {
             { $_ -in @('Install', 'Upgrade') } {
-                $state = Install-OrUpgrade $locations $state $Action $ZipPath $ExpectedSHA256
+                $outcome = Install-OrUpgrade $locations $state $Action $ZipPath $ExpectedSHA256 $regScope ([bool]$RegisterStartup) ([bool]$RegisterProtocol)
+                $state = $outcome.State
+                $integrations = $outcome.Integrations
                 break
+            }
+            'Repair' {
+                $outcome = Repair-ActiveVersion $locations $state $ZipPath $ExpectedSHA256 $regScope ([bool]$RegisterStartup) ([bool]$RegisterProtocol)
+                return [pscustomobject]@{
+                    Action = 'Repair'
+                    ActiveVersion = [string]$outcome.State.ActiveVersion
+                    InstalledVersions = @($outcome.State.Versions | ForEach-Object { [string]$_.Version })
+                    RepairedFiles = [bool]$outcome.RepairedFiles
+                    Startup = $outcome.Integrations.Startup
+                    Protocol = $outcome.Integrations.Protocol
+                }
             }
             'Status' {
                 if ($null -eq $state) {
                     return [pscustomobject]@{ Action = 'Status'; ActiveVersion = ''; InstalledVersions = @() }
                 }
                 $versions = @($state.Versions | ForEach-Object { [string]$_.Version })
+                $integ = Get-StateIntegrations $state
+                if ($integ.StartupOwned -or $integ.ProtocolOwned) {
+                    return [pscustomobject]@{
+                        Action = 'Status'
+                        ActiveVersion = [string]$state.ActiveVersion
+                        InstalledVersions = $versions
+                        StartupOwned = [bool]$integ.StartupOwned
+                        ProtocolOwned = [bool]$integ.ProtocolOwned
+                    }
+                }
                 return [pscustomobject]@{ Action = 'Status'; ActiveVersion = [string]$state.ActiveVersion; InstalledVersions = $versions }
             }
             'Launch' {
                 if ($null -eq $state) { throw 'No active HarborDock version is installed' }
-                $exe = Join-Path (Join-Path $locations.Versions $state.ActiveVersion) 'HarborDock.exe'
+                $exe = Get-ActiveExecutablePath $locations $state
                 if ($VersionOnly) {
                     $title = Get-ExecutableVersion $exe
                     if ($title -cne ('HarborDesk Dock ' + $state.ActiveVersion)) { throw 'Installed EXE version mismatch' }
@@ -607,11 +1241,14 @@ function Invoke-Installer {
                 if ($current) { $history.Add($current) }
                 $state.History = @($history.ToArray() | Select-Object -Last 50)
                 $state.ActiveVersion = $target
+                $integrations = Sync-IntegrationsForState $locations $state $regScope $false $false
                 Write-State $locations.State $state
                 break
             }
             'Uninstall' {
                 if ($null -eq $state) { return [pscustomobject]@{ Action = 'Uninstall'; Removed = $false } }
+                $stoppedPids = @(Stop-OwnedProcesses $locations.Root)
+                $cleanedReg = Remove-OwnedRegistrations $locations $state $regScope
                 foreach ($record in @($state.Versions)) {
                     $directory = Join-Path $locations.Versions ([string]$record.Version)
                     Remove-DirectorySafely $directory
@@ -619,14 +1256,28 @@ function Invoke-Installer {
                 [IO.Directory]::Delete($locations.Versions, $false)
                 [IO.File]::Delete($locations.State)
                 [IO.Directory]::Delete($locations.Root, $false)
+                if ($cleanedReg.Startup -ne 'unmanaged' -or $cleanedReg.Protocol -ne 'unmanaged' -or $stoppedPids.Count -gt 0) {
+                    return [pscustomobject]@{
+                        Action = 'Uninstall'
+                        Removed = $true
+                        Startup = $cleanedReg.Startup
+                        Protocol = $cleanedReg.Protocol
+                        StoppedProcessIds = $stoppedPids
+                    }
+                }
                 return [pscustomobject]@{ Action = 'Uninstall'; Removed = $true }
             }
         }
-        return [pscustomobject]@{
+        $out = [ordered]@{
             Action = $Action
             ActiveVersion = [string]$state.ActiveVersion
             InstalledVersions = @($state.Versions | ForEach-Object { [string]$_.Version })
         }
+        if ($null -ne $integrations -and ($integrations.Startup -ne 'unmanaged' -or $integrations.Protocol -ne 'unmanaged')) {
+            $out['Startup'] = $integrations.Startup
+            $out['Protocol'] = $integrations.Protocol
+        }
+        return [pscustomobject]$out
     } finally {
         if ($null -ne $mutex) {
             $mutex.ReleaseMutex()

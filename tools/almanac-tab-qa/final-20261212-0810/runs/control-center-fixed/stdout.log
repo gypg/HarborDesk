@@ -1,0 +1,45 @@
+
+running 26 tests
+test model::tests::browsing_tabs_is_read_free_and_only_radio_pages_have_refresh ... ok
+test model::tests::display_name_limits_unicode_scalars_and_removes_controls_and_bidi_overrides ... ok
+test model::tests::failed_refresh_keeps_the_successful_rows_visible_and_marks_them_as_old ... ok
+test model::tests::results_are_page_scoped_and_timeouts_do_not_look_empty ... ok
+test tests::anchors_require_exactly_four_bounded_coordinates ... ok
+test win::test_thread::tests::malformed_registration_never_reaches_desktop_or_ime_apis ... ok
+test win::test_thread::tests::mismatched_or_input_desktop_preserves_ime ... ok
+test win::test_thread::tests::only_verified_never_input_registration_can_isolate_current_thread ... ok
+test win::test_thread::tests::unregistered_thread_never_inspects_desktops_or_disables_ime ... ok
+test win::tray_page::rows::tests::duplicate_selection_and_scroll_survive_reorder ... ok
+test win::tray_page::rows::tests::typing_filters_without_changing_the_source_order_or_fabricating_rows ... ok
+test win::tray_page::shortlist::tests::all_retains_shell_order_filter_reuses_unfiltered_ordinal ... ok
+test win::tray_page::shortlist::tests::initial_badges_and_accessible_empty_state_are_not_fabricated_icons ... ok
+test win::tray_page::shortlist::tests::saved_view_preserves_its_order_and_identifies_missing_occurrences ... ok
+test win::tests::hidden_tab_controls_only_dispatch_explicit_synthetic_requests ... ok
+test win::tray_qa::tests::hidden_native_tray_at_125_and_200_percent_layout_dpis ... ok
+test win::tray_qa::tests::hidden_native_tray_at_two_layout_dpis ... ok
+test win::tray_qa::tests::pending_first_read_keeps_an_operable_focus_on_return_and_completion ... ok
+test win::tray_qa::tests::private_capture_completes_all_four_dpis_and_preserves_ordinary_filter_ime ... FAILED
+test win::tray_read::tests::refresh_keeps_last_snapshot_while_waiting_and_after_error ... ok
+test win::tray_read::tests::successful_empty_replaces_even_a_stale_snapshot ... ok
+test win::tray_read::tests::timeout_is_not_empty_and_a_stuck_provider_is_not_started_twice ... ok
+test win::tray_read::tests::tray_names_keep_up_to_256_unicode_scalars_including_surrogate_pairs ... ok
+test win::tray_read::tests::unlabelled_is_not_empty_and_duplicates_keep_their_order ... ok
+test win::visual::tests::cards_keep_not_read_read_and_timeout_distinct ... ok
+test win::tray_qa::tests::hover::hover_is_visible_without_selecting_and_never_follows_a_recycled_row ... ok
+
+failures:
+
+---- win::tray_qa::tests::private_capture_completes_all_four_dpis_and_preserves_ordinary_filter_ime stdout ----
+
+thread 'win::tray_qa::tests::private_capture_completes_all_four_dpis_and_preserves_ordinary_filter_ime' (10104) panicked at crates\control-center\src\win\tray_qa.rs:528:13:
+assertion `left != right` failed
+  left: 0
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    win::tray_qa::tests::private_capture_completes_all_four_dpis_and_preserves_ordinary_filter_ime
+
+test result: FAILED. 25 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s
+

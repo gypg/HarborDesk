@@ -1,0 +1,6 @@
+{
+  "result": "PASS",
+  "files": 836,
+  "all_replayed_files_match_built_source": true,
+  "source_manifest_sha256": "89d8b06b5156f4cc0e6e5b71bac9eb46945c3158ca40078ca67e264859714fa7"
+}

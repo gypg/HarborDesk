@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "result": "passed",
+  "recorded_utc": "2026-12-11T17:34:12.8366423Z",
+  "kind": "offline lightweight QA-entry guard regressions",
+  "qa_tool_sha256": "3c012ccee75951cd9f370736e632336c24d142ed7a96310cf378b867c62badcc",
+  "test_tool_sha256": "2ad9c079c70b92fb172a457fa825cca07d839226d952efafcab8636defb50828",
+  "edition": "Core",
+  "powershell_version": "7.7.0",
+  "cases": [
+    {
+      "name": "valid-original-manifest-derives-version-and-digest",
+      "result": "passed"
+    },
+    {
+      "name": "future-version-is-derived-without-hardcoding",
+      "result": "passed"
+    },
+    {
+      "name": "wrong-trusted-manifest-digest-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "changed-manifest-does-not-reset-trust",
+      "result": "passed"
+    },
+    {
+      "name": "duplicate-manifest-name-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "case-alias-manifest-name-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "malformed-checksum-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "unsafe-manifest-path-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "missing-portable-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "two-portable-versions-are-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "numeric-preview-order-handles-nine-to-ten",
+      "result": "passed"
+    },
+    {
+      "name": "same-version-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "downgrade-pair-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "unparseable-version-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "non-adjacent-preview-pair-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "different-core-pair-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "version-alias-with-leading-zero-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "no-local-input-preserves-historical-download-mode",
+      "result": "passed"
+    },
+    {
+      "name": "complete-local-parameter-group-selects-local-mode",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-missing-FirstZip",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-missing-FirstZipSHA256",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-missing-FirstVersion",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-missing-SecondZip",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-missing-SecondZipSHA256",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-missing-SecondVersion",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-empty-FirstZipSHA256",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-malformed-FirstZipSHA256",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-empty-SecondZipSHA256",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-malformed-SecondZipSHA256",
+      "result": "passed"
+    },
+    {
+      "name": "local-pair-rejects-ignored-download-trust-parameters",
+      "result": "passed"
+    },
+    {
+      "name": "master-rejects-internal-worker-parameters",
+      "result": "passed"
+    },
+    {
+      "name": "local-preflight-preserves-explicit-trust-and-version",
+      "result": "passed"
+    },
+    {
+      "name": "local-preflight-rejects-wrong-trust-without-resetting-it",
+      "result": "passed"
+    },
+    {
+      "name": "local-preflight-rejects-wrong-expected-version",
+      "result": "passed"
+    },
+    {
+      "name": "local-preflight-rejects-missing-archive",
+      "result": "passed"
+    },
+    {
+      "name": "local-transport-manifest-retains-the-caller-digest",
+      "result": "passed"
+    },
+    {
+      "name": "local-copy-is-identical-and-does-not-write-original",
+      "result": "passed"
+    },
+    {
+      "name": "local-copy-rejects-wrong-trust-before-creating-output",
+      "result": "passed"
+    },
+    {
+      "name": "original-byte-change-is-detected-even-with-restored-mtime",
+      "result": "passed"
+    },
+    {
+      "name": "original-mtime-change-is-detected-even-with-same-bytes",
+      "result": "passed"
+    },
+    {
+      "name": "fixed-raw-url-contains-full-commit",
+      "result": "passed"
+    },
+    {
+      "name": "mutable-source-ref-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "http-download-is-rejected-before-network",
+      "result": "passed"
+    },
+    {
+      "name": "foreign-download-host-is-rejected-before-network",
+      "result": "passed"
+    },
+    {
+      "name": "installer-missing-member-is-rejected-before-execution",
+      "result": "passed"
+    },
+    {
+      "name": "installer-extra-member-is-rejected-before-execution",
+      "result": "passed"
+    },
+    {
+      "name": "installer-duplicate-member-is-rejected-before-execution",
+      "result": "passed"
+    },
+    {
+      "name": "installer-unsafe-member-is-rejected-before-execution",
+      "result": "passed"
+    },
+    {
+      "name": "installer-symlink-member-is-rejected-before-execution",
+      "result": "passed"
+    },
+    {
+      "name": "installer-tampered-member-is-rejected-before-execution",
+      "result": "passed"
+    },
+    {
+      "name": "spoofed-portable-verifier-is-not-executed",
+      "result": "passed"
+    },
+    {
+      "name": "changed-portable-is-rejected-before-verifier",
+      "result": "passed"
+    },
+    {
+      "name": "report-outside-owned-directory-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "utf8-report-preserves-chinese-text",
+      "result": "passed"
+    },
+    {
+      "name": "existing-report-is-preserved",
+      "result": "passed"
+    },
+    {
+      "name": "private-path-in-report-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "public-download-url-is-preserved-with-short-name-overlap",
+      "result": "passed"
+    },
+    {
+      "name": "identity-fields-in-nested-report-are-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "unc-path-in-nested-report-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "forward-slash-local-path-is-rejected",
+      "result": "passed"
+    },
+    {
+      "name": "cleanup-refuses-wrong-guid-and-preserves-target",
+      "result": "passed"
+    },
+    {
+      "name": "report-and-cleanup-refuse-junction-without-following-it",
+      "result": "passed"
+    }
+  ],
+  "completed": 62,
+  "failed": 0,
+  "temporary_tree_removed": true,
+  "product_ui_launched": false
+}

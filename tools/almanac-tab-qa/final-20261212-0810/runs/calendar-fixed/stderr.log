@@ -1,0 +1,13 @@
+   Compiling harbor-calendar-widget v0.1.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\calendar-widget)
+warning: function `verify_controls` is never used
+   --> crates\calendar-widget\src\win32\test_thread.rs:142:15
+    |
+142 | pub(super) fn verify_controls(controls: &[HWND], registered: bool) -> Result<(), String> {
+    |               ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `harbor-calendar-widget` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.97s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_calendar_widget-d7e155207e31b139.exe)
+   Doc-tests harbor_calendar_widget

@@ -1,0 +1,16 @@
+[
+  {
+    "pid": 28332,
+    "image": "settings_panel_self_check-d430216161835055.exe",
+    "handle_count": 21,
+    "threads": [
+      {
+        "tid": 31828,
+        "stack": {
+          "symbol_error": -2147483635
+        },
+        "wait_chain_error": 87
+      }
+    ]
+  }
+]

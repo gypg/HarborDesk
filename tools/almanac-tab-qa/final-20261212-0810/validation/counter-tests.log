@@ -1,0 +1,9 @@
+test_inherited_child_stdout_does_not_increase_top_level_count (test_audit_counts.CargoCounts.test_inherited_child_stdout_does_not_increase_top_level_count) ... ok
+test_timeout_keeps_unfinished_parent_separate_from_completed_child (test_audit_counts.CargoCounts.test_timeout_keeps_unfinished_parent_separate_from_completed_child) ... ok
+test_completed_suites_include_failures_and_existing_ignored_counts (test_run.Counters.test_completed_suites_include_failures_and_existing_ignored_counts) ... ok
+test_running_or_timed_out_tests_do_not_count_as_completed (test_run.Counters.test_running_or_timed_out_tests_do_not_count_as_completed) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.019s
+
+OK

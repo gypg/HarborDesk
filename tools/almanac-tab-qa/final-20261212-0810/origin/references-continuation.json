@@ -1,0 +1,173 @@
+{
+  "references": [
+    {
+      "project": "Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\calendar\\native_calendar_window.cpp",
+      "sha256": "15690c963c85b3d296f60e1b9c5f33cb2150ce1f33b304f10f10352d46fc88f4",
+      "finding": "原生日历在所属 UI 线程 DestroyWindow 并清理窗口状态",
+      "excerpts": [
+        {
+          "first_line": 92,
+          "last_line": 99,
+          "text": "void NativeCalendarWindow::Stop() {\n    pendingTodoId_.clear();\n    stopping_=true;ClearSnap();picker_.Close();CancelTodoEditor();dayTooltip_.Stop();\n    material_.Detach();\n    if(window_)KillTimer(window_,kAgendaTimer);\n    if(window_) {const auto old=window_;KillTimer(old,kMidnightTimer);KillTimer(old,kHighlightTimer);dragging_=false;sizing_=false;if(GetCapture()==old)ReleaseCapture();DestroyWindow(old);window_=nullptr;}\n    renderer_.reset();bitmap_={};view_={};snap_={};confirmedBounds_.reset();interactionBounds_.reset();remoteEdges_=0;remoteSource_=nullptr;initialPending_=false;stopping_=false;\n    todos_.Update({});agenda_={};"
+        },
+        {
+          "first_line": 329,
+          "last_line": 342,
+          "text": "    if(key==VK_TAB) {\n        // Only visible header actions participate in keyboard navigation.\n        const int step=GetKeyState(VK_SHIFT)<0?-1:1;\n        if(island){\n            std::vector<int> stops{1};\n            if(layout_.islandToday.width>0)stops.push_back(CalendarIslandTodayFocus);\n            const auto anchor=model_.BrowseAnchor();\n            if(anchor.year!=1||anchor.month!=1)stops.push_back(0);\n            if(anchor.year!=9999||anchor.month!=12)stops.push_back(2);\n            for(int i=0;i<42;++i)if(visibleDate(i))stops.push_back(i+3);\n            const auto current=std::find(stops.begin(),stops.end(),view_.focus);\n            const int count=static_cast<int>(stops.size());\n            const int index=current==stops.end()?(step>0?0:count-1):\n                (static_cast<int>(current-stops.begin())+step+count)%count;"
+        },
+        {
+          "first_line": 581,
+          "last_line": 590,
+          "text": "    case WM_NCDESTROY:\n        self->dayTooltip_.Stop();\n        self->material_.Detach();\n        KillTimer(w,kMidnightTimer);KillTimer(w,kHighlightTimer);KillTimer(w,kRemoteHighlightTimer);KillTimer(w,kAgendaTimer);self->CancelTodoEditor();\n        self->ClearSnap();RemovePropW(w,lume::window_ids::DesktopWidgetProp);RemovePropW(w,widget_snap::Capability);RemovePropW(w,widget_snap::ActiveEdges);\n        SetWindowLongPtrW(w,GWLP_USERDATA,0);self->window_=nullptr;self->picker_.Close();self->renderer_.reset();self->bitmap_={};self->todos_.Update({});self->agenda_={};\n        self->dragging_=false;self->sizing_=false;self->view_={};self->snap_={};self->confirmedBounds_.reset();self->interactionBounds_.reset();self->islandWheelDelta_=0;self->remoteEdges_=0;self->remoteSource_=nullptr;break;\n    default:break;\n    }\n    return DefWindowProcW(w,message,wp,lp);"
+        }
+      ]
+    },
+    {
+      "project": "Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\calendar\\calendar_todo_ui.cpp",
+      "sha256": "01aa4ba11a414c6841edd345f4437aeb2474fd6b6e80263dd1f4302d57793ce2",
+      "finding": "EDIT 保留 IME 合成态，Tab 通过 Fence/SetFocus；没有 Rust 私有桌面测试线程登记",
+      "excerpts": [
+        {
+          "first_line": 26,
+          "last_line": 56,
+          "text": "LRESULT CALLBACK ControlProc(HWND w,UINT m,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR target) {\n    // Request before dispatch: a key handler can synchronously destroy its owner.\n    switch(m) {\n    case WM_PAINT:case WM_SETTEXT:case WM_SETFONT:case WM_ENABLE:case WM_SHOWWINDOW:\n    case WM_SETFOCUS:case WM_KILLFOCUS:case WM_CHAR:case WM_KEYDOWN:case WM_KEYUP:\n    case WM_LBUTTONDOWN:case WM_LBUTTONUP:case WM_MOUSEWHEEL:case WM_HSCROLL:case WM_VSCROLL:\n    case EM_SETSEL:case EM_REPLACESEL:case WM_CUT:case WM_PASTE:case WM_CLEAR:case WM_UNDO:\n    case BM_SETCHECK:case BM_SETSTATE:case WM_IME_COMPOSITION:case WM_IME_ENDCOMPOSITION:\n        SendMessageW(reinterpret_cast<HWND>(target),SurfaceChangedMessage,m,0);break;\n    case WM_MOUSEMOVE:\n        if(wp&MK_LBUTTON)SendMessageW(reinterpret_cast<HWND>(target),SurfaceChangedMessage,m,0);\n        break;\n    default:break;\n    }\n    if(m==WM_IME_STARTCOMPOSITION)SetPropW(w,kComposing,reinterpret_cast<HANDLE>(1));\n    if(m==WM_IME_ENDCOMPOSITION)RemovePropW(w,kComposing);\n    if(m==WM_MOUSEACTIVATE||m==WM_LBUTTONDOWN)\n        SendMessageW(reinterpret_cast<HWND>(target),MouseMessage,m,reinterpret_cast<LPARAM>(w));\n    if(m==WM_SETFOCUS)SendMessageW(reinterpret_cast<HWND>(target),FocusMessage,0,reinterpret_cast<LPARAM>(w));\n    if(m==WM_GETDLGCODE)return DefSubclassProc(w,m,wp,lp)|DLGC_WANTALLKEYS;\n    if(m==WM_KEYDOWN&&!Composing(w)) {\n        if(wp=='A'&&GetKeyState(VK_CONTROL)<0){wchar_t kind[16]{};GetClassNameW(w,kind,16);if(lstrcmpiW(kind,L\"EDIT\")==0){SendMessageW(w,EM_SETSEL,0,-1);return 0;}}\n        if(wp==VK_TAB||wp==VK_ESCAPE||wp==VK_RETURN||wp==VK_LEFT||wp==VK_RIGHT||wp==VK_UP||wp==VK_DOWN||wp==VK_HOME||wp==VK_END)\n            if(SendMessageW(reinterpret_cast<HWND>(target),KeyMessage,wp,reinterpret_cast<LPARAM>(w)))return 0;\n    }\n    if(m==WM_CHAR&&!Composing(w)) {\n        if(wp==VK_TAB||wp==VK_ESCAPE)return 0;\n        if(wp==VK_RETURN && !(GetWindowLongPtrW(w,GWL_STYLE)&ES_MULTILINE))return 0;\n    }\n    if(m==WM_NCDESTROY){RemovePropW(w,kComposing);RemoveWindowSubclass(w,ControlProc,id);}\n    return DefSubclassProc(w,m,wp,lp);"
+        },
+        {
+          "first_line": 396,
+          "last_line": 412,
+          "text": "bool Composing(HWND w) {\n    if(GetPropW(w,kComposing))return true;\n    auto imc=ImmGetContext(w);\n    const bool active=imc&&ImmGetCompositionStringW(imc,GCS_COMPSTR,nullptr,0)>0;\n    if(imc)ImmReleaseContext(w,imc);\n    return active;\n}\nvoid Move(HWND w,CalendarRect r,unsigned dpi){MoveWindow(w,Px(r.x,dpi),Px(r.y,dpi),Px(r.width,dpi),Px(r.height,dpi),TRUE);}\nvoid Fence(const std::vector<HWND> &items,HWND current,bool backwards) {\n    std::vector<HWND> enabled;\n    for(auto w:items)if(IsWindowEnabled(w)&&IsWindowVisible(w))enabled.push_back(w);\n    if(enabled.empty())return;\n    auto it=std::find(enabled.begin(),enabled.end(),current);\n    auto i=it==enabled.end()?0:static_cast<int>(it-enabled.begin());\n    i=(i+(backwards?-1:1)+static_cast<int>(enabled.size()))%static_cast<int>(enabled.size());\n    SetFocus(enabled[static_cast<std::size_t>(i)]);\n}"
+        }
+      ]
+    },
+    {
+      "project": "Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\tests\\unit\\dock_application_layer_test.cpp",
+      "sha256": "28467c6d1f9f29b9c11d4b710f6e3cd01a6900b61a2217f87c34a03c9fa58975",
+      "finding": "隔离桌面、suspended/no-window 启动、Job 约束进程树",
+      "excerpts": [
+        {
+          "first_line": 55,
+          "last_line": 79,
+          "text": "struct Child {\n    PROCESS_INFORMATION process{};\n    HANDLE job = nullptr;\n    Child(const wchar_t* mode, const std::wstring& desktop) {\n        wchar_t executable[32768]{};\n        Check(GetModuleFileNameW(nullptr, executable, 32768) != 0, \"find fixture executable\");\n        std::wstring command = std::wstring(L\"\\\"\") + executable + L\"\\\" \" + mode;\n        STARTUPINFOW startup{}; startup.cb = sizeof(startup); startup.lpDesktop = const_cast<wchar_t*>(desktop.c_str());\n        startup.dwFlags = STARTF_USESTDHANDLES;\n        startup.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE); startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);\n        startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);\n        job = CreateJobObjectW(nullptr, nullptr);\n        Check(job != nullptr, \"create fixture lifetime job\");\n        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};\n        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;\n        Check(SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)), \"bound fixture lifetime\");\n        Check(CreateProcessW(executable, command.data(), nullptr, nullptr, TRUE, CREATE_SUSPENDED | CREATE_NO_WINDOW,\n            nullptr, nullptr, &startup, &process), \"start isolated fixture process\");\n        Check(AssignProcessToJobObject(job, process.hProcess), \"assign fixture lifetime job\");\n        Check(ResumeThread(process.hThread) != static_cast<DWORD>(-1), \"resume fixture process\");\n    }\n    ~Child() {\n        if (job) CloseHandle(job);\n        if (process.hThread) CloseHandle(process.hThread);\n        if (process.hProcess) { WaitForSingleObject(process.hProcess, 1000); CloseHandle(process.hProcess); }"
+        }
+      ]
+    },
+    {
+      "project": "GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetWindow.cs",
+      "sha256": "34a805285045a312853f4dae8308a3e56e17227fed7a8e1e53b949bf2860903f",
+      "finding": "WPF Dispatcher 管理生命周期，Stop 脱钩后 Close",
+      "excerpts": [
+        {
+          "first_line": 714,
+          "last_line": 726,
+          "text": "\t\t// 时钟帧钩生命周期跟随可见性：隐藏即脱钩（Rendering 订阅存在会让 WPF 渲染时钟\n\t\t// 每帧 tick，消息泵每秒空转几十圈）；可见时按需重挂（仅时钟面板有秒针变化）。\n\t\tIsVisibleChanged += delegate\n\t\t{\n\t\t\tif (IsVisible)\n\t\t\t{\n\t\t\t\tHookClockFrame();\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tUnhookClockFrame();\n\t\t\t}\n\t\t};"
+        },
+        {
+          "first_line": 816,
+          "last_line": 850,
+          "text": "\t\tClosed += (object s, EventArgs e) =>\n\t\t{\n\t\t\t// 只有用户主动关闭才禁用组件；程序退出/系统关机时保持启用状态。\n\t\t\t// 窗口关闭与整个程序退出可能交错发生（外部 WM_CLOSE、在线更新重启等），\n\t\t\t// 因此把禁用判定延迟到 UI 空闲回调：若届时程序已进入退出流程\n\t\t\t// （ShuttingDown=true），或回调根本来不及执行，就绝不算\"用户关闭\"。\n\t\t\tbool disable = !stopped && !M.C.ShuttingDown;\n\t\t\tstopped = true;\n\t\t\tif (!disable)\n\t\t\t{\n\t\t\t\tM.Closed(this, false);\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)(() =>\n\t\t\t{\n\t\t\t\tif (M.C.ShuttingDown)\n\t\t\t\t{\n\t\t\t\t\tM.Closed(this, false);\n\t\t\t\t}\n\t\t\t\telse\n\t\t\t\t{\n\t\t\t\t\tM.Closed(this, true);\n\t\t\t\t}\n\t\t\t}));\n\t\t};\n\t}\n\n\tpublic void Stop()\n\t{\n\t\tif (!stopped)\n\t\t{\n\t\t\tstopped = true;\n\t\t\tDetachViz();\n\t\t\tClose();\n\t\t}"
+        }
+      ]
+    },
+    {
+      "project": "GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\WidgetManager.cs",
+      "sha256": "0987e53b06d15bc761cad982457d6be09f64a6423ed1a08df09d79775724e49c",
+      "finding": "Dispose 停止计时器并关闭所属窗口",
+      "excerpts": [
+        {
+          "first_line": 530,
+          "last_line": 571,
+          "text": "\tpublic void Closed(WidgetWindow window, bool disable)\n\t{\n\t\tif (!windows.Remove(window.PanelId, window) || !(!closed & disable))\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tforeach (string kind in window.Kinds)\n\t\t{\n\t\t\tWidgetRules.Enable(C.Prefs.Widgets, kind, value: false);\n\t\t}\n\t\tC.Save();\n\t\tStore.Trace(\"WIDGET CLOSED panel=\" + window.PanelId);\n\t\tQueueSync();\n\t}\n\n\tpublic void Dispose()\n\t{\n\t\tclosed = true;\n\t\ttimer.Stop();\n\t\tforeach (Window item in reminderWindows.ToList())\n\t\t{\n\t\t\titem.Close();\n\t\t}\n\t\tforeach (WidgetWindow value in windows.Values)\n\t\t{\n\t\t\twindows.Remove(value.PanelId, value);\n\t\t\tTryStop(value);\n\t\t}\n\t\ttry\n\t\t{\n\t\t\tNotes.Dispose();\n\t\t\tTodos.Dispose();\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tWeather.Stop();\n\t\t\tBattery.Dispose();\n\t\t\tif (Music != null)\n\t\t\t{\n\t\t\t\tMusicEngine music = Music;\n\t\t\t\tMusic = null;\n\t\t\t\tmusic.Dispose();"
+        }
+      ]
+    },
+    {
+      "project": "GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\ControlCenterBridge.cs",
+      "sha256": "1122590b87931e5fa19f17643fca0e188d7cbf60e2bf6c3f26ea13df0aed4a68",
+      "finding": "子进程无控制台窗口，重定向标准输入输出",
+      "excerpts": [
+        {
+          "first_line": 137,
+          "last_line": 153,
+          "text": "\t\tProcessStartInfo processStartInfo = new ProcessStartInfo\n\t\t{\n\t\t\tFileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), \"WindowsPowerShell\", \"v1.0\", \"powershell.exe\"),\n\t\t\tArguments = \"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand \" + Convert.ToBase64String(Encoding.Unicode.GetBytes(s)),\n\t\t\tUseShellExecute = false,\n\t\t\tCreateNoWindow = true,\n\t\t\tRedirectStandardInput = true,\n\t\t\tRedirectStandardOutput = true,\n\t\t\tRedirectStandardError = true,\n\t\t\tStandardOutputEncoding = Encoding.UTF8,\n\t\t\tStandardErrorEncoding = Encoding.UTF8\n\t\t};\n\t\tlock (errorGate)\n\t\t{\n\t\t\tstderr = \"\";\n\t\t}\n\t\tprocess = Process.Start(processStartInfo);"
+        }
+      ]
+    },
+    {
+      "project": "Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\dynamic_island\\island_window.cpp",
+      "sha256": "00d0ca65113cd19085307cdb44ee028a7e71fcdfa7d98b5d698e223755250239",
+      "finding": "歌词绘制于既有 island 画布，没有对应独立 LyricsWindow libtest fixture",
+      "excerpts": [
+        {
+          "first_line": 924,
+          "last_line": 961,
+          "text": "    bool ShowLyric() {\n        if (!view.media.playing || !view.media.lyrics) return false;\n        TrackLyric();\n        return lyricIndex >= 0 || (Rolling() && lyricFrom >= 0);\n    }\n    // One cue in a row: moved sideways by singing progress when too wide.\n    void CueLine(int index, WidgetRect area, float size, std::uint32_t rgb, float alpha, bool current) {\n        if (index < 0 || alpha <= .01f) return;\n        const auto& cues = *view.media.lyrics;\n        if (index >= static_cast<int>(cues.size())) return;\n        const auto& cue = cues[index];\n        const float textWidth = canvas->MeasureText(cue.text, size, WidgetTextWeight::Medium);\n        if (textWidth <= area.width) {\n            canvas->Text(cue.text, area, size, rgb, alpha, WidgetTextWeight::Medium);\n            return;\n        }\n        float offset = 0;\n        if (current) {\n            const double length = std::max(1.0, cue.end - cue.start);\n            const double progress = std::clamp((Position() - cue.start - .4) / (length * .85), 0.0, 1.0);\n            offset = static_cast<float>(progress) * (textWidth - area.width + 12);\n        }\n        canvas->ScrollText(cue.text, area, size, offset, rgb, alpha);\n    }\n    // The current line in area, rolling up from the previous one. With next,\n    // the following line shows dimmer in the row below and rolls up with it.\n    void Lyric(WidgetRect area, float size, std::uint32_t rgb, float alpha, const WidgetRect* next = nullptr) {\n        const float roll = Roll(), rise = area.height + 4;\n        const float bottom = next ? next->y + next->height : area.y + area.height;\n        if (canvas->PushClip({area.x, area.y - 2, area.width, bottom - area.y + 4})) {\n            if (roll < 1) CueLine(lyricFrom, {area.x, area.y - rise * roll, area.width, area.height}, size, rgb, alpha * (1 - roll), false);\n            const float from = next ? next->y - area.y : rise;\n            CueLine(lyricIndex, {area.x, area.y + from * (1 - roll), area.width, area.height}, size, rgb,\n                    alpha * (next ? .45f + .55f * roll : roll), true);\n            if (next && lyricIndex >= 0)\n                CueLine(lyricIndex + 1, {next->x, next->y + (next->height + 4) * (1 - roll), next->width, next->height}, size * .92f,\n                        rgb, alpha * .42f * roll, false);\n            canvas->PopClip();"
+        }
+      ]
+    },
+    {
+      "project": "GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\IslandWindow.cs",
+      "sha256": "134e4419612c104af2a5367e586d124305e10e996f99ab2db8e82099fb4692f8",
+      "finding": "歌词取自 IslandLyrics.ActiveText，既有 IslandWindow 负责计时器及关闭",
+      "excerpts": [
+        {
+          "first_line": 288,
+          "last_line": 309,
+          "text": "\t\tClosed += (object s, EventArgs e) =>\n\t\t{\n\t\t\ttoastTimer.Stop();\n\t\t\tprogressTimer.Stop();\n\t\t\tfullscreenTimer.Stop();\n\t\t\tif (hudTimer != null)\n\t\t\t{\n\t\t\t\thudTimer.Stop();\n\t\t\t}\n\t\t\tif (hudPollTimer != null)\n\t\t\t{\n\t\t\t\thudPollTimer.Stop();\n\t\t\t}\n\t\t\tif (focusTimer != null)\n\t\t\t{\n\t\t\t\tfocusTimer.Stop();\n\t\t\t}\n\t\t\tIslandAudio.AudioLevels -= OnAudioLevels;\n\t\t\tStopEqualizer();\n\t\t\t_isClosed = true;\n\t\t\tStore.Trace(\"ISLAND window closed\");\n\t\t};"
+        },
+        {
+          "first_line": 5060,
+          "last_line": 5083,
+          "text": "\t\t\t\tIslandLyrics.Update(lyricElapsed);\n\t\t\t}\n\t\t\tif (lyricUntrusted && M.Duration <= 0)\n\t\t\t{\n\t\t\t\tsub = string.IsNullOrEmpty(M.Artist) ? \"\" : M.Artist;\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tsub = IslandLyrics.ActiveText;\n\t\t\t\tif (sub.Length == 0)\n\t\t\t\t{\n\t\t\t\t\tsub = string.IsNullOrEmpty(M.Artist) ? \"\" : M.Artist;\n\t\t\t\t}\n\t\t\t}\n\t\t\t// 歌词与歌手都为空时（汽水音乐等不报歌手的播放器 + 歌词尚未到达）显示占位符，\n\t\t\t// 避免歌词行整行空白，用户会误以为歌词功能坏了。\n\t\t\tif (sub.Length == 0)\n\t\t\t{\n\t\t\t\tsub = \"♫\";\n\t\t\t}\n\t\t\t// 逐字卡拉OK：三 Run（已唱高亮 | 正在唱的字颜色插值 | 未唱普通色）。\n\t\t\t// 逐字时间轴（网易云 yrc）优先，无则按字数均分；位置不可信时整句普通色。\n\t\t\tstring doneText = \"\";\n\t\t\tstring midText = \"\";"
+        }
+      ]
+    },
+    {
+      "project": "Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\music_desktop_controls.cpp",
+      "sha256": "ccc935df055ab4c518608550a8376db76314720f389640ea0c6ebe181bb6dea2",
+      "finding": "音乐控件 Hide/Disable 取消手势、销毁 tooltip/dispatcher 并 Stop 所属窗口",
+      "excerpts": [
+        {
+          "first_line": 665,
+          "last_line": 698,
+          "text": "    void CancelGesture() {\n        pressed = -1; seeking = false;\n        if (window && window->Handle() && GetCapture() == window->Handle()) ReleaseCapture();\n    }\n    void Hide() {\n        CancelGesture();\n        if (window->Handle()) prefs = window->PreferredBounds();\n        prefs.enabled = false;\n        if (tooltip) { DestroyWindow(tooltip); tooltip = nullptr; }\n        if (window->Handle()) RemoveWindowSubclass(window->Handle(), WidgetProc, 1);\n        window->Stop();\n        coverWorker.Cancel();\n        coverBytes.clear();\n        cover.reset(); coverAttempted = false; focus = -1; hover = -1;\n    }\n    void Disable() {\n        {\n            std::lock_guard lock(inbox->mutex);\n            inbox->active = false; inbox->dispatcher = nullptr; inbox->pending.clear();\n        }\n        if (controls) {\n            controls->put_IsEnabled(false);\n            controls->put_PlaybackStatus(Media::MediaPlaybackStatus_Closed);\n            if (buttonRegistered) controls->remove_ButtonPressed(buttonToken);\n            if (seekRegistered && controls2) controls2->remove_PlaybackPositionChangeRequested(seekToken);\n            if (updater) { updater->ClearAll(); updater->Update(); }\n        }\n        buttonRegistered = seekRegistered = false;\n        timeline.Reset(); properties.Reset(); updater.Reset(); controls2.Reset(); controls.Reset();\n        if (owner && GetPropW(owner, kMediaOwner) == reinterpret_cast<HANDLE>(this))\n            RemovePropW(owner, kMediaOwner);\n        if (dispatcher) { DestroyWindow(dispatcher); dispatcher = nullptr; }\n        if (roInitialized) { RoUninitialize(); roInitialized = false; }\n        owner = nullptr; ownsOwner = false;"
+        }
+      ]
+    },
+    {
+      "project": "Lume",
+      "path": "F:\\project\\codex\\rust桌面美化\\01-桌面外观参考源码（Lume）\\Lumedesktop-main\\native-rebuild\\platform\\windows\\music_host_client.cpp",
+      "sha256": "6419c62d4b87c84b1c288e47dd7572863dc5499e4f631746560aff46d3fcca30",
+      "finding": "宿主 StopProcess 后清空 handler",
+      "excerpts": [
+        {
+          "first_line": 179,
+          "last_line": 187,
+          "text": "void MusicHostClient::Stop() {\n    StopProcess();\n    handler_ = {};\n}\n\nbool MusicHostClient::Running() const noexcept {\n    return pipe_ != reinterpret_cast<void*>(-1) && process_ != nullptr &&\n        WaitForSingleObject(AsHandle(process_), 0) == WAIT_TIMEOUT;\n}"
+        }
+      ]
+    },
+    {
+      "project": "GlassBoard",
+      "path": "F:\\project\\codex\\rust桌面美化\\02-桌面功能参考源码（GlassBoard）\\GlassBoard-Source-main\\src\\GlassBoard\\MusicEngine.cs",
+      "sha256": "83ab8dbe5be17617efe26e6d3c149bcbee284d63a26a3d29fb4ea04e985aeb20",
+      "finding": "Dispose 停计时器，关闭播放器并释放 bridge",
+      "excerpts": [
+        {
+          "first_line": 1312,
+          "last_line": 1331,
+          "text": "\tpublic void Dispose()\n\t{\n\t\tstopped = true;\n\t\tmetadataVersion++;\n\t\ttimer.Stop();\n\t\tnativeBridge.Dispose();\n\t\ttry\n\t\t{\n\t\t\tif (player != null)\n\t\t\t{\n\t\t\t\tplayer.Close();\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tbridge.Dispose();\n\t\t\tChanged = null;\n\t\t}\n\t}\n}"
+        }
+      ]
+    }
+  ],
+  "gap": "两参考均没有 Rust libtest 工作者在未激活桌面销毁最后一个 IME HWND 的登记保护。针对实际 MSCTF 栈，在既有测试入口复用已验证登记保护做最小实验。"
+}

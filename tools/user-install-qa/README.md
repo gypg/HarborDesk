@@ -112,7 +112,7 @@ pwsh -NoProfile -File .\tools\user-install-qa\Invoke-UserInstallPairQa.ps1 `
 
 ## 入口本身的离线回归
 
-`Test-UserInstallPairQa.ps1` 使用轻量临时包检查 62 个正反用例，包含历史默认信任参数、本地参数完整性、缺失/错误信任摘要、相邻版本、显式版本、原件字节/mtime 保护、下载件篡改、清单歧义、不安全/缺失/重复/符号链接 ZIP 成员、伪造验证器不执行、报告防覆盖、UTF-8 文本、本机/UNC 路径及身份字段拒写、公开 URL 保留与 junction 清理保护。它不运行产品程序。
+`Test-UserInstallPairQa.ps1` 使用轻量临时包检查 82 个正反用例，包含历史默认信任参数、本地参数完整性、缺失/错误信任摘要、相邻版本、显式版本、原件字节/mtime 保护、下载件篡改、清单歧义、不安全/缺失/重复/符号链接 ZIP 成员、伪造验证器不执行、报告防覆盖、UTF-8 文本、本机/UNC 路径及身份字段拒写、公开 URL 保留与 junction 清理保护。其中 20 项针对 `.25/.26` 输入准备，含 13 项真实 PowerShell 子进程 CLI 拒绝测试；子进程使用独立 Local/Roaming/Temp 目录，核对配置哨兵、原件及历史回执保持。它不运行产品程序。
 
 ```powershell
 powershell.exe -NoProfile -File .\tools\user-install-qa\Test-UserInstallPairQa.ps1
@@ -121,7 +121,7 @@ pwsh -NoProfile -File .\tools\user-install-qa\Test-UserInstallPairQa.ps1
 
 追加 `-ReportPath` 可在 `tools/user-install-qa/QA/` 中保存新的脱敏 JSON。入口回归与真实下载安装往返分别记账，不能互相替代。
 
-给测试脚本同时传入与主入口相同的六个本地原包参数及 `InstallerZipPath`，会在当前宿主增加 12 个真实 CLI 拒绝用例，总共 74 项：缺少两个可信摘要、错误摘要、坏摘要格式、错版本、同版、跳号、跨核心版本、混合信任来源、覆盖历史回执、重命名真实 ZIP 伪造版本。每个用例均要求非零退出、没有成功 stdout 或新成功回执，并核对历史回执保持；重命名只发生在临时副本中。
+给测试脚本同时传入与主入口相同的六个本地原包参数及 `InstallerZipPath`，会在当前宿主增加 12 个真实原包 CLI 拒绝用例，总共 94 项：缺少两个可信摘要、错误摘要、坏摘要格式、错版本、同版、跳号、跨核心版本、混合信任来源、覆盖历史回执、重命名真实 ZIP 伪造版本。每个用例均要求非零退出、没有成功 stdout 或新成功回执，并核对历史回执保持；重命名只发生在临时副本中。
 
 `.24/.25` 的最终 [WinPS 74 项回归](QA/guard-tests-adjacent-real-winps51-20261212.json) 和 [pwsh 74 项回归](QA/guard-tests-adjacent-real-pwsh-20261212.json) 均已通过。可复用相同本地参数，无需再写一套驱动：
 
@@ -143,6 +143,44 @@ $pair = @{
 ```
 
 在 WinPS5.1 与 pwsh 中分别运行第一条测试命令，报告名各自唯一；完整安装入口默认自动运行两个宿主。两类回执均采用严格 UTF-8，拒绝覆盖及写入本机路径/用户名。
+
+## `.25/.26` 正式交付准备
+
+本组沿用原版 installer-20.1 与现有 QA 驱动。正式往返须在主线通知 `.26` 实际发布件解压目录、原 ZIP 和可信摘要后执行。先将指定目录的 `HarborDock.exe` 与主线 EXE SHA256、该目录 `docs/verification.json` 中的版本和摘要核对，再将原 ZIP 与主线 ZIP SHA256 核对；QA 还会用认证后的原版 verifier 检查 ZIP 内真实 EXE。单独的开发 EXE 或开发冻结目录不作为本组输入。
+
+`.25` 回退件沿用 [`.24/.25` 原包回执](QA/user-install-24-25-summary-20261212.json) 的认证值：
+
+| 原件 | 版本 | SHA256 |
+| --- | --- | --- |
+| `.25` ZIP | `0.6.0-preview.25` | `094c986517bd4ef88333efee556071a166033c68e04045579f26d4970c6e7068` |
+| `.25` EXE | `HarborDesk Dock 0.6.0-preview.25` | `f5e777f8c582e6db3236fc5af117a5a0f0c545c53212dbe76dfd6915ce5ea773` |
+| 原版 installer-20.1 ZIP | `20.1` | `a396795852953c16fef571d905643185fd31c6117f66a6d978c6e07a7a76ae90` |
+
+收到正式交付后，在仓库根目录准备参数：
+
+```powershell
+$zip25 = Read-Host '实际 .25 发行原 ZIP 路径'
+$zip26 = Read-Host '主线确认的 .26 发行原 ZIP 路径'
+$sha26 = Read-Host '主线提供的 .26 ZIP SHA256'
+$installerZip = Read-Host '原版 installer-20.1 ZIP 路径'
+$pair = @{
+  FirstZip = $zip25
+  FirstZipSHA256 = '094c986517bd4ef88333efee556071a166033c68e04045579f26d4970c6e7068'
+  FirstVersion = '0.6.0-preview.25'
+  SecondZip = $zip26
+  SecondZipSHA256 = $sha26
+  SecondVersion = '0.6.0-preview.26'
+  InstallerZipPath = $installerZip
+}
+# 在各宿主分别运行，报告名按宿主与本次运行唯一命名。
+.\tools\user-install-qa\Test-UserInstallPairQa.ps1 @pair `
+  -ReportPath (Join-Path $PWD 'tools/user-install-qa/QA/guard-real-25-26-new-host.json')
+# 本入口默认顺序运行 WinPS5.1 与 pwsh，分别使用新的临时配置。
+.\tools\user-install-qa\Invoke-UserInstallPairQa.ps1 @pair `
+  -ReportPath (Join-Path $PWD 'tools/user-install-qa/QA/user-install-pair-25-26-new.json')
+```
+
+正式回执须记录两个宿主真实版本、两版 ZIP/EXE SHA256，以及 `.25 → .26 → .25 → .26 → 卸载` 的实际活动版本、配置保留与清理结果；每次往返单独生成回执。已有 `.22/.23`、`.23/.24`、`.24/.25` 回执及失败的准备测试回执保持原样。仅运行入口回归时，`formal_installation_acceptance_executed=false`，不计为 `.25/.26` 安装验收。
 
 ## 本地 01、02 源码的安装与恢复做法
 

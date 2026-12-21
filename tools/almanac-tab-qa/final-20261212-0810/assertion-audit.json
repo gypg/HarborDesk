@@ -1,0 +1,57 @@
+{
+  "passed": true,
+  "files": [
+    {
+      "path": "crates/almanac-widget/src/win32.rs",
+      "original_complete_assertions": 26,
+      "operands_and_order_preserved": true
+    },
+    {
+      "path": "crates/calendar-widget/src/win32.rs",
+      "original_complete_assertions": 49,
+      "operands_and_order_preserved": true
+    },
+    {
+      "path": "crates/control-center/src/win/mod.rs",
+      "original_complete_assertions": 0,
+      "operands_and_order_preserved": true
+    },
+    {
+      "path": "crates/control-center/src/win/tray_qa.rs",
+      "original_complete_assertions": 12,
+      "operands_and_order_preserved": true
+    },
+    {
+      "path": "crates/control-center/src/win/tray_qa/tests/hover.rs",
+      "original_complete_assertions": 13,
+      "operands_and_order_preserved": true
+    },
+    {
+      "path": "crates/control-center/tests/visual_api.rs",
+      "original_complete_assertions": 7,
+      "operands_and_order_preserved": true
+    },
+    {
+      "path": "crates/music-lyrics-window/src/lib.rs",
+      "original_complete_assertions": 7,
+      "operands_and_order_preserved": true
+    },
+    {
+      "path": "crates/music-panel/src/lib.rs",
+      "original_complete_assertions": 0,
+      "operands_and_order_preserved": true
+    },
+    {
+      "path": "crates/subtasks-widget/src/win32.rs",
+      "original_complete_assertions": 0,
+      "operands_and_order_preserved": true
+    },
+    {
+      "path": "crates/wallpaper-panel/src/lib.rs",
+      "original_complete_assertions": 2,
+      "operands_and_order_preserved": true
+    }
+  ],
+  "original_complete_assertions": 116,
+  "unchanged_files_proved_by_manifest": 781
+}

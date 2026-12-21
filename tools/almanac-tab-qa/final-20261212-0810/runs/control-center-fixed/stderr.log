@@ -1,0 +1,12 @@
+   Compiling windows-core v0.62.2
+   Compiling windows-sys v0.52.0
+   Compiling windows-numerics v0.3.1
+   Compiling windows-future v0.3.2
+   Compiling windows-collections v0.3.2
+   Compiling windows v0.62.2
+   Compiling harbor-radio-panel v0.4.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\radio-panel)
+   Compiling harbor-tray-bridge v0.4.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\tray-bridge)
+   Compiling harbor-control-center v0.4.0 (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\source\crates\control-center)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 46.89s
+     Running unittests src\lib.rs (F:\project\codex\rust桌面美化\GitHub\qa-next\almanac-tab-ci-1\target\debug\deps\harbor_control_center-2d9ac88f4ca02614.exe)
+error: test failed, to rerun pass `-p harbor-control-center --lib`
