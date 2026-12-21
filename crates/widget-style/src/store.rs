@@ -43,6 +43,16 @@ impl Store {
             prefs,
         })
     }
+    pub fn is_persisted(&self) -> bool {
+        self.snapshot.is_some()
+    }
+    pub(crate) fn seed(&mut self, prefs: Preferences) -> Result<(), String> {
+        prefs.validate(self.kind)?;
+        if self.snapshot.is_none() {
+            self.prefs = prefs;
+        }
+        Ok(())
+    }
     pub fn preferences(&self) -> &Preferences {
         &self.prefs
     }
@@ -149,6 +159,17 @@ fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
     use windows_sys::Win32::Storage::FileSystem::{
         MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
     };
+    // Match Rust file I/O at the raw Win32 rename boundary, including ordinary
+    // long instance paths. Keep snapshot validation and replacement flags intact.
+    let from = fs::canonicalize(from)?;
+    let parent = fs::canonicalize(
+        to.parent()
+            .ok_or_else(|| std::io::Error::new(ErrorKind::InvalidInput, "样式目标缺少目录"))?,
+    )?;
+    let to = parent.join(
+        to.file_name()
+            .ok_or_else(|| std::io::Error::new(ErrorKind::InvalidInput, "样式目标缺少文件名"))?,
+    );
     let f: Vec<_> = from.as_os_str().encode_wide().chain([0]).collect();
     let t: Vec<_> = to.as_os_str().encode_wide().chain([0]).collect();
     if unsafe {

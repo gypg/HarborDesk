@@ -50,10 +50,11 @@ fn paths(root: &Path) -> [PathBuf; 3] {
         p.startup_directory().join(harbor_dock_startup::FILE_NAME),
         p.appearance_directory()
             .join(harbor_dock_appearance::FILE_NAME),
-        p.layout_directory(Component::Clock, "")
-            .unwrap()
-            .join("clock-v1.json"),
+        p.style_identity(Component::Clock, "").unwrap().unwrap().style_directory().join(harbor_widget_style::FILE_NAME),
     ]
+}
+fn test_target(component:Component)->&'static str {
+    match component { Component::Clock=>"",Component::Subtasks=>"12345678-1234-4234-8234-123456789abc",_=>"2024-02-29" }
 }
 fn populate(root: &Path) {
     let mut c = Controller::open_in(root).unwrap();
@@ -84,7 +85,7 @@ fn open_refresh_cancel_selection_and_unchanged_save_never_create_profile() {
     c.refresh_appearance();
     c.save_appearance().unwrap();
     for &component in COMPONENTS {
-        c.select_layout(component, "2024-02-29").unwrap();
+        c.select_layout(component, test_target(component)).unwrap();
         c.edit_layout(Prefs {
             locked: true,
             scale: 200,
@@ -116,12 +117,7 @@ fn writes_are_readable_by_the_existing_v1_product_apis() {
         Some(harbor_dock_appearance::Preferences(Preset::Liquid))
     );
     assert_eq!(
-        harbor_widget_layout::Store::open_in(
-            &p.layout_directory(Component::Clock, "").unwrap(),
-            harbor_widget_layout::Kind::Clock
-        )
-        .unwrap()
-        .prefs(),
+        {let id=p.style_identity(Component::Clock, "").unwrap().unwrap();let store=id.open().unwrap();Prefs{locked:store.preferences().locked,scale:store.preferences().scale}},
         Prefs {
             locked: true,
             scale: 150
@@ -191,8 +187,8 @@ fn layout_paths_match_real_window_scopes_and_all_five_scales_roundtrip() {
     for (component, suffix) in expected {
         let dir = p.layout_directory(component, "2024-02-29").unwrap();
         assert_eq!(dir, desk.join(suffix));
-        c.select_layout(component, "2024-02-29").unwrap();
-        for &scale in SCALES {
+        c.select_layout(component, test_target(component)).unwrap();
+        for &scale in c.scales() {
             let prefs = Prefs {
                 locked: scale != 100,
                 scale,
@@ -200,9 +196,10 @@ fn layout_paths_match_real_window_scopes_and_all_five_scales_roundtrip() {
             c.edit_layout(prefs).unwrap();
             c.save_layout().unwrap();
             assert_eq!(
-                harbor_widget_layout::Store::open_in(&dir, component.kind())
-                    .unwrap()
-                    .prefs(),
+                match p.style_identity(component,test_target(component)).unwrap() {
+                    Some(id)=>{let store=id.open().unwrap();Prefs{locked:store.preferences().locked,scale:store.preferences().scale}},
+                    None=>harbor_widget_layout::Store::open_in(&dir,component.kind()).unwrap().prefs(),
+                },
                 prefs
             );
         }
@@ -232,7 +229,7 @@ fn exact_date_validation_and_invalid_retarget_keep_the_draft() {
     let mut c = Controller::open_in(&t.root()).unwrap();
     c.edit_layout(Prefs {
         locked: true,
-        scale: 75,
+        scale: 80,
     })
     .unwrap();
     assert!(c.select_layout(Component::TodoDate, "2023-02-29").is_err());
@@ -241,7 +238,7 @@ fn exact_date_validation_and_invalid_retarget_keep_the_draft() {
     assert!(c
         .edit_layout(Prefs {
             locked: false,
-            scale: 80
+            scale: 85
         })
         .is_err());
 }
@@ -381,7 +378,7 @@ fn actual_legacy_api_writers_are_detected_before_each_group_save() {
     c.edit_appearance(Some(Preset::Transparent)).unwrap();
     c.edit_layout(Prefs {
         locked: true,
-        scale: 125,
+        scale: 120,
     })
     .unwrap();
     harbor_dock_startup::Store::open_in(profile.startup_directory())
@@ -402,7 +399,8 @@ fn actual_legacy_api_writers_are_detected_before_each_group_save() {
         scale: 200,
     })
     .unwrap();
-    let files = paths(&root);
+    let mut files = paths(&root);
+    files[2]=profile.layout_directory(Component::Clock, "").unwrap().join("clock-v1.json");
     let expected = files
         .iter()
         .map(|p| fs::read(p).unwrap())
@@ -469,7 +467,7 @@ fn corrupt_single_group_does_not_block_other_two() {
     c.save_startup().unwrap();
     c.edit_layout(Prefs {
         locked: true,
-        scale: 125,
+        scale: 120,
     })
     .unwrap();
     c.save_layout().unwrap();
@@ -514,6 +512,84 @@ fn profiles_and_dated_windows_remain_independent() {
     c.save_layout().unwrap();
     c.select_layout(Component::TodoDate, "2024-03-01").unwrap();
     assert_eq!(c.layout().saved, Some(Prefs::default()));
+}
+
+#[test]
+fn exact_identities_save_only_lock_and_scale_and_preserve_neighbours() {
+    use harbor_widget_style::{Bounds, Material};
+    let t=Temp::new();let root=t.root();let profile=Profile::new(&root).unwrap();
+    let targets=[
+        (Component::Clock,"primary"),(Component::Clock,"slot-16/generation-7"),
+        (Component::Pomodoro,""),(Component::Almanac,""),(Component::AlmanacDate,"2024-02-29"),
+        (Component::Moments,""),(Component::TaskSeries,"2024-02-29"),
+        (Component::Subtasks,"12345678-1234-4234-8234-123456789abc"),
+        (Component::Subtasks,"22345678-1234-4234-8234-123456789abc"),
+        (Component::TodoAll,""),(Component::TodoToday,""),(Component::TodoDate,"2024-02-29"),
+    ];
+    let neighbour=root.join("HarborDesk/Clock/instances/slot-16/generation-6/original.bin");
+    put(&neighbour,b"retired generation unchanged\0\xff");
+    let mut expected=Vec::new();
+    for (component,target) in targets {
+        let identity=profile.style_identity(component,target).unwrap().unwrap();let mut store=identity.open().unwrap();
+        let mut p=store.preferences().clone();p.enabled=true;p.placed=true;p.theme=2;
+        p.bounds=Bounds{x:240,y:180,width:320,height:260,dpi:96};p.appearances[1].material=Material::Solid;p.appearances[2].text_color=0x123456;
+        store.save(&p).unwrap();expected.push((identity,p));
+    }
+    let mut c=Controller::open_in(&root).unwrap();
+    for ((component,target),(identity,old)) in targets.into_iter().zip(&expected) {
+        c.select_layout(component,target).unwrap();assert_eq!(c.layout_identity().unwrap().as_ref(),Some(identity));
+        c.edit_layout(Prefs{locked:true,scale:150}).unwrap();c.save_layout().unwrap();
+        let mut next=old.clone();next.locked=true;next.scale=150;
+        assert_eq!(*identity.open().unwrap().preferences(),next);
+    }
+    for (identity,mut value) in expected {value.locked=true;value.scale=150;assert_eq!(*identity.open().unwrap().preferences(),value);}
+    assert_eq!(fs::read(neighbour).unwrap(),b"retired generation unchanged\0\xff");
+    assert!(!profile.layout_directory(Component::Clock,"").unwrap().exists());
+}
+
+#[test]
+fn unified_style_conflict_retains_external_theme_material_enable_and_draft_groups() {
+    let t=Temp::new();let root=t.root();let mut c=Controller::open_in(&root).unwrap();
+    c.select_layout(Component::Pomodoro,"").unwrap();c.edit_layout(Prefs{locked:true,scale:150}).unwrap();
+    c.edit_startup(Mode::Edge).unwrap();let id=c.layout_identity().unwrap().unwrap();let mut other=id.open().unwrap();
+    let mut p=other.preferences().clone();p.theme=2;p.enabled=true;p.appearances[2].panel_color=0x123456;other.save(&p).unwrap();
+    let bytes=fs::read(id.style_directory().join(harbor_widget_style::FILE_NAME)).unwrap();
+    assert!(c.save_layout().unwrap_err().contains("更改"));assert!(c.startup().dirty());
+    assert_eq!(fs::read(id.style_directory().join(harbor_widget_style::FILE_NAME)).unwrap(),bytes);
+    c.edit_layout(Prefs{locked:true,scale:150}).unwrap();c.save_layout().unwrap();
+    p.locked=true;p.scale=150;assert_eq!(id.open().unwrap().preferences(),&p);
+}
+
+#[test]
+fn invalid_instance_selectors_keep_exact_saved_target() {
+    let t=Temp::new();let mut c=Controller::open_in(&t.root()).unwrap();let old=c.layout_identity().unwrap();
+    for target in ["slot-1/generation-1","slot-17/generation-1","slot-2/generation-0","slot-02/generation-1","../primary"] {
+        assert!(c.select_layout(Component::Clock,target).is_err());assert_eq!(c.layout_identity().unwrap(),old);
+    }
+    for target in ["","parent","12345678-1234-4234-8234-123456789ABc"] {assert!(c.select_layout(Component::Subtasks,target).is_err());}
+    let p=Profile::new(&t.root()).unwrap();
+    assert_eq!(p.style_identity(Component::TodoAll,"").unwrap().unwrap().key(),"all");
+    assert_eq!(p.style_identity(Component::TodoToday,"").unwrap().unwrap().key(),"today");
+    assert_eq!(p.style_identity(Component::TodoDate,"2024-02-29").unwrap().unwrap().key(),"date-2024-02-29");
+}
+
+#[test]
+fn clock_instance_legacy_appearance_seeds_exact_material_without_primary_layout_leak() {
+    let t=Temp::new();let root=t.root();let profile=Profile::new(&root).unwrap();
+    let id=profile.style_identity(Component::Clock,"slot-16/generation-7").unwrap().unwrap();
+    let legacy=id.directory().join("clock-appearance-v1.json");
+    let mut p=harbor_clock_widget::appearance::Preferences::default();
+    p.active_mut().locked=true;p.active_mut().scale=170;p.active_mut().custom_color=true;
+    p.active_mut().color=0x123456;p.active_mut().material=harbor_clock_widget::appearance::Material::Frosted;
+    let before=serde_json::to_vec(&p).unwrap();put(&legacy,&before);
+    let mut c=Controller::open_in(&root).unwrap();c.select_layout(Component::Clock,"slot-16/generation-7").unwrap();
+    assert_eq!(c.layout().saved,Some(Prefs{locked:true,scale:170}));
+    c.edit_layout(Prefs{locked:false,scale:150}).unwrap();c.save_layout().unwrap();
+    let actual=id.open().unwrap();assert_eq!(actual.preferences().appearances[0].text_color,0x123456);
+    assert_eq!(actual.preferences().appearances[0].material,harbor_widget_style::Material::FrostedGlass);
+    assert_eq!(fs::read(&legacy).unwrap(),before);
+    c.select_layout(Component::Clock,"slot-15/generation-2").unwrap();assert_eq!(c.layout().saved,Some(Prefs::default()));
+    assert!(!profile.style_identity(Component::Clock,"primary").unwrap().unwrap().style_directory().exists());
 }
 #[test]
 fn oversized_or_non_file_config_is_read_only() {
@@ -566,7 +642,7 @@ fn independent_groups_can_save_concurrently() {
                     _ => {
                         c.edit_layout(Prefs {
                             locked: true,
-                            scale: 75,
+                            scale: 80,
                         })
                         .unwrap();
                         c.save_layout()
@@ -582,7 +658,7 @@ fn independent_groups_can_save_concurrently() {
     let c = Controller::open_in(&root).unwrap();
     assert_eq!(c.startup().saved, Some(Mode::Edge));
     assert_eq!(c.appearance().saved, Some(Some(Preset::Frosted)));
-    assert_eq!(c.layout().saved.unwrap().scale, 75);
+    assert_eq!(c.layout().saved.unwrap().scale, 80);
 }
 #[test]
 fn two_processes_use_the_same_profile_without_losing_conflicts() {

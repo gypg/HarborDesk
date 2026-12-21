@@ -59,6 +59,7 @@ const ZOOM_LABEL: i32 = 7123;
 const GAMES_LABEL: i32 = 7124;
 const DATA_LABEL: i32 = 7125;
 const WALL_LABEL: i32 = 7126;
+const MIGRATE_DATA: i32 = 7127;
 const TABS: &[i32] = &[
     LANG,
     THEME,
@@ -72,6 +73,7 @@ const TABS: &[i32] = &[
     ADD_GAME,
     DATA,
     PICK_DATA,
+    MIGRATE_DATA,
     WALLPAPER,
     PICK_WALLPAPER,
     SAVE,
@@ -92,6 +94,7 @@ const EDITABLE: &[i32] = &[
     ADD_GAME,
     DATA,
     PICK_DATA,
+    MIGRATE_DATA,
     WALLPAPER,
     PICK_WALLPAPER,
     SAVE,
@@ -100,6 +103,7 @@ const EDITABLE: &[i32] = &[
 const ACTIONS: &[i32] = &[
     ADD_GAME,
     PICK_DATA,
+    MIGRATE_DATA,
     PICK_WALLPAPER,
     SAVE,
     CANCEL,
@@ -121,28 +125,43 @@ pub(super) fn tr<'a>(lang: Language, cn: &'a str, tw: &'a str, en: &'a str) -> &
     }
 }
 pub(super) fn load_style(root: &Path) -> Preferences {
-    app::Store::open_in(root)
-        .map(|s| s.preferences().clone())
-        .unwrap_or_default()
+    app::load_for_consumer(root).unwrap_or_default()
 }
 pub(super) struct Visual {
     pub preferences: Preferences,
+    pub palette: app::runtime::UiThemePalette,
     pub brush: HBRUSH,
+    pub card_brush: HBRUSH,
+    pub input_brush: HBRUSH,
     pub background: u32,
     pub foreground: u32,
+    pub muted: u32,
+    pub card: u32,
+    pub input: u32,
 }
 impl Visual {
+    pub(super) fn resolve_colors(
+        _theme: Theme,
+        palette: app::runtime::UiThemePalette,
+    ) -> (u32, u32) {
+        (palette.background, palette.foreground)
+    }
+
     pub fn new(p: Preferences) -> Self {
-        let (background, foreground) = match p.ui_theme {
-            Theme::Dark => (0x302820, 0xf3f3f3),
-            Theme::Light => (0xfffaf4, 0x302020),
-            Theme::System => unsafe { (GetSysColor(COLOR_WINDOW), GetSysColor(COLOR_WINDOWTEXT)) },
-        };
+        let palette = app::runtime::resolve_theme_palette(p.ui_theme);
+        let (background, foreground) = Self::resolve_colors(p.ui_theme, palette);
+        let tokens = app::ui_kit::UiTokens::from_palette(palette);
         Self {
             preferences: p,
+            palette,
             brush: unsafe { CreateSolidBrush(background) },
+            card_brush: unsafe { CreateSolidBrush(tokens.card) },
+            input_brush: unsafe { CreateSolidBrush(tokens.card_alt) },
             background,
             foreground,
+            muted: tokens.muted,
+            card: tokens.card,
+            input: tokens.card_alt,
         }
     }
 }
@@ -161,6 +180,12 @@ impl Drop for Visual {
     fn drop(&mut self) {
         if self.brush != 0 {
             unsafe { DeleteObject(self.brush) };
+        }
+        if self.card_brush != 0 {
+            unsafe { DeleteObject(self.card_brush) };
+        }
+        if self.input_brush != 0 {
+            unsafe { DeleteObject(self.input_brush) };
         }
     }
 }
@@ -262,7 +287,7 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
         "EDIT",
         "",
         STATUS,
-        ES_MULTILINE as u32 | ES_READONLY as u32 | ES_AUTOVSCROLL as u32 | WS_VSCROLL,
+        ES_MULTILINE as u32 | ES_READONLY as u32 | ES_AUTOVSCROLL as u32,
         0,
     ));
     if handles.contains(&0) {
@@ -292,20 +317,20 @@ fn labels(hwnd: HWND) {
         (TITLE,"通用设置","通用設定","Application settings"),
         (LANG_LABEL,"界面语言","介面語言","Language"),(THEME_LABEL,"界面主题","介面主題","Theme"),(ZOOM_LABEL,"界面缩放","介面縮放","UI scale"),
         (AUTOSTART,"登录 Windows 后启动 HarborDesk","登入 Windows 後啟動 HarborDesk","Start HarborDesk when signing in to Windows"),
-        (BALANCED,"均衡模式（待模块接入）","均衡模式（待模組接入）","Balanced mode (awaiting module integration)"),
-        (GAME,"游戏模式（待模块接入）","遊戲模式（待模組接入）","Game mode (awaiting module integration)"),
-        (AUTO_GAME,"检测下列游戏（待模块接入）","偵測下列遊戲（待模組接入）","Detect listed games (awaiting integration)"),
-        (UPDATES,"更新提醒（待更新模块接入）","更新提醒（待更新模組接入）","Update reminders (awaiting integration)"),
+        (BALANCED,"均衡模式（降低后台采样与特效频率）","均衡模式（降低背景取樣與特效頻率）","Balanced mode (reduces background sampling and effect rate)"),
+        (GAME,"游戏模式（暂停壁纸/频谱动效并降低采样）","遊戲模式（暫停桌布/頻譜動效並降低取樣）","Game mode (pauses dynamic effects and lowers sampling)"),
+        (AUTO_GAME,"检测下列游戏（运行时自动进入游戏模式）","偵測下列遊戲（執行時自動進入遊戲模式）","Auto game mode (suppresses effects while listed games run)"),
+        (UPDATES,"自动检查更新提醒（每日检查，冷却 6 小时）","自動檢查更新提醒（每日檢查，冷卻 6 小時）","Automatic update reminders (daily check, 6h cooldown)"),
         (GAMES_LABEL,"游戏程序：每行一个绝对 .exe 路径，最多 16 个，可直接编辑删除","遊戲程式：每行一個絕對 .exe 路徑，最多 16 個，可直接編輯刪除","Games: one absolute .exe path per line, up to 16; edit lines to remove"),
         (ADD_GAME,"添加程序…","新增程式…","Add program…"),
-        (DATA_LABEL,"数据目录（空=当前目录；待迁移接口接入）","資料目錄（空白=目前目錄；待遷移介面接入）","Data directory (empty=current; awaiting migration integration)"),
-        (WALL_LABEL,"壁纸目录（空=当前目录；待壁纸模块接入）","桌布目錄（空白=目前目錄；待桌布模組接入）","Wallpaper directory (empty=current; awaiting wallpaper integration)"),
-        (PICK_DATA,"选择…","選擇…","Browse…"),(PICK_WALLPAPER,"选择…","選擇…","Browse…"),
+        (DATA_LABEL,"数据目录（空=默认目录；“迁移数据”执行原子迁移，“保存”仅记录路径）","資料目錄（空白=預設目錄；「遷移資料」執行原子遷移，「儲存」僅記錄路徑）","Data directory (empty=default; Migrate moves data atomically, Save records path)"),
+        (WALL_LABEL,"壁纸目录（空=数据目录下 Wallpapers；壁纸面板实时读取）","桌布目錄（空白=資料目錄下 Wallpapers；桌布面板即時讀取）","Wallpaper directory (empty=Wallpapers under data root; live in wallpaper panel)"),
+        (PICK_DATA,"选择…","選擇…","Browse…"),(MIGRATE_DATA,"迁移数据","遷移資料","Migrate"),(PICK_WALLPAPER,"选择…","選擇…","Browse…"),
         (SAVE,"保存并应用(&S)","儲存並套用(&S)","Save and apply (&S)"),(CANCEL,"取消草稿(&C)","取消草稿(&C)","Cancel draft (&C)"),
         (REFRESH,"刷新(&R)","重新讀取(&R)","Reload (&R)"),(EXIT,"关闭","關閉","Close"),
-        (NOTE,"保存后应用本设置界面的语言、主题、缩放，并读回开机启动状态。其他字段已提供共享接口，尚待对应模块接入；原数据留在原目录。Esc/关闭放弃草稿。",
-              "儲存後套用本設定介面的語言、主題、縮放，並讀回開機啟動狀態。其他欄位已提供共用介面，尚待對應模組接入；原資料保留原目錄。Esc/關閉放棄草稿。",
-              "Save applies language, theme and scale to settings, and reads back startup registration. Other fields expose shared interfaces awaiting their modules. Existing data stays in place. Esc/Close discards the draft."),
+        (NOTE,"保存后立即广播并应用语言、主题、缩放、均衡/游戏模式、壁纸目录与更新提醒，并读回开机启动状态。点击“迁移数据”可原子迁移数据并支持失败回退。Esc/关闭放弃草稿。",
+              "儲存後立即廣播並套用語言、主題、縮放、均衡/遊戲模式、桌布目錄與更新提醒，並讀回開機啟動狀態。點擊「遷移資料」可原子遷移資料並支援失敗回退。Esc/關閉放棄草稿。",
+              "Save broadcasts and applies language, theme, scale, balanced/game policy, wallpaper directory and update reminders across windows. Click Migrate to move data atomically with rollback. Esc/Close discards draft."),
     ];
     for (id, cn, tw, en) in rows {
         set_text(hwnd, id, tr(l, cn, tw, en));
@@ -487,33 +512,34 @@ fn layout(hwnd: HWND) {
         }
     }
     let placements = [
-        (TITLE, 20, 10, 740, 35),
-        (LANG_LABEL, 20, 55, 210, 23),
-        (THEME_LABEL, 270, 55, 210, 23),
-        (ZOOM_LABEL, 520, 55, 220, 23),
-        (LANG, 20, 80, 210, 200),
-        (THEME, 270, 80, 210, 200),
-        (ZOOM, 520, 80, 220, 200),
-        (AUTOSTART, 20, 120, 730, 28),
-        (BALANCED, 20, 154, 730, 28),
-        (GAME, 20, 188, 730, 28),
-        (AUTO_GAME, 20, 222, 730, 28),
-        (UPDATES, 20, 256, 730, 28),
-        (GAMES_LABEL, 20, 295, 730, 25),
-        (GAMES, 20, 324, 560, 84),
-        (ADD_GAME, 594, 324, 150, 32),
-        (DATA_LABEL, 20, 418, 730, 25),
-        (DATA, 20, 447, 560, 30),
-        (PICK_DATA, 594, 447, 150, 30),
-        (WALL_LABEL, 20, 487, 730, 25),
-        (WALLPAPER, 20, 516, 560, 30),
-        (PICK_WALLPAPER, 594, 516, 150, 30),
-        (NOTE, 20, 556, 730, 56),
-        (STATUS, 20, 618, 730, 61),
-        (SAVE, 20, 692, 200, 30),
-        (CANCEL, 235, 692, 190, 30),
-        (REFRESH, 440, 692, 145, 30),
-        (EXIT, 600, 692, 145, 30),
+        (TITLE, 24, 14, 732, 34),
+        (LANG_LABEL, 36, 68, 210, 22),
+        (THEME_LABEL, 280, 68, 210, 22),
+        (ZOOM_LABEL, 524, 68, 210, 22),
+        (LANG, 36, 92, 210, 200),
+        (THEME, 280, 92, 210, 200),
+        (ZOOM, 524, 92, 210, 200),
+        (AUTOSTART, 36, 148, 704, 28),
+        (BALANCED, 36, 182, 704, 28),
+        (GAME, 36, 216, 704, 28),
+        (AUTO_GAME, 36, 250, 704, 28),
+        (UPDATES, 36, 284, 704, 28),
+        (GAMES_LABEL, 36, 336, 704, 22),
+        (GAMES, 36, 362, 540, 74),
+        (ADD_GAME, 588, 362, 152, 34),
+        (DATA_LABEL, 36, 446, 704, 22),
+        (DATA, 36, 472, 424, 30),
+        (PICK_DATA, 470, 472, 108, 30),
+        (MIGRATE_DATA, 588, 472, 152, 30),
+        (WALL_LABEL, 36, 512, 704, 22),
+        (WALLPAPER, 36, 538, 540, 30),
+        (PICK_WALLPAPER, 588, 538, 152, 30),
+        (NOTE, 24, 586, 732, 40),
+        (STATUS, 24, 630, 732, 44),
+        (SAVE, 24, 684, 200, 34),
+        (CANCEL, 236, 684, 180, 34),
+        (REFRESH, 428, 684, 152, 34),
+        (EXIT, 592, 684, 164, 34),
     ];
     for (id, x, y, w, h) in placements {
         unsafe {
@@ -659,17 +685,75 @@ fn apply_saved(hwnd: HWND) -> Result<(), String> {
     let Some(p) = (unsafe { state(hwnd).and_then(|s| s.session.saved.clone()) }) else {
         return Ok(());
     };
-    let mut next = Visual::new(p.clone());
-    let applied = next.apply(&p)?;
-    unsafe {
+    let applied = unsafe {
         if let Some(s) = state(hwnd) {
-            s.visual = next;
-            s.applied = applied;
+            let applied = s.visual.apply(&p)?;
+            s.applied = applied.clone();
             s.scroll = [0, 0];
+            applied
+        } else {
+            return Ok(());
         }
+    };
+    let _ = applied;
+    apply_skin(hwnd);
+    unsafe {
         InvalidateRect(hwnd, null(), 1);
     }
     Ok(())
+}
+fn apply_skin(hwnd: HWND) {
+    let Some(palette) = (unsafe { state(hwnd).map(|s| s.visual.palette) }) else {
+        return;
+    };
+    let opts = app::ui_kit::SkinOptions {
+        primary_ids: &[SAVE],
+        tonal_ids: &[MIGRATE_DATA],
+        danger_ids: &[],
+        control_bg: None,
+        card_child_ids: &[
+            AUTOSTART,
+            BALANCED,
+            GAME,
+            AUTO_GAME,
+            UPDATES,
+            ADD_GAME,
+            PICK_DATA,
+            MIGRATE_DATA,
+            PICK_WALLPAPER,
+        ],
+    };
+    app::ui_kit::skin_window(hwnd, palette, &opts);
+}
+fn format_migration_error(raw: &str) -> String {
+    if let Some(detail) = raw.strip_prefix("data migration refused: target directory is not empty") {
+        let entry = detail.trim().trim_start_matches('(').trim_end_matches(')');
+        if entry.is_empty() {
+            return "目标目录不是空目录，请先选择空目录或清理后再迁移。".to_owned();
+        }
+        return format!(
+            "目标目录不是空目录（发现已有项目：{entry}），请先选择空目录或清理后再迁移。"
+        );
+    }
+    if raw.contains("target and source directories overlap") {
+        return "目标目录与当前数据目录存在包含关系，请选择完全独立的本地目录。".to_owned();
+    }
+    if raw.contains("target is not a regular directory") {
+        return "目标路径不是普通文件夹（可能是文件或符号链接），请重新选择普通本地目录。".to_owned();
+    }
+    if raw.contains("target has no parent directory") {
+        return "不能直接迁移到磁盘根目录，请选择具体的子目录（例如 D:\\HarborDockData）。".to_owned();
+    }
+    if raw.contains("source is not a regular directory") {
+        return "当前数据目录不是普通文件夹，已取消迁移。".to_owned();
+    }
+    if raw.contains("reparse entry in source") {
+        return format!("原数据目录包含不支持的符号链接/重解析点，已取消迁移：{raw}");
+    }
+    if raw.contains("data root changed externally") {
+        return "迁移期间检测到其他进程修改了数据目录配置，已安全取消并保留原数据。".to_owned();
+    }
+    format!("数据迁移已取消/回退（原数据已保留）：{raw}")
 }
 fn action(hwnd: HWND, id: i32, notification: u16) {
     if unsafe { state(hwnd).is_none_or(|s| s.syncing) } {
@@ -731,6 +815,44 @@ fn action(hwnd: HWND, id: i32, notification: u16) {
         update_status(hwnd, None);
         return;
     }
+    if id == MIGRATE_DATA {
+        let local_root = unsafe {
+            state(hwnd)
+                .and_then(|s| s.session.path().parent()?.parent()?.parent().map(Path::to_owned))
+        };
+        let Some(local_root) = local_root else {
+            update_status(hwnd, Some("无法解析当前配置根目录。"));
+            return;
+        };
+        let requested = get_text(hwnd, DATA).trim().to_owned();
+        match app::migrate_data_directory(&local_root, &requested) {
+            Ok(receipt) => {
+                app::runtime::broadcast_preferences_changed();
+                let msg = if receipt.noop {
+                    format!("数据目录未变更：{}", receipt.target.display())
+                } else if receipt.source_cleanup_warnings.is_empty() {
+                    format!(
+                        "数据目录已原子迁移：{} 个文件（{} 字节）→ {}",
+                        receipt.files_migrated,
+                        receipt.bytes_migrated,
+                        receipt.target.display()
+                    )
+                } else {
+                    format!(
+                        "数据目录已迁移（{} 文件 → {}），旧目录残留待清理：{}",
+                        receipt.files_migrated,
+                        receipt.target.display(),
+                        receipt.source_cleanup_warnings.join("; ")
+                    )
+                };
+                update_status(hwnd, Some(&msg));
+            }
+            Err(e) => {
+                update_status(hwnd, Some(&format_migration_error(&e)));
+            }
+        }
+        return;
+    }
     if id == SAVE {
         let result = draft_from_controls(hwnd).and_then(|p| unsafe {
             state(hwnd).ok_or("window closed".to_owned()).and_then(|s| {
@@ -743,6 +865,7 @@ fn action(hwnd: HWND, id: i32, notification: u16) {
                 update_status(hwnd, Some(&e));
                 return;
             }
+            app::runtime::broadcast_preferences_changed();
         }
     } else if id == CANCEL {
         unsafe {
@@ -800,35 +923,102 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             0
         }
         WM_DPICHANGED => {
-            let r = &*(lp as *const RECT);
-            SetWindowPos(
-                hwnd,
-                0,
-                r.left,
-                r.top,
-                r.right - r.left,
-                r.bottom - r.top,
-                SWP_NOACTIVATE | SWP_NOZORDER,
-            );
-            fit_work_area(hwnd);
+            if lp != 0 {
+                let r = &*(lp as *const RECT);
+                SetWindowPos(
+                    hwnd,
+                    0,
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_NOACTIVATE | SWP_NOZORDER,
+                );
+                fit_work_area(hwnd);
+            }
             layout(hwnd);
+            0
+        }
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => {
+            if let Some(s) = state(hwnd) {
+                let next = Visual::new(s.visual.preferences.clone());
+                if next.brush != 0 {
+                    s.visual = next;
+                }
+            }
+            apply_skin(hwnd);
+            InvalidateRect(hwnd, null(), 1);
             0
         }
         WM_ERASEBKGND => {
             if let Some(s) = state(hwnd) {
-                let brush = s.visual.brush;
                 let mut r = zeroed();
                 GetClientRect(hwnd, &mut r);
-                FillRect(wp as HDC, &r, brush);
+                let w = (r.right - r.left).max(1);
+                let h = (r.bottom - r.top).max(1);
+                let scale = GetDpiForWindow(hwnd).max(96) as f32 / 96.0
+                    * s.visual.preferences.interface_scale as f32
+                    / 100.0;
+                let tokens = app::ui_kit::UiTokens::from_palette(s.visual.palette);
+                let mut buf = app::ui_kit::PixelBuffer::new(w, h, tokens.canvas);
+                let ox = s.scroll[0] as f32;
+                let oy = s.scroll[1] as f32;
+                let rad = 12.0 * scale;
+                for (x, y, cw, ch) in [
+                    (20, 56, 740, 74),
+                    (20, 138, 740, 182),
+                    (20, 328, 740, 250),
+                ] {
+                    buf.draw_card(
+                        px(x, scale) as f32 - ox,
+                        px(y, scale) as f32 - oy,
+                        px(cw, scale) as f32,
+                        px(ch, scale) as f32,
+                        rad,
+                        &tokens,
+                    );
+                }
+                app::ui_kit::present_buffer(wp as HDC, 0, 0, &buf, |_| {});
                 return 1;
             }
             0
         }
         WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN => {
             if let Some(s) = state(hwnd) {
-                SetTextColor(wp as HDC, s.visual.foreground);
-                SetBkColor(wp as HDC, s.visual.background);
-                s.visual.brush
+                let id = GetDlgCtrlID(lp);
+                let on_card = [
+                    LANG_LABEL,
+                    THEME_LABEL,
+                    ZOOM_LABEL,
+                    GAMES_LABEL,
+                    DATA_LABEL,
+                    WALL_LABEL,
+                    AUTOSTART,
+                    BALANCED,
+                    GAME,
+                    AUTO_GAME,
+                    UPDATES,
+                ]
+                .contains(&id);
+                let is_input = [GAMES, DATA, WALLPAPER].contains(&id);
+                let is_muted = [NOTE, STATUS, LANG_LABEL, THEME_LABEL, ZOOM_LABEL, GAMES_LABEL, DATA_LABEL, WALL_LABEL].contains(&id);
+                let fg = if IsWindowEnabled(lp) == 0 {
+                    s.visual.muted
+                } else if is_muted && !is_input {
+                    s.visual.muted
+                } else {
+                    s.visual.foreground
+                };
+                let (bg, br) = if is_input {
+                    (s.visual.input, s.visual.input_brush)
+                } else if on_card {
+                    (s.visual.card, s.visual.card_brush)
+                } else {
+                    (s.visual.background, s.visual.brush)
+                };
+                SetTextColor(wp as HDC, fg);
+                SetBkColor(wp as HDC, bg);
+                br
             } else {
                 DefWindowProcW(hwnd, msg, wp, lp)
             }
@@ -919,6 +1109,7 @@ fn create(owner: HWND, session: Session) -> Result<GeneralWindow, String> {
     }
     let window = GeneralWindow { hwnd, state };
     render(hwnd);
+    apply_skin(hwnd);
     Ok(window)
 }
 fn key(hwnd: HWND, msg: &MSG) -> bool {
@@ -983,4 +1174,73 @@ pub(super) fn run(owner: HWND, root: &Path) -> Result<(), String> {
 mod verification;
 pub(super) fn verify(root: &Path) -> Result<(), String> {
     verification::exercise(root)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn general_window_handles_null_dpichanged_and_syscolorchange() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "harbor-general-ui-test-{}-{stamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let qa = TemporaryKey::new().unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let window = create(0, Session::open(&root, &exe, Box::new(qa.backend())).unwrap())
+            .unwrap();
+        let hwnd = window.hwnd;
+        let old_brush = window.state().visual.brush;
+        assert_ne!(old_brush, 0);
+
+        let dpi_wp = ((144usize) << 16) | 144usize;
+        unsafe {
+            SendMessageW(hwnd, WM_DPICHANGED, dpi_wp, 0);
+        }
+        assert!(window.alive());
+
+        unsafe {
+            SendMessageW(hwnd, WM_SYSCOLORCHANGE, 0, 0);
+        }
+        let new_brush = window.state().visual.brush;
+        assert_ne!(new_brush, 0);
+        assert_ne!(
+            new_brush, old_brush,
+            "WM_SYSCOLORCHANGE must rebuild the general settings theme brush"
+        );
+
+        drop(window);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn format_migration_error_translates_conflict_cases_to_clear_chinese() {
+        let non_empty = format_migration_error(
+            "data migration refused: target directory is not empty (existing.txt)",
+        );
+        assert!(non_empty.contains("目标目录不是空目录"));
+        assert!(non_empty.contains("existing.txt"));
+
+        let overlap = format_migration_error(
+            "data migration refused: target and source directories overlap",
+        );
+        assert!(overlap.contains("包含关系"));
+
+        let root_dir = format_migration_error(
+            "data migration refused: target has no parent directory",
+        );
+        assert!(root_dir.contains("磁盘根目录"));
+
+        let external = format_migration_error(
+            "data root changed externally during migration; original preserved",
+        );
+        assert!(external.contains("其他进程"));
+    }
 }

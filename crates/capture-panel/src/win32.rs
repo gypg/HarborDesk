@@ -4,6 +4,10 @@ use crate::{
     model::{Session, Tool, COLORS, FONT_SIZES, WIDTHS},
     CaptureBackend, Display, ScreenRect, WINDOW_CLASS,
 };
+use harbor_app_preferences::{
+    runtime::{preferences_changed_message, ThemeSurface},
+    scale_dip, tr, Language,
+};
 use harbor_capture_editor::{Annotation, Point, Rect, RgbaImage, MAX_TEXT_UNITS};
 use std::{cell::UnsafeCell, mem::zeroed, path::PathBuf, ptr::null, rc::Rc};
 use windows_sys::Win32::{
@@ -24,14 +28,17 @@ use windows_sys::Win32::{
 mod backend;
 pub(super) mod clipboard;
 mod ime;
+mod region_overlay;
 mod text;
 mod verification;
 
 const CANVAS_CLASS: &str = "HarborDesk.CapturePanel.Canvas.v1";
 const CAPTURE_TIMER: usize = 1;
 const CAPTURE_DELAY_MS: u32 = 120;
+const EM_SETSEL_MSG: u32 = 0x00B1;
 const BUTTONS: &[i32] = &[
     CAPTURE,
+    REGION_CAPTURE,
     CROP,
     RECTANGLE,
     ARROW,
@@ -80,6 +87,91 @@ fn dpi(hwnd: HWND) -> u32 {
 }
 fn px(dip: i32, dpi: u32) -> i32 {
     ((i64::from(dip) * i64::from(dpi) + 48) / 96) as i32
+}
+fn px_scaled(dip: i32, dpi: u32, scale: u16) -> i32 {
+    scale_dip(dip, dpi, scale)
+}
+fn scale_for(hwnd: HWND) -> u16 {
+    (unsafe { state_mut(hwnd) })
+        .map(|s| s.theme.interface_scale())
+        .unwrap_or(100)
+}
+fn window_title(lang: Language) -> &'static str {
+    tr(
+        lang,
+        "HarborDesk · 截图与标注",
+        "HarborDesk · 截圖與標註",
+        "HarborDesk · Capture & Annotate",
+    )
+}
+fn apply_localized_captions(hwnd: HWND, lang: Language) {
+    unsafe {
+        SetWindowTextW(hwnd, wide(window_title(lang)).as_ptr());
+        for (id, zh_cn, zh_tw, en) in [
+            (CAPTURE, "捕获当前屏幕", "擷取目前螢幕", "Capture Screen"),
+            (REGION_CAPTURE, "区域截图", "區域截圖", "Region Capture"),
+            (CROP, "裁切 C", "裁切 C", "Crop C"),
+            (RECTANGLE, "矩形 R", "矩形 R", "Rect R"),
+            (ARROW, "箭头 A", "箭頭 A", "Arrow A"),
+            (PEN, "画笔 B", "畫筆 B", "Pen B"),
+            (HIGHLIGHTER, "荧光笔 H", "螢光筆 H", "Highlight H"),
+            (MOSAIC, "马赛克 M", "馬賽克 M", "Mosaic M"),
+            (TEXT, "文字 T", "文字 T", "Text T"),
+            (ERASER, "橡皮 E", "橡皮擦 E", "Eraser E"),
+            (RESET_CROP, "恢复完整画面", "恢復完整畫面", "Reset Crop"),
+            (UNDO, "撤销 Ctrl+Z", "復原 Ctrl+Z", "Undo Ctrl+Z"),
+            (REDO, "重做 Ctrl+Y", "重做 Ctrl+Y", "Redo Ctrl+Y"),
+            (SAVE, "另存 PNG…", "另存 PNG…", "Save PNG…"),
+            (COPY, "复制图像 Ctrl+C", "複製影像 Ctrl+C", "Copy Ctrl+C"),
+            (TEXT_APPLY, "应用文字 Ctrl+Enter", "套用文字 Ctrl+Enter", "Apply Text Ctrl+Enter"),
+            (
+                HELP,
+                "Ctrl+S 另存 · Ctrl+C 复制图像 · Ctrl+Z/Y 撤销/重做 · Esc 取消/关闭",
+                "Ctrl+S 另存 · Ctrl+C 複製影像 · Ctrl+Z/Y 復原/重做 · Esc 取消/關閉",
+                "Ctrl+S Save · Ctrl+C Copy · Ctrl+Z/Y Undo/Redo · Esc Cancel/Close",
+            ),
+            (CLOSE, "关闭", "關閉", "Close"),
+        ] {
+            let child = GetDlgItem(hwnd, id);
+            if child != 0 {
+                SetWindowTextW(child, wide(tr(lang, zh_cn, zh_tw, en)).as_ptr());
+            }
+        }
+    }
+}
+fn reload_preferences(hwnd: HWND) {
+    let lang = if let Some(s) = unsafe { state_mut(hwnd) } {
+        let _ = s.theme.reload_from_env();
+        s.theme.language()
+    } else {
+        return;
+    };
+    apply_localized_captions(hwnd, lang);
+    apply_skin(hwnd);
+    rebuild_font(hwnd);
+    layout(hwnd);
+    unsafe {
+        RedrawWindow(
+            hwnd,
+            null(),
+            0,
+            RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN,
+        );
+    }
+}
+
+fn apply_skin(hwnd: HWND) {
+    let Some(palette) = (unsafe { state_mut(hwnd).map(|s| s.theme.palette()) }) else {
+        return;
+    };
+    let opts = harbor_app_preferences::ui_kit::SkinOptions {
+        primary_ids: &[CAPTURE, REGION_CAPTURE, SAVE],
+        tonal_ids: &[COPY, TEXT_APPLY],
+        danger_ids: &[],
+        control_bg: None,
+        card_child_ids: &[],
+    };
+    harbor_app_preferences::ui_kit::skin_window(hwnd, palette, &opts);
 }
 
 struct DpiScope(isize);
@@ -132,10 +224,17 @@ struct Preview {
     height: u32,
     bgra: Vec<u8>,
 }
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CaptureMode {
+    FullDisplay,
+    Region,
+}
+
 #[derive(Clone, Copy)]
 struct PendingCapture {
     display: Display,
     was_visible: bool,
+    mode: CaptureMode,
 }
 
 struct State {
@@ -144,17 +243,19 @@ struct State {
     displays: Vec<Display>,
     preview: Option<Preview>,
     pending: Option<PendingCapture>,
+    region_overlay: HWND,
     saving: bool,
     owns_loop: bool,
     quit_posted: bool,
     font: HFONT,
     create_error: Option<String>,
     text_preview: Option<Annotation>,
+    theme: ThemeSurface,
 }
 
 impl State {
     fn busy(&self) -> bool {
-        self.pending.is_some() || self.saving
+        self.pending.is_some() || self.saving || self.region_overlay != 0
     }
     fn rebuild_preview(&mut self) {
         let image = match (
@@ -242,6 +343,7 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
     let combo = WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32;
     let children = [
         control(hwnd, "BUTTON", "捕获当前屏幕", CAPTURE, button, 0),
+        control(hwnd, "BUTTON", "区域截图", REGION_CAPTURE, button, 0),
         control(hwnd, "COMBOBOX", "显示器", DISPLAY, combo, 0),
         control(hwnd, "BUTTON", "裁切 C", CROP, radio | WS_GROUP, 0),
         control(hwnd, "BUTTON", "矩形 R", RECTANGLE, radio, 0),
@@ -335,6 +437,10 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
         )
     };
     refresh_displays(hwnd);
+    let lang = (unsafe { state_mut(hwnd) })
+        .map(|s| s.theme.language())
+        .unwrap_or(Language::SimplifiedChinese);
+    apply_localized_captions(hwnd, lang);
     rebuild_font(hwnd);
     layout(hwnd);
     render(hwnd);
@@ -398,9 +504,10 @@ fn refresh_displays(hwnd: HWND) {
 }
 
 fn rebuild_font(hwnd: HWND) {
+    let scale = scale_for(hwnd);
     let next = unsafe {
         CreateFontW(
-            -px(14, dpi(hwnd)),
+            -px_scaled(14, dpi(hwnd), scale),
             0,
             0,
             0,
@@ -426,6 +533,7 @@ fn rebuild_font(hwnd: HWND) {
     };
     for id in [
         CAPTURE,
+        REGION_CAPTURE,
         DISPLAY,
         CROP,
         RECTANGLE,
@@ -464,8 +572,12 @@ fn layout(hwnd: HWND) {
         return;
     }
     let dpi = dpi(hwnd);
-    let width = area.right * 96 / dpi as i32;
-    let height = area.bottom * 96 / dpi as i32;
+    let scale = scale_for(hwnd);
+    let eff_dpi = (dpi as f32 * (scale.clamp(75, 200) as f32 / 100.0))
+        .round()
+        .max(48.0) as i32;
+    let width = area.right * 96 / eff_dpi;
+    let height = area.bottom * 96 / eff_dpi;
     for (id, r) in geometry::layout(width, height) {
         let height = if [DISPLAY, COLOR, WIDTH, FONT_SIZE].contains(&id) {
             260
@@ -476,10 +588,10 @@ fn layout(hwnd: HWND) {
             SetWindowPos(
                 GetDlgItem(hwnd, id),
                 0,
-                px(r.left, dpi),
-                px(r.top, dpi),
-                px(r.width() as i32, dpi),
-                px(height, dpi),
+                px_scaled(r.left, dpi, scale),
+                px_scaled(r.top, dpi, scale),
+                px_scaled(r.width() as i32, dpi, scale),
+                px_scaled(height, dpi, scale),
                 SWP_NOZORDER | SWP_NOACTIVATE,
             )
         };
@@ -500,25 +612,35 @@ fn render(hwnd: HWND) {
         return;
     };
     unsafe {
+        let visible = IsWindowVisible(hwnd) != 0;
+        let set_enabled = |id: i32, enable: bool| {
+            let child = GetDlgItem(hwnd, id);
+            if !enable && visible && GetFocus() == child {
+                let fallback = if ready && !busy {
+                    GetDlgItem(hwnd, CANVAS)
+                } else {
+                    GetDlgItem(hwnd, CLOSE)
+                };
+                if fallback != 0 && fallback != child {
+                    SetFocus(fallback);
+                }
+            }
+            EnableWindow(child, i32::from(enable));
+        };
         SetWindowTextW(GetDlgItem(hwnd, STATUS), wide(&status).as_ptr());
-        EnableWindow(GetDlgItem(hwnd, CAPTURE), i32::from(!busy));
-        EnableWindow(GetDlgItem(hwnd, DISPLAY), i32::from(!busy));
+        set_enabled(CAPTURE, !busy);
+        set_enabled(REGION_CAPTURE, !busy);
+        set_enabled(DISPLAY, !busy);
         for &id in EDIT_CONTROLS {
-            EnableWindow(GetDlgItem(hwnd, id), i32::from(ready && !busy));
+            set_enabled(id, ready && !busy);
         }
-        EnableWindow(GetDlgItem(hwnd, UNDO), i32::from(ready && undo && !busy));
-        EnableWindow(GetDlgItem(hwnd, REDO), i32::from(ready && redo && !busy));
+        set_enabled(UNDO, ready && undo && !busy);
+        set_enabled(REDO, ready && redo && !busy);
         for id in [TEXT_INPUT, FONT_SIZE] {
-            EnableWindow(
-                GetDlgItem(hwnd, id),
-                i32::from(ready && !busy && tool == Tool::Text),
-            );
+            set_enabled(id, ready && !busy && tool == Tool::Text);
         }
         let text_ready = state_mut(hwnd).is_some_and(|s| s.session.text_origin.is_some());
-        EnableWindow(
-            GetDlgItem(hwnd, TEXT_APPLY),
-            i32::from(ready && !busy && text_ready),
-        );
+        set_enabled(TEXT_APPLY, ready && !busy && text_ready);
         for (id, kind) in [
             (CROP, Tool::Crop),
             (RECTANGLE, Tool::Rectangle),
@@ -566,7 +688,7 @@ fn current_bounds(hwnd: HWND) -> Option<ScreenRect> {
     })
 }
 
-fn begin_capture(hwnd: HWND) {
+fn begin_capture(hwnd: HWND, mode: CaptureMode) {
     if (unsafe { state_mut(hwnd) }).is_none_or(|s| s.busy()) {
         return;
     }
@@ -609,8 +731,12 @@ fn begin_capture(hwnd: HWND) {
         s.pending = Some(PendingCapture {
             display,
             was_visible: visible,
+            mode,
         });
-        s.session.status = "正在隐藏面板并等待桌面刷新…".to_owned();
+        s.session.status = match mode {
+            CaptureMode::FullDisplay => "正在隐藏面板并等待桌面刷新…".to_owned(),
+            CaptureMode::Region => "正在冻结屏幕以框选截图区域…".to_owned(),
+        };
     }
     render(hwnd);
     if visible {
@@ -638,8 +764,97 @@ fn finish_capture(hwnd: HWND) {
             Err("捕获返回尺寸与显示器不符；保留先前的编辑。".to_owned())
         }
     });
-    if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } == identity {
+    if unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } != identity {
+        return;
+    }
+    if pending.mode == CaptureMode::Region {
+        match result {
+            Ok(image) => {
+                if let Some(s) = unsafe { state_mut(hwnd) } {
+                    s.pending = None;
+                }
+                match region_overlay::create_overlay(
+                    hwnd,
+                    pending.display,
+                    image,
+                    pending.was_visible,
+                ) {
+                    Ok(overlay) => {
+                        if let Some(s) = unsafe { state_mut(hwnd) } {
+                            s.region_overlay = overlay;
+                            s.session.status = "请在屏幕遮罩上拖动框选截图区域，Esc 取消。".to_owned();
+                        }
+                        render(hwnd);
+                    }
+                    Err(error) => fail_region_capture(hwnd, error, pending.was_visible),
+                }
+            }
+            Err(error) => end_capture(hwnd, Err(error)),
+        }
+    } else {
         end_capture(hwnd, result);
+    }
+}
+
+pub(super) fn detach_region_overlay(owner: HWND, overlay: HWND) {
+    if owner != 0 && unsafe { IsWindow(owner) } != 0 {
+        if let Some(s) = unsafe { state_mut(owner) } {
+            if s.region_overlay == overlay {
+                s.region_overlay = 0;
+            }
+        }
+    }
+}
+
+pub(super) fn accept_region_capture(
+    owner: HWND,
+    image: RgbaImage,
+    physical: ScreenRect,
+    restore_visible: bool,
+) {
+    if owner == 0 || unsafe { IsWindow(owner) } == 0 {
+        return;
+    }
+    if let Some(s) = unsafe { state_mut(owner) } {
+        s.region_overlay = 0;
+        s.session.accept_region_capture(image, physical);
+        s.rebuild_preview();
+    }
+    render(owner);
+    if restore_visible {
+        unsafe {
+            ShowWindow(owner, SW_SHOW);
+            SetForegroundWindow(owner);
+            SetFocus(GetDlgItem(owner, CANVAS));
+        }
+    }
+}
+
+pub(super) fn fail_region_capture(owner: HWND, error: String, restore_visible: bool) {
+    if owner == 0 || unsafe { IsWindow(owner) } == 0 {
+        return;
+    }
+    if let Some(s) = unsafe { state_mut(owner) } {
+        s.region_overlay = 0;
+        s.session.status = format!("区域截图失败：{error} 先前的编辑已保留。");
+    }
+    render(owner);
+    if restore_visible {
+        unsafe { ShowWindow(owner, SW_SHOW) };
+    }
+}
+
+pub(super) fn cancel_region_capture(owner: HWND, restore_visible: bool) {
+    if owner == 0 || unsafe { IsWindow(owner) } == 0 {
+        return;
+    }
+    if let Some(s) = unsafe { state_mut(owner) } {
+        s.region_overlay = 0;
+        s.session.status = "已取消区域截图，保留先前的编辑。".to_owned();
+    }
+    render(owner);
+    if restore_visible {
+        unsafe { ShowWindow(owner, SW_SHOW) };
     }
 }
 
@@ -668,6 +883,14 @@ fn end_capture(hwnd: HWND, result: Result<RgbaImage, String>) {
 
 fn cancel_capture(hwnd: HWND) -> bool {
     unsafe { KillTimer(hwnd, CAPTURE_TIMER) };
+    let overlay = (unsafe { state_mut(hwnd) })
+        .map(|s| std::mem::replace(&mut s.region_overlay, 0))
+        .unwrap_or(0);
+    if overlay != 0 {
+        region_overlay::destroy_overlay(overlay);
+        status(hwnd, "已取消区域截图，保留先前的编辑。".to_owned());
+        return true;
+    }
     let pending = (unsafe { state_mut(hwnd) }).and_then(|s| s.pending.take());
     if let Some(pending) = pending {
         status(hwnd, "已取消捕获，保留先前的编辑。".to_owned());
@@ -854,7 +1077,11 @@ fn command(hwnd: HWND, id: i32) {
     }
     match id {
         CAPTURE => {
-            begin_capture(hwnd);
+            begin_capture(hwnd, CaptureMode::FullDisplay);
+            return;
+        }
+        REGION_CAPTURE => {
+            begin_capture(hwnd, CaptureMode::Region);
             return;
         }
         SAVE => {
@@ -986,11 +1213,17 @@ fn pointer(canvas: HWND, msg: u32, p: Point) {
 
 fn paint(canvas: HWND, dc: HDC) {
     let mut area: RECT = unsafe { zeroed() };
+    let parent = unsafe { GetParent(canvas) };
+    let palette = (unsafe { state_mut(parent) })
+        .map(|s| s.theme.palette())
+        .unwrap_or_else(|| ThemeSurface::from_env().palette());
+    let bg_brush = (unsafe { state_mut(parent) })
+        .map(|s| s.theme.surface_brush())
+        .unwrap_or_else(|| unsafe { GetSysColorBrush(COLOR_APPWORKSPACE) });
     unsafe {
         GetClientRect(canvas, &mut area);
-        FillRect(dc, &area, GetSysColorBrush(COLOR_APPWORKSPACE));
+        FillRect(dc, &area, bg_brush);
     }
-    let parent = unsafe { GetParent(canvas) };
     let view = viewport(canvas);
     let font = (unsafe { state_mut(parent) }).map(|s| s.font).unwrap_or(0);
     let _font = if font != 0 {
@@ -1039,14 +1272,19 @@ fn paint(canvas: HWND, dc: HDC) {
             }
         }
     } else {
-        let label = wide("尚未捕获\n点击“捕获当前屏幕”后，在这里拖动裁切或添加标注。\n图片只在显式另存时写入新 PNG 文件。");
+        let label = wide(tr(
+            s.theme.language(),
+            "尚未捕获\n点击“捕获当前屏幕”后，在这里拖动裁切或添加标注。\n图片只在显式另存时写入新 PNG 文件。",
+            "尚未擷取\n點擊「擷取目前螢幕」後，在此拖曳裁切或加入標註。\n圖片僅於顯式另存時寫入新 PNG 檔案。",
+            "No capture yet\nClick \"Capture Screen\" then drag here to crop or annotate.\nImages are written to a new PNG only when explicitly saved.",
+        ));
         let mut text = area;
         text.left += px(16, dpi(parent));
         text.right -= px(16, dpi(parent));
         text.top += px(44, dpi(parent));
         unsafe {
             SetBkMode(dc, TRANSPARENT as i32);
-            SetTextColor(dc, GetSysColor(COLOR_CAPTIONTEXT));
+            SetTextColor(dc, palette.muted);
             DrawTextW(
                 dc,
                 label.as_ptr(),
@@ -1114,7 +1352,8 @@ fn key_command(hwnd: HWND, key: u16, ctrl: bool, shift: bool) -> bool {
         (0x53, true, _) => SAVE,
         (0x43, true, _) => COPY,
         (VK_RETURN, true, _) => TEXT_APPLY,
-        (0x43, false, _) => CROP,
+        (0x43, false, true) => REGION_CAPTURE,
+        (0x43, false, false) => CROP,
         (0x52, false, _) => RECTANGLE,
         (0x41, false, _) => ARROW,
         (0x42, false, _) => PEN,
@@ -1148,6 +1387,12 @@ fn keyboard_with_modifiers(hwnd: HWND, msg: &MSG, ctrl: bool, shift: bool) -> bo
         return false;
     }
     if target == unsafe { GetDlgItem(hwnd, TEXT_INPUT) } {
+        if msg.wParam == 0x41 && ctrl && !shift {
+            // Native multiline Win32 EDIT does not bind Ctrl+A by default;
+            // select all UTF-16 units cleanly while keeping focus on EDIT.
+            unsafe { SendMessageW(target, EM_SETSEL_MSG, 0, -1) };
+            return true;
+        }
         if msg.wParam == 0x53 && ctrl {
             // Save commits a pending text stamp before opening the PNG chooser.
             command(hwnd, SAVE);
@@ -1195,7 +1440,10 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             1
         }
         WM_CREATE => match create_controls(hwnd) {
-            Ok(()) => 0,
+            Ok(()) => {
+                apply_skin(hwnd);
+                0
+            }
             Err(error) => {
                 if let Some(s) = state_mut(hwnd) {
                     s.create_error = Some(error);
@@ -1288,11 +1536,27 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
         }
         WM_GETMINMAXINFO => {
             let m = &mut *(lp as *mut MINMAXINFO);
-            m.ptMinTrackSize.x = px(680, dpi(hwnd));
-            m.ptMinTrackSize.y = px(540, dpi(hwnd));
+            let scale = scale_for(hwnd);
+            m.ptMinTrackSize.x = px_scaled(680, dpi(hwnd), scale);
+            m.ptMinTrackSize.y = px_scaled(540, dpi(hwnd), scale);
             0
         }
-        WM_CTLCOLORSTATIC => {
+        WM_ERASEBKGND => {
+            if let Some(s) = state_mut(hwnd) {
+                s.theme.erase_background(hwnd, wp as HDC);
+                return 1;
+            }
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
+        WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT => {
+            if let Some(s) = state_mut(hwnd) {
+                let is_edit = msg == WM_CTLCOLOREDIT;
+                let brush = s.theme.ctl_color(wp as HDC, is_edit);
+                if !is_edit && IsWindowEnabled(lp) == 0 {
+                    SetTextColor(wp as HDC, s.theme.palette().muted);
+                }
+                return brush;
+            }
             SetBkColor(wp as HDC, GetSysColor(COLOR_WINDOW));
             SetTextColor(
                 wp as HDC,
@@ -1304,12 +1568,22 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             );
             GetSysColorBrush(COLOR_WINDOW)
         }
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => {
+            reload_preferences(hwnd);
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
         WM_CLOSE => {
             DestroyWindow(hwnd);
             0
         }
         WM_DESTROY => {
             KillTimer(hwnd, CAPTURE_TIMER);
+            let overlay = state_mut(hwnd)
+                .map(|s| std::mem::replace(&mut s.region_overlay, 0))
+                .unwrap_or(0);
+            if overlay != 0 {
+                region_overlay::destroy_overlay(overlay);
+            }
             let canvas = GetDlgItem(hwnd, CANVAS);
             if canvas != 0 && GetCapture() == canvas {
                 ReleaseCapture();
@@ -1334,6 +1608,10 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
         WM_NCDESTROY => {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             DefWindowProcW(hwnd, msg, wp, lp)
+        }
+        _ if msg == preferences_changed_message() && msg != 0 => {
+            reload_preferences(hwnd);
+            0
         }
         _ => DefWindowProcW(hwnd, msg, wp, lp),
     }
@@ -1363,18 +1641,23 @@ fn create_window(ports: Ports) -> Result<Window, String> {
             return Err(system_error("注册截图面板"));
         }
     }
+    let theme = ThemeSurface::from_env();
+    let initial_scale = theme.interface_scale();
+    let initial_title = window_title(theme.language());
     let mut state = Box::new(UnsafeCell::new(State {
         session: Session::new(),
         ports,
         displays: Vec::new(),
         preview: None,
         pending: None,
+        region_overlay: 0,
         saving: false,
         owns_loop: false,
         quit_posted: false,
         font: 0,
         create_error: None,
         text_preview: None,
+        theme,
     }));
     let initial = unsafe { GetDpiForSystem() }.max(96);
     let mut work: RECT = unsafe { zeroed() };
@@ -1382,8 +1665,8 @@ fn create_window(ports: Ports) -> Result<Window, String> {
     let mut frame = RECT {
         left: 0,
         top: 0,
-        right: px(900, initial),
-        bottom: px(680, initial),
+        right: px_scaled(900, initial, initial_scale),
+        bottom: px_scaled(680, initial, initial_scale),
     };
     unsafe {
         AdjustWindowRectExForDpi(
@@ -1400,7 +1683,7 @@ fn create_window(ports: Ports) -> Result<Window, String> {
         CreateWindowExW(
             WS_EX_CONTROLPARENT,
             wide(WINDOW_CLASS).as_ptr(),
-            wide("HarborDesk · 截图与标注").as_ptr(),
+            wide(initial_title).as_ptr(),
             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
             work.left + (work.right - work.left - width) / 2,
             work.top + (work.bottom - work.top - height) / 2,
@@ -1442,7 +1725,16 @@ fn owned_loop(window: &Window) -> Result<(), String> {
             }
             break Ok(());
         }
-        if !keyboard(window.hwnd, &msg) && unsafe { IsDialogMessageW(window.hwnd, &msg) } == 0 {
+        let overlay = window.state().region_overlay;
+        let is_overlay = overlay != 0 && msg.hwnd == overlay;
+        if is_overlay {
+            unsafe {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        } else if !keyboard(window.hwnd, &msg)
+            && unsafe { IsDialogMessageW(window.hwnd, &msg) } == 0
+        {
             unsafe {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);

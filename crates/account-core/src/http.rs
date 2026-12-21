@@ -66,6 +66,71 @@ impl Drop for Request {
 pub struct Response {
     pub status: u32,
     pub body: Vec<u8>,
+    pub date: Option<i64>,
+}
+
+/// Parse an RFC 7231 IMF-fixdate HTTP `Date` header (UTC/GMT) into Unix seconds.
+pub fn parse_http_date(raw: &str) -> Option<i64> {
+    let parts: Vec<&str> = raw.trim().split_ascii_whitespace().collect();
+    if parts.len() != 6 || parts[5] != "GMT" || !parts[0].ends_with(',') {
+        return None;
+    }
+    let day = parts[1].parse::<i64>().ok()?;
+    let month = match parts[2] {
+        "Jan" => 1,
+        "Feb" => 2,
+        "Mar" => 3,
+        "Apr" => 4,
+        "May" => 5,
+        "Jun" => 6,
+        "Jul" => 7,
+        "Aug" => 8,
+        "Sep" => 9,
+        "Oct" => 10,
+        "Nov" => 11,
+        "Dec" => 12,
+        _ => return None,
+    };
+    let year = parts[3].parse::<i64>().ok()?;
+    let hms: Vec<&str> = parts[4].split(':').collect();
+    if hms.len() != 3 {
+        return None;
+    }
+    let hour = hms[0].parse::<i64>().ok()?;
+    let min = hms[1].parse::<i64>().ok()?;
+    let sec = hms[2].parse::<i64>().ok()?;
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let dim = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    if year < 1970
+        || year > 9999
+        || day < 1
+        || day > dim[(month - 1) as usize]
+        || !(0..=23).contains(&hour)
+        || !(0..=59).contains(&min)
+        || !(0..=59).contains(&sec)
+    {
+        return None;
+    }
+    let y = year - if month <= 2 { 1 } else { 0 };
+    let era = y.div_euclid(400);
+    let yo = y - era * 400;
+    let mp = month + if month > 2 { -3 } else { 9 };
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let days = era * 146097 + yo * 365 + yo / 4 - yo / 100 + doy - 719468;
+    Some(days * 86400 + hour * 3600 + min * 60 + sec)
 }
 pub fn cos_host(host: &str) -> bool {
     if !host.ends_with(".myqcloud.com") {
@@ -220,7 +285,11 @@ pub fn send(c: &Config, r: &Request) -> Result<Response> {
 
 #[cfg(windows)]
 fn native_send(c: &Config, r: &Request, u: &Url, direct: bool) -> Result<Response> {
-    use windows_sys::Win32::{Foundation::GetLastError, Networking::WinHttp::*};
+    use windows_sys::Win32::{
+        Foundation::{GetLastError, FILETIME, SYSTEMTIME},
+        Networking::WinHttp::*,
+        System::Time::SystemTimeToFileTime,
+    };
     struct Internet(*mut std::ffi::c_void);
     impl Drop for Internet {
         fn drop(&mut self) {
@@ -266,15 +335,24 @@ fn native_send(c: &Config, r: &Request, u: &Url, direct: bool) -> Result<Respons
         if WinHttpSetTimeouts(session.0, timeout, timeout, timeout, timeout) == 0 {
             return Err(err());
         }
-        let protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
+        let tls12_13 = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
         if WinHttpSetOption(
             session.0,
             WINHTTP_OPTION_SECURE_PROTOCOLS,
-            &protocols as *const _ as _,
+            &tls12_13 as *const _ as _,
             4,
         ) == 0
         {
-            return Err(err());
+            let tls12 = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
+            if WinHttpSetOption(
+                session.0,
+                WINHTTP_OPTION_SECURE_PROTOCOLS,
+                &tls12 as *const _ as _,
+                4,
+            ) == 0
+            {
+                return Err(err());
+            }
         }
         let retries = 0u32;
         WinHttpSetOption(
@@ -375,6 +453,27 @@ fn native_send(c: &Config, r: &Request, u: &Url, direct: bool) -> Result<Respons
         {
             return Err(err());
         }
+        let mut date = None;
+        let mut st: SYSTEMTIME = std::mem::zeroed();
+        let mut st_len = std::mem::size_of::<SYSTEMTIME>() as u32;
+        if WinHttpQueryHeaders(
+            request.0,
+            WINHTTP_QUERY_DATE | WINHTTP_QUERY_FLAG_SYSTEMTIME,
+            std::ptr::null(),
+            &mut st as *mut _ as _,
+            &mut st_len,
+            std::ptr::null_mut(),
+        ) != 0
+        {
+            let mut ft: FILETIME = std::mem::zeroed();
+            if SystemTimeToFileTime(&st, &mut ft) != 0 {
+                let ticks = ((ft.dwHighDateTime as u64) << 32) | (ft.dwLowDateTime as u64);
+                const EPOCH_DIFF_TICKS: u64 = 116_444_736_000_000_000;
+                if ticks > EPOCH_DIFF_TICKS {
+                    date = Some(((ticks - EPOCH_DIFF_TICKS) / 10_000_000) as i64);
+                }
+            }
+        }
         let mut body = Vec::new();
         let mut chunk = [0u8; 16384];
         loop {
@@ -397,7 +496,7 @@ fn native_send(c: &Config, r: &Request, u: &Url, direct: bool) -> Result<Respons
             }
             body.extend_from_slice(&chunk[..read as usize]);
         }
-        Ok(Response { status, body })
+        Ok(Response { status, body, date })
     }
 }
 
@@ -437,5 +536,23 @@ mod tests {
             "https://auth.lumedesktop.com.evil.invalid/api/userinfo".into(),
         );
         assert!(validate(&c, &r).is_err());
+    }
+    #[test]
+    fn http_date_parser_accepts_valid_gmt_and_rejects_invalid() {
+        assert_eq!(
+            parse_http_date("Thu, 01 Jan 1970 00:00:00 GMT"),
+            Some(0)
+        );
+        assert_eq!(
+            parse_http_date("Wed, 16 Dec 2026 12:34:56 GMT"),
+            Some(1_797_424_496)
+        );
+        assert_eq!(
+            parse_http_date("Thu, 29 Feb 2024 23:59:59 GMT"),
+            Some(1_709_251_199)
+        );
+        assert_eq!(parse_http_date("Fri, 29 Feb 2025 00:00:00 GMT"), None);
+        assert_eq!(parse_http_date("Wed, 16 Dec 2026 12:34:56 UTC"), None);
+        assert_eq!(parse_http_date("not-a-date"), None);
     }
 }

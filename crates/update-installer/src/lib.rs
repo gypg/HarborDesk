@@ -5,7 +5,10 @@ mod package;
 mod process;
 mod transaction;
 
-pub use package::{prepare, Prepared, MAX_EXPANDED_BYTES, MAX_PACKAGE_BYTES};
+pub use package::{
+    prepare, verify_pe, verify_pe_signature, Prepared, SignatureStatus, MAX_EXPANDED_BYTES,
+    MAX_PACKAGE_BYTES,
+};
 #[cfg(windows)]
 pub use process::{
     launch_helper, probe, wait_parent, HelperRequest, ParentIdentity, ProbeReceipt, VerifiedParent,

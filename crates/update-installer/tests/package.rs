@@ -207,3 +207,105 @@ fn write_ahead_intent_recovers_existing_and_new_file() {
     assert!(!t.0.join("NOTICE.md").exists());
     assert!(!t.0.join(".harbor-update.lock").exists());
 }
+
+fn minimal_x64_pe(security_dir: Option<(u32, u32)>, trailing: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![0u8; 0x200];
+    bytes[0..2].copy_from_slice(b"MZ");
+    let pe_offset: u32 = 0x80;
+    bytes[60..64].copy_from_slice(&pe_offset.to_le_bytes());
+    let off = pe_offset as usize;
+    bytes[off..off + 4].copy_from_slice(b"PE\0\0");
+    // Machine = AMD64 (0x8664)
+    bytes[off + 4..off + 6].copy_from_slice(&0x8664u16.to_le_bytes());
+    // SizeOfOptionalHeader = 240 (0xF0)
+    bytes[off + 20..off + 22].copy_from_slice(&240u16.to_le_bytes());
+    // Characteristics = executable image (0x0002), not DLL
+    bytes[off + 22..off + 24].copy_from_slice(&0x0002u16.to_le_bytes());
+    // Optional header magic = PE32+ (0x20b)
+    bytes[off + 24..off + 26].copy_from_slice(&0x20bu16.to_le_bytes());
+    // NumberOfRvaAndSizes = 16
+    bytes[off + 132..off + 136].copy_from_slice(&16u32.to_le_bytes());
+    if let Some((sec_off, sec_size)) = security_dir {
+        bytes[off + 168..off + 172].copy_from_slice(&sec_off.to_le_bytes());
+        bytes[off + 172..off + 176].copy_from_slice(&sec_size.to_le_bytes());
+    }
+    bytes.extend_from_slice(trailing);
+    bytes
+}
+
+#[test]
+fn pe_signature_allows_unsigned_and_rejects_malformed_or_forged_security_directory() {
+    let t = Tree::new();
+    let unsigned = t.0.join("unsigned.exe");
+    fs::write(&unsigned, minimal_x64_pe(None, &[])).unwrap();
+    assert_eq!(
+        verify_pe_signature(&unsigned).unwrap(),
+        SignatureStatus::UnsignedSha256Verified
+    );
+
+    let oob = t.0.join("oob-sec.exe");
+    fs::write(&oob, minimal_x64_pe(Some((0x200, 64)), &[])).unwrap();
+    let err = verify_pe_signature(&oob).unwrap_err();
+    assert!(err.contains("malformed"), "unexpected error: {err}");
+
+    let forged = t.0.join("forged-sec.exe");
+    fs::write(&forged, minimal_x64_pe(Some((0x200, 32)), &[0xAA; 32])).unwrap();
+    let err = verify_pe_signature(&forged).unwrap_err();
+    assert!(
+        err.contains("Authenticode") || err.contains("signature"),
+        "unexpected forged signature error: {err}"
+    );
+}
+
+#[test]
+fn concurrent_install_lock_conflicts_without_mutating_target_or_profile() {
+    let t = Tree::new();
+    let install = t.0.join("install");
+    fs::create_dir(&install).unwrap();
+    let profile = install.join("profile.json");
+    fs::write(&profile, b"{\"keep\":true}").unwrap();
+    let target = install.join("HarborDock.exe");
+    let old_pe = minimal_x64_pe(None, b"old-build");
+    let new_pe = minimal_x64_pe(None, b"new-build");
+    fs::write(&target, &old_pe).unwrap();
+
+    // Build a valid staged package
+    let archive = t.0.join("cand.zip");
+    let mut w = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+    w.set_comment("a".repeat(40));
+    let proof = serde_json::to_vec(&serde_json::json!({
+        "version": "HarborDesk Dock 0.6.0-preview.39",
+        "binary_sha256": hash_bytes(&new_pe),
+    }))
+    .unwrap();
+    for (name, data) in [
+        ("HarborDock.exe", new_pe.as_slice()),
+        ("LICENSE", b"lic".as_slice()),
+        ("NOTICE.md", b"notice".as_slice()),
+        ("docs/verification.json", proof.as_slice()),
+    ] {
+        w.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        w.write_all(data).unwrap();
+    }
+    w.finish().unwrap();
+    let prepared = prepare(&archive, &offer(&hash_file(&archive).unwrap()), &t.0).unwrap();
+    assert_eq!(
+        prepared.signature,
+        Some(SignatureStatus::UnsignedSha256Verified)
+    );
+    let plan = InstallPlan::new(&target, prepared).unwrap();
+
+    // Simulate another active installer holding the lock file
+    let lock_path = install.join(".harbor-update.lock");
+    let _active_lock = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&lock_path)
+        .unwrap();
+
+    let err = execute(&plan, |_| Ok(())).unwrap_err();
+    assert!(err.contains("locked"), "expected lock conflict: {err}");
+    assert_eq!(fs::read(&target).unwrap(), old_pe);
+    assert_eq!(fs::read(&profile).unwrap(), b"{\"keep\":true}");
+}

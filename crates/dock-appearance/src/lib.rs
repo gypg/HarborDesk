@@ -20,6 +20,7 @@ pub enum Preset {
     Transparent,
     Frosted,
     Liquid,
+    Solid,
 }
 
 /// 显式用户偏好。`None` 表示沿用产品默认，而非指定某一种材质。

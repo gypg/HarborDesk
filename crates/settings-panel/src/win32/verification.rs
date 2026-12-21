@@ -143,9 +143,12 @@ fn read_component(hwnd: HWND, component: Component, date: &str) {
         COMPONENT,
         COMPONENTS.iter().position(|c| *c == component).unwrap(),
     );
-    if component.needs_date() {
-        set_text(hwnd, DATE, date);
-    }
+    set_text(hwnd, DATE, match component {
+        Component::Clock=>"",
+        Component::Subtasks=>"12345678-1234-4234-8234-123456789abc",
+        c if c.needs_date()=>date,
+        _=>"",
+    });
     click(hwnd, READ_COMPONENT);
 }
 fn workflow(root: &Path) -> Result<(), String> {
@@ -201,6 +204,7 @@ fn workflow(root: &Path) -> Result<(), String> {
         (1, Some(Preset::Transparent)),
         (2, Some(Preset::Frosted)),
         (3, Some(Preset::Liquid)),
+        (4, Some(Preset::Solid)),
         (0, None),
     ] {
         choose(hwnd, MATERIAL, index);
@@ -216,7 +220,7 @@ fn workflow(root: &Path) -> Result<(), String> {
             window.state().controller.component() == component,
             "组件未读取",
         )?;
-        for (index, scale) in SCALES.iter().copied().enumerate() {
+        for (index, scale) in window.state().controller.scales().iter().copied().enumerate() {
             choose(hwnd, SCALE, index);
             check(hwnd, index % 2 == 0);
             click(hwnd, SAVE_LAYOUT);

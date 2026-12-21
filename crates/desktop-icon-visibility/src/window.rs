@@ -274,6 +274,12 @@ unsafe extern "system" fn procedure(
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, create.lpCreateParams as isize);
     }
     if message == WM_DESTROY {
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<App>;
+        if !ptr.is_null() {
+            if let Ok(mut app) = (&*ptr).try_borrow_mut() {
+                app.observer = None;
+            }
+        }
         PostQuitMessage(0);
         return 0;
     }

@@ -1,12 +1,19 @@
 //! Visible-only LRC session. A hidden surface never reads a sidecar or the
 //! media clock. One track's success, absence or error is cached across toggles.
 
-use harbor_music_lyrics::{load_for_track, Cue, LyricsError, TrackLyrics};
+use harbor_music_lyrics::{
+    load_for_track, lrclib, sync::DriftCalibrator, Cue, Lyrics, LyricsError, TrackLyrics,
+};
 use harbor_music_lyrics_window::{LyricsUpdate, PlaybackHint};
 use harbor_music_playback::PlaybackStatus;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::mpsc,
+    time::Instant,
+};
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct TrackKey {
     id: String,
     path: PathBuf,
@@ -41,9 +48,22 @@ pub(crate) struct LyricsSession {
     last_status: Option<PlaybackStatus>,
     document: Option<harbor_music_lyrics::timed::Document>,
     last_extended: Option<LyricsUpdate>,
+    calibrator: DriftCalibrator,
+    clock_origin: Option<Instant>,
+    last_calibrated_ms: Option<u64>,
+    online_fallback: bool,
+    pending_online: Option<(TrackKey, mpsc::Receiver<Option<Lyrics>>)>,
+    online_cache: HashMap<TrackKey, Option<Lyrics>>,
 }
 
 impl LyricsSession {
+    pub(crate) fn with_online_fallback(enabled: bool) -> Self {
+        Self {
+            online_fallback: enabled,
+            ..Self::default()
+        }
+    }
+
     /// Called only on an explicit user open. Active playback, rather than a
     /// highlighted but unplayed row, determines the LRC and media clock.
     pub(crate) fn open(&mut self, track: Option<(&str, &Path)>) {
@@ -54,6 +74,10 @@ impl LyricsSession {
         if self.track != track {
             self.cached = None;
             self.document = None;
+            self.pending_online = None;
+            self.calibrator.reset();
+            self.clock_origin = None;
+            self.last_calibrated_ms = None;
         }
         self.track = track;
         self.open = true;
@@ -69,6 +93,83 @@ impl LyricsSession {
         self.last = None;
         self.last_status = None;
         self.last_extended = None;
+        self.calibrator.reset();
+        self.clock_origin = None;
+        self.last_calibrated_ms = None;
+    }
+
+    fn poll_online_fallback(&mut self) -> bool {
+        let Some(track_key) = self.track.clone() else {
+            return false;
+        };
+        if let Some((pending_key, rx)) = &self.pending_online {
+            if pending_key != &track_key {
+                self.pending_online = None;
+            } else {
+                match rx.try_recv() {
+                    Ok(result) => {
+                        self.pending_online = None;
+                        self.online_cache.insert(track_key.clone(), result.clone());
+                        if let Some(lyrics) = result {
+                            let sidecar = track_key.path.with_extension("lrclib");
+                            self.cached = Some(Ok(TrackLyrics::Loaded { sidecar, lyrics }));
+                            self.cue = None;
+                        }
+                        return false;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => return true,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        self.pending_online = None;
+                        self.online_cache.insert(track_key, None);
+                        return false;
+                    }
+                }
+            }
+        }
+        if !self.online_fallback {
+            return false;
+        }
+        let is_missing = matches!(self.cached, Some(Ok(TrackLyrics::Missing { .. })));
+        if !is_missing {
+            return false;
+        }
+        if let Some(cached_online) = self.online_cache.get(&track_key).cloned() {
+            if let Some(lyrics) = cached_online {
+                let sidecar = track_key.path.with_extension("lrclib");
+                self.cached = Some(Ok(TrackLyrics::Loaded { sidecar, lyrics }));
+                self.cue = None;
+            }
+            return false;
+        }
+        let (tx, rx) = mpsc::channel();
+        let path = track_key.path.clone();
+        if std::thread::Builder::new()
+            .name("harbor-lrclib-fetch".into())
+            .spawn(move || {
+                let found = lrclib::fetch_for_track(&path, None).ok().flatten();
+                let _ = tx.send(found);
+            })
+            .is_ok()
+        {
+            self.pending_online = Some((track_key, rx));
+            true
+        } else {
+            self.online_cache.insert(track_key, None);
+            false
+        }
+    }
+
+    fn calibrate_position(&mut self, status: PlaybackStatus, raw: Option<u64>) -> Option<u64> {
+        let Some(raw_ms) = raw else {
+            self.last_calibrated_ms = None;
+            return None;
+        };
+        let playing = status == PlaybackStatus::Playing;
+        let origin = *self.clock_origin.get_or_insert_with(Instant::now);
+        let now_ms = origin.elapsed().as_millis().min(u64::MAX as u128) as u64;
+        let calibrated = self.calibrator.sample(playing, raw_ms, now_ms);
+        self.last_calibrated_ms = Some(calibrated);
+        Some(calibrated)
     }
 
     pub(crate) fn follows(&self, active_id: Option<&str>) -> bool {
@@ -82,17 +183,30 @@ impl LyricsSession {
         status: PlaybackStatus,
         position: impl FnOnce() -> Option<u64>,
     ) -> LyricsAction {
-        let sampled = std::cell::Cell::new(None);
+        if visible && self.open && same_track && self.poll_online_fallback() {
+            let waiting = LyricsUpdate {
+                current: "正在在线查找歌词…".into(),
+                next: "LRCLIB 免费词库".into(),
+                hint: if status == PlaybackStatus::Paused {
+                    PlaybackHint::Paused
+                } else {
+                    PlaybackHint::Playing
+                },
+            };
+            return if self.last.as_ref() == Some(&waiting) {
+                LyricsAction::Unchanged
+            } else {
+                self.last = Some(waiting.clone());
+                LyricsAction::Update(waiting)
+            };
+        }
         let mut loaded = None;
+        let mut last_calibrated = None;
         let action = self.update_with(
             visible,
             same_track,
             status,
-            || {
-                let time = position();
-                sampled.set(time);
-                time
-            },
+            position,
             |track| {
                 let document =
                     harbor_music_lyrics::timed::load(track).map_err(|e| LyricsError::Extended {
@@ -111,10 +225,26 @@ impl LyricsSession {
                 Ok(lyrics)
             },
         );
+        if self.document.is_some() || loaded.as_ref().is_some_and(Option::is_some) {
+            last_calibrated = self.last_calibrated_ms;
+        }
         if let Some(document) = loaded {
             self.document = document;
         }
-        if let (Some(document), Some(time)) = (&self.document, sampled.get()) {
+        if visible && self.open && same_track && self.online_fallback && self.poll_online_fallback() {
+            let waiting = LyricsUpdate {
+                current: "正在在线查找歌词…".into(),
+                next: "LRCLIB 免费词库".into(),
+                hint: if status == PlaybackStatus::Paused {
+                    PlaybackHint::Paused
+                } else {
+                    PlaybackHint::Playing
+                },
+            };
+            self.last = Some(waiting.clone());
+            return LyricsAction::Update(waiting);
+        }
+        if let (Some(document), Some(time)) = (&self.document, last_calibrated) {
             let current = document.at_ms(time).collect::<Vec<_>>();
             let mut update = self.last.clone().unwrap_or_else(LyricsUpdate::no_lyrics);
             update.current = current
@@ -166,6 +296,7 @@ impl LyricsSession {
             self.dismiss();
             return LyricsAction::Unchanged;
         }
+        self.last_calibrated_ms = None;
         if !same_track {
             self.dismiss();
             return LyricsAction::Close;
@@ -194,11 +325,19 @@ impl LyricsSession {
             if self.cached.is_none() {
                 self.cached = Some(load(&self.track.as_ref().unwrap().path));
             }
-            match self.cached.as_ref().unwrap() {
-                Ok(TrackLyrics::Loaded { lyrics, .. }) if !lyrics.is_empty() => {
-                    if let Some(position) = position() {
-                        if !self.cue.as_ref().is_some_and(|cue| cue.contains(position)) {
-                            let selected = lyrics.at_ms(position);
+            let has_timed_lyrics = matches!(
+                self.cached.as_ref().unwrap(),
+                Ok(TrackLyrics::Loaded { lyrics, .. }) if !lyrics.is_empty()
+            );
+            if has_timed_lyrics {
+                let raw_position = position();
+                let calibrated = self.calibrate_position(status, raw_position);
+                if let Some(position) = calibrated {
+                    if !self.cue.as_ref().is_some_and(|cue| cue.contains(position)) {
+                        let Ok(TrackLyrics::Loaded { lyrics, .. }) = self.cached.as_ref().unwrap() else {
+                            unreachable!()
+                        };
+                        let selected = lyrics.at_ms(position);
                             self.cue = Some(CueRange {
                                 from: selected
                                     .current_line()
@@ -207,27 +346,28 @@ impl LyricsSession {
                                 current: join_cues(selected.current),
                                 next: join_cues(selected.next),
                             });
-                        }
-                        let cue = self.cue.as_ref().unwrap();
-                        let hint = if status == PlaybackStatus::Paused {
-                            PlaybackHint::Paused
-                        } else {
-                            PlaybackHint::Playing
-                        };
-                        if self.last_status == Some(status)
-                            && self.last.as_ref().is_some_and(|last| {
-                                last.hint == hint
-                                    && last.current == cue.current
-                                    && last.next == cue.next
-                            })
-                        {
-                            return LyricsAction::Unchanged;
-                        }
-                        LyricsUpdate::playing(&cue.current, &cue.next)
-                    } else {
-                        LyricsUpdate::loading()
                     }
+                    let cue = self.cue.as_ref().unwrap();
+                    let hint = if status == PlaybackStatus::Paused {
+                        PlaybackHint::Paused
+                    } else {
+                        PlaybackHint::Playing
+                    };
+                    if self.last_status == Some(status)
+                        && self.last.as_ref().is_some_and(|last| {
+                            last.hint == hint
+                                && last.current == cue.current
+                                && last.next == cue.next
+                        })
+                    {
+                        return LyricsAction::Unchanged;
+                    }
+                    LyricsUpdate::playing(&cue.current, &cue.next)
+                } else {
+                    LyricsUpdate::loading()
                 }
+            } else {
+                match self.cached.as_ref().unwrap() {
                 Ok(TrackLyrics::Missing { .. }) => LyricsUpdate {
                     current: "未找到同名 .lrc 歌词".into(),
                     ..LyricsUpdate::no_lyrics()
@@ -241,6 +381,7 @@ impl LyricsSession {
                     ..LyricsUpdate::no_lyrics()
                 },
                 Err(error) => LyricsUpdate::playing("歌词加载失败", error.to_string()),
+                }
             }
         };
         if status == PlaybackStatus::Paused {
@@ -572,5 +713,30 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), future);
         assert!(folder.starts_with(base));
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn cached_online_lyrics_replace_missing_local_sidecar_without_network() {
+        let mut session = LyricsSession::with_online_fallback(true);
+        let key = TrackKey {
+            id: "online-hit".into(),
+            path: track().to_path_buf(),
+        };
+        let online_lrc = Lyrics::parse(b"[00:00.500]LRCLIB line\n[00:02.000]Next online").unwrap();
+        session.online_cache.insert(key, Some(online_lrc));
+        session.open(Some(("online-hit", track())));
+        session.cached = Some(Ok(TrackLyrics::Missing {
+            sidecar: track().with_extension("lrc"),
+        }));
+        assert!(!session.poll_online_fallback());
+        let update = snapshot(session.update_with(
+            true,
+            true,
+            PlaybackStatus::Playing,
+            || Some(600),
+            |_| panic!("should use cached online lyrics"),
+        ));
+        assert_eq!(update.current, "LRCLIB line");
+        assert_eq!(update.next, "Next online");
     }
 }

@@ -58,32 +58,81 @@ fn zone() -> String {
     }
 }
 #[repr(C)]
-struct Blur {
-    flags: u32,
-    enable: i32,
-    region: HRGN,
-    transition: i32,
+struct AccentPolicy {
+    accent_state: u32,
+    accent_flags: u32,
+    gradient_color: u32,
+    animation_id: u32,
+}
+#[repr(C)]
+struct WindowCompositionAttribData {
+    attrib: u32,
+    pv_data: *mut std::ffi::c_void,
+    cb_data: usize,
 }
 #[link(name = "dwmapi")]
 extern "system" {
-    fn DwmEnableBlurBehindWindow(hwnd: HWND, blur: *const Blur) -> i32;
+    fn DwmSetWindowAttribute(
+        hwnd: HWND,
+        dw_attribute: u32,
+        pv_attribute: *const std::ffi::c_void,
+        cb_attribute: u32,
+    ) -> i32;
+}
+fn apply_win10_acrylic(hwnd: HWND, material: Material) -> bool {
+    unsafe {
+        let corner: u32 = 2; // DWMWCP_ROUND
+        let _ = DwmSetWindowAttribute(hwnd, 33, (&corner as *const u32).cast(), 4);
+        let user32 = GetModuleHandleW(wide("user32.dll").as_ptr());
+        if user32 == 0 {
+            return false;
+        }
+        let Some(proc) = windows_sys::Win32::System::LibraryLoader::GetProcAddress(
+            user32,
+            b"SetWindowCompositionAttribute\0".as_ptr(),
+        ) else {
+            return false;
+        };
+        let set_wca: unsafe extern "system" fn(HWND, *mut WindowCompositionAttribData) -> i32 =
+            std::mem::transmute(proc);
+        let mut policy = match material {
+            Material::Liquid => AccentPolicy {
+                accent_state: 4,
+                accent_flags: 2,
+                gradient_color: 0xB8241C1A,
+                animation_id: 0,
+            },
+            Material::Frosted => AccentPolicy {
+                accent_state: 4,
+                accent_flags: 2,
+                gradient_color: 0xCC282220,
+                animation_id: 0,
+            },
+            Material::None => AccentPolicy {
+                accent_state: 0,
+                accent_flags: 0,
+                gradient_color: 0,
+                animation_id: 0,
+            },
+        };
+        let mut data = WindowCompositionAttribData {
+            attrib: 19,
+            pv_data: (&mut policy as *mut AccentPolicy).cast(),
+            cb_data: std::mem::size_of::<AccentPolicy>(),
+        };
+        set_wca(hwnd, &mut data) != 0
+    }
 }
 pub fn apply_material(hwnd: HWND) {
     let material = with(|w| w.appearance.active().material).unwrap_or(Material::None);
-    let blur = Blur {
-        flags: 1,
-        enable: (material != Material::None) as i32,
-        region: 0,
-        transition: 0,
-    };
-    let hr = unsafe { DwmEnableBlurBehindWindow(hwnd, &blur) };
+    let ok = apply_win10_acrylic(hwnd, material);
     with(|w| {
         w.material_status = if material == Material::None {
             "无材质".into()
-        } else if hr < 0 {
+        } else if !ok {
             format!("{:?} · 标准材质回退", material)
         } else {
-            format!("{:?} · 标准玻璃底板", material)
+            format!("{:?} · 实时亚克力玻璃", material)
         }
     });
 }
@@ -123,7 +172,7 @@ pub unsafe fn clock(dc: HDC, hwnd: HWND, dpi: f32) {
     } else {
         scene::background(p.material, h / 2, h)
     };
-    if p.material != Material::None {
+    if p.material != Material::None && !harbor_widget_style::native::runtime::is_attached(hwnd) {
         for y in 0..ch {
             let brush = CreateSolidBrush(colorref(scene::background(p.material, y, ch)));
             let r = RECT {
@@ -136,7 +185,10 @@ pub unsafe fn clock(dc: HDC, hwnd: HWND, dpi: f32) {
             DeleteObject(brush);
         }
     }
-    let ink = if !p.custom_color && p.material == Material::None {
+    let shared = harbor_widget_style::native::snapshot(hwnd);
+    let ink = if let Some(s) = &shared {
+        s.preferences.appearances[s.profile].text_color
+    } else if !p.custom_color && p.material == Material::None {
         bg ^ 0xffffff
     } else {
         p.rgb()
@@ -144,7 +196,13 @@ pub unsafe fn clock(dc: HDC, hwnd: HWND, dpi: f32) {
     let alpha = p.opacity();
     let rgb = |opacity: u8, red: bool| {
         colorref(scene::blend(
-            if red { 0xff453b } else { ink },
+            if red {
+                shared.as_ref().map_or(0xff453b, |s| {
+                    s.preferences.appearances[s.profile].highlight_color
+                })
+            } else {
+                ink
+            },
             bg,
             ((alpha as u32 * opacity as u32 + 127) / 255) as u8,
         ))

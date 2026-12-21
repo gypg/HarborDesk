@@ -55,6 +55,9 @@ impl Component {
     pub const fn needs_date(self) -> bool {
         matches!(self, Self::TodoDate | Self::AlmanacDate | Self::TaskSeries)
     }
+    pub const fn needs_target(self) -> bool {
+        self.needs_date() || matches!(self, Self::Clock | Self::Subtasks)
+    }
     pub const fn kind(self) -> Kind {
         match self {
             Self::Clock => Kind::Clock,
@@ -131,20 +134,23 @@ impl Profile {
             local: local.into(),
         })
     }
+    pub fn data_root(&self) -> PathBuf {
+        harbor_app_preferences::resolve_data_root(&self.local)
+    }
     pub fn startup_directory(&self) -> PathBuf {
-        self.local.join("HarborDesk/Dock")
+        self.data_root().join("Dock")
     }
     pub fn local_app_data(&self) -> &Path {
         &self.local
     }
     pub fn appearance_directory(&self) -> PathBuf {
-        self.local.join("HarborDesk/Appearance")
+        self.data_root().join("Appearance")
     }
     pub fn layout_directory(&self, component: Component, date: &str) -> Result<PathBuf, String> {
         if component.needs_date() {
             validate_date(date)?;
         }
-        let root = self.local.join("HarborDesk");
+        let root = self.data_root();
         Ok(match component {
             Component::TodoAll => root.join("Todo/WidgetLayout/TodoAll"),
             Component::TodoToday => root.join("Todo/WidgetLayout/TodoToday"),
@@ -160,6 +166,43 @@ impl Profile {
             Component::TaskSeries => root.join("TaskSeries/Date").join(date).join("WidgetLayout"),
             _ => root.join("WidgetLayout"),
         })
+    }
+    /// Resolve exactly the same identity used by production constructors.
+    /// Calendar/Countdown keep their existing style42/layout consumer.
+    pub fn style_identity(&self, component: Component, target: &str) -> Result<Option<harbor_widget_style::runtime::Identity>, String> {
+        use harbor_widget_style::{Kind as K, runtime::Identity};
+        if component.needs_date() { validate_date(target)?; }
+        let root = self.data_root();
+        let (directory, kind, key) = match component {
+            Component::Calendar | Component::CountdownDays => return Ok(None),
+            Component::Clock => {
+                let base = root.join("Clock");
+                let dir = if target.is_empty() || target == "primary" { base } else {
+                    let (slot, generation) = target.split_once('/').ok_or("时钟实例格式为 slot-N/generation-G")?;
+                    let n: usize = slot.strip_prefix("slot-").ok_or("时钟槽位无效")?.parse().map_err(|_| "时钟槽位无效")?;
+                    let g: u32 = generation.strip_prefix("generation-").ok_or("时钟代数无效")?.parse().map_err(|_| "时钟代数无效")?;
+                    if !(2..=16).contains(&n) || g == 0 || target != format!("slot-{n}/generation-{g}") { return Err("时钟槽位或代数无效".into()); }
+                    base.join("instances").join(slot).join(generation)
+                };
+                (dir, K::Clock, "primary".to_owned())
+            }
+            Component::Pomodoro => (root.join("Pomodoro"), K::Pomodoro, "primary".into()),
+            Component::TodoAll => (root.join("Todo"), K::TodoAll, "all".into()),
+            Component::TodoToday => (root.join("Todo"), K::TodoToday, "today".into()),
+            Component::TodoDate => (root.join("Todo"), K::TodoDate, format!("date-{target}")),
+            Component::Almanac => (root.join("Almanac"), K::Almanac, "primary".into()),
+            Component::AlmanacDate => (root.join("Almanac/DateInstances").join(target), K::Almanac, "primary".into()),
+            Component::TaskSeries => (root.join("TaskSeries/Date").join(target), K::TaskSeries, "primary".into()),
+            Component::Moments => (root.join("Moments"), K::Moments, "primary".into()),
+            Component::Subtasks => {
+                let b=target.as_bytes();
+                if b.len()!=36 || !b.iter().enumerate().all(|(i,c)| if [8,13,18,23].contains(&i) {*c==b'-'} else {c.is_ascii_hexdigit() && !c.is_ascii_uppercase()}) {
+                    return Err("子任务需要精确的父待办小写 UUID".into());
+                }
+                (root.join("Todo"), K::Subtasks, target.into())
+            }
+        };
+        Ok(Some(Identity::new(&directory, kind, &key)?))
     }
 }
 
@@ -235,6 +278,9 @@ pub(crate) struct Snapshot {
     pub read_only: bool,
 }
 pub(crate) fn snapshot(path: &Path) -> Result<Snapshot, String> {
+    snapshot_limited(path,4096)
+}
+pub(crate) fn snapshot_limited(path:&Path,limit:u64)->Result<Snapshot,String>{
     safe_ancestors(path.parent().ok_or("配置路径无父目录。")?)?;
     let metadata = match fs::symlink_metadata(path) {
         Ok(m) => m,
@@ -246,8 +292,8 @@ pub(crate) fn snapshot(path: &Path) -> Result<Snapshot, String> {
         }
         Err(e) => return Err(format!("读取配置失败：{e}")),
     };
-    if !metadata.is_file() || reparse(&metadata) || metadata.len() > 4096 {
-        return Err("配置类型异常、超过 4096 字节或包含重解析点；只读保留。".into());
+    if !metadata.is_file() || reparse(&metadata) || metadata.len() > limit {
+        return Err(format!("配置类型异常、超过 {limit} 字节或包含重解析点；只读保留。"));
     }
     let mut options = OpenOptions::new();
     options.read(true);
@@ -260,15 +306,15 @@ pub(crate) fn snapshot(path: &Path) -> Result<Snapshot, String> {
         .open(path)
         .map_err(|e| format!("读取配置失败：{e}"))?;
     let m = file.metadata().map_err(|e| e.to_string())?;
-    if !m.is_file() || reparse(&m) || m.len() > 4096 {
+    if !m.is_file() || reparse(&m) || m.len() > limit {
         return Err("配置文件已变化；只读保留。".into());
     }
     let mut bytes = Vec::new();
-    file.take(4097)
+    file.take(limit+1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    if bytes.len() > 4096 {
-        return Err("配置超过 4096 字节；只读保留。".into());
+    if bytes.len() as u64 > limit {
+        return Err(format!("配置超过 {limit} 字节；只读保留。"));
     }
     Ok(Snapshot {
         bytes: Some(bytes),

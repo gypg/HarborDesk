@@ -6,6 +6,12 @@ use crate::{
     queue::{display_track_title, write_silent_wav, AudioTransport, MusicQueue},
     WINDOW_CLASS,
 };
+use harbor_app_preferences::{
+    resolve_data_root_from_env,
+    runtime::{current_runtime_policy, preferences_changed_message, ThemeSurface},
+    ui_kit::{self, PixelBuffer, SkinOptions},
+    scale_dip, tr, Language,
+};
 use harbor_music_lyrics_window::{LyricsWindow, LyricsWindowOptions};
 use harbor_music_playback::{Playback, PlaybackEventKind, PlaybackStatus};
 use std::{
@@ -19,8 +25,8 @@ use std::{
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::{
-        CreateFontIndirectW, DeleteObject, GetStockObject, UpdateWindow, COLOR_BTNFACE,
-        DEFAULT_GUI_FONT, HBRUSH, HFONT,
+        CreateFontIndirectW, DeleteObject, GetDC, GetDeviceCaps, GetStockObject, InvalidateRect,
+        ReleaseDC, UpdateWindow, COLOR_BTNFACE, DEFAULT_GUI_FONT, HBRUSH, HDC, HFONT, LOGPIXELSX,
     },
     System::LibraryLoader::GetModuleHandleW,
     UI::{
@@ -29,6 +35,7 @@ use windows_sys::Win32::{
             OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST,
             OPENFILENAMEW,
         },
+        HiDpi::GetDpiForWindow,
         Input::KeyboardAndMouse::{
             GetKeyState, VK_CONTROL, VK_DELETE, VK_L, VK_LEFT, VK_O, VK_RETURN, VK_RIGHT, VK_SPACE,
         },
@@ -54,6 +61,39 @@ const LB_SETCURSEL_MSG: u32 = 0x0186;
 const LB_GETCURSEL_MSG: u32 = 0x0188;
 const BTN_PUSHBUTTON_STYLE: u32 = 0x0000;
 const STATIC_LEFT_STYLE: u32 = 0x0000;
+const WM_DPICHANGED_MSG: u32 = 0x02E0;
+
+fn system_dpi() -> u32 {
+    let dc = unsafe { GetDC(0) };
+    if dc == 0 {
+        return 96;
+    }
+    let dpi = unsafe { GetDeviceCaps(dc, LOGPIXELSX as i32) };
+    unsafe { ReleaseDC(0, dc) };
+    if dpi >= 72 {
+        dpi as u32
+    } else {
+        96
+    }
+}
+
+fn current_dpi(hwnd: HWND) -> u32 {
+    if hwnd != 0 {
+        let dpi = unsafe { GetDpiForWindow(hwnd) };
+        if dpi >= 72 {
+            return dpi;
+        }
+    }
+    let dc = unsafe { GetDC(hwnd) };
+    if dc != 0 {
+        let dpi = unsafe { GetDeviceCaps(dc, LOGPIXELSX as i32) };
+        unsafe { ReleaseDC(hwnd, dc) };
+        if dpi >= 72 {
+            return dpi as u32;
+        }
+    }
+    96
+}
 
 thread_local! {
     static WINDOW: RefCell<Option<Widget>> = const { RefCell::new(None) };
@@ -69,7 +109,7 @@ struct LyricsSurface {
 
 struct SystemFont(HFONT);
 impl SystemFont {
-    fn new() -> Self {
+    fn for_dpi_and_scale(dpi: u32, interface_scale: u16) -> Self {
         let mut metrics: NONCLIENTMETRICSW = unsafe { zeroed() };
         metrics.cbSize = size_of::<NONCLIENTMETRICSW>() as u32;
         if unsafe {
@@ -81,6 +121,18 @@ impl SystemFont {
             )
         } != 0
         {
+            let base_dpi = system_dpi().max(96) as i64;
+            let target_dpi = dpi.max(72) as i64;
+            let scale = interface_scale.clamp(75, 200) as i64;
+            if metrics.lfMessageFont.lfHeight != 0 && (target_dpi != base_dpi || scale != 100) {
+                let scaled = (metrics.lfMessageFont.lfHeight as i64 * target_dpi * scale)
+                    / (base_dpi * 100);
+                metrics.lfMessageFont.lfHeight = if scaled == 0 {
+                    metrics.lfMessageFont.lfHeight.signum()
+                } else {
+                    scaled as i32
+                };
+            }
             Self(unsafe { CreateFontIndirectW(&metrics.lfMessageFont) })
         } else {
             Self(0)
@@ -104,10 +156,92 @@ impl Drop for SystemFont {
 
 struct Widget {
     font: SystemFont,
+    dpi: u32,
+    theme: ThemeSurface,
     media: crate::smtc::MediaControls,
     displayed: Vec<harbor_music_library::Track>,
     queue: MusicQueue<NativeTransport>,
     test_mode: bool,
+}
+
+fn window_title(lang: Language) -> &'static str {
+    tr(lang, TITLE, "HarborDesk · 本機音樂", "HarborDesk · Local Music")
+}
+
+fn apply_localized_captions(hwnd: HWND, lang: Language) {
+    unsafe {
+        SetWindowTextW(hwnd, wide(window_title(lang)).as_ptr());
+    }
+    set_text(hwnd, ids::QUEUE_LABEL, tr(lang, "播放队列", "播放佇列", "Queue"));
+    set_text(hwnd, ids::NOW_PLAYING_LABEL, tr(lang, "当前曲目：", "目前曲目：", "Now Playing:"));
+    set_text(hwnd, ids::REFRESH, tr(lang, "刷新队列", "重新整理佇列", "Refresh"));
+    set_text(hwnd, ids::ADD_FILES, tr(lang, "添加音乐…", "新增音樂…", "Add Music..."));
+    set_text(hwnd, ids::REMOVE, tr(lang, "从队列移除", "從佇列移除", "Remove"));
+    set_text(hwnd, ids::PLAY, tr(lang, "播放选中曲目", "播放選取曲目", "Play Selected"));
+    set_text(hwnd, ids::PAUSE_RESUME, tr(lang, "暂停 / 恢复", "暫停 / 繼續", "Pause / Resume"));
+    set_text(hwnd, ids::PREVIOUS, tr(lang, "上一曲", "上一首", "Previous"));
+    set_text(hwnd, ids::NEXT, tr(lang, "下一曲", "下一首", "Next"));
+    set_text(hwnd, ids::DESKTOP_LYRICS, tr(lang, "桌面歌词", "桌面歌詞", "Lyrics"));
+    set_text(hwnd, ids::STOP, tr(lang, "停止", "停止", "Stop"));
+}
+
+fn apply_widget_font(hwnd: HWND) {
+    let font = with_widget(|widget| widget.font.handle()).unwrap_or(0);
+    if font == 0 {
+        return;
+    }
+    for id in ids::QUEUE..=ids::STOP {
+        let ctrl = child(hwnd, id);
+        if ctrl != 0 {
+            unsafe { SendMessageW(ctrl, WM_SETFONT, font as usize, 1) };
+        }
+    }
+    online::apply_font(hwnd, font);
+}
+
+fn replace_widget_font(hwnd: HWND, dpi: u32) {
+    let old_font = with_widget(|widget| {
+        widget.dpi = dpi;
+        let next = SystemFont::for_dpi_and_scale(dpi, widget.theme.interface_scale());
+        std::mem::replace(&mut widget.font, next)
+    });
+    apply_widget_font(hwnd);
+    // Keep the previous HFONT alive until every local and online child control
+    // has switched to the replacement via WM_SETFONT.
+    drop(old_font);
+}
+
+fn reload_preferences(hwnd: HWND) {
+    let dpi = current_dpi(hwnd);
+    let (lang, old_font) = with_widget(|widget| {
+        let _ = widget.theme.reload_from_env();
+        widget.dpi = dpi;
+        let next = SystemFont::for_dpi_and_scale(dpi, widget.theme.interface_scale());
+        let prev = std::mem::replace(&mut widget.font, next);
+        (widget.theme.language(), Some(prev))
+    })
+    .unwrap_or((Language::SimplifiedChinese, None));
+    apply_widget_font(hwnd);
+    drop(old_font);
+    apply_localized_captions(hwnd, lang);
+    apply_skin(hwnd);
+    layout_controls(hwnd);
+    update_timer(hwnd);
+    unsafe { InvalidateRect(hwnd, null(), 1) };
+}
+
+fn apply_skin(hwnd: HWND) {
+    let Some(palette) = with_widget(|widget| widget.theme.palette()) else {
+        return;
+    };
+    let opts = SkinOptions {
+        primary_ids: &[control_id(ids::PLAY)],
+        tonal_ids: &[control_id(ids::PAUSE_RESUME), control_id(ids::DESKTOP_LYRICS)],
+        danger_ids: &[],
+        control_bg: None,
+        card_child_ids: &[],
+    };
+    ui_kit::skin_window(hwnd, palette, &opts);
 }
 
 struct NativeTransport {
@@ -130,7 +264,7 @@ impl NativeTransport {
 
 struct ActivityBridge {
     publisher: Option<harbor_activity_island::MusicPublisher>,
-    _registration: Option<harbor_activity_island::MusicRegistration>,
+    registration: Option<harbor_activity_island::MusicRegistration>,
     title: Option<String>,
     ended: u64,
     warning: Option<String>,
@@ -158,7 +292,7 @@ impl ActivityBridge {
         };
         Self {
             publisher,
-            _registration: registration,
+            registration,
             title: None,
             ended: 0,
             warning,
@@ -359,7 +493,7 @@ fn toggle_lyrics(hwnd: HWND) -> Result<(), String> {
             }
             LyricsSurface {
                 window: LyricsWindow::new(hwnd, options).map_err(|error| error.to_string())?,
-                session: LyricsSession::default(),
+                session: LyricsSession::with_online_fallback(!test_mode),
                 generation: 0,
             }
         }
@@ -508,17 +642,20 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
     add_button(hwnd, "停止", ids::STOP)?;
     create_control(hwnd, "STATIC", "", ids::STATUS, STATIC_LEFT_STYLE)?;
     online::create(hwnd)?;
+    let dpi = current_dpi(hwnd);
+    let lang = with_widget(|widget| widget.theme.language()).unwrap_or(Language::SimplifiedChinese);
+    let need_recreate = with_widget(|widget| widget.dpi != dpi).unwrap_or(false);
+    if need_recreate {
+        replace_widget_font(hwnd, dpi);
+    } else {
+        apply_widget_font(hwnd);
+    }
+    apply_localized_captions(hwnd, lang);
     layout_controls(hwnd);
     refresh_list(hwnd);
     update_status(hwnd);
     update_timer(hwnd);
-    let font = with_widget(|widget| widget.font.handle()).unwrap_or(0);
-    for id in ids::QUEUE..=ids::STOP {
-        let ctrl = child(hwnd, id);
-        if ctrl != 0 && font != 0 {
-            unsafe { SendMessageW(ctrl, WM_SETFONT, font as usize, 1) };
-        }
-    }
+    apply_skin(hwnd);
     Ok(())
 }
 
@@ -538,26 +675,54 @@ fn layout_controls(hwnd: HWND) {
     if unsafe { GetClientRect(hwnd, &mut rect) } == 0 {
         return;
     }
-    let width = (rect.right - rect.left).max(480);
-    let height = (rect.bottom - rect.top).max(340);
-    let margin = 20;
-    let inner_width = width - margin * 2;
-    move_child(hwnd, ids::QUEUE_LABEL, margin, 12, 150, 24);
-    move_child(hwnd, ids::NOW_PLAYING_LABEL, margin + 150, 13, 85, 22);
+    let (dpi, interface_scale) = with_widget(|widget| {
+        let dpi = if widget.dpi >= 72 {
+            widget.dpi
+        } else {
+            current_dpi(hwnd)
+        };
+        (dpi, widget.theme.interface_scale())
+    })
+    .unwrap_or_else(|| (current_dpi(hwnd), 100));
+    let s = |dip: i32| scale_dip(dip, dpi, interface_scale);
+    let width = (rect.right - rect.left).max(s(480));
+    let height = (rect.bottom - rect.top).max(s(340));
+    let margin = s(20);
+    let inner_width = (width - margin * 2).max(s(240));
+    let queue_label_w = s(150);
+    let now_label_w = s(85);
+    let stop_w = s(100);
+    move_child(hwnd, ids::QUEUE_LABEL, margin, s(12), queue_label_w, s(24));
+    move_child(
+        hwnd,
+        ids::NOW_PLAYING_LABEL,
+        margin + queue_label_w,
+        s(13),
+        now_label_w,
+        s(22),
+    );
     move_child(
         hwnd,
         ids::NOW_PLAYING,
-        margin + 235,
-        13,
-        inner_width - 235,
-        22,
+        margin + queue_label_w + now_label_w,
+        s(13),
+        (inner_width - queue_label_w - now_label_w - stop_w - s(20)).max(s(40)),
+        s(22),
     );
-    move_child(hwnd, ids::QUEUE, margin, 44, inner_width, height - 164);
+    move_child(
+        hwnd,
+        ids::QUEUE,
+        margin,
+        s(44),
+        inner_width,
+        (height - s(164)).max(s(40)),
+    );
 
-    let gap = 10;
-    let button_width = (inner_width - gap * 3) / 4;
-    let row_one_y = height - 108;
-    let row_two_y = height - 64;
+    let gap = s(10);
+    let button_width = ((inner_width - gap * 3) / 4).max(s(60));
+    let button_h = s(34);
+    let row_one_y = height - s(108);
+    let row_two_y = height - s(64);
     for (position, id) in [ids::REFRESH, ids::ADD_FILES, ids::REMOVE, ids::PLAY]
         .into_iter()
         .enumerate()
@@ -568,7 +733,7 @@ fn layout_controls(hwnd: HWND) {
             margin + position as i32 * (button_width + gap),
             row_one_y,
             button_width,
-            34,
+            button_h,
         );
     }
     for (position, id) in [
@@ -586,20 +751,12 @@ fn layout_controls(hwnd: HWND) {
             margin + position as i32 * (button_width + gap),
             row_two_y,
             button_width,
-            34,
+            button_h,
         );
     }
-    move_child(hwnd, ids::STOP, width - 120, 8, 100, 28);
-    move_child(
-        hwnd,
-        ids::NOW_PLAYING,
-        margin + 235,
-        13,
-        (inner_width - 355).max(1),
-        22,
-    );
-    move_child(hwnd, ids::STATUS, margin, height - 26, inner_width, 20);
-    online::layout(hwnd, width, height);
+    move_child(hwnd, ids::STOP, width - margin - stop_w, s(8), stop_w, s(28));
+    move_child(hwnd, ids::STATUS, margin, height - s(26), inner_width, s(20));
+    online::layout(hwnd, width, height, dpi, interface_scale);
 }
 
 fn set_text(hwnd: HWND, id: u32, text: &str) {
@@ -701,8 +858,19 @@ fn update_status(hwnd: HWND) {
 
 fn update_timer(hwnd: HWND) {
     unsafe { KillTimer(hwnd, TIMER_POLL) };
-    let polling = with_widget(|widget| widget.queue.needs_poll()).unwrap_or(false);
-    if polling && unsafe { SetTimer(hwnd, TIMER_POLL, POLL_INTERVAL_MS, None) } == 0 {
+    let (polling, interval) = with_widget(|widget| {
+        let policy = current_runtime_policy(widget.theme.preferences());
+        let ms = if policy.pause_background_effects {
+            300
+        } else if policy.balanced {
+            200
+        } else {
+            POLL_INTERVAL_MS
+        };
+        (widget.queue.needs_poll(), ms)
+    })
+    .unwrap_or((false, POLL_INTERVAL_MS));
+    if polling && unsafe { SetTimer(hwnd, TIMER_POLL, interval, None) } == 0 {
         with_widget(|widget| {
             widget
                 .queue
@@ -934,15 +1102,47 @@ unsafe extern "system" fn window_proc(
         },
         WM_GETMINMAXINFO if lparam != 0 => {
             let limits = unsafe { &mut *(lparam as *mut MINMAXINFO) };
+            let (dpi, interface_scale) = with_widget(|widget| {
+                let dpi = if widget.dpi >= 72 {
+                    widget.dpi
+                } else {
+                    current_dpi(hwnd)
+                };
+                (dpi, widget.theme.interface_scale())
+            })
+            .unwrap_or_else(|| (current_dpi(hwnd), 100));
             let mut min = RECT {
                 left: 0,
                 top: 0,
-                right: 520,
-                bottom: if online::enabled() { 650 } else { 350 },
+                right: scale_dip(520, dpi, interface_scale),
+                bottom: scale_dip(if online::enabled() { 650 } else { 350 }, dpi, interface_scale),
             };
             unsafe { AdjustWindowRectEx(&mut min, WS_OVERLAPPEDWINDOW, 0, WS_EX_APPWINDOW) };
             limits.ptMinTrackSize.x = min.right - min.left;
             limits.ptMinTrackSize.y = min.bottom - min.top;
+            0
+        }
+        WM_DPICHANGED_MSG => {
+            let new_dpi = (wparam & 0xFFFF) as u32;
+            if new_dpi >= 72 {
+                if lparam != 0 {
+                    let suggested = unsafe { &*(lparam as *const RECT) };
+                    unsafe {
+                        SetWindowPos(
+                            hwnd,
+                            0,
+                            suggested.left,
+                            suggested.top,
+                            suggested.right - suggested.left,
+                            suggested.bottom - suggested.top,
+                            SWP_NOZORDER | SWP_NOACTIVATE,
+                        );
+                    }
+                }
+                replace_widget_font(hwnd, new_dpi);
+                layout_controls(hwnd);
+                unsafe { InvalidateRect(hwnd, null(), 1) };
+            }
             0
         }
         WM_SIZE => {
@@ -993,12 +1193,93 @@ unsafe extern "system" fn window_proc(
                 update_status(hwnd);
             }
             update_lyrics(hwnd);
-            online::visual_tick();
+            let pause_visual = with_widget(|widget| {
+                current_runtime_policy(widget.theme.preferences()).pause_background_effects
+            })
+            .unwrap_or(false);
+            if !pause_visual {
+                online::visual_tick();
+            }
             online::record(hwnd, "tick");
+            0
+        }
+        WM_ERASEBKGND => {
+            with_widget(|widget| {
+                let mut r: RECT = unsafe { zeroed() };
+                unsafe { GetClientRect(hwnd, &mut r) };
+                let w = (r.right - r.left).max(1);
+                let h = (r.bottom - r.top).max(1);
+                let tokens = widget.theme.tokens();
+                let mut buf = PixelBuffer::new(w, h, tokens.canvas);
+                let queue = child(hwnd, ids::QUEUE);
+                if queue != 0 {
+                    let mut qr: RECT = unsafe { zeroed() };
+                    if unsafe { GetWindowRect(queue, &mut qr) } != 0 {
+                        unsafe {
+                            windows_sys::Win32::Graphics::Gdi::MapWindowPoints(
+                                0,
+                                hwnd,
+                                &mut qr as *mut RECT as *mut POINT,
+                                2,
+                            )
+                        };
+                        let pad = scale_dip(3, widget.dpi.max(96), widget.theme.interface_scale()) as f32;
+                        buf.draw_card(
+                            qr.left as f32 - pad,
+                            qr.top as f32 - pad,
+                            (qr.right - qr.left) as f32 + pad * 2.0,
+                            (qr.bottom - qr.top) as f32 + pad * 2.0,
+                            scale_dip(10, widget.dpi.max(96), widget.theme.interface_scale()) as f32,
+                            &tokens,
+                        );
+                    }
+                }
+                ui_kit::present_buffer(wparam as HDC, 0, 0, &buf, |_| {});
+                1
+            })
+            .unwrap_or(0)
+        }
+        WM_CTLCOLORSTATIC | WM_CTLCOLORLISTBOX | WM_CTLCOLOREDIT => {
+            let is_input = message == WM_CTLCOLORLISTBOX || message == WM_CTLCOLOREDIT;
+            with_widget(|widget| widget.theme.ctl_color(wparam as HDC, is_input))
+                .unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, message, wparam, lparam) })
+        }
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => {
+            reload_preferences(hwnd);
+            0
+        }
+        m if m == preferences_changed_message() => {
+            reload_preferences(hwnd);
             0
         }
         crate::smtc::WAKE => {
             if with_widget(|widget| widget.media.dispatch_one(&mut widget.queue)) == Some(true) {
+                update_controls(hwnd);
+            }
+            0
+        }
+        harbor_activity_island::MUSIC_ACTION => {
+            use harbor_activity_island::MusicAction;
+            let handled = with_widget(|widget| {
+                let queue = &mut widget.queue;
+                let transport = queue.transport();
+                if transport.pending_stream.is_some() || transport.activity.registration.is_none() {
+                    return false;
+                }
+                let action = transport.activity.publisher.as_ref().and_then(|source| source.action(wparam, lparam));
+                let result = match (action, queue.playback_status()) {
+                    (Some(MusicAction::Pause), PlaybackStatus::Playing)
+                    | (Some(MusicAction::Resume), PlaybackStatus::Paused) => queue.toggle_pause(),
+                    (Some(MusicAction::Next), _) => queue.navigate_playing(true),
+                    (Some(MusicAction::Previous), _) => queue.navigate_playing(false),
+                    _ => return false,
+                };
+                if let Err(error) = result {
+                    queue.show_error(error);
+                }
+                true
+            });
+            if handled == Some(true) {
                 update_controls(hwnd);
             }
             0
@@ -1084,11 +1365,21 @@ fn create_window(
     let player = NativeTransport::new(profile_dir)?;
     let queue = match profile_dir {
         Some(profile) => MusicQueue::open_in(profile, player)?,
-        None => MusicQueue::open_default(player)?,
+        None => match resolve_data_root_from_env() {
+            Some(root) => MusicQueue::open_in(&root.join("Music"), player)?,
+            None => MusicQueue::open_default(player)?,
+        },
     };
+    let theme = ThemeSurface::from_env();
+    let initial_title = window_title(theme.language());
+    let initial_dpi = system_dpi();
+    let initial_scale = theme.interface_scale();
+    let font = SystemFont::for_dpi_and_scale(initial_dpi, initial_scale);
     WINDOW.with(|slot| {
         *slot.borrow_mut() = Some(Widget {
-            font: SystemFont::new(),
+            font,
+            dpi: initial_dpi,
+            theme,
             media: Default::default(),
             queue,
             test_mode,
@@ -1096,9 +1387,11 @@ fn create_window(
         });
     });
     let class_name = wide(WINDOW_CLASS);
-    let title = wide(TITLE);
+    let title = wide(initial_title);
     let module = unsafe { GetModuleHandleW(null()) };
     let style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    let init_w = scale_dip(780, initial_dpi, initial_scale);
+    let init_h = scale_dip(if online::enabled() { 800 } else { 560 }, initial_dpi, initial_scale);
     let hwnd = unsafe {
         CreateWindowExW(
             WS_EX_APPWINDOW,
@@ -1107,8 +1400,8 @@ fn create_window(
             style,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
-            780,
-            if online::enabled() { 800 } else { 560 },
+            init_w,
+            init_h,
             0,
             0,
             module,
@@ -1125,6 +1418,13 @@ fn create_window(
         ));
     }
     MAIN_HWND.with(|slot| slot.set(hwnd));
+    with_widget(|widget| {
+        if let Some(registration) = &widget.queue.transport().activity.registration {
+            if let Err(error) = registration.attach_window(hwnd) {
+                widget.queue.show_error(format!("小岛控制不可用：{error}"));
+            }
+        }
+    });
     if let Some(show) = initial_show(visible) {
         unsafe {
             ShowWindow(hwnd, show);
@@ -1720,6 +2020,104 @@ mod tests {
                 PathBuf::from("C:\\音频\\一.wav"),
                 PathBuf::from("C:\\音频\\二.wav")
             ]
+        );
+    }
+
+    #[test]
+    fn hidden_music_window_dpi_change_and_prefs_replace_hfont_cleanly() {
+        use windows_sys::Win32::Graphics::Gdi::{GetObjectW, LOGFONTW};
+
+        let dir = SelfCheckDir::new().expect("create temp music dir");
+        let hwnd = create_window(Some(&dir.0), true, false).expect("create hidden music window");
+        assert!(current_dpi(hwnd) >= 72);
+
+        let play_btn = child(hwnd, ids::PLAY);
+        assert_ne!(play_btn, 0);
+        let font_before = unsafe { SendMessageW(play_btn, WM_GETFONT, 0, 0) } as HFONT;
+        assert_ne!(font_before, 0);
+        let mut lf: LOGFONTW = unsafe { zeroed() };
+        assert!(
+            unsafe {
+                GetObjectW(
+                    font_before,
+                    size_of::<LOGFONTW>() as i32,
+                    (&mut lf as *mut LOGFONTW).cast(),
+                )
+            } > 0,
+            "initial music control HFONT must be live"
+        );
+
+        let suggested = RECT {
+            left: 20,
+            top: 20,
+            right: 20 + 1170,
+            bottom: 20 + 840,
+        };
+        let dpi_144: usize = (144usize << 16) | 144usize;
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_DPICHANGED_MSG,
+                dpi_144,
+                (&suggested as *const RECT) as isize,
+            );
+        }
+        assert_eq!(with_widget(|w| w.dpi), Some(144));
+
+        let font_after_dpi = unsafe { SendMessageW(play_btn, WM_GETFONT, 0, 0) } as HFONT;
+        assert_ne!(font_after_dpi, 0);
+        assert_ne!(font_after_dpi, font_before);
+        assert!(
+            unsafe {
+                GetObjectW(
+                    font_after_dpi,
+                    size_of::<LOGFONTW>() as i32,
+                    (&mut lf as *mut LOGFONTW).cast(),
+                )
+            } > 0,
+            "post-DPI music HFONT must be live"
+        );
+        assert_eq!(
+            unsafe {
+                GetObjectW(
+                    font_before,
+                    size_of::<LOGFONTW>() as i32,
+                    (&mut lf as *mut LOGFONTW).cast(),
+                )
+            },
+            0,
+            "previous music HFONT must be deleted after WM_SETFONT"
+        );
+
+        let prefs_msg = preferences_changed_message();
+        if prefs_msg != 0 {
+            unsafe { SendMessageW(hwnd, prefs_msg, 0, 0) };
+        }
+        let font_after_prefs = unsafe { SendMessageW(play_btn, WM_GETFONT, 0, 0) } as HFONT;
+        assert_ne!(font_after_prefs, 0);
+        assert!(
+            unsafe {
+                GetObjectW(
+                    font_after_prefs,
+                    size_of::<LOGFONTW>() as i32,
+                    (&mut lf as *mut LOGFONTW).cast(),
+                )
+            } > 0,
+            "post-preferences music HFONT must be live"
+        );
+
+        unsafe { SendMessageW(hwnd, WM_CLOSE, 0, 0) };
+        assert_eq!(unsafe { IsWindow(hwnd) }, 0);
+        assert_eq!(
+            unsafe {
+                GetObjectW(
+                    font_after_prefs,
+                    size_of::<LOGFONTW>() as i32,
+                    (&mut lf as *mut LOGFONTW).cast(),
+                )
+            },
+            0,
+            "final music HFONT must be freed after window close"
         );
     }
 }

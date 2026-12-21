@@ -835,3 +835,60 @@ mod durable_tests {
         .unwrap();
     }
 }
+
+#[cfg(test)]
+#[test]
+fn d08_production_clock_consumes_common_style_identity() {
+    let dir = std::env::temp_dir().join(format!(
+        "d08-clock-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    let identity = harbor_widget_style::runtime::Identity::new(
+        &dir,
+        harbor_widget_style::Kind::Clock,
+        "primary",
+    )
+    .unwrap();
+    STATE.with(|s| *s.borrow_mut() = Some(Widget::new(Config::default()).load(&dir)));
+    let hwnd = build(false).unwrap();
+    let result = harbor_widget_style::native::runtime::verify_consumer(hwnd).and_then(|()| {
+        // Existing position persistence also calls the rich appearance journal.
+        // It must preserve the shared theme's chosen material and color.
+        remember_position(hwnd);
+        let current = harbor_widget_style::native::runtime::monitor(hwnd)?;
+        if current.applied.appearances[current.applied.theme].material
+            != harbor_widget_style::Material::Solid
+            || current.applied.appearances[current.applied.theme].panel_color != 0x28496a
+        {
+            return Err("时钟位置保存覆盖了统一材质或颜色".into());
+        }
+        Ok(())
+    });
+    unsafe {
+        DestroyWindow(hwnd);
+    }
+    drop_state();
+    result.unwrap();
+    STATE.with(|s| *s.borrow_mut() = Some(Widget::new(Config::default()).load(&dir)));
+    let second = build(false).unwrap();
+    let restored = harbor_widget_style::native::runtime::monitor(second).unwrap();
+    assert_eq!(
+        (
+            restored.applied.theme,
+            restored.applied.scale,
+            restored.applied.locked
+        ),
+        (2, 150, true)
+    );
+    unsafe {
+        SendMessageW(second, WM_CLOSE, 0, 0);
+    }
+    drop_state();
+    assert!(!harbor_widget_style::runtime::should_restore(&identity).unwrap());
+    std::fs::remove_dir_all(dir).unwrap();
+}

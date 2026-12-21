@@ -10,9 +10,16 @@ description = "Native Win32 shared todo and reminder widgets for HarborDesk"
 name = "harbor_todo_widget"
 path = "src/lib.rs"
 
+[features]
+# D08's frozen runtime is a required part of the final Group 2 assembly.
+default = ["d08-style-adapter"]
+d08-style-adapter = ["dep:harbor-widget-style"]
+
 [dependencies]
 harbor-todo-core = { path = "../todo-core" }
+harbor-task-series = { path = "../task-series" }
 harbor-widget-layout = { path = "../widget-layout" }
+harbor-widget-style = { path = "../widget-style", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.52.0", features = [

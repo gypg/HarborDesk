@@ -17,6 +17,9 @@ use windows_sys::Win32::{
     UI::{Controls::TB_BUTTONCOUNT, WindowsAndMessaging::*},
 };
 mod fixture;
+pub(crate) mod native;
+#[cfg(any(test, feature = "d07-qa"))]
+pub(crate) mod native_qa;
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }

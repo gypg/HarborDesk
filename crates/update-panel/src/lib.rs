@@ -14,6 +14,8 @@ pub mod reminders;
 #[cfg(any(windows, test))]
 mod response;
 #[cfg(windows)]
+pub mod session;
+#[cfg(windows)]
 mod win32;
 
 pub use harbor_update_catalog::{Assessment, Offer};
@@ -24,6 +26,67 @@ pub use model::{
 
 pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/gypg/HarborDesk/feature/night9-edge-search/docs/update-catalog.json";
 pub const WINDOW_CLASS: &str = "HarborDesk.UpdatePanel.v1";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublicCheckReport {
+    pub url: String,
+    pub current_version: String,
+    pub status: String,
+    pub latest_version: Option<String>,
+    pub detail: String,
+}
+
+/// Performs a single read-only public HTTPS catalog reachability and schema check
+/// using the native WinHTTP transport (TLS 1.2+, strict host/header/size limits).
+/// Never writes local state, never downloads packages, and never opens a window.
+pub fn check_public_catalog(
+    current_version: &str,
+    timeout: std::time::Duration,
+) -> Result<PublicCheckReport, String> {
+    #[cfg(windows)]
+    {
+        let transport = http::WinHttp;
+        let ctx = FetchContext::new(timeout);
+        let bytes = transport
+            .fetch(&ctx)
+            .map_err(|e| format!("公网目录拉取失败：{e}"))?;
+        let catalog = harbor_update_catalog::Catalog::parse(&bytes)
+            .map_err(|e| format!("公网目录校验失败：{e}"))?;
+        let current = harbor_update_catalog::Version::parse(current_version)
+            .map_err(|e| format!("当前版本号格式无效：{e}"))?;
+        let latest_str = catalog.version().to_string();
+        let (status, detail) = match catalog.assess(&current) {
+            Assessment::Same => (
+                "current".to_owned(),
+                format!("已是最新版本（目录最新 {latest_str}）"),
+            ),
+            Assessment::Older => (
+                "ahead".to_owned(),
+                format!("当前版本高于公网目录（目录最新 {latest_str}）"),
+            ),
+            Assessment::Newer(offer) => (
+                "available".to_owned(),
+                format!(
+                    "发现可验证候选版本 {}（SHA-256 {}…）",
+                    offer.version(),
+                    &offer.portable().sha256()[..12.min(offer.portable().sha256().len())]
+                ),
+            ),
+        };
+        Ok(PublicCheckReport {
+            url: CATALOG_URL.to_owned(),
+            current_version: current_version.to_owned(),
+            status,
+            latest_version: Some(latest_str),
+            detail,
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (current_version, timeout);
+        Err("public update check requires Windows".to_owned())
+    }
+}
 
 /// Stable native IDs, also used by the hidden control check.
 pub mod controls {
@@ -58,11 +121,14 @@ pub fn run(current_version: &str) -> Result<(), String> {
 }
 
 /// Runs native controls hidden with synthetic catalogs and injected ports.
-/// No network request, browser or visible window is started by this check.
+/// Also verifies the full Dock host-lifetime update reminder session on an
+/// isolated private desktop. No network request, browser or visible window on
+/// the interactive desktop is started by this check.
 pub fn self_check() -> Result<(), String> {
     #[cfg(windows)]
     {
-        win32::self_check()
+        win32::self_check()?;
+        session::self_check()
     }
     #[cfg(not(windows))]
     {

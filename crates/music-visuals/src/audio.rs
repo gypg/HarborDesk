@@ -1,9 +1,6 @@
-use harbor_audio_spectrum_core::Band;
+use harbor_audio_spectrum_core::{visual_bins, Band, DISPLAY_BANDS, VISUAL_BINS};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
-
-const DISPLAY_BANDS: usize = 24;
-const VISUAL_BINS: usize = 32;
 
 #[derive(Clone)]
 struct State {
@@ -41,12 +38,7 @@ fn zero_analysis() -> Value {
 }
 
 fn publish_bands(state: &mut State, bands: &[Band]) {
-    let levels: Vec<f32> = bands
-        .iter()
-        .take(DISPLAY_BANDS)
-        .map(|band| band.level.clamp(0.0, 1.0))
-        .collect();
-    if levels.len() != DISPLAY_BANDS {
+    if bands.len() < DISPLAY_BANDS {
         state.analysis = zero_analysis();
         return;
     }
@@ -54,15 +46,8 @@ fn publish_bands(state: &mut State, bands: &[Band]) {
     // GlassBoard's source renderer consumes 24 log-spaced display bands.
     // Folia's sourced stage consumes 32 normalized bins; interpolate the same
     // captured spectrum without adding a second analyzer or audio source.
-    let bins: Vec<f32> = (0..VISUAL_BINS)
-        .map(|index| {
-            let position = index as f32 * (DISPLAY_BANDS - 1) as f32 / (VISUAL_BINS - 1) as f32;
-            let left = position.floor() as usize;
-            let right = (left + 1).min(DISPLAY_BANDS - 1);
-            let fraction = position - left as f32;
-            levels[left] * (1.0 - fraction) + levels[right] * fraction
-        })
-        .collect();
+    let levels = std::array::from_fn(|index| bands[index].level.clamp(0.0, 1.0));
+    let bins = visual_bins(&levels);
     let energy = bins.iter().sum::<f32>() / VISUAL_BINS as f32;
     state.analysis = json!({ "energy": energy, "bins": bins, "eq24": levels });
 }

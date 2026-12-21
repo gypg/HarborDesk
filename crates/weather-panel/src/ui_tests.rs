@@ -25,16 +25,14 @@ impl Drop for Hidden {
 #[test]
 fn native_confirmation_and_saved_id_survive_denied_location_and_network_failure() {
     crate::inactive::run(|| {
-        let tmp = TempStore(
-            std::env::temp_dir().join(format!(
+        let tmp = TempStore(std::env::temp_dir().join(format!(
                 "harbor-weather-ui-{}-{}",
                 std::process::id(),
                 SystemTime::now()
                     .duration_since(UNIX_EPOCH)
                     .unwrap()
                     .as_nanos()
-            )),
-        );
+            )));
         fs::create_dir(&tmp.0).map_err(|e| e.to_string())?;
         let store = Store::at(&tmp.0);
         let mut state = Ui::new(Session::from_store(&store));

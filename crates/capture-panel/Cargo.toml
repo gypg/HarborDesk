@@ -15,6 +15,7 @@ name = "capture-panel-self-check"
 path = "src/bin/self_check.rs"
 
 [dependencies]
+harbor-app-preferences = { path = "../app-preferences" }
 harbor-capture-editor = { path = "../capture-editor" }
 
 [target.'cfg(windows)'.dependencies]

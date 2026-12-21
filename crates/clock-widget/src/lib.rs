@@ -31,6 +31,15 @@ pub fn run() -> Result<(), String> {
     }
 }
 
+/// Restores only enabled, non-closed identities from the current sixteen-slot
+/// registry. Unlike explicit `run`, this never calls `Registry::launch`.
+pub fn run_restored() -> Result<(), String> {
+    #[cfg(windows)]
+    { win32::run_restored(config::Config::from_env()) }
+    #[cfg(not(windows))]
+    { Err("时钟实例恢复需要 Windows".into()) }
+}
+
 /// Headless verification: pure rules with synthetic UTC, then a hidden native
 /// window whose real controls are driven through start/pause/resume/reset/close.
 /// Nothing is displayed.

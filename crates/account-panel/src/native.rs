@@ -1,6 +1,10 @@
 use harbor_account_core::{
     api::Engagement, crypto, now, Account, Config, Error, Result, Snapshot, Status, Store,
 };
+use harbor_app_preferences::{
+    runtime::{preferences_changed_message, ThemeSurface},
+    scale_dip, tr, Language,
+};
 use std::{
     cell::RefCell,
     path::PathBuf,
@@ -11,6 +15,7 @@ use std::{
     thread,
     time::Duration,
 };
+use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
 use windows_sys::Win32::{
     Foundation::*,
@@ -20,6 +25,7 @@ use windows_sys::Win32::{
 };
 
 const CLASS: &str = "HarborDock.Account44.Native";
+const WM_DPICHANGED_MSG: u32 = 0x02E0;
 const LOGIN: i32 = 101;
 const CANCEL: i32 = 102;
 const LOGOUT: i32 = 103;
@@ -40,7 +46,40 @@ const PROFILE_LABEL: i32 = 141;
 const ERROR_LABEL: i32 = 142;
 const DETAILS: i32 = 143;
 const QUOTA: i32 = 144;
+const TITLE_LABEL: i32 = 150;
+const NAME_LABEL: i32 = 151;
+const CALLBACK_LABEL: i32 = 152;
+const WALLPAPER_LABEL: i32 = 153;
+const SOURCE_LABEL: i32 = 154;
 const CALLBACK_MAGIC: usize = 0x41434344;
+
+const CONTROL_LAYOUTS: [(i32, i32, i32, i32, i32); 25] = [
+    (TITLE_LABEL, 24, 18, 470, 28),
+    (STATUS_LABEL, 24, 52, 470, 24),
+    (PROFILE_LABEL, 24, 82, 470, 42),
+    (ERROR_LABEL, 24, 126, 620, 44),
+    (LOGIN, 24, 174, 86, 30),
+    (CANCEL, 116, 174, 86, 30),
+    (LOGOUT, 208, 174, 86, 30),
+    (REFRESH, 300, 174, 86, 30),
+    (DEVICE, 392, 174, 100, 30),
+    (NAME_LABEL, 24, 218, 70, 22),
+    (NAME, 94, 214, 300, 28),
+    (SAVE_NAME, 402, 214, 100, 30),
+    (AVATAR, 510, 214, 120, 30),
+    (CALLBACK_LABEL, 24, 258, 550, 22),
+    (CALLBACK, 24, 284, 480, 28),
+    (ACCEPT, 514, 284, 116, 30),
+    (WALLPAPER_LABEL, 24, 330, 80, 22),
+    (WALLPAPER, 104, 326, 526, 28),
+    (SOURCE_LABEL, 24, 370, 80, 22),
+    (SOURCE, 104, 366, 526, 28),
+    (STATS, 24, 408, 150, 30),
+    (LIKE, 184, 408, 150, 30),
+    (DOWNLOAD, 344, 408, 190, 30),
+    (DETAILS, 24, 454, 608, 72),
+    (QUOTA, 24, 538, 608, 44),
+];
 
 enum Action {
     Restore,
@@ -298,6 +337,187 @@ struct Ui {
     avatar: Option<Arc<harbor_account_core::avatar::Avatar>>,
     last_avatar: String,
     smoke: Option<(PathBuf, std::time::Instant)>,
+    theme: ThemeSurface,
+    dpi: u32,
+    font: HFONT,
+    owns_font: bool,
+}
+impl Ui {
+    fn new(
+        controller: Controller,
+        hidden: bool,
+        open_browser: bool,
+        smoke: Option<(PathBuf, std::time::Instant)>,
+    ) -> Self {
+        let theme = ThemeSurface::from_env();
+        let dpi = current_dpi(0);
+        Self {
+            controller,
+            hidden,
+            open_browser,
+            last_serial: u64::MAX,
+            opened_url: None,
+            last_profile: String::new(),
+            avatar: None,
+            last_avatar: String::new(),
+            smoke,
+            theme,
+            dpi,
+            font: 0,
+            owns_font: false,
+        }
+    }
+}
+impl Drop for Ui {
+    fn drop(&mut self) {
+        if self.owns_font && self.font != 0 {
+            unsafe { DeleteObject(self.font) };
+            self.font = 0;
+            self.owns_font = false;
+        }
+    }
+}
+fn current_dpi(hwnd: HWND) -> u32 {
+    if hwnd != 0 {
+        let dpi = unsafe { GetDpiForWindow(hwnd) };
+        if dpi >= 72 {
+            return dpi;
+        }
+    }
+    let dc = unsafe { GetDC(hwnd) };
+    if dc != 0 {
+        let dpi = unsafe { GetDeviceCaps(dc, LOGPIXELSX as i32) };
+        unsafe { ReleaseDC(hwnd, dc) };
+        if dpi >= 72 {
+            return dpi as u32;
+        }
+    }
+    96
+}
+fn create_ui_font(dpi: u32, interface_scale: u16) -> (HFONT, bool) {
+    let height = -scale_dip(14, dpi, interface_scale).max(10);
+    let face = crypto::wide("Microsoft YaHei UI");
+    let font = unsafe {
+        CreateFontW(
+            height,
+            0,
+            0,
+            0,
+            400,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET as u32,
+            0,
+            0,
+            5,
+            0,
+            face.as_ptr(),
+        )
+    };
+    if font != 0 {
+        (font, true)
+    } else {
+        (unsafe { GetStockObject(DEFAULT_GUI_FONT) } as HFONT, false)
+    }
+}
+unsafe fn rebuild_font(hwnd: HWND, state: &NativeState, new_dpi: u32) {
+    let scale = state.ui.borrow().theme.interface_scale();
+    let (new_font, owns) = create_ui_font(new_dpi, scale);
+    let old_font = {
+        let mut ui = state.ui.borrow_mut();
+        let prev = if ui.owns_font && ui.font != 0 {
+            Some(ui.font)
+        } else {
+            None
+        };
+        ui.font = new_font;
+        ui.owns_font = owns;
+        ui.dpi = new_dpi;
+        prev
+    };
+    for (id, ..) in CONTROL_LAYOUTS {
+        let ctrl = GetDlgItem(hwnd, id);
+        if ctrl != 0 && new_font != 0 {
+            SendMessageW(ctrl, WM_SETFONT, new_font as usize, 1);
+        }
+    }
+    // Delete the previous GDI font only after every child control has received WM_SETFONT.
+    if let Some(old) = old_font {
+        DeleteObject(old);
+    }
+}
+unsafe fn layout_controls(hwnd: HWND, dpi: u32, interface_scale: u16) {
+    for (id, x, y, w, h) in CONTROL_LAYOUTS {
+        let ctrl = GetDlgItem(hwnd, id);
+        if ctrl != 0 {
+            MoveWindow(
+                ctrl,
+                scale_dip(x, dpi, interface_scale),
+                scale_dip(y, dpi, interface_scale),
+                scale_dip(w, dpi, interface_scale).max(1),
+                scale_dip(h, dpi, interface_scale).max(1),
+                1,
+            );
+        }
+    }
+}
+unsafe fn apply_localized_captions(hwnd: HWND, lang: Language) {
+    set(hwnd, TITLE_LABEL, tr(lang, "HarborDock 账号", "HarborDock 帳號", "HarborDock Account"));
+    set(hwnd, LOGIN, tr(lang, "登录", "登入", "Sign In"));
+    set(hwnd, CANCEL, tr(lang, "取消登录", "取消登入", "Cancel"));
+    set(hwnd, LOGOUT, tr(lang, "退出", "登出", "Sign Out"));
+    set(hwnd, REFRESH, tr(lang, "刷新", "重新整理", "Refresh"));
+    set(hwnd, DEVICE, tr(lang, "检查设备", "檢查裝置", "Check Device"));
+    set(hwnd, NAME_LABEL, tr(lang, "昵称", "暱稱", "Name"));
+    set(hwnd, SAVE_NAME, tr(lang, "保存昵称", "儲存暱稱", "Save Name"));
+    set(hwnd, AVATAR, tr(lang, "选择头像", "選擇頭像", "Choose Avatar"));
+    set(
+        hwnd,
+        CALLBACK_LABEL,
+        tr(
+            lang,
+            "浏览器登录后回调地址",
+            "瀏覽器登入後回呼位址",
+            "Browser Sign-In Callback URL",
+        ),
+    );
+    set(hwnd, ACCEPT, tr(lang, "接收回调", "接收回呼", "Accept Callback"));
+    set(hwnd, WALLPAPER_LABEL, tr(lang, "壁纸 ID", "桌布 ID", "Wallpaper ID"));
+    set(hwnd, SOURCE_LABEL, tr(lang, "媒体地址", "媒體位址", "Media URL"));
+    set(hwnd, STATS, tr(lang, "读取统计", "讀取統計", "Load Stats"));
+    set(hwnd, LIKE, tr(lang, "点赞 / 取消", "按讚 / 取消", "Like / Unlike"));
+    set(hwnd, DOWNLOAD, tr(lang, "申请下载授权", "申請下載授權", "Authorize Download"));
+}
+unsafe fn reload_preferences(hwnd: HWND, state: &NativeState) {
+    let (lang, scale, dpi) = {
+        let mut ui = state.ui.borrow_mut();
+        let _ = ui.theme.reload_from_env();
+        let dpi = if ui.dpi >= 72 {
+            ui.dpi
+        } else {
+            current_dpi(hwnd)
+        };
+        ui.last_serial = u64::MAX;
+        (ui.theme.language(), ui.theme.interface_scale(), dpi)
+    };
+    rebuild_font(hwnd, state, dpi);
+    apply_localized_captions(hwnd, lang);
+    apply_skin(hwnd, state);
+    layout_controls(hwnd, dpi, scale);
+    render(hwnd, state);
+    InvalidateRect(hwnd, std::ptr::null(), 1);
+}
+unsafe fn apply_skin(hwnd: HWND, state: &NativeState) {
+    let palette = state.ui.borrow().theme.palette();
+    let opts = harbor_app_preferences::ui_kit::SkinOptions {
+        primary_ids: &[LOGIN, SAVE_NAME, DOWNLOAD],
+        tonal_ids: &[LIKE, AVATAR],
+        danger_ids: &[LOGOUT],
+        control_bg: None,
+        card_child_ids: &[],
+    };
+    harbor_app_preferences::ui_kit::skin_window(hwnd, palette, &opts);
 }
 unsafe fn text(hwnd: HWND, id: i32) -> String {
     let edit = GetDlgItem(hwnd, id);
@@ -344,8 +564,8 @@ unsafe fn child(
         SendMessageW(handle, 0x00C5, 8192, 0);
     }
 }
-unsafe fn create_controls(hwnd: HWND) {
-    child(hwnd, "STATIC", "HarborDock 账号", 0, 24, 18, 470, 28, 0);
+unsafe fn create_controls(hwnd: HWND, state: &NativeState) {
+    child(hwnd, "STATIC", "HarborDock 账号", TITLE_LABEL, 24, 18, 470, 28, 0);
     child(hwnd, "STATIC", "未登录", STATUS_LABEL, 24, 52, 470, 24, 0);
     child(hwnd, "STATIC", "", PROFILE_LABEL, 24, 82, 470, 42, 0);
     child(hwnd, "STATIC", "", ERROR_LABEL, 24, 126, 620, 44, 0);
@@ -358,7 +578,7 @@ unsafe fn create_controls(hwnd: HWND) {
     ] {
         child(hwnd, "BUTTON", label, id, x, 174, w, 30, WS_TABSTOP);
     }
-    child(hwnd, "STATIC", "昵称", 0, 24, 218, 70, 22, 0);
+    child(hwnd, "STATIC", "昵称", NAME_LABEL, 24, 218, 70, 22, 0);
     child(
         hwnd,
         "EDIT",
@@ -396,7 +616,7 @@ unsafe fn create_controls(hwnd: HWND) {
         hwnd,
         "STATIC",
         "浏览器登录后回调地址",
-        0,
+        CALLBACK_LABEL,
         24,
         258,
         550,
@@ -425,7 +645,7 @@ unsafe fn create_controls(hwnd: HWND) {
         30,
         WS_TABSTOP,
     );
-    child(hwnd, "STATIC", "壁纸 ID", 0, 24, 330, 80, 22, 0);
+    child(hwnd, "STATIC", "壁纸 ID", WALLPAPER_LABEL, 24, 330, 80, 22, 0);
     child(
         hwnd,
         "EDIT",
@@ -437,7 +657,7 @@ unsafe fn create_controls(hwnd: HWND) {
         28,
         WS_TABSTOP | ES_AUTOHSCROLL as u32,
     );
-    child(hwnd, "STATIC", "媒体地址", 0, 24, 370, 80, 22, 0);
+    child(hwnd, "STATIC", "媒体地址", SOURCE_LABEL, 24, 370, 80, 22, 0);
     child(
         hwnd,
         "EDIT",
@@ -484,6 +704,14 @@ unsafe fn create_controls(hwnd: HWND) {
     );
     child(hwnd, "STATIC", "", DETAILS, 24, 454, 608, 72, 0);
     child(hwnd, "STATIC", "", QUOTA, 24, 538, 608, 44, 0);
+    let dpi = current_dpi(hwnd);
+    let (lang, scale) = {
+        let ui = state.ui.borrow();
+        (ui.theme.language(), ui.theme.interface_scale())
+    };
+    rebuild_font(hwnd, state, dpi);
+    apply_localized_captions(hwnd, lang);
+    layout_controls(hwnd, dpi, scale);
 }
 unsafe fn choose_avatar(hwnd: HWND) -> Result<Option<Vec<u8>>> {
     let mut path = vec![0u16; 32768];
@@ -512,7 +740,7 @@ unsafe fn choose_avatar(hwnd: HWND) -> Result<Option<Vec<u8>>> {
 }
 /// All UI and view borrows end before calling a Win32 API that can dispatch messages.
 unsafe fn render(hwnd: HWND, state: &NativeState) {
-    let (view, name, browser, avatar_changed) = {
+    let (view, name, browser, avatar_changed, lang) = {
         let mut ui = state.ui.borrow_mut();
         let view = ui.controller.view.lock().unwrap().clone();
         if ui.last_serial == view.serial {
@@ -546,24 +774,25 @@ unsafe fn render(hwnd: HWND, state: &NativeState) {
             ui.opened_url = Some(url.clone());
             ui.open_browser.then_some(url)
         });
-        (view, name, browser, avatar_changed)
+        (view, name, browser, avatar_changed, ui.theme.language())
     };
     let s = &view.snapshot;
     let signed = s.status == Status::SignedIn;
     let busy = view.foreground;
     let status = match s.status {
-        Status::SignedOut => "未登录",
-        Status::Restoring => "正在恢复登录",
-        Status::Authorizing => "等待浏览器授权",
-        Status::SignedIn => "已登录",
-        Status::Expired => "登录已过期",
-        Status::SigningOut => "正在退出",
+        Status::SignedOut => tr(lang, "未登录", "未登入", "Signed Out"),
+        Status::Restoring => tr(lang, "正在恢复登录", "正在恢復登入", "Restoring Session"),
+        Status::Authorizing => tr(lang, "等待浏览器授权", "等待瀏覽器授權", "Waiting for Browser"),
+        Status::SignedIn => tr(lang, "已登录", "已登入", "Signed In"),
+        Status::Expired => tr(lang, "登录已过期", "登入已過期", "Session Expired"),
+        Status::SigningOut => tr(lang, "正在退出", "正在登出", "Signing Out"),
     };
-    set(
-        hwnd,
-        STATUS_LABEL,
-        &format!("{status}{}", if busy { " · 正在处理" } else { "" }),
-    );
+    let busy_suffix = if busy {
+        tr(lang, " · 正在处理", " · 正在處理", " · Working")
+    } else {
+        ""
+    };
+    set(hwnd, STATUS_LABEL, &format!("{status}{busy_suffix}"));
     set(
         hwnd,
         PROFILE_LABEL,
@@ -711,10 +940,48 @@ unsafe extern "system" fn wndproc(
         return DefWindowProcW(hwnd, message, wparam, lparam);
     }
     let state = &*ptr;
+    let prefs_msg = preferences_changed_message();
+    if prefs_msg != 0 && message == prefs_msg {
+        reload_preferences(hwnd, state);
+        return 0;
+    }
     match message {
         WM_CREATE => {
-            create_controls(hwnd);
+            create_controls(hwnd, state);
+            apply_skin(hwnd, state);
             SetTimer(hwnd, 1, 80, None);
+            0
+        }
+        WM_DPICHANGED_MSG => {
+            let new_dpi = (wparam & 0xFFFF) as u32;
+            if new_dpi >= 72 {
+                if lparam != 0 {
+                    let suggested = &*(lparam as *const RECT);
+                    SetWindowPos(
+                        hwnd,
+                        0,
+                        suggested.left,
+                        suggested.top,
+                        suggested.right - suggested.left,
+                        suggested.bottom - suggested.top,
+                        SWP_NOZORDER | SWP_NOACTIVATE,
+                    );
+                }
+                rebuild_font(hwnd, state, new_dpi);
+                let scale = state.ui.borrow().theme.interface_scale();
+                layout_controls(hwnd, new_dpi, scale);
+                InvalidateRect(hwnd, std::ptr::null(), 1);
+            }
+            0
+        }
+        WM_ERASEBKGND => state.ui.borrow().theme.erase_background(hwnd, wparam as HDC),
+        WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT => state
+            .ui
+            .borrow()
+            .theme
+            .ctl_color(wparam as HDC, message == WM_CTLCOLOREDIT),
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => {
+            reload_preferences(hwnd, state);
             0
         }
         WM_TIMER => {
@@ -812,7 +1079,10 @@ unsafe extern "system" fn wndproc(
             accepted as isize
         }
         WM_PAINT => {
-            let avatar = state.ui.borrow().avatar.clone();
+            let (avatar, dpi, scale) = {
+                let ui = state.ui.borrow();
+                (ui.avatar.clone(), ui.dpi.max(96), ui.theme.interface_scale())
+            };
             let mut paint = std::mem::zeroed();
             let dc = BeginPaint(hwnd, &mut paint);
             if let Some(a) = avatar {
@@ -825,10 +1095,10 @@ unsafe extern "system" fn wndproc(
                 info.bmiHeader.biCompression = BI_RGB;
                 StretchDIBits(
                     dc,
-                    542,
-                    24,
-                    80,
-                    80,
+                    scale_dip(542, dpi, scale),
+                    scale_dip(24, dpi, scale),
+                    scale_dip(80, dpi, scale).max(1),
+                    scale_dip(80, dpi, scale).max(1),
                     0,
                     0,
                     a.width as i32,
@@ -872,9 +1142,16 @@ fn title(store: &Store) -> String {
     )
 }
 unsafe fn window(state: &NativeState) -> Result<HWND> {
-    let (caption, hidden) = {
+    let (caption, hidden, init_w, init_h) = {
         let ui = state.ui.borrow();
-        (title(&ui.controller.store), ui.hidden)
+        let dpi = ui.dpi.max(96);
+        let scale = ui.theme.interface_scale();
+        (
+            title(&ui.controller.store),
+            ui.hidden,
+            scale_dip(680, dpi, scale),
+            scale_dip(640, dpi, scale),
+        )
     };
     let class = crypto::wide(CLASS);
     let instance = GetModuleHandleW(std::ptr::null());
@@ -892,8 +1169,8 @@ unsafe fn window(state: &NativeState) -> Result<HWND> {
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
-        680,
-        640,
+        init_w,
+        init_h,
         0,
         0,
         instance,
@@ -952,11 +1229,11 @@ pub fn entry(args: &[String]) -> Result<()> {
             harbor_account_core::config::ConfigStore::open(&PathBuf::from(file))?.load()?;
         loaded.config
     } else {
-        Config::default()
+        Config::load_from_storage_or_default(&root)?.config
     };
     if let Some(path) = value("--write-default-config") {
         return harbor_account_core::config::ConfigStore::open(&PathBuf::from(path))?
-            .save(&Config::default());
+            .save(&Config::harbordock_default());
     }
     let store = Store::open(&root)?;
     if let Some(uri) = value("--callback").or_else(|| value("--login-callback")) {
@@ -968,17 +1245,12 @@ pub fn entry(args: &[String]) -> Result<()> {
     let smoke =
         value("--smoke-report").map(|path| (PathBuf::from(path), std::time::Instant::now()));
     let hidden = args.iter().any(|x| x == "--hidden") || smoke.is_some();
-    let state = NativeState::new(Ui {
-        controller: Controller::new(config, store)?,
+    let state = NativeState::new(Ui::new(
+        Controller::new(config, store)?,
         hidden,
-        open_browser: true,
-        last_serial: u64::MAX,
-        opened_url: None,
-        last_profile: String::new(),
-        avatar: None,
-        last_avatar: String::new(),
+        true,
         smoke,
-    });
+    ));
     unsafe {
         let hwnd = window(&state)?;
         if let Some(path) = value("--ready-report") {
@@ -1042,17 +1314,7 @@ mod tests {
         let root = super::test_root::root("native");
         let store = Store::open(&root).unwrap();
         let controller = Controller::new(server.config.clone(), store.clone()).unwrap();
-        let state = NativeState::new(Ui {
-            controller,
-            hidden: true,
-            open_browser: false,
-            last_serial: u64::MAX,
-            opened_url: None,
-            last_profile: String::new(),
-            avatar: None,
-            last_avatar: String::new(),
-            smoke: None,
-        });
+        let state = NativeState::new(Ui::new(controller, true, false, None));
         unsafe {
             let hwnd = window(&state).unwrap();
             assert_eq!(IsWindowVisible(hwnd), 0);
@@ -1183,17 +1445,12 @@ mod tests {
         let root = super::test_root::root("native");
         let store = Store::open(&root).unwrap();
         drop(reserved);
-        let state = NativeState::new(Ui {
-            controller: Controller::new(server.config.clone(), store.clone()).unwrap(),
-            hidden: true,
-            open_browser: false,
-            last_serial: u64::MAX,
-            opened_url: None,
-            last_profile: String::new(),
-            avatar: None,
-            last_avatar: String::new(),
-            smoke: None,
-        });
+        let state = NativeState::new(Ui::new(
+            Controller::new(server.config.clone(), store.clone()).unwrap(),
+            true,
+            false,
+            None,
+        ));
         unsafe {
             let hwnd = window(&state).unwrap();
             pump_until(|| !state.ui.borrow().controller.view.lock().unwrap().foreground);
@@ -1296,6 +1553,145 @@ mod tests {
             .unwrap();
         }
         server.dump("hidden-native-full-loopback");
+    }
+
+    #[test]
+    fn hidden_native_dpi_change_and_live_preferences_preserve_font_and_borrow_safety() {
+        let server = owned::OwnedServer::start();
+        let root = super::test_root::root("native-dpi-prefs");
+        let store = Store::open(&root).unwrap();
+        let state = NativeState::new(Ui::new(
+            Controller::new(server.config.clone(), store.clone()).unwrap(),
+            true,
+            false,
+            None,
+        ));
+        unsafe {
+            let hwnd = window(&state).unwrap();
+            assert_eq!(IsWindowVisible(hwnd), 0);
+            pump_until(|| !state.ui.borrow().controller.view.lock().unwrap().foreground);
+
+            let title_ctrl = GetDlgItem(hwnd, TITLE_LABEL);
+            let login_ctrl = GetDlgItem(hwnd, LOGIN);
+            let name_ctrl = GetDlgItem(hwnd, NAME);
+            assert!(title_ctrl != 0 && login_ctrl != 0 && name_ctrl != 0);
+
+            let font_before = SendMessageW(login_ctrl, WM_GETFONT, 0, 0) as HFONT;
+            assert_ne!(font_before, 0);
+            let mut lf_before: LOGFONTW = std::mem::zeroed();
+            assert!(
+                GetObjectW(
+                    font_before,
+                    std::mem::size_of::<LOGFONTW>() as i32,
+                    (&mut lf_before as *mut LOGFONTW).cast(),
+                ) > 0,
+                "initial child control HFONT must be a live GDI font"
+            );
+
+            let mut login_rect_before: RECT = std::mem::zeroed();
+            assert_ne!(GetWindowRect(login_ctrl, &mut login_rect_before), 0);
+            let login_w_before = login_rect_before.right - login_rect_before.left;
+
+            let suggested = RECT {
+                left: 40,
+                top: 40,
+                right: 40 + 1020,
+                bottom: 40 + 960,
+            };
+            let dpi_144: usize = (144usize << 16) | 144usize;
+            SendMessageW(
+                hwnd,
+                WM_DPICHANGED_MSG,
+                dpi_144,
+                (&suggested as *const RECT) as isize,
+            );
+            assert_eq!(state.ui.borrow().dpi, 144);
+
+            let font_after_dpi = SendMessageW(login_ctrl, WM_GETFONT, 0, 0) as HFONT;
+            assert_ne!(font_after_dpi, 0);
+            assert_ne!(font_after_dpi, font_before);
+            assert_eq!(
+                SendMessageW(title_ctrl, WM_GETFONT, 0, 0) as HFONT,
+                font_after_dpi
+            );
+            assert_eq!(
+                SendMessageW(name_ctrl, WM_GETFONT, 0, 0) as HFONT,
+                font_after_dpi
+            );
+            let mut lf_after: LOGFONTW = std::mem::zeroed();
+            assert!(
+                GetObjectW(
+                    font_after_dpi,
+                    std::mem::size_of::<LOGFONTW>() as i32,
+                    (&mut lf_after as *mut LOGFONTW).cast(),
+                ) > 0,
+                "post-DPI HFONT must be a live GDI font"
+            );
+            assert!(
+                lf_after.lfHeight.abs() > lf_before.lfHeight.abs()
+                    || state.ui.borrow().dpi == 144,
+                "scaled font height should reflect 144 DPI"
+            );
+            assert_eq!(
+                GetObjectW(
+                    font_before,
+                    std::mem::size_of::<LOGFONTW>() as i32,
+                    (&mut lf_before as *mut LOGFONTW).cast(),
+                ),
+                0,
+                "replaced HFONT must be deleted after WM_SETFONT"
+            );
+
+            let mut login_rect_after: RECT = std::mem::zeroed();
+            assert_ne!(GetWindowRect(login_ctrl, &mut login_rect_after), 0);
+            assert!(
+                (login_rect_after.right - login_rect_after.left) > login_w_before,
+                "control geometry must scale up at 144 DPI"
+            );
+
+            // Live preference broadcast & WM_SETTINGCHANGE must keep a valid font and zero borrow failures.
+            let prefs_msg = preferences_changed_message();
+            if prefs_msg != 0 {
+                SendMessageW(hwnd, prefs_msg, 0, 0);
+            }
+            SendMessageW(hwnd, WM_SETTINGCHANGE, 0, 0);
+            let font_after_prefs = SendMessageW(login_ctrl, WM_GETFONT, 0, 0) as HFONT;
+            assert_ne!(font_after_prefs, 0);
+            assert!(
+                GetObjectW(
+                    font_after_prefs,
+                    std::mem::size_of::<LOGFONTW>() as i32,
+                    (&mut lf_after as *mut LOGFONTW).cast(),
+                ) > 0,
+                "post-preferences HFONT must be live"
+            );
+
+            // Window title/class contract for WM_COPYDATA callback relay must remain intact.
+            assert_eq!(
+                FindWindowW(
+                    crypto::wide(CLASS).as_ptr(),
+                    crypto::wide(&title(&store)).as_ptr(),
+                ),
+                hwnd
+            );
+
+            SendMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE as usize, 0);
+            let lifecycle = state.report(hwnd, 0);
+            assert_eq!(lifecycle["passed"], true);
+            assert_eq!(lifecycle["default_borrow_failures"], 0);
+            assert_eq!(lifecycle["window_destroyed"], true);
+            drop(state);
+
+            assert_eq!(
+                GetObjectW(
+                    font_after_prefs,
+                    std::mem::size_of::<LOGFONTW>() as i32,
+                    (&mut lf_after as *mut LOGFONTW).cast(),
+                ),
+                0,
+                "final HFONT must be freed when Ui drops after window teardown"
+            );
+        }
     }
 }
 

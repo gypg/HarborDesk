@@ -47,7 +47,7 @@ pub fn run(root: &Path) -> Result<serde_json::Value, String> {
             b"@rem owned public desktop fixture",
         )?;
         let native = crate::hosts::native_checks(&native_root)?;
-        let system=DesktopRoots::system().map(|r|{let scan=desktop::scan(&r);serde_json::json!({"known_folders_resolved":true,"snapshot_complete":scan.snapshot.complete,"entry_count":scan.snapshot.entries.len(),"error_count":scan.errors.len(),"system_desktop_write":"not_executed"})}).map_err(|e|e.to_string())?;
+        let system=DesktopRoots::system().map(|r|{let scan=desktop::scan(&r);serde_json::json!({"known_folders_resolved":true,"snapshot_complete":scan.snapshot.complete,"entry_count":scan.snapshot.entries.len(),"error_count":scan.errors.len(),"errors":scan.errors.iter().take(5).collect::<Vec<_>>(),"system_desktop_write":"not_executed"})}).map_err(|e|e.to_string())?;
         Ok(
             serde_json::json!({"status":"passed","regression39":regression,"regression39_count":regression_count,"migration":migration,"desktop":desktop,"native":native,"system_desktop":system,"controlled_sources_only_for_writes":true}),
         )

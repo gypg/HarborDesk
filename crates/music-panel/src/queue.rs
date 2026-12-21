@@ -112,6 +112,10 @@ impl<P: AudioTransport> MusicQueue<P> {
         self.player.status()
     }
 
+    pub(crate) fn transport(&self) -> &P {
+        &self.player
+    }
+
     pub fn position_ms(&mut self) -> Option<u64> {
         self.player.position_ms()
     }

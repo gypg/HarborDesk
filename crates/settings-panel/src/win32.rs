@@ -252,17 +252,17 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
             "EDIT",
             "",
             id,
-            ES_READONLY as u32 | ES_MULTILINE as u32 | ES_AUTOVSCROLL as u32 | WS_VSCROLL,
+            ES_READONLY as u32 | ES_MULTILINE as u32 | ES_AUTOVSCROLL as u32,
             0,
         ));
     }
     children.extend([
         child(hwnd, "STATIC", "缩放", SCALE_LABEL, 0, 0),
-        child(hwnd, "STATIC", "日期", DATE_LABEL, 0, 0),
+        child(hwnd, "STATIC", "目标", DATE_LABEL, 0, 0),
         child(
             hwnd,
             "STATIC",
-            "更换目标后点“读取所选”，会取消上一个组件的未保存草稿。子任务共用布局。",
+            "更换目标后点“读取所选”，会取消上一个组件的未保存草稿。时钟填写primary或slot-N/generation-G；子任务填写父UUID。",
             TARGET_NOTE,
             0,
             0,
@@ -271,7 +271,7 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
     if children.contains(&0) {
         return Err(error("创建设置控件"));
     }
-    unsafe { SendMessageW(GetDlgItem(hwnd, DATE), EM_SETLIMITTEXT, 10, 0) };
+    unsafe { SendMessageW(GetDlgItem(hwnd, DATE), EM_SETLIMITTEXT, 80, 0) };
     Ok(())
 }
 fn fill(hwnd: HWND, id: i32, items: impl IntoIterator<Item = impl AsRef<str>>) {
@@ -292,7 +292,7 @@ fn pending(hwnd: HWND) -> bool {
     unsafe {
         state_mut(hwnd).is_none_or(|s| {
             selected_component != Some(s.controller.component())
-                || selected_component.is_some_and(|c| c.needs_date() && date != s.controller.date())
+                || selected_component.is_some_and(|c| c.needs_target() && date != s.controller.date())
         })
     }
 }
@@ -322,6 +322,7 @@ fn render(hwnd: HWND) {
                 Some(Preset::Transparent) => 1,
                 Some(Preset::Frosted) => 2,
                 Some(Preset::Liquid) => 3,
+                Some(Preset::Solid) => 4,
             },
         );
     }
@@ -335,7 +336,7 @@ fn render(hwnd: HWND) {
     set_text(hwnd, MATERIAL_STATUS, &appearance.notice);
     let pending = pending(hwnd);
     let target = COMPONENTS.get(selected(hwnd, COMPONENT)).copied();
-    enable(hwnd, DATE, target.is_some_and(Component::needs_date));
+    enable(hwnd, DATE, target.is_some_and(Component::needs_target));
     for id in [LOCKED, SCALE, SAVE_LAYOUT, CANCEL_LAYOUT] {
         enable(hwnd, id, !pending && !layout.read_only);
     }
@@ -353,11 +354,14 @@ fn render(hwnd: HWND) {
                 0,
             )
         };
-        if let Some(index) = SCALES.iter().position(|s| *s == value.scale) {
+        let scales=unsafe{state_mut(hwnd).map(|s|s.controller.scales())}.unwrap_or(SCALES);
+        unsafe{SendMessageW(GetDlgItem(hwnd,SCALE),CB_RESETCONTENT,0,0)};
+        fill(hwnd,SCALE,scales.iter().map(|n|format!("{n}%")));
+        if let Some(index) = scales.iter().position(|s| *s == value.scale) {
             select(hwnd, SCALE, index);
         }
     }
-    let name = if component.needs_date() {
+    let name = if component.needs_target() {
         format!("{} / {date}", component.label())
     } else {
         component.label().into()
@@ -377,35 +381,35 @@ fn layout(hwnd: HWND) {
         .min(rect.bottom as f32 / BASE[1] as f32)
         .max(0.25);
     let placements = [
-        (HEADING, 20, 10, 760, 36),
-        (HELP, 20, 50, 760, 38),
-        (MODE_BOX, 16, 94, 768, 140),
-        (MODE, 30, 122, 195, 190),
-        (SAVE_MODE, 245, 122, 170, 32),
-        (REFRESH_MODE, 432, 122, 126, 32),
-        (CANCEL_MODE, 575, 122, 180, 32),
-        (MODE_STATUS, 30, 164, 730, 56),
-        (MATERIAL_BOX, 16, 245, 768, 140),
-        (MATERIAL, 30, 273, 195, 190),
-        (SAVE_MATERIAL, 245, 273, 170, 32),
-        (REFRESH_MATERIAL, 432, 273, 126, 32),
-        (CANCEL_MATERIAL, 575, 273, 180, 32),
-        (MATERIAL_STATUS, 30, 315, 730, 56),
-        (LAYOUT_BOX, 16, 396, 768, 236),
-        (COMPONENT, 30, 425, 226, 190),
-        (DATE_LABEL, 270, 429, 40, 25),
-        (DATE, 312, 425, 150, 32),
-        (READ_COMPONENT, 482, 425, 180, 32),
-        (LOCKED, 30, 473, 154, 32),
-        (SCALE_LABEL, 194, 477, 44, 24),
-        (SCALE, 242, 473, 108, 190),
-        (SAVE_LAYOUT, 365, 473, 130, 32),
-        (REFRESH_LAYOUT, 510, 473, 118, 32),
-        (CANCEL_LAYOUT, 643, 473, 112, 32),
-        (LAYOUT_STATUS, 30, 518, 730, 62),
-        (TARGET_NOTE, 30, 588, 730, 32),
-        (APP_SETTINGS, 20, 651, 410, 32),
-        (CLOSE, 640, 651, 140, 32),
+        (HEADING, 24, 14, 752, 34),
+        (HELP, 24, 50, 752, 34),
+        (MODE_BOX, 20, 92, 760, 128),
+        (MODE, 36, 132, 200, 190),
+        (SAVE_MODE, 252, 130, 168, 34),
+        (REFRESH_MODE, 434, 130, 126, 34),
+        (CANCEL_MODE, 574, 130, 186, 34),
+        (MODE_STATUS, 36, 174, 724, 36),
+        (MATERIAL_BOX, 20, 232, 760, 128),
+        (MATERIAL, 36, 272, 200, 190),
+        (SAVE_MATERIAL, 252, 270, 168, 34),
+        (REFRESH_MATERIAL, 434, 270, 126, 34),
+        (CANCEL_MATERIAL, 574, 270, 186, 34),
+        (MATERIAL_STATUS, 36, 314, 724, 36),
+        (LAYOUT_BOX, 20, 372, 760, 256),
+        (COMPONENT, 36, 414, 224, 190),
+        (DATE_LABEL, 274, 418, 42, 24),
+        (DATE, 318, 414, 152, 30),
+        (READ_COMPONENT, 486, 412, 180, 34),
+        (LOCKED, 36, 462, 160, 32),
+        (SCALE_LABEL, 206, 466, 44, 24),
+        (SCALE, 254, 462, 104, 190),
+        (SAVE_LAYOUT, 374, 460, 132, 34),
+        (REFRESH_LAYOUT, 518, 460, 114, 34),
+        (CANCEL_LAYOUT, 644, 460, 116, 34),
+        (LAYOUT_STATUS, 36, 510, 724, 56),
+        (TARGET_NOTE, 36, 574, 724, 38),
+        (APP_SETTINGS, 20, 646, 400, 36),
+        (CLOSE, 640, 646, 140, 36),
     ];
     for (id, x, y, w, h) in placements {
         unsafe {
@@ -478,6 +482,7 @@ fn command(hwnd: HWND, id: i32, notification: u16) {
                 }
             }
             localize(hwnd);
+            apply_skin(hwnd);
             resize_for_preferences(hwnd);
             if let Err(e) = result {
                 set_text(hwnd, MODE_STATUS, &e);
@@ -507,9 +512,10 @@ fn command(hwnd: HWND, id: i32, notification: u16) {
                 1 => Some(Preset::Transparent),
                 2 => Some(Preset::Frosted),
                 3 => Some(Preset::Liquid),
+                4 => Some(Preset::Solid),
                 _ => None,
             }),
-            LOCKED | SCALE if id == LOCKED || selection => SCALES
+            LOCKED | SCALE if id == LOCKED || selection => s.controller.scales()
                 .get(scale)
                 .ok_or_else(|| "请选择五档缩放之一。".to_owned())
                 .and_then(|scale| {
@@ -593,17 +599,28 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             }
         }
         WM_DPICHANGED => {
-            let r = &*(lp as *const RECT);
-            SetWindowPos(
-                hwnd,
-                0,
-                r.left,
-                r.top,
-                r.right - r.left,
-                r.bottom - r.top,
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            );
-            fit_work_area(hwnd);
+            if lp != 0 {
+                let r = &*(lp as *const RECT);
+                SetWindowPos(
+                    hwnd,
+                    0,
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+                fit_work_area(hwnd);
+            }
+            layout(hwnd);
+            0
+        }
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => {
+            reload_preferences(hwnd);
+            0
+        }
+        m if m != 0 && m == harbor_app_preferences::runtime::preferences_changed_message() => {
+            reload_preferences(hwnd);
             0
         }
         WM_COMMAND => {
@@ -622,16 +639,43 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         }
         WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN => {
             if let Some(s) = state_mut(hwnd) {
-                SetTextColor(
-                    wp as HDC,
-                    if IsWindowEnabled(lp) == 0 {
-                        GetSysColor(COLOR_GRAYTEXT)
-                    } else {
-                        s.visual.foreground
-                    },
-                );
-                SetBkColor(wp as HDC, s.visual.background);
-                s.visual.brush
+                let id = GetDlgCtrlID(lp);
+                let on_card = [
+                    MODE_STATUS,
+                    MATERIAL_STATUS,
+                    LAYOUT_STATUS,
+                    SCALE_LABEL,
+                    DATE_LABEL,
+                    TARGET_NOTE,
+                    LOCKED,
+                ]
+                .contains(&id);
+                let is_input = id == DATE;
+                let is_muted = [
+                    HELP,
+                    MODE_STATUS,
+                    MATERIAL_STATUS,
+                    LAYOUT_STATUS,
+                    SCALE_LABEL,
+                    DATE_LABEL,
+                    TARGET_NOTE,
+                ]
+                .contains(&id);
+                let fg = if IsWindowEnabled(lp) == 0 || (is_muted && !is_input) {
+                    s.visual.muted
+                } else {
+                    s.visual.foreground
+                };
+                let (bg, br) = if is_input {
+                    (s.visual.input, s.visual.input_brush)
+                } else if on_card {
+                    (s.visual.card, s.visual.card_brush)
+                } else {
+                    (s.visual.background, s.visual.brush)
+                };
+                SetTextColor(wp as HDC, fg);
+                SetBkColor(wp as HDC, bg);
+                br
             } else {
                 DefWindowProcW(hwnd, msg, wp, lp)
             }
@@ -725,22 +769,44 @@ fn create_window(controller: Controller) -> Result<Window, String> {
     fill(
         hwnd,
         MATERIAL,
-        ["清除启动材质（产品默认）", "透明", "磨砂", "液态"],
+        ["清除启动材质（产品默认）", "透明", "磨砂", "液态", "实心"],
     );
     fill(hwnd, COMPONENT, COMPONENTS.iter().map(|c| c.label()));
     fill(hwnd, SCALE, SCALES.iter().map(|n| format!("{n}%")));
     select(hwnd, COMPONENT, 0);
     let mut now: SYSTEMTIME = unsafe { zeroed() };
     unsafe { GetLocalTime(&mut now) };
-    set_text(
-        hwnd,
-        DATE,
-        &format!("{:04}-{:02}-{:02}", now.wYear, now.wMonth, now.wDay),
-    );
+    set_text(hwnd, DATE, "");
     render(hwnd);
     localize(hwnd);
     layout(hwnd);
+    apply_skin(hwnd);
     Ok(window)
+}
+fn apply_skin(hwnd: HWND) {
+    let Some(palette) = (unsafe { state_mut(hwnd).map(|s| s.visual.palette) }) else {
+        return;
+    };
+    let opts = harbor_app_preferences::ui_kit::SkinOptions {
+        primary_ids: &[SAVE_MODE, SAVE_MATERIAL, SAVE_LAYOUT],
+        tonal_ids: &[APP_SETTINGS, READ_COMPONENT],
+        danger_ids: &[],
+        control_bg: None,
+        card_child_ids: &[
+            SAVE_MODE,
+            REFRESH_MODE,
+            CANCEL_MODE,
+            SAVE_MATERIAL,
+            REFRESH_MATERIAL,
+            CANCEL_MATERIAL,
+            READ_COMPONENT,
+            LOCKED,
+            SAVE_LAYOUT,
+            REFRESH_LAYOUT,
+            CANCEL_LAYOUT,
+        ],
+    };
+    harbor_app_preferences::ui_kit::skin_window(hwnd, palette, &opts);
 }
 fn localize(hwnd: HWND) {
     use harbor_app_preferences::Language;
@@ -758,8 +824,8 @@ fn localize(hwnd: HWND) {
         (REFRESH_MODE,"刷新本组","重新讀取","Reload"),(REFRESH_MATERIAL,"刷新本组","重新讀取","Reload"),(REFRESH_LAYOUT,"刷新本组","重新讀取","Reload"),
         (CANCEL_MODE,"取消草稿","取消草稿","Cancel draft"),(CANCEL_MATERIAL,"取消草稿","取消草稿","Cancel draft"),(CANCEL_LAYOUT,"取消草稿","取消草稿","Cancel draft"),
         (READ_COMPONENT,"读取所选(&R)","讀取所選(&R)","Load selected (&R)"),
-        (LOCKED,"锁定位置(&L)","鎖定位置(&L)","Lock position (&L)"),(SCALE_LABEL,"缩放","縮放","Scale"),(DATE_LABEL,"日期","日期","Date"),
-        (TARGET_NOTE,"更换目标后点“读取所选”，会取消上一个组件的未保存草稿。子任务共用布局。","更換目標後點「讀取所選」，會取消上一個元件的未儲存草稿。子任務共用版面。","Load selected cancels the previous widget draft. Subtasks share one layout."),
+        (LOCKED,"锁定位置(&L)","鎖定位置(&L)","Lock position (&L)"),(SCALE_LABEL,"缩放","縮放","Scale"),(DATE_LABEL,"目标","目標","Target"),
+        (TARGET_NOTE,"更换目标后点“读取所选”，会取消上一个组件的未保存草稿。时钟填写primary或slot-N/generation-G；子任务填写父UUID。","更換目標後點「讀取所選」，會取消上一個元件的未儲存草稿。時鐘填primary或slot-N/generation-G；子任務填父UUID。","Load selected cancels the previous widget draft. Clock: primary or slot-N/generation-G; subtasks: parent UUID."),
         (APP_SETTINGS,"通用设置：语言 / 启动 / 目录…(&G)","通用設定：語言 / 啟動 / 目錄…(&G)","Application settings… (&G)"),
         (CLOSE,"关闭(&C)","關閉(&C)","Close (&C)"),
     ];
@@ -794,6 +860,7 @@ fn localize(hwnd: HWND) {
             general::tr(language, "透明", "透明", "Transparent"),
             general::tr(language, "磨砂", "磨砂", "Frosted"),
             general::tr(language, "液态", "液態", "Liquid"),
+            general::tr(language, "实心", "實心", "Solid"),
         ],
     );
     let names = [
@@ -831,6 +898,36 @@ fn localize(hwnd: HWND) {
             ))
             .as_ptr(),
         );
+    }
+}
+fn reload_preferences(hwnd: HWND) {
+    let Some(root) = (unsafe { state_mut(hwnd).map(|s| s.controller.local_app_data().to_path_buf()) })
+    else {
+        return;
+    };
+    let next_prefs = general::load_style(&root);
+    let next_visual = general::Visual::new(next_prefs);
+    if next_visual.brush == 0 {
+        return;
+    }
+    let scale_changed = unsafe {
+        if let Some(s) = state_mut(hwnd) {
+            let changed =
+                s.visual.preferences.interface_scale != next_visual.preferences.interface_scale;
+            s.visual = next_visual;
+            changed
+        } else {
+            return;
+        }
+    };
+    localize(hwnd);
+    apply_skin(hwnd);
+    if scale_changed {
+        resize_for_preferences(hwnd);
+    }
+    layout(hwnd);
+    unsafe {
+        InvalidateRect(hwnd, null(), 1);
     }
 }
 fn resize_for_preferences(hwnd: HWND) {
@@ -953,4 +1050,125 @@ pub(super) fn run() -> Result<(), String> {
     fit_work_area(window.hwnd);
     unsafe { ShowWindow(window.hwnd, SW_SHOWNORMAL) };
     owned_loop(&window)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harbor_app_preferences::{
+        runtime::preferences_changed_message, Language, Preferences, Store, Theme,
+    };
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_local_app_data(tag: &str) -> PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "harbor-settings-ui-test-{tag}-{}-{stamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn preferences_broadcast_and_syscolorchange_refresh_open_settings_window() {
+        let root = temp_local_app_data("broadcast");
+        let window = create_window(Controller::open_in(&root).unwrap()).unwrap();
+        let hwnd = window.hwnd;
+        let old_brush = window.state().visual.brush;
+        assert_ne!(old_brush, 0);
+
+        let mut updated = Preferences::default();
+        updated.ui_theme = Theme::Dark;
+        updated.language = Language::English;
+        updated.interface_scale = 125;
+        let store = Store::open_in(&root).unwrap();
+        store.prepare(&updated).unwrap().commit().unwrap();
+
+        let msg = preferences_changed_message();
+        assert_ne!(msg, 0);
+        unsafe {
+            SendMessageW(hwnd, msg, 0, 0);
+        }
+        assert_eq!(
+            window.state().visual.preferences.ui_theme,
+            Theme::Dark,
+            "open unified settings must reload ui_theme on preferences_changed_message"
+        );
+        assert_eq!(
+            window.state().visual.preferences.language,
+            Language::English,
+            "open unified settings must reload language on preferences_changed_message"
+        );
+
+        let before_sys_brush = window.state().visual.brush;
+        unsafe {
+            SendMessageW(hwnd, WM_SYSCOLORCHANGE, 0, 0);
+        }
+        assert_ne!(window.state().visual.brush, 0);
+        assert_ne!(
+            window.state().visual.brush, before_sys_brush,
+            "WM_SYSCOLORCHANGE must rebuild the theme brush"
+        );
+
+        drop(window);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn wm_dpichanged_with_null_rect_does_not_crash_unified_settings_window() {
+        let root = temp_local_app_data("null-dpi");
+        let window = create_window(Controller::open_in(&root).unwrap()).unwrap();
+        let dpi_wp = ((144usize) << 16) | 144usize;
+        unsafe {
+            SendMessageW(window.hwnd, WM_DPICHANGED, dpi_wp, 0);
+        }
+        assert!(window.alive());
+        drop(window);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn visual_resolve_colors_honors_high_contrast_and_system_dark_mode() {
+        use harbor_app_preferences::runtime::UiThemePalette;
+
+        let hc = UiThemePalette::from_inputs(Theme::Dark, true, 0x000000, 0x00FFFF, 0xFF0000, true);
+        assert_eq!(
+            general::Visual::resolve_colors(Theme::Dark, hc),
+            (0x000000, 0x00FFFF),
+            "High Contrast must override explicit Dark theme"
+        );
+
+        let hc_light =
+            UiThemePalette::from_inputs(Theme::Light, true, 0x000000, 0xFFFFFF, 0xFF0000, false);
+        assert_eq!(
+            general::Visual::resolve_colors(Theme::Light, hc_light),
+            (0x000000, 0xFFFFFF),
+            "High Contrast must override explicit Light theme"
+        );
+
+        let sys_dark =
+            UiThemePalette::from_inputs(Theme::System, false, 0xFFFFFF, 0x000000, 0xD77800, true);
+        assert_eq!(
+            general::Visual::resolve_colors(Theme::System, sys_dark),
+            (0x0018_1412, 0x00F8_F4F2),
+            "Theme::System must use dark palette when OS AppsUseLightTheme=0"
+        );
+
+        let explicit_dark =
+            UiThemePalette::from_inputs(Theme::Dark, false, 0xFFFFFF, 0x000000, 0xD77800, false);
+        assert_eq!(
+            general::Visual::resolve_colors(Theme::Dark, explicit_dark),
+            (0x0018_1412, 0x00F8_F4F2)
+        );
+        let explicit_light =
+            UiThemePalette::from_inputs(Theme::Light, false, 0xFFFFFF, 0x000000, 0xD77800, true);
+        assert_eq!(
+            general::Visual::resolve_colors(Theme::Light, explicit_light),
+            (0x00F7_F5F5, 0x001F_1D1D)
+        );
+    }
 }

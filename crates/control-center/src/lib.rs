@@ -44,6 +44,11 @@ mod tests {
 #[cfg(windows)]
 mod win;
 #[cfg(windows)]
+pub mod devices;
+#[cfg(windows)]
 pub use win::{
     run, run_visual, self_check, snapshot, snapshot_visual, tray_display_frames, tray_frames,
+    run_visual_with_facade,
 };
+#[cfg(all(windows, any(test, feature = "d07-qa")))]
+pub use win::{device_self_check, native_device_self_check, native_input_self_check, observe_devices, production_self_check};

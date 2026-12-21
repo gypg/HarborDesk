@@ -38,6 +38,7 @@ fn ordinary_file(metadata: &Metadata) -> Result<(), Error> {
     Ok(())
 }
 
+#[allow(dead_code)]
 fn metadata_if_present(path: &Path) -> Result<Option<Metadata>, Error> {
     metadata_if_present_until(path, Instant::now() + LOCK_WAIT)
 }
@@ -177,6 +178,7 @@ fn read_snapshot_once(directory: &Path, deadline: Instant) -> Result<Snapshot, E
     })
 }
 
+#[allow(dead_code)]
 pub(super) fn open_snapshot_file(path: &Path) -> io::Result<File> {
     open_snapshot_file_until(path, Instant::now() + LOCK_WAIT)
 }

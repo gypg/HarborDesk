@@ -99,6 +99,7 @@ struct Widget {
     prefs: Prefs,
     position: Option<(i32, i32)>,
     notice: String,
+    reminder_error: Option<String>,
     task_link: Option<TaskLink>,
     task_view: TaskLinkView,
     board: Board,
@@ -162,6 +163,7 @@ impl Widget {
             prefs,
             position,
             notice,
+            reminder_error: None,
             task_link,
             task_view,
             board: Board::default(),
@@ -185,6 +187,7 @@ impl Widget {
             prefs: Prefs::default(),
             position: None,
             notice: String::new(),
+            reminder_error: None,
             task_link: None,
             task_view,
             board: Board::default(),
@@ -634,7 +637,10 @@ fn update_controls(hwnd: HWND) {
         ids::MONTH_TITLE,
         &format!("{}年{}月", selected.year, selected.month),
     );
-    let status = task_status(&state, task_view, &notice);
+    let mut status = task_status(&state, task_view, &notice);
+    if let Some(error) = with_widget(|w| w.reminder_error.clone()).flatten() {
+        status.push_str(&format!("\r\n提醒投递待重试：{error}"));
+    }
     set_caption(hwnd, ids::STATUS, &status);
     set_caption(
         hwnd,
@@ -1589,7 +1595,44 @@ unsafe extern "system" fn wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    if let Some(result) = style::handle_message(hwnd, message, wparam, lparam) {
+    // A WM_PRINT pass can share a DC between children. Bound the material
+    // background to the current child's client area before it paints, so one
+    // static/button cannot erase previously rendered board rows and headings.
+    let clipped = matches!(message, WM_CTLCOLORSTATIC | WM_CTLCOLORBTN) && lparam != 0;
+    let saved = if clipped {
+        unsafe { SaveDC(wparam as HDC) }
+    } else {
+        0
+    };
+    if saved != 0 {
+        let mut bounds: RECT = unsafe { zeroed() };
+        unsafe {
+            GetClientRect(lparam as HWND, &mut bounds);
+            IntersectClipRect(
+                wparam as HDC,
+                bounds.left,
+                bounds.top,
+                bounds.right,
+                bounds.bottom,
+            );
+        }
+    }
+    let styled = style::handle_message(hwnd, message, wparam, lparam);
+    if saved != 0 {
+        unsafe {
+            // WM_CTLCOLOR leaves text attributes for the control to consume.
+            // Restore the clip while retaining those attributes from the host.
+            let dc = wparam as HDC;
+            let text = GetTextColor(dc);
+            let background = GetBkColor(dc);
+            let mode = GetBkMode(dc);
+            RestoreDC(dc, saved);
+            SetTextColor(dc, text);
+            SetBkColor(dc, background);
+            SetBkMode(dc, mode);
+        }
+    }
+    if let Some(result) = styled {
         return result;
     }
     if let Some(result) = unsafe { locked_move_if_enabled(hwnd, message, wparam, lparam) } {
@@ -1753,6 +1796,7 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         WM_TIMER if wparam == TIMER_ID => {
+            pump_reminders(hwnd);
             let mut changed = false;
             if let Ok(today) = local_today() {
                 changed = with_widget(|w| w.state.refresh_today(today)).unwrap_or(false);
@@ -1770,6 +1814,7 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         WM_TIMECHANGE | WM_POWERBROADCAST => {
+            pump_reminders(hwnd);
             schedule48::force_refresh(hwnd);
             if let Ok(today) = local_today() {
                 with_widget(|w| w.state.refresh_today(today));
@@ -1998,6 +2043,27 @@ pub(super) fn run() -> Result<(), String> {
     result
 }
 
+fn pump_reminders(hwnd: HWND) {
+    let dir = with_widget(|w| w.schedule48.as_ref().map(|h| h.dir.clone())).flatten();
+    if let Some(dir) = dir {
+        let error =
+            harbor_task_series::reminders::pump(&dir, harbor_task_series::reminders::utc_now_ms())
+                .err()
+                .map(|error| error.to_string());
+        let changed = with_widget(|w| {
+            if w.reminder_error == error {
+                return false;
+            }
+            w.reminder_error = error;
+            true
+        })
+        .unwrap_or(false);
+        if changed {
+            update_controls(hwnd);
+        }
+    }
+}
+
 fn click(hwnd: HWND, control_id: u32) {
     let control = unsafe { GetDlgItem(hwnd, id(control_id)) };
     let command = control_id as u16 as usize;
@@ -2054,6 +2120,47 @@ pub(super) fn self_check() -> Result<(), String> {
         test_thread::isolate_controls(hwnd, isolated)?;
         #[cfg(test)]
         test_thread::verify_controls(&[hwnd], isolated)?;
+        // Real CTLCOLOR on a shared memory DC must preserve the caller clip
+        // and leave the host's text/transparent attributes for native controls.
+        let dc = unsafe { CreateCompatibleDC(0) };
+        if dc == 0 {
+            return Err("日历绘制自检DC创建失败".into());
+        }
+        let mut before_clip: RECT = unsafe { zeroed() };
+        let mut after_clip: RECT = unsafe { zeroed() };
+        unsafe {
+            IntersectClipRect(dc, 0, 0, BASE[0], BASE[1]);
+            GetClipBox(dc, &mut before_clip);
+            SetBkMode(dc, OPAQUE as i32);
+            SendMessageW(
+                hwnd,
+                WM_CTLCOLORSTATIC,
+                dc as usize,
+                GetDlgItem(hwnd, id(ids::MONTH_TITLE)) as LPARAM,
+            );
+            GetClipBox(dc, &mut after_clip);
+        }
+        let attributes_ok = style::palette(hwnd).is_some_and(|palette| unsafe {
+            GetTextColor(dc) == palette.text && GetBkMode(dc) == TRANSPARENT as i32
+        });
+        unsafe {
+            DeleteDC(dc);
+        }
+        if !attributes_ok
+            || [
+                before_clip.left,
+                before_clip.top,
+                before_clip.right,
+                before_clip.bottom,
+            ] != [
+                after_clip.left,
+                after_clip.top,
+                after_clip.right,
+                after_clip.bottom,
+            ]
+        {
+            return Err("日历共享DC裁剪或文字/透明属性未保留".into());
+        }
         for control_id in [
             ids::PREVIOUS_MONTH,
             ids::NEXT_MONTH,

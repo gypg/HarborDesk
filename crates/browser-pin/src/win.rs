@@ -314,6 +314,22 @@ pub(crate) fn validate_args_for_browser(
 
     match browser {
         Browser::Edge | Browser::Chrome => {
+            if args.iter().any(|arg| arg.starts_with("--user-data-dir=")) {
+                let mut root = false;
+                let mut profile = false;
+                for arg in args {
+                    if let Some(value) = arg.strip_prefix("--user-data-dir=") {
+                        if root { return Err(format!("{context}包含重复的用户数据目录")); }
+                        crate::sessions::local_absolute(Path::new(value))?;
+                        root = true;
+                    } else if let Some(value) = arg.strip_prefix("--profile-directory=") {
+                        if profile { return Err(format!("{context}包含重复的配置名")); }
+                        crate::sessions::component(value)?;
+                        profile = true;
+                    } else { return Err(unknown_argument(context, arg)); }
+                }
+                return Ok(());
+            }
             if args.is_empty() {
                 return Ok(());
             }
@@ -340,6 +356,10 @@ pub(crate) fn validate_args_for_browser(
             Err(unknown_argument(context, &args[0]))
         }
         Browser::Firefox => {
+            if args.len() == 2 && args[0] == "-profile" {
+                crate::sessions::local_absolute(Path::new(&args[1]))?;
+                return Ok(());
+            }
             if args.is_empty() {
                 return Ok(());
             }

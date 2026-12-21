@@ -11,6 +11,7 @@ pub mod service;
 pub mod storage;
 pub mod strict_json;
 
+pub use api::PlatformProbe;
 pub use config::Config;
 pub use error::{Error, Result};
 pub use service::{Account, Profile, Snapshot, Status};

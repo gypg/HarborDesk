@@ -190,6 +190,7 @@ fn all_presets_roundtrip_and_explicit_transparent_is_distinct_from_unset() {
         (Preset::Transparent, "transparent"),
         (Preset::Frosted, "frosted"),
         (Preset::Liquid, "liquid"),
+        (Preset::Solid, "solid"),
     ] {
         store.save(prefs(preset)).unwrap();
         let bytes = fs::read(directory.join(FILE_NAME)).unwrap();

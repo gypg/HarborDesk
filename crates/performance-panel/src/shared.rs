@@ -66,6 +66,13 @@ impl<S: Sampler> SharedSampler<S> {
             metrics: Metrics::default(),
         }
     }
+    pub fn set_interval(&self, interval: Duration) {
+        let mut inner = self.lock();
+        inner.interval = interval.max(Duration::from_millis(1));
+    }
+    pub fn interval(&self) -> Duration {
+        self.lock().interval
+    }
     pub fn stats(&self) -> SamplingStats {
         let inner = self.lock();
         SamplingStats {
@@ -95,6 +102,9 @@ impl<S: Sampler> SamplingSubscription<S> {
     }
     pub fn stats(&self) -> SamplingStats {
         self.hub.stats()
+    }
+    pub fn set_interval(&self, interval: Duration) {
+        self.hub.set_interval(interval);
     }
     pub fn set_active(&mut self, active: bool) -> bool {
         if self.active == active {

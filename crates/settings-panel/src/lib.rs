@@ -1,6 +1,7 @@
 //! Grouped, explicit next-launch settings backed by the existing product stores.
 mod model;
 mod profile;
+pub mod host;
 #[cfg(windows)]
 mod win32;
 
@@ -9,6 +10,7 @@ pub use harbor_dock_startup::Mode;
 pub use harbor_widget_layout::{Prefs, SCALES};
 pub use model::{Controller, Group};
 pub use profile::{Component, Profile, COMPONENTS};
+pub use harbor_widget_style::runtime::Identity;
 
 pub const WINDOW_CLASS: &str = "HarborDesk.SettingsPanel.v1";
 

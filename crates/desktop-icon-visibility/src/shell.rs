@@ -30,7 +30,10 @@ use windows_sys::Win32::{
             QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
         },
     },
-    UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId, IsWindow},
+    UI::WindowsAndMessaging::{
+        GetShellWindow, GetWindowThreadProcessId, IsWindow, SendMessageTimeoutW, HWND_BROADCAST,
+        SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
+    },
 };
 
 pub struct NativeShell {
@@ -146,6 +149,24 @@ impl ShellPort for NativeShell {
         // dwMask changes only this flag; other folder preferences stay intact.
         unsafe { view.SetCurrentFolderFlags(NO_ICONS, if hidden { NO_ICONS } else { 0 }) }
             .map_err(|e| format!("设置 FWF_NOICONS 失败: {e}"))?;
+        if !hidden {
+            let section: Vec<u16> = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
+                .encode_utf16()
+                .chain(Some(0))
+                .collect();
+            let mut ignored = 0usize;
+            unsafe {
+                SendMessageTimeoutW(
+                    HWND_BROADCAST,
+                    WM_SETTINGCHANGE,
+                    0,
+                    section.as_ptr() as isize,
+                    SMTO_ABORTIFHUNG,
+                    500,
+                    &mut ignored,
+                );
+            }
+        }
         let after = self.snapshot()?;
         if after.target != before.target
             || after.hidden() != hidden

@@ -5,6 +5,35 @@ use crate::{
 use harbor_dock_appearance::{Preferences, Store as Appearance};
 use harbor_dock_startup::Store as Startup;
 use harbor_widget_layout::Store as Layout;
+enum LayoutBackend {
+    Legacy(Layout),
+    Unified { store:harbor_widget_style::Store, seed:harbor_widget_style::Preferences, legacy:Option<(PathBuf,Snapshot)> },
+}
+impl LayoutBackend {
+    fn preflight(&self)->Result<(),String>{
+        if let Self::Unified{legacy:Some((path,expected)),..}=self {
+            if legacy_snapshot(path)?!=*expected{return Err("旧布局已被外部更改；本次未保存。".into())}
+        }
+        Ok(())
+    }
+    fn save(&mut self, value: Prefs) -> Result<(), String> {
+        self.preflight()?;
+        match self {
+            Self::Legacy(s) => s.save(value),
+            Self::Unified{store:s,seed,..} => {
+                let mut next=if s.is_persisted(){s.preferences().clone()}else{seed.clone()};
+                next.locked=value.locked; next.scale=value.scale;
+                let until=std::time::Instant::now()+std::time::Duration::from_millis(250);
+                loop {
+                    match s.save(&next) {
+                        Err(e) if e.contains("锁被占用") && std::time::Instant::now()<until => std::thread::sleep(std::time::Duration::from_millis(5)),
+                        result => break result.map(|_| ()),
+                    }
+                }
+            }
+        }
+    }
+}
 use std::path::{Path, PathBuf};
 
 /// `None` at the outer level means unreadable, never a writable default.
@@ -111,7 +140,7 @@ pub struct Controller {
     profile: Profile,
     startup: Slot<Mode, Startup>,
     appearance: Slot<Option<Preset>, Appearance>,
-    layout: Slot<Prefs, Layout>,
+    layout: Slot<Prefs, LayoutBackend>,
     component: Component,
     date: String,
 }
@@ -145,6 +174,9 @@ impl Controller {
     pub fn component(&self) -> Component {
         self.component
     }
+    pub fn layout_identity(&self) -> Result<Option<harbor_widget_style::runtime::Identity>, String> {
+        self.profile.style_identity(self.component, &self.date)
+    }
     pub fn date(&self) -> &str {
         &self.date
     }
@@ -155,10 +187,14 @@ impl Controller {
         self.appearance.view.edit(value)
     }
     pub fn edit_layout(&mut self, value: Prefs) -> Result<(), String> {
-        if !SCALES.contains(&value.scale) {
-            return Err("缩放只支持 75/100/125/150/200%。".into());
+        if !self.scales().contains(&value.scale) {
+            return Err("请选择此实例支持的缩放。".into());
         }
         self.layout.view.edit(value)
+    }
+    pub fn scales(&self) -> &'static [u16] {
+        const CLOCK:&[u16]=&[50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,290,300];
+        if self.component==Component::Clock {CLOCK} else {SCALES}
     }
     pub fn cancel_startup(&mut self) {
         self.startup.view.cancel();
@@ -186,7 +222,7 @@ impl Controller {
         let slot = load_layout(&self.profile, component, date)?;
         self.layout = slot;
         self.component = component;
-        self.date = if component.needs_date() {
+        self.date = if component.needs_target() {
             date.into()
         } else {
             String::new()
@@ -235,6 +271,8 @@ impl Controller {
     pub fn save_layout(&mut self) -> Result<(), String> {
         let result = (|| {
             let value = self.layout.preflight()?;
+            self.layout.store.as_ref().ok_or("组件布局只读。")?.preflight()?;
+            if self.layout.view.saved == Some(value) { return Ok(()); }
             self.layout
                 .store
                 .as_mut()
@@ -242,11 +280,17 @@ impl Controller {
                 .save(value)
         })();
         self.refresh_layout();
-        report(
-            &mut self.layout.view,
-            result,
-            "已保存：关闭并重新打开这个组件窗口后生效。",
-        )
+        let notice = if result.is_ok() {
+            match self.layout_identity()? {
+                Some(identity) => match crate::host::notify_saved(self.profile.local_app_data(), &identity) {
+                    Ok(Some(_)) => "已保存：同身份窗口已读取并应用锁定与缩放。".to_owned(),
+                    Ok(None) => "已保存：此实例下次启动读取。".to_owned(),
+                    Err(error) => format!("已保存；窗口通知失败：{error}。此实例下次启动读取。"),
+                },
+                None => "已保存：关闭并重新打开这个组件窗口后生效。".to_owned(),
+            }
+        } else { String::new() };
+        report(&mut self.layout.view, result, &notice)
     }
 }
 
@@ -295,11 +339,55 @@ fn load_layout(
     profile: &Profile,
     component: Component,
     date: &str,
-) -> Result<Slot<Prefs, Layout>, String> {
+) -> Result<Slot<Prefs, LayoutBackend>, String> {
+    if let Some(identity)=profile.style_identity(component,date)? {
+        let path=identity.style_directory().join(harbor_widget_style::FILE_NAME);
+        return Ok(Slot::load(path, || {
+            let store=identity.open()?;
+            // Only an absent unified sidecar can seed from the legacy reader.
+            let (seed,legacy)=if store.is_persisted(){(store.preferences().clone(),None)}else{
+                let (seed,path)=legacy_seed(profile,component,date,&identity)?;
+                let before=legacy_snapshot(&path)?;
+                if before.read_only{return Err("旧实例偏好只读，保留原文件".into())}
+                // Read again under the captured snapshot, rejecting a legacy writer.
+                let (seed_again,again)=legacy_seed(profile,component,date,&identity)?;
+                if path!=again || seed!=seed_again || legacy_snapshot(&path)?!=before{return Err("读取期间旧布局已更改".into())}
+                (seed,Some((path,before)))
+            };
+            let value=Prefs{locked:seed.locked,scale:seed.scale};
+            Ok((LayoutBackend::Unified{store,seed,legacy},value))
+        }));
+    }
     let dir = profile.layout_directory(component, date)?;
     Ok(Slot::load(dir.join(component.file_name()), || {
         let store = Layout::open_in(&dir, component.kind())?;
         let value = store.prefs();
-        Ok((store, value))
+        Ok((LayoutBackend::Legacy(store), value))
     }))
+}
+fn legacy_snapshot(path:&Path)->Result<Snapshot,String>{
+    if path.file_name().is_some_and(|n|n=="clock-appearance-v1.json"){crate::profile::snapshot_limited(path,128*1024)}else{snapshot(path)}
+}
+fn legacy_seed(profile:&Profile,component:Component,target:&str,id:&harbor_widget_style::runtime::Identity)->Result<(harbor_widget_style::Preferences,PathBuf),String>{
+    let mut appearance=harbor_widget_style::Appearance::default();
+    let mut path=profile.layout_directory(component,target)?.join(component.file_name());
+    let prefs=if component==Component::Clock {
+        let rich=id.directory().join("clock-appearance-v1.json");
+        if legacy_snapshot(&rich)?.bytes.is_some(){
+            path=rich;
+            let bytes=legacy_snapshot(&path)?.bytes.ok_or("时钟旧外观在读取时消失")?;
+            let mut old:harbor_clock_widget::appearance::Preferences=serde_json::from_slice(&bytes).map_err(|e|e.to_string())?;
+            old.validate()?;old.style=old.style.shown();let p=old.active();
+            appearance.text_color=p.rgb();appearance.material=match p.material {
+                harbor_clock_widget::appearance::Material::None=>harbor_widget_style::Material::None,
+                harbor_clock_widget::appearance::Material::Liquid=>harbor_widget_style::Material::LiquidGlass,
+                harbor_clock_widget::appearance::Material::Frosted=>harbor_widget_style::Material::FrostedGlass,
+            };
+            Prefs{locked:p.locked,scale:p.scale}
+        }else if target.is_empty() || target=="primary" {
+            let mut p=Layout::open_in(path.parent().unwrap(),component.kind())?.prefs();p.scale=((p.scale+5)/10)*10;p
+        }else{path=rich;Prefs::default()}
+    }else{Layout::open_in(path.parent().unwrap(),component.kind())?.prefs()};
+    let seed=harbor_widget_style::runtime::Seed{layout:prefs,appearance}.preferences(id.kind())?;
+    Ok((seed,path))
 }

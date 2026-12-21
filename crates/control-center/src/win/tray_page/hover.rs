@@ -110,6 +110,18 @@ unsafe extern "system" fn handle(
     _data: usize,
 ) -> LRESULT {
     match m {
+        WM_CONTEXTMENU => {
+            // 鼠标菜单先选择光标所在的当前行；键盘菜单保留当前选中身份。
+            if l != -1 {
+                let mut point = POINT { x: l as i16 as i32, y: (l >> 16) as i16 as i32 };
+                ScreenToClient(h, &mut point);
+                let local = ((point.y as u16 as u32) << 16 | point.x as u16 as u32) as LPARAM;
+                if let Some(i) = hit(h, local) { SendMessageW(h, LB_SETCURSEL, i, 0); }
+                else { return 0; }
+            }
+            native_action(GetParent(h), harbor_tray_bridge::Operation::ContextMenu);
+            return 0;
+        }
         WM_LBUTTONDOWN if let Some((i, row)) = star(h, l) => {
             let parent = GetParent(h);
             SetFocus(h);

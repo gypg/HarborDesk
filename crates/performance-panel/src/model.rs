@@ -13,6 +13,7 @@ pub struct CpuCounters {
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[cfg_attr(windows, derive(serde::Serialize, serde::Deserialize))]
 pub struct MemoryReading {
     pub used_bytes: u64,
     pub total_bytes: u64,
@@ -31,9 +32,22 @@ pub struct RawSample {
     pub memory_status: MetricStatus,
     pub network_status: MetricStatus,
     pub gpu_status: MetricStatus,
+    pub cpu_freq_mhz: Option<u32>,
+    pub cpu_base_freq_mhz: Option<u32>,
+    pub cpu_power_watts: Option<f64>,
+    pub cpu_temp_c: Option<u32>,
+    pub system_power_watts: Option<f64>,
+    pub gpu_freq_mhz: Option<u32>,
+    pub gpu_max_freq_mhz: Option<u32>,
+    pub gpu_power_watts: Option<f64>,
+    pub gpu_power_limit_watts: Option<f64>,
+    pub gpu_vram: Option<MemoryReading>,
+    pub gpu_temp_c: Option<u32>,
+    pub gpu_fan_percent: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(windows, derive(serde::Serialize, serde::Deserialize))]
 pub struct Metrics {
     /// None is either a baseline or unavailable counters; `cpu_status`
     /// distinguishes baseline, API failure and invalid counter deltas.
@@ -49,6 +63,54 @@ pub struct Metrics {
     pub gpu_status: MetricStatus,
     pub interface_count: usize,
     pub engine_count: usize,
+    #[cfg_attr(windows, serde(default))]
+    pub cpu_logical_cores: u32,
+    #[cfg_attr(windows, serde(default))]
+    pub cpu_freq_mhz: Option<u32>,
+    #[cfg_attr(windows, serde(default))]
+    pub cpu_base_freq_mhz: Option<u32>,
+    #[cfg_attr(windows, serde(default))]
+    pub cpu_power_watts: Option<f64>,
+    #[cfg_attr(windows, serde(default))]
+    pub cpu_temp_c: Option<u32>,
+    #[cfg_attr(windows, serde(default))]
+    pub system_power_watts: Option<f64>,
+    #[cfg_attr(windows, serde(default))]
+    pub gpu_freq_mhz: Option<u32>,
+    #[cfg_attr(windows, serde(default))]
+    pub gpu_max_freq_mhz: Option<u32>,
+    #[cfg_attr(windows, serde(default))]
+    pub gpu_power_watts: Option<f64>,
+    #[cfg_attr(windows, serde(default))]
+    pub gpu_power_limit_watts: Option<f64>,
+    #[cfg_attr(windows, serde(default))]
+    pub gpu_vram: Option<MemoryReading>,
+    #[cfg_attr(windows, serde(default))]
+    pub gpu_temp_c: Option<u32>,
+    #[cfg_attr(windows, serde(default))]
+    pub gpu_fan_percent: Option<u32>,
+}
+
+impl Metrics {
+    pub fn cpu_active_cores(&self) -> Option<f64> {
+        let pct = self.cpu_percent.filter(|v| v.is_finite())?;
+        (self.cpu_logical_cores > 0)
+            .then(|| (pct.clamp(0.0, 100.0) / 100.0) * f64::from(self.cpu_logical_cores))
+    }
+
+    pub fn memory_percent(&self) -> Option<f64> {
+        let mem = self
+            .memory
+            .filter(|m| m.total_bytes > 0 && m.used_bytes <= m.total_bytes)?;
+        Some((mem.used_bytes as f64 / mem.total_bytes as f64) * 100.0)
+    }
+
+    pub fn gpu_vram_percent(&self) -> Option<f64> {
+        let vram = self
+            .gpu_vram
+            .filter(|m| m.total_bytes > 0 && m.used_bytes <= m.total_bytes)?;
+        Some((vram.used_bytes as f64 / vram.total_bytes as f64) * 100.0)
+    }
 }
 
 pub trait Sampler {
@@ -137,6 +199,19 @@ impl<S: Sampler> SamplerState<S> {
             network_status: raw.network_status,
             interface_count: raw.interfaces.as_ref().map_or(0, Vec::len),
             engine_count: raw.engines.as_ref().map_or(0, Vec::len),
+            cpu_logical_cores: raw.processor_count,
+            cpu_freq_mhz: raw.cpu_freq_mhz.filter(|&v| v > 0),
+            cpu_base_freq_mhz: raw.cpu_base_freq_mhz.filter(|&v| v > 0),
+            cpu_power_watts: raw.cpu_power_watts.filter(|v| v.is_finite() && *v >= 0.0),
+            cpu_temp_c: raw.cpu_temp_c.filter(|&v| v > 0 && v < 150),
+            system_power_watts: raw.system_power_watts.filter(|v| v.is_finite() && *v >= 0.0),
+            gpu_freq_mhz: raw.gpu_freq_mhz.filter(|&v| v > 0),
+            gpu_max_freq_mhz: raw.gpu_max_freq_mhz.filter(|&v| v > 0),
+            gpu_power_watts: raw.gpu_power_watts.filter(|v| v.is_finite() && *v >= 0.0),
+            gpu_power_limit_watts: raw.gpu_power_limit_watts.filter(|v| v.is_finite() && *v > 0.0),
+            gpu_vram: raw.gpu_vram.filter(|m| m.total_bytes > 0 && m.used_bytes <= m.total_bytes),
+            gpu_temp_c: raw.gpu_temp_c.filter(|&v| v > 0 && v < 150),
+            gpu_fan_percent: raw.gpu_fan_percent.filter(|&v| v <= 100),
             ..Metrics::default()
         };
         if raw.cpu.is_none()
@@ -472,5 +547,46 @@ mod tests {
         let rollback = state.tick().unwrap();
         assert_eq!(rollback.network, None);
         assert_eq!(rollback.network_status, MetricStatus::InvalidData);
+    }
+
+    #[test]
+    fn hardware_frequency_power_and_ratios_filter_invalid_values() {
+        let mut first = extended(1);
+        first.cpu_freq_mhz = Some(2958);
+        first.cpu_base_freq_mhz = Some(2601);
+        first.gpu_freq_mhz = Some(1127);
+        first.gpu_max_freq_mhz = Some(1392);
+        first.gpu_power_watts = Some(18.5);
+        first.gpu_power_limit_watts = Some(120.0);
+        first.cpu_power_watts = Some(f64::NAN);
+        first.gpu_vram = Some(MemoryReading {
+            used_bytes: 1_500_000_000,
+            total_bytes: 2_000_000_000,
+        });
+        let mut second = extended(2);
+        second.cpu_freq_mhz = Some(0);
+        second.gpu_power_watts = Some(-3.0);
+        second.gpu_vram = Some(MemoryReading {
+            used_bytes: 3_000_000_000,
+            total_bytes: 2_000_000_000,
+        });
+        let mut state = SamplerState::new(FakeSampler {
+            samples: VecDeque::from([first, second]),
+            calls: 0,
+        });
+        state.set_active(true);
+        let m1 = state.tick().unwrap();
+        assert_eq!(m1.cpu_logical_cores, 8);
+        assert_eq!(m1.cpu_freq_mhz, Some(2958));
+        assert_eq!(m1.gpu_freq_mhz, Some(1127));
+        assert_eq!(m1.gpu_power_watts, Some(18.5));
+        assert_eq!(m1.cpu_power_watts, None);
+        assert!((m1.gpu_vram_percent().unwrap() - 75.0).abs() < 0.01);
+        assert!((m1.memory_percent().unwrap() - 25.0).abs() < 0.01);
+        let m2 = state.tick().unwrap();
+        assert_eq!(m2.cpu_freq_mhz, None);
+        assert_eq!(m2.gpu_power_watts, None);
+        assert_eq!(m2.gpu_vram, None);
+        assert!(m2.cpu_active_cores().unwrap() > 7.0 && m2.cpu_active_cores().unwrap() <= 8.0);
     }
 }

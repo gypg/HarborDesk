@@ -10,7 +10,21 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicI64, Ordering};
 use zeroize::Zeroize;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PlatformProbe {
+    pub issuer: String,
+    pub account_origin: String,
+    pub redirect_uri: String,
+    pub mode: Mode,
+    pub discovered: bool,
+    pub jwks_keys: usize,
+    pub server_date: Option<i64>,
+    pub clock_skew_seconds: i64,
+    pub qualification: String,
+}
 
 pub struct Tokens {
     pub credentials: Credentials,
@@ -48,26 +62,62 @@ struct Record {
 pub struct Api {
     pub config: Config,
     discovered: bool,
+    clock_skew: AtomicI64,
 }
 impl Api {
+    /// Ignore small sub-30s network/host drift; calibrate larger HTTP Date offsets
+    /// (matches reference Lume AccountBackend 30s skew deadband).
+    pub const CLOCK_SKEW_DEADBAND_SECONDS: i64 = 30;
+
     pub fn new(config: Config) -> Result<Self> {
         config.validate()?;
         Ok(Self {
             config,
             discovered: false,
+            clock_skew: AtomicI64::new(0),
         })
     }
-    pub fn raw(&self, r: &Request) -> Result<Response> {
-        http::send(&self.config, r)
+    pub fn clock_skew(&self) -> i64 {
+        self.clock_skew.load(Ordering::Acquire)
     }
-    pub fn call(&self, r: Request) -> Result<Response> {
-        let response = self.raw(&r)?;
+    pub fn calibrate_from_date(&self, server_date: i64, local_now: i64) {
+        if server_date > 0 {
+            let offset = server_date.saturating_sub(local_now);
+            let skew = if offset.abs() > Self::CLOCK_SKEW_DEADBAND_SECONDS {
+                offset
+            } else {
+                0
+            };
+            self.clock_skew.store(skew, Ordering::Release);
+        }
+    }
+    pub fn calibrated_now(&self, local_now: i64) -> i64 {
+        local_now.saturating_add(self.clock_skew())
+    }
+    pub fn raw_at(&self, r: &Request, local_now: i64) -> Result<Response> {
+        let response = http::send(&self.config, r)?;
+        if let Some(server_date) = response.date {
+            self.calibrate_from_date(server_date, local_now);
+        }
+        Ok(response)
+    }
+    pub fn raw(&self, r: &Request) -> Result<Response> {
+        self.raw_at(r, crate::now())
+    }
+    pub fn call_at(&self, r: Request, local_now: i64) -> Result<Response> {
+        let response = self.raw_at(&r, local_now)?;
         http::map_status(&r, response.status, &response.body)?;
         Ok(response)
     }
-    pub fn json(&self, r: Request) -> Result<Value> {
-        let response = self.call(r)?;
+    pub fn call(&self, r: Request) -> Result<Response> {
+        self.call_at(r, crate::now())
+    }
+    pub fn json_at(&self, r: Request, local_now: i64) -> Result<Value> {
+        let response = self.call_at(r, local_now)?;
         strict_json::parse(&response.body, 262144)
+    }
+    pub fn json(&self, r: Request) -> Result<Value> {
+        self.json_at(r, crate::now())
     }
     pub fn request(&self, t: Target, method: &'static str, path: &str, auth: &str) -> Request {
         let origin = if matches!(
@@ -85,16 +135,21 @@ impl Api {
         };
         Request::new(t, method, format!("{origin}{path}")).auth(auth)
     }
-    fn discover(&mut self) -> Result<()> {
+    fn discover_at(&mut self, local_now: i64) -> Result<Option<i64>> {
         if self.discovered {
-            return Ok(());
+            return Ok(None);
         }
-        let j = self.json(self.request(
-            Target::Discovery,
-            "GET",
-            "/.well-known/openid-configuration",
-            "",
-        ))?;
+        let response = self.call_at(
+            self.request(
+                Target::Discovery,
+                "GET",
+                "/.well-known/openid-configuration",
+                "",
+            ),
+            local_now,
+        )?;
+        let server_date = response.date;
+        let j = strict_json::parse(&response.body, 262144)?;
         for (key, path) in [
             ("issuer", ""),
             ("authorization_endpoint", "/login/oauth/authorize"),
@@ -107,7 +162,34 @@ impl Api {
             }
         }
         self.discovered = true;
-        Ok(())
+        Ok(server_date)
+    }
+    /// Read-only OIDC discovery + JWKS + HTTP Date reachability probe.
+    /// Does not create, read, or mutate any local credentials or remote device sessions.
+    pub fn probe_platform(&mut self, local_now: i64) -> Result<PlatformProbe> {
+        self.discovered = false;
+        let discovery_date = self.discover_at(local_now)?;
+        let jwks_resp = self.call_at(
+            self.request(Target::Jwks, "GET", "/.well-known/jwks", ""),
+            local_now,
+        )?;
+        let server_date = jwks_resp.date.or(discovery_date);
+        let jwks = strict_json::parse(&jwks_resp.body, 262144)?;
+        let jwks_keys = jwks["keys"].as_array().map(|a| a.len()).unwrap_or(0);
+        if jwks_keys == 0 {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(PlatformProbe {
+            issuer: self.config.issuer.clone(),
+            account_origin: self.config.account_origin.clone(),
+            redirect_uri: self.config.redirect_uri.clone(),
+            mode: self.config.mode.clone(),
+            discovered: true,
+            jwks_keys,
+            server_date,
+            clock_skew_seconds: self.clock_skew(),
+            qualification: self.qualification().into(),
+        })
     }
     pub fn exchange(
         &mut self,
@@ -120,8 +202,11 @@ impl Api {
         {
             return Err(Error::InvalidConfig);
         }
-        self.discover()?;
-        let jwks = self.json(self.request(Target::Jwks, "GET", "/.well-known/jwks", ""))?;
+        self.discover_at(now)?;
+        let jwks = self.json_at(
+            self.request(Target::Jwks, "GET", "/.well-known/jwks", ""),
+            now,
+        )?;
         let mut body = if let Some(g) = grant {
             format!("grant_type=authorization_code&client_id={}&redirect_uri={}&code={}&code_verifier={}",protocol::encode(&self.config.client_id),protocol::encode(&self.config.redirect_uri),protocol::encode(&g.code),protocol::encode(&g.verifier))
         } else {
@@ -139,7 +224,8 @@ impl Api {
                 "application/x-www-form-urlencoded",
             );
         body.zeroize();
-        let mut response = self.call(request)?;
+        let mut response = self.call_at(request, now)?;
+        let effective_now = self.calibrated_now(now);
         let parsed = strict_json::parse(&response.body, 262144);
         response.body.zeroize();
         let j = parsed?;
@@ -164,7 +250,7 @@ impl Api {
             .map(|g| g.nonce.as_str())
             .or_else(|| retained.map(|r| r.nonce.as_str()))
             .ok_or(Error::InvalidToken)?;
-        let mut expires = now + lifetime as i64;
+        let mut expires = effective_now + lifetime as i64;
         let id = match j.get("id_token") {
             Some(v) => v.as_str().ok_or(Error::InvalidResponse)?,
             None => "",
@@ -179,7 +265,7 @@ impl Api {
                 &jwks,
                 &self.config,
                 TokenContext {
-                    now,
+                    now: effective_now,
                     nonce,
                     subject: retained.map(|r| r.subject.as_str()),
                     access: &access,
@@ -202,14 +288,35 @@ impl Api {
         })
     }
     pub fn identity(&self, t: &Tokens, store: &Store, registration: bool) -> Result<Profile> {
-        let j = self.json(self.request(Target::Userinfo, "GET", "/api/userinfo", &t.access))?;
+        self.identity_at(t, store, registration, crate::now())
+    }
+    pub fn identity_at(
+        &self,
+        t: &Tokens,
+        store: &Store,
+        registration: bool,
+        now: i64,
+    ) -> Result<Profile> {
+        let j = self.json_at(
+            self.request(Target::Userinfo, "GET", "/api/userinfo", &t.access),
+            now,
+        )?;
         if text(&j, "sub", 512)? != t.credentials.subject {
             return Err(Error::InvalidToken);
         }
-        self.device(&t.access, store, registration)?;
-        self.profile(&t.access, &t.credentials.subject)
+        self.device_at(&t.access, store, registration, now)?;
+        self.profile_at(&t.access, &t.credentials.subject, now)
     }
     pub fn device(&self, access: &str, store: &Store, registration: bool) -> Result<()> {
+        self.device_at(access, store, registration, crate::now())
+    }
+    pub fn device_at(
+        &self,
+        access: &str,
+        store: &Store,
+        registration: bool,
+        now: i64,
+    ) -> Result<()> {
         let mut r = self
             .request(
                 Target::Device,
@@ -221,7 +328,7 @@ impl Api {
         if registration {
             r = r.body(b"{}".to_vec(), "application/json")
         }
-        let j = self.json(r)?;
+        let j = self.json_at(r, now)?;
         if j["ok"] != true || !j["active"].is_boolean() {
             return Err(Error::InvalidResponse);
         }
@@ -230,8 +337,11 @@ impl Api {
         }
         Ok(())
     }
-    fn record(&self, access: &str, subject: &str) -> Result<Record> {
-        let j = self.json(self.request(Target::ProfileRead, "GET", "/api/get-account", access))?;
+    fn record_at(&self, access: &str, subject: &str, now: i64) -> Result<Record> {
+        let j = self.json_at(
+            self.request(Target::ProfileRead, "GET", "/api/get-account", access),
+            now,
+        )?;
         if j["status"] != "ok" || !j["data"].is_object() {
             return Err(Error::InvalidResponse);
         }
@@ -285,7 +395,7 @@ impl Api {
                         .map(str::to_owned)
                         .unwrap_or_else(|| ms.to_string()),
                 );
-                vip &= ms > crate::now() * 1000;
+                vip &= ms > self.calibrated_now(now) * 1000;
             } else {
                 vip = false;
             }
@@ -305,11 +415,14 @@ impl Api {
         })
     }
     pub fn profile(&self, access: &str, subject: &str) -> Result<Profile> {
-        let mut r = self.record(access, subject)?;
+        self.profile_at(access, subject, crate::now())
+    }
+    pub fn profile_at(&self, access: &str, subject: &str, now: i64) -> Result<Profile> {
+        let mut r = self.record_at(access, subject, now)?;
         if !r.avatar.is_empty() {
             let mut req = Request::new(Target::AvatarGet, "GET", r.avatar);
             req.cap = avatar::MAX_BYTES;
-            match self.call(req).and_then(|v| avatar::validate(v.body)) {
+            match self.call_at(req, now).and_then(|v| avatar::validate(v.body)) {
                 Ok(a) => {
                     r.profile.avatar_data_url =
                         format!("data:{};base64,{}", a.mime, crypto::b64_standard(&a.bytes));
@@ -320,7 +433,7 @@ impl Api {
         }
         Ok(r.profile)
     }
-    fn update(&self, r: &Record, column: &str, value: &str, access: &str) -> Result<()> {
+    fn update_at(&self, r: &Record, column: &str, value: &str, access: &str, now: i64) -> Result<()> {
         let path = format!(
             "/api/update-user?userId={}&owner={}&columns={column}",
             protocol::encode(&r.profile.id),
@@ -328,9 +441,10 @@ impl Api {
         );
         let mut j = json!({"id":r.profile.id,"owner":r.owner,"name":r.name});
         j[column] = value.into();
-        let j = self.json(
+        let j = self.json_at(
             self.request(Target::ProfileWrite, "POST", &path, access)
                 .body(serde_json::to_vec(&j).unwrap(), "application/json"),
+            now,
         )?;
         if j["status"] != "ok" {
             return Err(Error::ServiceUnavailable);
@@ -338,19 +452,25 @@ impl Api {
         Ok(())
     }
     pub fn update_name(&self, t: &Tokens, name: &str) -> Result<Profile> {
+        self.update_name_at(t, name, crate::now())
+    }
+    pub fn update_name_at(&self, t: &Tokens, name: &str, now: i64) -> Result<Profile> {
         let name = protocol::normalize_name(name)?;
-        let r = self.record(&t.access, &t.credentials.subject)?;
-        self.update(&r, "displayName", &name, &t.access)?;
-        let p = self.profile(&t.access, &t.credentials.subject)?;
+        let r = self.record_at(&t.access, &t.credentials.subject, now)?;
+        self.update_at(&r, "displayName", &name, &t.access, now)?;
+        let p = self.profile_at(&t.access, &t.credentials.subject, now)?;
         if p.display_name != name {
             return Err(Error::InvalidResponse);
         }
         Ok(p)
     }
     pub fn upload_avatar(&self, t: &Tokens, bytes: Vec<u8>) -> Result<Profile> {
+        self.upload_avatar_at(t, bytes, crate::now())
+    }
+    pub fn upload_avatar_at(&self, t: &Tokens, bytes: Vec<u8>, now: i64) -> Result<Profile> {
         let a = avatar::validate(bytes)?;
-        let r = self.record(&t.access, &t.credentials.subject)?;
-        let ticket = self.json(
+        let r = self.record_at(&t.access, &t.credentials.subject, now)?;
+        let ticket = self.json_at(
             self.request(
                 Target::AvatarTicket,
                 "POST",
@@ -361,6 +481,7 @@ impl Api {
                 serde_json::to_vec(&json!({"mimeType":a.mime,"size":a.bytes.len()})).unwrap(),
                 "application/json",
             ),
+            now,
         )?;
         if ticket["ok"] != true {
             return Err(Error::ServiceUnavailable);
@@ -371,15 +492,27 @@ impl Api {
             &self.config,
             &Request::new(Target::AvatarGet, "GET", remote.clone()),
         )?;
-        self.call(Request::new(Target::AvatarPut, "PUT", upload).body(a.bytes, &a.mime))?;
-        self.update(&r, "avatar", &remote, &t.access)?;
-        let check = self.record(&t.access, &t.credentials.subject)?;
+        self.call_at(
+            Request::new(Target::AvatarPut, "PUT", upload).body(a.bytes, &a.mime),
+            now,
+        )?;
+        self.update_at(&r, "avatar", &remote, &t.access, now)?;
+        let check = self.record_at(&t.access, &t.credentials.subject, now)?;
         if check.avatar != remote {
             return Err(Error::InvalidResponse);
         }
-        self.profile(&t.access, &t.credentials.subject)
+        self.profile_at(&t.access, &t.credentials.subject, now)
     }
     pub fn engagement(&self, id: &str, liked: Option<bool>, access: &str) -> Result<Engagement> {
+        self.engagement_at(id, liked, access, crate::now())
+    }
+    pub fn engagement_at(
+        &self,
+        id: &str,
+        liked: Option<bool>,
+        access: &str,
+        now: i64,
+    ) -> Result<Engagement> {
         check_id(id)?;
         if liked.is_some() && access.is_empty() {
             return Err(Error::AuthRequired);
@@ -398,7 +531,7 @@ impl Api {
                 access,
             )
         };
-        let j = self.json(request)?;
+        let j = self.json_at(request, now)?;
         let l = j["liked"].as_bool().ok_or(Error::InvalidResponse)?;
         if j["ok"] != true || liked.is_some_and(|desired| desired != l) || (access.is_empty() && l)
         {
@@ -413,6 +546,16 @@ impl Api {
         })
     }
     pub fn grant(&self, id: &str, source: &str, access: &str, store: &Store) -> Result<()> {
+        self.grant_at(id, source, access, store, crate::now())
+    }
+    pub fn grant_at(
+        &self,
+        id: &str,
+        source: &str,
+        access: &str,
+        store: &Store,
+        now: i64,
+    ) -> Result<()> {
         check_id(id)?;
         let path = source
             .strip_prefix(&self.config.static_origin)
@@ -432,19 +575,20 @@ impl Api {
         {
             return Err(Error::InvalidTarget);
         }
-        let j = self.json(
+        let j = self.json_at(
             self.request(Target::Grant, "POST", "/api/wallpapers/grant", access)
                 .device(store.device_id()?)
                 .body(
                     serde_json::to_vec(&json!({"id":id,"sourceUrl":source})).unwrap(),
                     "application/json",
                 ),
+            now,
         )?;
         if j["ok"] != true {
             return Err(Error::InvalidResponse);
         }
         let ticket = text(&j, "downloadUrl", 8192)?;
-        let response = self.call(Request::new(Target::Ticket, "GET", ticket))?;
+        let response = self.call_at(Request::new(Target::Ticket, "GET", ticket), now)?;
         if response.status != 302 {
             return Err(Error::InvalidResponse);
         }

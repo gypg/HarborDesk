@@ -1,0 +1,155 @@
+//! UIA 身份、焦点和提供者原菜单，使用公开接口。
+use super::*;
+use crate::{Identity, Operation, TrayIssue, TrayItem};
+use windows::Win32::System::{
+    Com::{CoCreateInstance, CLSCTX_INPROC_SERVER, SAFEARRAY},
+    Ole::{SafeArrayDestroy, SafeArrayGetDim, SafeArrayGetElement, SafeArrayGetLBound,
+          SafeArrayGetUBound, SafeArrayGetVartype},
+};
+
+fn failure(stage: &str, error: windows::core::Error) -> TrayIssue {
+    TrayIssue::Failed(format!("{stage}：{error}（HRESULT {:#010x}）", error.code().0 as u32))
+}
+struct Array(*mut SAFEARRAY);
+impl Drop for Array {
+    fn drop(&mut self) { unsafe { let _ = SafeArrayDestroy(self.0); } }
+}
+unsafe fn runtime(element: &IUIAutomationElement) -> Result<Vec<i32>, TrayIssue> {
+    let array = Array(element.GetRuntimeId().map_err(|e| failure("读取托盘运行身份", e))?);
+    if array.0.is_null() || SafeArrayGetDim(array.0) != 1
+        || SafeArrayGetVartype(array.0).map_err(|e| failure("读取身份类型", e))? != VT_I4 {
+        return Err(TrayIssue::Unavailable("托盘未提供有效运行身份。".into()));
+    }
+    let low = SafeArrayGetLBound(array.0, 1).map_err(|e| failure("读取身份下界", e))?;
+    let high = SafeArrayGetUBound(array.0, 1).map_err(|e| failure("读取身份上界", e))?;
+    let length = high.checked_sub(low).and_then(|v| v.checked_add(1)).unwrap_or(0);
+    if !(1..=64).contains(&length) {
+        return Err(TrayIssue::Unavailable("托盘运行身份长度无效。".into()));
+    }
+    let mut values = Vec::new();
+    for index in low..=high {
+        let mut value = 0i32;
+        SafeArrayGetElement(array.0, &index, (&mut value as *mut i32).cast())
+            .map_err(|e| failure("读取身份数据", e))?;
+        values.push(value);
+    }
+    Ok(values)
+}
+unsafe fn automation() -> Result<IUIAutomation, TrayIssue> {
+    let automation: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)
+        .or_else(|_| CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER))
+        .map_err(|e| failure("创建 UIA 托盘读取器", e))?;
+    let limits: IUIAutomation2 = automation.cast().map_err(|e| failure("取得 UIA 时限", e))?;
+    limits.SetConnectionTimeout(500).map_err(|e| failure("设置连接时限", e))?;
+    limits.SetTransactionTimeout(700).map_err(|e| failure("设置读取时限", e))?;
+    Ok(automation)
+}
+unsafe fn elements(automation: &IUIAutomation, host: HWND) -> Result<IUIAutomationElementArray, TrayIssue> {
+    let root = automation.ElementFromHandle(ComHwnd(host as *mut c_void))
+        .map_err(|e| failure("取得通知区域宿主", e))?;
+    let condition = automation.CreatePropertyCondition(UIA_ControlTypePropertyId,
+        &VARIANT::from(UIA_ButtonControlTypeId.0)).map_err(|e| failure("创建托盘按钮条件", e))?;
+    root.FindAll(TreeScope_Descendants, &condition).map_err(|e| failure("读取通知区域按钮", e))
+}
+unsafe fn process(host: HWND) -> Result<u32, TrayIssue> {
+    let mut pid = 0;
+    if IsWindow(host) == 0 || GetWindowThreadProcessId(host, &mut pid) == 0 || pid == 0 {
+        return Err(TrayIssue::Unavailable("托盘宿主已经退出，请刷新列表。".into()));
+    }
+    Ok(pid)
+}
+pub(super) unsafe fn read_host(host: HWND) -> Result<Vec<TrayItem>, TrayIssue> {
+    let _apartment = Apartment::enter().map_err(TrayIssue::Failed)?;
+    let pid = process(host)?;
+    let automation = automation()?;
+    let children = elements(&automation, host)?;
+    let count = children.Length().map_err(|e| failure("读取托盘按钮数", e))?;
+    if !(0..=4096).contains(&count) {
+        return Err(TrayIssue::Failed("托盘按钮数量无效。".into()));
+    }
+    let mut items = Vec::new();
+    for i in 0..count.min(256) {
+        let element = children.GetElement(i).map_err(|e| failure("读取托盘按钮", e))?;
+        let name = element.CurrentName().map_err(|e| failure("读取托盘名称", e))?.to_string();
+        let name = name.trim();
+        if name.is_empty() { continue; }
+        let runtime = runtime(&element)?;
+        let name: String = name.chars().take(256).collect();
+        items.push(TrayItem { name: name.clone(), identity: Some(Identity {
+            host: host as usize, process: pid, runtime, name,
+        }) });
+        if items.len() == 64 { break; }
+    }
+    Ok(items)
+}
+pub fn read_items() -> Result<Vec<TrayItem>, TrayIssue> {
+    unsafe {
+        let shell = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
+        if shell == 0 { return Err(TrayIssue::Unavailable("未找到 Windows 任务栏。".into())); }
+        let notify = FindWindowExW(shell, 0, wide("TrayNotifyWnd").as_ptr(), null());
+        let bridge = FindWindowExW(shell, 0,
+            wide("Windows.UI.Composition.DesktopWindowContentBridge").as_ptr(), null());
+        let host = if notify != 0 { notify } else { bridge };
+        if host == 0 { return Err(TrayIssue::Unavailable("此任务栏未公开受支持的通知区域宿主。".into())); }
+        let mut items = read_host(host)?;
+        // 只读已经展开的溢出区，刷新不会主动展开它。
+        let overflow = FindWindowW(wide("NotifyIconOverflowWindow").as_ptr(), null());
+        if overflow != 0 && IsWindowVisible(overflow) != 0 {
+            items.extend(read_host(overflow)?);
+            items.truncate(64);
+        }
+        Ok(items)
+    }
+}
+pub fn operate(identity: &Identity, operation: Operation) -> Result<(), TrayIssue> {
+    unsafe {
+        let _apartment = Apartment::enter().map_err(TrayIssue::Failed)?;
+        if process(identity.host as HWND)? != identity.process {
+            return Err(TrayIssue::Unavailable("托盘宿主身份已改变，请刷新列表。".into()));
+        }
+        let automation = automation()?;
+        let children = elements(&automation, identity.host as HWND)?;
+        let count = children.Length().map_err(|e| failure("核对托盘按钮数", e))?;
+        if !(0..=4096).contains(&count) { return Err(TrayIssue::Failed("托盘按钮数量无效。".into())); }
+        for i in 0..count.min(256) {
+            let element = children.GetElement(i).map_err(|e| failure("核对托盘按钮", e))?;
+            if runtime(&element)? != identity.runtime { continue; }
+            let current = element.CurrentName().map_err(|e| failure("核对托盘名称", e))?.to_string();
+            if current.trim().chars().take(256).collect::<String>() != identity.name {
+                return Err(TrayIssue::Unavailable("托盘项目已更新，请刷新后重新选择。".into()));
+            }
+            return match operation {
+                Operation::Focus => {
+                    element.SetFocus().map_err(|e| failure("聚焦选中托盘项目", e))?;
+                    let focused = automation.GetFocusedElement().map_err(|e| failure("确认托盘焦点", e))?;
+                    if runtime(&focused)? == identity.runtime { Ok(()) }
+                    else {
+                        // GetFocusedElement 跟随输入桌面；原生子 HWND 还可按线程核对。
+                        let window = element.CurrentNativeWindowHandle().ok().map(|v|v.0 as HWND).unwrap_or(0);
+                        let mut info: GUITHREADINFO = std::mem::zeroed();
+                        info.cbSize=std::mem::size_of::<GUITHREADINFO>() as u32;
+                        let thread=GetWindowThreadProcessId(window, std::ptr::null_mut());
+                        if window!=0 && thread!=0 && GetGUIThreadInfo(thread,&mut info)!=0 && info.hwndFocus==window { Ok(()) }
+                        else if window!=0 && thread!=0 {
+                            use windows_sys::Win32::{System::Threading::AttachThreadInput,UI::Input::KeyboardAndMouse::{SetActiveWindow,SetFocus}};
+                            let caller=windows_sys::Win32::System::Threading::GetCurrentThreadId();
+                            let attached=thread==caller || AttachThreadInput(caller,thread,1)!=0;
+                            if attached {
+                                SetActiveWindow(GetAncestor(window,GA_ROOT));
+                                SetFocus(window);
+                                if thread!=caller { AttachThreadInput(caller,thread,0); }
+                            }
+                            if attached && GetGUIThreadInfo(thread,&mut info)!=0 && info.hwndFocus==window {Ok(())}
+                            else {Err(TrayIssue::Failed(format!("系统未将焦点交给选中项目（native={window:#x}，focus={:#x}）。",info.hwndFocus)))}
+                        }
+                        else { Err(TrayIssue::Failed(format!("系统未将焦点交给选中项目（native={window:#x}，focus={:#x}）。",info.hwndFocus))) }
+                    }
+                }
+                Operation::ContextMenu => element.cast::<IUIAutomationElement3>()
+                    .and_then(|provider| provider.ShowContextMenu())
+                    .map_err(|e| failure("请求选中项目的原生菜单", e)),
+            };
+        }
+        Err(TrayIssue::Unavailable("选中项目已离开通知区域，请刷新列表。".into()))
+    }
+}

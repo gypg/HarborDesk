@@ -96,9 +96,19 @@ impl Lock {
             use std::os::windows::fs::OpenOptionsExt;
             options.share_mode(1);
         }
-        let file = options.open(&path).map_err(|e| {
+        let mut file = options.open(&path).map_err(|e| {
             format!("installation is locked (recover unfinished transaction first): {e}")
         })?;
+        let meta = format!(
+            "{{\"pid\":{},\"started_unix\":{}}}\n",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs()
+        );
+        let _ = file.write_all(meta.as_bytes());
+        let _ = file.sync_all();
         Ok(Self {
             path,
             file: Some(file),

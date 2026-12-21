@@ -1,5 +1,6 @@
 //! Per-HWND material hosts. Native controls keep their HWNDs, accessible names,
 //! keyboard routing and edit buffers while the panel material changes.
+pub mod runtime;
 mod wallpaper;
 use crate::{
     optics::{self, Image},
@@ -278,6 +279,9 @@ pub fn set_profile(hwnd: HWND, profile: usize) -> Result<(), String> {
     result
 }
 fn edit(hwnd: HWND, f: impl FnOnce(&mut Preferences)) -> Result<(), String> {
+    if runtime::is_attached(hwnd) {
+        return runtime::edit(hwnd, f);
+    }
     let result = outside(hwnd, |h| {
         if h.store.is_none() && !h.memory {
             return Err(if h.notice.is_empty() {
@@ -413,6 +417,39 @@ fn prepare(hwnd: HWND, h: &mut Host) -> Result<(), String> {
             return Err("设置原生色键失败".into());
         }
     }
+    let appearance = h.prefs.appearances[h.profile];
+    let panel_bg = colorref(appearance.panel_color);
+    let text_fg = colorref(appearance.text_color);
+    let accent = colorref(appearance.highlight_color);
+    let luma = ((appearance.panel_color >> 16 & 255) * 299
+        + (appearance.panel_color >> 8 & 255) * 587
+        + (appearance.panel_color & 255) * 114)
+        / 1000;
+    let hc = h.backend == Backend::HighContrast;
+    let palette = if hc {
+        harbor_app_preferences::runtime::resolve_theme_palette(
+            harbor_app_preferences::Theme::System,
+        )
+    } else {
+        harbor_app_preferences::UiThemePalette {
+            background: panel_bg,
+            surface: panel_bg,
+            foreground: text_fg,
+            muted: colorref((appearance.text_color & 0xfefefe) >> 1 | 0x404040),
+            accent,
+            dark: luma < 128,
+            high_contrast: false,
+        }
+    };
+    let opts = harbor_app_preferences::ui_kit::SkinOptions {
+        control_bg: if transparent {
+            Some(colorref(KEY))
+        } else {
+            Some(panel_bg)
+        },
+        ..Default::default()
+    };
+    harbor_app_preferences::ui_kit::skin_window(hwnd, palette, &opts);
     Ok(())
 }
 fn redraw(hwnd: HWND) {

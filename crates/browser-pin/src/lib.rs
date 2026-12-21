@@ -9,6 +9,8 @@ mod json;
 mod win;
 
 pub mod layout;
+pub mod sessions;
+pub mod bridge;
 
 use std::path::{Path, PathBuf};
 
@@ -34,4 +36,10 @@ pub fn load(dir: &Path) -> Result<[Option<Pin>; 3], String> {
 /// Validate and atomically write `dock-pins.json` into `dir`.
 pub fn save(dir: &Path, slots: &[Option<Pin>; 3]) -> Result<(), String> {
     config::save(dir, slots)
+}
+
+/// Revalidate an already chosen executable and its exact profile arguments.
+pub fn validate_pin(slot: usize, pin: &Pin) -> Result<(), String> {
+    let (browser, _) = win::validate_stored_pin_for_slot(&pin.path, slot)?;
+    win::validate_args_for_browser(browser, &pin.args, "浏览器绑定")
 }

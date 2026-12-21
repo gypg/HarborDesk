@@ -14,8 +14,10 @@
 //! # Ok::<(), harbor_music_lyrics::LyricsError>(())
 //! ```
 
+pub mod lrclib;
 mod parse;
 mod qrc;
+pub mod sync;
 pub mod timed;
 
 use std::fmt;

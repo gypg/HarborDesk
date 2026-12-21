@@ -34,7 +34,7 @@ pub(crate) fn safe_ancestors(path: &Path) -> Result<(), String> {
     }
     Ok(())
 }
-fn reparse(m: &fs::Metadata) -> bool {
+pub(crate) fn reparse(m: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -95,6 +95,24 @@ pub struct Store {
     pub migration_pending: bool,
 }
 impl Store {
+    /// Read-only loader for production runtime consumers. Never creates files or
+    /// directories, and accepts read-only `application.json` files while keeping
+    /// the exact same path, size, reparse and schema validation as `open_in`.
+    pub fn read_only_in(local_app_data: &Path) -> Result<(Preferences, bool), String> {
+        validate_local_path(local_app_data)?;
+        let path = local_app_data
+            .join("HarborDesk/Preferences")
+            .join(FILE_NAME);
+        let before = snapshot(&path)?;
+        let (preferences, migration_pending) = match &before.bytes {
+            Some(b) => decode(b)?,
+            None => (Preferences::default(), false),
+        };
+        if snapshot(&path)? != before {
+            return Err("preferences changed during read; refresh required".into());
+        }
+        Ok((preferences, migration_pending))
+    }
     pub fn open_in(local_app_data: &Path) -> Result<Self, String> {
         validate_local_path(local_app_data)?;
         let path = local_app_data
@@ -160,7 +178,7 @@ impl Store {
         Ok(prepared)
     }
 }
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     // Only remove a file after this process has successfully created it.
     let mut f = File::options()
         .write(true)
@@ -177,6 +195,44 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
         let _ = fs::remove_file(path);
     }
     result
+}
+pub(crate) fn atomic_replace(temp: &Path, target: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::*;
+        let native_temp = fs::canonicalize(temp).map_err(|e| e.to_string())?;
+        let native_parent = fs::canonicalize(
+            target
+                .parent()
+                .ok_or("atomic target missing parent")?,
+        )
+        .map_err(|e| e.to_string())?;
+        let native_path = native_parent.join(
+            target
+                .file_name()
+                .ok_or("atomic target missing filename")?,
+        );
+        let w = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
+        if unsafe {
+            MoveFileExW(
+                w(&native_temp).as_ptr(),
+                w(&native_path).as_ptr(),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+            )
+        } == 0
+        {
+            return Err(format!(
+                "atomic file commit: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        fs::rename(temp, target).map_err(|e| e.to_string())
+    }
 }
 struct Lock(File);
 impl Lock {
@@ -232,35 +288,8 @@ impl PreparedSave {
             return Err("preferences changed before commit; original retained".into());
         }
         if let Some(temp) = &self.temp {
-            #[cfg(windows)]
-            {
-                use std::os::windows::ffi::OsStrExt;
-                use windows_sys::Win32::Storage::FileSystem::*;
-                // Preserve the original snapshot guard, lock and durable flags.
-                // Rust I/O accepts an ordinary long temporary path; use the same
-                // canonical Windows spelling at the raw native rename boundary.
-                let native_temp = fs::canonicalize(temp).map_err(|e| e.to_string())?;
-                let native_parent = fs::canonicalize(self.path.parent()
-                    .ok_or("preferences target missing parent")?).map_err(|e| e.to_string())?;
-                let native_path = native_parent.join(self.path.file_name()
-                    .ok_or("preferences target missing filename")?);
-                let w = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
-                if unsafe {
-                    MoveFileExW(
-                        w(&native_temp).as_ptr(),
-                        w(&native_path).as_ptr(),
-                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
-                    )
-                } == 0
-                {
-                    return Err(format!(
-                        "atomic preferences commit: {}",
-                        std::io::Error::last_os_error()
-                    ));
-                }
-            }
-            #[cfg(not(windows))]
-            fs::rename(temp, &self.path).map_err(|e| e.to_string())?;
+            atomic_replace(temp, &self.path)
+                .map_err(|e| e.replace("atomic file commit:", "atomic preferences commit:"))?;
             self.temp = None;
         }
         Ok(self.backup.clone())

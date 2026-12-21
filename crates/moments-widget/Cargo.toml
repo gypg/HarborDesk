@@ -11,6 +11,7 @@ name = "harbor_moments_widget"
 path = "src/lib.rs"
 
 [dependencies]
+harbor-widget-style = { path = "../widget-style" }
 harbor-widget-layout = { path = "../widget-layout" }
 harbor-moments-library = { path = "../moments-library" }
 harbor-moments-playback = { path = "../moments-playback" }

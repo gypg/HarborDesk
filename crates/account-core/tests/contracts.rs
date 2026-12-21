@@ -399,6 +399,54 @@ fn expired_offline_session_retains_credentials_and_backs_off_until_recovery() {
 }
 
 #[test]
+fn http_date_calibrates_skewed_local_clock_for_jwt_refresh_and_quota() {
+    let s = OwnedServer::start();
+
+    // 1. Without HTTP Date header, a 2-hour behind local clock fails JWT iat check.
+    {
+        let mut a = account(&s);
+        let skewed_behind = now() - 7200;
+        let url = a.begin_login(skewed_behind).unwrap();
+        let cb = s.authorize(&url);
+        assert_eq!(a.callback(&cb, skewed_behind), Err(Error::InvalidToken));
+    }
+
+    // 2. With HTTP Date header from WinHTTP, both behind (-7200s) and ahead (+7200s)
+    // local clocks auto-calibrate and complete OIDC login, refresh, device check & quota.
+    s.control.lock().unwrap().emit_date_header = true;
+    for delta in [-7200i64, 7200i64] {
+        let mut a = account(&s);
+        let skewed_now = now() + delta;
+        let url = a.begin_login(skewed_now).unwrap();
+        let cb = s.authorize(&url);
+        a.callback(&cb, skewed_now).unwrap();
+        let snap = a.snapshot();
+        assert_eq!(snap.status, Status::SignedIn);
+        let expected_skew = -delta;
+        assert!(
+            (snap.clock_skew_seconds - expected_skew).abs() <= 5,
+            "expected clock_skew near {expected_skew}, got {}",
+            snap.clock_skew_seconds
+        );
+        a.refresh(skewed_now).unwrap();
+        assert_eq!(a.snapshot().status, Status::SignedIn);
+        let source = format!("{}/lume/wallpapers/official/images/qa.png", s.origin);
+        a.authorize_download("qa-wallpaper-skew", &source, skewed_now)
+            .unwrap();
+        assert_eq!(a.quota().unwrap().total, 1);
+    }
+
+    // 3. Small drift within +/-30s deadband clears clock_skew back to 0.
+    let mut a = account(&s);
+    let probe = a.api.probe_platform(now() + 15).unwrap();
+    assert!(probe.discovered);
+    assert!(probe.jwks_keys >= 1);
+    assert!(probe.server_date.is_some());
+    assert_eq!(probe.clock_skew_seconds, 0);
+    s.dump("http-date-clock-skew-calibration");
+}
+
+#[test]
 fn owned_http_idle_tcp_connection_cannot_block_real_winhttp_request() {
     let s = OwnedServer::start();
     let idle = std::net::TcpStream::connect(s.origin.strip_prefix("http://").unwrap()).unwrap();

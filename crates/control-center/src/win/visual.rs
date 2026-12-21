@@ -7,6 +7,10 @@
 
 use super::{app, dpi, px, wide};
 use crate::model::{name, Center};
+use harbor_app_preferences::{
+    runtime::{resolve_theme_palette, ThemeSurface},
+    ui_kit::{self, blend_color, rgb, PixelBuffer, UiTokens},
+};
 use harbor_radio_panel::model::Page;
 use harbor_radio_panel::model::{problem_title, Problem};
 use windows_sys::Win32::{
@@ -27,14 +31,31 @@ const TRAY_LINK: i32 = 14;
 const CARD_HEIGHT: i32 = 208;
 const CARD_GAP: i32 = 10;
 
-/// Dock palette: `#182C37` background, `#A8EBD1` accent.
-pub(super) const BACKGROUND: u32 = 0x00372C18;
-const CARD: u32 = 0x0041351D;
-const CARD_PRESSED: u32 = 0x004A3D23;
-const BORDER: u32 = 0x00584A2A;
-pub(super) const INK: u32 = 0x00F0F4EA;
-const MUTED: u32 = 0x00B8BDA8;
-const ACCENT: u32 = 0x00D1EBA8;
+pub(super) fn live_tokens() -> UiTokens {
+    let prefs = harbor_app_preferences::load_from_env();
+    let palette = resolve_theme_palette(prefs.ui_theme);
+    UiTokens::from_palette(palette)
+}
+
+pub(super) fn live_background() -> u32 {
+    live_tokens().canvas
+}
+
+pub(super) fn live_ink() -> u32 {
+    live_tokens().foreground
+}
+
+pub(super) fn apply_chrome_and_skin(hwnd: HWND) {
+    let surface = ThemeSurface::from_env();
+    let opts = ui_kit::SkinOptions {
+        primary_ids: &[11],
+        tonal_ids: &[],
+        danger_ids: &[],
+        control_bg: None,
+        card_child_ids: &[],
+    };
+    surface.skin_window(hwnd, &opts);
+}
 
 pub(super) fn is_card(id: i32) -> bool {
     id == CARD_WIFI || id == CARD_BLUETOOTH
@@ -137,15 +158,14 @@ pub(super) fn paint(h: HWND, item: &DRAWITEMSTRUCT) -> bool {
     } else {
         Page::Bluetooth
     };
-    let Some((status, fonts, background)) = app(|a| {
-        (
-            card_status(&a.model, page),
-            (a.visual_fonts.0, a.visual_fonts.1),
-            a.visual_brush,
-        )
+    let Some((status, fonts)) = app(|a| {
+        (card_status(&a.model, page), (a.visual_fonts.0, a.visual_fonts.1))
     }) else {
         return false;
     };
+    if fonts.0 == 0 || fonts.1 == 0 {
+        return false;
+    }
     let title = if page == Page::Wifi {
         "Wi-Fi 网络"
     } else {
@@ -155,199 +175,230 @@ pub(super) fn paint(h: HWND, item: &DRAWITEMSTRUCT) -> bool {
     let pressed = item.itemState & ODS_SELECTED != 0;
     let disabled = item.itemState & ODS_DISABLED != 0;
     let focus = item.itemState & ODS_FOCUS != 0;
-    unsafe {
-        let saved = SaveDC(item.hDC);
-        if saved == 0 {
-            return false;
-        }
-        let bg = if background != 0 {
-            background
-        } else {
-            GetSysColorBrush(COLOR_BTNFACE)
-        };
-        FillRect(item.hDC, &item.rcItem, bg);
-        let rect = RECT {
-            left: item.rcItem.left + px(2, d),
-            top: item.rcItem.top + px(2, d),
-            right: item.rcItem.right - px(2, d),
-            bottom: item.rcItem.bottom - px(2, d),
-        };
-        round_fill(
-            item.hDC,
-            rect,
-            px(14, d),
-            if pressed { CARD_PRESSED } else { CARD },
-        );
-        round_outline(
-            item.hDC,
-            rect,
-            px(14, d),
-            if focus { ACCENT } else { BORDER },
-        );
+    let tokens = live_tokens();
+    let w = (item.rcItem.right - item.rcItem.left).max(1);
+    let h_px = (item.rcItem.bottom - item.rcItem.top).max(1);
+    let pad = px(3, d) as f32;
+    let rad = px(14, d) as f32;
+    let badge_accent = if tokens.high_contrast {
+        tokens.accent
+    } else if page == Page::Wifi {
+        rgb(47, 143, 255)
+    } else {
+        rgb(124, 92, 250)
+    };
 
-        let bar = RECT {
-            left: rect.left + px(18, d),
-            top: rect.top + px(18, d),
-            right: rect.left + px(18, d) + px(34, d),
-            bottom: rect.top + px(21, d),
-        };
-        fill(item.hDC, bar, if disabled { MUTED } else { ACCENT });
+    let mut buf = PixelBuffer::new(w, h_px, tokens.canvas);
+    let card_fill = if pressed {
+        blend_color(tokens.card, tokens.accent, if tokens.dark { 0.14 } else { 0.08 })
+    } else {
+        tokens.card
+    };
+    if !tokens.high_contrast {
+        buf.card_shadow(
+            pad,
+            pad,
+            w as f32 - pad * 2.0,
+            h_px as f32 - pad * 2.0,
+            rad,
+            tokens.dark,
+        );
+    }
+    let border_col = if focus { tokens.accent } else { tokens.border };
+    let border_w = if focus || tokens.high_contrast { 2.0 } else { 1.0 };
+    buf.round_rect(
+        pad,
+        pad,
+        (w as f32 - pad * 2.0).max(4.0),
+        (h_px as f32 - pad * 2.0).max(4.0),
+        rad,
+        Some((card_fill, 1.0)),
+        Some((border_col, 1.0, border_w)),
+    );
 
-        if fonts.0 == 0 || fonts.1 == 0 {
-            RestoreDC(item.hDC, saved);
-            return false;
-        }
-        SetBkMode(item.hDC, TRANSPARENT as i32);
-        SetTextColor(item.hDC, if disabled { MUTED } else { INK });
-        let old = SelectObject(item.hDC, fonts.0);
+    let badge_r = px(18, d) as f32;
+    let bcx = pad + px(16, d) as f32 + badge_r;
+    let bcy = pad + px(16, d) as f32 + badge_r;
+    let badge_bg = if disabled {
+        tokens.control
+    } else {
+        blend_color(tokens.card, badge_accent, if tokens.dark { 0.24 } else { 0.14 })
+    };
+    buf.circle(bcx, bcy, badge_r, badge_bg, 1.0);
+    let glyph_col = if disabled { tokens.muted } else { badge_accent };
+    if page == Page::Wifi {
+        buf.circle(bcx, bcy + px(5, d) as f32, px(2, d).max(2) as f32, glyph_col, 1.0);
+        buf.round_rect(
+            bcx - px(6, d) as f32,
+            bcy - px(1, d) as f32,
+            px(12, d) as f32,
+            px(2, d).max(2) as f32,
+            px(1, d) as f32,
+            Some((glyph_col, 1.0)),
+            None,
+        );
+        buf.round_rect(
+            bcx - px(9, d) as f32,
+            bcy - px(6, d) as f32,
+            px(18, d) as f32,
+            px(2, d).max(2) as f32,
+            px(1, d) as f32,
+            Some((glyph_col, 0.85)),
+            None,
+        );
+    } else {
+        let s = px(6, d) as f32;
+        buf.line(bcx, bcy - s * 1.3, bcx, bcy + s * 1.3, 2.0, glyph_col, 1.0);
+        buf.line(bcx, bcy - s * 1.3, bcx + s * 0.9, bcy - s * 0.45, 2.0, glyph_col, 1.0);
+        buf.line(bcx + s * 0.9, bcy - s * 0.45, bcx - s * 0.75, bcy + s * 0.75, 2.0, glyph_col, 1.0);
+        buf.line(bcx, bcy + s * 1.3, bcx + s * 0.9, bcy + s * 0.45, 2.0, glyph_col, 1.0);
+        buf.line(bcx + s * 0.9, bcy + s * 0.45, bcx - s * 0.75, bcy - s * 0.75, 2.0, glyph_col, 1.0);
+    }
+
+    let short: String = status.chars().take(74).collect();
+    let hint = if page == Page::Wifi {
+        "打开网络列表"
+    } else {
+        "打开设备列表"
+    };
+    let ip = pad.round() as i32;
+    ui_kit::present_buffer(item.hDC, item.rcItem.left, item.rcItem.top, &buf, |mem| unsafe {
+        let old = SelectObject(mem, fonts.0);
+        SetTextColor(mem, if disabled { tokens.muted } else { tokens.foreground });
         let mut title_rect = RECT {
-            left: rect.left + px(18, d),
-            top: rect.top + px(32, d),
-            right: rect.right - px(34, d),
-            bottom: rect.top + px(58, d),
+            left: ip + px(16, d),
+            top: ip + px(60, d),
+            right: w - ip - px(32, d),
+            bottom: ip + px(86, d),
         };
         DrawTextW(
-            item.hDC,
+            mem,
             wide(title).as_ptr(),
             -1,
             &mut title_rect,
             DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX,
         );
-        let arrow = wide("›");
+        SetTextColor(mem, tokens.muted);
         let mut arrow_rect = RECT {
-            left: rect.right - px(34, d),
-            top: rect.top + px(28, d),
-            right: rect.right - px(14, d),
-            bottom: rect.top + px(56, d),
+            left: w - ip - px(32, d),
+            top: ip + px(18, d),
+            right: w - ip - px(14, d),
+            bottom: ip + px(46, d),
         };
         DrawTextW(
-            item.hDC,
-            arrow.as_ptr(),
+            mem,
+            wide("›").as_ptr(),
             -1,
             &mut arrow_rect,
             DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX,
         );
-        if old != 0 {
-            SelectObject(item.hDC, fonts.1);
-        }
-        SetTextColor(item.hDC, MUTED);
-        let short: String = status.chars().take(74).collect();
+        SelectObject(mem, fonts.1);
+        SetTextColor(mem, tokens.muted);
         let mut status_rect = RECT {
-            left: rect.left + px(18, d),
-            top: rect.top + px(64, d),
-            right: rect.right - px(18, d),
-            bottom: rect.bottom - px(16, d),
+            left: ip + px(16, d),
+            top: ip + px(92, d),
+            right: w - ip - px(16, d),
+            bottom: h_px - ip - px(36, d),
         };
         DrawTextW(
-            item.hDC,
+            mem,
             wide(&short).as_ptr(),
             -1,
             &mut status_rect,
             DT_LEFT | DT_TOP | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX,
         );
-        // A quiet footer line prevents the card from looking like a flat block
-        // when the status is short; it is static copy, not a fabricated state.
+        SetTextColor(mem, if disabled { tokens.muted } else { badge_accent });
         let mut hint_rect = RECT {
-            left: rect.left + px(18, d),
-            top: rect.bottom - px(30, d),
-            right: rect.right - px(18, d),
-            bottom: rect.bottom - px(12, d),
+            left: ip + px(16, d),
+            top: h_px - ip - px(32, d),
+            right: w - ip - px(16, d),
+            bottom: h_px - ip - px(12, d),
         };
-        SetTextColor(item.hDC, if disabled { MUTED } else { ACCENT });
         DrawTextW(
-            item.hDC,
-            wide(if page == Page::Wifi {
-                "打开网络列表"
-            } else {
-                "打开设备列表"
-            })
-            .as_ptr(),
+            mem,
+            wide(hint).as_ptr(),
             -1,
             &mut hint_rect,
             DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX,
         );
-        if focus {
-            let ring = RECT {
-                left: rect.left + px(5, d),
-                top: rect.top + px(5, d),
-                right: rect.right - px(5, d),
-                bottom: rect.bottom - px(5, d),
-            };
-            round_outline(item.hDC, ring, px(11, d), ACCENT);
-        }
-        RestoreDC(item.hDC, saved);
-    }
+        SelectObject(mem, old);
+    });
     true
 }
 
 fn paint_tray(item: &DRAWITEMSTRUCT) -> bool {
-    let Some((fonts, background)) = app(|a| (a.visual_fonts, a.visual_brush)) else {
+    let Some(fonts) = app(|a| a.visual_fonts) else {
         return false;
     };
     if fonts.0 == 0 {
         return false;
     }
     let d = dpi(item.hwndItem);
+    let pressed = item.itemState & ODS_SELECTED != 0;
     let focus = item.itemState & ODS_FOCUS != 0;
-    unsafe {
-        let saved = SaveDC(item.hDC);
-        if saved == 0 {
-            return false;
-        }
-        FillRect(
-            item.hDC,
-            &item.rcItem,
-            if background != 0 {
-                background
-            } else {
-                GetSysColorBrush(COLOR_BTNFACE)
-            },
-        );
-        let rect = RECT {
-            left: item.rcItem.left + px(2, d),
-            top: item.rcItem.top + px(2, d),
-            right: item.rcItem.right - px(2, d),
-            bottom: item.rcItem.bottom - px(2, d),
-        };
-        round_fill(item.hDC, rect, px(9, d), CARD);
-        round_outline(
-            item.hDC,
-            rect,
-            px(9, d),
-            if focus { ACCENT } else { BORDER },
-        );
-        SetBkMode(item.hDC, TRANSPARENT as i32);
-        SetTextColor(item.hDC, INK);
-        SelectObject(item.hDC, fonts.0);
+    let tokens = live_tokens();
+    let w = (item.rcItem.right - item.rcItem.left).max(1);
+    let h_px = (item.rcItem.bottom - item.rcItem.top).max(1);
+    let pad = px(2, d) as f32;
+    let rad = px(12, d) as f32;
+    let mut buf = PixelBuffer::new(w, h_px, tokens.canvas);
+    let fill = if pressed {
+        tokens.control_pressed
+    } else {
+        tokens.card
+    };
+    if !tokens.high_contrast {
+        buf.card_shadow(pad, pad, w as f32 - pad * 2.0, h_px as f32 - pad * 2.0, rad, tokens.dark);
+    }
+    buf.round_rect(
+        pad,
+        pad,
+        (w as f32 - pad * 2.0).max(4.0),
+        (h_px as f32 - pad * 2.0).max(4.0),
+        rad,
+        Some((fill, 1.0)),
+        Some((
+            if focus { tokens.accent } else { tokens.border },
+            1.0,
+            if focus || tokens.high_contrast { 2.0 } else { 1.0 },
+        )),
+    );
+    let dot_col = if tokens.high_contrast { tokens.accent } else { rgb(16, 185, 129) };
+    buf.circle(pad + px(18, d) as f32, h_px as f32 * 0.5, px(4, d).max(3) as f32, dot_col, 1.0);
+
+    let ip = pad.round() as i32;
+    ui_kit::present_buffer(item.hDC, item.rcItem.left, item.rcItem.top, &buf, |mem| unsafe {
+        let old = SelectObject(mem, fonts.0);
+        SetTextColor(mem, tokens.foreground);
         let mut label = RECT {
-            left: rect.left + px(18, d),
-            right: rect.right - px(34, d),
-            top: rect.top,
-            bottom: rect.bottom,
+            left: ip + px(30, d),
+            right: w - ip - px(34, d),
+            top: 0,
+            bottom: h_px,
         };
         DrawTextW(
-            item.hDC,
+            mem,
             wide("系统托盘").as_ptr(),
             -1,
             &mut label,
             DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX,
         );
-        SetTextColor(item.hDC, ACCENT);
+        SetTextColor(mem, tokens.accent);
         let mut arrow = RECT {
-            right: rect.right - px(14, d),
-            left: rect.right - px(34, d),
-            top: rect.top,
-            bottom: rect.bottom,
+            right: w - ip - px(14, d),
+            left: w - ip - px(34, d),
+            top: 0,
+            bottom: h_px,
         };
         DrawTextW(
-            item.hDC,
+            mem,
             wide("›").as_ptr(),
             -1,
             &mut arrow,
             DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX,
         );
-        RestoreDC(item.hDC, saved);
-    }
+        SelectObject(mem, old);
+    });
     true
 }
 
@@ -390,16 +441,6 @@ fn card_status(model: &Center, page: Page) -> String {
                 (_, 0) => format!("已读 · {n} 台已配对"),
                 _ => format!("已读 · {connected} 台已连接 / {n} 台"),
             }
-        }
-    }
-}
-
-fn fill(hdc: HDC, rect: RECT, color: u32) {
-    unsafe {
-        let brush = CreateSolidBrush(color);
-        if brush != 0 {
-            FillRect(hdc, &rect, brush);
-            DeleteObject(brush);
         }
     }
 }

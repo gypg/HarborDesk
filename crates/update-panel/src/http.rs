@@ -1,7 +1,11 @@
 //! Fixed-origin asynchronous WinHTTP. Callback ownership is released by the
 //! final HANDLE_CLOSING notification, including the outstanding read buffer.
 
-use crate::{response::Body, FetchContext, Transport, TransportError, CATALOG_URL};
+use crate::{
+    download::{ResumeRequest, StreamResult, StreamStart, TransferEvent},
+    response::Body,
+    FetchContext, Transport, TransportError, CATALOG_URL,
+};
 use std::{
     cell::UnsafeCell,
     ffi::c_void,
@@ -16,6 +20,94 @@ const HOST: &str = "raw.githubusercontent.com";
 const PATH: &str = "/gypg/HarborDesk/feature/night9-edge-search/docs/update-catalog.json";
 const HTTPS_PORT: u16 = 443;
 const READ_BYTES: usize = 4097;
+
+fn enforce_tls_12_plus(session: *mut c_void) -> Result<(), TransportError> {
+    let preferred = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
+    let ok = unsafe {
+        WinHttpSetOption(
+            session,
+            WINHTTP_OPTION_SECURE_PROTOCOLS,
+            (&preferred as *const u32).cast(),
+            size_of::<u32>() as u32,
+        )
+    };
+    if ok != 0 {
+        return Ok(());
+    }
+    let fallback = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
+    if unsafe {
+        WinHttpSetOption(
+            session,
+            WINHTTP_OPTION_SECURE_PROTOCOLS,
+            (&fallback as *const u32).cast(),
+            size_of::<u32>() as u32,
+        )
+    } == 0
+    {
+        return Err(TransportError::Tls);
+    }
+    Ok(())
+}
+
+fn safe_header_value(value: &str) -> Option<&str> {
+    let trimmed = value.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 200
+        || trimmed
+            .bytes()
+            .any(|b| b < 0x20 || b == 0x7f || b == b'\r' || b == b'\n')
+    {
+        None
+    } else {
+        Some(trimmed)
+    }
+}
+
+/// Parses `Content-Range` for `206 Partial Content` (`bytes start-end/total`)
+/// or `416 Range Not Satisfiable` (`bytes */total`).
+fn parse_content_range(raw: &str) -> Result<(Option<(u64, u64)>, u64), String> {
+    let rest = raw
+        .trim()
+        .strip_prefix("bytes ")
+        .ok_or_else(|| "invalid Content-Range unit".to_string())?;
+    let (range_part, total_part) = rest
+        .split_once('/')
+        .ok_or_else(|| "invalid Content-Range format".to_string())?;
+    let total_part = total_part.trim();
+    if total_part.is_empty() || !total_part.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("invalid Content-Range total".into());
+    }
+    let total = total_part
+        .parse::<u64>()
+        .map_err(|_| "invalid Content-Range total")?;
+    if total == 0 || total > harbor_update_installer::MAX_PACKAGE_BYTES {
+        return Err("Content-Range total exceeds bound".into());
+    }
+    let range_part = range_part.trim();
+    if range_part == "*" {
+        return Ok((None, total));
+    }
+    let (start_s, end_s) = range_part
+        .split_once('-')
+        .ok_or_else(|| "invalid Content-Range span".to_string())?;
+    if start_s.is_empty()
+        || end_s.is_empty()
+        || !start_s.bytes().all(|b| b.is_ascii_digit())
+        || !end_s.bytes().all(|b| b.is_ascii_digit())
+    {
+        return Err("invalid Content-Range span".into());
+    }
+    let start = start_s
+        .parse::<u64>()
+        .map_err(|_| "invalid Content-Range start")?;
+    let end = end_s
+        .parse::<u64>()
+        .map_err(|_| "invalid Content-Range end")?;
+    if start > end || end >= total {
+        return Err("Content-Range bounds invalid".into());
+    }
+    Ok((Some((start, end)), total))
+}
 
 pub(crate) struct WinHttp;
 
@@ -111,6 +203,13 @@ struct Request {
 
 impl Request {
     fn attach(handle: Handle) -> Result<Self, TransportError> {
+        Self::attach_with_headers(
+            handle,
+            "Accept: application/json\r\nAccept-Encoding: identity\r\nCache-Control: no-cache\r\n",
+        )
+    }
+
+    fn attach_with_headers(handle: Handle, headers: &str) -> Result<Self, TransportError> {
         if handle.0.is_null() {
             return Err(last_error());
         }
@@ -118,7 +217,7 @@ impl Request {
             events: Mutex::new(Events::default()),
             changed: Condvar::new(),
             read: UnsafeCell::new([0; READ_BYTES]),
-            headers: wide("Accept: application/json\r\nAccept-Encoding: identity\r\nCache-Control: no-cache\r\n"),
+            headers: wide(headers),
         });
         let reserve = Arc::into_raw(context.clone());
         let value = reserve as usize;
@@ -326,6 +425,7 @@ fn fetch(context: &FetchContext) -> Result<Vec<u8>, TransportError> {
     if session.0.is_null() {
         return Err(last_error());
     }
+    enforce_tls_12_plus(session.0)?;
     if unsafe { WinHttpSetTimeouts(session.0, 5000, 5000, 5000, 5000) } == 0 {
         return Err(last_error());
     }
@@ -435,25 +535,49 @@ fn last_error() -> TransportError {
 pub(crate) fn download(
     download: &harbor_update_catalog::Download,
     context: &FetchContext,
-    sink: impl FnMut(&[u8]) -> Result<(), String>,
+    mut sink: impl FnMut(&[u8]) -> Result<(), String>,
 ) -> Result<u64, String> {
+    download_resumable(download, &ResumeRequest::default(), context, |event| match event {
+        TransferEvent::Start(_) => Ok(()),
+        TransferEvent::Chunk(bytes) => sink(bytes),
+    })
+    .map(|r| r.bytes_written)
+}
+
+pub(crate) fn download_resumable(
+    download: &harbor_update_catalog::Download,
+    resume: &ResumeRequest,
+    context: &FetchContext,
+    on_event: impl FnMut(TransferEvent<'_>) -> Result<(), String>,
+) -> Result<StreamResult, String> {
     let path = download
         .url()
         .strip_prefix("https://raw.githubusercontent.com")
         .ok_or("download origin refused")?;
-    stream(HOST, 443, path, true, download.url(), context, sink)
+    stream_resumable(
+        HOST,
+        443,
+        path,
+        true,
+        download.url(),
+        resume,
+        context,
+        on_event,
+    )
 }
 
-fn stream(
+#[allow(clippy::too_many_arguments)]
+fn stream_resumable(
     host: &str,
     port: u16,
     path: &str,
     secure: bool,
     expected: &str,
+    resume: &ResumeRequest,
     context: &FetchContext,
-    mut sink: impl FnMut(&[u8]) -> Result<(), String>,
-) -> Result<u64, String> {
-    let mut perform = || -> Result<u64, String> {
+    mut on_event: impl FnMut(TransferEvent<'_>) -> Result<(), String>,
+) -> Result<StreamResult, String> {
+    let mut perform = || -> Result<StreamResult, String> {
         context.remaining().map_err(|e| e.to_string())?;
         let session = Handle(unsafe {
             WinHttpOpen(
@@ -471,6 +595,9 @@ fn stream(
         if session.0.is_null() {
             return Err(last_error().to_string());
         }
+        if secure {
+            enforce_tls_12_plus(session.0).map_err(|e| e.to_string())?;
+        }
         if unsafe { WinHttpSetTimeouts(session.0, 5000, 5000, 5000, 5000) } == 0 {
             return Err(last_error().to_string());
         }
@@ -478,17 +605,31 @@ fn stream(
         if connection.0.is_null() {
             return Err(last_error().to_string());
         }
-        let request = Request::attach(Handle(unsafe {
-            WinHttpOpenRequest(
-                connection.0,
-                wide("GET").as_ptr(),
-                wide(path).as_ptr(),
-                null(),
-                null(),
-                null(),
-                if secure { WINHTTP_FLAG_SECURE } else { 0 },
-            )
-        }))
+        let mut req_headers = String::from(
+            "Accept: application/octet-stream, */*\r\nAccept-Encoding: identity\r\nCache-Control: no-cache\r\n",
+        );
+        if resume.offset > 0 {
+            req_headers.push_str(&format!("Range: bytes={}-\r\n", resume.offset));
+            if let Some(etag) = resume.etag.as_deref().and_then(safe_header_value) {
+                req_headers.push_str(&format!("If-Range: {etag}\r\n"));
+            } else if let Some(lm) = resume.last_modified.as_deref().and_then(safe_header_value) {
+                req_headers.push_str(&format!("If-Range: {lm}\r\n"));
+            }
+        }
+        let request = Request::attach_with_headers(
+            Handle(unsafe {
+                WinHttpOpenRequest(
+                    connection.0,
+                    wide("GET").as_ptr(),
+                    wide(path).as_ptr(),
+                    null(),
+                    null(),
+                    null(),
+                    if secure { WINHTTP_FLAG_SECURE } else { 0 },
+                )
+            }),
+            &req_headers,
+        )
         .map_err(|e| e.to_string())?;
         for (option, value) in [
             (
@@ -535,9 +676,6 @@ fn stream(
         if (300..400).contains(&status) {
             return Err("download redirect refused".into());
         }
-        if status != 200 {
-            return Err(format!("download HTTP {status}"));
-        }
         if request
             .header(WINHTTP_QUERY_CONTENT_ENCODING)
             .map_err(|e| e.to_string())?
@@ -545,7 +683,17 @@ fn stream(
         {
             return Err("encoded package refused".into());
         }
-        let length = request
+        let etag = request
+            .header(WINHTTP_QUERY_ETAG)
+            .ok()
+            .flatten()
+            .and_then(|v| safe_header_value(&v).map(str::to_owned));
+        let last_modified = request
+            .header(WINHTTP_QUERY_LAST_MODIFIED)
+            .ok()
+            .flatten()
+            .and_then(|v| safe_header_value(&v).map(str::to_owned));
+        let content_length = request
             .header(WINHTTP_QUERY_CONTENT_LENGTH)
             .map_err(|e| e.to_string())?
             .map(|v| {
@@ -556,9 +704,75 @@ fn stream(
                 }
             })
             .transpose()?;
-        if length.is_some_and(|n| n == 0 || n > harbor_update_installer::MAX_PACKAGE_BYTES) {
-            return Err("package length exceeds bound".into());
-        }
+
+        let (resumed, base_offset, expected_part_len, total_length) = match status {
+            200 => {
+                if content_length
+                    .is_some_and(|n| n == 0 || n > harbor_update_installer::MAX_PACKAGE_BYTES)
+                {
+                    return Err("package length exceeds bound".into());
+                }
+                (false, 0u64, content_length, content_length)
+            }
+            206 => {
+                if resume.offset == 0 {
+                    return Err("unexpected HTTP 206 without Range".into());
+                }
+                if let (Some(want), Some(got)) = (resume.etag.as_deref(), etag.as_deref()) {
+                    if want != got {
+                        return Err("resume ETag mismatch on HTTP 206".into());
+                    }
+                }
+                let raw_range = request
+                    .header(WINHTTP_QUERY_CONTENT_RANGE)
+                    .map_err(|e| e.to_string())?
+                    .ok_or("missing Content-Range on HTTP 206")?;
+                let (span, total) = parse_content_range(&raw_range)?;
+                let (start, end) = span.ok_or("invalid Content-Range span on HTTP 206")?;
+                if start != resume.offset || end + 1 != total {
+                    return Err("Content-Range does not match requested offset".into());
+                }
+                let part_len = end - start + 1;
+                if content_length.is_some_and(|cl| cl != part_len) {
+                    return Err("Content-Length does not match Content-Range".into());
+                }
+                (true, resume.offset, Some(part_len), Some(total))
+            }
+            416 if resume.offset > 0 => {
+                if let Some(raw_range) = request
+                    .header(WINHTTP_QUERY_CONTENT_RANGE)
+                    .map_err(|e| e.to_string())?
+                {
+                    if let Ok((None, total)) = parse_content_range(&raw_range) {
+                        if total == resume.offset {
+                            on_event(TransferEvent::Start(StreamStart {
+                                resumed: true,
+                                total_length: Some(total),
+                                etag: etag.clone(),
+                                last_modified: last_modified.clone(),
+                            }))?;
+                            return Ok(StreamResult {
+                                bytes_written: 0,
+                                total_length: Some(total),
+                                resumed: true,
+                                etag,
+                                last_modified,
+                            });
+                        }
+                    }
+                }
+                return Err("download range mismatch (HTTP 416)".into());
+            }
+            _ => return Err(format!("download HTTP {status}")),
+        };
+
+        on_event(TransferEvent::Start(StreamStart {
+            resumed,
+            total_length,
+            etag: etag.clone(),
+            last_modified: last_modified.clone(),
+        }))?;
+
         let mut received = 0u64;
         loop {
             request.begin(context).map_err(|e| e.to_string())?;
@@ -583,18 +797,29 @@ fn stream(
                 break;
             }
             received += count as u64;
-            if received > harbor_update_installer::MAX_PACKAGE_BYTES
-                || length.is_some_and(|n| received > n)
+            let total_so_far = base_offset
+                .checked_add(received)
+                .ok_or("package body exceeds bound")?;
+            if total_so_far > harbor_update_installer::MAX_PACKAGE_BYTES
+                || expected_part_len.is_some_and(|n| received > n)
             {
                 return Err("package body exceeds bound".into());
             }
-            sink(unsafe { &(&*request.context.read.get())[..count] })?;
+            on_event(TransferEvent::Chunk(unsafe {
+                &(&*request.context.read.get())[..count]
+            }))?;
         }
         context.remaining().map_err(|e| e.to_string())?;
-        if received == 0 || length.is_some_and(|n| n != received) {
+        if received == 0 || expected_part_len.is_some_and(|n| n != received) {
             return Err("package truncated".into());
         }
-        Ok(received)
+        Ok(StreamResult {
+            bytes_written: received,
+            total_length: total_length.or(Some(base_offset + received)),
+            resumed,
+            etag,
+            last_modified,
+        })
     };
     perform()
 }
@@ -603,16 +828,31 @@ fn stream(
 pub(crate) fn loopback(
     port: u16,
     context: &FetchContext,
-    sink: impl FnMut(&[u8]) -> Result<(), String>,
+    mut sink: impl FnMut(&[u8]) -> Result<(), String>,
 ) -> Result<u64, String> {
-    stream(
+    loopback_resumable(port, &ResumeRequest::default(), context, |event| match event {
+        TransferEvent::Start(_) => Ok(()),
+        TransferEvent::Chunk(bytes) => sink(bytes),
+    })
+    .map(|r| r.bytes_written)
+}
+
+#[cfg(any(test, feature = "qa-loopback"))]
+pub(crate) fn loopback_resumable(
+    port: u16,
+    resume: &ResumeRequest,
+    context: &FetchContext,
+    on_event: impl FnMut(TransferEvent<'_>) -> Result<(), String>,
+) -> Result<StreamResult, String> {
+    stream_resumable(
         "127.0.0.1",
         port,
         "/package",
         false,
         &format!("http://127.0.0.1:{port}/package"),
+        resume,
         context,
-        sink,
+        on_event,
     )
 }
 

@@ -6,6 +6,11 @@ use crate::{
     download::{DownloadController, DownloadState, SystemDownloader},
     reminders::Reminders,
 };
+use harbor_app_preferences::{
+    resolve_data_root,
+    runtime::{preferences_changed_message, ThemeSurface},
+    scale_dip, tr, Language,
+};
 use std::{cell::UnsafeCell, mem::zeroed, ptr::null, sync::Arc};
 use std::{
     path::PathBuf,
@@ -68,6 +73,7 @@ struct NativeState {
     owns_message_loop: bool,
     quit_posted: bool,
     font: HFONT,
+    theme: ThemeSurface,
     last_success_time: String,
     link_status: String,
     create_error: Option<String>,
@@ -115,6 +121,74 @@ fn dpi(hwnd: HWND) -> u32 {
 
 fn px(dip: i32, dpi: u32) -> i32 {
     ((i64::from(dip) * i64::from(dpi) + 48) / 96) as i32
+}
+
+fn px_scaled(dip: i32, dpi: u32, scale: u16) -> i32 {
+    scale_dip(dip, dpi, scale)
+}
+
+fn ui_scale(hwnd: HWND) -> u16 {
+    unsafe { state_mut(hwnd) }
+        .map(|s| s.theme.interface_scale())
+        .unwrap_or(100)
+}
+
+fn ui_language(hwnd: HWND) -> Language {
+    unsafe { state_mut(hwnd) }
+        .map(|s| s.theme.language())
+        .unwrap_or(Language::SimplifiedChinese)
+}
+
+fn window_title(lang: Language) -> &'static str {
+    tr(lang, TITLE, "HarborDesk · 檢查更新", "HarborDesk · Check for Updates")
+}
+
+fn apply_localized_captions(hwnd: HWND) {
+    let lang = ui_language(hwnd);
+    unsafe { SetWindowTextW(hwnd, wide(window_title(lang)).as_ptr()) };
+    set_text(hwnd, CHECK, tr(lang, "检查更新", "檢查更新", "Check Updates"));
+    set_text(hwnd, PORTABLE, tr(lang, "打开便携包链接", "開啟便攜包連結", "Open Portable Link"));
+    set_text(hwnd, SOURCE, tr(lang, "打开源码链接", "開啟原始碼連結", "Open Source Link"));
+    set_text(hwnd, CHECKSUMS, tr(lang, "打开校验清单", "開啟校驗清單", "Open Checksums"));
+    set_text(hwnd, DOWNLOAD, tr(lang, "下载并校验", "下載並校驗", "Download & Verify"));
+    set_text(hwnd, CANCEL, tr(lang, "取消下载", "取消下載", "Cancel Download"));
+    set_text(hwnd, INSTALL, tr(lang, "安装已验证更新", "安裝已驗證更新", "Install Verified Update"));
+}
+
+fn reload_preferences(hwnd: HWND) {
+    if let Some(s) = unsafe { state_mut(hwnd) } {
+        let _ = s.theme.reload_from_env();
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            let p = PathBuf::from(local);
+            if p.is_absolute() {
+                let updates_dir = resolve_data_root(&p).join("Updates");
+                if updates_dir.exists() {
+                    s.cache = Some(updates_dir);
+                }
+            }
+        }
+    }
+    apply_localized_captions(hwnd);
+    apply_skin(hwnd);
+    rebuild_font(hwnd);
+    layout(hwnd);
+    reminder_tick(hwnd);
+    render(hwnd);
+    unsafe { InvalidateRect(hwnd, null(), 1) };
+}
+
+fn apply_skin(hwnd: HWND) {
+    let Some(palette) = (unsafe { state_mut(hwnd).map(|s| s.theme.palette()) }) else {
+        return;
+    };
+    let opts = harbor_app_preferences::ui_kit::SkinOptions {
+        primary_ids: &[CHECK, INSTALL],
+        tonal_ids: &[DOWNLOAD],
+        danger_ids: &[],
+        control_bg: None,
+        card_child_ids: &[],
+    };
+    harbor_app_preferences::ui_kit::skin_window(hwnd, palette, &opts);
 }
 
 fn set_text(hwnd: HWND, id: i32, text: &str) {
@@ -222,6 +296,7 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
             GetLastError()
         }));
     }
+    apply_localized_captions(hwnd);
     rebuild_font(hwnd);
     layout(hwnd);
     render(hwnd);
@@ -231,7 +306,7 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
 fn rebuild_font(hwnd: HWND) {
     let font = unsafe {
         CreateFontW(
-            -px(14, dpi(hwnd)),
+            -px_scaled(14, dpi(hwnd), ui_scale(hwnd)).max(10),
             0,
             0,
             0,
@@ -282,8 +357,10 @@ fn layout(hwnd: HWND) {
         return;
     }
     let dpi = dpi(hwnd);
-    let width = (area.right - area.left) * 96 / dpi as i32;
-    let height = (area.bottom - area.top) * 96 / dpi as i32;
+    let scale = ui_scale(hwnd);
+    let eff = px_scaled(96, dpi, scale).max(1);
+    let width = (area.right - area.left) * 96 / eff;
+    let height = (area.bottom - area.top) * 96 / eff;
     let w = (width - 32).max(1);
     let button_w = (w - 16) / 3;
     let footer_y = height - 16 - 30;
@@ -316,10 +393,10 @@ fn layout(hwnd: HWND) {
             SetWindowPos(
                 GetDlgItem(hwnd, id),
                 0,
-                px(x, dpi),
-                px(y, dpi),
-                px(width, dpi),
-                px(height, dpi),
+                px_scaled(x, dpi, scale),
+                px_scaled(y, dpi, scale),
+                px_scaled(width, dpi, scale),
+                px_scaled(height, dpi, scale),
                 SWP_NOZORDER | SWP_NOACTIVATE,
             )
         };
@@ -373,15 +450,34 @@ fn render(hwnd: HWND) {
         }
         InvalidateRect(hwnd, null(), 0);
     }
-    let Some((reminder, download, busy, ready, has_cache)) =
+    let Some((reminder, download, download_btn, busy, ready, has_cache, has_resume)) =
         (unsafe { state_mut(hwnd) }).map(|s| {
             let reminder = s
                 .reminders
                 .as_ref()
                 .map(|r| r.status.clone())
                 .unwrap_or_else(|| s.reminder_error.clone());
+            let resume_info = s
+                .controller
+                .offer()
+                .zip(s.cache.as_ref())
+                .and_then(|(offer, cache)| crate::download::resumable_bytes(cache, offer));
+            let download_btn = if let Some((done, _)) = resume_info {
+                format!("继续下载（{} KB）", (done / 1024).max(1))
+            } else {
+                "下载并校验".into()
+            };
             let download = match &s.download.state {
-                DownloadState::Idle => "点击下载并校验，校验完成后再确认安装。".into(),
+                DownloadState::Idle => {
+                    if let Some((done, total)) = resume_info {
+                        match total {
+                            Some(t) => format!("检测到未完成断点（{done}/{t} 字节），点击可继续下载并校验。"),
+                            None => format!("检测到未完成断点（{done} 字节），点击可继续下载并校验。"),
+                        }
+                    } else {
+                        "点击下载并校验，校验完成后再确认安装。".into()
+                    }
+                }
                 DownloadState::Downloading => format!(
                     "正在下载：{} 字节（可取消，最长 10 分钟）",
                     s.download.progress.load(Ordering::Acquire)
@@ -398,9 +494,11 @@ fn render(hwnd: HWND) {
             (
                 reminder,
                 download,
+                download_btn,
                 matches!(s.download.state, DownloadState::Downloading),
                 matches!(s.download.state, DownloadState::Ready(_)),
                 s.cache.is_some(),
+                resume_info.is_some(),
             )
         })
     else {
@@ -408,12 +506,13 @@ fn render(hwnd: HWND) {
     };
     set_text(hwnd, REMINDER_STATUS, &reminder);
     set_text(hwnd, DOWNLOAD_STATUS, &download);
+    set_text(hwnd, DOWNLOAD, &download_btn);
     unsafe {
         EnableWindow(
             GetDlgItem(hwnd, DOWNLOAD),
             i32::from(newer && !busy && has_cache && !closed),
         );
-        EnableWindow(GetDlgItem(hwnd, CANCEL), i32::from(busy));
+        EnableWindow(GetDlgItem(hwnd, CANCEL), i32::from(busy || has_resume));
         EnableWindow(GetDlgItem(hwnd, INSTALL), i32::from(ready && !closed));
         EnableWindow(
             GetDlgItem(hwnd, CHECK),
@@ -614,7 +713,10 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             1
         }
         WM_CREATE => match create_controls(hwnd) {
-            Ok(()) => 0,
+            Ok(()) => {
+                apply_skin(hwnd);
+                0
+            }
             Err(error) => {
                 if let Some(s) = state_mut(hwnd) {
                     s.create_error = Some(error);
@@ -661,6 +763,14 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             reminder_tick(hwnd);
             0
         }
+        WM_TIMECHANGE => {
+            reminder_tick(hwnd);
+            0
+        }
+        WM_POWERBROADCAST if wp == 0x0012 || wp == 0x0007 => {
+            reminder_tick(hwnd);
+            0
+        }
         WM_SIZE => {
             layout(hwnd);
             0
@@ -682,9 +792,12 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             layout(hwnd);
             0
         }
-        WM_SETTINGCHANGE => {
-            rebuild_font(hwnd);
-            render(hwnd);
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => {
+            reload_preferences(hwnd);
+            0
+        }
+        m if m != 0 && m == preferences_changed_message() => {
+            reload_preferences(hwnd);
             0
         }
         WM_GETMINMAXINFO => {
@@ -697,11 +810,24 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             );
             let work_w = (monitor.rcWork.right - monitor.rcWork.left).max(1);
             let work_h = (monitor.rcWork.bottom - monitor.rcWork.top).max(1);
-            limits.ptMinTrackSize.x = px(560, dpi(hwnd)).min(work_w);
-            limits.ptMinTrackSize.y = px(460, dpi(hwnd)).min(work_h);
+            limits.ptMinTrackSize.x = px_scaled(560, dpi(hwnd), ui_scale(hwnd)).min(work_w);
+            limits.ptMinTrackSize.y = px_scaled(460, dpi(hwnd), ui_scale(hwnd)).min(work_h);
             0
         }
+        WM_ERASEBKGND => state_mut(hwnd)
+            .map(|s| s.theme.erase_background(hwnd, wp as isize))
+            .unwrap_or_else(|| DefWindowProcW(hwnd, msg, wp, lp)),
         WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT => {
+            if let Some(s) = state_mut(hwnd) {
+                let is_edit = msg == WM_CTLCOLOREDIT;
+                let brush = s.theme.ctl_color(wp as isize, is_edit);
+                if IsWindowEnabled(lp) == 0 {
+                    SetTextColor(wp as HDC, s.theme.palette().muted);
+                }
+                if brush != 0 {
+                    return brush;
+                }
+            }
             let hdc = wp as HDC;
             SetBkColor(hdc, GetSysColor(COLOR_WINDOW));
             SetTextColor(
@@ -760,18 +886,34 @@ fn create_window(
     opener: Arc<dyn LinkOpener>,
 ) -> Result<NativeWindow, String> {
     let controller = Controller::new(current, transport, opener).map_err(|e| e.to_string())?;
+    let theme = ThemeSurface::from_env();
+    let initial_lang = theme.language();
+    let initial_scale = theme.interface_scale();
     let mut state = Box::new(UnsafeCell::new(NativeState {
         controller,
         download: DownloadController::new(Arc::new(SystemDownloader)),
         reminders: None,
-        reminder_error: "自动提醒会话尚未启动".into(),
+        reminder_error: tr(
+            initial_lang,
+            "自动提醒会话尚未启动",
+            "自動提醒工作階段尚未啟動",
+            "Automatic reminder session not started",
+        )
+        .into(),
         cache: None,
         timer_active: false,
         owns_message_loop: false,
         quit_posted: false,
         font: 0,
+        theme,
         last_success_time: String::new(),
-        link_status: "点击下载链接后由系统打开".to_owned(),
+        link_status: tr(
+            initial_lang,
+            "点击下载链接后由系统打开",
+            "點擊下載連結後由系統開啟",
+            "Click a download link to open in the system browser",
+        )
+        .to_owned(),
         create_error: None,
     }));
     let class = wide(WINDOW_CLASS);
@@ -793,13 +935,13 @@ fn create_window(
     let mut work: RECT = unsafe { zeroed() };
     unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut work as *mut RECT).cast(), 0) };
     let initial_dpi = unsafe { GetDpiForSystem() }.max(96);
-    let width = px(780, initial_dpi).min((work.right - work.left).max(560));
-    let height = px(600, initial_dpi).min((work.bottom - work.top).max(460));
+    let width = px_scaled(780, initial_dpi, initial_scale).min((work.right - work.left).max(560));
+    let height = px_scaled(600, initial_dpi, initial_scale).min((work.bottom - work.top).max(460));
     let hwnd = unsafe {
         CreateWindowExW(
             WS_EX_CONTROLPARENT,
             class.as_ptr(),
-            wide(TITLE).as_ptr(),
+            wide(window_title(initial_lang)).as_ptr(),
             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
             work.left + 24,
             work.top + 24,
@@ -830,15 +972,16 @@ pub(super) fn run(current: &str) -> Result<(), String> {
     let setup = (|| {
         let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA 缺失")?);
         let reminders = Reminders::open(&local)?;
-        let cache = local.join("HarborDesk/Updates");
-        let mut dir = local;
-        for name in ["HarborDesk", "Updates"] {
-            dir.push(name);
-            if !dir.exists() {
-                std::fs::create_dir(&dir).map_err(|e| e.to_string())?;
-            }
-            harbor_update_installer::safe_directory(&dir)?;
+        let data_root = resolve_data_root(&local);
+        if !data_root.exists() {
+            std::fs::create_dir_all(&data_root).map_err(|e| e.to_string())?;
         }
+        harbor_update_installer::safe_directory(&data_root)?;
+        let cache = data_root.join("Updates");
+        if !cache.exists() {
+            std::fs::create_dir(&cache).map_err(|e| e.to_string())?;
+        }
+        harbor_update_installer::safe_directory(&cache)?;
         Ok::<_, String>((reminders, cache))
     })();
     let s = unsafe { &mut *window.state.get() };

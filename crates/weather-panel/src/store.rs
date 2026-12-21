@@ -4,6 +4,7 @@
 
 use crate::model::{Place, PlaceSource};
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -11,6 +12,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const FILE_NAME: &str = "weather-selection.json";
+const SUMMARY: &str = "weather-summary-v1.json";
+const MAX_AGE: u64 = 90 * 60;
 const MAX_BYTES: u64 = 16 * 1024;
 const VERSION: u64 = 1;
 
@@ -62,7 +65,9 @@ impl Store {
         let base = std::env::var_os("LOCALAPPDATA")
             .filter(|v| !v.is_empty())
             .ok_or_else(|| "LOCALAPPDATA 未设置，无法定位配置目录".to_owned())?;
-        Ok(Self::at(PathBuf::from(base).join("HarborDesk")))
+        Ok(Self::at(harbor_app_preferences::resolve_data_root(
+            &PathBuf::from(base),
+        )))
     }
 
     pub fn at(dir: impl Into<PathBuf>) -> Self {
@@ -75,6 +80,25 @@ impl Store {
 
     pub fn file(&self) -> PathBuf {
         self.dir.join(FILE_NAME)
+    }
+
+    #[cfg(windows)]
+    pub fn change_event_name(&self) -> Vec<u16> {
+        let directory = self.dir.to_string_lossy().to_lowercase();
+        let identity = Sha256::digest(directory.as_bytes());
+        format!("Local\\HarborDesk.Weather.v1.{identity:x}.changed\0").encode_utf16().collect()
+    }
+
+    fn changed(&self) {
+        #[cfg(windows)]
+        unsafe {
+            use windows_sys::Win32::{Foundation::CloseHandle, System::Threading::{OpenEventW, SetEvent, EVENT_MODIFY_STATE}};
+            let event = OpenEventW(EVENT_MODIFY_STATE, 0, self.change_event_name().as_ptr());
+            if event != 0 {
+                SetEvent(event);
+                CloseHandle(event);
+            }
+        }
     }
 
     fn backup(&self) -> PathBuf {
@@ -123,6 +147,7 @@ impl Store {
             let _ = fs::remove_file(&temporary);
             return Err(format!("保存选择失败：{error}"));
         }
+        self.changed();
         Ok(())
     }
 
@@ -132,7 +157,51 @@ impl Store {
                 fs::remove_file(&path).map_err(|e| format!("删除配置失败：{e}"))?;
             }
         }
+        let _ = fs::remove_file(self.dir.join(SUMMARY));
+        self.changed();
         Ok(())
+    }
+
+    fn selection(&self) -> Option<(Place, String)> {
+        let mut text = String::new();
+        File::open(self.file()).ok()?.take(MAX_BYTES + 1).read_to_string(&mut text).ok()?;
+        Some((decode(&text).ok()?, format!("{:x}", Sha256::digest(text.as_bytes()))))
+    }
+
+    pub(crate) fn share(&self, place: &Place, weather: &crate::WeatherNow, now: u64) -> Result<(), String> {
+        let (saved, identity) = self.selection().ok_or("地点尚未确认")?;
+        if &saved != place {
+            return Err("已切换地点".into());
+        }
+        let data = json!({"selection": identity, "received": now,
+            "temperature": weather.temperature_c, "code": weather.code});
+        let temporary = self.temporary_path();
+        write_new(&temporary, data.to_string().as_bytes())?;
+        let result = rename_replace(&temporary, &self.dir.join(SUMMARY));
+        if result.is_err() {
+            let _ = fs::remove_file(temporary);
+        } else {
+            self.changed();
+        }
+        result
+    }
+
+    pub fn compact_weather(&self, now: u64) -> Option<String> {
+        let mut bytes = Vec::new();
+        File::open(self.dir.join(SUMMARY)).ok()?.take(1025).read_to_end(&mut bytes).ok()?;
+        if bytes.len() > 1024 {
+            return None;
+        }
+        let data: Value = serde_json::from_slice(&bytes).ok()?;
+        let temperature = data["temperature"].as_f64()?;
+        let code = data["code"].as_u64()?;
+        if now.checked_sub(data["received"].as_u64()?)? > MAX_AGE
+            || !(-90.0..=60.0).contains(&temperature) || code > 999
+            || data["selection"].as_str()? != self.selection()?.1
+        {
+            return None;
+        }
+        Some(format!("{temperature:.0}°  {}", crate::describe_code(code as u32)))
     }
 
     fn quarantine_path(&self) -> PathBuf {
@@ -388,6 +457,28 @@ mod tests {
 
     fn sample() -> Place {
         Place::local(1799489, "东兴区", "四川省", "内江市", 29.62419, 105.13662)
+    }
+
+    #[test]
+    fn compact_weather_requires_fresh_confirmed_selection() {
+        let dir = temp_dir("compact");
+        let store = Store::at(&dir);
+        let weather = crate::WeatherNow {
+            temperature_c: 0., apparent_c: -1., humidity_pct: 50,
+            wind_kmh: 10., code: 3, is_day: true,
+        };
+        assert!(store.share(&sample(), &weather, 100).is_err());
+        store.save(&sample()).unwrap();
+        store.share(&sample(), &weather, 100).unwrap();
+        assert_eq!(store.compact_weather(100 + MAX_AGE).as_deref(), Some("0°  阴"));
+        assert!(store.compact_weather(99).is_none());
+        assert!(store.compact_weather(101 + MAX_AGE).is_none());
+        store.save(&Place::manual(30., 100.)).unwrap();
+        assert!(store.compact_weather(101).is_none());
+        assert!(store.share(&sample(), &weather, 101).is_err());
+        store.clear().unwrap();
+        assert!(!dir.join(SUMMARY).exists());
+        fs::remove_dir(dir).unwrap();
     }
 
     #[test]

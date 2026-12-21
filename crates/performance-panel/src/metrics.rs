@@ -1,7 +1,10 @@
 //! Device-independent GPU aggregation and monotonic network deltas.
 use std::collections::BTreeMap;
 
+type CounterApi = &'static str;
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[cfg_attr(windows, derive(serde::Serialize, serde::Deserialize))]
 pub enum MetricStatus {
     #[default]
     Inactive,
@@ -10,7 +13,8 @@ pub enum MetricStatus {
     Unavailable,
     InvalidData,
     Error {
-        api: &'static str,
+        #[cfg_attr(windows, serde(deserialize_with = "crate::session::api_name"))]
+        api: CounterApi,
         code: u32,
     },
 }
@@ -37,6 +41,7 @@ pub struct NetworkCounters {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(windows, derive(serde::Serialize, serde::Deserialize))]
 pub struct NetworkRates {
     pub download_bytes_per_sec: f64,
     pub upload_bytes_per_sec: f64,

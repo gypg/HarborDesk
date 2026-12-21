@@ -5,9 +5,10 @@
 //! another desktop writer can still race between that read and the setter.
 
 use harbor_wallpaper_core::{
-    validate_local_windows_path, BackendError, CompareSet, DesktopState, MonitorWallpaper,
-    WallpaperBackend,
+    validate_local_windows_path, BackendError, CompareSet, DesktopState, DisplayRect,
+    MonitorWallpaper, WallpaperBackend,
 };
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs::File;
 use std::io::Read;
@@ -17,6 +18,8 @@ const MAX_DISPLAY_TARGETS: usize = 64;
 
 #[cfg(windows)]
 mod native;
+#[cfg(windows)]
+pub mod workerw;
 
 #[cfg(windows)]
 pub use native::ComDesktopWallpaper;
@@ -149,6 +152,9 @@ pub trait DesktopWallpaperFacade {
     fn monitor_count(&mut self) -> Result<u32, FacadeError>;
     fn monitor_id(&mut self, index: u32) -> Result<String, FacadeError>;
     fn monitor_wallpaper(&mut self, monitor_id: &str) -> Result<Option<String>, FacadeError>;
+    fn monitor_rect(&mut self, _monitor_id: &str) -> Result<DisplayRect, FacadeError> {
+        Err(FacadeError::new(ErrorKind::UnsupportedOperation))
+    }
     fn placement(&mut self) -> Result<u32, FacadeError>;
     fn set_monitor_wallpaper(
         &mut self,
@@ -223,6 +229,19 @@ impl<F: DesktopWallpaperFacade> WindowsWallpaperBackend<F> {
     /// Return the injected facade, primarily useful to test harnesses.
     pub fn into_facade(self) -> F {
         self.facade
+    }
+
+    /// Read-only per-monitor inventory with physical bounds (never writes wallpaper state).
+    pub fn monitor_bounds(&mut self) -> Result<BTreeMap<String, DisplayRect>, FacadeError> {
+        let ids = enumerate_monitor_ids(&mut self.facade)?;
+        let mut out = BTreeMap::new();
+        for (idx, id) in ids.into_iter().enumerate() {
+            let rect = self.facade.monitor_rect(&id).unwrap_or_else(|_| {
+                DisplayRect::new((idx as i32) * 1920, 0, ((idx as i32) + 1) * 1920, 1080)
+            });
+            out.insert(id, rect);
+        }
+        Ok(out)
     }
 }
 

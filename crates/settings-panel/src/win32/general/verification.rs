@@ -151,7 +151,7 @@ pub(super) fn exercise(root: &Path) -> Result<(), String> {
         "English was only persisted",
     )?;
     require(
-        window.state().visual.background == 0x302820
+        window.state().visual.background == 0x0018_1412
             && window.state().applied == vec!["language", "uiTheme", "interfaceScale"],
         "consumer application receipt missing",
     )?;
@@ -172,7 +172,7 @@ pub(super) fn exercise(root: &Path) -> Result<(), String> {
     choose(hwnd, THEME, 1);
     click(hwnd, SAVE);
     require(
-        get_text(hwnd, TITLE) == "通用设置" && window.state().visual.background == 0xfffaf4,
+        get_text(hwnd, TITLE) == "通用设置" && window.state().visual.background == 0x00F7_F5F5,
         "Simplified Chinese/light did not apply",
     )?;
     receipt("traditional_simplified_and_light_actual_consumer");
@@ -273,6 +273,33 @@ pub(super) fn exercise(root: &Path) -> Result<(), String> {
     )?;
     drop(parent);
     receipt("original_settings_consume_shared_language_theme_scale");
+    // Exercise explicit atomic data directory migration and rollback back to default via MIGRATE_DATA.
+    let sentinel_file = root.join("HarborDesk/Dock/dock-startup-v1.json");
+    fs::create_dir_all(sentinel_file.parent().unwrap()).map_err(|e| e.to_string())?;
+    fs::write(&sentinel_file, b"{\"version\":1,\"mode\":\"edge\"}\n").map_err(|e| e.to_string())?;
+    let migrated_target = root.join("migrated-data-qa");
+    set_text(hwnd, DATA, &migrated_target.display().to_string());
+    click(hwnd, MIGRATE_DATA);
+    require(
+        app::resolve_data_root(root) == migrated_target
+            && fs::read(migrated_target.join("Dock/dock-startup-v1.json"))
+                .ok()
+                .as_deref()
+                == Some(b"{\"version\":1,\"mode\":\"edge\"}\n")
+            && path.exists(),
+        "explicit data migration did not atomically move data while keeping Preferences anchored",
+    )?;
+    // Roll back cleanly to default directory via empty DATA path.
+    set_text(hwnd, DATA, "");
+    click(hwnd, MIGRATE_DATA);
+    require(
+        app::resolve_data_root(root) == root.join("HarborDesk")
+            && fs::read(&sentinel_file).ok().as_deref()
+                == Some(b"{\"version\":1,\"mode\":\"edge\"}\n"),
+        "rollback migration back to default data root failed",
+    )?;
+    let _ = fs::remove_dir_all(&migrated_target);
+    receipt("atomic_data_directory_migration_and_rollback");
     choose(hwnd, LANG, 2);
     let before = fs::read(&path).unwrap();
     let font = window.state().fonts.as_ref().unwrap().get(FontRole::Body);

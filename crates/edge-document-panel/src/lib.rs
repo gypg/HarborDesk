@@ -6,6 +6,9 @@ mod model;
 #[cfg(windows)]
 mod win32;
 
+#[cfg(windows)]
+pub mod closed;
+
 pub use harbor_edge_destinations::{
     ClosedTabsAvailability, Destination, EdgeDestinationSnapshot, ListKind, ListResult,
 };

@@ -1,5 +1,6 @@
 //! One worker, and a separate last-successful snapshot. A failed fetch is not a new empty list.
 use harbor_tray_bridge::TrayIssue;
+use harbor_tray_bridge::{Identity, TrayItem};
 use std::{
     sync::mpsc::{self, Receiver, TryRecvError},
     time::{Duration, Instant},
@@ -19,6 +20,8 @@ pub(super) struct TrayRead {
     pending: Option<(Receiver<Reply>, Instant)>,
     phase: Phase,
     last_good: Option<Vec<String>>,
+    identities: Vec<TrayItem>,
+    native_pending: Option<(Receiver<Result<Vec<TrayItem>, TrayIssue>>, Instant)>,
 }
 pub(super) struct Description {
     pub status: String,
@@ -27,7 +30,33 @@ pub(super) struct Description {
 }
 impl TrayRead {
     pub fn busy(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.native_pending.is_some()
+    }
+    pub fn identity(&self, name: &str, ordinal: usize) -> Option<Identity> {
+        if !matches!(self.phase, Phase::Ready) { return None; }
+        self.identities.iter()
+            .filter(|item| crate::model::display_name(&item.name, 256).trim() == name)
+            .nth(ordinal.checked_sub(1)?)?.identity.clone()
+    }
+    pub fn start_native(&mut self) -> Result<(), String> {
+        if self.busy() { return Ok(()); }
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new().name("tray-identities".into())
+            .spawn(move || { let _ = tx.send(harbor_tray_bridge::read_items()); })
+            .map_err(|e| format!("无法启动托盘身份读取：{e}"))?;
+        self.native_pending = Some((rx, Instant::now()));
+        self.phase = Phase::Reading;
+        Ok(())
+    }
+    pub fn finish_native(&mut self, reply: Result<Vec<TrayItem>, TrayIssue>) {
+        self.native_pending = None;
+        match reply {
+            Ok(items) => {
+                self.finish(Ok(items.iter().map(|i| i.name.clone()).collect()));
+                if matches!(self.phase, Phase::Ready) { self.identities = items; }
+            }
+            Err(e) => self.finish(Err(e)),
+        }
     }
     pub fn stale_detail(&self) -> Option<&str> {
         if self.items().is_empty() {
@@ -107,6 +136,8 @@ impl TrayRead {
     }
     pub fn finish(&mut self, result: Reply) {
         self.pending = None;
+        self.native_pending = None;
+        self.identities.clear();
         match result {
             Ok(input) => {
                 let had_entries = !input.is_empty();
@@ -129,6 +160,21 @@ impl TrayRead {
         }
     }
     pub fn poll(&mut self, now: Instant) -> bool {
+        if let Some((rx, at)) = &self.native_pending {
+            match rx.try_recv() {
+                Ok(reply) => self.finish_native(reply),
+                Err(TryRecvError::Disconnected) => self.finish_native(Err(TrayIssue::Failed(
+                    "身份读取线程已退出，可重新刷新。".into()))),
+                Err(TryRecvError::Empty) => {
+                    if matches!(self.phase, Phase::Late)
+                        || now.saturating_duration_since(*at) < Duration::from_secs(4) {
+                        return false;
+                    }
+                    self.phase = Phase::Late;
+                }
+            }
+            return true;
+        }
         let Some((rx, at)) = &self.pending else {
             return false;
         };

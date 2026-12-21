@@ -9,6 +9,7 @@ use harbor_task_recurrence::{
 };
 use harbor_todo_core::{CivilDate, Error as TodoError, Query, Store, Task};
 use serde::{Deserialize, Serialize};
+pub mod reminders;
 use std::{
     collections::BTreeMap,
     fmt,
@@ -404,10 +405,23 @@ impl SeriesStore {
         state: Option<ExceptionState>,
         expected_revision: u64,
     ) -> Result<SeriesRule, Error> {
+        fs::create_dir_all(&self.directory).map_err(|_| Error::Io)?;
+        let lock = SeriesLock::acquire(&self.lock_path())?;
+        self.change_exception_locked(&lock, source, date, state, expected_revision)
+    }
+
+    fn change_exception_locked(
+        &self,
+        lock: &SeriesLock,
+        source: &Task,
+        date: CivilDate,
+        state: Option<ExceptionState>,
+        expected_revision: u64,
+    ) -> Result<SeriesRule, Error> {
         if !valid_uuid(&source.id) {
             return Err(Error::InvalidInput);
         }
-        self.mutate(|document| {
+        self.mutate_locked(lock, |document| {
             let unchanged = {
                 let rule = document.rules.get_mut(&source.id).ok_or(Error::NotFound)?;
                 if rule.revision != expected_revision {
@@ -473,7 +487,15 @@ impl SeriesStore {
         operation: impl FnOnce(&mut Document) -> Result<Mutation<T>, Error>,
     ) -> Result<T, Error> {
         fs::create_dir_all(&self.directory).map_err(|_| Error::Io)?;
-        let _lock = SeriesLock::acquire(&self.lock_path())?;
+        let lock = SeriesLock::acquire(&self.lock_path())?;
+        self.mutate_locked(&lock, operation)
+    }
+
+    fn mutate_locked<T>(
+        &self,
+        _lock: &SeriesLock,
+        operation: impl FnOnce(&mut Document) -> Result<Mutation<T>, Error>,
+    ) -> Result<T, Error> {
         let mut document = read_document(&self.path())?;
         document.prepare_allocator()?;
         let mutation = operation(&mut document)?;
@@ -863,7 +885,7 @@ impl SeriesLock {
                         overlapped,
                     })
                 }
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                Err(error) if is_lock_contention(&error) => {
                     if Instant::now() >= deadline {
                         return Err(Error::LockTimeout);
                     }
@@ -886,6 +908,19 @@ impl Drop for SeriesLock {
 impl Drop for SeriesLock {
     fn drop(&mut self) {
         unlock(&self.file, &mut self.overlapped);
+    }
+}
+
+// Windows reports ERROR_LOCK_VIOLATION as an OS error rather than
+// ErrorKind::WouldBlock. Keep the same bounded wait used by the Todo store.
+fn is_lock_contention(error: &io::Error) -> bool {
+    #[cfg(windows)]
+    {
+        error.raw_os_error() == Some(33)
+    }
+    #[cfg(not(windows))]
+    {
+        error.kind() == io::ErrorKind::WouldBlock
     }
 }
 
@@ -1013,6 +1048,43 @@ mod tests {
     }
 
     const ABA_TASK_ID: &str = "00000000-0000-4000-8000-000000000009";
+
+    #[test]
+    fn competing_reminder_pump_waits_for_the_series_lock() {
+        let dir = temp_dir();
+        let todo = TodoStore::open(&dir).unwrap();
+        todo.create(TaskFields::new("due", "", None, Some(1)).unwrap())
+            .unwrap();
+        let store = SeriesStore::open(&dir).unwrap();
+        let held = SeriesLock::acquire(&store.lock_path()).unwrap();
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let path = dir.clone();
+        let worker = thread::spawn(move || {
+            started_tx.send(()).unwrap();
+            done_tx.send(reminders::pump(&path, 2)).unwrap();
+        });
+        started_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+        assert!(
+            matches!(
+                done_rx.recv_timeout(Duration::from_millis(100)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ),
+            "a contending lock must wait, not fail with Error::Io"
+        );
+        drop(held);
+        assert_eq!(
+            done_rx
+                .recv_timeout(LOCK_TIMEOUT)
+                .unwrap()
+                .unwrap()
+                .items
+                .len(),
+            1
+        );
+        worker.join().unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn revision_allocator_child_worker() {
@@ -1290,6 +1362,7 @@ mod tests {
             .arg("tests::revision_allocator_child_worker")
             .arg("--nocapture")
             .env("HARBOR_TASK_SERIES_ALLOCATOR_WORKER_DIR", &dir)
+            .stdout(std::process::Stdio::null())
             .status()
             .unwrap();
         assert!(status.success());

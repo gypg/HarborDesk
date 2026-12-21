@@ -1,0 +1,11 @@
+[package]
+name = "harbor-capture-editor"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Deterministic RGBA crop, annotation history and no-clobber PNG export"
+
+[lib]
+name = "harbor_capture_editor"
+path = "src/lib.rs"

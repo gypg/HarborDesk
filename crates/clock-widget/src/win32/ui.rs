@@ -385,13 +385,53 @@ pub fn commit_appearance(hwnd: HWND, next: Preferences, resize: bool) -> Result<
     } else {
         Ok(())
     };
-    let result = geometry.and_then(|_| {
-        with(|w| match w.appearance_store.as_mut() {
-            Some(s) => s.save(next.clone()),
-            None => Ok(()),
+    let result = geometry
+        .and_then(|_| {
+            with(|w| match w.appearance_store.as_mut() {
+                Some(s) => s.save(next.clone()),
+                None => Ok(()),
+            })
+            .unwrap_or_else(|| Err("时钟状态消失".into()))
         })
-        .unwrap_or_else(|| Err("时钟状态消失".into()))
-    });
+        .and_then(|()| {
+            if !harbor_widget_style::native::runtime::is_attached(hwnd) {
+                return Ok(());
+            }
+            let a = next.active();
+            let result = harbor_widget_style::native::runtime::update(hwnd, |p| {
+                if a.locked != old.active().locked {
+                    p.locked = a.locked;
+                }
+                if a.scale != old.active().scale {
+                    p.scale = a.scale;
+                }
+                let appearance = &mut p.appearances[p.theme];
+                if a.material != old.active().material {
+                    appearance.material = match a.material {
+                        Material::None => harbor_widget_style::Material::None,
+                        Material::Liquid => harbor_widget_style::Material::LiquidGlass,
+                        Material::Frosted => harbor_widget_style::Material::FrostedGlass,
+                    };
+                }
+                if a.rgb() != old.active().rgb() {
+                    appearance.text_color = a.rgb();
+                }
+                if let Some((x, y)) = a.position {
+                    p.bounds.x = x;
+                    p.bounds.y = y;
+                }
+            });
+            if result.is_err() {
+                // The rich clock catalog and common fields form one editor action.
+                // A common Store conflict rolls the journal back with its own CAS.
+                if let Some(Err(error)) =
+                    with(|w| w.appearance_store.as_mut().map(|s| s.save(old.clone()))).flatten()
+                {
+                    return Err(format!("统一时钟样式冲突；原外观回退失败：{error}"));
+                }
+            }
+            result
+        });
     if let Err(e) = result {
         with(|w| {
             w.appearance = old.clone();
@@ -465,6 +505,21 @@ fn editor_apply(hwnd: HWND) -> Result<(), String> {
     commit_appearance(hwnd, p, true)
 }
 pub fn command(hwnd: HWND, id: i32, lp: LPARAM) -> bool {
+    if id == LOCK && lp == 0 && harbor_widget_style::native::runtime::is_attached(hwnd) {
+        if let Some(current) = harbor_widget_style::native::snapshot(hwnd) {
+            if let Err(error) = harbor_widget_style::native::runtime::set_layout(
+                hwnd,
+                Prefs {
+                    locked: !current.preferences.locked,
+                    scale: current.preferences.scale,
+                },
+            ) {
+                with(|w| w.status = error);
+            }
+        }
+        return true;
+    }
+
     if lp != 0 {
         if (id == APPLY || id == POSITION) && unsafe { IsWindowEnabled(GetDlgItem(hwnd, id)) } != 0
         {

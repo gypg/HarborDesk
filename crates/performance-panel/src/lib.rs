@@ -11,6 +11,8 @@
 #[cfg(windows)]
 mod sampler;
 #[cfg(windows)]
+mod session;
+#[cfg(windows)]
 mod win32;
 
 mod metrics;
@@ -21,17 +23,31 @@ pub use metrics::{gpu_usage, GpuEngine, MetricStatus, NetworkCounters, NetworkRa
 pub use model::{CpuCounters, MemoryReading, Metrics, RawSample, Sampler, SamplerState};
 #[cfg(windows)]
 pub use sampler::{shared_system_sampler, WindowsSampler};
+#[cfg(windows)]
+pub use session::{snapshot_info, PerformanceFeed, Snapshot, SNAPSHOT_INFO, SNAPSHOT_READY};
 pub use shared::{SamplingStats, SamplingSubscription, SharedSampler};
 
 /// Opens the native Windows performance panel without activating it.
 pub fn run() -> Result<(), String> {
     #[cfg(windows)]
     {
-        win32::run()
+        win32::run(None)
     }
     #[cfg(not(windows))]
     {
         Err("harbor-performance-panel requires Windows".to_owned())
+    }
+}
+
+pub fn run_for_profile(profile: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        win32::run(Some(profile))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = profile;
+        run()
     }
 }
 

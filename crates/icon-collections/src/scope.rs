@@ -293,6 +293,37 @@ pub fn plain(path: &Path) -> Result<PathBuf, String> {
     }
 }
 pub fn ordinary_chain(path: &Path) -> Result<(), String> {
+    ordinary_chain_inner(path, false)
+}
+
+/// Read-only desktop source chain check: rejects symlinks/junctions while
+/// permitting Windows Cloud Files (OneDrive Known Folder Move) placeholders on
+/// the desktop root itself so real User/Public Desktop snapshots complete.
+pub fn ordinary_desktop_root(path: &Path) -> Result<(), String> {
+    ordinary_chain_inner(path, true)
+}
+
+#[cfg(windows)]
+fn is_cloud_reparse_point(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FindClose, FindFirstFileW, WIN32_FIND_DATAW,
+    };
+    let raw: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut data: WIN32_FIND_DATAW = unsafe { std::mem::zeroed() };
+    let handle = unsafe { FindFirstFileW(raw.as_ptr(), &mut data) };
+    if handle == -1 || handle == 0 {
+        return false;
+    }
+    unsafe { FindClose(handle) };
+    let tag = data.dwReserved0;
+    // IO_REPARSE_TAG_CLOUD (0x9000001A) .. IO_REPARSE_TAG_CLOUD_F (0x9000F01A)
+    // and IO_REPARSE_TAG_ONEDRIVE (0x80000021). Never allow SYMLINK (0xA000000C)
+    // or MOUNT_POINT/JUNCTION (0xA0000003).
+    (tag & 0xFFFF_0FFF) == 0x9000_001A || tag == 0x8000_0021
+}
+
+fn ordinary_chain_inner(path: &Path, allow_cloud_root: bool) -> Result<(), String> {
     let mut current = PathBuf::new();
     for part in path.components() {
         if matches!(part, Component::ParentDir | Component::CurDir) {
@@ -308,6 +339,9 @@ pub fn ordinary_chain(path: &Path) -> Result<(), String> {
         {
             use std::os::windows::fs::MetadataExt;
             if m.file_attributes() & 0x400 != 0 {
+                if allow_cloud_root && is_cloud_reparse_point(&current) {
+                    continue;
+                }
                 return Err("测试目录路径含重解析点".into());
             }
         }

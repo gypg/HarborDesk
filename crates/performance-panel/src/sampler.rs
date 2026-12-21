@@ -19,6 +19,7 @@ use windows_sys::Win32::System::{
     },
 };
 mod gpu;
+mod hardware;
 
 fn ticks(value: windows_sys::Win32::Foundation::FILETIME) -> u64 {
     (u64::from(value.dwHighDateTime) << 32) | u64::from(value.dwLowDateTime)
@@ -27,6 +28,7 @@ fn ticks(value: windows_sys::Win32::Foundation::FILETIME) -> u64 {
 #[derive(Default)]
 pub struct WindowsSampler {
     gpu: gpu::GpuQuery,
+    hw: hardware::HardwareProbe,
 }
 
 /// Process-local hub shared by the panel and future consumers in this crate's API.
@@ -80,6 +82,7 @@ impl Sampler for WindowsSampler {
             Err(status) => (None, status),
         };
         let (engines, gpu_status) = self.gpu.read(monotonic_ms);
+        let hw = self.hw.sample(processor_count);
         RawSample {
             cpu,
             memory,
@@ -91,13 +94,26 @@ impl Sampler for WindowsSampler {
             memory_status,
             network_status,
             gpu_status,
+            cpu_freq_mhz: hw.cpu_freq_mhz,
+            cpu_base_freq_mhz: hw.cpu_base_freq_mhz,
+            cpu_power_watts: hw.cpu_power_watts,
+            cpu_temp_c: hw.cpu_temp_c,
+            system_power_watts: hw.system_power_watts,
+            gpu_freq_mhz: hw.gpu_freq_mhz,
+            gpu_max_freq_mhz: hw.gpu_max_freq_mhz,
+            gpu_power_watts: hw.gpu_power_watts,
+            gpu_power_limit_watts: hw.gpu_power_limit_watts,
+            gpu_vram: hw.gpu_vram,
+            gpu_temp_c: hw.gpu_temp_c,
+            gpu_fan_percent: hw.gpu_fan_percent,
         }
     }
     fn reset(&mut self) {
         self.gpu.reset();
+        self.hw.reset();
     }
     fn resource_count(&self) -> usize {
-        usize::from(self.gpu.is_open())
+        usize::from(self.gpu.is_open()) + self.hw.resource_count()
     }
 }
 

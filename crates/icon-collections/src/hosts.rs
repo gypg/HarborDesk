@@ -5,6 +5,11 @@ use crate::{
     view::{self, Drag, DropAction, Rect},
     Bounds, Collection, Layout, Mode, Session, State, DEFAULT_COLLECTION_ID,
 };
+use harbor_app_preferences::{
+    load_from_env, resolve_data_root,
+    runtime::{preferences_changed_message, resolve_theme_palette},
+    tr, Preferences, UiThemePalette,
+};
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
@@ -98,6 +103,8 @@ struct Host {
     hwnd: Cell<HWND>,
     dpi: Cell<u32>,
     hidden: Cell<bool>,
+    prefs: RefCell<Preferences>,
+    palette: Cell<UiThemePalette>,
     visual: RefCell<Visual>,
     sender: mpsc::Sender<Event>,
     ghost: Cell<HWND>,
@@ -662,10 +669,14 @@ impl App {
 }
 impl Host {
     fn new(id: String, state: State, generation: u64, sender: mpsc::Sender<Event>) -> Rc<Self> {
+        let prefs = load_from_env();
+        let palette = resolve_theme_palette(prefs.ui_theme);
         Rc::new(Self {
             hwnd: Cell::new(0),
             dpi: Cell::new(96),
             hidden: Cell::new(true),
+            prefs: RefCell::new(prefs),
+            palette: Cell::new(palette),
             visual: RefCell::new(Visual {
                 id,
                 state,
@@ -686,6 +697,37 @@ impl Host {
             destroys: Cell::new(0),
             defaults: Cell::new(0),
         })
+    }
+    fn effective_dpi(&self) -> u32 {
+        let base = self.dpi.get().max(96);
+        let factor = self.prefs.borrow().interface_scale.clamp(75, 200) as f32 / 100.0;
+        ((base as f32 * factor).round() as u32).max(48)
+    }
+    unsafe fn reload_preferences(&self) {
+        let next = load_from_env();
+        let palette = resolve_theme_palette(next.ui_theme);
+        let lang = next.language;
+        *self.prefs.borrow_mut() = next;
+        self.palette.set(palette);
+        let hwnd = self.hwnd.get();
+        if hwnd != 0 {
+            let title = {
+                let v = self.visual.borrow();
+                v.state
+                    .collection(&v.id)
+                    .map(|c| c.title.clone())
+                    .unwrap_or_default()
+            };
+            let prefix = tr(
+                lang,
+                "HarborDock 收纳",
+                "HarborDock 收納",
+                "HarborDock Organizer",
+            );
+            SetWindowTextW(hwnd, wide(&format!("{prefix} · {title}")).as_ptr());
+            harbor_app_preferences::ui_kit::apply_window_chrome(hwnd, palette);
+            InvalidateRect(hwnd, null(), 1);
+        }
     }
     unsafe fn create(self: &Rc<Self>, hidden: bool) -> Result<(), String> {
         self.hidden.set(hidden);
@@ -755,7 +797,7 @@ impl Host {
             b.height
         };
         let hwnd = self.hwnd.get();
-        let dpi = self.dpi.get();
+        let dpi = self.effective_dpi();
         if SetWindowPos(
             hwnd,
             0,
@@ -768,10 +810,14 @@ impl Host {
         {
             return Err(err("布置收纳窗口"));
         }
-        SetWindowTextW(
-            hwnd,
-            wide(&format!("HarborDock 收纳 · {}", c.title)).as_ptr(),
+        let lang = self.prefs.borrow().language;
+        let prefix = tr(
+            lang,
+            "HarborDock 收纳",
+            "HarborDock 收納",
+            "HarborDock Organizer",
         );
+        SetWindowTextW(hwnd, wide(&format!("{prefix} · {}", c.title)).as_ptr());
         let backend = material(hwnd, &c.appearance);
         *self.material_backend.borrow_mut() = backend;
         // 活动标签保持在标题视口内，窄窗口可通过标题区滚轮浏览其他标签。
@@ -877,9 +923,10 @@ impl Host {
         c.mode = host.mode;
         c.layout = host.layout;
         c.appearance = host.appearance.clone();
+        let eff_dpi = self.effective_dpi();
         let mut g = view::layout(
-            dip(r.right, self.dpi.get()),
-            dip(r.bottom, self.dpi.get()),
+            dip(r.right, eff_dpi),
+            dip(r.bottom, eff_dpi),
             &c,
             &titles,
             &visible,
@@ -891,14 +938,20 @@ impl Host {
         Some((c, g))
     }
     unsafe fn paint(&self) {
-        let v = self.visual.borrow().clone();
-        let s = &v.state;
-        let dpi = self.dpi.get();
         let mut ps: PAINTSTRUCT = zeroed();
         let dc = BeginPaint(self.hwnd.get(), &mut ps);
         if dc == 0 {
             return;
         }
+        self.paint_to_dc(dc);
+        EndPaint(self.hwnd.get(), &ps);
+    }
+    unsafe fn paint_to_dc(&self, dc: HDC) {
+        let v = self.visual.borrow().clone();
+        let s = &v.state;
+        let dpi = self.effective_dpi();
+        let palette = self.palette.get();
+        let lang = self.prefs.borrow().language;
         let mut r: RECT = zeroed();
         GetClientRect(self.hwnd.get(), &mut r);
         let mem = CreateCompatibleDC(dc);
@@ -907,7 +960,29 @@ impl Host {
         let c = s.active(&v.id);
         let host = s.collection(&v.id);
         let clear = host.is_some_and(|c| c.appearance.material == Material::Transparent);
-        let brush = CreateSolidBrush(if clear { 0x00302820 } else { 0x00291f19 });
+        let (bg_color, fg_color, muted_color, status_color, tab_bg) =
+            if palette.high_contrast || !palette.dark {
+                (
+                    if clear {
+                        palette.surface
+                    } else {
+                        palette.background
+                    },
+                    palette.foreground,
+                    palette.muted,
+                    palette.accent,
+                    palette.surface,
+                )
+            } else {
+                (
+                    if clear { 0x0018_1412 } else { 0x0026_1F1C },
+                    0x00F8_F4F2,
+                    0x00AA_9B94,
+                    0x00FF_8F2F,
+                    0x0038_2E28,
+                )
+            };
+        let brush = CreateSolidBrush(bg_color);
         FillRect(mem, &r, brush);
         DeleteObject(brush);
         SetBkMode(mem, TRANSPARENT as i32);
@@ -950,7 +1025,7 @@ impl Host {
                     h: 30,
                 },
                 18,
-                0x00ffffff,
+                fg_color,
                 DT_CENTER,
             );
             if g.tabs.is_empty() {
@@ -963,7 +1038,7 @@ impl Host {
                         h: 38,
                     },
                     14,
-                    0x00ffffff,
+                    fg_color,
                     DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
                 );
             }
@@ -982,7 +1057,7 @@ impl Host {
                         *b,
                         dpi,
                         if tab.appearance.accent == 0 {
-                            0x00605040
+                            tab_bg
                         } else {
                             rgb(tab.appearance.accent)
                         },
@@ -993,7 +1068,7 @@ impl Host {
                     &tab.title,
                     *b,
                     13,
-                    0x00ffffff,
+                    fg_color,
                     DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
                 );
             }
@@ -1007,7 +1082,7 @@ impl Host {
                     h: 28,
                 },
                 18,
-                0x00ffffff,
+                fg_color,
                 DT_CENTER,
             );
             if host.is_some_and(|h| h.mode == Mode::Collapsed) {
@@ -1015,7 +1090,6 @@ impl Host {
                 SelectObject(mem, old);
                 DeleteObject(bitmap);
                 DeleteDC(mem);
-                EndPaint(self.hwnd.get(), &ps);
                 return;
             }
             let saved = SaveDC(mem);
@@ -1116,7 +1190,7 @@ impl Host {
                             }
                         },
                         11,
-                        0x00ffffff,
+                        fg_color,
                         if list {
                             DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS
                         } else {
@@ -1128,9 +1202,19 @@ impl Host {
             if g.cells.is_empty() {
                 draw(
                     if v.query.is_empty() {
-                        "把图标放进来\n拖入快捷方式、文件或文件夹"
+                        tr(
+                            lang,
+                            "把图标放进来\n拖入快捷方式、文件或文件夹",
+                            "把圖示放進來\n拖曳捷徑、檔案或資料夾",
+                            "Drop icons here\nDrag shortcuts, files, or folders",
+                        )
                     } else {
-                        "没有找到匹配的项目"
+                        tr(
+                            lang,
+                            "没有找到匹配的项目",
+                            "找不到相符的項目",
+                            "No matching items",
+                        )
                     },
                     Rect {
                         x: 24,
@@ -1139,7 +1223,7 @@ impl Host {
                         h: 80,
                     },
                     13,
-                    0x00c8c8c8,
+                    muted_color,
                     DT_CENTER | DT_WORDBREAK,
                 );
             }
@@ -1154,13 +1238,13 @@ impl Host {
                         h: 18,
                     },
                     10,
-                    0x0099ccff,
+                    status_color,
                     DT_SINGLELINE | DT_END_ELLIPSIS,
                 );
             }
             if host.is_some_and(|c| c.appearance.locked) {
                 draw(
-                    "锁",
+                    tr(lang, "锁", "鎖", "Lock"),
                     Rect {
                         x: 1,
                         y: 1,
@@ -1168,7 +1252,7 @@ impl Host {
                         h: 20,
                     },
                     10,
-                    0x00ccddee,
+                    muted_color,
                     DT_CENTER,
                 );
             }
@@ -1179,7 +1263,6 @@ impl Host {
         SelectObject(mem, old);
         DeleteObject(bitmap);
         DeleteDC(mem);
-        EndPaint(self.hwnd.get(), &ps);
     }
 }
 unsafe fn rounded(dc: HDC, r: Rect, dpi: u32, color: u32, radius: i32) {
@@ -1427,6 +1510,13 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         WM_PAINT => {
             h.paint();
             h.paints.set(h.paints.get() + 1);
+            return 0;
+        }
+        0x0318 => {
+            // WM_PRINTCLIENT: render into caller DC for pixel/DPI verification.
+            if w != 0 {
+                h.paint_to_dc(w as HDC);
+            }
             return 0;
         }
         WAKE => return 0,
@@ -1740,7 +1830,27 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             0
         }
         WM_DPICHANGED => {
-            h.dpi.set((w as u32 & 0xffff).max(96));
+            let new_dpi = (w as u32 & 0xffff).max(96);
+            h.dpi.set(new_dpi);
+            if l != 0 {
+                let suggested = &*(l as *const RECT);
+                let rw = (suggested.right - suggested.left).max(1);
+                let rh = (suggested.bottom - suggested.top).max(1);
+                SetWindowPos(
+                    hwnd,
+                    0,
+                    suggested.left,
+                    suggested.top,
+                    rw,
+                    rh,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+                let radius = physical(18, new_dpi);
+                let region = CreateRoundRectRgn(0, 0, rw + 1, rh + 1, radius, radius);
+                if region != 0 && SetWindowRgn(hwnd, region, 0) == 0 {
+                    DeleteObject(region);
+                }
+            }
             InvalidateRect(hwnd, null(), 0);
             0
         }
@@ -1772,6 +1882,14 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                 0x0d => h.queue(Event::Command(v.id, CMD_OPEN)),
                 _ => {}
             }
+            0
+        }
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => {
+            h.reload_preferences();
+            DefWindowProcW(hwnd, msg, w, l)
+        }
+        _ if msg == preferences_changed_message() && msg != 0 => {
+            h.reload_preferences();
             0
         }
         _ => {
@@ -1814,9 +1932,7 @@ pub fn run(root: Option<&Path>) -> Result<(), String> {
     } else {
         let roots = DesktopRoots::system()?;
         let local = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA 不可用")?;
-        let state = PathBuf::from(local)
-            .join("HarborDock")
-            .join("IconCollections45");
+        let state = resolve_data_root(&PathBuf::from(local)).join("IconCollections45");
         std::fs::create_dir_all(&state).map_err(|e| e.to_string())?;
         (Session::open_desktops(&state, &roots)?, Some(roots))
     };
@@ -1849,7 +1965,11 @@ fn run_session(session: Session, roots: Option<DesktopRoots>) -> Result<(), Stri
         }
         if let Some(roots) = app.roots.as_ref() {
             let snapshot = desktop::scan(roots);
-            app.session.sync_desktop(&snapshot.snapshot)?;
+            if snapshot.snapshot.complete {
+                app.session.sync_desktop(&snapshot.snapshot)?;
+            } else {
+                app.notice(&format!("桌面快照未完成：{}", snapshot.errors.join("；")));
+            }
         }
         app.reconcile()?;
         if let Some(roots) = app.roots.clone() {

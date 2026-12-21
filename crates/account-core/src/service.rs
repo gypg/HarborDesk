@@ -28,6 +28,7 @@ pub struct Snapshot {
     pub error: Option<Error>,
     pub retry_at: Option<i64>,
     pub access_expires_at: Option<i64>,
+    pub clock_skew_seconds: i64,
     pub qualification: String,
 }
 pub struct Account {
@@ -56,6 +57,7 @@ impl Account {
                 error: None,
                 retry_at: None,
                 access_expires_at: None,
+                clock_skew_seconds: 0,
                 qualification,
             },
             epoch: 0,
@@ -78,7 +80,9 @@ impl Account {
     }
     fn completed<T>(&mut self, result: Result<T>, now: i64) -> Result<T> {
         self.snapshot.busy = false;
+        self.snapshot.clock_skew_seconds = self.api.clock_skew();
         self.snapshot.revision += 1;
+        let effective_now = self.api.calibrated_now(now);
         match &result {
             Ok(_) => {
                 self.snapshot.error = None;
@@ -87,7 +91,11 @@ impl Account {
             }
             Err(e) => {
                 self.snapshot.error = Some(*e);
-                if self.tokens.as_ref().is_some_and(|t| now >= t.expires) {
+                if self
+                    .tokens
+                    .as_ref()
+                    .is_some_and(|t| effective_now >= t.expires)
+                {
                     self.snapshot.status = Status::Expired;
                 }
                 if e.invalidates_identity() || *e == Error::StorageFailed {
@@ -146,7 +154,7 @@ impl Account {
                 return Err(Error::ConcurrentChange);
             }
             let t = self.api.exchange(Some(&grant), None, now)?;
-            let profile = self.api.identity(&t, &self.store, true)?;
+            let profile = self.api.identity_at(&t, &self.store, true, now)?;
             self.store.commit(self.epoch, &t.credentials)?;
             self.accept(t, profile, now);
             Ok(())
@@ -192,7 +200,7 @@ impl Account {
         self.snapshot.access_expires_at = Some(t.expires);
         self.tokens = Some(t);
         let t = self.tokens.as_ref().unwrap();
-        let p = self.api.identity(t, &self.store, false)?;
+        let p = self.api.identity_at(t, &self.store, false, now)?;
         if self.store.load()?.0 != epoch {
             return Err(Error::ConcurrentChange);
         }
@@ -244,7 +252,8 @@ impl Account {
         if self.store.load()?.0 != self.epoch {
             return Err(Error::ConcurrentChange);
         }
-        if self.tokens.as_ref().ok_or(Error::AuthRequired)?.expires <= now + 60 {
+        let effective_now = self.api.calibrated_now(now);
+        if self.tokens.as_ref().ok_or(Error::AuthRequired)?.expires <= effective_now + 60 {
             self.rotate(now)?
         }
         Ok(())
@@ -272,28 +281,28 @@ impl Account {
     }
     pub fn check_device(&mut self, now: i64) -> Result<()> {
         let store = self.store.clone();
-        let r = self.protected(now, |api, t| api.device(&t.access, &store, false));
+        let r = self.protected(now, |api, t| api.device_at(&t.access, &store, false, now));
         self.last_device = now;
         r
     }
     pub fn update_name(&mut self, name: &str, now: i64) -> Result<()> {
         let name = protocol::normalize_name(name)?;
-        let p = self.protected(now, |api, t| api.update_name(t, &name))?;
+        let p = self.protected(now, |api, t| api.update_name_at(t, &name, now))?;
         self.snapshot.profile = Some(p);
         self.snapshot.revision += 1;
         Ok(())
     }
     pub fn upload_avatar(&mut self, bytes: Vec<u8>, now: i64) -> Result<()> {
-        let p = self.protected(now, |api, t| api.upload_avatar(t, bytes.clone()))?;
+        let p = self.protected(now, |api, t| api.upload_avatar_at(t, bytes.clone(), now))?;
         self.snapshot.profile = Some(p);
         self.snapshot.revision += 1;
         Ok(())
     }
     pub fn stats(&mut self, id: &str, liked: Option<bool>, now: i64) -> Result<Engagement> {
         if self.tokens.is_some() {
-            self.protected(now, |api, t| api.engagement(id, liked, &t.access))
+            self.protected(now, |api, t| api.engagement_at(id, liked, &t.access, now))
         } else {
-            let result = self.api.engagement(id, liked, "");
+            let result = self.api.engagement_at(id, liked, "", now);
             self.completed(result, now)
         }
     }
@@ -310,16 +319,17 @@ impl Account {
                 .as_ref()
                 .map(|t| t.credentials.subject.as_str())
                 .unwrap_or("");
+            let effective_now = self.api.calibrated_now(now);
             let reservation = self.store.reserve(
-                (now + 28800) / 86400,
+                (effective_now + 28800) / 86400,
                 subject,
                 self.api.config.guest_total_limit,
             )?;
             let store = self.store.clone();
             let result = if self.tokens.is_some() {
-                self.protected(now, |api, t| api.grant(id, source, &t.access, &store))
+                self.protected(now, |api, t| api.grant_at(id, source, &t.access, &store, now))
             } else {
-                self.api.grant(id, source, "", &self.store)
+                self.api.grant_at(id, source, "", &self.store, now)
             };
             match result {
                 Ok(()) => self.store.finish(&reservation, false),
@@ -337,8 +347,12 @@ impl Account {
             self.snapshot.status = Status::SignedOut;
             return self.completed(Err(Error::CallbackExpired), now);
         }
+        let effective_now = self.api.calibrated_now(now);
         if self.snapshot.status == Status::SignedIn
-            && self.tokens.as_ref().is_some_and(|t| now >= t.expires)
+            && self
+                .tokens
+                .as_ref()
+                .is_some_and(|t| effective_now >= t.expires)
         {
             self.snapshot.status = Status::Expired;
             self.snapshot.revision += 1;
@@ -356,7 +370,11 @@ impl Account {
             }
         }
         if matches!(self.snapshot.status, Status::SignedIn | Status::Expired) {
-            if self.tokens.as_ref().is_some_and(|t| now + 60 >= t.expires) {
+            if self
+                .tokens
+                .as_ref()
+                .is_some_and(|t| effective_now + 60 >= t.expires)
+            {
                 return self.refresh(now);
             }
             if now - self.last_device >= 60 {

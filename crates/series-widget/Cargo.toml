@@ -11,6 +11,7 @@ name = "harbor_series_widget"
 path = "src/lib.rs"
 
 [dependencies]
+harbor-widget-style = { path = "../widget-style" }
 harbor-task-series = { path = "../task-series" }
 harbor-todo-core = { path = "../todo-core" }
 harbor-widget-layout = { path = "../widget-layout" }

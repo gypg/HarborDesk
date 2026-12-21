@@ -1,0 +1,13 @@
+[package]
+name = "harbor-audio-spectrum-core"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Bounded offline PCM to display spectrum processing"
+
+[lib]
+name = "harbor_audio_spectrum_core"
+path = "src/lib.rs"
+
+[dependencies]

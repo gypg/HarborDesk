@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::ffi::c_void;
 use std::mem::size_of;
 
@@ -314,7 +315,96 @@ fn default_controls() -> ControlConstants {
     controls
 }
 
-fn constants(wh: [usize; 2], bounds: [i32; 4], dpi: u32, mode: Mode) -> GlassConstants {
+fn empty_studio_shape() -> StudioShape {
+    StudioShape {
+        corner_horizontal: [0.0; 4],
+        corner_vertical: [0.0; 4],
+        contour_info: [0.0; 4],
+        contour_points: [[0.0; 4]; 128],
+    }
+}
+
+fn render_solid_overlay(wh: [usize; 2], bounds: [i32; 4], dpi: u32) -> Vec<u32> {
+    let [w, h] = wh;
+    let mut out = vec![0u32; w * h];
+    let scale = dpi as f32 / 96.0;
+    let l = bounds[0] as f32;
+    let t = bounds[1] as f32;
+    let r = bounds[2] as f32;
+    let b = bounds[3] as f32;
+    let half_w = (r - l) * 0.5;
+    let half_h = (b - t) * 0.5;
+    if half_w <= 0.0 || half_h <= 0.0 {
+        return out;
+    }
+    let cx = (l + r) * 0.5;
+    let cy = (t + b) * 0.5;
+    let radius = (34.0 * scale).min(half_w).min(half_h);
+    let inner_x = (half_w - radius).max(0.0);
+    let inner_y = (half_h - radius).max(0.0);
+    let shadow_spread = (14.0 * scale).ceil() as i32;
+    let shadow_dy = 4.0 * scale;
+    let y0 = (bounds[1] - shadow_spread).max(0) as usize;
+    let y1 = (bounds[3] + shadow_spread + shadow_dy.ceil() as i32).min(h as i32).max(0) as usize;
+    let x0 = (bounds[0] - shadow_spread).max(0) as usize;
+    let x1 = (bounds[2] + shadow_spread).min(w as i32).max(0) as usize;
+    let rim_width = (1.15 * scale).max(1.0);
+    // Rich solid slate panel surface matching HarborDesk .42 Solid / GlassBoard dark surface.
+    let base_r = 36.0f32;
+    let base_g = 42.0f32;
+    let base_b = 54.0f32;
+    let base_a = 0.94f32;
+    for y in y0..y1 {
+        let py = y as f32 + 0.5;
+        let row_off = y * w;
+        for x in x0..x1 {
+            let px = x as f32 + 0.5;
+            let qx = (px - cx).abs() - inner_x;
+            let qy = (py - cy).abs() - inner_y;
+            let sd = qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - radius;
+            let body_cov = (0.5 - sd).clamp(0.0, 1.0);
+            let sqx = (px - cx).abs() - inner_x;
+            let sqy = (py - (cy + shadow_dy)).abs() - inner_y;
+            let ssd = sqx.max(0.0).hypot(sqy.max(0.0)) + sqx.max(sqy).min(0.0) - radius;
+            let shadow_a = if ssd < shadow_spread as f32 {
+                let norm = (ssd.max(0.0) / shadow_spread as f32).clamp(0.0, 1.0);
+                let smooth = 1.0 - norm * norm * (3.0 - 2.0 * norm);
+                0.24 * smooth
+            } else {
+                0.0
+            };
+            if body_cov <= 0.0 && shadow_a <= 0.0 {
+                continue;
+            }
+            let rim = if sd <= 0.0 && sd >= -rim_width {
+                let edge_t = 1.0 - (-sd / rim_width).clamp(0.0, 1.0);
+                let top_bias = if py < cy { 0.22 } else { 0.11 };
+                top_bias * edge_t
+            } else {
+                0.0
+            };
+            let fg_a = body_cov * base_a;
+            let fg_r = (base_r * (1.0 - rim) + 255.0 * rim) * fg_a;
+            let fg_g = (base_g * (1.0 - rim) + 255.0 * rim) * fg_a;
+            let fg_b = (base_b * (1.0 - rim) + 255.0 * rim) * fg_a;
+            let out_a = fg_a + shadow_a * (1.0 - fg_a);
+            let out_r = fg_r.clamp(0.0, 255.0).round() as u8;
+            let out_g = fg_g.clamp(0.0, 255.0).round() as u8;
+            let out_b = fg_b.clamp(0.0, 255.0).round() as u8;
+            let out_alpha = (out_a * 255.0).clamp(0.0, 255.0).round() as u8;
+            out[row_off + x] = u32::from_le_bytes([out_b, out_g, out_r, out_alpha]);
+        }
+    }
+    out
+}
+
+fn constants(
+    wh: [usize; 2],
+    bounds: [i32; 4],
+    dpi: u32,
+    mode: Mode,
+    studio: StudioShape,
+) -> GlassConstants {
     let scale = dpi as f32 / 96.0;
     let lens_width = (bounds[2] - bounds[0]) as f32;
     let lens_height = (bounds[3] - bounds[1]) as f32;
@@ -333,19 +423,14 @@ fn constants(wh: [usize; 2], bounds: [i32; 4], dpi: u32, mode: Mode) -> GlassCon
         motion: [0.0; 4],
         readability: [0.0, 1.0, 0.0, 0.0],
         optical: [0.0, 3.0, 0.55, radius],
-        studio: build_studio_shape(lens_width, lens_height, radius, scale),
+        studio,
         controls: default_controls(),
     };
     if mode == Mode::Frosted {
         value.effect[0] = -1.0;
         value.effect[2] = -radius;
         value.motion = [0.70, 0.60, 0.50, 1.0];
-        value.studio = StudioShape {
-            corner_horizontal: [0.0; 4],
-            corner_vertical: [0.0; 4],
-            contour_info: [0.0; 4],
-            contour_points: [[0.0; 4]; 128],
-        };
+        value.studio = empty_studio_shape();
     }
     value
 }
@@ -365,6 +450,7 @@ pub(crate) struct Renderer {
     output: Option<ID3D11Texture2D>,
     target: Option<ID3D11RenderTargetView>,
     staging: Option<ID3D11Texture2D>,
+    studio_cache: RefCell<Vec<([u32; 4], StudioShape)>>,
 }
 
 impl Renderer {
@@ -443,7 +529,27 @@ impl Renderer {
             output: None,
             target: None,
             staging: None,
+            studio_cache: RefCell::new(Vec::with_capacity(64)),
         })
+    }
+
+    fn studio_shape(&self, lens_width: f32, lens_height: f32, radius: f32, scale: f32) -> StudioShape {
+        let key = [
+            lens_width.to_bits(),
+            lens_height.to_bits(),
+            radius.to_bits(),
+            scale.to_bits(),
+        ];
+        let mut cache = self.studio_cache.borrow_mut();
+        if let Some((_, shape)) = cache.iter().find(|(k, _)| *k == key) {
+            return *shape;
+        }
+        let shape = build_studio_shape(lens_width, lens_height, radius, scale);
+        if cache.len() >= 128 {
+            cache.remove(0);
+        }
+        cache.push((key, shape));
+        shape
     }
 
     pub(crate) fn render(
@@ -457,6 +563,10 @@ impl Renderer {
         validate(backdrop, wh, bounds, dpi)?;
         if mode == Mode::Transparent {
             return Ok(backdrop.to_vec());
+        }
+        if mode == Mode::Solid {
+            let pixels = render_solid_overlay(wh, bounds, dpi);
+            return Ok(composite(backdrop, &pixels));
         }
         self.upload(backdrop, wh)?;
         self.draw_resident(bounds, dpi, mode)?;
@@ -510,8 +620,30 @@ impl Renderer {
         {
             return Err("invalid resident glass pass".into());
         }
+        if mode == Mode::Solid {
+            let pixels = render_solid_overlay(wh, bounds, dpi);
+            unsafe {
+                self.context.UpdateSubresource(
+                    self.output.as_ref().unwrap(),
+                    0,
+                    None,
+                    pixels.as_ptr().cast(),
+                    (wh[0] * 4) as u32,
+                    0,
+                );
+            }
+            return Ok(());
+        }
+        let scale = dpi as f32 / 96.0;
+        let studio = if mode == Mode::Liquid {
+            let lens_width = (bounds[2] - bounds[0]) as f32;
+            let lens_height = (bounds[3] - bounds[1]) as f32;
+            self.studio_shape(lens_width, lens_height, 34.0 * scale, scale)
+        } else {
+            empty_studio_shape()
+        };
         unsafe {
-            self.draw(wh, &constants(wh, bounds, dpi, mode), mode);
+            self.draw(wh, &constants(wh, bounds, dpi, mode, studio), mode);
         }
         Ok(())
     }
@@ -774,7 +906,8 @@ mod tests {
     #[test]
     fn studio_default_constants_match_the_original_cbuffer() {
         assert_eq!(size_of::<GlassConstants>(), 2368);
-        let value = constants([860, 332], [202, 72, 659, 172], 96, Mode::Liquid);
+        let studio = build_studio_shape(457.0, 100.0, 34.0, 1.0);
+        let value = constants([860, 332], [202, 72, 659, 172], 96, Mode::Liquid, studio);
         assert_eq!(value.effect, [0.69, 0.18, 1.10, 1.0]);
         assert_eq!(value.optical, [0.0, 3.0, 0.55, 34.0]);
         assert_eq!(value.controls.glass, [20.0, 1.4, 0.05, 7.0]);

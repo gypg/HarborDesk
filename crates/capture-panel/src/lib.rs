@@ -3,6 +3,7 @@
 
 mod geometry;
 mod model;
+pub mod region;
 
 #[cfg(windows)]
 mod win32;
@@ -10,6 +11,7 @@ mod win32;
 use harbor_capture_editor::{RgbaImage, MAX_PIXELS};
 
 pub const WINDOW_CLASS: &str = "HarborDesk.CapturePanel.v1";
+pub const REGION_OVERLAY_CLASS: &str = "HarborDesk.CaptureRegion.v1";
 
 /// Physical desktop coordinates; negative monitor origins are valid.
 /// There are no device names or persistent monitor identifiers here.
@@ -76,6 +78,7 @@ pub mod controls {
     pub const TEXT_INPUT: i32 = 6521;
     pub const FONT_SIZE: i32 = 6522;
     pub const TEXT_APPLY: i32 = 6523;
+    pub const REGION_CAPTURE: i32 = 6524;
 }
 
 /// Open an empty, independent native panel and run its owning message loop.

@@ -334,6 +334,22 @@ fn full_name(h: HWND) {
         }
     }
 }
+pub(super) fn native_action(h: HWND, operation: harbor_tray_bridge::Operation) {
+    let Some(row) = selected_item(h) else { return; };
+    let result = app(|a| {
+        let identity = a.tray.identity(&row.name, row.ordinal)
+            .ok_or_else(|| "此项目没有当前可操作身份，请刷新列表后重试。".to_owned())?;
+        if unsafe { SetTimer(h, TIMER, 200, None) } == 0 {
+            return Err("无法启动托盘操作计时器。".to_owned());
+        }
+        a.tray_action.start(identity, operation)
+    }).unwrap_or_else(|| Err("控制中心已关闭。".into()));
+    app(|a| a.note = Some(match result {
+        Ok(()) => "正在请求选中项目的原生操作…".into(),
+        Err(e) => e,
+    }));
+    render(h);
+}
 pub(super) unsafe fn notify(h: HWND, id: i32, notification: u32) {
     match (id, notification) {
         (FILTER, EN_CHANGE) => sync(h),
@@ -370,6 +386,9 @@ unsafe fn toggle(h: HWND) {
         sync(h);
     }
 }
+pub(super) unsafe fn dispatch_key(h: HWND, message: &MSG) -> bool {
+    matches!(message.message, WM_KEYDOWN | WM_SYSKEYDOWN) && key(h, message.wParam as u32)
+}
 pub(super) unsafe fn key(h: HWND, key: u32) -> bool {
     if !active() {
         return false;
@@ -386,6 +405,13 @@ pub(super) unsafe fn key(h: HWND, key: u32) -> bool {
             SendMessageW(e, EM_SETSEL, 0, -1);
         }
         68 if GetKeyState(VK_CONTROL as i32) < 0 && GetFocus() == GetDlgItem(h, LIST) => toggle(h),
+        v if v == windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_APPS as u32
+            && GetFocus() == GetDlgItem(h, LIST) => native_action(h, harbor_tray_bridge::Operation::ContextMenu),
+        v if v == windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_F10 as u32
+            && GetKeyState(windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT as i32) < 0
+            && GetFocus() == GetDlgItem(h, LIST) => native_action(h, harbor_tray_bridge::Operation::ContextMenu),
+        79 if GetKeyState(VK_CONTROL as i32) < 0 && GetFocus() == GetDlgItem(h, LIST) =>
+            native_action(h, harbor_tray_bridge::Operation::Focus),
         v if v == VK_RETURN as u32 && [VIEW, FAVORITE].contains(&GetDlgCtrlID(GetFocus())) => {
             SendMessageW(GetFocus(), BM_CLICK, 0, 0);
         }

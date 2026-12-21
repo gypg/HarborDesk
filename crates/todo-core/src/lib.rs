@@ -12,11 +12,15 @@ use std::str::FromStr;
 use std::thread;
 use std::time::{Duration, Instant};
 
+pub mod delivery;
 pub mod subtasks;
 pub use subtasks::{Subtask, SubtaskStore};
 
 pub const STORE_FILE_NAME: &str = "tasks-v1.json";
 pub const STORE_VERSION: u64 = 1;
+/// Version 3 adds the atomic reminder outbox. Version 2 remains reserved and
+/// unsupported. A pre-outbox document stays byte-schema-compatible with v1.
+pub const DELIVERY_STORE_VERSION: u64 = 3;
 pub const MAX_STORE_BYTES: u64 = 8 * 1024 * 1024;
 pub const MAX_TASKS: usize = 10_000;
 pub const MAX_TITLE_CHARS: usize = 256;
@@ -249,6 +253,8 @@ pub struct ReminderBatch {
 struct Document {
     version: u64,
     tasks: Vec<Task>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    deliveries: Vec<delivery::Delivery>,
 }
 
 impl Default for Document {
@@ -256,14 +262,18 @@ impl Default for Document {
         Self {
             version: STORE_VERSION,
             tasks: Vec::new(),
+            deliveries: Vec::new(),
         }
     }
 }
 
 impl Document {
     fn validate(&self) -> Result<(), Error> {
-        if self.version != STORE_VERSION {
+        if self.version != STORE_VERSION && self.version != DELIVERY_STORE_VERSION {
             return Err(Error::UnsupportedVersion);
+        }
+        if self.version == STORE_VERSION && !self.deliveries.is_empty() {
+            return Err(Error::CorruptStore);
         }
         if self.tasks.len() > MAX_TASKS {
             return Err(Error::LimitExceeded);
@@ -280,6 +290,7 @@ impl Document {
             }
             task.fields.validate().map_err(|_| Error::CorruptStore)?;
         }
+        delivery::validate(&self.deliveries)?;
         Ok(())
     }
 }
@@ -461,57 +472,7 @@ impl Store {
     /// persist their claimed markers, and return them in one catch-up batch.
     /// Use a nonnegative Unix UTC millisecond timestamp for `now_ms`.
     pub fn claim_due(&self, now_ms: i64) -> Result<ReminderBatch, Error> {
-        if now_ms < 0 {
-            return Err(Error::InvalidInput);
-        }
-        if !self.data_path().exists() {
-            return Ok(ReminderBatch {
-                claimed_at_ms: now_ms,
-                items: Vec::new(),
-            });
-        }
-        fs::create_dir_all(&self.directory).map_err(io_error)?;
-        let _lock = StoreLock::acquire(&self.lock_path())?;
-        let mut document = self.read_document()?;
-        let due: Vec<usize> = document
-            .tasks
-            .iter()
-            .enumerate()
-            .filter(|(_, task)| {
-                !task.deleted
-                    && !task.completed
-                    && task.reminder_claimed_at_ms.is_none()
-                    && task.fields.reminder_at_ms.is_some_and(|at| at <= now_ms)
-            })
-            .map(|(index, _)| index)
-            .collect();
-        let mut items = Vec::with_capacity(due.len());
-        for index in due {
-            let task = &mut document.tasks[index];
-            items.push(ReminderNotice {
-                task_id: task.id.clone(),
-                title: task.fields.title.clone(),
-                notes: task.fields.notes.clone(),
-                due_date: task.fields.due_date,
-                scheduled_at_ms: task.fields.reminder_at_ms.ok_or(Error::CorruptStore)?,
-                revision: task.revision,
-            });
-            bump_revision(task)?;
-            task.reminder_claimed_at_ms = Some(now_ms);
-        }
-        items.sort_by(|left, right| {
-            left.scheduled_at_ms
-                .cmp(&right.scheduled_at_ms)
-                .then_with(|| left.task_id.cmp(&right.task_id))
-        });
-        if !items.is_empty() {
-            document.validate()?;
-            self.write_document(&document)?;
-        }
-        Ok(ReminderBatch {
-            claimed_at_ms: now_ms,
-            items,
-        })
+        self.publish_due_inner(now_ms, &[], &[], false)
     }
 
     fn mutate_active(
@@ -550,7 +511,7 @@ impl Store {
             return Err(Error::LimitExceeded);
         }
         let document: Document = serde_json::from_slice(&bytes).map_err(|_| Error::CorruptStore)?;
-        if document.version != STORE_VERSION {
+        if document.version != STORE_VERSION && document.version != DELIVERY_STORE_VERSION {
             return Err(Error::UnsupportedVersion);
         }
         document.validate()?;
@@ -663,6 +624,15 @@ fn atomic_replace(source: &Path, destination: &Path) -> Result<(), Error> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
+        // Keep the store lock/temp/replace flags; resolve only the native
+        // operands so long private profiles use the extended Windows form.
+        let source = source.canonicalize().map_err(io_error)?;
+        let destination = destination
+            .parent()
+            .ok_or(Error::InvalidInput)?
+            .canonicalize()
+            .map_err(io_error)?
+            .join(destination.file_name().ok_or(Error::InvalidInput)?);
         let from: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
         let to: Vec<u16> = destination
             .as_os_str()

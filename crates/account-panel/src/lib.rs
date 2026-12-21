@@ -54,15 +54,35 @@ fn checked_arguments(args: &[OsString]) -> Result<Vec<String>> {
     Ok(args)
 }
 
+/// Resolve the default account storage directory, honoring D15 custom data root migration.
+pub fn default_storage_root() -> Result<std::path::PathBuf> {
+    let local = std::env::var_os("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .ok_or("LOCALAPPDATA 未设置，使用 --storage 指定账号数据目录")?;
+    Ok(harbor_app_preferences::resolve_data_root(&local).join("Account"))
+}
+
+/// Read-only OIDC discovery, JWKS, and HTTP Date clock-skew probe against the configured platform.
+/// Does not create or mutate any local credentials, tokens, or remote device sessions.
+pub fn probe_platform(config_path: Option<&Path>) -> Result<harbor_account_core::PlatformProbe> {
+    let config = if let Some(path) = config_path {
+        harbor_account_core::config::ConfigStore::open(path)?
+            .load()?
+            .config
+    } else if let Ok(root) = default_storage_root() {
+        harbor_account_core::Config::load_from_storage_or_default(&root)?.config
+    } else {
+        harbor_account_core::Config::harbordock_default()
+    };
+    let mut api = harbor_account_core::api::Api::new(config)?;
+    Ok(api.probe_platform(harbor_account_core::now())?)
+}
+
 /// User-visible entry. It reads only this application's own profile.
 pub fn run(args: &[OsString]) -> Result<()> {
     let mut args = checked_arguments(args)?;
     if !args.iter().any(|value| value == "--storage") {
-        let root = std::env::var_os("LOCALAPPDATA")
-            .map(std::path::PathBuf::from)
-            .ok_or("LOCALAPPDATA 未设置，使用 --storage 指定账号数据目录")?
-            .join("HarborDesk")
-            .join("Account");
+        let root = default_storage_root()?;
         args.extend(["--storage".to_owned(), root.to_string_lossy().into_owned()]);
     }
     #[cfg(windows)]

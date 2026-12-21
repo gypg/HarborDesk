@@ -1,12 +1,26 @@
 //! Shared, versioned preferences. Reading never writes files or startup entries.
 //! Hosts opt into consumption through `Consumer`; persistence alone is not application.
+pub mod migration;
 #[cfg(windows)]
 pub mod registry;
+pub mod runtime;
+pub mod shell_state;
 pub mod startup;
 mod store;
 mod transaction;
+pub mod ui_kit;
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path};
+pub use shell_state::ShellState;
+pub use migration::{
+    data_root_pointer_path, default_data_root, migrate_data_directory, resolve_data_root,
+    resolve_wallpaper_root, DataRootRecord, MigrationReceipt, DATA_ROOT_FILE, DATA_ROOT_SCHEMA,
+};
+pub use runtime::{
+    effective_dpi_scale, load_for_consumer, load_from_env, local_app_data_from_env,
+    resolve_data_root_from_env, resolve_wallpaper_root_from_env, scale_dip, tr, UiThemePalette,
+    PREFERENCES_CHANGED_MESSAGE,
+};
 pub use store::{PreparedSave, Store, FILE_NAME, MAX_BYTES};
 pub use transaction::{SaveReceipt, Session};
 

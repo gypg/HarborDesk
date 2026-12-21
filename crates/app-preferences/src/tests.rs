@@ -614,3 +614,230 @@ fn ordinary_long_preferences_commit_preserves_create_overwrite_cas_and_neighbor(
     assert_eq!(fs::read(current.path()).unwrap(), b"concurrent external preferences");
     assert_eq!(fs::read(neighbor).unwrap(), b"preferences neighbor");
 }
+
+#[test]
+fn data_migration_roundtrip_rollback_to_default_and_wallpaper_resolution() {
+    let t = Temp::new();
+    let local = t.0.join("Local");
+    let default_root = default_data_root(&local);
+    let dock_file = default_root.join("Dock/dock-startup-v1.json");
+    let todo_file = default_root.join("Todo/任务-🛟.json");
+    let wall_file = default_root.join("Wallpapers/scene.bin");
+    fs::create_dir_all(dock_file.parent().unwrap()).unwrap();
+    fs::create_dir_all(todo_file.parent().unwrap()).unwrap();
+    fs::create_dir_all(wall_file.parent().unwrap()).unwrap();
+    fs::write(&dock_file, b"{\"version\":1,\"mode\":\"edge\"}\n").unwrap();
+    fs::write(&todo_file, b"unicode-todo-payload-42").unwrap();
+    fs::write(&wall_file, &[7u8; 512]).unwrap();
+
+    // Save preferences first so Preferences/application.json exists and stays anchored.
+    let store = Store::open_in(&local).unwrap();
+    let mut prefs = Preferences::default();
+    prefs.language = Language::English;
+    prefs.ui_theme = Theme::Dark;
+    store.prepare(&prefs).unwrap().commit().unwrap();
+    let prefs_path = store.path().to_owned();
+    let prefs_bytes = fs::read(&prefs_path).unwrap();
+
+    assert_eq!(resolve_data_root(&local), default_root);
+    assert_eq!(resolve_wallpaper_root(&local), default_root.join("Wallpapers"));
+
+    // Migrate default -> custom A.
+    let target_a = t.0.join("MovedData-A");
+    let r1 = migrate_data_directory(&local, target_a.to_str().unwrap()).unwrap();
+    assert!(!r1.noop);
+    assert_eq!(r1.files_migrated, 3);
+    assert_eq!(r1.target, target_a);
+    assert!(r1.source_cleanup_warnings.is_empty());
+    assert_eq!(resolve_data_root(&local), target_a);
+    assert_eq!(resolve_wallpaper_root(&local), target_a.join("Wallpapers"));
+    assert_eq!(fs::read(target_a.join("Dock/dock-startup-v1.json")).unwrap(), b"{\"version\":1,\"mode\":\"edge\"}\n");
+    assert_eq!(fs::read(target_a.join("Todo/任务-🛟.json")).unwrap(), b"unicode-todo-payload-42");
+    assert_eq!(fs::read(target_a.join("Wallpapers/scene.bin")).unwrap(), vec![7u8; 512]);
+    // Preferences remain anchored under default LOCALAPPDATA/HarborDesk/Preferences.
+    assert_eq!(fs::read(&prefs_path).unwrap(), prefs_bytes);
+    assert!(!default_root.join("Dock").exists());
+    assert!(!target_a.join("Preferences").exists());
+
+    // Same target is a clean no-op.
+    let noop = migrate_data_directory(&local, target_a.to_str().unwrap()).unwrap();
+    assert!(noop.noop);
+    assert_eq!(noop.files_migrated, 0);
+
+    // Explicit wallpaperDirectory overrides data root's Wallpapers folder.
+    let custom_wall = t.0.join("CustomWalls");
+    let store2 = Store::open_in(&local).unwrap();
+    let mut prefs2 = store2.preferences().clone();
+    prefs2.wallpaper_directory = custom_wall.to_string_lossy().into_owned();
+    store2.prepare(&prefs2).unwrap().commit().unwrap();
+    assert_eq!(resolve_wallpaper_root(&local), custom_wall);
+
+    // Migrate custom A -> custom B (existing empty directory).
+    let target_b = t.0.join("MovedData-B");
+    fs::create_dir(&target_b).unwrap();
+    let r2 = migrate_data_directory(&local, target_b.to_str().unwrap()).unwrap();
+    assert!(!r2.noop);
+    assert_eq!(r2.files_migrated, 3);
+    assert!(r2.pointer_backup.is_some());
+    assert_eq!(resolve_data_root(&local), target_b);
+    assert_eq!(fs::read(target_b.join("Todo/任务-🛟.json")).unwrap(), b"unicode-todo-payload-42");
+    assert!(!target_a.join("Todo").exists());
+
+    // Migrate back to default ("") for seamless upgrade/rollback preservation.
+    let r3 = migrate_data_directory(&local, "").unwrap();
+    assert!(!r3.noop);
+    assert_eq!(r3.target, default_root);
+    assert_eq!(resolve_data_root(&local), default_root);
+    assert_eq!(fs::read(&dock_file).unwrap(), b"{\"version\":1,\"mode\":\"edge\"}\n");
+    assert_eq!(fs::read(&todo_file).unwrap(), b"unicode-todo-payload-42");
+    assert_eq!(fs::read(&prefs_path).unwrap(), encode(&prefs2).unwrap());
+}
+
+#[test]
+fn data_migration_faults_conflicts_and_lock_roll_back_cleanly() {
+    use crate::migration::{migrate_data_directory_with_fault, MigrationFault};
+
+    let t = Temp::new();
+    let local = t.0.join("Local");
+    let default_root = default_data_root(&local);
+    let sample = default_root.join("Dock/config.json");
+    fs::create_dir_all(sample.parent().unwrap()).unwrap();
+    fs::write(&sample, b"sentinel-bytes").unwrap();
+
+    // 1. Overlapping / nested target refused.
+    let nested = default_root.join("SubTarget");
+    assert!(migrate_data_directory(&local, nested.to_str().unwrap()).is_err());
+    assert!(migrate_data_directory(&local, local.to_str().unwrap()).is_err());
+
+    // 2. Non-empty target refused, leaving both source & target intact.
+    let occupied = t.0.join("Occupied");
+    fs::create_dir(&occupied).unwrap();
+    fs::write(occupied.join("existing.txt"), b"keep-me").unwrap();
+    assert!(migrate_data_directory(&local, occupied.to_str().unwrap()).is_err());
+    assert_eq!(fs::read(occupied.join("existing.txt")).unwrap(), b"keep-me");
+    assert_eq!(fs::read(&sample).unwrap(), b"sentinel-bytes");
+
+    // 3. Copy interruption rolls back staging & keeps source/pointer intact.
+    let target_copy = t.0.join("FailCopy");
+    assert!(migrate_data_directory_with_fault(
+        &local,
+        target_copy.to_str().unwrap(),
+        Some(MigrationFault::FailDuringCopy)
+    )
+    .is_err());
+    assert!(!target_copy.exists());
+    assert_eq!(fs::read(&sample).unwrap(), b"sentinel-bytes");
+    assert_eq!(resolve_data_root(&local), default_root);
+
+    // 4. Pointer commit failure rolls back newly created target completely.
+    let target_commit = t.0.join("FailCommitNew");
+    assert!(migrate_data_directory_with_fault(
+        &local,
+        target_commit.to_str().unwrap(),
+        Some(MigrationFault::FailDuringPointerCommit)
+    )
+    .is_err());
+    assert!(!target_commit.exists());
+    assert_eq!(fs::read(&sample).unwrap(), b"sentinel-bytes");
+    assert_eq!(resolve_data_root(&local), default_root);
+
+    // 5. Pointer commit failure on existing empty target removes promoted entries.
+    let target_empty = t.0.join("FailCommitEmpty");
+    fs::create_dir(&target_empty).unwrap();
+    assert!(migrate_data_directory_with_fault(
+        &local,
+        target_empty.to_str().unwrap(),
+        Some(MigrationFault::FailDuringPointerCommit)
+    )
+    .is_err());
+    assert!(fs::read_dir(&target_empty).unwrap().next().is_none());
+    assert_eq!(fs::read(&sample).unwrap(), b"sentinel-bytes");
+    assert_eq!(resolve_data_root(&local), default_root);
+
+    // 6. Cross-process external pointer modification aborts before touching target.
+    let target_conflict = t.0.join("FailConflict");
+    let err = migrate_data_directory_with_fault(
+        &local,
+        target_conflict.to_str().unwrap(),
+        Some(MigrationFault::SimulateExternalPointerConflict),
+    )
+    .unwrap_err();
+    assert!(err.contains("externally"));
+    assert!(!target_conflict.exists());
+    assert_eq!(fs::read(&sample).unwrap(), b"sentinel-bytes");
+
+    // 7. Held migration lock fails cleanly within bounded timeout.
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let lock_path = crate::migration::preferences_dir(&local).join(".data-migration.lock");
+        let _held = fs::File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .share_mode(0)
+            .open(&lock_path)
+            .unwrap();
+        let target_locked = t.0.join("FailLocked");
+        let err = migrate_data_directory(&local, target_locked.to_str().unwrap()).unwrap_err();
+        assert!(err.contains("lock timeout"));
+        assert!(!target_locked.exists());
+    }
+}
+
+#[test]
+fn read_only_consumer_load_and_theme_palette_rules() {
+    let t = Temp::new();
+    let store = Store::open_in(&t.0).unwrap();
+    let mut prefs = Preferences::default();
+    prefs.language = Language::TraditionalChinese;
+    prefs.ui_theme = Theme::Dark;
+    prefs.interface_scale = 150;
+    store.prepare(&prefs).unwrap().commit().unwrap();
+
+    // Mark file OS read-only: writable Store::open_in rejects, consumer load succeeds!
+    let mut perm = fs::metadata(store.path()).unwrap().permissions();
+    perm.set_readonly(true);
+    fs::set_permissions(store.path(), perm.clone()).unwrap();
+    assert!(Store::open_in(&t.0).is_err());
+    assert_eq!(load_for_consumer(&t.0).unwrap(), prefs);
+    perm.set_readonly(false);
+    fs::set_permissions(store.path(), perm).unwrap();
+
+    // High Contrast always overrides Light/Dark/System for accessibility.
+    let hc = UiThemePalette::from_inputs(Theme::Light, true, 0x0000_0000, 0x00FF_FFFF, 0x0000_FF00, false);
+    assert!(hc.high_contrast && hc.dark && hc.background == 0x0000_0000 && hc.foreground == 0x00FF_FFFF);
+    let dark = UiThemePalette::from_inputs(Theme::Dark, false, 0x00FF_FFFF, 0x0000_0000, 0x00D4_7800, false);
+    assert!(dark.dark && !dark.high_contrast);
+    let light = UiThemePalette::from_inputs(Theme::Light, false, 0x0000_0000, 0x00FF_FFFF, 0x00D4_7800, true);
+    assert!(!light.dark && !light.high_contrast);
+    let sys_dark = UiThemePalette::from_inputs(Theme::System, false, 0x00FF_FFFF, 0x0000_0000, 0x00D4_7800, true);
+    assert!(sys_dark.dark);
+    assert_eq!(tr(Language::SimplifiedChinese, "简", "繁", "EN"), "简");
+    assert_eq!(tr(Language::TraditionalChinese, "简", "繁", "EN"), "繁");
+    assert_eq!(tr(Language::English, "简", "繁", "EN"), "EN");
+    assert_eq!(scale_dip(100, 144, 150), 225);
+
+    #[cfg(windows)]
+    {
+        let mut surface = crate::runtime::ThemeSurface::new(Preferences::default());
+        assert_eq!(
+            surface.apply(&prefs).unwrap(),
+            vec!["language", "uiTheme", "interfaceScale"]
+        );
+        assert!(surface.palette().dark || surface.palette().high_contrast);
+        assert_eq!(surface.language(), Language::TraditionalChinese);
+        assert_eq!(surface.interface_scale(), 150);
+
+        // Live process observation detects current test executable when listed in game_programs.
+        let current = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+        let mut game_prefs = Preferences::default();
+        game_prefs.auto_game_mode = true;
+        game_prefs.game_programs = vec![current.clone()];
+        let policy = crate::runtime::current_runtime_policy(&game_prefs);
+        assert!(policy.game_mode);
+        assert!(policy.pause_background_effects);
+        assert_eq!(policy.recommended_sample_ms, 2000);
+    }
+}

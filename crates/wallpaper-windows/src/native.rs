@@ -2,6 +2,7 @@ use super::{
     classify_hresult, DesktopWallpaperFacade, ErrorKind, FacadeError, SetterResult,
     SystemBackgroundMode, WallpaperServiceState,
 };
+use harbor_wallpaper_core::DisplayRect;
 use std::ffi::c_void;
 use std::marker::PhantomData;
 use std::ptr::{self, NonNull};
@@ -65,6 +66,15 @@ struct IDesktopWallpaper {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct NativeRect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+#[repr(C)]
 struct IDesktopWallpaperVTable {
     query_interface:
         unsafe extern "system" fn(*mut IDesktopWallpaper, *const Guid, *mut *mut c_void) -> i32,
@@ -77,7 +87,8 @@ struct IDesktopWallpaperVTable {
         unsafe extern "system" fn(*mut IDesktopWallpaper, u32, *mut *mut u16) -> i32,
     get_monitor_device_path_count:
         unsafe extern "system" fn(*mut IDesktopWallpaper, *mut u32) -> i32,
-    get_monitor_rect: *const c_void,
+    get_monitor_rect:
+        unsafe extern "system" fn(*mut IDesktopWallpaper, *const u16, *mut NativeRect) -> i32,
     set_background_color: *const c_void,
     get_background_color: *const c_void,
     set_position: unsafe extern "system" fn(*mut IDesktopWallpaper, i32) -> i32,
@@ -226,6 +237,25 @@ impl DesktopWallpaperFacade for ComDesktopWallpaper {
             true,
         )
         .map(|path| path.filter(|path| !path.is_empty()))
+    }
+
+    fn monitor_rect(&mut self, monitor_id: &str) -> Result<DisplayRect, FacadeError> {
+        let monitor_id = to_wide(monitor_id);
+        let mut rect = NativeRect::default();
+        let result = unsafe {
+            (self.vtable().get_monitor_rect)(
+                self.interface.as_ptr(),
+                monitor_id.as_ptr(),
+                &mut rect,
+            )
+        };
+        check_hresult(result)?;
+        Ok(DisplayRect::new(
+            rect.left,
+            rect.top,
+            rect.right,
+            rect.bottom,
+        ))
     }
 
     fn placement(&mut self) -> Result<u32, FacadeError> {

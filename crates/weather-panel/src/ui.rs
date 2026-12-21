@@ -14,8 +14,13 @@ use crate::{
     fmt_accuracy, parse_coordinates, FetchError, LoadState, Place, Reply, Request, SearchBatch,
     SearchKind, Session, Store,
 };
+use harbor_app_preferences::{
+    effective_dpi_scale,
+    runtime::{current_runtime_policy, preferences_changed_message, ThemeSurface},
+    tr, Language, UiThemePalette,
+};
 use std::cell::RefCell;
-use std::mem::zeroed;
+use std::mem::{size_of, zeroed};
 use std::ptr::null;
 use std::sync::mpsc::{self, Receiver, Sender};
 use windows_sys::Win32::{
@@ -55,13 +60,88 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
-fn dpi_of(hwnd: HWND) -> f32 {
-    let dpi = unsafe { GetDpiForWindow(hwnd) };
-    if dpi == 0 {
-        1.0
-    } else {
-        dpi as f32 / 96.0
+fn theme_scale() -> u16 {
+    THEME.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .map(ThemeSurface::interface_scale)
+            .unwrap_or(100)
+    })
+}
+
+fn theme_language() -> Language {
+    THEME.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .map(ThemeSurface::language)
+            .unwrap_or(Language::SimplifiedChinese)
+    })
+}
+
+fn theme_palette() -> UiThemePalette {
+    THEME.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .map(ThemeSurface::palette)
+            .unwrap_or_else(|| {
+                harbor_app_preferences::runtime::resolve_theme_palette(
+                    harbor_app_preferences::Theme::System,
+                )
+            })
+    })
+}
+
+fn poll_interval_ms() -> u32 {
+    THEME.with(|slot| {
+        let borrow = slot.borrow();
+        let Some(surface) = borrow.as_ref() else {
+            return POLL_MS;
+        };
+        let policy = current_runtime_policy(surface.preferences());
+        if policy.pause_background_effects {
+            250
+        } else if policy.balanced {
+            160
+        } else {
+            POLL_MS
+        }
+    })
+}
+
+fn window_title(lang: Language) -> &'static str {
+    tr(lang, TITLE, "HarborDesk · 天氣", "HarborDesk · Weather")
+}
+
+fn apply_localized_captions(hwnd: HWND, lang: Language) {
+    unsafe {
+        SetWindowTextW(hwnd, wide(window_title(lang)).as_ptr());
+        for (id, caption) in [
+            (ID_SEARCH, tr(lang, "查找候选", "搜尋候選", "Search")),
+            (
+                ID_USE,
+                tr(lang, "使用所选地点", "使用所選地點", "Use Selected"),
+            ),
+            (ID_REFRESH, tr(lang, "刷新天气", "重新整理天氣", "Refresh")),
+            (
+                ID_SYSTEM,
+                tr(lang, "使用系统位置", "使用系統位置", "System Location"),
+            ),
+            (
+                ID_FORGET,
+                tr(lang, "删除保存地点", "清除已存地點", "Forget Saved"),
+            ),
+        ] {
+            let ctrl = GetDlgItem(hwnd, id);
+            if ctrl != 0 {
+                SetWindowTextW(ctrl, wide(caption).as_ptr());
+            }
+        }
     }
+}
+
+fn dpi_of(hwnd: HWND) -> f32 {
+    let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
+    effective_dpi_scale(dpi, theme_scale())
 }
 
 fn px(value: i32, scale: f32) -> i32 {
@@ -152,6 +232,7 @@ impl Ui {
 thread_local! {
     static STATE: RefCell<Option<Ui>> = const { RefCell::new(None) };
     static FONTS: RefCell<Vec<HFONT>> = const { RefCell::new(Vec::new()) };
+    static THEME: RefCell<Option<ThemeSurface>> = const { RefCell::new(None) };
 }
 
 fn with<T>(f: impl FnOnce(&mut Ui) -> T) -> Option<T> {
@@ -220,16 +301,11 @@ fn rebuild_fonts(hwnd: HWND) -> [HFONT; 4] {
         make_font(scale, 12, FW_NORMAL as i32, "Segoe UI"),
         make_font(scale, 18, FW_SEMIBOLD as i32, "Segoe UI"),
     ];
-    FONTS.with(|slot| {
+    let old_fonts: Vec<HFONT> = FONTS.with(|slot| {
         let mut slot = slot.borrow_mut();
-        for old in slot.drain(..) {
-            if old != 0 {
-                unsafe {
-                    DeleteObject(old as HGDIOBJ);
-                }
-            }
-        }
+        let old = slot.drain(..).collect();
         slot.extend(fonts.iter().copied().filter(|f| *f != 0));
+        old
     });
     for (id, font) in [
         (ID_QUERY, 1usize),
@@ -247,6 +323,14 @@ fn rebuild_fonts(hwnd: HWND) -> [HFONT; 4] {
                 if control != 0 && fonts[font] != 0 {
                     SendMessageW(control, WM_SETFONT, fonts[font] as usize, 1);
                 }
+            }
+        }
+    }
+    // Delete previous GDI fonts only after every child control has received WM_SETFONT.
+    for old in old_fonts {
+        if old != 0 {
+            unsafe {
+                DeleteObject(old as HGDIOBJ);
             }
         }
     }
@@ -351,6 +435,7 @@ fn create_controls(hwnd: HWND) -> Result<(), String> {
         );
     }
     rebuild_fonts(hwnd);
+    apply_localized_captions(hwnd, theme_language());
     Ok(())
 }
 
@@ -506,12 +591,19 @@ fn paint(hwnd: HWND) {
         } else {
             dc
         };
-        let background = GetSysColorBrush(COLOR_WINDOW);
+        let palette = theme_palette();
+        let lang = theme_language();
+        let background = THEME.with(|slot| {
+            slot.borrow()
+                .as_ref()
+                .map(ThemeSurface::brush)
+                .unwrap_or_else(|| GetSysColorBrush(COLOR_WINDOW))
+        });
         FillRect(target, &client, background);
 
         let scale = dpi_of(hwnd);
-        let ink = GetSysColor(COLOR_WINDOWTEXT);
-        let muted = GetSysColor(COLOR_GRAYTEXT);
+        let ink = palette.foreground;
+        let muted = palette.muted;
         let snap = snapshot();
         let load_state =
             with(|ui| ui.session.load.unwrap_or(LoadState::Fresh)).unwrap_or(LoadState::Fresh);
@@ -527,11 +619,16 @@ fn paint(hwnd: HWND) {
                 };
                 draw_text(target, font(slot), color, value, area, flags);
             };
-        label(0, ink, "HarborDesk · 天气", PAD, 18, 700, 34, DT_SINGLELINE);
+        label(0, ink, window_title(lang), PAD, 18, 700, 34, DT_SINGLELINE);
         label(
             2,
             muted,
-            "输入区、县、城市或经纬度，查找后从候选中选择地点。",
+            tr(
+                lang,
+                "输入区、县、城市或经纬度，查找后从候选中选择地点。",
+                "輸入區、縣、城市或經緯度，搜尋後從候選中選擇地點。",
+                "Enter a district, city, or latitude/longitude, then choose from candidates.",
+            ),
             PAD,
             54,
             780,
@@ -541,7 +638,12 @@ fn paint(hwnd: HWND) {
         label(
             2,
             muted,
-            "地点索引：GeoNames；离线未命中时查询 © OpenStreetMap 贡献者。",
+            tr(
+                lang,
+                "地点索引：GeoNames；离线未命中时查询 © OpenStreetMap 贡献者。",
+                "地點索引：GeoNames；離線未命中時查詢 © OpenStreetMap 貢獻者。",
+                "Index: GeoNames; online fallback © OpenStreetMap contributors.",
+            ),
             PAD,
             118,
             780,
@@ -549,11 +651,25 @@ fn paint(hwnd: HWND) {
             DT_SINGLELINE,
         );
 
-        label(1, muted, "当前地点", PAD, 380, 200, 18, DT_SINGLELINE);
+        label(
+            1,
+            muted,
+            tr(lang, "当前地点", "目前地點", "Current Location"),
+            PAD,
+            380,
+            200,
+            18,
+            DT_SINGLELINE,
+        );
         label(
             2,
             muted,
-            "天气数据：Open-Meteo (CC BY 4.0)",
+            tr(
+                lang,
+                "天气数据：Open-Meteo (CC BY 4.0)",
+                "天氣資料：Open-Meteo (CC BY 4.0)",
+                "Weather data: Open-Meteo (CC BY 4.0)",
+            ),
             PAD,
             538,
             780,
@@ -748,7 +864,7 @@ fn sync_controls(hwnd: HWND) {
         let running = with(|ui| ui.timer_on).unwrap_or(false);
         if !running {
             unsafe {
-                SetTimer(hwnd, POLL_TIMER, POLL_MS, None);
+                SetTimer(hwnd, POLL_TIMER, poll_interval_ms(), None);
             }
             with(|ui| ui.timer_on = true);
         }
@@ -1102,6 +1218,11 @@ fn handle_reply(hwnd: HWND, reply: Reply) {
                 }
                 let accepted = ui.session.apply_forecast(&place, result.clone());
                 if accepted {
+                    if let (Some(store), Ok(weather)) = (&ui.store, &result) {
+                        if let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+                            let _ = store.share(&place, weather, now.as_secs());
+                        }
+                    }
                     ui.set_note(match &result {
                         Ok(_) => format!("天气已更新：{}", place.full_label()),
                         Err(error) => {
@@ -1201,6 +1322,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             Ok(()) => {
                 layout(hwnd);
                 sync_controls(hwnd);
+                apply_skin(hwnd);
                 0
             }
             Err(error) => {
@@ -1239,11 +1361,24 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_ERASEBKGND => 1,
-        WM_CTLCOLORSTATIC if unsafe { GetDlgCtrlID(lp as HWND) } == ID_CURRENT => unsafe {
-            SetBkColor(wp as HDC, GetSysColor(COLOR_WINDOW));
-            SetTextColor(wp as HDC, GetSysColor(COLOR_WINDOWTEXT));
-            GetSysColorBrush(COLOR_WINDOW)
-        },
+        WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX => {
+            let is_edit = msg != WM_CTLCOLORSTATIC;
+            THEME.with(|slot| {
+                if let Some(surface) = slot.borrow().as_ref() {
+                    surface.ctl_color(wp as HDC, is_edit)
+                } else {
+                    unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+                }
+            })
+        }
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => {
+            reload_preferences(hwnd);
+            0
+        }
+        m if m == preferences_changed_message() => {
+            reload_preferences(hwnd);
+            0
+        }
         WM_COMMAND => {
             let id = (wp & 0xffff) as i32;
             let code = ((wp >> 16) & 0xffff) as u32;
@@ -1314,6 +1449,48 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
     }
 }
 
+fn reload_preferences(hwnd: HWND) {
+    let lang = THEME.with(|slot| {
+        let mut borrow = slot.borrow_mut();
+        if let Some(surface) = borrow.as_mut() {
+            let _ = surface.reload_from_env();
+            surface.language()
+        } else {
+            let surface = ThemeSurface::from_env();
+            let lang = surface.language();
+            *borrow = Some(surface);
+            lang
+        }
+    });
+    apply_localized_captions(hwnd, lang);
+    apply_skin(hwnd);
+    rebuild_fonts(hwnd);
+    layout(hwnd);
+    if with(|ui| ui.timer_on).unwrap_or(false) {
+        unsafe {
+            SetTimer(hwnd, POLL_TIMER, poll_interval_ms(), None);
+        }
+    }
+    unsafe {
+        InvalidateRect(hwnd, null(), 1);
+    }
+}
+
+fn apply_skin(hwnd: HWND) {
+    let palette = THEME.with(|slot| {
+        let mut borrow = slot.borrow_mut();
+        borrow.get_or_insert_with(ThemeSurface::from_env).palette()
+    });
+    let opts = harbor_app_preferences::ui_kit::SkinOptions {
+        primary_ids: &[ID_SEARCH, ID_USE],
+        tonal_ids: &[ID_REFRESH, ID_SYSTEM],
+        danger_ids: &[ID_FORGET],
+        control_bg: None,
+        card_child_ids: &[],
+    };
+    harbor_app_preferences::ui_kit::skin_window(hwnd, palette, &opts);
+}
+
 fn register() -> Result<(), String> {
     unsafe {
         let class = wide(CLASS);
@@ -1341,14 +1518,20 @@ fn register() -> Result<(), String> {
 
 fn build(visible: bool) -> Result<HWND, String> {
     register()?;
+    let (scale, title) = THEME.with(|slot| {
+        let mut borrow = slot.borrow_mut();
+        let surface = borrow.get_or_insert_with(ThemeSurface::from_env);
+        (surface.interface_scale(), window_title(surface.language()))
+    });
     unsafe {
         let style = (WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN) & !WS_THICKFRAME & !WS_MAXIMIZEBOX;
         let dpi = GetDpiForSystem().max(96);
+        let eff = effective_dpi_scale(dpi, scale);
         let mut rect = RECT {
             left: 0,
             top: 0,
-            right: CLIENT_W * dpi as i32 / 96,
-            bottom: CLIENT_H * dpi as i32 / 96,
+            right: px(CLIENT_W, eff),
+            bottom: px(CLIENT_H, eff),
         };
         if AdjustWindowRectExForDpi(&mut rect, style, 0, WS_EX_CONTROLPARENT, dpi) == 0 {
             return Err(format!(
@@ -1359,7 +1542,7 @@ fn build(visible: bool) -> Result<HWND, String> {
         let hwnd = CreateWindowExW(
             WS_EX_CONTROLPARENT,
             wide(CLASS).as_ptr(),
-            wide(TITLE).as_ptr(),
+            wide(title).as_ptr(),
             style,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -1387,6 +1570,7 @@ fn drop_state() {
     // it must not happen while the `RefCell` is still borrowed.
     let ui = STATE.with(|state| state.borrow_mut().take());
     drop(ui);
+    THEME.with(|slot| slot.borrow_mut().take());
     FONTS.with(|slot| {
         for font in slot.borrow_mut().drain(..) {
             if font != 0 {
@@ -1542,6 +1726,36 @@ fn check_window() -> Result<(), String> {
         snap.busy = false;
         if snap.has_selection {
             return Err("自检不应有已选中的候选".to_owned());
+        }
+        let query_ctrl = unsafe { GetDlgItem(hwnd, ID_QUERY) };
+        let font_before = unsafe { SendMessageW(query_ctrl, WM_GETFONT, 0, 0) } as HFONT;
+        let rebuilt = rebuild_fonts(hwnd);
+        let font_after = unsafe { SendMessageW(query_ctrl, WM_GETFONT, 0, 0) } as HFONT;
+        if font_after == 0 || font_after != rebuilt[1] {
+            return Err("重建字体后控件未切换到新 HFONT".to_owned());
+        }
+        let mut lf: LOGFONTW = unsafe { zeroed() };
+        if unsafe {
+            GetObjectW(
+                font_after as HGDIOBJ,
+                size_of::<LOGFONTW>() as i32,
+                (&mut lf as *mut LOGFONTW).cast(),
+            )
+        } <= 0
+        {
+            return Err("重建后的天气控件 HFONT 无效".to_owned());
+        }
+        if font_before != 0
+            && font_before != font_after
+            && unsafe {
+                GetObjectW(
+                    font_before as HGDIOBJ,
+                    size_of::<LOGFONTW>() as i32,
+                    (&mut lf as *mut LOGFONTW).cast(),
+                )
+            } != 0
+        {
+            return Err("旧天气控件 HFONT 未在切换后释放".to_owned());
         }
         Ok(())
     })();

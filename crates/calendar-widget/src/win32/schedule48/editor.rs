@@ -13,12 +13,14 @@ pub(super) const SAVE: u32 = 0x5107;
 pub(super) const CANCEL: u32 = 0x5108;
 pub(super) const RELOAD: u32 = 0x5109;
 const STATUS: u32 = 0x510a;
+pub(super) const REMINDER: u32 = 0x510b;
 const CLASS: &str = "HarborDesk.Calendar.ScheduleEditor48";
 struct Editor {
     hwnd: HWND,
     parent: HWND,
     session: EditSession,
     font: HFONT,
+    reminder_baseline: Option<i64>,
 }
 impl Drop for Editor {
     fn drop(&mut self) {
@@ -43,7 +45,7 @@ fn text(hwnd: HWND, id: u32) -> String {
 pub(super) fn set(hwnd: HWND, id: u32, value: &str) {
     set_control_text(unsafe { GetDlgItem(hwnd, id as i32) }, value);
 }
-fn fields(hwnd: HWND, session: &EditSession) -> Result<Draft, String> {
+fn fields(hwnd: HWND, reminder_baseline: Option<i64>) -> Result<Draft, String> {
     let timed = unsafe { SendMessageW(GetDlgItem(hwnd, TIMED as i32), BM_GETCHECK, 0, 0) }
         == BST_CHECKED as isize;
     let timing = if timed {
@@ -77,7 +79,7 @@ fn fields(hwnd: HWND, session: &EditSession) -> Result<Draft, String> {
         text(hwnd, TITLE),
         text(hwnd, NOTES),
         Some(due),
-        session.task.as_ref().and_then(|t| t.fields.reminder_at_ms),
+        reminder_value(hwnd, reminder_baseline)?,
     )
     .map_err(|e| e.to_string())?;
     Ok(Draft {
@@ -86,13 +88,36 @@ fn fields(hwnd: HWND, session: &EditSession) -> Result<Draft, String> {
         repeat,
     })
 }
+fn reminder_value(hwnd: HWND, original: Option<i64>) -> Result<Option<i64>, String> {
+    let input = text(hwnd, REMINDER);
+    let baseline = original.map(|v| format!("@{v}")).unwrap_or_default();
+    // An untouched absolute value preserves the exact timestamp; an edited
+    // number is the same minutes-from-now entry used by the Todo editor.
+    if input == baseline {
+        return Ok(original);
+    }
+    if input.trim().is_empty() {
+        return Ok(None);
+    }
+    let minutes = input
+        .trim()
+        .parse::<i64>()
+        .map_err(|_| "提醒填写非负分钟数，留空取消；原 @时间戳保持不变")?;
+    if !(0..=5256000).contains(&minutes) {
+        return Err("提醒分钟数范围为 0–5256000".into());
+    }
+    harbor_task_series::reminders::utc_now_ms()
+        .checked_add(minutes * 60000)
+        .map(Some)
+        .ok_or("提醒时间溢出".into())
+}
 fn save(hwnd: HWND) {
     // Native text reads and all setters can dispatch messages. Remove the
     // session from TLS first; no RefCell guard spans a Win32 call or store IO.
     let Some(mut ed) = EDITOR.with(|e| e.borrow_mut().take()) else {
         return;
     };
-    let result = fields(hwnd, &ed.session).and_then(|draft| ed.session.save(&draft));
+    let result = fields(hwnd, ed.reminder_baseline).and_then(|draft| ed.session.save(&draft));
     let parent = ed.parent;
     EDITOR.with(|e| *e.borrow_mut() = Some(ed));
     match result {
@@ -129,7 +154,7 @@ fn reload(hwnd: HWND) {
 fn layout(hwnd: HWND) {
     let mut r: RECT = unsafe { zeroed() };
     unsafe { GetClientRect(hwnd, &mut r) };
-    let scale = (r.right as f32 / 680.).min(r.bottom as f32 / 510.).max(0.2);
+    let scale = (r.right as f32 / 680.).min(r.bottom as f32 / 566.).max(0.2);
     for (cid, rect) in [
         (TITLE, Rect(16, 28, 648, 28)),
         (DATE, Rect(16, 84, 248, 28)),
@@ -137,11 +162,12 @@ fn layout(hwnd: HWND) {
         (START, Rect(16, 140, 312, 28)),
         (END, Rect(352, 140, 312, 28)),
         (REPEAT, Rect(16, 196, 312, 180)),
-        (NOTES, Rect(16, 250, 648, 94)),
-        (SAVE, Rect(16, 360, 140, 32)),
-        (CANCEL, Rect(168, 360, 140, 32)),
-        (RELOAD, Rect(320, 360, 344, 32)),
-        (STATUS, Rect(16, 404, 648, 88)),
+        (REMINDER, Rect(16, 250, 648, 28)),
+        (NOTES, Rect(16, 306, 648, 94)),
+        (SAVE, Rect(16, 416, 140, 32)),
+        (CANCEL, Rect(168, 416, 140, 32)),
+        (RELOAD, Rect(320, 416, 344, 32)),
+        (STATUS, Rect(16, 460, 648, 88)),
     ] {
         place(hwnd, cid, rect, scale);
     }
@@ -151,6 +177,7 @@ fn layout(hwnd: HWND) {
         Rect(16, 118, 312, 20),
         Rect(352, 118, 312, 20),
         Rect(16, 174, 648, 20),
+        Rect(16, 284, 648, 20),
         Rect(16, 228, 648, 20),
     ]
     .into_iter()
@@ -255,6 +282,9 @@ pub(super) fn open(parent: HWND, row: Option<Row>) -> Result<(), String> {
         .or_else(|| start.add(60))
         .unwrap_or(start);
     let repeat = Repeat::of(session.rule.as_ref());
+    // The baseline belongs to the draft, including across Reload. Reload only
+    // changes the CAS version; it must not reinterpret an unchanged timestamp.
+    let reminder_baseline = session.task.as_ref().and_then(|t| t.fields.reminder_at_ms);
     unsafe {
         let cls = wide(CLASS);
         let mut wc: WNDCLASSW = zeroed();
@@ -273,7 +303,7 @@ pub(super) fn open(parent: HWND, row: Option<Row>) -> Result<(), String> {
             left: 0,
             top: 0,
             right: px(680, dpi),
-            bottom: px(510, dpi),
+            bottom: px(566, dpi),
         };
         AdjustWindowRectEx(
             &mut r,
@@ -311,6 +341,7 @@ pub(super) fn open(parent: HWND, row: Option<Row>) -> Result<(), String> {
                 parent,
                 session,
                 font: 0,
+                reminder_baseline,
             })
         });
         let result = (|| {
@@ -321,13 +352,14 @@ pub(super) fn open(parent: HWND, row: Option<Row>) -> Result<(), String> {
                 "结束 YYYY-MM-DD HH:MM",
                 "重复规则（与共享重复待办联动）",
                 "备注（保留原共享待办内容）",
+                "提醒：填写距离现在的分钟数；留空取消；原 @时间戳保留精确时间",
             ]
             .into_iter()
             .enumerate()
             {
                 add_static(hwnd, label, 0x5120 + i as u32)?;
             }
-            for cid in [TITLE, DATE, START, END] {
+            for cid in [TITLE, DATE, START, END, REMINDER] {
                 create_control(
                     hwnd,
                     "EDIT",
@@ -405,6 +437,10 @@ pub(super) fn open(parent: HWND, row: Option<Row>) -> Result<(), String> {
             set(hwnd, DATE, &schedule::civil(due).to_string());
             set(hwnd, START, &start.text());
             set(hwnd, END, &end.text());
+            let baseline = reminder_baseline
+                .map(|v| format!("@{v}"))
+                .unwrap_or_default();
+            set(hwnd, REMINDER, &baseline);
             SendMessageW(GetDlgItem(hwnd, TITLE as i32), EM_SETLIMITTEXT, 256, 0);
             SendMessageW(GetDlgItem(hwnd, NOTES as i32), EM_SETLIMITTEXT, 16384, 0);
             let font = CreateFontW(
@@ -430,7 +466,7 @@ pub(super) fn open(parent: HWND, row: Option<Row>) -> Result<(), String> {
             });
             for cid in [
                 TITLE, DATE, START, END, TIMED, REPEAT, NOTES, SAVE, CANCEL, RELOAD, STATUS,
-                0x5120, 0x5121, 0x5122, 0x5123, 0x5124, 0x5125,
+                REMINDER, 0x5120, 0x5121, 0x5122, 0x5123, 0x5124, 0x5125, 0x5126,
             ] {
                 SendMessageW(GetDlgItem(hwnd, cid as i32), WM_SETFONT, font as usize, 1);
             }

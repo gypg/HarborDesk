@@ -83,7 +83,7 @@ impl Widget {
             };
 
         // The owner checks and consumes due reminders before a notice can appear.
-        let claim_status = match store.claim_due(utc_now_ms()) {
+        let claim_status = match harbor_task_series::reminders::pump(&data_dir, utc_now_ms()) {
             Ok(batch) if !batch.items.is_empty() => reminder_status(&batch),
             Ok(_) => String::new(),
             Err(error) => format!("提醒状态暂不可读：{error}"),
@@ -801,13 +801,8 @@ fn on_timer(hwnd: HWND, widget: &mut Widget) {
         return;
     }
     let now = utc_now_ms();
-    if widget
-        .model
-        .next_reminder_ms
-        .is_some_and(|deadline| deadline <= now)
-        && now >= widget.model.retry_claim_after_ms
-    {
-        match widget.store.claim_due(now) {
+    if now >= widget.model.retry_claim_after_ms {
+        match harbor_task_series::reminders::pump(&widget.data_dir, now) {
             Ok(batch) if !batch.items.is_empty() => {
                 render_notification(hwnd, widget, &batch);
                 widget.model.retry_claim_after_ms = now.saturating_add(3000);
@@ -1253,6 +1248,12 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    #[cfg(feature = "d08-style-adapter")]
+    if let Some(result) =
+        harbor_widget_style::native::runtime::dispatch(hwnd, message, wparam, lparam)
+    {
+        return result;
+    }
     let prefs = WIDGET
         .try_with(|slot| {
             slot.try_borrow()
@@ -1312,10 +1313,12 @@ unsafe extern "system" fn window_proc(
                 on_timer(hwnd, widget);
                 Some(0)
             }
-            WM_TIMECHANGE => {
+            WM_TIMECHANGE | WM_POWERBROADCAST => {
                 if let Ok(today) = local_today() {
                     refresh_today_date(hwnd, widget, today);
                 }
+                widget.model.retry_claim_after_ms = 0;
+                on_timer(hwnd, widget);
                 Some(0)
             }
             WM_APP_REFRESH => {
@@ -1455,6 +1458,14 @@ fn run_window(view: View, store: Store, data_dir: PathBuf) -> Result<(), String>
             }
         });
     }
+    #[cfg(feature = "d08-style-adapter")]
+    if let Err(e) = attach_style(hwnd, view, &data_dir, prefs) {
+        unsafe {
+            DestroyWindow(hwnd);
+        }
+        WIDGET.with(|slot| slot.borrow_mut().take());
+        return Err(e);
+    }
     unsafe {
         ShowWindow(hwnd, SW_SHOWNORMAL);
         UpdateWindow(hwnd);
@@ -1483,6 +1494,55 @@ fn run_window(view: View, store: Store, data_dir: PathBuf) -> Result<(), String>
 
 pub(crate) fn run(view: View, store: Store, data_dir: PathBuf) -> Result<(), String> {
     run_window(view, store, data_dir)
+}
+
+#[cfg(feature = "d08-style-adapter")]
+fn attach_style(hwnd: HWND, view: View, directory: &Path, prefs: Prefs) -> Result<(), String> {
+    use harbor_widget_style::{
+        native::runtime::{attach, Consumer, PaintMode},
+        runtime::{Identity, Seed},
+        Appearance, Kind as StyleKind,
+    };
+    let (kind, key) = match view {
+        View::All => (StyleKind::TodoAll, "all".to_owned()),
+        View::Today(_) => (StyleKind::TodoToday, "today".to_owned()),
+        View::Date(d) => (StyleKind::TodoDate, format!("date-{}", d.as_iso())),
+    };
+    let identity = Identity::new(directory, kind, &key)?;
+    attach(
+        hwnd,
+        identity,
+        Seed {
+            layout: prefs,
+            appearance: Appearance::default(),
+        },
+        Consumer {
+            layout: apply_adapter_layout,
+            paint: PaintMode::Background,
+        },
+    )
+}
+
+#[cfg(feature = "d08-style-adapter")]
+fn apply_adapter_layout(hwnd: HWND, prefs: Prefs) -> Result<(), String> {
+    // Take the state out of TLS before USER32, just as the adapter requires.
+    let mut widget = WIDGET
+        .with(|s| s.borrow_mut().take())
+        .ok_or("待办窗口已经关闭")?;
+    widget.prefs = prefs;
+    let result = native::rescale(
+        hwnd,
+        BASE,
+        prefs,
+        None,
+        unsafe { GetDpiForWindow(hwnd) }.max(48),
+    );
+    if result.is_ok() {
+        apply_geometry(hwnd, &mut widget);
+        apply_fonts(hwnd, &mut widget);
+    }
+    WIDGET.with(|s| *s.borrow_mut() = Some(widget));
+    result
 }
 
 fn self_check_today_rollover(hwnd: HWND, widget: &mut Widget) -> Result<(), String> {

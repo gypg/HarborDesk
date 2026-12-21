@@ -60,23 +60,42 @@ impl Appearance {
         }
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Calendar,
     CountdownDays,
+    Clock,
+    Almanac,
+    Pomodoro,
+    Subtasks,
+    TaskSeries,
+    Moments,
+    TodoAll,
+    TodoToday,
+    TodoDate,
 }
 impl Kind {
     pub const fn profiles(self) -> usize {
         match self {
             Self::Calendar => 8,
             Self::CountdownDays => 1,
+            _ => 3,
         }
     }
     pub const fn directory(self) -> &'static str {
         match self {
             Self::Calendar => "Calendar",
             Self::CountdownDays => "CountdownDays",
+            Self::Clock => "Clock",
+            Self::Almanac => "Almanac",
+            Self::Pomodoro => "Pomodoro",
+            Self::Subtasks => "Subtasks",
+            Self::TaskSeries => "TaskSeries",
+            Self::Moments => "Moments",
+            Self::TodoAll => "TodoAll",
+            Self::TodoToday => "TodoToday",
+            Self::TodoDate => "TodoDate",
         }
     }
 }
@@ -120,9 +139,19 @@ pub struct Preferences {
     pub kind: Kind,
     pub enabled: bool,
     pub placed: bool,
+    #[serde(default)]
+    pub locked: bool,
+    #[serde(default = "default_scale")]
+    pub scale: u16,
+    #[serde(default)]
+    pub theme: usize,
     pub bounds: Bounds,
     pub appearances: Vec<Appearance>,
 }
+fn default_scale() -> u16 {
+    100
+}
+
 impl Preferences {
     pub fn defaults(kind: Kind) -> Self {
         let mut appearances = vec![Appearance::default(); kind.profiles()];
@@ -137,6 +166,9 @@ impl Preferences {
             kind,
             enabled: false,
             placed: false,
+            locked: false,
+            scale: 100,
+            theme: 0,
             bounds: Bounds::default(),
             appearances,
         }
@@ -147,6 +179,12 @@ impl Preferences {
         }
         if self.kind != kind || self.appearances.len() != kind.profiles() {
             return Err("样式组件或主题槽数不一致".into());
+        }
+        if !crate::runtime::valid_scale(self.scale)
+            || kind == Kind::Clock && self.scale % 10 != 0
+            || self.theme >= kind.profiles()
+        {
+            return Err("统一样式缩放或主题槽越界".into());
         }
         self.bounds.validate()?;
         for a in &self.appearances {

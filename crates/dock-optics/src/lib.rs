@@ -10,6 +10,7 @@ pub enum Mode {
     Transparent,
     Frosted,
     Liquid,
+    Solid,
 }
 
 #[cfg(windows)]
@@ -121,10 +122,15 @@ mod tests {
         let frosted = optics
             .render(&source, wh, bounds, 96, Mode::Frosted)
             .expect("frosted render");
+        let solid = optics
+            .render(&source, wh, bounds, 96, Mode::Solid)
+            .expect("solid render");
         assert_eq!(liquid.len(), source.len());
         assert_eq!(frosted.len(), source.len());
+        assert_eq!(solid.len(), source.len());
         assert!(liquid.iter().all(|pixel| pixel >> 24 == 0xff));
         assert!(frosted.iter().all(|pixel| pixel >> 24 == 0xff));
+        assert!(solid.iter().all(|pixel| pixel >> 24 == 0xff));
         assert_eq!(
             liquid[0], source[0],
             "the shadow vanishes at the backdrop edge"
@@ -133,9 +139,16 @@ mod tests {
             frosted[0], source[0],
             "the shadow vanishes at the backdrop edge"
         );
+        assert_eq!(
+            solid[0], source[0],
+            "solid preserves backdrop outside bounds and shadow"
+        );
         let changed_liquid = liquid.iter().zip(&source).filter(|(a, b)| a != b).count();
         let changed_frosted = frosted.iter().zip(&source).filter(|(a, b)| a != b).count();
+        let changed_solid = solid.iter().zip(&source).filter(|(a, b)| a != b).count();
         let different_materials = liquid.iter().zip(&frosted).filter(|(a, b)| a != b).count();
+        let solid_vs_liquid = solid.iter().zip(&liquid).filter(|(a, b)| a != b).count();
+        let solid_vs_frosted = solid.iter().zip(&frosted).filter(|(a, b)| a != b).count();
         assert!(
             changed_liquid > 0,
             "liquid material did not affect the backdrop"
@@ -145,8 +158,16 @@ mod tests {
             "frosted material did not affect the backdrop"
         );
         assert!(
+            changed_solid > 0,
+            "solid material did not affect the backdrop"
+        );
+        assert!(
             different_materials > 0,
             "liquid and frosted outputs are identical"
+        );
+        assert!(
+            solid_vs_liquid > 0 && solid_vs_frosted > 0,
+            "solid material must remain distinct from liquid and frosted"
         );
 
         let flat = vec![0xff80_8080; wh[0] * wh[1]];

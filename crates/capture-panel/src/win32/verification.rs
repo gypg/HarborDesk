@@ -1148,6 +1148,27 @@ fn extended_tools(hwnd: HWND) -> Result<(), String> {
             "文字 EDIT 的 Ctrl+Z/Y 被截获为画布历史",
         )?;
     }
+    // Verify Ctrl+A inside native multiline EDIT selects all UTF-16 units without
+    // triggering the Arrow tool hotkey.
+    key.wParam = 0x41;
+    let edit_select_all = keyboard_with_modifiers(hwnd, &key, true, false);
+    let mut sel_start: u32 = 99;
+    let mut sel_end: u32 = 0;
+    unsafe {
+        SendMessageW(
+            input,
+            0x00B0, // EM_GETSEL
+            (&mut sel_start as *mut u32) as usize,
+            (&mut sel_end as *mut u32) as isize,
+        );
+    }
+    require(
+        edit_select_all
+            && sel_start == 0
+            && sel_end as usize == value.encode_utf16().count()
+            && (unsafe { state_mut(hwnd) }).unwrap().session.tool == Tool::Text,
+        "文字 EDIT 的 Ctrl+A 未全选 UTF-16 文本或误触发工具快捷键",
+    )?;
     key.wParam = 0x42;
     require(
         !keyboard_with_modifiers(hwnd, &key, false, false)
@@ -1355,6 +1376,127 @@ fn extended_tools(hwnd: HWND) -> Result<(), String> {
     Ok(())
 }
 
+fn region_capture_boundaries() -> Result<(), String> {
+    let capture = Rc::new(Capture {
+        hwnd: Cell::new(0),
+        calls: Cell::new(0),
+        hidden: Cell::new(true),
+        last: Cell::new(None),
+        replies: RefCell::new(
+            [Ok(generated()), Ok(generated()), Ok(generated())].into(),
+        ),
+    });
+    let window = create_fixture(
+        capture.clone(),
+        Rc::new(RefCell::new(VecDeque::new())),
+        Rc::new(Cell::new(0)),
+    )?;
+    let hwnd = window.hwnd;
+    // Select display 1: negative-origin primary (-120, -20, 0, 60) => 120 x 80.
+    unsafe { SendMessageW(GetDlgItem(hwnd, DISPLAY), CB_SETCURSEL, 1, 0) };
+    // Seed an existing edit to prove cancelling region capture preserves it.
+    let make_sentinel = || RgbaImage::new(4, 4, [11u8, 22, 33, 255].repeat(16)).unwrap();
+    unsafe { state_mut(hwnd) }
+        .unwrap()
+        .session
+        .accept_capture(make_sentinel());
+    unsafe { state_mut(hwnd) }.unwrap().rebuild_preview();
+    render(hwnd);
+
+    // 1. Trigger region capture -> frozen hidden overlay -> paint check -> Esc cancel.
+    click(hwnd, REGION_CAPTURE);
+    wait(hwnd, || window.state().pending.is_none())?;
+    let overlay = window.state().region_overlay;
+    require(overlay != 0 && unsafe { IsWindow(overlay) } != 0, "区域截图未创建原生遮罩窗口")?;
+    require(unsafe { IsWindowVisible(overlay) } == 0, "隐藏自检的区域遮罩意外可见")?;
+    require(window.state().busy(), "区域截图进行中未进入忙态")?;
+    // Drag a tentative selection and verify dimmed vs spotlight painting in memory DC.
+    mouse(overlay, WM_LBUTTONDOWN, Point::new(20, 15));
+    mouse(overlay, WM_MOUSEMOVE, Point::new(90, 60));
+    {
+        let dc = backend::MemoryDc(unsafe { CreateCompatibleDC(0) });
+        let mut bits = std::ptr::null_mut();
+        let bmp = backend::Bitmap(unsafe {
+            CreateDIBSection(
+                0,
+                &backend::bitmap_info(120, 80),
+                DIB_RGB_COLORS,
+                &mut bits,
+                0,
+                0,
+            )
+        });
+        require(dc.0 != 0 && bmp.0 != 0 && !bits.is_null(), "创建区域遮罩内存目标失败")?;
+        let _sel = backend::Selected::new(dc.0, bmp.0)?;
+        region_overlay::paint_overlay_to_dc(overlay, dc.0);
+        unsafe { GdiFlush() };
+        let frame = unsafe { std::slice::from_raw_parts(bits.cast::<u8>(), 120 * 80 * 4) };
+        // Pixel (5, 5) outside selection is dimmed; pixel (55, 50) inside is bright
+        // and unobstructed by the HUD pill.
+        let out_px = &frame[(5 * 120 + 5) * 4..][..3];
+        let in_px = &frame[(50 * 120 + 55) * 4..][..3];
+        // Source (55, 50) has RGBA=[55, 50, 70, 255] => BGRA=[70, 50, 55].
+        require(in_px == [70, 50, 55], "区域遮罩选区内未保留原图高亮像素")?;
+        // Source (5, 5) has B=70 => dimmed 70*145/255 = 39.
+        require(out_px[0] < 60, "区域遮罩选区外未压暗背景")?;
+    }
+    unsafe { SendMessageW(overlay, WM_KEYDOWN, VK_ESCAPE as usize, 1) };
+    require(
+        window.state().region_overlay == 0 && unsafe { IsWindow(overlay) } == 0,
+        "Esc 未销毁区域遮罩",
+    )?;
+    require(
+        window
+            .state()
+            .session
+            .editor
+            .as_ref()
+            .unwrap()
+            .source()
+            == &make_sentinel(),
+        "取消区域截图破坏了先前的编辑",
+    )?;
+
+    // 2. Trigger region capture again -> reverse drag (90, 60) -> (20, 15) -> commit.
+    click(hwnd, REGION_CAPTURE);
+    wait(hwnd, || window.state().pending.is_none())?;
+    let overlay2 = window.state().region_overlay;
+    require(overlay2 != 0, "第二次区域截图未创建遮罩")?;
+    mouse(overlay2, WM_LBUTTONDOWN, Point::new(90, 60));
+    mouse(overlay2, WM_MOUSEMOVE, Point::new(20, 15));
+    mouse(overlay2, WM_LBUTTONUP, Point::new(20, 15));
+    require(
+        window.state().region_overlay == 0 && unsafe { IsWindow(overlay2) } == 0,
+        "提交区域截图后遮罩未关闭",
+    )?;
+    let cropped_editor = window
+        .state()
+        .session
+        .editor
+        .as_ref()
+        .unwrap();
+    let cropped = cropped_editor.source();
+    require(cropped.dimensions() == (70, 45), "区域截图提交尺寸错误")?;
+    require(
+        cropped.pixel(0, 0) == Some([20, 15, 70, 255])
+            && cropped.pixel(69, 44) == Some([89, 59, 70, 255]),
+        "区域截图提交像素与物理源区不符",
+    )?;
+    require(
+        text(hwnd, STATUS).contains("-100, -5"),
+        "负原点显示器区域截图物理坐标未正确换算",
+    )?;
+
+    // 3. Closing owner while region overlay is active must destroy overlay cleanly.
+    click(hwnd, REGION_CAPTURE);
+    wait(hwnd, || window.state().pending.is_none())?;
+    let overlay3 = window.state().region_overlay;
+    require(overlay3 != 0 && unsafe { IsWindow(overlay3) } != 0, "第三次区域遮罩未创建")?;
+    unsafe { SendMessageW(hwnd, WM_CLOSE, 0, 0) };
+    require(unsafe { IsWindow(overlay3) } == 0, "关闭宿主窗口未清理活动区域遮罩")?;
+    closed(&window)
+}
+
 pub(super) fn exercise() -> Result<(), String> {
     // Use generated pixels and commands on never-shown windows. Nothing
     // activates a window, captures the mouse, or changes a desktop binding.
@@ -1365,6 +1507,7 @@ pub(super) fn exercise() -> Result<(), String> {
             ime::prepare_hidden_worker()?;
             let _com = ComScope::new()?;
             workflow()?;
+            region_capture_boundaries()?;
             close_boundaries()
         })
         .map_err(|_| "无法启动隐藏自检线程".to_owned())?;

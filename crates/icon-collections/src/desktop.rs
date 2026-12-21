@@ -71,9 +71,18 @@ fn scan_interruptible(roots: &DesktopRoots, stop: &AtomicBool) -> Scan {
     let mut errors = Vec::new();
     let mut seen = HashSet::new();
     let mut bytes = 0usize;
-    for root in roots.paths() {
-        // 来源不可用不是空桌面，不能因此移除既有引用。
-        if let Err(e) = scope::ordinary_chain(&root) {
+    for (index, root) in roots.paths().into_iter().enumerate() {
+        // 来源不可用不是空桌面，不能因此移除既有引用；
+        // 但按 Lume 约定：Public Desktop 在部分系统上不存在时跳过而非判为失败，
+        // 且允许 OneDrive Cloud Files 占位根目录（仍严格拒绝 symlink/junction）。
+        if index > 0 {
+            if let Err(err) = fs::symlink_metadata(&root) {
+                if err.kind() == std::io::ErrorKind::NotFound {
+                    continue;
+                }
+            }
+        }
+        if let Err(e) = scope::ordinary_desktop_root(&root) {
             errors.push(e);
             continue;
         }
@@ -90,12 +99,20 @@ fn scan_interruptible(roots: &DesktopRoots, stop: &AtomicBool) -> Scan {
                 break;
             }
             let result = (|| -> Result<(), String> {
-                let child = child.map_err(|e| e.to_string())?;
+                let child = match child {
+                    Ok(v) => v,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+                    Err(e) => return Err(e.to_string()),
+                };
                 let path = child.path();
                 if child.file_name() == scope::DATA_DIR {
                     return Ok(());
                 }
-                let m = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
+                let m = match fs::symlink_metadata(&path) {
+                    Ok(v) => v,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+                    Err(e) => return Err(e.to_string()),
+                };
                 #[cfg(windows)]
                 {
                     use std::os::windows::fs::MetadataExt;

@@ -107,6 +107,17 @@ impl Session {
         self.status = format!("已捕获 {w} × {h} 像素。拖动预览进行编辑；再次捕获会替换当前编辑。另存前不写入图像文件。");
     }
 
+    pub fn accept_region_capture(&mut self, image: RgbaImage, physical: crate::ScreenRect) {
+        let (w, h) = image.dimensions();
+        self.editor = Some(Editor::new(image));
+        self.gesture = None;
+        self.text_origin = None;
+        self.status = format!(
+            "已捕获区域 {w} × {h} 像素（物理起点 {}, {}）。拖动预览进行编辑；另存前不写入图像文件。",
+            physical.left, physical.top
+        );
+    }
+
     pub fn choose_tool(&mut self, tool: Tool) {
         self.cancel();
         self.tool = tool;

@@ -68,8 +68,9 @@ pub(crate) fn layout(width: i32, height: i32) -> Vec<(i32, Rect)> {
     let right = width - 14;
     let rect = |x, y, w, h| Rect::new(x, y, x + w, y + h);
     vec![
-        (CAPTURE, rect(14, 12, 174, 32)),
-        (DISPLAY, rect(196, 12, (right - 292).max(80), 32)),
+        (CAPTURE, rect(14, 12, 134, 32)),
+        (REGION_CAPTURE, rect(156, 12, 118, 32)),
+        (DISPLAY, rect(282, 12, (right - 378).max(80), 32)),
         (CLOSE, rect(right - 88, 12, 88, 32)),
         (CROP, rect(14, 52, 68, 32)),
         (RECTANGLE, rect(90, 52, 68, 32)),

@@ -14,6 +14,97 @@ use windows::{
     },
 };
 use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, FILE_ATTRIBUTE_REPARSE_POINT};
+use windows_sys::Win32::{
+    Foundation::{CloseHandle, BOOL, HWND, LPARAM},
+    System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
+    UI::WindowsAndMessaging::{
+        EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowTextLengthW,
+        GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow,
+        GWL_EXSTYLE, GW_OWNER, SW_MINIMIZE, SW_RESTORE, SW_SHOW, WS_EX_TOOLWINDOW,
+    },
+};
+
+#[derive(Debug)]
+pub enum ActivateOutcome {
+    Activated,
+    Minimized,
+    Launched(Child),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WindowDecision {
+    Minimize(HWND),
+    BringForward(HWND),
+}
+
+fn choose_window_action(windows: &[HWND], foreground: HWND) -> Option<WindowDecision> {
+    let first = *windows.first()?;
+    if let Some(pos) = windows.iter().position(|&hwnd| hwnd == foreground) {
+        if windows.len() == 1 {
+            return Some(WindowDecision::Minimize(foreground));
+        }
+        let next = windows.get(pos + 1).copied().unwrap_or(first);
+        return Some(WindowDecision::BringForward(next));
+    }
+    Some(WindowDecision::BringForward(first))
+}
+
+fn process_image_path(pid: u32) -> Option<PathBuf> {
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle == 0 {
+            return None;
+        }
+        let mut buf = vec![0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &mut len) != 0;
+        CloseHandle(handle);
+        if !ok || len == 0 {
+            return None;
+        }
+        use std::os::windows::ffi::OsStringExt;
+        Some(PathBuf::from(std::ffi::OsString::from_wide(&buf[..len as usize])))
+    }
+}
+
+fn find_running_windows(target_exe: &Path) -> Vec<HWND> {
+    struct Collect<'a> {
+        target: &'a Path,
+        found: Vec<HWND>,
+    }
+    unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let ctx = &mut *(lparam as *mut Collect<'_>);
+        if IsWindowVisible(hwnd) == 0 || GetWindow(hwnd, GW_OWNER) != 0 {
+            return 1;
+        }
+        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+        if ex & WS_EX_TOOLWINDOW != 0 {
+            return 1;
+        }
+        if GetWindowTextLengthW(hwnd) == 0 && IsIconic(hwnd) == 0 {
+            return 1;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == 0 {
+            return 1;
+        }
+        if let Some(image) = process_image_path(pid) {
+            if same(&image, ctx.target) {
+                ctx.found.push(hwnd);
+            }
+        }
+        1
+    }
+    let mut state = Collect {
+        target: target_exe,
+        found: Vec::new(),
+    };
+    unsafe {
+        EnumWindows(Some(enum_proc), (&mut state as *mut Collect<'_>) as LPARAM);
+    }
+    state.found
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Program {
@@ -246,5 +337,60 @@ impl Program {
         }
         cmd.spawn()
             .map_err(|e| format!("未能打开 {}：{e}", self.title()))
+    }
+
+    /// Restore or cycle an already-running window of this pinned executable before spawning a new process.
+    pub fn activate_or_launch(&self) -> Result<ActivateOutcome, String> {
+        let live = Self::resolve(&self.source)?;
+        if !live.same_launch(self) {
+            return Err("快捷方式的目标、参数或启动目录已改变，请重新固定。".into());
+        }
+        let running = find_running_windows(&live.exe);
+        if let Some(decision) = choose_window_action(&running, unsafe { GetForegroundWindow() }) {
+            match decision {
+                WindowDecision::Minimize(hwnd) => {
+                    unsafe { ShowWindow(hwnd, SW_MINIMIZE) };
+                    return Ok(ActivateOutcome::Minimized);
+                }
+                WindowDecision::BringForward(hwnd) => {
+                    unsafe {
+                        if IsIconic(hwnd) != 0 {
+                            ShowWindow(hwnd, SW_RESTORE);
+                        } else {
+                            ShowWindow(hwnd, SW_SHOW);
+                        }
+                        SetForegroundWindow(hwnd);
+                    }
+                    return Ok(ActivateOutcome::Activated);
+                }
+            }
+        }
+        self.launch().map(ActivateOutcome::Launched)
+    }
+}
+
+#[cfg(test)]
+mod activate_tests {
+    use super::*;
+
+    #[test]
+    fn choose_window_action_restores_cycles_and_minimizes() {
+        assert_eq!(choose_window_action(&[], 10), None);
+        assert_eq!(
+            choose_window_action(&[100], 999),
+            Some(WindowDecision::BringForward(100))
+        );
+        assert_eq!(
+            choose_window_action(&[100], 100),
+            Some(WindowDecision::Minimize(100))
+        );
+        assert_eq!(
+            choose_window_action(&[100, 200, 300], 100),
+            Some(WindowDecision::BringForward(200))
+        );
+        assert_eq!(
+            choose_window_action(&[100, 200, 300], 300),
+            Some(WindowDecision::BringForward(100))
+        );
     }
 }

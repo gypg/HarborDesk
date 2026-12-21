@@ -195,38 +195,111 @@ pub(super) fn create(hwnd: HWND) -> Result<(), String> {
         add_button(hwnd, text, id)?;
     }
     create_control(hwnd, "STATIC", "", STATUS, 0)?;
-    let font = with_widget(|w| w.font.handle()).unwrap_or(0);
-    for id in QUERY..=VISUAL_MODE {
-        unsafe {
-            SendMessageW(child(hwnd, id), WM_SETFONT, font as usize, 1);
-        }
-    }
+    apply_font(hwnd, with_widget(|w| w.font.handle()).unwrap_or(0));
     render(hwnd);
     Ok(())
 }
-pub(super) fn layout(hwnd: HWND, width: i32, height: i32) {
+pub(super) fn apply_font(hwnd: HWND, font: HFONT) {
+    if !enabled() || font == 0 {
+        return;
+    }
+    for id in QUERY..=VISUAL_MODE {
+        let ctrl = child(hwnd, id);
+        if ctrl != 0 {
+            unsafe {
+                SendMessageW(ctrl, WM_SETFONT, font as usize, 1);
+            }
+        }
+    }
+}
+pub(super) fn layout(hwnd: HWND, width: i32, height: i32, dpi: u32, interface_scale: u16) {
     if !enabled() {
         return;
     }
-    let inner = width - 40;
-    move_child(hwnd,PROVIDER,20,44,180,200);move_child(hwnd,MODE,210,44,160,160);
-    move_child(hwnd,VISUAL_MODE,380,44,160,240);move_child(hwnd,VISUAL,550,44,180,28);
-    move_child(hwnd, QUERY, 20, 80, (inner - 290).max(140), 28);
-    move_child(hwnd, SEARCH, width - 290, 80, 125, 28);
-    move_child(hwnd, QUALITY, width - 155, 80, 135, 300);
-    move_child(hwnd, RESULTS, 20, 116, inner, 100);
+    let s = |dip: i32| scale_dip(dip, dpi, interface_scale);
+    let margin = s(20);
+    let inner = (width - margin * 2).max(s(240));
+    let top = s(44);
+    let row_h = s(28);
+    let gap = s(10);
+    let w_prov = s(180);
+    let w_mode = s(160);
+    let w_vmode = s(160);
+    let w_vis = s(180);
+    move_child(hwnd, PROVIDER, margin, top, w_prov, s(200));
+    move_child(hwnd, MODE, margin + w_prov + gap, top, w_mode, s(160));
+    move_child(
+        hwnd,
+        VISUAL_MODE,
+        margin + w_prov + w_mode + gap * 2,
+        top,
+        w_vmode,
+        s(240),
+    );
+    move_child(
+        hwnd,
+        VISUAL,
+        margin + w_prov + w_mode + w_vmode + gap * 3,
+        top,
+        w_vis,
+        row_h,
+    );
+    let search_y = top + row_h + s(8);
+    let w_search = s(125);
+    let w_quality = s(135);
+    move_child(
+        hwnd,
+        QUERY,
+        margin,
+        search_y,
+        (inner - w_search - w_quality - gap * 2).max(s(140)),
+        row_h,
+    );
+    move_child(
+        hwnd,
+        SEARCH,
+        width - margin - w_quality - gap - w_search,
+        search_y,
+        w_search,
+        row_h,
+    );
+    move_child(
+        hwnd,
+        QUALITY,
+        width - margin - w_quality,
+        search_y,
+        w_quality,
+        s(300),
+    );
+    let results_y = search_y + row_h + s(8);
+    let results_h = s(100);
+    move_child(hwnd, RESULTS, margin, results_y, inner, results_h);
+    let actions_y = results_y + results_h + s(7);
+    let actions_h = s(30);
+    let action_gap = s(8);
     for (i, id) in [ENQUEUE, PLAY, CANCEL, PREV, NEXT].into_iter().enumerate() {
         move_child(
             hwnd,
             id,
-            20 + i as i32 * (inner / 5),
-            223,
-            inner / 5 - 8,
-            30,
+            margin + i as i32 * (inner / 5),
+            actions_y,
+            (inner / 5 - action_gap).max(s(40)),
+            actions_h,
         );
     }
-    move_child(hwnd, STATUS, 20, 258, inner, 46);
-    move_child(hwnd, ids::QUEUE, 20, 310, inner, (height - 430).max(30));
+    let status_y = actions_y + actions_h + s(5);
+    let status_h = s(46);
+    move_child(hwnd, STATUS, margin, status_y, inner, status_h);
+    let queue_y = status_y + status_h + s(6);
+    let footer_h = s(120);
+    move_child(
+        hwnd,
+        ids::QUEUE,
+        margin,
+        queue_y,
+        inner,
+        (height - queue_y - footer_h).max(s(30)),
+    );
 }
 fn text(hwnd: HWND, id: u32) -> String {
     let mut buffer = [0u16; 1024];

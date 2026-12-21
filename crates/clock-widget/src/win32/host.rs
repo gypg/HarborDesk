@@ -146,6 +146,9 @@ impl Supervisor {
 pub(super) fn run(cfg: Config, root: &Path, visible: bool) -> Result<(), String> {
     run_observed(cfg, root, visible, None, None)
 }
+pub(super) fn run_restored(cfg: Config, root: &Path, visible: bool) -> Result<(), String> {
+    run_mode(cfg, root, visible, None, None, true)
+}
 fn run_observed(
     cfg: Config,
     root: &Path,
@@ -153,14 +156,40 @@ fn run_observed(
     watch: Option<Watch>,
     shutdown: Option<Arc<std::sync::atomic::AtomicBool>>,
 ) -> Result<(), String> {
+    run_mode(cfg, root, visible, watch, shutdown, false)
+}
+fn restore_indices(root: &Path, registry: &Registry) -> Result<Vec<usize>, String> {
+    let mut indices = Vec::new();
+    for i in 0..crate::instances::LIMIT {
+        if registry.slots[i].life == Life::Closed { continue; }
+        let id = harbor_widget_style::runtime::Identity::new(
+            &registry.directory(root, i), harbor_widget_style::Kind::Clock, "primary")?;
+        if harbor_widget_style::runtime::should_restore(&id)? { indices.push(i); }
+    }
+    Ok(indices)
+}
+fn run_mode(
+    cfg: Config,
+    root: &Path,
+    visible: bool,
+    watch: Option<Watch>,
+    shutdown: Option<Arc<std::sync::atomic::AtomicBool>>,
+    restore: bool,
+) -> Result<(), String> {
     let (store, mut registry, readonly) = match InstanceStore::open(root, NAME) {
         Ok(s) => {
             let r = s.value.clone().unwrap_or_default();
             (Some(s), r, false)
         }
+        Err(error) if restore => return Err(error),
         Err(_) => (None, Registry::default(), true),
     };
-    registry.launch();
+    let indices = if restore {
+        restore_indices(root, &registry)?
+    } else {
+        registry.launch();
+        (0..crate::instances::LIMIT).filter(|&i| registry.slots[i].life == Life::Active).collect()
+    };
     let (tx, rx) = mpsc::channel();
     let mut s = Supervisor {
         root: root.into(),
@@ -177,14 +206,10 @@ fn run_observed(
         paused: false,
         watch,
     };
-    if !readonly && s.store.as_ref().and_then(|x| x.value.as_ref()).is_some() {
+    if !restore && !readonly && s.store.as_ref().and_then(|x| x.value.as_ref()).is_some() {
         s.save(registry)?;
     }
-    for i in 0..16 {
-        if s.registry.slots[i].life == Life::Active {
-            s.spawn(i);
-        }
-    }
+    for i in indices { s.spawn(i); }
     let mut errors = Vec::new();
     while s.live > 0 {
         if shutdown
@@ -516,5 +541,36 @@ mod registry_protection_tests {
         }
         t.join().unwrap().unwrap();
         assert_eq!(std::fs::read(d.0.join(NAME)).unwrap(), bytes);
+    }
+}
+
+#[cfg(test)]
+mod automatic_restore_tests {
+    use super::*;
+    use crate::test_support::Scratch;
+    #[test]
+    fn restore_plan_preserves_sixteen_slots_generation_and_disabled_closed_identities() {
+        let d=Scratch::new();let mut registry=Registry::default();
+        for _ in 1..16 {registry.create().unwrap();}
+        registry.pause_all();registry.slots[15].generation=7;registry.slots[14].life=Life::Closed;
+        for i in 0..16 {
+            let id=harbor_widget_style::runtime::Identity::new(&registry.directory(&d.0,i),harbor_widget_style::Kind::Clock,"primary").unwrap();
+            let mut store=id.open().unwrap();let mut p=store.preferences().clone();p.enabled=i==1||i==14||i==15;store.save(&p).unwrap();
+        }
+        let before=registry.clone();assert_eq!(restore_indices(&d.0,&registry).unwrap(),vec![1,15]);assert_eq!(registry,before);
+        let stale=d.0.join("instances/slot-16/generation-6");let id=harbor_widget_style::runtime::Identity::new(&stale,harbor_widget_style::Kind::Clock,"primary").unwrap();
+        let mut store=id.open().unwrap();let mut p=store.preferences().clone();p.enabled=true;store.save(&p).unwrap();
+        assert_eq!(restore_indices(&d.0,&registry).unwrap(),vec![1,15]);
+    }
+    #[test]
+    fn native_restore_of_disabled_profile_exits_without_creating_any_window_or_registry() {
+        let d=Scratch::new();run_restored(Config::default(),&d.0,false).unwrap();
+        assert!(!d.0.join(NAME).exists());assert!(!d.0.join("WidgetStyles").exists());
+        assert!(harbor_widget_style::native::runtime::owned_windows().iter().all(|(_,m)|m.identity.directory()!=d.0));
+    }
+    #[test]
+    fn automatic_restore_keeps_corrupt_registry_bytes_and_does_not_fallback() {
+        let d=Scratch::new();std::fs::write(d.0.join(NAME),b"{").unwrap();
+        assert!(run_restored(Config::default(),&d.0,false).is_err());assert_eq!(std::fs::read(d.0.join(NAME)).unwrap(),b"{");
     }
 }

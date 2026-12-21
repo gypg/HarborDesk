@@ -62,6 +62,7 @@ thread_local! {
 }
 
 struct Widget {
+    style_identity: Option<harbor_widget_style::runtime::Identity>,
     library: Library,
     layout: Option<LayoutStore>,
     prefs: Prefs,
@@ -100,6 +101,15 @@ impl Widget {
             ),
         };
         let mut widget = Self {
+            style_identity: if test_mode {
+                None
+            } else {
+                Some(harbor_widget_style::runtime::Identity::new(
+                    data_dir,
+                    harbor_widget_style::Kind::Moments,
+                    "primary",
+                )?)
+            },
             library,
             layout,
             prefs,
@@ -480,6 +490,15 @@ fn save_position(hwnd: HWND) {
 }
 
 fn apply_layout_choice(hwnd: HWND, command_id: u32) -> bool {
+    if harbor_widget_style::native::runtime::is_attached(hwnd) {
+        let old = with_widget(|w| w.prefs).unwrap_or_default();
+        if let Some(next) = native::choice(old, command_id) {
+            if let Err(error) = harbor_widget_style::native::runtime::set_layout(hwnd, next) {
+                with_widget(|w| w.status = error);
+            }
+            return true;
+        }
+    }
     let Some((next, saved)) = with_widget(|widget| {
         let Some(next) = native::choice(widget.prefs, command_id) else {
             return None;
@@ -733,7 +752,9 @@ fn paint(hwnd: HWND) {
     let mut client: RECT = unsafe { zeroed() };
     unsafe { GetClientRect(hwnd, &mut client) };
     let brush = unsafe { GetSysColorBrush(COLOR_WINDOW) };
-    unsafe { FillRect(dc, &client, brush) };
+    if !harbor_widget_style::native::paint(hwnd, hwnd, dc) {
+        unsafe { FillRect(dc, &client, brush) };
+    }
     let target = panel_rect(hwnd);
     let frame = with_widget(|widget| widget.frame.clone()).flatten();
     if let Some(frame) = frame {
@@ -934,6 +955,11 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if let Some(result) =
+        harbor_widget_style::native::runtime::dispatch(hwnd, message, wparam, lparam)
+    {
+        return result;
+    }
     if let Some(result) = unsafe {
         with_widget(|widget| {
             if widget.prefs.locked {
@@ -1133,6 +1159,28 @@ fn register_class() -> Result<(), String> {
     }
 }
 
+fn apply_unified_layout(hwnd: HWND, next: Prefs) -> Result<(), String> {
+    let old = with_widget(|w| {
+        let old = w.prefs;
+        w.prefs = next;
+        old
+    })
+    .ok_or("统一样式组件状态已退出")?;
+    if old.scale != next.scale {
+        native::rescale(
+            hwnd,
+            BASE,
+            next,
+            None,
+            unsafe { GetDpiForWindow(hwnd) }.max(96),
+        )?;
+    }
+    rebuild_fonts(hwnd);
+    layout_controls(hwnd);
+    native::sync_menu(hwnd, next, true);
+    Ok(())
+}
+
 fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
     register_class()?;
     let rect = initial_rect(&widget)?;
@@ -1169,6 +1217,26 @@ fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
     }
     let writable = with_widget(|widget| widget.layout.is_some()).unwrap_or(false);
     native::sync_menu(hwnd, prefs, writable);
+    if let Some(identity) = with_widget(|w| w.style_identity.clone()).flatten() {
+        let seed = harbor_widget_style::runtime::Seed {
+            layout: prefs,
+            ..Default::default()
+        };
+        if let Err(error) = harbor_widget_style::native::runtime::attach(
+            hwnd,
+            identity,
+            seed,
+            harbor_widget_style::native::runtime::Consumer {
+                layout: apply_unified_layout,
+                paint: harbor_widget_style::native::runtime::PaintMode::Content,
+            },
+        ) {
+            unsafe {
+                DestroyWindow(hwnd);
+            }
+            return Err(error);
+        }
+    }
     if visible {
         unsafe {
             ShowWindow(hwnd, SW_SHOW);
@@ -1453,4 +1521,51 @@ mod tests {
             );
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn d08_production_constructor_consumes_common_style_identity() {
+    let dir = std::env::temp_dir().join(format!(
+        "d08-moments-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    let neighbor = dir.join("legacy-future-neighbor.json");
+    std::fs::write(&neighbor, b"future data\r\n").unwrap();
+    let identity = harbor_widget_style::runtime::Identity::new(
+        &dir,
+        harbor_widget_style::Kind::Moments,
+        "primary",
+    )
+    .unwrap();
+    let mut widget = Widget::open_at(&dir, true).unwrap();
+    widget.style_identity = Some(identity.clone());
+    let hwnd = create_window(widget, false).unwrap();
+    let result = harbor_widget_style::native::runtime::verify_consumer(hwnd);
+    unsafe {
+        SendMessageW(hwnd, harbor_widget_style::native::SHUTDOWN_MESSAGE, 0, 0);
+    }
+    result.unwrap();
+    assert!(harbor_widget_style::runtime::should_restore(&identity).unwrap());
+    let mut widget = Widget::open_at(&dir, true).unwrap();
+    widget.style_identity = Some(identity.clone());
+    let second = create_window(widget, false).unwrap();
+    assert_eq!(
+        harbor_widget_style::native::runtime::monitor(second)
+            .unwrap()
+            .applied
+            .theme,
+        2
+    );
+    unsafe {
+        SendMessageW(second, WM_CLOSE, 0, 0);
+    }
+    assert!(!harbor_widget_style::runtime::should_restore(&identity).unwrap());
+    assert_eq!(std::fs::read(neighbor).unwrap(), b"future data\r\n");
+    std::fs::remove_dir_all(dir).unwrap();
 }

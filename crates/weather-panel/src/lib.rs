@@ -11,9 +11,9 @@ mod store;
 mod weather;
 
 #[cfg(windows)]
-mod ui;
-#[cfg(windows)]
 mod inactive;
+#[cfg(windows)]
+mod ui;
 
 pub use model::{
     describe_code, fmt_accuracy, parent_label, parse_coordinates, FetchError, Place, PlaceSource,
@@ -201,9 +201,7 @@ pub fn weather_provider_check() -> Result<WeatherNow, FetchError> {
 
 /// Same fixed-coordinate probe with an injected transport for offline tests.
 /// The transport is called once by `weather::fetch`.
-pub fn weather_provider_check_with(
-    transport: &dyn Transport,
-) -> Result<WeatherNow, FetchError> {
+pub fn weather_provider_check_with(transport: &dyn Transport) -> Result<WeatherNow, FetchError> {
     weather::fetch(
         PROVIDER_CHECK_COORDINATES.0,
         PROVIDER_CHECK_COORDINATES.1,

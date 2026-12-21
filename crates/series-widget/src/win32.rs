@@ -105,6 +105,7 @@ struct ProjectionRow {
 }
 
 struct Widget {
+    style_identity: Option<harbor_widget_style::runtime::Identity>,
     date: CivilDate,
     date_text: String,
     date_status: String,
@@ -1145,6 +1146,15 @@ fn query_date(hwnd: HWND) {
 }
 
 fn choose_layout(hwnd: HWND, command_id: u32) -> bool {
+    if harbor_widget_style::native::runtime::is_attached(hwnd) {
+        let old = with_widget(|w| w.prefs).unwrap_or_default();
+        if let Some(next) = native::choice(old, command_id) {
+            if let Err(error) = harbor_widget_style::native::runtime::set_layout(hwnd, next) {
+                with_widget(|w| w.notice = error);
+            }
+            return true;
+        }
+    }
     if command_id != native::LOCK
         && !(native::SCALE_FIRST..native::SCALE_FIRST + 5).contains(&command_id)
     {
@@ -1358,6 +1368,12 @@ fn open_widget(
         }
     };
     Widget {
+        style_identity: harbor_widget_style::runtime::Identity::new(
+            instance_dir,
+            harbor_widget_style::Kind::TaskSeries,
+            "primary",
+        )
+        .ok(),
         date,
         date_text,
         date_status,
@@ -1385,6 +1401,7 @@ fn open_widget(
 fn for_self_check() -> Widget {
     let date = "2026-12-11".parse().unwrap();
     Widget {
+        style_identity: None,
         date,
         date_text: date.to_string(),
         date_status: String::new(),
@@ -1415,6 +1432,28 @@ fn initial_rect(prefs: Prefs, position: Option<(i32, i32)>) -> Result<RECT, Stri
     let dpi = unsafe { GetDpiForSystem() }.max(96);
     let area = native::work_area(position)?;
     native::placement(BASE, prefs, dpi, style, ex_style, area, position, 20)
+}
+
+fn apply_unified_layout(hwnd: HWND, next: Prefs) -> Result<(), String> {
+    let old = with_widget(|w| {
+        let old = w.prefs;
+        w.prefs = next;
+        old
+    })
+    .ok_or("统一样式组件状态已退出")?;
+    if old.scale != next.scale {
+        native::rescale(
+            hwnd,
+            BASE,
+            next,
+            None,
+            unsafe { GetDpiForWindow(hwnd) }.max(96),
+        )?;
+    }
+    apply_fonts(hwnd);
+    layout_controls(hwnd);
+    native::sync_menu(hwnd, next, true);
+    Ok(())
 }
 
 fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
@@ -1477,6 +1516,26 @@ fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
         with_widget(|w| (w.date, w.date_text.clone(), w.date_status.clone()))
     {
         refresh_sources(hwnd, date, text, status);
+    }
+    if let Some(identity) = with_widget(|w| w.style_identity.clone()).flatten() {
+        let seed = harbor_widget_style::runtime::Seed {
+            layout: prefs,
+            ..Default::default()
+        };
+        if let Err(error) = harbor_widget_style::native::runtime::attach(
+            hwnd,
+            identity,
+            seed,
+            harbor_widget_style::native::runtime::Consumer {
+                layout: apply_unified_layout,
+                paint: harbor_widget_style::native::runtime::PaintMode::Background,
+            },
+        ) {
+            unsafe {
+                DestroyWindow(hwnd);
+            }
+            return Err(error);
+        }
     }
     if visible {
         unsafe {
@@ -1560,6 +1619,11 @@ unsafe extern "system" fn wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if let Some(result) =
+        harbor_widget_style::native::runtime::dispatch(hwnd, message, wparam, lparam)
+    {
+        return result;
+    }
     if let Some(result) = locked_move_response(hwnd, message, wparam, lparam) {
         return result;
     }
@@ -1955,4 +2019,45 @@ pub(super) fn self_check() -> Result<(), String> {
     drop_state();
     let _ = std::fs::remove_dir_all(isolated_root);
     result
+}
+
+#[cfg(test)]
+#[test]
+fn d08_production_constructor_consumes_common_style_identity() {
+    let dir = std::env::temp_dir().join(format!(
+        "d08-TaskSeries-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    let identity = harbor_widget_style::runtime::Identity::new(
+        &dir,
+        harbor_widget_style::Kind::TaskSeries,
+        "primary",
+    )
+    .unwrap();
+    let mut widget = for_self_check();
+    widget.style_identity = Some(identity.clone());
+    let hwnd = create_window(widget, false).unwrap();
+    let result = harbor_widget_style::native::runtime::verify_consumer(hwnd);
+    unsafe {
+        DestroyWindow(hwnd);
+    }
+    drop_state();
+    result.unwrap();
+    assert!(harbor_widget_style::native::runtime::monitor(hwnd).is_err());
+    let mut widget = for_self_check();
+    widget.style_identity = Some(identity.clone());
+    let second = create_window(widget, false).unwrap();
+    let restored = harbor_widget_style::native::runtime::monitor(second).unwrap();
+    assert_eq!((restored.applied.theme, restored.applied.locked), (2, true));
+    unsafe {
+        SendMessageW(second, WM_CLOSE, 0, 0);
+    }
+    drop_state();
+    assert!(!harbor_widget_style::runtime::should_restore(&identity).unwrap());
+    std::fs::remove_dir_all(dir).unwrap();
 }

@@ -1209,4 +1209,33 @@ mod tests {
         assert!(library.items().is_empty());
         assert!(!profile.exists());
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_open_rejects_non_local_json_paths_and_preserves_raw_bytes() {
+        for (index, path) in [
+            r"\\server\share\one.jpg",
+            r"\\?\C:\one.jpg",
+            r"C:\folder\..\one.jpg",
+            r"C:\one.jpg:stream",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let root = TestDir::new();
+            let profile = root.path().join(format!("profile-{index}"));
+            fs::create_dir_all(&profile).unwrap();
+            let escaped = serde_json::to_string(path).unwrap();
+            let raw = format!(r#"{{"version":1,"items":[{escaped}],"current":null}}"#).into_bytes();
+            let config = profile.join(CONFIG_FILE);
+            fs::write(&config, &raw).unwrap();
+
+            let library = Library::open_in(&profile).unwrap();
+            assert_eq!(
+                library.mode(),
+                &LibraryMode::ReadOnly(ReadOnlyReason::InvalidConfig)
+            );
+            assert_eq!(fs::read(config).unwrap(), raw);
+        }
+    }
 }

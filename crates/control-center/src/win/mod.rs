@@ -1,5 +1,11 @@
 //! The native controls and their accessibility names are shared by the actual UI and smoke test.
+#[cfg(test)]
+#[path = "test_thread.rs"]
+mod g2_test_thread;
 mod capture;
+#[cfg(any(test, feature = "d07-qa"))]
+mod device_qa;
+mod tray_action;
 mod system;
 mod tray_page;
 mod tray_qa;
@@ -79,13 +85,14 @@ fn dpi(h: HWND) -> u32 {
 struct App {
     model: Center,
     // The worker owns one independent lane for each radio page, created on the first refresh.
-    worker: Option<RadioWorker>,
+    worker: Option<Box<dyn crate::devices::DeviceFacade>>,
     fixture: bool,
     visual: bool,
     requests: usize,
     shell_actions: usize,
     tray_reads: usize,
     tray: tray_read::TrayRead,
+    tray_action: tray_action::Pending,
     rows: tray_page::Rows,
     bookmarks: tray_page::Bookmarks,
     showing_tray: bool,
@@ -120,7 +127,7 @@ impl Drop for App {
 }
 thread_local! {static APP:RefCell<Option<App>>=const{RefCell::new(None)};}
 fn app<T>(f: impl FnOnce(&mut App) -> T) -> Option<T> {
-    APP.with(|s| s.borrow_mut().as_mut().map(f))
+    APP.with(|s| s.try_borrow_mut().ok()?.as_mut().map(f))
 }
 fn text(h: HWND, id: i32, s: &str) {
     unsafe {
@@ -276,6 +283,12 @@ fn style_fonts(h: HWND) {
                     DeleteObject(f);
                 }
             }
+        } else {
+            for f in new {
+                if f != 0 {
+                    DeleteObject(f);
+                }
+            }
         }
         let card_title = CreateFontW(
             -px(16, d),
@@ -309,7 +322,7 @@ fn style_fonts(h: HWND) {
             0,
             wide("Microsoft YaHei UI").as_ptr(),
         );
-        let brush = CreateSolidBrush(visual::BACKGROUND);
+        let brush = CreateSolidBrush(visual::live_background());
         let old = app(|a| {
             (
                 std::mem::replace(&mut a.visual_fonts.0, card_title),
@@ -389,7 +402,11 @@ fn poll(h: HWND) {
             changed |= a.model.radio.poll_timeout(p, now).is_some();
         }
         changed |= a.tray.poll(now);
-        if !a.model.radio.any_loading() && !a.tray.busy() {
+        if let Some(result) = a.tray_action.poll(now) {
+            a.note = Some(result);
+            changed = true;
+        }
+        if !a.model.radio.any_loading() && !a.tray.busy() && !a.tray_action.busy() {
             unsafe {
                 KillTimer(h, TIMER);
             }
@@ -441,7 +458,7 @@ fn action(h: HWND, id: i32) {
                 a.tray.finish(Ok(vec!["离线样例 · 状态图标".into()]));
             } else if unsafe { SetTimer(h, TIMER, 200, None) } == 0 {
                 a.note = Some("无法启动托盘读取计时器".into());
-            } else if let Err(e) = a.tray.start(harbor_tray_bridge::read_names) {
+            } else if let Err(e) = a.tray.start_native() {
                 a.note = Some(e);
             }
         });
@@ -493,11 +510,11 @@ fn action(h: HWND, id: i32) {
             let slot = &mut a.worker;
             let result = (|| {
                 if slot.is_none() {
-                    *slot = Some(RadioWorker::start(h as usize)?);
+                    *slot = Some(Box::new(RadioWorker::start(h as usize)?));
                 }
                 slot.as_ref()
                     .expect("initialized worker")
-                    .request(r.page, r.generation)
+                    .request(r)
             })();
             if let Err(e) = result {
                 a.model.radio.worker_stopped(r);
@@ -561,6 +578,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             }
             if GetDlgItem(h, BRAND) != 0 {
                 style_fonts(h);
+                let list = GetDlgItem(h, tray_page::LIST);
+                if list != 0 {
+                    SendMessageW(list, LB_SETITEMHEIGHT, 0, px(34, dpi(h)) as isize);
+                }
                 layout(h);
             }
             0
@@ -581,6 +602,17 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 render(h);
                 InvalidateRect(h, null(), 1);
             }
+            0
+        }
+        WM_SYSCOLORCHANGE => {
+            let new = tray_page::high_contrast();
+            app(|a| a.high_contrast = new);
+            style_fonts(h);
+            visual::apply_chrome_and_skin(h);
+            if tray_page::active() {
+                render(h);
+            }
+            InvalidateRect(h, null(), 1);
             0
         }
         tray_page::BOOKMARK_READY => {
@@ -663,11 +695,23 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             if control == GetDlgItem(h, BRAND) && app(|a| a.model.tab == Tab::Home).unwrap_or(false)
             {
                 SetBkMode(w as HDC, TRANSPARENT as i32);
-                SetTextColor(w as HDC, visual::INK);
+                SetTextColor(w as HDC, visual::live_ink());
                 app(|a| a.visual_brush).unwrap_or(0)
             } else {
                 DefWindowProcW(h, m, w, l)
             }
+        }
+        WM_SETTINGCHANGE => {
+            style_fonts(h);
+            visual::apply_chrome_and_skin(h);
+            InvalidateRect(h, null(), 1);
+            0
+        }
+        m if m != 0 && m == harbor_app_preferences::runtime::preferences_changed_message() => {
+            style_fonts(h);
+            visual::apply_chrome_and_skin(h);
+            InvalidateRect(h, null(), 1);
+            0
         }
         _ => DefWindowProcW(h, m, w, l),
     }
@@ -782,6 +826,7 @@ fn create_mode(fixture: bool, anchor: Option<Bounds>, visual: bool) -> Result<HW
                 shell_actions: 0,
                 tray_reads: 0,
                 tray: Default::default(),
+                tray_action: Default::default(),
                 rows: Default::default(),
                 bookmarks: tray_page::Bookmarks::new(fixture),
                 showing_tray: false,
@@ -829,18 +874,25 @@ fn create_mode(fixture: bool, anchor: Option<Bounds>, visual: bool) -> Result<HW
         style_fonts(h);
         layout(h);
         render(h);
+        visual::apply_chrome_and_skin(h);
         Ok(h)
     }
 }
 pub fn run(anchor: Option<Bounds>) -> Result<(), String> {
-    run_mode(anchor, false)
+    run_mode(anchor, false, None)
 }
 pub fn run_visual(anchor: Option<Bounds>) -> Result<(), String> {
-    run_mode(anchor, true)
+    run_mode(anchor, true, None)
 }
-fn run_mode(anchor: Option<Bounds>, visual: bool) -> Result<(), String> {
+pub fn run_visual_with_facade(anchor: Option<Bounds>, facade: Box<dyn crate::devices::DeviceFacade>) -> Result<(), String> {
+    run_mode(anchor, true, Some(facade))
+}
+#[cfg(any(test, feature = "d07-qa"))]
+pub use device_qa::{device_self_check, native_device_self_check, native_input_self_check, observe_devices, production_self_check};
+fn run_mode(anchor: Option<Bounds>, visual: bool, facade: Option<Box<dyn crate::devices::DeviceFacade>>) -> Result<(), String> {
     unsafe {
         let h = create_mode(false, anchor, visual)?;
+        app(|a| a.worker = facade);
         ShowWindow(h, SW_SHOWNORMAL);
         UpdateWindow(h);
         // Focus only after ShowWindow: focusing a hidden window is a no-op.
@@ -856,7 +908,7 @@ fn run_mode(anchor: Option<Bounds>, visual: bool) -> Result<(), String> {
             if n == 0 {
                 break Ok(());
             }
-            if m.message == WM_KEYDOWN && tray_page::key(h, m.wParam as u32) {
+            if tray_page::dispatch_key(h, &m) {
                 continue;
             }
             if m.message == WM_KEYDOWN && m.wParam == VK_ESCAPE as usize {
@@ -1012,8 +1064,54 @@ pub fn snapshot_visual(path: &Path) -> Result<(), String> {
 }
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    const GR_GDIOBJECTS: u32 = 0;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetGuiResources(hProcess: HANDLE, uiFlags: u32) -> u32;
+    }
+
     #[test]
     fn hidden_tab_controls_only_dispatch_explicit_synthetic_requests() {
         super::self_check().unwrap()
+    }
+
+    #[test]
+    fn style_fonts_without_app_state_does_not_leak_gdi_fonts() {
+        APP.with(|s| {
+            let _ = s.borrow_mut().take();
+        });
+        style_fonts(0);
+        let process = unsafe { GetCurrentProcess() };
+        let before = unsafe { GetGuiResources(process, GR_GDIOBJECTS) };
+        for _ in 0..20 {
+            style_fonts(0);
+        }
+        let after = unsafe { GetGuiResources(process, GR_GDIOBJECTS) };
+        assert!(
+            after <= before + 2,
+            "style_fonts without App state leaked GDI objects: before={before}, after={after}"
+        );
+    }
+
+    #[test]
+    fn wm_syscolorchange_refreshes_high_contrast_state() {
+        unsafe {
+            let h = create_mode(true, None, true).expect("create hidden visual control center");
+            let actual = tray_page::high_contrast();
+            app(|a| a.high_contrast = !actual);
+            SendMessageW(h, WM_SYSCOLORCHANGE, 0, 0);
+            let refreshed = app(|a| a.high_contrast);
+            DestroyWindow(h);
+            APP.with(|s| s.borrow_mut().take());
+            assert_eq!(
+                refreshed,
+                Some(actual),
+                "WM_SYSCOLORCHANGE must refresh cached high_contrast flag"
+            );
+        }
     }
 }

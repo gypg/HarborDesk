@@ -19,16 +19,17 @@ struct Palette {
 }
 unsafe fn palette() -> Palette {
     if dark() {
+        let t = visual::live_tokens();
         Palette {
-            bg: visual::BACKGROUND,
-            card: bgr(0x203a46),
-            alt: bgr(0x22404d),
-            ink: visual::INK,
-            muted: bgr(0xb5cbd1),
-            accent: bgr(0xa8ebd1),
-            selected: bgr(0x325864),
-            line: bgr(0x41606c),
-            on_accent: bgr(0x12352f),
+            bg: t.canvas,
+            card: t.card,
+            alt: t.card_alt,
+            ink: t.foreground,
+            muted: t.muted,
+            accent: t.accent,
+            selected: t.accent_soft,
+            line: t.border,
+            on_accent: t.accent_ink,
         }
     } else {
         Palette {

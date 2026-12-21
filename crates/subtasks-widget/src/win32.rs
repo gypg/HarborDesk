@@ -1,5 +1,8 @@
 //! Accessible native editor for the profile-local first-level subtask sidecar.
 
+#[cfg(test)]
+#[path = "win32/test_thread.rs"]
+mod g2_test_thread;
 use crate::{
     control_ids as ids,
     model::{self, EditorModel, ParentInfo},
@@ -61,6 +64,7 @@ thread_local! {
 }
 
 struct Widget {
+    style_identity: Option<harbor_widget_style::runtime::Identity>,
     store: Store,
     subtasks: SubtaskStore,
     model: EditorModel,
@@ -108,6 +112,11 @@ impl Widget {
             }
         };
         Ok(Self {
+            style_identity: Some(harbor_widget_style::runtime::Identity::new(
+                data_dir,
+                harbor_widget_style::Kind::Subtasks,
+                &parent_id,
+            )?),
             store,
             subtasks,
             model,
@@ -126,6 +135,7 @@ impl Widget {
         let subtasks = store.subtasks();
         let model = EditorModel::new(parent, Vec::new());
         Self {
+            style_identity: None,
             store,
             subtasks,
             model,
@@ -569,6 +579,15 @@ fn locked_move_response(
 }
 
 fn choose_layout(hwnd: HWND, command_id: u32) -> bool {
+    if harbor_widget_style::native::runtime::is_attached(hwnd) {
+        let old = with_widget(|w| w.prefs).unwrap_or_default();
+        if let Some(next) = native::choice(old, command_id) {
+            if let Err(error) = harbor_widget_style::native::runtime::set_layout(hwnd, next) {
+                with_widget(|w| w.notice = error);
+            }
+            return true;
+        }
+    }
     let Some((old, next)) = with_widget(|widget| {
         native::choice(widget.prefs, command_id).map(|next| (widget.prefs, next))
     })
@@ -659,6 +678,11 @@ unsafe extern "system" fn wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if let Some(result) =
+        harbor_widget_style::native::runtime::dispatch(hwnd, message, wparam, lparam)
+    {
+        return result;
+    }
     if let Some(result) = locked_move_response(hwnd, message, wparam, lparam) {
         return result;
     }
@@ -830,6 +854,29 @@ fn initial_rect(prefs: Prefs, position: Option<(i32, i32)>) -> Result<RECT, Stri
     native::placement(BASE, prefs, dpi, style, ex_style, area, position, 20)
 }
 
+// Apply only the actual instance; common Store owns persistence for these fields.
+fn apply_unified_layout(hwnd: HWND, next: Prefs) -> Result<(), String> {
+    let old = with_widget(|w| {
+        let old = w.prefs;
+        w.prefs = next;
+        old
+    })
+    .ok_or("统一样式组件状态已退出")?;
+    if old.scale != next.scale {
+        native::rescale(
+            hwnd,
+            BASE,
+            next,
+            None,
+            unsafe { GetDpiForWindow(hwnd) }.max(96),
+        )?;
+    }
+    rebuild_fonts(hwnd);
+    layout_controls(hwnd);
+    native::sync_menu(hwnd, next, true);
+    Ok(())
+}
+
 fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
     register_class()?;
     let prefs = widget.prefs;
@@ -883,6 +930,26 @@ fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
         prefs,
         with_widget(|widget| widget.layout.is_some()).unwrap_or(false),
     );
+    if let Some(identity) = with_widget(|w| w.style_identity.clone()).flatten() {
+        let seed = harbor_widget_style::runtime::Seed {
+            layout: prefs,
+            ..Default::default()
+        };
+        if let Err(error) = harbor_widget_style::native::runtime::attach(
+            hwnd,
+            identity,
+            seed,
+            harbor_widget_style::native::runtime::Consumer {
+                layout: apply_unified_layout,
+                paint: harbor_widget_style::native::runtime::PaintMode::Background,
+            },
+        ) {
+            unsafe {
+                DestroyWindow(hwnd);
+            }
+            return Err(error);
+        }
+    }
     if visible {
         unsafe {
             ShowWindow(hwnd, SW_SHOW);
@@ -1018,4 +1085,70 @@ pub(super) fn self_check() -> Result<(), String> {
     })();
     let _ = std::fs::remove_dir_all(&dir);
     result
+}
+
+#[cfg(test)]
+#[test]
+fn d08_production_constructor_consumes_common_style_identity() {
+    let _registered = g2_test_thread::prepare_registered().unwrap();
+    let dir = std::env::temp_dir().join(format!(
+        "d08-subtasks-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    let store = Store::open(&dir).unwrap();
+    let parent = ParentInfo {
+        id: "d08-parent".into(),
+        title: "保留草稿".into(),
+        deleted: false,
+    };
+    let identity = harbor_widget_style::runtime::Identity::new(
+        &dir,
+        harbor_widget_style::Kind::Subtasks,
+        &parent.id,
+    )
+    .unwrap();
+    let mut widget = Widget::for_self_check(store.clone(), parent.clone());
+    widget.style_identity = Some(identity.clone());
+    let hwnd = create_window(widget, false).unwrap();
+    let draft = wide("D08 未保存草稿");
+    unsafe {
+        SetWindowTextW(control(hwnd, ids::EDIT), draft.as_ptr());
+    }
+    let result = harbor_widget_style::native::runtime::verify_consumer(hwnd);
+    let mut actual = [0u16; 80];
+    let count = unsafe {
+        GetWindowTextW(
+            control(hwnd, ids::EDIT),
+            actual.as_mut_ptr(),
+            actual.len() as i32,
+        )
+    };
+    assert_eq!(
+        String::from_utf16_lossy(&actual[..count as usize]),
+        "D08 未保存草稿"
+    );
+    unsafe {
+        DestroyWindow(hwnd);
+    }
+    result.unwrap();
+    let mut widget = Widget::for_self_check(store, parent);
+    widget.style_identity = Some(identity.clone());
+    let second = create_window(widget, false).unwrap();
+    assert_eq!(
+        harbor_widget_style::native::runtime::monitor(second)
+            .unwrap()
+            .applied
+            .theme,
+        2
+    );
+    unsafe {
+        SendMessageW(second, WM_CLOSE, 0, 0);
+    }
+    assert!(!harbor_widget_style::runtime::should_restore(&identity).unwrap());
+    std::fs::remove_dir_all(dir).unwrap();
 }

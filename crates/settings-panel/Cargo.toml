@@ -19,6 +19,10 @@ harbor-app-preferences = { path = "../app-preferences" }
 harbor-dock-startup = { path = "../dock-startup" }
 harbor-dock-appearance = { path = "../dock-appearance" }
 harbor-widget-layout = { path = "../widget-layout" }
+harbor-widget-style = { path = "../widget-style" }
+harbor-clock-widget = { path = "../clock-widget" }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.52.0", features = [

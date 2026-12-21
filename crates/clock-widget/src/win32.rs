@@ -75,6 +75,7 @@ fn now_unix_ms() -> i64 {
 }
 
 struct Widget {
+    style_identity: Option<harbor_widget_style::runtime::Identity>,
     cfg: Config,
     appearance: Preferences,
     appearance_store: Option<Journal<Preferences>>,
@@ -92,6 +93,7 @@ struct Widget {
 impl Widget {
     fn new(cfg: Config) -> Self {
         Self {
+            style_identity: None,
             cfg,
             appearance: Preferences::default(),
             appearance_store: None,
@@ -108,6 +110,12 @@ impl Widget {
     }
 
     fn load(mut self, dir: &std::path::Path) -> Self {
+        self.style_identity = harbor_widget_style::runtime::Identity::new(
+            dir,
+            harbor_widget_style::Kind::Clock,
+            "primary",
+        )
+        .ok();
         match Store::open(dir) {
             Ok(store) => {
                 if let Some(r) = &store.saved {
@@ -658,15 +666,19 @@ unsafe fn paint_into(hwnd: HWND, dc: HDC) {
             dc
         };
         let background = GetSysColorBrush(COLOR_WINDOW);
-        FillRect(target, &client, background);
+        if !harbor_widget_style::native::paint(hwnd, hwnd, target) {
+            FillRect(target, &client, background);
+        }
 
         let scale = dpi_of(hwnd);
         let snap = snapshot();
         let [width, height] = base_size();
-        let ink = GetSysColor(COLOR_WINDOWTEXT);
-        let muted = GetSysColor(COLOR_GRAYTEXT);
-        let accent = GetSysColor(COLOR_HIGHLIGHT);
-        let accent_text = GetSysColor(COLOR_HIGHLIGHTTEXT);
+        let palette = harbor_widget_style::native::palette(hwnd);
+        let ink = palette.map_or_else(|| GetSysColor(COLOR_WINDOWTEXT), |p| p.text);
+        let muted = palette.map_or_else(|| GetSysColor(COLOR_GRAYTEXT), |p| p.muted);
+        let accent = palette.map_or_else(|| GetSysColor(COLOR_HIGHLIGHT), |p| p.highlight);
+        let accent_text =
+            palette.map_or_else(|| GetSysColor(COLOR_HIGHLIGHTTEXT), |p| p.highlight_text);
 
         let label =
             |slot: usize, color: u32, value: &str, x: i32, y: i32, cw: i32, ch: i32, flags: u32| {
@@ -862,6 +874,9 @@ fn apply_scale(hwnd: HWND, anchor: Option<(i32, i32)>, dpi: u32) {
     invalidate(hwnd);
 }
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(result) = harbor_widget_style::native::runtime::dispatch(hwnd, msg, wp, lp) {
+        return result;
+    }
     if matches!(
         msg,
         WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK | WM_SYSCOMMAND | WM_MOVING
@@ -1078,12 +1093,73 @@ fn build(visible: bool) -> Result<HWND, String> {
             apply_scale(hwnd, configured_pos, actual);
         }
 
+        if let Some(identity) = with(|w| w.style_identity.clone()).flatten() {
+            let seed = with(|w| {
+                let p = w.appearance.active();
+                harbor_widget_style::runtime::Seed {
+                    layout: Prefs {
+                        locked: p.locked,
+                        scale: p.scale,
+                    },
+                    appearance: harbor_widget_style::Appearance {
+                        material: match p.material {
+                            Material::None => harbor_widget_style::Material::None,
+                            Material::Liquid => harbor_widget_style::Material::LiquidGlass,
+                            Material::Frosted => harbor_widget_style::Material::FrostedGlass,
+                        },
+                        text_color: p.rgb(),
+                        ..Default::default()
+                    },
+                }
+            })
+            .unwrap_or_default();
+            if let Err(error) = harbor_widget_style::native::runtime::attach(
+                hwnd,
+                identity,
+                seed,
+                harbor_widget_style::native::runtime::Consumer {
+                    layout: apply_unified_layout,
+                    paint: harbor_widget_style::native::runtime::PaintMode::Content,
+                },
+            ) {
+                DestroyWindow(hwnd);
+                return Err(error);
+            }
+        }
         if visible {
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             UpdateWindow(hwnd);
         }
         Ok(hwnd)
     }
+}
+
+fn apply_unified_layout(hwnd: HWND, next: Prefs) -> Result<(), String> {
+    let changed = with(|w| {
+        let old = w.appearance.active().scale;
+        let p = w.appearance.active_mut();
+        p.locked = next.locked;
+        p.scale = next.scale;
+        old != next.scale
+    })
+    .ok_or("时钟统一样式状态已退出")?;
+    if changed {
+        frame::rescale(
+            hwnd,
+            base_size(),
+            Prefs {
+                scale: 100,
+                locked: next.locked,
+            },
+            None,
+            unsafe { GetDpiForWindow(hwnd) }.max(96),
+        )?;
+    }
+    rebuild_fonts(hwnd);
+    layout(hwnd);
+    sync_layout_menu(hwnd);
+    invalidate(hwnd);
+    Ok(())
 }
 
 fn base_size_value(w: &Widget) -> [i32; 2] {
@@ -1106,6 +1182,12 @@ fn drop_state() {
 }
 
 pub fn run(cfg: Config) -> Result<(), String> {
+    run_mode(cfg, false)
+}
+pub fn run_restored(cfg: Config) -> Result<(), String> {
+    run_mode(cfg, true)
+}
+fn run_mode(cfg: Config, restore: bool) -> Result<(), String> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
@@ -1114,7 +1196,7 @@ pub fn run(cfg: Config) -> Result<(), String> {
         Instance::Existing => return Ok(()),
         Instance::Owner(f) => f,
     };
-    host::run(cfg, &dir, true)
+    if restore { host::run_restored(cfg, &dir, true) } else { host::run(cfg, &dir, true) }
 }
 fn run_window(
     cfg: Config,

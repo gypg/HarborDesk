@@ -12,6 +12,8 @@ path = "src/lib.rs"
 
 [dependencies]
 harbor-edge-destinations = { path = "../edge-destinations" }
+harbor-browser-pin = { path = "../browser-pin" }
+serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.52.0", features = [

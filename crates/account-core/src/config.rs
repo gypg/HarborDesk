@@ -40,7 +40,33 @@ impl Default for Config {
         }
     }
 }
+pub const PRODUCTION_CONFIG_FILE: &str = "account-config.json";
+
 impl Config {
+    /// HarborDock production default using the registered `harbordock://login` protocol.
+    pub fn harbordock_default() -> Self {
+        Self {
+            redirect_uri: "harbordock://login".into(),
+            ..Self::default()
+        }
+    }
+    /// Load a user-provided production config from `<storage_root>/account-config.json`
+    /// (with backup/future-version protection), or fall back to `harbordock_default()`
+    /// when neither primary nor backup exists.
+    pub fn load_from_storage_or_default(storage_root: &Path) -> Result<LoadedConfig> {
+        let path = storage_root.join(PRODUCTION_CONFIG_FILE);
+        let store = ConfigStore::open(&path)?;
+        let loaded = store.load()?;
+        if loaded.source == "default" {
+            Ok(LoadedConfig {
+                config: Self::harbordock_default(),
+                source: "harbordock-default".into(),
+                warning: None,
+            })
+        } else {
+            Ok(loaded)
+        }
+    }
     pub fn load(path: &Path) -> Result<Self> {
         let v = strict_json::parse(&crate::storage::read_bounded(path, 32768)?, 32768)
             .map_err(|_| Error::InvalidConfig)?;
@@ -280,5 +306,24 @@ mod tests {
         assert_eq!(store.load().err(), Some(Error::FutureVersion));
         assert_eq!(store.save(&Config::default()), Err(Error::FutureVersion));
         assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+    #[test]
+    fn storage_config_defaults_to_harbordock_protocol_and_honors_override() {
+        let root = crate::test_root::root("config-prod-default");
+        let loaded = Config::load_from_storage_or_default(&root).unwrap();
+        assert_eq!(loaded.source, "harbordock-default");
+        assert_eq!(loaded.config.redirect_uri, "harbordock://login");
+        let custom = Config {
+            client_id: "harbordock-prod-client-qa".into(),
+            ..Config::harbordock_default()
+        };
+        ConfigStore::open(&root.join(PRODUCTION_CONFIG_FILE))
+            .unwrap()
+            .save(&custom)
+            .unwrap();
+        let reloaded = Config::load_from_storage_or_default(&root).unwrap();
+        assert_eq!(reloaded.source, "primary");
+        assert_eq!(reloaded.config.client_id, "harbordock-prod-client-qa");
+        assert_eq!(reloaded.config.redirect_uri, "harbordock://login");
     }
 }

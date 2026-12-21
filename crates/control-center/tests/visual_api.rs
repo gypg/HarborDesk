@@ -35,8 +35,13 @@ fn visual_snapshot_contains_the_dock_palette_and_card_fill() {
             .iter()
             .any(|p| p[0] == rgb[2] && p[1] == rgb[1] && p[2] == rgb[0])
     };
-    assert!(has([0x18, 0x2C, 0x37]), "missing #182C37 overview surface");
-    assert!(has([0xA8, 0xEB, 0xD1]), "missing #A8EBD1 card accent");
+    let prefs = harbor_app_preferences::load_from_env();
+    let palette = harbor_app_preferences::runtime::resolve_theme_palette(prefs.ui_theme);
+    let tokens = harbor_app_preferences::ui_kit::UiTokens::from_palette(palette);
+    let (cr, cg, cb) = harbor_app_preferences::ui_kit::unpack_rgb(tokens.canvas);
+    let (kr, kg, kb) = harbor_app_preferences::ui_kit::unpack_rgb(tokens.card);
+    assert!(has([cr, cg, cb]), "missing overview canvas surface");
+    assert!(has([kr, kg, kb]), "missing elevated card surface");
     let _ = fs::remove_file(path);
 }
 
