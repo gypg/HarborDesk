@@ -21,10 +21,10 @@ pub(super) fn run(files: &[OsString]) -> Result<(), String> {
         .add_selected_files(files.iter().map(Path::new))
         .map_err(|e| format!("音乐队列未保存：{e}"))?;
     let invalid = result.skipped() - result.duplicates;
-    println!(
+    crate::write_stdout_line(&format!(
         "新增 {} 首，已在队列 {} 首，其他跳过 {} 项。",
         result.added, result.duplicates, invalid
-    );
+    ))?;
     if result.added == 0 && result.duplicates == 0 {
         return Err("没有可导入的本地音频文件。".into());
     }

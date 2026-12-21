@@ -13,18 +13,31 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 pub(crate) struct PinArt {
     generation: u64,
     pixels: std::sync::Arc<[u32]>,
-    mirror: std::sync::Arc<[u32]>,
+    mirrors: [std::sync::Arc<[u32]>; 4],
+    #[allow(dead_code)]
     badge: bool,
+}
+
+pub(crate) fn edge_index(edge: Edge) -> usize {
+    match edge {
+        Edge::Bottom => 0,
+        Edge::Top => 1,
+        Edge::Left => 2,
+        Edge::Right => 3,
+    }
 }
 
 impl PinArt {
     fn new(pixels: Vec<u32>, badge: bool) -> Self {
-        let mirror = reflection::reflect(SIDE, SIDE, &pixels, 50, Edge::Bottom)
-            .unwrap_or_else(|| vec![0; SIDE * SIDE]);
+        let mirrors = [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right].map(|edge| {
+            reflection::reflect(SIDE, SIDE, &pixels, 50, edge)
+                .unwrap_or_else(|| vec![0; SIDE * SIDE])
+                .into()
+        });
         Self {
             generation: NEXT_GENERATION.fetch_add(1, Ordering::Relaxed),
             pixels: pixels.into(),
-            mirror: mirror.into(),
+            mirrors,
             badge,
         }
     }
@@ -38,9 +51,14 @@ impl PinArt {
     }
 
     pub(crate) fn mirror(&self) -> &[u32] {
-        &self.mirror
+        &self.mirrors[0]
     }
 
+    pub(crate) fn mirror_for(&self, edge: Edge) -> &[u32] {
+        &self.mirrors[edge_index(edge)]
+    }
+
+    #[allow(dead_code)]
     pub(crate) fn is_badge(&self) -> bool {
         self.badge
     }
@@ -56,6 +74,115 @@ pub(crate) fn load(program: &Program) -> PinArt {
         Some(pixels) => PinArt::new(pixels, false),
         None => PinArt::new(badge(&program.title()), true),
     }
+}
+
+#[cfg(windows)]
+pub(crate) fn load_from_path_or_hwnd(
+    path: &Path,
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    title: &str,
+) -> PinArt {
+    if let Some(pixels) = extract(path) {
+        return PinArt::new(pixels, false);
+    }
+    if let Some(pixels) = extract_from_hwnd(hwnd) {
+        return PinArt::new(pixels, false);
+    }
+    PinArt::new(badge(title), true)
+}
+
+#[cfg(windows)]
+fn extract_from_hwnd(hwnd: windows_sys::Win32::Foundation::HWND) -> Option<Vec<u32>> {
+    use windows_sys::Win32::{
+        Graphics::Gdi::DeleteObject,
+        UI::WindowsAndMessaging::{
+            GetClassLongPtrW, GetIconInfo, SendMessageTimeoutW, GCLP_HICON, GCLP_HICONSM, HICON,
+            ICONINFO, ICON_BIG, ICON_SMALL2, SMTO_ABORTIFHUNG, WM_GETICON,
+        },
+    };
+    if hwnd == 0 {
+        return None;
+    }
+    let mut icon: HICON = 0;
+    for wparam in [ICON_BIG as usize, ICON_SMALL2 as usize] {
+        let mut res: usize = 0;
+        let ok = unsafe {
+            SendMessageTimeoutW(
+                hwnd,
+                WM_GETICON,
+                wparam,
+                0,
+                SMTO_ABORTIFHUNG,
+                80,
+                &mut res,
+            )
+        };
+        if ok != 0 && res != 0 {
+            icon = res as HICON;
+            break;
+        }
+    }
+    if icon == 0 {
+        let h = unsafe { GetClassLongPtrW(hwnd, GCLP_HICON) };
+        if h != 0 {
+            icon = h as HICON;
+        } else {
+            let sm = unsafe { GetClassLongPtrW(hwnd, GCLP_HICONSM) };
+            if sm != 0 {
+                icon = sm as HICON;
+            }
+        }
+    }
+    if icon == 0 {
+        return None;
+    }
+    let mut info: ICONINFO = unsafe { std::mem::zeroed() };
+    if unsafe { GetIconInfo(icon, &mut info) } == 0 {
+        return None;
+    }
+    let color = if info.hbmColor != 0 {
+        read_bitmap(info.hbmColor)
+    } else {
+        None
+    };
+    let mask = if info.hbmMask != 0 && info.hbmColor != 0 {
+        color
+            .as_ref()
+            .and_then(|(width, height, _)| read_bitmap_sized(info.hbmMask, *width, *height))
+    } else {
+        None
+    };
+    let result = match color {
+        Some((width, height, source)) => {
+            let any_alpha = source.iter().any(|pixel| pixel >> 24 != 0);
+            if !any_alpha && mask.is_none() {
+                None
+            } else {
+                let mut straight = Vec::with_capacity(source.len());
+                for (index, &pixel) in source.iter().enumerate() {
+                    let [b, g, r, source_alpha] = pixel.to_le_bytes();
+                    let alpha = if any_alpha {
+                        source_alpha
+                    } else {
+                        let [mb, mg, mr, _] = mask.as_ref().unwrap()[index].to_le_bytes();
+                        255 - ((u16::from(mb) + u16::from(mg) + u16::from(mr)) / 3) as u8
+                    };
+                    straight.push(premultiply([b, g, r], alpha));
+                }
+                Some(scale_bgra(&straight, width, height))
+            }
+        }
+        None => None,
+    };
+    unsafe {
+        if info.hbmColor != 0 {
+            DeleteObject(info.hbmColor);
+        }
+        if info.hbmMask != 0 {
+            DeleteObject(info.hbmMask);
+        }
+    }
+    result
 }
 
 #[cfg(windows)]

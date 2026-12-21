@@ -1,0 +1,1394 @@
+<!doctype html>
+<html lang="zh-CN" data-studio-theme="obsidian" data-material="liquid-glass">
+<head>
+<meta charset="utf-8" />
+<title>HarborDock Widget</title>
+<style>
+:root {
+  --bg-glass: rgba(20, 23, 30, 0.72);
+  --bg-card: rgba(255, 255, 255, 0.065);
+  --bg-card-hover: rgba(255, 255, 255, 0.11);
+  --border: rgba(255, 255, 255, 0.14);
+  --border-top: rgba(255, 255, 255, 0.28);
+  --text: #f3f5f8;
+  --muted: rgba(235, 240, 248, 0.56);
+  --accent: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.2);
+  --good: #34d399;
+  --warn: #f59e0b;
+  --bad: #fb7185;
+  --radius: 22px;
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-studio-theme="porcelain"] {
+  --bg-glass: rgba(248, 250, 253, 0.80);
+  --bg-card: rgba(15, 23, 42, 0.05);
+  --bg-card-hover: rgba(15, 23, 42, 0.09);
+  --border: rgba(15, 23, 42, 0.10);
+  --border-top: rgba(255, 255, 255, 0.85);
+  --text: #0f172a;
+  --muted: rgba(15, 23, 42, 0.56);
+  --accent: #0284c7;
+  --accent-soft: rgba(2, 132, 199, 0.14);
+}
+html[data-studio-theme="warm-sand"] {
+  --bg-glass: rgba(248, 244, 236, 0.82);
+  --bg-card: rgba(44, 34, 24, 0.055);
+  --bg-card-hover: rgba(44, 34, 24, 0.10);
+  --border: rgba(44, 34, 24, 0.12);
+  --border-top: rgba(255, 252, 245, 0.88);
+  --text: #271f17;
+  --muted: rgba(39, 31, 23, 0.56);
+  --accent: #c27834;
+  --accent-soft: rgba(194, 120, 52, 0.16);
+}
+html[data-studio-theme="nord-fjord"] {
+  --bg-glass: rgba(22, 31, 44, 0.76);
+  --accent: #60a5fa;
+  --accent-soft: rgba(96, 165, 250, 0.22);
+}
+html[data-studio-theme="emerald-mist"] {
+  --bg-glass: rgba(15, 30, 28, 0.76);
+  --accent: #34d399;
+  --accent-soft: rgba(52, 211, 153, 0.22);
+}
+html[data-studio-theme="graphite-gold"] {
+  --bg-glass: rgba(22, 20, 18, 0.78);
+  --accent: #eab308;
+  --accent-soft: rgba(234, 179, 8, 0.20);
+}
+html[data-studio-theme="dusk-rose"] {
+  --bg-glass: rgba(28, 22, 28, 0.76);
+  --accent: #f472b6;
+  --accent-soft: rgba(244, 114, 182, 0.22);
+}
+html[data-material="frosted-glass"] .shell { backdrop-filter: blur(26px) saturate(140%); }
+html[data-material="acrylic"] .shell { backdrop-filter: blur(32px) saturate(160%); box-shadow: inset 0 1px 0 var(--border-top), 0 14px 36px rgba(0,0,0,0.34); }
+html[data-material="none"] .shell { background: rgba(16, 19, 26, 0.34); backdrop-filter: blur(10px); border-color: rgba(255,255,255,0.12); }
+html[data-material="none"][data-studio-theme="porcelain"] .shell,
+html[data-material="none"][data-studio-theme="warm-sand"] .shell { background: rgba(255, 255, 255, 0.42); border-color: rgba(15,23,42,0.10); }
+html[data-material="solid"] .shell { background: var(--bg-glass); filter: none; }
+html[data-material="solid"][data-studio-theme="obsidian"] .shell { background: #16181f; }
+html[data-material="solid"][data-studio-theme="porcelain"] .shell { background: #f5f7fb; }
+html[data-material="solid"][data-studio-theme="warm-sand"] .shell { background: #f5efe6; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: transparent;
+  color: var(--text);
+  font-family: "Segoe UI Variable Text", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+::-webkit-scrollbar { width: 0; height: 0; }
+
+.shell {
+  position: relative;
+  width: 100%; height: 100%;
+  border-radius: var(--radius);
+  background: var(--bg-glass);
+  border: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 0 var(--border-top),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+  display: flex; flex-direction: column;
+  padding: 14px 16px;
+  overflow: hidden;
+}
+html[data-material="liquid-glass"] .shell::before {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: var(--radius);
+  background: linear-gradient(155deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 34%, transparent 62%);
+  pointer-events: none;
+}
+html[data-studio-theme="porcelain"][data-material="liquid-glass"] .shell::before,
+html[data-studio-theme="warm-sand"][data-material="liquid-glass"] .shell::before {
+  background: linear-gradient(155deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.12) 38%, transparent 68%);
+}
+
+.topbar {
+  position: relative; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px;
+  cursor: grab;
+}
+.topbar:active { cursor: grabbing; }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 650; letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.badge-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.actions {
+  display: flex; align-items: center; gap: 4px;
+  opacity: 0.24;
+  transition: opacity 160ms ease;
+}
+.shell:hover .actions { opacity: 1; }
+.ico-btn {
+  width: 22px; height: 22px; border-radius: 7px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--muted); cursor: pointer;
+  display: grid; place-items: center;
+  transition: background 140ms ease, color 140ms ease, transform 140ms var(--spring);
+}
+.ico-btn:hover { background: var(--bg-card-hover); color: var(--text); }
+.ico-btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.ico-btn.close:hover { background: rgba(244,63,94,0.22); color: #fb7185; }
+.ico-btn svg { width: 12px; height: 12px; }
+
+.content {
+  position: relative; z-index: 2;
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+}
+
+.pill-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: inherit; font-size: 11px; font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 160ms var(--spring);
+}
+.pill-btn:hover { background: var(--bg-card-hover); transform: translateY(-0.5px); }
+.pill-btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+.pill-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+.seg {
+  display: inline-flex; gap: 3px; padding: 3px;
+  border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border);
+}
+.seg button {
+  border: 0; background: transparent; color: var(--muted);
+  padding: 3px 8px; border-radius: 7px; font: inherit; font-size: 11px; font-weight: 600;
+  cursor: pointer; transition: all 140ms ease;
+}
+.seg button.active { background: var(--accent); color: #fff; }
+
+.txt-in {
+  flex: 1; min-width: 0;
+  background: var(--bg-card); border: 1px solid var(--border);
+  color: var(--text); border-radius: 10px; padding: 6px 10px;
+  font: inherit; font-size: 12px; outline: none;
+}
+.txt-in:focus { border-color: var(--accent); }
+
+/* Clock */
+.clock-wrap { display: flex; align-items: center; gap: 14px; flex: 1; }
+.clock-dial { width: 96px; height: 96px; flex-shrink: 0; }
+.clock-num { font-size: 36px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.clock-sec { font-size: 15px; font-weight: 600; color: var(--accent); margin-left: 3px; }
+.clock-date { font-size: 12px; color: var(--muted); margin-top: 5px; }
+.prog-bar { height: 5px; border-radius: 999px; background: var(--bg-card); overflow: hidden; margin-top: 10px; }
+.prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #60a5fa); transition: width 300ms ease; }
+
+/* Calendar */
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-title { font-size: 15px; font-weight: 700; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.cal-wd { font-size: 10px; color: var(--muted); padding-bottom: 4px; font-weight: 600; }
+.cal-day {
+  border: 0; background: transparent; color: var(--text);
+  border-radius: 9px; padding: 4px 0; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  transition: background 120ms ease;
+}
+.cal-day:hover { background: var(--bg-card-hover); }
+.cal-day.dim { opacity: 0.32; }
+.cal-day.wknd { color: var(--accent); }
+.cal-day.today { background: var(--accent); color: #fff; font-weight: 700; }
+.cal-day.sel:not(.today) { background: var(--accent-soft); outline: 1px solid var(--accent); }
+.cal-day .dn { font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.cal-day .ln { font-size: 8.5px; opacity: 0.72; line-height: 1; }
+.cal-note-row { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+
+/* Weather */
+.w-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.w-temp { font-size: 40px; font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+.w-cond { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.w-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.w-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+.w-chip {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 11px; padding: 7px 8px; text-align: center;
+}
+.w-chip .k { font-size: 10px; color: var(--muted); }
+.w-chip .v { font-size: 13px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.city-sel {
+  background: var(--bg-card); border: 1px solid var(--border); color: var(--text);
+  border-radius: 8px; padding: 3px 6px; font: inherit; font-size: 11px; outline: none;
+}
+.city-sel option { background: #181c24; color: #f3f5f8; }
+
+/* Todo & Habits */
+.list-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.todo-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 9px; border-radius: 11px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  transition: background 120ms ease;
+}
+.todo-item:hover { background: var(--bg-card-hover); }
+.chk {
+  width: 17px; height: 17px; border-radius: 50%; flex-shrink: 0;
+  border: 1.5px solid var(--muted); background: transparent; cursor: pointer;
+  display: grid; place-items: center; color: #fff;
+}
+.chk.done { background: var(--good); border-color: var(--good); }
+.todo-txt { flex: 1; font-size: 12.5px; line-height: 1.3; word-break: break-word; }
+.todo-txt.done { text-decoration: line-through; opacity: 0.48; }
+.prio { width: 7px; height: 7px; border-radius: 50%; cursor: pointer; flex-shrink: 0; }
+.del-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; font-size: 13px; padding: 0 3px; }
+.todo-item:hover .del-x { opacity: 1; }
+.del-x:hover { color: var(--bad); }
+
+/* Pomodoro */
+.pomo-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.pomo-ring-box { position: relative; width: 146px; height: 146px; display: grid; place-items: center; }
+.pomo-ring-box svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.pomo-time { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.pomo-phase { font-size: 11px; color: var(--muted); text-align: center; }
+
+/* Almanac */
+.alm-hero { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.alm-day { font-size: 48px; font-weight: 800; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.alm-meta { flex: 1; }
+.alm-lunar { font-size: 16px; font-weight: 700; }
+.alm-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.alm-block { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; }
+.alm-tag {
+  width: 24px; height: 24px; border-radius: 8px; flex-shrink: 0;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff;
+}
+.alm-tag.yi { background: linear-gradient(135deg, #10b981, #059669); }
+.alm-tag.ji { background: linear-gradient(135deg, #f43f5e, #e11d48); }
+.alm-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.alm-pill { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border); }
+
+/* Countdown */
+.cd-hero {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 14px;
+}
+.cd-title { font-size: 13px; font-weight: 650; }
+.cd-days { font-size: 36px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0; }
+.cd-date { font-size: 11px; color: var(--muted); }
+.cd-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+
+/* Habits */
+.habit-card {
+  padding: 8px 10px; border-radius: 11px;
+  background: var(--bg-card); border: 1px solid var(--border);
+}
+.habit-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.habit-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.h-dot {
+  height: 20px; border-radius: 6px; border: 1px solid var(--border);
+  background: transparent; color: var(--muted); font-size: 10px; cursor: pointer;
+}
+.h-dot.on { background: var(--good); border-color: transparent; color: #052e16; font-weight: 700; }
+
+/* Moments */
+.mom-frame {
+  position: relative; flex: 1; border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--border); background-size: cover; background-position: center;
+  display: flex; align-items: flex-end;
+}
+.mom-overlay {
+  width: 100%; padding: 10px 12px;
+  background: linear-gradient(transparent, rgba(0,0,0,0.68));
+  color: #fff; display: flex; align-items: center; justify-content: space-between;
+}
+.mom-title { font-size: 13px; font-weight: 650; }
+.mom-sub { font-size: 10.5px; opacity: 0.78; }
+
+/* Spectrum */
+#specCanvas { width: 100%; height: 82px; display: block; border-radius: 12px; }
+.spec-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+
+/* Performance */
+.perf-list { display: flex; flex-direction: column; gap: 9px; flex: 1; justify-content: center; }
+.perf-row {
+  padding: 8px 11px; border-radius: 12px;
+  background: var(--bg-card); border: 1px solid var(--border);
+}
+.perf-top { display: flex; align-items: baseline; justify-content: space-between; }
+.perf-k { font-size: 11.5px; font-weight: 650; color: var(--muted); }
+.perf-v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.perf-meta { font-size: 10.5px; color: var(--muted); margin-top: 3px; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.perf-track { height: 5px; border-radius: 999px; background: rgba(148,163,184,0.18); overflow: hidden; margin-top: 6px; }
+.perf-fill { height: 100%; border-radius: 999px; transition: width 260ms ease; }
+
+/* Glass Right-Click Context Menu */
+.ctx-mask {
+  position: fixed; inset: 0; z-index: 40;
+  display: none;
+}
+.ctx-mask.open { display: block; }
+.ctx-menu {
+  position: absolute; min-width: 196px; max-width: calc(100vw - 16px);
+  border-radius: 14px; padding: 7px;
+  background: rgba(18, 22, 30, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #f3f5f8; font-size: 11.5px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+html[data-studio-theme="porcelain"] .ctx-menu,
+html[data-studio-theme="warm-sand"] .ctx-menu {
+  background: rgba(250, 251, 254, 0.96);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+}
+.ctx-lbl { font-size: 10px; color: var(--muted); padding: 2px 6px 0; font-weight: 600; }
+.ctx-row { display: flex; gap: 3px; padding: 2px 4px; flex-wrap: wrap; }
+.ctx-chip {
+  flex: 1; min-width: 36px; border: 1px solid var(--border); background: var(--bg-card);
+  color: var(--text); border-radius: 7px; padding: 3px 5px; font: inherit; font-size: 10.5px;
+  cursor: pointer; text-align: center;
+}
+.ctx-chip:hover { background: var(--bg-card-hover); }
+.ctx-chip.active { background: var(--accent); border-color: transparent; color: #fff; font-weight: 650; }
+.ctx-sep { height: 1px; background: var(--border); margin: 2px 4px; }
+.ctx-item {
+  width: 100%; border: 0; background: transparent; color: var(--text);
+  border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 11.5px;
+  display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;
+}
+.ctx-item:hover { background: var(--bg-card-hover); }
+.ctx-item.danger { color: #fb7185; }
+.ctx-item.danger:hover { background: rgba(244, 63, 94, 0.16); }
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <div class="topbar" id="dragBar">
+    <div class="badge"><span class="badge-dot"></span><span id="wLabel">桌面组件</span></div>
+    <div class="actions">
+      <button class="ico-btn" id="btnLock" title="锁定位置（防误拖）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </button>
+      <button class="ico-btn" id="btnPin" title="切换始终置顶 / 桌面层">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+      </button>
+      <button class="ico-btn close" id="btnClose" title="关闭组件">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="content" id="root"></div>
+</div>
+<div class="ctx-mask" id="ctxMask"><div class="ctx-menu" id="ctxMenu"></div></div>
+<script>
+(function() {
+  const HOST = window.chrome && window.chrome.webview;
+  let seq = 1;
+  const pending = new Map();
+  let KIND = 'clock';
+  let STORE = null;
+  let TELEMETRY = null;
+  let TOPMOST = false;
+  let LOCKED = false;
+  let SCALE_PCT = 100;
+  let MAT_OVERRIDE = '';
+  let clockTimer = null;
+  let pomoTimer = null;
+  let pomoLeft = 25 * 60;
+  let pomoTotal = 25 * 60;
+  let pomoMode = 'focus';
+  let pomoRunning = false;
+  let pomoCustomMins = 25;
+  let todoFilter = 'all';
+  let todoEditId = null;
+  let calView = new Date();
+  let calSelKey = todayKey();
+  let cdIndex = 0;
+  let cdAdding = false;
+  let momIndex = 0;
+  let momLoadedMap = {};
+  let momAutoPlay = false;
+  let momAutoTimer = null;
+  let specAnim = null;
+  let specRawLevels = new Array(24).fill(0);
+  let specSmooth = new Array(24).fill(0);
+  let specPeaks = new Array(24).fill(0);
+  let specStatus = 'starting';
+  let specSampleRate = 0;
+  let specGate = false;
+  let specIdleTick = 0;
+  let weatherCache = null;
+
+  const TITLES = {
+    clock: '时钟 · CLOCK',
+    calendar: '日历 · CALENDAR',
+    weather: '天气 · WEATHER',
+    todo: '待办 · TODO',
+    pomodoro: '番茄钟 · FOCUS',
+    almanac: '黄历 · ALMANAC',
+    countdown: '倒数日 · DAYS',
+    recurring: '习惯打卡 · HABITS',
+    moments: '时光相册 · MOMENTS',
+    spectrum: '音频频谱 · SPECTRUM',
+    performance: '性能监控 · MONITOR',
+  };
+
+  const CITIES = [
+    { name: '上海', lat: 31.2304, lon: 121.4737 },
+    { name: '北京', lat: 39.9042, lon: 116.4074 },
+    { name: '广州', lat: 23.1291, lon: 113.2644 },
+    { name: '深圳', lat: 22.5431, lon: 114.0579 },
+    { name: '杭州', lat: 30.2741, lon: 120.1551 },
+    { name: '成都', lat: 30.5728, lon: 104.0668 },
+    { name: '武汉', lat: 30.5928, lon: 114.3055 },
+    { name: '南京', lat: 32.0603, lon: 118.7969 },
+    { name: '西安', lat: 34.3416, lon: 108.9398 },
+    { name: '重庆', lat: 29.4316, lon: 106.9123 },
+    { name: '苏州', lat: 31.2990, lon: 120.5853 },
+    { name: '天津', lat: 39.0842, lon: 117.2010 },
+    { name: '长沙', lat: 28.2282, lon: 112.9388 },
+    { name: '郑州', lat: 34.7466, lon: 113.6253 },
+    { name: '青岛', lat: 36.0671, lon: 120.3826 },
+    { name: '厦门', lat: 24.4798, lon: 118.0894 },
+    { name: '香港', lat: 22.3193, lon: 114.1694 },
+    { name: '台北', lat: 25.0330, lon: 121.5654 },
+    { name: '东京', lat: 35.6762, lon: 139.6503 },
+    { name: '伦敦', lat: 51.5072, lon: -0.1276 },
+  ];
+
+  const AMBIENT_SLIDES = [
+    { title: '静谧海港 · 蓝调时刻', sub: 'HarborDock 内置精选画框', bg: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #38bdf8 100%)' },
+    { title: '晨雾松林 · 苍翠山谷', sub: '点击右下角添加本地照片', bg: 'linear-gradient(135deg, #064e3b 0%, #0f766e 52%, #5eead4 100%)' },
+    { title: '暮色余晖 · 霞光云海', sub: '支持本地 JPG / PNG 轮播', bg: 'linear-gradient(135deg, #31102f 0%, #9d174d 50%, #fb923c 100%)' },
+  ];
+
+  function rpc(action, payload = {}) {
+    return new Promise((resolve) => {
+      if (!HOST) return resolve({ ok: false });
+      const id = String(seq++);
+      pending.set(id, resolve);
+      HOST.postMessage(JSON.stringify({ id, action, payload }));
+    });
+  }
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+  function todayKey(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+  function getLunarInfo(date) {
+    try {
+      const fmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' });
+      const parts = fmt.formatToParts(date);
+      const rYear = parts.find(p => p.type === 'relatedYear')?.value || '';
+      const yearName = parts.find(p => p.type === 'yearName')?.value || '';
+      const month = parts.find(p => p.type === 'month')?.value || '';
+      const day = parts.find(p => p.type === 'day')?.value || '';
+      const dayNames = ['','初一','初二','初三','初四','初五','初六','初七','初八','初九','初十',
+        '十一','十二','十三','十四','十五','十六','十七','十八','十九','二十',
+        '廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
+      const dn = Number(day);
+      const shortDay = dayNames[dn] || day;
+      const branches = '子丑寅卯辰巳午未申酉戌亥';
+      const zodiacs = ['鼠','牛','虎','兔','龙','蛇','马','羊','猴','鸡','狗','猪'];
+      const branchIdx = yearName.length >= 2 ? branches.indexOf(yearName[1]) : -1;
+      const zIdx = branchIdx >= 0
+        ? branchIdx
+        : (((Number(rYear || date.getFullYear()) - 4) % 12 + 12) % 12);
+      return { yearName, zodiac: zodiacs[zIdx], month, dayText: shortDay, short: dn === 1 ? month : shortDay };
+    } catch {
+      return { yearName: '丙午', zodiac: '马', month: '冬月', dayText: '初一', short: '初一' };
+    }
+  }
+
+  function syncChrome(themeId, material, topmost, locked, scalePercent, matOverride) {
+    if (themeId) document.documentElement.dataset.studioTheme = themeId;
+    if (material) document.documentElement.dataset.material = material;
+    if (typeof topmost === 'boolean') TOPMOST = topmost;
+    if (typeof locked === 'boolean') LOCKED = locked;
+    if (typeof scalePercent === 'number' && scalePercent > 0) {
+      SCALE_PCT = scalePercent;
+      document.getElementById('shell').style.zoom = (SCALE_PCT / 100).toFixed(2);
+    }
+    if (typeof matOverride === 'string') MAT_OVERRIDE = matOverride;
+    document.getElementById('btnPin').classList.toggle('active', TOPMOST);
+    const lockBtn = document.getElementById('btnLock');
+    lockBtn.classList.toggle('active', LOCKED);
+    lockBtn.title = LOCKED ? '已锁定位置 · 点击解锁' : '锁定位置（防误拖）';
+    document.getElementById('dragBar').style.cursor = LOCKED ? 'default' : 'grab';
+  }
+
+  // Drag anywhere on non-interactive background
+  document.getElementById('shell').addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (LOCKED) return;
+    if (e.target.closest('button, input, select, textarea, a, .ctx-menu')) return;
+    rpc('windowCommand', { cmd: 'startDrag' });
+  });
+  document.getElementById('btnClose').onclick = () => rpc('windowCommand', { cmd: 'close' });
+  document.getElementById('btnPin').onclick = async () => {
+    const res = await rpc('toggleWidgetTopmost', { kind: KIND });
+    if (res && typeof res.topmost === 'boolean') syncChrome(null, null, res.topmost);
+  };
+  document.getElementById('btnLock').onclick = async () => {
+    const res = await rpc('toggleWidgetLocked', { kind: KIND });
+    if (res && typeof res.locked === 'boolean') syncChrome(null, null, null, res.locked);
+  };
+
+  const ctxMask = document.getElementById('ctxMask');
+  const ctxMenu = document.getElementById('ctxMenu');
+  function closeCtx() { ctxMask.classList.remove('open'); }
+  ctxMask.addEventListener('mousedown', (e) => { if (e.target === ctxMask) closeCtx(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCtx(); });
+  document.getElementById('shell').addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const mats = [['', '跟随'], ['liquid-glass', '液态'], ['frosted-glass', '磨砂'], ['solid', '实心'], ['none', '极简']];
+    ctxMenu.innerHTML = `
+      <div class="ctx-lbl">浮窗缩放</div>
+      <div class="ctx-row">
+        ${[85, 100, 115, 130].map(p => `<button class="ctx-chip${SCALE_PCT===p?' active':''}" data-ctx-scale="${p}">${p}%</button>`).join('')}
+      </div>
+      <div class="ctx-lbl">独立玻璃材质</div>
+      <div class="ctx-row">
+        ${mats.map(([k, l]) => `<button class="ctx-chip${MAT_OVERRIDE===k?' active':''}" data-ctx-mat="${k}">${l}</button>`).join('')}
+      </div>
+      <div class="ctx-sep"></div>
+      <button class="ctx-item" data-ctx-act="pin"><span>始终置顶显示</span><span>${TOPMOST ? '✓' : ''}</span></button>
+      <button class="ctx-item" data-ctx-act="lock"><span>锁定位置防误拖</span><span>${LOCKED ? '✓' : ''}</span></button>
+      <button class="ctx-item" data-ctx-act="studio"><span>打开组件管理</span><span>→</span></button>
+      <div class="ctx-sep"></div>
+      <button class="ctx-item danger" data-ctx-act="close"><span>关闭此浮窗</span><span>×</span></button>`;
+    ctxMask.classList.add('open');
+    const mw = ctxMenu.offsetWidth || 200;
+    const mh = ctxMenu.offsetHeight || 220;
+    const x = Math.max(8, Math.min(e.clientX, window.innerWidth - mw - 8));
+    const y = Math.max(8, Math.min(e.clientY, window.innerHeight - mh - 8));
+    ctxMenu.style.left = x + 'px';
+    ctxMenu.style.top = y + 'px';
+  });
+  ctxMenu.addEventListener('click', async (e) => {
+    const sc = e.target.closest('[data-ctx-scale]');
+    if (sc) {
+      const p = Number(sc.dataset.ctxScale);
+      const res = await rpc('setWidgetScale', { kind: KIND, scalePercent: p });
+      if (res && res.scalePercent) syncChrome(null, null, null, null, res.scalePercent);
+      closeCtx(); return;
+    }
+    const mt = e.target.closest('[data-ctx-mat]');
+    if (mt) {
+      const m = mt.dataset.ctxMat;
+      const res = await rpc('setSingleWidgetMaterial', { kind: KIND, material: m });
+      if (res && res.material) syncChrome(null, res.material, null, null, null, res.materialOverride || '');
+      closeCtx(); return;
+    }
+    const act = e.target.closest('[data-ctx-act]');
+    if (act) {
+      const a = act.dataset.ctxAct;
+      closeCtx();
+      if (a === 'pin') {
+        const res = await rpc('toggleWidgetTopmost', { kind: KIND });
+        if (res && typeof res.topmost === 'boolean') syncChrome(null, null, res.topmost);
+      } else if (a === 'lock') {
+        const res = await rpc('toggleWidgetLocked', { kind: KIND });
+        if (res && typeof res.locked === 'boolean') syncChrome(null, null, null, res.locked);
+      } else if (a === 'studio') {
+        rpc('launchPanel', { flag: '--studio', arg: 'widgets' });
+      } else if (a === 'close') {
+        rpc('windowCommand', { cmd: 'close' });
+      }
+    }
+  });
+
+  function saveStorePatch(patch) {
+    STORE = Object.assign({}, STORE || {}, patch);
+    rpc('saveWidgetData', { patch });
+  }
+
+  function render() {
+    clearInterval(clockTimer);
+    cancelAnimationFrame(specAnim);
+    document.getElementById('wLabel').textContent = TITLES[KIND] || '桌面组件';
+    const root = document.getElementById('root');
+    if (KIND === 'clock') renderClock(root);
+    else if (KIND === 'calendar') renderCalendar(root);
+    else if (KIND === 'weather') renderWeather(root);
+    else if (KIND === 'todo') renderTodo(root);
+    else if (KIND === 'pomodoro') renderPomodoro(root);
+    else if (KIND === 'almanac') renderAlmanac(root);
+    else if (KIND === 'countdown') renderCountdown(root);
+    else if (KIND === 'recurring') renderRecurring(root);
+    else if (KIND === 'moments') renderMoments(root);
+    else if (KIND === 'spectrum') renderSpectrum(root);
+    else if (KIND === 'performance') renderPerformance(root);
+  }
+
+  function renderClock(root) {
+    const style = (STORE && STORE.clockStyle) || 'hybrid';
+    root.innerHTML = `
+      <div class="clock-wrap">
+        ${style === 'hybrid' ? `
+        <svg class="clock-dial" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" fill="var(--bg-card)" stroke="var(--border)" stroke-width="1.5"/>
+          ${Array.from({length:12}, (_,i)=>{
+            const a = i * 30 * Math.PI / 180;
+            const r1 = i%3===0 ? 36 : 39;
+            return `<line x1="${50+Math.sin(a)*r1}" y1="${50-Math.cos(a)*r1}" x2="${50+Math.sin(a)*42}" y2="${50-Math.cos(a)*42}" stroke="var(--muted)" stroke-width="${i%3===0?2:1}" stroke-linecap="round"/>`;
+          }).join('')}
+          <line id="hHand" x1="50" y1="50" x2="50" y2="26" stroke="var(--text)" stroke-width="3.2" stroke-linecap="round"/>
+          <line id="mHand" x1="50" y1="50" x2="50" y2="17" stroke="var(--text)" stroke-width="2.2" stroke-linecap="round"/>
+          <line id="sHand" x1="50" y1="56" x2="50" y2="14" stroke="var(--accent)" stroke-width="1.3" stroke-linecap="round"/>
+          <circle cx="50" cy="50" r="3" fill="var(--accent)"/>
+        </svg>` : ''}
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:baseline;">
+            <span class="clock-num" id="clkHm">--:--</span>
+            <span class="clock-sec" id="clkSec">00</span>
+          </div>
+          <div class="clock-date" id="clkDate">--</div>
+          <div class="prog-bar"><div class="prog-fill" id="clkProg" style="width:0%"></div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+            <span style="font-size:10px;color:var(--muted);" id="clkPct">今日进度 --%</span>
+            <button class="pill-btn" id="clkStyleBtn">${style === 'hybrid' ? '极简数字' : '显示表盘'}</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('clkStyleBtn').onclick = () => {
+      saveStorePatch({ clockStyle: style === 'hybrid' ? 'digital' : 'hybrid' });
+      render();
+    };
+    const tick = () => {
+      const now = new Date();
+      const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+      const hmEl = document.getElementById('clkHm');
+      if (!hmEl) return;
+      hmEl.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+      document.getElementById('clkSec').textContent = String(s).padStart(2,'0');
+      const wds = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+      const ln = getLunarInfo(now);
+      document.getElementById('clkDate').textContent = `${now.getMonth()+1}月${now.getDate()}日 ${wds[now.getDay()]} · ${ln.month}${ln.dayText}`;
+      const pct = Math.round(((h*3600 + m*60 + s) / 86400) * 100);
+      document.getElementById('clkProg').style.width = pct + '%';
+      document.getElementById('clkPct').textContent = `今日已过 ${pct}%`;
+      const hh = document.getElementById('hHand');
+      if (hh) {
+        hh.setAttribute('transform', `rotate(${(h%12)*30 + m*0.5} 50 50)`);
+        document.getElementById('mHand').setAttribute('transform', `rotate(${m*6 + s*0.1} 50 50)`);
+        document.getElementById('sHand').setAttribute('transform', `rotate(${s*6} 50 50)`);
+      }
+    };
+    tick();
+    clockTimer = setInterval(tick, 1000);
+  }
+
+  function renderCalendar(root) {
+    const y = calView.getFullYear(), m = calView.getMonth();
+    const first = new Date(y, m, 1);
+    const startOffset = (first.getDay() + 6) % 7; // Monday start
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const prevDays = new Date(y, m, 0).getDate();
+    const tk = todayKey();
+    const notes = (STORE && STORE.calendarNotes) || {};
+    const cells = [];
+    for (let i = 0; i < 42; i++) {
+      let dObj, dim = false;
+      if (i < startOffset) { dObj = new Date(y, m - 1, prevDays - startOffset + 1 + i); dim = true; }
+      else if (i >= startOffset + daysInMonth) { dObj = new Date(y, m + 1, i - startOffset - daysInMonth + 1); dim = true; }
+      else { dObj = new Date(y, m, i - startOffset + 1); }
+      const k = todayKey(dObj);
+      const ln = getLunarInfo(dObj);
+      const wknd = dObj.getDay() === 0 || dObj.getDay() === 6;
+      const hasNote = !!notes[k];
+      cells.push(`<button class="cal-day${dim?' dim':''}${wknd?' wknd':''}${k===tk?' today':''}${k===calSelKey?' sel':''}" data-cal-k="${k}">
+        <span class="dn">${dObj.getDate()}</span>
+        <span class="ln">${hasNote ? '●' : esc(ln.short)}</span>
+      </button>`);
+    }
+    root.innerHTML = `
+      <div class="cal-head">
+        <div class="cal-title">${y}年 ${m+1}月</div>
+        <div style="display:flex;gap:4px;">
+          <button class="pill-btn" id="calPrev">‹</button>
+          <button class="pill-btn" id="calToday">今天</button>
+          <button class="pill-btn" id="calNext">›</button>
+        </div>
+      </div>
+      <div class="cal-grid">
+        ${['一','二','三','四','五','六','日'].map(w=>`<div class="cal-wd">${w}</div>`).join('')}
+        ${cells.join('')}
+      </div>
+      <div class="cal-note-row">
+        <input class="txt-in" id="calNoteIn" placeholder="${calSelKey} 记一条日程备注..." value="${esc(notes[calSelKey] || '')}" />
+        <button class="pill-btn primary" id="calNoteSave">保存</button>
+      </div>`;
+    document.getElementById('calPrev').onclick = () => { calView = new Date(y, m - 1, 1); renderCalendar(root); };
+    document.getElementById('calNext').onclick = () => { calView = new Date(y, m + 1, 1); renderCalendar(root); };
+    document.getElementById('calToday').onclick = () => { calView = new Date(); calSelKey = todayKey(); renderCalendar(root); };
+    root.querySelectorAll('[data-cal-k]').forEach(b => b.onclick = () => { calSelKey = b.dataset.calK; renderCalendar(root); });
+    const saveNote = () => {
+      const next = Object.assign({}, notes);
+      const val = document.getElementById('calNoteIn').value.trim();
+      if (val) next[calSelKey] = val; else delete next[calSelKey];
+      saveStorePatch({ calendarNotes: next });
+      renderCalendar(root);
+    };
+    document.getElementById('calNoteSave').onclick = saveNote;
+    document.getElementById('calNoteIn').onkeydown = (e) => { if (e.key === 'Enter') saveNote(); };
+  }
+
+  function weatherDesc(code) {
+    if (code === 0) return ['晴朗', 'sun'];
+    if (code <= 3) return ['多云', 'cloud'];
+    if (code <= 48) return ['轻雾', 'cloud'];
+    if (code <= 67) return ['降雨', 'rain'];
+    if (code <= 77) return ['降雪', 'rain'];
+    if (code <= 99) return ['雷阵雨', 'rain'];
+    return ['晴间多云', 'sun'];
+  }
+  function weatherIconSvg(kind) {
+    if (kind === 'rain') return `<svg width="56" height="56" viewBox="0 0 64 64"><path d="M18 38h28a10 10 0 0 0 1-20A14 14 0 0 0 20 14a11 11 0 0 0-2 24z" fill="#93c5fd"/><line x1="22" y1="45" x2="18" y2="54" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><line x1="33" y1="45" x2="29" y2="54" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><line x1="44" y1="45" x2="40" y2="54" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/></svg>`;
+    if (kind === 'cloud') return `<svg width="56" height="56" viewBox="0 0 64 64"><circle cx="24" cy="24" r="10" fill="#fbbf24"/><path d="M18 44h28a10 10 0 0 0 1-20 14 14 0 0 0-27-3 11 11 0 0 0-2 23z" fill="rgba(226,232,240,0.92)"/></svg>`;
+    return `<svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="14" fill="#fbbf24"/><g stroke="#f59e0b" stroke-width="3" stroke-linecap="round"><line x1="32" y1="8" x2="32" y2="14"/><line x1="32" y1="50" x2="32" y2="56"/><line x1="8" y1="32" x2="14" y2="32"/><line x1="50" y1="32" x2="56" y2="32"/><line x1="15" y1="15" x2="19" y2="19"/><line x1="45" y1="45" x2="49" y2="49"/><line x1="49" y1="15" x2="45" y2="19"/><line x1="19" y1="45" x2="15" y2="49"/></g></svg>`;
+  }
+  function renderWeather(root) {
+    const city = (STORE && STORE.weatherCity) || '上海';
+    const lat = (STORE && STORE.weatherLat) || 31.2304;
+    const lon = (STORE && STORE.weatherLon) || 121.4737;
+    const w = (weatherCache && weatherCache.city === city) ? weatherCache : null;
+    const [desc, iconKind] = w ? weatherDesc(w.code) : ['同步实况中', 'sun'];
+    root.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <select class="city-sel" id="wCitySel">
+          ${CITIES.map(c => `<option value="${c.name}" ${c.name===city?'selected':''}>${c.name}</option>`).join('')}
+        </select>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:10px;color:var(--muted);">${w ? esc(w.updated || '实况') : '同步中…'}</span>
+          <button class="pill-btn" id="wRefresh">刷新</button>
+        </div>
+      </div>
+      <div class="w-top">
+        <div>
+          <div class="w-temp">${w ? Math.round(w.temp) + '°' : '--°'}</div>
+          <div class="w-cond">${esc(desc)}</div>
+          <div class="w-sub">${w ? `体感 ${Math.round(w.feels)}° · ${Math.round(w.low)}° / ${Math.round(w.high)}°` : '正在获取实时气象数据'}</div>
+        </div>
+        <div>${weatherIconSvg(iconKind)}</div>
+      </div>
+      <div class="w-grid">
+        <div class="w-chip"><div class="k">相对湿度</div><div class="v">${w ? Math.round(w.humidity)+'%' : '--'}</div></div>
+        <div class="w-chip"><div class="k">风速</div><div class="v">${w ? w.wind.toFixed(1)+' km/h' : '--'}</div></div>
+        <div class="w-chip"><div class="k">气压</div><div class="v">${w ? Math.round(w.pressure)+' hPa' : '--'}</div></div>
+      </div>`;
+    const fetchLive = async () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 2200);
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,surface_pressure&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`;
+        const r = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(timer);
+        const j = await r.json();
+        if (j && j.current) {
+          weatherCache = {
+            city,
+            temp: j.current.temperature_2m,
+            feels: j.current.apparent_temperature,
+            humidity: j.current.relative_humidity_2m,
+            wind: j.current.wind_speed_10m,
+            pressure: j.current.surface_pressure,
+            code: j.current.weather_code,
+            high: (j.daily && j.daily.temperature_2m_max && j.daily.temperature_2m_max[0]) ?? j.current.temperature_2m + 3,
+            low: (j.daily && j.daily.temperature_2m_min && j.daily.temperature_2m_min[0]) ?? j.current.temperature_2m - 4,
+            updated: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} 已同步`; })(),
+          };
+          if (KIND === 'weather') renderWeather(root);
+        }
+      } catch {
+        clearTimeout(timer);
+        if (!weatherCache || weatherCache.city !== city) {
+          weatherCache = { city, temp: 14, feels: 13, humidity: 58, wind: 9.4, pressure: 1018, code: 1, high: 17, low: 9, updated: '离线示例' };
+          if (KIND === 'weather') renderWeather(root);
+        }
+      }
+    };
+    document.getElementById('wCitySel').onchange = (e) => {
+      const found = CITIES.find(c => c.name === e.target.value) || CITIES[0];
+      weatherCache = null;
+      saveStorePatch({ weatherCity: found.name, weatherLat: found.lat, weatherLon: found.lon });
+      renderWeather(root);
+    };
+    document.getElementById('wRefresh').onclick = () => { weatherCache = null; renderWeather(root); };
+    if (!w) fetchLive();
+  }
+
+  function renderTodo(root) {
+    const list = Array.isArray(STORE && STORE.todos) ? STORE.todos : [];
+    const doneCount = list.filter(x => x.done).length;
+    const pct = list.length ? Math.round((doneCount / list.length) * 100) : 0;
+    const pColor = { high: '#fb7185', normal: '#38bdf8', low: '#94a3b8' };
+    const visible = list
+      .map((item, origIdx) => ({ item, origIdx }))
+      .filter(({ item }) => todoFilter === 'all' || (todoFilter === 'open' ? !item.done : item.done));
+    root.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+        <span style="font-size:15px;font-weight:700;">今日待办</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:11px;color:var(--muted);">${doneCount}/${list.length} (${pct}%)</span>
+          ${doneCount > 0 ? `<button class="pill-btn" id="todoClearDone" style="padding:2px 7px;font-size:10px;">清已完</button>` : ''}
+        </div>
+      </div>
+      <div class="prog-bar" style="height:4px;margin-bottom:7px;"><div class="prog-fill" style="width:${pct}%"></div></div>
+      <div style="display:flex;gap:6px;">
+        <input class="txt-in" id="todoIn" placeholder="添加新任务，回车确认..." />
+        <button class="pill-btn primary" id="todoAdd">添加</button>
+      </div>
+      <div style="display:flex;gap:5px;margin-top:6px;">
+        <button class="pill-btn${todoFilter==='all'?' active':''}" data-tf="all" style="padding:2px 8px;font-size:10.5px;">全部 ${list.length}</button>
+        <button class="pill-btn${todoFilter==='open'?' active':''}" data-tf="open" style="padding:2px 8px;font-size:10.5px;">待办 ${list.length - doneCount}</button>
+        <button class="pill-btn${todoFilter==='done'?' active':''}" data-tf="done" style="padding:2px 8px;font-size:10.5px;">已完 ${doneCount}</button>
+      </div>
+      <div class="list-scroll">
+        ${visible.map(({ item: t, origIdx: i }) => `
+          <div class="todo-item">
+            <button class="chk${t.done?' done':''}" data-t-chk="${i}">${t.done?'✓':''}</button>
+            ${todoEditId === t.id
+              ? `<input class="txt-in" id="todoEditIn" value="${esc(t.text)}" style="padding:3px 7px;font-size:12px;" />`
+              : `<span class="todo-txt${t.done?' done':''}" data-t-edit="${esc(t.id)}" title="双击编辑文案">${esc(t.text)}</span>`}
+            <span class="prio" data-t-prio="${i}" title="点击切换优先级" style="background:${pColor[t.priority]||'#38bdf8'}"></span>
+            <button class="del-x" data-t-del="${i}" title="删除">×</button>
+          </div>`).join('') || `<div style="text-align:center;color:var(--muted);padding:26px 0;font-size:12px;">${todoFilter==='done' ? '还没有已完成的事项' : '当前分组暂无事项 ✨'}</div>`}
+      </div>`;
+    const add = () => {
+      const inp = document.getElementById('todoIn');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      const next = [{ id: 't' + Date.now(), text: txt, done: false, priority: 'normal' }, ...list];
+      if (todoFilter === 'done') todoFilter = 'all';
+      saveStorePatch({ todos: next });
+      renderTodo(root);
+    };
+    document.getElementById('todoAdd').onclick = add;
+    document.getElementById('todoIn').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+    const clearBtn = document.getElementById('todoClearDone');
+    if (clearBtn) clearBtn.onclick = () => {
+      saveStorePatch({ todos: list.filter(x => !x.done) });
+      renderTodo(root);
+    };
+    root.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => {
+      todoFilter = b.dataset.tf;
+      renderTodo(root);
+    });
+    root.querySelectorAll('[data-t-edit]').forEach(sp => sp.ondblclick = () => {
+      todoEditId = sp.dataset.tEdit;
+      renderTodo(root);
+      const ei = document.getElementById('todoEditIn');
+      if (ei) { ei.focus(); ei.select(); }
+    });
+    const editInput = document.getElementById('todoEditIn');
+    if (editInput) {
+      const commitEdit = () => {
+        const val = editInput.value.trim();
+        const tid = todoEditId;
+        todoEditId = null;
+        if (val) {
+          saveStorePatch({ todos: list.map(x => x.id === tid ? { ...x, text: val } : x) });
+        }
+        renderTodo(root);
+      };
+      editInput.onkeydown = (e) => {
+        if (e.key === 'Enter') commitEdit();
+        else if (e.key === 'Escape') { todoEditId = null; renderTodo(root); }
+      };
+      editInput.onblur = commitEdit;
+    }
+    root.querySelectorAll('[data-t-chk]').forEach(b => b.onclick = () => {
+      const idx = Number(b.dataset.tChk);
+      const next = list.map((x, i) => i === idx ? { ...x, done: !x.done } : x);
+      saveStorePatch({ todos: next });
+      renderTodo(root);
+    });
+    root.querySelectorAll('[data-t-prio]').forEach(b => b.onclick = () => {
+      const idx = Number(b.dataset.tPrio);
+      const order = ['normal', 'high', 'low'];
+      const next = list.map((x, i) => i === idx ? { ...x, priority: order[(order.indexOf(x.priority)+1)%3] } : x);
+      saveStorePatch({ todos: next });
+      renderTodo(root);
+    });
+    root.querySelectorAll('[data-t-del]').forEach(b => b.onclick = () => {
+      const idx = Number(b.dataset.tDel);
+      saveStorePatch({ todos: list.filter((_, i) => i !== idx) });
+      renderTodo(root);
+    });
+  }
+
+  function renderPomodoro(root) {
+    const sessions = (STORE && STORE.pomodoroSessions) || 0;
+    const r = 62, circ = 2 * Math.PI * r;
+    const frac = pomoTotal > 0 ? (pomoLeft / pomoTotal) : 1;
+    const mm = String(Math.floor(pomoLeft / 60)).padStart(2, '0');
+    const ss = String(pomoLeft % 60).padStart(2, '0');
+    const ringGlow = pomoRunning ? 'filter:drop-shadow(0 0 8px var(--accent));' : '';
+    root.innerHTML = `
+      <div class="pomo-center">
+        <div class="seg">
+          <button class="${pomoMode==='focus'?'active':''}" data-pm="focus">专注 ${pomoCustomMins}m</button>
+          <button class="${pomoMode==='short'?'active':''}" data-pm="short">短休 5m</button>
+          <button class="${pomoMode==='long'?'active':''}" data-pm="long">长休 15m</button>
+        </div>
+        <div class="pomo-ring-box">
+          <svg viewBox="0 0 146 146">
+            <circle cx="73" cy="73" r="${r}" fill="none" stroke="var(--bg-card)" stroke-width="8"/>
+            <circle cx="73" cy="73" r="${r}" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round"
+              style="${ringGlow}transition:stroke-dashoffset 0.35s ease;"
+              stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - frac)}"/>
+          </svg>
+          <div>
+            <div class="pomo-time">${mm}:${ss}</div>
+            <div class="pomo-phase">${pomoRunning ? '专注计时中' : `已完成 ${sessions} 个番茄`}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          ${pomoMode === 'focus' && !pomoRunning ? `<button class="pill-btn" id="pmMinus" title="减少 5 分钟">-5m</button>` : ''}
+          <button class="pill-btn primary" id="pmToggle" style="padding:6px 18px;">${pomoRunning ? '暂停' : '开始专注'}</button>
+          ${pomoMode === 'focus' && !pomoRunning ? `<button class="pill-btn" id="pmPlus" title="增加 5 分钟">+5m</button>` : ''}
+          <button class="pill-btn" id="pmReset">重置</button>
+        </div>
+      </div>`;
+    root.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => {
+      clearInterval(pomoTimer); pomoRunning = false;
+      pomoMode = b.dataset.pm;
+      pomoTotal = pomoMode === 'focus' ? pomoCustomMins * 60 : (pomoMode === 'short' ? 300 : 900);
+      pomoLeft = pomoTotal;
+      renderPomodoro(root);
+    });
+    const minusBtn = document.getElementById('pmMinus');
+    if (minusBtn) minusBtn.onclick = () => {
+      pomoCustomMins = Math.max(5, pomoCustomMins - 5);
+      pomoTotal = pomoCustomMins * 60;
+      pomoLeft = pomoTotal;
+      renderPomodoro(root);
+    };
+    const plusBtn = document.getElementById('pmPlus');
+    if (plusBtn) plusBtn.onclick = () => {
+      pomoCustomMins = Math.min(90, pomoCustomMins + 5);
+      pomoTotal = pomoCustomMins * 60;
+      pomoLeft = pomoTotal;
+      renderPomodoro(root);
+    };
+    document.getElementById('pmReset').onclick = () => {
+      clearInterval(pomoTimer); pomoRunning = false; pomoLeft = pomoTotal; renderPomodoro(root);
+    };
+    document.getElementById('pmToggle').onclick = () => {
+      if (pomoRunning) {
+        clearInterval(pomoTimer); pomoRunning = false; renderPomodoro(root);
+      } else {
+        pomoRunning = true;
+        pomoTimer = setInterval(() => {
+          if (pomoLeft > 0) {
+            pomoLeft--;
+            if (KIND === 'pomodoro') renderPomodoro(root);
+          } else {
+            clearInterval(pomoTimer); pomoRunning = false;
+            if (pomoMode === 'focus') saveStorePatch({ pomodoroSessions: ((STORE && STORE.pomodoroSessions) || 0) + 1 });
+            pomoLeft = pomoTotal;
+            if (KIND === 'pomodoro') renderPomodoro(root);
+          }
+        }, 1000);
+        renderPomodoro(root);
+      }
+    };
+  }
+
+  function renderAlmanac(root) {
+    const now = new Date();
+    const ln = getLunarInfo(now);
+    const wds = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+    const seed = now.getFullYear()*10000 + (now.getMonth()+1)*100 + now.getDate();
+    const yiPool = ['规划日程','代码重构','读书学习','整理桌面','约见好友','出行散步','签署协议','打扫整理','锻炼身体','品茶休憩'];
+    const jiPool = ['熬夜加班','冲动消费','争执口角','久坐不动','仓促决策','拖延推诿'];
+    const pick = (arr, n, off) => Array.from({length:n}, (_,i) => arr[(seed + off + i*3) % arr.length]);
+    const yi = [...new Set(pick(yiPool, 4, 1))];
+    const ji = [...new Set(pick(jiPool, 3, 2))];
+    root.innerHTML = `
+      <div class="alm-hero">
+        <div class="alm-day">${String(now.getDate()).padStart(2,'0')}</div>
+        <div class="alm-meta">
+          <div class="alm-lunar">${esc(ln.month)}${esc(ln.dayText)}</div>
+          <div class="alm-sub">${now.getFullYear()}年${now.getMonth()+1}月 · ${wds[now.getDay()]}</div>
+          <div class="alm-sub">${esc(ln.yearName)}年 · 生肖${esc(ln.zodiac)}</div>
+        </div>
+      </div>
+      <div class="alm-block">
+        <div class="alm-tag yi">宜</div>
+        <div class="alm-pills">${yi.map(x=>`<span class="alm-pill">${x}</span>`).join('')}</div>
+      </div>
+      <div class="alm-block">
+        <div class="alm-tag ji">忌</div>
+        <div class="alm-pills">${ji.map(x=>`<span class="alm-pill">${x}</span>`).join('')}</div>
+      </div>
+      <div style="margin-top:auto;padding-top:10px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;">
+        <span>顺时而动 · 静心致远</span>
+        <span>第 ${Math.ceil((now - new Date(now.getFullYear(),0,1))/86400000)} 天</span>
+      </div>`;
+  }
+
+  function renderCountdown(root) {
+    const list = Array.isArray(STORE && STORE.countdowns) ? STORE.countdowns : [];
+    if (cdIndex >= list.length) cdIndex = 0;
+    const cur = list[cdIndex] || { title: '添加重要日子', date: todayKey() };
+    const target = new Date(cur.date + 'T00:00:00');
+    const today = new Date(todayKey() + 'T00:00:00');
+    const diff = Math.round((target - today) / 86400000);
+    const label = diff > 0 ? `还有 ${diff} 天` : (diff === 0 ? '就是今天 🎉' : `已过去 ${Math.abs(diff)} 天`);
+    const pct = diff > 0 ? Math.max(6, Math.min(96, 100 - Math.min(diff, 365) / 3.65)) : 100;
+    root.innerHTML = `
+      <div class="cd-hero">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="cd-title">${esc(cur.title)}</div>
+          ${list.length > 1 ? `<button class="pill-btn" id="cdDel">删除</button>` : ''}
+        </div>
+        <div class="cd-days">${label}</div>
+        <div class="cd-date">目标日期：${esc(cur.date)}</div>
+        <div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div class="cd-chips">
+        ${list.map((c, i) => `<button class="pill-btn${i===cdIndex?' active':''}" data-cd-i="${i}">${esc(c.title)}</button>`).join('')}
+        <button class="pill-btn" id="cdAddBtn">${cdAdding ? '取消' : '+ 新增'}</button>
+      </div>
+      ${cdAdding ? `
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <input class="txt-in" id="cdNewTitle" placeholder="事件名称" />
+        <input class="txt-in" id="cdNewDate" type="date" value="${todayKey()}" style="max-width:126px;" />
+        <button class="pill-btn primary" id="cdSave">存</button>
+      </div>` : ''}`;
+    root.querySelectorAll('[data-cd-i]').forEach(b => b.onclick = () => { cdIndex = Number(b.dataset.cdI); renderCountdown(root); });
+    document.getElementById('cdAddBtn').onclick = () => { cdAdding = !cdAdding; renderCountdown(root); };
+    const delBtn = document.getElementById('cdDel');
+    if (delBtn) delBtn.onclick = () => {
+      const next = list.filter((_, i) => i !== cdIndex);
+      cdIndex = 0;
+      saveStorePatch({ countdowns: next });
+      renderCountdown(root);
+    };
+    const saveBtn = document.getElementById('cdSave');
+    if (saveBtn) saveBtn.onclick = () => {
+      const t = document.getElementById('cdNewTitle').value.trim();
+      const d = document.getElementById('cdNewDate').value;
+      if (!t || !d) return;
+      const next = [...list, { id: 'c'+Date.now(), title: t, date: d, accent: '#38bdf8' }];
+      cdIndex = next.length - 1; cdAdding = false;
+      saveStorePatch({ countdowns: next });
+      renderCountdown(root);
+    };
+  }
+
+  function renderRecurring(root) {
+    const habits = Array.isArray(STORE && STORE.habits) ? STORE.habits : [];
+    const wds = ['一','二','三','四','五','六','日'];
+    root.innerHTML = `
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <input class="txt-in" id="habIn" placeholder="新建每日习惯..." />
+        <button class="pill-btn primary" id="habAdd">添加</button>
+      </div>
+      <div class="list-scroll" style="margin-top:0;">
+        ${habits.map((h, hi) => {
+          const streak = (h.days || []).filter(Boolean).length;
+          return `<div class="habit-card">
+            <div class="habit-top">
+              <span style="font-size:12.5px;font-weight:650;">${esc(h.title)}</span>
+              <span style="font-size:10.5px;color:var(--good);">本周 ${streak}/7</span>
+            </div>
+            <div class="habit-dots">
+              ${wds.map((w, di) => `<button class="h-dot${h.days && h.days[di] ? ' on' : ''}" data-hi="${hi}" data-di="${di}">${w}</button>`).join('')}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    const add = () => {
+      const v = document.getElementById('habIn').value.trim();
+      if (!v) return;
+      saveStorePatch({ habits: [...habits, { id: 'h'+Date.now(), title: v, days: [false,false,false,false,false,false,false] }] });
+      renderRecurring(root);
+    };
+    document.getElementById('habAdd').onclick = add;
+    document.getElementById('habIn').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+    root.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => {
+      const hi = Number(b.dataset.hi), di = Number(b.dataset.di);
+      const next = habits.map((h, i) => i === hi ? { ...h, days: (h.days || Array(7).fill(false)).map((v, j) => j === di ? !v : v) } : h);
+      saveStorePatch({ habits: next });
+      renderRecurring(root);
+    });
+  }
+
+  function renderMoments(root) {
+    const photos = (STORE && STORE.momentPhotos) || [];
+    const hasLocal = photos.length > 0;
+    const count = hasLocal ? photos.length : AMBIENT_SLIDES.length;
+    momIndex = ((momIndex % count) + count) % count;
+    let bgStyle = '', title = '', sub = '';
+    if (hasLocal) {
+      const p = photos[momIndex];
+      const dataUrl = momLoadedMap[p];
+      bgStyle = dataUrl ? `background-image:url('${dataUrl}')` : `background:${AMBIENT_SLIDES[0].bg}`;
+      title = p.split(/[\\/]/).pop();
+      sub = `本地照片 ${momIndex + 1} / ${photos.length}`;
+      if (!dataUrl) {
+        rpc('loadImageDataUrl', { path: p }).then(res => {
+          if (res && res.dataUrl) { momLoadedMap[p] = res.dataUrl; if (KIND === 'moments') renderMoments(root); }
+        });
+      }
+    } else {
+      const sl = AMBIENT_SLIDES[momIndex];
+      bgStyle = `background:${sl.bg}`;
+      title = sl.title; sub = sl.sub;
+    }
+    root.innerHTML = `
+      <div class="mom-frame" style="${bgStyle}">
+        <div style="position:absolute;top:10px;right:10px;display:flex;gap:5px;align-items:center;">
+          <button class="pill-btn${momAutoPlay?' active':''}" id="momAuto" style="background:rgba(0,0,0,0.45);color:#fff;border-color:rgba(255,255,255,0.25);padding:3px 8px;font-size:10.5px;">${momAutoPlay ? '轮播中' : '自动轮播'}</button>
+          ${hasLocal ? `<button class="pill-btn" id="momDel" style="background:rgba(0,0,0,0.45);color:#fca5a5;border-color:rgba(248,113,113,0.35);padding:3px 7px;font-size:10.5px;" title="从相册移除当前照片">移除</button>` : ''}
+        </div>
+        <div style="position:absolute;top:14px;left:12px;display:flex;gap:4px;">
+          ${Array.from({length: Math.min(count, 8)}, (_, di) => `<span style="width:${di===momIndex%8?14:5}px;height:5px;border-radius:99px;background:${di===momIndex%8?'#fff':'rgba(255,255,255,0.42)'};transition:width 200ms ease;"></span>`).join('')}
+        </div>
+        <div class="mom-overlay">
+          <div style="min-width:0;padding-right:8px;">
+            <div class="mom-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(title)}</div>
+            <div class="mom-sub">${esc(sub)}</div>
+          </div>
+          <div style="display:flex;gap:4px;flex-shrink:0;">
+            <button class="pill-btn" id="momPrev" style="background:rgba(0,0,0,0.45);color:#fff;border-color:rgba(255,255,255,0.25);">‹</button>
+            <button class="pill-btn" id="momNext" style="background:rgba(0,0,0,0.45);color:#fff;border-color:rgba(255,255,255,0.25);">›</button>
+            <button class="pill-btn primary" id="momPick">+ 选图</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('momPrev').onclick = () => { momIndex--; renderMoments(root); };
+    document.getElementById('momNext').onclick = () => { momIndex++; renderMoments(root); };
+    document.getElementById('momAuto').onclick = () => {
+      momAutoPlay = !momAutoPlay;
+      clearInterval(momAutoTimer);
+      if (momAutoPlay) {
+        momAutoTimer = setInterval(() => {
+          if (KIND === 'moments') { momIndex++; renderMoments(root); }
+        }, 8000);
+      }
+      renderMoments(root);
+    };
+    const momDel = document.getElementById('momDel');
+    if (momDel) momDel.onclick = () => {
+      const next = photos.filter((_, idx) => idx !== momIndex);
+      momIndex = Math.max(0, momIndex - 1);
+      saveStorePatch({ momentPhotos: next });
+      renderMoments(root);
+    };
+    document.getElementById('momPick').onclick = async () => {
+      const res = await rpc('pickMomentPhoto');
+      if (res && res.widgetData) { STORE = res.widgetData; momIndex = Math.max(0, (STORE.momentPhotos || []).length - 1); renderMoments(root); }
+    };
+  }
+
+  function renderSpectrum(root) {
+    const style = (STORE && STORE.spectrumStyle) || 'bars';
+    root.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+        <span id="specMeta" style="font-size:10px;color:var(--muted);">正在连接 WASAPI 系统音频环回...</span>
+        <button class="pill-btn${specGate ? ' active' : ''}" id="specGateBtn" style="padding:2px 8px;font-size:10px;" title="切换仅在音乐播放时响应或响应全部系统声音">${specGate ? '仅音乐' : '全音频'}</button>
+      </div>
+      <canvas id="specCanvas" width="336" height="74"></canvas>
+      <div class="spec-foot">
+        <div class="seg">
+          <button class="${style==='bars'?'active':''}" data-sp="bars">律动柱</button>
+          <button class="${style==='wave'?'active':''}" data-sp="wave">液态波</button>
+          <button class="${style==='blocks'?'active':''}" data-sp="blocks">霓虹块</button>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button class="pill-btn" data-mc="prev">⏮</button>
+          <button class="pill-btn primary" data-mc="playpause">⏯</button>
+          <button class="pill-btn" data-mc="next">⏭</button>
+        </div>
+      </div>`;
+    root.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
+      saveStorePatch({ spectrumStyle: b.dataset.sp });
+      renderSpectrum(root);
+    });
+    document.getElementById('specGateBtn').onclick = async () => {
+      const res = await rpc('setSpectrumGate', { enabled: !specGate });
+      if (res && typeof res.gate === 'boolean') {
+        specGate = res.gate;
+        const btn = document.getElementById('specGateBtn');
+        if (btn) {
+          btn.classList.toggle('active', specGate);
+          btn.textContent = specGate ? '仅音乐' : '全音频';
+        }
+      }
+    };
+    root.querySelectorAll('[data-mc]').forEach(b => b.onclick = () => rpc('mediaControl', { action: b.dataset.mc }));
+    const cvs = document.getElementById('specCanvas');
+    const ctx = cvs.getContext('2d');
+    const draw = () => {
+      specIdleTick += 0.04;
+      const w = cvs.width, h = cvs.height;
+      ctx.clearRect(0, 0, w, h);
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#38bdf8';
+      const bars = specRawLevels.length || 24;
+      if (specSmooth.length !== bars) {
+        specSmooth = new Array(bars).fill(0);
+        specPeaks = new Array(bars).fill(0);
+      }
+      let maxVal = 0;
+      for (let i = 0; i < bars; i++) {
+        const target = Math.max(0, Math.min(1, Number(specRawLevels[i] || 0)));
+        if (target > specSmooth[i]) specSmooth[i] += (target - specSmooth[i]) * 0.56;
+        else specSmooth[i] += (target - specSmooth[i]) * 0.18;
+        if (specSmooth[i] > specPeaks[i]) specPeaks[i] = specSmooth[i];
+        else specPeaks[i] = Math.max(0, specPeaks[i] - 0.014);
+        if (specSmooth[i] > maxVal) maxVal = specSmooth[i];
+      }
+      const metaEl = document.getElementById('specMeta');
+      if (metaEl) {
+        if (specStatus === 'listening' && maxVal > 0.015) {
+          metaEl.textContent = specSampleRate ? `WASAPI 实时环回 · ${(specSampleRate/1000).toFixed(1)} kHz` : 'WASAPI 实时环回中';
+          metaEl.style.color = 'var(--accent)';
+        } else if (specStatus === 'gated') {
+          metaEl.textContent = '仅音乐模式 · 等待音乐播放器';
+          metaEl.style.color = 'var(--muted)';
+        } else if (specStatus === 'silent' || specStatus === 'listening') {
+          metaEl.textContent = specSampleRate ? `WASAPI 就绪 (${(specSampleRate/1000).toFixed(1)} kHz) · 静音待机` : 'WASAPI 就绪 · 播放任意音频即律动';
+          metaEl.style.color = 'var(--muted)';
+        } else if (specStatus === 'reconnecting') {
+          metaEl.textContent = '音频设备切换中 · 自动重连...';
+          metaEl.style.color = 'var(--warn)';
+        } else if (specStatus === 'failed') {
+          metaEl.textContent = '未检测到默认音频输出设备';
+          metaEl.style.color = 'var(--bad)';
+        }
+      }
+      if (style === 'wave') {
+        ctx.beginPath();
+        for (let i = 0; i < bars; i++) {
+          const x = (i / Math.max(1, bars - 1)) * w;
+          const idle = 0.04 + 0.025 * Math.sin(specIdleTick + i * 0.38);
+          const v = Math.max(idle, specSmooth[i]);
+          const y = h - 5 - v * (h - 14);
+          if (i === 0) ctx.moveTo(x, y);
+          else {
+            const px = ((i - 1) / Math.max(1, bars - 1)) * w;
+            const prevV = Math.max(0.04 + 0.025 * Math.sin(specIdleTick + (i - 1) * 0.38), specSmooth[i - 1]);
+            const py = h - 5 - prevV * (h - 14);
+            ctx.quadraticCurveTo(px, py, (px + x) * 0.5, (py + y) * 0.5);
+          }
+        }
+        ctx.lineTo(w, h - 5 - Math.max(0.04, specSmooth[bars - 1]) * (h - 14));
+        ctx.strokeStyle = accent; ctx.lineWidth = 2.6; ctx.stroke();
+        ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+        const g = ctx.createLinearGradient(0, 8, 0, h);
+        g.addColorStop(0, accent + '55'); g.addColorStop(1, 'transparent');
+        ctx.fillStyle = g; ctx.fill();
+      } else {
+        const bw = (w - (bars - 1) * 4) / bars;
+        for (let i = 0; i < bars; i++) {
+          const idle = 0.05 + 0.025 * Math.sin(specIdleTick + i * 0.35);
+          const v = Math.max(idle, specSmooth[i]);
+          const bh = Math.max(4, v * (h - 12));
+          const x = i * (bw + 4);
+          if (style === 'blocks') {
+            const segs = Math.max(1, Math.floor(bh / 7));
+            for (let s = 0; s < segs; s++) {
+              ctx.fillStyle = s === segs - 1 ? '#ffffffdd' : accent;
+              ctx.fillRect(x, h - (s + 1) * 7 + 2, bw, 4.5);
+            }
+          } else {
+            const g = ctx.createLinearGradient(0, h - bh, 0, h);
+            g.addColorStop(0, '#ffffffee'); g.addColorStop(0.35, accent); g.addColorStop(1, accent + '44');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.roundRect(x, h - bh, bw, bh, 4); ctx.fill();
+            if (specPeaks[i] > 0.06) {
+              const py = Math.max(2, h - specPeaks[i] * (h - 12) - 4);
+              ctx.fillStyle = '#ffffffcc';
+              ctx.beginPath(); ctx.roundRect(x, py, bw, 2.5, 1.5); ctx.fill();
+            }
+          }
+        }
+      }
+      specAnim = requestAnimationFrame(draw);
+    };
+    draw();
+  }
+
+  function renderPerformance(root) {
+    const t = TELEMETRY || {};
+    const c = Math.round(t.cpuPercent || 0);
+    const m = Math.round(t.memoryPercent || 0);
+    const g = Math.round(t.gpuPercent || 0);
+    const cpuFreq = t.cpuFreqMhz ? (t.cpuFreqMhz >= 1000 ? (t.cpuFreqMhz/1000).toFixed(2)+' GHz' : t.cpuFreqMhz+' MHz') : '--';
+    const cpuSub = `${t.cpuLogicalCores ? (t.cpuActiveCores||0).toFixed(1)+'/'+t.cpuLogicalCores+' 核' : '采样中'}`;
+    const cpuRight = typeof t.cpuPowerWatts === 'number' ? `${cpuFreq} · ${t.cpuPowerWatts.toFixed(0)}W` : cpuFreq;
+    const memSub = `${(t.memoryUsedGb||0).toFixed(1)} / ${(t.memoryTotalGb||0).toFixed(1)} GB`;
+    const memFree = `可用 ${Math.max(0,(t.memoryTotalGb||0)-(t.memoryUsedGb||0)).toFixed(1)} GB`;
+    const gpuSub = t.gpuVramTotalGb > 0 ? `显存 ${(t.gpuVramUsedGb||0).toFixed(1)} / ${(t.gpuVramTotalGb||0).toFixed(1)} GB` : '物理引擎';
+    const gParts = [];
+    if (t.gpuFreqMhz) gParts.push(`${t.gpuFreqMhz} MHz`);
+    if (typeof t.gpuPowerWatts === 'number') gParts.push(`${t.gpuPowerWatts.toFixed(1)}W`);
+    if (typeof t.gpuTempC === 'number') gParts.push(`${t.gpuTempC}°C`);
+    root.innerHTML = `
+      <div class="perf-list">
+        <div class="perf-row">
+          <div class="perf-top"><span class="perf-k">CPU 处理器</span><span class="perf-v">${t.cpuReady ? c+'%' : '--%'}</span></div>
+          <div class="perf-track"><div class="perf-fill" style="width:${c}%;background:var(--accent);"></div></div>
+          <div class="perf-meta"><span>${cpuSub}</span><span>${cpuRight}</span></div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-top"><span class="perf-k">系统内存</span><span class="perf-v">${m}%</span></div>
+          <div class="perf-track"><div class="perf-fill" style="width:${m}%;background:#f59e0b;"></div></div>
+          <div class="perf-meta"><span>${memSub}</span><span>${memFree}</span></div>
+        </div>
+        <div class="perf-row">
+          <div class="perf-top"><span class="perf-k">GPU 显卡</span><span class="perf-v">${t.gpuReady ? g+'%' : '--%'}</span></div>
+          <div class="perf-track"><div class="perf-fill" style="width:${g}%;background:#34d399;"></div></div>
+          <div class="perf-meta"><span>${gpuSub}</span><span>${gParts.join(' · ') || '--'}</span></div>
+        </div>
+      </div>`;
+  }
+
+  if (HOST) {
+    HOST.addEventListener('message', (ev) => {
+      const msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (msg.replyTo && pending.has(msg.replyTo)) {
+        const fn = pending.get(msg.replyTo);
+        pending.delete(msg.replyTo);
+        fn(msg);
+      }
+      if (msg.type === 'widgetInit') {
+        KIND = msg.kind || 'clock';
+        STORE = msg.widgetData || {};
+        TELEMETRY = msg.telemetry || null;
+        syncChrome(msg.studioTheme, msg.material, msg.topmost, msg.locked, msg.scalePercent || 100, msg.materialOverride || '');
+        render();
+      } else if (msg.type === 'widgetRefresh') {
+        syncChrome(msg.studioTheme, msg.material, msg.topmost, msg.locked, msg.scalePercent || 100, msg.materialOverride || '');
+      } else if (msg.type === 'telemetry') {
+        TELEMETRY = msg.telemetry;
+        if (KIND === 'performance') renderPerformance(document.getElementById('root'));
+      } else if (msg.type === 'spectrumFrame') {
+        if (Array.isArray(msg.levels) && msg.levels.length > 0) {
+          specRawLevels = msg.levels;
+        }
+        specStatus = msg.status || 'idle';
+        specSampleRate = Number(msg.sampleRate || 0);
+        if (typeof msg.gate === 'boolean') specGate = msg.gate;
+      }
+    });
+    rpc('getWidgetInit');
+  }
+})();
+</script>
+</body>
+</html>

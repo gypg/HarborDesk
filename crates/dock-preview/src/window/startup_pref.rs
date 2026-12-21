@@ -47,7 +47,7 @@ fn data_directory() -> Result<PathBuf, String> {
     if !root.is_absolute() {
         return Err("LOCALAPPDATA 不是绝对路径，无法读取 Dock 启动偏好".into());
     }
-    Ok(root.join("HarborDesk").join("Dock"))
+    Ok(harbor_app_preferences::resolve_data_root(&root).join("Dock"))
 }
 
 pub(super) fn refresh(state: &mut State) {

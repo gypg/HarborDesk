@@ -59,6 +59,7 @@ struct Key {
     back: Backdrop,
     bounds: [i32; 4],
     mode: Mode,
+    palette: Option<harbor_dock_theme::Palette>,
 }
 pub struct Renderer {
     icons: Foreground,
@@ -66,6 +67,7 @@ pub struct Renderer {
     bg: Option<(u32, Backdrop, Vec<u32>)>,
     key: Option<Key>,
     plate: Vec<u32>,
+    palette: Option<harbor_dock_theme::Palette>,
 }
 impl Renderer {
     pub fn new() -> Result<Self, String> {
@@ -75,7 +77,11 @@ impl Renderer {
             bg: None,
             key: None,
             plate: Vec::new(),
+            palette: None,
         })
+    }
+    pub fn palette(&mut self, palette: Option<harbor_dock_theme::Palette>) {
+        self.palette = palette;
     }
     pub fn selection(&mut self, selected: Option<usize>) {
         self.icons.indicator = selected;
@@ -98,6 +104,7 @@ impl Renderer {
             back,
             bounds: surf.bounds,
             mode,
+            palette: self.palette,
         };
         let size = wh(dpi);
         if self.key != Some(key) {
@@ -116,6 +123,15 @@ impl Renderer {
                     mode,
                 )?
             };
+            if let Some(palette) = self.palette {
+                palette.overlay_plate(
+                    &mut self.plate,
+                    size,
+                    surf.bounds,
+                    surf.radius_dip * dpi as f32 / 96.,
+                    mode == Mode::Transparent,
+                );
+            }
             if self.plate.len() != size[0] * size[1] {
                 return Err("材质返回的像素尺寸不符".into());
             }

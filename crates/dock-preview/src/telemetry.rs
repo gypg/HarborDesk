@@ -53,7 +53,9 @@ pub fn finish(backend: &'static str) {
     });
 }
 pub fn save() {
-    present::save();
+    if let Err(err) = present::save() {
+        crate::emit_debug_string(&format!("HarborDock telemetry save fallback: {err}"));
+    }
     TRACE.with(|t| {
         if let Some(t) = t.borrow_mut().take() {
             if let Ok(f) = OpenOptions::new().write(true).create_new(true).open(t.path) {

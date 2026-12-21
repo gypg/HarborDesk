@@ -1,0 +1,2835 @@
+use crate::apps::AppCatalog;
+use harbor_account_core::Config as AccountConfig;
+use harbor_app_preferences::{
+    local_app_data_from_env, resolve_data_root_from_env, resolve_wallpaper_root_from_env,
+    runtime::{broadcast_preferences_changed, resolve_theme_palette},
+    Language, Preferences, Store as PrefStore, Theme,
+};
+use harbor_dock_appearance::{
+    Preferences as DockAppearancePrefs, Preset as DockPreset, Store as DockAppearanceStore,
+};
+use harbor_dock_startup::{Mode as StartupMode, Store as StartupStore};
+use harbor_dock_theme::{
+    Preferences as DockThemePrefs, Preset as DockThemePreset, Store as DockThemeStore,
+};
+use harbor_music_library::MusicLibrary;
+use harbor_performance_panel::{Metrics, SamplerState, WindowsSampler};
+use harbor_wallpaper_core::{builtin_dynamic_catalog, LibraryStore as WallpaperLibraryStore};
+use harbor_weather_panel::Store as WeatherStore;
+use harbor_widget_style::{Kind as WidgetKind, Material as WidgetMaterial, Store as WidgetStyleStore};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{path::PathBuf, process::Command};
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryPayload {
+    pub cpu_percent: f64,
+    pub cpu_active_cores: f64,
+    pub cpu_logical_cores: u32,
+    pub cpu_freq_mhz: Option<u32>,
+    pub cpu_base_freq_mhz: Option<u32>,
+    pub cpu_power_watts: Option<f64>,
+    pub cpu_temp_c: Option<u32>,
+    pub memory_percent: f64,
+    pub memory_used_gb: f64,
+    pub memory_total_gb: f64,
+    pub gpu_percent: f64,
+    pub gpu_vram_percent: Option<f64>,
+    pub gpu_vram_used_gb: Option<f64>,
+    pub gpu_vram_total_gb: Option<f64>,
+    pub gpu_freq_mhz: Option<u32>,
+    pub gpu_max_freq_mhz: Option<u32>,
+    pub gpu_power_watts: Option<f64>,
+    pub gpu_power_limit_watts: Option<f64>,
+    pub gpu_temp_c: Option<u32>,
+    pub gpu_fan_percent: Option<u32>,
+    pub system_power_watts: Option<f64>,
+    pub net_down_kbs: f64,
+    pub net_up_kbs: f64,
+    pub cpu_ready: bool,
+    pub gpu_ready: bool,
+}
+
+pub struct StudioBridge {
+    sampler: SamplerState<WindowsSampler>,
+    last_telemetry: TelemetryPayload,
+    dock_edge: String,
+    dock_reflection: bool,
+    initial_page: String,
+    widget_kind: Option<String>,
+    studio_theme: String,
+    apps: AppCatalog,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct StudioThemeMeta {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub subtitle: &'static str,
+    pub dark: bool,
+    pub bg: &'static str,
+    pub surface: &'static str,
+    pub accent: &'static str,
+    pub dock_preset: &'static str,
+}
+
+pub const STUDIO_THEMES: &[StudioThemeMeta] = &[
+    StudioThemeMeta {
+        id: "obsidian",
+        name: "曜石哑光",
+        subtitle: "Lume 哑光黑 · 蔚蓝点缀（默认）",
+        dark: true,
+        bg: "#121214",
+        surface: "#1c1c20",
+        accent: "#0a84ff",
+        dock_preset: "original",
+    },
+    StudioThemeMeta {
+        id: "porcelain",
+        name: "晴空浅白",
+        subtitle: "Lume 浅蓝晨光 · 洁净通透",
+        dark: false,
+        bg: "#f5f5f7",
+        surface: "#ffffff",
+        accent: "#0a84ff",
+        dock_preset: "light_blue",
+    },
+    StudioThemeMeta {
+        id: "nordic-slate",
+        name: "冰川灰蓝",
+        subtitle: "冷调石墨 · 冰青高对比",
+        dark: true,
+        bg: "#131820",
+        surface: "#1b222d",
+        accent: "#38bdf8",
+        dock_preset: "original",
+    },
+    StudioThemeMeta {
+        id: "matcha-mist",
+        name: "森系青苔",
+        subtitle: "松墨深绿 · 翡翠自然质感",
+        dark: true,
+        bg: "#101715",
+        surface: "#17221e",
+        accent: "#34d399",
+        dock_preset: "original",
+    },
+    StudioThemeMeta {
+        id: "warm-sand",
+        name: "暖瓷米白",
+        subtitle: "素纸暖白 · 陶土琥珀强调",
+        dark: false,
+        bg: "#f6f3ed",
+        surface: "#fffdf9",
+        accent: "#d97706",
+        dock_preset: "light_blue",
+    },
+    StudioThemeMeta {
+        id: "amber-espresso",
+        name: "琥珀暗木",
+        subtitle: "暖炭桌面 · 琥珀金质感",
+        dark: true,
+        bg: "#161311",
+        surface: "#211c19",
+        accent: "#f59e0b",
+        dock_preset: "original",
+    },
+    StudioThemeMeta {
+        id: "lume-violet",
+        name: "极夜星紫",
+        subtitle: "Lume 经典深紫夜色主题",
+        dark: true,
+        bg: "#13121b",
+        surface: "#1d1b29",
+        accent: "#8b7cf6",
+        dock_preset: "dark_violet",
+    },
+];
+
+pub fn find_studio_theme(id: &str) -> &'static StudioThemeMeta {
+    STUDIO_THEMES
+        .iter()
+        .find(|t| t.id == id)
+        .unwrap_or(&STUDIO_THEMES[0])
+}
+
+fn studio_theme_path() -> Option<PathBuf> {
+    let base = local_app_data_from_env()?;
+    Some(base.join("HarborDesk").join("Studio").join("studio_theme.json"))
+}
+
+pub fn load_studio_theme_id() -> String {
+    let Some(path) = studio_theme_path() else {
+        return STUDIO_THEMES[0].id.to_string();
+    };
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return STUDIO_THEMES[0].id.to_string();
+    };
+    let Ok(val) = serde_json::from_str::<Value>(&raw) else {
+        return STUDIO_THEMES[0].id.to_string();
+    };
+    val.get("theme")
+        .and_then(Value::as_str)
+        .map(|s| find_studio_theme(s).id.to_string())
+        .unwrap_or_else(|| STUDIO_THEMES[0].id.to_string())
+}
+
+fn save_studio_theme_id(id: &str) -> Result<(), String> {
+    let path = studio_theme_path().ok_or_else(|| "未找到 LOCALAPPDATA 目录".to_string())?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建主题目录失败：{e}"))?;
+    }
+    let payload = json!({ "theme": id }).to_string();
+    std::fs::write(&path, payload).map_err(|e| format!("保存主题失败：{e}"))
+}
+
+impl StudioBridge {
+    pub fn new(initial_page: &str) -> Self {
+        let mut sampler = SamplerState::new(WindowsSampler::default());
+        sampler.set_active(true);
+        let first = sampler.tick().unwrap_or_default();
+        let last_telemetry = metrics_to_payload(&first);
+        let studio_theme = load_studio_theme_id();
+        let shell_state = harbor_app_preferences::shell_state::load_from_env();
+        Self {
+            sampler,
+            last_telemetry,
+            dock_edge: shell_state.dock_edge,
+            dock_reflection: shell_state.dock_reflection,
+            initial_page: normalize_page(initial_page).to_string(),
+            widget_kind: None,
+            studio_theme,
+            apps: AppCatalog::new(),
+        }
+    }
+
+    pub fn new_widget(kind: &str) -> Self {
+        let mut s = Self::new("widgets");
+        s.widget_kind = Some(crate::widget_store::normalize_widget_kind(kind).to_string());
+        s
+    }
+
+    fn current_widget_material(&self, kind: &str) -> String {
+        for &(key, wk, _, _, _) in ALL_WIDGET_KINDS {
+            if key == kind {
+                if let Ok(store) = WidgetStyleStore::open_default(wk) {
+                    let p = store.preferences();
+                    if let Some(a) = p.appearances.get(p.theme).or_else(|| p.appearances.first()) {
+                        return widget_material_code(a.material).to_string();
+                    }
+                }
+            }
+        }
+        WidgetStyleStore::open_default(WidgetKind::Clock)
+            .ok()
+            .and_then(|s| {
+                let p = s.preferences();
+                p.appearances
+                    .get(p.theme)
+                    .or_else(|| p.appearances.first())
+                    .map(|a| widget_material_code(a.material).to_string())
+            })
+            .unwrap_or_else(|| "liquid-glass".to_string())
+    }
+
+    pub fn widget_init_json(&mut self) -> Value {
+        let kind = self.widget_kind.clone().unwrap_or_else(|| "clock".to_string());
+        let theme = load_studio_theme_id();
+        let store = crate::widget_store::load();
+        let placement = store
+            .placements
+            .get(&kind)
+            .cloned()
+            .unwrap_or_default();
+        let scale_percent = if placement.scale_percent == 0 {
+            100
+        } else {
+            crate::widget_store::clamp_widget_scale(placement.scale_percent)
+        };
+        let mat = placement
+            .material_override
+            .clone()
+            .filter(|m| !m.is_empty())
+            .unwrap_or_else(|| self.current_widget_material(&kind));
+        let telemetry = if kind == "performance" {
+            Some(self.poll_telemetry())
+        } else {
+            None
+        };
+        json!({
+            "type": "widgetInit",
+            "kind": kind,
+            "studioTheme": theme,
+            "material": mat,
+            "materialOverride": placement.material_override.unwrap_or_default(),
+            "topmost": placement.topmost,
+            "locked": placement.locked,
+            "scalePercent": scale_percent,
+            "widgetData": store,
+            "telemetry": telemetry,
+        })
+    }
+
+    pub fn widget_refresh_json(&self) -> Value {
+        let kind = self.widget_kind.clone().unwrap_or_else(|| "clock".to_string());
+        let theme = load_studio_theme_id();
+        let placement = crate::widget_store::get_placement(&kind);
+        let mat = placement
+            .material_override
+            .clone()
+            .filter(|m| !m.is_empty())
+            .unwrap_or_else(|| self.current_widget_material(&kind));
+        json!({
+            "type": "widgetRefresh",
+            "kind": kind,
+            "studioTheme": theme,
+            "material": mat,
+            "materialOverride": placement.material_override.unwrap_or_default(),
+            "topmost": placement.topmost,
+            "locked": placement.locked,
+            "scalePercent": crate::widget_store::clamp_widget_scale(placement.scale_percent),
+        })
+    }
+
+    pub fn poll_telemetry(&mut self) -> TelemetryPayload {
+        if let Some(m) = self.sampler.tick() {
+            self.last_telemetry = metrics_to_payload(&m);
+        }
+        self.last_telemetry.clone()
+    }
+
+    pub fn full_state_json(&mut self) -> Value {
+        let telemetry = self.poll_telemetry();
+        let prefs = harbor_app_preferences::load_from_env();
+        let palette = resolve_theme_palette(prefs.ui_theme);
+        self.studio_theme = load_studio_theme_id();
+        let active_theme = find_studio_theme(&self.studio_theme);
+        let themes_json: Vec<Value> = STUDIO_THEMES
+            .iter()
+            .map(|t| {
+                json!({
+                    "id": t.id,
+                    "name": t.name,
+                    "subtitle": t.subtitle,
+                    "dark": t.dark,
+                    "bg": t.bg,
+                    "surface": t.surface,
+                    "accent": t.accent,
+                })
+            })
+            .collect();
+        let data_dir = resolve_data_root_from_env()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
+        let wallpaper_dir = resolve_wallpaper_root_from_env()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
+
+        let saved_material = DockAppearanceStore::open()
+            .ok()
+            .and_then(|mut s| s.read().ok().flatten())
+            .map(|p| dock_preset_key(p.0))
+            .unwrap_or("liquid");
+
+        let saved_dock_theme = DockThemeStore::open()
+            .ok()
+            .and_then(|mut s| s.read().ok().flatten())
+            .map(|p| match p.0 {
+                DockThemePreset::DarkViolet => "dark_violet",
+                DockThemePreset::LightBlue => "light_blue",
+            })
+            .unwrap_or("original");
+
+        let startup_mode = dock_startup_store()
+            .and_then(|s| s.read().ok())
+            .map(|m| match m {
+                StartupMode::Edge => "edge",
+                StartupMode::Window => "window",
+            })
+            .unwrap_or("edge");
+
+        let widgets = collect_widgets();
+        let wallpapers = collect_wallpapers(&wallpaper_dir);
+        let music = collect_music();
+        let weather = collect_weather();
+        let account = collect_account();
+        let dock_running = is_dock_running();
+        let dock_visible = is_dock_visible();
+        let island_running = is_activity_island_running();
+        let shell_state = harbor_app_preferences::shell_state::load_from_env();
+        self.dock_edge = shell_state.dock_edge.clone();
+        self.dock_reflection = shell_state.dock_reflection;
+        let audio = crate::audio::read_master_audio();
+        let audio_outputs = crate::audio::list_audio_output_devices();
+        let audio_device_name = audio_outputs
+            .iter()
+            .find(|d| d.is_default)
+            .or_else(|| audio_outputs.first())
+            .map(|d| d.name.clone())
+            .unwrap_or_default();
+        let brightness = crate::audio::read_display_brightness();
+        let taskbar = crate::desktop_tools::read_taskbar_status();
+        let desktop_icons = crate::desktop_tools::read_desktop_icons_status();
+        let desktop_items = crate::desktop_tools::scan_desktop_items();
+        let widget_store_data = crate::widget_store::load();
+
+        json!({
+            "type": "state",
+            "initialPage": self.initial_page,
+            "app": {
+                "version": env!("CARGO_PKG_VERSION"),
+                "webview2Version": crate::webview2_runtime_version().unwrap_or_default(),
+                "language": language_code(prefs.language),
+                "uiTheme": theme_code(prefs.ui_theme),
+                "studioTheme": active_theme.id,
+                "studioThemeName": active_theme.name,
+                "resolvedDark": active_theme.dark,
+                "prefDark": palette.dark,
+                "highContrast": palette.high_contrast,
+                "interfaceScale": prefs.interface_scale,
+                "autostart": prefs.autostart,
+                "balancedMode": prefs.balanced_mode,
+                "gameMode": prefs.game_mode,
+                "autoGameMode": prefs.auto_game_mode,
+                "updateReminders": prefs.update_reminders,
+                "dataDirectory": data_dir,
+                "wallpaperDirectory": wallpaper_dir,
+            },
+            "dock": {
+                "material": saved_material,
+                "edge": shell_state.dock_edge,
+                "reflection": shell_state.dock_reflection,
+                "theme": saved_dock_theme,
+                "startupMode": startup_mode,
+                "running": dock_running,
+                "visible": dock_visible,
+                "topmost": is_dock_topmost(),
+            },
+            "desktopStyle": shell_state.desktop_style,
+            "menuBar": {
+                "running": is_menubar_running(),
+                "enabled": shell_state.menubar_enabled,
+                "topmost": shell_state.menubar_topmost,
+                "autoHide": shell_state.menubar_auto_hide,
+            },
+            "activityIsland": {
+                "running": island_running,
+                "topmost": is_activity_island_topmost(),
+                "autoHide": shell_state.island_auto_hide,
+                "scalePercent": shell_state.island_scale_percent,
+                "offsetX": shell_state.island_offset_x,
+                "topY": shell_state.island_top_y,
+                "centered": shell_state.island_offset_x == 0 && shell_state.island_top_y.is_none(),
+            },
+            "audio": {
+                "available": audio.available,
+                "volume": audio.volume,
+                "muted": audio.muted,
+                "deviceName": audio_device_name,
+                "outputs": audio_outputs,
+            },
+            "brightness": brightness,
+            "taskbar": taskbar,
+            "desktopIcons": desktop_icons,
+            "desktopItems": desktop_items,
+            "widgetPrefs": {
+                "autoRestore": widget_store_data.auto_restore_widgets,
+                "savedOpenCount": widget_store_data.open_widgets.len(),
+            },
+            "widgets": widgets,
+            "wallpapers": wallpapers,
+            "music": music,
+            "weather": weather,
+            "account": account,
+            "themes": themes_json,
+            "telemetry": telemetry,
+        })
+    }
+
+    pub fn handle_message(&mut self, raw: &str) -> (Option<WindowCommand>, Value) {
+        let req: BridgeRequest = match serde_json::from_str(raw) {
+            Ok(v) => v,
+            Err(e) => {
+                return (
+                    None,
+                    json!({ "type": "result", "ok": false, "error": format!("无效请求：{e}") }),
+                );
+            }
+        };
+        let id = req.id.clone();
+        match req.action.as_str() {
+            "getState" => {
+                let mut payload = self.full_state_json();
+                if let Some(obj) = payload.as_object_mut() {
+                    obj.insert("replyTo".into(), json!(id));
+                }
+                (None, payload)
+            }
+            "getTelemetry" => {
+                let t = self.poll_telemetry();
+                (None, json!({ "type": "telemetry", "replyTo": id, "telemetry": t }))
+            }
+            "windowCommand" => {
+                let cmd = req.payload.get("cmd").and_then(Value::as_str).unwrap_or("");
+                let parsed = match cmd {
+                    "minimize" => Some(WindowCommand::Minimize),
+                    "maximize" => Some(WindowCommand::MaximizeToggle),
+                    "close" => Some(WindowCommand::Close),
+                    "startDrag" => Some(WindowCommand::StartDrag),
+                    _ => None,
+                };
+                (
+                    parsed,
+                    json!({ "type": "result", "replyTo": id, "ok": parsed.is_some() }),
+                )
+            }
+            "setDockMaterial" => {
+                let material = req
+                    .payload
+                    .get("material")
+                    .and_then(Value::as_str)
+                    .unwrap_or("liquid");
+                let persist = req
+                    .payload
+                    .get("persist")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                match parse_dock_preset(material) {
+                    Some((preset, cmd_id)) => {
+                        send_dock_command(cmd_id);
+                        let mut err_msg = None;
+                        if persist {
+                            match DockAppearanceStore::open()
+                                .and_then(|mut s| s.save(DockAppearancePrefs(preset)))
+                            {
+                                Ok(()) => {
+                                    send_dock_command(166);
+                                }
+                                Err(e) => err_msg = Some(e.to_string()),
+                            }
+                        }
+                        if let Some(err) = err_msg {
+                            (
+                                None,
+                                json!({ "type": "result", "replyTo": id, "ok": false, "error": err }),
+                            )
+                        } else {
+                            let state = self.full_state_json();
+                            (
+                                None,
+                                json!({ "type": "result", "replyTo": id, "ok": true, "toast": format!("Dock 材质已切换为{}", dock_preset_label(preset)), "state": state }),
+                            )
+                        }
+                    }
+                    None => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": "未知的 Dock 材质" }),
+                    ),
+                }
+            }
+            "setDockEdge" => {
+                let edge = req
+                    .payload
+                    .get("edge")
+                    .and_then(Value::as_str)
+                    .unwrap_or("bottom");
+                let cmd = match edge {
+                    "bottom" => Some(121),
+                    "top" => Some(122),
+                    "left" => Some(123),
+                    "right" => Some(124),
+                    _ => None,
+                };
+                if let Some(cmd_id) = cmd {
+                    self.dock_edge = edge.to_string();
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.dock_edge = edge.to_string();
+                    });
+                    send_dock_command(cmd_id);
+                    let mut state = self.full_state_json();
+                    if let Some(obj) = state.get_mut("dock").and_then(Value::as_object_mut) {
+                        obj.insert("edge".into(), json!(edge));
+                    }
+                    (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "toast": "Dock 停靠边缘已更新", "state": state }),
+                    )
+                } else {
+                    (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": "不支持的停靠边" }),
+                    )
+                }
+            }
+            "toggleDockReflection" => {
+                let next = !harbor_app_preferences::shell_state::load_from_env().dock_reflection;
+                self.dock_reflection = next;
+                if is_dock_running() {
+                    send_dock_command(110);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.dock_reflection = next;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("dock").and_then(Value::as_object_mut) {
+                    obj.insert("reflection".into(), json!(next));
+                }
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "已开启 Dock 倒影" } else { "已关闭 Dock 倒影" }, "state": state }),
+                )
+            }
+            "setDockTheme" => {
+                let preset_name = req
+                    .payload
+                    .get("preset")
+                    .and_then(Value::as_str)
+                    .unwrap_or("original");
+                let res = match preset_name {
+                    "dark_violet" => {
+                        send_dock_command(170);
+                        DockThemeStore::open()
+                            .and_then(|mut s| s.save(DockThemePrefs(DockThemePreset::DarkViolet)))
+                    }
+                    "light_blue" => {
+                        send_dock_command(171);
+                        DockThemeStore::open()
+                            .and_then(|mut s| s.save(DockThemePrefs(DockThemePreset::LightBlue)))
+                    }
+                    "original" => {
+                        send_dock_command(172);
+                        DockThemeStore::open().and_then(|mut s| s.clear())
+                    }
+                    _ => {
+                        return (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": false, "error": "不支持的 Dock 配色" }),
+                        );
+                    }
+                };
+                match res {
+                    Ok(()) => {
+                        let state = self.full_state_json();
+                        (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": true, "toast": "Dock 主题配色已应用", "state": state }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e.to_string() }),
+                    ),
+                }
+            }
+            "setStartupMode" => {
+                let mode_str = req
+                    .payload
+                    .get("mode")
+                    .and_then(Value::as_str)
+                    .unwrap_or("edge");
+                let mode = match mode_str {
+                    "edge" => StartupMode::Edge,
+                    "window" => StartupMode::Window,
+                    _ => {
+                        return (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": false, "error": "不支持的启动模式" }),
+                        );
+                    }
+                };
+                match dock_startup_store()
+                    .ok_or_else(|| "找不到配置目录".to_string())
+                    .and_then(|s| s.set(mode).map_err(|e| e.to_string()))
+                {
+                    Ok(()) => {
+                        let state = self.full_state_json();
+                        (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": true, "toast": "默认启动模式已保存", "state": state }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "setStudioTheme" => {
+                let requested = req
+                    .payload
+                    .get("theme")
+                    .and_then(Value::as_str)
+                    .unwrap_or("obsidian");
+                let Some(meta) = STUDIO_THEMES.iter().find(|t| t.id == requested) else {
+                    return (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": "未知的主题预设" }),
+                    );
+                };
+                if let Err(e) = save_studio_theme_id(meta.id) {
+                    return (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    );
+                }
+                self.studio_theme = meta.id.to_string();
+                let pref_theme = if meta.dark { "dark" } else { "light" };
+                let _ = apply_preferences_patch(&json!({ "uiTheme": pref_theme }));
+                match meta.dock_preset {
+                    "dark_violet" => {
+                        send_dock_command(170);
+                        let _ = DockThemeStore::open()
+                            .and_then(|mut s| s.save(DockThemePrefs(DockThemePreset::DarkViolet)));
+                    }
+                    "light_blue" => {
+                        send_dock_command(171);
+                        let _ = DockThemeStore::open()
+                            .and_then(|mut s| s.save(DockThemePrefs(DockThemePreset::LightBlue)));
+                    }
+                    _ => {
+                        send_dock_command(172);
+                        let _ = DockThemeStore::open().and_then(|mut s| s.clear());
+                    }
+                }
+                send_menubar_command(8101);
+                crate::broadcast_glass_widgets_refresh();
+                let state = self.full_state_json();
+                (
+                    Some(WindowCommand::SyncTheme { dark: meta.dark }),
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": format!("已切换主题：{}", meta.name),
+                        "state": state
+                    }),
+                )
+            }
+            "setDesktopStyle" => {
+                let style = req
+                    .payload
+                    .get("style")
+                    .and_then(Value::as_str)
+                    .unwrap_or("fusion");
+                let (normalized, cmd, toast) = match style {
+                    "macos" => ("macos", 188usize, "已切换为 macOS 经典风格（顶部状态栏 + Dock）"),
+                    "fusion" => ("fusion", 187usize, "已切换为海港融合风格（灵动岛 + Dock）"),
+                    _ => {
+                        return (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": false, "error": "不支持的桌面风格" }),
+                        );
+                    }
+                };
+                let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.desktop_style = normalized.to_string();
+                    s.menubar_enabled = normalized == "macos";
+                    if normalized == "macos" {
+                        s.menubar_topmost = true;
+                    }
+                });
+                send_dock_command(cmd);
+                let mut state = self.full_state_json();
+                state["desktopStyle"] = json!(normalized);
+                if let Some(mb) = state.get_mut("menuBar").and_then(Value::as_object_mut) {
+                    mb.insert("enabled".into(), json!(normalized == "macos"));
+                    mb.insert("running".into(), json!(normalized == "macos"));
+                    if normalized == "macos" {
+                        mb.insert("topmost".into(), json!(true));
+                    }
+                }
+                if let Some(isl) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    isl.insert("running".into(), json!(normalized == "fusion"));
+                }
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": toast, "state": state }),
+                )
+            }
+            "toggleMenuBar" => {
+                let next = !is_menubar_running();
+                let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.menubar_enabled = next;
+                });
+                send_dock_command(186);
+                let mut state = self.full_state_json();
+                if let Some(mb) = state.get_mut("menuBar").and_then(Value::as_object_mut) {
+                    mb.insert("enabled".into(), json!(next));
+                    mb.insert("running".into(), json!(next));
+                }
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "已开启 macOS 顶部状态栏" } else { "已关闭 macOS 顶部状态栏" }, "state": state }),
+                )
+            }
+            "toggleMenuBarTopmost" => {
+                let next = harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.menubar_topmost = !s.menubar_topmost;
+                })
+                .map(|s| s.menubar_topmost)
+                .unwrap_or(false);
+                send_menubar_command(8102);
+                let mut state = self.full_state_json();
+                if let Some(mb) = state.get_mut("menuBar").and_then(Value::as_object_mut) {
+                    mb.insert("topmost".into(), json!(next));
+                }
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "顶部状态栏已设为始终置顶" } else { "顶部状态栏已恢复桌面层模式" }, "state": state }),
+                )
+            }
+            "toggleMenuBarAutoHide" => {
+                let next = harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.menubar_auto_hide = !s.menubar_auto_hide;
+                })
+                .map(|s| s.menubar_auto_hide)
+                .unwrap_or(false);
+                send_menubar_command(8104);
+                let mut state = self.full_state_json();
+                if let Some(mb) = state.get_mut("menuBar").and_then(Value::as_object_mut) {
+                    mb.insert("autoHide".into(), json!(next));
+                }
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "状态栏已切换为自动隐藏（移至顶边滑出）" } else { "状态栏已恢复系统工作区占位（不遮挡窗口按钮）" }, "state": state }),
+                )
+            }
+            "getApps" => {
+                let items = self.apps.to_json();
+                (
+                    None,
+                    json!({ "type": "apps", "replyTo": id, "ok": true, "apps": items }),
+                )
+            }
+            "refreshApps" => {
+                self.apps.refresh();
+                let items = self.apps.to_json();
+                (
+                    None,
+                    json!({ "type": "apps", "replyTo": id, "ok": true, "apps": items }),
+                )
+            }
+            "launchApp" => {
+                let app_id = req.payload.get("id").and_then(Value::as_u64).unwrap_or(0) as usize;
+                match self.apps.launch(app_id) {
+                    Ok(name) => (
+                        Some(WindowCommand::Close),
+                        json!({ "type": "result", "replyTo": id, "ok": true, "toast": format!("正在打开 {name}") }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "togglePinApp" => {
+                let app_id = req.payload.get("id").and_then(Value::as_u64).unwrap_or(0) as usize;
+                match self.apps.toggle_pin(app_id) {
+                    Ok((pinned, name)) => {
+                        send_dock_command(185);
+                        let items = self.apps.to_json();
+                        let msg = if pinned {
+                            format!("已固定到 Dock：{name}")
+                        } else {
+                            format!("已从 Dock 移除：{name}")
+                        };
+                        (
+                            None,
+                            json!({ "type": "apps", "replyTo": id, "ok": true, "toast": msg, "apps": items }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "toggleFavoriteApp" => {
+                let app_id = req.payload.get("id").and_then(Value::as_u64).unwrap_or(0) as usize;
+                match self.apps.toggle_favorite(app_id) {
+                    Ok((fav, name)) => {
+                        let items = self.apps.to_json();
+                        let msg = if fav {
+                            format!("已加入收藏：{name}")
+                        } else {
+                            format!("已取消收藏：{name}")
+                        };
+                        (
+                            None,
+                            json!({ "type": "apps", "replyTo": id, "ok": true, "toast": msg, "apps": items }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "openAppLocation" => {
+                let app_id = req.payload.get("id").and_then(Value::as_u64).unwrap_or(0) as usize;
+                match self.apps.open_location(app_id) {
+                    Ok(()) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已在资源管理器中定位" }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "openAppsFolder" => match open_shell_target("shell:AppsFolder") {
+                Ok(()) => (
+                    Some(WindowCommand::Close),
+                    json!({ "type": "result", "replyTo": id, "ok": true }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "savePreferences" => match apply_preferences_patch(&req.payload) {
+                Ok(theme_changed_dark) => {
+                    if let Some(ui) = req.payload.get("uiTheme").and_then(Value::as_str) {
+                        let cur = find_studio_theme(&self.studio_theme);
+                        if ui == "light" && cur.dark {
+                            let _ = save_studio_theme_id("porcelain");
+                            self.studio_theme = "porcelain".to_string();
+                        } else if ui == "dark" && !cur.dark {
+                            let _ = save_studio_theme_id("obsidian");
+                            self.studio_theme = "obsidian".to_string();
+                        }
+                    }
+                    let state = self.full_state_json();
+                    let wcmd = Some(WindowCommand::SyncTheme {
+                        dark: theme_changed_dark,
+                    });
+                    (
+                        wcmd,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "toast": "全局偏好已保存并实时同步", "state": state }),
+                    )
+                }
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "setWidgetMaterial" => {
+                let target = req
+                    .payload
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .unwrap_or("all");
+                let mat_str = req
+                    .payload
+                    .get("material")
+                    .and_then(Value::as_str)
+                    .unwrap_or("liquid-glass");
+                match apply_widget_material(target, mat_str) {
+                    Ok(count) => {
+                        broadcast_preferences_changed();
+                        crate::broadcast_glass_widgets_refresh();
+                        let state = self.full_state_json();
+                        (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": true, "toast": format!("已同步 {count} 项桌面组件玻璃材质"), "state": state }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "launchPanel" => {
+                let flag = req
+                    .payload
+                    .get("flag")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let extra = req.payload.get("arg").and_then(Value::as_str);
+                let studio_redirect: Option<&str> = match flag {
+                    "--studio" => Some(normalize_page(extra.unwrap_or("overview"))),
+                    "--taskbar" => Some("taskbar"),
+                    "--desktop-icons" => Some("desktop-icons"),
+                    "--organizer" => Some("organizer"),
+                    "--wallpaper" => Some("wallpapers"),
+                    "--updates" | "--account" | "--control-center" | "--settings" => Some("settings"),
+                    "--music" => Some("music"),
+                    _ => None,
+                };
+                if let Some(target_page) = studio_redirect {
+                    let page = target_page.to_string();
+                    let _ = std::thread::Builder::new()
+                        .name("harbor-studio".to_string())
+                        .spawn(move || {
+                            let _ = crate::run_studio(Some(&page));
+                        });
+                    return (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已打开 HarborDock 主控台" }),
+                    );
+                }
+                let glass_widget_kind: Option<&str> = match flag {
+                    "--clock" => Some("clock"),
+                    "--calendar" => Some("calendar"),
+                    "--weather" => Some("weather"),
+                    "--todo" | "--todo-today" => Some("todo"),
+                    "--pomodoro" => Some("pomodoro"),
+                    "--almanac" => Some("almanac"),
+                    "--countdown-days" => Some("countdown"),
+                    "--recurring" => Some("recurring"),
+                    "--moments" => Some("moments"),
+                    "--spectrum" => Some("spectrum"),
+                    "--performance" => Some("performance"),
+                    _ => None,
+                };
+                if let Some(wkind) = glass_widget_kind {
+                    let was_open = crate::is_glass_widget_running(wkind);
+                    let kind_owned = wkind.to_string();
+                    let _ = std::thread::Builder::new()
+                        .name(format!("harbor-widget-{kind_owned}"))
+                        .spawn(move || {
+                            let _ = crate::run_glass_widget(&kind_owned);
+                        });
+                    let label = if was_open { "已关闭桌面玻璃组件" } else { "已开启桌面玻璃组件" };
+                    return (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "toast": label,
+                        }),
+                    );
+                }
+                if is_dock_running() {
+                    let in_proc_cmd = match flag {
+                        "--launcher" => Some(180usize),
+                        "--activity-island" => Some(181usize),
+                        _ => None,
+                    };
+                    if let Some(cmd_id) = in_proc_cmd {
+                        send_dock_command(cmd_id);
+                        return (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已启动模块" }),
+                        );
+                    }
+                }
+                match launch_allowlisted_panel(flag, extra) {
+                    Ok(()) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已启动模块" }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "toggleActivityIsland" => {
+                let was_running = is_activity_island_running();
+                if was_running {
+                    close_activity_island();
+                } else if is_dock_running() {
+                    send_dock_command(174);
+                } else {
+                    let _ = launch_allowlisted_panel("--activity-island", None);
+                }
+                let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.island_enabled = !was_running;
+                });
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("running".into(), json!(!was_running));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": if was_running { "已关闭灵动岛" } else { "已开启灵动岛" },
+                        "state": state
+                    }),
+                )
+            }
+            "toggleDock" => {
+                if is_dock_running() {
+                    let was_visible = is_dock_visible();
+                    send_dock_command(182);
+                    let mut state = self.full_state_json();
+                    if let Some(obj) = state.get_mut("dock").and_then(Value::as_object_mut) {
+                        obj.insert("visible".into(), json!(!was_visible));
+                    }
+                    (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "toast": if was_visible { "已隐藏 Dock 栏" } else { "已显示 Dock 栏" },
+                            "state": state
+                        }),
+                    )
+                } else {
+                    let _ = launch_allowlisted_panel("--edge-dock", None);
+                    let state = self.full_state_json();
+                    (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已启动贴边 Dock 栏", "state": state }),
+                    )
+                }
+            }
+            "toggleDockTopmost" => {
+                let was_top = is_dock_topmost();
+                if is_dock_running() {
+                    send_dock_command(183);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.dock_topmost = !was_top;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("dock").and_then(Value::as_object_mut) {
+                    obj.insert("topmost".into(), json!(!was_top));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": if was_top { "Dock 已切回桌面层（不遮挡窗口，贴边自动浮起）" } else { "Dock 已切换为始终置顶" },
+                        "state": state
+                    }),
+                )
+            }
+            "toggleIslandTopmost" => {
+                let was_top = is_activity_island_topmost();
+                if is_activity_island_running() {
+                    send_island_command(7450);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.island_topmost = !was_top;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("topmost".into(), json!(!was_top));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": if was_top { "灵动岛已切回桌面层（不遮挡窗口，悬停顶边浮起）" } else { "灵动岛已切换为始终置顶" },
+                        "state": state
+                    }),
+                )
+            }
+            "toggleIslandAutoHide" => {
+                let prev = harbor_app_preferences::shell_state::load_from_env().island_auto_hide;
+                let next = !prev;
+                if is_activity_island_running() {
+                    send_island_command(7451);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.island_auto_hide = next;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("autoHide".into(), json!(next));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": if next { "已开启灵动岛空闲自动收拢" } else { "已关闭灵动岛空闲自动收拢" },
+                        "state": state
+                    }),
+                )
+            }
+            "setIslandScale" => {
+                let percent = req
+                    .payload
+                    .get("percent")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(100) as u16;
+                let allowed: [u16; 5] = [75, 100, 125, 150, 200];
+                let Some(idx) = allowed.iter().position(|&v| v == percent) else {
+                    return (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": "仅支持 75% / 100% / 125% / 150% / 200% 缩放" }),
+                    );
+                };
+                if is_activity_island_running() {
+                    send_island_command(7440 + idx as usize);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.island_scale_percent = percent;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("scalePercent".into(), json!(percent));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": format!("灵动岛缩放已调整为 {percent}%"),
+                        "state": state
+                    }),
+                )
+            }
+            "resetIslandPosition" => {
+                if is_activity_island_running() {
+                    send_island_command(7454);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.island_offset_x = 0;
+                        s.island_top_y = None;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("offsetX".into(), json!(0));
+                    obj.insert("topY".into(), Value::Null);
+                    obj.insert("centered".into(), json!(true));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": "灵动岛已重置到顶部居中",
+                        "state": state
+                    }),
+                )
+            }
+            "setSystemVolume" => {
+                let vol = req
+                    .payload
+                    .get("volume")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(50)
+                    .min(100) as u8;
+                match crate::audio::set_master_volume(vol) {
+                    Ok(a) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "audio": { "available": a.available, "volume": a.volume, "muted": a.muted }
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "toggleSystemMute" => match crate::audio::toggle_master_mute() {
+                Ok(a) => (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "audio": { "available": a.available, "volume": a.volume, "muted": a.muted }
+                    }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "setAudioOutput" => {
+                let dev_id = req
+                    .payload
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match crate::audio::set_default_audio_output(dev_id) {
+                    Ok(outputs) => {
+                        let a = crate::audio::read_master_audio();
+                        let dev_name = outputs
+                            .iter()
+                            .find(|d| d.is_default)
+                            .map(|d| d.name.clone())
+                            .unwrap_or_default();
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "audio": {
+                                    "available": a.available,
+                                    "volume": a.volume,
+                                    "muted": a.muted,
+                                    "deviceName": dev_name,
+                                    "outputs": outputs
+                                }
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "setSystemBrightness" => {
+                let pct = req
+                    .payload
+                    .get("percent")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(75)
+                    .min(100) as u8;
+                match crate::audio::set_display_brightness(pct) {
+                    Ok(br) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "brightness": br
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "openSystemSettings" => {
+                let page = req
+                    .payload
+                    .get("page")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match open_windows_settings(page) {
+                    Ok(()) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "openFolder" => {
+                let target = req
+                    .payload
+                    .get("target")
+                    .and_then(Value::as_str)
+                    .unwrap_or("data");
+                match open_known_folder(target) {
+                    Ok(()) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "setTaskbarPolicy" => {
+                let cur = crate::desktop_tools::read_taskbar_status();
+                let enabled = req
+                    .payload
+                    .get("enabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(cur.enabled);
+                let effect = req
+                    .payload
+                    .get("effect")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&cur.effect);
+                let auto_hide = req
+                    .payload
+                    .get("autoHide")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(cur.auto_hide);
+                let fully_hidden = req
+                    .payload
+                    .get("fullyHidden")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(cur.fully_hidden);
+                match crate::desktop_tools::apply_taskbar_policy(
+                    enabled,
+                    effect,
+                    auto_hide,
+                    fully_hidden,
+                ) {
+                    Ok(_) => {
+                        let msg = if !enabled {
+                            "已关闭任务栏美化，恢复系统默认外观"
+                        } else if fully_hidden {
+                            "已完全隐藏系统任务栏"
+                        } else if auto_hide {
+                            "已应用任务栏美化并开启自动隐藏"
+                        } else {
+                            match effect {
+                                "blur" => "已应用任务栏磨砂毛玻璃效果",
+                                "acrylic" => "已应用任务栏亚克力质感",
+                                "default" => "已切换为系统默认任务栏材质",
+                                _ => "已应用透明任务栏效果",
+                            }
+                        };
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "message": msg,
+                                "state": self.full_state_json(),
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "toggleTaskbarQuick" => {
+                let cur = crate::desktop_tools::read_taskbar_status();
+                let next_enabled = !cur.enabled;
+                let effect = if cur.effect == "default" {
+                    "transparent"
+                } else {
+                    cur.effect.as_str()
+                };
+                match crate::desktop_tools::apply_taskbar_policy(
+                    next_enabled,
+                    effect,
+                    if next_enabled { cur.auto_hide } else { false },
+                    if next_enabled { cur.fully_hidden } else { false },
+                ) {
+                    Ok(_) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": if next_enabled { "已开启任务栏透明美化" } else { "已恢复系统默认任务栏" },
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "resetTaskbar" => match crate::desktop_tools::restore_taskbar_default() {
+                Ok(_) => (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": "已恢复 Windows 系统默认任务栏",
+                        "state": self.full_state_json(),
+                    }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "toggleDesktopIcons" => match crate::desktop_tools::toggle_desktop_icons() {
+                Ok(st) => (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": if st.hidden { "已隐藏桌面图标，畅享纯净壁纸" } else { "已恢复显示桌面图标" },
+                        "state": self.full_state_json(),
+                    }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "setDesktopIconsHidden" => {
+                let hide = req
+                    .payload
+                    .get("hidden")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                match crate::desktop_tools::set_desktop_icons_hidden(hide) {
+                    Ok(st) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": if st.hidden { "已隐藏桌面图标" } else { "已恢复显示桌面图标" },
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "saveDesktopIconsPrefs" => {
+                let dbl = req.payload.get("doubleClickHide").and_then(Value::as_bool);
+                let idle = req.payload.get("autoHideIdle").and_then(Value::as_bool);
+                let secs = req
+                    .payload
+                    .get("idleSeconds")
+                    .and_then(Value::as_u64)
+                    .map(|v| v as u16);
+                match crate::desktop_tools::save_desktop_icons_prefs(dbl, idle, secs) {
+                    Ok(_) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": "已保存桌面图标显隐偏好",
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "openDesktopItem" => {
+                let path = req
+                    .payload
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match crate::desktop_tools::open_shell_uri_or_path(path) {
+                    Ok(()) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "message": "已打开桌面项目" }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "revealDesktopItem" => {
+                let path = req
+                    .payload
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match crate::desktop_tools::reveal_in_explorer(path) {
+                    Ok(()) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "openDesktopFolder" => {
+                let target = std::env::var("USERPROFILE")
+                    .map(|p| PathBuf::from(p).join("Desktop").display().to_string())
+                    .unwrap_or_else(|_| "Desktop".to_string());
+                match crate::desktop_tools::open_shell_uri_or_path(&target) {
+                    Ok(()) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "applyWallpaperFile" => {
+                let path = req
+                    .payload
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match crate::desktop_tools::apply_wallpaper_file(path) {
+                    Ok(applied) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": format!("已设为系统桌面壁纸：{applied}"),
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "pickWallpaperFile" => match crate::desktop_tools::pick_wallpaper_file_dialog() {
+                Ok(Some(chosen)) => match crate::desktop_tools::apply_wallpaper_file(&chosen) {
+                    Ok(_) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": "已切换为所选本地壁纸",
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                },
+                Ok(None) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "applyWallpaperScene" => {
+                let scene_id = req
+                    .payload
+                    .get("sceneId")
+                    .and_then(Value::as_str)
+                    .unwrap_or("scene");
+                let idx = req
+                    .payload
+                    .get("index")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0) as usize;
+                let palettes: [[[u8; 3]; 3]; 6] = [
+                    [[22, 34, 62], [46, 86, 148], [108, 178, 245]],
+                    [[16, 48, 56], [28, 108, 114], [96, 214, 198]],
+                    [[38, 28, 56], [106, 62, 134], [228, 142, 168]],
+                    [[20, 26, 36], [58, 74, 98], [148, 174, 212]],
+                    [[44, 34, 24], [122, 86, 54], [228, 174, 116]],
+                    [[18, 42, 34], [42, 104, 78], [134, 210, 164]],
+                ];
+                let wp_dir = resolve_wallpaper_root_from_env()
+                    .unwrap_or_else(|| std::env::temp_dir().join("HarborDeskWallpapers"));
+                match crate::desktop_tools::apply_builtin_scene_wallpaper(
+                    &wp_dir,
+                    scene_id,
+                    palettes[idx % palettes.len()],
+                ) {
+                    Ok(_) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": "已应用精选氛围场景壁纸，Dock 毛玻璃将自动同步",
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "mediaControl" => {
+                let action = req
+                    .payload
+                    .get("action")
+                    .and_then(Value::as_str)
+                    .unwrap_or("playpause");
+                match crate::desktop_tools::send_media_key(action) {
+                    Ok(()) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "message": "已发送媒体控制指令" }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "setSpectrumGate" => {
+                let enabled = req
+                    .payload
+                    .get("enabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                (
+                    Some(WindowCommand::SetSpectrumGate { enabled }),
+                    json!({ "type": "result", "replyTo": id, "ok": true, "gate": enabled }),
+                )
+            }
+            "triggerSnip" => match crate::desktop_tools::trigger_system_snip() {
+                Ok(()) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "message": "已唤起系统区域截图" }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "getWidgetInit" => (None, self.widget_init_json()),
+            "saveWidgetData" => {
+                let patch = req.payload.get("patch").cloned().unwrap_or(Value::Null);
+                match crate::widget_store::update(|d| {
+                    if let Some(v) = patch.get("todos") {
+                        d.todos = v.clone();
+                    }
+                    if let Some(v) = patch.get("countdowns") {
+                        d.countdowns = v.clone();
+                    }
+                    if let Some(v) = patch.get("habits") {
+                        d.habits = v.clone();
+                    }
+                    if let Some(v) = patch.get("calendarNotes").and_then(Value::as_object) {
+                        d.calendar_notes = v
+                            .iter()
+                            .filter_map(|(k, val)| val.as_str().map(|s| (k.clone(), s.to_string())))
+                            .collect();
+                    }
+                    if let Some(v) = patch.get("weatherCity").and_then(Value::as_str) {
+                        d.weather_city = v.to_string();
+                    }
+                    if let Some(v) = patch.get("weatherLat").and_then(Value::as_f64) {
+                        d.weather_lat = v;
+                    }
+                    if let Some(v) = patch.get("weatherLon").and_then(Value::as_f64) {
+                        d.weather_lon = v;
+                    }
+                    if let Some(v) = patch.get("pomodoroSessions").and_then(Value::as_u64) {
+                        d.pomodoro_sessions = v as u32;
+                    }
+                    if let Some(v) = patch.get("clockStyle").and_then(Value::as_str) {
+                        d.clock_style = v.to_string();
+                    }
+                    if let Some(v) = patch.get("spectrumStyle").and_then(Value::as_str) {
+                        d.spectrum_style = v.to_string();
+                    }
+                    if let Some(v) = patch.get("momentPhotos").and_then(Value::as_array) {
+                        d.moment_photos = v
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_string)
+                            .collect();
+                    }
+                }) {
+                    Ok(saved) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "widgetData": saved }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "toggleWidgetTopmost" => {
+                let kind = req
+                    .payload
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .or(self.widget_kind.as_deref())
+                    .unwrap_or("clock")
+                    .to_string();
+                let key = crate::widget_store::normalize_widget_kind(&kind).to_string();
+                let next = crate::widget_store::update(|d| {
+                    let entry = d.placements.entry(key.clone()).or_default();
+                    entry.topmost = !entry.topmost;
+                })
+                .ok()
+                .and_then(|d| d.placements.get(&key).map(|p| p.topmost))
+                .unwrap_or(false);
+                (
+                    Some(WindowCommand::ToggleTopmost { topmost: next }),
+                    json!({ "type": "result", "replyTo": id, "ok": true, "topmost": next }),
+                )
+            }
+            "setWidgetScale" => {
+                let kind = req
+                    .payload
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .or(self.widget_kind.as_deref())
+                    .unwrap_or("clock")
+                    .to_string();
+                let raw_scale = req
+                    .payload
+                    .get("scalePercent")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(100) as u16;
+                let scale = crate::widget_store::clamp_widget_scale(raw_scale);
+                let key = crate::widget_store::normalize_widget_kind(&kind).to_string();
+                let _ = crate::widget_store::update(|d| {
+                    let entry = d.placements.entry(key.clone()).or_default();
+                    entry.scale_percent = scale;
+                });
+                let (width, height) = crate::widget_store::widget_scaled_size(&key, scale);
+                (
+                    Some(WindowCommand::ResizeWidget { width, height }),
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "scalePercent": scale,
+                    }),
+                )
+            }
+            "toggleWidgetLocked" => {
+                let kind = req
+                    .payload
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .or(self.widget_kind.as_deref())
+                    .unwrap_or("clock")
+                    .to_string();
+                let key = crate::widget_store::normalize_widget_kind(&kind).to_string();
+                let next = crate::widget_store::update(|d| {
+                    let entry = d.placements.entry(key.clone()).or_default();
+                    entry.locked = !entry.locked;
+                })
+                .ok()
+                .and_then(|d| d.placements.get(&key).map(|p| p.locked))
+                .unwrap_or(false);
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "locked": next }),
+                )
+            }
+            "setSingleWidgetMaterial" => {
+                let kind = req
+                    .payload
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .or(self.widget_kind.as_deref())
+                    .unwrap_or("clock")
+                    .to_string();
+                let mat = req
+                    .payload
+                    .get("material")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                let clean = match mat.as_str() {
+                    "liquid-glass" | "frosted-glass" | "solid" | "none" => Some(mat),
+                    _ => None,
+                };
+                let key = crate::widget_store::normalize_widget_kind(&kind).to_string();
+                let _ = crate::widget_store::update(|d| {
+                    let entry = d.placements.entry(key.clone()).or_default();
+                    entry.material_override = clean.clone();
+                });
+                let effective = clean
+                    .clone()
+                    .unwrap_or_else(|| self.current_widget_material(&key));
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "material": effective,
+                        "materialOverride": clean.unwrap_or_default(),
+                    }),
+                )
+            }
+            "toggleAutoRestoreWidgets" => {
+                match crate::widget_store::update(|d| {
+                    d.auto_restore_widgets = !d.auto_restore_widgets;
+                }) {
+                    Ok(saved) => {
+                        let msg = if saved.auto_restore_widgets {
+                            "已开启：下次启动 HarborDock 时自动恢复桌面玻璃小组件"
+                        } else {
+                            "已关闭启动时自动恢复桌面小组件"
+                        };
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "toast": msg,
+                                "state": self.full_state_json(),
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "pickMomentPhoto" => match crate::desktop_tools::pick_wallpaper_file_dialog() {
+                Ok(Some(chosen)) => match crate::widget_store::update(|d| {
+                    if !d.moment_photos.iter().any(|p| p.eq_ignore_ascii_case(&chosen)) {
+                        d.moment_photos.push(chosen);
+                    }
+                }) {
+                    Ok(saved) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "widgetData": saved }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                },
+                Ok(None) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "loadImageDataUrl" => {
+                let path = req
+                    .payload
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match load_local_image_data_url(path) {
+                    Ok(data_url) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "dataUrl": data_url }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "closeAllWidgets" => {
+                crate::close_all_glass_widgets();
+                let state = self.full_state_json();
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": "已关闭全部桌面玻璃浮窗",
+                        "state": state,
+                    }),
+                )
+            }
+            other => (
+                None,
+                json!({ "type": "result", "replyTo": id, "ok": false, "error": format!("未注册操作：{other}") }),
+            ),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowCommand {
+    Minimize,
+    MaximizeToggle,
+    Close,
+    StartDrag,
+    SyncTheme { dark: bool },
+    ToggleTopmost { topmost: bool },
+    ResizeWidget { width: i32, height: i32 },
+    SetSpectrumGate { enabled: bool },
+}
+
+#[derive(Deserialize)]
+struct BridgeRequest {
+    #[serde(default)]
+    id: String,
+    action: String,
+    #[serde(default)]
+    payload: Value,
+}
+
+pub fn normalize_page(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "appearance" | "dock" | "theme" | "material" => "appearance",
+        "island" | "activity-island" | "dynamic-island" => "island",
+        "widgets" | "widget" => "widgets",
+        "wallpapers" | "wallpaper" => "wallpapers",
+        "music" => "music",
+        "performance" | "perf" => "performance",
+        "settings" | "general" | "updates" | "account" => "settings",
+        "taskbar" => "taskbar",
+        "desktop-icons" | "icons" => "desktop-icons",
+        "organizer" => "organizer",
+        "desktop" => "desktop",
+        _ => "overview",
+    }
+}
+
+fn metrics_to_payload(m: &Metrics) -> TelemetryPayload {
+    const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+    let (used_gb, total_gb, mem_pct) = match m.memory {
+        Some(mem) if mem.total_bytes > 0 => {
+            let used = mem.used_bytes as f64 / GIB;
+            let total = mem.total_bytes as f64 / GIB;
+            let pct = (mem.used_bytes as f64 / mem.total_bytes as f64) * 100.0;
+            (used, total, pct)
+        }
+        _ => (0.0, 0.0, 0.0),
+    };
+    let (vram_used_gb, vram_total_gb, vram_pct) = match m.gpu_vram {
+        Some(vram) if vram.total_bytes > 0 && vram.used_bytes <= vram.total_bytes => {
+            let used = vram.used_bytes as f64 / GIB;
+            let total = vram.total_bytes as f64 / GIB;
+            let pct = (vram.used_bytes as f64 / vram.total_bytes as f64) * 100.0;
+            (
+                Some((used * 100.0).round() / 100.0),
+                Some((total * 100.0).round() / 100.0),
+                Some((pct.clamp(0.0, 100.0) * 10.0).round() / 10.0),
+            )
+        }
+        _ => (None, None, None),
+    };
+    let (down, up) = match m.network {
+        Some(n) => (
+            n.download_bytes_per_sec / 1024.0,
+            n.upload_bytes_per_sec / 1024.0,
+        ),
+        None => (0.0, 0.0),
+    };
+    let round1 = |v: f64| (v * 10.0).round() / 10.0;
+    let cpu_pct = m.cpu_percent.unwrap_or(0.0).clamp(0.0, 100.0);
+    let cpu_active_cores = m.cpu_active_cores().map(round1).unwrap_or(0.0);
+    TelemetryPayload {
+        cpu_percent: cpu_pct,
+        cpu_active_cores,
+        cpu_logical_cores: m.cpu_logical_cores,
+        cpu_freq_mhz: m.cpu_freq_mhz,
+        cpu_base_freq_mhz: m.cpu_base_freq_mhz,
+        cpu_power_watts: m.cpu_power_watts.map(round1),
+        cpu_temp_c: m.cpu_temp_c,
+        memory_percent: mem_pct.clamp(0.0, 100.0),
+        memory_used_gb: round1(used_gb),
+        memory_total_gb: round1(total_gb),
+        gpu_percent: m.gpu_percent.unwrap_or(0.0).clamp(0.0, 100.0),
+        gpu_vram_percent: vram_pct,
+        gpu_vram_used_gb: vram_used_gb,
+        gpu_vram_total_gb: vram_total_gb,
+        gpu_freq_mhz: m.gpu_freq_mhz,
+        gpu_max_freq_mhz: m.gpu_max_freq_mhz,
+        gpu_power_watts: m.gpu_power_watts.map(round1),
+        gpu_power_limit_watts: m.gpu_power_limit_watts.map(round1),
+        gpu_temp_c: m.gpu_temp_c,
+        gpu_fan_percent: m.gpu_fan_percent,
+        system_power_watts: m.system_power_watts.map(round1),
+        net_down_kbs: round1(down),
+        net_up_kbs: round1(up),
+        cpu_ready: m.cpu_percent.is_some(),
+        gpu_ready: m.gpu_percent.is_some(),
+    }
+}
+
+fn dock_preset_key(p: DockPreset) -> &'static str {
+    match p {
+        DockPreset::Transparent => "transparent",
+        DockPreset::Frosted => "frosted",
+        DockPreset::Liquid => "liquid",
+        DockPreset::Solid => "solid",
+    }
+}
+
+fn dock_preset_label(p: DockPreset) -> &'static str {
+    match p {
+        DockPreset::Transparent => "透明",
+        DockPreset::Frosted => "磨砂",
+        DockPreset::Liquid => "液态玻璃",
+        DockPreset::Solid => "实心",
+    }
+}
+
+fn parse_dock_preset(s: &str) -> Option<(DockPreset, usize)> {
+    match s {
+        "transparent" => Some((DockPreset::Transparent, 101)),
+        "frosted" => Some((DockPreset::Frosted, 102)),
+        "liquid" => Some((DockPreset::Liquid, 103)),
+        "solid" => Some((DockPreset::Solid, 104)),
+        _ => None,
+    }
+}
+
+fn language_code(l: Language) -> &'static str {
+    match l {
+        Language::SimplifiedChinese => "zh-CN",
+        Language::TraditionalChinese => "zh-TW",
+        Language::English => "en",
+    }
+}
+
+fn theme_code(t: Theme) -> &'static str {
+    match t {
+        Theme::System => "system",
+        Theme::Light => "light",
+        Theme::Dark => "dark",
+    }
+}
+
+fn dock_startup_store() -> Option<StartupStore> {
+    let dir = resolve_data_root_from_env()
+        .or_else(|| local_app_data_from_env().map(|p| p.join("HarborDesk")))?;
+    StartupStore::open_in(dir.join("Dock")).ok()
+}
+
+fn apply_preferences_patch(payload: &Value) -> Result<bool, String> {
+    let local = local_app_data_from_env().ok_or_else(|| "未找到 LOCALAPPDATA 目录".to_string())?;
+    let store = PrefStore::open_in(&local)?;
+    let mut next: Preferences = store.preferences().clone();
+
+    if let Some(lang) = payload.get("language").and_then(Value::as_str) {
+        next.language = match lang {
+            "zh-CN" => Language::SimplifiedChinese,
+            "zh-TW" => Language::TraditionalChinese,
+            "en" => Language::English,
+            _ => return Err("不支持的语言代码".into()),
+        };
+    }
+    if let Some(theme) = payload.get("uiTheme").and_then(Value::as_str) {
+        next.ui_theme = match theme {
+            "system" => Theme::System,
+            "light" => Theme::Light,
+            "dark" => Theme::Dark,
+            _ => return Err("不支持的主题值".into()),
+        };
+    }
+    if let Some(scale) = payload.get("interfaceScale").and_then(Value::as_u64) {
+        let s = scale as u16;
+        if harbor_app_preferences::INTERFACE_SCALES.contains(&s) {
+            next.interface_scale = s;
+        } else {
+            return Err("不支持的界面缩放挡位".into());
+        }
+    }
+    if let Some(v) = payload.get("autostart").and_then(Value::as_bool) {
+        next.autostart = v;
+    }
+    if let Some(v) = payload.get("balancedMode").and_then(Value::as_bool) {
+        next.balanced_mode = v;
+    }
+    if let Some(v) = payload.get("gameMode").and_then(Value::as_bool) {
+        next.game_mode = v;
+    }
+    if let Some(v) = payload.get("autoGameMode").and_then(Value::as_bool) {
+        next.auto_game_mode = v;
+    }
+    if let Some(v) = payload.get("updateReminders").and_then(Value::as_bool) {
+        next.update_reminders = v;
+    }
+
+    let prepared = store.prepare(&next)?;
+    prepared.commit()?;
+    broadcast_preferences_changed();
+    let palette = resolve_theme_palette(next.ui_theme);
+    Ok(palette.dark)
+}
+
+fn widget_material_code(m: WidgetMaterial) -> &'static str {
+    match m {
+        WidgetMaterial::LiquidGlass => "liquid-glass",
+        WidgetMaterial::FrostedGlass => "frosted-glass",
+        WidgetMaterial::Solid => "solid",
+        WidgetMaterial::None => "none",
+    }
+}
+
+fn parse_widget_material(s: &str) -> Option<WidgetMaterial> {
+    match s {
+        "liquid-glass" => Some(WidgetMaterial::LiquidGlass),
+        "frosted-glass" => Some(WidgetMaterial::FrostedGlass),
+        "solid" => Some(WidgetMaterial::Solid),
+        "none" => Some(WidgetMaterial::None),
+        _ => None,
+    }
+}
+
+const ALL_WIDGET_KINDS: &[(&str, WidgetKind, &str, &str, &str)] = &[
+    ("clock", WidgetKind::Clock, "时钟与倒计时", "模拟/数字时钟与倒计时浮窗", "--clock"),
+    ("calendar", WidgetKind::Calendar, "桌面日历", "月视图与日程联动卡片", "--calendar"),
+    ("todo", WidgetKind::TodoToday, "今日待办", "轻量桌面清单与提醒", "--todo-today"),
+    ("pomodoro", WidgetKind::Pomodoro, "番茄钟", "专注计时与休息节奏", "--pomodoro"),
+    ("almanac", WidgetKind::Almanac, "传统黄历", "农历节气与每日宜忌", "--almanac"),
+    ("countdown", WidgetKind::CountdownDays, "倒数日", "重要日期进度与天数组件", "--countdown-days"),
+    ("recurring", WidgetKind::TaskSeries, "重复日程", "周期习惯与例行任务", "--recurring"),
+    ("moments", WidgetKind::Moments, "时光相册", "本地照片与视频轮播画框", "--moments"),
+];
+
+fn apply_widget_material(target: &str, mat_str: &str) -> Result<usize, String> {
+    let mat = parse_widget_material(mat_str).ok_or_else(|| "不支持的组件材质".to_string())?;
+    let mut updated = 0usize;
+    for &(key, kind, _, _, _) in ALL_WIDGET_KINDS {
+        if target != "all" && target != key {
+            continue;
+        }
+        let mut store = WidgetStyleStore::open_default(kind)?;
+        let mut prefs = store.preferences().clone();
+        for appearance in &mut prefs.appearances {
+            appearance.material = mat;
+        }
+        store.save(&prefs)?;
+        updated += 1;
+    }
+    if updated == 0 {
+        return Err("未找到匹配的桌面组件".into());
+    }
+    Ok(updated)
+}
+
+fn collect_widgets() -> Vec<Value> {
+    let mut list = Vec::new();
+    for &(key, kind, title, desc, flag) in ALL_WIDGET_KINDS {
+        let (material, locked, scale) = WidgetStyleStore::open_default(kind)
+            .ok()
+            .map(|s| {
+                let p = s.preferences();
+                let mat = p
+                    .appearances
+                    .get(p.theme)
+                    .or_else(|| p.appearances.first())
+                    .map(|a| widget_material_code(a.material))
+                    .unwrap_or("liquid-glass");
+                (mat, p.locked, p.scale)
+            })
+            .unwrap_or(("liquid-glass", false, 100));
+        list.push(json!({
+            "key": key,
+            "title": title,
+            "description": desc,
+            "flag": flag,
+            "material": material,
+            "locked": locked,
+            "scale": scale,
+            "running": crate::is_glass_widget_running(key),
+            "category": "widget",
+        }));
+    }
+    list.push(json!({
+        "key": "weather",
+        "title": "天气与地点",
+        "description": "实时城市天气与温湿风压玻璃卡片",
+        "flag": "--weather",
+        "material": "liquid-glass",
+        "locked": false,
+        "scale": 100,
+        "running": crate::is_glass_widget_running("weather"),
+        "category": "widget",
+    }));
+    list.push(json!({
+        "key": "performance",
+        "title": "硬件性能浮窗",
+        "description": "CPU / 内存 / GPU 占用、频率与功耗实时监控卡",
+        "flag": "--performance",
+        "material": "liquid-glass",
+        "locked": false,
+        "scale": 100,
+        "running": crate::is_glass_widget_running("performance"),
+        "category": "overlay",
+    }));
+    list.push(json!({
+        "key": "activity-island",
+        "title": "灵动岛",
+        "description": "顶栏动态胶囊 · 性能/天气/音乐/提醒",
+        "flag": "--activity-island",
+        "material": "liquid-glass",
+        "locked": false,
+        "scale": 100,
+        "running": is_activity_island_running(),
+        "category": "overlay",
+    }));
+    list.push(json!({
+        "key": "spectrum",
+        "title": "音频频谱",
+        "description": "实时音频波形 · 脉冲/方块/波浪与音乐门控",
+        "flag": "--spectrum",
+        "material": "liquid-glass",
+        "locked": false,
+        "scale": 100,
+        "running": crate::is_glass_widget_running("spectrum"),
+        "category": "overlay",
+    }));
+    list.push(json!({
+        "key": "organizer",
+        "title": "桌面整理收纳",
+        "description": "智能分类浏览桌面应用、文件夹与文档",
+        "flag": "--organizer",
+        "material": "frosted-glass",
+        "locked": false,
+        "scale": 100,
+        "running": false,
+        "category": "overlay",
+    }));
+    list
+}
+
+fn load_local_image_data_url(path: &str) -> Result<String, String> {
+    let p = std::path::Path::new(path);
+    let meta = std::fs::metadata(p).map_err(|_| "图片文件不存在".to_string())?;
+    if !meta.is_file() || meta.len() > 8 * 1024 * 1024 {
+        return Err("图片超过 8 MB 限制".to_string());
+    }
+    let bytes = std::fs::read(p).map_err(|e| format!("读取图片失败：{e}"))?;
+    let ext = p
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("png")
+        .to_ascii_lowercase();
+    let mime = match ext.as_str() {
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        _ => "image/png",
+    };
+    Ok(format!(
+        "data:{mime};base64,{}",
+        crate::apps::base64_encode(&bytes)
+    ))
+}
+
+fn collect_wallpapers(wallpaper_dir: &str) -> Value {
+    let scenes: Vec<Value> = builtin_dynamic_catalog()
+        .into_iter()
+        .map(|entry| {
+            json!({
+                "id": entry.id,
+                "name": entry.name,
+                "category": entry.category,
+                "source": entry.source,
+            })
+        })
+        .collect();
+
+    let (favorites_count, history_count, active_count) = resolve_data_root_from_env()
+        .and_then(|root| WallpaperLibraryStore::open_in(root.join("Wallpaper")).ok())
+        .map(|s| (s.favorites().len(), s.history().len(), s.active_dynamic().len()))
+        .unwrap_or((0, 0, 0));
+
+    let mut local_files = Vec::new();
+    if !wallpaper_dir.is_empty() {
+        if let Ok(rd) = std::fs::read_dir(wallpaper_dir) {
+            for entry in rd.flatten().take(24) {
+                let path = entry.path();
+                let ext = path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                if matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp" | "bmp" | "mp4") {
+                    if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                        local_files.push(json!({
+                            "name": name,
+                            "path": path.display().to_string(),
+                            "kind": if ext == "mp4" { "video" } else { "image" },
+                        }));
+                    }
+                }
+            }
+        }
+    }
+
+    json!({
+        "directory": wallpaper_dir,
+        "currentPath": crate::desktop_tools::current_system_wallpaper(),
+        "scenes": scenes,
+        "localFiles": local_files,
+        "favoritesCount": favorites_count,
+        "historyCount": history_count,
+        "activeDynamicCount": active_count,
+    })
+}
+
+fn collect_music() -> Value {
+    match MusicLibrary::open_default() {
+        Ok(lib) => {
+            let current_id = lib.cursor_id().map(str::to_string);
+            let tracks: Vec<Value> = lib
+                .tracks()
+                .iter()
+                .take(40)
+                .map(|t| {
+                    json!({
+                        "id": t.id(),
+                        "title": t.title(),
+                        "path": t.path().display().to_string(),
+                        "active": current_id.as_deref() == Some(t.id()),
+                    })
+                })
+                .collect();
+            json!({
+                "count": lib.tracks().len(),
+                "currentTitle": lib.current().map(|t| t.title()).unwrap_or("尚未添加本地曲目"),
+                "tracks": tracks,
+            })
+        }
+        Err(_) => json!({
+            "count": 0,
+            "currentTitle": "尚未添加本地曲目",
+            "tracks": [],
+        }),
+    }
+}
+
+fn collect_weather() -> Value {
+    match WeatherStore::from_env() {
+        Ok(store) => {
+            let loaded = store.load();
+            if let Some(place) = loaded.place {
+                json!({
+                    "configured": true,
+                    "name": place.name,
+                    "latitude": place.latitude,
+                    "longitude": place.longitude,
+                })
+            } else {
+                let w = crate::widget_store::load();
+                json!({
+                    "configured": true,
+                    "name": w.weather_city,
+                    "latitude": w.weather_lat,
+                    "longitude": w.weather_lon,
+                })
+            }
+        }
+        Err(_) => {
+            let w = crate::widget_store::load();
+            json!({
+                "configured": true,
+                "name": w.weather_city,
+                "latitude": w.weather_lat,
+                "longitude": w.weather_lon,
+            })
+        }
+    }
+}
+
+fn collect_account() -> Value {
+    let root = resolve_data_root_from_env()
+        .map(|p| p.join("Account"))
+        .unwrap_or_else(|| PathBuf::from("."));
+    let cfg = AccountConfig::load_from_storage_or_default(&root)
+        .map(|loaded| loaded.config)
+        .unwrap_or_else(|_| AccountConfig::harbordock_default());
+    json!({
+        "redirectUri": cfg.redirect_uri,
+        "issuerConfigured": !cfg.issuer.trim().is_empty(),
+    })
+}
+
+pub fn is_allowlisted_flag(flag: &str) -> bool {
+    matches!(
+        flag,
+        "--edge-dock"
+            | "--windowed"
+            | "--launcher"
+            | "--clock"
+            | "--calendar"
+            | "--weather"
+            | "--todo"
+            | "--todo-today"
+            | "--pomodoro"
+            | "--almanac"
+            | "--countdown-days"
+            | "--recurring"
+            | "--moments"
+            | "--activity-island"
+            | "--spectrum"
+            | "--organizer"
+            | "--capture"
+            | "--wallpaper"
+            | "--music"
+            | "--desktop-icons"
+            | "--taskbar"
+            | "--updates"
+            | "--account"
+            | "--performance"
+            | "--settings"
+            | "--control-center"
+            | "--studio"
+            | "--quick-center"
+    )
+}
+
+fn launch_allowlisted_panel(flag: &str, extra: Option<&str>) -> Result<(), String> {
+    if !is_allowlisted_flag(flag) {
+        return Err(format!("不允许启动未知参数：{flag}"));
+    }
+    if is_dock_running() {
+        let routed_cmd = match (flag, extra) {
+            ("--activity-island", _) => Some(174),
+            ("--quick-center", _) => Some(152),
+            ("--launcher", _) => Some(180),
+            ("--studio", None) => Some(169),
+            _ => None,
+        };
+        if let Some(cmd_id) = routed_cmd {
+            send_dock_command(cmd_id);
+            return Ok(());
+        }
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("无法获取程序路径：{e}"))?;
+    let mut cmd = Command::new(exe);
+    cmd.arg(flag);
+    if flag == "--studio" {
+        if let Some(page) = extra {
+            cmd.arg(normalize_page(page));
+        }
+    }
+    cmd.spawn()
+        .map(|_| ())
+        .map_err(|e| format!("启动 {flag} 失败：{e}"))
+}
+
+#[cfg(windows)]
+fn is_dock_running() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
+    let cls: Vec<u16> = "HarborDesk.IndependentDock.Interactive"
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    unsafe { FindWindowW(cls.as_ptr(), std::ptr::null()) != 0 }
+}
+
+#[cfg(not(windows))]
+fn is_dock_running() -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn is_dock_visible() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindowVisible};
+    let cls: Vec<u16> = "HarborDesk.IndependentDock.Interactive"
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    unsafe {
+        let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
+        hwnd != 0 && IsWindowVisible(hwnd) != 0
+    }
+}
+
+#[cfg(not(windows))]
+fn is_dock_visible() -> bool {
+    false
+}
+
+fn is_dock_topmost() -> bool {
+    harbor_app_preferences::shell_state::load_from_env().dock_topmost
+}
+
+fn is_activity_island_topmost() -> bool {
+    harbor_app_preferences::shell_state::load_from_env().island_topmost
+}
+
+#[cfg(windows)]
+fn send_island_command(cmd_id: usize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_COMMAND};
+    let cls: Vec<u16> = "HarborDesk.ActivityIsland.v1"
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    unsafe {
+        let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
+        if hwnd != 0 {
+            let _ = PostMessageW(hwnd, WM_COMMAND, cmd_id, 0);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn send_island_command(_cmd_id: usize) {}
+
+#[cfg(windows)]
+fn is_menubar_running() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
+    let cls: Vec<u16> = "HarborDesk.MacMenuBar.v1"
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    unsafe { FindWindowW(cls.as_ptr(), std::ptr::null()) != 0 }
+}
+
+#[cfg(not(windows))]
+fn is_menubar_running() -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn send_menubar_command(cmd_id: usize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_COMMAND};
+    let cls: Vec<u16> = "HarborDesk.MacMenuBar.v1"
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    unsafe {
+        let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
+        if hwnd != 0 {
+            let _ = PostMessageW(hwnd, WM_COMMAND, cmd_id, 0);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn send_menubar_command(_cmd_id: usize) {}
+
+#[cfg(windows)]
+fn is_activity_island_running() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
+    let cls: Vec<u16> = "HarborDesk.ActivityIsland.v1"
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    unsafe { FindWindowW(cls.as_ptr(), std::ptr::null()) != 0 }
+}
+
+#[cfg(not(windows))]
+fn is_activity_island_running() -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn close_activity_island() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_CLOSE};
+    let cls: Vec<u16> = "HarborDesk.ActivityIsland.v1"
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    unsafe {
+        let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
+        if hwnd != 0 {
+            let _ = PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn close_activity_island() {}
+
+#[cfg(windows)]
+fn send_dock_command(cmd_id: usize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_COMMAND};
+    let cls: Vec<u16> = "HarborDesk.IndependentDock.Interactive"
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    unsafe {
+        let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
+        if hwnd != 0 {
+            let _ = PostMessageW(hwnd, WM_COMMAND, cmd_id, 0);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn send_dock_command(_cmd_id: usize) {}
+
+#[cfg(windows)]
+fn open_windows_settings(page: &str) -> Result<(), String> {
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let uri = match page {
+        "wifi" => "ms-settings:network-wifi",
+        "bluetooth" => "ms-settings:bluetooth",
+        "sound" => "ms-settings:sound",
+        "display" => "ms-settings:display",
+        "personalization" => "ms-settings:personalization",
+        _ => return Err("不支持的系统设置页".into()),
+    };
+    let open: Vec<u16> = "open".encode_utf16().chain([0]).collect();
+    let target: Vec<u16> = uri.encode_utf16().chain([0]).collect();
+    let rc = unsafe {
+        ShellExecuteW(
+            0,
+            open.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if rc > 32 {
+        Ok(())
+    } else {
+        Err(format!("未能打开 Windows 设置（{rc}）"))
+    }
+}
+
+#[cfg(not(windows))]
+fn open_windows_settings(_page: &str) -> Result<(), String> {
+    Err("仅支持 Windows".into())
+}
+
+#[cfg(windows)]
+fn open_known_folder(target: &str) -> Result<(), String> {
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let path = match target {
+        "data" => resolve_data_root_from_env(),
+        "wallpaper" => resolve_wallpaper_root_from_env(),
+        _ => None,
+    }
+    .ok_or_else(|| "无法解析目标目录".to_string())?;
+    let _ = std::fs::create_dir_all(&path);
+    let open: Vec<u16> = "open".encode_utf16().chain([0]).collect();
+    let dir: Vec<u16> = path
+        .display()
+        .to_string()
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    let rc = unsafe {
+        ShellExecuteW(
+            0,
+            open.as_ptr(),
+            dir.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if rc > 32 {
+        Ok(())
+    } else {
+        Err(format!("未能打开目录（{rc}）"))
+    }
+}
+
+#[cfg(not(windows))]
+fn open_known_folder(_target: &str) -> Result<(), String> {
+    Err("仅支持 Windows".into())
+}
+
+#[cfg(windows)]
+fn open_shell_target(target: &str) -> Result<(), String> {
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let open: Vec<u16> = "open".encode_utf16().chain([0]).collect();
+    let dst: Vec<u16> = target.encode_utf16().chain([0]).collect();
+    let rc = unsafe {
+        ShellExecuteW(
+            0,
+            open.as_ptr(),
+            dst.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if rc > 32 {
+        Ok(())
+    } else {
+        Err(format!("未能打开系统视图（{rc}）"))
+    }
+}
+
+#[cfg(not(windows))]
+fn open_shell_target(_target: &str) -> Result<(), String> {
+    Err("仅支持 Windows".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_studio_pages_safely() {
+        assert_eq!(normalize_page("appearance"), "appearance");
+        assert_eq!(normalize_page("DOCK"), "appearance");
+        assert_eq!(normalize_page("island"), "island");
+        assert_eq!(normalize_page("activity-island"), "island");
+        assert_eq!(normalize_page("widgets"), "widgets");
+        assert_eq!(normalize_page("wallpaper"), "wallpapers");
+        assert_eq!(normalize_page("music"), "music");
+        assert_eq!(normalize_page("perf"), "performance");
+        assert_eq!(normalize_page("general"), "settings");
+        assert_eq!(normalize_page("../../../evil"), "overview");
+    }
+
+    #[test]
+    fn rejects_unknown_panel_flags() {
+        assert!(is_allowlisted_flag("--clock"));
+        assert!(is_allowlisted_flag("--studio"));
+        assert!(!is_allowlisted_flag("--evil-exec"));
+        assert!(!is_allowlisted_flag("cmd.exe"));
+    }
+
+    #[test]
+    fn bridge_returns_full_state_and_rejects_bad_action() {
+        let mut bridge = StudioBridge::new("appearance");
+        let (cmd, resp) = bridge.handle_message(r#"{"id":"1","action":"getState"}"#);
+        assert!(cmd.is_none());
+        assert_eq!(resp["type"], "state");
+        assert_eq!(resp["initialPage"], "appearance");
+        assert!(resp["widgets"].as_array().map(|a| a.len() >= 10).unwrap_or(false));
+
+        let (cmd2, resp2) = bridge.handle_message(
+            r#"{"id":"2","action":"launchPanel","payload":{"flag":"calc.exe"}}"#,
+        );
+        assert!(cmd2.is_none());
+        assert_eq!(resp2["ok"], false);
+    }
+
+    #[test]
+    fn studio_themes_catalog_is_rich_and_default_is_non_violet() {
+        assert!(STUDIO_THEMES.len() >= 7);
+        assert_eq!(STUDIO_THEMES[0].id, "obsidian");
+        assert_eq!(STUDIO_THEMES[0].dock_preset, "original");
+        assert!(STUDIO_THEMES.iter().any(|t| !t.dark));
+        assert!(STUDIO_THEMES.iter().any(|t| t.id == "lume-violet"));
+        let mut bridge = StudioBridge::new("overview");
+        let state = bridge.full_state_json();
+        assert_eq!(state["themes"].as_array().map(|a| a.len()), Some(STUDIO_THEMES.len()));
+        let (_, bad_theme) = bridge.handle_message(
+            r#"{"id":"t1","action":"setStudioTheme","payload":{"theme":"nonexistent"}}"#,
+        );
+        assert_eq!(bad_theme["ok"], false);
+
+        assert!(state["activityIsland"]["scalePercent"].is_u64());
+        assert!(state["activityIsland"]["autoHide"].is_boolean());
+        assert!(state["activityIsland"]["centered"].is_boolean());
+        assert!(state["audio"]["volume"].is_u64());
+        assert!(state["audio"]["muted"].is_boolean());
+        assert!(state["dock"]["edge"].is_string());
+        assert!(state["dock"]["reflection"].is_boolean());
+        assert!(state["telemetry"]["cpuLogicalCores"].is_u64());
+        assert!(state["telemetry"]["memoryUsedGb"].is_f64());
+        assert!(state["telemetry"]["memoryTotalGb"].is_f64());
+        assert!(state["desktopStyle"].is_string());
+        assert!(state["menuBar"]["running"].is_boolean());
+        let (_, bad_style) = bridge.handle_message(
+            r#"{"id":"ds1","action":"setDesktopStyle","payload":{"style":"unknown"}}"#,
+        );
+        assert_eq!(bad_style["ok"], false);
+        let (_, bad_scale) = bridge.handle_message(
+            r#"{"id":"s1","action":"setIslandScale","payload":{"percent":999}}"#,
+        );
+        assert_eq!(bad_scale["ok"], false);
+    }
+}

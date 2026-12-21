@@ -4,14 +4,8 @@ use std::{
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
-use windows::Win32::Graphics::{
-    Dwm::DwmFlush,
-    Dxgi::{CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput},
-};
-use windows_sys::Win32::{
-    Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST},
-    UI::WindowsAndMessaging::PostMessageW,
-};
+use windows::Win32::Graphics::Dwm::DwmFlush;
+use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
 pub const FRAME: u32 = 0x8511;
 #[derive(Default)]
 struct Gate {
@@ -117,63 +111,18 @@ impl Drop for FrameClock {
 }
 #[derive(Default)]
 struct OutputClock {
-    factory: Option<IDXGIFactory1>,
-    output: Option<IDXGIOutput>,
-    monitor: isize,
-    retry: Option<Instant>,
     fast_returns: u8,
 }
 impl OutputClock {
-    unsafe fn resolve(&mut self, m: isize) {
-        self.monitor = m;
-        self.fast_returns = 0;
-        self.output = None;
-        self.factory = CreateDXGIFactory1().ok();
-        self.retry = Some(Instant::now() + Duration::from_secs(2));
-        if let Some(f) = &self.factory {
-            for a in 0.. {
-                let Ok(ad) = f.EnumAdapters1(a) else { break };
-                for i in 0.. {
-                    let Ok(o) = ad.EnumOutputs(i) else { break };
-                    if o.GetDesc().is_ok_and(|d| d.Monitor.0 as isize == m) {
-                        self.output = Some(o);
-                        return;
-                    }
-                }
-            }
-        }
-    }
-    fn wait(&mut self, h: isize) {
+    fn wait(&mut self, _h: isize) {
         unsafe {
             let start = Instant::now();
-            let m = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST);
-            if self.monitor != m
-                || self
-                    .factory
-                    .as_ref()
-                    .is_some_and(|f| !f.IsCurrent().as_bool())
-                || (self.output.is_none() && self.retry.is_none_or(|t| start >= t))
-            {
-                self.resolve(m);
-            }
-            if let Some(o) = &self.output {
-                if o.WaitForVBlank().is_ok() {
-                    // One very short successful wait is a real vblank when the worker arrived just in time.
-                    self.fast_returns = if start.elapsed() < Duration::from_millis(1) {
-                        self.fast_returns.saturating_add(1)
-                    } else {
-                        0
-                    };
-                    if self.fast_returns < 3 {
-                        return;
-                    }
-                } else {
-                    self.output = None;
-                }
-            }
             let _ = DwmFlush();
             if start.elapsed() < Duration::from_millis(1) {
+                self.fast_returns = self.fast_returns.saturating_add(1);
                 thread::sleep(Duration::from_millis(8));
+            } else {
+                self.fast_returns = 0;
             }
         }
     }

@@ -1,0 +1,56 @@
+[package]
+name = "harbor-studio"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Unified WebView2 Studio console and floating Quick Control Center for HarborDock"
+
+[dependencies]
+harbor-account-core = { path = "../account-core" }
+harbor-app-preferences = { path = "../app-preferences" }
+harbor-audio-spectrum-panel = { path = "../audio-spectrum-panel" }
+harbor-dock-appearance = { path = "../dock-appearance" }
+harbor-dock-pins = { path = "../dock-pins" }
+harbor-dock-startup = { path = "../dock-startup" }
+harbor-dock-theme = { path = "../dock-theme" }
+harbor-music-library = { path = "../music-library" }
+harbor-performance-panel = { path = "../performance-panel" }
+harbor-wallpaper-core = { path = "../wallpaper-core" }
+harbor-weather-panel = { path = "../weather-panel" }
+harbor-widget-style = { path = "../widget-style" }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "=0.38.2"
+windows = { version = "=0.61.3", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-core = "=0.61.2"
+windows-sys = { version = "=0.52.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_Storage_FileSystem",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }

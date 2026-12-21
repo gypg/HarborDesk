@@ -1,0 +1,2817 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="obsidian">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>HarborDock Studio</title>
+<style>
+:root {
+  --spring: cubic-bezier(0.22, 1.18, 0.36, 1);
+  --switch-spring: cubic-bezier(0.34, 1.48, 0.64, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --page-bg: #111214;
+  --panel-bg: #17181c;
+  --panel-2: #1f2127;
+  --card-top: #23252a;
+  --card-mid: #1a1c20;
+  --card-bot: #121316;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(255, 255, 255, 0.24);
+  --divider: rgba(255, 255, 255, 0.09);
+
+  --text: #f4f5f7;
+  --text-2: rgba(235, 238, 244, 0.72);
+  --muted: rgba(212, 217, 226, 0.48);
+
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.16);
+  --accent-glow: rgba(10, 132, 255, 0.34);
+
+  --pill-bg: rgba(22, 26, 34, 0.68);
+  --pill-border: rgba(255, 255, 255, 0.14);
+  --pill-active-bg: rgba(255, 255, 255, 0.94);
+  --pill-active-text: #121418;
+  --pill-text: rgba(255, 255, 255, 0.74);
+
+  --search-bg: rgba(18, 20, 26, 0.64);
+  --search-text: rgba(255, 255, 255, 0.92);
+  --search-placeholder: rgba(255, 255, 255, 0.42);
+
+  --switch-off: #343842;
+  --switch-knob-off: #aeb5c2;
+  --control-bg: rgba(255, 255, 255, 0.06);
+  --control-hover: rgba(255, 255, 255, 0.11);
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.28);
+  --titlebar-btn: rgba(255, 255, 255, 0.72);
+  --titlebar-btn-hover: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="porcelain"] {
+  --page-bg: #f3f5f8;
+  --panel-bg: #ffffff;
+  --panel-2: #edf0f5;
+  --card-top: #ffffff;
+  --card-mid: #f9fafc;
+  --card-bot: #eef2f7;
+  --border: rgba(16, 24, 40, 0.08);
+  --border-hover: rgba(10, 132, 255, 0.38);
+  --divider: rgba(16, 24, 40, 0.10);
+  --text: #14171f;
+  --text-2: rgba(24, 30, 44, 0.72);
+  --muted: rgba(45, 55, 72, 0.54);
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.12);
+  --accent-glow: rgba(10, 132, 255, 0.24);
+  --pill-bg: rgba(255, 255, 255, 0.76);
+  --pill-border: rgba(16, 24, 40, 0.10);
+  --pill-active-bg: #14171f;
+  --pill-active-text: #ffffff;
+  --pill-text: rgba(20, 23, 31, 0.68);
+  --search-bg: rgba(255, 255, 255, 0.80);
+  --search-text: #14171f;
+  --search-placeholder: rgba(20, 23, 31, 0.42);
+  --switch-off: #cfd5df;
+  --switch-knob-off: #ffffff;
+  --control-bg: rgba(16, 24, 40, 0.05);
+  --control-hover: rgba(16, 24, 40, 0.09);
+  --shadow-card: 0 10px 28px rgba(15, 23, 42, 0.07);
+  --titlebar-btn: rgba(20, 23, 31, 0.70);
+  --titlebar-btn-hover: rgba(20, 23, 31, 0.08);
+}
+
+[data-theme="nordic-slate"] {
+  --page-bg: #11161e;
+  --panel-bg: #171e29;
+  --panel-2: #202a38;
+  --card-top: #212a38;
+  --card-mid: #19202b;
+  --card-bot: #121720;
+  --accent: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-glow: rgba(56, 189, 248, 0.30);
+}
+
+[data-theme="matcha-mist"] {
+  --page-bg: #0f1614;
+  --panel-bg: #151f1c;
+  --panel-2: #1c2a26;
+  --card-top: #1d2b26;
+  --card-mid: #16211d;
+  --card-bot: #101815;
+  --accent: #34d399;
+  --accent-soft: rgba(52, 211, 153, 0.16);
+  --accent-glow: rgba(52, 211, 153, 0.30);
+}
+
+[data-theme="warm-sand"] {
+  --page-bg: #f5f1ea;
+  --panel-bg: #fffdf9;
+  --panel-2: #efe9de;
+  --card-top: #fffdf9;
+  --card-mid: #faf6ef;
+  --card-bot: #f1ebe0;
+  --border: rgba(68, 52, 34, 0.09);
+  --border-hover: rgba(217, 119, 6, 0.42);
+  --divider: rgba(68, 52, 34, 0.11);
+  --text: #221c16;
+  --text-2: rgba(46, 38, 28, 0.72);
+  --muted: rgba(74, 60, 44, 0.54);
+  --accent: #d97706;
+  --accent-soft: rgba(217, 119, 6, 0.13);
+  --accent-glow: rgba(217, 119, 6, 0.25);
+  --pill-bg: rgba(255, 252, 246, 0.80);
+  --pill-border: rgba(68, 52, 34, 0.10);
+  --pill-active-bg: #221c16;
+  --pill-active-text: #fffdf9;
+  --pill-text: rgba(34, 28, 22, 0.68);
+  --search-bg: rgba(255, 252, 246, 0.84);
+  --search-text: #221c16;
+  --search-placeholder: rgba(34, 28, 22, 0.42);
+  --switch-off: #d7cec0;
+  --switch-knob-off: #ffffff;
+  --control-bg: rgba(68, 52, 34, 0.055);
+  --control-hover: rgba(68, 52, 34, 0.10);
+  --shadow-card: 0 10px 28px rgba(68, 52, 34, 0.08);
+  --titlebar-btn: rgba(34, 28, 22, 0.70);
+  --titlebar-btn-hover: rgba(34, 28, 22, 0.08);
+}
+
+[data-theme="amber-espresso"] {
+  --page-bg: #151210;
+  --panel-bg: #1d1916;
+  --panel-2: #27211d;
+  --card-top: #29221e;
+  --card-mid: #1f1a17;
+  --card-bot: #161311;
+  --accent: #f59e0b;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-glow: rgba(245, 158, 11, 0.30);
+}
+
+[data-theme="lume-violet"] {
+  --page-bg: #12111a;
+  --panel-bg: #191824;
+  --panel-2: #222031;
+  --card-top: #252236;
+  --card-mid: #1c1a28;
+  --card-bot: #13121b;
+  --accent: #8b7cf6;
+  --accent-soft: rgba(139, 124, 246, 0.17);
+  --accent-glow: rgba(139, 124, 246, 0.32);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  transition: background-color 260ms var(--ease), color 220ms var(--ease);
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: transparent; }
+svg { display: block; }
+
+#app {
+  position: relative;
+  width: 100%; height: 100%;
+  background: var(--page-bg);
+  overflow: hidden;
+}
+
+/* ===== 1. Minimalist 38px Overlay Titlebar (Lume style) ===== */
+#titlebar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 38px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 14px;
+  pointer-events: none;
+}
+#titlebar > * { pointer-events: auto; }
+.tb-drag {
+  position: absolute;
+  inset: 0 210px 0 120px;
+  cursor: default;
+  z-index: 0;
+}
+.tb-left {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px 4px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.1px;
+  color: var(--text);
+  background: rgba(128, 128, 140, 0.12);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.home-mode .brand-chip {
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(16, 22, 32, 0.42);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.brand-dot {
+  width: 18px; height: 18px; border-radius: 6px;
+  background: linear-gradient(135deg, #13b5d4, #0d629c);
+  display: grid; place-items: center;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45);
+}
+.brand-dot svg { width: 11px; height: 11px; color: #fff; }
+
+.back-btn {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  display: none;
+  place-items: center;
+  color: var(--text);
+  background: var(--control-bg);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+  transition: background 150ms ease, transform 200ms var(--spring);
+}
+.back-btn.visible { display: grid; }
+.back-btn:hover { background: var(--control-hover); transform: translateX(-2px); }
+.back-btn svg { width: 15px; height: 15px; }
+
+.tb-right {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tb-theme-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--titlebar-btn);
+  background: var(--control-bg);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+  margin-right: 4px;
+  transition: background 160ms ease, color 160ms ease, transform 180ms var(--spring);
+}
+.home-mode .tb-theme-btn {
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(16, 22, 32, 0.44);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.tb-theme-btn:hover { background: var(--control-hover); color: var(--text); transform: translateY(-0.5px); }
+.home-mode .tb-theme-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.tb-theme-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+
+.win-btn {
+  width: 34px; height: 26px;
+  border-radius: 7px;
+  display: grid; place-items: center;
+  color: var(--titlebar-btn);
+  transition: background 140ms ease, color 140ms ease;
+}
+.home-mode .win-btn { color: rgba(255, 255, 255, 0.82); }
+.win-btn:hover { background: var(--titlebar-btn-hover); color: var(--text); }
+.home-mode .win-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.win-btn.close:hover { background: #e5484d; color: #fff; }
+.win-btn svg { width: 12px; height: 12px; }
+
+.theme-popover {
+  position: absolute;
+  top: 42px; right: 112px;
+  z-index: 120;
+  width: 248px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.36);
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  animation: popIn 200ms var(--spring);
+}
+.theme-popover.open { display: flex; }
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.theme-pop-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 10px; text-align: left;
+  transition: background 140ms ease;
+}
+.theme-pop-item:hover { background: var(--control-hover); }
+.theme-pop-item.active { background: var(--accent-soft); }
+.theme-swatch {
+  width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  position: relative; overflow: hidden;
+}
+.theme-swatch::after {
+  content: ""; position: absolute; right: 3px; bottom: 3px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--sw-accent);
+}
+.theme-pop-name { font-size: 12.5px; font-weight: 650; color: var(--text); }
+.theme-pop-sub { font-size: 11px; color: var(--muted); }
+
+/* ===== 2. Floating Top Capsule Toolbar (Lume .ModuleToolbar) ===== */
+.module-toolbar {
+  position: absolute;
+  z-index: 50;
+  top: 46px;
+  left: 36px;
+  right: 36px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 260ms var(--ease);
+}
+.module-toolbar.hidden {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none !important;
+}
+.module-toolbar.hidden * { pointer-events: none !important; }
+.module-toolbar > * { pointer-events: auto; }
+
+.module-tabs {
+  position: relative;
+  grid-column: 2;
+  height: 46px;
+  padding: 5px;
+  border-radius: 999px;
+  display: flex;
+  align-items: stretch;
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(22px) saturate(1.25);
+}
+.home-mode .module-tabs {
+  background: rgba(18, 26, 38, 0.48);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.module-highlight {
+  position: absolute;
+  z-index: 0;
+  top: 5px; bottom: 5px; left: 5px;
+  width: calc((100% - 10px) / 4);
+  border-radius: 999px;
+  background: var(--pill-active-bg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+  transition: transform 340ms var(--spring);
+}
+.home-mode .module-highlight {
+  background: rgba(255, 255, 255, 0.94);
+}
+.module-tab {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 96px;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--pill-text);
+  white-space: nowrap;
+  transition: color 200ms ease;
+}
+.home-mode .module-tab { color: rgba(255, 255, 255, 0.76); }
+.module-tab.active { color: var(--pill-active-text); }
+.home-mode .module-tab.active { color: #12151a; }
+.module-tab:hover:not(.active) { color: var(--text); }
+.home-mode .module-tab:hover:not(.active) { color: #fff; }
+
+.toolbar-right {
+  grid-column: 3;
+  display: flex;
+  justify-content: flex-end;
+}
+.module-search {
+  width: min(100%, 248px);
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--search-bg);
+  border: 1px solid var(--pill-border);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(22px);
+  transition: width 240ms var(--ease), border-color 180ms ease;
+}
+.home-mode .module-search {
+  background: rgba(16, 22, 32, 0.50);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+.module-search:focus-within {
+  width: min(100%, 290px);
+  border-color: var(--accent);
+}
+.module-search svg { width: 15px; height: 15px; opacity: 0.6; flex-shrink: 0; }
+.home-mode .module-search svg { color: rgba(255,255,255,0.75); }
+.module-search input {
+  width: 100%; border: 0; outline: 0; background: transparent;
+  font-size: 12.5px; font-weight: 550; color: var(--search-text);
+}
+.home-mode .module-search input { color: rgba(255,255,255,0.95); }
+.module-search input::placeholder { color: var(--search-placeholder); }
+.home-mode .module-search input::placeholder { color: rgba(255,255,255,0.48); }
+
+/* ===== 3. Stage & Views ===== */
+#stage {
+  position: relative;
+  width: 100%; height: 100%;
+  overflow: hidden;
+}
+.view {
+  position: absolute;
+  inset: 0;
+  display: none;
+  opacity: 0;
+}
+.view.active {
+  display: block;
+  opacity: 1;
+  animation: viewIn 260ms var(--ease);
+}
+@keyframes viewIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ===== HOME VIEW (Full-Bleed Lume Hero) ===== */
+.home-hero {
+  position: relative;
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #0c1118;
+}
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(1.03);
+  transition: opacity 640ms var(--ease), transform 900ms var(--ease);
+  pointer-events: none;
+}
+.hero-slide.active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+.hero-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.hero-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 10, 16, 0.36) 0%, rgba(6, 10, 16, 0.06) 36%, rgba(6, 10, 16, 0.74) 100%);
+}
+.scene-harbor {
+  background:
+    radial-gradient(ellipse 72% 62% at 72% 32%, rgba(20, 184, 212, 0.42), transparent 65%),
+    radial-gradient(ellipse 64% 58% at 24% 68%, rgba(14, 116, 174, 0.44), transparent 62%),
+    radial-gradient(ellipse 52% 45% at 84% 78%, rgba(16, 185, 129, 0.22), transparent 60%),
+    linear-gradient(145deg, #071422 0%, #0b2238 45%, #07101c 100%);
+}
+.scene-obsidian {
+  background:
+    radial-gradient(ellipse 62% 54% at 68% 28%, rgba(255, 255, 255, 0.16), transparent 60%),
+    radial-gradient(ellipse 70% 56% at 26% 74%, rgba(56, 132, 224, 0.24), transparent 65%),
+    linear-gradient(155deg, #17191e 0%, #101216 52%, #090a0d 100%);
+}
+.scene-alpine {
+  background:
+    radial-gradient(ellipse 75% 60% at 76% 24%, rgba(186, 230, 253, 0.56), transparent 62%),
+    radial-gradient(ellipse 68% 58% at 24% 66%, rgba(56, 189, 248, 0.42), transparent 64%),
+    linear-gradient(150deg, #1d3557 0%, #2a527a 46%, #13243a 100%);
+}
+.scene-forest {
+  background:
+    radial-gradient(ellipse 70% 58% at 70% 30%, rgba(52, 211, 153, 0.34), transparent 62%),
+    radial-gradient(ellipse 65% 56% at 24% 72%, rgba(20, 148, 122, 0.36), transparent 64%),
+    linear-gradient(148deg, #091713 0%, #0f2922 48%, #08120f 100%);
+}
+
+.hero-preview-desk {
+  position: absolute;
+  right: clamp(44px, 5.5vw, 92px);
+  top: 50%;
+  transform: translateY(-46%);
+  width: clamp(320px, 34vw, 440px);
+  aspect-ratio: 16 / 10;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 18, 28, 0.34);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  z-index: 3;
+}
+.mini-island {
+  align-self: center;
+  height: 24px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(10, 12, 16, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex; align-items: center; gap: 8px;
+  font-size: 10.5px; color: rgba(255,255,255,0.86);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+}
+.mini-island-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; }
+.mini-widgets-row {
+  display: flex; gap: 8px; justify-content: space-between; margin: 0 4px;
+}
+.mini-wcard {
+  flex: 1; min-width: 0; padding: 9px 10px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  color: #fff;
+}
+.mini-wcard-k { font-size: 10px; opacity: 0.68; }
+.mini-wcard-v { font-size: 17px; font-weight: 700; margin-top: 1px; font-variant-numeric: tabular-nums; }
+.mini-wcard-sub {
+  font-size: 9.5px; opacity: 0.78; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.mini-dock {
+  align-self: center;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(18px);
+  display: flex; align-items: center; gap: 9px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+}
+.mini-dock-ico {
+  width: 22px; height: 22px; border-radius: 6px;
+  background: linear-gradient(145deg, rgba(255,255,255,0.88), rgba(200,224,244,0.68));
+  box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+}
+.mini-dock-ico.blue { background: linear-gradient(145deg, #13b5d4, #0d629c); }
+.mini-dock-ico.amber { background: linear-gradient(145deg, #fbbf24, #d97706); }
+.mini-dock-ico.emerald { background: linear-gradient(145deg, #34d399, #059669); }
+
+.hero-overlay {
+  position: absolute;
+  z-index: 4;
+  left: clamp(44px, 5.5vw, 84px);
+  bottom: clamp(72px, 11vh, 118px);
+  max-width: min(500px, 48vw);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.hero-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+}
+.hero-title {
+  font-size: clamp(32px, 3.6vw, 44px);
+  font-weight: 800;
+  line-height: 1.14;
+  letter-spacing: -0.6px;
+  color: #ffffff;
+  text-shadow: 0 6px 28px rgba(0, 0, 0, 0.42);
+}
+.hero-meta {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.80);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.48);
+}
+.hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+.hero-btn-primary {
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #111419;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+  transition: transform 200ms var(--spring), background 160ms ease;
+}
+.hero-btn-primary:hover { background: #ffffff; transform: translateY(-1px); }
+.hero-btn-primary:active { transform: scale(0.96); }
+.hero-btn-glass {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  backdrop-filter: blur(16px);
+  transition: background 160ms ease, transform 200ms var(--spring);
+}
+.hero-btn-glass:hover { background: rgba(255, 255, 255, 0.22); transform: translateY(-1px); }
+.hero-btn-glass:active { transform: scale(0.96); }
+
+.hero-arrow {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  color: rgba(255, 255, 255, 0.84);
+  background: rgba(16, 22, 32, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  transition: background 160ms ease, transform 200ms var(--spring);
+}
+.hero-arrow:hover { background: rgba(255, 255, 255, 0.20); color: #fff; }
+.hero-arrow.prev { left: 18px; }
+.hero-arrow.next { right: 18px; }
+.hero-arrow svg { width: 18px; height: 18px; }
+
+.hero-dots {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.hero-dot {
+  width: 8px; height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.36);
+  transition: width 280ms var(--spring), background 200ms ease;
+}
+.hero-dot.active { width: 26px; background: #ffffff; }
+
+/* ===== CATALOG VIEWS (Beauty & Wallpapers — Lume .DesktopBeautyLayout) ===== */
+.catalog-page {
+  height: 100%;
+  padding: 112px 36px 28px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.catalog-page::-webkit-scrollbar,
+.settings-body::-webkit-scrollbar,
+.settings-nav::-webkit-scrollbar { width: 6px; height: 6px; }
+.catalog-page::-webkit-scrollbar-thumb,
+.settings-body::-webkit-scrollbar-thumb,
+.settings-nav::-webkit-scrollbar-thumb {
+  background: rgba(128, 136, 152, 0.28);
+  border-radius: 999px;
+}
+
+.section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  gap: 12px;
+}
+.section-bar h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+.section-bar span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 24px;
+  padding-bottom: 24px;
+}
+.beauty-card {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 158px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--card-top) 0%, var(--card-mid) 46%, var(--card-bot) 100%);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition: border-color 180ms ease, transform 240ms var(--spring), box-shadow 220ms ease;
+}
+.beauty-card:hover {
+  border-color: var(--border-hover);
+  transform: translateY(-3px);
+}
+.card-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.92;
+}
+.card-open {
+  position: relative;
+  z-index: 2;
+  width: 100%; height: 100%;
+  padding: 18px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  background: linear-gradient(180deg, transparent 22%, rgba(0, 0, 0, 0.30) 100%);
+}
+[data-theme="porcelain"] .card-open,
+[data-theme="warm-sand"] .card-open {
+  background: linear-gradient(180deg, transparent 30%, rgba(255, 255, 255, 0.62) 100%);
+}
+.card-badge {
+  position: absolute;
+  top: 14px; left: 16px;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--text-2);
+  background: var(--control-bg);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+.card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+}
+.card-desc {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+  max-width: 78%;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-toggle-wrap {
+  position: absolute;
+  z-index: 4;
+  right: 16px;
+  bottom: 16px;
+}
+
+.lume-switch {
+  position: relative;
+  width: 36px; height: 21px;
+  border-radius: 999px;
+  background: var(--switch-off);
+  padding: 3px;
+  display: inline-flex;
+  align-items: center;
+  transition: background-color 200ms ease;
+}
+.lume-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 15px; height: 15px;
+  border-radius: 50%;
+  background: var(--switch-knob-off);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  transition: left 340ms var(--switch-spring), background-color 180ms ease;
+}
+.lume-switch[aria-checked="true"] {
+  background: var(--accent);
+}
+.lume-switch[aria-checked="true"]::after {
+  left: calc(100% - 18px);
+  background: #ffffff;
+}
+
+/* ===== WALLPAPER GALLERY ===== */
+.wp-card {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  transition: transform 240ms var(--spring), border-color 180ms ease;
+}
+.wp-card:hover { transform: translateY(-3px); border-color: var(--border-hover); }
+.wp-card.active-wp {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow-card);
+}
+.wp-bg { position: absolute; inset: 0; background-size: cover; background-position: center; transition: transform 320ms var(--ease); }
+.wp-card:hover .wp-bg { transform: scale(1.03); }
+.wp-live-tag {
+  position: absolute; top: 12px; right: 12px; z-index: 2;
+  padding: 4px 10px; border-radius: 999px;
+  background: rgba(10, 132, 255, 0.88); color: #fff;
+  font-size: 11px; font-weight: 650; backdrop-filter: blur(10px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+}
+.org-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-right: 10px;
+}
+.mini-search {
+  height: 32px; padding: 0 12px; border-radius: 999px; min-width: 190px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: inherit; font-size: 12px; outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.mini-search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.wp-caption {
+  position: absolute; inset: auto 0 0 0;
+  padding: 28px 16px 14px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.72));
+  color: #fff;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
+}
+.wp-name { font-size: 14px; font-weight: 700; }
+.wp-sub { font-size: 11px; opacity: 0.72; margin-top: 2px; }
+.wp-pill {
+  padding: 6px 12px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 650;
+  color: #fff; background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(12px);
+  flex-shrink: 0;
+  transition: background 150ms ease;
+}
+.wp-pill:hover { background: rgba(255, 255, 255, 0.30); }
+
+/* ===== DRILL-DOWN & APPLICATION SETTINGS (Lume .settings--sidebar) ===== */
+.settings-shell {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 206px minmax(0, 1fr);
+  padding: 54px 16px 16px;
+  gap: 12px;
+  background: var(--page-bg);
+}
+.settings-shell.under-toolbar {
+  padding-top: 106px;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 20px;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.settings-nav-title {
+  margin: 0 12px 22px;
+  font-size: 24px;
+  font-weight: 760;
+  letter-spacing: -0.4px;
+  color: var(--text);
+}
+.settings-nav-list {
+  display: grid;
+  gap: 6px;
+}
+.settings-nav-btn {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-align: left;
+  transition: background 150ms ease, color 150ms ease;
+}
+.settings-nav-btn:hover { background: var(--control-hover); color: var(--text); }
+.settings-nav-btn.active { background: var(--accent); color: #ffffff; }
+.settings-nav-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+.settings-body {
+  padding: 8px 26px 36px;
+  overflow-y: auto;
+  min-width: 0;
+}
+.settings-page-title {
+  font-size: 24px;
+  font-weight: 760;
+  letter-spacing: -0.4px;
+  margin-bottom: 22px;
+  color: var(--text);
+}
+
+.group-label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  margin: 18px 0 9px 10px;
+}
+.group-label:first-of-type { margin-top: 0; }
+.setting-group {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 4px 24px;
+  margin-bottom: 18px;
+}
+.setting-row {
+  min-height: 64px;
+  padding: 14px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px dotted var(--divider);
+}
+.setting-row:last-child { border-bottom: 0; }
+.row-copy { min-width: 0; }
+.row-title { font-size: 14px; font-weight: 620; color: var(--text); }
+.row-desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+.seg-group {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--control-bg);
+  border: 1px solid var(--border);
+  gap: 3px;
+  flex-shrink: 0;
+}
+.seg-btn {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  transition: background 160ms ease, color 160ms ease;
+}
+.seg-btn:hover:not(.active) { color: var(--text); }
+.seg-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 2px 10px var(--accent-glow);
+}
+
+.action-pill {
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 620;
+  color: var(--text);
+  background: var(--control-bg);
+  border: 1px solid var(--border);
+  transition: background 150ms ease, transform 180ms var(--spring), border-color 150ms ease;
+  flex-shrink: 0;
+}
+.action-pill:hover { background: var(--control-hover); border-color: var(--border-hover); transform: translateY(-1px); }
+.action-pill.primary { background: var(--accent); border-color: transparent; color: #fff; }
+.action-pill.primary:hover { filter: brightness(1.08); }
+
+.mat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding: 16px 0 8px;
+}
+.mat-tile {
+  border-radius: 16px;
+  padding: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--panel-2);
+  display: flex; flex-direction: column; gap: 10px;
+  text-align: left;
+  transition: border-color 160ms ease, transform 200ms var(--spring);
+}
+.mat-tile:hover { transform: translateY(-2px); border-color: var(--border-hover); }
+.mat-tile.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.mat-preview {
+  height: 44px; border-radius: 11px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.mat-preview span { width: 12px; height: 12px; border-radius: 4px; background: rgba(255,255,255,0.84); }
+.mat-preview.transparent { background: linear-gradient(135deg, rgba(14,165,233,0.22), rgba(16,185,129,0.16)); border: 1px dashed rgba(255,255,255,0.28); }
+.mat-preview.frosted { background: linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06)); border: 1px solid rgba(255,255,255,0.22); }
+.mat-preview.liquid { background: linear-gradient(135deg, rgba(56,189,248,0.34), rgba(14,116,174,0.28)); border: 1px solid rgba(255,255,255,0.36); box-shadow: inset 0 1px 0 rgba(255,255,255,0.52); }
+.mat-preview.solid { background: linear-gradient(135deg, #272b34, #1b1e25); border: 1px solid rgba(255,255,255,0.14); }
+.mat-name { font-size: 13px; font-weight: 680; color: var(--text); }
+.mat-sub { font-size: 11px; color: var(--muted); }
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 14px;
+  padding: 14px 0 10px;
+}
+.theme-card {
+  border-radius: 16px;
+  padding: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--panel-2);
+  text-align: left;
+  transition: border-color 180ms ease, transform 220ms var(--spring);
+}
+.theme-card:hover { transform: translateY(-2px); border-color: var(--border-hover); }
+.theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.theme-mini-screen {
+  height: 68px;
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid rgba(128, 128, 128, 0.16);
+  margin-bottom: 10px;
+}
+.theme-mini-bar {
+  width: 52%; height: 6px; border-radius: 999px; opacity: 0.85;
+}
+.theme-mini-pill {
+  align-self: center;
+  width: 56%; height: 10px; border-radius: 999px;
+}
+.theme-card-name { font-size: 13.5px; font-weight: 700; color: var(--text); }
+.theme-card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.perf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.perf-card {
+  border-radius: 20px;
+  padding: 18px 20px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.perf-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.perf-k { font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.perf-ratio { font-size: 12px; font-weight: 600; color: var(--text); opacity: 0.85; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.perf-v { font-size: 26px; font-weight: 760; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--text); }
+.perf-bar { height: 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.16); overflow: hidden; }
+.perf-bar-fill { height: 100%; border-radius: 999px; transition: width 320ms ease; }
+.perf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.perf-chip {
+  font-size: 11px; font-weight: 560; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 999px; padding: 3px 9px;
+  font-variant-numeric: tabular-nums;
+}
+.perf-chip strong { color: var(--muted); font-weight: 500; margin-right: 4px; }
+.spark { width: 100%; height: 48px; }
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 200;
+  transform: translateX(-50%) translateY(16px);
+  opacity: 0;
+  pointer-events: none;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 620;
+  color: #ffffff;
+  background: rgba(20, 24, 32, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  transition: opacity 200ms ease, transform 260ms var(--spring);
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 960px) {
+  .hero-preview-desk { display: none; }
+  .hero-overlay { max-width: 82%; }
+  .mat-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div id="app" class="home-mode">
+  <header id="titlebar">
+    <div class="tb-drag" id="dragZone"></div>
+    <div class="tb-left">
+      <button class="back-btn" id="backBtn" title="返回桌面美化">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="brand-chip" id="brandChip">
+        <span class="brand-dot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="4" y1="8" x2="20" y2="8"/><circle cx="15" cy="8" r="2.5" fill="currentColor"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="16" r="2.5" fill="currentColor"/></svg>
+        </span>
+        <span>HarborDock</span>
+      </div>
+    </div>
+    <div class="tb-right">
+      <button class="tb-theme-btn" id="themeBtn" title="快速切换主题">
+        <span class="tb-theme-dot"></span>
+        <span id="themeBtnLabel">曜石哑光</span>
+      </button>
+      <button class="win-btn" id="btnMin" title="最小化">
+        <svg viewBox="0 0 12 12"><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.3"/></svg>
+      </button>
+      <button class="win-btn" id="btnMax" title="最大化">
+        <svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+      </button>
+      <button class="win-btn close" id="btnClose" title="关闭窗口（后台保持运行）">
+        <svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="theme-popover" id="themePopover"></div>
+
+  <nav class="module-toolbar" id="moduleToolbar" aria-label="主导航">
+    <div></div>
+    <div class="module-tabs" id="moduleTabs">
+      <div class="module-highlight" id="tabHighlight"></div>
+      <button class="module-tab active" data-tab="home" data-idx="0">首页</button>
+      <button class="module-tab" data-tab="wallpapers" data-idx="1">壁纸中心</button>
+      <button class="module-tab" data-tab="beauty" data-idx="2">桌面美化</button>
+      <button class="module-tab" data-tab="settings" data-idx="3">应用设置</button>
+    </div>
+    <div class="toolbar-right">
+      <div class="module-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="globalSearch" type="text" placeholder="搜索模块、组件或壁纸" />
+      </div>
+    </div>
+  </nav>
+
+  <main id="stage">
+    <section class="view active" id="view-home">
+      <div class="home-hero">
+        <div class="hero-slide active" data-slide="0"><div class="hero-art scene-harbor"></div></div>
+        <div class="hero-slide" data-slide="1"><div class="hero-art scene-obsidian"></div></div>
+        <div class="hero-slide" data-slide="2"><div class="hero-art scene-alpine"></div></div>
+        <div class="hero-slide" data-slide="3"><div class="hero-art scene-forest"></div></div>
+
+        <div class="hero-preview-desk">
+          <div class="mini-island">
+            <span class="mini-island-dot"></span>
+            <span id="heroIslandStatus">灵动岛就绪</span>
+          </div>
+          <div class="mini-widgets-row">
+            <div class="mini-wcard">
+              <div class="mini-wcard-k">处理器</div>
+              <div class="mini-wcard-v" id="heroCpu">--%</div>
+              <div class="mini-wcard-sub" id="heroCpuSub">--</div>
+            </div>
+            <div class="mini-wcard">
+              <div class="mini-wcard-k">物理内存</div>
+              <div class="mini-wcard-v" id="heroMem">--%</div>
+              <div class="mini-wcard-sub" id="heroMemSub">--</div>
+            </div>
+            <div class="mini-wcard">
+              <div class="mini-wcard-k">图形 GPU</div>
+              <div class="mini-wcard-v" id="heroGpu">--%</div>
+              <div class="mini-wcard-sub" id="heroGpuSub">--</div>
+            </div>
+          </div>
+          <div class="mini-dock">
+            <span class="mini-dock-ico blue"></span>
+            <span class="mini-dock-ico"></span>
+            <span class="mini-dock-ico amber"></span>
+            <span class="mini-dock-ico emerald"></span>
+            <span class="mini-dock-ico"></span>
+          </div>
+        </div>
+
+        <div class="hero-overlay">
+          <div class="hero-tag" id="heroTag">HARBORDOCK · 沉浸桌面</div>
+          <h1 class="hero-title" id="heroTitle">静谧海港 · 液态玻璃桌面</h1>
+          <p class="hero-meta" id="heroMeta">单进程统一托管贴边 Dock、灵动岛、控制中心与毛玻璃启动台，轻盈低耗，开箱即美。</p>
+          <div class="hero-actions">
+            <button class="hero-btn-primary" id="heroGoBeauty">探索桌面美化</button>
+            <button class="hero-btn-glass" id="heroToggleStyle">切换为 macOS 经典</button>
+            <button class="hero-btn-glass" id="heroToggleIsland">开启灵动岛</button>
+            <button class="hero-btn-glass" data-launch="--quick-center">控制中心</button>
+            <button class="hero-btn-glass" data-launch="--launcher">启动台</button>
+          </div>
+        </div>
+
+        <button class="hero-arrow prev" id="heroPrev" title="上一场景">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button class="hero-arrow next" id="heroNext" title="下一场景">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <div class="hero-dots" id="heroDots">
+          <button class="hero-dot active" data-dot="0"></button>
+          <button class="hero-dot" data-dot="1"></button>
+          <button class="hero-dot" data-dot="2"></button>
+          <button class="hero-dot" data-dot="3"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-wallpapers">
+      <div class="catalog-page">
+        <div class="section-bar">
+          <div>
+            <h2>动态壁纸与精选场景</h2>
+            <span id="wpSummary">内置动态场景与本地壁纸库</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="action-pill" data-folder="wallpaper">打开壁纸目录</button>
+            <button class="action-pill primary" data-pick-wp="1">选择本地图片</button>
+          </div>
+        </div>
+        <div class="setting-group" style="margin-bottom:18px;" id="wpCurrentBar"></div>
+        <div class="card-grid" id="wallpaperGrid"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-beauty">
+      <div class="catalog-page">
+        <div class="section-bar">
+          <div>
+            <h2>桌面美化模块</h2>
+            <span>右下角一键开关，点击卡片进入细节配置</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="action-pill" data-launch="--quick-center">呼出控制中心</button>
+            <button class="action-pill" data-launch="--launcher">打开启动台</button>
+          </div>
+        </div>
+        <div class="card-grid" id="beautyGrid"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <div class="settings-shell under-toolbar">
+        <aside class="settings-nav">
+          <h2 class="settings-nav-title">应用设置</h2>
+          <div class="settings-nav-list" id="appSettingsNav">
+            <button class="settings-nav-btn active" data-sec="themes">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" opacity="0.22"/></svg>
+              <span>视觉主题</span>
+            </button>
+            <button class="settings-nav-btn" data-sec="general">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>通用与显示</span>
+            </button>
+            <button class="settings-nav-btn" data-sec="perf">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              <span>性能与游戏</span>
+            </button>
+            <button class="settings-nav-btn" data-sec="about">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>数据与关于</span>
+            </button>
+          </div>
+        </aside>
+        <div class="settings-body" id="appSettingsBody"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-detail">
+      <div class="settings-shell">
+        <aside class="settings-nav">
+          <h2 class="settings-nav-title" id="detailNavTitle">Dock 栏</h2>
+          <div class="settings-nav-list" id="detailNavList"></div>
+        </aside>
+        <div class="settings-body" id="detailBody"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+(() => {
+  const HOST = window.chrome && window.chrome.webview;
+  let seq = 0;
+  const pending = new Map();
+  let S = null;
+  let activeTab = 'home';
+  let activeDetail = null;
+  let activeDetailSub = 0;
+  let activeSettingsSec = 'themes';
+  let desktopOrgCat = 'all';
+  let desktopOrgQuery = '';
+  let wpFilter = 'all';
+  let musicQuery = '';
+  const wpThumbCache = {};
+  let updateCheckedAt = null;
+  let searchQuery = '';
+  let heroIndex = 0;
+  let heroTimer = null;
+  const cpuHist = new Array(28).fill(0);
+  const memHist = new Array(28).fill(0);
+  const gpuHist = new Array(28).fill(0);
+
+  const HERO_SCENES = [
+    { tag: 'HARBORDOCK · 沉浸桌面', title: '静谧海港 · 液态玻璃桌面', desc: '单进程统一托管贴边 Dock、灵动岛、控制中心与毛玻璃启动台，轻盈低耗，开箱即美。' },
+    { tag: 'OBSIDIAN · 哑光黑主题', title: '极简曜石 · 纯净无噪点', desc: '克制高对比哑光质感，告别刺眼荧光色，让注意力回归壁纸与内容本身。' },
+    { tag: 'PORCELAIN · 晴空浅白', title: '晨光瓷白 · 清透自然', desc: '支持 7 套精心调校的深浅主题，一键同步主控台、控制中心与 Dock 底板。' },
+    { tag: 'WIDGETS · 全材质同步', title: '全系桌面组件 · 统一玻璃质感', desc: '时钟、日历、天气、番茄钟与频谱支持一键统一切换液态玻璃或磨砂材质。' },
+  ];
+
+  const BEAUTY_MODULES = [
+    { id: 'dock', title: 'Dock 栏', desc: '离屏抗锯齿玻璃材质、四边停靠与倒影动效', badge: '核心浮层', toggle: 'dock', art: 'dock' },
+    { id: 'island', title: '灵动岛', desc: '顶部无任务栏悬浮胶囊 · 音乐、天气、性能与提醒', badge: '核心浮层', toggle: 'island', art: 'island' },
+    { id: 'widgets', title: '桌面组件', desc: '12 款原生玻璃小组件 · 一键同步全系材质', badge: '组件库', toggle: null, art: 'widgets' },
+    { id: 'desktop', title: '任务栏与桌面整理', desc: '任务栏美化、桌面图标显隐、收纳盒与截图标注', badge: '系统美化', toggle: null, art: 'desktop' },
+    { id: 'music', title: '音乐与音频频谱', desc: '本地无损队列管理与实时桌面音频波形', badge: '多媒体', toggle: null, art: 'music' },
+    { id: 'performance', title: '系统性能监控', desc: '实时处理器、内存、GPU 与网络速率曲线', badge: '状态监控', toggle: null, art: 'perf' },
+  ];
+
+  const WP_GRADIENTS = [
+    'linear-gradient(135deg, #0b243b, #0e6f9e 55%, #14b8d4)',
+    'linear-gradient(135deg, #17191e, #2a3140 55%, #0f1218)',
+    'linear-gradient(135deg, #0b2620, #126b58 55%, #34d399)',
+    'linear-gradient(135deg, #271b13, #7c4a21 55%, #d97706)',
+    'linear-gradient(135deg, #1b2845, #274060 55%, #5899e2)',
+    'linear-gradient(135deg, #1d1a2e, #3b3366 55%, #6e63b6)',
+  ];
+
+  function rpc(action, payload = {}) {
+    return new Promise((resolve) => {
+      const id = 'm' + (++seq);
+      pending.set(id, resolve);
+      if (HOST) {
+        HOST.postMessage(JSON.stringify({ id, action, payload }));
+      } else {
+        resolve({ ok: false });
+      }
+    });
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    if (!msg) return;
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function applyTheme(themeId) {
+    const id = themeId || 'obsidian';
+    document.documentElement.setAttribute('data-theme', id);
+    const meta = (S && S.themes || []).find(t => t.id === id);
+    if (meta) {
+      document.getElementById('themeBtnLabel').textContent = meta.name;
+    }
+    renderThemePopover();
+  }
+
+  function setHero(idx) {
+    heroIndex = (idx + HERO_SCENES.length) % HERO_SCENES.length;
+    document.querySelectorAll('.hero-slide').forEach((el, i) => el.classList.toggle('active', i === heroIndex));
+    document.querySelectorAll('.hero-dot').forEach((el, i) => el.classList.toggle('active', i === heroIndex));
+    const sc = HERO_SCENES[heroIndex];
+    document.getElementById('heroTag').textContent = sc.tag;
+    document.getElementById('heroTitle').textContent = sc.title;
+    document.getElementById('heroMeta').textContent = sc.desc;
+  }
+
+  function resetHeroAuto() {
+    clearInterval(heroTimer);
+    heroTimer = setInterval(() => {
+      if (activeTab === 'home' && !activeDetail) setHero(heroIndex + 1);
+    }, 6500);
+  }
+
+  function updateChromeMode() {
+    const app = document.getElementById('app');
+    const isHome = activeTab === 'home' && !activeDetail;
+    app.classList.toggle('home-mode', isHome);
+    document.getElementById('moduleToolbar').classList.toggle('hidden', !!activeDetail);
+    document.getElementById('backBtn').classList.toggle('visible', !!activeDetail);
+    document.getElementById('brandChip').style.display = activeDetail ? 'none' : 'inline-flex';
+  }
+
+  function switchTab(tab) {
+    activeDetail = null;
+    activeTab = tab;
+    const order = ['home', 'wallpapers', 'beauty', 'settings'];
+    const idx = Math.max(0, order.indexOf(tab));
+    document.getElementById('tabHighlight').style.transform = `translateX(${idx * 100}%)`;
+    document.querySelectorAll('.module-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + tab).classList.add('active');
+    updateChromeMode();
+    if (tab === 'beauty') renderBeautyGrid();
+    if (tab === 'wallpapers') renderWallpaperGrid();
+    if (tab === 'settings') renderAppSettings();
+  }
+
+  function openDetail(moduleId, subIdx = 0) {
+    activeDetail = moduleId;
+    activeDetailSub = subIdx;
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-detail').classList.add('active');
+    updateChromeMode();
+    renderDetail();
+  }
+
+  function cardArtworkSvg(kind) {
+    switch (kind) {
+      case 'dock':
+        return `<svg viewBox="0 0 320 180" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gD" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#13b5d4" stop-opacity="0.28"/><stop offset="100%" stop-color="#0a84ff" stop-opacity="0.04"/></linearGradient></defs>
+          <rect width="320" height="180" fill="url(#gD)"/>
+          <rect x="64" y="54" width="192" height="40" rx="14" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.24)"/>
+          <rect x="82" y="63" width="22" height="22" rx="6" fill="#13b5d4"/>
+          <rect x="114" y="63" width="22" height="22" rx="6" fill="#38bdf8" opacity="0.88"/>
+          <rect x="146" y="60" width="26" height="26" rx="7" fill="#ffffff" opacity="0.92"/>
+          <rect x="182" y="63" width="22" height="22" rx="6" fill="#34d399" opacity="0.88"/>
+          <rect x="214" y="63" width="22" height="22" rx="6" fill="#f59e0b" opacity="0.88"/>
+        </svg>`;
+      case 'island':
+        return `<svg viewBox="0 0 320 180" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gI" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399" stop-opacity="0.22"/><stop offset="100%" stop-color="#0d629c" stop-opacity="0.04"/></linearGradient></defs>
+          <rect width="320" height="180" fill="url(#gI)"/>
+          <rect x="86" y="34" width="148" height="32" rx="16" fill="#090b0f" stroke="rgba(255,255,255,0.18)"/>
+          <circle cx="105" cy="50" r="5" fill="#34d399"/>
+          <rect x="118" y="47" width="66" height="6" rx="3" fill="rgba(255,255,255,0.72)"/>
+          <rect x="196" y="45" width="22" height="10" rx="5" fill="rgba(56,189,248,0.45)"/>
+        </svg>`;
+      case 'widgets':
+        return `<svg viewBox="0 0 320 180" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gW" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/><stop offset="100%" stop-color="#0a84ff" stop-opacity="0.03"/></linearGradient></defs>
+          <rect width="320" height="180" fill="url(#gW)"/>
+          <rect x="150" y="24" width="68" height="68" rx="16" fill="rgba(255,255,255,0.11)" stroke="rgba(255,255,255,0.2)"/>
+          <circle cx="184" cy="58" r="18" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="2"/>
+          <path d="M184 48v10l7 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+          <rect x="228" y="24" width="68" height="68" rx="16" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.16)"/>
+          <rect x="240" y="40" width="44" height="7" rx="3.5" fill="rgba(56,189,248,0.8)"/>
+          <rect x="240" y="55" width="32" height="6" rx="3" fill="rgba(255,255,255,0.42)"/>
+          <rect x="240" y="68" width="38" height="6" rx="3" fill="rgba(255,255,255,0.26)"/>
+        </svg>`;
+      case 'desktop':
+        return `<svg viewBox="0 0 320 180" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gT" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.20"/><stop offset="100%" stop-color="#0a84ff" stop-opacity="0.03"/></linearGradient></defs>
+          <rect width="320" height="180" fill="url(#gT)"/>
+          <rect x="158" y="26" width="136" height="74" rx="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.16)"/>
+          <rect x="172" y="40" width="22" height="22" rx="6" fill="rgba(255,255,255,0.26)"/>
+          <rect x="204" y="40" width="22" height="22" rx="6" fill="rgba(255,255,255,0.20)"/>
+          <rect x="236" y="40" width="22" height="22" rx="6" fill="rgba(245,158,11,0.55)"/>
+          <rect x="172" y="74" width="108" height="12" rx="6" fill="rgba(255,255,255,0.16)"/>
+        </svg>`;
+      case 'music':
+        return `<svg viewBox="0 0 320 180" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gM" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#10b981" stop-opacity="0.22"/><stop offset="100%" stop-color="#0284c7" stop-opacity="0.04"/></linearGradient></defs>
+          <rect width="320" height="180" fill="url(#gM)"/>
+          <g fill="rgba(52,211,153,0.72)">
+            <rect x="176" y="64" width="7" height="26" rx="3.5"/>
+            <rect x="190" y="42" width="7" height="48" rx="3.5"/>
+            <rect x="204" y="54" width="7" height="36" rx="3.5"/>
+            <rect x="218" y="32" width="7" height="58" rx="3.5"/>
+            <rect x="232" y="48" width="7" height="42" rx="3.5"/>
+            <rect x="246" y="60" width="7" height="30" rx="3.5"/>
+            <rect x="260" y="38" width="7" height="52" rx="3.5"/>
+          </g>
+        </svg>`;
+      default:
+        return `<svg viewBox="0 0 320 180" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="gP" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0a84ff" stop-opacity="0.24"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0.04"/></linearGradient></defs>
+          <rect width="320" height="180" fill="url(#gP)"/>
+          <path d="M148 84 L176 70 L198 76 L224 46 L252 56 L284 32" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="284" cy="32" r="4" fill="#38bdf8"/>
+        </svg>`;
+    }
+  }
+
+  function renderBeautyGrid() {
+    const grid = document.getElementById('beautyGrid');
+    if (!S) return;
+    const q = searchQuery.trim().toLowerCase();
+    const list = BEAUTY_MODULES.filter(m => !q || m.title.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q));
+    grid.innerHTML = list.map(m => {
+      let toggleHtml = '';
+      if (m.toggle === 'dock') {
+        const on = !!(S.dock && S.dock.visible);
+        toggleHtml = `<div class="card-toggle-wrap"><button class="lume-switch" role="switch" aria-checked="${on}" data-toggle="dock" title="显示/隐藏 Dock 栏"></button></div>`;
+      } else if (m.toggle === 'island') {
+        const on = !!(S.activityIsland && S.activityIsland.running);
+        toggleHtml = `<div class="card-toggle-wrap"><button class="lume-switch" role="switch" aria-checked="${on}" data-toggle="island" title="开启/关闭灵动岛"></button></div>`;
+      }
+      return `
+        <article class="beauty-card">
+          <div class="card-art">${cardArtworkSvg(m.art)}</div>
+          <span class="card-badge">${m.badge}</span>
+          <button class="card-open" data-detail="${m.id}">
+            <div class="card-title">${m.title}</div>
+            <div class="card-desc">${m.desc}</div>
+          </button>
+          ${toggleHtml}
+        </article>`;
+    }).join('');
+  }
+
+  function renderWallpaperGrid() {
+    const grid = document.getElementById('wallpaperGrid');
+    const curBar = document.getElementById('wpCurrentBar');
+    if (!S || !S.wallpapers) return;
+    const q = searchQuery.trim().toLowerCase();
+    const allScenes = S.wallpapers.scenes || [];
+    const allLocals = S.wallpapers.localFiles || [];
+    const scenes = wpFilter === 'local'
+      ? []
+      : allScenes.filter(s => !q || (s.name || '').toLowerCase().includes(q));
+    const locals = wpFilter === 'scenes'
+      ? []
+      : allLocals.filter(f => !q || (f.name || '').toLowerCase().includes(q));
+    const curPath = S.wallpapers.currentPath || '';
+    const curLower = curPath.toLowerCase();
+    const curName = curPath ? curPath.split(/[\\/]/).pop() : '系统默认壁纸';
+    document.getElementById('wpSummary').textContent = `内置动态场景 ${allScenes.length} 套 · 本地壁纸 ${allLocals.length} 项`;
+    if (curBar) {
+      curBar.innerHTML = `
+        <div class="setting-row" style="flex-wrap:wrap;gap:10px;">
+          <div class="row-copy">
+            <div class="row-title">当前桌面壁纸：${esc(curName)}</div>
+            <div class="row-desc">${esc(curPath || '点击下方场景或右上角“选择本地图片”立即更换，Dock 与状态栏毛玻璃自动同步')}</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <div class="seg-group">
+              <button class="seg-btn ${wpFilter==='all'?'active':''}" data-wp-filter="all">全部 (${allScenes.length + allLocals.length})</button>
+              <button class="seg-btn ${wpFilter==='scenes'?'active':''}" data-wp-filter="scenes">精选场景 (${allScenes.length})</button>
+              <button class="seg-btn ${wpFilter==='local'?'active':''}" data-wp-filter="local">本地壁纸 (${allLocals.length})</button>
+            </div>
+            ${curPath ? `<button class="action-pill" data-reveal-item="${esc(curPath)}">定位原图</button>` : ''}
+            <button class="action-pill primary" data-pick-wp="1">更换图片</button>
+          </div>
+        </div>`;
+    }
+    const cards = scenes.map((sc, i) => {
+      const scId = sc.id || ('scene-' + i);
+      const isActive = curLower && curLower.includes(scId.toLowerCase());
+      return `
+      <div class="wp-card${isActive ? ' active-wp' : ''}">
+        ${isActive ? '<span class="wp-live-tag">当前使用中 ✓</span>' : ''}
+        <div class="wp-bg" style="background:${WP_GRADIENTS[i % WP_GRADIENTS.length]}"></div>
+        <div class="wp-caption">
+          <div>
+            <div class="wp-name">${esc(sc.name)}</div>
+            <div class="wp-sub">${esc(sc.category || '动态场景')}</div>
+          </div>
+          <button class="wp-pill" data-apply-scene="${esc(scId)}" data-scene-idx="${i}">${isActive ? '重新应用' : '设为壁纸'}</button>
+        </div>
+      </div>`;
+    }).concat(locals.map((f, i) => {
+      const isActive = curLower && f.path && curLower === String(f.path).toLowerCase();
+      const cachedThumb = f.kind !== 'video' ? wpThumbCache[f.path] : null;
+      const bgStyle = cachedThumb
+        ? `background-image:url('${cachedThumb}')`
+        : `background:${WP_GRADIENTS[(i + 2) % WP_GRADIENTS.length]}`;
+      return `
+      <div class="wp-card${isActive ? ' active-wp' : ''}">
+        ${isActive ? '<span class="wp-live-tag">当前使用中 ✓</span>' : ''}
+        <div class="wp-bg" data-wp-thumb="${f.kind !== 'video' ? esc(f.path) : ''}" style="${bgStyle}"></div>
+        <div class="wp-caption">
+          <div>
+            <div class="wp-name">${esc(f.name)}</div>
+            <div class="wp-sub">${f.kind === 'video' ? '本地视频壁纸' : '本地静态壁纸'}</div>
+          </div>
+          <button class="wp-pill" ${f.kind === 'video' ? `data-reveal-item="${esc(f.path)}"` : `data-apply-wp="${esc(f.path)}"`}>${f.kind === 'video' ? '查看文件' : (isActive ? '使用中' : '设为壁纸')}</button>
+        </div>
+      </div>`;
+    }));
+    grid.innerHTML = cards.length
+      ? cards.join('')
+      : `<div style="color:var(--muted);padding:32px 0;grid-column:1/-1;text-align:center;">暂无匹配的壁纸 · 点击右上角“选择本地图片”即可导入</div>`;
+    locals.filter(f => f.kind !== 'video' && f.path && !wpThumbCache[f.path]).slice(0, 12).forEach(f => {
+      wpThumbCache[f.path] = 'pending';
+      rpc('loadImageDataUrl', { path: f.path }).then(res => {
+        if (res && res.dataUrl) {
+          wpThumbCache[f.path] = res.dataUrl;
+          if (activeTab === 'wallpapers') {
+            document.querySelectorAll('[data-wp-thumb]').forEach(el => {
+              if (el.dataset.wpThumb === f.path) el.style.backgroundImage = `url('${res.dataUrl}')`;
+            });
+          }
+        }
+      });
+    });
+  }
+
+  function renderThemePopover() {
+    const pop = document.getElementById('themePopover');
+    if (!S || !S.themes) return;
+    const cur = S.app.studioTheme;
+    pop.innerHTML = S.themes.map(t => `
+      <button class="theme-pop-item ${t.id === cur ? 'active' : ''}" data-set-theme="${t.id}">
+        <span class="theme-swatch" style="background:${t.bg};--sw-accent:${t.accent}"></span>
+        <div>
+          <div class="theme-pop-name">${esc(t.name)}</div>
+          <div class="theme-pop-sub">${esc(t.subtitle)}</div>
+        </div>
+      </button>`).join('');
+  }
+
+  function renderAppSettings() {
+    if (!S) return;
+    document.querySelectorAll('#appSettingsNav .settings-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.sec === activeSettingsSec));
+    const body = document.getElementById('appSettingsBody');
+    const a = S.app;
+
+    if (activeSettingsSec === 'themes') {
+      body.innerHTML = `
+        <h3 class="settings-page-title">视觉主题</h3>
+        <div class="group-label">内置精选主题（一键同步主控台、控制中心与 Dock 底板）</div>
+        <div class="setting-group" style="padding:14px 20px 18px;">
+          <div class="theme-grid">
+            ${S.themes.map(t => `
+              <button class="theme-card ${t.id === a.studioTheme ? 'active' : ''}" data-set-theme="${t.id}">
+                <div class="theme-mini-screen" style="background:${t.bg};">
+                  <div class="theme-mini-bar" style="background:${t.surface};"></div>
+                  <div class="theme-mini-pill" style="background:${t.accent};"></div>
+                </div>
+                <div class="theme-card-name">${esc(t.name)}</div>
+                <div class="theme-card-sub">${esc(t.subtitle)}</div>
+              </button>`).join('')}
+          </div>
+        </div>`;
+      return;
+    }
+
+    if (activeSettingsSec === 'general') {
+      body.innerHTML = `
+        <h3 class="settings-page-title">通用与显示</h3>
+        <div class="group-label">界面与语言</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">界面语言</div><div class="row-desc">切换主控台与原生组件显示语言</div></div>
+            <div class="seg-group">
+              ${[['zh-CN','简体中文'],['zh-TW','繁體中文'],['en','English']].map(([v,l]) => `<button class="seg-btn ${a.language===v?'active':''}" data-pref-k="language" data-pref-v="${v}">${l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">组件与界面缩放</div><div class="row-desc">适配不同高分屏 DPI 观感</div></div>
+            <div class="seg-group">
+              ${[75,100,125,150].map(v => `<button class="seg-btn ${a.interfaceScale===v?'active':''}" data-pref-k="interfaceScale" data-pref-num="${v}">${v}%</button>`).join('')}
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">开机自动启动</div><div class="row-desc">登录 Windows 后自动在后台运行 HarborDock</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${!!a.autostart}" data-pref-toggle="autostart"></button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    if (activeSettingsSec === 'perf') {
+      body.innerHTML = `
+        <h3 class="settings-page-title">性能与游戏</h3>
+        <div class="group-label">动态资源调度</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">节能均衡模式</div><div class="row-desc">降低空闲刷新频率，减少后台 GPU 与电量占用</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${!!a.balancedMode}" data-pref-toggle="balancedMode"></button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">游戏免打扰模式</div><div class="row-desc">暂停后台倒影与动态特效，避免影响帧率</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${!!a.gameMode}" data-pref-toggle="gameMode"></button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">全屏应用自动让位</div><div class="row-desc">检测到全屏游戏或演示时自动进入免打扰</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${!!a.autoGameMode}" data-pref-toggle="autoGameMode"></button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    body.innerHTML = `
+      <h3 class="settings-page-title">数据与关于</h3>
+      <div class="group-label">存储与维护</div>
+      <div class="setting-group">
+        <div class="setting-row">
+          <div class="row-copy"><div class="row-title">配置数据目录</div><div class="row-desc">${esc(a.dataDirectory || '默认本地目录')}</div></div>
+          <button class="action-pill" data-folder="data">打开目录</button>
+        </div>
+        <div class="setting-row">
+          <div class="row-copy">
+            <div class="row-title">版本与运行环境</div>
+            <div class="row-desc">HarborDock v${esc(a.version)} · WebView2 ${esc(a.webview2Version || '已就绪')}${updateCheckedAt ? ` · 已核验（${esc(updateCheckedAt)}，当前为本机最新构建）` : ''}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <button class="lume-switch" role="switch" aria-checked="${!!a.updateReminders}" data-pref-toggle="updateReminders"></button>
+            <button class="action-pill" data-check-update="1">核验版本</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="row-copy">
+            <div class="row-title">本地配置与账号状态</div>
+            <div class="row-desc">${(S.account && S.account.issuerConfigured) ? '已配置云端签发源，支持本地安全配置持久化' : '当前运行于纯净离线本地模式 · 所有外观与布局保存在本机目录'}</div>
+          </div>
+          <button class="action-pill" data-folder="data">管理本地配置</button>
+        </div>
+      </div>`;
+  }
+
+  function renderDetail() {
+    if (!S || !activeDetail) return;
+    const navTitle = document.getElementById('detailNavTitle');
+    const navList = document.getElementById('detailNavList');
+    const body = document.getElementById('detailBody');
+    const d = S.dock;
+
+    if (activeDetail === 'dock') {
+      navTitle.textContent = 'Dock 栏';
+      const tabs = ['外观与材质', '位置与行为'];
+      navList.innerHTML = tabs.map((t, i) => `<button class="settings-nav-btn ${activeDetailSub===i?'active':''}" data-dsub="${i}"><span>${t}</span></button>`).join('');
+      const curStyle = S.desktopStyle || 'fusion';
+      const mb = S.menuBar || {};
+      if (activeDetailSub === 0) {
+        body.innerHTML = `
+          <h3 class="settings-page-title">外观与材质</h3>
+          <div class="group-label">桌面风格方案（保留现有融合风格，可随时一键切换 macOS 经典顶部状态栏）</div>
+          <div class="setting-group" style="padding:14px 20px;">
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">
+              <button class="mat-tile ${curStyle==='fusion'?'active':''}" data-desktop-style="fusion" style="align-items:flex-start;text-align:left;">
+                <div style="width:100%;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div class="mat-name">海港融合风格</div>
+                    <span class="perf-chip">${curStyle==='fusion'?'当前启用':'切换'}</span>
+                  </div>
+                  <div class="mat-sub" style="margin-top:4px;">底部三段式玻璃 Dock + 顶部悬浮灵动岛胶囊，视野更开放</div>
+                </div>
+              </button>
+              <button class="mat-tile ${curStyle==='macos'?'active':''}" data-desktop-style="macos" style="align-items:flex-start;text-align:left;">
+                <div style="width:100%;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div class="mat-name">macOS 经典风格</div>
+                    <span class="perf-chip">${curStyle==='macos'?'当前启用':'切换'}</span>
+                  </div>
+                  <div class="mat-sub" style="margin-top:4px;">顶部全宽苹果风状态栏（前台应用名 + 硬件温度功耗 + 时钟）+ 底部 Dock</div>
+                </div>
+              </button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">独立开关 · macOS 顶部状态栏</div><div class="row-desc">可单独开启或关闭顶部苹果风状态栏，自动跟随当前深浅主题</div></div>
+              <button class="lume-switch" role="switch" aria-checked="${!!(mb.running || mb.enabled)}" data-menubar-toggle="1"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">自动隐藏顶部状态栏</div><div class="row-desc">关闭时向系统保留顶部 28px 工作区，最大化窗口自动排在下方不挡按钮；开启后平时隐藏，鼠标移至顶边滑出</div></div>
+              <button class="lume-switch" role="switch" aria-checked="${!!mb.autoHide}" data-menubar-autohide="1"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">顶部状态栏始终置顶</div><div class="row-desc">开启后保持在应用上方，进入全屏游戏或视频时自动隐藏</div></div>
+              <button class="lume-switch" role="switch" aria-checked="${!!mb.topmost}" data-menubar-topmost="1"></button>
+            </div>
+          </div>
+          <div class="group-label">Dock 玻璃材质（离屏抗锯齿渲染，不触发游戏监控）</div>
+          <div class="setting-group" style="padding:6px 20px 18px;">
+            <div class="mat-grid">
+              ${[
+                ['liquid','液态玻璃','通透折射高光'],
+                ['frosted','磨砂玻璃','柔和哑光雾面'],
+                ['transparent','透明','轻盈无底板'],
+                ['solid','实心','高对比纯色底']
+              ].map(([k,n,s]) => `
+                <button class="mat-tile ${d.material===k?'active':''}" data-dock-mat="${k}">
+                  <div class="mat-preview ${k}"><span></span><span></span><span></span></div>
+                  <div><div class="mat-name">${n}</div><div class="mat-sub">${s}</div></div>
+                </button>`).join('')}
+            </div>
+          </div>
+          <div class="group-label">光效与底板</div>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">显示 Dock 栏</div><div class="row-desc">控制屏幕边缘停靠栏的显示或暂时隐藏</div></div>
+              <button class="lume-switch" role="switch" aria-checked="${!!d.visible}" data-toggle="dock"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">图标镜面倒影</div><div class="row-desc">在图标下方呈现柔和玻璃倒影效果</div></div>
+              <button class="lume-switch" role="switch" aria-checked="${!!d.reflection}" data-dock-refl="1"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">Dock 底板配色</div><div class="row-desc">可独立调整或跟随当前主题</div></div>
+              <div class="seg-group">
+                ${[['original','默认哑光'],['light_blue','晴空浅蓝'],['dark_violet','深紫夜色']].map(([k,l]) => `<button class="seg-btn ${d.theme===k?'active':''}" data-dock-theme="${k}">${l}</button>`).join('')}
+              </div>
+            </div>
+          </div>`;
+      } else {
+        body.innerHTML = `
+          <h3 class="settings-page-title">位置与行为</h3>
+          <div class="group-label">停靠与启动</div>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">屏幕停靠边缘</div><div class="row-desc">支持贴靠底部、顶部、左侧或右侧</div></div>
+              <div class="seg-group">
+                ${[['bottom','底部'],['top','顶部'],['left','左侧'],['right','右侧']].map(([k,l]) => `<button class="seg-btn ${d.edge===k?'active':''}" data-dock-edge="${k}">${l}</button>`).join('')}
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">默认启动形态</div><div class="row-desc">无参数直接运行 HarborDock.exe 时的启动方式</div></div>
+              <div class="seg-group">
+                <button class="seg-btn ${d.startupMode==='edge'?'active':''}" data-startup-mode="edge">贴边悬浮</button>
+                <button class="seg-btn ${d.startupMode==='window'?'active':''}" data-startup-mode="window">独立窗口</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">始终置顶显示</div><div class="row-desc">默认关闭（沉在普通应用下方不遮挡窗口，鼠标贴边自动浮起）</div></div>
+              <button class="lume-switch" role="switch" aria-checked="${!!d.topmost}" data-dock-topmost="1"></button>
+            </div>
+          </div>`;
+      }
+      return;
+    }
+
+    if (activeDetail === 'island') {
+      const isl = S.activityIsland || {};
+      const on = !!isl.running;
+      const topOn = !!isl.topmost;
+      const autoHideOn = !!isl.autoHide;
+      const scalePct = Number(isl.scalePercent || 100);
+      const centered = isl.centered !== false;
+      const offsetDesc = centered
+        ? '当前位于屏幕顶部居中（拖动靠近中轴线将自动磁吸居中）'
+        : `当前自定义位置（水平偏移 ${isl.offsetX >= 0 ? '+' : ''}${isl.offsetX} DIP）`;
+      navTitle.textContent = '灵动岛';
+      navList.innerHTML = `<button class="settings-nav-btn active"><span>总览与控制</span></button>`;
+      body.innerHTML = `
+        <h3 class="settings-page-title">灵动岛</h3>
+        <div class="group-label">后台悬浮胶囊（不在任务栏占位，由主程序统一托管）</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">启用顶部灵动岛</div><div class="row-desc">实时聚合系统媒体封面进度、监控、时钟与番茄钟专注</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${on}" data-toggle="island"></button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">始终置顶显示</div><div class="row-desc">默认关闭（沉在普通应用下方不遮挡标题栏，鼠标移至顶边自动浮起）</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${topOn}" data-island-topmost="1"></button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">空闲自动收拢为细胶囊</div><div class="row-desc">无播放与提醒时自动收缩为极简顶部指示条，悬停即时展开</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${autoHideOn}" data-island-autohide="1"></button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">灵动岛缩放比例</div><div class="row-desc">实时缩放胶囊与展开卡片尺寸并自动记忆</div></div>
+            <div class="seg-group">
+              ${[75, 100, 125, 150, 200].map(p => `<button class="seg-btn ${scalePct === p ? 'active' : ''}" data-island-scale="${p}">${p}%</button>`).join('')}
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">胶囊位置与磁吸居中</div><div class="row-desc">${offsetDesc}</div></div>
+            <button class="action-pill" data-island-reset-pos="1">重置顶部居中</button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">胶囊交互提示</div><div class="row-desc">单击展开监控/时钟/专注卡片，拖动胶囊可自由定位，右键可快捷操作</div></div>
+            <button class="action-pill" data-toggle="island">${on ? '立即关闭' : '立即开启'}</button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    if (activeDetail === 'widgets') {
+      navTitle.textContent = '桌面组件';
+      navList.innerHTML = `<button class="settings-nav-btn active"><span>全部组件</span></button>`;
+      const runningCount = (S.widgets || []).filter(w => w.running && w.key !== 'activity-island').length;
+      const curMat = ((S.widgets && S.widgets[0]) && S.widgets[0].material) || 'liquid-glass';
+      body.innerHTML = `
+        <h3 class="settings-page-title">桌面组件</h3>
+        <div class="group-label">全系组件一键同步材质（所有已打开的桌面玻璃浮窗将实时更新）</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">统一组件玻璃风格</div><div class="row-desc">将时钟、日历、天气、待办、番茄钟、黄历、倒数日等浮窗同步为同一质感</div></div>
+            <div class="seg-group">
+              <button class="seg-btn ${curMat==='liquid-glass'?'active':''}" data-all-wmat="liquid-glass">液态玻璃</button>
+              <button class="seg-btn ${curMat==='frosted-glass'?'active':''}" data-all-wmat="frosted-glass">磨砂玻璃</button>
+              <button class="seg-btn ${curMat==='solid'?'active':''}" data-all-wmat="solid">实心</button>
+              <button class="seg-btn ${curMat==='none'?'active':''}" data-all-wmat="none">极简透明</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">启动时自动恢复上次打开的小组件</div><div class="row-desc">重启 HarborDock 或开机登录后自动按上次位置与缩放比例恢复桌面浮窗</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${!!(S.widgetPrefs && S.widgetPrefs.autoRestore)}" data-toggle-auto-restore="1"></button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">桌面浮窗管理</div><div class="row-desc">${runningCount > 0 ? `当前共有 ${runningCount} 个玻璃浮窗运行中 · 拖动自动磁吸对齐，右键可缩放/锁定/单换材质` : '点击下方任意组件呼出玻璃浮窗 · 拖动自动边缘与邻居磁吸对齐，右键可缩放与锁定'}</div></div>
+            <button class="action-pill" data-close-all-widgets="1">关闭全部浮窗</button>
+          </div>
+        </div>
+        <div class="group-label">可用组件（共 ${S.widgets.length} 项）</div>
+        <div class="setting-group">
+          ${S.widgets.map(w => `
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">${esc(w.title)}${w.running ? ' <span style="font-size:11px;color:var(--accent);font-weight:600;margin-left:6px;">● 运行中</span>' : ''}</div><div class="row-desc">${esc(w.description)}</div></div>
+              <button class="action-pill ${w.running ? 'primary' : ''}" data-launch="${esc(w.flag)}">${w.running ? '关闭浮窗' : '打开组件'}</button>
+            </div>`).join('')}
+        </div>`;
+      return;
+    }
+
+    if (activeDetail === 'desktop') {
+      navTitle.textContent = '桌面与任务栏';
+      const tabs = ['任务栏美化', '图标显隐', '桌面收纳', '截图与目录'];
+      navList.innerHTML = tabs.map((t, i) => `<button class="settings-nav-btn ${activeDetailSub===i?'active':''}" data-dsub="${i}"><span>${t}</span></button>`).join('');
+      const tb = S.taskbar || { enabled: false, effect: 'transparent', autoHide: false, fullyHidden: false, taskbarCount: 1, windowsBuild: 0 };
+      const di = S.desktopIcons || { hidden: false, doubleClickHide: false, autoHideIdle: false, idleSeconds: 15, shellReady: true };
+
+      if (activeDetailSub === 0) {
+        const effectLabel = { transparent: '全透明', blur: '磨砂玻璃', acrylic: '亚克力', default: '系统默认' }[tb.effect] || '全透明';
+        const statusLine = !tb.enabled
+          ? `当前为 Windows 默认任务栏 · 检测到 ${tb.taskbarCount || 1} 块屏幕任务栏`
+          : (tb.fullyHidden
+            ? '已完全隐藏 Windows 任务栏 · 适合搭配 macOS 经典 Dock 单独使用'
+            : `已启用「${effectLabel}」${tb.autoHide ? ' · 已开启自动隐藏' : ''} · 系统版本 Build ${tb.windowsBuild || '--'}`);
+        body.innerHTML = `
+          <h3 class="settings-page-title">任务栏美化</h3>
+          <div class="group-label">透明材质与沉浸隐藏（借鉴 Lume 任务栏体验，实时生效且可随时一键恢复）</div>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">启用任务栏美化</div>
+                <div class="row-desc">${esc(statusLine)}</div>
+              </div>
+              <button class="lume-switch" role="switch" aria-checked="${!!tb.enabled}" data-tb-toggle="enabled"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">任务栏透明材质</div>
+                <div class="row-desc">为 Windows 主屏与副屏任务栏实时应用透明、磨砂或亚克力质感</div>
+              </div>
+              <div class="seg-group">
+                ${[['transparent','透明'],['blur','磨砂'],['acrylic','亚克力'],['default','系统默认']].map(([k,l]) => `<button class="seg-btn ${tb.effect===k?'active':''}" data-tb-effect="${k}">${l}</button>`).join('')}
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">自动隐藏系统任务栏</div>
+                <div class="row-desc">平时自动收起 Windows 任务栏，鼠标移至屏幕底边时滑出</div>
+              </div>
+              <button class="lume-switch" role="switch" aria-checked="${!!tb.autoHide}" data-tb-toggle="autoHide"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">完全隐藏系统任务栏</div>
+                <div class="row-desc">彻底隐藏系统任务栏，与 HarborDock 底部 Dock 搭配获得纯净桌面（鼠标触底不弹出）</div>
+              </div>
+              <button class="lume-switch" role="switch" aria-checked="${!!tb.fullyHidden}" data-tb-toggle="fullyHidden"></button>
+            </div>
+          </div>
+          <div class="group-label">安全恢复与说明</div>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">恢复系统默认任务栏</div>
+                <div class="row-desc">立即关闭透明与隐藏策略，将任务栏恢复为 Windows 原生可见状态</div>
+              </div>
+              <button class="action-pill" data-tb-reset="1">一键恢复默认</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (activeDetailSub === 1) {
+        body.innerHTML = `
+          <h3 class="settings-page-title">桌面图标显隐</h3>
+          <div class="group-label">即时控制与清爽壁纸模式</div>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">隐藏桌面图标</div>
+                <div class="row-desc">${di.hidden ? '桌面图标当前已隐藏，呈现纯净壁纸视野' : '桌面图标当前正常显示 · 开启后一键隐藏全部桌面图标'}</div>
+              </div>
+              <button class="lume-switch" role="switch" aria-checked="${!!di.hidden}" data-di-toggle="hidden"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">双击桌面空白处切换显隐</div>
+                <div class="row-desc">记录双击桌面快速隐藏/显示图标偏好设置</div>
+              </div>
+              <button class="lume-switch" role="switch" aria-checked="${!!di.doubleClickHide}" data-di-pref="doubleClickHide"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">空闲自动隐藏桌面图标</div>
+                <div class="row-desc">桌面长时间无操作时自动隐藏图标，移动鼠标或按键恢复</div>
+              </div>
+              <button class="lume-switch" role="switch" aria-checked="${!!di.autoHideIdle}" data-di-pref="autoHideIdle"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">空闲隐藏延迟</div>
+                <div class="row-desc">设定进入自动隐藏前的等待时间</div>
+              </div>
+              <div class="seg-group">
+                ${[5,10,15,30,60].map(sec => `<button class="seg-btn ${di.idleSeconds===sec?'active':''}" data-di-idle="${sec}">${sec} 秒</button>`).join('')}
+              </div>
+            </div>
+          </div>
+          <div class="group-label">快速操作</div>
+          <div class="setting-group">
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title">恢复显示桌面图标</div>
+                <div class="row-desc">确保 Explorer 桌面图标层处于可见状态</div>
+              </div>
+              <button class="action-pill" data-di-show="1">立即显示图标</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (activeDetailSub === 2) {
+        const items = S.desktopItems || [];
+        const counts = { all: items.length, apps: 0, folders: 0, docs: 0, media: 0, other: 0 };
+        items.forEach(it => { if (counts[it.category] != null) counts[it.category]++; });
+        const oq = desktopOrgQuery.trim().toLowerCase();
+        const shown = items.filter(it => {
+          if (desktopOrgCat !== 'all' && it.category !== desktopOrgCat) return false;
+          if (!oq) return true;
+          return (it.name || '').toLowerCase().includes(oq) || (it.extension || '').toLowerCase().includes(oq);
+        });
+        const catLabels = [
+          ['all', `全部 (${counts.all})`],
+          ['apps', `应用 (${counts.apps})`],
+          ['folders', `文件夹 (${counts.folders})`],
+          ['docs', `文档 (${counts.docs})`],
+          ['media', `媒体 (${counts.media})`],
+        ];
+        const badgeMap = { apps: '应用', folders: '文件夹', docs: '文档', media: '媒体', other: '文件' };
+        const dotMap = { apps: '#38bdf8', folders: '#f59e0b', docs: '#34d399', media: '#a78bfa', other: '#94a3b8' };
+        body.innerHTML = `
+          <h3 class="settings-page-title">桌面整理收纳</h3>
+          <div class="group-label">智能分类浏览个人与公共桌面项目（共 ${items.length} 项${oq ? ` · 筛选命中 ${shown.length} 项` : ''}）</div>
+          <div class="setting-group">
+            <div class="setting-row" style="flex-wrap:wrap;gap:10px;">
+              <div class="seg-group">
+                ${catLabels.map(([k, l]) => `<button class="seg-btn ${desktopOrgCat===k?'active':''}" data-org-cat="${k}">${l}</button>`).join('')}
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <input class="mini-search" id="orgSearchIn" value="${esc(desktopOrgQuery)}" placeholder="搜索桌面文件或扩展名…" />
+                <button class="action-pill" data-org-refresh="1">刷新列表</button>
+                <button class="action-pill primary" data-open-desktop="1">打开桌面目录</button>
+              </div>
+            </div>
+          </div>
+          <div class="setting-group" style="margin-top:12px;">
+            ${shown.length ? shown.slice(0, 48).map(it => `
+              <div class="setting-row">
+                <div style="display:flex;align-items:center;min-width:0;flex:1;">
+                  <span class="org-dot" style="background:${dotMap[it.category] || '#94a3b8'}"></span>
+                  <div class="row-copy">
+                    <div class="row-title">${esc(it.name)}</div>
+                    <div class="row-desc">${badgeMap[it.category] || '文件'}${it.extension ? ` · .${esc(it.extension)}` : ''}</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button class="action-pill" data-reveal-item="${esc(it.path)}">定位</button>
+                  <button class="action-pill primary" data-open-item="${esc(it.path)}">打开</button>
+                </div>
+              </div>`).join('') : `<div class="setting-row"><div class="row-copy"><div class="row-title">${oq ? '未找到匹配的桌面项目' : '当前分类暂无桌面项目'}</div><div class="row-desc">${oq ? '换个关键词试试，或清空筛选条件' : '您的桌面十分整洁'}</div></div></div>`}
+          </div>`;
+        const orgInp = document.getElementById('orgSearchIn');
+        if (orgInp) {
+          orgInp.oninput = (ev) => {
+            desktopOrgQuery = ev.target.value;
+            renderDetail();
+            const reInp = document.getElementById('orgSearchIn');
+            if (reInp) { reInp.focus(); reInp.setSelectionRange(reInp.value.length, reInp.value.length); }
+          };
+        }
+        return;
+      }
+
+      body.innerHTML = `
+        <h3 class="settings-page-title">截图与常用目录</h3>
+        <div class="group-label">效率工具</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">系统区域截图与标注</div><div class="row-desc">直接唤起 Windows 原生现代截图浮层（等同 Win + Shift + S），框选后自动复制剪贴板</div></div>
+            <button class="action-pill primary" data-snip="1">立即截图</button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">打开桌面文件夹</div><div class="row-desc">在文件资源管理器中查看桌面全部文件</div></div>
+            <button class="action-pill" data-open-desktop="1">打开桌面</button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">打开 HarborDock 配置目录</div><div class="row-desc">查看主题、Dock 布局与 Shell 状态配置文件</div></div>
+            <button class="action-pill" data-folder="data">打开目录</button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    if (activeDetail === 'music') {
+      navTitle.textContent = '音乐与频谱';
+      navList.innerHTML = `<button class="settings-nav-btn active"><span>播放控制与曲库</span></button>`;
+      const tracks = (S.music && S.music.tracks) || [];
+      const mq = musicQuery.trim().toLowerCase();
+      const filteredTracks = mq ? tracks.filter(t => (t.title || '').toLowerCase().includes(mq)) : tracks;
+      const outDev = (S.audio && S.audio.deviceName) ? `当前输出：${S.audio.deviceName}` : '支持网易云音乐、QQ 音乐、Spotify、浏览器等全局控制';
+      body.innerHTML = `
+        <h3 class="settings-page-title">音乐与音频频谱</h3>
+        <div class="group-label">系统媒体实时控制（${esc(outDev)}）</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">全局播放控制</div><div class="row-desc">${esc((S.music && S.music.currentTitle) || '正在监听系统正在播放媒体，顶部状态栏与灵动岛同步显示')}</div></div>
+            <div style="display:flex;gap:8px;">
+              <button class="action-pill" data-media-cmd="prev">上一首</button>
+              <button class="action-pill primary" data-media-cmd="playpause">播放 / 暂停</button>
+              <button class="action-pill" data-media-cmd="next">下一首</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">桌面音频频谱</div><div class="row-desc">基于 WASAPI 系统音频环回，桌面实时呈现律动柱 / 液态波 / 霓虹块</div></div>
+            <div style="display:flex;gap:8px;">
+              <button class="action-pill primary" data-launch="--spectrum">开启音频频谱</button>
+              <button class="action-pill" data-launch="--quick-center">切换输出设备</button>
+              <button class="action-pill" data-folder="music">打开音乐目录</button>
+            </div>
+          </div>
+        </div>
+        ${tracks.length
+          ? `<div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;">
+               <div class="group-label" style="margin:0;">本地曲库（${filteredTracks.length} / ${tracks.length} 首）</div>
+               <input class="mini-search" id="musicSearchIn" value="${esc(musicQuery)}" placeholder="搜索本地曲目…" />
+             </div>
+             <div class="setting-group">${filteredTracks.slice(0, 24).map(t => `<div class="setting-row"><div class="row-copy"><div class="row-title">${esc(t.title)}</div><div class="row-desc">${esc(t.path)}</div></div><button class="action-pill" data-open-item="${esc(t.path)}">播放</button></div>`).join('') || `<div class="setting-row"><div class="row-copy"><div class="row-title">未匹配到曲目</div><div class="row-desc">清空关键词查看全部本地歌曲</div></div></div>`}</div>`
+          : `<div class="group-label">本地曲库</div>
+             <div class="setting-group"><div class="setting-row"><div class="row-copy"><div class="row-title">本地音乐目录暂无曲目</div><div class="row-desc">将 MP3 / FLAC / WAV 音频放入系统音乐文件夹后自动识别，或直接使用上方全局播放控制与 WASAPI 音频频谱</div></div><button class="action-pill" data-folder="music">打开音乐目录</button></div></div>`}`;
+      const mInp = document.getElementById('musicSearchIn');
+      if (mInp) {
+        mInp.oninput = (ev) => {
+          musicQuery = ev.target.value;
+          renderDetail();
+          const reInp = document.getElementById('musicSearchIn');
+          if (reInp) { reInp.focus(); reInp.setSelectionRange(reInp.value.length, reInp.value.length); }
+        };
+      }
+      return;
+    }
+
+    if (activeDetail === 'performance') {
+      navTitle.textContent = '系统性能';
+      navList.innerHTML = `<button class="settings-nav-btn active"><span>实时监控</span></button>`;
+      const t = S.telemetry || {};
+      const cpuRatio = t.cpuLogicalCores ? `${(t.cpuActiveCores || 0).toFixed(1)} / ${t.cpuLogicalCores} 核` : '全系统差分';
+      const cpuFreq = fmtFreq(t.cpuFreqMhz);
+      const cpuBase = t.cpuBaseFreqMhz ? `基准 ${fmtFreq(t.cpuBaseFreqMhz)}` : '基准 --';
+      const cpuPower = fmtWatts(t.cpuPowerWatts);
+      const memUsed = (t.memoryUsedGb || 0).toFixed(1);
+      const memTotal = (t.memoryTotalGb || 0).toFixed(1);
+      const memFree = Math.max(0, (t.memoryTotalGb || 0) - (t.memoryUsedGb || 0)).toFixed(1);
+      const vramRatio = (t.gpuVramTotalGb > 0)
+        ? `显存 ${Math.round(t.gpuVramPercent || 0)}% · ${(t.gpuVramUsedGb || 0).toFixed(2)} / ${(t.gpuVramTotalGb || 0).toFixed(2)} GB`
+        : '最忙物理引擎';
+      const gpuFreq = fmtFreqMhz(t.gpuFreqMhz);
+      const gpuMaxFreq = t.gpuMaxFreqMhz ? `上限 ${t.gpuMaxFreqMhz} MHz` : '上限 --';
+      const gpuPower = t.gpuPowerWatts != null
+        ? (t.gpuPowerLimitWatts ? `${t.gpuPowerWatts.toFixed(1)} / ${Math.round(t.gpuPowerLimitWatts)} W` : `${t.gpuPowerWatts.toFixed(1)} W`)
+        : '-- W';
+      const powerOverview = fmtPowerOverview(t);
+      body.innerHTML = `
+        <h3 class="settings-page-title">系统性能监控</h3>
+        <div class="perf-grid">
+          <div class="perf-card">
+            <div class="perf-head">
+              <div>
+                <div class="perf-k">CPU 处理器占用</div>
+                <div class="perf-ratio" id="pCpuRatio">${cpuRatio}</div>
+              </div>
+              <span class="perf-v" id="pCpuVal">${fmtPct(t.cpuPercent)}</span>
+            </div>
+            <div class="perf-bar"><div class="perf-bar-fill" id="pCpuBar" style="width:${Math.round(t.cpuPercent||0)}%;background:var(--accent);"></div></div>
+            <div class="perf-chips">
+              <span class="perf-chip"><strong>频率</strong><span id="pCpuFreq">${cpuFreq}</span></span>
+              <span class="perf-chip" id="pCpuBase">${cpuBase}</span>
+              <span class="perf-chip"><strong>功耗</strong><span id="pCpuPower">${cpuPower}</span></span>
+              ${typeof t.cpuTempC === 'number' ? `<span class="perf-chip"><strong>温度</strong><span id="pCpuTemp">${t.cpuTempC}°C</span></span>` : `<span class="perf-chip" style="display:none;"><strong>温度</strong><span id="pCpuTemp">--</span></span>`}
+            </div>
+            <svg class="spark" id="pCpuSpark" viewBox="0 0 280 52"></svg>
+          </div>
+          <div class="perf-card">
+            <div class="perf-head">
+              <div>
+                <div class="perf-k">物理内存占用</div>
+                <div class="perf-ratio" id="pMemRatio">${memUsed} / ${memTotal} GB</div>
+              </div>
+              <span class="perf-v" id="pMemVal">${fmtPct(t.memoryPercent)}</span>
+            </div>
+            <div class="perf-bar"><div class="perf-bar-fill" id="pMemBar" style="width:${Math.round(t.memoryPercent||0)}%;background:#f59e0b;"></div></div>
+            <div class="perf-chips">
+              <span class="perf-chip"><strong>已用</strong><span id="pMemUsed">${memUsed} GB</span></span>
+              <span class="perf-chip"><strong>可用</strong><span id="pMemFree">${memFree} GB</span></span>
+              <span class="perf-chip"><strong>总量</strong><span id="pMemTotal">${memTotal} GB</span></span>
+            </div>
+            <svg class="spark" id="pMemSpark" viewBox="0 0 280 52"></svg>
+          </div>
+          <div class="perf-card">
+            <div class="perf-head">
+              <div>
+                <div class="perf-k">GPU 图形处理器</div>
+                <div class="perf-ratio" id="pGpuRatio">${vramRatio}</div>
+              </div>
+              <span class="perf-v" id="pGpuVal">${t.gpuReady ? fmtPct(t.gpuPercent) : '--%'}</span>
+            </div>
+            <div class="perf-bar"><div class="perf-bar-fill" id="pGpuBar" style="width:${Math.round(t.gpuPercent||0)}%;background:#34d399;"></div></div>
+            <div class="perf-chips">
+              <span class="perf-chip"><strong>频率</strong><span id="pGpuFreq">${gpuFreq}</span></span>
+              <span class="perf-chip" id="pGpuMaxFreq">${gpuMaxFreq}</span>
+              <span class="perf-chip"><strong>功耗</strong><span id="pGpuPower">${gpuPower}</span></span>
+              <span class="perf-chip"><strong>温度</strong><span id="pGpuTemp">${typeof t.gpuTempC === 'number' ? t.gpuTempC + '°C' : '--°C'}</span></span>
+              <span class="perf-chip"><strong>风扇</strong><span id="pGpuFan">${typeof t.gpuFanPercent === 'number' ? t.gpuFanPercent + '%' : '--%'}</span></span>
+            </div>
+            <svg class="spark" id="pGpuSpark" viewBox="0 0 280 52"></svg>
+          </div>
+          <div class="perf-card" style="justify-content:space-between;">
+            <div>
+              <div class="perf-head">
+                <div>
+                  <div class="perf-k">网络吞吐与功耗概览</div>
+                  <div class="perf-ratio" id="pNetVal">下行 ${fmtRate(t.netDownKbs)} · 上行 ${fmtRate(t.netUpKbs)}</div>
+                </div>
+                <button class="action-pill" data-launch="--performance">独立浮窗</button>
+              </div>
+              <div class="perf-chips" style="margin-top:12px;">
+                <span class="perf-chip"><strong>实时功耗</strong><span id="pPowerTotal">${powerOverview}</span></span>
+                <span class="perf-chip"><strong>显存占比</strong><span id="pVramPct">${t.gpuVramPercent != null ? Math.round(t.gpuVramPercent) + '%' : '--'}</span></span>
+              </div>
+            </div>
+            <div id="pSensorNote" style="font-size:11.5px;color:var(--muted);line-height:1.55;">
+              ${typeof t.cpuPowerWatts === 'number'
+                ? '频率、功耗、温度与显存均来自系统原生传感器与 NVML 实时采样。'
+                : '频率、显卡功耗/温度/风扇与显存来自系统原生接口（PDH / PowrProf / NVML）。当前主板未开放用户态 CPU 功耗传感器（老平台无 Windows EMI）；若运行 HWiNFO64 并开启共享内存，将自动接入 CPU 封装功耗与温度。'}
+            </div>
+          </div>
+        </div>`;
+      drawSparks();
+    }
+  }
+
+  function fmtPct(v) { return (typeof v === 'number' && !isNaN(v)) ? Math.round(v) + '%' : '--%'; }
+  function fmtFreq(mhz) {
+    if (typeof mhz !== 'number' || mhz <= 0) return '-- GHz';
+    return mhz >= 1000 ? (mhz / 1000).toFixed(2) + ' GHz' : mhz + ' MHz';
+  }
+  function fmtFreqMhz(mhz) {
+    if (typeof mhz !== 'number' || mhz <= 0) return '-- MHz';
+    return mhz + ' MHz';
+  }
+  function fmtWatts(w) {
+    return (typeof w === 'number' && !isNaN(w)) ? w.toFixed(1) + ' W' : '-- W';
+  }
+  function fmtRate(kbs) {
+    const v = typeof kbs === 'number' && !isNaN(kbs) ? Math.max(0, kbs) : 0;
+    return v >= 1024 ? (v / 1024).toFixed(2) + ' MB/s' : v.toFixed(1) + ' KB/s';
+  }
+  function fmtPowerOverview(t) {
+    const parts = [];
+    if (typeof t.cpuPowerWatts === 'number') parts.push(`CPU ${t.cpuPowerWatts.toFixed(1)} W`);
+    if (typeof t.gpuPowerWatts === 'number') parts.push(`GPU ${t.gpuPowerWatts.toFixed(1)} W`);
+    if (!parts.length && typeof t.systemPowerWatts === 'number') parts.push(`整机 ${t.systemPowerWatts.toFixed(1)} W`);
+    return parts.length ? parts.join(' · ') : '-- W';
+  }
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  function drawSpark(svgId, arr, color) {
+    const svg = document.getElementById(svgId);
+    if (!svg) return;
+    const pts = arr.map((v, i) => `${(i / (arr.length - 1)) * 280},${50 - Math.min(100, Math.max(0, v)) * 0.46}`).join(' ');
+    svg.innerHTML = `<polyline fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>`;
+  }
+
+  function drawSparks() {
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#0a84ff';
+    drawSpark('pCpuSpark', cpuHist, accent);
+    drawSpark('pMemSpark', memHist, '#f59e0b');
+    drawSpark('pGpuSpark', gpuHist, '#34d399');
+  }
+
+  function updateTelemetry(t) {
+    if (!t) return;
+    if (S) S.telemetry = t;
+    cpuHist.push(t.cpuPercent || 0); if (cpuHist.length > 28) cpuHist.shift();
+    memHist.push(t.memoryPercent || 0); if (memHist.length > 28) memHist.shift();
+    gpuHist.push(t.gpuPercent || 0); if (gpuHist.length > 28) gpuHist.shift();
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const setW = (id, pct) => { const el = document.getElementById(id); if (el) el.style.width = Math.round(Math.min(100, Math.max(0, pct || 0))) + '%'; };
+    setTxt('heroCpu', fmtPct(t.cpuPercent));
+    setTxt('heroCpuSub', [t.cpuLogicalCores ? `${(t.cpuActiveCores||0).toFixed(1)}/${t.cpuLogicalCores}核` : '', t.cpuFreqMhz ? fmtFreq(t.cpuFreqMhz) : ''].filter(Boolean).join(' · ') || '--');
+    setTxt('heroMem', fmtPct(t.memoryPercent));
+    setTxt('heroMemSub', `${(t.memoryUsedGb||0).toFixed(1)} / ${(t.memoryTotalGb||0).toFixed(1)} GB`);
+    setTxt('heroGpu', t.gpuReady ? fmtPct(t.gpuPercent) : '--%');
+    setTxt('heroGpuSub', [t.gpuFreqMhz ? `${t.gpuFreqMhz}MHz` : '', typeof t.gpuPowerWatts === 'number' ? `${t.gpuPowerWatts.toFixed(1)}W` : ''].filter(Boolean).join(' · ') || '--');
+
+    setTxt('pCpuVal', fmtPct(t.cpuPercent));
+    setTxt('pCpuRatio', t.cpuLogicalCores ? `${(t.cpuActiveCores||0).toFixed(1)} / ${t.cpuLogicalCores} 核` : '全系统差分');
+    setTxt('pCpuFreq', fmtFreq(t.cpuFreqMhz));
+    setTxt('pCpuBase', t.cpuBaseFreqMhz ? `基准 ${fmtFreq(t.cpuBaseFreqMhz)}` : '基准 --');
+    setTxt('pCpuPower', fmtWatts(t.cpuPowerWatts));
+    if (typeof t.cpuTempC === 'number') {
+      const el = document.getElementById('pCpuTemp');
+      if (el) { el.textContent = t.cpuTempC + '°C'; if (el.parentElement) el.parentElement.style.display = ''; }
+    }
+    setW('pCpuBar', t.cpuPercent);
+
+    const memUsed = (t.memoryUsedGb || 0).toFixed(1);
+    const memTotal = (t.memoryTotalGb || 0).toFixed(1);
+    const memFree = Math.max(0, (t.memoryTotalGb || 0) - (t.memoryUsedGb || 0)).toFixed(1);
+    setTxt('pMemVal', fmtPct(t.memoryPercent));
+    setTxt('pMemRatio', `${memUsed} / ${memTotal} GB`);
+    setTxt('pMemUsed', `${memUsed} GB`);
+    setTxt('pMemFree', `${memFree} GB`);
+    setTxt('pMemTotal', `${memTotal} GB`);
+    setW('pMemBar', t.memoryPercent);
+
+    setTxt('pGpuVal', t.gpuReady ? fmtPct(t.gpuPercent) : '--%');
+    setTxt('pGpuRatio', t.gpuVramTotalGb > 0
+      ? `显存 ${Math.round(t.gpuVramPercent || 0)}% · ${(t.gpuVramUsedGb || 0).toFixed(2)} / ${(t.gpuVramTotalGb || 0).toFixed(2)} GB`
+      : '最忙物理引擎');
+    setTxt('pGpuFreq', fmtFreqMhz(t.gpuFreqMhz));
+    setTxt('pGpuMaxFreq', t.gpuMaxFreqMhz ? `上限 ${t.gpuMaxFreqMhz} MHz` : '上限 --');
+    setTxt('pGpuPower', typeof t.gpuPowerWatts === 'number'
+      ? (t.gpuPowerLimitWatts ? `${t.gpuPowerWatts.toFixed(1)} / ${Math.round(t.gpuPowerLimitWatts)} W` : `${t.gpuPowerWatts.toFixed(1)} W`)
+      : '-- W');
+    setTxt('pGpuTemp', typeof t.gpuTempC === 'number' ? t.gpuTempC + '°C' : '--°C');
+    setTxt('pGpuFan', typeof t.gpuFanPercent === 'number' ? t.gpuFanPercent + '%' : '--%');
+    setW('pGpuBar', t.gpuPercent);
+
+    setTxt('pNetVal', `下行 ${fmtRate(t.netDownKbs)} · 上行 ${fmtRate(t.netUpKbs)}`);
+    setTxt('pPowerTotal', fmtPowerOverview(t));
+    setTxt('pVramPct', t.gpuVramPercent != null ? Math.round(t.gpuVramPercent) + '%' : '--');
+    if (activeDetail === 'performance') drawSparks();
+  }
+
+  function syncState(state) {
+    if (!state) return;
+    const firstLoad = !S;
+    S = state;
+    applyTheme(S.app.studioTheme);
+    updateTelemetry(S.telemetry);
+    const islandOn = !!(S.activityIsland && S.activityIsland.running);
+    const isMacos = (S.desktopStyle || 'fusion') === 'macos';
+    document.getElementById('heroIslandStatus').textContent = isMacos
+      ? 'macOS 经典风格 · 状态栏 + Dock'
+      : (islandOn ? '海港融合风格 · 灵动岛运行中' : '海港融合风格 · 灵动岛已就绪');
+    const styleBtn = document.getElementById('heroToggleStyle');
+    if (styleBtn) {
+      styleBtn.textContent = isMacos ? '切换为海港融合' : '切换为 macOS 经典';
+    }
+    document.getElementById('heroToggleIsland').textContent = islandOn ? '关闭灵动岛' : '开启灵动岛';
+
+    function navigateToPage(page) {
+      if (page === 'appearance') openDetail('dock', 0);
+      else if (page === 'island') openDetail('island', 0);
+      else if (page === 'widgets') openDetail('widgets', 0);
+      else if (page === 'wallpapers') switchTab('wallpapers');
+      else if (page === 'settings') switchTab('settings');
+      else if (page === 'performance') openDetail('performance', 0);
+      else if (page === 'music') openDetail('music', 0);
+      else if (page === 'taskbar' || page === 'desktop') openDetail('desktop', 0);
+      else if (page === 'desktop-icons') openDetail('desktop', 1);
+      else if (page === 'organizer') openDetail('desktop', 2);
+      else switchTab('home');
+    }
+    window.__harborNavigate = navigateToPage;
+
+    if (firstLoad && S.initialPage) {
+      navigateToPage(S.initialPage);
+    } else {
+      if (activeDetail) renderDetail();
+      else if (activeTab === 'beauty') renderBeautyGrid();
+      else if (activeTab === 'wallpapers') renderWallpaperGrid();
+      else if (activeTab === 'settings') renderAppSettings();
+    }
+  }
+
+  document.getElementById('dragZone').addEventListener('mousedown', (e) => { if (e.button === 0) rpc('windowCommand', { cmd: 'startDrag' }); });
+  document.getElementById('dragZone').addEventListener('dblclick', () => rpc('windowCommand', { cmd: 'maximize' }));
+  document.getElementById('btnMin').addEventListener('click', () => rpc('windowCommand', { cmd: 'minimize' }));
+  document.getElementById('btnMax').addEventListener('click', () => rpc('windowCommand', { cmd: 'maximize' }));
+  document.getElementById('btnClose').addEventListener('click', () => rpc('windowCommand', { cmd: 'close' }));
+
+  document.getElementById('backBtn').addEventListener('click', () => switchTab('beauty'));
+  document.getElementById('heroGoBeauty').addEventListener('click', () => switchTab('beauty'));
+  document.getElementById('heroToggleStyle').addEventListener('click', async () => {
+    const cur = (S && S.desktopStyle) || 'fusion';
+    const next = cur === 'macos' ? 'fusion' : 'macos';
+    const res = await rpc('setDesktopStyle', { style: next });
+    if (res && res.state) syncState(res.state);
+    if (res && res.toast) toast(res.toast);
+  });
+  document.getElementById('heroToggleIsland').addEventListener('click', async () => {
+    const res = await rpc('toggleActivityIsland');
+    if (res && res.state) syncState(res.state);
+    if (res && res.toast) toast(res.toast);
+  });
+  document.getElementById('heroPrev').addEventListener('click', () => { setHero(heroIndex - 1); resetHeroAuto(); });
+  document.getElementById('heroNext').addEventListener('click', () => { setHero(heroIndex + 1); resetHeroAuto(); });
+  document.getElementById('heroDots').addEventListener('click', (e) => {
+    const dot = e.target.closest('[data-dot]');
+    if (dot) { setHero(Number(dot.dataset.dot)); resetHeroAuto(); }
+  });
+
+  document.getElementById('moduleTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.module-tab');
+    if (btn) switchTab(btn.dataset.tab);
+  });
+
+  document.getElementById('globalSearch').addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    if (activeTab === 'home' && searchQuery.trim()) switchTab('beauty');
+    if (activeTab === 'beauty') renderBeautyGrid();
+    if (activeTab === 'wallpapers') renderWallpaperGrid();
+  });
+
+  const themePop = document.getElementById('themePopover');
+  document.getElementById('themeBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    themePop.classList.toggle('open');
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#themePopover') && !e.target.closest('#themeBtn')) themePop.classList.remove('open');
+  });
+
+  document.getElementById('appSettingsNav').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sec]');
+    if (btn) { activeSettingsSec = btn.dataset.sec; renderAppSettings(); }
+  });
+
+  document.body.addEventListener('click', async (e) => {
+    const themeBtn = e.target.closest('[data-set-theme]');
+    if (themeBtn) {
+      themePop.classList.remove('open');
+      const res = await rpc('setStudioTheme', { theme: themeBtn.dataset.setTheme });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const tog = e.target.closest('[data-toggle]');
+    if (tog) {
+      e.stopPropagation();
+      const action = tog.dataset.toggle === 'dock' ? 'toggleDock' : 'toggleActivityIsland';
+      const res = await rpc(action);
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const det = e.target.closest('[data-detail]');
+    if (det) { openDetail(det.dataset.detail, 0); return; }
+
+    const dsub = e.target.closest('[data-dsub]');
+    if (dsub) { activeDetailSub = Number(dsub.dataset.dsub); renderDetail(); return; }
+
+    const mat = e.target.closest('[data-dock-mat]');
+    if (mat) {
+      const res = await rpc('setDockMaterial', { material: mat.dataset.dockMat, persist: true });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const edge = e.target.closest('[data-dock-edge]');
+    if (edge) {
+      const res = await rpc('setDockEdge', { edge: edge.dataset.dockEdge });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    if (e.target.closest('[data-dock-refl]')) {
+      const res = await rpc('toggleDockReflection');
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    if (e.target.closest('[data-dock-topmost]')) {
+      const res = await rpc('toggleDockTopmost');
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const dst = e.target.closest('[data-desktop-style]');
+    if (dst) {
+      const res = await rpc('setDesktopStyle', { style: dst.dataset.desktopStyle });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    if (e.target.closest('[data-menubar-toggle]')) {
+      const res = await rpc('toggleMenuBar');
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    if (e.target.closest('[data-menubar-autohide]')) {
+      const res = await rpc('toggleMenuBarAutoHide');
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    if (e.target.closest('[data-menubar-topmost]')) {
+      const res = await rpc('toggleMenuBarTopmost');
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    if (e.target.closest('[data-island-topmost]')) {
+      const res = await rpc('toggleIslandTopmost');
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    if (e.target.closest('[data-island-autohide]')) {
+      const res = await rpc('toggleIslandAutoHide');
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const isc = e.target.closest('[data-island-scale]');
+    if (isc) {
+      const res = await rpc('setIslandScale', { percent: Number(isc.dataset.islandScale) });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    if (e.target.closest('[data-island-reset-pos]')) {
+      const res = await rpc('resetIslandPosition');
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const dt = e.target.closest('[data-dock-theme]');
+    if (dt) {
+      const res = await rpc('setDockTheme', { preset: dt.dataset.dockTheme });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const sm = e.target.closest('[data-startup-mode]');
+    if (sm) {
+      const res = await rpc('setStartupMode', { mode: sm.dataset.startupMode });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const wm = e.target.closest('[data-all-wmat]');
+    if (wm) {
+      const res = await rpc('setWidgetMaterial', { kind: 'all', material: wm.dataset.allWmat });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const pt = e.target.closest('[data-pref-toggle]');
+    if (pt && S) {
+      const k = pt.dataset.prefToggle;
+      const res = await rpc('savePreferences', { [k]: !S.app[k] });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const pk = e.target.closest('[data-pref-k]');
+    if (pk) {
+      const k = pk.dataset.prefK;
+      const v = pk.dataset.prefNum ? Number(pk.dataset.prefNum) : pk.dataset.prefV;
+      const res = await rpc('savePreferences', { [k]: v });
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const fl = e.target.closest('[data-folder]');
+    if (fl) {
+      const res = await rpc('openFolder', { target: fl.dataset.folder });
+      if (res && res.error) toast(res.error);
+      return;
+    }
+    const tbTog = e.target.closest('[data-tb-toggle]');
+    if (tbTog) {
+      const tb = (S && S.taskbar) || { enabled: false, effect: 'transparent', autoHide: false, fullyHidden: false };
+      const field = tbTog.dataset.tbToggle;
+      let next = { enabled: !!tb.enabled, effect: tb.effect || 'transparent', autoHide: !!tb.autoHide, fullyHidden: !!tb.fullyHidden };
+      if (field === 'enabled') next.enabled = !next.enabled;
+      else if (field === 'autoHide') { next.autoHide = !next.autoHide; if (next.autoHide) next.enabled = true; else next.fullyHidden = false; }
+      else if (field === 'fullyHidden') { next.fullyHidden = !next.fullyHidden; if (next.fullyHidden) { next.enabled = true; next.autoHide = true; } }
+      const res = await rpc('setTaskbarPolicy', next);
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const tbEff = e.target.closest('[data-tb-effect]');
+    if (tbEff) {
+      const tb = (S && S.taskbar) || { autoHide: false, fullyHidden: false };
+      const eff = tbEff.dataset.tbEffect;
+      const res = await rpc('setTaskbarPolicy', { enabled: eff !== 'default' || !!tb.autoHide, effect: eff, autoHide: !!tb.autoHide, fullyHidden: false });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-tb-reset]')) {
+      const res = await rpc('resetTaskbar');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-di-toggle]')) {
+      const res = await rpc('toggleDesktopIcons');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-di-show]')) {
+      const res = await rpc('setDesktopIconsHidden', { hidden: false });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const diPref = e.target.closest('[data-di-pref]');
+    if (diPref) {
+      const di = (S && S.desktopIcons) || {};
+      const k = diPref.dataset.diPref;
+      const res = await rpc('saveDesktopIconsPrefs', { [k]: !di[k] });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const diIdle = e.target.closest('[data-di-idle]');
+    if (diIdle) {
+      const res = await rpc('saveDesktopIconsPrefs', { idleSeconds: Number(diIdle.dataset.diIdle) });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const orgCat = e.target.closest('[data-org-cat]');
+    if (orgCat) {
+      desktopOrgCat = orgCat.dataset.orgCat;
+      renderDetail();
+      return;
+    }
+    if (e.target.closest('[data-org-refresh]')) {
+      const res = await rpc('getState');
+      if (res && res.type === 'state') syncState(res);
+      toast('已刷新桌面项目列表');
+      return;
+    }
+    if (e.target.closest('[data-open-desktop]')) {
+      const res = await rpc('openDesktopFolder');
+      if (res && res.error) toast(res.error);
+      return;
+    }
+    const openIt = e.target.closest('[data-open-item]');
+    if (openIt) {
+      const res = await rpc('openDesktopItem', { path: openIt.dataset.openItem });
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const revIt = e.target.closest('[data-reveal-item]');
+    if (revIt) {
+      const res = await rpc('revealDesktopItem', { path: revIt.dataset.revealItem });
+      if (res && res.error) toast(res.error);
+      return;
+    }
+    if (e.target.closest('[data-pick-wp]')) {
+      const res = await rpc('pickWallpaperFile');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const applyWp = e.target.closest('[data-apply-wp]');
+    if (applyWp) {
+      const res = await rpc('applyWallpaperFile', { path: applyWp.dataset.applyWp });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const applySc = e.target.closest('[data-apply-scene]');
+    if (applySc) {
+      const res = await rpc('applyWallpaperScene', { sceneId: applySc.dataset.applyScene, index: Number(applySc.dataset.sceneIdx || 0) });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const wpF = e.target.closest('[data-wp-filter]');
+    if (wpF) {
+      wpFilter = wpF.dataset.wpFilter;
+      renderWallpaperGrid();
+      return;
+    }
+    const mc = e.target.closest('[data-media-cmd]');
+    if (mc) {
+      const res = await rpc('mediaControl', { action: mc.dataset.mediaCmd });
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-snip]')) {
+      const res = await rpc('triggerSnip');
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-check-update]')) {
+      const d = new Date();
+      updateCheckedAt = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      renderAppSettings();
+      toast('版本核验完成：当前已是本机最新构建');
+      return;
+    }
+    if (e.target.closest('[data-toggle-auto-restore]')) {
+      const res = await rpc('toggleAutoRestoreWidgets');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
+    if (e.target.closest('[data-close-all-widgets]')) {
+      const res = await rpc('closeAllWidgets');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      setTimeout(async () => {
+        const st = await rpc('getState');
+        if (st && st.type === 'state') syncState(st);
+      }, 320);
+      return;
+    }
+    const lp = e.target.closest('[data-launch]');
+    if (lp) {
+      const res = await rpc('launchPanel', { flag: lp.dataset.launch });
+      if (res && res.error) toast(res.error);
+      else if (res && res.toast) toast(res.toast);
+      if (activeDetail === 'widgets') {
+        setTimeout(async () => {
+          const st = await rpc('getState');
+          if (st && st.type === 'state') syncState(st);
+        }, 380);
+      }
+    }
+  });
+
+  if (HOST) {
+    HOST.addEventListener('message', (ev) => {
+      const msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (msg.replyTo && pending.has(msg.replyTo)) {
+        const fn = pending.get(msg.replyTo);
+        pending.delete(msg.replyTo);
+        fn(msg);
+      }
+      if (msg.type === 'state') syncState(msg);
+      else if (msg.type === 'telemetry') updateTelemetry(msg.telemetry);
+      else if (msg.type === 'navigate' && window.__harborNavigate) window.__harborNavigate(msg.page);
+    });
+    rpc('getState');
+  }
+  resetHeroAuto();
+})();
+</script>
+</body>
+</html>

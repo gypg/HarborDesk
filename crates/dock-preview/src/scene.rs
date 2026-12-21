@@ -1,11 +1,14 @@
 //! Bottom Dock geometry. Built-in artwork keeps its logical handle as items move visually.
+use crate::pin_art::PinArt;
+use crate::running_apps::RunningApp;
 use harbor_dock_core::surface::{bottom_surface, Surface, SurfaceInput, HEADROOM};
 use harbor_dock_core::{
     self as dock, Motion, Rect, Spring, Tile, BAR_HEIGHT, GAP, ICON, ICON_BOTTOM, MAX_SCALE,
     PADDING,
 };
 use harbor_dock_pins::{Builtin, Key, Layout};
-use crate::pin_art::PinArt;
+use std::{collections::HashMap, path::PathBuf};
+use windows_sys::Win32::Foundation::HWND;
 pub const WIDTH: usize = 860;
 pub const HEIGHT: usize = 260;
 pub const NAMES: [&str; 7] = [
@@ -20,6 +23,13 @@ pub const NAMES: [&str; 7] = [
 #[derive(Clone)]
 pub struct Scene {
     scales: Vec<Spring>,
+    press_offsets: Vec<f32>,
+    bounces: Vec<Option<f32>>,
+    pressed_id: Option<usize>,
+    drag_gap_pos: Option<usize>,
+    drag_gap_last_pos: Option<usize>,
+    drag_gap_open: Spring,
+    drag_source_id: Option<usize>,
     pub order: Vec<usize>,
     keys: Vec<Key>,
     names: Vec<String>,
@@ -27,12 +37,21 @@ pub struct Scene {
     kinds: Vec<Tile>,
     rest: Vec<Rect>,
     anchor: Spring,
+    pub canvas_width: f32,
+    running_divider_id: Option<usize>,
+    running_hwnds: Vec<Option<HWND>>,
+    preview_hwnds: Vec<Option<HWND>>,
+    running_paths: Vec<Option<PathBuf>>,
+    running_dots: Vec<bool>,
     pub left: f32,
     pub width: f32,
     pub slots: Vec<Rect>,
     pointer: Option<(f32, f32)>,
     pub hot: Option<usize>,
     pub drag_marker: Option<f32>,
+    pub macos_style: bool,
+    trash_id: Option<usize>,
+    pub trash_count: u64,
 }
 impl Default for Scene {
     fn default() -> Self {
@@ -40,13 +59,92 @@ impl Default for Scene {
     }
 }
 impl Scene {
+    fn icon_base(&self) -> f32 {
+        if self.macos_style { 46.0 } else { ICON }
+    }
+    fn gap_size(&self) -> f32 {
+        if self.macos_style { 7.0 } else { GAP }
+    }
+    fn pad_size(&self) -> f32 {
+        if self.macos_style { 12.0 } else { PADDING }
+    }
+    fn bar_height(&self) -> f32 {
+        if self.macos_style { 64.0 } else { BAR_HEIGHT }
+    }
+    fn bar_top(&self) -> f32 {
+        HEADROOM + BAR_HEIGHT - self.bar_height()
+    }
+    fn icon_bottom(&self) -> f32 {
+        if self.macos_style { 11.0 } else { ICON_BOTTOM }
+    }
+    fn max_scale(&self) -> f32 {
+        if self.macos_style { 1.56 } else { MAX_SCALE }
+    }
+    fn tile_width(&self, tile: Tile, scale: f32) -> f32 {
+        if tile == Tile::Separator {
+            1.0
+        } else {
+            self.icon_base() * scale
+        }
+    }
+    fn rest_width(&self) -> f32 {
+        let pad = self.pad_size();
+        let gap = self.gap_size();
+        self.kinds.iter().enumerate().fold(2.0 * pad, |w, (i, &t)| {
+            w + (self.tile_width(t, 1.0) + if i == 0 { 0.0 } else { gap })
+        })
+    }
+    fn rebuild_rest(&mut self) {
+        let pad = self.pad_size();
+        let gap = self.gap_size();
+        let base_y = self.bar_height() - self.icon_bottom() - self.icon_base();
+        let mut x = pad;
+        self.rest = self
+            .kinds
+            .iter()
+            .map(|&t| {
+                let w = self.tile_width(t, 1.0);
+                let r = Rect {
+                    x,
+                    y: base_y,
+                    width: w,
+                    height: self.icon_base(),
+                };
+                x += w + gap;
+                r
+            })
+            .collect();
+    }
+    pub fn set_macos_style(&mut self, enabled: bool) {
+        if self.macos_style == enabled {
+            return;
+        }
+        self.macos_style = enabled;
+        self.rebuild_rest();
+        let w = self.rest_width();
+        self.width = w;
+        self.left = ((self.canvas_width - w) / 2.).max(0.);
+        self.anchor = Spring::at(self.left);
+        self.layout();
+        self.hot = self.pointer.and_then(|(x, y)| self.hit(x, y));
+    }
     pub fn from_layout(layout: &Layout) -> Self {
-        Self::from_cached_layout(layout,&[])
+        Self::from_cached_layout(layout, &[])
     }
-    pub(crate) fn artwork_for(&self,layout:&Layout)->Vec<(Key,harbor_dock_pins::Program,PinArt)> {
-        self.keys.iter().enumerate().filter_map(|(i,&k)| Some((k,layout.program(k)?.clone(),self.pin_art(i)?.clone()))).collect()
+    pub(crate) fn artwork_for(
+        &self,
+        layout: &Layout,
+    ) -> Vec<(Key, harbor_dock_pins::Program, PinArt)> {
+        self.keys
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &k)| Some((k, layout.program(k)?.clone(), self.pin_art(i)?.clone())))
+            .collect()
     }
-    pub(crate) fn from_cached_layout(layout:&Layout, cache:&[(Key,harbor_dock_pins::Program,PinArt)])->Self {
+    pub(crate) fn from_cached_layout(
+        layout: &Layout,
+        cache: &[(Key, harbor_dock_pins::Program, PinArt)],
+    ) -> Self {
         let mut keys: Vec<_> = Builtin::ALL.into_iter().map(Key::Builtin).collect();
         let mut user: Vec<_> = layout
             .order()
@@ -86,19 +184,37 @@ impl Scene {
         let pin_art = keys
             .iter()
             .map(|&key| {
-                layout
-                    .program(key)
-                    .map(|p| cache.iter().find(|(k,program,_)|*k==key && program==p).map(|(_,_,a)|a.clone()).unwrap_or_else(||crate::pin_art::load(p)))
+                layout.program(key).map(|p| {
+                    cache
+                        .iter()
+                        .find(|(k, program, _)| *k == key && program == p)
+                        .map(|(_, _, a)| a.clone())
+                        .unwrap_or_else(|| crate::pin_art::load(p))
+                })
             })
             .collect();
         let w = dock::width(&kinds, GAP);
         let left = (WIDTH as f32 - w) / 2.;
+        let n = keys.len();
         let mut s = Self {
-            scales: vec![Spring::at(1.); keys.len()],
+            scales: vec![Spring::at(1.); n],
+            press_offsets: vec![0.0; n],
+            bounces: vec![None; n],
+            pressed_id: None,
+            drag_gap_pos: None,
+            drag_gap_last_pos: None,
+            drag_gap_open: Spring::at(0.0),
+            drag_source_id: None,
             anchor: Spring::at(left),
+            canvas_width: WIDTH as f32,
+            running_divider_id: None,
+            running_hwnds: vec![None; n],
+            preview_hwnds: vec![None; n],
+            running_paths: vec![None; n],
+            running_dots: vec![false; n],
             left,
             width: w,
-            slots: vec![Rect::default(); keys.len()],
+            slots: vec![Rect::default(); n],
             order,
             keys,
             kinds,
@@ -108,6 +224,9 @@ impl Scene {
             pointer: None,
             hot: None,
             drag_marker: None,
+            macos_style: false,
+            trash_id: None,
+            trash_count: 0,
         };
         s.layout();
         s
@@ -115,10 +234,255 @@ impl Scene {
     pub fn key(&self, id: usize) -> Option<Key> {
         self.keys.get(id).copied()
     }
+    pub fn is_separator(&self, id: usize) -> bool {
+        id == 4 || self.running_divider_id == Some(id)
+    }
+    pub fn is_trash(&self, id: usize) -> bool {
+        self.trash_id == Some(id)
+    }
+    pub fn set_trash_count(&mut self, count: u64) {
+        self.trash_count = count;
+        if let Some(tid) = self.trash_id {
+            if let Some(name) = self.names.get_mut(tid) {
+                *name = if count > 0 {
+                    format!("废纸篓 ({count})")
+                } else {
+                    "废纸篓".to_string()
+                };
+            }
+        }
+    }
+    pub fn is_layout_item(&self, id: usize) -> bool {
+        id < self.keys.len() && self.trash_id != Some(id)
+    }
+    pub fn is_running(&self, id: usize) -> bool {
+        self.running_dots.get(id).copied().unwrap_or(false)
+    }
+    pub fn running_hwnd(&self, id: usize) -> Option<HWND> {
+        self.running_hwnds.get(id).copied().flatten()
+    }
+    pub fn preview_hwnd(&self, id: usize) -> Option<HWND> {
+        self.preview_hwnds
+            .get(id)
+            .copied()
+            .flatten()
+            .or_else(|| self.running_hwnd(id))
+    }
+    pub fn running_path(&self, id: usize) -> Option<&PathBuf> {
+        self.running_paths.get(id).and_then(Option::as_ref)
+    }
+    pub fn set_pressed(&mut self, id: Option<usize>) -> bool {
+        let next = id.filter(|&i| i < self.slots.len() && !self.is_separator(i));
+        if self.pressed_id == next {
+            return false;
+        }
+        self.pressed_id = next;
+        true
+    }
+    pub fn trigger_bounce(&mut self, id: usize) -> bool {
+        if id < self.bounces.len() && !self.is_separator(id) {
+            self.bounces[id] = Some(0.0);
+            true
+        } else {
+            false
+        }
+    }
+    pub fn set_drag_gap(&mut self, source: Option<usize>, order_pos: Option<usize>) -> bool {
+        let clamped_pos = order_pos.map(|p| p.min(self.order.len()));
+        let changed = self.drag_source_id != source || self.drag_gap_pos != clamped_pos;
+        self.drag_source_id = source;
+        self.drag_gap_pos = clamped_pos;
+        if clamped_pos.is_some() {
+            self.drag_gap_last_pos = clamped_pos;
+        }
+        changed
+    }
+    pub fn left_segment_gap_order_pos(&self, left_index: usize) -> usize {
+        let mut seen = 0usize;
+        for (pos, &id) in self.order.iter().enumerate() {
+            if id == 4 {
+                return pos;
+            }
+            if self.is_layout_item(id) {
+                if seen == left_index {
+                    return pos;
+                }
+                seen += 1;
+            }
+        }
+        self.order.len()
+    }
+    pub fn layout_gap_order_pos(&self, layout_index: usize, skip: Option<usize>) -> usize {
+        let mut seen = 0usize;
+        let mut last_layout_pos = None;
+        for (pos, &id) in self.order.iter().enumerate() {
+            if self.is_layout_item(id) && Some(id) != skip {
+                if seen == layout_index {
+                    return pos;
+                }
+                seen += 1;
+                last_layout_pos = Some(pos);
+            }
+        }
+        last_layout_pos.map(|p| p + 1).unwrap_or(0)
+    }
+    fn bounce_lift(elapsed: f32) -> f32 {
+        const HOP1: f32 = 0.34;
+        const HOP2: f32 = 0.22;
+        if elapsed < 0.0 {
+            0.0
+        } else if elapsed < HOP1 {
+            (elapsed / HOP1 * std::f32::consts::PI).sin() * 11.5
+        } else if elapsed < HOP1 + HOP2 {
+            ((elapsed - HOP1) / HOP2 * std::f32::consts::PI).sin() * 4.5
+        } else {
+            0.0
+        }
+    }
+    /// Rebuild the Dock into Lume's three-segment layout:
+    /// `[Pinned items] | [Live running apps] | [Launcher · Control Center]`.
+    /// Returns `true` if the required canvas width changed (caller should re-anchor).
+    pub(crate) fn sync_running(
+        &mut self,
+        layout: &Layout,
+        running: &[RunningApp],
+        active_hwnds: &HashMap<String, HWND>,
+        edge_hwnd: Option<HWND>,
+        max_canvas_width: f32,
+    ) -> bool {
+        let prev_canvas = self.canvas_width;
+        let was_macos = self.macos_style;
+        let prev_trash_count = self.trash_count;
+        let cache = self.artwork_for(layout);
+        let mut base = Self::from_cached_layout(layout, &cache);
+        base.macos_style = was_macos;
+        base.trash_count = prev_trash_count;
+
+        // Preserve current running indicators on pinned segment (Edge & user pins)
+        base.running_dots[2] = edge_hwnd.is_some();
+        base.preview_hwnds[2] = edge_hwnd;
+        for i in 7..base.keys.len() {
+            if let Some(prog) = layout.program(base.keys[i]) {
+                let k = crate::running_apps::path_key(prog.executable());
+                if let Some(&hwnd) = active_hwnds.get(&k) {
+                    base.running_dots[i] = true;
+                    base.preview_hwnds[i] = Some(hwnd);
+                }
+            }
+        }
+
+        if !running.is_empty() {
+            // Separate base order into left segment (before divider 4) and right segment (after divider 4)
+            let div_pos = base
+                .order
+                .iter()
+                .position(|&id| id == 4)
+                .unwrap_or(base.order.len());
+            let left_seg: Vec<usize> = base.order[..div_pos].to_vec();
+            let right_seg: Vec<usize> = if div_pos < base.order.len() {
+                base.order[div_pos + 1..].to_vec()
+            } else {
+                Vec::new()
+            };
+
+            let mut running_ids = Vec::with_capacity(running.len());
+            for app in running {
+                let id = base.slots.len();
+                base.scales.push(Spring::at(1.));
+                base.press_offsets.push(0.0);
+                base.bounces.push(None);
+                base.slots.push(Rect::default());
+                base.names.push(app.title.clone());
+                base.pin_art.push(Some(app.art.clone()));
+                base.running_hwnds.push(Some(app.hwnd));
+                base.preview_hwnds.push(Some(app.hwnd));
+                base.running_paths.push(Some(app.exe_path.clone()));
+                base.running_dots.push(true);
+                running_ids.push(id);
+            }
+
+            // Second separator between running apps and right system tools (Launchpad & Control Center)
+            let div2_id = base.slots.len();
+            base.scales.push(Spring::at(1.));
+            base.press_offsets.push(0.0);
+            base.bounces.push(None);
+            base.slots.push(Rect::default());
+            base.names.push("分隔线".into());
+            base.pin_art.push(None);
+            base.running_hwnds.push(None);
+            base.preview_hwnds.push(None);
+            base.running_paths.push(None);
+            base.running_dots.push(false);
+            base.running_divider_id = Some(div2_id);
+
+            let mut new_order = Vec::with_capacity(
+                left_seg.len() + 1 + running_ids.len() + 1 + right_seg.len(),
+            );
+            new_order.extend(left_seg);
+            new_order.push(4);
+            new_order.extend(running_ids);
+            new_order.push(div2_id);
+            new_order.extend(right_seg);
+            base.order = new_order;
+        }
+        if base.macos_style {
+            // Classic macOS Dock rightmost Trash / Recycle Bin slot
+            let tid = base.slots.len();
+            base.scales.push(Spring::at(1.));
+            base.press_offsets.push(0.0);
+            base.bounces.push(None);
+            base.slots.push(Rect::default());
+            base.names.push(if prev_trash_count > 0 {
+                format!("废纸篓 ({prev_trash_count})")
+            } else {
+                "废纸篓".into()
+            });
+            base.pin_art.push(None);
+            base.running_hwnds.push(None);
+            base.preview_hwnds.push(None);
+            base.running_paths.push(None);
+            base.running_dots.push(false);
+            base.trash_id = Some(tid);
+            base.order.push(tid);
+        }
+        base.kinds = base
+            .order
+            .iter()
+            .map(|&id| {
+                if id == 4 || Some(id) == base.running_divider_id {
+                    Tile::Separator
+                } else {
+                    Tile::Icon
+                }
+            })
+            .collect();
+        base.rebuild_rest();
+
+        let w = base.rest_width();
+        let needed = w + 120.0;
+        let cap = max_canvas_width.max(WIDTH as f32).min(1560.0);
+        base.canvas_width = needed.clamp(WIDTH as f32, cap);
+        base.width = w;
+        base.left = ((base.canvas_width - w) / 2.).max(0.);
+        base.anchor = Spring::at(base.left);
+        base.pointer = self.pointer;
+        base.layout();
+        base.hot = base.pointer.and_then(|(x, y)| base.hit(x, y));
+        *self = base;
+        (self.canvas_width - prev_canvas).abs() > 1.0
+    }
     pub fn handle(&self, key: Key) -> Option<usize> {
         self.keys.iter().position(|k| *k == key)
     }
     pub fn name(&self, id: usize) -> &str {
+        if self.macos_style {
+            match id {
+                0 => return "访达",
+                1 => return "系统设置",
+                3 => return "音乐",
+                _ => {}
+            }
+        }
         self.names.get(id).map(String::as_str).unwrap_or("")
     }
     pub(crate) fn pin_art(&self, id: usize) -> Option<&PinArt> {
@@ -132,21 +496,22 @@ impl Scene {
             .unwrap_or(if back { 0 } else { n - 1 });
         loop {
             p = (p + if back { n - 1 } else { 1 }) % n;
-            if self.order[p] != 4 {
+            if !self.is_separator(self.order[p]) {
                 return self.order[p];
             }
         }
     }
     pub fn insertion(&self, x: f32, y: f32, skip: Option<usize>) -> Option<usize> {
+        let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.0);
         if !(self.left - 8.0..=self.left + self.width + 8.0).contains(&x)
-            || !(HEADROOM - ICON * (MAX_SCALE - 1.0)..=HEADROOM + BAR_HEIGHT).contains(&y)
+            || !(top_reach..=HEADROOM + BAR_HEIGHT).contains(&y)
         {
             return None;
         }
         Some(
             self.order
                 .iter()
-                .filter(|id| Some(**id) != skip)
+                .filter(|id| self.is_layout_item(**id) && Some(**id) != skip)
                 .take_while(|&&id| {
                     let r = self.slots[id];
                     x >= r.x + r.width / 2.
@@ -154,26 +519,92 @@ impl Scene {
                 .count(),
         )
     }
+    /// Insertion index and visual cyan-marker X within the left pinned segment
+    /// (strictly before divider `4`). Used when dragging a middle-segment running
+    /// app leftward to pin it onto the Dock.
+    pub fn left_segment_insertion(&self, x: f32, y: f32) -> Option<(usize, f32)> {
+        let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.0);
+        let gap = self.gap_size();
+        if !(top_reach..=HEADROOM + BAR_HEIGHT).contains(&y) {
+            return None;
+        }
+        let div_slot = *self.slots.get(4)?;
+        let max_x = div_slot.x + div_slot.width * 0.5 + 8.0;
+        if !(self.left - 8.0..=max_x).contains(&x) {
+            return None;
+        }
+        let left_items: Vec<usize> = self
+            .order
+            .iter()
+            .copied()
+            .take_while(|&id| id != 4)
+            .filter(|&id| self.is_layout_item(id))
+            .collect();
+        let index = left_items
+            .iter()
+            .take_while(|&&id| {
+                let r = self.slots[id];
+                x >= r.x + r.width / 2.0
+            })
+            .count();
+        let marker = if let Some(&id) = left_items.get(index) {
+            self.slots[id].x - gap / 2.0
+        } else if let Some(&last_id) = left_items.last() {
+            let r = self.slots[last_id];
+            r.x + r.width + gap / 2.0
+        } else {
+            self.left
+        };
+        Some((index, marker))
+    }
     fn layout(&mut self) {
-        self.width = 2. * PADDING
-            + GAP * (self.order.len() - 1) as f32
+        let pad = self.pad_size();
+        let gap = self.gap_size();
+        let bar_top = self.bar_top();
+        let bar_h = self.bar_height();
+        let icon_bottom = self.icon_bottom();
+        let active_gap_pos = self.drag_gap_pos.or(self.drag_gap_last_pos);
+        let gap_extra = if active_gap_pos.is_some() {
+            (self.drag_gap_open.value.clamp(0.0, 1.25) * 32.0).max(0.0)
+        } else {
+            0.0
+        };
+        self.width = 2. * pad
+            + gap * (self.order.len() - 1) as f32
+            + gap_extra
             + self
                 .order
                 .iter()
                 .zip(&self.kinds)
-                .map(|(&id, k)| k.width(self.scales[id].value))
+                .map(|(&id, &k)| self.tile_width(k, self.scales[id].value))
                 .sum::<f32>();
         self.left = self
             .anchor
             .value
-            .clamp(0., (WIDTH as f32 - self.width).max(0.));
-        let mut x = PADDING;
-        for (&i, k) in self.order.iter().zip(&self.kinds) {
-            let w = k.width(self.scales[i].value);
+            .clamp(0., (self.canvas_width - self.width).max(0.));
+        let mut x = pad;
+        let mut gap_center = None;
+        for (pos, (&i, k)) in self.order.iter().zip(&self.kinds).enumerate() {
+            if gap_extra > 0.05 && active_gap_pos == Some(pos) {
+                gap_center = Some(self.left + x + (gap_extra - gap) * 0.5);
+                x += gap_extra;
+            }
+            let w = self.tile_width(*k, self.scales[i].value);
             let (y, h) = if *k == Tile::Separator {
-                (HEADROOM + 12., BAR_HEIGHT - 24.)
+                if self.macos_style {
+                    (bar_top + 10.0, bar_h - 22.0)
+                } else {
+                    (HEADROOM + 12., BAR_HEIGHT - 24.)
+                }
             } else {
-                (HEADROOM + BAR_HEIGHT - ICON_BOTTOM - w, w)
+                let press = self.press_offsets.get(i).copied().unwrap_or(0.0);
+                let lift = self
+                    .bounces
+                    .get(i)
+                    .and_then(|b| *b)
+                    .map(Self::bounce_lift)
+                    .unwrap_or(0.0);
+                (HEADROOM + BAR_HEIGHT - icon_bottom - w + press - lift, w)
             };
             self.slots[i] = Rect {
                 x: self.left + x,
@@ -181,11 +612,20 @@ impl Scene {
                 width: w,
                 height: h,
             };
-            x += w + GAP;
+            x += w + gap;
+        }
+        if gap_extra > 0.05 && active_gap_pos == Some(self.order.len()) {
+            gap_center = Some(self.left + x + (gap_extra - gap) * 0.5);
+        }
+        if self.drag_gap_pos.is_some() {
+            if let Some(cx) = gap_center {
+                self.drag_marker = Some(cx);
+            }
         }
     }
     fn rest_of(&self, x: f32) -> f32 {
-        let mut rest = PADDING;
+        let mut rest = self.pad_size();
+        let gap = self.gap_size();
         let q = x - self.left;
         for (position, &id) in self.order.iter().enumerate() {
             let r = self.slots[id];
@@ -194,15 +634,17 @@ impl Scene {
             if q < ax {
                 return rest - (ax - q);
             }
-            if q < ax + r.width + GAP || position + 1 == self.order.len() {
-                return rest + (q - ax) / (r.width + GAP) * (rw + GAP);
+            if q < ax + r.width + gap || position + 1 == self.order.len() {
+                return rest + (q - ax) / (r.width + gap) * (rw + gap);
             }
-            rest += rw + GAP;
+            rest += rw + gap;
         }
         q
     }
     pub fn hit(&self, x: f32, y: f32) -> Option<usize> {
-        if !(HEADROOM - ICON * (MAX_SCALE - 1.)..=HEADROOM + BAR_HEIGHT).contains(&y)
+        let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.);
+        let gap = self.gap_size();
+        if !(top_reach..=HEADROOM + BAR_HEIGHT).contains(&y)
             || x < self.left
             || x > self.left + self.width
         {
@@ -210,17 +652,19 @@ impl Scene {
         }
         self.order.iter().copied().find(|&i| {
             let r = self.slots[i];
-            i != 4 && x >= r.x - GAP / 2. && x < r.x + r.width + GAP / 2.
+            !self.is_separator(i) && x >= r.x - gap / 2. && x < r.x + r.width + gap / 2.
         })
     }
     pub fn pointer(&mut self, pos: Option<(f32, f32)>) -> bool {
         let old = (self.pointer, self.hot);
+        let bar_top = self.bar_top();
+        let top_reach = bar_top - self.icon_base() * (self.max_scale() - 1.);
         self.pointer = pos.filter(|&(x, y)| {
-            ((HEADROOM..=HEADROOM + BAR_HEIGHT).contains(&y)
+            ((bar_top..=HEADROOM + BAR_HEIGHT).contains(&y)
                 && x >= self.left
                 && x <= self.left + self.width)
                 || (self.hot.is_some()
-                    && (HEADROOM - ICON * (MAX_SCALE - 1.)..=HEADROOM + BAR_HEIGHT).contains(&y)
+                    && (top_reach..=HEADROOM + BAR_HEIGHT).contains(&y)
                     && x >= self.left
                     && x <= self.left + self.width)
         });
@@ -228,23 +672,87 @@ impl Scene {
         old != (self.pointer, self.hot)
     }
     pub fn step(&mut self, dt: f32, reduced: bool) -> bool {
+        let clamped_dt = dt.clamp(0.0005, 0.05);
         let rest = self.pointer.map(|(x, _)| self.rest_of(x));
+        let gap = self.gap_size();
+        let icon_base = self.icon_base();
+        let max_scale = self.max_scale();
+        let macos = self.macos_style;
         let mut moving = false;
         for (p, &i) in self.order.iter().enumerate() {
             let k = self.kinds[p];
             let slot = self.rest[p];
             let target = match (rest, k) {
+                (_, Tile::Icon) if self.drag_source_id == Some(i) => 0.84,
                 (Some(x), Tile::Icon) => {
-                    dock::magnification((x - slot.x - slot.width / 2.).abs(), GAP)
+                    let dist = (x - slot.x - slot.width / 2.).abs();
+                    if macos {
+                        let t = dist / (icon_base + gap) / 2.6;
+                        if t >= 1.0 {
+                            1.0
+                        } else {
+                            let u = 1.0 - t * t;
+                            1.0 + (max_scale - 1.0) * (u * u)
+                        }
+                    } else {
+                        dock::magnification(dist, GAP)
+                    }
                 }
                 _ => 1.,
             };
-            moving |= self.scales[i].step(target, dt.clamp(0.0005, 0.05), Motion::Scale, reduced);
+            moving |= self.scales[i].step(target, clamped_dt, Motion::Scale, reduced);
+            if k == Tile::Icon {
+                let press_target = if self.pressed_id == Some(i) { 2.6 } else { 0.0 };
+                let cur_press = self.press_offsets.get(i).copied().unwrap_or(0.0);
+                if reduced {
+                    if let Some(slot_press) = self.press_offsets.get_mut(i) {
+                        *slot_press = press_target;
+                    }
+                } else if (cur_press - press_target).abs() > 0.03 {
+                    let alpha = 1.0 - (-26.0 * clamped_dt).exp();
+                    let next = cur_press + (press_target - cur_press) * alpha;
+                    if let Some(slot_press) = self.press_offsets.get_mut(i) {
+                        *slot_press = if (next - press_target).abs() <= 0.03 {
+                            press_target
+                        } else {
+                            moving = true;
+                            next
+                        };
+                    }
+                } else if let Some(slot_press) = self.press_offsets.get_mut(i) {
+                    *slot_press = press_target;
+                }
+                if let Some(slot_bounce) = self.bounces.get_mut(i) {
+                    if let Some(elapsed) = *slot_bounce {
+                        if reduced {
+                            *slot_bounce = None;
+                        } else {
+                            let next_t = elapsed + clamped_dt;
+                            if next_t >= 0.56 {
+                                *slot_bounce = None;
+                            } else {
+                                *slot_bounce = Some(next_t);
+                                moving = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let gap_target = if self.drag_gap_pos.is_some() { 1.0 } else { 0.0 };
+        if self.drag_gap_last_pos.is_some() || gap_target > 0.0 {
+            let gap_moving =
+                self.drag_gap_open
+                    .step(gap_target, clamped_dt, Motion::Slide, reduced);
+            moving |= gap_moving;
+            if !gap_moving && self.drag_gap_pos.is_none() {
+                self.drag_gap_last_pos = None;
+            }
         }
         self.layout();
         moving |= self.anchor.step(
-            ((WIDTH as f32 - self.width) / 2.).max(0.),
-            dt.clamp(0.0005, 0.05),
+            ((self.canvas_width - self.width) / 2.).max(0.),
+            clamped_dt,
             Motion::Slide,
             reduced,
         );
@@ -253,17 +761,23 @@ impl Scene {
         moving
     }
     pub fn surface(&self, dpi: u32) -> Surface {
-        bottom_surface(SurfaceInput {
+        let mut sf = bottom_surface(SurfaceInput {
             origin: [0, 0],
             left: self.left,
             width: self.width,
             dpi,
-            radius: 34.,
+            radius: if self.macos_style { 17.5 } else { 34. },
             icon_scale: 100,
             transparent: false,
             covered: false,
         })
-        .expect("valid fixed scene")
+        .expect("valid fixed scene");
+        if self.macos_style {
+            let scale = dpi as f32 / 96.0;
+            sf.bounds[1] = (self.bar_top() * scale).round() as i32;
+            sf.radius_dip = 17.5;
+        }
+        sf
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -384,10 +898,135 @@ mod tests {
 
         assert_eq!(scene.key(0), Some(Key::Builtin(Builtin::Start)));
         assert_eq!(scene.handle(key), Some(7));
-        let art = scene.pin_art(7).expect("user app always owns cached artwork");
+        let art = scene
+            .pin_art(7)
+            .expect("user app always owns cached artwork");
         assert!(art.is_badge());
         assert_eq!(scene.drag_marker, None);
 
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn left_segment_insertion_accepts_left_pinned_zone_and_rejects_running_segment() {
+        let layout = Layout::default();
+        let mut scene = Scene::from_layout(&layout);
+        let running = vec![RunningApp {
+            key: "notepad.exe".into(),
+            title: "记事本".into(),
+            exe_path: PathBuf::from(r"C:\Windows\notepad.exe"),
+            hwnd: 0x1234,
+            art: crate::pin_art::load_from_path_or_hwnd(
+                std::path::Path::new(r"C:\nonexistent\test-notepad.exe"),
+                0,
+                "记事本",
+            ),
+        }];
+        scene.sync_running(&layout, &running, &HashMap::new(), None, 1400.0);
+
+        let first_slot = scene.slots[scene.order[0]];
+        let (idx_start, marker_start) = scene
+            .left_segment_insertion(first_slot.x + 2.0, 120.0)
+            .expect("left edge should map to index 0");
+        assert_eq!(idx_start, 0);
+        assert!(marker_start <= first_slot.x);
+
+        let div_slot = scene.slots[4];
+        let (idx_end, _) = scene
+            .left_segment_insertion(div_slot.x, 120.0)
+            .expect("just left of divider should map to end of left segment");
+        assert_eq!(idx_end, 4);
+
+        let run_id = *scene
+            .order
+            .iter()
+            .find(|&&id| scene.running_hwnd(id) == Some(0x1234))
+            .unwrap();
+        let run_slot = scene.slots[run_id];
+        assert_eq!(
+            scene.left_segment_insertion(run_slot.x + run_slot.width / 2.0, 120.0),
+            None
+        );
+    }
+    #[test]
+    fn press_and_bounce_lift_then_settle_cleanly() {
+        let mut scene = Scene::default();
+        let rest_y = scene.slots[2].y;
+        assert!(scene.set_pressed(Some(2)));
+        for _ in 0..8 {
+            scene.step(1.0 / 60.0, false);
+        }
+        assert!(scene.slots[2].y > rest_y + 1.5);
+        scene.set_pressed(None);
+        assert!(scene.trigger_bounce(2));
+        let mut lifted = false;
+        for _ in 0..45 {
+            scene.step(1.0 / 60.0, false);
+            if scene.slots[2].y < rest_y - 5.0 {
+                lifted = true;
+            }
+        }
+        assert!(lifted);
+        assert!((scene.slots[2].y - rest_y).abs() < 0.05);
+    }
+    #[test]
+    fn drag_gap_opens_smoothly_and_closes_back_to_rest_width() {
+        let mut scene = Scene::default();
+        let rest_w = scene.width;
+        let gap_pos = scene.left_segment_gap_order_pos(2);
+        assert!(scene.set_drag_gap(Some(1), Some(gap_pos)));
+        for _ in 0..30 {
+            scene.step(1.0 / 60.0, false);
+        }
+        assert!(scene.width > rest_w + 18.0);
+        assert!(scene.drag_marker.is_some());
+        scene.set_drag_gap(None, None);
+        scene.drag_marker = None;
+        for _ in 0..45 {
+            scene.step(1.0 / 60.0, false);
+        }
+        assert!((scene.width - rest_w).abs() < 0.2);
+    }
+    #[test]
+    fn macos_style_uses_compact_shelf_geometry_and_restores_fusion_cleanly() {
+        let mut scene = Scene::default();
+        let fusion_width = scene.width;
+        let fusion_sf = scene.surface(96);
+        let fusion_icon = scene.slots[0].width;
+        assert_eq!(scene.name(0), "开始");
+
+        scene.set_macos_style(true);
+        let mac_sf = scene.surface(96);
+        assert!(scene.width < fusion_width - 40.0);
+        assert!((scene.slots[0].width - 46.0).abs() < 0.01);
+        assert!(scene.slots[0].width < fusion_icon);
+        assert_eq!(mac_sf.bounds[3] - mac_sf.bounds[1], 64);
+        assert_eq!(scene.name(0), "访达");
+        assert_eq!(scene.name(1), "系统设置");
+        assert_eq!(scene.name(3), "音乐");
+        let mid = scene.slots[2].x + scene.slots[2].width * 0.5;
+        assert_eq!(scene.hit(mid, scene.slots[2].y + 10.0), Some(2));
+
+        scene.set_macos_style(false);
+        assert!((scene.width - fusion_width).abs() < 0.01);
+        assert_eq!(scene.surface(96).bounds, fusion_sf.bounds);
+        assert_eq!(scene.name(0), "开始");
+    }
+    #[test]
+    fn macos_sync_running_appends_rightmost_trash_slot_with_item_count() {
+        let layout = Layout::default();
+        let mut scene = Scene::from_layout(&layout);
+        scene.set_macos_style(true);
+        scene.set_trash_count(3);
+        scene.sync_running(&layout, &[], &HashMap::new(), None, 1400.0);
+        let last = *scene.order.last().unwrap();
+        assert!(scene.is_trash(last));
+        assert_eq!(scene.name(last), "废纸篓 (3)");
+        scene.set_trash_count(0);
+        assert_eq!(scene.name(last), "废纸篓");
+
+        scene.set_macos_style(false);
+        scene.sync_running(&layout, &[], &HashMap::new(), None, 1400.0);
+        assert!(scene.order.iter().all(|&id| !scene.is_trash(id)));
     }
 }

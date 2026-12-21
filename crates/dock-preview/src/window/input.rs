@@ -19,6 +19,8 @@ unsafe fn target(h: HWND, x: i32, y: i32) -> Option<Target> {
     }
 }
 pub(super) unsafe fn down(h: HWND, l: LPARAM) {
+    super::window_preview::hide();
+    super::hover_label::hide();
     // A new press replaces a lost/incomplete press. Never carry an old
     // item's gesture over to a toolbar button or an empty patch of window.
     if pin_ui::cancel(h) && GetCapture() == h {
@@ -27,6 +29,9 @@ pub(super) unsafe fn down(h: HWND, l: LPARAM) {
     let t = target(h, l as i16 as i32, (l >> 16) as i16 as i32);
     with(|u| u.pressed = t);
     if let Some(Target::Item(id)) = t {
+        if with(|u| u.scene.set_pressed(Some(id))) == Some(true) {
+            animate(h);
+        }
         pin_ui::arm(h, id, l);
     }
     if t.is_some() {
@@ -35,7 +40,11 @@ pub(super) unsafe fn down(h: HWND, l: LPARAM) {
 }
 pub(super) unsafe fn up(h: HWND, l: LPARAM) {
     let hit = target(h, l as i16 as i32, (l >> 16) as i16 as i32);
-    let down = with(|u| u.pressed.take()).flatten();
+    let down = with(|u| {
+        u.scene.set_pressed(None);
+        u.pressed.take()
+    })
+    .flatten();
     let result = pin_ui::finish(
         h,
         l,
@@ -48,16 +57,32 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
         ReleaseCapture();
     }
     match result {
-        End::Move { key, to } => pin_ui::apply_move(h, key, to),
-        End::Click(k) => {
+        pin_ui::FinishOutcome::PinRunning { path, at } => {
+            pin_ui::apply_pin_running(h, &path, at);
+        }
+        pin_ui::FinishOutcome::RemovePinned(key) => {
+            pin_ui::apply_remove(h, key);
+        }
+        pin_ui::FinishOutcome::RunningCancelled => {
+            refresh(h);
+            animate(h);
+        }
+        pin_ui::FinishOutcome::Pinned(End::Move { key, to }) => pin_ui::apply_move(h, key, to),
+        pin_ui::FinishOutcome::Pinned(End::Click(k)) => {
             if let Some(id) = with(|u| u.scene.handle(k)).flatten() {
                 activate(h, id);
             }
         }
-        End::Cancel => {
+        pin_ui::FinishOutcome::Pinned(End::Cancel) => {
             if let (Some(Target::Button(a)), Some(Target::Button(b))) = (down, hit) {
                 if a == b {
                     command(h, a);
+                    return;
+                }
+            }
+            if let (Some(Target::Item(a)), Some(Target::Item(b))) = (down, hit) {
+                if a == b && with(|u| u.scene.running_hwnd(a).is_some()) == Some(true) {
+                    activate(h, a);
                     return;
                 }
             }
@@ -69,6 +94,20 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
     }
 }
 pub(super) unsafe fn activate(h: HWND, i: usize) {
+    if with(|u| u.scene.trigger_bounce(i)) == Some(true) {
+        animate(h);
+    }
+    if with(|u| u.scene.is_trash(i)).unwrap_or(false) {
+        crate::actions::open_recycle_bin();
+        return;
+    }
+    if let Some(target_hwnd) = with(|u| u.scene.running_hwnd(i)).flatten() {
+        if let Err(e) = crate::running_apps::activate_or_toggle(target_hwnd) {
+            with(|u| u.notice = Some(e));
+            refresh(h);
+        }
+        return;
+    }
     let local = with(|u| u.scene.key(i)).flatten().and_then(|k| {
         if let Key::App(id) = k {
             Some(Action::Pinned(id))
@@ -81,6 +120,15 @@ pub(super) unsafe fn activate(h: HWND, i: usize) {
     }
 }
 unsafe fn anchor(h: HWND, i: usize) -> Option<harbor_control_center::Bounds> {
+    let rc = item_screen_rect(h, i)?;
+    Some(harbor_control_center::Bounds {
+        left: rc.left,
+        top: rc.top,
+        right: rc.right,
+        bottom: rc.bottom,
+    })
+}
+pub(super) unsafe fn item_screen_rect(h: HWND, i: usize) -> Option<RECT> {
     let r = with(|u| u.scene.slots[i])?;
     let v = view(h);
     let r = v.rect(r.x, r.y, r.x + r.width, r.y + r.height);
@@ -95,7 +143,7 @@ unsafe fn anchor(h: HWND, i: usize) -> Option<harbor_control_center::Bounds> {
     if ClientToScreen(h, &mut a) == 0 || ClientToScreen(h, &mut b) == 0 {
         return None;
     }
-    Some(harbor_control_center::Bounds {
+    Some(RECT {
         left: a.x,
         top: a.y,
         right: b.x,
@@ -120,15 +168,9 @@ pub(super) unsafe fn dispatch(h: HWND, i: usize, a: Action) {
     }
     let r = anchor(h, i);
     if a == Action::Appearance {
-        if let Some(r) = r {
-            popup(
-                h,
-                i,
-                POINT {
-                    x: r.left,
-                    y: r.bottom,
-                },
-            );
+        if let Err(e) = actions::execute(h, Action::Settings, None, None) {
+            with(|u| u.notice = Some(e));
+            refresh(h);
         }
         return;
     }
@@ -142,153 +184,423 @@ pub(super) unsafe fn dispatch(h: HWND, i: usize, a: Action) {
         refresh(h);
     }
 }
-struct Menu(HMENU);
-impl Drop for Menu {
-    fn drop(&mut self) {
-        unsafe {
-            DestroyMenu(self.0);
+unsafe fn build_material_submenu(h: HWND) -> Vec<modern_menu::Entry> {
+    use modern_menu::{Entry, Icon};
+    let src = GetSubMenu(edge_host::menu(h), 0);
+    let opt = GetSubMenu(edge_host::menu(h), 1);
+    let is_checked = |menu: HMENU, id: u32| (GetMenuState(menu, id, MF_BYCOMMAND) & MF_CHECKED) != 0;
+    let mut items = vec![
+        Entry::checked(101, "透明玻璃", Icon::Layers, is_checked(src, 101)),
+        Entry::checked(102, "磨砂玻璃", Icon::Layers, is_checked(src, 102)),
+        Entry::checked(103, "液态玻璃", Icon::Layers, is_checked(src, 103)),
+        Entry::checked(104, "实心纯色", Icon::Layers, is_checked(src, 104)),
+        Entry::Separator,
+        Entry::checked(110, "显示图标倒影", Icon::Spark, is_checked(opt, 110)),
+        Entry::checked(111, "减少动态效果", Icon::Spark, is_checked(opt, 111)),
+    ];
+    if let Some(app_items) = with(|u| appearance_pref::menu_items(&u.appearance)) {
+        if !app_items.is_empty() {
+            items.push(Entry::Separator);
+            for (id, label, flags) in app_items {
+                items.push(Entry::Action {
+                    id,
+                    label,
+                    icon: Icon::Spark,
+                    checked: (flags & MF_CHECKED) != 0,
+                    danger: false,
+                    enabled: (flags & (MF_GRAYED | MF_DISABLED)) == 0,
+                });
+            }
         }
     }
+    items
 }
-unsafe fn popup(h: HWND, i: usize, pt: POINT) {
-    let m = Menu(CreatePopupMenu());
-    if m.0 == 0 {
-        return;
+
+unsafe fn build_edge_submenu() -> Vec<modern_menu::Entry> {
+    use modern_menu::{Entry, Icon};
+    let active_edge = edge_host::current_edge();
+    vec![
+        Entry::checked(
+            121,
+            "底部停靠",
+            Icon::Edge,
+            active_edge == harbor_dock_core::reflection::Edge::Bottom,
+        ),
+        Entry::checked(
+            122,
+            "顶部停靠",
+            Icon::Edge,
+            active_edge == harbor_dock_core::reflection::Edge::Top,
+        ),
+        Entry::checked(
+            123,
+            "左侧停靠",
+            Icon::Edge,
+            active_edge == harbor_dock_core::reflection::Edge::Left,
+        ),
+        Entry::checked(
+            124,
+            "右侧停靠",
+            Icon::Edge,
+            active_edge == harbor_dock_core::reflection::Edge::Right,
+        ),
+    ]
+}
+
+unsafe fn build_theme_submenu() -> Vec<modern_menu::Entry> {
+    use modern_menu::{Entry, Icon};
+    let Some(items) = with(|u| u.theme.items()) else {
+        return Vec::new();
+    };
+    items
+        .into_iter()
+        .map(|(id, label, flags)| Entry::Action {
+            id,
+            label,
+            icon: Icon::Palette,
+            checked: (flags & MF_CHECKED) != 0,
+            danger: false,
+            enabled: (flags & (MF_GRAYED | MF_DISABLED)) == 0,
+        })
+        .collect()
+}
+
+unsafe fn build_style_submenu() -> Vec<modern_menu::Entry> {
+    use modern_menu::{Entry, Icon};
+    let is_macos = with(|u| u.macos_style).unwrap_or(false);
+    vec![
+        Entry::checked(188, "macOS 经典风格（状态栏 + Dock）", Icon::Spark, is_macos),
+        Entry::checked(187, "海港融合风格（灵动岛 + Dock）", Icon::Layers, !is_macos),
+    ]
+}
+
+unsafe fn build_dock_quick_submenu(h: HWND) -> Vec<modern_menu::Entry> {
+    use modern_menu::{Entry, Icon};
+    let src = GetSubMenu(edge_host::menu(h), 0);
+    let is_checked = |id: u32| (GetMenuState(src, id, MF_BYCOMMAND) & MF_CHECKED) != 0;
+    let is_macos = with(|u| u.macos_style).unwrap_or(false);
+    let mut items = vec![
+        Entry::action(169, "打开 HarborDock 主控台", Icon::Settings),
+        Entry::Separator,
+        Entry::checked(188, "macOS 经典风格", Icon::Spark, is_macos),
+        Entry::checked(187, "海港融合风格", Icon::Layers, !is_macos),
+        Entry::Separator,
+        Entry::checked(103, "液态玻璃材质", Icon::Layers, is_checked(103)),
+        Entry::checked(102, "磨砂玻璃材质", Icon::Layers, is_checked(102)),
+        Entry::checked(101, "透明玻璃材质", Icon::Layers, is_checked(101)),
+        Entry::checked(104, "实心纯色材质", Icon::Layers, is_checked(104)),
+        Entry::Separator,
+    ];
+    if edge_host::active() {
+        items.push(Entry::checked(
+            183,
+            "始终置顶显示",
+            Icon::Topmost,
+            edge_host::is_topmost(),
+        ));
+        let (label, flags) = with(|u| startup_pref::menu_item(&u.startup))
+            .unwrap_or_else(|| ("下次启动时贴边".into(), 0));
+        items.push(Entry::Action {
+            id: 114,
+            label,
+            icon: Icon::Edge,
+            checked: (flags & MF_CHECKED) != 0,
+            danger: false,
+            enabled: (flags & (MF_GRAYED | MF_DISABLED)) == 0,
+        });
+        items.push(Entry::Separator);
+        items.push(Entry::danger(140, "退出 HarborDock", Icon::Power));
+    } else {
+        items.push(Entry::action(113, "切换为贴边 Dock", Icon::Edge));
     }
+    items
+}
+
+unsafe fn popup(h: HWND, i: usize, pt: POINT) {
+    use modern_menu::{Entry, Icon};
     update_menu(h);
-    let item =
-        |id: usize, s: &str, flags: u32| AppendMenuW(m.0, MF_STRING | flags, id, wide(s).as_ptr());
+    let mut entries = Vec::new();
+
     match i {
         1 => {
-            let src = GetSubMenu(edge_host::menu(h), 0);
-            let opt = GetSubMenu(edge_host::menu(h), 1);
-            for (id, name) in [
-                (101, "透明"),
-                (102, "磨砂"),
-                (103, "液态"),
-                (110, "显示倒影"),
-                (111, "减少动态效果"),
-                (112, "折射网格"),
-            ] {
-                let menu = if id < 110 { src } else { opt };
-                item(
-                    id,
-                    name,
-                    GetMenuState(menu, id as u32, MF_BYCOMMAND) & MF_CHECKED,
-                );
+            entries.push(Entry::Header("HarborDock 栏设置".into()));
+            entries.push(Entry::action(169, "打开主控台 Studio", Icon::Settings));
+            entries.push(Entry::Separator);
+            entries.push(Entry::submenu(
+                "桌面风格",
+                Icon::Spark,
+                build_style_submenu(),
+            ));
+            entries.push(Entry::submenu(
+                "材质与效果",
+                Icon::Layers,
+                build_material_submenu(h),
+            ));
+            entries.push(Entry::submenu(
+                "停靠位置",
+                Icon::Edge,
+                build_edge_submenu(),
+            ));
+            let themes = build_theme_submenu();
+            if !themes.is_empty() {
+                entries.push(Entry::submenu("配色主题", Icon::Palette, themes));
+            }
+            entries.push(Entry::Separator);
+            if edge_host::active() {
+                entries.push(Entry::checked(
+                    183,
+                    "始终置顶（关闭则沉入桌面层）",
+                    Icon::Topmost,
+                    edge_host::is_topmost(),
+                ));
+                let (label, flags) = with(|u| startup_pref::menu_item(&u.startup))
+                    .unwrap_or_else(|| ("下次启动时贴边".into(), 0));
+                entries.push(Entry::Action {
+                    id: 114,
+                    label,
+                    icon: Icon::Edge,
+                    checked: (flags & MF_CHECKED) != 0,
+                    danger: false,
+                    enabled: (flags & (MF_GRAYED | MF_DISABLED)) == 0,
+                });
+                entries.push(Entry::Separator);
+                entries.push(Entry::danger(140, "退出 HarborDock", Icon::Power));
+            } else {
+                entries.push(Entry::action(113, "切换为贴边 Dock", Icon::Edge));
             }
         }
         2 => {
             let profile = crate::edge::current_label().unwrap_or_else(|e| e);
-            item(
-                0,
-                &format!("Edge · {}", profile.replace('&', "&&")),
-                MF_GRAYED,
-            );
-            item(201, "新建窗口", 0);
-            item(202, "新建 InPrivate 窗口", 0);
-            AppendMenuW(m.0, MF_SEPARATOR, 0, null());
-            item(214, "打开绑定 Edge 配置；按 Ctrl+H 查看历史记录", 0);
-            item(
-                215,
-                "在这个 Edge 窗口按 Ctrl+Shift+T 恢复关闭的标签页",
-                MF_GRAYED,
-            );
-            item(216, "查看系统最近和常用文档", 0);
-            AppendMenuW(m.0, MF_SEPARATOR, 0, null());
-            item(203, "恢复默认 Edge 配置", 0);
+            entries.push(Entry::Header(format!("Edge · {profile}")));
+            entries.push(Entry::action(201, "新建窗口", Icon::Open));
+            entries.push(Entry::action(202, "新建 InPrivate 窗口", Icon::Spark));
+            entries.push(Entry::Separator);
+            entries.push(Entry::action(216, "最近和常用文档", Icon::Folder));
+            entries.push(Entry::action(217, "最近关闭的标签页", Icon::Layers));
+            entries.push(Entry::action(203, "恢复默认配置", Icon::Settings));
+            entries.push(Entry::Separator);
+            entries.push(Entry::submenu(
+                "Dock 快捷设置",
+                Icon::Settings,
+                build_dock_quick_submenu(h),
+            ));
         }
         7.. => {
-            let Some(title) = with(|u| {
-                let name = u.scene.name(i);
-                if u.scene.pin_art(i).is_some_and(|art| art.is_badge()) {
-                    format!("{name} · 通用图标")
+            if with(|u| u.scene.is_trash(i)).unwrap_or(false) {
+                let count = with(|u| u.scene.trash_count).unwrap_or(0);
+                let header = if count > 0 {
+                    format!("废纸篓 · {count} 项")
                 } else {
-                    name.to_owned()
+                    "废纸篓 · 空".to_string()
+                };
+                entries.push(Entry::Header(header));
+                entries.push(Entry::action(221, "打开废纸篓", Icon::Open));
+                entries.push(Entry::Action {
+                    id: 222,
+                    label: "清倒废纸篓...".into(),
+                    icon: Icon::Danger,
+                    checked: false,
+                    danger: true,
+                    enabled: count > 0,
+                });
+                entries.push(Entry::Separator);
+                entries.push(Entry::submenu(
+                    "Dock 快捷设置",
+                    Icon::Settings,
+                    build_dock_quick_submenu(h),
+                ));
+            } else if with(|u| u.scene.running_hwnd(i).is_some()).unwrap_or(false) {
+                let title = with(|u| u.scene.name(i).to_owned()).unwrap_or_default();
+                entries.push(Entry::Header(format!("{title} · 运行中")));
+                entries.push(Entry::action(201, "切换到窗口", Icon::Open));
+                entries.push(Entry::action(218, "固定到 Dock", Icon::Pin));
+                if with(|u| u.scene.running_path(i).is_some()).unwrap_or(false) {
+                    entries.push(Entry::action(220, "打开所在位置", Icon::Folder));
                 }
-            }) else {
-                return;
-            };
-            item(0, &title.replace('&', "&&"), MF_GRAYED);
-            item(201, "打开应用", 0);
-            AppendMenuW(m.0, MF_SEPARATOR, 0, null());
-            item(204, "从 Dock 移除", 0);
+                entries.push(Entry::Separator);
+                entries.push(Entry::danger(219, "关闭窗口", Icon::Danger));
+                entries.push(Entry::Separator);
+                entries.push(Entry::submenu(
+                    "Dock 快捷设置",
+                    Icon::Settings,
+                    build_dock_quick_submenu(h),
+                ));
+            } else {
+                let Some(title) = with(|u| u.scene.name(i).to_owned()) else {
+                    return;
+                };
+                entries.push(Entry::Header(title));
+                entries.push(Entry::action(201, "打开应用", Icon::Open));
+                entries.push(Entry::action(220, "打开所在位置", Icon::Folder));
+                let browser = with(|u| u.scene.key(i).and_then(|k| u.layout.program(k).cloned()))
+                    .flatten()
+                    .is_some_and(|p| {
+                        harbor_browser_pin::sessions::Browser::of(p.executable()).is_ok()
+                    });
+                if browser {
+                    entries.push(Entry::action(217, "最近关闭的标签页", Icon::Layers));
+                }
+                entries.push(Entry::Separator);
+                entries.push(Entry::danger(204, "从 Dock 移除", Icon::Danger));
+                entries.push(Entry::Separator);
+                entries.push(Entry::submenu(
+                    "Dock 快捷设置",
+                    Icon::Settings,
+                    build_dock_quick_submenu(h),
+                ));
+            }
         }
         _ => {
-            let name = match i {
-                0 => "打开 Windows 开始菜单",
-                3 => "打开本地音乐队列",
-                5 => "搜索应用",
-                6 => "打开控制中心",
+            let (header, primary) = match i {
+                0 => ("开始菜单", "打开 Windows 开始菜单"),
+                3 => ("本地音乐", "打开音乐播放器"),
+                5 => ("启动台", "打开应用启动台"),
+                6 => ("控制中心", "打开控制中心"),
                 _ => return,
             };
-            item(201, name, 0);
+            entries.push(Entry::Header(header.into()));
+            entries.push(Entry::action(201, primary, Icon::Open));
             if i == 3 {
-                item(207, "打开音乐文件夹", 0);
+                entries.push(Entry::action(207, "打开音乐文件夹", Icon::Folder));
             }
             if i == 5 {
-                item(206, "打开系统应用文件夹", 0);
+                entries.push(Entry::action(206, "打开系统应用文件夹", Icon::Folder));
             }
             if i == 6 {
+                let mut glass_widgets = Vec::new();
+                let mut desktop_tools = Vec::new();
                 for &(id, label, action) in actions::PANELS {
-                    if action != Action::Center {
-                        item(id as usize, label, 0);
+                    if action == Action::Center {
+                        continue;
+                    }
+                    let widget_kind = match action {
+                        Action::Clock => Some("clock"),
+                        Action::Calendar => Some("calendar"),
+                        Action::Weather => Some("weather"),
+                        Action::TodoAll | Action::TodoToday => Some("todo"),
+                        Action::Pomodoro => Some("pomodoro"),
+                        Action::Almanac => Some("almanac"),
+                        Action::CountdownDays => Some("countdown"),
+                        Action::TaskSeries => Some("recurring"),
+                        Action::Moments => Some("moments"),
+                        Action::Performance => Some("performance"),
+                        Action::Spectrum => Some("spectrum"),
+                        _ => None,
+                    };
+                    if let Some(kind) = widget_kind {
+                        glass_widgets.push(Entry::checked(
+                            id,
+                            label,
+                            Icon::Layers,
+                            harbor_studio::is_glass_widget_running(kind),
+                        ));
+                    } else {
+                        desktop_tools.push(Entry::action(id, label, Icon::Spark));
                     }
                 }
+                if !glass_widgets.is_empty() {
+                    entries.push(Entry::submenu("桌面玻璃小组件", Icon::Layers, glass_widgets));
+                }
+                if !desktop_tools.is_empty() {
+                    entries.push(Entry::submenu("桌面美化与工具", Icon::Spark, desktop_tools));
+                }
             }
+            entries.push(Entry::Separator);
+            entries.push(Entry::submenu(
+                "Dock 快捷设置",
+                Icon::Settings,
+                build_dock_quick_submenu(h),
+            ));
         }
     }
-    if edge_host::active() || i == 1 {
-        AppendMenuW(m.0, MF_SEPARATOR, 0, null());
-        item(
-            113,
-            if edge_host::active() {
-                "还原为窗口\tF8"
-            } else {
-                "切换为贴边 Dock\tF8"
-            },
-            0,
-        );
-        if edge_host::active() {
-            item(140, "退出 Dock", 0);
-        }
-    }
-    if with(|u| i < u.scene.slots.len()).unwrap_or(false) {
-        let (label, flags) = with(|u| startup_pref::menu_item(&u.startup))
-            .unwrap_or_else(|| ("下次启动时贴边".into(), 0));
-        AppendMenuW(m.0, MF_SEPARATOR, 0, null());
-        item(114, &label, flags);
-        let appearance = with(|u| appearance_pref::menu_items(&u.appearance));
-        if let Some(items) = appearance {
-            for (id, label, flags) in items {
-                item(id as usize, &label, flags);
+
+    let menu_anchor = if edge_host::active() {
+        if let Some(icon_rc) = anchor(h, i) {
+            match edge_host::current_edge() {
+                harbor_dock_core::reflection::Edge::Bottom => POINT {
+                    x: (icon_rc.left + icon_rc.right) / 2,
+                    y: icon_rc.top - 4,
+                },
+                harbor_dock_core::reflection::Edge::Top => POINT {
+                    x: (icon_rc.left + icon_rc.right) / 2,
+                    y: icon_rc.bottom + 4,
+                },
+                _ => pt,
             }
+        } else {
+            pt
         }
-    }
-    let id = TrackPopupMenu(
-        m.0,
-        TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
-        pt.x,
-        pt.y,
-        0,
-        h,
-        null(),
-    ) as u32;
+    } else {
+        pt
+    };
+    let id = modern_menu::show(h, menu_anchor, entries);
     choice(h, i, id);
 }
 pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
     match (i, id) {
-        (_, 113 | 140) => command(h, id),
+        (
+            _,
+            113
+                | 121..=124
+                | 140
+                | 183
+                | 186..=190
+                | theme_pref::DARK
+                | theme_pref::LIGHT
+                | theme_pref::ORIGINAL,
+        ) => command(h, id),
         (_, 114 | appearance_pref::SAVE | appearance_pref::CLEAR) => command(h, id),
         (6, id) if actions::panel(id).is_some() => command(h, id),
         (5, 206) => dispatch(h, i, Action::SystemApps),
         (3, 207) => dispatch(h, i, Action::MusicFolder),
-        (1, 101..=103 | 110..=112) => command(h, id),
+        (_, 101..=104 | 110..=112 | 169) => command(h, id),
         (_, 201) => activate(h, i),
         (6, 205) => dispatch(h, i, Action::Weather),
+        (7.., 220) => {
+            let path = with(|u| {
+                u.scene.running_path(i).cloned().or_else(|| {
+                    u.scene
+                        .key(i)
+                        .and_then(|k| u.layout.program(k))
+                        .map(|p| p.executable().to_path_buf())
+                })
+            })
+            .flatten();
+            if let Some(p) = path {
+                use std::os::windows::process::CommandExt;
+                let arg = format!("/select,\"{}\"", p.display());
+                let _ = std::process::Command::new("explorer.exe")
+                    .raw_arg(arg)
+                    .spawn();
+            }
+        }
+        (7.., 221) => {
+            crate::actions::open_recycle_bin();
+        }
+        (7.., 222) => {
+            crate::actions::empty_recycle_bin_async(h);
+        }
+        (7.., 218) => {
+            if let Some(path) = with(|u| u.scene.running_path(i).cloned()).flatten() {
+                let at = with(|u| {
+                    u.layout
+                        .position(Key::Builtin(harbor_dock_pins::Builtin::Divider))
+                        .unwrap_or(4)
+                })
+                .unwrap_or(4);
+                let msg = pin_ui::pin(h, &path, at).unwrap_or_else(|e| e);
+                with(|u| u.notice = Some(msg));
+                refresh(h);
+            }
+        }
+        (7.., 219) => {
+            if let Some(target_hwnd) = with(|u| u.scene.running_hwnd(i)).flatten() {
+                crate::running_apps::close_window(target_hwnd);
+            }
+        }
         (7.., 204) => {
             if let Some(k) = with(|u| u.scene.key(i)).flatten() {
-                let note = pin_ui::remove(k).unwrap_or_else(|e| e);
+                let note = pin_ui::remove(h, k).unwrap_or_else(|e| e);
                 with(|u| u.notice = Some(note));
                 refresh(h);
             }
@@ -296,6 +608,15 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
         (2, 202) => dispatch(h, 2, Action::Edge(true)),
         (2, 214) => dispatch(h, 2, Action::EdgeHistory),
         (2, 216) => dispatch(h, 2, Action::EdgeDocuments),
+        (_, 217) => {
+            let binding = if i == 2 { crate::browser::edge_binding() } else {
+                with(|u| u.scene.key(i).and_then(|k| u.layout.program(k).cloned())).flatten()
+                    .ok_or_else(|| "固定项已改变".to_owned()).and_then(|p| crate::browser::for_program(&p))
+            };
+            let notice = binding.and_then(crate::browser::launch)
+                .map(|_| "已打开此配置的最近关闭窗口".to_owned()).unwrap_or_else(|e| e);
+            with(|u| u.notice = Some(notice)); refresh(h);
+        }
         (2, 203) => {
             let msg = crate::edge::reset()
                 .map(|_| "已恢复默认 Edge 配置".to_string())
@@ -307,6 +628,8 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
     }
 }
 pub(super) unsafe fn context(h: HWND, l: LPARAM) {
+    super::window_preview::hide();
+    super::hover_label::hide();
     let (i, pt) = if l == -1 {
         let Some(i) = with(|u| {
             u.selected
@@ -345,17 +668,32 @@ pub(super) unsafe fn context(h: HWND, l: LPARAM) {
     popup(h, i, pt);
 }
 pub(super) unsafe fn drop_file(h: HWND, w: WPARAM) {
-    let msg = actions::drop_path(w as isize)
-        .and_then(|(p, file)| {
+    let msg = actions::drop_paths(w as isize)
+        .and_then(|(p, files)| {
+            if let Some(Target::Item(id)) = target(h, p.x, p.y) {
+                if with(|u| u.scene.is_trash(id)).unwrap_or(false) {
+                    let moved = actions::recycle_files(h, &files)?;
+                    if with(|u| u.scene.trigger_bounce(id)) == Some(true) {
+                        animate(h);
+                    }
+                    with(|u| u.running_signature.clear());
+                    super::sync_running_apps(h);
+                    return Ok(format!("已将 {moved} 个项目移入废纸篓。"));
+                }
+            }
+            if files.len() != 1 {
+                return Err("请一次拖入一个本地应用程序（.exe）或快捷方式（.lnk）。".into());
+            }
+            let file = &files[0];
             if target(h, p.x, p.y) == Some(Target::Item(2)) {
-                return crate::edge::bind(&file)
+                return crate::edge::bind(file)
                     .map_err(|e| format!("{e} 普通应用请放到其他图标或间隙。"));
             }
             let (x, y) = view(h).pos(p.x, p.y);
             let at = with(|u| u.scene.insertion(x, y, None))
                 .flatten()
                 .ok_or("请把应用放到 Dock 图标或间隙上。")?;
-            pin_ui::pin(&file, at)
+            pin_ui::pin(h, file, at)
         })
         .unwrap_or_else(|e| e);
     with(|u| u.notice = Some(msg));

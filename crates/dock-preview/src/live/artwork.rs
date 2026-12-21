@@ -1,92 +1,268 @@
 //! Same DIPs and premultiplied originals as the reference, sampled at subpixel positions by Direct2D.
 use super::paint::{rect, Painter};
-use crate::scene::Scene;
+use crate::{chrome::View, scene::Scene};
 pub(super) unsafe fn dock(
     p: &Painter,
+    v: View,
     s: &Scene,
     scale: f32,
     mirror: bool,
+    macos_style: bool,
+    is_light: bool,
     selected: Option<usize>,
 ) {
+    let map = |l: f32, t: f32, r: f32, b: f32| {
+        let [dl, dt, dr, db] = v.dip_rect(l, t, r, b);
+        rect(dl, dt, dr, db)
+    };
     let sf = s.surface((scale * 96.).round() as u32);
     let [l, t, r, b] = sf.bounds.map(|x| x as f32 / scale);
-    p.rounded(rect(l, t, r, b), sf.radius_dip, 0xffffff, 1. / 255.);
+    p.rounded(map(l, t, r, b), sf.radius_dip, 0xffffff, 1. / 255.);
     for (n, i) in [1, 2, 3].into_iter().enumerate() {
         let r = s.slots[i];
-        p.icon(n, rect(r.x, r.y, r.x + r.width, r.y + r.height), false);
-        if mirror {
-            p.icon(n, rect(r.x, 152., r.x + r.width, 152. + r.height), true);
+        let dst = map(r.x, r.y, r.x + r.width, r.y + r.height);
+        if macos_style && i == 1 {
+            let pad = (dst.right - dst.left) * 0.04;
+            p.settings_icon(rect(dst.left + pad, dst.top + pad, dst.right - pad, dst.bottom - pad));
+        } else if macos_style && i == 3 {
+            let pad = (dst.right - dst.left) * 0.04;
+            p.music_icon(rect(dst.left + pad, dst.top + pad, dst.right - pad, dst.bottom - pad));
+        } else {
+            p.icon(n, dst, None);
+            if mirror {
+                p.icon(
+                    n,
+                    map(r.x, 152., r.x + r.width, 152. + r.height),
+                    Some(v.dock_edge),
+                );
+            }
         }
     }
-    let d = s.slots[4];
-    let x = d.x + 0.5;
-    p.rounded(
-        rect(x - 1., d.y, x + 1., d.y + d.height),
-        1.,
-        0xffffff,
-        0.70,
-    );
+    for &id in &s.order {
+        if s.is_separator(id) {
+            let d = s.slots[id];
+            let x = d.x + 0.5;
+            if macos_style {
+                let (sep_c, sep_a) = if is_light {
+                    (0x1e2430, 0.22)
+                } else {
+                    (0xffffff, 0.28)
+                };
+                p.rounded(
+                    map(x - 0.5, d.y, x + 0.5, d.y + d.height),
+                    0.5,
+                    sep_c,
+                    sep_a,
+                );
+            } else {
+                p.rounded(
+                    map(x - 1., d.y, x + 1., d.y + d.height),
+                    1.,
+                    0xffffff,
+                    0.55,
+                );
+            }
+        }
+    }
     let r = s.slots[0];
-    let tile = r.width * 0.374;
-    let gap = r.width * 0.035;
-    let inset = (r.width - 2. * tile - gap) * 0.5;
-    for (i, c) in [0x32b9f4, 0x169de8, 0x168ee0, 0x0878d5]
-        .into_iter()
-        .enumerate()
-    {
-        let x = r.x + inset + (i % 2) as f32 * (tile + gap);
-        let y = r.y + inset + (i / 2) as f32 * (tile + gap);
-        p.fill(rect(x, y, x + tile, y + tile), c, 1.);
+    let [sl, st, sr, sb] = v.dip_rect(r.x, r.y, r.x + r.width, r.y + r.height);
+    if macos_style {
+        let pad = (sr - sl) * 0.05;
+        p.finder_icon(rect(sl + pad, st + pad, sr - pad, sb - pad));
+    } else {
+        let side = sr - sl;
+        let tile = side * 0.374;
+        let gap = side * 0.035;
+        let inset = (side - 2. * tile - gap) * 0.5;
+        for (i, c) in [0x32b9f4, 0x169de8, 0x168ee0, 0x0878d5]
+            .into_iter()
+            .enumerate()
+        {
+            let x = sl + inset + (i % 2) as f32 * (tile + gap);
+            let y = st + inset + (i / 2) as f32 * (tile + gap);
+            p.fill(rect(x, y, x + tile, y + tile), c, 1.);
+        }
     }
     let r = s.slots[5];
-    let cell = r.width * 0.2;
-    let gap = (r.width - cell * 3.) / 4.;
-    for n in 0..9 {
-        let x = r.x + gap + (n % 3) as f32 * (cell + gap);
-        let y = r.y + gap + (n / 3) as f32 * (cell + gap);
-        p.rounded(rect(x, y, x + cell, y + cell), cell * 0.3, 0xffffff, 0.92);
+    let [ll, lt, lr, lb] = v.dip_rect(r.x, r.y, r.x + r.width, r.y + r.height);
+    if macos_style {
+        let outer_side = lr - ll;
+        let pad = outer_side * 0.05;
+        let box_r = rect(ll + pad, lt + pad, lr - pad, lb - pad);
+        let side = box_r.right - box_r.left;
+        let rad = side * 0.225;
+        p.rounded(
+            rect(box_r.left, box_r.top + side * 0.04, box_r.right, box_r.bottom + side * 0.04),
+            rad,
+            0x000000,
+            0.28,
+        );
+        p.rounded(box_r, rad, 0x353b4a, 0.96);
+        p.rounded(
+            rect(box_r.left + 2.0, box_r.top + 1.5, box_r.right - 2.0, box_r.top + side * 0.46),
+            rad * 0.85,
+            0xffffff,
+            0.13,
+        );
+        p.rounded_stroke(
+            rect(box_r.left + 0.6, box_r.top + 0.6, box_r.right - 0.6, box_r.bottom - 0.6),
+            rad,
+            0xffffff,
+            0.30,
+            1.0,
+        );
+        let colors = [
+            0xff6b6b, 0xffb347, 0xffd93d,
+            0x51cf66, 0x339af0, 0x7950f2,
+            0xf06595, 0x22b8cf, 0xa78bfa,
+        ];
+        let inner_pad = side * 0.15;
+        let usable = side - inner_pad * 2.0;
+        let gap = usable * 0.10;
+        let cell = (usable - gap * 2.0) / 3.0;
+        for (n, &tile_c) in colors.iter().enumerate() {
+            let x = box_r.left + inner_pad + (n % 3) as f32 * (cell + gap);
+            let y = box_r.top + inner_pad + (n / 3) as f32 * (cell + gap);
+            p.rounded(rect(x, y, x + cell, y + cell), cell * 0.28, tile_c, 0.98);
+        }
+    } else {
+        let side = lr - ll;
+        let cell = side * 0.2;
+        let gap = (side - cell * 3.) / 4.;
+        for n in 0..9 {
+            let x = ll + gap + (n % 3) as f32 * (cell + gap);
+            let y = lt + gap + (n / 3) as f32 * (cell + gap);
+            p.rounded(rect(x, y, x + cell, y + cell), cell * 0.3, 0xffffff, 0.92);
+        }
     }
     let r = s.slots[6];
-    let w = r.width * 0.74;
-    let h = r.width * 0.23;
-    let x = r.x + (r.width - w) / 2.;
-    let knob = h * 0.72;
-    let pad = (h - knob) / 2.;
-    for (y, k) in [
-        (r.y + r.height * 0.2, x + pad),
-        (r.y + r.height * 0.57, x + w - h + pad),
-    ] {
-        p.rounded(rect(x, y, x + w, y + h), h / 2., 0xffffff, 0.92);
+    let [cl, ct, cr, cb] = v.dip_rect(r.x, r.y, r.x + r.width, r.y + r.height);
+    if macos_style {
+        let outer_side = cr - cl;
+        let outer_pad = outer_side * 0.05;
+        let box_r = rect(cl + outer_pad, ct + outer_pad, cr - outer_pad, cb - outer_pad);
+        let side = box_r.right - box_r.left;
+        let rad = side * 0.225;
         p.rounded(
-            rect(k, y + pad, k + knob, y + pad + knob),
-            knob / 2.,
-            0x1b1c20,
-            0.85,
+            rect(box_r.left, box_r.top + side * 0.04, box_r.right, box_r.bottom + side * 0.04),
+            rad,
+            0x000000,
+            0.28,
         );
+        p.rounded(box_r, rad, 0x2c3240, 0.96);
+        p.rounded(
+            rect(box_r.left + 2.0, box_r.top + 1.5, box_r.right - 2.0, box_r.top + side * 0.46),
+            rad * 0.85,
+            0xffffff,
+            0.14,
+        );
+        p.rounded_stroke(
+            rect(box_r.left + 0.6, box_r.top + 0.6, box_r.right - 0.6, box_r.bottom - 0.6),
+            rad,
+            0xffffff,
+            0.30,
+            1.0,
+        );
+        let pill_w = side * 0.66;
+        let pill_h = side * 0.23;
+        let px = box_r.left + (side - pill_w) * 0.5;
+        let knob = pill_h * 0.74;
+        let kpad = (pill_h - knob) * 0.5;
+        // Upper pill: frosted silver-white track with dark knob on left
+        let y1 = box_r.top + side * 0.22;
+        p.rounded(rect(px, y1, px + pill_w, y1 + pill_h), pill_h * 0.5, 0xf1f5f9, 0.94);
+        p.rounded(
+            rect(px + kpad, y1 + kpad, px + kpad + knob, y1 + kpad + knob),
+            knob * 0.5,
+            0x273042,
+            0.94,
+        );
+        // Lower pill: macOS accent blue track with luminous white knob on right
+        let y2 = box_r.top + side * 0.55;
+        p.rounded(rect(px, y2, px + pill_w, y2 + pill_h), pill_h * 0.5, 0x0a84ff, 0.98);
+        let kx2 = px + pill_w - kpad - knob;
+        p.rounded(
+            rect(kx2, y2 + kpad, kx2 + knob, y2 + kpad + knob),
+            knob * 0.5,
+            0xffffff,
+            0.98,
+        );
+    } else {
+        let cw = cr - cl;
+        let ch = cb - ct;
+        let w = cw * 0.74;
+        let h = cw * 0.23;
+        let x = cl + (cw - w) / 2.;
+        let knob = h * 0.72;
+        let pad = (h - knob) / 2.;
+        for (y, k) in [
+            (ct + ch * 0.2, x + pad),
+            (ct + ch * 0.57, x + w - h + pad),
+        ] {
+            p.rounded(rect(x, y, x + w, y + h), h / 2., 0xffffff, 0.92);
+            p.rounded(
+                rect(k, y + pad, k + knob, y + pad + knob),
+                knob / 2.,
+                0x1b1c20,
+                0.85,
+            );
+        }
     }
     for i in 7..s.slots.len() {
+        if s.is_trash(i) {
+            let r = s.slots[i];
+            let dst = map(r.x, r.y, r.x + r.width, r.y + r.height);
+            let pad = (dst.right - dst.left) * 0.03;
+            p.trash_icon(
+                rect(dst.left + pad, dst.top + pad, dst.right - pad, dst.bottom - pad),
+                s.trash_count > 0,
+            );
+            continue;
+        }
         if let Some(art) = s.pin_art(i) {
             let r = s.slots[i];
             p.pin(
                 art.generation(),
-                rect(r.x, r.y, r.x + r.width, r.y + r.height),
-                false,
+                map(r.x, r.y, r.x + r.width, r.y + r.height),
+                None,
             );
             if mirror {
                 p.pin(
                     art.generation(),
-                    rect(r.x, 152., r.x + r.width, 152. + r.height),
-                    true,
+                    map(r.x, 152., r.x + r.width, 152. + r.height),
+                    Some(v.dock_edge),
                 );
             }
         }
     }
     if let Some(x) = s.drag_marker {
-        p.rounded(rect(x - 1.5, 74., x + 1.5, 151.), 1.5, 0x8de6ff, 0.96);
+        p.rounded(map(x - 1.5, 74., x + 1.5, 151.), 1.5, 0x8de6ff, 0.96);
     }
-    let Some(r) = selected.and_then(|i| s.slots.get(i)) else {
-        return;
-    };
-    let x = r.x + r.width / 2.;
-    p.rounded(rect(x - 2., 157., x + 2., 161.), 2., 0xffffff, 0.85);
+    // Draw crisp running indicator dots beneath every running app icon (both pinned and live-running segments)
+    let mut any_running_dot = false;
+    for &id in &s.order {
+        if s.is_running(id) {
+            let r = s.slots[id];
+            let x = r.x + r.width / 2.;
+            if macos_style {
+                // Classic macOS Sonoma/Sequoia 4px circular indicator resting snugly at the bottom of the 64-DIP shelf
+                if is_light {
+                    p.rounded(map(x - 2.4, 164.3, x + 2.4, 169.1), 2.4, 0xffffff, 0.45);
+                    p.rounded(map(x - 1.9, 164.8, x + 1.9, 168.6), 1.9, 0x1e2430, 0.84);
+                } else {
+                    p.rounded(map(x - 2.5, 164.2, x + 2.5, 169.2), 2.5, 0x000000, 0.42);
+                    p.rounded(map(x - 1.9, 164.8, x + 1.9, 168.6), 1.9, 0xf8fafc, 0.96);
+                }
+            } else {
+                p.rounded(map(x - 2.2, 157., x + 2.2, 161.4), 2.2, 0xffffff, 0.90);
+            }
+            any_running_dot = true;
+        }
+    }
+    if !any_running_dot {
+        if let Some(r) = selected.and_then(|i| s.slots.get(i)) {
+            let x = r.x + r.width / 2.;
+            p.rounded(map(x - 2., 157., x + 2., 161.), 2., 0xffffff, 0.85);
+        }
+    }
 }

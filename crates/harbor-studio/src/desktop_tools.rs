@@ -1,0 +1,862 @@
+//! Native Windows desktop beautification & productivity backend embedded directly
+//! inside HarborDock Studio and Quick Control Center (Lume-style unified UX,
+//! zero legacy Win32 gray dialog windows).
+
+use harbor_app_preferences::shell_state;
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskbarStatus {
+    pub enabled: bool,
+    pub effect: String,
+    pub auto_hide: bool,
+    pub fully_hidden: bool,
+    pub system_auto_hide: bool,
+    pub system_visible: bool,
+    pub taskbar_count: usize,
+    pub windows_build: u32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopIconsStatus {
+    pub hidden: bool,
+    pub double_click_hide: bool,
+    pub auto_hide_idle: bool,
+    pub idle_seconds: u16,
+    pub shell_ready: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopItem {
+    pub name: String,
+    pub path: String,
+    pub category: String,
+    pub extension: String,
+    pub is_dir: bool,
+    pub size_bytes: u64,
+}
+
+#[cfg(windows)]
+mod win_impl {
+    use super::*;
+    use std::{
+        ffi::c_void,
+        mem::{size_of, zeroed},
+        ptr::null,
+    };
+    use windows_sys::Win32::{
+        Foundation::{BOOL, HWND, LPARAM, WPARAM},
+        System::LibraryLoader::{GetModuleHandleW, GetProcAddress},
+        UI::{
+            Input::KeyboardAndMouse::{
+                keybd_event, KEYEVENTF_KEYUP, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE,
+                VK_MEDIA_PREV_TRACK,
+            },
+            Shell::{
+                SHAppBarMessage, ShellExecuteW, ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE,
+                APPBARDATA,
+            },
+            WindowsAndMessaging::{
+                EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, IsWindow, IsWindowVisible,
+                SendMessageTimeoutW, ShowWindowAsync, SystemParametersInfoW, SMTO_ABORTIFHUNG,
+                SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_GETDESKWALLPAPER, SPI_SETDESKWALLPAPER,
+                SW_HIDE, SW_SHOWNORMAL, SW_SHOWNOACTIVATE, WM_COMMAND,
+            },
+        },
+    };
+
+    const IDM_SHOWDESKTOPICONS: usize = 0x7402;
+    const WCA_ACCENT_POLICY: i32 = 19;
+
+    #[repr(C)]
+    struct WindowCompositionAttribData {
+        attrib: i32,
+        data: *mut c_void,
+        size: usize,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    struct AccentPolicy {
+        accent_state: u32,
+        accent_flags: u32,
+        gradient_color: u32,
+        animation_id: u32,
+    }
+
+    type SetWindowCompositionAttributeFn =
+        unsafe extern "system" fn(HWND, *mut WindowCompositionAttribData) -> BOOL;
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain([0]).collect()
+    }
+
+    unsafe fn window_class(hwnd: HWND) -> String {
+        let mut buf = [0u16; 96];
+        let len = GetClassNameW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+        if len <= 0 {
+            String::new()
+        } else {
+            String::from_utf16_lossy(&buf[..len as usize])
+        }
+    }
+
+    pub fn windows_build_number() -> u32 {
+        #[repr(C)]
+        struct RtlOsVersionInfoW {
+            size: u32,
+            major: u32,
+            minor: u32,
+            build: u32,
+            platform: u32,
+            csd: [u16; 128],
+        }
+        unsafe {
+            let ntdll = GetModuleHandleW(wide("ntdll.dll").as_ptr());
+            if ntdll == 0 {
+                return 0;
+            }
+            let Some(proc_addr) = GetProcAddress(ntdll, b"RtlGetVersion\0".as_ptr()) else {
+                return 0;
+            };
+            let func: unsafe extern "system" fn(*mut RtlOsVersionInfoW) -> i32 =
+                std::mem::transmute(proc_addr);
+            let mut info: RtlOsVersionInfoW = zeroed();
+            info.size = size_of::<RtlOsVersionInfoW>() as u32;
+            if func(&mut info) == 0 {
+                info.build
+            } else {
+                0
+            }
+        }
+    }
+
+    fn find_taskbar_windows() -> Vec<HWND> {
+        struct Collector {
+            handles: Vec<HWND>,
+        }
+        unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            let cls = window_class(hwnd);
+            if cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd" {
+                let col = &mut *(lparam as *mut Collector);
+                col.handles.push(hwnd);
+            }
+            1
+        }
+        let mut col = Collector {
+            handles: Vec::new(),
+        };
+        unsafe {
+            EnumWindows(Some(enum_proc), (&mut col as *mut Collector) as LPARAM);
+        }
+        col.handles
+    }
+
+    fn accent_for_effect(effect: &str) -> AccentPolicy {
+        match effect {
+            // Same flags=2 transparent gradient used by Lume on Windows 10/11 classic taskbar.
+            "transparent" => AccentPolicy {
+                accent_state: 2,
+                accent_flags: 2,
+                gradient_color: 0x0000_0000,
+                animation_id: 0,
+            },
+            // Frosted blur behind with subtle cool dark glass tint (AABBGGRR).
+            "blur" => AccentPolicy {
+                accent_state: 3,
+                accent_flags: 2,
+                gradient_color: 0x441A_1410,
+                animation_id: 0,
+            },
+            // Deep acrylic blur behind (AABBGGRR).
+            "acrylic" => AccentPolicy {
+                accent_state: 4,
+                accent_flags: 2,
+                gradient_color: 0x721E_1612,
+                animation_id: 0,
+            },
+            _ => AccentPolicy {
+                accent_state: 0,
+                accent_flags: 0,
+                gradient_color: 0,
+                animation_id: 0,
+            },
+        }
+    }
+
+    fn apply_taskbar_accent_handles(handles: &[HWND], effect: &str) -> Result<(), String> {
+        unsafe {
+            let user32 = GetModuleHandleW(wide("user32.dll").as_ptr());
+            if user32 == 0 {
+                return Err("无法访问 user32.dll".into());
+            }
+            let Some(proc_addr) =
+                GetProcAddress(user32, b"SetWindowCompositionAttribute\0".as_ptr())
+            else {
+                return Err("当前系统不支持任务栏透明材质接口".into());
+            };
+            let set_attr: SetWindowCompositionAttributeFn = std::mem::transmute(proc_addr);
+            let mut policy = accent_for_effect(effect);
+            let mut data = WindowCompositionAttribData {
+                attrib: WCA_ACCENT_POLICY,
+                data: (&mut policy as *mut AccentPolicy).cast(),
+                size: size_of::<AccentPolicy>(),
+            };
+            for &hwnd in handles {
+                if IsWindow(hwnd) != 0 {
+                    let _ = set_attr(hwnd, &mut data);
+                }
+            }
+            Ok(())
+        }
+    }
+
+    pub fn read_system_taskbar_auto_hide() -> bool {
+        unsafe {
+            let primary = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
+            if primary == 0 {
+                return false;
+            }
+            let mut abd: APPBARDATA = zeroed();
+            abd.cbSize = size_of::<APPBARDATA>() as u32;
+            abd.hWnd = primary;
+            (SHAppBarMessage(ABM_GETSTATE, &mut abd) & (ABS_AUTOHIDE as usize)) != 0
+        }
+    }
+
+    pub fn set_system_taskbar_auto_hide(enable: bool) -> Result<(), String> {
+        unsafe {
+            let primary = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
+            if primary == 0 {
+                return Err("未找到 Windows 系统任务栏".into());
+            }
+            let mut abd: APPBARDATA = zeroed();
+            abd.cbSize = size_of::<APPBARDATA>() as u32;
+            abd.hWnd = primary;
+            let current = SHAppBarMessage(ABM_GETSTATE, &mut abd);
+            let next = if enable {
+                current | (ABS_AUTOHIDE as usize)
+            } else {
+                current & !(ABS_AUTOHIDE as usize)
+            };
+            abd.lParam = next as isize;
+            SHAppBarMessage(ABM_SETSTATE, &mut abd);
+            Ok(())
+        }
+    }
+
+    pub fn read_taskbar_status() -> TaskbarStatus {
+        let saved = shell_state::load_from_env();
+        let handles = find_taskbar_windows();
+        let system_visible = handles
+            .first()
+            .map(|&h| unsafe { IsWindowVisible(h) != 0 })
+            .unwrap_or(true);
+        TaskbarStatus {
+            enabled: saved.taskbar_enabled,
+            effect: saved.taskbar_effect,
+            auto_hide: saved.taskbar_auto_hide,
+            fully_hidden: saved.taskbar_fully_hidden,
+            system_auto_hide: read_system_taskbar_auto_hide(),
+            system_visible,
+            taskbar_count: handles.len(),
+            windows_build: windows_build_number(),
+        }
+    }
+
+    pub fn apply_taskbar_policy(
+        enabled: bool,
+        effect: &str,
+        auto_hide: bool,
+        fully_hidden: bool,
+    ) -> Result<TaskbarStatus, String> {
+        let clean_effect = match effect {
+            "default" | "transparent" | "blur" | "acrylic" => effect,
+            _ => "transparent",
+        };
+        let handles = find_taskbar_windows();
+        if handles.is_empty() {
+            return Err("未检测到 Windows 系统任务栏窗口".into());
+        }
+
+        if enabled {
+            let want_auto_hide = auto_hide || fully_hidden;
+            set_system_taskbar_auto_hide(want_auto_hide)?;
+            for &hwnd in &handles {
+                unsafe {
+                    ShowWindowAsync(
+                        hwnd,
+                        if fully_hidden {
+                            SW_HIDE
+                        } else {
+                            SW_SHOWNOACTIVATE
+                        },
+                    );
+                }
+            }
+            if !fully_hidden {
+                apply_taskbar_accent_handles(&handles, clean_effect)?;
+            }
+        } else {
+            for &hwnd in &handles {
+                unsafe {
+                    ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);
+                }
+            }
+            let _ = set_system_taskbar_auto_hide(false);
+            let _ = apply_taskbar_accent_handles(&handles, "default");
+        }
+
+        let _ = shell_state::update_in_env(|s| {
+            s.taskbar_enabled = enabled;
+            s.taskbar_effect = clean_effect.to_string();
+            s.taskbar_auto_hide = if enabled { auto_hide } else { false };
+            s.taskbar_fully_hidden = if enabled { fully_hidden } else { false };
+        });
+
+        Ok(read_taskbar_status())
+    }
+
+    pub fn keep_taskbar_effect_alive() {
+        let saved = shell_state::load_from_env();
+        if !saved.taskbar_enabled || saved.taskbar_fully_hidden {
+            return;
+        }
+        if saved.taskbar_effect == "default" {
+            return;
+        }
+        let handles = find_taskbar_windows();
+        if !handles.is_empty() {
+            let _ = apply_taskbar_accent_handles(&handles, &saved.taskbar_effect);
+        }
+    }
+
+    pub fn restore_taskbar_default() -> Result<TaskbarStatus, String> {
+        apply_taskbar_policy(false, "default", false, false)
+    }
+
+    fn find_desktop_shell_handles() -> Option<(HWND, HWND)> {
+        unsafe {
+            let defview_cls = wide("SHELLDLL_DefView");
+            let listview_cls = wide("SysListView32");
+            let progman = FindWindowW(wide("Progman").as_ptr(), null());
+            if progman != 0 {
+                let defview = FindWindowExW(progman, 0, defview_cls.as_ptr(), null());
+                if defview != 0 {
+                    let listview = FindWindowExW(defview, 0, listview_cls.as_ptr(), null());
+                    if listview != 0 {
+                        return Some((defview, listview));
+                    }
+                }
+            }
+            struct Found {
+                pair: Option<(HWND, HWND)>,
+            }
+            unsafe extern "system" fn enum_worker(hwnd: HWND, lparam: LPARAM) -> BOOL {
+                let cls = window_class(hwnd);
+                if cls == "WorkerW" {
+                    let defview = FindWindowExW(hwnd, 0, wide("SHELLDLL_DefView").as_ptr(), null());
+                    if defview != 0 {
+                        let listview =
+                            FindWindowExW(defview, 0, wide("SysListView32").as_ptr(), null());
+                        if listview != 0 {
+                            let found = &mut *(lparam as *mut Found);
+                            found.pair = Some((defview, listview));
+                            return 0;
+                        }
+                    }
+                }
+                1
+            }
+            let mut found = Found { pair: None };
+            EnumWindows(Some(enum_worker), (&mut found as *mut Found) as LPARAM);
+            found.pair
+        }
+    }
+
+    pub fn read_desktop_icons_status() -> DesktopIconsStatus {
+        let saved = shell_state::load_from_env();
+        let (shell_ready, hidden) = match find_desktop_shell_handles() {
+            Some((_, listview)) => (true, unsafe { IsWindowVisible(listview) == 0 }),
+            None => (false, false),
+        };
+        DesktopIconsStatus {
+            hidden,
+            double_click_hide: saved.desktop_icons_double_click,
+            auto_hide_idle: saved.desktop_icons_auto_hide,
+            idle_seconds: saved.desktop_icons_idle_seconds,
+            shell_ready,
+        }
+    }
+
+    pub fn set_desktop_icons_hidden(hide: bool) -> Result<DesktopIconsStatus, String> {
+        let Some((defview, listview)) = find_desktop_shell_handles() else {
+            return Err("未找到桌面图标层（Explorer 桌面尚未就绪）".into());
+        };
+        let currently_hidden = unsafe { IsWindowVisible(listview) == 0 };
+        if currently_hidden != hide {
+            let mut result: usize = 0;
+            let ok = unsafe {
+                SendMessageTimeoutW(
+                    defview,
+                    WM_COMMAND,
+                    IDM_SHOWDESKTOPICONS as WPARAM,
+                    0,
+                    SMTO_ABORTIFHUNG,
+                    600,
+                    &mut result,
+                )
+            };
+            if ok == 0 {
+                return Err("切换桌面图标显隐超时，请重试".into());
+            }
+        }
+        Ok(read_desktop_icons_status())
+    }
+
+    pub fn current_system_wallpaper() -> String {
+        let mut buf = [0u16; 1024];
+        let ok = unsafe {
+            SystemParametersInfoW(
+                SPI_GETDESKWALLPAPER,
+                buf.len() as u32,
+                buf.as_mut_ptr().cast(),
+                0,
+            )
+        };
+        if ok == 0 {
+            return String::new();
+        }
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        String::from_utf16_lossy(&buf[..end])
+    }
+
+    pub fn apply_wallpaper_file(path: &str) -> Result<String, String> {
+        let p = Path::new(path);
+        if !p.exists() || !p.is_file() {
+            return Err(format!("壁纸文件不存在：{path}"));
+        }
+        let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let cleaned = abs
+            .to_string_lossy()
+            .trim_start_matches(r"\\?\")
+            .to_string();
+        let w = wide(&cleaned);
+        let ok = unsafe {
+            SystemParametersInfoW(
+                SPI_SETDESKWALLPAPER,
+                0,
+                w.as_ptr() as *mut c_void,
+                SPIF_UPDATEINIFILE | SPIF_SENDCHANGE,
+            )
+        };
+        if ok == 0 {
+            return Err("应用系统壁纸失败，请确认图片格式受 Windows 支持".into());
+        }
+        Ok(cleaned)
+    }
+
+    #[repr(C)]
+    #[allow(non_snake_case)]
+    struct OpenFileNameW {
+        lStructSize: u32,
+        hwndOwner: HWND,
+        hInstance: isize,
+        lpstrFilter: *const u16,
+        lpstrCustomFilter: *mut u16,
+        nMaxCustFilter: u32,
+        nFilterIndex: u32,
+        lpstrFile: *mut u16,
+        nMaxFile: u32,
+        lpstrFileTitle: *mut u16,
+        nMaxFileTitle: u32,
+        lpstrInitialDir: *const u16,
+        lpstrTitle: *const u16,
+        Flags: u32,
+        nFileOffset: u16,
+        nFileExtension: u16,
+        lpstrDefExt: *const u16,
+        lCustData: LPARAM,
+        lpfnHook: usize,
+        lpTemplateName: *const u16,
+        pvReserved: *mut c_void,
+        dwReserved: u32,
+        FlagsEx: u32,
+    }
+
+    #[link(name = "comdlg32")]
+    extern "system" {
+        fn GetOpenFileNameW(lpofn: *mut OpenFileNameW) -> BOOL;
+    }
+
+    pub fn pick_wallpaper_file_dialog() -> Result<Option<String>, String> {
+        let filter: Vec<u16> = "图片文件 (*.jpg;*.jpeg;*.png;*.bmp;*.webp)\0*.jpg;*.jpeg;*.png;*.bmp;*.webp\0所有文件 (*.*)\0*.*\0\0"
+            .encode_utf16()
+            .collect();
+        let title = wide("选择桌面壁纸图片");
+        let mut file_buf = vec![0u16; 4096];
+        let mut ofn: OpenFileNameW = unsafe { zeroed() };
+        ofn.lStructSize = size_of::<OpenFileNameW>() as u32;
+        ofn.lpstrFilter = filter.as_ptr();
+        ofn.nFilterIndex = 1;
+        ofn.lpstrFile = file_buf.as_mut_ptr();
+        ofn.nMaxFile = file_buf.len() as u32;
+        ofn.lpstrTitle = title.as_ptr();
+        ofn.Flags = 0x1000 | 0x0800 | 0x0008;
+        let ok = unsafe { GetOpenFileNameW(&mut ofn) };
+        if ok == 0 {
+            return Ok(None);
+        }
+        let end = file_buf.iter().position(|&c| c == 0).unwrap_or(file_buf.len());
+        let chosen = String::from_utf16_lossy(&file_buf[..end]);
+        if chosen.trim().is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(chosen))
+        }
+    }
+
+    pub fn send_media_key(action: &str) -> Result<(), String> {
+        let vk = match action {
+            "playpause" | "toggle" => VK_MEDIA_PLAY_PAUSE as u8,
+            "next" => VK_MEDIA_NEXT_TRACK as u8,
+            "prev" | "previous" => VK_MEDIA_PREV_TRACK as u8,
+            _ => return Err(format!("未知媒体控制指令：{action}")),
+        };
+        unsafe {
+            keybd_event(vk, 0, 0, 0);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+        }
+        Ok(())
+    }
+
+    pub fn open_shell_uri_or_path(target: &str) -> Result<(), String> {
+        let op = wide("open");
+        let file = wide(target);
+        let rc = unsafe {
+            ShellExecuteW(0, op.as_ptr(), file.as_ptr(), null(), null(), SW_SHOWNORMAL)
+        };
+        if rc <= 32 {
+            Err(format!("无法打开目标：{target}"))
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn reveal_in_explorer(path: &str) -> Result<(), String> {
+        let op = wide("open");
+        let explorer = wide("explorer.exe");
+        let args = wide(&format!("/select,\"{path}\""));
+        let rc = unsafe {
+            ShellExecuteW(
+                0,
+                op.as_ptr(),
+                explorer.as_ptr(),
+                args.as_ptr(),
+                null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if rc <= 32 {
+            Err(format!("无法在资源管理器定位：{path}"))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod win_impl {
+    use super::*;
+
+    pub fn read_taskbar_status() -> TaskbarStatus {
+        let saved = shell_state::load_from_env();
+        TaskbarStatus {
+            enabled: saved.taskbar_enabled,
+            effect: saved.taskbar_effect,
+            auto_hide: saved.taskbar_auto_hide,
+            fully_hidden: saved.taskbar_fully_hidden,
+            system_auto_hide: false,
+            system_visible: true,
+            taskbar_count: 0,
+            windows_build: 0,
+        }
+    }
+
+    pub fn apply_taskbar_policy(
+        enabled: bool,
+        effect: &str,
+        auto_hide: bool,
+        fully_hidden: bool,
+    ) -> Result<TaskbarStatus, String> {
+        let _ = (enabled, effect, auto_hide, fully_hidden);
+        Err("仅支持 Windows".into())
+    }
+
+    pub fn keep_taskbar_effect_alive() {}
+
+    pub fn restore_taskbar_default() -> Result<TaskbarStatus, String> {
+        Err("仅支持 Windows".into())
+    }
+
+    pub fn read_desktop_icons_status() -> DesktopIconsStatus {
+        DesktopIconsStatus {
+            hidden: false,
+            double_click_hide: false,
+            auto_hide_idle: false,
+            idle_seconds: 15,
+            shell_ready: false,
+        }
+    }
+
+    pub fn set_desktop_icons_hidden(_hide: bool) -> Result<DesktopIconsStatus, String> {
+        Err("仅支持 Windows".into())
+    }
+
+    pub fn current_system_wallpaper() -> String {
+        String::new()
+    }
+
+    pub fn apply_wallpaper_file(_path: &str) -> Result<String, String> {
+        Err("仅支持 Windows".into())
+    }
+
+    pub fn pick_wallpaper_file_dialog() -> Result<Option<String>, String> {
+        Err("仅支持 Windows".into())
+    }
+
+    pub fn send_media_key(_action: &str) -> Result<(), String> {
+        Err("仅支持 Windows".into())
+    }
+
+    pub fn open_shell_uri_or_path(_target: &str) -> Result<(), String> {
+        Err("仅支持 Windows".into())
+    }
+
+    pub fn reveal_in_explorer(_path: &str) -> Result<(), String> {
+        Err("仅支持 Windows".into())
+    }
+}
+
+pub use win_impl::{
+    apply_taskbar_policy, apply_wallpaper_file, current_system_wallpaper,
+    keep_taskbar_effect_alive, open_shell_uri_or_path, pick_wallpaper_file_dialog,
+    read_desktop_icons_status, read_taskbar_status, restore_taskbar_default, reveal_in_explorer,
+    send_media_key, set_desktop_icons_hidden,
+};
+
+pub fn toggle_desktop_icons() -> Result<DesktopIconsStatus, String> {
+    let cur = read_desktop_icons_status();
+    set_desktop_icons_hidden(!cur.hidden)
+}
+
+pub fn save_desktop_icons_prefs(
+    double_click_hide: Option<bool>,
+    auto_hide_idle: Option<bool>,
+    idle_seconds: Option<u16>,
+) -> Result<DesktopIconsStatus, String> {
+    shell_state::update_in_env(|s| {
+        if let Some(v) = double_click_hide {
+            s.desktop_icons_double_click = v;
+        }
+        if let Some(v) = auto_hide_idle {
+            s.desktop_icons_auto_hide = v;
+        }
+        if let Some(v) = idle_seconds {
+            s.desktop_icons_idle_seconds = v.clamp(3, 60);
+        }
+    })?;
+    Ok(read_desktop_icons_status())
+}
+
+pub fn trigger_system_snip() -> Result<(), String> {
+    open_shell_uri_or_path("ms-screenclip:")
+}
+
+pub fn apply_builtin_scene_wallpaper(
+    wallpaper_dir: &Path,
+    scene_id: &str,
+    palette: [[u8; 3]; 3],
+) -> Result<String, String> {
+    std::fs::create_dir_all(wallpaper_dir)
+        .map_err(|e| format!("无法创建壁纸目录：{e}"))?;
+    let safe_id: String = scene_id
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let out_path = wallpaper_dir.join(format!("harbor-scene-{safe_id}.bmp"));
+    write_gradient_bmp(&out_path, 1920, 1080, palette)?;
+    apply_wallpaper_file(&out_path.display().to_string())
+}
+
+fn write_gradient_bmp(
+    path: &Path,
+    width: u32,
+    height: u32,
+    palette: [[u8; 3]; 3],
+) -> Result<(), String> {
+    let row_bytes = (width as usize * 3 + 3) & !3;
+    let img_size = row_bytes * height as usize;
+    let file_size = 54 + img_size;
+    let mut buf = Vec::with_capacity(file_size);
+
+    buf.extend_from_slice(b"BM");
+    buf.extend_from_slice(&(file_size as u32).to_le_bytes());
+    buf.extend_from_slice(&0u32.to_le_bytes());
+    buf.extend_from_slice(&54u32.to_le_bytes());
+    buf.extend_from_slice(&40u32.to_le_bytes());
+    buf.extend_from_slice(&(width as i32).to_le_bytes());
+    buf.extend_from_slice(&(height as i32).to_le_bytes());
+    buf.extend_from_slice(&1u16.to_le_bytes());
+    buf.extend_from_slice(&24u16.to_le_bytes());
+    buf.extend_from_slice(&0u32.to_le_bytes());
+    buf.extend_from_slice(&(img_size as u32).to_le_bytes());
+    buf.extend_from_slice(&2835i32.to_le_bytes());
+    buf.extend_from_slice(&2835i32.to_le_bytes());
+    buf.extend_from_slice(&0u32.to_le_bytes());
+    buf.extend_from_slice(&0u32.to_le_bytes());
+
+    let c0 = [
+        palette[0][0] as f32,
+        palette[0][1] as f32,
+        palette[0][2] as f32,
+    ];
+    let c1 = [
+        palette[1][0] as f32,
+        palette[1][1] as f32,
+        palette[1][2] as f32,
+    ];
+    let c2 = [
+        palette[2][0] as f32,
+        palette[2][1] as f32,
+        palette[2][2] as f32,
+    ];
+    let wf = (width.saturating_sub(1)).max(1) as f32;
+    let hf = (height.saturating_sub(1)).max(1) as f32;
+    let pad = row_bytes - width as usize * 3;
+
+    for row in 0..height {
+        let y = 1.0 - (row as f32 / hf);
+        for col in 0..width {
+            let x = col as f32 / wf;
+            let diag = (x * 0.62 + y * 0.38).clamp(0.0, 1.0);
+            let glow_dx = x - 0.72;
+            let glow_dy = y - 0.28;
+            let glow = (-((glow_dx * glow_dx + glow_dy * glow_dy) * 4.2)).exp() * 0.48;
+            let r = (c0[0] * (1.0 - diag) + c1[0] * diag) * (1.0 - glow) + c2[0] * glow;
+            let g = (c0[1] * (1.0 - diag) + c1[1] * diag) * (1.0 - glow) + c2[1] * glow;
+            let b = (c0[2] * (1.0 - diag) + c1[2] * diag) * (1.0 - glow) + c2[2] * glow;
+            buf.push(b.clamp(0.0, 255.0) as u8);
+            buf.push(g.clamp(0.0, 255.0) as u8);
+            buf.push(r.clamp(0.0, 255.0) as u8);
+        }
+        for _ in 0..pad {
+            buf.push(0);
+        }
+    }
+
+    std::fs::write(path, &buf).map_err(|e| format!("生成场景壁纸失败：{e}"))
+}
+
+pub fn scan_desktop_items() -> Vec<DesktopItem> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(profile) = std::env::var("USERPROFILE") {
+        dirs.push(PathBuf::from(profile).join("Desktop"));
+    }
+    if let Ok(public) = std::env::var("PUBLIC") {
+        dirs.push(PathBuf::from(public).join("Desktop"));
+    }
+
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for dir in dirs {
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in rd.flatten() {
+            let path = entry.path();
+            let raw_name = entry.file_name().to_string_lossy().to_string();
+            if raw_name.eq_ignore_ascii_case("desktop.ini") || raw_name.starts_with('.') {
+                continue;
+            }
+            let key = path.to_string_lossy().to_ascii_lowercase();
+            if !seen.insert(key) {
+                continue;
+            }
+            let meta = entry.metadata().ok();
+            let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
+            let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+            let ext = path
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let display_name = if ext == "lnk" || ext == "url" {
+                path.file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(&raw_name)
+                    .to_string()
+            } else {
+                raw_name
+            };
+            let category = if is_dir {
+                "folders"
+            } else {
+                match ext.as_str() {
+                    "lnk" | "url" | "exe" | "bat" | "cmd" | "appref-ms" => "apps",
+                    "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "mp4" | "mkv"
+                    | "mov" | "mp3" | "flac" | "wav" => "media",
+                    "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md"
+                    | "csv" | "json" | "zip" | "rar" | "7z" => "docs",
+                    _ => "other",
+                }
+            };
+            out.push(DesktopItem {
+                name: display_name,
+                path: path.display().to_string(),
+                category: category.to_string(),
+                extension: ext,
+                is_dir,
+                size_bytes,
+            });
+        }
+    }
+    out.sort_by(|a, b| {
+        a.category
+            .cmp(&b.category)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    out.truncate(120);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generates_valid_24bit_bmp_header() {
+        let dir = std::env::temp_dir().join(format!(
+            "harbor-studio-bmp-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("test.bmp");
+        write_gradient_bmp(&file, 16, 12, [[16, 24, 48], [32, 82, 160], [100, 190, 255]])
+            .unwrap();
+        let bytes = std::fs::read(&file).unwrap();
+        assert_eq!(&bytes[0..2], b"BM");
+        assert_eq!(bytes.len(), 54 + 16 * 3 * 12);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

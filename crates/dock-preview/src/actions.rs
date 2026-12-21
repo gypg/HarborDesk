@@ -16,9 +16,17 @@ pub enum Action {
     EdgeHistory,
     EdgeDocuments,
     Wallpaper,
+    Organizer,
+    DesktopIcons,
+    Taskbar,
     Performance,
+    Spectrum,
     Updates,
+    Account,
+    Capture,
+    Settings,
     Music,
+    ActivityIsland,
     MusicFolder,
     Apps,
     SystemApps,
@@ -52,9 +60,17 @@ pub const PANELS: &[(u32, &str, Action)] = &[
     (160, "时光 · 照片与视频", Action::Moments),
     (161, "重复待办", Action::TaskSeries),
     (162, "本地音乐队列", Action::Music),
-    (163, "静态壁纸预览与恢复", Action::Wallpaper),
+    (163, "动态壁纸与多屏管理", Action::Wallpaper),
+    (176, "桌面整理与收纳", Action::Organizer),
     (164, "系统性能", Action::Performance),
+    (175, "音频频谱", Action::Spectrum),
     (165, "检查更新", Action::Updates),
+    (177, "账号与云服务", Action::Account),
+    (168, "截图与标注", Action::Capture), // 166/167 belong to startup material preferences.
+    (174, "活动小岛", Action::ActivityIsland),
+    (169, "统一设置", Action::Settings),
+    (178, "桌面图标管理", Action::DesktopIcons),
+    (179, "任务栏", Action::Taskbar),
 ];
 
 pub fn panel(id: u32) -> Option<Action> {
@@ -67,6 +83,246 @@ fn launch_child(flag: &str, name: &str) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("{name}未能打开：{e}"))
+}
+
+fn spawn_in_process<F>(thread_name: &str, display_name: &str, f: F) -> Result<(), String>
+where
+    F: FnOnce() -> Result<(), String> + Send + 'static,
+{
+    let label = display_name.to_string();
+    std::thread::Builder::new()
+        .name(thread_name.to_string())
+        .spawn(move || {
+            if let Err(err) = f() {
+                crate::emit_debug_string(&format!("HarborDock {label}: {err}\n"));
+            }
+        })
+        .map(|_| ())
+        .map_err(|e| format!("{display_name}未能打开：{e}"))
+}
+
+pub(crate) fn open_studio_in_process() -> Result<(), String> {
+    spawn_in_process("harbor-studio", "主控台", || {
+        match harbor_studio::run_studio(None) {
+            Err(e) if e == "WEBVIEW2_MISSING" => harbor_settings_panel::run(),
+            other => other,
+        }
+    })
+}
+
+pub(crate) fn open_studio_page_in_process(page: &'static str) -> Result<(), String> {
+    spawn_in_process("harbor-studio", "主控台", move || {
+        match harbor_studio::run_studio(Some(page)) {
+            Err(e) if e == "WEBVIEW2_MISSING" => harbor_settings_panel::run(),
+            other => other,
+        }
+    })
+}
+
+pub(crate) fn open_quick_center_in_process(
+    anchor: Option<harbor_control_center::Bounds>,
+) -> Result<(), String> {
+    let anchor_arr = anchor.map(|r| [r.left, r.top, r.right, r.bottom]);
+    spawn_in_process("harbor-quick-center", "控制中心", move || {
+        match harbor_studio::run_quick_center(anchor_arr) {
+            Err(e) if e == "WEBVIEW2_MISSING" => harbor_control_center::run_visual(anchor),
+            other => other,
+        }
+    })
+}
+
+pub(crate) fn open_launcher_in_process() -> Result<(), String> {
+    spawn_in_process("harbor-launcher", "启动台", || {
+        match harbor_studio::run_launcher() {
+            Err(e) if e == "WEBVIEW2_MISSING" => crate::launcher::run(),
+            other => other,
+        }
+    })
+}
+
+pub(crate) fn open_glass_widget_in_process(kind: &'static str) -> Result<(), String> {
+    let name = format!("harbor-widget-{kind}");
+    spawn_in_process(&name, "桌面玻璃组件", move || {
+        harbor_studio::run_glass_widget(kind)
+    })
+}
+
+pub(crate) fn toggle_glass_widget_in_process(kind: &'static str) -> Result<bool, String> {
+    if harbor_studio::is_glass_widget_running(kind) {
+        let _ = harbor_studio::close_glass_widget(kind);
+        return Ok(false);
+    }
+    open_glass_widget_in_process(kind)?;
+    Ok(true)
+}
+
+pub(crate) fn open_activity_island_in_process() -> Result<(), String> {
+    spawn_in_process("harbor-activity-island", "灵动岛", harbor_activity_island::run)
+}
+
+pub(crate) fn toggle_activity_island_in_process() -> Result<(), String> {
+    unsafe {
+        let existing = FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null());
+        if existing != 0 {
+            let _ = PostMessageW(existing, WM_CLOSE, 0, 0);
+            return Ok(());
+        }
+    }
+    open_activity_island_in_process()
+}
+
+pub(crate) fn close_activity_island_in_process() {
+    unsafe {
+        let existing = FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null());
+        if existing != 0 {
+            let _ = PostMessageW(existing, WM_CLOSE, 0, 0);
+        }
+    }
+}
+
+pub(crate) fn open_menubar_in_process() -> Result<(), String> {
+    spawn_in_process("harbor-mac-menubar", "macOS 顶部状态栏", || {
+        crate::window::menubar::run().map_err(|e| e.to_string())
+    })
+}
+
+pub(crate) fn close_menubar_in_process() {
+    unsafe {
+        let existing = FindWindowW(wide(crate::window::menubar::WINDOW_CLASS).as_ptr(), null());
+        if existing != 0 {
+            let _ = PostMessageW(existing, WM_CLOSE, 0, 0);
+            for _ in 0..30 {
+                if FindWindowW(wide(crate::window::menubar::WINDOW_CLASS).as_ptr(), null()) == 0 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        }
+    }
+}
+
+pub(crate) fn toggle_menubar_in_process() -> Result<bool, String> {
+    unsafe {
+        let existing = FindWindowW(wide(crate::window::menubar::WINDOW_CLASS).as_ptr(), null());
+        if existing != 0 {
+            let _ = PostMessageW(existing, WM_CLOSE, 0, 0);
+            return Ok(false);
+        }
+    }
+    open_menubar_in_process()?;
+    Ok(true)
+}
+
+pub(crate) fn close_managed_windows() {
+    for cls in [
+        "HarborDesk.Studio.WebView2.v1",
+        "HarborDesk.QuickCenter.WebView2.v1",
+        "HarborDesk.Launcher.WebView2.v1",
+        harbor_activity_island::WINDOW_CLASS,
+    ] {
+        unsafe {
+            let hwnd = FindWindowW(wide(cls).as_ptr(), null());
+            if hwnd != 0 {
+                let _ = PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+        }
+    }
+    close_menubar_in_process();
+    harbor_studio::close_all_glass_widgets_preserve_session();
+}
+
+#[repr(C)]
+struct ShQueryRbInfo {
+    cb_size: u32,
+    i64_size: i64,
+    i64_num_items: i64,
+}
+
+const _: () = assert!(std::mem::size_of::<ShQueryRbInfo>() == 24);
+
+#[link(name = "shell32")]
+extern "system" {
+    fn SHQueryRecycleBinW(psz_root_path: *const u16, p_sh_query_rb_info: *mut ShQueryRbInfo) -> i32;
+    fn SHEmptyRecycleBinW(hwnd: windows_sys::Win32::Foundation::HWND, psz_root_path: *const u16, dw_flags: u32) -> i32;
+}
+
+/// Returns `(item_count, total_bytes)` currently in the Windows Recycle Bin.
+pub(crate) fn query_recycle_bin() -> (u64, u64) {
+    unsafe {
+        let mut info = ShQueryRbInfo {
+            cb_size: std::mem::size_of::<ShQueryRbInfo>() as u32,
+            i64_size: 0,
+            i64_num_items: 0,
+        };
+        let hr = SHQueryRecycleBinW(null(), &mut info);
+        if hr >= 0 {
+            (info.i64_num_items.max(0) as u64, info.i64_size.max(0) as u64)
+        } else {
+            (0, 0)
+        }
+    }
+}
+
+pub(crate) fn open_recycle_bin() {
+    let _ = std::process::Command::new("explorer.exe")
+        .arg("shell:RecycleBinFolder")
+        .spawn();
+}
+
+/// Invokes Windows' native confirmation prompt to empty the Recycle Bin cleanly on a worker thread.
+pub(crate) fn empty_recycle_bin_async(dock_hwnd: windows_sys::Win32::Foundation::HWND) {
+    let hwnd_val = dock_hwnd as isize;
+    let _ = std::thread::Builder::new()
+        .name("harbor-empty-trash".into())
+        .spawn(move || unsafe {
+            let _ = SHEmptyRecycleBinW(hwnd_val, null(), 0);
+        });
+}
+
+/// Safely moves one or more files/folders into the Windows Recycle Bin (`FO_DELETE | FOF_ALLOWUNDO`).
+pub(crate) fn recycle_files(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    paths: &[PathBuf],
+) -> Result<usize, String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::{
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_SILENT, FO_DELETE,
+        SHFILEOPSTRUCTW,
+    };
+    if paths.is_empty() {
+        return Err("没有可移入废纸篓的文件。".into());
+    }
+    let mut wide_list: Vec<u16> = Vec::new();
+    for p in paths {
+        let os = p.as_os_str();
+        if os.is_empty() {
+            continue;
+        }
+        wide_list.extend(os.encode_wide());
+        wide_list.push(0);
+    }
+    if wide_list.is_empty() {
+        return Err("拖入的文件路径无效。".into());
+    }
+    wide_list.push(0); // double NUL terminator required by SHFileOperationW
+    let mut op = SHFILEOPSTRUCTW {
+        hwnd,
+        wFunc: FO_DELETE,
+        pFrom: wide_list.as_ptr(),
+        pTo: null(),
+        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT) as u16,
+        fAnyOperationsAborted: 0,
+        hNameMappings: std::ptr::null_mut(),
+        lpszProgressTitle: null(),
+    };
+    let code = unsafe { SHFileOperationW(&mut op) };
+    if code == 0 && op.fAnyOperationsAborted == 0 {
+        Ok(paths.len())
+    } else if op.fAnyOperationsAborted != 0 {
+        Err("已取消移入废纸篓。".into())
+    } else {
+        Err(format!("移入废纸篓失败（错误码 {code}）。"))
+    }
 }
 pub fn primary(i: usize) -> Option<Action> {
     use Action::*;
@@ -90,40 +346,36 @@ pub fn execute(
     match a {
         Pinned(_) => program
             .ok_or("这项应用已从 Dock 移除。")?
-            .launch()
+            .activate_or_launch()
             .map(|_| ()),
         Appearance => Err("外观菜单需要窗口".into()),
         Edge(p) => crate::edge::launch(p),
         EdgeHistory => crate::edge::open_history(),
         EdgeDocuments => launch_child("--edge-documents", "Edge 系统文档"),
-        Performance => launch_child("--performance", "系统性能"),
-        Updates => launch_child("--updates", "检查更新"),
-        Wallpaper => launch_child("--wallpaper", "静态壁纸预览与恢复"),
-        Apps => launch_child("--launcher", "应用搜索"),
-        Music => launch_child("--music", "本地音乐队列"),
-        Clock => launch_child("--clock", "时钟"),
-        Calendar => launch_child("--calendar", "日历"),
-        CountdownDays => launch_child("--countdown-days", "倒数日"),
-        Pomodoro => launch_child("--pomodoro", "番茄钟"),
-        TodoAll => launch_child("--todo", "全部待办"),
-        TodoToday => launch_child("--todo-today", "今日待办"),
-        Almanac => launch_child("--almanac", "黄历"),
-        Moments => launch_child("--moments", "时光"),
-        TaskSeries => launch_child("--recurring", "重复待办"),
-        Weather => launch_child("--weather", "天气面板"),
-        Center => {
-            let mut cmd = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
-            cmd.arg("--control-center");
-            if let Some(r) = anchor {
-                cmd.arg(format!(
-                    "--anchor={},{},{},{}",
-                    r.left, r.top, r.right, r.bottom
-                ));
-            }
-            cmd.spawn()
-                .map(|_| ())
-                .map_err(|e| format!("控制中心未能打开：{e}"))
-        }
+        Performance => open_glass_widget_in_process("performance"),
+        Spectrum => open_glass_widget_in_process("spectrum"),
+        Updates => open_studio_page_in_process("settings"),
+        Account => open_studio_page_in_process("settings"),
+        Capture => launch_child("--capture", "截图与标注"),
+        ActivityIsland => open_activity_island_in_process(),
+        Settings => open_studio_in_process(),
+        Wallpaper => open_studio_page_in_process("wallpapers"),
+        Organizer => open_studio_page_in_process("organizer"),
+        DesktopIcons => open_studio_page_in_process("desktop-icons"),
+        Taskbar => open_studio_page_in_process("taskbar"),
+        Apps => open_launcher_in_process(),
+        Music => open_studio_page_in_process("music"),
+        Clock => open_glass_widget_in_process("clock"),
+        Calendar => open_glass_widget_in_process("calendar"),
+        CountdownDays => open_glass_widget_in_process("countdown"),
+        Pomodoro => open_glass_widget_in_process("pomodoro"),
+        TodoAll => open_glass_widget_in_process("todo"),
+        TodoToday => open_glass_widget_in_process("todo"),
+        Almanac => open_glass_widget_in_process("almanac"),
+        Moments => open_glass_widget_in_process("moments"),
+        TaskSeries => open_glass_widget_in_process("recurring"),
+        Weather => open_glass_widget_in_process("weather"),
+        Center => open_quick_center_in_process(anchor),
         Start => unsafe {
             let bar = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
             if bar == 0 || PostMessageW(bar, WM_SYSCOMMAND, SC_TASKLIST as usize, 0) == 0 {
@@ -156,7 +408,7 @@ pub fn execute(
         }
     }
 }
-pub(super) unsafe fn drop_path(h: HDROP) -> Result<(POINT, PathBuf), String> {
+pub(super) unsafe fn drop_paths(h: HDROP) -> Result<(POINT, Vec<PathBuf>), String> {
     struct DropHandle(HDROP);
     impl Drop for DropHandle {
         fn drop(&mut self) {
@@ -165,20 +417,27 @@ pub(super) unsafe fn drop_path(h: HDROP) -> Result<(POINT, PathBuf), String> {
     }
     let _finish = DropHandle(h);
     let mut pt = POINT { x: 0, y: 0 };
-    if DragQueryPoint(h, &mut pt) == 0 || DragQueryFileW(h, u32::MAX, std::ptr::null_mut(), 0) != 1
-    {
-        return Err("请一次拖入一个本地应用程序（.exe）或快捷方式（.lnk）。".into());
-    }
-    let n = DragQueryFileW(h, 0, std::ptr::null_mut(), 0);
-    if n == 0 || n > 32767 {
+    let count = DragQueryFileW(h, u32::MAX, std::ptr::null_mut(), 0);
+    if DragQueryPoint(h, &mut pt) == 0 || count == 0 {
         return Err("拖入的路径无效".into());
     }
-    let mut s = vec![0u16; n as usize + 1];
-    if DragQueryFileW(h, 0, s.as_mut_ptr(), n + 1) != n {
-        return Err("拖入的路径不完整".into());
-    }
     use std::os::windows::ffi::OsStringExt;
-    Ok((pt, std::ffi::OsString::from_wide(&s[..n as usize]).into()))
+    let limit = count.min(64);
+    let mut out = Vec::with_capacity(limit as usize);
+    for idx in 0..limit {
+        let n = DragQueryFileW(h, idx, std::ptr::null_mut(), 0);
+        if n == 0 || n > 32767 {
+            continue;
+        }
+        let mut s = vec![0u16; n as usize + 1];
+        if DragQueryFileW(h, idx, s.as_mut_ptr(), n + 1) == n {
+            out.push(std::ffi::OsString::from_wide(&s[..n as usize]).into());
+        }
+    }
+    if out.is_empty() {
+        return Err("拖入的路径无效".into());
+    }
+    Ok((pt, out))
 }
 #[cfg(test)]
 mod tests {
@@ -189,10 +448,12 @@ mod tests {
         let mut ids = HashSet::new();
         for &(id, label, action) in PANELS {
             assert!(ids.insert(id) && !label.is_empty());
+            assert!(!(170..=172).contains(&id), "theme commands are reserved");
             assert_eq!(panel(id), Some(action));
         }
         assert_eq!(
-            [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165].map(panel),
+            [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 168, 169, 174, 175, 176, 177, 178, 179]
+                .map(panel),
             [
                 Action::Weather,
                 Action::Center,
@@ -209,6 +470,14 @@ mod tests {
                 Action::Wallpaper,
                 Action::Performance,
                 Action::Updates,
+                Action::Capture,
+                Action::Settings,
+                Action::ActivityIsland,
+                Action::Spectrum,
+                Action::Organizer,
+                Action::Account,
+                Action::DesktopIcons,
+                Action::Taskbar,
             ]
             .map(Some)
         );

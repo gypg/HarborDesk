@@ -6,10 +6,7 @@ use std::{
     path::PathBuf,
     time::Instant,
 };
-use windows::{
-    core::HRESULT,
-    Win32::Graphics::Dxgi::{IDXGISwapChain1, DXGI_FRAME_STATISTICS},
-};
+use windows::{core::HRESULT, Win32::Graphics::Dxgi::DXGI_FRAME_STATISTICS};
 use windows_sys::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
 
 const LIMIT: usize = 32_768;
@@ -54,41 +51,25 @@ pub(crate) fn new_epoch() {
     });
 }
 
-pub(crate) fn sample(swap: &IDXGISwapChain1, present_hr: HRESULT) {
+pub(crate) fn sample_offscreen(hwnd: isize, ok: bool) {
     enabled(|t| unsafe {
         if t.rows.len() == LIMIT {
             t.omitted += 1;
             return;
         }
-        let output = swap
-            .GetHwnd()
-            .ok()
-            .map(|h| MonitorFromWindow(h.0 as isize, MONITOR_DEFAULTTONEAREST));
+        let output = Some(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
         if output != t.output {
             t.epoch += 1;
             t.output = output;
         }
         let query_us = t.origin.elapsed().as_micros();
-        let (last_submit, stats) = if present_hr.0 == 0 {
-            let mut s = DXGI_FRAME_STATISTICS::default();
-            (
-                swap.GetLastPresentCount().ok(),
-                Some(
-                    swap.GetFrameStatistics(&mut s)
-                        .map(|_| s)
-                        .map_err(|e| e.code()),
-                ),
-            )
-        } else {
-            (None, None)
-        };
         t.rows.push(Row {
             epoch: t.epoch,
             phase: t.phase,
             query_us,
-            present_hr,
-            last_submit,
-            stats,
+            present_hr: HRESULT(if ok { 0 } else { -1 }),
+            last_submit: Some(t.rows.len() as u32 + 1),
+            stats: None,
         });
     });
 }
@@ -127,12 +108,15 @@ impl Trace {
         out.flush()
     }
 }
-pub(super) fn save() {
+pub(super) fn save() -> Result<(), String> {
     TRACE.with(|slot| {
         if let Some(t) = slot.borrow_mut().take() {
             if let Err(e) = t.write() {
-                eprintln!("DXGI 诊断记录写入失败：{e}");
+                let msg = format!("DXGI 诊断记录写入失败：{e}");
+                return crate::write_stderr_line(&msg)
+                    .map_err(|io_err| format!("{msg} ({io_err})"));
             }
         }
-    });
+        Ok(())
+    })
 }

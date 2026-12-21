@@ -233,10 +233,41 @@ impl Foreground {
         }
         if let Some(x) = scene.drag_marker {
             let sc = dpi as f32 / 96.;
-            let x = (x * sc).round() as i32;
-            for yy in (74. * sc) as usize..((151. * sc) as usize).min(wh[1]) {
-                for xx in (x - 1).max(0)..(x + 2).min(wh[0] as i32) {
-                    pixels[yy * wh[0] + xx as usize] = 0xff8de6ff;
+            let cx = x * sc;
+            let y0 = (72. * sc) as usize;
+            let y1 = ((153. * sc) as usize).min(wh[1]);
+            let span = (y1.saturating_sub(y0)).max(1) as f32;
+            let half_w = (3.4 * sc).ceil() as i32;
+            let center_i = cx.round() as i32;
+            for yy in y0..y1 {
+                let v = (yy - y0) as f32 / span;
+                let v_fade = (v * 5.0).min(1.0) * ((1.0 - v) * 5.0).min(1.0);
+                for xx in (center_i - half_w).max(0)..=(center_i + half_w).min(wh[0] as i32 - 1) {
+                    let dist = (xx as f32 - cx).abs() / sc;
+                    let core = (1.0 - (dist / 1.35)).clamp(0.0, 1.0);
+                    let glow = (1.0 - (dist / 3.4)).clamp(0.0, 1.0).powi(2) * 0.45;
+                    let a = ((core * 0.96 + glow) * v_fade).clamp(0.0, 1.0);
+                    if a <= 0.01 {
+                        continue;
+                    }
+                    let dst = pixels[yy * wh[0] + xx as usize];
+                    let da = ((dst >> 24) & 0xff) as f32 / 255.0;
+                    let dr = ((dst >> 16) & 0xff) as f32 / 255.0;
+                    let dg = ((dst >> 8) & 0xff) as f32 / 255.0;
+                    let db = (dst & 0xff) as f32 / 255.0;
+                    // Bright sky-cyan luminous indicator blended in premultiplied BGRA
+                    let sr = (0.56 + 0.40 * core) * a;
+                    let sg = (0.86 + 0.14 * core) * a;
+                    let sb = 1.0 * a;
+                    let inv = 1.0 - a;
+                    let oa = (a + da * inv).clamp(0.0, 1.0);
+                    let or = (sr + dr * inv).clamp(0.0, 1.0);
+                    let og = (sg + dg * inv).clamp(0.0, 1.0);
+                    let ob = (sb + db * inv).clamp(0.0, 1.0);
+                    pixels[yy * wh[0] + xx as usize] = ((oa * 255.0).round() as u32) << 24
+                        | ((or * 255.0).round() as u32) << 16
+                        | ((og * 255.0).round() as u32) << 8
+                        | ((ob * 255.0).round() as u32);
                 }
             }
         }

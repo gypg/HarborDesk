@@ -3,6 +3,33 @@ use super::*;
 use harbor_dock_pins::{gesture::End, store, Key, Layout, Program};
 use std::path::PathBuf;
 
+pub(super) struct RunningDrag {
+    pub handle: usize,
+    pub path: PathBuf,
+    pub origin: [i32; 2],
+    pub slop: [i32; 2],
+    pub active: bool,
+}
+
+pub(super) enum FinishOutcome {
+    Pinned(End),
+    PinRunning { path: PathBuf, at: usize },
+    RemovePinned(Key),
+    RunningCancelled,
+}
+
+fn is_drag_remove_zone(scene: &Scene, key: Key, x: f32, y: f32) -> bool {
+    if !matches!(key, Key::App(_)) {
+        return false;
+    }
+    let top_bound = harbor_dock_core::surface::HEADROOM - harbor_dock_core::ICON * (harbor_dock_core::MAX_SCALE - 1.0);
+    let bottom_bound = harbor_dock_core::surface::HEADROOM + harbor_dock_core::BAR_HEIGHT;
+    y < top_bound - 72.0
+        || y > bottom_bound + 72.0
+        || x < scene.left - 84.0
+        || x > scene.left + scene.width + 84.0
+}
+
 pub(super) fn initial(read: bool) -> (Layout, Option<PathBuf>, Option<String>) {
     if !read {
         return (Layout::default(), None, None);
@@ -15,17 +42,29 @@ pub(super) fn initial(read: bool) -> (Layout, Option<PathBuf>, Option<String>) {
         Err(e) => (Layout::default(), None, Some(e)),
     }
 }
-fn install(layout: Layout, selected: Option<Key>) {
-    let cache=with(|u|u.scene.artwork_for(&u.layout)).unwrap_or_default();
-    let scene = Scene::from_cached_layout(&layout,&cache);
+unsafe fn install(h: HWND, layout: Layout, selected: Option<Key>) {
+    let (cache, prev_canvas, macos) =
+        with(|u| (u.scene.artwork_for(&u.layout), u.scene.canvas_width, u.macos_style))
+            .unwrap_or_else(|| (Vec::new(), crate::scene::WIDTH as f32, false));
+    let mut scene = Scene::from_cached_layout(&layout, &cache);
+    scene.set_macos_style(macos);
     let pick = selected.and_then(|k| scene.handle(k));
     with(|u| {
         u.layout = layout;
         u.scene = scene;
         u.selected = pick;
+        u.running_signature.clear();
     });
+    if h != 0 {
+        super::sync_running_apps(h);
+        let next_canvas = with(|u| u.scene.canvas_width).unwrap_or(prev_canvas);
+        if (next_canvas - prev_canvas).abs() > 1.0 && edge_host::active() {
+            let _ = edge_host::anchor(h);
+        }
+    }
 }
-fn edit(
+unsafe fn edit(
+    h: HWND,
     f: impl FnOnce(&mut Layout) -> Result<(Option<Key>, String), String>,
 ) -> Result<String, String> {
     let (previous, dir, pick) = with(|u| {
@@ -42,14 +81,14 @@ fn edit(
     match store::commit(&dir, &previous, &next) {
         Ok(()) => {
             if next != previous {
-                install(next, selected.or(pick));
+                install(h, next, selected.or(pick));
             }
             Ok(note)
         }
         Err(e) => {
             if let Ok(current) = store::load(&dir) {
                 if current != previous {
-                    install(current, pick);
+                    install(h, current, pick);
                     return Err("布局已被其他窗口修改。已加载新布局，请重试。".into());
                 }
             }
@@ -57,23 +96,23 @@ fn edit(
         }
     }
 }
-pub(super) fn pin(path: &Path, at: usize) -> Result<String, String> {
+pub(super) unsafe fn pin(h: HWND, path: &Path, at: usize) -> Result<String, String> {
     let item = Program::resolve(path)?;
     let label = item.title();
-    edit(|l| {
+    edit(h, |l| {
         let k = l.pin(item, at)?;
         Ok((Some(k), format!("已固定：{label}")))
     })
 }
-pub(super) fn remove(k: Key) -> Result<String, String> {
-    edit(|l| {
+pub(super) unsafe fn remove(h: HWND, k: Key) -> Result<String, String> {
+    edit(h, |l| {
         let label = l.program(k).ok_or("应用已移除")?.title();
         l.remove(k);
         Ok((None, format!("已移除：{label}")))
     })
 }
-fn reorder(k: Key, to: usize) -> Result<String, String> {
-    edit(|l| {
+unsafe fn reorder(h: HWND, k: Key, to: usize) -> Result<String, String> {
+    edit(h, |l| {
         if l.position(k).is_none() {
             return Err("该图标已不在布局中。".into());
         }
@@ -95,14 +134,85 @@ fn xy(l: LPARAM) -> [i32; 2] {
 pub(super) unsafe fn arm(h: HWND, handle: usize, l: LPARAM) {
     let dpi = GetDpiForWindow(h).max(96);
     let slop = [SM_CXDRAG, SM_CYDRAG].map(|m| GetSystemMetricsForDpi(m, dpi));
+    let pt = xy(l);
     with(|u| {
         if let Some(k) = u.scene.key(handle) {
-            u.gesture.begin(k, xy(l), slop);
+            u.gesture.begin(k, pt, slop);
+            u.running_drag = None;
+        } else if let Some(path) = u.scene.running_path(handle).cloned() {
+            u.running_drag = Some(RunningDrag {
+                handle,
+                path,
+                origin: pt,
+                slop,
+                active: false,
+            });
         }
     });
 }
 pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
     let pt = xy(l);
+    if let Some((first, active)) = with(|u| {
+        let rd = u.running_drag.as_mut()?;
+        let was_active = rd.active;
+        if !rd.active {
+            let dx = (pt[0] - rd.origin[0]).abs();
+            let dy = (pt[1] - rd.origin[1]).abs();
+            if dx >= rd.slop[0].max(4) || dy >= rd.slop[1].max(4) {
+                rd.active = true;
+            }
+        }
+        Some((!was_active && rd.active, rd.active))
+    })
+    .flatten()
+    {
+        if !active {
+            return false;
+        }
+        let (x, y) = view(h).pos(pt[0], pt[1]);
+        let (changed, ghost_info) = with(|u| {
+            let insertion = u.scene.left_segment_insertion(x, y);
+            let marker = insertion.map(|(_, mx)| mx);
+            let handle = u.running_drag.as_ref().map(|r| r.handle);
+            let gap_pos = insertion.map(|(idx, _)| u.scene.left_segment_gap_order_pos(idx));
+            let gap_changed = u.scene.set_drag_gap(handle, gap_pos);
+            let old = u.scene.drag_marker;
+            u.scene.drag_marker = marker;
+            if first {
+                u.scene.pointer(None);
+            }
+            let changed = if first || marker != old || gap_changed {
+                u.notice = Some(
+                    if marker.is_some() {
+                        "松开以固定到 Dock  ·  Esc 取消"
+                    } else {
+                        "拖到左侧区域以固定  ·  Esc 取消"
+                    }
+                    .into(),
+                );
+                true
+            } else {
+                false
+            };
+            let title = handle.map(|id| u.scene.name(id).to_owned()).unwrap_or_default();
+            let art = handle.and_then(|id| u.scene.pin_art(id).cloned());
+            let state = if marker.is_some() {
+                drag_ghost::GhostState::PinReady
+            } else {
+                drag_ghost::GhostState::PinHint
+            };
+            (changed, Some((title, art, state)))
+        })
+        .unwrap_or((false, None));
+        if let Some((title, art, state)) = ghost_info {
+            drag_ghost::show_or_move(h, pt, &title, art.as_ref(), state);
+        }
+        if changed {
+            animate(h);
+            refresh(h);
+        }
+        return true;
+    }
     let Some((key, first)) = with(|u| {
         let first = u.gesture.dragging().is_none();
         u.gesture.moved(pt).map(|key| (key, first))
@@ -111,11 +221,23 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
         return false;
     };
     let (x, y) = view(h).pos(pt[0], pt[1]);
-    let changed = with(|u| {
+    let (changed, ghost_info) = with(|u| {
         let skip = u.scene.handle(key);
-        let to = u.scene.insertion(x, y, skip);
+        let removing = is_drag_remove_zone(&u.scene, key, x, y);
+        let to = if removing {
+            None
+        } else {
+            u.scene.insertion(x, y, skip)
+        };
+        let gap_pos = to.map(|idx| u.scene.layout_gap_order_pos(idx, skip));
+        let gap_changed = u.scene.set_drag_gap(skip, gap_pos);
         let marker = to.map(|index| {
-            let mut order = u.scene.order.iter().copied().filter(|id| Some(*id) != skip);
+            let mut order = u
+                .scene
+                .order
+                .iter()
+                .copied()
+                .filter(|id| u.scene.is_layout_item(*id) && Some(*id) != skip);
             if let Some(id) = order.nth(index) {
                 u.scene.slots[id].x - harbor_dock_core::GAP / 2.
             } else {
@@ -124,7 +246,7 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
                     .iter()
                     .rev()
                     .copied()
-                    .find(|id| Some(*id) != skip)
+                    .find(|id| u.scene.is_layout_item(*id) && Some(*id) != skip)
                     .map(|id| {
                         let r = u.scene.slots[id];
                         r.x + r.width + harbor_dock_core::GAP / 2.
@@ -136,15 +258,13 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
         u.scene.drag_marker = marker;
         if first {
             u.scene.pointer(None);
-            u.ticking = false;
-            if let Some(c) = &u.clock {
-                c.pause();
-            }
             u.selected = skip;
         }
-        if first || marker != old {
+        let changed = if first || marker != old || gap_changed {
             u.notice = Some(
-                if marker.is_some() {
+                if removing {
+                    "松开以从 Dock 移除  ·  Esc 取消"
+                } else if marker.is_some() {
                     "松开以放到竖线处  ·  Esc 取消"
                 } else {
                     "松开取消排序"
@@ -154,27 +274,42 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
             true
         } else {
             false
-        }
+        };
+        let title = skip.map(|id| u.scene.name(id).to_owned()).unwrap_or_default();
+        let art = skip.and_then(|id| u.scene.pin_art(id).cloned());
+        let state = if removing {
+            drag_ghost::GhostState::RemoveReady
+        } else if marker.is_some() {
+            drag_ghost::GhostState::ReorderReady
+        } else {
+            drag_ghost::GhostState::Cancel
+        };
+        (changed, Some((title, art, state)))
     })
-    .unwrap_or(false);
-    if first {
-        KillTimer(h, TICK);
+    .unwrap_or((false, None));
+    if let Some((title, art, state)) = ghost_info {
+        drag_ghost::show_or_move(h, pt, &title, art.as_ref(), state);
     }
     if changed {
+        animate(h);
         refresh(h);
     }
     true
 }
 pub(super) unsafe fn cancel(h: HWND) -> bool {
+    drag_ghost::hide();
     let (was, drag) = with(|u| {
-        let drag = u.gesture.dragging().is_some();
+        let run_drag = u.running_drag.take();
+        let run_active = run_drag.as_ref().is_some_and(|r| r.active);
+        let drag = u.gesture.dragging().is_some() || run_active;
         let g = u.gesture.cancel();
         let p = u.pressed.take();
+        u.scene.set_drag_gap(None, None);
         u.scene.drag_marker = None;
         if drag {
-            u.notice = Some("已取消排序".into());
+            u.notice = Some(if run_active { "已取消固定" } else { "已取消排序" }.into());
         }
-        (g || p.is_some(), drag)
+        (g || run_drag.is_some() || p.is_some(), drag)
     })
     .unwrap_or_default();
     if drag {
@@ -183,24 +318,91 @@ pub(super) unsafe fn cancel(h: HWND) -> bool {
     }
     was
 }
-pub(super) unsafe fn finish(h: HWND, l: LPARAM, hit: Option<usize>) -> End {
+pub(super) unsafe fn finish(h: HWND, l: LPARAM, hit: Option<usize>) -> FinishOutcome {
+    drag_ghost::hide();
     let pt = xy(l);
     let (x, y) = view(h).pos(pt[0], pt[1]);
     with(|u| {
+        if let Some(rd) = u.running_drag.take() {
+            u.scene.set_drag_gap(None, None);
+            u.scene.drag_marker = None;
+            if rd.active {
+                return if let Some((at, _)) = u.scene.left_segment_insertion(x, y) {
+                    FinishOutcome::PinRunning { path: rd.path, at }
+                } else {
+                    u.notice = Some("已取消固定".into());
+                    FinishOutcome::RunningCancelled
+                };
+            }
+            return FinishOutcome::Pinned(End::Cancel);
+        }
         let drag = u.gesture.dragging();
-        let at = drag.and_then(|k| u.scene.insertion(x, y, u.scene.handle(k)));
+        let removing_key = drag.filter(|&k| is_drag_remove_zone(&u.scene, k, x, y));
+        let at = if removing_key.is_some() {
+            None
+        } else {
+            drag.and_then(|k| u.scene.insertion(x, y, u.scene.handle(k)))
+        };
         let outcome = u.gesture.release(hit.and_then(|id| u.scene.key(id)), at);
+        u.scene.set_drag_gap(None, None);
         u.scene.drag_marker = None;
+        if let Some(rm_key) = removing_key {
+            return FinishOutcome::RemovePinned(rm_key);
+        }
         if drag.is_some() && outcome == End::Cancel {
             u.notice = Some("已取消排序".into());
         }
-        outcome
+        FinishOutcome::Pinned(outcome)
     })
-    .unwrap_or(End::Cancel)
+    .unwrap_or(FinishOutcome::Pinned(End::Cancel))
 }
 pub(super) unsafe fn apply_move(h: HWND, k: Key, to: usize) {
-    let note = reorder(k, to).unwrap_or_else(|e| e);
+    let note = reorder(h, k, to).unwrap_or_else(|e| e);
     with(|u| u.notice = Some(note));
     refresh(h);
     animate(h);
+}
+pub(super) unsafe fn apply_remove(h: HWND, k: Key) {
+    let note = remove(h, k).unwrap_or_else(|e| e);
+    with(|u| u.notice = Some(note));
+    refresh(h);
+    animate(h);
+}
+pub(super) unsafe fn apply_pin_running(h: HWND, path: &Path, at: usize) {
+    let note = pin(h, path, at).unwrap_or_else(|e| e);
+    with(|u| u.notice = Some(note));
+    refresh(h);
+    animate(h);
+}
+pub(super) unsafe fn reload_from_disk(h: HWND) {
+    let dir = with(|u| u.persist_dir.clone()).flatten();
+    let Some(dir) = dir else {
+        return;
+    };
+    if let Ok(next) = store::load(&dir) {
+        let changed = with(|u| u.layout != next).unwrap_or(false);
+        if changed {
+            let pick = with(|u| u.selected.and_then(|i| u.scene.key(i))).flatten();
+            install(h, next, pick);
+            refresh(h);
+            animate(h);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harbor_dock_pins::Builtin;
+
+    #[test]
+    fn drag_remove_zone_only_triggers_for_user_apps_far_from_dock() {
+        let scene = Scene::default();
+        let user_key = Key::App(1);
+        let builtin_key = Key::Builtin(Builtin::Edge);
+        assert!(!is_drag_remove_zone(&scene, user_key, scene.left + 60.0, 120.0));
+        assert!(is_drag_remove_zone(&scene, user_key, scene.left + 60.0, -40.0));
+        assert!(is_drag_remove_zone(&scene, user_key, scene.left - 120.0, 120.0));
+        assert!(!is_drag_remove_zone(&scene, builtin_key, scene.left + 60.0, -40.0));
+    }
 }

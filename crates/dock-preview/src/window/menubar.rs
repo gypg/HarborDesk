@@ -1,0 +1,2388 @@
+//! Native Direct2D + DirectWrite macOS-style top menu bar (`HarborDesk.MacMenuBar.v1`).
+//! Hosted in-process inside `HarborDock.exe` as an optional desktop style alongside
+//! the existing Harbor Fusion style (Dock + Activity Island).
+
+use super::{modern_menu, wide};
+use harbor_app_preferences::{runtime::preferences_changed_message, shell_state};
+use harbor_performance_panel::{shared_system_sampler, Metrics, SamplingSubscription, WindowsSampler};
+use std::{
+    cell::RefCell,
+    mem::{size_of, zeroed},
+    ptr::{null, null_mut},
+    time::{Duration, Instant},
+};
+use windows::{
+    core::{w, Result, HSTRING},
+    Win32::{
+        Foundation::RECT as WinRect,
+        Graphics::{
+            Direct2D::{Common::*, *},
+            DirectWrite::*,
+            Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
+            Gdi::HDC as WinHdc,
+        },
+    },
+};
+use windows_numerics::{Matrix3x2, Vector2};
+use windows_sys::Win32::{
+    Foundation::*,
+    Graphics::Gdi::*,
+    System::{
+        LibraryLoader::GetModuleHandleW,
+        SystemInformation::GetLocalTime,
+        Threading::{
+            OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+        },
+    },
+    UI::{
+        HiDpi::GetDpiForWindow,
+        Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT},
+        WindowsAndMessaging::*,
+    },
+};
+
+pub const WINDOW_CLASS: &str = "HarborDesk.MacMenuBar.v1";
+pub const CMD_RELOAD_THEME: usize = 8101;
+pub const CMD_TOGGLE_TOPMOST: usize = 8102;
+pub const CMD_SET_TOPMOST_ON: usize = 8103;
+pub const CMD_TOGGLE_AUTO_HIDE: usize = 8104;
+
+const BAR_H_DIP: f32 = 28.0;
+const WM_MOUSELEAVE: u32 = 0x02A3;
+const WM_APPBAR_CALLBACK: u32 = WM_APP + 410;
+const TIMER_POLL: usize = 8150;
+const TIMER_FS: usize = 8151;
+const TIMER_ANIM: usize = 8152;
+const DOCK_CLASS: &str = "HarborDesk.IndependentDock.Interactive";
+const MENU_APP_CENTER: u32 = 9101;
+const MENU_APP_MAX_RESTORE: u32 = 9102;
+const MENU_APP_MINIMIZE: u32 = 9103;
+const MENU_APP_CLOSE: u32 = 9104;
+const MENU_BRAND_ABOUT_PERF: u32 = 9110;
+const MENU_BRAND_LOCK: u32 = 9111;
+const MENU_VOL_MUTE: u32 = 9120;
+const MENU_VOL_100: u32 = 9121;
+const MENU_VOL_75: u32 = 9122;
+const MENU_VOL_50: u32 = 9123;
+const MENU_VOL_25: u32 = 9124;
+const MENU_VOL_SETTINGS: u32 = 9125;
+const MENU_MEDIA_TOGGLE: u32 = 9130;
+const MENU_MEDIA_PREV: u32 = 9131;
+const MENU_MEDIA_NEXT: u32 = 9132;
+const MENU_WIDGET_CLOCK: u32 = 9140;
+const MENU_WIDGET_WEATHER: u32 = 9141;
+const MENU_WIDGET_TODO: u32 = 9142;
+const MENU_WIDGET_POMODORO: u32 = 9143;
+const MENU_WIDGET_SPECTRUM: u32 = 9144;
+const MENU_WIDGET_PERF: u32 = 9145;
+const MENU_WIDGET_STUDIO: u32 = 9146;
+const MENU_WIDGET_CLOSE_ALL: u32 = 9147;
+
+const ABM_NEW: u32 = 0x0000_0000;
+const ABM_REMOVE: u32 = 0x0000_0001;
+const ABM_QUERYPOS: u32 = 0x0000_0002;
+const ABM_SETPOS: u32 = 0x0000_0003;
+const ABM_WINDOWPOSCHANGED: u32 = 0x0000_0009;
+const ABE_TOP: u32 = 1;
+const ABN_POSCHANGED: usize = 0x0000_0001;
+const ABN_FULLSCREENAPP: usize = 0x0000_0002;
+
+#[repr(C)]
+struct AppBarData {
+    cb_size: u32,
+    hwnd: HWND,
+    callback_message: u32,
+    edge: u32,
+    rc: RECT,
+    lparam: LPARAM,
+}
+
+const _: () = assert!(size_of::<AppBarData>() == 48);
+
+#[link(name = "shell32")]
+extern "system" {
+    fn SHAppBarMessage(dw_message: u32, p_data: *mut AppBarData) -> usize;
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn LockWorkStation() -> i32;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BarAction {
+    Brand,
+    ActiveApp,
+    Launcher,
+    Appearance,
+    Widgets,
+    Performance,
+    NowPlaying,
+    Telemetry,
+    Volume,
+    ControlCenter,
+    Clock,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct DipRect {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+impl DipRect {
+    fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    fn contains(self, x: f32, y: f32) -> bool {
+        x >= self.x && x <= self.x + self.w && y >= self.y && y <= self.y + self.h
+    }
+
+    fn to_d2d(self) -> D2D_RECT_F {
+        D2D_RECT_F {
+            left: self.x,
+            top: self.y,
+            right: self.x + self.w,
+            bottom: self.y + self.h,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct HitItem {
+    action: BarAction,
+    rect: DipRect,
+    label: String,
+    bold: bool,
+}
+
+struct BarCanvas {
+    _d2d: ID2D1Factory,
+    rt: ID2D1DCRenderTarget,
+    brush: ID2D1SolidColorBrush,
+    write: IDWriteFactory,
+    fmt_regular: IDWriteTextFormat,
+    fmt_bold: IDWriteTextFormat,
+    fmt_telemetry: IDWriteTextFormat,
+    wp_bmp: Option<(u64, ID2D1Bitmap)>,
+}
+
+impl BarCanvas {
+    unsafe fn new() -> Result<Self> {
+        let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
+        let props = D2D1_RENDER_TARGET_PROPERTIES {
+            r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            dpiX: 96.0,
+            dpiY: 96.0,
+            usage: D2D1_RENDER_TARGET_USAGE_NONE,
+            minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
+        };
+        let rt = d2d.CreateDCRenderTarget(&props)?;
+        rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        rt.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        let brush = rt.CreateSolidColorBrush(&rgba(0xFFFFFF, 1.0), None)?;
+        let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+
+        let make_fmt = |size: f32, weight: i32, align: DWRITE_TEXT_ALIGNMENT| -> Result<IDWriteTextFormat> {
+            let f = write.CreateTextFormat(
+                w!("Microsoft YaHei UI"),
+                None,
+                DWRITE_FONT_WEIGHT(weight),
+                DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL,
+                size,
+                w!("zh-CN"),
+            )?;
+            f.SetTextAlignment(align)?;
+            f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+            f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+            Ok(f)
+        };
+
+        let fmt_regular = make_fmt(12.2, 500, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+        let fmt_bold = make_fmt(12.5, 700, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+        let fmt_telemetry = make_fmt(11.3, 550, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+        Ok(Self {
+            _d2d: d2d,
+            rt,
+            brush,
+            write,
+            fmt_regular,
+            fmt_bold,
+            fmt_telemetry,
+            wp_bmp: None,
+        })
+    }
+
+    unsafe fn ensure_wallpaper_strip(&mut self, mon: RECT, h_px: i32) {
+        let Some(fp) = crate::wallpaper_blur::current_fingerprint() else {
+            return;
+        };
+        if self.wp_bmp.as_ref().is_some_and(|(cfp, _)| *cfp == fp) {
+            return;
+        }
+        let strip_rc = RECT {
+            left: mon.left,
+            top: mon.top,
+            right: mon.right,
+            bottom: (mon.top + h_px).min(mon.bottom),
+        };
+        let Some((sfp, w, h, px)) = crate::wallpaper_blur::sample_region(mon, strip_rc, 256, 16) else {
+            return;
+        };
+        let props = D2D1_BITMAP_PROPERTIES {
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            dpiX: 96.0,
+            dpiY: 96.0,
+        };
+        if let Ok(bmp) = self.rt.CreateBitmap(
+            D2D_SIZE_U {
+                width: w as u32,
+                height: h as u32,
+            },
+            Some(px.as_ptr().cast()),
+            (w * 4) as u32,
+            &props,
+        ) {
+            self.wp_bmp = Some((sfp, bmp));
+        }
+    }
+
+    unsafe fn draw_volume_glyph(&self, cx: f32, cy: f32, volume: u8, muted: bool, color: u32, alpha: f32) {
+        self.brush.SetColor(&rgba(color, alpha));
+        let sx = cx - 6.2;
+        if let Ok(geo) = self._d2d.CreatePathGeometry() {
+            if let Ok(sink) = geo.Open() {
+                sink.BeginFigure(Vector2 { X: sx, Y: cy - 2.3 }, D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(Vector2 { X: sx + 2.6, Y: cy - 2.3 });
+                sink.AddLine(Vector2 { X: sx + 5.8, Y: cy - 5.2 });
+                sink.AddLine(Vector2 { X: sx + 5.8, Y: cy + 5.2 });
+                sink.AddLine(Vector2 { X: sx + 2.6, Y: cy + 2.3 });
+                sink.AddLine(Vector2 { X: sx, Y: cy + 2.3 });
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                let _ = sink.Close();
+                self.rt.FillGeometry(&geo, &self.brush, None);
+            }
+        }
+        if muted || volume == 0 {
+            self.brush.SetColor(&rgba(color, alpha * 0.85));
+            self.rt.DrawLine(
+                Vector2 { X: cx + 1.5, Y: cy - 3.2 },
+                Vector2 { X: cx + 6.5, Y: cy + 3.2 },
+                &self.brush,
+                1.35,
+                None,
+            );
+            self.rt.DrawLine(
+                Vector2 { X: cx + 6.5, Y: cy - 3.2 },
+                Vector2 { X: cx + 1.5, Y: cy + 3.2 },
+                &self.brush,
+                1.35,
+                None,
+            );
+        } else {
+            let waves = if volume >= 66 {
+                3
+            } else if volume >= 30 {
+                2
+            } else {
+                1
+            };
+            for idx in 0..waves {
+                let r = 2.6 + idx as f32 * 2.1;
+                let a = alpha * (0.95 - idx as f32 * 0.14);
+                self.brush.SetColor(&rgba(color, a));
+                if let Ok(arc) = self._d2d.CreatePathGeometry() {
+                    if let Ok(sink) = arc.Open() {
+                        let x0 = cx + 0.6 + r * 0.55;
+                        let y0 = cy - r * 0.78;
+                        let y1 = cy + r * 0.78;
+                        sink.BeginFigure(Vector2 { X: x0, Y: y0 }, D2D1_FIGURE_BEGIN_HOLLOW);
+                        sink.AddBezier(&D2D1_BEZIER_SEGMENT {
+                            point1: Vector2 { X: x0 + r * 0.42, Y: cy - r * 0.35 },
+                            point2: Vector2 { X: x0 + r * 0.42, Y: cy + r * 0.35 },
+                            point3: Vector2 { X: x0, Y: y1 },
+                        });
+                        sink.EndFigure(D2D1_FIGURE_END_OPEN);
+                        let _ = sink.Close();
+                        self.rt.DrawGeometry(&arc, &self.brush, 1.2, None);
+                    }
+                }
+            }
+        }
+    }
+
+    unsafe fn measure_width(&self, text: &str, bold: bool, telemetry: bool) -> f32 {
+        let fmt = if telemetry {
+            &self.fmt_telemetry
+        } else if bold {
+            &self.fmt_bold
+        } else {
+            &self.fmt_regular
+        };
+        let wide_text = HSTRING::from(text);
+        if let Ok(layout) = self
+            .write
+            .CreateTextLayout(&wide_text, fmt, 600.0, BAR_H_DIP)
+        {
+            let mut m = DWRITE_TEXT_METRICS::default();
+            if layout.GetMetrics(&mut m).is_ok() {
+                return m.widthIncludingTrailingWhitespace.ceil();
+            }
+        }
+        (text.chars().count() as f32 * 8.0).max(20.0)
+    }
+
+    unsafe fn draw_text(
+        &self,
+        text: &str,
+        fmt: &IDWriteTextFormat,
+        rect: DipRect,
+        color_hex: u32,
+        alpha: f32,
+    ) {
+        let wide_text = HSTRING::from(text);
+        self.brush.SetColor(&rgba(color_hex, alpha));
+        self.rt.DrawText(
+            &wide_text,
+            fmt,
+            &rect.to_d2d(),
+            &self.brush,
+            D2D1_DRAW_TEXT_OPTIONS_CLIP,
+            DWRITE_MEASURING_MODE_NATURAL,
+        );
+    }
+
+    unsafe fn draw_brand_glyph(&self, cx: f32, cy: f32, color: u32, alpha: f32) {
+        // Clean macOS-inspired geometric emblem (stylized harbor compass / double arc)
+        self.brush.SetColor(&rgba(color, alpha));
+        let outer = D2D1_ELLIPSE {
+            point: Vector2 { X: cx, Y: cy },
+            radiusX: 6.2,
+            radiusY: 6.2,
+        };
+        self.rt.DrawEllipse(&outer, &self.brush, 1.45, None);
+        let inner = D2D1_ELLIPSE {
+            point: Vector2 { X: cx, Y: cy },
+            radiusX: 2.3,
+            radiusY: 2.3,
+        };
+        self.rt.FillEllipse(&inner, &self.brush);
+        self.rt.DrawLine(
+            Vector2 { X: cx, Y: cy - 6.2 },
+            Vector2 { X: cx, Y: cy - 2.3 },
+            &self.brush,
+            1.3,
+            None,
+        );
+    }
+
+    unsafe fn draw_now_playing_bars(
+        &self,
+        x: f32,
+        cy: f32,
+        playing: bool,
+        eq_phase: f32,
+        dark: bool,
+        accent_rgb: u32,
+    ) {
+        if playing {
+            self.brush.SetColor(&rgba(accent_rgb, 0.96));
+            let heights = eq_bar_heights(eq_phase);
+            for (idx, h) in heights.into_iter().enumerate() {
+                let bx = x + idx as f32 * 3.6;
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: DipRect::new(bx, cy - h * 0.5, 2.2, h).to_d2d(),
+                        radiusX: 1.1,
+                        radiusY: 1.1,
+                    },
+                    &self.brush,
+                );
+            }
+        } else {
+            let col = if dark { 0x94A3B8 } else { 0x475569 };
+            self.brush.SetColor(&rgba(col, 0.90));
+            for idx in 0..2 {
+                let bx = x + 1.5 + idx as f32 * 4.2;
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: DipRect::new(bx, cy - 4.0, 2.2, 8.0).to_d2d(),
+                        radiusX: 0.9,
+                        radiusY: 0.9,
+                    },
+                    &self.brush,
+                );
+            }
+        }
+    }
+
+    unsafe fn draw_control_center_glyph(&self, cx: f32, cy: f32, color: u32, alpha: f32) {
+        // Classic macOS two stacked toggle pills
+        let w = 13.0;
+        let h = 5.4;
+        let x = cx - w * 0.5;
+        let top_y = cy - 6.2;
+        let bot_y = cy + 0.8;
+        self.brush.SetColor(&rgba(color, alpha * 0.88));
+        self.rt.DrawRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: DipRect::new(x, top_y, w, h).to_d2d(),
+                radiusX: h * 0.5,
+                radiusY: h * 0.5,
+            },
+            &self.brush,
+            1.15,
+            None,
+        );
+        self.rt.FillEllipse(
+            &D2D1_ELLIPSE {
+                point: Vector2 {
+                    X: x + w - 2.9,
+                    Y: top_y + h * 0.5,
+                },
+                radiusX: 2.0,
+                radiusY: 2.0,
+            },
+            &self.brush,
+        );
+        self.rt.FillRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: DipRect::new(x, bot_y, w, h).to_d2d(),
+                radiusX: h * 0.5,
+                radiusY: h * 0.5,
+            },
+            &self.brush,
+        );
+        self.brush.SetColor(&rgba(0x0B0E14, 0.85));
+        self.rt.FillEllipse(
+            &D2D1_ELLIPSE {
+                point: Vector2 {
+                    X: x + 2.9,
+                    Y: bot_y + h * 0.5,
+                },
+                radiusX: 1.8,
+                radiusY: 1.8,
+            },
+            &self.brush,
+        );
+    }
+
+    unsafe fn present(
+        &self,
+        hwnd: HWND,
+        screen_x: i32,
+        screen_y: i32,
+        w_px: i32,
+        h_px: i32,
+        scale: f32,
+        dark: bool,
+        accent_rgb: u32,
+        items: &[HitItem],
+        hover: Option<BarAction>,
+        hover_pill: Option<(f32, f32, f32)>,
+        volume: u8,
+        muted: bool,
+        media_playing: bool,
+        eq_phase: f32,
+        opacity: f32,
+    ) {
+        let screen_dc = GetDC(0);
+        if screen_dc == 0 {
+            return;
+        }
+        let mem_dc = CreateCompatibleDC(screen_dc);
+        if mem_dc == 0 {
+            ReleaseDC(0, screen_dc);
+            return;
+        }
+        let bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w_px,
+                biHeight: -h_px,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB,
+                ..zeroed()
+            },
+            bmiColors: [zeroed(); 1],
+        };
+        let mut bits: *mut std::ffi::c_void = null_mut();
+        let dib = CreateDIBSection(mem_dc, &bmi, DIB_RGB_COLORS, &mut bits, 0, 0);
+        if dib == 0 {
+            DeleteDC(mem_dc);
+            ReleaseDC(0, screen_dc);
+            return;
+        }
+        let old_bmp = SelectObject(mem_dc, dib);
+        let bind_rect = WinRect {
+            left: 0,
+            top: 0,
+            right: w_px,
+            bottom: h_px,
+        };
+        if self.rt.BindDC(WinHdc(mem_dc as *mut _), &bind_rect).is_ok() {
+            let w_dip = w_px as f32 / scale;
+            let h_dip = h_px as f32 / scale;
+            self.rt.BeginDraw();
+            self.rt.SetTransform(&Matrix3x2::scale(scale, scale));
+            self.rt.Clear(Some(&D2D1_COLOR_F {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: 0.0,
+            }));
+
+            let has_wp = self.wp_bmp.is_some();
+            if let Some((_, ref bmp)) = self.wp_bmp {
+                let full = DipRect::new(0.0, 0.0, w_dip, h_dip).to_d2d();
+                self.rt.DrawBitmap(
+                    bmp,
+                    Some(&full),
+                    0.88,
+                    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                    None,
+                );
+            }
+
+            // Frosted macOS translucent menu bar backdrop blended over wallpaper vibrancy
+            let (top_col, top_a, bot_col, bot_a, hairline_col, hairline_a, text_col, hover_col, hover_a) =
+                if dark {
+                    (
+                        0x141822u32,
+                        if has_wp { 0.72f32 } else { 0.90f32 },
+                        0x0D1017u32,
+                        if has_wp { 0.68f32 } else { 0.86f32 },
+                        0xFFFFFFu32,
+                        0.16f32,
+                        0xF8FAFCu32,
+                        0xFFFFFFu32,
+                        0.16f32,
+                    )
+                } else {
+                    (
+                        0xF6F8FCu32,
+                        if has_wp { 0.74f32 } else { 0.92f32 },
+                        0xECEFF5u32,
+                        if has_wp { 0.70f32 } else { 0.88f32 },
+                        0x0F172Au32,
+                        0.14f32,
+                        0x0F172Au32,
+                        0x0F172Au32,
+                        0.10f32,
+                    )
+                };
+            if let Ok(stops) = self.rt.CreateGradientStopCollection(
+                &[
+                    D2D1_GRADIENT_STOP {
+                        position: 0.0,
+                        color: rgba(top_col, top_a),
+                    },
+                    D2D1_GRADIENT_STOP {
+                        position: 1.0,
+                        color: rgba(bot_col, bot_a),
+                    },
+                ],
+                D2D1_GAMMA_2_2,
+                D2D1_EXTEND_MODE_CLAMP,
+            ) {
+                let props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                    startPoint: Vector2 { X: 0.0, Y: 0.0 },
+                    endPoint: Vector2 { X: 0.0, Y: h_dip },
+                };
+                if let Ok(bg_brush) = self.rt.CreateLinearGradientBrush(&props, None, &stops) {
+                    self.rt.FillRectangle(
+                        &DipRect::new(0.0, 0.0, w_dip, h_dip).to_d2d(),
+                        &bg_brush,
+                    );
+                }
+            }
+            // Crisp bottom hairline border
+            self.brush.SetColor(&rgba(hairline_col, hairline_a));
+            self.rt.DrawLine(
+                Vector2 { X: 0.0, Y: h_dip - 0.5 },
+                Vector2 { X: w_dip, Y: h_dip - 0.5 },
+                &self.brush,
+                1.0,
+                None,
+            );
+
+            if let Some((hx, hw, ha)) = hover_pill {
+                if ha > 0.01 && hw > 4.0 {
+                    let pill = DipRect::new(hx, 3.0, hw, h_dip - 6.0);
+                    self.brush.SetColor(&rgba(hover_col, hover_a * ha.clamp(0.0, 1.0)));
+                    self.rt.FillRoundedRectangle(
+                        &D2D1_ROUNDED_RECT {
+                            rect: pill.to_d2d(),
+                            radiusX: 5.5,
+                            radiusY: 5.5,
+                        },
+                        &self.brush,
+                    );
+                }
+            }
+
+            for item in items {
+                let is_hovered = hover == Some(item.action);
+                let cx = item.rect.x + item.rect.w * 0.5;
+                let cy = h_dip * 0.5;
+                match item.action {
+                    BarAction::Brand => {
+                        self.draw_brand_glyph(cx, cy, text_col, 0.96);
+                    }
+                    BarAction::Volume => {
+                        self.draw_volume_glyph(cx, cy, volume, muted, text_col, 0.94);
+                    }
+                    BarAction::ControlCenter => {
+                        self.draw_control_center_glyph(cx, cy, text_col, 0.94);
+                    }
+                    BarAction::NowPlaying => {
+                        let pill = DipRect::new(item.rect.x, 3.5, item.rect.w, h_dip - 7.0);
+                        if !is_hovered {
+                            self.brush.SetColor(&rgba(
+                                accent_rgb,
+                                if media_playing {
+                                    if dark { 0.16 } else { 0.12 }
+                                } else if dark {
+                                    0.06
+                                } else {
+                                    0.05
+                                },
+                            ));
+                            self.rt.FillRoundedRectangle(
+                                &D2D1_ROUNDED_RECT {
+                                    rect: pill.to_d2d(),
+                                    radiusX: 6.0,
+                                    radiusY: 6.0,
+                                },
+                                &self.brush,
+                            );
+                        }
+                        self.draw_now_playing_bars(
+                            item.rect.x + 8.0,
+                            cy,
+                            media_playing,
+                            eq_phase,
+                            dark,
+                            accent_rgb,
+                        );
+                        let text_rect = DipRect::new(
+                            item.rect.x + 21.0,
+                            item.rect.y,
+                            (item.rect.w - 27.0).max(16.0),
+                            item.rect.h,
+                        );
+                        self.draw_text(
+                            &item.label,
+                            &self.fmt_telemetry,
+                            text_rect,
+                            text_col,
+                            0.94,
+                        );
+                    }
+                    BarAction::Telemetry => {
+                        let pill = DipRect::new(item.rect.x, 3.5, item.rect.w, h_dip - 7.0);
+                        if !is_hovered {
+                            self.brush.SetColor(&rgba(
+                                if dark { 0xFFFFFF } else { 0x0F172A },
+                                if dark { 0.06 } else { 0.05 },
+                            ));
+                            self.rt.FillRoundedRectangle(
+                                &D2D1_ROUNDED_RECT {
+                                    rect: pill.to_d2d(),
+                                    radiusX: 6.0,
+                                    radiusY: 6.0,
+                                },
+                                &self.brush,
+                            );
+                        }
+                        self.draw_text(
+                            &item.label,
+                            &self.fmt_telemetry,
+                            item.rect,
+                            if dark { 0xE2E8F0 } else { 0x1E293B },
+                            0.94,
+                        );
+                    }
+                    _ => {
+                        let fmt = if item.bold {
+                            &self.fmt_bold
+                        } else {
+                            &self.fmt_regular
+                        };
+                        self.draw_text(
+                            &item.label,
+                            fmt,
+                            item.rect,
+                            text_col,
+                            if item.bold { 0.98 } else { 0.90 },
+                        );
+                    }
+                }
+            }
+            let _ = self.rt.EndDraw(None, None);
+        }
+
+        let dst = POINT {
+            x: screen_x,
+            y: screen_y,
+        };
+        let src = POINT { x: 0, y: 0 };
+        let sz = SIZE {
+            cx: w_px,
+            cy: h_px,
+        };
+        let blend = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            BlendFlags: 0,
+            SourceConstantAlpha: (opacity.clamp(0.0, 1.0) * 255.0).round() as u8,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+        };
+        UpdateLayeredWindow(hwnd, screen_dc, &dst, &sz, mem_dc, &src, 0, &blend, ULW_ALPHA);
+        SelectObject(mem_dc, old_bmp);
+        DeleteObject(dib);
+        DeleteDC(mem_dc);
+        ReleaseDC(0, screen_dc);
+    }
+}
+
+fn rgba(hex: u32, a: f32) -> D2D1_COLOR_F {
+    D2D1_COLOR_F {
+        r: ((hex >> 16) & 0xFF) as f32 / 255.0,
+        g: ((hex >> 8) & 0xFF) as f32 / 255.0,
+        b: (hex & 0xFF) as f32 / 255.0,
+        a: a.clamp(0.0, 1.0),
+    }
+}
+
+fn parse_hex_rgb(hex: &str, fallback: u32) -> u32 {
+    let clean = hex.trim().trim_start_matches('#');
+    if clean.len() == 6 {
+        u32::from_str_radix(clean, 16).unwrap_or(fallback)
+    } else {
+        fallback
+    }
+}
+
+fn load_theme_visual() -> (bool, u32) {
+    let theme_id = harbor_studio::bridge::load_studio_theme_id();
+    let meta = harbor_studio::bridge::find_studio_theme(&theme_id);
+    let fallback = if meta.dark { 0x60A5FA } else { 0x0A84FF };
+    (meta.dark, parse_hex_rgb(meta.accent, fallback))
+}
+
+fn ease_out_cubic(t: f32) -> f32 {
+    let c = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - c).powi(3)
+}
+
+fn menubar_slide_y(mon_top: i32, h_px: i32, slide_t: f32) -> i32 {
+    let eased = ease_out_cubic(slide_t);
+    let hidden_offset = ((1.0 - eased) * h_px as f32).round() as i32;
+    mon_top - hidden_offset
+}
+
+fn eq_bar_heights(phase: f32) -> [f32; 3] {
+    let b0 = 4.2 + 5.8 * (0.5 + 0.5 * (phase * 1.9 + 0.2).sin() * (0.72 + 0.28 * (phase * 0.7).cos()));
+    let b1 = 4.5 + 6.2 * (0.5 + 0.5 * (phase * 2.35 + 1.9).sin());
+    let b2 = 4.0 + 5.6 * (0.5 + 0.5 * (phase * 1.65 + 3.4).sin() * (0.76 + 0.24 * (phase * 1.1).cos()));
+    [b0.clamp(3.6, 10.6), b1.clamp(3.8, 11.0), b2.clamp(3.6, 10.4)]
+}
+
+struct BarState {
+    canvas: Option<BarCanvas>,
+    sampler: SamplingSubscription<WindowsSampler>,
+    metrics: Metrics,
+    active_app: String,
+    last_external_hwnd: HWND,
+    clock_text: String,
+    dark: bool,
+    accent_rgb: u32,
+    topmost: bool,
+    auto_hide: bool,
+    appbar_registered: bool,
+    auto_hide_visible: bool,
+    auto_hide_leave_since: Option<Instant>,
+    hidden_for_fullscreen: bool,
+    slide_t: f32,
+    slide_target: f32,
+    hover_pill_x: f32,
+    hover_pill_w: f32,
+    hover_pill_alpha: f32,
+    eq_phase: f32,
+    anim_running: bool,
+    last_anim_tick: Instant,
+    volume: u8,
+    muted: bool,
+    media_observer: Option<harbor_activity_island::SystemMediaObserver>,
+    media: Option<harbor_activity_island::SystemMediaInfo>,
+    hover: Option<BarAction>,
+    open_menu: Option<BarAction>,
+    tracking_leave: bool,
+    items: Vec<HitItem>,
+    dpi: u32,
+    mon_rect: RECT,
+}
+
+thread_local! {
+    static BAR: RefCell<Option<BarState>> = const { RefCell::new(None) };
+}
+
+fn with_bar<T>(f: impl FnOnce(&mut BarState) -> T) -> Option<T> {
+    BAR.with(|cell| cell.try_borrow_mut().ok()?.as_mut().map(f))
+}
+
+fn primary_monitor_rect() -> RECT {
+    unsafe {
+        let mon = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        let mut mi: MONITORINFO = zeroed();
+        mi.cbSize = size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(mon, &mut mi) != 0 {
+            return mi.rcMonitor;
+        }
+        RECT {
+            left: 0,
+            top: 0,
+            right: GetSystemMetrics(SM_CXSCREEN).max(1280),
+            bottom: GetSystemMetrics(SM_CYSCREEN).max(720),
+        }
+    }
+}
+
+fn format_clock() -> String {
+    let mut st: windows_sys::Win32::Foundation::SYSTEMTIME = unsafe { zeroed() };
+    unsafe { GetLocalTime(&mut st) };
+    let weekday = match st.wDayOfWeek {
+        0 => "周日",
+        1 => "周一",
+        2 => "周二",
+        3 => "周三",
+        4 => "周四",
+        5 => "周五",
+        6 => "周六",
+        _ => "",
+    };
+    format!(
+        "{}月{}日 {} {:02}:{:02}",
+        st.wMonth, st.wDay, weekday, st.wHour, st.wMinute
+    )
+}
+
+fn format_full_date_header() -> String {
+    let mut st: windows_sys::Win32::Foundation::SYSTEMTIME = unsafe { zeroed() };
+    unsafe { GetLocalTime(&mut st) };
+    let weekday = match st.wDayOfWeek {
+        0 => "星期日",
+        1 => "星期一",
+        2 => "星期二",
+        3 => "星期三",
+        4 => "星期四",
+        5 => "星期五",
+        6 => "星期六",
+        _ => "",
+    };
+    format!("{}年{}月{}日 {}", st.wYear, st.wMonth, st.wDay, weekday)
+}
+
+fn friendly_app_name(exe_stem: &str) -> String {
+    match exe_stem.to_ascii_lowercase().as_str() {
+        "explorer" => "访达 · 资源管理器".to_string(),
+        "chrome" => "Google Chrome".to_string(),
+        "msedge" => "Microsoft Edge".to_string(),
+        "firefox" => "Firefox".to_string(),
+        "code" => "VS Code".to_string(),
+        "wechat" | "weixin" => "微信".to_string(),
+        "qq" => "QQ".to_string(),
+        "windowsterminal" | "wt" => "终端".to_string(),
+        "powershell" | "pwsh" => "PowerShell".to_string(),
+        "cmd" => "命令提示符".to_string(),
+        "notepad" => "记事本".to_string(),
+        "spotify" => "Spotify".to_string(),
+        "cloudmusic" => "网易云音乐".to_string(),
+        "qqmusic" => "QQ 音乐".to_string(),
+        "harbordock" => "HarborDock".to_string(),
+        other if !other.is_empty() => {
+            let mut chars = exe_stem.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => "桌面".to_string(),
+            }
+        }
+        _ => "桌面".to_string(),
+    }
+}
+
+fn sample_foreground_app(prev: &str, prev_hwnd: HWND) -> (String, HWND) {
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg == 0 {
+            return (prev.to_string(), prev_hwnd);
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(fg, &mut pid);
+        if pid == 0 {
+            return (prev.to_string(), prev_hwnd);
+        }
+        if pid == std::process::id() {
+            // Keep HarborDock visible if Studio/Launcher is foreground, ignore non-activating overlays
+            let mut cls = [0u16; 64];
+            let n = GetClassNameW(fg, cls.as_mut_ptr(), cls.len() as i32).max(0) as usize;
+            let cname = String::from_utf16_lossy(&cls[..n]);
+            if cname.contains("Studio") || cname.contains("Launcher") || cname.contains("Performance") {
+                return ("HarborDock".to_string(), prev_hwnd);
+            }
+            return (prev.to_string(), prev_hwnd);
+        }
+        let proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if proc == 0 {
+            return (prev.to_string(), prev_hwnd);
+        }
+        let mut buf = [0u16; 260];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(proc, 0, buf.as_mut_ptr(), &mut len);
+        CloseHandle(proc);
+        if ok == 0 || len == 0 {
+            return (prev.to_string(), prev_hwnd);
+        }
+        let path = String::from_utf16_lossy(&buf[..len as usize]);
+        let stem = std::path::Path::new(&path)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("");
+        (friendly_app_name(stem), fg)
+    }
+}
+
+fn format_telemetry_strip(m: &Metrics) -> String {
+    let mut parts = Vec::new();
+    if let Some(cpu) = m.cpu_percent.filter(|v| v.is_finite()) {
+        if let Some(mhz) = m.cpu_freq_mhz {
+            let freq = if mhz >= 1000 {
+                format!("{:.2}GHz", f64::from(mhz) / 1000.0)
+            } else {
+                format!("{mhz}MHz")
+            };
+            parts.push(format!("CPU {:.0}% {freq}", cpu.clamp(0.0, 100.0)));
+        } else {
+            parts.push(format!("CPU {:.0}%", cpu.clamp(0.0, 100.0)));
+        }
+    }
+    if let Some(gpu_w) = m.gpu_power_watts {
+        if let Some(temp) = m.gpu_temp_c {
+            parts.push(format!("GPU {:.0}W {temp}°C", gpu_w));
+        } else {
+            parts.push(format!("GPU {:.0}W", gpu_w));
+        }
+    } else if let Some(gpu) = m.gpu_percent.filter(|v| v.is_finite()) {
+        parts.push(format!("GPU {:.0}%", gpu.clamp(0.0, 100.0)));
+    }
+    if let Some(mem_pct) = m.memory_percent() {
+        parts.push(format!("内存 {:.0}%", mem_pct.clamp(0.0, 100.0)));
+    }
+    if parts.is_empty() {
+        "性能采样中".to_string()
+    } else {
+        parts.join("  ·  ")
+    }
+}
+
+fn rebuild_layout(state: &mut BarState, w_dip: f32) {
+    let Some(canvas) = &state.canvas else {
+        return;
+    };
+    let mut items = Vec::with_capacity(9);
+    let mut x = 10.0f32;
+    let push_left = |items: &mut Vec<HitItem>, x: &mut f32, action: BarAction, label: String, bold: bool, pad: f32| {
+        let w = if action == BarAction::Brand {
+            28.0
+        } else {
+            (unsafe { canvas.measure_width(&label, bold, false) } + pad * 2.0).clamp(36.0, 170.0)
+        };
+        items.push(HitItem {
+            action,
+            rect: DipRect::new(*x, 0.0, w, BAR_H_DIP),
+            label,
+            bold,
+        });
+        *x += w + 2.0;
+    };
+
+    push_left(&mut items, &mut x, BarAction::Brand, String::new(), true, 8.0);
+    push_left(&mut items, &mut x, BarAction::ActiveApp, state.active_app.clone(), true, 9.0);
+    push_left(&mut items, &mut x, BarAction::Launcher, "启动台".to_string(), false, 8.0);
+    push_left(&mut items, &mut x, BarAction::Appearance, "外观".to_string(), false, 8.0);
+    push_left(&mut items, &mut x, BarAction::Widgets, "组件".to_string(), false, 8.0);
+    push_left(&mut items, &mut x, BarAction::Performance, "性能".to_string(), false, 8.0);
+
+    let mut rx = w_dip - 10.0;
+    let clock_w = (unsafe { canvas.measure_width(&state.clock_text, false, false) } + 16.0).clamp(108.0, 190.0);
+    rx -= clock_w;
+    items.push(HitItem {
+        action: BarAction::Clock,
+        rect: DipRect::new(rx, 0.0, clock_w, BAR_H_DIP),
+        label: state.clock_text.clone(),
+        bold: false,
+    });
+
+    rx -= 30.0 + 4.0;
+    items.push(HitItem {
+        action: BarAction::ControlCenter,
+        rect: DipRect::new(rx, 0.0, 30.0, BAR_H_DIP),
+        label: String::new(),
+        bold: false,
+    });
+
+    rx -= 28.0 + 2.0;
+    items.push(HitItem {
+        action: BarAction::Volume,
+        rect: DipRect::new(rx, 0.0, 28.0, BAR_H_DIP),
+        label: String::new(),
+        bold: false,
+    });
+
+    let telem = format_telemetry_strip(&state.metrics);
+    let telem_w = (unsafe { canvas.measure_width(&telem, false, true) } + 18.0).clamp(80.0, 340.0);
+    if rx - telem_w - 8.0 > x + 12.0 {
+        rx -= telem_w + 6.0;
+        items.push(HitItem {
+            action: BarAction::Telemetry,
+            rect: DipRect::new(rx, 0.0, telem_w, BAR_H_DIP),
+            label: telem,
+            bold: false,
+        });
+    }
+    if let Some(ref media) = state.media {
+        let label = format_now_playing_pill(media);
+        let media_w =
+            (unsafe { canvas.measure_width(&label, false, true) } + 30.0).clamp(76.0, 220.0);
+        if rx - media_w - 10.0 > x + 14.0 {
+            rx -= media_w + 6.0;
+            items.push(HitItem {
+                action: BarAction::NowPlaying,
+                rect: DipRect::new(rx, 0.0, media_w, BAR_H_DIP),
+                label,
+                bold: false,
+            });
+        }
+    }
+    state.items = items;
+}
+
+fn render_bar(hwnd: HWND) {
+    with_bar(|s| {
+        let scale = s.dpi as f32 / 96.0;
+        let w_px = (s.mon_rect.right - s.mon_rect.left).max(640);
+        let h_px = (BAR_H_DIP * scale).round().max(24.0) as i32;
+        let w_dip = w_px as f32 / scale;
+        if s.canvas.is_none() {
+            s.canvas = unsafe { BarCanvas::new().ok() };
+        }
+        if let Some(canvas) = s.canvas.as_mut() {
+            unsafe {
+                canvas.ensure_wallpaper_strip(s.mon_rect, h_px);
+            }
+        }
+        rebuild_layout(s, w_dip);
+        let active_hover = s.open_menu.or(s.hover);
+        if let Some(act) = active_hover {
+            if let Some(item) = s.items.iter().find(|i| i.action == act) {
+                if s.hover_pill_alpha <= 0.02 || s.hover_pill_w <= 1.0 {
+                    s.hover_pill_x = item.rect.x;
+                    s.hover_pill_w = item.rect.w;
+                }
+            }
+        }
+        let screen_y = if s.auto_hide {
+            menubar_slide_y(s.mon_rect.top, h_px, s.slide_t)
+        } else {
+            s.mon_rect.top
+        };
+        let opacity = if s.auto_hide {
+            0.18 + 0.82 * ease_out_cubic(s.slide_t)
+        } else {
+            1.0
+        };
+        let hover_pill = (s.hover_pill_alpha > 0.01)
+            .then_some((s.hover_pill_x, s.hover_pill_w, s.hover_pill_alpha));
+        if let Some(canvas) = &s.canvas {
+            unsafe {
+                canvas.present(
+                    hwnd,
+                    s.mon_rect.left,
+                    screen_y,
+                    w_px,
+                    h_px,
+                    scale,
+                    s.dark,
+                    s.accent_rgb,
+                    &s.items,
+                    active_hover,
+                    hover_pill,
+                    s.volume,
+                    s.muted,
+                    s.media.as_ref().is_some_and(|m| m.playing),
+                    s.eq_phase,
+                    opacity,
+                );
+            }
+        }
+    });
+}
+
+fn needs_anim(s: &BarState) -> bool {
+    if s.hidden_for_fullscreen {
+        return false;
+    }
+    let slide_moving = s.auto_hide && (s.slide_t - s.slide_target).abs() > 0.004;
+    let active_hover = s.open_menu.or(s.hover);
+    let hover_moving = match active_hover
+        .and_then(|act| s.items.iter().find(|i| i.action == act))
+    {
+        Some(item) => {
+            (s.hover_pill_alpha - 1.0).abs() > 0.015
+                || (s.hover_pill_x - item.rect.x).abs() > 0.4
+                || (s.hover_pill_w - item.rect.w).abs() > 0.4
+        }
+        None => s.hover_pill_alpha > 0.015,
+    };
+    let visible = !s.auto_hide || s.auto_hide_visible || s.slide_t > 0.01;
+    let eq_playing = visible && s.media.as_ref().is_some_and(|m| m.playing);
+    slide_moving || (visible && hover_moving) || eq_playing
+}
+
+unsafe fn sync_anim_timer(hwnd: HWND) {
+    let action = with_bar(|s| {
+        let want = needs_anim(s);
+        if want && !s.anim_running {
+            s.anim_running = true;
+            s.last_anim_tick = Instant::now();
+            Some(true)
+        } else if !want && s.anim_running {
+            s.anim_running = false;
+            Some(false)
+        } else {
+            None
+        }
+    })
+    .flatten();
+    match action {
+        Some(true) => {
+            SetTimer(hwnd, TIMER_ANIM, 16, None);
+        }
+        Some(false) => {
+            KillTimer(hwnd, TIMER_ANIM);
+        }
+        None => {}
+    }
+}
+
+fn bar_height_px(dpi: u32) -> i32 {
+    (BAR_H_DIP * dpi.max(96) as f32 / 96.0).round().max(24.0) as i32
+}
+
+/// Reserve real desktop work-area space at the top of the primary monitor so
+/// maximized windows (Codex, browsers, Explorer) dock neatly below the menu bar
+/// and never have their caption buttons covered.
+unsafe fn sync_appbar_registration(hwnd: HWND) {
+    let Some((want_reserve, already_registered, mon_rect, dpi, topmost)) = with_bar(|s| {
+        (!s.auto_hide, s.appbar_registered, s.mon_rect, s.dpi, s.topmost)
+    }) else {
+        return;
+    };
+    if !want_reserve {
+        if already_registered {
+            unregister_appbar(hwnd);
+        }
+        return;
+    }
+    let mut abd = AppBarData {
+        cb_size: size_of::<AppBarData>() as u32,
+        hwnd,
+        callback_message: WM_APPBAR_CALLBACK,
+        edge: ABE_TOP,
+        rc: RECT {
+            left: mon_rect.left,
+            top: mon_rect.top,
+            right: mon_rect.right,
+            bottom: mon_rect.top + bar_height_px(dpi),
+        },
+        lparam: 0,
+    };
+    if !already_registered {
+        let ok = SHAppBarMessage(ABM_NEW, &mut abd);
+        if ok != 0 {
+            with_bar(|s| s.appbar_registered = true);
+        } else {
+            return;
+        }
+    }
+    let h_px = bar_height_px(dpi);
+    abd.edge = ABE_TOP;
+    abd.rc = RECT {
+        left: mon_rect.left,
+        top: mon_rect.top,
+        right: mon_rect.right,
+        bottom: mon_rect.top + h_px,
+    };
+    SHAppBarMessage(ABM_QUERYPOS, &mut abd);
+    abd.rc.bottom = abd.rc.top + h_px;
+    SHAppBarMessage(ABM_SETPOS, &mut abd);
+    let w = (abd.rc.right - abd.rc.left).max(640);
+    let h = (abd.rc.bottom - abd.rc.top).max(24);
+    let insert = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    SetWindowPos(
+        hwnd,
+        insert,
+        abd.rc.left,
+        abd.rc.top,
+        w,
+        h,
+        SWP_NOACTIVATE,
+    );
+}
+
+unsafe fn unregister_appbar(hwnd: HWND) {
+    let was = with_bar(|s| {
+        let prev = s.appbar_registered;
+        s.appbar_registered = false;
+        prev
+    })
+    .unwrap_or(false);
+    if !was {
+        return;
+    }
+    let mut abd = AppBarData {
+        cb_size: size_of::<AppBarData>() as u32,
+        hwnd,
+        callback_message: 0,
+        edge: ABE_TOP,
+        rc: zeroed(),
+        lparam: 0,
+    };
+    SHAppBarMessage(ABM_REMOVE, &mut abd);
+}
+
+fn apply_z_order(hwnd: HWND, topmost: bool) {
+    let insert = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    unsafe {
+        SetWindowPos(
+            hwnd,
+            insert,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+    }
+}
+
+fn send_dock_cmd(cmd: usize) {
+    unsafe {
+        let dock = FindWindowW(wide(DOCK_CLASS).as_ptr(), null());
+        if dock != 0 {
+            let _ = PostMessageW(dock, WM_COMMAND, cmd, 0);
+        }
+    }
+}
+
+fn item_dropdown_anchor(action: BarAction) -> POINT {
+    with_bar(|s| {
+        let scale = s.dpi as f32 / 96.0;
+        let y = s.mon_rect.top + (BAR_H_DIP * scale).round() as i32 + 2;
+        let x = s
+            .items
+            .iter()
+            .find(|i| i.action == action)
+            .map(|i| {
+                let left = s.mon_rect.left + (i.rect.x * scale).round() as i32;
+                if matches!(
+                    action,
+                    BarAction::Clock | BarAction::Telemetry | BarAction::Volume | BarAction::NowPlaying
+                ) {
+                    (left - (80.0 * scale).round() as i32).max(s.mon_rect.left + 8)
+                } else {
+                    left
+                }
+            })
+            .unwrap_or(s.mon_rect.left + 12);
+        POINT { x, y }
+    })
+    .unwrap_or(POINT { x: 12, y: 30 })
+}
+
+fn centered_window_rect(work: RECT, win_w: i32, win_h: i32) -> (i32, i32, i32, i32) {
+    let aw = (work.right - work.left).max(320);
+    let ah = (work.bottom - work.top).max(240);
+    let w = win_w.clamp(360, (aw - 48).max(360));
+    let h = win_h.clamp(260, (ah - 48).max(260));
+    let x = work.left + (aw - w) / 2;
+    let y = work.top + (ah - h) / 2;
+    (x, y, w, h)
+}
+
+unsafe fn show_brand_dropdown(hwnd: HWND) {
+    let (topmost, auto_hide) = with_bar(|s| (s.topmost, s.auto_hide)).unwrap_or((true, false));
+    let pt = item_dropdown_anchor(BarAction::Brand);
+    let entries = vec![
+        modern_menu::Entry::Header("HarborDock · macOS 状态栏".into()),
+        modern_menu::Entry::action(MENU_BRAND_ABOUT_PERF, "关于本机与硬件状态", modern_menu::Icon::Open),
+        modern_menu::Entry::action(169, "系统偏好设置（Studio）", modern_menu::Icon::Settings),
+        modern_menu::Entry::Separator,
+        modern_menu::Entry::action(187, "切换至「海港融合风格」（灵动岛）", modern_menu::Icon::Spark),
+        modern_menu::Entry::checked(190, "自动隐藏（鼠标移至顶边滑出）", modern_menu::Icon::Edge, auto_hide),
+        modern_menu::Entry::checked(189, "状态栏始终置顶", modern_menu::Icon::Topmost, topmost),
+        modern_menu::Entry::Separator,
+        modern_menu::Entry::action(MENU_BRAND_LOCK, "锁定屏幕", modern_menu::Icon::Pin),
+        modern_menu::Entry::action(186, "关闭顶部状态栏", modern_menu::Icon::Power),
+    ];
+    with_bar(|s| s.open_menu = Some(BarAction::Brand));
+    render_bar(hwnd);
+    let cmd = modern_menu::show(hwnd, pt, entries);
+    with_bar(|s| s.open_menu = None);
+    render_bar(hwnd);
+    match cmd {
+        0 => {}
+        MENU_BRAND_ABOUT_PERF => {
+            let _ = crate::actions::open_studio_page_in_process("performance");
+        }
+        MENU_BRAND_LOCK => {
+            let _ = LockWorkStation();
+        }
+        other => send_dock_cmd(other as usize),
+    }
+}
+
+unsafe fn show_active_app_dropdown(hwnd: HWND) {
+    let (app_name, target) = with_bar(|s| (s.active_app.clone(), s.last_external_hwnd))
+        .unwrap_or_else(|| ("HarborDock".to_string(), 0));
+    let valid_ext = target != 0 && IsWindow(target) != 0 && IsWindowVisible(target) != 0;
+    let zoomed = valid_ext && IsZoomed(target) != 0;
+    let pt = item_dropdown_anchor(BarAction::ActiveApp);
+    let entries = if valid_ext {
+        vec![
+            modern_menu::Entry::Header(app_name),
+            modern_menu::Entry::action(MENU_APP_CENTER, "居中摆放窗口", modern_menu::Icon::Edge),
+            modern_menu::Entry::action(
+                MENU_APP_MAX_RESTORE,
+                if zoomed { "还原窗口大小" } else { "最大化窗口" },
+                modern_menu::Icon::Open,
+            ),
+            modern_menu::Entry::action(MENU_APP_MINIMIZE, "最小化窗口", modern_menu::Icon::Layers),
+            modern_menu::Entry::Separator,
+            modern_menu::Entry::danger(MENU_APP_CLOSE, "关闭当前窗口", modern_menu::Icon::Danger),
+        ]
+    } else {
+        vec![
+            modern_menu::Entry::Header(app_name),
+            modern_menu::Entry::action(180, "打开启动台", modern_menu::Icon::Spark),
+            modern_menu::Entry::action(169, "打开 HarborDock Studio", modern_menu::Icon::Settings),
+            modern_menu::Entry::action(164, "打开性能监控", modern_menu::Icon::Open),
+        ]
+    };
+    with_bar(|s| s.open_menu = Some(BarAction::ActiveApp));
+    render_bar(hwnd);
+    let cmd = modern_menu::show(hwnd, pt, entries);
+    with_bar(|s| s.open_menu = None);
+    render_bar(hwnd);
+    match cmd {
+        0 => {}
+        MENU_APP_CENTER if valid_ext => {
+            if IsZoomed(target) != 0 || IsIconic(target) != 0 {
+                ShowWindow(target, SW_RESTORE);
+            }
+            let mut rc: RECT = zeroed();
+            if GetWindowRect(target, &mut rc) != 0 {
+                let mon = MonitorFromWindow(target, MONITOR_DEFAULTTONEAREST);
+                let mut mi: MONITORINFO = zeroed();
+                mi.cbSize = size_of::<MONITORINFO>() as u32;
+                if GetMonitorInfoW(mon, &mut mi) != 0 {
+                    let (x, y, w, h) =
+                        centered_window_rect(mi.rcWork, rc.right - rc.left, rc.bottom - rc.top);
+                    SetWindowPos(target, 0, x, y, w, h, SWP_NOZORDER);
+                    SetForegroundWindow(target);
+                }
+            }
+        }
+        MENU_APP_MAX_RESTORE if valid_ext => {
+            ShowWindow(target, if zoomed { SW_RESTORE } else { SW_MAXIMIZE });
+            SetForegroundWindow(target);
+        }
+        MENU_APP_MINIMIZE if valid_ext => {
+            ShowWindow(target, SW_MINIMIZE);
+        }
+        MENU_APP_CLOSE if valid_ext => {
+            let _ = PostMessageW(target, WM_CLOSE, 0, 0);
+        }
+        other => send_dock_cmd(other as usize),
+    }
+}
+
+unsafe fn show_clock_dropdown(hwnd: HWND) {
+    let pt = item_dropdown_anchor(BarAction::Clock);
+    let entries = vec![
+        modern_menu::Entry::Header(format_full_date_header()),
+        modern_menu::Entry::action(154, "打开桌面日历", modern_menu::Icon::Open),
+        modern_menu::Entry::action(158, "打开今日待办", modern_menu::Icon::Spark),
+        modern_menu::Entry::action(156, "打开番茄专注钟", modern_menu::Icon::Layers),
+        modern_menu::Entry::action(159, "打开传统黄历", modern_menu::Icon::Folder),
+        modern_menu::Entry::Separator,
+        modern_menu::Entry::action(151, "打开天气与地点", modern_menu::Icon::Palette),
+    ];
+    with_bar(|s| s.open_menu = Some(BarAction::Clock));
+    render_bar(hwnd);
+    let cmd = modern_menu::show(hwnd, pt, entries);
+    with_bar(|s| s.open_menu = None);
+    render_bar(hwnd);
+    if cmd != 0 {
+        send_dock_cmd(cmd as usize);
+    }
+}
+
+unsafe fn show_volume_dropdown(hwnd: HWND) {
+    let audio = harbor_studio::audio::read_master_audio();
+    with_bar(|s| {
+        s.volume = audio.volume;
+        s.muted = audio.muted;
+    });
+    let pt = item_dropdown_anchor(BarAction::Volume);
+    let header = if audio.muted {
+        format!("系统音量 · 已静音（{}%）", audio.volume)
+    } else {
+        format!("系统音量 · {}%（滚轮可微调）", audio.volume)
+    };
+    let entries = vec![
+        modern_menu::Entry::Header(header),
+        modern_menu::Entry::checked(MENU_VOL_MUTE, "静音", modern_menu::Icon::Power, audio.muted),
+        modern_menu::Entry::Separator,
+        modern_menu::Entry::checked(MENU_VOL_100, "音量 100%", modern_menu::Icon::Spark, !audio.muted && audio.volume >= 95),
+        modern_menu::Entry::checked(MENU_VOL_75, "音量 75%", modern_menu::Icon::Spark, !audio.muted && (68..=82).contains(&audio.volume)),
+        modern_menu::Entry::checked(MENU_VOL_50, "音量 50%", modern_menu::Icon::Spark, !audio.muted && (43..=57).contains(&audio.volume)),
+        modern_menu::Entry::checked(MENU_VOL_25, "音量 25%", modern_menu::Icon::Spark, !audio.muted && (18..=32).contains(&audio.volume)),
+        modern_menu::Entry::Separator,
+        modern_menu::Entry::action(MENU_VOL_SETTINGS, "打开系统声音设置", modern_menu::Icon::Settings),
+    ];
+    with_bar(|s| s.open_menu = Some(BarAction::Volume));
+    render_bar(hwnd);
+    let cmd = modern_menu::show(hwnd, pt, entries);
+    with_bar(|s| s.open_menu = None);
+    match cmd {
+        MENU_VOL_MUTE => {
+            if let Ok(next) = harbor_studio::audio::toggle_master_mute() {
+                with_bar(|s| {
+                    s.volume = next.volume;
+                    s.muted = next.muted;
+                });
+            }
+        }
+        MENU_VOL_100 => {
+            if let Ok(next) = harbor_studio::audio::set_master_volume(100) {
+                with_bar(|s| { s.volume = next.volume; s.muted = next.muted; });
+            }
+        }
+        MENU_VOL_75 => {
+            if let Ok(next) = harbor_studio::audio::set_master_volume(75) {
+                with_bar(|s| { s.volume = next.volume; s.muted = next.muted; });
+            }
+        }
+        MENU_VOL_50 => {
+            if let Ok(next) = harbor_studio::audio::set_master_volume(50) {
+                with_bar(|s| { s.volume = next.volume; s.muted = next.muted; });
+            }
+        }
+        MENU_VOL_25 => {
+            if let Ok(next) = harbor_studio::audio::set_master_volume(25) {
+                with_bar(|s| { s.volume = next.volume; s.muted = next.muted; });
+            }
+        }
+        MENU_VOL_SETTINGS => {
+            let _ = std::process::Command::new("cmd")
+                .args(["/C", "start", "", "ms-settings:sound"])
+                .spawn();
+        }
+        _ => {}
+    }
+    render_bar(hwnd);
+}
+
+unsafe fn show_now_playing_dropdown(hwnd: HWND) {
+    let Some(media) = with_bar(|s| s.media.clone()).flatten() else {
+        return;
+    };
+    let pt = item_dropdown_anchor(BarAction::NowPlaying);
+    let header = if media.artist.is_empty() {
+        format!("{} · {}", media.platform, truncate_chars(&media.title, 26))
+    } else {
+        format!(
+            "{} · {} — {}",
+            media.platform,
+            truncate_chars(&media.title, 18),
+            truncate_chars(&media.artist, 12)
+        )
+    };
+    let entries = vec![
+        modern_menu::Entry::Header(header),
+        modern_menu::Entry::action(
+            MENU_MEDIA_TOGGLE,
+            if media.playing { "暂停播放" } else { "继续播放" },
+            modern_menu::Icon::Spark,
+        ),
+        modern_menu::Entry::action(MENU_MEDIA_PREV, "上一曲", modern_menu::Icon::Open),
+        modern_menu::Entry::action(MENU_MEDIA_NEXT, "下一曲", modern_menu::Icon::Open),
+        modern_menu::Entry::Separator,
+        modern_menu::Entry::action(162, "打开本地音乐播放器", modern_menu::Icon::Layers),
+    ];
+    with_bar(|s| s.open_menu = Some(BarAction::NowPlaying));
+    render_bar(hwnd);
+    let cmd = modern_menu::show(hwnd, pt, entries);
+    with_bar(|s| s.open_menu = None);
+    match cmd {
+        MENU_MEDIA_TOGGLE => {
+            with_bar(|s| {
+                if let Some(obs) = &s.media_observer {
+                    obs.toggle_play_pause();
+                }
+            });
+        }
+        MENU_MEDIA_PREV => {
+            with_bar(|s| {
+                if let Some(obs) = &s.media_observer {
+                    obs.previous();
+                }
+            });
+        }
+        MENU_MEDIA_NEXT => {
+            with_bar(|s| {
+                if let Some(obs) = &s.media_observer {
+                    obs.next();
+                }
+            });
+        }
+        0 => {}
+        other => send_dock_cmd(other as usize),
+    }
+    render_bar(hwnd);
+}
+
+unsafe fn show_widgets_dropdown(hwnd: HWND) {
+    let pt = item_dropdown_anchor(BarAction::Widgets);
+    let entries = vec![
+        modern_menu::Entry::Header("桌面玻璃小组件（点击开关）".into()),
+        modern_menu::Entry::checked(
+            MENU_WIDGET_CLOCK,
+            "数字时钟",
+            modern_menu::Icon::Open,
+            harbor_studio::is_glass_widget_running("clock"),
+        ),
+        modern_menu::Entry::checked(
+            MENU_WIDGET_WEATHER,
+            "实时天气",
+            modern_menu::Icon::Palette,
+            harbor_studio::is_glass_widget_running("weather"),
+        ),
+        modern_menu::Entry::checked(
+            MENU_WIDGET_TODO,
+            "今日待办",
+            modern_menu::Icon::Spark,
+            harbor_studio::is_glass_widget_running("todo"),
+        ),
+        modern_menu::Entry::checked(
+            MENU_WIDGET_POMODORO,
+            "番茄专注钟",
+            modern_menu::Icon::Layers,
+            harbor_studio::is_glass_widget_running("pomodoro"),
+        ),
+        modern_menu::Entry::checked(
+            MENU_WIDGET_SPECTRUM,
+            "音频频谱",
+            modern_menu::Icon::Spark,
+            harbor_studio::is_glass_widget_running("spectrum"),
+        ),
+        modern_menu::Entry::checked(
+            MENU_WIDGET_PERF,
+            "性能监控浮窗",
+            modern_menu::Icon::Edge,
+            harbor_studio::is_glass_widget_running("performance"),
+        ),
+        modern_menu::Entry::Separator,
+        modern_menu::Entry::action(
+            MENU_WIDGET_STUDIO,
+            "管理全部 11 款小组件（Studio）",
+            modern_menu::Icon::Settings,
+        ),
+        modern_menu::Entry::danger(
+            MENU_WIDGET_CLOSE_ALL,
+            "收起全部桌面小组件",
+            modern_menu::Icon::Power,
+        ),
+    ];
+    with_bar(|s| s.open_menu = Some(BarAction::Widgets));
+    render_bar(hwnd);
+    let cmd = modern_menu::show(hwnd, pt, entries);
+    with_bar(|s| s.open_menu = None);
+    render_bar(hwnd);
+    sync_anim_timer(hwnd);
+    match cmd {
+        MENU_WIDGET_CLOCK => {
+            let _ = crate::actions::toggle_glass_widget_in_process("clock");
+        }
+        MENU_WIDGET_WEATHER => {
+            let _ = crate::actions::toggle_glass_widget_in_process("weather");
+        }
+        MENU_WIDGET_TODO => {
+            let _ = crate::actions::toggle_glass_widget_in_process("todo");
+        }
+        MENU_WIDGET_POMODORO => {
+            let _ = crate::actions::toggle_glass_widget_in_process("pomodoro");
+        }
+        MENU_WIDGET_SPECTRUM => {
+            let _ = crate::actions::toggle_glass_widget_in_process("spectrum");
+        }
+        MENU_WIDGET_PERF => {
+            let _ = crate::actions::toggle_glass_widget_in_process("performance");
+        }
+        MENU_WIDGET_STUDIO => {
+            let _ = crate::actions::open_studio_page_in_process("widgets");
+        }
+        MENU_WIDGET_CLOSE_ALL => {
+            harbor_studio::close_all_glass_widgets();
+        }
+        _ => {}
+    }
+}
+
+fn execute_bar_action(hwnd: HWND, action: BarAction) {
+    match action {
+        BarAction::Brand => unsafe { show_brand_dropdown(hwnd) },
+        BarAction::ActiveApp => unsafe { show_active_app_dropdown(hwnd) },
+        BarAction::Launcher => send_dock_cmd(180),
+        BarAction::Appearance => {
+            let _ = crate::actions::open_studio_page_in_process("appearance");
+        }
+        BarAction::Widgets => {
+            unsafe { show_widgets_dropdown(hwnd) };
+        }
+        BarAction::Performance | BarAction::Telemetry => {
+            let _ = crate::actions::open_studio_page_in_process("performance");
+        }
+        BarAction::NowPlaying => unsafe { show_now_playing_dropdown(hwnd) },
+        BarAction::Volume => unsafe { show_volume_dropdown(hwnd) },
+        BarAction::ControlCenter => {
+            let anchor = with_bar(|s| {
+                let scale = s.dpi as f32 / 96.0;
+                let h_px = (BAR_H_DIP * scale).round() as i32;
+                harbor_control_center::Bounds {
+                    left: s.mon_rect.right - 220,
+                    top: s.mon_rect.top,
+                    right: s.mon_rect.right - 12,
+                    bottom: s.mon_rect.top + h_px,
+                }
+            });
+            let _ = crate::actions::open_quick_center_in_process(anchor);
+        }
+        BarAction::Clock => {
+            unsafe { show_clock_dropdown(hwnd) };
+        }
+    }
+}
+
+fn show_context_menu(hwnd: HWND) {
+    let (topmost, auto_hide) = with_bar(|s| (s.topmost, s.auto_hide)).unwrap_or((true, false));
+    let mut pt: POINT = unsafe { zeroed() };
+    unsafe { GetCursorPos(&mut pt) };
+    let entries = vec![
+        modern_menu::Entry::Header("macOS 顶部状态栏".into()),
+        modern_menu::Entry::action(187, "切换至「海港融合风格」（灵动岛）", modern_menu::Icon::Spark),
+        modern_menu::Entry::checked(190, "自动隐藏（鼠标移至顶边滑出）", modern_menu::Icon::Edge, auto_hide),
+        modern_menu::Entry::checked(189, "状态栏始终置顶", modern_menu::Icon::Topmost, topmost),
+        modern_menu::Entry::Separator,
+        modern_menu::Entry::action(152, "打开控制中心", modern_menu::Icon::Layers),
+        modern_menu::Entry::action(164, "系统性能监控", modern_menu::Icon::Open),
+        modern_menu::Entry::action(169, "打开 HarborDock Studio", modern_menu::Icon::Settings),
+        modern_menu::Entry::Separator,
+        modern_menu::Entry::action(186, "关闭顶部状态栏", modern_menu::Icon::Power),
+    ];
+    let cmd = unsafe { modern_menu::show(hwnd, pt, entries) };
+    if cmd != 0 {
+        send_dock_cmd(cmd as usize);
+    }
+}
+
+unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_APPBAR_CALLBACK => {
+            match wp {
+                ABN_POSCHANGED => {
+                    with_bar(|s| {
+                        s.mon_rect = primary_monitor_rect();
+                    });
+                    sync_appbar_registration(hwnd);
+                    render_bar(hwnd);
+                }
+                ABN_FULLSCREENAPP => {
+                    let is_fs = lp != 0;
+                    let state = with_bar(|s| {
+                        s.hidden_for_fullscreen = is_fs;
+                        (s.auto_hide, s.auto_hide_visible, s.topmost)
+                    });
+                    if let Some((auto_hide, ah_vis, topmost)) = state {
+                        if is_fs {
+                            ShowWindow(hwnd, SW_HIDE);
+                        } else if !auto_hide || ah_vis {
+                            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                            apply_z_order(hwnd, topmost || auto_hide);
+                            render_bar(hwnd);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            0
+        }
+        WM_TIMER if wp == TIMER_FS => {
+            let covered = super::fullscreen::covering(hwnd);
+            let state_change = with_bar(|s| {
+                let prev = s.hidden_for_fullscreen;
+                s.hidden_for_fullscreen = covered;
+                (
+                    prev,
+                    s.topmost,
+                    s.auto_hide,
+                    s.auto_hide_visible,
+                    s.auto_hide_leave_since,
+                    s.open_menu.is_some(),
+                    s.mon_rect,
+                    s.dpi,
+                    s.slide_target,
+                )
+            });
+            if let Some((
+                was_hidden,
+                topmost,
+                auto_hide,
+                ah_vis,
+                leave_since,
+                menu_open,
+                mon,
+                dpi,
+                slide_target,
+            )) = state_change
+            {
+                if covered && !was_hidden {
+                    ShowWindow(hwnd, SW_HIDE);
+                    sync_anim_timer(hwnd);
+                } else if auto_hide {
+                    if covered {
+                        if ah_vis || slide_target > 0.5 {
+                            with_bar(|s| {
+                                s.auto_hide_visible = false;
+                                s.auto_hide_leave_since = None;
+                                s.slide_t = 0.0;
+                                s.slide_target = 0.0;
+                            });
+                            ShowWindow(hwnd, SW_HIDE);
+                            sync_anim_timer(hwnd);
+                        }
+                    } else {
+                        let mut pt: POINT = zeroed();
+                        if GetCursorPos(&mut pt) != 0 {
+                            let h_px = bar_height_px(dpi);
+                            let at_top_edge = pt.y <= mon.top + 2
+                                && pt.x >= mon.left
+                                && pt.x <= mon.right;
+                            let inside_bar = pt.y >= mon.top
+                                && pt.y <= mon.top + h_px + 10
+                                && pt.x >= mon.left
+                                && pt.x <= mon.right;
+                            if !ah_vis || slide_target < 0.5 {
+                                if at_top_edge {
+                                    with_bar(|s| {
+                                        s.auto_hide_visible = true;
+                                        s.auto_hide_leave_since = None;
+                                        s.slide_target = 1.0;
+                                    });
+                                    render_bar(hwnd);
+                                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                                    apply_z_order(hwnd, true);
+                                    sync_anim_timer(hwnd);
+                                }
+                            } else if inside_bar || menu_open {
+                                if leave_since.is_some() {
+                                    with_bar(|s| s.auto_hide_leave_since = None);
+                                }
+                            } else {
+                                match leave_since {
+                                    None => {
+                                        with_bar(|s| s.auto_hide_leave_since = Some(Instant::now()));
+                                    }
+                                    Some(since) if since.elapsed() >= Duration::from_millis(380) => {
+                                        with_bar(|s| {
+                                            s.auto_hide_leave_since = None;
+                                            s.slide_target = 0.0;
+                                        });
+                                        sync_anim_timer(hwnd);
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
+                } else if !covered && was_hidden {
+                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                    apply_z_order(hwnd, topmost);
+                    render_bar(hwnd);
+                    sync_anim_timer(hwnd);
+                } else if !covered && topmost && !menu_open {
+                    let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+                    if (ex & WS_EX_TOPMOST) == 0 {
+                        apply_z_order(hwnd, true);
+                    }
+                }
+            }
+            0
+        }
+        WM_TIMER if wp == TIMER_ANIM => {
+            let mut should_hide = false;
+            let mut should_paint = false;
+            with_bar(|s| {
+                let now = Instant::now();
+                let dt = now
+                    .saturating_duration_since(s.last_anim_tick)
+                    .as_secs_f32()
+                    .clamp(0.004, 0.05);
+                s.last_anim_tick = now;
+
+                if s.auto_hide {
+                    let speed = if s.slide_target > s.slide_t { 5.8 } else { 4.8 };
+                    let diff = s.slide_target - s.slide_t;
+                    if diff.abs() > 0.002 {
+                        let step = (diff.signum() * speed * dt).clamp(-diff.abs(), diff.abs());
+                        s.slide_t = (s.slide_t + step).clamp(0.0, 1.0);
+                        should_paint = true;
+                    } else {
+                        s.slide_t = s.slide_target;
+                    }
+                    if s.slide_target <= 0.01 && s.slide_t <= 0.01 {
+                        s.slide_t = 0.0;
+                        s.auto_hide_visible = false;
+                        should_hide = true;
+                    }
+                }
+
+                let alpha_blend = 1.0 - (-18.0 * dt).exp();
+                let pos_blend = 1.0 - (-22.0 * dt).exp();
+                let active_hover = s.open_menu.or(s.hover);
+                if let Some(target_item) = active_hover
+                    .and_then(|act| s.items.iter().find(|i| i.action == act))
+                    .cloned()
+                {
+                    if s.hover_pill_alpha <= 0.02 || s.hover_pill_w <= 1.0 {
+                        s.hover_pill_x = target_item.rect.x;
+                        s.hover_pill_w = target_item.rect.w;
+                    } else {
+                        s.hover_pill_x += (target_item.rect.x - s.hover_pill_x) * pos_blend;
+                        s.hover_pill_w += (target_item.rect.w - s.hover_pill_w) * pos_blend;
+                    }
+                    let next_a = s.hover_pill_alpha + (1.0 - s.hover_pill_alpha) * alpha_blend;
+                    if (next_a - s.hover_pill_alpha).abs() > 0.002
+                        || (target_item.rect.x - s.hover_pill_x).abs() > 0.2
+                        || (target_item.rect.w - s.hover_pill_w).abs() > 0.2
+                    {
+                        should_paint = true;
+                    }
+                    s.hover_pill_alpha = if next_a > 0.99 { 1.0 } else { next_a };
+                } else if s.hover_pill_alpha > 0.005 {
+                    s.hover_pill_alpha *= 1.0 - alpha_blend;
+                    if s.hover_pill_alpha < 0.01 {
+                        s.hover_pill_alpha = 0.0;
+                    }
+                    should_paint = true;
+                }
+
+                let visible = !s.auto_hide || s.auto_hide_visible || s.slide_t > 0.01;
+                if visible && s.media.as_ref().is_some_and(|m| m.playing) {
+                    s.eq_phase = (s.eq_phase + dt * 4.4) % std::f32::consts::TAU;
+                    should_paint = true;
+                }
+            });
+            if should_hide {
+                ShowWindow(hwnd, SW_HIDE);
+            } else if should_paint {
+                render_bar(hwnd);
+            }
+            sync_anim_timer(hwnd);
+            0
+        }
+        WM_TIMER if wp == TIMER_POLL => {
+            let hidden = with_bar(|s| {
+                s.hidden_for_fullscreen || (s.auto_hide && !s.auto_hide_visible && s.slide_t <= 0.01)
+            })
+            .unwrap_or(false);
+            if hidden {
+                return 0;
+            }
+            let audio = harbor_studio::audio::read_master_audio();
+            let (dark, accent_rgb) = load_theme_visual();
+            with_bar(|s| {
+                if let Some(m) = s.sampler.tick() {
+                    s.metrics = m;
+                }
+                let (next_app, next_hwnd) = sample_foreground_app(&s.active_app, s.last_external_hwnd);
+                s.active_app = next_app;
+                s.last_external_hwnd = next_hwnd;
+                s.clock_text = format_clock();
+                s.dark = dark;
+                s.accent_rgb = accent_rgb;
+                s.volume = audio.volume;
+                s.muted = audio.muted;
+                s.media = s.media_observer.as_ref().and_then(|o| o.latest());
+            });
+            render_bar(hwnd);
+            sync_anim_timer(hwnd);
+            0
+        }
+        WM_MBUTTONUP => {
+            let px = (lp & 0xFFFF) as i16 as f32;
+            let py = ((lp >> 16) & 0xFFFF) as i16 as f32;
+            let hit = with_bar(|s| {
+                let scale = s.dpi as f32 / 96.0;
+                let dx = px / scale;
+                let dy = py / scale;
+                s.items
+                    .iter()
+                    .find(|item| item.rect.contains(dx, dy))
+                    .map(|item| item.action)
+            })
+            .flatten();
+            if hit == Some(BarAction::NowPlaying) {
+                with_bar(|s| {
+                    if let Some(obs) = &s.media_observer {
+                        obs.toggle_play_pause();
+                    }
+                });
+            }
+            0
+        }
+        WM_MOUSEWHEEL => {
+            let delta = ((wp >> 16) & 0xFFFF) as i16;
+            let step: i32 = if delta > 0 { 4 } else { -4 };
+            let cur = harbor_studio::audio::read_master_audio();
+            let next_vol = (cur.volume as i32 + step).clamp(0, 100) as u8;
+            if let Ok(next) = harbor_studio::audio::set_master_volume(next_vol) {
+                with_bar(|s| {
+                    s.volume = next.volume;
+                    s.muted = next.muted;
+                });
+                render_bar(hwnd);
+            }
+            0
+        }
+        WM_MOUSEMOVE => {
+            let px = (lp & 0xFFFF) as i16 as f32;
+            let py = ((lp >> 16) & 0xFFFF) as i16 as f32;
+            let changed = with_bar(|s| {
+                if !s.tracking_leave {
+                    let mut tme = TRACKMOUSEEVENT {
+                        cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                        dwFlags: TME_LEAVE,
+                        hwndTrack: hwnd,
+                        dwHoverTime: 0,
+                    };
+                    TrackMouseEvent(&mut tme);
+                    s.tracking_leave = true;
+                }
+                let scale = s.dpi as f32 / 96.0;
+                let dx = px / scale;
+                let dy = py / scale;
+                let next = s
+                    .items
+                    .iter()
+                    .find(|item| item.rect.contains(dx, dy))
+                    .map(|item| item.action);
+                if next != s.hover {
+                    s.hover = next;
+                    true
+                } else {
+                    false
+                }
+            })
+            .unwrap_or(false);
+            if changed {
+                render_bar(hwnd);
+                sync_anim_timer(hwnd);
+            }
+            0
+        }
+        WM_MOUSELEAVE => {
+            let changed = with_bar(|s| {
+                s.tracking_leave = false;
+                s.hover.take().is_some()
+            })
+            .unwrap_or(false);
+            if changed {
+                render_bar(hwnd);
+                sync_anim_timer(hwnd);
+            }
+            0
+        }
+        WM_LBUTTONUP => {
+            let px = (lp & 0xFFFF) as i16 as f32;
+            let py = ((lp >> 16) & 0xFFFF) as i16 as f32;
+            let hit = with_bar(|s| {
+                let scale = s.dpi as f32 / 96.0;
+                let dx = px / scale;
+                let dy = py / scale;
+                s.items
+                    .iter()
+                    .find(|item| item.rect.contains(dx, dy))
+                    .map(|item| item.action)
+            })
+            .flatten();
+            if let Some(action) = hit {
+                execute_bar_action(hwnd, action);
+            }
+            0
+        }
+        WM_RBUTTONUP => {
+            show_context_menu(hwnd);
+            0
+        }
+        WM_COMMAND => {
+            let cmd = wp & 0xFFFF;
+            if cmd == CMD_RELOAD_THEME {
+                let (dark, accent_rgb) = load_theme_visual();
+                with_bar(|s| {
+                    s.dark = dark;
+                    s.accent_rgb = accent_rgb;
+                });
+                render_bar(hwnd);
+            } else if cmd == CMD_TOGGLE_TOPMOST {
+                let next = with_bar(|s| {
+                    s.topmost = !s.topmost;
+                    s.topmost
+                })
+                .unwrap_or(false);
+                apply_z_order(hwnd, next);
+            } else if cmd == CMD_SET_TOPMOST_ON {
+                let hidden = with_bar(|s| {
+                    s.topmost = true;
+                    s.hidden_for_fullscreen || (s.auto_hide && !s.auto_hide_visible)
+                })
+                .unwrap_or(false);
+                if !hidden {
+                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                    apply_z_order(hwnd, true);
+                    render_bar(hwnd);
+                }
+            } else if cmd == CMD_TOGGLE_AUTO_HIDE {
+                let (next_auto_hide, topmost, covered) = with_bar(|s| {
+                    s.auto_hide = !s.auto_hide;
+                    s.auto_hide_visible = true;
+                    s.auto_hide_leave_since = None;
+                    s.slide_target = if s.auto_hide { 0.0 } else { 1.0 };
+                    if !s.auto_hide {
+                        s.slide_t = 1.0;
+                    }
+                    (s.auto_hide, s.topmost, s.hidden_for_fullscreen)
+                })
+                .unwrap_or((false, true, false));
+                if next_auto_hide {
+                    unregister_appbar(hwnd);
+                    sync_anim_timer(hwnd);
+                } else {
+                    sync_appbar_registration(hwnd);
+                    if !covered {
+                        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                        apply_z_order(hwnd, topmost);
+                        render_bar(hwnd);
+                    }
+                    sync_anim_timer(hwnd);
+                }
+            }
+            0
+        }
+        WM_WINDOWPOSCHANGED => {
+            let registered = with_bar(|s| s.appbar_registered).unwrap_or(false);
+            if registered {
+                let mut abd = AppBarData {
+                    cb_size: size_of::<AppBarData>() as u32,
+                    hwnd,
+                    callback_message: 0,
+                    edge: ABE_TOP,
+                    rc: zeroed(),
+                    lparam: 0,
+                };
+                SHAppBarMessage(ABM_WINDOWPOSCHANGED, &mut abd);
+            }
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
+        WM_DISPLAYCHANGE | WM_DPICHANGED => {
+            with_bar(|s| {
+                s.dpi = GetDpiForWindow(hwnd).max(96);
+                s.mon_rect = primary_monitor_rect();
+            });
+            sync_appbar_registration(hwnd);
+            render_bar(hwnd);
+            0
+        }
+        m if m != 0 && m == preferences_changed_message() => {
+            let (dark, accent_rgb) = load_theme_visual();
+            with_bar(|s| {
+                s.dark = dark;
+                s.accent_rgb = accent_rgb;
+            });
+            render_bar(hwnd);
+            0
+        }
+        WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
+        WM_CLOSE => {
+            DestroyWindow(hwnd);
+            0
+        }
+        WM_DESTROY => {
+            KillTimer(hwnd, TIMER_POLL);
+            KillTimer(hwnd, TIMER_FS);
+            KillTimer(hwnd, TIMER_ANIM);
+            unregister_appbar(hwnd);
+            PostQuitMessage(0);
+            0
+        }
+        WM_NCDESTROY => {
+            BAR.with(|cell| {
+                if let Ok(mut slot) = cell.try_borrow_mut() {
+                    slot.take();
+                }
+            });
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
+        _ => DefWindowProcW(hwnd, msg, wp, lp),
+    }
+}
+
+pub fn run() -> Result<()> {
+    unsafe {
+        let class_w = wide(WINDOW_CLASS);
+        let existing = FindWindowW(class_w.as_ptr(), null());
+        if existing != 0 {
+            return Ok(());
+        }
+        let hinst = GetModuleHandleW(null());
+        let wc = WNDCLASSW {
+            style: CS_HREDRAW | CS_VREDRAW,
+            lpfnWndProc: Some(bar_proc),
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: hinst,
+            hIcon: 0,
+            hCursor: LoadCursorW(0, IDC_ARROW),
+            hbrBackground: 0,
+            lpszMenuName: null(),
+            lpszClassName: class_w.as_ptr(),
+        };
+        RegisterClassW(&wc);
+
+        let saved = shell_state::load_from_env();
+        let (dark, accent_rgb) = load_theme_visual();
+        let mon_rect = primary_monitor_rect();
+        let mut sampler = shared_system_sampler().subscribe();
+        sampler.set_interval(Duration::from_secs(1));
+        sampler.set_active(true);
+        let initial_metrics = sampler.tick().unwrap_or_default();
+
+        let (init_app, init_hwnd) = sample_foreground_app("HarborDock", 0);
+        let init_audio = harbor_studio::audio::read_master_audio();
+        let media_observer = harbor_activity_island::SystemMediaObserver::start();
+        let init_media = media_observer.as_ref().and_then(|o| o.latest());
+        BAR.with(|cell| {
+            *cell.borrow_mut() = Some(BarState {
+                canvas: None,
+                sampler,
+                metrics: initial_metrics,
+                active_app: init_app,
+                last_external_hwnd: init_hwnd,
+                clock_text: format_clock(),
+                dark,
+                accent_rgb,
+                topmost: saved.menubar_topmost,
+                auto_hide: saved.menubar_auto_hide,
+                appbar_registered: false,
+                auto_hide_visible: !saved.menubar_auto_hide,
+                auto_hide_leave_since: None,
+                hidden_for_fullscreen: false,
+                slide_t: if saved.menubar_auto_hide { 0.0 } else { 1.0 },
+                slide_target: if saved.menubar_auto_hide { 0.0 } else { 1.0 },
+                hover_pill_x: 0.0,
+                hover_pill_w: 0.0,
+                hover_pill_alpha: 0.0,
+                eq_phase: 0.0,
+                anim_running: false,
+                last_anim_tick: Instant::now(),
+                volume: init_audio.volume,
+                muted: init_audio.muted,
+                media_observer,
+                media: init_media,
+                hover: None,
+                open_menu: None,
+                tracking_leave: false,
+                items: Vec::new(),
+                dpi: 96,
+                mon_rect,
+            });
+        });
+
+        let ex = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED
+            | if saved.menubar_topmost { WS_EX_TOPMOST } else { 0 };
+        let hwnd = CreateWindowExW(
+            ex,
+            class_w.as_ptr(),
+            wide("HarborDock MenuBar").as_ptr(),
+            WS_POPUP,
+            mon_rect.left,
+            mon_rect.top,
+            (mon_rect.right - mon_rect.left).max(640),
+            32,
+            0,
+            0,
+            hinst,
+            null(),
+        );
+        if hwnd == 0 {
+            BAR.with(|cell| {
+                let _ = cell.try_borrow_mut().map(|mut s| s.take());
+            });
+            return Ok(());
+        }
+        with_bar(|s| {
+            s.dpi = GetDpiForWindow(hwnd).max(96);
+        });
+        if !saved.menubar_auto_hide {
+            sync_appbar_registration(hwnd);
+            render_bar(hwnd);
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            apply_z_order(hwnd, saved.menubar_topmost);
+        } else {
+            render_bar(hwnd);
+            ShowWindow(hwnd, SW_HIDE);
+        }
+        SetTimer(hwnd, TIMER_POLL, 1000, None);
+        SetTimer(hwnd, TIMER_FS, 140, None);
+        sync_anim_timer(hwnd);
+
+        let mut msg: MSG = zeroed();
+        while GetMessageW(&mut msg, 0, 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn friendly_app_names_map_known_windows_apps() {
+        assert_eq!(friendly_app_name("explorer"), "访达 · 资源管理器");
+        assert_eq!(friendly_app_name("chrome"), "Google Chrome");
+        assert_eq!(friendly_app_name("Code"), "VS Code");
+        assert_eq!(friendly_app_name("customapp"), "Customapp");
+    }
+
+    #[test]
+    fn telemetry_strip_formats_available_hardware_concisely() {
+        let mut m = Metrics::default();
+        assert_eq!(format_telemetry_strip(&m), "性能采样中");
+        m.cpu_percent = Some(14.2);
+        m.cpu_freq_mhz = Some(2970);
+        m.gpu_power_watts = Some(24.1);
+        m.gpu_temp_c = Some(23);
+        m.memory = Some(harbor_performance_panel::MemoryReading {
+            used_bytes: 16,
+            total_bytes: 32,
+        });
+        let strip = format_telemetry_strip(&m);
+        assert!(strip.contains("CPU 14% 2.97GHz"));
+        assert!(strip.contains("GPU 24W 23°C"));
+        assert!(strip.contains("内存 50%"));
+    }
+
+    #[test]
+    fn centered_window_rect_clamps_and_centers_in_work_area() {
+        let work = RECT {
+            left: 0,
+            top: 28,
+            right: 1920,
+            bottom: 1040,
+        };
+        let (x, y, w, h) = centered_window_rect(work, 1000, 700);
+        assert_eq!((w, h), (1000, 700));
+        assert_eq!(x, 460);
+        assert_eq!(y, 28 + (1012 - 700) / 2);
+        let (_, _, big_w, big_h) = centered_window_rect(work, 3000, 2000);
+        assert!(big_w <= 1920 - 48 && big_h <= 1012 - 48);
+    }
+
+    #[test]
+    fn now_playing_pill_formats_and_truncates_cleanly() {
+        let short = harbor_activity_island::SystemMediaInfo {
+            platform: "网易云音乐".into(),
+            title: "晴天".into(),
+            artist: "周杰伦".into(),
+            playing: true,
+        };
+        assert_eq!(format_now_playing_pill(&short), "晴天 · 周杰伦");
+        let long = harbor_activity_island::SystemMediaInfo {
+            platform: "Spotify".into(),
+            title: "A Very Long Track Title That Should Truncate Cleanly".into(),
+            artist: "Some Artist".into(),
+            playing: false,
+        };
+        let formatted = format_now_playing_pill(&long);
+        assert!(formatted.ends_with('…'));
+        assert!(formatted.chars().count() <= 23);
+    }
+
+    #[test]
+    fn menubar_slide_easing_and_eq_bars_stay_in_bounds() {
+        assert_eq!(menubar_slide_y(0, 28, 0.0), -28);
+        assert_eq!(menubar_slide_y(0, 28, 1.0), 0);
+        let mid = menubar_slide_y(0, 28, 0.5);
+        assert!(mid > -14 && mid < 0, "ease-out cubic should be past midpoint at t=0.5, got {mid}");
+        for step in 0..20 {
+            let bars = eq_bar_heights(step as f32 * 0.35);
+            assert!(bars.iter().all(|&h| (3.5..=11.0).contains(&h)));
+        }
+        assert_eq!(parse_hex_rgb("#0a84ff", 0), 0x0A84FF);
+        assert_eq!(parse_hex_rgb("bad", 0x38BDF8), 0x38BDF8);
+    }
+}
+fn truncate_chars(text: &str, max_chars: usize) -> String {
+    let mut chars = text.chars();
+    let taken: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{taken}…")
+    } else {
+        taken
+    }
+}
+
+fn format_now_playing_pill(media: &harbor_activity_island::SystemMediaInfo) -> String {
+    if media.artist.is_empty() {
+        truncate_chars(&media.title, 20)
+    } else {
+        let combined = format!("{} · {}", media.title, media.artist);
+        truncate_chars(&combined, 22)
+    }
+}

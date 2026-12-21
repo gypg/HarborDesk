@@ -96,12 +96,7 @@ fn append_report(path: &Path, line: &str) -> Result<(), String> {
     writeln!(f, "{line}").map_err(|e| format!("写验收记录：{e}"))
 }
 
-fn write_shortcut(
-    link_path: &Path,
-    exe: &Path,
-    arguments: &str,
-    cwd: &Path,
-) -> Result<(), String> {
+fn write_shortcut(link_path: &Path, exe: &Path, arguments: &str, cwd: &Path) -> Result<(), String> {
     let link_path = link_path.to_owned();
     let exe = exe.to_owned();
     let arguments = arguments.to_owned();
@@ -150,7 +145,11 @@ fn prepare_fixture(root: &Path) -> Result<Fixture, String> {
     fs::create_dir_all(root).map_err(|e| format!("创建 recorder 夹具目录：{e}"))?;
     let exe = root.join("pin_argv_recorder.exe");
     let source = root.join("pin_argv_recorder.rs");
-    fs::write(&source,include_str!("../../../dock-pins/tests/fixtures/argv_recorder.rs")).map_err(|e|format!("写入本轮 recorder 夹具：{e}"))?;
+    fs::write(
+        &source,
+        include_str!("../../../dock-pins/tests/fixtures/argv_recorder.rs"),
+    )
+    .map_err(|e| format!("写入本轮 recorder 夹具：{e}"))?;
     let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
     let status = Command::new(rustc)
         .arg(&source)
@@ -163,7 +162,10 @@ fn prepare_fixture(root: &Path) -> Result<Fixture, String> {
         .creation_flags(0x0800_0000)
         .status()
         .map_err(|e| format!("启动 rustc 编译 recorder：{e}"))?;
-    ensure(status.success(), format!("编译 argv_recorder.rs 失败：{status}"))?;
+    ensure(
+        status.success(),
+        format!("编译 argv_recorder.rs 失败：{status}"),
+    )?;
 
     let cwd_one = root.join("工作区 Work Alpha");
     let cwd_two = root.join("工作区 Lab Beta");
@@ -300,14 +302,23 @@ unsafe fn same_process_window(hwnd: HWND) -> Result<(), String> {
     ensure(hwnd != 0, "QA 窗口句柄为空")?;
     let mut pid = 0_u32;
     let tid = GetWindowThreadProcessId(hwnd, &mut pid);
-    ensure(pid == GetCurrentProcessId(), "QA HWND 不属于生成 HDROP 的进程")?;
-    ensure(tid == GetCurrentThreadId(), "QA HWND 不属于生成 HDROP 的线程")
+    ensure(
+        pid == GetCurrentProcessId(),
+        "QA HWND 不属于生成 HDROP 的进程",
+    )?;
+    ensure(
+        tid == GetCurrentThreadId(),
+        "QA HWND 不属于生成 HDROP 的线程",
+    )
 }
 
 unsafe fn native_drop(hwnd: HWND, path: &Path, point: POINT) -> Result<(), String> {
     same_process_window(hwnd)?;
     let mut names = path.as_os_str().encode_wide().collect::<Vec<_>>();
-    ensure(!names.is_empty() && !names.contains(&0), "HDROP 路径为空或含 NUL")?;
+    ensure(
+        !names.is_empty() && !names.contains(&0),
+        "HDROP 路径为空或含 NUL",
+    )?;
     names.extend([0, 0]);
     let header = DropFiles {
         files_offset: std::mem::size_of::<DropFiles>() as u32,
@@ -321,7 +332,10 @@ unsafe fn native_drop(hwnd: HWND, path: &Path, point: POINT) -> Result<(), Strin
     let memory = GlobalAlloc(0x0002 | 0x0040, bytes);
     ensure(
         !memory.is_null(),
-        format!("GlobalAlloc(DROPFILES) 失败：{}", std::io::Error::last_os_error()),
+        format!(
+            "GlobalAlloc(DROPFILES) 失败：{}",
+            std::io::Error::last_os_error()
+        ),
     )?;
     struct Pending(*mut c_void, bool);
     impl Drop for Pending {
@@ -342,7 +356,10 @@ unsafe fn native_drop(hwnd: HWND, path: &Path, point: POINT) -> Result<(), Strin
     std::ptr::write(block.cast::<DropFiles>(), header);
     std::ptr::copy_nonoverlapping(
         names.as_ptr(),
-        block.cast::<u8>().add(std::mem::size_of::<DropFiles>()).cast(),
+        block
+            .cast::<u8>()
+            .add(std::mem::size_of::<DropFiles>())
+            .cast(),
         names.len(),
     );
     GlobalUnlock(memory);
@@ -396,8 +413,7 @@ unsafe fn cancel_by_escape(hwnd: HWND, key: Key, before: &Layout) -> Result<(), 
     settle(hwnd);
     ensure(fixture_layout()? == *before, "Esc 取消后布局发生变化")?;
     ensure(
-        with(|u| u.gesture.dragging().is_none() && u.scene.drag_marker.is_none())
-            == Some(true),
+        with(|u| u.gesture.dragging().is_none() && u.scene.drag_marker.is_none()) == Some(true),
         "Esc 取消后仍保留拖排状态",
     )
 }
@@ -413,8 +429,7 @@ unsafe fn cancel_by_capture_loss(hwnd: HWND, key: Key, before: &Layout) -> Resul
     settle(hwnd);
     ensure(fixture_layout()? == *before, "丢捕获取消后布局发生变化")?;
     ensure(
-        with(|u| u.gesture.dragging().is_none() && u.scene.drag_marker.is_none())
-            == Some(true),
+        with(|u| u.gesture.dragging().is_none() && u.scene.drag_marker.is_none()) == Some(true),
         "丢捕获取消后仍保留拖排状态",
     )
 }
@@ -448,12 +463,7 @@ unsafe fn wait_for_file(path: &Path) -> Result<(), String> {
     Err(format!("等待 recorder 输出超时：{}", path.display()))
 }
 
-unsafe fn click_and_expect(
-    hwnd: HWND,
-    key: Key,
-    cwd: &Path,
-    expected: &str,
-) -> Result<(), String> {
+unsafe fn click_and_expect(hwnd: HWND, key: Key, cwd: &Path, expected: &str) -> Result<(), String> {
     let output = cwd.join("pin-fixture.argv");
     let _ = fs::remove_file(&output);
     let point = key_point(hwnd, key)?;
@@ -483,7 +493,10 @@ unsafe fn remove_pin(hwnd: HWND, key: Key) -> Result<(), String> {
         return Err(format!("待移除的 {key:?} 已不在窗口布局"));
     };
     input::choice(hwnd, id, 204);
-    ensure(fixture_layout()?.program(key).is_none(), format!("{key:?} 移除未落盘"))
+    ensure(
+        fixture_layout()?.program(key).is_none(),
+        format!("{key:?} 移除未落盘"),
+    )
 }
 
 fn first_layout_record(report: &Path, layout: &Layout) -> Result<(), String> {
@@ -491,7 +504,10 @@ fn first_layout_record(report: &Path, layout: &Layout) -> Result<(), String> {
         report,
         "FIRST_LAYOUT_RELATIVE=local/HarborDesk/InteractiveDock/dock-pins-v3.json",
     )?;
-    append_report(report, &format!("FIRST_LAYOUT_ORDER={}", describe_layout(layout)))?;
+    append_report(
+        report,
+        &format!("FIRST_LAYOUT_ORDER={}", describe_layout(layout)),
+    )?;
     let json = fs::read_to_string(layout_file()?).map_err(|e| format!("读取首轮布局：{e}"))?;
     append_report(
         report,
@@ -508,8 +524,14 @@ unsafe fn parent_round(hwnd: HWND, output: &Path, fixture: &Fixture) -> Result<(
     let layout = fixture_layout()?;
     verify_layout(&layout, fixture)?;
     first_layout_record(&report, &layout)?;
-    append_report(&report, "PASS pin-drop: native HDROP EXE plus two .lnk files")?;
-    append_report(&report, "PASS pin-layout: same target kept independent argv/cwd identities")?;
+    append_report(
+        &report,
+        "PASS pin-drop: native HDROP EXE plus two .lnk files",
+    )?;
+    append_report(
+        &report,
+        "PASS pin-layout: same target kept independent argv/cwd identities",
+    )?;
 
     // The second process receives a copy of this first-round layout. It does
     // not use the normal interactive EXE path; that remains an external check.
@@ -528,41 +550,70 @@ unsafe fn parent_round(hwnd: HWND, output: &Path, fixture: &Fixture) -> Result<(
     ensure(status.success(), format!("重进 QA 进程失败：{status}"))?;
     let child_report = child.join(REPORT);
     ensure(child_report.is_file(), "重进 QA 证明文件缺失")?;
-    append_report(&report, "PASS pin-reopen: fresh pin-drop process loaded copied first-round layout")?;
+    append_report(
+        &report,
+        "PASS pin-reopen: fresh pin-drop process loaded copied first-round layout",
+    )?;
     Ok(())
 }
 
 unsafe fn child_round(hwnd: HWND, output: &Path, fixture: &Fixture) -> Result<(), String> {
-    let seed = PathBuf::from(
-        std::env::var_os(RESUME_ENV).ok_or("重进 QA 缺少首轮布局种子")?,
-    );
+    let seed = PathBuf::from(std::env::var_os(RESUME_ENV).ok_or("重进 QA 缺少首轮布局种子")?);
     let dir = store::directory()?;
     fs::create_dir_all(&dir).map_err(|e| format!("创建重进配置目录：{e}"))?;
     fs::copy(&seed, dir.join(store::FILE)).map_err(|e| format!("复制首轮布局：{e}"))?;
     let loaded = refresh_from_disk()?;
     let (exe_key, one_key, two_key) = verify_layout(&loaded, fixture)?;
     let report = output.join(REPORT);
-    append_report(&report, &format!("REOPEN_LAYOUT_ORDER={}", describe_layout(&loaded)))?;
-    append_report(&report, "PASS pin-reopen: copied first-round layout loaded in a fresh process")?;
+    append_report(
+        &report,
+        &format!("REOPEN_LAYOUT_ORDER={}", describe_layout(&loaded)),
+    )?;
+    append_report(
+        &report,
+        "PASS pin-reopen: copied first-round layout loaded in a fresh process",
+    )?;
 
     with(|u| u.action_log = None).ok_or("无法启用真实点击路径")?;
     let before = loaded.clone();
     cancel_by_escape(hwnd, two_key, &before)?;
-    append_report(&report, "PASS pin-drag: Esc cancels without changing layout")?;
+    append_report(
+        &report,
+        "PASS pin-drag: Esc cancels without changing layout",
+    )?;
     cancel_by_capture_loss(hwnd, two_key, &before)?;
-    append_report(&report, "PASS pin-drag: capture loss cancels without changing layout")?;
+    append_report(
+        &report,
+        "PASS pin-drag: capture loss cancels without changing layout",
+    )?;
 
     let after_move = reorder_to_end(hwnd, one_key)?;
     append_report(
         &report,
-        &format!("PASS pin-drag: reordered and persisted {}", describe_layout(&after_move)),
+        &format!(
+            "PASS pin-drag: reordered and persisted {}",
+            describe_layout(&after_move)
+        ),
     )?;
-    click_and_expect(hwnd, one_key, &fixture.cwd_one, "--profile=WorkAlpha\n--session=one")?;
-    append_report(&report, "PASS pin-click: reordered shortcut launched recorder with its own argv/cwd")?;
+    click_and_expect(
+        hwnd,
+        one_key,
+        &fixture.cwd_one,
+        "--profile=WorkAlpha\n--session=one",
+    )?;
+    append_report(
+        &report,
+        "PASS pin-click: reordered shortcut launched recorder with its own argv/cwd",
+    )?;
 
     // Change only the .lnk on disk. Program::launch must reject the changed
     // launch contract instead of following it or launching a fallback.
-    write_shortcut(&fixture.two, &fixture.exe, LINK_TWO_CHANGED_ARGS, &fixture.cwd_two)?;
+    write_shortcut(
+        &fixture.two,
+        &fixture.exe,
+        LINK_TWO_CHANGED_ARGS,
+        &fixture.cwd_two,
+    )?;
     click_and_expect_no_launch(hwnd, two_key, &fixture.cwd_two)?;
     append_report(&report, "PASS pin-click: changed shortcut did not launch")?;
 
@@ -573,7 +624,10 @@ unsafe fn child_round(hwnd: HWND, output: &Path, fixture: &Fixture) -> Result<()
         fixture_layout()?.order().len() == 7,
         "移除全部 QA 固定项后仍有应用项",
     )?;
-    append_report(&report, "PASS pin-remove: removed pins were absent and did not launch")?;
+    append_report(
+        &report,
+        "PASS pin-remove: removed pins were absent and did not launch",
+    )?;
     append_report(&report, "PASS pin-drop-check")?;
     Ok(())
 }

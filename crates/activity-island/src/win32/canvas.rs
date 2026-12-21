@@ -1,0 +1,2143 @@
+//! Single-canvas Direct2D + DirectWrite layered surface for the Dynamic Island.
+//! Zero Win32 child windows: smooth subpixel superellipse, soft floating shadow,
+//! Lume-style 3-ring telemetry gauges, animated media bars, and borderless vector controls.
+
+use crate::gsmtc::AlbumArt;
+use std::{
+    mem::{size_of, zeroed},
+    sync::Arc,
+};
+use windows::{
+    core::{w, Result, HSTRING},
+    Win32::{
+        Foundation::RECT as WinRect,
+        Graphics::{
+            Direct2D::{Common::*, *},
+            DirectWrite::*,
+            Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
+            Gdi::HDC as WinHdc,
+        },
+    },
+};
+use windows_numerics::{Matrix3x2, Vector2};
+use windows_sys::Win32::{
+    Foundation::{HWND, POINT, SIZE},
+    Graphics::Gdi::*,
+    UI::WindowsAndMessaging::{UpdateLayeredWindow, ULW_ALPHA},
+};
+
+pub(super) const PAD_X: f32 = 18.0;
+pub(super) const PAD_TOP: f32 = 6.0;
+pub(super) const PAD_BOTTOM: f32 = 22.0;
+pub(super) const BATTERY_EXTRA_H: f32 = 58.0;
+pub(super) const TAB_BAR_OFFSET: f32 = 30.0;
+pub(super) const MODE_CARD_H: f32 = 138.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ExpandTab {
+    Monitor,
+    Clock,
+    Focus,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum HitAction {
+    Collapse,
+    Close,
+    TabMonitor,
+    TabClock,
+    TabFocus,
+    FocusToggle,
+    FocusReset,
+    FocusPreset15,
+    FocusPreset25,
+    FocusPreset45,
+    Previous,
+    PlayPause,
+    Next,
+    Complete,
+    ToggleTopmost,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct DipRect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl DipRect {
+    pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    pub fn contains(self, px: f32, py: f32) -> bool {
+        px >= self.x && px <= self.x + self.w && py >= self.y && py <= self.y + self.h
+    }
+
+    fn to_d2d(self) -> D2D_RECT_F {
+        D2D_RECT_F {
+            left: self.x,
+            top: self.y,
+            right: self.x + self.w,
+            bottom: self.y + self.h,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct RenderModel {
+    pub pill_w: f32,
+    pub pill_h: f32,
+    pub radius: f32,
+    pub expand_t: f32,
+    pub hover_t: f32,
+    pub tucked: bool,
+    pub expanded: bool,
+    pub active: bool,
+    pub has_media_controls: bool,
+    pub playing: bool,
+    pub has_reminder: bool,
+    pub topmost: bool,
+    pub pulse_phase: f32,
+    pub time_text: String,
+    pub date_text: String,
+    pub status_badge: String,
+    pub title_text: String,
+    pub detail_text: String,
+    pub cpu_pct: Option<f32>,
+    pub gpu_pct: Option<f32>,
+    pub mem_pct: Option<f32>,
+    pub cpu_ratio: String,
+    pub cpu_meta: String,
+    pub gpu_ratio: String,
+    pub gpu_meta: String,
+    pub mem_ratio: String,
+    pub mem_meta: String,
+    pub net_summary: String,
+    pub has_battery: bool,
+    pub battery_pct: Option<u8>,
+    pub battery_charging: bool,
+    pub battery_status: String,
+    pub tab: ExpandTab,
+    pub tab_slide: f32,
+    pub theme_accent: u32,
+    pub clock_hms: String,
+    pub clock_day_progress: f32,
+    pub clock_week_progress: f32,
+    pub clock_day_label: String,
+    pub clock_week_label: String,
+    pub focus_running: bool,
+    pub focus_preset_mins: u16,
+    pub focus_remaining_secs: u32,
+    pub focus_total_secs: u32,
+    pub album_art: Option<Arc<AlbumArt>>,
+    pub media_progress: Option<(f32, String)>,
+    pub snap_center_guide: bool,
+    pub toast_text: Option<String>,
+    pub toast_accent: u32,
+    pub complete_label: String,
+    pub topmost_label: String,
+    pub idle_footer: String,
+    pub hover_action: Option<HitAction>,
+    pub pressed_action: Option<HitAction>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct HitZone {
+    pub action: HitAction,
+    pub rect: DipRect,
+}
+
+pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
+    let mut zones = Vec::new();
+    if model.tucked && !model.expanded {
+        return zones;
+    }
+    let px = PAD_X;
+    let py = PAD_TOP;
+    let pw = model.pill_w;
+    let ph = model.pill_h;
+
+    if model.expanded && model.expand_t > 0.35 {
+        // Header subtle icon buttons (borderless, hover circle only)
+        zones.push(HitZone {
+            action: HitAction::Collapse,
+            rect: DipRect::new(px + pw - 68.0, py + 10.0, 26.0, 26.0),
+        });
+        zones.push(HitZone {
+            action: HitAction::Close,
+            rect: DipRect::new(px + pw - 36.0, py + 10.0, 26.0, 26.0),
+        });
+        let seg_w = 228.0f32.min(pw - 28.0);
+        let seg_x = px + (pw - seg_w) * 0.5;
+        let seg_y = py + 44.0;
+        let seg_item_w = seg_w / 3.0;
+        zones.push(HitZone {
+            action: HitAction::TabMonitor,
+            rect: DipRect::new(seg_x, seg_y, seg_item_w, 26.0),
+        });
+        zones.push(HitZone {
+            action: HitAction::TabClock,
+            rect: DipRect::new(seg_x + seg_item_w, seg_y, seg_item_w, 26.0),
+        });
+        zones.push(HitZone {
+            action: HitAction::TabFocus,
+            rect: DipRect::new(seg_x + seg_item_w * 2.0, seg_y, seg_item_w, 26.0),
+        });
+
+        let card_x = px + 14.0;
+        let card_y = py + 48.0 + TAB_BAR_OFFSET;
+        let card_w = (pw - 28.0).max(120.0);
+        if model.tab == ExpandTab::Focus {
+            let preset_y = card_y + 12.0;
+            let p_w = 42.0;
+            let p_gap = 6.0;
+            let p_right = card_x + card_w - 14.0;
+            zones.push(HitZone {
+                action: HitAction::FocusPreset45,
+                rect: DipRect::new(p_right - p_w, preset_y, p_w, 22.0),
+            });
+            zones.push(HitZone {
+                action: HitAction::FocusPreset25,
+                rect: DipRect::new(p_right - p_w * 2.0 - p_gap, preset_y, p_w, 22.0),
+            });
+            zones.push(HitZone {
+                action: HitAction::FocusPreset15,
+                rect: DipRect::new(p_right - p_w * 3.0 - p_gap * 2.0, preset_y, p_w, 22.0),
+            });
+            let btn_y = card_y + 68.0;
+            zones.push(HitZone {
+                action: HitAction::FocusReset,
+                rect: DipRect::new(card_x + card_w - 156.0, btn_y, 58.0, 28.0),
+            });
+            zones.push(HitZone {
+                action: HitAction::FocusToggle,
+                rect: DipRect::new(card_x + card_w - 92.0, btn_y, 78.0, 28.0),
+            });
+        }
+
+        let battery_h = if model.tab == ExpandTab::Monitor && model.has_battery {
+            BATTERY_EXTRA_H
+        } else {
+            0.0
+        };
+        let bot_y = card_y + MODE_CARD_H + battery_h + 10.0;
+        let by = bot_y + 19.0;
+        if model.has_reminder {
+            zones.push(HitZone {
+                action: HitAction::Complete,
+                rect: DipRect::new(px + pw - 96.0, by, 72.0, 30.0),
+            });
+        } else if model.has_media_controls {
+            zones.push(HitZone {
+                action: HitAction::Previous,
+                rect: DipRect::new(px + pw - 122.0, by, 30.0, 30.0),
+            });
+            zones.push(HitZone {
+                action: HitAction::PlayPause,
+                rect: DipRect::new(px + pw - 86.0, by - 2.0, 34.0, 34.0),
+            });
+            zones.push(HitZone {
+                action: HitAction::Next,
+                rect: DipRect::new(px + pw - 46.0, by, 30.0, 30.0),
+            });
+        } else {
+            zones.push(HitZone {
+                action: HitAction::ToggleTopmost,
+                rect: DipRect::new(px + pw - 104.0, py + ph - 37.0, 88.0, 25.0),
+            });
+        }
+    } else if !model.expanded
+        && model.toast_text.is_none()
+        && model.has_media_controls
+        && !model.has_reminder
+        && pw >= 200.0
+    {
+        zones.push(HitZone {
+            action: HitAction::PlayPause,
+            rect: DipRect::new(px + pw - 32.0, py + (ph - 24.0) * 0.5, 24.0, 24.0),
+        });
+    }
+    zones
+}
+
+pub(super) fn pill_bounds(model: &RenderModel) -> DipRect {
+    DipRect::new(PAD_X, PAD_TOP, model.pill_w, model.pill_h)
+}
+
+pub(super) struct IslandCanvas {
+    d2d: ID2D1Factory,
+    rt: ID2D1DCRenderTarget,
+    brush: ID2D1SolidColorBrush,
+    round_stroke: ID2D1StrokeStyle,
+    write: IDWriteFactory,
+    fmt_time_compact: IDWriteTextFormat,
+    fmt_date_compact: IDWriteTextFormat,
+    fmt_time_exp: IDWriteTextFormat,
+    fmt_date_exp: IDWriteTextFormat,
+    fmt_ring_val: IDWriteTextFormat,
+    fmt_ring_lbl: IDWriteTextFormat,
+    fmt_ring_sub: IDWriteTextFormat,
+    fmt_title: IDWriteTextFormat,
+    fmt_caption: IDWriteTextFormat,
+    fmt_pill_btn: IDWriteTextFormat,
+    fmt_battery_pct: IDWriteTextFormat,
+    fmt_battery_status: IDWriteTextFormat,
+    fmt_clock_big: IDWriteTextFormat,
+    fmt_focus_big: IDWriteTextFormat,
+    fmt_media_time: IDWriteTextFormat,
+    cached_art_key: String,
+    cached_art_bmp: Option<ID2D1Bitmap>,
+    mem_dc: HDC,
+    bitmap: HBITMAP,
+    old_bmp: HGDIOBJ,
+    surf_w: i32,
+    surf_h: i32,
+}
+
+impl IslandCanvas {
+    pub unsafe fn new() -> Result<Self> {
+        let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
+        let props = D2D1_RENDER_TARGET_PROPERTIES {
+            r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            dpiX: 96.0,
+            dpiY: 96.0,
+            usage: D2D1_RENDER_TARGET_USAGE_NONE,
+            minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
+        };
+        let rt = d2d.CreateDCRenderTarget(&props)?;
+        rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        rt.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        let brush = rt.CreateSolidColorBrush(&rgba(0xFFFFFF, 1.0), None)?;
+        let stroke_props = D2D1_STROKE_STYLE_PROPERTIES {
+            startCap: D2D1_CAP_STYLE_ROUND,
+            endCap: D2D1_CAP_STYLE_ROUND,
+            dashCap: D2D1_CAP_STYLE_ROUND,
+            lineJoin: D2D1_LINE_JOIN_ROUND,
+            miterLimit: 10.0,
+            dashStyle: D2D1_DASH_STYLE_SOLID,
+            dashOffset: 0.0,
+        };
+        let round_stroke = d2d.CreateStrokeStyle(&stroke_props, None)?;
+        let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+
+        let make_fmt = |size: f32, weight: i32, align: DWRITE_TEXT_ALIGNMENT| -> Result<IDWriteTextFormat> {
+            let f = write.CreateTextFormat(
+                w!("Microsoft YaHei UI"),
+                None,
+                DWRITE_FONT_WEIGHT(weight),
+                DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL,
+                size,
+                w!("zh-CN"),
+            )?;
+            f.SetTextAlignment(align)?;
+            f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+            f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+            let trim = DWRITE_TRIMMING {
+                granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+                delimiter: 0,
+                delimiterCount: 0,
+            };
+            if let Ok(ellipsis) = write.CreateEllipsisTrimmingSign(&f) {
+                let _ = f.SetTrimming(&trim, &ellipsis);
+            }
+            Ok(f)
+        };
+
+        let fmt_time_compact = make_fmt(14.5, 600, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+        let fmt_date_compact = make_fmt(11.5, 500, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+        let fmt_time_exp = make_fmt(19.0, 700, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+        let fmt_date_exp = make_fmt(12.0, 400, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+        let fmt_ring_val = make_fmt(14.5, 700, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+        let fmt_ring_lbl = make_fmt(10.5, 600, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+        let fmt_ring_sub = make_fmt(9.5, 500, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+        let fmt_title = make_fmt(13.0, 600, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+        let fmt_caption = make_fmt(11.0, 400, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+        let fmt_pill_btn = make_fmt(11.0, 600, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+        let fmt_battery_pct = make_fmt(19.5, 700, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+        let fmt_battery_status = make_fmt(11.0, 600, DWRITE_TEXT_ALIGNMENT_TRAILING)?;
+        let fmt_clock_big = make_fmt(34.0, 700, DWRITE_TEXT_ALIGNMENT_CENTER)?;
+        let fmt_focus_big = make_fmt(32.0, 700, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+        let fmt_media_time = make_fmt(10.0, 500, DWRITE_TEXT_ALIGNMENT_TRAILING)?;
+
+        let screen_dc = GetDC(0);
+        let mem_dc = CreateCompatibleDC(screen_dc);
+        ReleaseDC(0, screen_dc);
+
+        Ok(Self {
+            d2d,
+            rt,
+            brush,
+            round_stroke,
+            write,
+            fmt_time_compact,
+            fmt_date_compact,
+            fmt_time_exp,
+            fmt_date_exp,
+            fmt_ring_val,
+            fmt_ring_lbl,
+            fmt_ring_sub,
+            fmt_title,
+            fmt_caption,
+            fmt_pill_btn,
+            fmt_battery_pct,
+            fmt_battery_status,
+            fmt_clock_big,
+            fmt_focus_big,
+            fmt_media_time,
+            cached_art_key: String::new(),
+            cached_art_bmp: None,
+            mem_dc,
+            bitmap: 0,
+            old_bmp: 0,
+            surf_w: 0,
+            surf_h: 0,
+        })
+    }
+
+    unsafe fn ensure_surface(&mut self, w: i32, h: i32) -> bool {
+        if self.mem_dc == 0 || w <= 0 || h <= 0 {
+            return false;
+        }
+        if self.bitmap != 0 && self.surf_w == w && self.surf_h == h {
+            return true;
+        }
+        self.release_bitmap();
+        let mut bmi: BITMAPINFO = zeroed();
+        bmi.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+        bmi.bmiHeader.biWidth = w;
+        bmi.bmiHeader.biHeight = -h;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB as u32;
+        let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
+        let bmp = CreateDIBSection(self.mem_dc, &bmi, DIB_RGB_COLORS, &mut bits, 0, 0);
+        if bmp == 0 || bits.is_null() {
+            return false;
+        }
+        self.old_bmp = SelectObject(self.mem_dc, bmp);
+        self.bitmap = bmp;
+        self.surf_w = w;
+        self.surf_h = h;
+        true
+    }
+
+    unsafe fn release_bitmap(&mut self) {
+        if self.bitmap != 0 {
+            if self.mem_dc != 0 && self.old_bmp != 0 {
+                SelectObject(self.mem_dc, self.old_bmp);
+            }
+            DeleteObject(self.bitmap);
+            self.bitmap = 0;
+            self.old_bmp = 0;
+            self.surf_w = 0;
+            self.surf_h = 0;
+        }
+    }
+
+    pub unsafe fn present(
+        &mut self,
+        hwnd: HWND,
+        screen_x: i32,
+        screen_y: i32,
+        scale: f32,
+        model: &RenderModel,
+    ) -> bool {
+        let total_w_dip = model.pill_w + PAD_X * 2.0;
+        let total_h_dip = model.pill_h + PAD_TOP + PAD_BOTTOM;
+        let px_w = (total_w_dip * scale).ceil().max(4.0) as i32;
+        let px_h = (total_h_dip * scale).ceil().max(4.0) as i32;
+        if !self.ensure_surface(px_w, px_h) {
+            return false;
+        }
+        let bind_rect = WinRect {
+            left: 0,
+            top: 0,
+            right: px_w,
+            bottom: px_h,
+        };
+        if self.rt.BindDC(WinHdc(self.mem_dc as _), &bind_rect).is_err() {
+            return false;
+        }
+
+        self.rt.BeginDraw();
+        self.rt.SetTransform(&Matrix3x2::scale(scale, scale));
+        self.rt.Clear(Some(&D2D1_COLOR_F {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+            a: 0.0,
+        }));
+
+        self.sync_album_bitmap(model.album_art.as_deref());
+        self.paint_scene(model);
+
+        if self.rt.EndDraw(None, None).is_err() {
+            return false;
+        }
+
+        let dst = POINT {
+            x: screen_x,
+            y: screen_y,
+        };
+        let size = SIZE {
+            cx: px_w,
+            cy: px_h,
+        };
+        let src = POINT { x: 0, y: 0 };
+        let blend = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            BlendFlags: 0,
+            SourceConstantAlpha: 255,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+        };
+        UpdateLayeredWindow(
+            hwnd,
+            0,
+            &dst,
+            &size,
+            self.mem_dc,
+            &src,
+            0,
+            &blend,
+            ULW_ALPHA,
+        ) != 0
+    }
+
+    unsafe fn sync_album_bitmap(&mut self, art: Option<&AlbumArt>) {
+        match art {
+            None => {
+                self.cached_art_key.clear();
+                self.cached_art_bmp = None;
+            }
+            Some(a) => {
+                if self.cached_art_key == a.key && self.cached_art_bmp.is_some() {
+                    return;
+                }
+                let props = D2D1_BITMAP_PROPERTIES {
+                    pixelFormat: D2D1_PIXEL_FORMAT {
+                        format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                        alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                    },
+                    dpiX: 96.0,
+                    dpiY: 96.0,
+                };
+                let size = D2D_SIZE_U {
+                    width: a.width,
+                    height: a.height,
+                };
+                self.cached_art_bmp = self
+                    .rt
+                    .CreateBitmap(size, Some(a.bgra.as_ptr().cast()), a.width * 4, &props)
+                    .ok();
+                self.cached_art_key = a.key.clone();
+            }
+        }
+    }
+
+    unsafe fn draw_rounded_artwork(&self, rect: DipRect, radius: f32, alpha: f32) -> bool {
+        let Some(ref bmp) = self.cached_art_bmp else {
+            return false;
+        };
+        if let Ok(geo) = self.d2d.CreateRoundedRectangleGeometry(&D2D1_ROUNDED_RECT {
+            rect: rect.to_d2d(),
+            radiusX: radius,
+            radiusY: radius,
+        }) {
+            if let Ok(lyr) = self.rt.CreateLayer(None) {
+                let params = D2D1_LAYER_PARAMETERS {
+                    contentBounds: rect.to_d2d(),
+                    geometricMask: std::mem::ManuallyDrop::new(Some(geo.into())),
+                    maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                    maskTransform: Matrix3x2::identity(),
+                    opacity: alpha.clamp(0.0, 1.0),
+                    opacityBrush: std::mem::ManuallyDrop::new(None),
+                    layerOptions: D2D1_LAYER_OPTIONS_NONE,
+                };
+                self.rt.PushLayer(&params, &lyr);
+                let _ = std::mem::ManuallyDrop::into_inner(params.geometricMask);
+                let dst = rect.to_d2d();
+                self.rt.DrawBitmap(
+                    bmp,
+                    Some(&dst),
+                    1.0,
+                    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                    None,
+                );
+                self.rt.PopLayer();
+                return true;
+            }
+        }
+        false
+    }
+
+    unsafe fn paint_scene(&self, m: &RenderModel) {
+        let px = PAD_X;
+        let py = PAD_TOP;
+        let pw = m.pill_w.max(24.0);
+        let ph = m.pill_h.max(8.0);
+        let r = m.radius.clamp(2.0, pw.min(ph) * 0.5);
+        let curvature = 2.0 + 1.4 * m.expand_t.clamp(0.0, 1.0);
+
+        // 1. Multi-layer soft ambient drop shadow beneath the floating obsidian island
+        let shadow_boost = 1.0 + 0.25 * m.expand_t.clamp(0.0, 1.0);
+        for (spread, dy, alpha) in [
+            (10.0, 8.0, 0.055),
+            (6.5, 5.5, 0.095),
+            (3.5, 3.0, 0.145),
+            (1.2, 1.2, 0.18),
+        ] {
+            let sr = (r + spread * 0.5).min((pw + spread * 2.0).min(ph + spread * 2.0) * 0.5);
+            if let Ok(geo) = superellipse_path(
+                &self.d2d,
+                px - spread,
+                py + dy - spread * 0.45,
+                pw + spread * 2.0,
+                ph + spread * 1.6,
+                sr,
+                curvature,
+            ) {
+                self.brush.SetColor(&rgba(0x000000, alpha * shadow_boost));
+                self.rt.FillGeometry(&geo, &self.brush, None);
+            }
+        }
+
+        // 2. Main obsidian superellipse body + top optical glass sheen + specular hairline rim
+        let Ok(body) = superellipse_path(&self.d2d, px, py, pw, ph, r, curvature) else {
+            return;
+        };
+        self.brush.SetColor(&rgba(0x0A0C12, 0.96));
+        self.rt.FillGeometry(&body, &self.brush, None);
+
+        // Subtle top ambient sheen gradient (non-purple cool slate glass highlight)
+        let sheen_alpha = 0.065 + 0.035 * m.hover_t.clamp(0.0, 1.0);
+        if let Ok(stops) = self.rt.CreateGradientStopCollection(
+            &[
+                D2D1_GRADIENT_STOP {
+                    position: 0.0,
+                    color: rgba(0xE8F1FF, sheen_alpha),
+                },
+                D2D1_GRADIENT_STOP {
+                    position: 0.42,
+                    color: rgba(0xCBD5E1, sheen_alpha * 0.18),
+                },
+                D2D1_GRADIENT_STOP {
+                    position: 1.0,
+                    color: rgba(0x0A0C12, 0.0),
+                },
+            ],
+            D2D1_GAMMA_2_2,
+            D2D1_EXTEND_MODE_CLAMP,
+        ) {
+            let lg_props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                startPoint: Vector2 { X: px, Y: py },
+                endPoint: Vector2 {
+                    X: px,
+                    Y: py + ph.min(72.0),
+                },
+            };
+            if let Ok(grad) = self.rt.CreateLinearGradientBrush(&lg_props, None, &stops) {
+                self.rt.FillGeometry(&body, &grad, None);
+            }
+        }
+
+        // Directional 1px inner-feeling optical rim
+        let rim_top = 0.16 + 0.11 * m.hover_t.clamp(0.0, 1.0);
+        if let Ok(stops) = self.rt.CreateGradientStopCollection(
+            &[
+                D2D1_GRADIENT_STOP {
+                    position: 0.0,
+                    color: rgba(0xFFFFFF, rim_top),
+                },
+                D2D1_GRADIENT_STOP {
+                    position: 0.55,
+                    color: rgba(0xCBD5E1, rim_top * 0.45),
+                },
+                D2D1_GRADIENT_STOP {
+                    position: 1.0,
+                    color: rgba(0x94A3B8, rim_top * 0.28),
+                },
+            ],
+            D2D1_GAMMA_2_2,
+            D2D1_EXTEND_MODE_CLAMP,
+        ) {
+            let lg_props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                startPoint: Vector2 { X: px, Y: py },
+                endPoint: Vector2 { X: px, Y: py + ph },
+            };
+            if let Ok(grad) = self.rt.CreateLinearGradientBrush(&lg_props, None, &stops) {
+                self.rt.DrawGeometry(&body, &grad, 1.0, None);
+            }
+        }
+
+        // Clip all interior content to the obsidian pill/card geometry
+        let layer = self.rt.CreateLayer(None).ok();
+        if let Some(ref lyr) = layer {
+            let params = D2D1_LAYER_PARAMETERS {
+                contentBounds: D2D_RECT_F {
+                    left: px,
+                    top: py,
+                    right: px + pw,
+                    bottom: py + ph,
+                },
+                geometricMask: std::mem::ManuallyDrop::new(Some(body.clone().into())),
+                maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                maskTransform: Matrix3x2::identity(),
+                opacity: 1.0,
+                opacityBrush: std::mem::ManuallyDrop::new(None),
+                layerOptions: D2D1_LAYER_OPTIONS_NONE,
+            };
+            self.rt.PushLayer(&params, lyr);
+            let _ = std::mem::ManuallyDrop::into_inner(params.geometricMask);
+        }
+
+        // 3. Tucked sliver
+        if m.tucked && m.expand_t < 0.05 && ph < 18.0 {
+            let bar_w = (pw * 0.34).min(40.0);
+            let bar_x = px + (pw - bar_w) * 0.5;
+            let bar_y = py + (ph - 3.0) * 0.5;
+            self.brush.SetColor(&rgba(0x94A3B8, 0.45));
+            self.rt.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: DipRect::new(bar_x, bar_y, bar_w, 3.0).to_d2d(),
+                    radiusX: 1.5,
+                    radiusY: 1.5,
+                },
+                &self.brush,
+            );
+        } else {
+            let exp = m.expand_t.clamp(0.0, 1.0);
+            let compact_alpha = (1.0 - exp * 1.9).clamp(0.0, 1.0);
+            let expanded_alpha = ((exp - 0.25) / 0.75).clamp(0.0, 1.0);
+
+            if compact_alpha > 0.02 {
+                self.paint_compact(m, px, py, pw, ph, compact_alpha);
+            }
+            if expanded_alpha > 0.02 {
+                self.paint_expanded(m, px, py, pw, ph, expanded_alpha);
+            }
+        }
+
+        if layer.is_some() {
+            self.rt.PopLayer();
+        }
+
+        if m.snap_center_guide {
+            let mid_x = px + pw * 0.5;
+            self.brush.SetColor(&rgba(m.theme_accent, 0.92));
+            self.rt.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: DipRect::new(mid_x - 16.0, (py - 4.0).max(0.5), 32.0, 2.5).to_d2d(),
+                    radiusX: 1.25,
+                    radiusY: 1.25,
+                },
+                &self.brush,
+            );
+        }
+    }
+
+    unsafe fn paint_compact(
+        &self,
+        m: &RenderModel,
+        px: f32,
+        py: f32,
+        pw: f32,
+        ph: f32,
+        alpha: f32,
+    ) {
+        let cy = py + ph * 0.5;
+        let has_toast = m.toast_text.as_deref().is_some_and(|t| !t.is_empty());
+        let show_focus_compact = !has_toast && !m.active && !m.has_reminder && m.focus_running;
+        let has_compact_art =
+            !has_toast && m.active && !m.has_reminder && self.cached_art_bmp.is_some();
+        if has_compact_art {
+            let art_r = DipRect::new(px + 9.0, cy - 10.0, 20.0, 20.0);
+            if self.draw_rounded_artwork(art_r, 5.5, alpha) {
+                let accent = m
+                    .album_art
+                    .as_ref()
+                    .map(|a| a.accent_rgb)
+                    .unwrap_or(0x34D399);
+                self.brush.SetColor(&rgba(accent, 0.45 * alpha));
+                self.rt.DrawRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: art_r.to_d2d(),
+                        radiusX: 5.5,
+                        radiusY: 5.5,
+                    },
+                    &self.brush,
+                    0.8,
+                    None,
+                );
+            }
+        } else if !has_toast && m.active && !m.has_reminder && m.playing {
+            self.draw_wave_bars(px + 14.0, cy, 12.0, m.pulse_phase, 0x34D399, alpha);
+        } else {
+            let dot_color = if has_toast {
+                m.toast_accent
+            } else if m.has_reminder || show_focus_compact {
+                0xF59E0B
+            } else if m.active {
+                0x34D399
+            } else {
+                m.theme_accent
+            };
+            let pulse = 0.72 + 0.28 * m.pulse_phase.sin();
+            let dot_x = px + 16.0;
+            self.brush
+                .SetColor(&rgba(dot_color, 0.22 * pulse * alpha));
+            self.rt.FillEllipse(
+                &D2D1_ELLIPSE {
+                    point: Vector2 { X: dot_x, Y: cy },
+                    radiusX: 6.2,
+                    radiusY: 6.2,
+                },
+                &self.brush,
+            );
+            self.brush.SetColor(&rgba(dot_color, 0.96 * alpha));
+            self.rt.FillEllipse(
+                &D2D1_ELLIPSE {
+                    point: Vector2 { X: dot_x, Y: cy },
+                    radiusX: 3.1,
+                    radiusY: 3.1,
+                },
+                &self.brush,
+            );
+        }
+
+        // Crisp tabular clock
+        let time_x = if has_compact_art || (!has_toast && m.active && !m.has_reminder && m.playing)
+        {
+            px + 33.0
+        } else {
+            px + 27.0
+        };
+        self.draw_text(
+            &m.time_text,
+            &self.fmt_time_compact,
+            DipRect::new(time_x, py, 48.0, ph),
+            0xF8FAFC,
+            0.98 * alpha,
+        );
+
+        // Subtle vertical divider
+        let div_x = time_x + 48.0;
+        self.brush.SetColor(&rgba(0xFFFFFF, 0.16 * alpha));
+        self.rt.FillRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: DipRect::new(div_x, cy - 6.5, 1.0, 13.0).to_d2d(),
+                radiusX: 0.5,
+                radiusY: 0.5,
+            },
+            &self.brush,
+        );
+
+        // Right info: active track/reminder title or calm date/weather
+        let has_compact_play =
+            !has_toast && m.has_media_controls && !m.has_reminder && pw >= 200.0;
+        let right_pad = if has_compact_play { 36.0 } else { 14.0 };
+        let text_x = div_x + 9.0;
+        let text_w = (px + pw - right_pad - text_x).max(20.0);
+        let focus_compact_text = if show_focus_compact {
+            format!(
+                "专注 {:02}:{:02}",
+                m.focus_remaining_secs / 60,
+                m.focus_remaining_secs % 60
+            )
+        } else {
+            String::new()
+        };
+        let (info_text, info_color) = if let Some(ref toast) = m.toast_text {
+            (toast.as_str(), 0xF1F5F9)
+        } else if m.active && !m.title_text.is_empty() {
+            (m.title_text.as_str(), 0xE2E8F0)
+        } else if show_focus_compact {
+            (focus_compact_text.as_str(), 0xFCD34D)
+        } else {
+            (m.date_text.as_str(), 0xA6B0C3)
+        };
+        self.draw_text(
+            info_text,
+            &self.fmt_date_compact,
+            DipRect::new(text_x, py, text_w, ph),
+            info_color,
+            0.95 * alpha,
+        );
+
+        // Optional borderless play/pause icon ONLY when music is active
+        if has_compact_play {
+            let btn = DipRect::new(px + pw - 32.0, py + (ph - 24.0) * 0.5, 24.0, 24.0);
+            let is_hover = m.hover_action == Some(HitAction::PlayPause);
+            if is_hover {
+                self.brush.SetColor(&rgba(0xFFFFFF, 0.14 * alpha));
+                self.rt.FillEllipse(
+                    &D2D1_ELLIPSE {
+                        point: Vector2 {
+                            X: btn.x + btn.w * 0.5,
+                            Y: btn.y + btn.h * 0.5,
+                        },
+                        radiusX: 11.5,
+                        radiusY: 11.5,
+                    },
+                    &self.brush,
+                );
+            }
+            if m.playing {
+                self.draw_pause_icon(btn.x + 12.0, btn.y + 12.0, 4.5, 0x34D399, alpha);
+            } else {
+                self.draw_play_icon(btn.x + 12.5, btn.y + 12.0, 4.5, 0xF8FAFC, alpha);
+            }
+        }
+    }
+
+    unsafe fn paint_expanded(
+        &self,
+        m: &RenderModel,
+        px: f32,
+        py: f32,
+        pw: f32,
+        ph: f32,
+        alpha: f32,
+    ) {
+        // 1. Header bar: status dot + bold clock + date/weather + borderless collapse/close icons
+        let dot_color = if m.has_reminder || m.focus_running {
+            0xF59E0B
+        } else if m.active {
+            0x34D399
+        } else {
+            m.theme_accent
+        };
+        let hdr_cy = py + 24.0;
+        self.brush.SetColor(&rgba(dot_color, 0.22 * alpha));
+        self.rt.FillEllipse(
+            &D2D1_ELLIPSE {
+                point: Vector2 {
+                    X: px + 22.0,
+                    Y: hdr_cy,
+                },
+                radiusX: 6.5,
+                radiusY: 6.5,
+            },
+            &self.brush,
+        );
+        self.brush.SetColor(&rgba(dot_color, 0.96 * alpha));
+        self.rt.FillEllipse(
+            &D2D1_ELLIPSE {
+                point: Vector2 {
+                    X: px + 22.0,
+                    Y: hdr_cy,
+                },
+                radiusX: 3.2,
+                radiusY: 3.2,
+            },
+            &self.brush,
+        );
+
+        self.draw_text(
+            &m.time_text,
+            &self.fmt_time_exp,
+            DipRect::new(px + 34.0, py + 8.0, 66.0, 32.0),
+            0xF8FAFC,
+            0.98 * alpha,
+        );
+        self.draw_text(
+            &m.date_text,
+            &self.fmt_date_exp,
+            DipRect::new(px + 102.0, py + 11.0, (pw - 180.0).max(60.0), 26.0),
+            0x94A3B8,
+            0.95 * alpha,
+        );
+
+        // Borderless vector Collapse & Close buttons (soft circular glow ONLY on hover — ZERO square box!)
+        for (action, bx) in [
+            (HitAction::Collapse, px + pw - 68.0),
+            (HitAction::Close, px + pw - 36.0),
+        ] {
+            let cx = bx + 13.0;
+            let cy = py + 23.0;
+            let hovered = m.hover_action == Some(action);
+            let pressed = m.pressed_action == Some(action);
+            if hovered || pressed {
+                let bg_alpha = if pressed { 0.22 } else { 0.13 };
+                let bg_color = if action == HitAction::Close && hovered {
+                    0xEF4444
+                } else {
+                    0xFFFFFF
+                };
+                self.brush.SetColor(&rgba(bg_color, bg_alpha * alpha));
+                self.rt.FillEllipse(
+                    &D2D1_ELLIPSE {
+                        point: Vector2 { X: cx, Y: cy },
+                        radiusX: 12.5,
+                        radiusY: 12.5,
+                    },
+                    &self.brush,
+                );
+            }
+            let fg = if hovered { 0xFFFFFF } else { 0x94A3B8 };
+            if action == HitAction::Collapse {
+                self.draw_chevron_up(cx, cy, 4.4, fg, 0.95 * alpha);
+            } else {
+                self.draw_close_x(cx, cy, 4.0, fg, 0.95 * alpha);
+            }
+        }
+
+        // 1.5 Borderless 3-segment glass pill tab switcher (监控 / 时钟 / 专注)
+        let seg_w = 228.0f32.min(pw - 28.0);
+        let seg_x = px + (pw - seg_w) * 0.5;
+        let seg_y = py + 44.0;
+        let seg_h = 26.0;
+        self.brush.SetColor(&rgba(0xFFFFFF, 0.055 * alpha));
+        self.rt.FillRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: DipRect::new(seg_x, seg_y, seg_w, seg_h).to_d2d(),
+                radiusX: 13.0,
+                radiusY: 13.0,
+            },
+            &self.brush,
+        );
+        let seg_item_w = seg_w / 3.0;
+        // Smooth spring-driven sliding active tab pill tinted with global theme accent
+        let slider_pos = m.tab_slide.clamp(0.0, 2.0);
+        let slider_x = seg_x + seg_item_w * slider_pos + 2.0;
+        let slider_rect = DipRect::new(slider_x, seg_y + 2.0, seg_item_w - 4.0, seg_h - 4.0);
+        self.brush.SetColor(&rgba(m.theme_accent, 0.16 * alpha));
+        self.rt.FillRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: slider_rect.to_d2d(),
+                radiusX: 11.0,
+                radiusY: 11.0,
+            },
+            &self.brush,
+        );
+        self.brush.SetColor(&rgba(0xFFFFFF, 0.10 * alpha));
+        self.rt.FillRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: slider_rect.to_d2d(),
+                radiusX: 11.0,
+                radiusY: 11.0,
+            },
+            &self.brush,
+        );
+        self.brush.SetColor(&rgba(m.theme_accent, 0.42 * alpha));
+        self.rt.DrawRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: slider_rect.to_d2d(),
+                radiusX: 11.0,
+                radiusY: 11.0,
+            },
+            &self.brush,
+            0.85,
+            None,
+        );
+        for (idx, (tab_kind, action, label)) in [
+            (ExpandTab::Monitor, HitAction::TabMonitor, "监控"),
+            (ExpandTab::Clock, HitAction::TabClock, "时钟"),
+            (ExpandTab::Focus, HitAction::TabFocus, "专注"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let tx = seg_x + seg_item_w * idx as f32;
+            let active_tab = m.tab == tab_kind;
+            let hovered = m.hover_action == Some(action);
+            if !active_tab && hovered {
+                let pill = DipRect::new(tx + 2.0, seg_y + 2.0, seg_item_w - 4.0, seg_h - 4.0);
+                self.brush.SetColor(&rgba(0xFFFFFF, 0.06 * alpha));
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: pill.to_d2d(),
+                        radiusX: 11.0,
+                        radiusY: 11.0,
+                    },
+                    &self.brush,
+                );
+            }
+            self.draw_text(
+                label,
+                &self.fmt_pill_btn,
+                DipRect::new(tx, seg_y, seg_item_w, seg_h),
+                if active_tab {
+                    0xF8FAFC
+                } else if hovered {
+                    0xE2E8F0
+                } else {
+                    0x94A3B8
+                },
+                0.96 * alpha,
+            );
+            if tab_kind == ExpandTab::Focus && m.focus_running {
+                self.brush.SetColor(&rgba(0xF59E0B, 0.96 * alpha));
+                self.rt.FillEllipse(
+                    &D2D1_ELLIPSE {
+                        point: Vector2 {
+                            X: tx + seg_item_w - 13.0,
+                            Y: seg_y + seg_h * 0.5,
+                        },
+                        radiusX: 2.6,
+                        radiusY: 2.6,
+                    },
+                    &self.brush,
+                );
+            }
+        }
+
+        // 2. Primary Mode Card (Monitor / Clock / Focus)
+        let card_x = px + 14.0;
+        let card_y = py + 48.0 + TAB_BAR_OFFSET;
+        let card_w = (pw - 28.0).max(120.0);
+        let card_h = MODE_CARD_H;
+        let card_rr = D2D1_ROUNDED_RECT {
+            rect: DipRect::new(card_x, card_y, card_w, card_h).to_d2d(),
+            radiusX: 16.0,
+            radiusY: 16.0,
+        };
+        self.brush.SetColor(&rgba(0xFFFFFF, 0.048 * alpha));
+        self.rt.FillRoundedRectangle(&card_rr, &self.brush);
+        self.brush.SetColor(&rgba(0xFFFFFF, 0.08 * alpha));
+        self.rt.DrawRoundedRectangle(&card_rr, &self.brush, 0.9, None);
+
+        match m.tab {
+            ExpandTab::Monitor => {
+                let ring_cy = card_y + 34.0;
+                let ring_r = 22.0;
+                let ring_stroke = 4.8;
+                let spacing = card_w / 3.0;
+                let gauges = [
+                    (m.cpu_ratio.as_str(), m.cpu_meta.as_str(), m.cpu_pct, m.theme_accent, lighten_rgb(m.theme_accent, 0.35)),
+                    (m.gpu_ratio.as_str(), m.gpu_meta.as_str(), m.gpu_pct, 0x34D399u32, 0x6EE7B7u32),
+                    (m.mem_ratio.as_str(), m.mem_meta.as_str(), m.mem_pct, 0xF59E0Bu32, 0xFCD34Du32),
+                ];
+                for (idx, (label, meta, pct, color, sub_color)) in gauges.iter().enumerate() {
+                    let cx = card_x + spacing * (idx as f32 + 0.5);
+                    self.draw_ring(cx, ring_cy, ring_r, ring_stroke, *pct, *color, alpha);
+                    let val_str = pct
+                        .map(|v| format!("{}%", v.clamp(0.0, 100.0).round() as u32))
+                        .unwrap_or_else(|| "—".to_string());
+                    self.draw_text(
+                        &val_str,
+                        &self.fmt_ring_val,
+                        DipRect::new(cx - 24.0, ring_cy - 11.0, 48.0, 22.0),
+                        0xF8FAFC,
+                        0.98 * alpha,
+                    );
+                    self.draw_text(
+                        label,
+                        &self.fmt_ring_lbl,
+                        DipRect::new(cx - spacing * 0.48, card_y + 60.0, spacing * 0.96, 15.0),
+                        0xE2E8F0,
+                        0.94 * alpha,
+                    );
+                    if !meta.is_empty() {
+                        self.draw_text(
+                            meta,
+                            &self.fmt_ring_sub,
+                            DipRect::new(cx - spacing * 0.48, card_y + 76.0, spacing * 0.96, 14.0),
+                            *sub_color,
+                            0.86 * alpha,
+                        );
+                    }
+                }
+
+                let net_pill =
+                    DipRect::new(card_x + 16.0, card_y + 104.0, (card_w - 32.0).max(140.0), 22.0);
+                self.brush.SetColor(&rgba(0xFFFFFF, 0.042 * alpha));
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: net_pill.to_d2d(),
+                        radiusX: 11.0,
+                        radiusY: 11.0,
+                    },
+                    &self.brush,
+                );
+                self.draw_text(
+                    &m.net_summary,
+                    &self.fmt_ring_lbl,
+                    net_pill,
+                    0x7DD3FC,
+                    0.90 * alpha,
+                );
+            }
+            ExpandTab::Clock => {
+                self.draw_text(
+                    &m.clock_hms,
+                    &self.fmt_clock_big,
+                    DipRect::new(card_x + 12.0, card_y + 10.0, card_w - 24.0, 46.0),
+                    0xF8FAFC,
+                    0.98 * alpha,
+                );
+                let half_w = (card_w - 40.0) * 0.5;
+                for (idx, (label, progress, col_a, col_b)) in [
+                    (&m.clock_day_label, m.clock_day_progress, lighten_rgb(m.theme_accent, 0.15), m.theme_accent),
+                    (&m.clock_week_label, m.clock_week_progress, 0x34D399u32, 0x10B981u32),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let bx = card_x + 14.0 + idx as f32 * (half_w + 12.0);
+                    let by = card_y + 66.0;
+                    self.draw_text(
+                        label,
+                        &self.fmt_caption,
+                        DipRect::new(bx, by, half_w, 16.0),
+                        0xCBD5E1,
+                        0.92 * alpha,
+                    );
+                    let bar_y = by + 22.0;
+                    self.brush.SetColor(&rgba(0xFFFFFF, 0.11 * alpha));
+                    self.rt.FillRoundedRectangle(
+                        &D2D1_ROUNDED_RECT {
+                            rect: DipRect::new(bx, bar_y, half_w, 6.0).to_d2d(),
+                            radiusX: 3.0,
+                            radiusY: 3.0,
+                        },
+                        &self.brush,
+                    );
+                    let fill_w = (half_w * progress.clamp(0.0, 1.0)).max(6.0);
+                    let fill_rr = D2D1_ROUNDED_RECT {
+                        rect: DipRect::new(bx, bar_y, fill_w, 6.0).to_d2d(),
+                        radiusX: 3.0,
+                        radiusY: 3.0,
+                    };
+                    if let Ok(stops) = self.rt.CreateGradientStopCollection(
+                        &[
+                            D2D1_GRADIENT_STOP {
+                                position: 0.0,
+                                color: rgba(col_a, 0.96 * alpha),
+                            },
+                            D2D1_GRADIENT_STOP {
+                                position: 1.0,
+                                color: rgba(col_b, 0.96 * alpha),
+                            },
+                        ],
+                        D2D1_GAMMA_2_2,
+                        D2D1_EXTEND_MODE_CLAMP,
+                    ) {
+                        let lg = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                            startPoint: Vector2 { X: bx, Y: bar_y },
+                            endPoint: Vector2 {
+                                X: bx + fill_w,
+                                Y: bar_y,
+                            },
+                        };
+                        if let Ok(grad) = self.rt.CreateLinearGradientBrush(&lg, None, &stops) {
+                            self.rt.FillRoundedRectangle(&fill_rr, &grad);
+                        }
+                    }
+                }
+            }
+            ExpandTab::Focus => {
+                let mm = m.focus_remaining_secs / 60;
+                let ss = m.focus_remaining_secs % 60;
+                let timer_str = format!("{mm:02}:{ss:02}");
+                self.draw_text(
+                    if m.focus_running {
+                        "专注计时中"
+                    } else {
+                        "专注番茄钟"
+                    },
+                    &self.fmt_caption,
+                    DipRect::new(card_x + 16.0, card_y + 12.0, 130.0, 18.0),
+                    if m.focus_running { 0xFBBF24 } else { 0x94A3B8 },
+                    0.94 * alpha,
+                );
+                self.draw_text(
+                    &timer_str,
+                    &self.fmt_focus_big,
+                    DipRect::new(card_x + 16.0, card_y + 32.0, 160.0, 44.0),
+                    0xF8FAFC,
+                    0.98 * alpha,
+                );
+
+                let preset_y = card_y + 12.0;
+                let p_w = 42.0;
+                let p_gap = 6.0;
+                let p_right = card_x + card_w - 14.0;
+                for (idx, (mins, action, label)) in [
+                    (45u16, HitAction::FocusPreset45, "45m"),
+                    (25u16, HitAction::FocusPreset25, "25m"),
+                    (15u16, HitAction::FocusPreset15, "15m"),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let rx = p_right - p_w * (idx as f32 + 1.0) - p_gap * idx as f32;
+                    let rect = DipRect::new(rx, preset_y, p_w, 22.0);
+                    let active_p = m.focus_preset_mins == mins;
+                    let hov = m.hover_action == Some(action);
+                    let rr = D2D1_ROUNDED_RECT {
+                        rect: rect.to_d2d(),
+                        radiusX: 11.0,
+                        radiusY: 11.0,
+                    };
+                    self.brush.SetColor(&rgba(
+                        if active_p { 0xF59E0B } else { 0xFFFFFF },
+                        if active_p {
+                            0.24
+                        } else if hov {
+                            0.12
+                        } else {
+                            0.06
+                        } * alpha,
+                    ));
+                    self.rt.FillRoundedRectangle(&rr, &self.brush);
+                    if active_p {
+                        self.brush.SetColor(&rgba(0xF59E0B, 0.45 * alpha));
+                        self.rt.DrawRoundedRectangle(&rr, &self.brush, 0.85, None);
+                    }
+                    self.draw_text(
+                        label,
+                        &self.fmt_pill_btn,
+                        rect,
+                        if active_p { 0xFCD34D } else { 0xCBD5E1 },
+                        0.96 * alpha,
+                    );
+                }
+
+                let bar_x = card_x + 16.0;
+                let bar_y = card_y + 84.0;
+                let bar_w = (card_w - 190.0).max(80.0);
+                self.brush.SetColor(&rgba(0xFFFFFF, 0.12 * alpha));
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: DipRect::new(bar_x, bar_y, bar_w, 6.0).to_d2d(),
+                        radiusX: 3.0,
+                        radiusY: 3.0,
+                    },
+                    &self.brush,
+                );
+                let ratio = if m.focus_total_secs > 0 {
+                    1.0 - (m.focus_remaining_secs as f32 / m.focus_total_secs as f32)
+                } else {
+                    0.0
+                }
+                .clamp(0.0, 1.0);
+                if ratio > 0.005 {
+                    self.brush.SetColor(&rgba(0xF59E0B, 0.96 * alpha));
+                    self.rt.FillRoundedRectangle(
+                        &D2D1_ROUNDED_RECT {
+                            rect: DipRect::new(bar_x, bar_y, (bar_w * ratio).max(6.0), 6.0)
+                                .to_d2d(),
+                            radiusX: 3.0,
+                            radiusY: 3.0,
+                        },
+                        &self.brush,
+                    );
+                }
+
+                let btn_y = card_y + 68.0;
+                let reset_r = DipRect::new(card_x + card_w - 156.0, btn_y, 58.0, 28.0);
+                let reset_hov = m.hover_action == Some(HitAction::FocusReset);
+                self.brush.SetColor(&rgba(
+                    0xFFFFFF,
+                    if reset_hov { 0.15 } else { 0.08 } * alpha,
+                ));
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: reset_r.to_d2d(),
+                        radiusX: 14.0,
+                        radiusY: 14.0,
+                    },
+                    &self.brush,
+                );
+                self.draw_text("重置", &self.fmt_pill_btn, reset_r, 0xCBD5E1, 0.95 * alpha);
+
+                let toggle_r = DipRect::new(card_x + card_w - 92.0, btn_y, 78.0, 28.0);
+                let toggle_hov = m.hover_action == Some(HitAction::FocusToggle);
+                let (bg_col, fg_col, lbl) = if m.focus_running {
+                    (if toggle_hov { 0xFBBF24 } else { 0xF59E0B }, 0x090B10, "暂停")
+                } else {
+                    (
+                        if toggle_hov {
+                            lighten_rgb(m.theme_accent, 0.18)
+                        } else {
+                            m.theme_accent
+                        },
+                        0x081018,
+                        "开始专注",
+                    )
+                };
+                self.brush.SetColor(&rgba(bg_col, 0.96 * alpha));
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: toggle_r.to_d2d(),
+                        radiusX: 14.0,
+                        radiusY: 14.0,
+                    },
+                    &self.brush,
+                );
+                self.draw_text(lbl, &self.fmt_pill_btn, toggle_r, fg_col, alpha);
+            }
+        }
+
+        // 2.5 Optional Lume-style Battery & Charging Bar (Monitor tab on battery-equipped machines)
+        let mut next_y = card_y + card_h + 10.0;
+        if m.tab == ExpandTab::Monitor && m.has_battery {
+            let bat_y = card_y + card_h + 8.0;
+            let bat_h = 50.0;
+            let bat_rr = D2D1_ROUNDED_RECT {
+                rect: DipRect::new(card_x, bat_y, card_w, bat_h).to_d2d(),
+                radiusX: 14.0,
+                radiusY: 14.0,
+            };
+            self.brush.SetColor(&rgba(0xFFFFFF, 0.048 * alpha));
+            self.rt.FillRoundedRectangle(&bat_rr, &self.brush);
+            self.brush.SetColor(&rgba(0xFFFFFF, 0.08 * alpha));
+            self.rt.DrawRoundedRectangle(&bat_rr, &self.brush, 0.9, None);
+
+            let low_battery = !m.battery_charging && m.battery_pct.is_some_and(|p| p <= 20);
+            let (bar_start, bar_end, status_color) = if m.battery_charging {
+                (0x34D399u32, 0x10B981u32, 0x34D399u32)
+            } else if low_battery {
+                (0xF59E0Bu32, 0xFBBF24u32, 0xFBBF24u32)
+            } else {
+                (lighten_rgb(m.theme_accent, 0.16), m.theme_accent, 0x94A3B8u32)
+            };
+
+            let pct_text = m
+                .battery_pct
+                .map(|p| format!("{p}%"))
+                .unwrap_or_else(|| "—".to_string());
+            self.draw_text(
+                &pct_text,
+                &self.fmt_battery_pct,
+                DipRect::new(card_x + 14.0, bat_y + 4.0, 68.0, 26.0),
+                0xF8FAFC,
+                0.98 * alpha,
+            );
+            if m.battery_charging {
+                self.draw_bolt_icon(card_x + 82.0, bat_y + 9.0, bar_start, alpha);
+            }
+            self.draw_text(
+                &m.battery_status,
+                &self.fmt_battery_status,
+                DipRect::new(card_x + 110.0, bat_y + 7.0, card_w - 124.0, 20.0),
+                status_color,
+                0.94 * alpha,
+            );
+
+            let bar_x = card_x + 14.0;
+            let bar_y = bat_y + 35.0;
+            let bar_w = (card_w - 28.0).max(40.0);
+            let bar_h = 6.0;
+            self.brush.SetColor(&rgba(0xFFFFFF, 0.12 * alpha));
+            self.rt.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: DipRect::new(bar_x, bar_y, bar_w, bar_h).to_d2d(),
+                    radiusX: 3.0,
+                    radiusY: 3.0,
+                },
+                &self.brush,
+            );
+            if let Some(pct) = m.battery_pct.filter(|&p| p > 0) {
+                let fill_w = (bar_w * (pct.min(100) as f32 / 100.0)).max(6.0);
+                let fill_rr = D2D1_ROUNDED_RECT {
+                    rect: DipRect::new(bar_x, bar_y, fill_w, bar_h).to_d2d(),
+                    radiusX: 3.0,
+                    radiusY: 3.0,
+                };
+                if let Ok(stops) = self.rt.CreateGradientStopCollection(
+                    &[
+                        D2D1_GRADIENT_STOP {
+                            position: 0.0,
+                            color: rgba(bar_start, 0.96 * alpha),
+                        },
+                        D2D1_GRADIENT_STOP {
+                            position: 1.0,
+                            color: rgba(bar_end, 0.96 * alpha),
+                        },
+                    ],
+                    D2D1_GAMMA_2_2,
+                    D2D1_EXTEND_MODE_CLAMP,
+                ) {
+                    let lg = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                        startPoint: Vector2 { X: bar_x, Y: bar_y },
+                        endPoint: Vector2 {
+                            X: bar_x + fill_w,
+                            Y: bar_y,
+                        },
+                    };
+                    if let Ok(grad) = self.rt.CreateLinearGradientBrush(&lg, None, &stops) {
+                        self.rt.FillRoundedRectangle(&fill_rr, &grad);
+                    } else {
+                        self.brush.SetColor(&rgba(bar_start, 0.96 * alpha));
+                        self.rt.FillRoundedRectangle(&fill_rr, &self.brush);
+                    }
+                } else {
+                    self.brush.SetColor(&rgba(bar_start, 0.96 * alpha));
+                    self.rt.FillRoundedRectangle(&fill_rr, &self.brush);
+                }
+            }
+            next_y = bat_y + bat_h + 10.0;
+        }
+
+        // 3. Bottom Activity Card (Reminder / Media / Idle Footer)
+        let bot_y = next_y;
+        let by = bot_y + 19.0;
+        if m.has_reminder {
+            let rr = D2D1_ROUNDED_RECT {
+                rect: DipRect::new(card_x, bot_y, card_w, 68.0).to_d2d(),
+                radiusX: 16.0,
+                radiusY: 16.0,
+            };
+            self.brush.SetColor(&rgba(0xF59E0B, 0.10 * alpha));
+            self.rt.FillRoundedRectangle(&rr, &self.brush);
+            self.brush.SetColor(&rgba(0xF59E0B, 0.24 * alpha));
+            self.rt.DrawRoundedRectangle(&rr, &self.brush, 0.9, None);
+
+            self.draw_text(
+                &m.status_badge,
+                &self.fmt_caption,
+                DipRect::new(card_x + 14.0, bot_y + 8.0, card_w - 110.0, 16.0),
+                0xFBBF24,
+                0.95 * alpha,
+            );
+            self.draw_text(
+                &m.title_text,
+                &self.fmt_title,
+                DipRect::new(card_x + 14.0, bot_y + 24.0, card_w - 110.0, 20.0),
+                0xF8FAFC,
+                0.98 * alpha,
+            );
+            self.draw_text(
+                &m.detail_text,
+                &self.fmt_caption,
+                DipRect::new(card_x + 14.0, bot_y + 44.0, card_w - 110.0, 16.0),
+                0x94A3B8,
+                0.88 * alpha,
+            );
+
+            let btn = DipRect::new(px + pw - 96.0, by, 72.0, 30.0);
+            let hovered = m.hover_action == Some(HitAction::Complete);
+            let btn_rr = D2D1_ROUNDED_RECT {
+                rect: btn.to_d2d(),
+                radiusX: 15.0,
+                radiusY: 15.0,
+            };
+            self.brush
+                .SetColor(&rgba(if hovered { 0x38BDF8 } else { 0x0EA5E9 }, 0.95 * alpha));
+            self.rt.FillRoundedRectangle(&btn_rr, &self.brush);
+            self.draw_text(&m.complete_label, &self.fmt_pill_btn, btn, 0x081018, alpha);
+        } else if m.has_media_controls {
+            let media_h = if m.media_progress.is_some() { 78.0 } else { 68.0 };
+            let rr = D2D1_ROUNDED_RECT {
+                rect: DipRect::new(card_x, bot_y, card_w, media_h).to_d2d(),
+                radiusX: 16.0,
+                radiusY: 16.0,
+            };
+            let accent = m
+                .album_art
+                .as_ref()
+                .map(|a| a.accent_rgb)
+                .unwrap_or(0x34D399);
+            self.brush.SetColor(&rgba(0xFFFFFF, 0.052 * alpha));
+            self.rt.FillRoundedRectangle(&rr, &self.brush);
+            self.brush.SetColor(&rgba(accent, 0.22 * alpha));
+            self.rt.DrawRoundedRectangle(&rr, &self.brush, 0.9, None);
+
+            let art = DipRect::new(card_x + 12.0, bot_y + 12.0, 44.0, 44.0);
+            if !self.draw_rounded_artwork(art, 11.0, alpha) {
+                self.brush.SetColor(&rgba(0x10B981, 0.16 * alpha));
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: art.to_d2d(),
+                        radiusX: 11.0,
+                        radiusY: 11.0,
+                    },
+                    &self.brush,
+                );
+                let wave_phase = if m.playing { m.pulse_phase } else { 0.4 };
+                self.draw_wave_bars(art.x + 14.0, art.y + 22.0, 18.0, wave_phase, 0x34D399, alpha);
+            }
+            self.brush.SetColor(&rgba(accent, 0.36 * alpha));
+            self.rt.DrawRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: art.to_d2d(),
+                    radiusX: 11.0,
+                    radiusY: 11.0,
+                },
+                &self.brush,
+                0.9,
+                None,
+            );
+
+            let txt_x = card_x + 66.0;
+            let txt_w = (px + pw - 134.0 - txt_x).max(60.0);
+            self.draw_text(
+                &m.status_badge,
+                &self.fmt_caption,
+                DipRect::new(txt_x, bot_y + 10.0, txt_w, 16.0),
+                accent,
+                0.95 * alpha,
+            );
+            self.draw_text(
+                &m.title_text,
+                &self.fmt_title,
+                DipRect::new(txt_x, bot_y + 26.0, txt_w, 20.0),
+                0xF8FAFC,
+                0.98 * alpha,
+            );
+            self.draw_text(
+                &m.detail_text,
+                &self.fmt_caption,
+                DipRect::new(txt_x, bot_y + 46.0, txt_w, 16.0),
+                0x94A3B8,
+                0.85 * alpha,
+            );
+            if let Some((ratio, ref time_label)) = m.media_progress {
+                let bar_x = card_x + 14.0;
+                let bar_y = bot_y + 65.5;
+                let bar_w = (card_w - 110.0).max(80.0);
+                self.brush.SetColor(&rgba(0xFFFFFF, 0.12 * alpha));
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: DipRect::new(bar_x, bar_y, bar_w, 4.0).to_d2d(),
+                        radiusX: 2.0,
+                        radiusY: 2.0,
+                    },
+                    &self.brush,
+                );
+                let fill_w = (bar_w * ratio.clamp(0.0, 1.0)).max(4.0);
+                self.brush.SetColor(&rgba(accent, 0.94 * alpha));
+                self.rt.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: DipRect::new(bar_x, bar_y, fill_w, 4.0).to_d2d(),
+                        radiusX: 2.0,
+                        radiusY: 2.0,
+                    },
+                    &self.brush,
+                );
+                self.draw_text(
+                    time_label,
+                    &self.fmt_media_time,
+                    DipRect::new(bar_x + bar_w + 6.0, bot_y + 60.0, 76.0, 14.0),
+                    0x94A3B8,
+                    0.88 * alpha,
+                );
+            }
+
+            // Transport controls: Prev / PlayPause / Next
+            let prev_r = DipRect::new(px + pw - 122.0, by, 30.0, 30.0);
+            let play_r = DipRect::new(px + pw - 86.0, by - 2.0, 34.0, 34.0);
+            let next_r = DipRect::new(px + pw - 46.0, by, 30.0, 30.0);
+
+            if m.hover_action == Some(HitAction::Previous) {
+                self.brush.SetColor(&rgba(0xFFFFFF, 0.12 * alpha));
+                self.rt.FillEllipse(
+                    &D2D1_ELLIPSE {
+                        point: Vector2 {
+                            X: prev_r.x + 15.0,
+                            Y: prev_r.y + 15.0,
+                        },
+                        radiusX: 14.0,
+                        radiusY: 14.0,
+                    },
+                    &self.brush,
+                );
+            }
+            self.draw_skip_icon(prev_r.x + 15.0, prev_r.y + 15.0, true, 0xE2E8F0, alpha);
+
+            let play_bg = if m.hover_action == Some(HitAction::PlayPause) {
+                0xFFFFFF
+            } else {
+                0xE2E8F0
+            };
+            self.brush.SetColor(&rgba(play_bg, 0.96 * alpha));
+            self.rt.FillEllipse(
+                &D2D1_ELLIPSE {
+                    point: Vector2 {
+                        X: play_r.x + 17.0,
+                        Y: play_r.y + 17.0,
+                    },
+                    radiusX: 16.5,
+                    radiusY: 16.5,
+                },
+                &self.brush,
+            );
+            if m.playing {
+                self.draw_pause_icon(play_r.x + 17.0, play_r.y + 17.0, 5.5, 0x090B10, alpha);
+            } else {
+                self.draw_play_icon(play_r.x + 18.0, play_r.y + 17.0, 5.5, 0x090B10, alpha);
+            }
+
+            if m.hover_action == Some(HitAction::Next) {
+                self.brush.SetColor(&rgba(0xFFFFFF, 0.12 * alpha));
+                self.rt.FillEllipse(
+                    &D2D1_ELLIPSE {
+                        point: Vector2 {
+                            X: next_r.x + 15.0,
+                            Y: next_r.y + 15.0,
+                        },
+                        radiusX: 14.0,
+                        radiusY: 14.0,
+                    },
+                    &self.brush,
+                );
+            }
+            self.draw_skip_icon(next_r.x + 15.0, next_r.y + 15.0, false, 0xE2E8F0, alpha);
+        } else {
+            // Clean minimal idle footer + 1-click topmost pill toggle
+            let foot_y = py + ph - 37.0;
+            self.draw_text(
+                &m.idle_footer,
+                &self.fmt_caption,
+                DipRect::new(card_x + 4.0, foot_y, card_w - 102.0, 25.0),
+                0x7B869C,
+                0.90 * alpha,
+            );
+
+            let pill = DipRect::new(px + pw - 104.0, foot_y, 88.0, 25.0);
+            let hovered = m.hover_action == Some(HitAction::ToggleTopmost);
+            let rr = D2D1_ROUNDED_RECT {
+                rect: pill.to_d2d(),
+                radiusX: 12.5,
+                radiusY: 12.5,
+            };
+            if m.topmost {
+                self.brush
+                    .SetColor(&rgba(0x38BDF8, if hovered { 0.28 } else { 0.20 } * alpha));
+                self.rt.FillRoundedRectangle(&rr, &self.brush);
+                self.brush.SetColor(&rgba(0x38BDF8, 0.45 * alpha));
+                self.rt.DrawRoundedRectangle(&rr, &self.brush, 0.9, None);
+                self.draw_text(&m.topmost_label, &self.fmt_pill_btn, pill, 0x7DD3FC, alpha);
+            } else {
+                self.brush
+                    .SetColor(&rgba(0xFFFFFF, if hovered { 0.12 } else { 0.06 } * alpha));
+                self.rt.FillRoundedRectangle(&rr, &self.brush);
+                self.brush.SetColor(&rgba(0xFFFFFF, 0.10 * alpha));
+                self.rt.DrawRoundedRectangle(&rr, &self.brush, 0.9, None);
+                self.draw_text(
+                    &m.topmost_label,
+                    &self.fmt_pill_btn,
+                    pill,
+                    if hovered { 0xE2E8F0 } else { 0x94A3B8 },
+                    alpha,
+                );
+            }
+        }
+    }
+
+    unsafe fn draw_ring(
+        &self,
+        cx: f32,
+        cy: f32,
+        radius: f32,
+        stroke: f32,
+        pct: Option<f32>,
+        color: u32,
+        alpha: f32,
+    ) {
+        // Track ring
+        self.brush.SetColor(&rgba(0xFFFFFF, 0.10 * alpha));
+        self.rt.DrawEllipse(
+            &D2D1_ELLIPSE {
+                point: Vector2 { X: cx, Y: cy },
+                radiusX: radius,
+                radiusY: radius,
+            },
+            &self.brush,
+            stroke,
+            None,
+        );
+        let Some(value) = pct else {
+            return;
+        };
+        let clamped = value.clamp(0.0, 100.0);
+        if clamped <= 0.4 {
+            return;
+        }
+        self.brush.SetColor(&rgba(color, 0.96 * alpha));
+        if clamped >= 99.6 {
+            self.rt.DrawEllipse(
+                &D2D1_ELLIPSE {
+                    point: Vector2 { X: cx, Y: cy },
+                    radiusX: radius,
+                    radiusY: radius,
+                },
+                &self.brush,
+                stroke,
+                None,
+            );
+            return;
+        }
+        let angle = clamped / 100.0 * std::f32::consts::TAU;
+        let start = Vector2 {
+            X: cx,
+            Y: cy - radius,
+        };
+        let end = Vector2 {
+            X: cx + angle.sin() * radius,
+            Y: cy - angle.cos() * radius,
+        };
+        if let Ok(path) = self.d2d.CreatePathGeometry() {
+            if let Ok(sink) = path.Open() {
+                sink.BeginFigure(start, D2D1_FIGURE_BEGIN_HOLLOW);
+                sink.AddArc(&D2D1_ARC_SEGMENT {
+                    point: end,
+                    size: D2D_SIZE_F {
+                        width: radius,
+                        height: radius,
+                    },
+                    rotationAngle: 0.0,
+                    sweepDirection: D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                    arcSize: if clamped > 50.0 {
+                        D2D1_ARC_SIZE_LARGE
+                    } else {
+                        D2D1_ARC_SIZE_SMALL
+                    },
+                });
+                sink.EndFigure(D2D1_FIGURE_END_OPEN);
+                let _ = sink.Close();
+                self.rt
+                    .DrawGeometry(&path, &self.brush, stroke, &self.round_stroke);
+            }
+        }
+    }
+
+    unsafe fn draw_wave_bars(
+        &self,
+        start_x: f32,
+        cy: f32,
+        max_h: f32,
+        phase: f32,
+        color: u32,
+        alpha: f32,
+    ) {
+        // 5-bar dual-harmonic equalizer with subtle ambient glow
+        for (i, (freq, offset, weight)) in [
+            (1.65f32, 0.2f32, 0.76f32),
+            (2.15, 1.4, 0.96),
+            (1.90, 2.6, 1.00),
+            (2.35, 3.8, 0.88),
+            (1.55, 5.0, 0.70),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let primary = 0.5 + 0.5 * (phase * freq + offset).sin();
+            let harmonic = 0.72 + 0.28 * (phase * 0.85 + offset * 1.3).cos();
+            let norm = (0.24 + 0.76 * primary * harmonic * weight).clamp(0.22, 1.0);
+            let h = (max_h * norm).max(3.2);
+            let x = start_x + i as f32 * 3.4;
+            self.brush.SetColor(&rgba(color, 0.24 * alpha));
+            self.rt.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: DipRect::new(x - 0.8, cy - h * 0.5 - 0.8, 3.6, h + 1.6).to_d2d(),
+                    radiusX: 1.8,
+                    radiusY: 1.8,
+                },
+                &self.brush,
+            );
+            self.brush.SetColor(&rgba(color, 0.96 * alpha));
+            self.rt.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: DipRect::new(x, cy - h * 0.5, 2.0, h).to_d2d(),
+                    radiusX: 1.0,
+                    radiusY: 1.0,
+                },
+                &self.brush,
+            );
+        }
+    }
+
+    unsafe fn draw_chevron_up(&self, cx: f32, cy: f32, s: f32, color: u32, alpha: f32) {
+        self.brush.SetColor(&rgba(color, alpha));
+        self.rt.DrawLine(
+            Vector2 {
+                X: cx - s,
+                Y: cy + s * 0.4,
+            },
+            Vector2 {
+                X: cx,
+                Y: cy - s * 0.55,
+            },
+            &self.brush,
+            1.65,
+            &self.round_stroke,
+        );
+        self.rt.DrawLine(
+            Vector2 {
+                X: cx,
+                Y: cy - s * 0.55,
+            },
+            Vector2 {
+                X: cx + s,
+                Y: cy + s * 0.4,
+            },
+            &self.brush,
+            1.65,
+            &self.round_stroke,
+        );
+    }
+
+    unsafe fn draw_close_x(&self, cx: f32, cy: f32, s: f32, color: u32, alpha: f32) {
+        self.brush.SetColor(&rgba(color, alpha));
+        self.rt.DrawLine(
+            Vector2 {
+                X: cx - s,
+                Y: cy - s,
+            },
+            Vector2 {
+                X: cx + s,
+                Y: cy + s,
+            },
+            &self.brush,
+            1.65,
+            &self.round_stroke,
+        );
+        self.rt.DrawLine(
+            Vector2 {
+                X: cx + s,
+                Y: cy - s,
+            },
+            Vector2 {
+                X: cx - s,
+                Y: cy + s,
+            },
+            &self.brush,
+            1.65,
+            &self.round_stroke,
+        );
+    }
+
+    unsafe fn draw_play_icon(&self, cx: f32, cy: f32, s: f32, color: u32, alpha: f32) {
+        if let Ok(path) = self.d2d.CreatePathGeometry() {
+            if let Ok(sink) = path.Open() {
+                sink.BeginFigure(
+                    Vector2 {
+                        X: cx - s * 0.7,
+                        Y: cy - s,
+                    },
+                    D2D1_FIGURE_BEGIN_FILLED,
+                );
+                sink.AddLine(Vector2 {
+                    X: cx + s * 0.95,
+                    Y: cy,
+                });
+                sink.AddLine(Vector2 {
+                    X: cx - s * 0.7,
+                    Y: cy + s,
+                });
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                let _ = sink.Close();
+                self.brush.SetColor(&rgba(color, alpha));
+                self.rt.FillGeometry(&path, &self.brush, None);
+            }
+        }
+    }
+
+    unsafe fn draw_pause_icon(&self, cx: f32, cy: f32, s: f32, color: u32, alpha: f32) {
+        self.brush.SetColor(&rgba(color, alpha));
+        let bar_w = (s * 0.44).max(2.0);
+        let bar_h = s * 1.9;
+        for dx in [-s * 0.46, s * 0.46] {
+            self.rt.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: DipRect::new(cx + dx - bar_w * 0.5, cy - bar_h * 0.5, bar_w, bar_h)
+                        .to_d2d(),
+                    radiusX: 1.0,
+                    radiusY: 1.0,
+                },
+                &self.brush,
+            );
+        }
+    }
+
+    unsafe fn draw_skip_icon(&self, cx: f32, cy: f32, prev: bool, color: u32, alpha: f32) {
+        let dir = if prev { -1.0 } else { 1.0 };
+        self.brush.SetColor(&rgba(color, alpha));
+        // Vertical bar
+        self.rt.FillRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: DipRect::new(cx + dir * 4.2 - 1.0, cy - 4.8, 2.0, 9.6).to_d2d(),
+                radiusX: 0.9,
+                radiusY: 0.9,
+            },
+            &self.brush,
+        );
+        if let Ok(path) = self.d2d.CreatePathGeometry() {
+            if let Ok(sink) = path.Open() {
+                sink.BeginFigure(
+                    Vector2 {
+                        X: cx - dir * 5.0,
+                        Y: cy - 4.8,
+                    },
+                    D2D1_FIGURE_BEGIN_FILLED,
+                );
+                sink.AddLine(Vector2 {
+                    X: cx + dir * 3.0,
+                    Y: cy,
+                });
+                sink.AddLine(Vector2 {
+                    X: cx - dir * 5.0,
+                    Y: cy + 4.8,
+                });
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                let _ = sink.Close();
+                self.rt.FillGeometry(&path, &self.brush, None);
+            }
+        }
+    }
+
+    unsafe fn draw_bolt_icon(&self, x: f32, y: f32, color: u32, alpha: f32) {
+        if let Ok(path) = self.d2d.CreatePathGeometry() {
+            if let Ok(sink) = path.Open() {
+                sink.BeginFigure(Vector2 { X: x + 6.4, Y: y }, D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(Vector2 {
+                    X: x,
+                    Y: y + 9.2,
+                });
+                sink.AddLine(Vector2 {
+                    X: x + 4.8,
+                    Y: y + 9.2,
+                });
+                sink.AddLine(Vector2 {
+                    X: x + 2.4,
+                    Y: y + 16.0,
+                });
+                sink.AddLine(Vector2 {
+                    X: x + 11.2,
+                    Y: y + 6.2,
+                });
+                sink.AddLine(Vector2 {
+                    X: x + 6.4,
+                    Y: y + 6.2,
+                });
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                let _ = sink.Close();
+                self.brush.SetColor(&rgba(color, 0.96 * alpha));
+                self.rt.FillGeometry(&path, &self.brush, None);
+            }
+        }
+    }
+
+    unsafe fn draw_text(
+        &self,
+        text: &str,
+        fmt: &IDWriteTextFormat,
+        rect: DipRect,
+        color: u32,
+        alpha: f32,
+    ) {
+        if text.is_empty() || rect.w <= 1.0 || rect.h <= 1.0 || alpha <= 0.01 {
+            return;
+        }
+        let wide = HSTRING::from(text);
+        if let Ok(layout) = self.write.CreateTextLayout(&wide, fmt, rect.w, rect.h) {
+            self.brush.SetColor(&rgba(color, alpha));
+            self.rt.DrawTextLayout(
+                Vector2 {
+                    X: rect.x,
+                    Y: rect.y,
+                },
+                &layout,
+                &self.brush,
+                D2D1_DRAW_TEXT_OPTIONS_CLIP,
+            );
+        }
+    }
+}
+
+impl Drop for IslandCanvas {
+    fn drop(&mut self) {
+        unsafe {
+            self.release_bitmap();
+            if self.mem_dc != 0 {
+                DeleteDC(self.mem_dc);
+            }
+        }
+    }
+}
+
+fn rgba(rgb: u32, a: f32) -> D2D1_COLOR_F {
+    D2D1_COLOR_F {
+        r: ((rgb >> 16) & 0xFF) as f32 / 255.0,
+        g: ((rgb >> 8) & 0xFF) as f32 / 255.0,
+        b: (rgb & 0xFF) as f32 / 255.0,
+        a: a.clamp(0.0, 1.0),
+    }
+}
+
+fn lighten_rgb(rgb: u32, amount: f32) -> u32 {
+    let t = amount.clamp(0.0, 1.0);
+    let r = ((rgb >> 16) & 0xFF) as f32;
+    let g = ((rgb >> 8) & 0xFF) as f32;
+    let b = (rgb & 0xFF) as f32;
+    let nr = (r + (255.0 - r) * t).round().clamp(0.0, 255.0) as u32;
+    let ng = (g + (255.0 - g) * t).round().clamp(0.0, 255.0) as u32;
+    let nb = (b + (255.0 - b) * t).round().clamp(0.0, 255.0) as u32;
+    (nr << 16) | (ng << 8) | nb
+}
+
+/// Builds an anti-aliased continuous-curvature superellipse (`L_n`) path.
+unsafe fn superellipse_path(
+    d2d: &ID2D1Factory,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: f32,
+    n: f32,
+) -> Result<ID2D1PathGeometry> {
+    let path = d2d.CreatePathGeometry()?;
+    let sink = path.Open()?;
+    let r = r.clamp(1.0, w.min(h) * 0.5);
+    let exp = 2.0 / n.max(2.0);
+    const STEPS: usize = 12;
+
+    let corner_pt = |cx: f32, cy: f32, sx: f32, sy: f32, theta: f32| -> Vector2 {
+        let c = theta.cos().abs().powf(exp);
+        let s = theta.sin().abs().powf(exp);
+        Vector2 {
+            X: cx + sx * r * c,
+            Y: cy + sy * r * s,
+        }
+    };
+
+    // Start top-left corner at left edge (theta = PI/2 -> cos=0, sin=1 -> (x, y+r))
+    let start = Vector2 { X: x, Y: y + r };
+    sink.BeginFigure(start, D2D1_FIGURE_BEGIN_FILLED);
+
+    // Top-left quadrant: theta from 0 to PI/2 mapped so x goes x -> x+r, y goes y+r -> y
+    for i in 1..=STEPS {
+        let t = (i as f32 / STEPS as f32) * std::f32::consts::FRAC_PI_2;
+        sink.AddLine(corner_pt(x + r, y + r, -1.0, -1.0, t));
+    }
+    // Top edge to top-right
+    sink.AddLine(Vector2 {
+        X: x + w - r,
+        Y: y,
+    });
+    for i in 1..=STEPS {
+        let t = ((STEPS - i) as f32 / STEPS as f32) * std::f32::consts::FRAC_PI_2;
+        sink.AddLine(corner_pt(x + w - r, y + r, 1.0, -1.0, t));
+    }
+    // Right edge to bottom-right
+    sink.AddLine(Vector2 {
+        X: x + w,
+        Y: y + h - r,
+    });
+    for i in 1..=STEPS {
+        let t = (i as f32 / STEPS as f32) * std::f32::consts::FRAC_PI_2;
+        sink.AddLine(corner_pt(x + w - r, y + h - r, 1.0, 1.0, t));
+    }
+    // Bottom edge to bottom-left
+    sink.AddLine(Vector2 {
+        X: x + r,
+        Y: y + h,
+    });
+    for i in 1..=STEPS {
+        let t = ((STEPS - i) as f32 / STEPS as f32) * std::f32::consts::FRAC_PI_2;
+        sink.AddLine(corner_pt(x + r, y + h - r, -1.0, 1.0, t));
+    }
+    sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+    sink.Close()?;
+    Ok(path)
+}

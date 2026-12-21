@@ -98,6 +98,7 @@ pub(super) fn preview_mode(command: u32) -> Option<Mode> {
         101 => Some(Mode::Transparent),
         102 => Some(Mode::Frosted),
         103 => Some(Mode::Liquid),
+        104 => Some(Mode::Solid),
         _ => None,
     }
 }
@@ -107,6 +108,7 @@ fn to_mode(preset: Preset) -> Mode {
         Preset::Transparent => Mode::Transparent,
         Preset::Frosted => Mode::Frosted,
         Preset::Liquid => Mode::Liquid,
+        Preset::Solid => Mode::Solid,
     }
 }
 
@@ -115,6 +117,7 @@ fn to_preset(mode: Mode) -> Preset {
         Mode::Transparent => Preset::Transparent,
         Mode::Frosted => Preset::Frosted,
         Mode::Liquid => Preset::Liquid,
+        Mode::Solid => Preset::Solid,
     }
 }
 
@@ -123,6 +126,7 @@ fn name(preset: Preset) -> &'static str {
         Preset::Transparent => "透明",
         Preset::Frosted => "磨砂",
         Preset::Liquid => "液态",
+        Preset::Solid => "实心",
     }
 }
 
@@ -274,6 +278,7 @@ mod tests {
             (101, Mode::Transparent, Preset::Transparent),
             (102, Mode::Frosted, Preset::Frosted),
             (103, Mode::Liquid, Preset::Liquid),
+            (104, Mode::Solid, Preset::Solid),
         ] {
             assert_eq!(preview_mode(id), Some(mode));
             assert_eq!(to_preset(mode), preset);
@@ -293,7 +298,7 @@ mod tests {
         for (_, _, flags) in menu_items(&state) {
             assert_eq!(flags, MF_GRAYED);
         }
-        for id in [SAVE, CLEAR, 101, 102, 103] {
+        for id in [SAVE, CLEAR, 101, 102, 103, 104] {
             command(&mut state, Mode::Frosted, id);
             assert!(state.store.is_none());
         }
@@ -306,7 +311,7 @@ mod tests {
         assert_eq!(state.initial_mode(Mode::Liquid), Mode::Liquid);
         assert!(state.notice().is_none());
         assert!(menu_items(&state)[1].1.contains("尚未保存"));
-        for id in [101, 102, 103] {
+        for id in [101, 102, 103, 104] {
             assert!(preview_mode(id).is_some());
             refresh(&mut state);
         }

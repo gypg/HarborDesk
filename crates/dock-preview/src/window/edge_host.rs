@@ -1,8 +1,16 @@
 //! Owns the window-mode transition. The shell's taskbar, work area and
 //! desktop settings are read-only; only our own HWND changes geometry.
 use super::*;
+use harbor_dock_core::reflection::Edge;
+#[cfg(test)]
 use harbor_dock_core::{surface::HEADROOM, BAR_HEIGHT};
 
+use windows::Win32::{
+    Foundation::HWND as WinHwnd,
+    Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
+};
+
+#[cfg(test)]
 type Part = [i32; 5]; // left, top, right, bottom, corner diameter (physical pixels)
 pub(super) const REANCHOR: u32 = WM_APP + 351;
 pub(super) struct State {
@@ -12,12 +20,276 @@ pub(super) struct State {
     ex: i32,
     menu: HMENU,
     _events: fullscreen::Watch,
-    shape: Vec<Part>,
     pub(super) yielded: bool,
+    pub(super) topmost: bool,
+    pub(super) summoned: bool,
+    leave_since: Option<Instant>,
+}
+
+pub(super) fn is_topmost() -> bool {
+    with(|u| u.edge.as_ref().is_some_and(|s| s.topmost)).unwrap_or(false)
+}
+
+pub(super) unsafe fn set_topmost(h: HWND, topmost: bool) {
+    let changed = with(|u| {
+        if let Some(s) = u.edge.as_mut() {
+            let prev = s.topmost;
+            s.topmost = topmost;
+            if topmost {
+                s.summoned = false;
+                s.leave_since = None;
+            }
+            prev != topmost
+        } else {
+            false
+        }
+    })
+    .unwrap_or(false);
+    if changed {
+        apply_z_order(h);
+    }
+}
+
+unsafe fn find_application_ceiling(dock_hwnd: HWND) -> HWND {
+    let own_pid = windows_sys::Win32::System::Threading::GetCurrentProcessId();
+    let mut shell_pid: u32 = 0;
+    let shell = GetShellWindow();
+    if shell != 0 {
+        GetWindowThreadProcessId(shell, &mut shell_pid);
+    }
+    struct Ctx {
+        dock: HWND,
+        own_pid: u32,
+        shell_pid: u32,
+        last: HWND,
+    }
+    unsafe extern "system" fn cb(w: HWND, lp: LPARAM) -> BOOL {
+        let ctx = &mut *(lp as *mut Ctx);
+        if w == ctx.dock || IsWindowVisible(w) == 0 || IsIconic(w) != 0 {
+            return 1;
+        }
+        let ex = GetWindowLongPtrW(w, GWL_EXSTYLE) as u32;
+        if (ex & WS_EX_TOPMOST) != 0 {
+            return 1;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(w, &mut pid);
+        if pid == ctx.own_pid {
+            // Allow HarborDock's own Studio window to cover the Dock just like any app
+            let mut cls = [0u16; 64];
+            let n = GetClassNameW(w, cls.as_mut_ptr(), cls.len() as i32);
+            if n > 0 {
+                let name = String::from_utf16_lossy(&cls[..n as usize]);
+                if name != "HarborDesk.Studio.WebView2.v1" {
+                    return 1;
+                }
+            } else {
+                return 1;
+            }
+        }
+        if ctx.shell_pid != 0 && pid == ctx.shell_pid {
+            let mut cls = [0u16; 32];
+            let n = GetClassNameW(w, cls.as_mut_ptr(), cls.len() as i32);
+            if n > 0 {
+                let name = String::from_utf16_lossy(&cls[..n as usize]);
+                if name == "Progman" || name == "WorkerW" {
+                    return 1;
+                }
+            }
+        }
+        let mut r: RECT = zeroed();
+        if GetWindowRect(w, &mut r) == 0 || r.right <= r.left || r.bottom <= r.top {
+            return 1;
+        }
+        let mut cloaked: u32 = 0;
+        if DwmGetWindowAttribute(
+            WinHwnd(w as _),
+            DWMWA_CLOAKED,
+            (&mut cloaked as *mut u32).cast(),
+            size_of::<u32>() as u32,
+        )
+        .is_ok()
+            && cloaked != 0
+        {
+            return 1;
+        }
+        ctx.last = w;
+        1
+    }
+    let mut ctx = Ctx {
+        dock: dock_hwnd,
+        own_pid,
+        shell_pid,
+        last: 0,
+    };
+    EnumWindows(Some(cb), (&mut ctx as *mut Ctx) as LPARAM);
+    ctx.last
+}
+
+/// Apply Lume-style desktop layer placement:
+/// - When `topmost` or edge-`summoned`, float as `HWND_TOPMOST`.
+/// - Otherwise sit strictly below ordinary application windows (above wallpaper),
+///   so browser/IDE/game windows naturally cover the Dock instead of being blocked.
+pub(super) unsafe fn apply_z_order(h: HWND) {
+    if !active() {
+        return;
+    }
+    let Some((topmost, summoned, yielded)) =
+        with(|u| u.edge.as_ref().map(|s| (s.topmost, s.summoned, s.yielded))).flatten()
+    else {
+        return;
+    };
+    if yielded {
+        return;
+    }
+    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    if topmost || summoned {
+        SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, flags);
+        return;
+    }
+    // Demote out of topmost band first, then insert behind the lowest ordinary app window.
+    if (GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST) != 0 {
+        SetWindowPos(h, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+    }
+    let ceiling = find_application_ceiling(h);
+    let after = if ceiling != 0 { ceiling } else { HWND_TOP };
+    SetWindowPos(h, after, 0, 0, 0, 0, flags);
+}
+
+/// Edge-trigger summon: moving the pointer to the Dock's screen edge lifts the Dock
+/// temporarily above apps; leaving the Dock area restores desktop-layer placement.
+pub(super) unsafe fn poll_edge_summon(h: HWND) {
+    if !active() {
+        return;
+    }
+    let Some((topmost, summoned, yielded, edge, leave_since, dragging)) = with(|u| {
+        u.edge.as_ref().map(|s| {
+            (
+                s.topmost,
+                s.summoned,
+                s.yielded,
+                u.dock_edge,
+                s.leave_since,
+                u.pressed.is_some(),
+            )
+        })
+    })
+    .flatten() else {
+        return;
+    };
+    if topmost || yielded {
+        return;
+    }
+    let mut pt: POINT = zeroed();
+    if GetCursorPos(&mut pt) == 0 {
+        return;
+    }
+    let mut mon_info: MONITORINFO = zeroed();
+    mon_info.cbSize = size_of::<MONITORINFO>() as u32;
+    if GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut mon_info) == 0 {
+        return;
+    }
+    let mon = mon_info.rcMonitor;
+    let work = mon_info.rcWork;
+    let mut dock_rc: RECT = zeroed();
+    let _ = GetWindowRect(h, &mut dock_rc);
+
+    if !summoned {
+        let mw = (mon.right - mon.left).max(1);
+        let mh = (mon.bottom - mon.top).max(1);
+        let at_edge = match edge {
+            Edge::Bottom => {
+                (pt.y >= work.bottom - 3 || pt.y >= mon.bottom - 3)
+                    && pt.x >= mon.left + mw / 8
+                    && pt.x <= mon.right - mw / 8
+            }
+            Edge::Top => {
+                pt.y <= mon.top + 3
+                    && pt.x >= mon.left + mw / 8
+                    && pt.x <= mon.right - mw / 8
+            }
+            Edge::Left => {
+                pt.x <= mon.left + 3
+                    && pt.y >= mon.top + mh / 8
+                    && pt.y <= mon.bottom - mh / 8
+            }
+            Edge::Right => {
+                pt.x >= mon.right - 3
+                    && pt.y >= mon.top + mh / 8
+                    && pt.y <= mon.bottom - mh / 8
+            }
+        };
+        if at_edge {
+            with(|u| {
+                if let Some(s) = u.edge.as_mut() {
+                    s.summoned = true;
+                    s.leave_since = None;
+                }
+            });
+            apply_z_order(h);
+        }
+    } else {
+        let pad = 22;
+        let inside = pt.x >= dock_rc.left - pad
+            && pt.x <= dock_rc.right + pad
+            && pt.y >= dock_rc.top - pad
+            && pt.y <= dock_rc.bottom + pad;
+        if inside
+            || dragging
+            || super::modern_menu::is_open()
+            || super::window_preview::contains_cursor(pt)
+        {
+            if leave_since.is_some() {
+                with(|u| {
+                    if let Some(s) = u.edge.as_mut() {
+                        s.leave_since = None;
+                    }
+                });
+            }
+        } else {
+            match leave_since {
+                None => {
+                    with(|u| {
+                        if let Some(s) = u.edge.as_mut() {
+                            s.leave_since = Some(Instant::now());
+                        }
+                    });
+                }
+                Some(since) if since.elapsed() >= std::time::Duration::from_millis(450) => {
+                    with(|u| {
+                        if let Some(s) = u.edge.as_mut() {
+                            s.summoned = false;
+                            s.leave_since = None;
+                        }
+                    });
+                    apply_z_order(h);
+                }
+                _ => {}
+            }
+        }
+    }
 }
 
 pub(super) fn active() -> bool {
     with(|u| u.edge.is_some()).unwrap_or(false)
+}
+pub(super) fn current_edge() -> Edge {
+    with(|u| u.dock_edge).unwrap_or(Edge::Bottom)
+}
+pub(super) unsafe fn set_edge(h: HWND, edge: Edge) {
+    let changed = with(|u| {
+        let prev = std::mem::replace(&mut u.dock_edge, edge);
+        prev != edge
+    })
+    .unwrap_or(false);
+    if !changed {
+        return;
+    }
+    if active() {
+        reanchor(h);
+    } else {
+        refresh(h);
+    }
 }
 pub(super) unsafe fn menu(h: HWND) -> HMENU {
     with(|u| u.edge.as_ref().map(|s| s.menu))
@@ -25,7 +297,23 @@ pub(super) unsafe fn menu(h: HWND) -> HMENU {
         .unwrap_or_else(|| GetMenu(h))
 }
 
+#[cfg(test)]
 fn bounds(work: RECT, dpi: u32) -> Option<[i32; 4]> {
+    bounds_for(work, dpi, Edge::Bottom)
+}
+
+#[cfg(test)]
+fn bounds_for(work: RECT, dpi: u32, edge: Edge) -> Option<[i32; 4]> {
+    bounds_for_width(work, dpi, edge, WIDTH as f32, false)
+}
+
+fn bounds_for_width(
+    work: RECT,
+    dpi: u32,
+    edge: Edge,
+    canvas_width: f32,
+    macos_style: bool,
+) -> Option<[i32; 4]> {
     let (aw, ah) = (
         work.right.checked_sub(work.left)?,
         work.bottom.checked_sub(work.top)?,
@@ -33,28 +321,50 @@ fn bounds(work: RECT, dpi: u32) -> Option<[i32; 4]> {
     if aw < 1 || ah < 1 {
         return None;
     }
+    let vertical = matches!(edge, Edge::Left | Edge::Right);
+    let (along_avail, depth_avail) = if vertical { (ah, aw) } else { (aw, ah) };
+    let cw = canvas_width.max(WIDTH as f32) as f64;
+    let margin_dip = if macos_style { 6 } else { 8 };
     let scale = (dpi.clamp(48, 384) as f64 / 96.)
-        .min(aw as f64 / WIDTH as f64)
-        .min(ah as f64 / (chrome::EDGE_H + 8) as f64);
+        .min(along_avail as f64 / cw)
+        .min(depth_avail as f64 / (chrome::EDGE_H + margin_dip) as f64);
     let px = |n: i32| (n as f64 * scale).round() as i32;
-    let (w, h) = (
-        px(WIDTH as i32).clamp(1, aw),
-        px(chrome::EDGE_H).clamp(1, ah),
-    );
-    Some([
-        work.left + (aw - w) / 2,
-        work.bottom - h - px(8).min(ah - h),
-        w,
-        h,
-    ])
+    let margin = px(margin_dip);
+    if vertical {
+        let w = px(chrome::EDGE_H).clamp(1, aw);
+        let h = px(cw.round() as i32).clamp(1, ah);
+        let x = match edge {
+            Edge::Left => work.left + margin.min(aw - w),
+            Edge::Right => work.right - w - margin.min(aw - w),
+            _ => unreachable!(),
+        };
+        let y = work.top + (ah - h) / 2;
+        Some([x, y, w, h])
+    } else {
+        let w = px(cw.round() as i32).clamp(1, aw);
+        let h = px(chrome::EDGE_H).clamp(1, ah);
+        let x = work.left + (aw - w) / 2;
+        let y = match edge {
+            Edge::Top => work.top + margin.min(ah - h),
+            Edge::Bottom => work.bottom - h - margin.min(ah - h),
+            _ => unreachable!(),
+        };
+        Some([x, y, w, h])
+    }
 }
 
 pub(super) unsafe fn anchor(h: HWND) -> Result<(), String> {
     let area = monitor_work(h)?;
-    let [x, y, w, ht] = bounds(area, GetDpiForWindow(h).max(96)).ok_or("工作区尺寸无效")?;
+    let edge = current_edge();
+    let (cw, macos_style) =
+        with(|u| (u.scene.canvas_width, u.macos_style)).unwrap_or((WIDTH as f32, false));
+    let [x, y, w, ht] =
+        bounds_for_width(area, GetDpiForWindow(h).max(96), edge, cw, macos_style)
+            .ok_or("工作区尺寸无效")?;
+    let topmost = is_topmost() || with(|u| u.edge.as_ref().is_some_and(|s| s.summoned)).unwrap_or(false);
     if SetWindowPos(
         h,
-        HWND_TOPMOST,
+        if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST },
         x,
         y,
         w,
@@ -63,6 +373,9 @@ pub(super) unsafe fn anchor(h: HWND) -> Result<(), String> {
     ) == 0
     {
         return Err(format!("贴边定位失败：{}", std::io::Error::last_os_error()));
+    }
+    if !topmost {
+        apply_z_order(h);
     }
     Ok(())
 }
@@ -77,6 +390,7 @@ unsafe fn monitor_work(h: HWND) -> Result<RECT, String> {
     }
 }
 
+#[cfg(test)]
 fn parts(v: View, scene: &Scene) -> Vec<Part> {
     let part = |x: f32, y: f32, w: f32, h: f32, diam: f32| {
         let r = v.rect(x, y, x + w, y + h);
@@ -90,13 +404,8 @@ fn parts(v: View, scene: &Scene) -> Vec<Part> {
     if let Some(i) = scene.hot {
         let r = scene.slots[i];
         let half = chrome::label_half(scene, i);
-        vec.push(part(
-            r.x + r.width / 2. - half,
-            (r.y - 32.).max(0.),
-            2. * half,
-            24.,
-            16.,
-        ));
+        let tip = v.tooltip_rect(r, half);
+        vec.push([tip.left, tip.top, tip.right + 1, tip.bottom + 1, v.px(16.).max(1)]);
     }
     vec
 }
@@ -105,45 +414,9 @@ pub(super) unsafe fn reshape(h: HWND) -> Result<(), String> {
     if !active() {
         return Ok(());
     }
-    let v = view(h);
-    let Some(next) = with(|u| {
-        let s = u.edge.as_ref()?;
-        let next = parts(v, &u.scene);
-        (next != s.shape).then_some(next)
-    })
-    .flatten() else {
-        return Ok(());
-    };
-    let mut region = 0;
-    for &[l, t, r, b, d] in &next {
-        let extra = CreateRoundRectRgn(l, t, r, b, d, d);
-        if extra == 0 {
-            if region != 0 {
-                DeleteObject(region);
-            }
-            return Err("创建 Dock 点击轮廓失败".into());
-        }
-        if region == 0 {
-            region = extra;
-        } else {
-            let result = CombineRgn(region, region, extra, RGN_OR);
-            DeleteObject(extra);
-            if result == 0 {
-                DeleteObject(region);
-                return Err("合并 Dock 点击轮廓失败".into());
-            }
-        }
-    }
-    if SetWindowRgn(h, region, 0) == 0 {
-        DeleteObject(region);
-        return Err("设置 Dock 点击轮廓失败".into());
-    }
-    // The HWND owns region from here. Cache only successful geometry.
-    with(|u| {
-        if let Some(s) = u.edge.as_mut() {
-            s.shape = next;
-        }
-    });
+    // Layered per-pixel alpha via UpdateLayeredWindow replaces 1-bit SetWindowRgn clipping,
+    // providing smooth GPU anti-aliased corners and automatic click-through on alpha=0 pixels.
+    let _ = SetWindowRgn(h, 0, 0);
     Ok(())
 }
 
@@ -175,6 +448,9 @@ pub(super) unsafe fn recheck(h: HWND) {
             .is_some_and(|s| std::mem::replace(&mut s.yielded, covered) != covered)
     });
     if changed != Some(true) {
+        if !covered {
+            apply_z_order(h);
+        }
         return;
     }
     if covered {
@@ -182,6 +458,7 @@ pub(super) unsafe fn recheck(h: HWND) {
         ShowWindow(h, SW_HIDE);
     } else {
         ShowWindow(h, SW_SHOWNOACTIVATE);
+        apply_z_order(h);
         refresh(h);
     }
 }
@@ -282,6 +559,7 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
     let work = monitor_work(h)?;
     let events = fullscreen::Watch::new(h)?;
     quiet(h);
+    let saved_topmost = harbor_app_preferences::shell_state::load_from_env().dock_topmost;
     with(|u| {
         u.edge = Some(State {
             rect,
@@ -290,8 +568,10 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
             ex,
             menu: old_menu,
             _events: events,
-            shape: Vec::new(),
             yielded: false,
+            topmost: saved_topmost,
+            summoned: false,
+            leave_since: None,
         })
     });
     let change = (|| {
@@ -306,12 +586,12 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
         flags(
             h,
             GWL_EXSTYLE,
-            ((ex as u32 & !WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW) as i32,
+            ((ex as u32 & !WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW | WS_EX_LAYERED) as i32,
         )?;
         anchor(h)?;
         reshape(h)?;
         recheck(h);
-        InvalidateRect(h, null(), 0);
+        refresh(h);
         Ok(())
     })();
     if change.is_err() {
@@ -367,6 +647,35 @@ mod tests {
             assert_eq!(scene.hit(x, y), Some(2));
             assert_eq!(v.oy + v.px(HEADROOM + BAR_HEIGHT), v.h);
             assert!(parts(v, &recording(Pose::Hover)).len() > 1);
+        }
+    }
+    #[test]
+    fn all_four_edges_anchor_hit_and_shape_consistently() {
+        let work = RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1040,
+        };
+        assert_eq!(bounds_for(work, 96, Edge::Bottom), Some([530, 888, 860, 144]));
+        assert_eq!(bounds_for(work, 96, Edge::Top), Some([530, 8, 860, 144]));
+        assert_eq!(bounds_for(work, 96, Edge::Left), Some([8, 90, 144, 860]));
+        assert_eq!(bounds_for(work, 96, Edge::Right), Some([1768, 90, 144, 860]));
+        let scene = Scene::default();
+        let hover = recording(Pose::Hover);
+        for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+            let [_, _, w, h] = bounds_for(work, 96, edge).unwrap();
+            let v = View::strip_on(w, h, edge);
+            assert_eq!(v.dpi, 96);
+            assert_eq!(v.dock_edge, edge);
+            assert_eq!(parts(v, &scene).len(), 1);
+            assert!(parts(v, &hover).len() > 1);
+            let r = v.rect(390.5, 120., 390.5, 120.);
+            let (x, y) = v.pos(r.left, r.top);
+            assert_eq!(scene.hit(x, y), Some(2), "hit failed for {edge:?}");
+            let tip = v.tooltip_rect(hover.slots[2], chrome::label_half(&hover, 2));
+            assert!(tip.right > tip.left && tip.bottom > tip.top);
+            assert!(tip.left >= 0 && tip.top >= 0 && tip.right <= w && tip.bottom <= h);
         }
     }
 }

@@ -15,7 +15,7 @@ fn dir() -> Result<PathBuf, String> {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .filter(|d| d.is_absolute())
-        .map(|d| d.join("HarborDesk").join("InteractiveDock"))
+        .map(|d| harbor_app_preferences::resolve_data_root(&d).join("InteractiveDock"))
         .ok_or_else(|| "找不到本地配置目录".into())
 }
 fn read(dir: &Path) -> Result<Option<Pin>, String> {
@@ -495,4 +495,10 @@ mod tests {
             thread::sleep(Duration::from_millis(10));
         }
     }
+}
+
+/// Exact current executable/argv for the captured browser-session view.
+pub fn bound_pin() -> Result<Pin, String> {
+    let (path, args) = verified_spec(read(&dir()?)?, find)?;
+    Ok(Pin { path, args })
 }

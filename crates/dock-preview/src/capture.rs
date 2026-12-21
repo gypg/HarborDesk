@@ -78,6 +78,7 @@ pub fn capture(dir: &Path) -> Result<(), String> {
         ("liquid", Mode::Liquid),
         ("frosted", Mode::Frosted),
         ("transparent", Mode::Transparent),
+        ("solid", Mode::Solid),
     ] {
         let p = engine.frame(&recording(Pose::Rest), 96, mode, Backdrop::Grid, true, true)?;
         bmp(&dir.join(format!("grid-{label}.bmp")), &p, wh(96))?;

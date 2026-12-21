@@ -167,7 +167,7 @@ pub(super) unsafe fn check(h: HWND) -> Result<(), String> {
         return Err("显示恢复事件没有合并或 DXGI 设备未恢复".into());
     }
     live_paint(view(h), false).ok_or("恢复后缺少 GPU 渲染器")??;
-    println!("PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw");
+    crate::write_stdout_line("PASS hidden window: 120/192 DPI, suspend notification, coalesced display+resume, restored DXGI draw")?;
     Ok(())
 }
 

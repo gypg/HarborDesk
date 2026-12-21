@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN" data-studio-theme="obsidian">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>HarborDock 控制中心</title>
+<style>
+:root {
+  --spring: cubic-bezier(.22, 1.28, .36, 1);
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --shell-bg: rgba(20, 20, 23, 0.76);
+  --tile: rgba(255, 255, 255, 0.07);
+  --tile-hover: rgba(255, 255, 255, 0.13);
+  --border: rgba(255, 255, 255, 0.10);
+  --text: #f3f4f6;
+  --muted: rgba(220, 224, 232, 0.64);
+  --accent: #0a84ff;
+  --accent-2: #389bff;
+  --accent-bg: rgba(10, 132, 255, 0.22);
+  --accent-glow: rgba(10, 132, 255, 0.30);
+}
+[data-studio-theme="porcelain"] {
+  --shell-bg: rgba(245, 246, 249, 0.82);
+  --tile: rgba(255, 255, 255, 0.74);
+  --tile-hover: rgba(255, 255, 255, 0.94);
+  --border: rgba(20, 24, 34, 0.09);
+  --text: #1d1d1f;
+  --muted: rgba(45, 50, 62, 0.64);
+  --accent: #0a84ff;
+  --accent-2: #0066cc;
+  --accent-bg: rgba(10, 132, 255, 0.15);
+  --accent-glow: rgba(10, 132, 255, 0.24);
+}
+[data-studio-theme="nordic-slate"] {
+  --shell-bg: rgba(19, 25, 34, 0.78);
+  --accent: #38bdf8;
+  --accent-2: #0ea5e9;
+  --accent-bg: rgba(56, 189, 248, 0.20);
+  --accent-glow: rgba(56, 189, 248, 0.28);
+}
+[data-studio-theme="matcha-mist"] {
+  --shell-bg: rgba(16, 24, 21, 0.78);
+  --accent: #34d399;
+  --accent-2: #10b981;
+  --accent-bg: rgba(52, 211, 153, 0.20);
+  --accent-glow: rgba(52, 211, 153, 0.28);
+}
+[data-studio-theme="warm-sand"] {
+  --shell-bg: rgba(247, 243, 236, 0.84);
+  --tile: rgba(255, 253, 248, 0.76);
+  --tile-hover: rgba(255, 253, 248, 0.96);
+  --border: rgba(68, 52, 34, 0.10);
+  --text: #251f19;
+  --muted: rgba(82, 68, 54, 0.64);
+  --accent: #d97706;
+  --accent-2: #b45309;
+  --accent-bg: rgba(217, 119, 6, 0.16);
+  --accent-glow: rgba(217, 119, 6, 0.26);
+}
+[data-studio-theme="amber-espresso"] {
+  --shell-bg: rgba(23, 19, 17, 0.80);
+  --accent: #f59e0b;
+  --accent-2: #d97706;
+  --accent-bg: rgba(245, 158, 11, 0.20);
+  --accent-glow: rgba(245, 158, 11, 0.28);
+}
+[data-studio-theme="lume-violet"] {
+  --shell-bg: rgba(19, 18, 28, 0.78);
+  --accent: #8b7cf6;
+  --accent-2: #6d5ce7;
+  --accent-bg: rgba(139, 124, 246, 0.22);
+  --accent-glow: rgba(139, 124, 246, 0.30);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: transparent;
+  color: var(--text);
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  font-size: 13px;
+  user-select: none;
+}
+::-webkit-scrollbar { width: 0; height: 0; }
+.panel {
+  width: 100vw; height: 100vh;
+  background: var(--shell-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 6px;
+  overflow-y: auto;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+  opacity: 0;
+  transform: translateY(16px) scale(0.93);
+  transform-origin: 50% 100%;
+  animation: qc-open 440ms var(--spring) forwards, qc-fade 160ms ease-out forwards;
+}
+@keyframes qc-open {
+  from { transform: translateY(16px) scale(0.93); }
+  to { transform: none; }
+}
+@keyframes qc-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.head {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.head-title { font-size: 15px; font-weight: 700; letter-spacing: -0.2px; }
+.head-time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.head-btns { display: flex; gap: 6px; }
+.mini-btn {
+  width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--tile); color: var(--text); cursor: pointer;
+  display: grid; place-items: center;
+  transition: background 150ms ease, transform 180ms var(--spring);
+}
+.mini-btn:hover { background: var(--tile-hover); transform: translateY(-1px); }
+.mini-btn:active { transform: scale(0.92); }
+.mini-btn svg { width: 14px; height: 14px; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+.tile {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 12px;
+  background: var(--tile); border: 1px solid var(--border);
+  color: var(--text); text-align: left; cursor: pointer;
+  transition: background 160ms ease, transform 200ms var(--spring), border-color 160ms ease;
+}
+.tile:hover { background: var(--tile-hover); transform: translateY(-1.5px); }
+.tile:active { transform: scale(0.96); }
+.tile.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+.tile.active .tile-icon {
+  background: var(--accent);
+  color: #ffffff;
+}
+.tile-icon {
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  background: var(--accent-bg); color: var(--accent);
+  display: grid; place-items: center;
+}
+.tile-icon svg { width: 16px; height: 16px; }
+.tile-name { font-weight: 650; font-size: 13px; }
+.tile-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+.section-card {
+  padding: 8px 11px; border-radius: 13px;
+  background: var(--tile); border: 1px solid var(--border);
+}
+.sec-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11.5px; color: var(--muted); margin-bottom: 5px; font-weight: 600;
+}
+.seg-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.seg-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.seg {
+  padding: 7px 0; border-radius: 10px; border: 1px solid transparent;
+  background: rgba(128,128,128,0.12); color: var(--muted);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: all 180ms var(--ease), transform 180ms var(--spring);
+}
+.seg:hover { color: var(--text); }
+.seg:active { transform: scale(0.95); }
+.seg.active {
+  background: var(--accent);
+  color: #fff; box-shadow: 0 4px 12px var(--accent-glow);
+}
+
+.theme-dots {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.tdot {
+  position: relative; flex: 1; height: 24px; border-radius: 999px;
+  border: 1.5px solid var(--border); cursor: pointer;
+  transition: transform 200ms var(--spring), border-color 160ms ease, box-shadow 160ms ease;
+}
+.tdot:hover { transform: translateY(-1.5px) scale(1.06); }
+.tdot:active { transform: scale(0.94); }
+.tdot.active {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--accent-bg);
+  transform: scale(1.05);
+}
+
+.meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.meter-label { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.meter-label strong { color: var(--text); font-weight: 650; }
+.meter-track { height: 5px; border-radius: 999px; background: rgba(128,128,128,0.22); overflow: hidden; }
+.meter-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 350ms var(--ease); }
+.meter-sub {
+  margin-top: 4px; font-size: 10px; line-height: 1.32; color: var(--muted);
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.meter-meta {
+  font-size: 9.8px; line-height: 1.28; color: var(--text); opacity: 0.78;
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.vol-row { display: flex; align-items: center; gap: 10px; }
+.mute-btn {
+  width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--tile); color: var(--text); cursor: pointer; flex: 0 0 auto;
+  display: grid; place-items: center; transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.mute-btn:hover { background: var(--tile-hover); }
+.mute-btn.muted { background: rgba(239, 68, 68, 0.22); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+.mute-btn svg { width: 15px; height: 15px; }
+.vol-slider {
+  -webkit-appearance: none; appearance: none; flex: 1; height: 6px; border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22); outline: none; cursor: pointer;
+}
+.vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 140ms var(--spring);
+}
+.vol-slider::-webkit-slider-thumb:hover { transform: scale(1.16); }
+.vol-val { width: 36px; text-align: right; font-size: 12px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.dev-sel {
+  max-width: 195px; padding: 2px 8px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--tile);
+  color: var(--text); font: inherit; font-size: 11px; font-weight: 550;
+  outline: none; cursor: pointer; text-overflow: ellipsis;
+}
+.dev-sel option { background: #181a20; color: #f3f4f6; }
+[data-studio-theme="porcelain"] .dev-sel option,
+[data-studio-theme="warm-sand"] .dev-sel option { background: #ffffff; color: #1d1d1f; }
+.media-bar {
+  display: grid; grid-template-columns: 36px 1fr 36px auto; gap: 6px;
+  margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border);
+}
+.mbtn {
+  height: 28px; padding: 0 9px; border-radius: 9px;
+  border: 1px solid var(--border); background: rgba(128,128,128,0.12);
+  color: var(--text); font: inherit; font-size: 11.5px; font-weight: 600;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  transition: background 140ms ease, transform 160ms var(--spring), border-color 140ms ease;
+}
+.mbtn:hover { background: var(--tile-hover); border-color: var(--accent); transform: translateY(-1px); }
+.mbtn:active { transform: scale(0.95); }
+.mbtn.primary { background: var(--accent-bg); border-color: rgba(10,132,255,0.34); color: var(--accent); }
+
+.quick-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.qbtn {
+  padding: 7px 6px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--tile); color: var(--text); font: inherit; font-size: 12px; font-weight: 550;
+  cursor: pointer; transition: background 150ms ease, transform 180ms var(--spring);
+}
+.qbtn:hover { background: var(--tile-hover); transform: translateY(-1px); }
+.qbtn:active { transform: scale(0.96); }
+
+.studio-cta {
+  margin-top: auto; width: 100%; padding: 9px 14px; border-radius: 12px; border: 0;
+  background: var(--accent);
+  color: #fff; font: inherit; font-size: 13.5px; font-weight: 650;
+  cursor: pointer; box-shadow: 0 6px 18px var(--accent-glow);
+  transition: filter 140ms ease, transform 180ms var(--spring);
+}
+.studio-cta:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.studio-cta:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  .panel { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .tile, .seg, .tdot, .qbtn, .studio-cta, .mini-btn { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="head">
+    <div>
+      <div class="head-title">HarborDock 控制中心</div>
+      <div class="head-time" id="qc-time">--:--</div>
+    </div>
+    <div class="head-btns">
+      <button class="mini-btn" id="qc-theme" title="切换深浅主题">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button class="mini-btn" onclick="openStudioPage('settings')" title="打开应用设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r="1"/></svg>
+      </button>
+      <button class="mini-btn" onclick="send('windowCommand',{cmd:'close'})" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <button class="tile" onclick="send('openSystemSettings',{page:'wifi'})">
+      <div class="tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></div>
+      <div><div class="tile-name">Wi-Fi 网络</div><div class="tile-sub">管理无线连接</div></div>
+    </button>
+    <button class="tile" onclick="send('openSystemSettings',{page:'bluetooth'})">
+      <div class="tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg></div>
+      <div><div class="tile-name">蓝牙设备</div><div class="tile-sub">配对与音频</div></div>
+    </button>
+    <button class="tile" id="qc-icons-tile" onclick="send('toggleDesktopIcons',{})" title="点击立即隐藏或恢复桌面图标">
+      <div class="tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+      <div><div class="tile-name">桌面图标</div><div class="tile-sub" id="qc-icons-sub">显示中 · 点击隐藏</div></div>
+    </button>
+    <button class="tile" id="qc-taskbar-tile" onclick="send('toggleTaskbarQuick',{})" title="点击一键切换透明任务栏">
+      <div class="tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="15" width="20" height="6" rx="2"/><rect x="5" y="4" width="14" height="8" rx="2"/></svg></div>
+      <div><div class="tile-name">任务栏美化</div><div class="tile-sub" id="qc-taskbar-sub">系统默认</div></div>
+    </button>
+  </div>
+
+  <div class="section-card">
+    <div class="sec-head">
+      <span>声音与媒体</span>
+      <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+        <select class="dev-sel" id="qc-audio-dev" style="display:none;" title="切换系统默认音频输出设备"></select>
+        <span id="qc-vol-state" style="color:var(--muted);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">就绪</span>
+      </div>
+    </div>
+    <div class="vol-row">
+      <button class="mute-btn" id="qc-mute" title="静音 / 取消静音">
+        <svg id="qc-mute-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
+      <input class="vol-slider" id="qc-vol" type="range" min="0" max="100" value="50" />
+      <span class="vol-val" id="qc-vol-val">50%</span>
+    </div>
+    <div class="media-bar">
+      <button class="mbtn" onclick="send('mediaControl',{action:'prev'})" title="上一曲">⏮</button>
+      <button class="mbtn primary" onclick="send('mediaControl',{action:'playpause'})" title="播放 / 暂停">⏯ 播放 / 暂停</button>
+      <button class="mbtn" onclick="send('mediaControl',{action:'next'})" title="下一曲">⏭</button>
+      <button class="mbtn" onclick="openStudioPage('music')" title="打开音乐中心">音乐</button>
+    </div>
+  </div>
+
+  <div class="section-card" id="qc-bright-card" style="display:none;">
+    <div class="sec-head">
+      <span>屏幕亮度</span>
+      <span id="qc-bright-label" style="color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">主显示器</span>
+    </div>
+    <div class="vol-row">
+      <div class="mute-btn" style="cursor:default;" title="DDC/CI 硬件调光">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/><line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/><line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/></svg>
+      </div>
+      <input class="vol-slider" id="qc-bright" type="range" min="0" max="100" value="75" />
+      <span class="vol-val" id="qc-bright-val">75%</span>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <div class="sec-head">
+      <span>桌面风格</span>
+      <span id="qc-style-label" style="color:var(--accent);">海港融合</span>
+    </div>
+    <div class="seg-2" id="qc-style-seg">
+      <button class="seg" data-style="fusion" onclick="send('setDesktopStyle',{style:'fusion'})">海港融合 · 灵动岛</button>
+      <button class="seg" data-style="macos" onclick="send('setDesktopStyle',{style:'macos'})">macOS 经典 · 状态栏</button>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <div class="sec-head">
+      <span>Dock 玻璃材质</span>
+      <button id="qc-refl" style="border:0;background:transparent;color:var(--accent);font:inherit;cursor:pointer;" onclick="send('toggleDockReflection',{})">倒影：开启</button>
+    </div>
+    <div class="seg-4" id="qc-mat">
+      <button class="seg" data-m="liquid" onclick="send('setDockMaterial',{material:'liquid',persist:true})">液态</button>
+      <button class="seg" data-m="frosted" onclick="send('setDockMaterial',{material:'frosted',persist:true})">磨砂</button>
+      <button class="seg" data-m="transparent" onclick="send('setDockMaterial',{material:'transparent',persist:true})">透明</button>
+      <button class="seg" data-m="solid" onclick="send('setDockMaterial',{material:'solid',persist:true})">实心</button>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <div class="sec-head">
+      <span>主题切换</span>
+      <span id="qc-theme-name" style="color:var(--text);">曜石哑光</span>
+    </div>
+    <div class="theme-dots" id="qc-themes"></div>
+  </div>
+
+  <div class="section-card">
+    <div class="sec-head"><span>实时性能</span><button id="qc-weather" onclick="send('launchPanel',{flag:'--weather'})" style="border:0;background:transparent;color:var(--accent);font:inherit;cursor:pointer;" title="点击呼出桌面玻璃天气浮窗">天气 · 上海</button></div>
+    <div class="meters">
+      <div>
+        <div class="meter-label"><span>CPU</span><strong id="m-cpu">--%</strong></div>
+        <div class="meter-track"><div class="meter-fill" id="b-cpu" style="width:0%"></div></div>
+        <div class="meter-sub" id="s-cpu">--</div>
+        <div class="meter-meta" id="f-cpu">--</div>
+      </div>
+      <div>
+        <div class="meter-label"><span>内存</span><strong id="m-mem">--%</strong></div>
+        <div class="meter-track"><div class="meter-fill" id="b-mem" style="width:0%;background:#f59e0b;"></div></div>
+        <div class="meter-sub" id="s-mem">--</div>
+        <div class="meter-meta" id="f-mem">--</div>
+      </div>
+      <div>
+        <div class="meter-label"><span>GPU</span><strong id="m-gpu">--%</strong></div>
+        <div class="meter-track"><div class="meter-fill" id="b-gpu" style="width:0%;background:#34d399;"></div></div>
+        <div class="meter-sub" id="s-gpu">--</div>
+        <div class="meter-meta" id="f-gpu">--</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="quick-strip">
+    <button class="qbtn" onclick="send('launchPanel',{flag:'--launcher'})">启动台</button>
+    <button class="qbtn" onclick="send('launchPanel',{flag:'--activity-island'})">灵动岛</button>
+    <button class="qbtn" onclick="send('launchPanel',{flag:'--spectrum'})">音频频谱</button>
+    <button class="qbtn" onclick="send('triggerSnip',{})">区域截图</button>
+    <button class="qbtn" onclick="openStudioPage('wallpapers')">壁纸中心</button>
+    <button class="qbtn" onclick="openStudioPage('organizer')">桌面收纳</button>
+  </div>
+
+  <button class="studio-cta" onclick="openStudio()">打开 HarborDock 主控台 Studio →</button>
+</div>
+<script>
+let req = 1;
+function send(action, payload = {}) {
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage(JSON.stringify({ id: String(req++), action, payload }));
+  }
+}
+function openStudio() {
+  openStudioPage('overview');
+}
+function openStudioPage(page) {
+  send('launchPanel', { flag: '--studio', arg: page || 'overview' });
+  setTimeout(() => send('windowCommand', { cmd: 'close' }), 120);
+}
+function tickClock() {
+  const d = new Date();
+  document.getElementById('qc-time').textContent =
+    `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+tickClock();
+setInterval(tickClock, 15000);
+
+document.getElementById('qc-theme').onclick = () => {
+  const cur = document.documentElement.dataset.studioTheme || 'obsidian';
+  const isLight = cur === 'porcelain' || cur === 'warm-sand';
+  send('setStudioTheme', { theme: isLight ? 'obsidian' : 'porcelain' });
+};
+let volDragging = false;
+let volTimer = null;
+let brightDragging = false;
+let brightTimer = null;
+function renderAudio(a) {
+  if (!a) return;
+  const slider = document.getElementById('qc-vol');
+  const valEl = document.getElementById('qc-vol-val');
+  const muteBtn = document.getElementById('qc-mute');
+  const stateEl = document.getElementById('qc-vol-state');
+  const devSel = document.getElementById('qc-audio-dev');
+  const v = Math.max(0, Math.min(100, Number(a.volume || 0)));
+  if (!volDragging) slider.value = v;
+  const shown = volDragging ? Number(slider.value) : v;
+  valEl.textContent = shown + '%';
+  slider.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${shown}%, rgba(148,163,184,0.22) ${shown}%, rgba(148,163,184,0.22) 100%)`;
+  muteBtn.classList.toggle('muted', !!a.muted);
+  if (Array.isArray(a.outputs) && a.outputs.length > 1 && devSel) {
+    devSel.style.display = 'inline-block';
+    devSel.innerHTML = a.outputs.map(d =>
+      `<option value="${String(d.id).replace(/"/g, '&quot;')}" ${d.isDefault ? 'selected' : ''}>${String(d.name).replace(/</g, '&lt;')}</option>`
+    ).join('');
+    stateEl.style.display = 'none';
+  } else if (devSel) {
+    devSel.style.display = 'none';
+    stateEl.style.display = 'inline';
+    stateEl.textContent = !a.available ? '无音频设备' : a.muted ? '已静音' : (a.deviceName || '扬声器输出');
+  }
+  document.getElementById('qc-mute-ico').innerHTML = a.muted
+    ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+    : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+}
+function renderBrightness(b) {
+  const card = document.getElementById('qc-bright-card');
+  if (!card) return;
+  if (!b || !b.available) {
+    card.style.display = 'none';
+    return;
+  }
+  card.style.display = 'block';
+  const slider = document.getElementById('qc-bright');
+  const valEl = document.getElementById('qc-bright-val');
+  const lbl = document.getElementById('qc-bright-label');
+  const v = Math.max(0, Math.min(100, Number(b.percent || 0)));
+  if (!brightDragging) slider.value = v;
+  const shown = brightDragging ? Number(slider.value) : v;
+  valEl.textContent = shown + '%';
+  if (lbl && b.label) lbl.textContent = b.label;
+  slider.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${shown}%, rgba(148,163,184,0.22) ${shown}%, rgba(148,163,184,0.22) 100%)`;
+}
+const devSelEl = document.getElementById('qc-audio-dev');
+if (devSelEl) {
+  devSelEl.addEventListener('change', () => {
+    send('setAudioOutput', { id: devSelEl.value });
+  });
+}
+const brightEl = document.getElementById('qc-bright');
+if (brightEl) {
+  brightEl.addEventListener('pointerdown', () => { brightDragging = true; });
+  brightEl.addEventListener('pointerup', () => { brightDragging = false; });
+  brightEl.addEventListener('input', () => {
+    const v = Number(brightEl.value);
+    renderBrightness({ available: true, percent: v });
+    clearTimeout(brightTimer);
+    brightTimer = setTimeout(() => send('setSystemBrightness', { percent: v }), 70);
+  });
+  brightEl.addEventListener('change', () => {
+    brightDragging = false;
+    send('setSystemBrightness', { percent: Number(brightEl.value) });
+  });
+}
+const volEl = document.getElementById('qc-vol');
+volEl.addEventListener('pointerdown', () => { volDragging = true; });
+volEl.addEventListener('pointerup', () => { volDragging = false; });
+volEl.addEventListener('input', () => {
+  const v = Number(volEl.value);
+  renderAudio({ available: true, volume: v, muted: v === 0 });
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => send('setSystemVolume', { volume: v }), 45);
+});
+volEl.addEventListener('change', () => {
+  volDragging = false;
+  send('setSystemVolume', { volume: Number(volEl.value) });
+});
+document.getElementById('qc-mute').onclick = () => send('toggleSystemMute', {});
+function applyTelemetry(t) {
+  if (!t) return;
+  const c = Math.round(t.cpuPercent || 0);
+  const m = Math.round(t.memoryPercent || 0);
+  const g = Math.round(t.gpuPercent || 0);
+  document.getElementById('m-cpu').textContent = t.cpuReady ? (c + '%') : '--%';
+  document.getElementById('b-cpu').style.width = c + '%';
+  document.getElementById('s-cpu').textContent = t.cpuLogicalCores
+    ? `${(t.cpuActiveCores || 0).toFixed(1)}/${t.cpuLogicalCores} 核`
+    : '采样中';
+  const cpuFreq = t.cpuFreqMhz ? (t.cpuFreqMhz >= 1000 ? (t.cpuFreqMhz / 1000).toFixed(2) + 'GHz' : t.cpuFreqMhz + 'MHz') : '--';
+  document.getElementById('f-cpu').textContent = typeof t.cpuPowerWatts === 'number'
+    ? `${cpuFreq} · ${t.cpuPowerWatts.toFixed(0)}W`
+    : cpuFreq;
+
+  document.getElementById('m-mem').textContent = m + '%';
+  document.getElementById('b-mem').style.width = m + '%';
+  const memUsed = (t.memoryUsedGb || 0).toFixed(1);
+  const memTotal = (t.memoryTotalGb || 0).toFixed(1);
+  const memFree = Math.max(0, (t.memoryTotalGb || 0) - (t.memoryUsedGb || 0)).toFixed(1);
+  document.getElementById('s-mem').textContent = `${memUsed}/${memTotal} GB`;
+  document.getElementById('f-mem').textContent = `可用 ${memFree} GB`;
+
+  document.getElementById('m-gpu').textContent = t.gpuReady ? (g + '%') : '--%';
+  document.getElementById('b-gpu').style.width = g + '%';
+  document.getElementById('s-gpu').textContent = t.gpuVramTotalGb > 0
+    ? `显存 ${(t.gpuVramUsedGb || 0).toFixed(1)}/${(t.gpuVramTotalGb || 0).toFixed(1)}G`
+    : '物理引擎';
+  const gpuParts = [];
+  if (t.gpuFreqMhz) gpuParts.push(`${t.gpuFreqMhz}MHz`);
+  if (typeof t.gpuPowerWatts === 'number') gpuParts.push(`${t.gpuPowerWatts.toFixed(1)}W`);
+  if (typeof t.gpuTempC === 'number') gpuParts.push(`${t.gpuTempC}°C`);
+  document.getElementById('f-gpu').textContent = gpuParts.length ? gpuParts.join(' · ') : '--';
+}
+function applyState(s) {
+  const themeId = s.app.studioTheme || 'obsidian';
+  document.documentElement.dataset.studioTheme = themeId;
+  document.getElementById('qc-theme-name').textContent = s.app.studioThemeName || themeId;
+  const dots = document.getElementById('qc-themes');
+  if (Array.isArray(s.themes) && dots) {
+    dots.innerHTML = s.themes.map(t =>
+      `<button class="tdot${t.id === themeId ? ' active' : ''}" title="${t.name}" style="background:linear-gradient(135deg,${t.bg} 45%,${t.accent})" onclick="send('setStudioTheme',{theme:'${t.id}'})"></button>`
+    ).join('');
+  }
+  const mat = s.dock.material || 'liquid';
+  document.querySelectorAll('#qc-mat .seg').forEach(b => b.classList.toggle('active', b.dataset.m === mat));
+  const currentStyle = s.desktopStyle || 'fusion';
+  document.querySelectorAll('#qc-style-seg .seg').forEach(b => b.classList.toggle('active', b.dataset.style === currentStyle));
+  const styleLabel = document.getElementById('qc-style-label');
+  if (styleLabel) styleLabel.textContent = currentStyle === 'macos' ? 'macOS 经典（状态栏 + Dock）' : '海港融合（灵动岛 + Dock）';
+  const reflBtn = document.getElementById('qc-refl');
+  if (reflBtn) reflBtn.textContent = currentStyle === 'macos' ? 'macOS 无倒影' : (s.dock.reflection === false ? '倒影：关闭' : '倒影：开启');
+  if (s.desktopIcons) {
+    const iconsTile = document.getElementById('qc-icons-tile');
+    const iconsSub = document.getElementById('qc-icons-sub');
+    if (iconsTile) iconsTile.classList.toggle('active', !!s.desktopIcons.hidden);
+    if (iconsSub) iconsSub.textContent = s.desktopIcons.hidden ? '已隐藏 · 点击恢复' : '显示中 · 点击隐藏';
+  }
+  if (s.taskbar) {
+    const tbTile = document.getElementById('qc-taskbar-tile');
+    const tbSub = document.getElementById('qc-taskbar-sub');
+    if (tbTile) tbTile.classList.toggle('active', !!s.taskbar.enabled);
+    if (tbSub) {
+      const labels = { transparent: '透明已开启', blur: '磨砂已开启', acrylic: '亚克力已开启', default: '系统默认' };
+      tbSub.textContent = !s.taskbar.enabled
+        ? '系统默认 · 点击开启'
+        : (s.taskbar.fullyHidden ? '已完全隐藏' : (labels[s.taskbar.effect] || '透明已开启'));
+    }
+  }
+  if (s.audio) renderAudio(s.audio);
+  if (s.brightness) renderBrightness(s.brightness);
+  document.getElementById('qc-weather').textContent = s.weather.configured ? (`${s.weather.name} · 桌面天气`) : '打开桌面天气';
+  applyTelemetry(s.telemetry);
+}
+if (window.chrome && window.chrome.webview) {
+  window.chrome.webview.addEventListener('message', e => {
+    const m = e.data;
+    if (!m) return;
+    if (m.type === 'state') applyState(m);
+    else if (m.type === 'telemetry') applyTelemetry(m.telemetry);
+    else if (m.type === 'result' && m.state) applyState(m.state);
+    else if (m.type === 'result' && m.audio) renderAudio(m.audio);
+    else if (m.type === 'result' && m.brightness) renderBrightness(m.brightness);
+  });
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') send('windowCommand', { cmd: 'close' });
+});
+send('getState');
+</script>
+</body>
+</html>

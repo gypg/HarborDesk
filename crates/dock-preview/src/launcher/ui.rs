@@ -1,4 +1,8 @@
 use super::catalog::{self, Entry};
+use harbor_app_preferences::{
+    runtime::{preferences_changed_message, ThemeSurface},
+    scale_dip,
+};
 use std::{
     mem::zeroed,
     ptr::null,
@@ -45,6 +49,7 @@ struct UiState {
     launching: bool,
     status: String,
     font: HFONT,
+    theme: ThemeSurface,
 }
 
 thread_local! {
@@ -55,8 +60,13 @@ fn with_state<T>(f: impl FnOnce(&mut UiState) -> T) -> Option<T> {
     STATE.with(|slot| slot.try_borrow_mut().ok()?.as_mut().map(f))
 }
 
+fn current_interface_scale() -> u16 {
+    with_state(|state| state.theme.interface_scale())
+        .unwrap_or_else(|| harbor_app_preferences::load_from_env().interface_scale)
+}
+
 fn px(value: i32, dpi: u32) -> i32 {
-    (value as i64 * dpi as i64 / 96) as i32
+    scale_dip(value, dpi, current_interface_scale())
 }
 
 unsafe fn dpi(hwnd: HWND) -> u32 {
@@ -129,20 +139,51 @@ unsafe fn apply_font(hwnd: HWND, font: HFONT) {
     );
 }
 
-unsafe fn refresh_font(hwnd: HWND) {
+unsafe fn refresh_font_tracked(hwnd: HWND) -> HFONT {
     let font = make_font(hwnd);
     if font == 0 {
-        return;
+        return 0;
     }
-    let old = with_state(|state| std::mem::replace(&mut state.font, font)).unwrap_or(0);
+    let Some(old) = with_state(|state| std::mem::replace(&mut state.font, font)) else {
+        DeleteObject(font);
+        return font;
+    };
     apply_font(hwnd, font);
     if old != 0 {
         DeleteObject(old);
     }
+    font
+}
+
+unsafe fn refresh_font(hwnd: HWND) {
+    let _ = refresh_font_tracked(hwnd);
+}
+
+unsafe fn reload_preferences(hwnd: HWND) {
+    let scale_changed = with_state(|state| {
+        let prev_scale = state.theme.interface_scale();
+        let _ = state.theme.reload_from_env();
+        state.theme.interface_scale() != prev_scale
+    })
+    .unwrap_or(false);
+    if scale_changed {
+        refresh_font(hwnd);
+        layout(hwnd);
+    }
+    apply_skin(hwnd);
+    InvalidateRect(hwnd, null(), 1);
+}
+
+unsafe fn apply_skin(hwnd: HWND) {
+    let palette = with_state(|state| state.theme.palette());
+    if let Some(palette) = palette {
+        let opts = harbor_app_preferences::ui_kit::SkinOptions::default();
+        harbor_app_preferences::ui_kit::skin_window(hwnd, palette, &opts);
+    }
 }
 
 fn clear_state() {
-    let state = STATE.with(|slot| slot.borrow_mut().take());
+    let state = STATE.with(|slot| slot.try_borrow_mut().ok()?.take());
     if let Some(state) = state {
         unsafe {
             if state.font != 0 {
@@ -522,10 +563,23 @@ unsafe extern "system" fn window_proc(
             if edit == 0 || list == 0 || status == 0 {
                 return -1;
             }
+            apply_skin(hwnd);
             let font = make_font(hwnd);
             if font != 0 {
-                with_state(|state| state.font = font);
-                apply_font(hwnd, font);
+                let stored = with_state(|state| std::mem::replace(&mut state.font, font));
+                match stored {
+                    Some(old) => {
+                        apply_font(hwnd, font);
+                        if old != 0 {
+                            DeleteObject(old);
+                        }
+                    }
+                    None => {
+                        DeleteObject(font);
+                        let fallback = GetStockObject(DEFAULT_GUI_FONT) as HFONT;
+                        apply_font(hwnd, fallback);
+                    }
+                }
             } else {
                 let fallback = GetStockObject(DEFAULT_GUI_FONT) as HFONT;
                 apply_font(hwnd, fallback);
@@ -578,17 +632,56 @@ unsafe extern "system" fn window_proc(
             finish_load(hwnd);
             0
         }
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => {
+            reload_preferences(hwnd);
+            0
+        }
+        m if m != 0 && m == preferences_changed_message() => {
+            reload_preferences(hwnd);
+            0
+        }
         WM_CLOSE => {
             DestroyWindow(hwnd);
             0
         }
         WM_DESTROY => {
             KillTimer(hwnd, LOAD_TIMER);
-            clear_state();
             PostQuitMessage(0);
             0
         }
+        WM_NCDESTROY => {
+            clear_state();
+            DefWindowProcW(hwnd, message, wparam, lparam)
+        }
+        WM_ERASEBKGND => {
+            let brush = with_state(|state| state.theme.brush()).unwrap_or(0);
+            if brush != 0 {
+                let mut r: RECT = zeroed();
+                GetClientRect(hwnd, &mut r);
+                FillRect(wparam as HDC, &r, brush);
+                1
+            } else {
+                DefWindowProcW(hwnd, message, wparam, lparam)
+            }
+        }
         WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX => {
+            let is_input = message == WM_CTLCOLOREDIT || message == WM_CTLCOLORLISTBOX;
+            let colors = with_state(|state| {
+                let palette = state.theme.palette();
+                let (bg, brush) = if is_input {
+                    (palette.surface, state.theme.surface_brush())
+                } else {
+                    (palette.background, state.theme.brush())
+                };
+                (palette.foreground, bg, brush)
+            });
+            if let Some((fg, bg, brush)) = colors {
+                if brush != 0 {
+                    SetBkColor(wparam as HDC, bg);
+                    SetTextColor(wparam as HDC, fg);
+                    return brush as LRESULT;
+                }
+            }
             SetBkColor(wparam as HDC, GetSysColor(COLOR_WINDOW));
             SetTextColor(wparam as HDC, GetSysColor(COLOR_WINDOWTEXT));
             GetSysColorBrush(COLOR_WINDOW) as LRESULT
@@ -698,6 +791,7 @@ pub(super) fn run() -> Result<(), String> {
                 launching: false,
                 status: "正在读取应用列表…".to_owned(),
                 font: 0,
+                theme: ThemeSurface::from_env(),
             });
         });
 
@@ -740,5 +834,195 @@ pub(super) fn run() -> Result<(), String> {
         }
         clear_state();
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    const GR_GDIOBJECTS: u32 = 0;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetGuiResources(hProcess: HANDLE, uiFlags: u32) -> u32;
+    }
+
+    thread_local! {
+        static ORIG_CHILD_PROC: Cell<isize> = const { Cell::new(0) };
+        static STATE_ALIVE_ON_CHILD_DESTROY: Cell<bool> = const { Cell::new(false) };
+        static FONT_VALID_ON_CHILD_DESTROY: Cell<bool> = const { Cell::new(false) };
+    }
+
+    unsafe extern "system" fn child_destroy_probe(
+        hwnd: HWND,
+        msg: u32,
+        wp: WPARAM,
+        lp: LPARAM,
+    ) -> LRESULT {
+        if msg == WM_DESTROY {
+            let font = SendMessageW(hwnd, WM_GETFONT, 0, 0) as HFONT;
+            let mut lf: LOGFONTW = zeroed();
+            let bytes = GetObjectW(
+                font,
+                std::mem::size_of::<LOGFONTW>() as i32,
+                (&mut lf as *mut LOGFONTW).cast(),
+            );
+            FONT_VALID_ON_CHILD_DESTROY.with(|slot| slot.set(bytes > 0));
+            STATE_ALIVE_ON_CHILD_DESTROY
+                .with(|slot| slot.set(STATE.with(|s| s.borrow().is_some())));
+        }
+        let orig = ORIG_CHILD_PROC.with(Cell::get);
+        if orig != 0 {
+            let proc_fn: WNDPROC = Some(std::mem::transmute(orig));
+            CallWindowProcW(proc_fn, hwnd, msg, wp, lp)
+        } else {
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
+    }
+
+    #[test]
+    fn refresh_font_without_state_does_not_leak_hfont() {
+        clear_state();
+        unsafe {
+            let font = refresh_font_tracked(0);
+            assert_ne!(font, 0, "make_font should succeed on desktop");
+            let mut lf: LOGFONTW = zeroed();
+            let bytes = GetObjectW(
+                font,
+                std::mem::size_of::<LOGFONTW>() as i32,
+                (&mut lf as *mut LOGFONTW).cast(),
+            );
+            assert_eq!(
+                bytes, 0,
+                "refresh_font without UiState must DeleteObject the created HFONT"
+            );
+            let process = GetCurrentProcess();
+            let before = GetGuiResources(process, GR_GDIOBJECTS);
+            for _ in 0..256 {
+                refresh_font(0);
+            }
+            let after = GetGuiResources(process, GR_GDIOBJECTS);
+            assert!(
+                after <= before + 64,
+                "refresh_font without UiState leaked GDI HFONTs across 256 calls: before={before}, after={after}"
+            );
+        }
+    }
+
+    #[test]
+    fn destroy_keeps_launcher_font_alive_until_wm_ncdestroy_after_children_destroyed() {
+        clear_state();
+        let (_tx, rx) = mpsc::channel();
+        STATE.with(|slot| {
+            *slot.borrow_mut() = Some(UiState {
+                entries: Vec::new(),
+                visible: Vec::new(),
+                selected_entry: None,
+                receiver: rx,
+                loading: false,
+                load_error: None,
+                launching: false,
+                status: String::new(),
+                font: 0,
+                theme: ThemeSurface::from_env(),
+            });
+        });
+        let hwnd = unsafe { create_window().expect("create hidden launcher window") };
+        let font = with_state(|s| s.font).unwrap_or(0);
+        assert_ne!(font, 0, "launcher must own a created HFONT");
+
+        unsafe {
+            let child = GetDlgItem(hwnd, ID_QUERY);
+            assert_ne!(child, 0);
+            STATE_ALIVE_ON_CHILD_DESTROY.with(|slot| slot.set(false));
+            FONT_VALID_ON_CHILD_DESTROY.with(|slot| slot.set(false));
+            let orig = SetWindowLongPtrW(
+                child,
+                GWLP_WNDPROC,
+                child_destroy_probe as *const () as isize,
+            );
+            ORIG_CHILD_PROC.with(|slot| slot.set(orig));
+            DestroyWindow(hwnd);
+            // Drain WM_QUIT posted by WM_DESTROY so later tests on this thread are unaffected.
+            let mut msg: MSG = zeroed();
+            while PeekMessageW(&mut msg, 0, WM_QUIT, WM_QUIT, PM_REMOVE) != 0 {}
+        }
+
+        assert!(
+            STATE_ALIVE_ON_CHILD_DESTROY.with(Cell::get)
+                && FONT_VALID_ON_CHILD_DESTROY.with(Cell::get),
+            "launcher dropped state / deleted HFONT before child WM_DESTROY"
+        );
+        assert!(
+            STATE.with(|slot| slot.borrow().is_none()),
+            "launcher state must be released after DestroyWindow"
+        );
+        let mut lf: LOGFONTW = unsafe { zeroed() };
+        assert_eq!(
+            unsafe {
+                GetObjectW(
+                    font,
+                    std::mem::size_of::<LOGFONTW>() as i32,
+                    (&mut lf as *mut LOGFONTW).cast(),
+                )
+            },
+            0,
+            "launcher HFONT must be deleted once WM_NCDESTROY finishes"
+        );
+    }
+
+    #[test]
+    fn syscolorchange_and_preferences_broadcast_refresh_launcher_theme_brush() {
+        clear_state();
+        let (_tx, rx) = mpsc::channel();
+        STATE.with(|slot| {
+            *slot.borrow_mut() = Some(UiState {
+                entries: Vec::new(),
+                visible: Vec::new(),
+                selected_entry: None,
+                receiver: rx,
+                loading: false,
+                load_error: None,
+                launching: false,
+                status: String::new(),
+                font: 0,
+                theme: ThemeSurface::from_env(),
+            });
+        });
+        let hwnd = unsafe { create_window().expect("create hidden launcher window") };
+        let initial_brush = with_state(|s| s.theme.brush()).unwrap_or(0);
+        assert_ne!(initial_brush, 0);
+
+        unsafe {
+            SendMessageW(hwnd, WM_SYSCOLORCHANGE, 0, 0);
+        }
+        let after_sys_brush = with_state(|s| s.theme.brush()).unwrap_or(0);
+        assert_ne!(after_sys_brush, 0);
+        assert_ne!(
+            after_sys_brush, initial_brush,
+            "WM_SYSCOLORCHANGE must rebuild ThemeSurface brush"
+        );
+
+        let pref_msg = preferences_changed_message();
+        assert_ne!(pref_msg, 0);
+        unsafe {
+            SendMessageW(hwnd, pref_msg, 0, 0);
+        }
+        let after_pref_brush = with_state(|s| s.theme.brush()).unwrap_or(0);
+        assert_ne!(after_pref_brush, 0);
+        assert_ne!(
+            after_pref_brush, after_sys_brush,
+            "preferences_changed_message must reload ThemeSurface brush"
+        );
+
+        unsafe {
+            DestroyWindow(hwnd);
+            let mut msg: MSG = zeroed();
+            while PeekMessageW(&mut msg, 0, WM_QUIT, WM_QUIT, PM_REMOVE) != 0 {}
+        }
+        clear_state();
     }
 }

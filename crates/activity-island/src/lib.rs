@@ -1,0 +1,163 @@
+//! Native activity surface for an explicitly bound HarborDesk music producer.
+//! A producer publishes actual player observations; the island never infers
+//! playback from a queue file, a wall-clock deadline, or a system media scan.
+
+mod gsmtc;
+mod model;
+mod profile;
+pub mod reminders;
+
+#[cfg(windows)]
+mod channel;
+#[cfg(windows)]
+mod win32;
+
+#[cfg(windows)]
+pub use channel::{MusicAction, MusicPublisher, MusicReader, MusicRegistration, SourceBinding, MUSIC_ACTION};
+pub use model::{MusicSnapshot, MusicState, Observation, SourceIssue, View};
+pub use profile::Profile;
+
+#[cfg(windows)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SystemMediaInfo {
+    pub platform: String,
+    pub title: String,
+    pub artist: String,
+    pub playing: bool,
+}
+
+#[cfg(windows)]
+pub struct SystemMediaObserver {
+    monitor: gsmtc::GsmtcMonitor,
+    sender: gsmtc::GsmtcCommandSender,
+}
+
+#[cfg(windows)]
+impl SystemMediaObserver {
+    pub fn start() -> Option<Self> {
+        let monitor = gsmtc::GsmtcMonitor::start()?;
+        let sender = monitor.sender();
+        Some(Self { monitor, sender })
+    }
+
+    pub fn latest(&self) -> Option<SystemMediaInfo> {
+        let snap = self.monitor.latest()?;
+        let title = snap.title.trim();
+        if title.is_empty() {
+            return None;
+        }
+        Some(SystemMediaInfo {
+            platform: snap.platform,
+            title: title.to_string(),
+            artist: snap.artist.trim().to_string(),
+            playing: snap.playing,
+        })
+    }
+
+    pub fn toggle_play_pause(&self) -> bool {
+        let action = if self.latest().is_some_and(|m| m.playing) {
+            MusicAction::Pause
+        } else {
+            MusicAction::Resume
+        };
+        self.sender.send(action)
+    }
+
+    pub fn previous(&self) -> bool {
+        self.sender.send(MusicAction::Previous)
+    }
+
+    pub fn next(&self) -> bool {
+        self.sender.send(MusicAction::Next)
+    }
+}
+
+pub const WINDOW_CLASS: &str = "HarborDesk.ActivityIsland.v1";
+
+pub mod control_ids {
+    pub const HEADING: i32 = 7401;
+    pub const STATUS: i32 = 7402;
+    pub const TRACK: i32 = 7403;
+    pub const TOGGLE: i32 = 7404;
+    pub const CLOSE: i32 = 7405;
+    pub const DETAILS: i32 = 7406;
+    pub const HINT: i32 = 7407;
+    pub const PERFORMANCE: i32 = 7408;
+    pub const NETWORK: i32 = 7409;
+    pub const PREVIOUS: i32 = 7410;
+    pub const PLAYBACK: i32 = 7411;
+    pub const NEXT: i32 = 7412;
+    pub const COMPLETE: i32 = 7413;
+}
+
+/// Runtime-only options. No appearance or activity data is saved to disk.
+#[cfg(windows)]
+#[derive(Clone, Debug)]
+pub struct Options {
+    pub profile: Profile,
+    pub source: Option<SourceBinding>,
+    /// Component scale, multiplied by the window's monitor DPI.
+    pub scale_percent: u16,
+    /// Discover only an explicitly registered HarborDesk music source in this profile.
+    pub discover_music: bool,
+    /// Opt-in Windows GSMTC observer for external music players when local queue is idle.
+    pub discover_system_media: bool,
+    /// Explicit task store bound to this island profile. No global discovery.
+    pub reminders: Option<reminders::Binding>,
+}
+
+#[cfg(windows)]
+impl Options {
+    pub fn new(profile: Profile) -> Self {
+        Self {
+            profile,
+            source: None,
+            scale_percent: 100,
+            discover_music: false,
+            discover_system_media: false,
+            reminders: None,
+        }
+    }
+}
+
+/// Run an unbound, clearly idle island in the user's selected LOCALAPPDATA
+/// profile. Dock integration can use `run_with` to pass a real source ticket.
+pub fn run() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let mut options = Options::new(Profile::default_profile()?);
+        options.discover_music = true;
+        options.discover_system_media = true;
+        let root = std::path::PathBuf::from(
+            std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA 未设置")?,
+        )
+        .join("HarborDesk")
+        .join("Todo");
+        options.reminders = Some(reminders::Binding::new(&options.profile, root, "tasks")?);
+        run_with(options)
+    }
+    #[cfg(not(windows))]
+    {
+        Err("活动小岛需要 Windows".into())
+    }
+}
+
+#[cfg(windows)]
+pub fn run_with(options: Options) -> Result<(), String> {
+    win32::run(options)
+}
+
+/// Pure checks, followed on Windows by temporary, in-memory channel checks.
+/// Creates no window, reads no user directory and changes no OS preference.
+pub fn self_check() -> Result<(), String> {
+    let idle = View::from_observation(&Observation::Unbound);
+    if !idle.status.contains("空闲") {
+        return Err("空闲文案自检失败".into());
+    }
+    MusicSnapshot::idle()
+        .validate()
+        .map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    channel::self_check()?;
+    Ok(())
+}

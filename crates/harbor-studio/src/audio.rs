@@ -1,0 +1,471 @@
+//! Native Windows WASAPI master volume, audio output device switching,
+//! and DDC/CI display brightness control for the Quick Control Center.
+
+use serde::Serialize;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MasterAudio {
+    pub available: bool,
+    pub volume: u8,
+    pub muted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioOutputDevice {
+    pub id: String,
+    pub name: String,
+    pub is_default: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrightnessState {
+    pub available: bool,
+    pub percent: u8,
+    pub label: String,
+}
+
+impl Default for BrightnessState {
+    fn default() -> Self {
+        Self {
+            available: false,
+            percent: 75,
+            label: "显示器不支持硬件调光".to_string(),
+        }
+    }
+}
+
+impl Default for MasterAudio {
+    fn default() -> Self {
+        Self {
+            available: false,
+            volume: 50,
+            muted: false,
+        }
+    }
+}
+
+#[cfg(windows)]
+mod imp {
+    use super::{AudioOutputDevice, BrightnessState, MasterAudio};
+    use std::ffi::c_void;
+    use windows::core::{GUID, HRESULT, PCWSTR};
+    use windows::Win32::{
+        Foundation::{HANDLE, POINT, PROPERTYKEY},
+        Graphics::Gdi::{MonitorFromPoint, HMONITOR, MONITOR_DEFAULTTOPRIMARY},
+        Media::Audio::{
+            eConsole, eMultimedia, eRender, Endpoints::IAudioEndpointVolume, IMMDevice,
+            IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+        },
+        System::Com::{
+            CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
+            COINIT_APARTMENTTHREADED, STGM_READ,
+        },
+    };
+
+    const PKEY_DEVICE_FRIENDLY_NAME: PROPERTYKEY = PROPERTYKEY {
+        fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0),
+        pid: 14,
+    };
+    const CLSID_POLICY_CONFIG_CLIENT: GUID =
+        GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
+    const IID_IPOLICY_CONFIG: GUID =
+        GUID::from_u128(0xf8679f50_850a_41cf_9c72_430f290290c8);
+
+    #[repr(C)]
+    struct PhysicalMonitor {
+        h_physical_monitor: HANDLE,
+        sz_physical_monitor_description: [u16; 128],
+    }
+
+    #[link(name = "dxva2")]
+    extern "system" {
+        fn GetNumberOfPhysicalMonitorsFromHMONITOR(
+            h_monitor: HMONITOR,
+            pdw_number_of_physical_monitors: *mut u32,
+        ) -> i32;
+        fn GetPhysicalMonitorsFromHMONITOR(
+            h_monitor: HMONITOR,
+            dw_physical_monitor_array_size: u32,
+            p_physical_monitor_array: *mut PhysicalMonitor,
+        ) -> i32;
+        fn DestroyPhysicalMonitors(
+            dw_physical_monitor_array_size: u32,
+            p_physical_monitor_array: *const PhysicalMonitor,
+        ) -> i32;
+        fn GetMonitorBrightness(
+            h_monitor: HANDLE,
+            pdw_minimum_brightness: *mut u32,
+            pdw_current_brightness: *mut u32,
+            pdw_maximum_brightness: *mut u32,
+        ) -> i32;
+        fn SetMonitorBrightness(h_monitor: HANDLE, dw_new_brightness: u32) -> i32;
+    }
+
+    struct ComGuard(bool);
+    impl ComGuard {
+        unsafe fn init() -> Self {
+            let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            Self(hr.is_ok())
+        }
+    }
+    impl Drop for ComGuard {
+        fn drop(&mut self) {
+            if self.0 {
+                unsafe {
+                    CoUninitialize();
+                }
+            }
+        }
+    }
+
+    unsafe fn with_endpoint<T>(
+        f: impl FnOnce(&IAudioEndpointVolume) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let _guard = ComGuard::init();
+        let enumerator: IMMDeviceEnumerator =
+            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                .map_err(|e| format!("音频枚举器不可用：{e}"))?;
+        let device = enumerator
+            .GetDefaultAudioEndpoint(eRender, eConsole)
+            .map_err(|e| format!("未找到默认输出音频设备：{e}"))?;
+        let endpoint: IAudioEndpointVolume = device
+            .Activate(CLSCTX_ALL, None)
+            .map_err(|e| format!("无法访问系统音量接口：{e}"))?;
+        f(&endpoint)
+    }
+
+    pub fn read() -> MasterAudio {
+        unsafe {
+            with_endpoint(|ep| {
+                let scalar = ep
+                    .GetMasterVolumeLevelScalar()
+                    .map_err(|e| e.to_string())?;
+                let muted = ep.GetMute().map_err(|e| e.to_string())?.as_bool();
+                Ok(MasterAudio {
+                    available: true,
+                    volume: (scalar.clamp(0.0, 1.0) * 100.0).round() as u8,
+                    muted,
+                })
+            })
+            .unwrap_or_default()
+        }
+    }
+
+    pub fn set_volume(percent: u8) -> Result<MasterAudio, String> {
+        let clamped = percent.min(100);
+        unsafe {
+            with_endpoint(|ep| {
+                ep.SetMasterVolumeLevelScalar(clamped as f32 / 100.0, std::ptr::null())
+                    .map_err(|e| format!("调整系统音量失败：{e}"))?;
+                if clamped > 0 {
+                    let _ = ep.SetMute(false, std::ptr::null());
+                }
+                let scalar = ep
+                    .GetMasterVolumeLevelScalar()
+                    .unwrap_or(clamped as f32 / 100.0);
+                let muted = ep.GetMute().map(|b| b.as_bool()).unwrap_or(false);
+                Ok(MasterAudio {
+                    available: true,
+                    volume: (scalar.clamp(0.0, 1.0) * 100.0).round() as u8,
+                    muted,
+                })
+            })
+        }
+    }
+
+    pub fn toggle_mute() -> Result<MasterAudio, String> {
+        unsafe {
+            with_endpoint(|ep| {
+                let current = ep.GetMute().map_err(|e| e.to_string())?.as_bool();
+                let next = !current;
+                ep.SetMute(next, std::ptr::null())
+                    .map_err(|e| format!("切换静音失败：{e}"))?;
+                let scalar = ep.GetMasterVolumeLevelScalar().unwrap_or(0.5);
+                Ok(MasterAudio {
+                    available: true,
+                    volume: (scalar.clamp(0.0, 1.0) * 100.0).round() as u8,
+                    muted: next,
+                })
+            })
+        }
+    }
+    unsafe fn device_id(device: &IMMDevice) -> Option<String> {
+        let raw = device.GetId().ok()?;
+        let text = raw.to_string().ok();
+        CoTaskMemFree(Some(raw.0.cast()));
+        text
+    }
+
+    pub fn list_outputs() -> Vec<AudioOutputDevice> {
+        unsafe {
+            let _guard = ComGuard::init();
+            let Ok(enumerator): Result<IMMDeviceEnumerator, _> =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+            else {
+                return Vec::new();
+            };
+            let default_id = enumerator
+                .GetDefaultAudioEndpoint(eRender, eMultimedia)
+                .ok()
+                .and_then(|d| device_id(&d))
+                .unwrap_or_default();
+            let Ok(collection) = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else {
+                return Vec::new();
+            };
+            let count = collection.GetCount().unwrap_or(0).min(24);
+            let mut out = Vec::with_capacity(count as usize);
+            for idx in 0..count {
+                let Ok(device) = collection.Item(idx) else {
+                    continue;
+                };
+                let Some(id) = device_id(&device) else {
+                    continue;
+                };
+                let name = device
+                    .OpenPropertyStore(STGM_READ)
+                    .ok()
+                    .and_then(|store| store.GetValue(&PKEY_DEVICE_FRIENDLY_NAME).ok())
+                    .map(|val| val.to_string())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| format!("音频设备 {}", idx + 1));
+                let is_default = !default_id.is_empty() && id == default_id;
+                out.push(AudioOutputDevice {
+                    id,
+                    name,
+                    is_default,
+                });
+            }
+            out.sort_by(|a, b| b.is_default.cmp(&a.is_default).then_with(|| a.name.cmp(&b.name)));
+            out
+        }
+    }
+
+    pub fn set_default_output(target_id: &str) -> Result<Vec<AudioOutputDevice>, String> {
+        let clean = target_id.trim();
+        if clean.is_empty() {
+            return Err("未指定有效的音频输出设备".into());
+        }
+        unsafe {
+            let _guard = ComGuard::init();
+            let mut raw_ptr: *mut c_void = std::ptr::null_mut();
+            #[link(name = "ole32")]
+            extern "system" {
+                #[link_name = "CoCreateInstance"]
+                fn ole_co_create_instance(
+                    rclsid: *const GUID,
+                    p_unk_outer: *mut c_void,
+                    dw_cls_context: u32,
+                    riid: *const GUID,
+                    ppv: *mut *mut c_void,
+                ) -> HRESULT;
+            }
+            let hr = ole_co_create_instance(
+                &CLSID_POLICY_CONFIG_CLIENT,
+                std::ptr::null_mut(),
+                CLSCTX_ALL.0,
+                &IID_IPOLICY_CONFIG,
+                &mut raw_ptr,
+            );
+            if hr.is_err() || raw_ptr.is_null() {
+                return Err("当前系统版本不支持直接切换默认音频设备，请在系统声音设置中切换".into());
+            }
+            let wide_id: Vec<u16> = clean.encode_utf16().chain(std::iter::once(0)).collect();
+            let vtbl = *(raw_ptr as *const *const *const c_void);
+            let set_default_fn: unsafe extern "system" fn(*mut c_void, PCWSTR, u32) -> HRESULT =
+                std::mem::transmute(*vtbl.add(13));
+            let release_fn: unsafe extern "system" fn(*mut c_void) -> u32 =
+                std::mem::transmute(*vtbl.add(2));
+            let mut any_ok = false;
+            for role in [0u32, 1u32, 2u32] {
+                if set_default_fn(raw_ptr, PCWSTR(wide_id.as_ptr()), role).is_ok() {
+                    any_ok = true;
+                }
+            }
+            let _ = release_fn(raw_ptr);
+            if !any_ok {
+                return Err("切换默认音频输出设备失败".into());
+            }
+        }
+        Ok(list_outputs())
+    }
+
+    unsafe fn with_primary_physical_monitor<T>(
+        f: impl FnOnce(HANDLE, &str) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mon = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        if mon.0.is_null() {
+            return Err("未检测到主显示器".into());
+        }
+        let mut count = 0u32;
+        if GetNumberOfPhysicalMonitorsFromHMONITOR(mon, &mut count) == 0 || count == 0 {
+            return Err("无法枚举物理显示器".into());
+        }
+        let cap = count.min(4) as usize;
+        let mut monitors: Vec<PhysicalMonitor> = (0..cap)
+            .map(|_| PhysicalMonitor {
+                h_physical_monitor: HANDLE(std::ptr::null_mut()),
+                sz_physical_monitor_description: [0u16; 128],
+            })
+            .collect();
+        if GetPhysicalMonitorsFromHMONITOR(mon, cap as u32, monitors.as_mut_ptr()) == 0 {
+            return Err("无法打开显示器硬件控制句柄".into());
+        }
+        let desc_len = monitors[0]
+            .sz_physical_monitor_description
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(128);
+        let label = String::from_utf16_lossy(&monitors[0].sz_physical_monitor_description[..desc_len])
+            .trim()
+            .to_string();
+        let label = if label.is_empty() {
+            "主显示器".to_string()
+        } else {
+            label
+        };
+        let res = f(monitors[0].h_physical_monitor, &label);
+        let _ = DestroyPhysicalMonitors(cap as u32, monitors.as_ptr());
+        res
+    }
+
+    pub fn read_brightness() -> BrightnessState {
+        unsafe {
+            with_primary_physical_monitor(|handle, label| {
+                let (mut min, mut cur, mut max) = (0u32, 0u32, 0u32);
+                if GetMonitorBrightness(handle, &mut min, &mut cur, &mut max) == 0 || max <= min {
+                    return Err("DDC/CI 未启用".into());
+                }
+                let pct = ((cur.saturating_sub(min) as f64 / (max - min) as f64) * 100.0)
+                    .round()
+                    .clamp(0.0, 100.0) as u8;
+                Ok(BrightnessState {
+                    available: true,
+                    percent: pct,
+                    label: label.to_string(),
+                })
+            })
+            .unwrap_or_default()
+        }
+    }
+
+    pub fn set_brightness(percent: u8) -> Result<BrightnessState, String> {
+        let clamped = percent.min(100);
+        unsafe {
+            with_primary_physical_monitor(|handle, label| {
+                let (mut min, mut cur, mut max) = (0u32, 0u32, 0u32);
+                if GetMonitorBrightness(handle, &mut min, &mut cur, &mut max) == 0 || max <= min {
+                    return Err("当前显示器不支持 DDC/CI 硬件亮度调节".into());
+                }
+                let target = min
+                    + (((max - min) as f64) * (clamped as f64 / 100.0)).round() as u32;
+                if SetMonitorBrightness(handle, target.clamp(min, max)) == 0 {
+                    return Err("写入显示器亮度失败".into());
+                }
+                Ok(BrightnessState {
+                    available: true,
+                    percent: clamped,
+                    label: label.to_string(),
+                })
+            })
+        }
+    }
+}
+
+pub fn read_master_audio() -> MasterAudio {
+    #[cfg(windows)]
+    {
+        imp::read()
+    }
+    #[cfg(not(windows))]
+    {
+        MasterAudio::default()
+    }
+}
+
+pub fn set_master_volume(percent: u8) -> Result<MasterAudio, String> {
+    #[cfg(windows)]
+    {
+        imp::set_volume(percent)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = percent;
+        Err("仅 Windows 支持系统音量调节".into())
+    }
+}
+
+pub fn toggle_master_mute() -> Result<MasterAudio, String> {
+    #[cfg(windows)]
+    {
+        imp::toggle_mute()
+    }
+    #[cfg(not(windows))]
+    {
+        Err("仅 Windows 支持系统静音切换".into())
+    }
+}
+
+pub fn list_audio_output_devices() -> Vec<AudioOutputDevice> {
+    #[cfg(windows)]
+    {
+        imp::list_outputs()
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
+}
+
+pub fn set_default_audio_output(device_id: &str) -> Result<Vec<AudioOutputDevice>, String> {
+    #[cfg(windows)]
+    {
+        imp::set_default_output(device_id)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = device_id;
+        Err("仅 Windows 支持音频输出设备切换".into())
+    }
+}
+
+pub fn read_display_brightness() -> BrightnessState {
+    #[cfg(windows)]
+    {
+        imp::read_brightness()
+    }
+    #[cfg(not(windows))]
+    {
+        BrightnessState::default()
+    }
+}
+
+pub fn set_display_brightness(percent: u8) -> Result<BrightnessState, String> {
+    #[cfg(windows)]
+    {
+        imp::set_brightness(percent)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = percent;
+        Err("仅 Windows 支持显示器硬件亮度调节".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn master_audio_read_is_bounded_and_safe() {
+        let info = read_master_audio();
+        assert!(info.volume <= 100);
+        let outputs = list_audio_output_devices();
+        assert!(outputs.len() <= 24);
+        assert!(set_default_audio_output("   ").is_err());
+        let br = read_display_brightness();
+        assert!(br.percent <= 100);
+    }
+}

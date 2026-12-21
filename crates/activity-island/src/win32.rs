@@ -1,0 +1,2782 @@
+use crate::{
+    channel::{wide, Handle, MusicControls},
+    MusicAction, MusicReader, MusicState, Observation, Options, SourceIssue, View, WINDOW_CLASS,
+};
+use harbor_app_preferences::{
+    load_from_env,
+    runtime::{current_runtime_policy, preferences_changed_message},
+    tr, Language, Preferences, RuntimePolicy,
+};
+use harbor_performance_panel::{
+    snapshot_info, PerformanceFeed, Snapshot, SNAPSHOT_INFO, SNAPSHOT_READY,
+};
+use std::{
+    cell::RefCell,
+    mem::{size_of, zeroed},
+    ptr::null,
+};
+use windows_sys::Win32::{
+    Foundation::*,
+    Graphics::Gdi::*,
+    System::{LibraryLoader::GetModuleHandleW, SystemInformation::GetLocalTime, Threading::*, Time::*},
+    UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+};
+
+mod canvas;
+mod menu;
+mod spring;
+
+use canvas::{
+    hit_zones, pill_bounds, ExpandTab, HitAction, IslandCanvas, RenderModel, BATTERY_EXTRA_H,
+    PAD_BOTTOM, PAD_TOP, PAD_X, TAB_BAR_OFFSET,
+};
+use spring::IslandMotion;
+
+const STYLE: u32 = WS_POPUP;
+const EX_STYLE: u32 = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED;
+const WM_MOUSELEAVE: u32 = 0x02A3;
+const SCALE_FIRST: u32 = 7440;
+const CMD_TOGGLE_TOPMOST: u32 = 7450;
+const CMD_TOGGLE_AUTOHIDE: u32 = 7451;
+const CMD_HIDE_ISLAND: u32 = 7452;
+const CMD_OPEN_STUDIO: u32 = 7453;
+const CMD_RESET_POSITION: u32 = 7454;
+const CMD_SWITCH_MACOS_STYLE: u32 = 7455;
+const CMD_WIDGET_CLOCK: u32 = 7460;
+const CMD_WIDGET_WEATHER: u32 = 7461;
+const CMD_WIDGET_TODO: u32 = 7462;
+const CMD_WIDGET_POMODORO: u32 = 7463;
+const CMD_WIDGET_SPECTRUM: u32 = 7464;
+const CMD_WIDGET_PERF: u32 = 7465;
+const SCALES: [u16; 5] = [75, 100, 125, 150, 200];
+const ANIM_TIMER: usize = 7490;
+const HOVER_TIMER: usize = 7491;
+const ANIM_FRAME_MS: u32 = 16;
+const COMPACT_IDLE: [f32; 2] = [216.0, 34.0];
+const COMPACT_MAX_WIDTH: f32 = 376.0;
+const TUCKED_SIZE: [f32; 2] = [108.0, 10.0];
+const EXPANDED_IDLE: [f32; 2] = [420.0, 238.0 + TAB_BAR_OFFSET];
+const EXPANDED_ACTIVE: [f32; 2] = [420.0, 290.0 + TAB_BAR_OFFSET];
+const TOAST_DURATION_MS: u64 = 2400;
+
+#[repr(C)]
+struct MemoryStatusExRaw {
+    dw_length: u32,
+    dw_memory_load: u32,
+    ull_total_phys: u64,
+    ull_avail_phys: u64,
+    ull_total_page_file: u64,
+    ull_avail_page_file: u64,
+    ull_total_virtual: u64,
+    ull_avail_virtual: u64,
+    ull_avail_extended_virtual: u64,
+}
+
+fn instant_memory_reading() -> Option<(f32, f64, f64)> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GlobalMemoryStatusEx(lpBuffer: *mut MemoryStatusExRaw) -> i32;
+    }
+    let mut raw: MemoryStatusExRaw = unsafe { zeroed() };
+    raw.dw_length = size_of::<MemoryStatusExRaw>() as u32;
+    if unsafe { GlobalMemoryStatusEx(&mut raw) } == 0 || raw.ull_total_phys == 0 {
+        return None;
+    }
+    let used = raw.ull_total_phys.saturating_sub(raw.ull_avail_phys);
+    const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+    Some((
+        (used as f64 / raw.ull_total_phys as f64 * 100.0) as f32,
+        used as f64 / GIB,
+        raw.ull_total_phys as f64 / GIB,
+    ))
+}
+
+fn send_dock_command(cmd: usize) {
+    let cls = wide("HarborDesk.IndependentDock.Interactive");
+    unsafe {
+        let dock = FindWindowW(cls.as_ptr(), null());
+        if dock != 0 {
+            PostMessageW(dock, WM_COMMAND, cmd, 0);
+        }
+    }
+}
+
+fn open_dock_studio() {
+    send_dock_command(184);
+}
+
+fn studio_theme_accent_for_id(id: &str) -> u32 {
+    match id.trim() {
+        "obsidian" | "porcelain" => 0x0A84FF,
+        "nordic-slate" => 0x38BDF8,
+        "matcha-mist" => 0x34D399,
+        "warm-sand" => 0xD97706,
+        "amber-espresso" => 0xF59E0B,
+        "lume-violet" => 0x8B7CF6,
+        _ => 0x38BDF8,
+    }
+}
+
+fn load_studio_theme_accent() -> u32 {
+    let Some(base) = harbor_app_preferences::local_app_data_from_env() else {
+        return 0x38BDF8;
+    };
+    let path = base.join("HarborDesk").join("Studio").join("studio_theme.json");
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return 0x38BDF8;
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return 0x38BDF8;
+    };
+    val.get("theme")
+        .and_then(|v| v.as_str())
+        .map(studio_theme_accent_for_id)
+        .unwrap_or(0x38BDF8)
+}
+
+fn tab_to_index(tab: ExpandTab) -> f32 {
+    match tab {
+        ExpandTab::Monitor => 0.0,
+        ExpandTab::Clock => 1.0,
+        ExpandTab::Focus => 2.0,
+    }
+}
+
+#[repr(C)]
+struct SystemPowerStatusRaw {
+    ac_line_status: u8,
+    battery_flag: u8,
+    battery_life_percent: u8,
+    system_status_flag: u8,
+    battery_life_time: u32,
+    battery_full_life_time: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct PowerStatus {
+    has_battery: bool,
+    battery_percent: Option<u8>,
+    charging: bool,
+    plugged: bool,
+}
+
+fn parse_power_status(ac_line_status: u8, battery_flag: u8, battery_life_percent: u8) -> PowerStatus {
+    let has_battery = (battery_flag & 128) == 0 && battery_flag != 255;
+    if !has_battery {
+        return PowerStatus::default();
+    }
+    PowerStatus {
+        has_battery: true,
+        battery_percent: (battery_life_percent <= 100).then_some(battery_life_percent),
+        charging: (battery_flag & 8) != 0,
+        plugged: ac_line_status == 1,
+    }
+}
+
+fn sample_power_status() -> PowerStatus {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetSystemPowerStatus(lpSystemPowerStatus: *mut SystemPowerStatusRaw) -> i32;
+    }
+    let mut raw: SystemPowerStatusRaw = unsafe { zeroed() };
+    if unsafe { GetSystemPowerStatus(&mut raw) } == 0 {
+        return PowerStatus::default();
+    }
+    parse_power_status(raw.ac_line_status, raw.battery_flag, raw.battery_life_percent)
+}
+
+fn battery_status_label(power: PowerStatus, lang: Language) -> String {
+    if power.charging {
+        tr(lang, "充电中", "充電中", "Charging")
+    } else if power.plugged {
+        if power.battery_percent.is_some_and(|p| p >= 100) {
+            tr(lang, "电量已满", "電量已滿", "Fully charged")
+        } else {
+            tr(lang, "已接通电源", "已接通電源", "Plugged in")
+        }
+    } else {
+        tr(lang, "电池供电", "電池供電", "On battery")
+    }
+    .to_string()
+}
+
+#[derive(Clone, Debug)]
+struct Toast {
+    text: String,
+    accent: u32,
+    expires_at: std::time::Instant,
+}
+
+/// Read-only QA metrics: wParam 0=wakes, 1=samples, 2=text writes,
+/// 3=paints, 4=WM_TIMER received, 5=expanded, 6=component scale.
+const METRICS: u32 = WM_APP + 0x4d0;
+
+struct State {
+    view: View,
+    music: Option<MusicControls>,
+    external_media: Option<crate::gsmtc::ExternalMediaSnapshot>,
+    gsmtc_sender: Option<crate::gsmtc::GsmtcCommandSender>,
+    consumer: Option<std::rc::Rc<crate::reminders::Consumer>>,
+    profile: String,
+    feed: Option<PerformanceFeed>,
+    snapshot: Option<Snapshot>,
+    cached_snapshot: Option<(Snapshot, std::time::Instant)>,
+    instant_mem: Option<(f32, f64, f64)>,
+    weather: Option<harbor_weather_panel::Store>,
+    clock_due: std::time::Instant,
+    time_text: String,
+    clock_hms: String,
+    clock_day_progress: f32,
+    clock_week_progress: f32,
+    clock_day_label: String,
+    clock_week_label: String,
+    date_compact: String,
+    date_expanded: String,
+    perf_status_override: Option<String>,
+    status_override: Option<String>,
+    reminder: Option<harbor_todo_core::delivery::DeliveryAttempt>,
+    reminder_since: std::time::Instant,
+    expanded: bool,
+    active: bool,
+    hovered: bool,
+    topmost: bool,
+    summoned: bool,
+    auto_hide: bool,
+    tucked: bool,
+    menu_open: bool,
+    outside_lbtn_was_down: bool,
+    expanded_at: std::time::Instant,
+    dragging: bool,
+    drag_offset_x: i32,
+    drag_offset_y: i32,
+    anchor_center_x: i32,
+    anchor_top_y: i32,
+    has_anchor: bool,
+    saved_offset_x: i32,
+    saved_top_y: Option<i32>,
+    snap_center_guide: bool,
+    hover_action: Option<HitAction>,
+    pressed_action: Option<HitAction>,
+    last_activity: std::time::Instant,
+    leave_since: Option<std::time::Instant>,
+    last_frame: std::time::Instant,
+    anim_running: bool,
+    pulse_phase: f32,
+    compact_width_dip: f32,
+    motion: IslandMotion,
+    percent: u16,
+    dpi: u32,
+    scale: f32,
+    prefs: Preferences,
+    policy: RuntimePolicy,
+    theme_accent: u32,
+    is_default_profile: bool,
+    power: PowerStatus,
+    power_due: std::time::Instant,
+    tab: ExpandTab,
+    focus_preset_mins: u16,
+    focus_remaining_secs: u32,
+    focus_running: bool,
+    focus_last_tick: std::time::Instant,
+    sec_tick_due: std::time::Instant,
+    toast: Option<Toast>,
+    last_track_sig: String,
+    canvas: Option<IslandCanvas>,
+    scales: ScaleMenu,
+    metrics: [u64; 5],
+    displayed_reminder_title: String,
+}
+type Slot = RefCell<State>;
+
+impl State {
+    fn active_toast(&self) -> Option<&Toast> {
+        self.toast
+            .as_ref()
+            .filter(|t| std::time::Instant::now() < t.expires_at)
+    }
+}
+
+unsafe fn slot<'a>(hwnd: HWND) -> Option<&'a Slot> {
+    (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const Slot).as_ref()
+}
+
+fn estimate_text_dip(value: &str) -> f32 {
+    value
+        .chars()
+        .map(|ch| if ch.is_ascii() { 6.8 } else { 12.2 })
+        .sum()
+}
+
+fn adaptive_compact_width(active: bool, title: &str, has_media_controls: bool) -> f32 {
+    if !active {
+        return COMPACT_IDLE[0];
+    }
+    let text_dip = estimate_text_dip(title).min(200.0);
+    let chrome_dip = if has_media_controls { 142.0 } else { 114.0 };
+    (text_dip + chrome_dip).clamp(COMPACT_IDLE[0], COMPACT_MAX_WIDTH)
+}
+
+fn local_deadline(millis: i64) -> Option<String> {
+    let ticks = u64::try_from(millis.checked_add(11_644_473_600_000)?)
+        .ok()?
+        .checked_mul(10_000)?;
+    let source = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let mut utc = unsafe { zeroed() };
+    let mut local = unsafe { zeroed() };
+    if unsafe {
+        FileTimeToSystemTime(&source, &mut utc) == 0
+            || SystemTimeToTzSpecificLocalTime(null(), &utc, &mut local) == 0
+    } {
+        return None;
+    }
+    Some(format!(
+        "{:02}-{:02} {:02}:{:02}",
+        local.wMonth, local.wDay, local.wHour, local.wMinute
+    ))
+}
+
+fn island_window_title(language: Language) -> &'static str {
+    tr(
+        language,
+        "HarborDesk · 活动小岛",
+        "HarborDesk · 活動小島",
+        "HarborDesk · Activity Island",
+    )
+}
+
+fn format_rate(bps: f64) -> String {
+    if !bps.is_finite() || bps < 1024.0 {
+        format!("{} B/s", bps.max(0.0).round() as u64)
+    } else if bps < 1024.0 * 1024.0 {
+        format!("{:.1} KB/s", bps / 1024.0)
+    } else {
+        format!("{:.1} MB/s", bps / (1024.0 * 1024.0))
+    }
+}
+
+fn reduced_motion_enabled(policy: &RuntimePolicy) -> bool {
+    if policy.pause_background_effects {
+        return true;
+    }
+    let mut enabled: i32 = 1;
+    let ok = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            (&mut enabled as *mut i32).cast(),
+            0,
+        )
+    };
+    ok != 0 && enabled == 0
+}
+
+fn target_geometry(s: &State) -> (f32, f32, f32) {
+    if !s.expanded {
+        if let Some(toast) = s.active_toast() {
+            let w = (estimate_text_dip(&toast.text) + 124.0).clamp(248.0, COMPACT_MAX_WIDTH);
+            let h = COMPACT_IDLE[1] + 4.0;
+            return (w, h, h * 0.5);
+        }
+        let base_w = if !s.active && s.focus_running {
+            232.0
+        } else {
+            s.compact_width_dip.clamp(COMPACT_IDLE[0], COMPACT_MAX_WIDTH)
+        };
+        if s.tucked && !s.hovered && !s.active && !s.focus_running {
+            (TUCKED_SIZE[0], TUCKED_SIZE[1], TUCKED_SIZE[1] * 0.5)
+        } else if s.hovered {
+            let w = (base_w + 16.0).min(COMPACT_MAX_WIDTH);
+            let h = COMPACT_IDLE[1] + 4.0;
+            (w, h, h * 0.5)
+        } else {
+            (base_w, COMPACT_IDLE[1], COMPACT_IDLE[1] * 0.5)
+        }
+    } else {
+        let extra_h = if s.tab == ExpandTab::Monitor && s.power.has_battery {
+            BATTERY_EXTRA_H
+        } else {
+            0.0
+        };
+        if s.active || s.reminder.is_some() {
+            (EXPANDED_ACTIVE[0], EXPANDED_ACTIVE[1] + extra_h, 26.0)
+        } else {
+            (EXPANDED_IDLE[0], EXPANDED_IDLE[1] + extra_h, 26.0)
+        }
+    }
+}
+
+fn format_mm_ss(secs: f64) -> String {
+    let total = secs.max(0.0).round() as u64;
+    format!("{:02}:{:02}", total / 60, total % 60)
+}
+
+fn build_model(s: &State) -> RenderModel {
+    let mut view = s.view.clone();
+    if !view.active {
+        if let Some(ext) = &s.external_media {
+            view = ext.to_view();
+        }
+    }
+    let has_reminder = s.reminder.is_some();
+    if let Some(a) = &s.reminder {
+        view.active = true;
+        view.status = "待办提醒".into();
+        view.title = a.notice.title.clone();
+        let due = local_deadline(a.key.scheduled_at_ms).unwrap_or_else(|| "时间已到".into());
+        let kind = if a.key.occurrence == "once" {
+            "单次提醒"
+        } else {
+            "重复提醒"
+        };
+        let note = a.notice.notes.trim();
+        view.details = if note.is_empty() {
+            format!("{due} · {kind}")
+        } else {
+            format!("{due} · {note}")
+        };
+    }
+
+    let playing_opt = if s.view.active {
+        s.music.as_ref().map(|m| m.playing)
+    } else if let Some(ext) = &s.external_media {
+        Some(ext.playing)
+    } else {
+        s.music.as_ref().map(|m| m.playing)
+    };
+    let has_media_controls = playing_opt.is_some() && !has_reminder;
+    let playing = playing_opt.unwrap_or(false) && !has_reminder;
+
+    let (cpu_pct, gpu_pct, mem_pct, cpu_ratio, cpu_meta, gpu_ratio, gpu_meta, mem_ratio, mem_meta, net_summary) =
+        if let Some(msg) = &s.perf_status_override {
+            (
+                None,
+                None,
+                None,
+                "CPU".to_string(),
+                String::new(),
+                "GPU".to_string(),
+                String::new(),
+                tr(s.prefs.language, "内存", "記憶體", "RAM").to_string(),
+                String::new(),
+                msg.clone(),
+            )
+    } else if let Some(frame) = s.snapshot.or_else(|| {
+        s.cached_snapshot
+            .filter(|(_, ts)| ts.elapsed() <= std::time::Duration::from_secs(5))
+            .map(|(snap, _)| snap)
+    }) {
+        const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+        let m = frame.metrics;
+        let cpu = m.cpu_percent.map(|v| v as f32);
+        let gpu = m.gpu_percent.map(|v| v as f32);
+        let mem_tuple = m
+            .memory
+            .filter(|r| r.total_bytes > 0 && r.used_bytes <= r.total_bytes)
+            .map(|r| {
+                (
+                    (r.used_bytes as f64 / r.total_bytes as f64 * 100.0) as f32,
+                    r.used_bytes as f64 / GIB,
+                    r.total_bytes as f64 / GIB,
+                )
+            })
+            .or(s.instant_mem);
+        let mem = mem_tuple.map(|(p, _, _)| p);
+
+        let cpu_ratio = match m.cpu_active_cores() {
+            Some(active) => format!("CPU {active:.1}/{}核", m.cpu_logical_cores),
+            None if m.cpu_logical_cores > 0 => format!("CPU {}核", m.cpu_logical_cores),
+            None => "CPU".to_string(),
+        };
+        let mut cpu_meta_parts = Vec::new();
+        if let Some(mhz) = m.cpu_freq_mhz {
+            if mhz >= 1000 {
+                cpu_meta_parts.push(format!("{:.2}GHz", f64::from(mhz) / 1000.0));
+            } else {
+                cpu_meta_parts.push(format!("{mhz}MHz"));
+            }
+        }
+        if let Some(w) = m.cpu_power_watts {
+            cpu_meta_parts.push(format!("{w:.0}W"));
+        }
+        let cpu_meta = cpu_meta_parts.join(" · ");
+
+        let gpu_ratio = match m.gpu_vram.filter(|r| r.total_bytes > 0 && r.used_bytes <= r.total_bytes) {
+            Some(v) => format!("GPU {:.1}/{:.1}G", v.used_bytes as f64 / GIB, v.total_bytes as f64 / GIB),
+            None => "GPU".to_string(),
+        };
+        let mut gpu_meta_parts = Vec::new();
+        if let Some(mhz) = m.gpu_freq_mhz {
+            gpu_meta_parts.push(format!("{mhz}MHz"));
+        }
+        if let Some(w) = m.gpu_power_watts {
+            gpu_meta_parts.push(format!("{w:.1}W"));
+        }
+        if let Some(temp) = m.gpu_temp_c {
+            gpu_meta_parts.push(format!("{temp}°C"));
+        }
+        let gpu_meta = gpu_meta_parts.join(" · ");
+
+        let mem_lbl = tr(s.prefs.language, "内存", "記憶體", "RAM");
+        let (mem_ratio, mem_meta) = match mem_tuple {
+            Some((_, used_gb, total_gb)) => (
+                format!("{mem_lbl} {used_gb:.1}/{total_gb:.0}G"),
+                format!(
+                    "{} {:.1}G",
+                    tr(s.prefs.language, "可用", "可用", "Free"),
+                    (total_gb - used_gb).max(0.0)
+                ),
+            ),
+            None => (mem_lbl.to_string(), String::new()),
+        };
+
+        let power_suffix = match (m.cpu_power_watts, m.gpu_power_watts, m.system_power_watts) {
+            (Some(c), Some(g), _) => format!("   ·   {:.1}W", c + g),
+            (_, Some(g), _) => format!("   ·   GPU {:.1}W", g),
+            (Some(c), None, _) => format!("   ·   CPU {:.1}W", c),
+            (None, None, Some(sys)) => format!("   ·   {:.1}W", sys),
+            _ => String::new(),
+        };
+        let net = match m.network {
+            Some(n) => format!(
+                "↓ {}   ↑ {}{power_suffix}",
+                format_rate(n.download_bytes_per_sec),
+                format_rate(n.upload_bytes_per_sec)
+            ),
+            None => tr(
+                s.prefs.language,
+                "网络采样就绪中",
+                "網路取樣就緒中",
+                "Network sampling…",
+            )
+            .to_string(),
+        };
+        (cpu, gpu, mem, cpu_ratio, cpu_meta, gpu_ratio, gpu_meta, mem_ratio, mem_meta, net)
+    } else {
+        let mem_lbl = tr(s.prefs.language, "内存", "記憶體", "RAM");
+        let (mem_ratio, mem_meta) = match s.instant_mem {
+            Some((_, used_gb, total_gb)) => (
+                format!("{mem_lbl} {used_gb:.1}/{total_gb:.0}G"),
+                format!(
+                    "{} {:.1}G",
+                    tr(s.prefs.language, "可用", "可用", "Free"),
+                    (total_gb - used_gb).max(0.0)
+                ),
+            ),
+            None => (mem_lbl.to_string(), String::new()),
+        };
+        (
+            None,
+            None,
+            s.instant_mem.map(|(p, _, _)| p),
+            "CPU".to_string(),
+            String::new(),
+            "GPU".to_string(),
+            String::new(),
+            mem_ratio,
+            mem_meta,
+            tr(
+                s.prefs.language,
+                "正在建立性能采样基线…",
+                "正在建立效能取樣基線…",
+                "Warming up telemetry…",
+            )
+            .to_string(),
+        )
+    };
+
+    let status_badge = s
+        .status_override
+        .clone()
+        .unwrap_or_else(|| view.status.clone());
+    let date_text = if s.expanded {
+        s.date_expanded.clone()
+    } else {
+        s.date_compact.clone()
+    };
+    let lang = s.prefs.language;
+    let topmost_label = if s.topmost {
+        tr(lang, "已始终置顶", "已始終置頂", "Pinned Top")
+    } else {
+        tr(lang, "桌面层模式", "桌面層模式", "Desktop Layer")
+    }
+    .to_string();
+    let (toast_text, toast_accent) = match s.active_toast() {
+        Some(t) if !s.expanded => (Some(t.text.clone()), t.accent),
+        _ => (None, s.theme_accent),
+    };
+    let (album_art, media_progress) = if !s.view.active && !has_reminder {
+        if let Some(ext) = &s.external_media {
+            let prog = ext.timeline.and_then(|tl| {
+                if tl.duration_secs > 1.0 {
+                    let pos = tl.current_position(ext.playing);
+                    let ratio = (pos / tl.duration_secs) as f32;
+                    let label = format!(
+                        "{} / {}",
+                        format_mm_ss(pos),
+                        format_mm_ss(tl.duration_secs)
+                    );
+                    Some((ratio, label))
+                } else {
+                    None
+                }
+            });
+            (ext.artwork.clone(), prog)
+        } else {
+            (None, None)
+        }
+    } else {
+        (None, None)
+    };
+
+    RenderModel {
+        pill_w: s.motion.width.value.max(24.0),
+        pill_h: s.motion.height.value.max(8.0),
+        radius: s.motion.radius.value.max(2.0),
+        expand_t: s.motion.expand_t.value,
+        hover_t: s.motion.hover_t.value,
+        tucked: s.tucked,
+        expanded: s.expanded,
+        active: view.active,
+        has_media_controls,
+        playing,
+        has_reminder,
+        topmost: s.topmost,
+        pulse_phase: s.pulse_phase,
+        time_text: s.time_text.clone(),
+        date_text,
+        status_badge,
+        title_text: view.title,
+        detail_text: view.details,
+        cpu_pct,
+        gpu_pct,
+        mem_pct,
+        cpu_ratio,
+        cpu_meta,
+        gpu_ratio,
+        gpu_meta,
+        mem_ratio,
+        mem_meta,
+        net_summary,
+        has_battery: s.power.has_battery,
+        battery_pct: s.power.battery_percent,
+        battery_charging: s.power.charging,
+        battery_status: battery_status_label(s.power, lang),
+        tab: s.tab,
+        tab_slide: s.motion.tab_slide.value,
+        theme_accent: s.theme_accent,
+        clock_hms: s.clock_hms.clone(),
+        clock_day_progress: s.clock_day_progress,
+        clock_week_progress: s.clock_week_progress,
+        clock_day_label: s.clock_day_label.clone(),
+        clock_week_label: s.clock_week_label.clone(),
+        focus_running: s.focus_running,
+        focus_preset_mins: s.focus_preset_mins,
+        focus_remaining_secs: s.focus_remaining_secs,
+        focus_total_secs: u32::from(s.focus_preset_mins) * 60,
+        album_art,
+        media_progress,
+        snap_center_guide: s.dragging && s.snap_center_guide,
+        toast_text,
+        toast_accent,
+        complete_label: tr(lang, "完成", "完成", "Done").to_string(),
+        topmost_label,
+        idle_footer: tr(
+            lang,
+            "暂无媒体或提醒 · 点外部收起",
+            "暫無媒體或提醒 · 點外部收合",
+            "Idle · Click outside to collapse",
+        )
+        .to_string(),
+        hover_action: s.hover_action,
+        pressed_action: s.pressed_action,
+    }
+}
+
+fn monitor_work_area(hwnd: HWND) -> RECT {
+    let mut info: MONITORINFO = unsafe { zeroed() };
+    info.cbSize = size_of::<MONITORINFO>() as u32;
+    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY) };
+    if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
+        info.rcWork
+    } else {
+        RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        }
+    }
+}
+
+fn compute_scale(s: &State, area: &RECT) -> f32 {
+    let interface_factor = s.prefs.interface_scale.clamp(75, 200) as f32 / 100.0;
+    let base = s.dpi as f32 / 96.0 * s.percent as f32 / 100.0 * interface_factor;
+    let max_w = EXPANDED_ACTIVE[0] + PAD_X * 2.0;
+    let extra_h = if s.power.has_battery {
+        BATTERY_EXTRA_H
+    } else {
+        0.0
+    };
+    let max_h = EXPANDED_ACTIVE[1] + extra_h + PAD_TOP + PAD_BOTTOM;
+    base.min((area.right - area.left) as f32 / max_w)
+        .min((area.bottom - area.top) as f32 / max_h)
+        .clamp(0.45, 3.0)
+}
+
+fn trigger_toast(hwnd: HWND, text: impl Into<String>, accent: u32) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    let should_show = {
+        let mut s = cell.borrow_mut();
+        if s.expanded {
+            false
+        } else {
+            s.toast = Some(Toast {
+                text: text.into(),
+                accent,
+                expires_at: std::time::Instant::now()
+                    + std::time::Duration::from_millis(TOAST_DURATION_MS),
+            });
+            s.tucked = false;
+            s.last_activity = std::time::Instant::now();
+            true
+        }
+    };
+    if should_show {
+        unsafe {
+            apply_island_z_order(hwnd);
+        }
+        sync_targets(hwnd, false);
+    }
+}
+
+fn persist_shell_state(state: &State) {
+    if !state.is_default_profile {
+        return;
+    }
+    let topmost = state.topmost;
+    let auto_hide = state.auto_hide;
+    let percent = state.percent;
+    let offset_x = state.saved_offset_x;
+    let top_y = state.saved_top_y;
+    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+        s.island_topmost = topmost;
+        s.island_auto_hide = auto_hide;
+        s.island_scale_percent = percent;
+        s.island_offset_x = offset_x;
+        s.island_top_y = top_y;
+    });
+}
+
+fn start_anim(hwnd: HWND) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    let need = {
+        let mut s = cell.borrow_mut();
+        if s.anim_running {
+            false
+        } else {
+            s.anim_running = true;
+            s.last_frame = std::time::Instant::now();
+            true
+        }
+    };
+    if need {
+        unsafe {
+            SetTimer(hwnd, ANIM_TIMER, ANIM_FRAME_MS, None);
+        }
+    }
+}
+
+fn stop_anim(hwnd: HWND) {
+    unsafe {
+        KillTimer(hwnd, ANIM_TIMER);
+    }
+    if let Some(cell) = unsafe { slot(hwnd) } {
+        cell.borrow_mut().anim_running = false;
+    }
+}
+
+fn present_now(hwnd: HWND) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    let area = monitor_work_area(hwnd);
+    let mut s = cell.borrow_mut();
+    s.scale = compute_scale(&s, &area);
+    let scale = s.scale;
+    if !s.has_anchor {
+        let default_cx = area.left + (area.right - area.left) / 2;
+        let default_top = area.top + (8.0 * scale).round() as i32;
+        s.anchor_center_x = default_cx + (s.saved_offset_x as f32 * scale).round() as i32;
+        s.anchor_top_y = s
+            .saved_top_y
+            .map(|dip| area.top + (dip as f32 * scale).round() as i32)
+            .unwrap_or(default_top);
+        s.has_anchor = true;
+    }
+    let model = build_model(&s);
+    if model.has_reminder {
+        s.displayed_reminder_title = model.title_text.clone();
+    } else {
+        s.displayed_reminder_title.clear();
+    }
+    let total_w_px = ((model.pill_w + PAD_X * 2.0) * scale).ceil().max(4.0) as i32;
+    let total_h_px = ((model.pill_h + PAD_TOP + PAD_BOTTOM) * scale)
+        .ceil()
+        .max(4.0) as i32;
+    let pad_x_px = (PAD_X * scale).round() as i32;
+    let pad_top_px = (PAD_TOP * scale).round() as i32;
+    let pad_bot_px = (PAD_BOTTOM * scale).round() as i32;
+    let screen_x = (s.anchor_center_x - total_w_px / 2)
+        .clamp(area.left - pad_x_px, area.right - total_w_px + pad_x_px);
+    let screen_y = (s.anchor_top_y - pad_top_px)
+        .clamp(area.top - pad_top_px, area.bottom - total_h_px + pad_bot_px);
+    if s.canvas.is_none() {
+        s.canvas = unsafe { IslandCanvas::new().ok() };
+    }
+    if let Some(canvas) = s.canvas.as_mut() {
+        unsafe {
+            canvas.present(hwnd, screen_x, screen_y, scale, &model);
+        }
+        s.metrics[3] += 1;
+    }
+}
+
+fn sync_targets(hwnd: HWND, snap: bool) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    let (scales_menu, percent) = {
+        let mut s = cell.borrow_mut();
+        let (tw, th, tr) = target_geometry(&s);
+        let expanded = s.expanded;
+        let hovered = s.hovered;
+        let reduced = reduced_motion_enabled(&s.policy);
+        if snap || reduced {
+            s.motion.snap(tw, th, tr, expanded, hovered);
+        } else {
+            s.motion.set_targets(tw, th, tr, expanded, hovered);
+        }
+        (s.scales.0, s.percent)
+    };
+    unsafe {
+        CheckMenuRadioItem(
+            scales_menu,
+            SCALE_FIRST,
+            SCALE_FIRST + 4,
+            SCALE_FIRST + SCALES.iter().position(|p| *p == percent).unwrap_or(1) as u32,
+            MF_BYCOMMAND,
+        );
+    }
+    present_now(hwnd);
+    if !snap {
+        start_anim(hwnd);
+    }
+}
+
+fn render(hwnd: HWND) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    let (need_anim, z_changed) = {
+        let mut s = cell.borrow_mut();
+        let active_view = if s.reminder.is_some() {
+            true
+        } else if s.view.active {
+            true
+        } else {
+            s.external_media.as_ref().is_some_and(|e| e.to_view().active)
+        };
+        let title = if let Some(a) = &s.reminder {
+            a.notice.title.clone()
+        } else if s.view.active {
+            s.view.title.clone()
+        } else if let Some(ext) = &s.external_media {
+            ext.to_view().title
+        } else {
+            String::new()
+        };
+        let playing_opt = if s.view.active {
+            s.music.as_ref().map(|m| m.playing)
+        } else if let Some(ext) = &s.external_media {
+            Some(ext.playing)
+        } else {
+            s.music.as_ref().map(|m| m.playing)
+        };
+        let has_media_controls = playing_opt.is_some() && s.reminder.is_none();
+        let playing = playing_opt.unwrap_or(false) && s.reminder.is_none();
+        let prev_active = s.active;
+        s.active = active_view;
+        s.compact_width_dip = adaptive_compact_width(active_view, &title, has_media_controls);
+        if active_view {
+            s.tucked = false;
+            s.last_activity = std::time::Instant::now();
+        }
+        let track_toast = if playing && !title.is_empty() {
+            let sig = title.clone();
+            if s.last_track_sig != sig {
+                let had_prev = !s.last_track_sig.is_empty() || !prev_active;
+                s.last_track_sig = sig;
+                if had_prev && !s.expanded {
+                    Some(format!("正在播放 · {title}"))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            if !active_view {
+                s.last_track_sig.clear();
+            }
+            None
+        };
+        if let Some(msg) = track_toast {
+            s.toast = Some(Toast {
+                text: msg,
+                accent: 0x34D399,
+                expires_at: std::time::Instant::now()
+                    + std::time::Duration::from_millis(TOAST_DURATION_MS),
+            });
+            s.tucked = false;
+            s.last_activity = std::time::Instant::now();
+        }
+        let (tw, th, tr) = target_geometry(&s);
+        let expanded = s.expanded;
+        let hovered = s.hovered;
+        s.motion.set_targets(tw, th, tr, expanded, hovered);
+        s.metrics[2] += 1;
+        (
+            playing || prev_active != active_view || s.active_toast().is_some() || !s.expanded,
+            prev_active != active_view || s.reminder.is_some() || s.active_toast().is_some(),
+        )
+    };
+    if z_changed {
+        unsafe {
+            apply_island_z_order(hwnd);
+        }
+    }
+    present_now(hwnd);
+    if need_anim {
+        start_anim(hwnd);
+    }
+}
+
+fn step_animation(hwnd: HWND) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    let (keep_running, toast_expired) = {
+        let mut s = cell.borrow_mut();
+        let now = std::time::Instant::now();
+        let dt = now.duration_since(s.last_frame).as_secs_f32();
+        s.last_frame = now;
+        let mut expired = false;
+        if s.toast.as_ref().is_some_and(|t| now >= t.expires_at) {
+            s.toast = None;
+            expired = true;
+            let (tw, th, tr) = target_geometry(&s);
+            let exp = s.expanded;
+            let hov = s.hovered;
+            s.motion.set_targets(tw, th, tr, exp, hov);
+        }
+        let reduced = reduced_motion_enabled(&s.policy);
+        let moving = s.motion.step(dt, reduced);
+        let playing = s.reminder.is_none()
+            && if s.view.active {
+                s.music.as_ref().is_some_and(|m| m.playing)
+            } else {
+                s.external_media.as_ref().is_some_and(|e| e.playing)
+            };
+        if playing && !reduced {
+            s.pulse_phase = (s.pulse_phase + dt * 4.8) % std::f32::consts::TAU;
+        }
+        (moving || expired || s.active_toast().is_some() || (playing && !reduced), expired)
+    };
+    if toast_expired {
+        unsafe {
+            apply_island_z_order(hwnd);
+        }
+    }
+    present_now(hwnd);
+    if !keep_running {
+        stop_anim(hwnd);
+    }
+}
+
+fn refresh_clock(hwnd: HWND, state: &Slot) {
+    let now = std::time::Instant::now();
+    if now < state.borrow().clock_due {
+        return;
+    }
+    let mut local = unsafe { zeroed() };
+    unsafe { GetLocalTime(&mut local) };
+    let elapsed = u64::from(local.wSecond) * 1000 + u64::from(local.wMilliseconds);
+    let weather = state.borrow().weather.as_ref().and_then(|store| {
+        let current = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?;
+        store.compact_weather(current.as_secs())
+    });
+    let day = ["日", "一", "二", "三", "四", "五", "六"][local.wDayOfWeek as usize];
+    let date = format!("{}月{}日 周{day}", local.wMonth, local.wDay);
+    let time = format!("{:02}:{:02}", local.wHour, local.wMinute);
+    let hms = format!("{:02}:{:02}:{:02}", local.wHour, local.wMinute, local.wSecond);
+    let secs_today = u32::from(local.wHour.min(23)) * 3600
+        + u32::from(local.wMinute.min(59)) * 60
+        + u32::from(local.wSecond.min(59));
+    let day_prog = secs_today as f32 / 86_400.0;
+    let weekday_mon1 = ((local.wDayOfWeek as u32 % 7) + 6) % 7 + 1;
+    let week_prog = ((weekday_mon1 - 1) as f32 + day_prog) / 7.0;
+    {
+        let mut s = state.borrow_mut();
+        s.clock_due = now + std::time::Duration::from_millis(60_010 - elapsed.min(60_000));
+        s.time_text = time;
+        s.clock_hms = hms;
+        s.clock_day_progress = day_prog;
+        s.clock_week_progress = week_prog;
+        s.clock_day_label = format!("今日已过 {}%", (day_prog * 100.0).round() as u32);
+        s.clock_week_label = format!("本周进度 {}%", (week_prog * 100.0).round() as u32);
+        s.date_expanded = match &weather {
+            Some(w) => format!("{date} · {w}"),
+            None => date.clone(),
+        };
+        s.date_compact = match &weather {
+            Some(w) => format!("周{day} · {w}"),
+            None => date,
+        };
+        s.metrics[2] += 1;
+    }
+    present_now(hwnd);
+}
+
+fn refresh_live_seconds(state: &mut State) -> (bool, bool) {
+    let now = std::time::Instant::now();
+    let mut repaint = false;
+    let mut focus_done = false;
+    if state.expanded && state.tab == ExpandTab::Clock && now >= state.sec_tick_due {
+        let mut local: SYSTEMTIME = unsafe { zeroed() };
+        unsafe { GetLocalTime(&mut local) };
+        state.clock_hms = format!("{:02}:{:02}:{:02}", local.wHour, local.wMinute, local.wSecond);
+        let secs_today = u32::from(local.wHour.min(23)) * 3600
+            + u32::from(local.wMinute.min(59)) * 60
+            + u32::from(local.wSecond.min(59));
+        let day_prog = secs_today as f32 / 86_400.0;
+        let weekday_mon1 = ((local.wDayOfWeek as u32 % 7) + 6) % 7 + 1;
+        let week_prog = ((weekday_mon1 - 1) as f32 + day_prog) / 7.0;
+        state.clock_day_progress = day_prog;
+        state.clock_week_progress = week_prog;
+        state.clock_day_label = format!("今日已过 {}%", (day_prog * 100.0).round() as u32);
+        state.clock_week_label = format!("本周进度 {}%", (week_prog * 100.0).round() as u32);
+        state.sec_tick_due = now + std::time::Duration::from_millis(250);
+        repaint = true;
+    } else if state.expanded
+        && !state.view.active
+        && state.reminder.is_none()
+        && state.external_media.as_ref().is_some_and(|ext| {
+            ext.playing && ext.timeline.is_some_and(|tl| tl.duration_secs > 1.0)
+        })
+        && now >= state.sec_tick_due
+    {
+        state.sec_tick_due = now + std::time::Duration::from_millis(500);
+        repaint = true;
+    }
+    if state.focus_running {
+        let elapsed_secs = now.duration_since(state.focus_last_tick).as_secs() as u32;
+        if elapsed_secs >= 1 {
+            state.focus_last_tick += std::time::Duration::from_secs(u64::from(elapsed_secs));
+            if elapsed_secs >= state.focus_remaining_secs {
+                state.focus_running = false;
+                state.focus_remaining_secs = u32::from(state.focus_preset_mins) * 60;
+                focus_done = true;
+            } else {
+                state.focus_remaining_secs -= elapsed_secs;
+            }
+            repaint = true;
+        }
+    }
+    (repaint, focus_done)
+}
+
+fn sync_performance(hwnd: HWND, visible: bool) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    {
+        let mut state = cell.borrow_mut();
+        if !visible || !state.expanded {
+            if let Some(snap) = state.snapshot {
+                state.cached_snapshot = Some((snap, std::time::Instant::now()));
+            }
+            state.feed = None;
+            state.snapshot = None;
+            state.perf_status_override = None;
+            return;
+        }
+        state.instant_mem = instant_memory_reading();
+        if state.policy.pause_background_effects {
+            state.feed = None;
+            state.snapshot = None;
+            state.perf_status_override = Some(
+                tr(
+                    state.prefs.language,
+                    "游戏模式已暂停性能采样",
+                    "遊戲模式已暫停效能取樣",
+                    "Game mode paused telemetry",
+                )
+                .to_string(),
+            );
+        } else if state.feed.is_none() {
+            state.feed = PerformanceFeed::start(hwnd, &state.profile).ok();
+            state.perf_status_override = if state.feed.is_some() {
+                None
+            } else {
+                Some(
+                    tr(
+                        state.prefs.language,
+                        "性能采样不可用",
+                        "效能取樣不可用",
+                        "Telemetry unavailable",
+                    )
+                    .to_string(),
+                )
+            };
+        }
+    }
+    present_now(hwnd);
+}
+
+fn render_performance(hwnd: HWND) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    {
+        let mut state = cell.borrow_mut();
+        let Some(feed) = &state.feed else {
+            return;
+        };
+        state.snapshot = feed.latest();
+        if let Some(snap) = state.snapshot {
+            state.cached_snapshot = Some((snap, std::time::Instant::now()));
+        }
+        state.perf_status_override = None;
+    }
+    present_now(hwnd);
+}
+
+fn execute_action(hwnd: HWND, action: HitAction) {
+    match action {
+        HitAction::Collapse => {
+            set_expanded(hwnd, false);
+            return;
+        }
+        HitAction::Close => {
+            unsafe {
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+            return;
+        }
+        HitAction::ToggleTopmost => {
+            handle_command(hwnd, CMD_TOGGLE_TOPMOST);
+            return;
+        }
+        HitAction::TabMonitor | HitAction::TabClock | HitAction::TabFocus => {
+            let next = match action {
+                HitAction::TabMonitor => ExpandTab::Monitor,
+                HitAction::TabClock => ExpandTab::Clock,
+                _ => ExpandTab::Focus,
+            };
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let mut s = cell.borrow_mut();
+                s.tab = next;
+                let reduced = reduced_motion_enabled(&s.policy);
+                s.motion.set_tab_target(tab_to_index(next), reduced);
+                s.sec_tick_due = std::time::Instant::now();
+                let _ = refresh_live_seconds(&mut s);
+            }
+            sync_targets(hwnd, false);
+            return;
+        }
+        HitAction::FocusToggle => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let mut s = cell.borrow_mut();
+                s.focus_running = !s.focus_running;
+                if s.focus_running {
+                    if s.focus_remaining_secs == 0 {
+                        s.focus_remaining_secs = u32::from(s.focus_preset_mins) * 60;
+                    }
+                    s.focus_last_tick = std::time::Instant::now();
+                }
+            }
+            present_now(hwnd);
+            return;
+        }
+        HitAction::FocusReset => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let mut s = cell.borrow_mut();
+                s.focus_running = false;
+                s.focus_remaining_secs = u32::from(s.focus_preset_mins) * 60;
+            }
+            present_now(hwnd);
+            return;
+        }
+        HitAction::FocusPreset15 | HitAction::FocusPreset25 | HitAction::FocusPreset45 => {
+            let mins = match action {
+                HitAction::FocusPreset15 => 15,
+                HitAction::FocusPreset45 => 45,
+                _ => 25,
+            };
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let mut s = cell.borrow_mut();
+                s.focus_preset_mins = mins;
+                s.focus_running = false;
+                s.focus_remaining_secs = u32::from(mins) * 60;
+            }
+            present_now(hwnd);
+            return;
+        }
+        _ => {}
+    }
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    let (music, external_playing, gsmtc_sender, local_active, reminder, consumer) = {
+        let state = cell.borrow();
+        (
+            state.music.clone(),
+            state.external_media.as_ref().map(|ext| ext.playing),
+            state.gsmtc_sender.clone(),
+            state.view.active,
+            state.reminder.clone(),
+            state.consumer.clone(),
+        )
+    };
+    if let Some(attempt) = reminder {
+        if action != HitAction::Complete {
+            return;
+        }
+        let Some(consumer) = consumer else {
+            return;
+        };
+        match consumer.complete(&attempt) {
+            Ok(true) => {
+                {
+                    let mut s = cell.borrow_mut();
+                    s.reminder = None;
+                    s.status_override = None;
+                }
+                render(hwnd);
+            }
+            Ok(false) => {
+                cell.borrow_mut().status_override = Some("提醒已变化，请查看待办".into());
+                present_now(hwnd);
+            }
+            Err(_) => {
+                cell.borrow_mut().status_override = Some("未能完成，请刷新待办".into());
+                present_now(hwnd);
+            }
+        }
+    } else if local_active {
+        if let Some(music) = music {
+            let cmd = match action {
+                HitAction::Previous => MusicAction::Previous,
+                HitAction::PlayPause if music.playing => MusicAction::Pause,
+                HitAction::PlayPause => MusicAction::Resume,
+                HitAction::Next => MusicAction::Next,
+                _ => return,
+            };
+            if !music.post(cmd) {
+                cell.borrow_mut().status_override = Some("播放器已断开".into());
+                present_now(hwnd);
+            }
+        }
+    } else if let (Some(playing), Some(sender)) = (external_playing, gsmtc_sender) {
+        let cmd = match action {
+            HitAction::Previous => MusicAction::Previous,
+            HitAction::PlayPause if playing => MusicAction::Pause,
+            HitAction::PlayPause => MusicAction::Resume,
+            HitAction::Next => MusicAction::Next,
+            _ => return,
+        };
+        if !sender.send(cmd) {
+            cell.borrow_mut().status_override = Some("系统媒体会话已断开".into());
+            present_now(hwnd);
+        }
+    }
+}
+
+fn set_expanded(hwnd: HWND, expanded: bool) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    let changed = {
+        let mut s = cell.borrow_mut();
+        if s.expanded == expanded {
+            false
+        } else {
+            s.expanded = expanded;
+            if expanded {
+                s.toast = None;
+                s.power = sample_power_status();
+                s.power_due = std::time::Instant::now() + std::time::Duration::from_secs(2);
+            }
+            s.hover_action = None;
+            s.pressed_action = None;
+            s.clock_due = std::time::Instant::now();
+            s.last_activity = std::time::Instant::now();
+            s.tucked = false;
+            s.outside_lbtn_was_down = false;
+            if expanded {
+                s.expanded_at = std::time::Instant::now();
+            }
+            true
+        }
+    };
+    if !changed {
+        return;
+    }
+    if expanded {
+        unsafe {
+            // Drain any latched click bit from the click that opened the island.
+            let _ = GetAsyncKeyState(VK_LBUTTON as i32);
+        }
+    }
+    unsafe {
+        apply_island_z_order(hwnd);
+    }
+    sync_performance(hwnd, unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 });
+    sync_targets(hwnd, false);
+}
+
+fn toggle(hwnd: HWND) {
+    let next = unsafe { slot(hwnd) }
+        .map(|cell| !cell.borrow().expanded)
+        .unwrap_or(false);
+    set_expanded(hwnd, next);
+}
+
+unsafe fn find_island_ceiling(island_hwnd: HWND) -> HWND {
+    let own_pid = GetCurrentProcessId();
+    let mut shell_pid: u32 = 0;
+    let shell = GetShellWindow();
+    if shell != 0 {
+        GetWindowThreadProcessId(shell, &mut shell_pid);
+    }
+    let mut current = GetTopWindow(0);
+    let mut lowest: HWND = 0;
+    let mut steps = 0usize;
+    while current != 0 && steps < 400 {
+        steps += 1;
+        if current != island_hwnd && IsWindowVisible(current) != 0 && IsIconic(current) == 0 {
+            let ex = GetWindowLongPtrW(current, GWL_EXSTYLE) as u32;
+            let style = GetWindowLongPtrW(current, GWL_STYLE) as u32;
+            let is_topmost = (ex & WS_EX_TOPMOST) != 0;
+            let is_tool = (ex & WS_EX_TOOLWINDOW) != 0;
+            let is_child = (style & WS_CHILD) != 0;
+            if !is_topmost && !is_tool && !is_child {
+                let mut pid = 0u32;
+                GetWindowThreadProcessId(current, &mut pid);
+                if pid != own_pid && pid != shell_pid {
+                    let mut rc: RECT = zeroed();
+                    if GetWindowRect(current, &mut rc) != 0
+                        && (rc.right - rc.left) >= 80
+                        && (rc.bottom - rc.top) >= 60
+                    {
+                        lowest = current;
+                    }
+                }
+            }
+        }
+        current = GetWindow(current, GW_HWNDNEXT);
+    }
+    lowest
+}
+
+unsafe fn apply_island_z_order(hwnd: HWND) {
+    let Some(cell) = slot(hwnd) else {
+        return;
+    };
+    let above_apps = {
+        let s = cell.borrow();
+        s.topmost || s.summoned || s.expanded || s.reminder.is_some() || s.active_toast().is_some()
+    };
+    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    if above_apps {
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+        return;
+    }
+    if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST) != 0 {
+        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+    }
+    let ceiling = find_island_ceiling(hwnd);
+    let after = if ceiling != 0 { ceiling } else { HWND_TOP };
+    SetWindowPos(hwnd, after, 0, 0, 0, 0, flags);
+}
+
+unsafe fn pill_screen_rect(hwnd: HWND, s: &State) -> RECT {
+    let mut wr: RECT = zeroed();
+    GetWindowRect(hwnd, &mut wr);
+    let pad_x = (PAD_X * s.scale).round() as i32;
+    let pad_top = (PAD_TOP * s.scale).round() as i32;
+    let pad_bot = (PAD_BOTTOM * s.scale).round() as i32;
+    RECT {
+        left: wr.left + pad_x,
+        top: wr.top + pad_top,
+        right: (wr.right - pad_x).max(wr.left + pad_x + 1),
+        bottom: (wr.bottom - pad_bot).max(wr.top + pad_top + 1),
+    }
+}
+
+unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
+    let Some(cell) = slot(hwnd) else {
+        return;
+    };
+    if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
+        return;
+    }
+    let mut pt: POINT = zeroed();
+    if GetCursorPos(&mut pt) == 0 {
+        return;
+    }
+    let area = monitor_work_area(hwnd);
+    let lbtn_state = GetAsyncKeyState(VK_LBUTTON as i32) as u16;
+    let lbtn_down = (lbtn_state & 0x8000) != 0;
+    let lbtn_latched = (lbtn_state & 0x0001) != 0;
+
+    let (need_targets, need_z, need_collapse, need_repaint, focus_done) = {
+        let mut s = cell.borrow_mut();
+        if s.dragging {
+            return;
+        }
+        let now = std::time::Instant::now();
+        let mut toast_expired = false;
+        if s.toast.as_ref().is_some_and(|t| now >= t.expires_at) {
+            s.toast = None;
+            toast_expired = true;
+        }
+        let (sec_repaint, focus_done) = refresh_live_seconds(&mut s);
+        let mut power_changed = false;
+        if s.expanded && now >= s.power_due {
+            let next_power = sample_power_status();
+            power_changed = next_power.has_battery != s.power.has_battery;
+            s.power = next_power;
+            s.power_due = now + std::time::Duration::from_secs(2);
+        }
+        let pr = pill_screen_rect(hwnd, &s);
+        let over_pill = pt.x >= pr.left - 6
+            && pt.x <= pr.right + 6
+            && pt.y >= pr.top - 6
+            && pt.y <= pr.bottom + 6;
+        let trigger_l = pr.left.min(area.left + (area.right - area.left) / 2 - 140);
+        let trigger_r = pr.right.max(area.left + (area.right - area.left) / 2 + 140);
+        let in_top_trigger = pt.y <= area.top + 8 && pt.x >= trigger_l && pt.x <= trigger_r;
+
+        let mut collapse = false;
+        if s.expanded && !s.menu_open {
+            let fresh_click = (lbtn_down && !s.outside_lbtn_was_down) || lbtn_latched;
+            if fresh_click
+                && !over_pill
+                && s.expanded_at.elapsed() >= std::time::Duration::from_millis(140)
+            {
+                collapse = true;
+            }
+            s.outside_lbtn_was_down = lbtn_down;
+        } else {
+            s.outside_lbtn_was_down = lbtn_down;
+        }
+
+        let prev_hover = s.hovered;
+        let prev_summoned = s.summoned;
+        let prev_tucked = s.tucked;
+        s.hovered = over_pill;
+        if !over_pill && s.hover_action.is_some() {
+            s.hover_action = None;
+        }
+
+        if in_top_trigger || over_pill || s.expanded || s.reminder.is_some() {
+            s.last_activity = std::time::Instant::now();
+            s.leave_since = None;
+            if in_top_trigger && !s.topmost {
+                s.summoned = true;
+            }
+            if s.tucked {
+                s.tucked = false;
+            }
+        } else {
+            if s.summoned && !s.topmost {
+                match s.leave_since {
+                    None => s.leave_since = Some(std::time::Instant::now()),
+                    Some(since) if since.elapsed() >= std::time::Duration::from_millis(550) => {
+                        s.summoned = false;
+                        s.leave_since = None;
+                    }
+                    _ => {}
+                }
+            }
+            if s.auto_hide
+                && !s.active
+                && !s.expanded
+                && s.last_activity.elapsed() >= std::time::Duration::from_secs(4)
+            {
+                s.tucked = true;
+            }
+        }
+        (
+            prev_hover != s.hovered || prev_tucked != s.tucked || toast_expired || power_changed,
+            prev_summoned != s.summoned || toast_expired,
+            collapse,
+            sec_repaint,
+            focus_done,
+        )
+    };
+    if focus_done {
+        trigger_toast(hwnd, "专注已完成 · 休息一下", 0x34D399);
+        present_now(hwnd);
+    }
+    if need_collapse {
+        set_expanded(hwnd, false);
+        return;
+    }
+    if need_z {
+        apply_island_z_order(hwnd);
+    }
+    if need_targets {
+        sync_targets(hwnd, false);
+    } else if need_repaint {
+        present_now(hwnd);
+    }
+}
+
+struct ScaleMenu(HMENU);
+impl Drop for ScaleMenu {
+    fn drop(&mut self) {
+        if self.0 != 0 {
+            unsafe {
+                DestroyMenu(self.0);
+            }
+        }
+    }
+}
+
+fn menu() -> Result<ScaleMenu, String> {
+    unsafe {
+        let scales = CreatePopupMenu();
+        if scales == 0 {
+            return Err("无法创建活动小岛菜单".into());
+        }
+        AppendMenuW(
+            scales,
+            MF_STRING,
+            CMD_TOGGLE_TOPMOST as usize,
+            wide("始终置顶（关闭则沉入桌面层）").as_ptr(),
+        );
+        AppendMenuW(
+            scales,
+            MF_STRING,
+            CMD_TOGGLE_AUTOHIDE as usize,
+            wide("空闲自动收拢为细胶囊").as_ptr(),
+        );
+        AppendMenuW(scales, MF_SEPARATOR, 0, null());
+        let ok = SCALES.iter().enumerate().all(|(i, n)| {
+            AppendMenuW(
+                scales,
+                MF_STRING,
+                (SCALE_FIRST + i as u32) as usize,
+                wide(&format!("缩放   {n}%")).as_ptr(),
+            ) != 0
+        });
+        AppendMenuW(scales, MF_SEPARATOR, 0, null());
+        AppendMenuW(
+            scales,
+            MF_STRING,
+            CMD_HIDE_ISLAND as usize,
+            wide("关闭灵动岛").as_ptr(),
+        );
+        if !ok {
+            DestroyMenu(scales);
+            return Err("无法填充活动小岛缩放菜单".into());
+        }
+        Ok(ScaleMenu(scales))
+    }
+}
+
+fn reload_preferences(hwnd: HWND) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return;
+    };
+    let prefs = load_from_env();
+    let lang = prefs.language;
+    let policy = current_runtime_policy(&prefs);
+    let theme_accent = load_studio_theme_accent();
+    {
+        let mut state = cell.borrow_mut();
+        state.prefs = prefs;
+        state.policy = policy;
+        state.theme_accent = theme_accent;
+    }
+    unsafe {
+        SetWindowTextW(hwnd, wide(island_window_title(lang)).as_ptr());
+    }
+    sync_performance(hwnd, unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 });
+    sync_targets(hwnd, false);
+}
+
+fn hit_at_client(s: &State, client_x: i32, client_y: i32) -> (Option<HitAction>, bool) {
+    let scale = s.scale.max(0.25);
+    let dx = client_x as f32 / scale;
+    let dy = client_y as f32 / scale;
+    let model = build_model(s);
+    for z in hit_zones(&model) {
+        if z.rect.contains(dx, dy) {
+            return (Some(z.action), true);
+        }
+    }
+    (None, pill_bounds(&model).contains(dx, dy))
+}
+
+fn key(hwnd: HWND, key_code: usize) -> bool {
+    match key_code as u16 {
+        VK_ESCAPE => {
+            let expanded = unsafe { slot(hwnd) }.is_some_and(|c| c.borrow().expanded);
+            if expanded {
+                set_expanded(hwnd, false);
+            } else {
+                unsafe {
+                    PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                }
+            }
+            true
+        }
+        VK_SPACE | VK_RETURN => {
+            toggle(hwnd);
+            true
+        }
+        _ => false,
+    }
+}
+
+fn handle_command(hwnd: HWND, id: u32) -> bool {
+    let Some(cell) = (unsafe { slot(hwnd) }) else {
+        return false;
+    };
+    match id {
+        CMD_TOGGLE_TOPMOST => {
+            let next = {
+                let mut s = cell.borrow_mut();
+                s.topmost = !s.topmost;
+                if s.topmost {
+                    s.summoned = false;
+                }
+                persist_shell_state(&s);
+                s.topmost
+            };
+            unsafe {
+                apply_island_z_order(hwnd);
+            }
+            trigger_toast(
+                hwnd,
+                if next {
+                    "已开启始终置顶"
+                } else {
+                    "已切回桌面层"
+                },
+                0x38BDF8,
+            );
+            present_now(hwnd);
+            true
+        }
+        CMD_TOGGLE_AUTOHIDE => {
+            let next = {
+                let mut s = cell.borrow_mut();
+                s.auto_hide = !s.auto_hide;
+                if !s.auto_hide {
+                    s.tucked = false;
+                }
+                s.last_activity = std::time::Instant::now();
+                persist_shell_state(&s);
+                s.auto_hide
+            };
+            trigger_toast(
+                hwnd,
+                if next {
+                    "已开启空闲自动收拢"
+                } else {
+                    "已关闭自动收拢"
+                },
+                0x38BDF8,
+            );
+            sync_targets(hwnd, false);
+            true
+        }
+        CMD_HIDE_ISLAND => {
+            let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                s.island_enabled = false;
+            });
+            unsafe {
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+            true
+        }
+        CMD_OPEN_STUDIO => {
+            open_dock_studio();
+            true
+        }
+        CMD_SWITCH_MACOS_STYLE => {
+            send_dock_command(188);
+            true
+        }
+        CMD_WIDGET_CLOCK => {
+            send_dock_command(153);
+            true
+        }
+        CMD_WIDGET_WEATHER => {
+            send_dock_command(151);
+            true
+        }
+        CMD_WIDGET_TODO => {
+            send_dock_command(158);
+            true
+        }
+        CMD_WIDGET_POMODORO => {
+            send_dock_command(156);
+            true
+        }
+        CMD_WIDGET_SPECTRUM => {
+            send_dock_command(175);
+            true
+        }
+        CMD_WIDGET_PERF => {
+            send_dock_command(164);
+            true
+        }
+        CMD_RESET_POSITION => {
+            let area = monitor_work_area(hwnd);
+            {
+                let mut s = cell.borrow_mut();
+                s.saved_offset_x = 0;
+                s.saved_top_y = None;
+                s.anchor_center_x = area.left + (area.right - area.left) / 2;
+                s.anchor_top_y = area.top + (8.0 * s.scale).round() as i32;
+                s.has_anchor = true;
+                s.snap_center_guide = false;
+                persist_shell_state(&s);
+            }
+            trigger_toast(hwnd, "已重置到顶部居中", 0x38BDF8);
+            present_now(hwnd);
+            true
+        }
+        x if (SCALE_FIRST..SCALE_FIRST + 5).contains(&x) => {
+            let pct = SCALES[(x - SCALE_FIRST) as usize];
+            {
+                let mut s = cell.borrow_mut();
+                s.percent = pct;
+                persist_shell_state(&s);
+            }
+            trigger_toast(hwnd, format!("灵动岛缩放 {pct}%"), 0x38BDF8);
+            sync_targets(hwnd, false);
+            true
+        }
+        _ => false,
+    }
+}
+
+unsafe fn show_context_menu(hwnd: HWND) {
+    let Some(cell) = slot(hwnd) else {
+        return;
+    };
+    let (topmost, auto_hide, percent, expanded, pr) = {
+        let mut s = cell.borrow_mut();
+        s.menu_open = true;
+        let pr = pill_screen_rect(hwnd, &s);
+        (s.topmost, s.auto_hide, s.percent, s.expanded, pr)
+    };
+    let scale_children: Vec<menu::Entry> = SCALES
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| {
+            menu::Entry::checked(
+                SCALE_FIRST + i as u32,
+                format!("{p}%"),
+                menu::Icon::Scale,
+                percent == p,
+            )
+        })
+        .collect();
+    let widget_children = vec![
+        menu::Entry::action(CMD_WIDGET_CLOCK, "数字时钟", menu::Icon::Center),
+        menu::Entry::action(CMD_WIDGET_WEATHER, "实时天气", menu::Icon::Center),
+        menu::Entry::action(CMD_WIDGET_TODO, "今日待办", menu::Icon::Center),
+        menu::Entry::action(CMD_WIDGET_POMODORO, "番茄专注钟", menu::Icon::Center),
+        menu::Entry::action(CMD_WIDGET_SPECTRUM, "音频频谱", menu::Icon::Center),
+        menu::Entry::action(CMD_WIDGET_PERF, "性能监控浮窗", menu::Icon::Center),
+    ];
+    let entries = vec![
+        menu::Entry::Header("HarborDock 灵动岛".into()),
+        menu::Entry::action(CMD_OPEN_STUDIO, "打开主控台 Studio", menu::Icon::Studio),
+        menu::Entry::submenu("桌面玻璃小组件", menu::Icon::Studio, widget_children),
+        menu::Entry::action(
+            CMD_SWITCH_MACOS_STYLE,
+            "切换至 macOS 经典风格",
+            menu::Icon::Topmost,
+        ),
+        menu::Entry::Separator,
+        menu::Entry::checked(
+            CMD_TOGGLE_TOPMOST,
+            "始终置顶（关闭则沉入桌面层）",
+            menu::Icon::Topmost,
+            topmost,
+        ),
+        menu::Entry::checked(
+            CMD_TOGGLE_AUTOHIDE,
+            "空闲自动收拢为细胶囊",
+            menu::Icon::AutoHide,
+            auto_hide,
+        ),
+        menu::Entry::submenu("缩放比例", menu::Icon::Scale, scale_children),
+        menu::Entry::action(CMD_RESET_POSITION, "重置位置到顶部居中", menu::Icon::Center),
+        menu::Entry::Separator,
+        menu::Entry::danger(CMD_HIDE_ISLAND, "关闭灵动岛", menu::Icon::Power),
+    ];
+    let mut cursor: POINT = zeroed();
+    GetCursorPos(&mut cursor);
+    let anchor = if !expanded {
+        POINT {
+            x: (pr.left + pr.right) / 2,
+            y: pr.bottom + 2,
+        }
+    } else {
+        cursor
+    };
+    let chosen = menu::show(hwnd, anchor, entries);
+    if let Some(cell) = slot(hwnd) {
+        let mut s = cell.borrow_mut();
+        s.menu_open = false;
+        s.outside_lbtn_was_down = (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) != 0;
+    }
+    let _ = GetAsyncKeyState(VK_LBUTTON as i32);
+    if chosen != 0 {
+        handle_command(hwnd, chosen);
+    }
+}
+
+unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    match msg {
+        WM_NCCREATE => {
+            let create = &*(l as *const CREATESTRUCTW);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, create.lpCreateParams as isize);
+            1
+        }
+        WM_MOUSEACTIVATE => MA_NOACTIVATE as isize,
+        WM_ERASEBKGND => 1,
+        WM_PAINT => {
+            let mut ps: PAINTSTRUCT = zeroed();
+            BeginPaint(hwnd, &mut ps);
+            EndPaint(hwnd, &ps);
+            0
+        }
+        WM_SETCURSOR => {
+            let over_btn = slot(hwnd).is_some_and(|c| c.borrow().hover_action.is_some());
+            let cursor = LoadCursorW(0, if over_btn { IDC_HAND } else { IDC_ARROW });
+            SetCursor(cursor);
+            1
+        }
+        WM_MOUSEMOVE => {
+            let cx = l as i16 as i32;
+            let cy = (l >> 16) as i16 as i32;
+            let Some(cell) = slot(hwnd) else {
+                return 0;
+            };
+            let is_dragging = cell.borrow().dragging;
+            if is_dragging {
+                let mut pt: POINT = zeroed();
+                GetCursorPos(&mut pt);
+                let area = monitor_work_area(hwnd);
+                {
+                    let mut s = cell.borrow_mut();
+                    let scale = s.scale.max(0.25);
+                    let center_x = area.left + (area.right - area.left) / 2;
+                    let default_top = area.top + (8.0 * scale).round() as i32;
+                    let raw_cx = pt.x - s.drag_offset_x;
+                    let raw_top = pt.y - s.drag_offset_y;
+                    let snap_x_thresh = (18.0 * scale).round() as i32;
+                    let snap_y_thresh = (14.0 * scale).round() as i32;
+                    if (raw_cx - center_x).abs() <= snap_x_thresh {
+                        s.anchor_center_x = center_x;
+                        s.snap_center_guide = true;
+                    } else {
+                        s.anchor_center_x = raw_cx;
+                        s.snap_center_guide = false;
+                    }
+                    s.anchor_top_y = if (raw_top - default_top).abs() <= snap_y_thresh {
+                        default_top
+                    } else {
+                        raw_top.max(area.top)
+                    };
+                }
+                present_now(hwnd);
+                return 0;
+            }
+            let mut tme = TRACKMOUSEEVENT {
+                cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                dwFlags: TME_LEAVE,
+                hwndTrack: hwnd,
+                dwHoverTime: 0,
+            };
+            TrackMouseEvent(&mut tme);
+            let changed = {
+                let mut s = cell.borrow_mut();
+                let (hit, _) = hit_at_client(&s, cx, cy);
+                if s.hover_action != hit {
+                    s.hover_action = hit;
+                    true
+                } else {
+                    false
+                }
+            };
+            if changed {
+                present_now(hwnd);
+            }
+            0
+        }
+        WM_MOUSELEAVE => {
+            if let Some(cell) = slot(hwnd) {
+                let changed = cell.borrow_mut().hover_action.take().is_some();
+                if changed {
+                    present_now(hwnd);
+                }
+            }
+            0
+        }
+        WM_LBUTTONDOWN => {
+            let cx = l as i16 as i32;
+            let cy = (l >> 16) as i16 as i32;
+            let Some(cell) = slot(hwnd) else {
+                return 0;
+            };
+            let (hit, in_pill, expanded, scale) = {
+                let s = cell.borrow();
+                let (h, p) = hit_at_client(&s, cx, cy);
+                (h, p, s.expanded, s.scale)
+            };
+            if let Some(action) = hit {
+                cell.borrow_mut().pressed_action = Some(action);
+                SetCapture(hwnd);
+                present_now(hwnd);
+                return 0;
+            }
+            if !in_pill {
+                return 0;
+            }
+            let mut pt: POINT = zeroed();
+            GetCursorPos(&mut pt);
+            if DragDetect(hwnd, pt) != 0 {
+                {
+                    let mut s = cell.borrow_mut();
+                    s.dragging = true;
+                    s.drag_offset_x = pt.x - s.anchor_center_x;
+                    s.drag_offset_y = pt.y - s.anchor_top_y;
+                }
+                SetCapture(hwnd);
+            } else if !expanded || (cy as f32 / scale.max(0.25)) <= PAD_TOP + 46.0 {
+                toggle(hwnd);
+            }
+            0
+        }
+        WM_LBUTTONUP => {
+            let cx = l as i16 as i32;
+            let cy = (l >> 16) as i16 as i32;
+            let Some(cell) = slot(hwnd) else {
+                return 0;
+            };
+            if GetCapture() == hwnd {
+                ReleaseCapture();
+            }
+            let (was_drag, pressed, hit) = {
+                let mut s = cell.borrow_mut();
+                let wd = s.dragging;
+                s.dragging = false;
+                if wd {
+                    let area = monitor_work_area(hwnd);
+                    let scale = s.scale.max(0.25);
+                    let center_x = area.left + (area.right - area.left) / 2;
+                    let default_top = area.top + (8.0 * scale).round() as i32;
+                    let snapped = s.snap_center_guide;
+                    s.snap_center_guide = false;
+                    s.saved_offset_x = ((s.anchor_center_x - center_x) as f32 / scale).round() as i32;
+                    s.saved_top_y = if (s.anchor_top_y - default_top).abs() <= 2 {
+                        None
+                    } else {
+                        Some(((s.anchor_top_y - area.top).max(0) as f32 / scale).round() as i32)
+                    };
+                    persist_shell_state(&s);
+                    if snapped && !s.expanded {
+                        s.toast = Some(Toast {
+                            text: "已磁吸居中".into(),
+                            accent: 0x38BDF8,
+                            expires_at: std::time::Instant::now()
+                                + std::time::Duration::from_millis(1600),
+                        });
+                    }
+                }
+                let pr = s.pressed_action.take();
+                let (h, _) = hit_at_client(&s, cx, cy);
+                (wd, pr, h)
+            };
+            if was_drag {
+                sync_targets(hwnd, false);
+                return 0;
+            }
+            if !was_drag {
+                if let (Some(a), Some(b)) = (pressed, hit) {
+                    if a == b {
+                        execute_action(hwnd, a);
+                        return 0;
+                    }
+                }
+                if pressed.is_some() {
+                    present_now(hwnd);
+                }
+            }
+            0
+        }
+        WM_RBUTTONUP | WM_CONTEXTMENU => {
+            show_context_menu(hwnd);
+            0
+        }
+        WM_COMMAND => {
+            let id = (w & 0xffff) as u32;
+            let notification = (w >> 16) as u16;
+            if l == 0 && notification == 0 {
+                let _ = handle_command(hwnd, id);
+            }
+            0
+        }
+        WM_DPICHANGED => {
+            if let Some(cell) = slot(hwnd) {
+                cell.borrow_mut().dpi = (w as u32 & 0xffff).max(48);
+            }
+            sync_targets(hwnd, true);
+            0
+        }
+        WM_DISPLAYCHANGE => {
+            if let Some(cell) = slot(hwnd) {
+                cell.borrow_mut().has_anchor = false;
+            }
+            sync_targets(hwnd, true);
+            0
+        }
+        WM_SYSCOLORCHANGE | WM_SETTINGCHANGE => {
+            reload_preferences(hwnd);
+            0
+        }
+        _ if msg == preferences_changed_message() && msg != 0 => {
+            reload_preferences(hwnd);
+            0
+        }
+        SNAPSHOT_READY => {
+            render_performance(hwnd);
+            0
+        }
+        SNAPSHOT_INFO => slot(hwnd)
+            .and_then(|cell| cell.borrow().snapshot)
+            .map_or(-1, |frame| snapshot_info(Some(frame), w)),
+        WM_TIMER if w == ANIM_TIMER => {
+            step_animation(hwnd);
+            0
+        }
+        WM_TIMER if w == HOVER_TIMER => {
+            poll_island_hover_and_summon(hwnd);
+            0
+        }
+        WM_TIMER => {
+            if let Some(cell) = slot(hwnd) {
+                cell.borrow_mut().metrics[4] += 1;
+            }
+            0
+        }
+        METRICS => slot(hwnd)
+            .map(|cell| {
+                let s = cell.borrow();
+                match w {
+                    0..=4 => s.metrics[w] as isize,
+                    5 => s.expanded as isize,
+                    6 => s.percent as isize,
+                    7 => s.scales.0,
+                    _ => -1,
+                }
+            })
+            .unwrap_or(-1),
+        WM_CLOSE => {
+            DestroyWindow(hwnd);
+            0
+        }
+        WM_DESTROY => {
+            stop_anim(hwnd);
+            KillTimer(hwnd, HOVER_TIMER);
+            sync_performance(hwnd, false);
+            0
+        }
+        WM_NCDESTROY => {
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            DefWindowProcW(hwnd, msg, w, l)
+        }
+        _ => DefWindowProcW(hwnd, msg, w, l),
+    }
+}
+
+struct Instance {
+    handle: Handle,
+    owner: bool,
+}
+impl Drop for Instance {
+    fn drop(&mut self) {
+        if self.owner {
+            unsafe {
+                ReleaseMutex(self.handle.0);
+            }
+        }
+    }
+}
+
+fn instance(options: &Options) -> Result<Instance, String> {
+    let name = wide(&format!(
+        "Local\\HarborDesk.ActivityIsland.v1.{}.instance",
+        options.profile.key()
+    ));
+    let raw = unsafe { CreateMutexW(null(), 0, name.as_ptr()) };
+    if raw == 0 {
+        return Err("无法创建当前 profile 的活动小岛实例锁".into());
+    }
+    let handle = Handle(raw);
+    let wait = unsafe { WaitForSingleObject(raw, 0) };
+    match wait {
+        WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Instance {
+            handle,
+            owner: true,
+        }),
+        WAIT_TIMEOUT => Ok(Instance {
+            handle,
+            owner: false,
+        }),
+        _ => Err("无法取得活动小岛实例锁".into()),
+    }
+}
+
+struct WindowClass {
+    module: HINSTANCE,
+    registered: bool,
+}
+impl Drop for WindowClass {
+    fn drop(&mut self) {
+        if self.registered {
+            unsafe {
+                UnregisterClassW(wide(WINDOW_CLASS).as_ptr(), self.module);
+            }
+        }
+    }
+}
+
+pub(crate) fn run(options: Options) -> Result<(), String> {
+    if !SCALES.contains(&options.scale_percent) {
+        return Err("活动小岛缩放必须为 75/100/125/150/200".into());
+    }
+    let instance = instance(&options)?;
+    if !instance.owner {
+        return Ok(());
+    }
+    let directory = if options.discover_music {
+        Some(crate::channel::MusicDirectory::open(&options.profile).map_err(|e| e.to_string())?)
+    } else {
+        None
+    };
+    let initial_binding = match &directory {
+        Some(d) => d.binding().map_err(|e| e.to_string())?,
+        None => options.source.clone(),
+    };
+    let (mut reader, observation) = match initial_binding {
+        None => (None, Observation::Unbound),
+        Some(ref binding) => match MusicReader::connect(&options.profile, binding) {
+            Ok(mut reader) => {
+                let value = reader
+                    .sample()
+                    .map(Observation::Live)
+                    .unwrap_or_else(Observation::Issue);
+                (Some(reader), value)
+            }
+            Err(issue) => (None, Observation::Issue(issue)),
+        },
+    };
+    let reminders = options
+        .reminders
+        .as_ref()
+        .map(|binding| binding.connect(&options.profile).map(std::rc::Rc::new))
+        .transpose()?;
+    let gsmtc = if options.discover_system_media {
+        crate::gsmtc::GsmtcMonitor::start()
+    } else {
+        None
+    };
+    let initial_external = gsmtc.as_ref().and_then(|monitor| monitor.latest());
+    let gsmtc_sender = gsmtc.as_ref().map(|monitor| monitor.sender());
+    let prefs = load_from_env();
+    let policy = current_runtime_policy(&prefs);
+    let initial_title = island_window_title(prefs.language);
+    let is_default_profile = crate::Profile::default_profile()
+        .ok()
+        .is_some_and(|p| p == options.profile);
+    let saved_shell = if is_default_profile {
+        harbor_app_preferences::shell_state::load_from_env()
+    } else {
+        harbor_app_preferences::ShellState::default()
+    };
+    let initial_percent = if is_default_profile && options.scale_percent == 100 {
+        saved_shell.island_scale_percent
+    } else {
+        options.scale_percent
+    };
+    let state = Box::new(RefCell::new(State {
+        view: View::from_observation(&observation),
+        music: reader.as_ref().and_then(|source| source.controls(&observation)),
+        external_media: initial_external,
+        gsmtc_sender,
+        consumer: reminders.clone(),
+        profile: options.profile.key().to_owned(),
+        feed: None,
+        snapshot: None,
+        cached_snapshot: None,
+        instant_mem: instant_memory_reading(),
+        weather: crate::Profile::default_profile()
+            .ok()
+            .filter(|profile| profile == &options.profile)
+            .and_then(|_| harbor_weather_panel::Store::from_env().ok()),
+        clock_due: std::time::Instant::now(),
+        time_text: "00:00".into(),
+        clock_hms: "00:00:00".into(),
+        clock_day_progress: 0.0,
+        clock_week_progress: 0.0,
+        clock_day_label: "今日已过 0%".into(),
+        clock_week_label: "本周进度 0%".into(),
+        date_compact: String::new(),
+        date_expanded: String::new(),
+        perf_status_override: None,
+        status_override: None,
+        reminder: None,
+        reminder_since: std::time::Instant::now(),
+        expanded: false,
+        active: false,
+        hovered: false,
+        topmost: saved_shell.island_topmost,
+        summoned: false,
+        auto_hide: saved_shell.island_auto_hide,
+        tucked: false,
+        menu_open: false,
+        outside_lbtn_was_down: false,
+        expanded_at: std::time::Instant::now(),
+        dragging: false,
+        drag_offset_x: 0,
+        drag_offset_y: 0,
+        anchor_center_x: 960,
+        anchor_top_y: 8,
+        has_anchor: false,
+        saved_offset_x: saved_shell.island_offset_x,
+        saved_top_y: saved_shell.island_top_y,
+        snap_center_guide: false,
+        hover_action: None,
+        pressed_action: None,
+        last_activity: std::time::Instant::now(),
+        leave_since: None,
+        last_frame: std::time::Instant::now(),
+        anim_running: false,
+        pulse_phase: 0.0,
+        compact_width_dip: COMPACT_IDLE[0],
+        motion: IslandMotion::new(COMPACT_IDLE[0], COMPACT_IDLE[1], COMPACT_IDLE[1] * 0.5),
+        percent: initial_percent,
+        dpi: 96,
+        scale: 1.0,
+        prefs,
+        policy,
+        theme_accent: load_studio_theme_accent(),
+        is_default_profile,
+        power: sample_power_status(),
+        power_due: std::time::Instant::now() + std::time::Duration::from_secs(2),
+        tab: ExpandTab::Monitor,
+        focus_preset_mins: 25,
+        focus_remaining_secs: 25 * 60,
+        focus_running: false,
+        focus_last_tick: std::time::Instant::now(),
+        sec_tick_due: std::time::Instant::now(),
+        toast: None,
+        last_track_sig: String::new(),
+        canvas: None,
+        scales: menu()?,
+        metrics: [0; 5],
+        displayed_reminder_title: String::new(),
+    }));
+    let weather_event = state.borrow().weather.as_ref().and_then(|store| {
+        let event = unsafe { CreateEventW(null(), 0, 0, store.change_event_name().as_ptr()) };
+        (event != 0).then_some(Handle(event))
+    });
+    let module = unsafe { GetModuleHandleW(null()) };
+    let class_name = wide(WINDOW_CLASS);
+    let cls = WNDCLASSW {
+        style: CS_HREDRAW | CS_VREDRAW,
+        lpfnWndProc: Some(procedure),
+        hInstance: module,
+        hCursor: unsafe { LoadCursorW(0, IDC_ARROW) },
+        hbrBackground: 0,
+        lpszClassName: class_name.as_ptr(),
+        ..unsafe { zeroed() }
+    };
+    let registered = unsafe { RegisterClassW(&cls) } != 0;
+    if !registered && unsafe { GetLastError() } != ERROR_CLASS_ALREADY_EXISTS {
+        return Err("注册活动小岛窗口类失败".into());
+    }
+    let _class = WindowClass { module, registered };
+    let hwnd = unsafe {
+        CreateWindowExW(
+            EX_STYLE,
+            class_name.as_ptr(),
+            wide(initial_title).as_ptr(),
+            STYLE,
+            0,
+            0,
+            320,
+            80,
+            0,
+            0,
+            module,
+            (&*state as *const Slot).cast(),
+        )
+    };
+    if hwnd == 0 {
+        return Err("创建活动小岛窗口失败".into());
+    }
+    let result = (|| {
+        state.borrow_mut().dpi = unsafe { GetDpiForWindow(hwnd) }.max(48);
+        refresh_clock(hwnd, &state);
+        sync_targets(hwnd, true);
+        render(hwnd);
+        unsafe {
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            apply_island_z_order(hwnd);
+            SetTimer(hwnd, HOVER_TIMER, 65, None);
+        }
+        let mut reminder_due = std::time::Instant::now();
+        while unsafe { IsWindow(hwnd) } != 0 {
+            let mut timeout = INFINITE;
+            if unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 } {
+                refresh_clock(hwnd, &state);
+                let mut due = state.borrow().clock_due;
+                if let Some(consumer) = &reminders {
+                    if std::time::Instant::now() >= reminder_due {
+                        refresh_reminder(hwnd, &state, consumer);
+                        reminder_due = std::time::Instant::now() + std::time::Duration::from_secs(1);
+                    }
+                    due = due.min(reminder_due);
+                }
+                timeout = due
+                    .saturating_duration_since(std::time::Instant::now())
+                    .as_millis()
+                    .max(1) as u32;
+            }
+            let mut handles: Vec<_> = reader
+                .as_ref()
+                .map(|r| vec![r.process.0, r.event.0])
+                .unwrap_or_default();
+            let directory_index = handles.len();
+            if let Some(d) = &directory {
+                handles.push(d.event.0);
+            }
+            let weather_index = handles.len();
+            if let Some(event) = &weather_event {
+                handles.push(event.0);
+            }
+            let gsmtc_index = handles.len();
+            if let Some(monitor) = &gsmtc {
+                handles.push(monitor.event.0);
+            }
+            let wait = unsafe {
+                MsgWaitForMultipleObjectsEx(
+                    handles.len() as u32,
+                    handles.as_ptr(),
+                    timeout,
+                    QS_ALLINPUT,
+                    MWMO_INPUTAVAILABLE,
+                )
+            };
+            if wait == WAIT_FAILED {
+                return Err("活动小岛消息等待失败".into());
+            }
+            if gsmtc.is_some() && wait == WAIT_OBJECT_0 + gsmtc_index as u32 {
+                let next = gsmtc.as_ref().and_then(|monitor| monitor.latest());
+                let changed = {
+                    let mut s = state.borrow_mut();
+                    if s.external_media == next {
+                        false
+                    } else {
+                        s.external_media = next;
+                        s.status_override = None;
+                        true
+                    }
+                };
+                if changed {
+                    render(hwnd);
+                }
+            } else if weather_event.is_some() && wait == WAIT_OBJECT_0 + weather_index as u32 {
+                state.borrow_mut().clock_due = std::time::Instant::now();
+            } else if directory.is_some() && wait == WAIT_OBJECT_0 + directory_index as u32 {
+                state.borrow_mut().metrics[0] += 1;
+                let observation = match directory.as_ref().unwrap().binding() {
+                    Ok(Some(binding)) => match MusicReader::connect(&options.profile, &binding) {
+                        Ok(mut source) => {
+                            let value = source
+                                .sample()
+                                .map(Observation::Live)
+                                .unwrap_or_else(Observation::Issue);
+                            reader = Some(source);
+                            value
+                        }
+                        Err(issue) => {
+                            reader = None;
+                            Observation::Issue(issue)
+                        }
+                    },
+                    Ok(None) => {
+                        reader = None;
+                        Observation::Unbound
+                    }
+                    Err(issue) => {
+                        reader = None;
+                        Observation::Issue(issue)
+                    }
+                };
+                {
+                    let mut s = state.borrow_mut();
+                    s.music = reader.as_ref().and_then(|source| source.controls(&observation));
+                    s.view = View::from_observation(&observation);
+                    s.status_override = None;
+                }
+                render(hwnd);
+            } else if reader.is_some() && wait < WAIT_OBJECT_0 + 2 {
+                state.borrow_mut().metrics[0] += 1;
+                let observation = if wait == WAIT_OBJECT_0 {
+                    Observation::Issue(SourceIssue::Disconnected)
+                } else {
+                    state.borrow_mut().metrics[1] += 1;
+                    reader
+                        .as_mut()
+                        .unwrap()
+                        .sample()
+                        .map(Observation::Live)
+                        .unwrap_or_else(Observation::Issue)
+                };
+                let disconnected = matches!(
+                    observation,
+                    Observation::Issue(SourceIssue::Disconnected)
+                ) || matches!(&observation, Observation::Live(s) if s.state == MusicState::Closed);
+                let view = View::from_observation(&observation);
+                let changed = {
+                    let mut s = state.borrow_mut();
+                    s.music = reader.as_ref().and_then(|source| source.controls(&observation));
+                    s.status_override = None;
+                    if s.view == view {
+                        false
+                    } else {
+                        s.view = view;
+                        true
+                    }
+                };
+                if disconnected {
+                    reader = None;
+                }
+                if changed {
+                    render(hwnd);
+                }
+            }
+            let mut msg: MSG = unsafe { zeroed() };
+            while unsafe { PeekMessageW(&mut msg, 0, 0, 0, PM_REMOVE) } != 0 {
+                if msg.message == WM_QUIT {
+                    return Err("活动小岛宿主收到外部 WM_QUIT".into());
+                }
+                if msg.message == WM_KEYDOWN && key(hwnd, msg.wParam) {
+                    continue;
+                }
+                unsafe {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+                if unsafe { IsWindow(hwnd) } == 0 {
+                    break;
+                }
+            }
+        }
+        Ok(())
+    })();
+    if unsafe { IsWindow(hwnd) } != 0 {
+        unsafe {
+            DestroyWindow(hwnd);
+        }
+    }
+    drop(gsmtc);
+    drop(reader);
+    drop(state);
+    drop(instance);
+    result
+}
+
+fn refresh_reminder(hwnd: HWND, state: &Slot, consumer: &crate::reminders::Consumer) {
+    let now = harbor_task_series::reminders::utc_now_ms();
+    let current = state.borrow().reminder.clone();
+    if let Some(a) = current {
+        if consumer.refresh(now).is_err() {
+            return;
+        }
+        match consumer.current(&a) {
+            Ok(false) => {
+                state.borrow_mut().reminder = None;
+                render(hwnd);
+            }
+            Err(_) => return,
+            Ok(true)
+                if state.borrow().reminder_since.elapsed() < std::time::Duration::from_secs(8) =>
+            {
+                acknowledge_visible(hwnd, state, consumer, &a);
+                return;
+            }
+            Ok(_) => {
+                state.borrow_mut().reminder = None;
+                render(hwnd);
+            }
+        }
+    }
+    let a = match consumer.next(now) {
+        Ok(Some(a)) => a,
+        Ok(None) => return,
+        Err(error) => {
+            state.borrow_mut().status_override = Some(format!("提醒待重试：{error}"));
+            present_now(hwnd);
+            return;
+        }
+    };
+    if consumer.current(&a) != Ok(true) {
+        return;
+    }
+    state.borrow_mut().reminder = Some(a.clone());
+    state.borrow_mut().reminder_since = std::time::Instant::now();
+    render(hwnd);
+    acknowledge_visible(hwnd, state, consumer, &a);
+}
+
+fn acknowledge_visible(
+    hwnd: HWND,
+    state: &Slot,
+    consumer: &crate::reminders::Consumer,
+    a: &harbor_todo_core::delivery::DeliveryAttempt,
+) {
+    if unsafe { IsWindowVisible(hwnd) } != 0
+        && state.borrow().displayed_reminder_title == a.notice.title
+    {
+        if consumer.acknowledge(a) != Ok(true) {
+            state.borrow_mut().status_override = Some("待办提醒已显示 · 确认待重试".into());
+            present_now(hwnd);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_model(
+        expanded: bool,
+        active: bool,
+        media: bool,
+        reminder: bool,
+        has_battery: bool,
+        tab: ExpandTab,
+    ) -> RenderModel {
+        let extra_h = if tab == ExpandTab::Monitor && has_battery {
+            BATTERY_EXTRA_H
+        } else {
+            0.0
+        };
+        let (w, h, r) = if !expanded {
+            (
+                adaptive_compact_width(active, "晴天 - 周杰伦", media),
+                COMPACT_IDLE[1],
+                COMPACT_IDLE[1] * 0.5,
+            )
+        } else if active || reminder {
+            (EXPANDED_ACTIVE[0], EXPANDED_ACTIVE[1] + extra_h, 26.0)
+        } else {
+            (EXPANDED_IDLE[0], EXPANDED_IDLE[1] + extra_h, 26.0)
+        };
+        RenderModel {
+            pill_w: w,
+            pill_h: h,
+            radius: r,
+            expand_t: if expanded { 1.0 } else { 0.0 },
+            hover_t: 0.0,
+            tucked: false,
+            expanded,
+            active,
+            has_media_controls: media && !reminder,
+            playing: media && !reminder,
+            has_reminder: reminder,
+            topmost: false,
+            pulse_phase: 0.0,
+            time_text: "19:45".into(),
+            date_text: "12月19日 周六".into(),
+            status_badge: "正在播放".into(),
+            title_text: "晴天 - 周杰伦".into(),
+            detail_text: "本地音乐".into(),
+            cpu_pct: Some(24.0),
+            gpu_pct: Some(12.0),
+            mem_pct: Some(48.0),
+            cpu_ratio: "CPU 3.8/16核".into(),
+            cpu_meta: "2.96GHz · 42W".into(),
+            gpu_ratio: "GPU 1.4/2.0G".into(),
+            gpu_meta: "135MHz · 13.4W".into(),
+            mem_ratio: "内存 15.4/32G".into(),
+            mem_meta: "可用 16.6G".into(),
+            net_summary: "↓ 12.4 KB/s   ↑ 3.1 KB/s".into(),
+            has_battery,
+            battery_pct: has_battery.then_some(78),
+            battery_charging: has_battery,
+            battery_status: if has_battery { "充电中" } else { "" }.into(),
+            tab,
+            tab_slide: tab_to_index(tab),
+            theme_accent: 0x38BDF8,
+            clock_hms: "19:45:30".into(),
+            clock_day_progress: 0.82,
+            clock_week_progress: 0.85,
+            clock_day_label: "今日已过 82%".into(),
+            clock_week_label: "本周进度 85%".into(),
+            focus_running: false,
+            focus_preset_mins: 25,
+            focus_remaining_secs: 1500,
+            focus_total_secs: 1500,
+            album_art: None,
+            media_progress: None,
+            snap_center_guide: false,
+            toast_text: None,
+            toast_accent: 0x38BDF8,
+            complete_label: "完成".into(),
+            topmost_label: "桌面层模式".into(),
+            idle_footer: "暂无媒体或提醒".into(),
+            hover_action: None,
+            pressed_action: None,
+        }
+    }
+
+    #[test]
+    fn hit_zones_stay_inside_pill_and_never_overlap() {
+        for tab in [ExpandTab::Monitor, ExpandTab::Clock, ExpandTab::Focus] {
+            for has_battery in [false, true] {
+                for (expanded, active, media, reminder) in [
+                    (false, false, false, false),
+                    (false, true, true, false),
+                    (true, false, false, false),
+                    (true, true, true, false),
+                    (true, true, false, true),
+                ] {
+                    let model = sample_model(expanded, active, media, reminder, has_battery, tab);
+            let bounds = pill_bounds(&model);
+            let zones = hit_zones(&model);
+            for (i, z) in zones.iter().enumerate() {
+                assert!(z.rect.x >= bounds.x && z.rect.y >= bounds.y);
+                assert!(z.rect.x + z.rect.w <= bounds.x + bounds.w);
+                assert!(z.rect.y + z.rect.h <= bounds.y + bounds.h);
+                for other in &zones[i + 1..] {
+                    let overlap = (z.rect.x + z.rect.w).min(other.rect.x + other.rect.w)
+                        - z.rect.x.max(other.rect.x)
+                        > 0.0
+                        && (z.rect.y + z.rect.h).min(other.rect.y + other.rect.h)
+                            - z.rect.y.max(other.rect.y)
+                            > 0.0;
+                    assert!(!overlap, "{:?} overlaps {:?}", z.action, other.action);
+                }
+            }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn power_status_distinguishes_desktop_and_laptop_states() {
+        let desktop = parse_power_status(1, 128, 255);
+        assert!(!desktop.has_battery);
+        assert_eq!(desktop.battery_percent, None);
+
+        let unknown = parse_power_status(255, 255, 255);
+        assert!(!unknown.has_battery);
+
+        let charging = parse_power_status(1, 9, 64);
+        assert!(charging.has_battery);
+        assert!(charging.charging);
+        assert!(charging.plugged);
+        assert_eq!(charging.battery_percent, Some(64));
+
+        let discharging = parse_power_status(0, 1, 18);
+        assert!(discharging.has_battery);
+        assert!(!discharging.charging);
+        assert!(!discharging.plugged);
+        assert_eq!(discharging.battery_percent, Some(18));
+    }
+
+    #[test]
+    fn adaptive_compact_width_scales_with_content_and_clamps() {
+        assert_eq!(
+            adaptive_compact_width(false, "很长的标题", false),
+            COMPACT_IDLE[0]
+        );
+        let short = adaptive_compact_width(true, "夜曲", false);
+        let long = adaptive_compact_width(
+            true,
+            "这是一段非常非常长的实时歌曲标题测试内容用于验证上限裁剪",
+            true,
+        );
+        assert!(short >= COMPACT_IDLE[0]);
+        assert!(long <= COMPACT_MAX_WIDTH);
+        assert!(long >= short);
+    }
+
+    #[test]
+    fn spring_motion_converges_cleanly_to_expanded_and_back() {
+        let mut m = IslandMotion::new(COMPACT_IDLE[0], COMPACT_IDLE[1], 17.0);
+        m.set_targets(EXPANDED_IDLE[0], EXPANDED_IDLE[1], 26.0, true, true);
+        for _ in 0..90 {
+            m.step(1.0 / 60.0, false);
+        }
+        assert!((m.width.value - EXPANDED_IDLE[0]).abs() < 0.5);
+        assert!((m.height.value - EXPANDED_IDLE[1]).abs() < 0.5);
+        assert!((m.expand_t.value - 1.0).abs() < 0.02);
+
+        m.set_targets(COMPACT_IDLE[0], COMPACT_IDLE[1], 17.0, false, false);
+        for _ in 0..90 {
+            m.step(1.0 / 60.0, false);
+        }
+        assert!((m.width.value - COMPACT_IDLE[0]).abs() < 0.5);
+        assert!((m.expand_t.value).abs() < 0.02);
+    }
+
+    #[test]
+    fn tab_slide_spring_and_studio_theme_accent_mapping_work() {
+        let mut m = IslandMotion::new(COMPACT_IDLE[0], COMPACT_IDLE[1], 17.0);
+        m.set_tab_target(2.0, false);
+        for _ in 0..60 {
+            m.step(1.0 / 60.0, false);
+        }
+        assert!((m.tab_slide.value - 2.0).abs() < 0.02);
+        assert_eq!(studio_theme_accent_for_id("obsidian"), 0x0A84FF);
+        assert_eq!(studio_theme_accent_for_id("matcha-mist"), 0x34D399);
+        assert_eq!(studio_theme_accent_for_id("amber-espresso"), 0xF59E0B);
+        assert_eq!(studio_theme_accent_for_id("unknown"), 0x38BDF8);
+    }
+}

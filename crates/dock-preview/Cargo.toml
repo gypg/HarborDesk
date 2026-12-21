@@ -1,6 +1,6 @@
 [package]
 name = "harbor-dock-preview"
-version = "0.6.0-preview.26"
+version = "0.6.0-preview.27"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -9,10 +9,31 @@ publish = false
 name = "HarborDock"
 path = "src/main.rs"
 
+[features]
+# Explicit private-desktop file-Shell test port; absent from normal builds.
+desktop-icons-qa = ["harbor-desktop-icon-visibility/qa-fixture"]
+
 [dependencies]
+harbor-account-panel = { path = "../account-panel" }
+harbor-app-preferences = { path = "../app-preferences" }
+harbor-activity-island = { path = "../activity-island" }
+harbor-audio-spectrum-panel = { path = "../audio-spectrum-panel" }
+harbor-desktop-icon-visibility = { path = "../desktop-icon-visibility" }
+harbor-dock-theme = { path = "../dock-theme" }
+harbor-studio = { path = "../harbor-studio" }
+harbor-settings-panel = { path = "../settings-panel" }
+harbor-task-series = { path = "../task-series" }
+harbor-taskbar34-live = { path = "../taskbar34-live" }
+taskbar_preview = { package = "harbor-taskbar-preview", path = "../taskbar-preview" }
+harbor-todo-core = { path = "../todo-core" }
+harbor-widget-style = { path = "../widget-style" }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
+harbor-capture-panel = { path = "../capture-panel" }
 harbor-dock-appearance = { path = "../dock-appearance" }
 harbor-edge-destinations = { path = "../edge-destinations" }
 harbor-edge-document-panel = { path = "../edge-document-panel" }
+harbor-icon-collections = { path = "../icon-collections" }
 harbor-performance-panel = { path = "../performance-panel" }
 harbor-update-panel = { path = "../update-panel" }
 harbor-wallpaper-panel = { path = "../wallpaper-panel" }
@@ -32,7 +53,7 @@ harbor-weather-panel = { path = "../weather-panel" }
 harbor-dock-core = { path = "../dock-core" }
 harbor-dock-pins = { path = "../dock-pins" }
 harbor-dock-optics = { path = "../dock-optics" }
-windows-sys = { version = "=0.52.0", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.52.0", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_StationsAndDesktops", "Win32_System_Registry", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_SystemInformation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
 windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm"] }
 harbor-control-center = { path = "../control-center" }
 
