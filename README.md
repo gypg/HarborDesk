@@ -1,80 +1,151 @@
-# HarborDesk
+<div align="center">
 
-**HarborDock** 是 Windows x64 上用 Rust 实现的独立 Dock 和控制中心，使用 Direct3D、Direct2D 和显示器的帧时钟，保留 Windows 原任务栏。
+# HarborDock
 
-<!-- cumulative-release -->
-## HarborDock 0.6.0-preview.50：第1组软件交付 · 同源修订2
+**面向 Windows 10 / 11 的高性能 Rust 桌面美化与效率套件**
 
-音乐离线恢复、普通长 profile 时钟关闭及 SettingsCheck 路径边界使用同一冻结累计输入，保留 .49 回退。
+液态玻璃 Dock · 自动贴顶隐去灵动岛 · 动态/在线壁纸中心 · 13 款玻璃小组件 · 快捷控制中心 · 启动台 · GitHub 自动更新
 
-- 完整 Rust 回归：1385通过/126目标、0失败、5原有ignored；60阶段，1915源文件。
-- 音乐 provider48、缓存40、原 media47 入口50、独立UI13、实际Dock UI13、视觉15均本输入通过。
-- 时钟普通202/扩展202/普通短104；SettingsCheck普通109/96根全部通过，原关闭10秒和SettingsCheck180秒保持。
-- 精确809功能/QA与36同字节支持；本修订只新增一处受控QA同步，原三处根合并和无关改动保持。
-- 五组49→50→49→50、62进程自然退出0、74保护文件；双宿主各28直接/16实际CMD/336四EXE篡改与80辅助资产拒收，4次提取GUI通过。
-- 两版各携带安装器、两个桌面助手及38项taskbar载荷；视觉资源在完整冻结源码内。
-- [试用与.49回退](docs/downloads/HarborDock-preview50-49-trial-2.zip)
-- [完整冻结源码：1915文件](docs/downloads/HarborDock-preview50-development-source-2.zip)
-- [交付工具](docs/downloads/HarborDock-preview50-delivery-tools-2.zip)
-- [独立四EXE及音乐源码重建](docs/downloads/rebuild_source50.py)
-- [使用和真实验证记录](docs/preview-50.md)
+[![Release](https://img.shields.io/github/v/release/gypg/HarborDesk?include_prereleases&style=flat-square&color=10b981&label=Release)](https://github.com/gypg/HarborDesk/releases)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square)](https://github.com/gypg/HarborDesk/releases)
+[![Built With Rust](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Direct2D%2FD3D-f97316?style=flat-square)](Cargo.toml)
+[![License](https://img.shields.io/badge/License-AGPL--3.0--only-6366f1?style=flat-square)](LICENSE)
 
-按四组计划顺序执行，第2–4组保持待启动；P1–P7及真实平台、物理现场资格分别登记。
-<!-- /cumulative-release -->
+[立即下载 (Releases)](https://github.com/gypg/HarborDesk/releases/latest) · [功能预览](#-界面一览) · [快速上手](#-快速上手) · [源码构建](#-从源码构建) · [更新日志](CHANGELOG.md)
 
-**历史便携预览 `0.6.0-preview.6`：** [下载 Windows x64 便携包](https://github.com/gypg/HarborDesk/releases/download/v0.6.0-preview.6/HarborDock-0.6.0-preview.6-windows-x64-public.zip) · [源码与 SHA-256](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6) · [开发计划](ROADMAP.md)。解压后双击 `HarborDock.exe`。
+<br />
 
-**日常 Win10 候选：[`.25` 系统性能与 Edge 历史入口](docs/preview-25.md)。** 从「面板 → 系统性能」查看 CPU 和物理内存，最小化后停止采样。Edge 右键菜单可打开绑定配置，再按 Ctrl+H 查看该配置的历史记录。
+<img src="docs/images/showcase/studio-home.png" alt="HarborDock Studio 首页" width="100%" />
 
-[Windows x64 便携 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/HarborDock-0.6.0-preview.25-windows-x64-candidate.zip) · [对应源码 ZIP](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/HarborDock-0.6.0-preview.25-source-candidate.zip) · [SHA-256](https://raw.githubusercontent.com/gypg/HarborDesk/e8592bb80684f2f3ccf5d4d660dab1b61c0db773/SHA256SUMS.txt) · [真实解压、匿名下载与公开源码重建](docs/validation/portable-25.json)。解压到新目录，双击 `HarborDock.exe`。
+</div>
 
-**回退版本：[`.24` 启动材质](docs/preview-24.md)。** 关闭 Dock 和面板，从保留的 `.24` 目录启动；两个版本都能读取和保存原来的材质选择。
+---
 
-[下载 `.19/.18` 配对离线验收包](https://raw.githubusercontent.com/gypg/HarborDesk/9254e90f6fe808b4ab3103695f42522f968284f5/HarborDock-preview19-field-kit-1.zip) · [如何隔离试用及回退](docs/field-kit-19.md) · [现场检查结果](docs/validation/field-kit-19.json)。适合把两版程序、对应源码和检查工具一次带到另一台电脑。
+## 为什么选择 HarborDock
 
-[`.19/.20` 用户级离线安装工具和操作步骤](docs/user-install.md)：两版并排保留，可以切换活动版本；卸载保留应用配置。
+HarborDock 以 **Rust + Win32 / Direct3D / Direct2D** 打造低占用常驻核心（Dock、灵动岛、系统状态守护与窗口合成），搭配轻量按需拉起的 **HarborDock Studio 主控台**，在保留系统稳定性的前提下提供完整的桌面美学与日常效率体验：
 
-这个候选还包括：
+- **双桌面风格一键切换**：在「**海港融合**（底部 Dock + 顶部灵动岛）」与「**macOS 经典**（底部 Dock + 顶部状态栏）」间无缝切换。
+- **贴顶自动隐去灵动岛**：阻尼弹簧与透明度联动动画，空闲时自动贴顶隐去并鼠标穿透；顶边悬停、复制文本（剪贴板勾选提示）、拖入文件暂存、音乐播放、专注计时与提醒触发时瞬时弹出。
+- **本地 + 在线动态壁纸中心**：支持 MP4 / WebM / MKV / MOV 动态壁纸与 2K/4K/8K 静态壁纸；内置免费在线壁纸浏览与一键下载；提供 **mpv 硬件解码** 与 **WebView2 兼容** 双动态引擎，优先分配非系统盘存储，保护 C 盘空间。
+- **13 款液态玻璃桌面组件**：时钟、月历、天气、今日待办、全部待办、番茄钟、离线黄历（1900–2100）、倒数日、时光相册、系统性能、音频频谱、音乐播放器、桌面图标收纳盒；支持四边/四角自由拉伸、吸附对齐与 4 种玻璃材质全局同步。
+- **快捷控制中心 & 拼音秒搜启动台**：集成 Wi-Fi / 蓝牙 / 桌面图标显隐 / 透明任务栏、音量与 DDC/CI 屏幕亮度、媒体控制、7 套主题色与 CPU/内存/GPU 实时仪表；启动台支持应用名与拼音首字母（如 `wx` / `vsc` / `jsb`）秒搜与全键盘导航。
+- **真·GitHub 自动更新与一键诊断**：原生 WinHTTP 直连 GitHub Releases，支持版本检查、实时下载进度与速率、纯 Rust SHA-256 校验及无感热替换重启；内置一键导出脱敏诊断报告，方便排查动态壁纸与系统环境问题。
+- **安全可恢复的系统修改**：隐藏桌面图标、美化任务栏、修改壁纸前均记录原始状态，退出程序或关闭功能时自动恢复；支持单实例保护，避免重复拉起。
 
-- [托盘常用项（`.18`）](docs/preview-18.md)：点击星标或按 Ctrl+D 收藏；可按名称筛选，离线项目也可移除。
+---
 
-- [重复待办（`.17`）](docs/preview-17.md)：从日历按日期查看每天、工作日、每周和每月的重复任务，支持单次完成、跳过和撤销。
+## 界面一览
 
-- [时光相册（`.16`）](docs/preview-16.md)：拖入本地照片或视频，支持方向校正、静音循环和重开恢复。
+### 桌面美化模块 & 13 款液态玻璃组件画廊
 
-- [贴边 Dock 与应用搜索（`.9`）](docs/preview-9.md)：F8 还原窗口，全屏时自动让位；键盘可搜索和启动应用。满载贴边液态画面在 100% / 150% 布局下实测每秒变化 60.01 / 60.00 次（`.22`，单屏 60 Hz）。
-- [桌面时钟（`.8`）](docs/preview-8.md)、[位置锁定与五档缩放（`.10`）](docs/preview-10.md)、[键盘日历（`.11`）](docs/preview-11.md)、[倒数日（`.12`）](docs/preview-12.md) 和 [番茄钟（`.13`）](docs/preview-13.md)。
-- [待办与提醒（`.14`）](docs/preview-14.md)：全部、今日和日历指定日期共用同一份任务；未保存的草稿不会被另一窗口的更新覆盖。
-- [离线黄历（`.15`）](docs/preview-15.md)：查看 1900–2100 年的农历、节气、节日和宜忌，或在日历选一天打开当日黄历。
-- [系统托盘改进（`.7`）](docs/preview-7.md)与 [Dock 对照 Lume 的同屏测量](docs/performance/preview-7-visible.md)。
+| 桌面美化 · 6 大核心模块 | 桌面组件画廊 · 统一液态玻璃材质 |
+| :---: | :---: |
+| <img src="docs/images/showcase/studio-beauty.png" alt="桌面美化模块" width="100%" /> | <img src="docs/images/showcase/studio-widgets.png" alt="桌面组件画廊" width="100%" /> |
 
-**从 `.6` 切到 `.8`：** 两版解压到不同文件夹，关闭旧版窗口后打开另一版。Win10 已实测升级、重启、回退和再次升版；在 `.6` 改动的固定项顺序可由 `.8` 继续使用，暂停的倒计时也保留。[升级与回退](docs/upgrade-rollback.md) · [目标机离线验收包](docs/field-kit.md)。
+### 动态与在线壁纸中心 & GitHub 自动更新
 
-![Dock 悬停画面](docs/images/dock.png)
+| 壁纸中心 · 本地/在线与双动态引擎 | 应用设置 · GitHub 自动更新与诊断报告 |
+| :---: | :---: |
+| <img src="docs/images/showcase/studio-wallpaper.png" alt="动态壁纸中心" width="100%" /> | <img src="docs/images/showcase/studio-updates.png" alt="GitHub 自动更新与诊断报告" width="100%" /> |
 
-## 使用
+### 快捷控制中心 & 全键盘拼音启动台
 
-1. 把本地 `.exe` 或 `.lnk` 拖到 Dock 的图标或间隙，最多固定四个自选应用。Edge 图标专门接收 Edge 配置快捷方式。拖动图标到竖线处松开即可重排，按 Esc 取消；右键自选应用可移除。重开后保留顺序、目标、参数和工作目录。
-2. 打开最右侧「控制中心 → 系统托盘 → 刷新列表」。`Ctrl+F` 筛选，`F5` 再刷新；失败时保留上次成功的列表。「转到系统托盘」会把操作交给 Windows，方向键选择图标，Enter 或 Shift+F10 操作。 本版改进长名称和重复名称的选择、显示变化与休眠通知后的恢复。
-3. 在 Dock 菜单「面板 → 天气」打开天气；输入区县后选中带上级地区的候选并确认。重开恢复地点，定位拒绝或预报失败时保留已确认地点。Wi-Fi 和经典蓝牙在控制中心手动刷新。
-4. 鼠标扫过图标体验放大；`1/2/3` 切透明、磨砂、液态材质，`A` 切减少动态，`Esc` 关闭 Dock。
+| 快捷控制中心（396×828 液态玻璃面板） | 启动台（拼音首字母秒搜 · 分类浏览） |
+| :---: | :---: |
+| <img src="docs/images/showcase/quick-center.png" alt="快捷控制中心" width="320" /> | <img src="docs/images/showcase/launcher.png" alt="应用启动台" width="100%" /> |
 
-## 已发布 `.6` 的验收
+---
 
-公开工作区 218 项测试通过、0 失败、1 项忽略。本机 60 Hz，四个自选应用满载，100% / 150% 缩放分别为 60.00 / 59.99 次更新每秒，帧间隔 P95 为 17.45 / 17.61 ms；超过 25 ms 的间隔数为 0 / 0，静止后更新数为 0 / 0。[`.6` 封存数据](https://github.com/gypg/HarborDesk/blob/v0.6.0-preview.6/docs/verification.json)。
+## 核心功能矩阵
 
-显示恢复测试使用 Windows 窗口消息与离屏 DXGI 绘制；测试机只接一块 60 Hz 显示器。真实跨屏、物理休眠和用户从 Windows 通知区域打开菜单分别记录在 [任务 #2](https://github.com/gypg/HarborDesk/issues/2)。
-天气在两个独立进程间恢复了手选的长春市朝阳区。固定北京坐标的 Open-Meteo 请求成功。本机手动刷新：Wi-Fi「无线服务不可用」，经典蓝牙「未检测到适配器」。有适配器的电脑还需与 Windows 设置对照：[任务 #3](https://github.com/gypg/HarborDesk/issues/3)。
+| 模块 | 核心能力 |
+| --- | --- |
+| **Dock 栏** | Direct3D/Direct2D 帧时钟渲染、图标缩放动效、四边停靠、液态/磨砂/透明/实心 4 种材质、倒影开关、拖拽固定与重排、全屏应用自动避让 |
+| **灵动岛** | 空闲贴顶自动隐去与鼠标穿透、剪贴板复制提示、文件临时暂存拖拽、系统媒体控制（GSMTC）、专注计时、提醒与性能预览、顶部圆角胶囊 / 悬浮样式 |
+| **壁纸中心** | 本地导入（JPG/PNG/WebP/BMP/MP4/WebM/MKV/MOV）、在线壁纸源聚合浏览与原图下载、`mpv 硬解` / `WebView2 兼容` 双引擎、游戏叠加层避让指引、非系统盘自动落盘 |
+| **桌面组件** | 时钟倒计时、月历、天气、待办（全部/今日/重复/子任务）、番茄钟、1900–2100 离线黄历、倒数日、时光照片视频相册、桌面图标收纳盒、音频频谱、性能监控、本地音乐与 LRC 桌面歌词 |
+| **系统整合** | 任务栏透明/磨砂美化、一键隐藏/恢复系统桌面图标、区域截图标注、后台托盘快速管理与常用星标、7 套视觉主题 |
+| **运维与更新** | GitHub Releases 自动检测与流式下载、SHA-256 & PE 校验热替换、跳过指定版本、单实例守护、一键导出脱敏 Markdown 诊断报告 |
+
+---
+
+## 快速上手
+
+### 1. 下载便携版（推荐）
+
+前往 [GitHub Releases](https://github.com/gypg/HarborDesk/releases/latest) 下载最新的 Windows x64 便携包（`HarborDock-v0.7.0-windows-x64-portable.zip`）或独立可执行文件（`HarborDock.exe`）：
+
+1. 解压到任意本地目录（无需安装，不污染系统目录）。
+2. 双击 `HarborDock.exe` 即可启动贴边 Dock 与后台守护。
+3. 点击 Dock 上的「主控台」或「控制中心」图标，按需开启灵动岛、动态壁纸、透明任务栏与桌面小组件。
+4. 后续有新版本发布时，可在 **应用设置 → 数据与关于 → 检查更新** 一键自动下载校验并热替换升级。
+
+### 2. 常用命令行入口
+
+```powershell
+# 启动贴边 Dock（默认）
+.\HarborDock.exe --edge-dock
+
+# 直接打开 Studio 主控台（支持 home / beauty / widgets / wallpaper / settings / updates）
+.\HarborDock.exe --studio home
+
+# 独立唤出控制中心或启动台
+.\HarborDock.exe --quick-center
+.\HarborDock.exe --launcher
+
+# 查看版本与运行自检
+.\HarborDock.exe --version
+.\HarborDock.exe --studio-check
+```
+
+### 3. 运行环境要求
+
+- **操作系统**：Windows 10（1903+）或 Windows 11 x64
+- **WebView2 Runtime**：Windows 11 默认内置；Windows 10 若未安装可从 Microsoft 官方获取 Evergreen WebView2 Runtime
+- **动态壁纸硬件加速（可选）**：如需使用 `mpv 硬解` 引擎，可在壁纸中心「指定 `mpv.exe`」；未配置时自动使用内置 `WebView2 兼容` 引擎
+
+---
 
 ## 从源码构建
 
-Windows x64、Rust stable MSVC、Visual Studio C++ Build Tools 和 Windows SDK。在源码根目录运行：
+需要 **Windows x64**、**Rust stable (MSVC)**、**Visual Studio C++ Build Tools** 与 **Windows SDK**。
 
 ```powershell
-cargo fetch --locked --target x86_64-pc-windows-msvc
-cargo test --workspace --locked --offline
-.\tools\build-public.ps1 -Offline
-& .\target\x86_64-pc-windows-msvc\release\HarborDock.exe --self-check
+# 克隆仓库
+git clone https://github.com/gypg/HarborDesk.git
+cd HarborDesk
+
+# 运行核心测试
+cargo test -p harbor-studio -p harbor-activity-island -p harbor-app-preferences
+
+# 构建发布版单文件二进制
+cargo build --release -p harbor-dock-preview --bin HarborDock
+
+# 运行 Studio 自检
+.\target\release\HarborDock.exe --studio-check
 ```
 
-项目使用 [AGPL-3.0-only](LICENSE)，[素材、移植与第三方许可](NOTICE.md)。
+---
+
+## 工程结构与文档
+
+仓库采用 Rust Workspace 多 Crate 分层组织：
+
+- `crates/dock-preview`：主程序入口（`HarborDock.exe`）、Direct2D/Direct3D Dock 渲染、顶部状态栏与多窗口协调
+- `crates/harbor-studio`：Studio 主控台、控制中心、启动台、壁纸中心（本地/在线/双动态引擎）、GitHub 自动更新器与诊断报告
+- `crates/activity-island`：Win32 分层窗口灵动岛、阻尼弹簧动效、剪贴板/文件暂存/GSMTC 联动
+- `crates/app-preferences`：统一偏好配置、`shell-state.json` 状态持久化与开机自启事务
+- `crates/*-widget` / `crates/*-panel`：时钟、日历、天气、待办、黄历、番茄钟、时光相册、音乐、性能、音频频谱、托盘与任务栏等独立模块
+
+更多文档：
+- [更新日志（CHANGELOG.md）](CHANGELOG.md)
+- [产品规划（ROADMAP.md）](ROADMAP.md)
+- [历史预览阶段交付与验收归档（docs/archive-preview-readme.md）](docs/archive-preview-readme.md)
+- [第三方许可与致谢（NOTICE.md）](NOTICE.md)
+
+---
+
+## 开源许可
+
+本项目以 [GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE) 开源发布，详见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
