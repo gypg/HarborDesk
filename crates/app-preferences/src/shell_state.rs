@@ -32,6 +32,12 @@ pub struct ShellState {
     pub island_scale_percent: u16,
     pub island_offset_x: i32,
     pub island_top_y: Option<i32>,
+    pub island_shape: String,
+    pub island_material: String,
+    pub island_hide_fullscreen: bool,
+    pub island_hover_expand: bool,
+    pub island_care_water_mins: u16,
+    pub island_care_stand_mins: u16,
     pub taskbar_enabled: bool,
     pub taskbar_effect: String,
     pub taskbar_auto_hide: bool,
@@ -53,10 +59,16 @@ impl Default for ShellState {
             dock_reflection: true,
             island_enabled: true,
             island_topmost: false,
-            island_auto_hide: false,
+            island_auto_hide: true,
             island_scale_percent: 100,
             island_offset_x: 0,
             island_top_y: None,
+            island_shape: "capsule".to_string(),
+            island_material: "obsidian".to_string(),
+            island_hide_fullscreen: true,
+            island_hover_expand: false,
+            island_care_water_mins: 0,
+            island_care_stand_mins: 0,
             taskbar_enabled: false,
             taskbar_effect: "transparent".to_string(),
             taskbar_auto_hide: false,
@@ -89,6 +101,28 @@ impl ShellState {
         if let Some(y) = self.island_top_y {
             self.island_top_y = Some(y.clamp(0, 2000));
         }
+        let normalized_shape = match self.island_shape.trim().to_ascii_lowercase().as_str() {
+            "notch" | "standard" => "notch",
+            _ => "capsule",
+        };
+        self.island_shape = normalized_shape.to_string();
+        let normalized_mat = match self.island_material.trim().to_ascii_lowercase().as_str() {
+            "liquid" | "liquid-glass" => "liquid",
+            "frosted" | "frosted-glass" => "frosted",
+            "acrylic" => "acrylic",
+            _ => "obsidian",
+        };
+        self.island_material = normalized_mat.to_string();
+        self.island_care_water_mins = if self.island_care_water_mins == 0 {
+            0
+        } else {
+            self.island_care_water_mins.clamp(15, 240)
+        };
+        self.island_care_stand_mins = if self.island_care_stand_mins == 0 {
+            0
+        } else {
+            self.island_care_stand_mins.clamp(15, 240)
+        };
         let normalized_tb = match self.taskbar_effect.trim().to_ascii_lowercase().as_str() {
             "default" => "default",
             "blur" => "blur",

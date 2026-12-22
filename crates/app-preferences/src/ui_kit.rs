@@ -888,11 +888,24 @@ mod win {
         })
     }
 
-    /// Applies real Windows 10/11 Acrylic Glass backdrop (`WCA_ACCENT_POLICY`) and DWM rounded corners.
-    pub fn apply_acrylic_backdrop(hwnd: HWND, enabled: bool, dark: bool, alpha: u8) -> bool {
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum BackdropResult {
+        Win11System,
+        Win10Blur,
+        Disabled,
+    }
+
+    /// Applies system backdrop explicitly with clear Win11 vs Win10 feedback so callers
+    /// can apply a matching rounded window region on Win10 blur while keeping DWM
+    /// per-pixel alpha corners completely transparent when blur is disabled.
+    pub fn apply_backdrop_mode(hwnd: HWND, enabled: bool, dark: bool, alpha: u8) -> BackdropResult {
         if hwnd == 0 {
-            return false;
+            return BackdropResult::Disabled;
         }
+        const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
+        const DWMSBT_NONE: u32 = 1;
+        const DWMSBT_TRANSIENTWINDOW: u32 = 3;
+        let mut win11_backdrop_ok = false;
         if let Some(dwm) = dwm_set_attr_fn() {
             unsafe {
                 let dark_val: u32 = if dark { 1 } else { 0 };
@@ -902,24 +915,55 @@ mod win {
                     (&dark_val as *const u32).cast(),
                     size_of::<u32>() as u32,
                 );
-                let corner: u32 = DWMWCP_ROUND;
+                let corner: u32 = if enabled { DWMWCP_ROUND } else { 1 /* DWMWCP_DONOTROUND */ };
                 let _ = dwm(
                     hwnd,
                     DWMWA_WINDOW_CORNER_PREFERENCE,
                     (&corner as *const u32).cast(),
                     size_of::<u32>() as u32,
                 );
+                let backdrop: u32 = if enabled { DWMSBT_TRANSIENTWINDOW } else { DWMSBT_NONE };
+                let hr = dwm(
+                    hwnd,
+                    DWMWA_SYSTEMBACKDROP_TYPE,
+                    (&backdrop as *const u32).cast(),
+                    size_of::<u32>() as u32,
+                );
+                win11_backdrop_ok = hr == 0;
             }
         }
+        if win11_backdrop_ok {
+            if let Some(set_wca) = set_window_composition_attribute_fn() {
+                let mut policy = AccentPolicy {
+                    accent_state: 0,
+                    accent_flags: 0,
+                    gradient_color: 0,
+                    animation_id: 0,
+                };
+                let mut data = WindowCompositionAttribData {
+                    attrib: 19,
+                    pv_data: (&mut policy as *mut AccentPolicy).cast(),
+                    cb_data: size_of::<AccentPolicy>(),
+                };
+                unsafe {
+                    let _ = set_wca(hwnd, &mut data);
+                }
+            }
+            return if enabled {
+                BackdropResult::Win11System
+            } else {
+                BackdropResult::Disabled
+            };
+        }
         let Some(set_wca) = set_window_composition_attribute_fn() else {
-            return false;
+            return BackdropResult::Disabled;
         };
         let (r, g, b) = if dark { (20u32, 20u32, 23u32) } else { (246u32, 247u32, 249u32) };
         let abgr = ((alpha as u32) << 24) | (b << 16) | (g << 8) | r;
         let mut policy = if enabled {
             AccentPolicy {
-                accent_state: 4, // ACCENT_ENABLE_ACRYLICBLURBEHIND
-                accent_flags: 2,
+                accent_state: 3, // ACCENT_ENABLE_BLURBEHIND (zero drag-lag on Win10)
+                accent_flags: 0,
                 gradient_color: abgr,
                 animation_id: 0,
             }
@@ -936,7 +980,16 @@ mod win {
             pv_data: (&mut policy as *mut AccentPolicy).cast(),
             cb_data: size_of::<AccentPolicy>(),
         };
-        unsafe { set_wca(hwnd, &mut data) != 0 }
+        let ok = unsafe { set_wca(hwnd, &mut data) != 0 };
+        if enabled && ok {
+            BackdropResult::Win10Blur
+        } else {
+            BackdropResult::Disabled
+        }
+    }
+
+    pub fn apply_acrylic_backdrop(hwnd: HWND, enabled: bool, dark: bool, alpha: u8) -> bool {
+        apply_backdrop_mode(hwnd, enabled, dark, alpha) != BackdropResult::Disabled
     }
 
     /// Applies Windows DarkMode_Explorer or Explorer theme to native scrollbars/lists/combos.
@@ -1561,9 +1614,8 @@ mod win {
 
 #[cfg(windows)]
 pub use win::{
-    apply_acrylic_backdrop, apply_explorer_theme, apply_window_chrome, flatten_control_border,
-    present_buffer, skin_window,
-    SkinOptions,
+    apply_acrylic_backdrop, apply_backdrop_mode, apply_explorer_theme, apply_window_chrome,
+    flatten_control_border, present_buffer, skin_window, BackdropResult, SkinOptions,
 };
 
 #[cfg(test)]

@@ -18,23 +18,45 @@ use std::{
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::*,
-    System::{LibraryLoader::GetModuleHandleW, SystemInformation::GetLocalTime, Threading::*, Time::*},
-    UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+    System::{
+        DataExchange::{
+            AddClipboardFormatListener, GetClipboardSequenceNumber, RemoveClipboardFormatListener,
+        },
+        LibraryLoader::GetModuleHandleW,
+        SystemInformation::GetLocalTime,
+        Threading::*,
+        Time::*,
+    },
+    UI::{
+        HiDpi::*,
+        Input::KeyboardAndMouse::*,
+        Shell::{DragAcceptFiles, DragFinish, HDROP},
+        WindowsAndMessaging::*,
+    },
 };
 
 mod canvas;
 mod menu;
 mod spring;
+mod tools;
 
 use canvas::{
-    hit_zones, pill_bounds, ExpandTab, HitAction, IslandCanvas, RenderModel, BATTERY_EXTRA_H,
-    PAD_BOTTOM, PAD_TOP, PAD_X, TAB_BAR_OFFSET,
+    hit_zones, pill_bounds, ClipPreview, ExpandTab, HitAction, IslandCanvas, IslandMaterial,
+    IslandShape, RenderModel, StashPreview, BATTERY_EXTRA_H, PAD_BOTTOM, PAD_TOP, PAD_X,
+    TAB_BAR_OFFSET,
 };
 use spring::IslandMotion;
+use tools::{
+    describe_payload, file_display_name, load_persisted_tools, open_stashed_file, read_drop_paths,
+    read_system_clipboard, save_persisted_tools, write_payload_to_clipboard, ClipPayload,
+    ClipRecord, CLIP_HISTORY_LIMIT, STASH_FILES_LIMIT,
+};
 
 const STYLE: u32 = WS_POPUP;
 const EX_STYLE: u32 = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED;
 const WM_MOUSELEAVE: u32 = 0x02A3;
+const WM_ISLAND_OUTSIDE_CLICK: u32 = WM_APP + 0x511;
+const CLIP_RETRY_TIMER: usize = 7492;
 const SCALE_FIRST: u32 = 7440;
 const CMD_TOGGLE_TOPMOST: u32 = 7450;
 const CMD_TOGGLE_AUTOHIDE: u32 = 7451;
@@ -42,6 +64,20 @@ const CMD_HIDE_ISLAND: u32 = 7452;
 const CMD_OPEN_STUDIO: u32 = 7453;
 const CMD_RESET_POSITION: u32 = 7454;
 const CMD_SWITCH_MACOS_STYLE: u32 = 7455;
+const CMD_SHAPE_CAPSULE: u32 = 7470;
+const CMD_SHAPE_NOTCH: u32 = 7471;
+const CMD_MAT_OBSIDIAN: u32 = 7472;
+const CMD_MAT_LIQUID: u32 = 7473;
+const CMD_MAT_FROSTED: u32 = 7474;
+const CMD_MAT_ACRYLIC: u32 = 7475;
+const CMD_TOGGLE_FULLSCREEN_HIDE: u32 = 7476;
+const CMD_TOGGLE_HOVER_EXPAND: u32 = 7477;
+const CMD_CARE_WATER_OFF: u32 = 7480;
+const CMD_CARE_WATER_45: u32 = 7481;
+const CMD_CARE_WATER_60: u32 = 7482;
+const CMD_CARE_STAND_OFF: u32 = 7483;
+const CMD_CARE_STAND_45: u32 = 7484;
+const CMD_CARE_STAND_60: u32 = 7485;
 const CMD_WIDGET_CLOCK: u32 = 7460;
 const CMD_WIDGET_WEATHER: u32 = 7461;
 const CMD_WIDGET_TODO: u32 = 7462;
@@ -54,7 +90,7 @@ const HOVER_TIMER: usize = 7491;
 const ANIM_FRAME_MS: u32 = 16;
 const COMPACT_IDLE: [f32; 2] = [216.0, 34.0];
 const COMPACT_MAX_WIDTH: f32 = 376.0;
-const TUCKED_SIZE: [f32; 2] = [108.0, 10.0];
+const IDLE_HIDE_DELAY_MS: u64 = 3500;
 const EXPANDED_IDLE: [f32; 2] = [420.0, 238.0 + TAB_BAR_OFFSET];
 const EXPANDED_ACTIVE: [f32; 2] = [420.0, 290.0 + TAB_BAR_OFFSET];
 const TOAST_DURATION_MS: u64 = 2400;
@@ -139,7 +175,157 @@ fn tab_to_index(tab: ExpandTab) -> f32 {
         ExpandTab::Monitor => 0.0,
         ExpandTab::Clock => 1.0,
         ExpandTab::Focus => 2.0,
+        ExpandTab::Clipboard => 3.0,
+        ExpandTab::Stash => 4.0,
     }
+}
+
+fn parse_island_shape(raw: &str) -> IslandShape {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "notch" | "standard" => IslandShape::Notch,
+        _ => IslandShape::Capsule,
+    }
+}
+
+fn shape_to_str(shape: IslandShape) -> &'static str {
+    match shape {
+        IslandShape::Notch => "notch",
+        IslandShape::Capsule => "capsule",
+    }
+}
+
+fn parse_island_material(raw: &str) -> IslandMaterial {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "liquid" | "liquid-glass" => IslandMaterial::Liquid,
+        "frosted" | "frosted-glass" => IslandMaterial::Frosted,
+        "acrylic" => IslandMaterial::Acrylic,
+        _ => IslandMaterial::Obsidian,
+    }
+}
+
+fn material_to_str(mat: IslandMaterial) -> &'static str {
+    match mat {
+        IslandMaterial::Obsidian => "obsidian",
+        IslandMaterial::Liquid => "liquid",
+        IslandMaterial::Frosted => "frosted",
+        IslandMaterial::Acrylic => "acrylic",
+    }
+}
+
+fn file_ext_badge(path: &str) -> String {
+    if std::path::Path::new(path).is_dir() {
+        return "DIR".into();
+    }
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_uppercase().chars().take(4).collect::<String>())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "FILE".into())
+}
+
+/// Checks whether a foreign fullscreen application (game, video, presentation)
+/// is covering the island's monitor, following Lume's `ForegroundCoversMonitor` policy.
+unsafe fn is_fullscreen_covering_monitor(island_hwnd: HWND) -> bool {
+    let fg = GetForegroundWindow();
+    if fg == 0 || fg == island_hwnd || IsWindowVisible(fg) == 0 || IsIconic(fg) != 0 {
+        return false;
+    }
+    let mut fg_pid = 0u32;
+    GetWindowThreadProcessId(fg, &mut fg_pid);
+    if fg_pid == 0 || fg_pid == GetCurrentProcessId() {
+        return false;
+    }
+    let shell = GetShellWindow();
+    if shell != 0 {
+        let mut shell_pid = 0u32;
+        GetWindowThreadProcessId(shell, &mut shell_pid);
+        if shell_pid != 0 && fg_pid == shell_pid {
+            return false;
+        }
+    }
+    let mut cls = [0u16; 64];
+    let n = GetClassNameW(fg, cls.as_mut_ptr(), cls.len() as i32);
+    if n > 0 {
+        let name = String::from_utf16_lossy(&cls[..n as usize]);
+        if matches!(name.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd") {
+            return false;
+        }
+    }
+    let mut fg_rect: RECT = zeroed();
+    if GetWindowRect(fg, &mut fg_rect) == 0 {
+        return false;
+    }
+    let mon = MonitorFromWindow(island_hwnd, MONITOR_DEFAULTTOPRIMARY);
+    let mut mi: MONITORINFO = zeroed();
+    mi.cbSize = size_of::<MONITORINFO>() as u32;
+    if GetMonitorInfoW(mon, &mut mi) == 0 {
+        return false;
+    }
+    let m = mi.rcMonitor;
+    let covers = fg_rect.left <= m.left
+        && fg_rect.top <= m.top
+        && fg_rect.right >= m.right
+        && fg_rect.bottom >= m.bottom;
+    if !covers {
+        return false;
+    }
+    let style = GetWindowLongW(fg, GWL_STYLE) as u32;
+    let maximized = IsZoomed(fg) != 0;
+    let ordinary_frame = (style & WS_POPUP) == 0
+        && ((style & WS_THICKFRAME) != 0 || (style & WS_CAPTION) == WS_CAPTION);
+    !maximized || !ordinary_frame
+}
+
+thread_local! {
+    static OUTSIDE_HOOK_STATE: RefCell<(HHOOK, HWND)> = const { RefCell::new((0, 0)) };
+}
+
+unsafe extern "system" fn island_outside_mouse_hook(
+    code: i32,
+    w: WPARAM,
+    l: LPARAM,
+) -> LRESULT {
+    if code == HC_ACTION as i32
+        && matches!(w as u32, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN)
+    {
+        let pt = (*(l as *const MSLLHOOKSTRUCT)).pt;
+        let target_hwnd = OUTSIDE_HOOK_STATE.with(|s| s.borrow().1);
+        if target_hwnd != 0 && IsWindow(target_hwnd) != 0 {
+            if let Some(cell) = slot(target_hwnd) {
+                if let Ok(st) = cell.try_borrow() {
+                    if st.expanded && !st.menu_open {
+                        let pr = pill_screen_rect(target_hwnd, &st);
+                        let inside = pt.x >= pr.left - 4
+                            && pt.x <= pr.right + 4
+                            && pt.y >= pr.top - 4
+                            && pt.y <= pr.bottom + 4;
+                        if !inside {
+                            PostMessageW(target_hwnd, WM_ISLAND_OUTSIDE_CLICK, 0, 0);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    CallNextHookEx(0, code, w, l)
+}
+
+unsafe fn sync_outside_mouse_hook(hwnd: HWND, watch: bool) {
+    OUTSIDE_HOOK_STATE.with(|cell| {
+        let mut st = cell.borrow_mut();
+        if watch {
+            st.1 = hwnd;
+            if st.0 == 0 {
+                let module = GetModuleHandleW(null());
+                st.0 = SetWindowsHookExW(WH_MOUSE_LL, Some(island_outside_mouse_hook), module, 0);
+            }
+        } else if st.0 != 0 {
+            UnhookWindowsHookEx(st.0);
+            st.0 = 0;
+            st.1 = 0;
+        }
+    });
 }
 
 #[repr(C)]
@@ -204,6 +390,7 @@ fn battery_status_label(power: PowerStatus, lang: Language) -> String {
 struct Toast {
     text: String,
     accent: u32,
+    is_check: bool,
     expires_at: std::time::Instant,
 }
 
@@ -243,9 +430,22 @@ struct State {
     summoned: bool,
     auto_hide: bool,
     tucked: bool,
+    shape: IslandShape,
+    material: IslandMaterial,
+    hide_fullscreen: bool,
+    fullscreen_suppressed: bool,
+    hover_expand: bool,
+    hover_expanded: bool,
+    hover_enter_since: Option<std::time::Instant>,
+    hover_leave_collapse_since: Option<std::time::Instant>,
+    care_water_mins: u16,
+    care_stand_mins: u16,
+    care_water_due: std::time::Instant,
+    care_stand_due: std::time::Instant,
     menu_open: bool,
     outside_lbtn_was_down: bool,
     expanded_at: std::time::Instant,
+    expanded_fg: HWND,
     dragging: bool,
     drag_offset_x: i32,
     drag_offset_y: i32,
@@ -280,6 +480,14 @@ struct State {
     focus_last_tick: std::time::Instant,
     sec_tick_due: std::time::Instant,
     toast: Option<Toast>,
+    clip_history: Vec<ClipRecord>,
+    clip_next_id: u64,
+    clip_last_seq: u32,
+    clip_self_seq: u32,
+    clip_flash: Option<(u64, std::time::Instant)>,
+    clip_retries: u8,
+    stash_files: Vec<String>,
+    stash_copied_until: Option<std::time::Instant>,
     last_track_sig: String,
     canvas: Option<IslandCanvas>,
     scales: ScaleMenu,
@@ -373,6 +581,19 @@ fn reduced_motion_enabled(policy: &RuntimePolicy) -> bool {
     ok != 0 && enabled == 0
 }
 
+fn should_hide_idle(s: &State) -> bool {
+    s.tucked
+        && s.auto_hide
+        && !s.hovered
+        && !s.expanded
+        && !s.active
+        && !s.focus_running
+        && !s.menu_open
+        && !s.dragging
+        && s.active_toast().is_none()
+        && s.reminder.is_none()
+}
+
 fn target_geometry(s: &State) -> (f32, f32, f32) {
     if !s.expanded {
         if let Some(toast) = s.active_toast() {
@@ -385,9 +606,7 @@ fn target_geometry(s: &State) -> (f32, f32, f32) {
         } else {
             s.compact_width_dip.clamp(COMPACT_IDLE[0], COMPACT_MAX_WIDTH)
         };
-        if s.tucked && !s.hovered && !s.active && !s.focus_running {
-            (TUCKED_SIZE[0], TUCKED_SIZE[1], TUCKED_SIZE[1] * 0.5)
-        } else if s.hovered {
+        if s.hovered && !should_hide_idle(s) {
             let w = (base_w + 16.0).min(COMPACT_MAX_WIDTH);
             let h = COMPACT_IDLE[1] + 4.0;
             (w, h, h * 0.5)
@@ -603,10 +822,33 @@ fn build_model(s: &State) -> RenderModel {
         tr(lang, "桌面层模式", "桌面層模式", "Desktop Layer")
     }
     .to_string();
-    let (toast_text, toast_accent) = match s.active_toast() {
-        Some(t) if !s.expanded => (Some(t.text.clone()), t.accent),
-        _ => (None, s.theme_accent),
+    let (toast_text, toast_accent, toast_is_check) = match s.active_toast() {
+        Some(t) if !s.expanded => (Some(t.text.clone()), t.accent, t.is_check),
+        _ => (None, s.theme_accent, false),
     };
+    let now_inst = std::time::Instant::now();
+    let clip_items: Vec<ClipPreview> = s
+        .clip_history
+        .iter()
+        .take(4)
+        .map(|rec| ClipPreview {
+            label: rec.label.clone(),
+            tag: rec.tag.to_string(),
+            copied_flash: s
+                .clip_flash
+                .is_some_and(|(id, until)| id == rec.id && now_inst < until),
+        })
+        .collect();
+    let stash_items: Vec<StashPreview> = s
+        .stash_files
+        .iter()
+        .take(4)
+        .map(|p| StashPreview {
+            name: file_display_name(p),
+            ext: file_ext_badge(p),
+        })
+        .collect();
+    let stash_copied_flash = s.stash_copied_until.is_some_and(|u| now_inst < u);
     let (album_art, media_progress) = if !s.view.active && !has_reminder {
         if let Some(ext) = &s.external_media {
             let prog = ext.timeline.and_then(|tl| {
@@ -637,6 +879,7 @@ fn build_model(s: &State) -> RenderModel {
         radius: s.motion.radius.value.max(2.0),
         expand_t: s.motion.expand_t.value,
         hover_t: s.motion.hover_t.value,
+        hide_t: s.motion.hide_t.value.clamp(0.0, 1.0),
         tucked: s.tucked,
         expanded: s.expanded,
         active: view.active,
@@ -681,6 +924,14 @@ fn build_model(s: &State) -> RenderModel {
         snap_center_guide: s.dragging && s.snap_center_guide,
         toast_text,
         toast_accent,
+        toast_is_check,
+        shape: s.shape,
+        material: s.material,
+        clip_items,
+        clip_total: s.clip_history.len(),
+        stash_items,
+        stash_total: s.stash_files.len(),
+        stash_copied_flash,
         complete_label: tr(lang, "完成", "完成", "Done").to_string(),
         topmost_label,
         idle_footer: tr(
@@ -727,6 +978,16 @@ fn compute_scale(s: &State, area: &RECT) -> f32 {
 }
 
 fn trigger_toast(hwnd: HWND, text: impl Into<String>, accent: u32) {
+    trigger_toast_kind(hwnd, text, accent, false, TOAST_DURATION_MS);
+}
+
+fn trigger_toast_kind(
+    hwnd: HWND,
+    text: impl Into<String>,
+    accent: u32,
+    is_check: bool,
+    duration_ms: u64,
+) {
     let Some(cell) = (unsafe { slot(hwnd) }) else {
         return;
     };
@@ -738,8 +999,9 @@ fn trigger_toast(hwnd: HWND, text: impl Into<String>, accent: u32) {
             s.toast = Some(Toast {
                 text: text.into(),
                 accent,
+                is_check,
                 expires_at: std::time::Instant::now()
-                    + std::time::Duration::from_millis(TOAST_DURATION_MS),
+                    + std::time::Duration::from_millis(duration_ms),
             });
             s.tucked = false;
             s.last_activity = std::time::Instant::now();
@@ -754,6 +1016,112 @@ fn trigger_toast(hwnd: HWND, text: impl Into<String>, accent: u32) {
     }
 }
 
+unsafe fn capture_clipboard_update(hwnd: HWND) {
+    let Some(cell) = slot(hwnd) else {
+        return;
+    };
+    let seq = GetClipboardSequenceNumber();
+    {
+        let mut s = cell.borrow_mut();
+        if seq == s.clip_last_seq {
+            return;
+        }
+        if seq == s.clip_self_seq {
+            s.clip_last_seq = seq;
+            return;
+        }
+    }
+    let Some(payload) = read_system_clipboard(hwnd) else {
+        let retry = {
+            let mut s = cell.borrow_mut();
+            if s.clip_retries < 4 {
+                s.clip_retries += 1;
+                true
+            } else {
+                s.clip_last_seq = seq;
+                s.clip_retries = 0;
+                false
+            }
+        };
+        if retry {
+            SetTimer(hwnd, CLIP_RETRY_TIMER, 45, None);
+        }
+        return;
+    };
+    let (toast_msg, was_expanded) = {
+        let mut s = cell.borrow_mut();
+        s.clip_last_seq = seq;
+        s.clip_retries = 0;
+        let (tag, label, toast) = describe_payload(&payload);
+        if let Some(pos) = s.clip_history.iter().position(|r| r.same_content(&payload)) {
+            let rec = s.clip_history.remove(pos);
+            s.clip_history.insert(0, rec);
+        } else {
+            let id = s.clip_next_id;
+            s.clip_next_id = s.clip_next_id.wrapping_add(1).max(1);
+            s.clip_history.insert(
+                0,
+                ClipRecord {
+                    id,
+                    payload,
+                    label,
+                    tag,
+                },
+            );
+            s.clip_history.truncate(CLIP_HISTORY_LIMIT);
+        }
+        if s.is_default_profile {
+            save_persisted_tools(&s.clip_history, &s.stash_files);
+        }
+        (toast, s.expanded)
+    };
+    if was_expanded {
+        present_now(hwnd);
+    } else {
+        trigger_toast_kind(hwnd, toast_msg, 0x34D399, true, 1900);
+    }
+}
+
+unsafe fn handle_dropped_files(hwnd: HWND, hdrop: HDROP) {
+    let dropped = read_drop_paths(hdrop);
+    DragFinish(hdrop);
+    if dropped.is_empty() {
+        return;
+    }
+    let Some(cell) = slot(hwnd) else {
+        return;
+    };
+    let (added_count, first_name, was_expanded) = {
+        let mut s = cell.borrow_mut();
+        let mut added = 0usize;
+        for p in &dropped {
+            if !s.stash_files.iter().any(|e| e.eq_ignore_ascii_case(p)) {
+                s.stash_files.insert(0, p.clone());
+                added += 1;
+            }
+        }
+        s.stash_files.truncate(STASH_FILES_LIMIT);
+        if s.is_default_profile {
+            save_persisted_tools(&s.clip_history, &s.stash_files);
+        }
+        let first = dropped
+            .first()
+            .map(|p| file_display_name(p))
+            .unwrap_or_else(|| "文件".into());
+        (added.max(1), first, s.expanded)
+    };
+    let msg = if added_count > 1 {
+        format!("已暂存 · {first_name} 等 {added_count} 项")
+    } else {
+        format!("已暂存 · {first_name}")
+    };
+    if was_expanded {
+        present_now(hwnd);
+    } else {
+        trigger_toast_kind(hwnd, msg, 0x34D399, true, 2100);
+    }
+}
+
 fn persist_shell_state(state: &State) {
     if !state.is_default_profile {
         return;
@@ -763,12 +1131,24 @@ fn persist_shell_state(state: &State) {
     let percent = state.percent;
     let offset_x = state.saved_offset_x;
     let top_y = state.saved_top_y;
+    let shape = shape_to_str(state.shape).to_string();
+    let material = material_to_str(state.material).to_string();
+    let hide_fullscreen = state.hide_fullscreen;
+    let hover_expand = state.hover_expand;
+    let care_water_mins = state.care_water_mins;
+    let care_stand_mins = state.care_stand_mins;
     let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
         s.island_topmost = topmost;
         s.island_auto_hide = auto_hide;
         s.island_scale_percent = percent;
         s.island_offset_x = offset_x;
         s.island_top_y = top_y;
+        s.island_shape = shape;
+        s.island_material = material;
+        s.island_hide_fullscreen = hide_fullscreen;
+        s.island_hover_expand = hover_expand;
+        s.island_care_water_mins = care_water_mins;
+        s.island_care_stand_mins = care_stand_mins;
     });
 }
 
@@ -812,7 +1192,11 @@ fn present_now(hwnd: HWND) {
     let scale = s.scale;
     if !s.has_anchor {
         let default_cx = area.left + (area.right - area.left) / 2;
-        let default_top = area.top + (8.0 * scale).round() as i32;
+        let default_top = if s.shape == IslandShape::Notch {
+            area.top
+        } else {
+            area.top + (8.0 * scale).round() as i32
+        };
         s.anchor_center_x = default_cx + (s.saved_offset_x as f32 * scale).round() as i32;
         s.anchor_top_y = s
             .saved_top_y
@@ -835,8 +1219,11 @@ fn present_now(hwnd: HWND) {
     let pad_bot_px = (PAD_BOTTOM * scale).round() as i32;
     let screen_x = (s.anchor_center_x - total_w_px / 2)
         .clamp(area.left - pad_x_px, area.right - total_w_px + pad_x_px);
-    let screen_y = (s.anchor_top_y - pad_top_px)
+    let base_screen_y = (s.anchor_top_y - pad_top_px)
         .clamp(area.top - pad_top_px, area.bottom - total_h_px + pad_bot_px);
+    let hide_lift_px =
+        ((model.pill_h + PAD_TOP + 16.0) * scale * model.hide_t.clamp(0.0, 1.0)).round() as i32;
+    let screen_y = base_screen_y - hide_lift_px;
     if s.canvas.is_none() {
         s.canvas = unsafe { IslandCanvas::new().ok() };
     }
@@ -857,11 +1244,12 @@ fn sync_targets(hwnd: HWND, snap: bool) {
         let (tw, th, tr) = target_geometry(&s);
         let expanded = s.expanded;
         let hovered = s.hovered;
+        let hidden = should_hide_idle(&s);
         let reduced = reduced_motion_enabled(&s.policy);
         if snap || reduced {
-            s.motion.snap(tw, th, tr, expanded, hovered);
+            s.motion.snap(tw, th, tr, expanded, hovered, hidden);
         } else {
-            s.motion.set_targets(tw, th, tr, expanded, hovered);
+            s.motion.set_targets(tw, th, tr, expanded, hovered, hidden);
         }
         (s.scales.0, s.percent)
     };
@@ -941,6 +1329,7 @@ fn render(hwnd: HWND) {
             s.toast = Some(Toast {
                 text: msg,
                 accent: 0x34D399,
+                is_check: false,
                 expires_at: std::time::Instant::now()
                     + std::time::Duration::from_millis(TOAST_DURATION_MS),
             });
@@ -950,7 +1339,8 @@ fn render(hwnd: HWND) {
         let (tw, th, tr) = target_geometry(&s);
         let expanded = s.expanded;
         let hovered = s.hovered;
-        s.motion.set_targets(tw, th, tr, expanded, hovered);
+        let hidden = should_hide_idle(&s);
+        s.motion.set_targets(tw, th, tr, expanded, hovered, hidden);
         s.metrics[2] += 1;
         (
             playing || prev_active != active_view || s.active_toast().is_some() || !s.expanded,
@@ -981,10 +1371,14 @@ fn step_animation(hwnd: HWND) {
         if s.toast.as_ref().is_some_and(|t| now >= t.expires_at) {
             s.toast = None;
             expired = true;
+            s.last_activity = now
+                .checked_sub(std::time::Duration::from_millis(2200))
+                .unwrap_or(now);
             let (tw, th, tr) = target_geometry(&s);
             let exp = s.expanded;
             let hov = s.hovered;
-            s.motion.set_targets(tw, th, tr, exp, hov);
+            let hidden = should_hide_idle(&s);
+            s.motion.set_targets(tw, th, tr, exp, hov, hidden);
         }
         let reduced = reduced_motion_enabled(&s.policy);
         let moving = s.motion.step(dt, reduced);
@@ -1110,7 +1504,7 @@ fn sync_performance(hwnd: HWND, visible: bool) {
     };
     {
         let mut state = cell.borrow_mut();
-        if !visible || !state.expanded {
+        if !visible {
             if let Some(snap) = state.snapshot {
                 state.cached_snapshot = Some((snap, std::time::Instant::now()));
             }
@@ -1186,11 +1580,17 @@ fn execute_action(hwnd: HWND, action: HitAction) {
             handle_command(hwnd, CMD_TOGGLE_TOPMOST);
             return;
         }
-        HitAction::TabMonitor | HitAction::TabClock | HitAction::TabFocus => {
+        HitAction::TabMonitor
+        | HitAction::TabClock
+        | HitAction::TabFocus
+        | HitAction::TabClipboard
+        | HitAction::TabStash => {
             let next = match action {
                 HitAction::TabMonitor => ExpandTab::Monitor,
                 HitAction::TabClock => ExpandTab::Clock,
-                _ => ExpandTab::Focus,
+                HitAction::TabFocus => ExpandTab::Focus,
+                HitAction::TabClipboard => ExpandTab::Clipboard,
+                _ => ExpandTab::Stash,
             };
             if let Some(cell) = unsafe { slot(hwnd) } {
                 let mut s = cell.borrow_mut();
@@ -1201,6 +1601,109 @@ fn execute_action(hwnd: HWND, action: HitAction) {
                 let _ = refresh_live_seconds(&mut s);
             }
             sync_targets(hwnd, false);
+            return;
+        }
+        HitAction::ClipClear => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let mut s = cell.borrow_mut();
+                s.clip_history.clear();
+                s.clip_flash = None;
+                if s.is_default_profile {
+                    save_persisted_tools(&s.clip_history, &s.stash_files);
+                }
+            }
+            present_now(hwnd);
+            return;
+        }
+        HitAction::ClipDelete(idx) => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let mut s = cell.borrow_mut();
+                let i = idx as usize;
+                if i < s.clip_history.len() {
+                    s.clip_history.remove(i);
+                    if s.is_default_profile {
+                        save_persisted_tools(&s.clip_history, &s.stash_files);
+                    }
+                }
+            }
+            present_now(hwnd);
+            return;
+        }
+        HitAction::ClipCopy(idx) => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let item = {
+                    let s = cell.borrow();
+                    s.clip_history.get(idx as usize).cloned()
+                };
+                if let Some(rec) = item {
+                    if unsafe { write_payload_to_clipboard(hwnd, &rec.payload) } {
+                        let seq = unsafe { GetClipboardSequenceNumber() };
+                        let mut s = cell.borrow_mut();
+                        s.clip_self_seq = seq;
+                        s.clip_last_seq = seq;
+                        s.clip_flash = Some((
+                            rec.id,
+                            std::time::Instant::now()
+                                + std::time::Duration::from_millis(1200),
+                        ));
+                    }
+                }
+            }
+            present_now(hwnd);
+            return;
+        }
+        HitAction::StashOpen(idx) => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let path = cell.borrow().stash_files.get(idx as usize).cloned();
+                if let Some(p) = path {
+                    unsafe {
+                        open_stashed_file(&p);
+                    }
+                }
+            }
+            return;
+        }
+        HitAction::StashDelete(idx) => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let mut s = cell.borrow_mut();
+                let i = idx as usize;
+                if i < s.stash_files.len() {
+                    s.stash_files.remove(i);
+                    if s.is_default_profile {
+                        save_persisted_tools(&s.clip_history, &s.stash_files);
+                    }
+                }
+            }
+            present_now(hwnd);
+            return;
+        }
+        HitAction::StashCopyAll => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let paths = cell.borrow().stash_files.clone();
+                if !paths.is_empty()
+                    && unsafe { write_payload_to_clipboard(hwnd, &ClipPayload::Files(paths)) }
+                {
+                    let seq = unsafe { GetClipboardSequenceNumber() };
+                    let mut s = cell.borrow_mut();
+                    s.clip_self_seq = seq;
+                    s.clip_last_seq = seq;
+                    s.stash_copied_until =
+                        Some(std::time::Instant::now() + std::time::Duration::from_millis(1200));
+                }
+            }
+            present_now(hwnd);
+            return;
+        }
+        HitAction::StashClear => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let mut s = cell.borrow_mut();
+                s.stash_files.clear();
+                s.stash_copied_until = None;
+                if s.is_default_profile {
+                    save_persisted_tools(&s.clip_history, &s.stash_files);
+                }
+            }
+            present_now(hwnd);
             return;
         }
         HitAction::FocusToggle => {
@@ -1321,10 +1824,14 @@ fn set_expanded(hwnd: HWND, expanded: bool) {
             false
         } else {
             s.expanded = expanded;
+            s.hover_enter_since = None;
+            s.hover_leave_collapse_since = None;
             if expanded {
                 s.toast = None;
                 s.power = sample_power_status();
                 s.power_due = std::time::Instant::now() + std::time::Duration::from_secs(2);
+            } else {
+                s.hover_expanded = false;
             }
             s.hover_action = None;
             s.pressed_action = None;
@@ -1334,6 +1841,9 @@ fn set_expanded(hwnd: HWND, expanded: bool) {
             s.outside_lbtn_was_down = false;
             if expanded {
                 s.expanded_at = std::time::Instant::now();
+                s.expanded_fg = unsafe { GetForegroundWindow() };
+            } else {
+                s.expanded_fg = 0;
             }
             true
         }
@@ -1345,6 +1855,11 @@ fn set_expanded(hwnd: HWND, expanded: bool) {
         unsafe {
             // Drain any latched click bit from the click that opened the island.
             let _ = GetAsyncKeyState(VK_LBUTTON as i32);
+            sync_outside_mouse_hook(hwnd, true);
+        }
+    } else {
+        unsafe {
+            sync_outside_mouse_hook(hwnd, false);
         }
     }
     unsafe {
@@ -1437,7 +1952,25 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
     let Some(cell) = slot(hwnd) else {
         return;
     };
-    if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
+    if IsIconic(hwnd) != 0 {
+        return;
+    }
+    let hide_fs = cell.borrow().hide_fullscreen;
+    let fs_now = hide_fs && is_fullscreen_covering_monitor(hwnd);
+    let prev_fs = cell.borrow().fullscreen_suppressed;
+    if fs_now != prev_fs {
+        cell.borrow_mut().fullscreen_suppressed = fs_now;
+        if fs_now {
+            set_expanded(hwnd, false);
+            ShowWindow(hwnd, SW_HIDE);
+            return;
+        } else {
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            apply_island_z_order(hwnd);
+            present_now(hwnd);
+        }
+    }
+    if fs_now || IsWindowVisible(hwnd) == 0 {
         return;
     }
     let mut pt: POINT = zeroed();
@@ -1449,7 +1982,15 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
     let lbtn_down = (lbtn_state & 0x8000) != 0;
     let lbtn_latched = (lbtn_state & 0x0001) != 0;
 
-    let (need_targets, need_z, need_collapse, need_repaint, focus_done) = {
+    let (
+        need_targets,
+        need_z,
+        need_collapse,
+        need_hover_expand,
+        need_repaint,
+        focus_done,
+        care_toast,
+    ) = {
         let mut s = cell.borrow_mut();
         if s.dragging {
             return;
@@ -1459,6 +2000,26 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
         if s.toast.as_ref().is_some_and(|t| now >= t.expires_at) {
             s.toast = None;
             toast_expired = true;
+            s.last_activity = now
+                .checked_sub(std::time::Duration::from_millis(2200))
+                .unwrap_or(now);
+        }
+        let mut clip_flash_expired = false;
+        if s.clip_flash.is_some_and(|(_, until)| now >= until) {
+            s.clip_flash = None;
+            clip_flash_expired = true;
+        }
+        if s.stash_copied_until.is_some_and(|until| now >= until) {
+            s.stash_copied_until = None;
+            clip_flash_expired = true;
+        }
+        let mut care_toast: Option<&'static str> = None;
+        if s.care_water_mins > 0 && now >= s.care_water_due {
+            s.care_water_due = now + std::time::Duration::from_secs(u64::from(s.care_water_mins) * 60);
+            care_toast = Some("喝水提醒 · 补充一口温水");
+        } else if s.care_stand_mins > 0 && now >= s.care_stand_due {
+            s.care_stand_due = now + std::time::Duration::from_secs(u64::from(s.care_stand_mins) * 60);
+            care_toast = Some("久坐提醒 · 起身舒展一下");
         }
         let (sec_repaint, focus_done) = refresh_live_seconds(&mut s);
         let mut power_changed = false;
@@ -1469,26 +2030,62 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             s.power_due = now + std::time::Duration::from_secs(2);
         }
         let pr = pill_screen_rect(hwnd, &s);
-        let over_pill = pt.x >= pr.left - 6
+        let is_visibly_present = s.motion.hide_t.value < 0.85;
+        let over_pill = is_visibly_present
+            && pt.x >= pr.left - 6
             && pt.x <= pr.right + 6
             && pt.y >= pr.top - 6
             && pt.y <= pr.bottom + 6;
-        let trigger_l = pr.left.min(area.left + (area.right - area.left) / 2 - 140);
-        let trigger_r = pr.right.max(area.left + (area.right - area.left) / 2 + 140);
+        let center_x = if s.has_anchor {
+            s.anchor_center_x
+        } else {
+            area.left + (area.right - area.left) / 2
+        };
+        let trigger_half = (s.compact_width_dip * s.scale * 0.55).max(140.0).round() as i32;
+        let trigger_l = (center_x - trigger_half).max(area.left);
+        let trigger_r = (center_x + trigger_half).min(area.right);
         let in_top_trigger = pt.y <= area.top + 8 && pt.x >= trigger_l && pt.x <= trigger_r;
 
         let mut collapse = false;
+        let mut hover_expand_now = false;
         if s.expanded && !s.menu_open {
             let fresh_click = (lbtn_down && !s.outside_lbtn_was_down) || lbtn_latched;
-            if fresh_click
-                && !over_pill
-                && s.expanded_at.elapsed() >= std::time::Duration::from_millis(140)
-            {
+            let fg_now = GetForegroundWindow();
+            let fg_switched = fg_now != 0
+                && fg_now != hwnd
+                && s.expanded_fg != 0
+                && fg_now != s.expanded_fg;
+            let past_grace = s.expanded_at.elapsed() >= std::time::Duration::from_millis(180);
+            if past_grace && ((fresh_click && !over_pill) || (fg_switched && !over_pill)) {
                 collapse = true;
+            }
+            if s.hover_expanded && !over_pill {
+                match s.hover_leave_collapse_since {
+                    None => s.hover_leave_collapse_since = Some(now),
+                    Some(since) if since.elapsed() >= std::time::Duration::from_millis(550) => {
+                        collapse = true;
+                    }
+                    _ => {}
+                }
+            } else {
+                s.hover_leave_collapse_since = None;
             }
             s.outside_lbtn_was_down = lbtn_down;
         } else {
             s.outside_lbtn_was_down = lbtn_down;
+            if s.hover_expand && !s.menu_open && over_pill {
+                match s.hover_enter_since {
+                    None => s.hover_enter_since = Some(now),
+                    Some(since) if since.elapsed() >= std::time::Duration::from_millis(320) => {
+                        s.hover_expanded = true;
+                        s.hover_enter_since = None;
+                        hover_expand_now = true;
+                    }
+                    _ => {}
+                }
+            } else {
+                s.hover_enter_since = None;
+            }
         }
 
         let prev_hover = s.hovered;
@@ -1499,8 +2096,18 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             s.hover_action = None;
         }
 
-        if in_top_trigger || over_pill || s.expanded || s.reminder.is_some() {
-            s.last_activity = std::time::Instant::now();
+        let keeping_awake = in_top_trigger
+            || over_pill
+            || s.expanded
+            || s.active
+            || s.focus_running
+            || s.menu_open
+            || s.active_toast().is_some()
+            || s.reminder.is_some();
+        if keeping_awake {
+            if s.active_toast().is_none() {
+                s.last_activity = now;
+            }
             s.leave_since = None;
             if in_top_trigger && !s.topmost {
                 s.summoned = true;
@@ -1522,22 +2129,38 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             if s.auto_hide
                 && !s.active
                 && !s.expanded
-                && s.last_activity.elapsed() >= std::time::Duration::from_secs(4)
+                && !s.focus_running
+                && !s.menu_open
+                && s.active_toast().is_none()
+                && s.reminder.is_none()
+                && s.last_activity.elapsed() >= std::time::Duration::from_millis(IDLE_HIDE_DELAY_MS)
             {
                 s.tucked = true;
             }
         }
         (
-            prev_hover != s.hovered || prev_tucked != s.tucked || toast_expired || power_changed,
+            prev_hover != s.hovered
+                || prev_tucked != s.tucked
+                || toast_expired
+                || power_changed,
             prev_summoned != s.summoned || toast_expired,
             collapse,
-            sec_repaint,
+            hover_expand_now,
+            sec_repaint || clip_flash_expired,
             focus_done,
+            care_toast,
         )
     };
     if focus_done {
         trigger_toast(hwnd, "专注已完成 · 休息一下", 0x34D399);
         present_now(hwnd);
+    }
+    if let Some(msg) = care_toast {
+        trigger_toast_kind(hwnd, msg, 0xF59E0B, false, 4500);
+    }
+    if need_hover_expand {
+        set_expanded(hwnd, true);
+        return;
     }
     if need_collapse {
         set_expanded(hwnd, false);
@@ -1705,9 +2328,9 @@ fn handle_command(hwnd: HWND, id: u32) -> bool {
             trigger_toast(
                 hwnd,
                 if next {
-                    "已开启空闲自动收拢"
+                    "已开启空闲自动贴顶隐去"
                 } else {
-                    "已关闭自动收拢"
+                    "已关闭自动隐去 · 常驻显示"
                 },
                 0x38BDF8,
             );
@@ -1729,6 +2352,144 @@ fn handle_command(hwnd: HWND, id: u32) -> bool {
         }
         CMD_SWITCH_MACOS_STYLE => {
             send_dock_command(188);
+            true
+        }
+        CMD_SHAPE_CAPSULE | CMD_SHAPE_NOTCH => {
+            let next = if id == CMD_SHAPE_NOTCH {
+                IslandShape::Notch
+            } else {
+                IslandShape::Capsule
+            };
+            let area = monitor_work_area(hwnd);
+            {
+                let mut s = cell.borrow_mut();
+                s.shape = next;
+                s.saved_top_y = None;
+                s.anchor_top_y = if next == IslandShape::Notch {
+                    area.top
+                } else {
+                    area.top + (8.0 * s.scale).round() as i32
+                };
+                persist_shell_state(&s);
+            }
+            trigger_toast_kind(
+                hwnd,
+                if next == IslandShape::Notch {
+                    "已切换为贴顶刘海形态"
+                } else {
+                    "已切换为悬浮胶囊形态"
+                },
+                0x38BDF8,
+                true,
+                1800,
+            );
+            present_now(hwnd);
+            true
+        }
+        CMD_MAT_OBSIDIAN | CMD_MAT_LIQUID | CMD_MAT_FROSTED | CMD_MAT_ACRYLIC => {
+            let (next, label) = match id {
+                CMD_MAT_LIQUID => (IslandMaterial::Liquid, "已切换为液态玻璃材质"),
+                CMD_MAT_FROSTED => (IslandMaterial::Frosted, "已切换为磨砂玻璃材质"),
+                CMD_MAT_ACRYLIC => (IslandMaterial::Acrylic, "已切换为深色亚克力材质"),
+                _ => (IslandMaterial::Obsidian, "已切换为经典纯黑材质"),
+            };
+            {
+                let mut s = cell.borrow_mut();
+                s.material = next;
+                persist_shell_state(&s);
+            }
+            trigger_toast_kind(hwnd, label, 0x38BDF8, true, 1800);
+            present_now(hwnd);
+            true
+        }
+        CMD_TOGGLE_FULLSCREEN_HIDE => {
+            let next = {
+                let mut s = cell.borrow_mut();
+                s.hide_fullscreen = !s.hide_fullscreen;
+                if !s.hide_fullscreen {
+                    s.fullscreen_suppressed = false;
+                }
+                persist_shell_state(&s);
+                s.hide_fullscreen
+            };
+            trigger_toast_kind(
+                hwnd,
+                if next {
+                    "已开启全屏自动避让"
+                } else {
+                    "已关闭全屏自动避让"
+                },
+                0x38BDF8,
+                true,
+                1800,
+            );
+            true
+        }
+        CMD_TOGGLE_HOVER_EXPAND => {
+            let next = {
+                let mut s = cell.borrow_mut();
+                s.hover_expand = !s.hover_expand;
+                s.hover_enter_since = None;
+                persist_shell_state(&s);
+                s.hover_expand
+            };
+            trigger_toast_kind(
+                hwnd,
+                if next {
+                    "已开启悬停自动展开"
+                } else {
+                    "已切回点击展开"
+                },
+                0x38BDF8,
+                true,
+                1800,
+            );
+            true
+        }
+        CMD_CARE_WATER_OFF | CMD_CARE_WATER_45 | CMD_CARE_WATER_60 => {
+            let mins = match id {
+                CMD_CARE_WATER_45 => 45,
+                CMD_CARE_WATER_60 => 60,
+                _ => 0,
+            };
+            {
+                let mut s = cell.borrow_mut();
+                s.care_water_mins = mins;
+                if mins > 0 {
+                    s.care_water_due =
+                        std::time::Instant::now() + std::time::Duration::from_secs(u64::from(mins) * 60);
+                }
+                persist_shell_state(&s);
+            }
+            let msg = if mins > 0 {
+                format!("已开启喝水提醒（每 {mins} 分钟）")
+            } else {
+                "已关闭喝水提醒".to_string()
+            };
+            trigger_toast_kind(hwnd, msg, 0x34D399, true, 1800);
+            true
+        }
+        CMD_CARE_STAND_OFF | CMD_CARE_STAND_45 | CMD_CARE_STAND_60 => {
+            let mins = match id {
+                CMD_CARE_STAND_45 => 45,
+                CMD_CARE_STAND_60 => 60,
+                _ => 0,
+            };
+            {
+                let mut s = cell.borrow_mut();
+                s.care_stand_mins = mins;
+                if mins > 0 {
+                    s.care_stand_due =
+                        std::time::Instant::now() + std::time::Duration::from_secs(u64::from(mins) * 60);
+                }
+                persist_shell_state(&s);
+            }
+            let msg = if mins > 0 {
+                format!("已开启久坐提醒（每 {mins} 分钟）")
+            } else {
+                "已关闭久坐提醒".to_string()
+            };
+            trigger_toast_kind(hwnd, msg, 0x34D399, true, 1800);
             true
         }
         CMD_WIDGET_CLOCK => {
@@ -1762,7 +2523,11 @@ fn handle_command(hwnd: HWND, id: u32) -> bool {
                 s.saved_offset_x = 0;
                 s.saved_top_y = None;
                 s.anchor_center_x = area.left + (area.right - area.left) / 2;
-                s.anchor_top_y = area.top + (8.0 * s.scale).round() as i32;
+                s.anchor_top_y = if s.shape == IslandShape::Notch {
+                    area.top
+                } else {
+                    area.top + (8.0 * s.scale).round() as i32
+                };
                 s.has_anchor = true;
                 s.snap_center_guide = false;
                 persist_shell_state(&s);
@@ -1790,11 +2555,35 @@ unsafe fn show_context_menu(hwnd: HWND) {
     let Some(cell) = slot(hwnd) else {
         return;
     };
-    let (topmost, auto_hide, percent, expanded, pr) = {
+    let (
+        topmost,
+        auto_hide,
+        percent,
+        expanded,
+        shape,
+        material,
+        hide_fs,
+        hover_exp,
+        water_mins,
+        stand_mins,
+        pr,
+    ) = {
         let mut s = cell.borrow_mut();
         s.menu_open = true;
         let pr = pill_screen_rect(hwnd, &s);
-        (s.topmost, s.auto_hide, s.percent, s.expanded, pr)
+        (
+            s.topmost,
+            s.auto_hide,
+            s.percent,
+            s.expanded,
+            s.shape,
+            s.material,
+            s.hide_fullscreen,
+            s.hover_expand,
+            s.care_water_mins,
+            s.care_stand_mins,
+            pr,
+        )
     };
     let scale_children: Vec<menu::Entry> = SCALES
         .iter()
@@ -1808,6 +2597,55 @@ unsafe fn show_context_menu(hwnd: HWND) {
             )
         })
         .collect();
+    let shape_children = vec![
+        menu::Entry::checked(
+            CMD_SHAPE_CAPSULE,
+            "悬浮胶囊形态",
+            menu::Icon::AutoHide,
+            shape == IslandShape::Capsule,
+        ),
+        menu::Entry::checked(
+            CMD_SHAPE_NOTCH,
+            "贴顶刘海形态",
+            menu::Icon::Topmost,
+            shape == IslandShape::Notch,
+        ),
+    ];
+    let mat_children = vec![
+        menu::Entry::checked(
+            CMD_MAT_OBSIDIAN,
+            "经典纯黑",
+            menu::Icon::Studio,
+            material == IslandMaterial::Obsidian,
+        ),
+        menu::Entry::checked(
+            CMD_MAT_LIQUID,
+            "液态玻璃",
+            menu::Icon::Studio,
+            material == IslandMaterial::Liquid,
+        ),
+        menu::Entry::checked(
+            CMD_MAT_FROSTED,
+            "磨砂玻璃",
+            menu::Icon::Studio,
+            material == IslandMaterial::Frosted,
+        ),
+        menu::Entry::checked(
+            CMD_MAT_ACRYLIC,
+            "深色亚克力",
+            menu::Icon::Studio,
+            material == IslandMaterial::Acrylic,
+        ),
+    ];
+    let care_children = vec![
+        menu::Entry::checked(CMD_CARE_WATER_OFF, "喝水提醒：关闭", menu::Icon::Center, water_mins == 0),
+        menu::Entry::checked(CMD_CARE_WATER_45, "喝水提醒：每 45 分钟", menu::Icon::Center, water_mins == 45),
+        menu::Entry::checked(CMD_CARE_WATER_60, "喝水提醒：每 60 分钟", menu::Icon::Center, water_mins == 60),
+        menu::Entry::Separator,
+        menu::Entry::checked(CMD_CARE_STAND_OFF, "久坐提醒：关闭", menu::Icon::Center, stand_mins == 0),
+        menu::Entry::checked(CMD_CARE_STAND_45, "久坐提醒：每 45 分钟", menu::Icon::Center, stand_mins == 45),
+        menu::Entry::checked(CMD_CARE_STAND_60, "久坐提醒：每 60 分钟", menu::Icon::Center, stand_mins == 60),
+    ];
     let widget_children = vec![
         menu::Entry::action(CMD_WIDGET_CLOCK, "数字时钟", menu::Icon::Center),
         menu::Entry::action(CMD_WIDGET_WEATHER, "实时天气", menu::Icon::Center),
@@ -1820,6 +2658,9 @@ unsafe fn show_context_menu(hwnd: HWND) {
         menu::Entry::Header("HarborDock 灵动岛".into()),
         menu::Entry::action(CMD_OPEN_STUDIO, "打开主控台 Studio", menu::Icon::Studio),
         menu::Entry::submenu("桌面玻璃小组件", menu::Icon::Studio, widget_children),
+        menu::Entry::submenu("外观形态", menu::Icon::AutoHide, shape_children),
+        menu::Entry::submenu("玻璃材质", menu::Icon::Studio, mat_children),
+        menu::Entry::submenu("日常关怀提醒", menu::Icon::Center, care_children),
         menu::Entry::action(
             CMD_SWITCH_MACOS_STYLE,
             "切换至 macOS 经典风格",
@@ -1834,9 +2675,21 @@ unsafe fn show_context_menu(hwnd: HWND) {
         ),
         menu::Entry::checked(
             CMD_TOGGLE_AUTOHIDE,
-            "空闲自动收拢为细胶囊",
+            "空闲自动贴顶隐去",
             menu::Icon::AutoHide,
             auto_hide,
+        ),
+        menu::Entry::checked(
+            CMD_TOGGLE_FULLSCREEN_HIDE,
+            "全屏游戏 / 视频自动避让",
+            menu::Icon::Topmost,
+            hide_fs,
+        ),
+        menu::Entry::checked(
+            CMD_TOGGLE_HOVER_EXPAND,
+            "鼠标悬停自动展开 / 离开收起",
+            menu::Icon::AutoHide,
+            hover_exp,
         ),
         menu::Entry::submenu("缩放比例", menu::Icon::Scale, scale_children),
         menu::Entry::action(CMD_RESET_POSITION, "重置位置到顶部居中", menu::Icon::Center),
@@ -1857,6 +2710,7 @@ unsafe fn show_context_menu(hwnd: HWND) {
     if let Some(cell) = slot(hwnd) {
         let mut s = cell.borrow_mut();
         s.menu_open = false;
+        s.last_activity = std::time::Instant::now();
         s.outside_lbtn_was_down = (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) != 0;
     }
     let _ = GetAsyncKeyState(VK_LBUTTON as i32);
@@ -2019,6 +2873,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                         s.toast = Some(Toast {
                             text: "已磁吸居中".into(),
                             accent: 0x38BDF8,
+                            is_check: false,
                             expires_at: std::time::Instant::now()
                                 + std::time::Duration::from_millis(1600),
                         });
@@ -2047,6 +2902,62 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         }
         WM_RBUTTONUP | WM_CONTEXTMENU => {
             show_context_menu(hwnd);
+            0
+        }
+        WM_ISLAND_OUTSIDE_CLICK => {
+            let should_collapse = slot(hwnd).is_some_and(|cell| {
+                let s = cell.borrow();
+                s.expanded
+                    && !s.menu_open
+                    && s.expanded_at.elapsed() >= std::time::Duration::from_millis(140)
+            });
+            if should_collapse {
+                set_expanded(hwnd, false);
+            }
+            0
+        }
+        WM_CLIPBOARDUPDATE => {
+            KillTimer(hwnd, CLIP_RETRY_TIMER);
+            if let Some(cell) = slot(hwnd) {
+                cell.borrow_mut().clip_retries = 0;
+            }
+            capture_clipboard_update(hwnd);
+            0
+        }
+        WM_DROPFILES => {
+            handle_dropped_files(hwnd, w as HDROP);
+            0
+        }
+        WM_MOUSEWHEEL => {
+            let delta = ((w >> 16) as u16) as i16;
+            if delta != 0 {
+                if let Some(cell) = slot(hwnd) {
+                    let (expanded, next_tab) = {
+                        let s = cell.borrow();
+                        let tabs = [
+                            ExpandTab::Monitor,
+                            ExpandTab::Clock,
+                            ExpandTab::Focus,
+                            ExpandTab::Clipboard,
+                            ExpandTab::Stash,
+                        ];
+                        let cur = tabs.iter().position(|t| *t == s.tab).unwrap_or(0) as isize;
+                        let step = if delta < 0 { 1 } else { -1 };
+                        let next = tabs[(cur + step).rem_euclid(tabs.len() as isize) as usize];
+                        (s.expanded, next)
+                    };
+                    if expanded {
+                        let act = match next_tab {
+                            ExpandTab::Monitor => HitAction::TabMonitor,
+                            ExpandTab::Clock => HitAction::TabClock,
+                            ExpandTab::Focus => HitAction::TabFocus,
+                            ExpandTab::Clipboard => HitAction::TabClipboard,
+                            ExpandTab::Stash => HitAction::TabStash,
+                        };
+                        execute_action(hwnd, act);
+                    }
+                }
+            }
             0
         }
         WM_COMMAND => {
@@ -2094,6 +3005,11 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             poll_island_hover_and_summon(hwnd);
             0
         }
+        WM_TIMER if w == CLIP_RETRY_TIMER => {
+            KillTimer(hwnd, CLIP_RETRY_TIMER);
+            capture_clipboard_update(hwnd);
+            0
+        }
         WM_TIMER => {
             if let Some(cell) = slot(hwnd) {
                 cell.borrow_mut().metrics[4] += 1;
@@ -2119,6 +3035,9 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         WM_DESTROY => {
             stop_anim(hwnd);
             KillTimer(hwnd, HOVER_TIMER);
+            KillTimer(hwnd, CLIP_RETRY_TIMER);
+            sync_outside_mouse_hook(hwnd, false);
+            RemoveClipboardFormatListener(hwnd);
             sync_performance(hwnd, false);
             0
         }
@@ -2240,6 +3159,14 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
     } else {
         options.scale_percent
     };
+    let (persisted_clips, persisted_stash, persisted_clip_next_id) = if is_default_profile {
+        load_persisted_tools()
+    } else {
+        (Vec::new(), Vec::new(), 1)
+    };
+    let now_boot = std::time::Instant::now();
+    let initial_shape = parse_island_shape(&saved_shell.island_shape);
+    let initial_material = parse_island_material(&saved_shell.island_material);
     let state = Box::new(RefCell::new(State {
         view: View::from_observation(&observation),
         music: reader.as_ref().and_then(|source| source.controls(&observation)),
@@ -2275,9 +3202,24 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         summoned: false,
         auto_hide: saved_shell.island_auto_hide,
         tucked: false,
+        shape: initial_shape,
+        material: initial_material,
+        hide_fullscreen: saved_shell.island_hide_fullscreen,
+        fullscreen_suppressed: false,
+        hover_expand: saved_shell.island_hover_expand,
+        hover_expanded: false,
+        hover_enter_since: None,
+        hover_leave_collapse_since: None,
+        care_water_mins: saved_shell.island_care_water_mins,
+        care_stand_mins: saved_shell.island_care_stand_mins,
+        care_water_due: now_boot
+            + std::time::Duration::from_secs(u64::from(saved_shell.island_care_water_mins.max(1)) * 60),
+        care_stand_due: now_boot
+            + std::time::Duration::from_secs(u64::from(saved_shell.island_care_stand_mins.max(1)) * 60),
         menu_open: false,
         outside_lbtn_was_down: false,
         expanded_at: std::time::Instant::now(),
+        expanded_fg: 0,
         dragging: false,
         drag_offset_x: 0,
         drag_offset_y: 0,
@@ -2312,6 +3254,14 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         focus_last_tick: std::time::Instant::now(),
         sec_tick_due: std::time::Instant::now(),
         toast: None,
+        clip_history: persisted_clips,
+        clip_next_id: persisted_clip_next_id,
+        clip_last_seq: unsafe { GetClipboardSequenceNumber() },
+        clip_self_seq: 0,
+        clip_flash: None,
+        clip_retries: 0,
+        stash_files: persisted_stash,
+        stash_copied_until: None,
         last_track_sig: String::new(),
         canvas: None,
         scales: menu()?,
@@ -2366,7 +3316,10 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             apply_island_z_order(hwnd);
             SetTimer(hwnd, HOVER_TIMER, 65, None);
+            AddClipboardFormatListener(hwnd);
+            DragAcceptFiles(hwnd, 1);
         }
+        sync_performance(hwnd, true);
         let mut reminder_due = std::time::Instant::now();
         while unsafe { IsWindow(hwnd) } != 0 {
             let mut timeout = INFINITE;
@@ -2623,6 +3576,7 @@ mod tests {
             radius: r,
             expand_t: if expanded { 1.0 } else { 0.0 },
             hover_t: 0.0,
+            hide_t: 0.0,
             tucked: false,
             expanded,
             active,
@@ -2667,6 +3621,25 @@ mod tests {
             snap_center_guide: false,
             toast_text: None,
             toast_accent: 0x38BDF8,
+            toast_is_check: false,
+            shape: IslandShape::Capsule,
+            material: IslandMaterial::Obsidian,
+            clip_items: vec![
+                ClipPreview {
+                    label: "HarborDock 剪贴板测试条目".into(),
+                    tag: "文本".into(),
+                    copied_flash: false,
+                },
+            ],
+            clip_total: 1,
+            stash_items: vec![
+                StashPreview {
+                    name: "示例文档.pdf".into(),
+                    ext: "PDF".into(),
+                },
+            ],
+            stash_total: 1,
+            stash_copied_flash: false,
             complete_label: "完成".into(),
             topmost_label: "桌面层模式".into(),
             idle_footer: "暂无媒体或提醒".into(),
@@ -2677,7 +3650,13 @@ mod tests {
 
     #[test]
     fn hit_zones_stay_inside_pill_and_never_overlap() {
-        for tab in [ExpandTab::Monitor, ExpandTab::Clock, ExpandTab::Focus] {
+        for tab in [
+            ExpandTab::Monitor,
+            ExpandTab::Clock,
+            ExpandTab::Focus,
+            ExpandTab::Clipboard,
+            ExpandTab::Stash,
+        ] {
             for has_battery in [false, true] {
                 for (expanded, active, media, reminder) in [
                     (false, false, false, false),
@@ -2750,7 +3729,7 @@ mod tests {
     #[test]
     fn spring_motion_converges_cleanly_to_expanded_and_back() {
         let mut m = IslandMotion::new(COMPACT_IDLE[0], COMPACT_IDLE[1], 17.0);
-        m.set_targets(EXPANDED_IDLE[0], EXPANDED_IDLE[1], 26.0, true, true);
+        m.set_targets(EXPANDED_IDLE[0], EXPANDED_IDLE[1], 26.0, true, true, false);
         for _ in 0..90 {
             m.step(1.0 / 60.0, false);
         }
@@ -2758,22 +3737,29 @@ mod tests {
         assert!((m.height.value - EXPANDED_IDLE[1]).abs() < 0.5);
         assert!((m.expand_t.value - 1.0).abs() < 0.02);
 
-        m.set_targets(COMPACT_IDLE[0], COMPACT_IDLE[1], 17.0, false, false);
+        m.set_targets(COMPACT_IDLE[0], COMPACT_IDLE[1], 17.0, false, false, true);
         for _ in 0..90 {
             m.step(1.0 / 60.0, false);
         }
         assert!((m.width.value - COMPACT_IDLE[0]).abs() < 0.5);
         assert!((m.expand_t.value).abs() < 0.02);
+        assert!((m.hide_t.value - 1.0).abs() < 0.02);
+
+        m.set_targets(COMPACT_IDLE[0], COMPACT_IDLE[1], 17.0, false, false, false);
+        for _ in 0..90 {
+            m.step(1.0 / 60.0, false);
+        }
+        assert!((m.hide_t.value).abs() < 0.02);
     }
 
     #[test]
     fn tab_slide_spring_and_studio_theme_accent_mapping_work() {
         let mut m = IslandMotion::new(COMPACT_IDLE[0], COMPACT_IDLE[1], 17.0);
-        m.set_tab_target(2.0, false);
+        m.set_tab_target(4.0, false);
         for _ in 0..60 {
             m.step(1.0 / 60.0, false);
         }
-        assert!((m.tab_slide.value - 2.0).abs() < 0.02);
+        assert!((m.tab_slide.value - 4.0).abs() < 0.02);
         assert_eq!(studio_theme_accent_for_id("obsidian"), 0x0A84FF);
         assert_eq!(studio_theme_accent_for_id("matcha-mist"), 0x34D399);
         assert_eq!(studio_theme_accent_for_id("amber-espresso"), 0xF59E0B);

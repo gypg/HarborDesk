@@ -51,6 +51,7 @@ pub struct Scene {
     pub drag_marker: Option<f32>,
     pub macos_style: bool,
     trash_id: Option<usize>,
+    tray_id: Option<usize>,
     pub trash_count: u64,
 }
 impl Default for Scene {
@@ -226,6 +227,7 @@ impl Scene {
             drag_marker: None,
             macos_style: false,
             trash_id: None,
+            tray_id: None,
             trash_count: 0,
         };
         s.layout();
@@ -239,6 +241,9 @@ impl Scene {
     }
     pub fn is_trash(&self, id: usize) -> bool {
         self.trash_id == Some(id)
+    }
+    pub fn is_tray(&self, id: usize) -> bool {
+        self.tray_id == Some(id)
     }
     pub fn set_trash_count(&mut self, count: u64) {
         self.trash_count = count;
@@ -425,6 +430,20 @@ impl Scene {
             new_order.extend(right_seg);
             base.order = new_order;
         }
+        // Windows background system-tray aggregator icon right next to Control Center
+        let tray_slot_id = base.slots.len();
+        base.scales.push(Spring::at(1.));
+        base.press_offsets.push(0.0);
+        base.bounces.push(None);
+        base.slots.push(Rect::default());
+        base.names.push("后台托盘".into());
+        base.pin_art.push(None);
+        base.running_hwnds.push(None);
+        base.preview_hwnds.push(None);
+        base.running_paths.push(None);
+        base.running_dots.push(false);
+        base.tray_id = Some(tray_slot_id);
+        base.order.push(tray_slot_id);
         if base.macos_style {
             // Classic macOS Dock rightmost Trash / Recycle Bin slot
             let tid = base.slots.len();

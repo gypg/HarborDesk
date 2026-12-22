@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>HarborDock Live Wallpaper</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #080b12;
+    user-select: none;
+    pointer-events: none;
+  }
+  .stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #080b12;
+  }
+  #wpVideo, #wpImg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+  #wpVideo.visible, #wpImg.visible {
+    display: block;
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <video id="wpVideo" autoplay loop muted playsinline preload="auto"></video>
+    <img id="wpImg" alt="" />
+  </div>
+<script>
+(() => {
+  const video = document.getElementById('wpVideo');
+  const img = document.getElementById('wpImg');
+  let activeKind = '';
+
+  function ensurePlay() {
+    if (activeKind !== 'video' || !video.src) return;
+    const p = video.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        video.muted = true;
+        video.play().catch(() => {});
+      });
+    }
+  }
+
+  video.addEventListener('canplay', () => {
+    if (activeKind === 'video') {
+      video.classList.add('visible');
+      ensurePlay();
+    }
+  });
+  video.addEventListener('ended', () => {
+    if (activeKind === 'video') {
+      video.currentTime = 0;
+      ensurePlay();
+    }
+  });
+  img.addEventListener('load', () => {
+    if (activeKind === 'image') {
+      img.classList.add('visible');
+    }
+  });
+
+  function loadMedia(payload) {
+    const url = String(payload.url || '');
+    const kind = payload.kind === 'image' || payload.kind === 'gif' ? 'image' : 'video';
+    const muted = payload.muted !== false;
+    if (!url) return;
+    activeKind = kind;
+    if (kind === 'image') {
+      video.classList.remove('visible');
+      try { video.pause(); } catch {}
+      video.removeAttribute('src');
+      video.load();
+      img.classList.remove('visible');
+      img.src = url;
+    } else {
+      img.classList.remove('visible');
+      img.removeAttribute('src');
+      video.classList.remove('visible');
+      video.muted = muted;
+      video.loop = true;
+      video.src = url;
+      video.load();
+      ensurePlay();
+    }
+  }
+
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener('message', (ev) => {
+      const msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'loadMedia') {
+        loadMedia(msg);
+      } else if (msg.type === 'setMuted') {
+        video.muted = Boolean(msg.muted);
+        if (!video.muted) ensurePlay();
+      } else if (msg.type === 'stopMedia') {
+        activeKind = '';
+        video.classList.remove('visible');
+        img.classList.remove('visible');
+        try { video.pause(); } catch {}
+        video.removeAttribute('src');
+        img.removeAttribute('src');
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

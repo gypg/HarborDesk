@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>系统后台托盘 · HarborDock</title>
+<style>
+  :root {
+    --bg: rgba(20, 23, 30, 0.86);
+    --card: rgba(255, 255, 255, 0.065);
+    --card-hover: rgba(255, 255, 255, 0.13);
+    --border: rgba(255, 255, 255, 0.12);
+    --text: #f3f6fb;
+    --muted: rgba(235, 241, 252, 0.62);
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.18);
+  }
+  html[data-mode="light"] {
+    --bg: rgba(246, 249, 254, 0.90);
+    --card: rgba(15, 23, 42, 0.05);
+    --card-hover: rgba(15, 23, 42, 0.10);
+    --border: rgba(15, 23, 42, 0.11);
+    --text: #0f172a;
+    --muted: rgba(15, 23, 42, 0.58);
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-drag: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: transparent; color: var(--text);
+    font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  }
+  .panel {
+    width: 100%; height: 100%; display: flex; flex-direction: column;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 18px; padding: 12px 13px 11px;
+    backdrop-filter: blur(26px) saturate(165%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+  }
+  .head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .title { font-size: 13px; font-weight: 600; letter-spacing: 0.2px; }
+  .count {
+    font-size: 11px; padding: 1px 7px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600;
+  }
+  .actions { display: flex; gap: 5px; }
+  .icon-btn {
+    height: 26px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); font-size: 11px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px; transition: background 0.14s ease;
+  }
+  .icon-btn:hover { background: var(--card-hover); }
+  .search {
+    width: 100%; height: 30px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); font: inherit; font-size: 12px;
+    padding: 0 10px; outline: none; margin-bottom: 10px;
+  }
+  .search:focus { border-color: var(--accent); }
+  .grid {
+    flex: 1; overflow-y: auto; display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px; align-content: start; padding-right: 2px;
+  }
+  .grid::-webkit-scrollbar { width: 4px; }
+  .grid::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 4px; }
+  .tile {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; padding: 10px 6px 8px; border-radius: 13px;
+    background: var(--card); border: 1px solid transparent; cursor: pointer;
+    transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+  }
+  .tile:hover {
+    background: var(--card-hover); border-color: var(--border);
+    transform: translateY(-1px);
+  }
+  .tile:active { transform: scale(0.96); }
+  .ico {
+    width: 30px; height: 30px; border-radius: 8px; display: flex;
+    align-items: center; justify-content: center; overflow: hidden;
+    background: rgba(148, 163, 184, 0.16); font-size: 13px; font-weight: 700; color: var(--accent);
+  }
+  .ico img { width: 26px; height: 26px; object-fit: contain; }
+  .name {
+    width: 100%; text-align: center; font-size: 11px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .empty {
+    grid-column: 1 / -1; text-align: center; padding: 34px 12px;
+    color: var(--muted); font-size: 12px; line-height: 1.6;
+  }
+  .foot {
+    margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--muted);
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 11px;
+    padding: 5px 12px; border-radius: 99px; opacity: 0; pointer-events: none;
+    transition: opacity 0.16s ease;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="head">
+    <div class="title-wrap">
+      <span class="dot"></span>
+      <span class="title">后台运行程序</span>
+      <span class="count" id="cnt">0</span>
+    </div>
+    <div class="actions">
+      <button class="icon-btn" id="btnRefresh" title="刷新系统后台托盘">刷新</button>
+      <button class="icon-btn" id="btnClose" title="关闭">×</button>
+    </div>
+  </div>
+  <input class="search" id="q" placeholder="搜索后台程序（左键打开，右键原生菜单）" />
+  <div class="grid" id="grid"><div class="empty">正在扫描 Windows 系统后台托盘…</div></div>
+  <div class="foot">
+    <span>左键唤起窗口 · 右键弹出原生菜单</span>
+    <span id="hint">支持隐藏任务栏使用</span>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  const HOST = window.chrome && window.chrome.webview;
+  let seq = 1;
+  const pending = new Map();
+  let items = [];
+  let query = '';
+
+  function rpc(action, payload = {}) {
+    return new Promise((resolve) => {
+      if (!HOST) { resolve({}); return; }
+      const id = 'tp-' + (seq++);
+      pending.set(id, resolve);
+      HOST.postMessage(JSON.stringify({ id, action, payload }));
+    });
+  }
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => t.classList.remove('show'), 1500);
+  }
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+  function applyTheme(t) {
+    if (!t) return;
+    document.documentElement.dataset.mode = t.dark ? 'dark' : 'light';
+    if (t.accent) {
+      document.documentElement.style.setProperty('--accent', t.accent);
+    }
+  }
+  function render() {
+    const g = document.getElementById('grid');
+    const k = query.trim().toLowerCase();
+    const shown = k ? items.filter(it => (it.name || '').toLowerCase().includes(k) || (it.exeName || '').toLowerCase().includes(k)) : items;
+    document.getElementById('cnt').textContent = String(items.length);
+    if (!shown.length) {
+      g.innerHTML = `<div class="empty">${k ? '未找到匹配的后台程序' : '暂未检测到其他后台托盘程序<br/>点右上角「刷新」重新扫描'}</div>`;
+      return;
+    }
+    g.innerHTML = shown.map(it => {
+      const initials = (it.name || it.exeName || '?').trim().slice(0, 1).toUpperCase();
+      const icoHtml = it.icon ? `<img src="${it.icon}" alt="" />` : `<span>${esc(initials)}</span>`;
+      return `<div class="tile" data-id="${it.id}" title="${esc(it.name)}&#10;左键唤起 · 右键菜单">
+        <div class="ico">${icoHtml}</div>
+        <div class="name">${esc(it.name)}</div>
+      </div>`;
+    }).join('');
+  }
+  async function loadTray() {
+    const res = await rpc('getTrayItems');
+    if (res && res.theme) applyTheme(res.theme);
+    if (res && Array.isArray(res.items)) items = res.items;
+    render();
+  }
+
+  document.getElementById('q').oninput = (e) => { query = e.target.value; render(); };
+  document.getElementById('btnRefresh').onclick = () => { loadTray(); toast('已刷新后台程序'); };
+  document.getElementById('btnClose').onclick = () => rpc('windowCommand', { cmd: 'close' });
+
+  document.getElementById('grid').addEventListener('click', async (e) => {
+    const tile = e.target.closest('.tile');
+    if (!tile) return;
+    const res = await rpc('invokeTrayItem', { id: Number(tile.dataset.id), rightClick: false });
+    if (res && res.error) toast(res.error);
+  });
+  document.getElementById('grid').addEventListener('contextmenu', async (e) => {
+    const tile = e.target.closest('.tile');
+    if (!tile) return;
+    e.preventDefault();
+    const res = await rpc('invokeTrayItem', { id: Number(tile.dataset.id), rightClick: true });
+    if (res && res.error) toast(res.error);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') rpc('windowCommand', { cmd: 'close' });
+  });
+
+  if (HOST) {
+    HOST.addEventListener('message', (ev) => {
+      const msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (msg.replyTo && pending.has(msg.replyTo)) {
+        const fn = pending.get(msg.replyTo);
+        pending.delete(msg.replyTo);
+        fn(msg);
+      }
+    });
+    loadTray();
+  }
+})();
+</script>
+</body>
+</html>

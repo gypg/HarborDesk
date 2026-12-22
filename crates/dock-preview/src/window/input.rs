@@ -81,7 +81,13 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
                 }
             }
             if let (Some(Target::Item(a)), Some(Target::Item(b))) = (down, hit) {
-                if a == b && with(|u| u.scene.running_hwnd(a).is_some()) == Some(true) {
+                if a == b
+                    && with(|u| {
+                        u.scene.running_hwnd(a).is_some()
+                            || u.scene.is_tray(a)
+                            || u.scene.is_trash(a)
+                    }) == Some(true)
+                {
                     activate(h, a);
                     return;
                 }
@@ -99,6 +105,11 @@ pub(super) unsafe fn activate(h: HWND, i: usize) {
     }
     if with(|u| u.scene.is_trash(i)).unwrap_or(false) {
         crate::actions::open_recycle_bin();
+        return;
+    }
+    if with(|u| u.scene.is_tray(i)).unwrap_or(false) {
+        let r = anchor(h, i);
+        let _ = crate::actions::open_tray_popup_in_process(r);
         return;
     }
     if let Some(target_hwnd) = with(|u| u.scene.running_hwnd(i)).flatten() {
@@ -386,7 +397,17 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
             ));
         }
         7.. => {
-            if with(|u| u.scene.is_trash(i)).unwrap_or(false) {
+            if with(|u| u.scene.is_tray(i)).unwrap_or(false) {
+                entries.push(Entry::Header("Windows 后台托盘".into()));
+                entries.push(Entry::action(193, "展开后台运行程序", Icon::Open));
+                entries.push(Entry::action(152, "打开快捷控制中心", Icon::Layers));
+                entries.push(Entry::Separator);
+                entries.push(Entry::submenu(
+                    "Dock 快捷设置",
+                    Icon::Settings,
+                    build_dock_quick_submenu(h),
+                ));
+            } else if with(|u| u.scene.is_trash(i)).unwrap_or(false) {
                 let count = with(|u| u.scene.trash_count).unwrap_or(0);
                 let header = if count > 0 {
                     format!("废纸篓 · {count} 项")
@@ -545,6 +566,7 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
                 | 140
                 | 183
                 | 186..=190
+                | 193
                 | theme_pref::DARK
                 | theme_pref::LIGHT
                 | theme_pref::ORIGINAL,

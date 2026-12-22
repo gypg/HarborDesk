@@ -74,6 +74,7 @@ pub(super) struct IslandMotion {
     pub radius: Spring,
     pub expand_t: Spring,
     pub hover_t: Spring,
+    pub hide_t: Spring,
     pub tab_slide: Spring,
 }
 
@@ -85,28 +86,47 @@ impl IslandMotion {
             radius: Spring::at(radius),
             expand_t: Spring::at(0.0),
             hover_t: Spring::at(0.0),
+            hide_t: Spring::at(0.0),
             tab_slide: Spring::at(0.0),
         }
     }
 
-    pub fn set_targets(&mut self, width: f32, height: f32, radius: f32, expanded: bool, hovered: bool) {
+    pub fn set_targets(
+        &mut self,
+        width: f32,
+        height: f32,
+        radius: f32,
+        expanded: bool,
+        hovered: bool,
+        hidden: bool,
+    ) {
         self.width.target = width;
         self.height.target = height;
         self.radius.target = radius;
         self.expand_t.target = if expanded { 1.0 } else { 0.0 };
         self.hover_t.target = if hovered { 1.0 } else { 0.0 };
+        self.hide_t.target = if hidden { 1.0 } else { 0.0 };
     }
 
-    pub fn snap(&mut self, width: f32, height: f32, radius: f32, expanded: bool, hovered: bool) {
+    pub fn snap(
+        &mut self,
+        width: f32,
+        height: f32,
+        radius: f32,
+        expanded: bool,
+        hovered: bool,
+        hidden: bool,
+    ) {
         self.width.snap(width);
         self.height.snap(height);
         self.radius.snap(radius);
         self.expand_t.snap(if expanded { 1.0 } else { 0.0 });
         self.hover_t.snap(if hovered { 1.0 } else { 0.0 });
+        self.hide_t.snap(if hidden { 1.0 } else { 0.0 });
     }
 
     pub fn set_tab_target(&mut self, tab_idx: f32, snap: bool) {
-        let clamped = tab_idx.clamp(0.0, 2.0);
+        let clamped = tab_idx.clamp(0.0, 4.0);
         if snap {
             self.tab_slide.snap(clamped);
         } else {
@@ -122,6 +142,7 @@ impl IslandMotion {
         active |= self.radius.step(dt, 0.36, 0.84, reduced);
         active |= self.expand_t.step_unit(dt, 0.32, 0.90, reduced);
         active |= self.hover_t.step_unit(dt, 0.24, 0.88, reduced);
+        active |= self.hide_t.step_unit(dt, 0.34, 0.94, reduced);
         if reduced {
             let moved = (self.tab_slide.value - self.tab_slide.target).abs() > 0.002;
             self.tab_slide.snap(self.tab_slide.target);
@@ -132,7 +153,7 @@ impl IslandMotion {
             let disp = self.tab_slide.value - self.tab_slide.target;
             let accel = -omega * omega * disp - 2.0 * 0.82 * omega * self.tab_slide.velocity;
             self.tab_slide.velocity += accel * step_dt;
-            self.tab_slide.value = (self.tab_slide.value + self.tab_slide.velocity * step_dt).clamp(-0.12, 2.12);
+            self.tab_slide.value = (self.tab_slide.value + self.tab_slide.velocity * step_dt).clamp(-0.12, 4.12);
             if (self.tab_slide.value - self.tab_slide.target).abs() < 0.005
                 && self.tab_slide.velocity.abs() < 0.025
             {

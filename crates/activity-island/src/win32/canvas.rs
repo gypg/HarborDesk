@@ -38,6 +38,22 @@ pub(super) enum ExpandTab {
     Monitor,
     Clock,
     Focus,
+    Clipboard,
+    Stash,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum IslandShape {
+    Capsule,
+    Notch,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum IslandMaterial {
+    Obsidian,
+    Liquid,
+    Frosted,
+    Acrylic,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,16 +63,38 @@ pub(super) enum HitAction {
     TabMonitor,
     TabClock,
     TabFocus,
+    TabClipboard,
+    TabStash,
     FocusToggle,
     FocusReset,
     FocusPreset15,
     FocusPreset25,
     FocusPreset45,
+    ClipCopy(u8),
+    ClipDelete(u8),
+    ClipClear,
+    StashOpen(u8),
+    StashDelete(u8),
+    StashCopyAll,
+    StashClear,
     Previous,
     PlayPause,
     Next,
     Complete,
     ToggleTopmost,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct ClipPreview {
+    pub label: String,
+    pub tag: String,
+    pub copied_flash: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct StashPreview {
+    pub name: String,
+    pub ext: String,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -93,6 +131,7 @@ pub(super) struct RenderModel {
     pub radius: f32,
     pub expand_t: f32,
     pub hover_t: f32,
+    pub hide_t: f32,
     pub tucked: bool,
     pub expanded: bool,
     pub active: bool,
@@ -137,6 +176,14 @@ pub(super) struct RenderModel {
     pub snap_center_guide: bool,
     pub toast_text: Option<String>,
     pub toast_accent: u32,
+    pub toast_is_check: bool,
+    pub shape: IslandShape,
+    pub material: IslandMaterial,
+    pub clip_items: Vec<ClipPreview>,
+    pub clip_total: usize,
+    pub stash_items: Vec<StashPreview>,
+    pub stash_total: usize,
+    pub stash_copied_flash: bool,
     pub complete_label: String,
     pub topmost_label: String,
     pub idle_footer: String,
@@ -152,7 +199,7 @@ pub(super) struct HitZone {
 
 pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
     let mut zones = Vec::new();
-    if model.tucked && !model.expanded {
+    if (model.tucked || model.hide_t > 0.65) && !model.expanded {
         return zones;
     }
     let px = PAD_X;
@@ -170,10 +217,10 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
             action: HitAction::Close,
             rect: DipRect::new(px + pw - 36.0, py + 10.0, 26.0, 26.0),
         });
-        let seg_w = 228.0f32.min(pw - 28.0);
+        let seg_w = 340.0f32.min(pw - 24.0);
         let seg_x = px + (pw - seg_w) * 0.5;
         let seg_y = py + 44.0;
-        let seg_item_w = seg_w / 3.0;
+        let seg_item_w = seg_w / 5.0;
         zones.push(HitZone {
             action: HitAction::TabMonitor,
             rect: DipRect::new(seg_x, seg_y, seg_item_w, 26.0),
@@ -185,6 +232,14 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
         zones.push(HitZone {
             action: HitAction::TabFocus,
             rect: DipRect::new(seg_x + seg_item_w * 2.0, seg_y, seg_item_w, 26.0),
+        });
+        zones.push(HitZone {
+            action: HitAction::TabClipboard,
+            rect: DipRect::new(seg_x + seg_item_w * 3.0, seg_y, seg_item_w, 26.0),
+        });
+        zones.push(HitZone {
+            action: HitAction::TabStash,
+            rect: DipRect::new(seg_x + seg_item_w * 4.0, seg_y, seg_item_w, 26.0),
         });
 
         let card_x = px + 14.0;
@@ -216,6 +271,46 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
                 action: HitAction::FocusToggle,
                 rect: DipRect::new(card_x + card_w - 92.0, btn_y, 78.0, 28.0),
             });
+        } else if model.tab == ExpandTab::Clipboard {
+            if !model.clip_items.is_empty() {
+                zones.push(HitZone {
+                    action: HitAction::ClipClear,
+                    rect: DipRect::new(card_x + card_w - 52.0, card_y + 7.0, 42.0, 20.0),
+                });
+            }
+            for idx in 0..model.clip_items.len().min(4) {
+                let row_y = card_y + 30.0 + idx as f32 * 25.5;
+                zones.push(HitZone {
+                    action: HitAction::ClipCopy(idx as u8),
+                    rect: DipRect::new(card_x + 8.0, row_y, (card_w - 40.0).max(40.0), 23.5),
+                });
+                zones.push(HitZone {
+                    action: HitAction::ClipDelete(idx as u8),
+                    rect: DipRect::new(card_x + card_w - 30.0, row_y + 1.5, 22.0, 20.5),
+                });
+            }
+        } else if model.tab == ExpandTab::Stash {
+            if !model.stash_items.is_empty() {
+                zones.push(HitZone {
+                    action: HitAction::StashCopyAll,
+                    rect: DipRect::new(card_x + card_w - 118.0, card_y + 7.0, 62.0, 20.0),
+                });
+                zones.push(HitZone {
+                    action: HitAction::StashClear,
+                    rect: DipRect::new(card_x + card_w - 52.0, card_y + 7.0, 42.0, 20.0),
+                });
+            }
+            for idx in 0..model.stash_items.len().min(4) {
+                let row_y = card_y + 30.0 + idx as f32 * 25.5;
+                zones.push(HitZone {
+                    action: HitAction::StashOpen(idx as u8),
+                    rect: DipRect::new(card_x + 8.0, row_y, (card_w - 40.0).max(40.0), 23.5),
+                });
+                zones.push(HitZone {
+                    action: HitAction::StashDelete(idx as u8),
+                    rect: DipRect::new(card_x + card_w - 30.0, row_y + 1.5, 22.0, 20.5),
+                });
+            }
         }
 
         let battery_h = if model.tab == ExpandTab::Monitor && model.has_battery {
@@ -293,6 +388,7 @@ pub(super) struct IslandCanvas {
     mem_dc: HDC,
     bitmap: HBITMAP,
     old_bmp: HGDIOBJ,
+    bits: *mut u8,
     surf_w: i32,
     surf_h: i32,
 }
@@ -397,6 +493,7 @@ impl IslandCanvas {
             mem_dc,
             bitmap: 0,
             old_bmp: 0,
+            bits: std::ptr::null_mut(),
             surf_w: 0,
             surf_h: 0,
         })
@@ -424,6 +521,7 @@ impl IslandCanvas {
         }
         self.old_bmp = SelectObject(self.mem_dc, bmp);
         self.bitmap = bmp;
+        self.bits = bits.cast::<u8>();
         self.surf_w = w;
         self.surf_h = h;
         true
@@ -437,6 +535,7 @@ impl IslandCanvas {
             DeleteObject(self.bitmap);
             self.bitmap = 0;
             self.old_bmp = 0;
+            self.bits = std::ptr::null_mut();
             self.surf_w = 0;
             self.surf_h = 0;
         }
@@ -483,6 +582,27 @@ impl IslandCanvas {
             return false;
         }
 
+        if !self.bits.is_null() {
+            let shadow_boost = 1.0 + 0.22 * model.expand_t.clamp(0.0, 1.0);
+            let pill_w = model.pill_w.max(24.0);
+            let pill_h = model.pill_h.max(8.0);
+            let radius = model.radius.clamp(2.0, pill_w.min(pill_h) * 0.5);
+            composite_smooth_shadow(
+                self.bits,
+                px_w,
+                px_h,
+                scale,
+                PAD_X,
+                PAD_TOP,
+                pill_w,
+                pill_h,
+                radius,
+                shadow_boost,
+                model.expand_t.clamp(0.0, 1.0),
+                model.shape == IslandShape::Notch,
+            );
+        }
+
         let dst = POINT {
             x: screen_x,
             y: screen_y,
@@ -492,10 +612,12 @@ impl IslandCanvas {
             cy: px_h,
         };
         let src = POINT { x: 0, y: 0 };
+        let hide = model.hide_t.clamp(0.0, 1.0);
+        let alpha = ((1.0 - hide).powf(1.35) * 255.0).round().clamp(0.0, 255.0) as u8;
         let blend = BLENDFUNCTION {
             BlendOp: AC_SRC_OVER as u8,
             BlendFlags: 0,
-            SourceConstantAlpha: 255,
+            SourceConstantAlpha: alpha,
             AlphaFormat: AC_SRC_ALPHA as u8,
         };
         UpdateLayeredWindow(
@@ -586,38 +708,26 @@ impl IslandCanvas {
         let r = m.radius.clamp(2.0, pw.min(ph) * 0.5);
         let curvature = 2.0 + 1.4 * m.expand_t.clamp(0.0, 1.0);
 
-        // 1. Multi-layer soft ambient drop shadow beneath the floating obsidian island
-        let shadow_boost = 1.0 + 0.25 * m.expand_t.clamp(0.0, 1.0);
-        for (spread, dy, alpha) in [
-            (10.0, 8.0, 0.055),
-            (6.5, 5.5, 0.095),
-            (3.5, 3.0, 0.145),
-            (1.2, 1.2, 0.18),
-        ] {
-            let sr = (r + spread * 0.5).min((pw + spread * 2.0).min(ph + spread * 2.0) * 0.5);
-            if let Ok(geo) = superellipse_path(
-                &self.d2d,
-                px - spread,
-                py + dy - spread * 0.45,
-                pw + spread * 2.0,
-                ph + spread * 1.6,
-                sr,
-                curvature,
-            ) {
-                self.brush.SetColor(&rgba(0x000000, alpha * shadow_boost));
-                self.rt.FillGeometry(&geo, &self.brush, None);
-            }
-        }
-
-        // 2. Main obsidian superellipse body + top optical glass sheen + specular hairline rim
-        let Ok(body) = superellipse_path(&self.d2d, px, py, pw, ph, r, curvature) else {
+        // 1. Main body (Capsule superellipse or Lume-style Attached Notch with concave shoulders)
+        // (Smooth analytical Gaussian drop shadow is composited DST_OVER in `present`.)
+        let body_res = match m.shape {
+            IslandShape::Notch => notch_path(&self.d2d, px, py, pw, ph, r),
+            IslandShape::Capsule => superellipse_path(&self.d2d, px, py, pw, ph, r, curvature),
+        };
+        let Ok(body) = body_res else {
             return;
         };
-        self.brush.SetColor(&rgba(0x0A0C12, 0.96));
+        let (body_rgb, body_alpha, sheen_base, rim_base) = match m.material {
+            IslandMaterial::Obsidian => (0x080A0Fu32, 0.965f32, 0.065f32, 0.16f32),
+            IslandMaterial::Liquid => (0x0F1726u32, 0.74f32, 0.16f32, 0.34f32),
+            IslandMaterial::Frosted => (0x182130u32, 0.87f32, 0.11f32, 0.25f32),
+            IslandMaterial::Acrylic => (0x131720u32, 0.82f32, 0.095f32, 0.22f32),
+        };
+        self.brush.SetColor(&rgba(body_rgb, body_alpha));
         self.rt.FillGeometry(&body, &self.brush, None);
 
         // Subtle top ambient sheen gradient (non-purple cool slate glass highlight)
-        let sheen_alpha = 0.065 + 0.035 * m.hover_t.clamp(0.0, 1.0);
+        let sheen_alpha = sheen_base + 0.035 * m.hover_t.clamp(0.0, 1.0);
         if let Ok(stops) = self.rt.CreateGradientStopCollection(
             &[
                 D2D1_GRADIENT_STOP {
@@ -649,7 +759,7 @@ impl IslandCanvas {
         }
 
         // Directional 1px inner-feeling optical rim
-        let rim_top = 0.16 + 0.11 * m.hover_t.clamp(0.0, 1.0);
+        let rim_top = rim_base + 0.10 * m.hover_t.clamp(0.0, 1.0);
         if let Ok(stops) = self.rt.CreateGradientStopCollection(
             &[
                 D2D1_GRADIENT_STOP {
@@ -698,31 +808,16 @@ impl IslandCanvas {
             let _ = std::mem::ManuallyDrop::into_inner(params.geometricMask);
         }
 
-        // 3. Tucked sliver
-        if m.tucked && m.expand_t < 0.05 && ph < 18.0 {
-            let bar_w = (pw * 0.34).min(40.0);
-            let bar_x = px + (pw - bar_w) * 0.5;
-            let bar_y = py + (ph - 3.0) * 0.5;
-            self.brush.SetColor(&rgba(0x94A3B8, 0.45));
-            self.rt.FillRoundedRectangle(
-                &D2D1_ROUNDED_RECT {
-                    rect: DipRect::new(bar_x, bar_y, bar_w, 3.0).to_d2d(),
-                    radiusX: 1.5,
-                    radiusY: 1.5,
-                },
-                &self.brush,
-            );
-        } else {
-            let exp = m.expand_t.clamp(0.0, 1.0);
-            let compact_alpha = (1.0 - exp * 1.9).clamp(0.0, 1.0);
-            let expanded_alpha = ((exp - 0.25) / 0.75).clamp(0.0, 1.0);
+        // 3. Compact / Expanded content (idle hide smoothly slides up & fades out via hide_t)
+        let exp = m.expand_t.clamp(0.0, 1.0);
+        let compact_alpha = (1.0 - exp * 1.9).clamp(0.0, 1.0);
+        let expanded_alpha = ((exp - 0.25) / 0.75).clamp(0.0, 1.0);
 
-            if compact_alpha > 0.02 {
-                self.paint_compact(m, px, py, pw, ph, compact_alpha);
-            }
-            if expanded_alpha > 0.02 {
-                self.paint_expanded(m, px, py, pw, ph, expanded_alpha);
-            }
+        if compact_alpha > 0.02 {
+            self.paint_compact(m, px, py, pw, ph, compact_alpha);
+        }
+        if expanded_alpha > 0.02 {
+            self.paint_expanded(m, px, py, pw, ph, expanded_alpha);
         }
 
         if layer.is_some() {
@@ -777,6 +872,32 @@ impl IslandCanvas {
                     None,
                 );
             }
+        } else if has_toast && m.toast_is_check {
+            let cx_icon = px + 18.0;
+            self.brush.SetColor(&rgba(m.toast_accent, 0.22 * alpha));
+            self.rt.FillEllipse(
+                &D2D1_ELLIPSE {
+                    point: Vector2 { X: cx_icon, Y: cy },
+                    radiusX: 9.0,
+                    radiusY: 9.0,
+                },
+                &self.brush,
+            );
+            self.brush.SetColor(&rgba(m.toast_accent, 0.98 * alpha));
+            self.rt.DrawLine(
+                Vector2 { X: cx_icon - 4.0, Y: cy + 0.2 },
+                Vector2 { X: cx_icon - 1.1, Y: cy + 3.2 },
+                &self.brush,
+                1.85,
+                &self.round_stroke,
+            );
+            self.rt.DrawLine(
+                Vector2 { X: cx_icon - 1.1, Y: cy + 3.2 },
+                Vector2 { X: cx_icon + 4.4, Y: cy - 3.2 },
+                &self.brush,
+                1.85,
+                &self.round_stroke,
+            );
         } else if !has_toast && m.active && !m.has_reminder && m.playing {
             self.draw_wave_bars(px + 14.0, cy, 12.0, m.pulse_phase, 0x34D399, alpha);
         } else {
@@ -813,7 +934,9 @@ impl IslandCanvas {
         }
 
         // Crisp tabular clock
-        let time_x = if has_compact_art || (!has_toast && m.active && !m.has_reminder && m.playing)
+        let time_x = if has_compact_art
+            || (has_toast && m.toast_is_check)
+            || (!has_toast && m.active && !m.has_reminder && m.playing)
         {
             px + 33.0
         } else {
@@ -989,8 +1112,8 @@ impl IslandCanvas {
             }
         }
 
-        // 1.5 Borderless 3-segment glass pill tab switcher (监控 / 时钟 / 专注)
-        let seg_w = 228.0f32.min(pw - 28.0);
+        // 1.5 Borderless 5-segment glass pill tab switcher (监控 / 时钟 / 专注 / 剪贴板 / 暂存)
+        let seg_w = 340.0f32.min(pw - 24.0);
         let seg_x = px + (pw - seg_w) * 0.5;
         let seg_y = py + 44.0;
         let seg_h = 26.0;
@@ -1003,9 +1126,9 @@ impl IslandCanvas {
             },
             &self.brush,
         );
-        let seg_item_w = seg_w / 3.0;
+        let seg_item_w = seg_w / 5.0;
         // Smooth spring-driven sliding active tab pill tinted with global theme accent
-        let slider_pos = m.tab_slide.clamp(0.0, 2.0);
+        let slider_pos = m.tab_slide.clamp(0.0, 4.0);
         let slider_x = seg_x + seg_item_w * slider_pos + 2.0;
         let slider_rect = DipRect::new(slider_x, seg_y + 2.0, seg_item_w - 4.0, seg_h - 4.0);
         self.brush.SetColor(&rgba(m.theme_accent, 0.16 * alpha));
@@ -1041,6 +1164,8 @@ impl IslandCanvas {
             (ExpandTab::Monitor, HitAction::TabMonitor, "监控"),
             (ExpandTab::Clock, HitAction::TabClock, "时钟"),
             (ExpandTab::Focus, HitAction::TabFocus, "专注"),
+            (ExpandTab::Clipboard, HitAction::TabClipboard, "剪贴板"),
+            (ExpandTab::Stash, HitAction::TabStash, "暂存"),
         ]
         .into_iter()
         .enumerate()
@@ -1374,6 +1499,272 @@ impl IslandCanvas {
                     &self.brush,
                 );
                 self.draw_text(lbl, &self.fmt_pill_btn, toggle_r, fg_col, alpha);
+            }
+            ExpandTab::Clipboard => {
+                let header_r = DipRect::new(card_x + 12.0, card_y + 7.0, card_w - 72.0, 20.0);
+                let head_text = if m.clip_total == 0 {
+                    "剪贴板历史 · 复制内容自动记录".to_string()
+                } else {
+                    format!("剪贴板历史 · 共 {} 项（点击回贴）", m.clip_total)
+                };
+                self.draw_text(&head_text, &self.fmt_caption, header_r, 0x94A3B8, 0.90 * alpha);
+                if !m.clip_items.is_empty() {
+                    let clr_r = DipRect::new(card_x + card_w - 52.0, card_y + 7.0, 42.0, 20.0);
+                    let clr_hov = m.hover_action == Some(HitAction::ClipClear);
+                    self.brush.SetColor(&rgba(
+                        if clr_hov { 0xFB7185 } else { 0xFFFFFF },
+                        (if clr_hov { 0.18 } else { 0.06 }) * alpha,
+                    ));
+                    self.rt.FillRoundedRectangle(
+                        &D2D1_ROUNDED_RECT {
+                            rect: clr_r.to_d2d(),
+                            radiusX: 10.0,
+                            radiusY: 10.0,
+                        },
+                        &self.brush,
+                    );
+                    self.draw_text(
+                        "清空",
+                        &self.fmt_ring_sub,
+                        clr_r,
+                        if clr_hov { 0xFDA4AF } else { 0x94A3B8 },
+                        0.95 * alpha,
+                    );
+                }
+                if m.clip_items.is_empty() {
+                    self.draw_text(
+                        "复制文本、文件或截图时，灵动岛会自动弹出勾选并保存在此处",
+                        &self.fmt_caption,
+                        DipRect::new(card_x + 14.0, card_y + 56.0, card_w - 28.0, 34.0),
+                        0x64748B,
+                        0.92 * alpha,
+                    );
+                } else {
+                    for (idx, item) in m.clip_items.iter().take(4).enumerate() {
+                        let row_y = card_y + 30.0 + idx as f32 * 25.5;
+                        let copy_r =
+                            DipRect::new(card_x + 8.0, row_y, (card_w - 40.0).max(40.0), 23.5);
+                        let del_r = DipRect::new(card_x + card_w - 30.0, row_y + 1.5, 22.0, 20.5);
+                        let row_hov = m.hover_action == Some(HitAction::ClipCopy(idx as u8));
+                        let del_hov = m.hover_action == Some(HitAction::ClipDelete(idx as u8));
+                        if row_hov || item.copied_flash {
+                            self.brush.SetColor(&rgba(
+                                if item.copied_flash { 0x34D399 } else { 0xFFFFFF },
+                                (if item.copied_flash { 0.14 } else { 0.075 }) * alpha,
+                            ));
+                            self.rt.FillRoundedRectangle(
+                                &D2D1_ROUNDED_RECT {
+                                    rect: copy_r.to_d2d(),
+                                    radiusX: 8.0,
+                                    radiusY: 8.0,
+                                },
+                                &self.brush,
+                            );
+                        }
+                        if item.copied_flash {
+                            let cx_i = copy_r.x + 12.0;
+                            let cy_i = copy_r.y + copy_r.h * 0.5;
+                            self.brush.SetColor(&rgba(0x34D399, 0.98 * alpha));
+                            self.rt.DrawLine(
+                                Vector2 { X: cx_i - 3.6, Y: cy_i + 0.2 },
+                                Vector2 { X: cx_i - 0.8, Y: cy_i + 3.0 },
+                                &self.brush,
+                                1.6,
+                                &self.round_stroke,
+                            );
+                            self.rt.DrawLine(
+                                Vector2 { X: cx_i - 0.8, Y: cy_i + 3.0 },
+                                Vector2 { X: cx_i + 4.0, Y: cy_i - 3.0 },
+                                &self.brush,
+                                1.6,
+                                &self.round_stroke,
+                            );
+                        } else {
+                            let tag_r = DipRect::new(copy_r.x + 4.0, copy_r.y + 3.5, 32.0, 16.5);
+                            self.brush.SetColor(&rgba(m.theme_accent, 0.16 * alpha));
+                            self.rt.FillRoundedRectangle(
+                                &D2D1_ROUNDED_RECT {
+                                    rect: tag_r.to_d2d(),
+                                    radiusX: 5.5,
+                                    radiusY: 5.5,
+                                },
+                                &self.brush,
+                            );
+                            self.draw_text(
+                                &item.tag,
+                                &self.fmt_ring_sub,
+                                tag_r,
+                                m.theme_accent,
+                                0.95 * alpha,
+                            );
+                        }
+                        let text_x = copy_r.x + if item.copied_flash { 24.0 } else { 42.0 };
+                        let text_w = (copy_r.x + copy_r.w - text_x - 6.0).max(20.0);
+                        self.draw_text(
+                            if item.copied_flash { "已拷贝到剪贴板" } else { &item.label },
+                            &self.fmt_caption,
+                            DipRect::new(text_x, copy_r.y, text_w, copy_r.h),
+                            if item.copied_flash { 0x34D399 } else { 0xE2E8F0 },
+                            0.95 * alpha,
+                        );
+                        if del_hov {
+                            self.brush.SetColor(&rgba(0xFB7185, 0.18 * alpha));
+                            self.rt.FillRoundedRectangle(
+                                &D2D1_ROUNDED_RECT {
+                                    rect: del_r.to_d2d(),
+                                    radiusX: 6.0,
+                                    radiusY: 6.0,
+                                },
+                                &self.brush,
+                            );
+                        }
+                        self.draw_close_x(
+                            del_r.x + del_r.w * 0.5,
+                            del_r.y + del_r.h * 0.5,
+                            3.2,
+                            if del_hov { 0xFDA4AF } else { 0x64748B },
+                            (if del_hov { 0.95 } else { 0.72 }) * alpha,
+                        );
+                    }
+                }
+            }
+            ExpandTab::Stash => {
+                let header_r = DipRect::new(card_x + 12.0, card_y + 7.0, card_w - 134.0, 20.0);
+                let head_text = if m.stash_total == 0 {
+                    "文件暂存箱 · 拖入文件即可暂存".to_string()
+                } else {
+                    format!("文件暂存箱 · 共 {} 项（点击打开）", m.stash_total)
+                };
+                self.draw_text(&head_text, &self.fmt_caption, header_r, 0x94A3B8, 0.90 * alpha);
+                if !m.stash_items.is_empty() {
+                    let copy_r = DipRect::new(card_x + card_w - 118.0, card_y + 7.0, 62.0, 20.0);
+                    let copy_hov = m.hover_action == Some(HitAction::StashCopyAll);
+                    self.brush.SetColor(&rgba(
+                        if m.stash_copied_flash {
+                            0x34D399
+                        } else if copy_hov {
+                            m.theme_accent
+                        } else {
+                            0xFFFFFF
+                        },
+                        (if m.stash_copied_flash || copy_hov { 0.22 } else { 0.08 }) * alpha,
+                    ));
+                    self.rt.FillRoundedRectangle(
+                        &D2D1_ROUNDED_RECT {
+                            rect: copy_r.to_d2d(),
+                            radiusX: 10.0,
+                            radiusY: 10.0,
+                        },
+                        &self.brush,
+                    );
+                    self.draw_text(
+                        if m.stash_copied_flash { "已复制" } else { "复制全部" },
+                        &self.fmt_ring_sub,
+                        copy_r,
+                        if m.stash_copied_flash {
+                            0x34D399
+                        } else if copy_hov {
+                            0xF8FAFC
+                        } else {
+                            0xCBD5E1
+                        },
+                        0.96 * alpha,
+                    );
+                    let clr_r = DipRect::new(card_x + card_w - 52.0, card_y + 7.0, 42.0, 20.0);
+                    let clr_hov = m.hover_action == Some(HitAction::StashClear);
+                    self.brush.SetColor(&rgba(
+                        if clr_hov { 0xFB7185 } else { 0xFFFFFF },
+                        (if clr_hov { 0.18 } else { 0.06 }) * alpha,
+                    ));
+                    self.rt.FillRoundedRectangle(
+                        &D2D1_ROUNDED_RECT {
+                            rect: clr_r.to_d2d(),
+                            radiusX: 10.0,
+                            radiusY: 10.0,
+                        },
+                        &self.brush,
+                    );
+                    self.draw_text(
+                        "清空",
+                        &self.fmt_ring_sub,
+                        clr_r,
+                        if clr_hov { 0xFDA4AF } else { 0x94A3B8 },
+                        0.95 * alpha,
+                    );
+                }
+                if m.stash_items.is_empty() {
+                    self.draw_text(
+                        "直接将桌面或文件夹中的任意文件拖到灵动岛上暂存，随时一键复制全部",
+                        &self.fmt_caption,
+                        DipRect::new(card_x + 14.0, card_y + 56.0, card_w - 28.0, 34.0),
+                        0x64748B,
+                        0.92 * alpha,
+                    );
+                } else {
+                    for (idx, item) in m.stash_items.iter().take(4).enumerate() {
+                        let row_y = card_y + 30.0 + idx as f32 * 25.5;
+                        let open_r =
+                            DipRect::new(card_x + 8.0, row_y, (card_w - 40.0).max(40.0), 23.5);
+                        let del_r = DipRect::new(card_x + card_w - 30.0, row_y + 1.5, 22.0, 20.5);
+                        let row_hov = m.hover_action == Some(HitAction::StashOpen(idx as u8));
+                        let del_hov = m.hover_action == Some(HitAction::StashDelete(idx as u8));
+                        if row_hov {
+                            self.brush.SetColor(&rgba(0xFFFFFF, 0.075 * alpha));
+                            self.rt.FillRoundedRectangle(
+                                &D2D1_ROUNDED_RECT {
+                                    rect: open_r.to_d2d(),
+                                    radiusX: 8.0,
+                                    radiusY: 8.0,
+                                },
+                                &self.brush,
+                            );
+                        }
+                        let tag_r = DipRect::new(open_r.x + 4.0, open_r.y + 3.5, 36.0, 16.5);
+                        self.brush.SetColor(&rgba(0x38BDF8, 0.16 * alpha));
+                        self.rt.FillRoundedRectangle(
+                            &D2D1_ROUNDED_RECT {
+                                rect: tag_r.to_d2d(),
+                                radiusX: 5.5,
+                                radiusY: 5.5,
+                            },
+                            &self.brush,
+                        );
+                        self.draw_text(
+                            &item.ext,
+                            &self.fmt_ring_sub,
+                            tag_r,
+                            0x7DD3FC,
+                            0.95 * alpha,
+                        );
+                        let text_x = open_r.x + 46.0;
+                        let text_w = (open_r.x + open_r.w - text_x - 6.0).max(20.0);
+                        self.draw_text(
+                            &item.name,
+                            &self.fmt_caption,
+                            DipRect::new(text_x, open_r.y, text_w, open_r.h),
+                            0xE2E8F0,
+                            0.95 * alpha,
+                        );
+                        if del_hov {
+                            self.brush.SetColor(&rgba(0xFB7185, 0.18 * alpha));
+                            self.rt.FillRoundedRectangle(
+                                &D2D1_ROUNDED_RECT {
+                                    rect: del_r.to_d2d(),
+                                    radiusX: 6.0,
+                                    radiusY: 6.0,
+                                },
+                                &self.brush,
+                            );
+                        }
+                        self.draw_close_x(
+                            del_r.x + del_r.w * 0.5,
+                            del_r.y + del_r.h * 0.5,
+                            3.2,
+                            if del_hov { 0xFDA4AF } else { 0x64748B },
+                            (if del_hov { 0.95 } else { 0.72 }) * alpha,
+                        );
+                    }
+                }
             }
         }
 
@@ -2074,6 +2465,222 @@ fn lighten_rgb(rgb: u32, amount: f32) -> u32 {
     let ng = (g + (255.0 - g) * t).round().clamp(0.0, 255.0) as u32;
     let nb = (b + (255.0 - b) * t).round().clamp(0.0, 255.0) as u32;
     (nr << 16) | (ng << 8) | nb
+}
+
+#[inline]
+fn approx_half_erfc(x: f32) -> f32 {
+    if x <= -4.5 {
+        return 1.0;
+    }
+    if x >= 4.5 {
+        return 0.0;
+    }
+    let ax = x.abs();
+    let t = 1.0 / (1.0 + 0.3275911 * ax);
+    let poly = t
+        * (0.254829592
+            + t * (-0.284496736
+                + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+    let erfc_pos = poly * (-ax * ax).exp();
+    if x >= 0.0 {
+        0.5 * erfc_pos
+    } else {
+        1.0 - 0.5 * erfc_pos
+    }
+}
+
+#[inline]
+fn rounded_rect_sdf(px: f32, py: f32, cx: f32, cy: f32, hx: f32, hy: f32, r: f32) -> f32 {
+    let qx = (px - cx).abs() - hx;
+    let qy = (py - cy).abs() - hy;
+    qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - r
+}
+
+/// Continuous analytical Gaussian shadow alpha (zero discrete outlines or banding).
+pub(super) fn smooth_shadow_alpha(
+    x_dip: f32,
+    y_dip: f32,
+    card_x: f32,
+    card_y: f32,
+    card_w: f32,
+    card_h: f32,
+    radius: f32,
+    strength: f32,
+    expand_t: f32,
+) -> f32 {
+    let t = expand_t.clamp(0.0, 1.0);
+    let shrink_x = 1.2;
+    let shrink_y = 0.8;
+    let sw = (card_w - shrink_x * 2.0).max(6.0);
+    let sh = (card_h - shrink_y * 2.0).max(4.0);
+    let sr = (radius - 0.6).clamp(1.5, sw.min(sh) * 0.5);
+    let cx = card_x + card_w * 0.5;
+    let hx = (sw * 0.5 - sr).max(0.0);
+    let hy = (sh * 0.5 - sr).max(0.0);
+
+    let dy1 = 1.2 + 0.8 * t;
+    let sd1 = rounded_rect_sdf(x_dip, y_dip, cx, card_y + card_h * 0.5 + dy1, hx, hy, sr);
+    let sigma1 = 2.0;
+    let a1 = (0.19 * strength) * approx_half_erfc(sd1 / (1.4142135 * sigma1));
+
+    let dy2 = 3.0 + 2.2 * t;
+    let sd2 = rounded_rect_sdf(x_dip, y_dip, cx, card_y + card_h * 0.5 + dy2, hx, hy, sr);
+    let sigma2 = 4.6 + 0.8 * t;
+    let a2 = (0.14 * strength) * approx_half_erfc(sd2 / (1.4142135 * sigma2));
+
+    (1.0 - (1.0 - a1.clamp(0.0, 1.0)) * (1.0 - a2.clamp(0.0, 1.0))).clamp(0.0, 1.0)
+}
+
+/// Composites a continuous Gaussian drop shadow behind an already-drawn premultiplied BGRA surface (`DST_OVER`).
+pub(super) unsafe fn composite_smooth_shadow(
+    bits: *mut u8,
+    px_w: i32,
+    px_h: i32,
+    scale: f32,
+    card_x: f32,
+    card_y: f32,
+    card_w: f32,
+    card_h: f32,
+    radius: f32,
+    strength: f32,
+    expand_t: f32,
+    attached_top: bool,
+) {
+    if bits.is_null() || px_w <= 0 || px_h <= 0 || scale <= 0.0 || strength <= 0.0 {
+        return;
+    }
+    let inv_scale = 1.0 / scale;
+    let w_usize = px_w as usize;
+    let h_usize = px_h as usize;
+    let buf = std::slice::from_raw_parts_mut(bits, w_usize * h_usize * 4);
+    let fade_px = 2.5 * scale;
+    for y in 0..h_usize {
+        let y_f = y as f32 + 0.5;
+        let edge_y = (y_f / fade_px).min((px_h as f32 - y_f) / fade_px).clamp(0.0, 1.0);
+        if edge_y <= 0.0 {
+            continue;
+        }
+        let y_dip = y_f * inv_scale;
+        let top_gate = if attached_top {
+            ((y_dip - card_y) / 4.0).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        if top_gate <= 0.0 {
+            continue;
+        }
+        let row_off = y * w_usize * 4;
+        for x in 0..w_usize {
+            let off = row_off + x * 4;
+            let fg_a = buf[off + 3];
+            if fg_a == 255 {
+                continue;
+            }
+            let x_f = x as f32 + 0.5;
+            let edge_x = (x_f / fade_px).min((px_w as f32 - x_f) / fade_px).clamp(0.0, 1.0);
+            let edge = edge_x.min(edge_y);
+            if edge <= 0.0 {
+                continue;
+            }
+            let s_a = smooth_shadow_alpha(
+                x_f * inv_scale,
+                y_dip,
+                card_x,
+                card_y,
+                card_w,
+                card_h,
+                radius,
+                strength,
+                expand_t,
+            ) * edge
+                * top_gate;
+            if s_a <= 0.0015 {
+                continue;
+            }
+            let fg_af = fg_a as f32 / 255.0;
+            let out_a = (fg_af + s_a * (1.0 - fg_af)).clamp(0.0, 1.0);
+            buf[off + 3] = (out_a * 255.0).round() as u8;
+        }
+    }
+}
+
+/// Builds a Lume-style top-attached notch path with concave top shoulders and smooth lower corners.
+unsafe fn notch_path(
+    d2d: &ID2D1Factory,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: f32,
+) -> Result<ID2D1PathGeometry> {
+    let path = d2d.CreatePathGeometry()?;
+    let sink = path.Open()?;
+    let shoulder = (h * 0.28).min(10.0).min(PAD_X - 3.0).max(3.0);
+    let lower_r = r.clamp(6.0, (w * 0.45).min((h - shoulder).max(4.0)));
+    const STEPS: usize = 10;
+
+    sink.BeginFigure(
+        Vector2 {
+            X: x - shoulder,
+            Y: y,
+        },
+        D2D1_FIGURE_BEGIN_FILLED,
+    );
+    // Flat top edge flush with the screen top
+    sink.AddLine(Vector2 {
+        X: x + w + shoulder,
+        Y: y,
+    });
+    // Concave top-right shoulder: center at (x + w + shoulder, y + shoulder)
+    for i in 1..=STEPS {
+        let a = -std::f32::consts::FRAC_PI_2 - (i as f32 / STEPS as f32) * std::f32::consts::FRAC_PI_2;
+        sink.AddLine(Vector2 {
+            X: x + w + shoulder + shoulder * a.cos(),
+            Y: y + shoulder + shoulder * a.sin(),
+        });
+    }
+    // Right vertical side down to lower-right corner
+    sink.AddLine(Vector2 {
+        X: x + w,
+        Y: y + h - lower_r,
+    });
+    // Convex bottom-right corner
+    for i in 1..=STEPS {
+        let a = (i as f32 / STEPS as f32) * std::f32::consts::FRAC_PI_2;
+        sink.AddLine(Vector2 {
+            X: x + w - lower_r + lower_r * a.cos(),
+            Y: y + h - lower_r + lower_r * a.sin(),
+        });
+    }
+    // Bottom edge to bottom-left corner
+    sink.AddLine(Vector2 {
+        X: x + lower_r,
+        Y: y + h,
+    });
+    // Convex bottom-left corner
+    for i in 1..=STEPS {
+        let a = std::f32::consts::FRAC_PI_2 + (i as f32 / STEPS as f32) * std::f32::consts::FRAC_PI_2;
+        sink.AddLine(Vector2 {
+            X: x + lower_r + lower_r * a.cos(),
+            Y: y + h - lower_r + lower_r * a.sin(),
+        });
+    }
+    // Left vertical side up to left shoulder
+    sink.AddLine(Vector2 {
+        X: x,
+        Y: y + shoulder,
+    });
+    // Concave top-left shoulder: center at (x - shoulder, y + shoulder)
+    for i in 1..=STEPS {
+        let a = -(i as f32 / STEPS as f32) * std::f32::consts::FRAC_PI_2;
+        sink.AddLine(Vector2 {
+            X: x - shoulder + shoulder * a.cos(),
+            Y: y + shoulder + shoulder * a.sin(),
+        });
+    }
+    sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+    sink.Close()?;
+    Ok(path)
 }
 
 /// Builds an anti-aliased continuous-curvature superellipse (`L_n`) path.

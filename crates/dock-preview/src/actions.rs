@@ -131,6 +131,15 @@ pub(crate) fn open_quick_center_in_process(
     })
 }
 
+pub(crate) fn open_tray_popup_in_process(
+    anchor: Option<harbor_control_center::Bounds>,
+) -> Result<(), String> {
+    let anchor_arr = anchor.map(|r| [r.left, r.top, r.right, r.bottom]);
+    spawn_in_process("harbor-tray-popup", "后台托盘", move || {
+        harbor_studio::run_tray_popup(anchor_arr)
+    })
+}
+
 pub(crate) fn open_launcher_in_process() -> Result<(), String> {
     spawn_in_process("harbor-launcher", "启动台", || {
         match harbor_studio::run_launcher() {

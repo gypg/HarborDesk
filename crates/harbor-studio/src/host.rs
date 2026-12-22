@@ -8,11 +8,12 @@ use harbor_app_preferences::{
 };
 use std::{
     cell::RefCell,
+    collections::HashSet,
     mem::size_of,
     path::PathBuf,
     ptr,
     rc::Rc,
-    sync::mpsc,
+    sync::{mpsc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 use webview2_com::{
@@ -29,11 +30,15 @@ use windows::{
     Win32::{
         Foundation::{E_POINTER, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         Graphics::{
-            Dwm::DwmExtendFrameIntoClientArea,
+            Dwm::{
+                DwmEnableBlurBehindWindow, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+                DWMWINDOWATTRIBUTE, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND,
+            },
             Gdi::{
-                CreateRoundRectRgn, CreateSolidBrush, DeleteObject, FillRect, GetMonitorInfoW,
-                MonitorFromPoint, MonitorFromWindow, ScreenToClient, SetWindowRgn, UpdateWindow,
-                HBRUSH, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+                CreateRectRgn, CreateRoundRectRgn, CreateSolidBrush, DeleteObject, FillRect,
+                GetMonitorInfoW, GetStockObject, MonitorFromPoint, MonitorFromWindow,
+                ScreenToClient, SetWindowRgn, UpdateWindow, BLACK_BRUSH, HBRUSH, MONITORINFO,
+                MONITOR_DEFAULTTONEAREST,
             },
         },
         System::{
@@ -49,15 +54,15 @@ use windows::{
             Input::KeyboardAndMouse::{ReleaseCapture, SetFocus},
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect,
-                FindWindowW, GetMessageW, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect,
-                IsZoomed,
+                FindWindowW, GetCursorPos, GetMessageW, GetWindowLongPtrW, GetWindowPlacement,
+                GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
                 KillTimer, LoadCursorW, LoadIconW, PostMessageW, PostQuitMessage, RegisterClassW, SendMessageW,
                 SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
                 SystemParametersInfoW, TranslateMessage, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA,
                 HTBOTTOM, HTBOTTOMLEFT,
                 HTBOTTOMRIGHT, HTCLIENT, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HTCAPTION,
                 IDC_ARROW, MSG, SPI_GETWORKAREA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-                SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
+                SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
                 SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WINDOWPLACEMENT, WM_ACTIVATE,
                 WM_CLOSE,
                 WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCHITTEST,
@@ -73,23 +78,241 @@ const STUDIO_HTML: &str = include_str!("ui/studio.html");
 const QUICK_CENTER_HTML: &str = include_str!("ui/quick_center.html");
 const LAUNCHER_HTML: &str = include_str!("ui/launcher.html");
 const GLASS_WIDGET_HTML: &str = include_str!("ui/glass_widget.html");
+const TRAY_POPUP_HTML: &str = include_str!("ui/tray_popup.html");
+const ANIME_JS: &str = include_str!("ui/vendor/anime.min.js");
+
+fn inject_anime_js(html: &str) -> String {
+    if let Some(pos) = html.find("</head>") {
+        let mut out = String::with_capacity(html.len() + ANIME_JS.len() + 32);
+        out.push_str(&html[..pos]);
+        out.push_str("<script>\n");
+        out.push_str(ANIME_JS);
+        out.push_str("\n</script>\n");
+        out.push_str(&html[pos..]);
+        out
+    } else {
+        html.to_string()
+    }
+}
 
 const TIMER_TELEMETRY: usize = 101;
 const TIMER_SPECTRUM: usize = 102;
+const TIMER_DESKTOP_LEVEL: usize = 103;
 const STUDIO_CLASS: &str = "HarborDesk.Studio.WebView2.v1";
 const QUICK_CENTER_CLASS: &str = "HarborDesk.QuickCenter.WebView2.v1";
 const LAUNCHER_CLASS: &str = "HarborDesk.Launcher.WebView2.v1";
+const TRAY_POPUP_CLASS: &str = "HarborDesk.TrayPopup.WebView2.v1";
 const WM_STUDIO_NAVIGATE: u32 = 0x8000 + 77;
 const WM_WIDGET_REFRESH: u32 = 0x8000 + 78;
 const WM_WIDGET_SHUTDOWN: u32 = 0x8000 + 79;
+const WM_STUDIO_REFRESH_STATE: u32 = 0x8000 + 80;
+const WM_WIDGET_SNAP_EDGES: u32 = 0x8000 + 81;
+const WM_SIZING_MSG: u32 = 0x0214;
+const WM_ENTERSIZEMOVE_MSG: u32 = 0x0231;
 const WM_EXITSIZEMOVE_MSG: u32 = 0x0232;
+const WM_MOVING_MSG: u32 = 0x0216;
+const WM_GETMINMAXINFO_MSG: u32 = 0x0024;
+const WM_MOVE_MSG: u32 = 0x0003;
+const WM_WINDOWPOSCHANGING_MSG: u32 = 0x0046;
+const WM_DROPFILES_MSG: u32 = 0x0233;
+
+#[repr(C)]
+struct RawWindowPos {
+    hwnd: isize,
+    hwnd_insert_after: isize,
+    x: i32,
+    y: i32,
+    cx: i32,
+    cy: i32,
+    flags: u32,
+}
+
+fn find_desktop_host_hwnd() -> isize {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, FindWindowExW, GetClassNameW, GetShellWindow, GetWindowThreadProcessId,
+    };
+    unsafe extern "system" fn enum_proc(hwnd: isize, lparam: isize) -> i32 {
+        let defview_cls = [
+            b'S' as u16, b'H' as u16, b'E' as u16, b'L' as u16, b'L' as u16, b'D' as u16,
+            b'L' as u16, b'L' as u16, b'_' as u16, b'D' as u16, b'e' as u16, b'f' as u16,
+            b'V' as u16, b'i' as u16, b'e' as u16, b'w' as u16, 0,
+        ];
+        if FindWindowExW(hwnd, 0, defview_cls.as_ptr(), ptr::null()) == 0 {
+            return 1;
+        }
+        let shell = GetShellWindow();
+        let mut shell_pid = 0u32;
+        let mut pid = 0u32;
+        if shell != 0 {
+            GetWindowThreadProcessId(shell, &mut shell_pid);
+        }
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if shell_pid == 0 || pid != shell_pid {
+            return 1;
+        }
+        let mut cls = [0u16; 32];
+        let len = GetClassNameW(hwnd, cls.as_mut_ptr(), cls.len() as i32);
+        if len > 0 {
+            let name = String::from_utf16_lossy(&cls[..len as usize]);
+            if name == "Progman" || name == "WorkerW" {
+                *(lparam as *mut isize) = hwnd;
+                return 0;
+            }
+        }
+        1
+    }
+    let mut host: isize = 0;
+    unsafe {
+        EnumWindows(Some(enum_proc), (&mut host as *mut isize) as isize);
+        if host == 0 {
+            host = GetShellWindow();
+        }
+    }
+    host
+}
+
+fn is_desktop_in_foreground(host: isize) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetAncestor, GetClassNameW, GetForegroundWindow, GetShellWindow, GetWindowThreadProcessId,
+        GA_ROOT,
+    };
+    if host == 0 {
+        return false;
+    }
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg == 0 {
+            return false;
+        }
+        if fg == host || GetAncestor(fg, GA_ROOT) == host {
+            return true;
+        }
+        let mut shell_pid = 0u32;
+        let mut fg_pid = 0u32;
+        let shell = GetShellWindow();
+        if shell != 0 {
+            GetWindowThreadProcessId(shell, &mut shell_pid);
+        }
+        GetWindowThreadProcessId(fg, &mut fg_pid);
+        if shell_pid != 0 && fg_pid == shell_pid {
+            let mut cls = [0u16; 32];
+            let len = GetClassNameW(fg, cls.as_mut_ptr(), cls.len() as i32);
+            if len > 0 {
+                let name = String::from_utf16_lossy(&cls[..len as usize]);
+                return name == "Progman" || name == "WorkerW";
+            }
+        }
+    }
+    false
+}
+
+fn place_widget_desktop_level(hwnd: HWND, allow_z_flag: &mut bool) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindow, GetWindowLongPtrW, IsWindowVisible, SetWindowPos as RawSetWindowPos,
+        GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOOWNERZORDER, SWP_NOSIZE, WS_EX_TOPMOST as RAW_WS_EX_TOPMOST,
+    };
+    let raw = hwnd.0 as isize;
+    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    *allow_z_flag = true;
+    unsafe {
+        let host = find_desktop_host_hwnd();
+        if host != 0 && is_desktop_in_foreground(host) {
+            let mut above = GetWindow(host, GW_HWNDPREV);
+            while above != 0 && (above == raw || IsWindowVisible(above) == 0) {
+                above = GetWindow(above, GW_HWNDPREV);
+            }
+            let anchor = if above == 0
+                || ((GetWindowLongPtrW(above, GWL_EXSTYLE) as u32) & RAW_WS_EX_TOPMOST) != 0
+            {
+                HWND_TOP
+            } else {
+                above
+            };
+            let _ = RawSetWindowPos(raw, anchor, 0, 0, 0, 0, flags);
+        } else {
+            let _ = RawSetWindowPos(raw, HWND_BOTTOM, 0, 0, 0, 0, flags);
+        }
+    }
+    *allow_z_flag = false;
+}
+
+fn extract_dropped_paths(hdrop: isize) -> Vec<String> {
+    use windows_sys::Win32::UI::Shell::{DragFinish, DragQueryFileW};
+    let mut out = Vec::new();
+    unsafe {
+        let count = DragQueryFileW(hdrop, u32::MAX, ptr::null_mut(), 0);
+        for i in 0..count {
+            let len = DragQueryFileW(hdrop, i, ptr::null_mut(), 0);
+            if len > 0 && len < 4096 {
+                let mut buf = vec![0u16; (len + 1) as usize];
+                let copied = DragQueryFileW(hdrop, i, buf.as_mut_ptr(), buf.len() as u32);
+                if copied > 0 {
+                    let s = String::from_utf16_lossy(&buf[..copied as usize]).trim().to_string();
+                    if !s.is_empty() {
+                        out.push(s);
+                    }
+                }
+            }
+        }
+        DragFinish(hdrop);
+    }
+    out
+}
+
+static ACTIVE_WIDGET_KEYS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+
+fn active_widgets() -> &'static Mutex<HashSet<String>> {
+    ACTIVE_WIDGET_KEYS.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+pub fn notify_studio_state_changed() {
+    for cls in [STUDIO_CLASS, QUICK_CENTER_CLASS] {
+        let cls_w = wide(cls);
+        unsafe {
+            if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
+                if !hwnd.0.is_null() {
+                    let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(0), LPARAM(0));
+                }
+            }
+        }
+    }
+}
+
+fn all_known_widget_keys() -> Vec<String> {
+    let mut keys: Vec<String> = crate::widget_store::all_widget_kinds()
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect();
+    let store = crate::widget_store::load();
+    for b in store.organizer_boxes {
+        let k = crate::widget_store::canonical_widget_key(&format!("organizer:{}", b.id));
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    if let Ok(guard) = active_widgets().lock() {
+        for k in guard.iter() {
+            if !keys.contains(k) {
+                keys.push(k.clone());
+            }
+        }
+    }
+    keys
+}
 
 pub fn is_glass_widget_running(kind: &str) -> bool {
-    let cls = crate::widget_store::widget_window_class(kind);
+    let key = crate::widget_store::canonical_widget_key(kind);
+    if let Ok(guard) = active_widgets().lock() {
+        if guard.contains(&key) {
+            return true;
+        }
+    }
+    let cls = crate::widget_store::widget_window_class(&key);
     let cls_w = wide(&cls);
     unsafe {
         FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null())
-            .map(|h| !h.0.is_null())
+            .map(|h| !h.0.is_null() && IsWindowVisible(h).as_bool())
             .unwrap_or(false)
     }
 }
@@ -109,8 +332,9 @@ pub fn close_glass_widget(kind: &str) -> bool {
 }
 
 pub fn close_all_glass_widgets() {
-    for &kind in crate::widget_store::all_widget_kinds() {
-        let cls = crate::widget_store::widget_window_class(kind);
+    let had_organizer = is_any_organizer_running();
+    for kind in all_known_widget_keys() {
+        let cls = crate::widget_store::widget_window_class(&kind);
         let cls_w = wide(&cls);
         unsafe {
             if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
@@ -120,11 +344,60 @@ pub fn close_all_glass_widgets() {
             }
         }
     }
+    if let Ok(mut guard) = active_widgets().lock() {
+        guard.clear();
+    }
+    if had_organizer {
+        let _ = crate::desktop_tools::set_desktop_icons_hidden(false);
+    }
+    notify_studio_state_changed();
+}
+
+pub fn is_any_organizer_running() -> bool {
+    if let Ok(guard) = active_widgets().lock() {
+        if guard.iter().any(|k| crate::widget_store::is_organizer_kind(k)) {
+            return true;
+        }
+    }
+    for kind in all_known_widget_keys() {
+        if crate::widget_store::is_organizer_kind(&kind) && is_glass_widget_running(&kind) {
+            return true;
+        }
+    }
+    false
+}
+
+pub fn close_all_organizer_widgets() -> usize {
+    let mut closed = 0usize;
+    for kind in all_known_widget_keys() {
+        if !crate::widget_store::is_organizer_kind(&kind) {
+            continue;
+        }
+        let cls = crate::widget_store::widget_window_class(&kind);
+        let cls_w = wide(&cls);
+        unsafe {
+            if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
+                if !hwnd.0.is_null() {
+                    let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+                    closed += 1;
+                }
+            }
+        }
+    }
+    if let Ok(mut guard) = active_widgets().lock() {
+        guard.retain(|k| !crate::widget_store::is_organizer_kind(k));
+    }
+    let _ = crate::widget_store::update(|d| {
+        d.open_widgets
+            .retain(|k| !crate::widget_store::is_organizer_kind(k));
+    });
+    notify_studio_state_changed();
+    closed
 }
 
 pub fn close_all_glass_widgets_preserve_session() {
-    for &kind in crate::widget_store::all_widget_kinds() {
-        let cls = crate::widget_store::widget_window_class(kind);
+    for kind in all_known_widget_keys() {
+        let cls = crate::widget_store::widget_window_class(&kind);
         let cls_w = wide(&cls);
         unsafe {
             if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
@@ -136,28 +409,40 @@ pub fn close_all_glass_widgets_preserve_session() {
     }
 }
 
-fn collect_neighbor_widget_rects(self_hwnd: HWND) -> Vec<[i32; 4]> {
-    let mut rects = Vec::new();
-    for &kind in crate::widget_store::all_widget_kinds() {
-        let cls = crate::widget_store::widget_window_class(kind);
+fn collect_neighbor_widgets(self_hwnd: HWND) -> Vec<(HWND, crate::widget_store::SnapRect)> {
+    let mut items = Vec::new();
+    for kind in all_known_widget_keys() {
+        let cls = crate::widget_store::widget_window_class(&kind);
         let cls_w = wide(&cls);
         unsafe {
             if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
-                if !hwnd.0.is_null() && hwnd != self_hwnd {
+                if !hwnd.0.is_null()
+                    && hwnd != self_hwnd
+                    && IsWindowVisible(hwnd).as_bool()
+                    && !IsIconic(hwnd).as_bool()
+                {
                     let mut rc = RECT::default();
-                    if GetWindowRect(hwnd, &mut rc).is_ok() && rc.right > rc.left && rc.bottom > rc.top {
-                        rects.push([rc.left, rc.top, rc.right, rc.bottom]);
+                    if GetWindowRect(hwnd, &mut rc).is_ok()
+                        && rc.right > rc.left
+                        && rc.bottom > rc.top
+                    {
+                        items.push((
+                            hwnd,
+                            crate::widget_store::SnapRect::from_ltrb([
+                                rc.left, rc.top, rc.right, rc.bottom,
+                            ]),
+                        ));
                     }
                 }
             }
         }
     }
-    rects
+    items
 }
 
 pub fn broadcast_glass_widgets_refresh() {
-    for &kind in crate::widget_store::all_widget_kinds() {
-        let cls = crate::widget_store::widget_window_class(kind);
+    for kind in all_known_widget_keys() {
+        let cls = crate::widget_store::widget_window_class(&kind);
         let cls_w = wide(&cls);
         unsafe {
             if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
@@ -170,37 +455,11 @@ pub fn broadcast_glass_widgets_refresh() {
 }
 
 fn page_to_code(page: &str) -> usize {
-    match crate::bridge::normalize_page(page) {
-        "appearance" => 1,
-        "island" => 2,
-        "widgets" => 3,
-        "wallpapers" => 4,
-        "music" => 5,
-        "performance" => 6,
-        "settings" => 7,
-        "taskbar" => 8,
-        "desktop-icons" => 9,
-        "organizer" => 10,
-        "desktop" => 11,
-        _ => 0,
-    }
+    crate::bridge::studio_page_to_code(page)
 }
 
 fn code_to_page(code: usize) -> &'static str {
-    match code {
-        1 => "appearance",
-        2 => "island",
-        3 => "widgets",
-        4 => "wallpapers",
-        5 => "music",
-        6 => "performance",
-        7 => "settings",
-        8 => "taskbar",
-        9 => "desktop-icons",
-        10 => "organizer",
-        11 => "desktop",
-        _ => "overview",
-    }
+    crate::bridge::studio_code_to_page(code)
 }
 
 #[derive(Clone, Debug)]
@@ -209,6 +468,7 @@ pub enum HostKind {
     QuickCenter { anchor: Option<[i32; 4]> },
     Launcher,
     Widget { kind: String },
+    TrayPopup { anchor: Option<[i32; 4]> },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -217,14 +477,15 @@ enum SurfaceMode {
     QuickCenter,
     Launcher,
     Widget,
+    TrayPopup,
 }
 
 impl SurfaceMode {
     fn is_overlay(self) -> bool {
-        matches!(self, Self::QuickCenter | Self::Launcher)
+        matches!(self, Self::QuickCenter | Self::Launcher | Self::TrayPopup)
     }
     fn is_glass_surface(self) -> bool {
-        matches!(self, Self::QuickCenter | Self::Launcher | Self::Widget)
+        matches!(self, Self::QuickCenter | Self::Launcher | Self::Widget | Self::TrayPopup)
     }
 }
 
@@ -233,14 +494,27 @@ struct WindowState {
     mode: SurfaceMode,
     widget_kind: Option<String>,
     shutting_down: bool,
+    topmost: bool,
+    allow_z_reorder: bool,
     dark: bool,
+    use_native_blur: bool,
+    win10_round_clip: bool,
     created_at: Instant,
     prefs_msg: u32,
     controller: Option<ICoreWebView2Controller>,
     webview: Option<ICoreWebView2>,
+    web_msg_token: Option<i64>,
     bridge: StudioBridge,
     spectrum: Option<harbor_audio_spectrum_panel::Controller>,
     spectrum_retry_after: Option<Instant>,
+    move_anchored: bool,
+    move_origin: RECT,
+    move_cursor: POINT,
+    resizing: bool,
+    snap_state: crate::widget_store::SnapState,
+    snap_self_edges: u8,
+    snap_neighbors_cache: Vec<(HWND, crate::widget_store::SnapRect)>,
+    snap_targets: Vec<(HWND, u8)>,
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -263,26 +537,52 @@ fn webview_user_data_dir() -> PathBuf {
         .join("WebView2Studio")
 }
 
-fn apply_surface_chrome(hwnd: HWND, mode: SurfaceMode, dark: bool) {
+fn material_uses_native_blur(material: &str) -> bool {
+    matches!(material.trim(), "frosted-glass" | "acrylic")
+}
+
+fn apply_surface_chrome(hwnd: HWND, mode: SurfaceMode, dark: bool, want_blur: bool) -> bool {
     let raw_hwnd = hwnd.0 as isize;
     if mode.is_glass_surface() {
-        let alpha = match (mode, dark) {
-            (SurfaceMode::Launcher, true) => 214,
-            (SurfaceMode::Launcher, false) => 228,
-            (SurfaceMode::Widget, true) => 196,
-            (SurfaceMode::Widget, false) => 214,
-            (_, true) => 205,
-            (_, false) => 222,
+        let _ = (dark, want_blur, raw_hwnd);
+        // Unified Lume-style hardware per-pixel alpha transparency for all glass surfaces
+        // (Widgets, QuickCenter, Launcher, TrayPopup): zero white corners, zero jagged HRGN cuts.
+        let no_round: u32 = 1; // DWMWCP_DONOTROUND (CSS owns smooth anti-aliased corners)
+        let no_backdrop: u32 = 1; // DWMSBT_NONE
+        let full_glass = MARGINS {
+            cxLeftWidth: -1,
+            cxRightWidth: -1,
+            cyTopHeight: -1,
+            cyBottomHeight: -1,
         };
-        // Use Windows 11 DWM hardware anti-aliased rounded corners (no jagged SetWindowRgn!)
-        let applied = ui_kit::apply_acrylic_backdrop(raw_hwnd, true, dark, alpha);
-        if !applied {
-            apply_round_rgn(hwnd, 20);
-        } else {
-            unsafe {
-                let _ = SetWindowRgn(hwnd, None, true);
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWINDOWATTRIBUTE(33),
+                (&no_round as *const u32).cast(),
+                size_of::<u32>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWINDOWATTRIBUTE(38),
+                (&no_backdrop as *const u32).cast(),
+                size_of::<u32>() as u32,
+            );
+            let _ = DwmExtendFrameIntoClientArea(hwnd, &full_glass);
+            let _ = SetWindowRgn(hwnd, None, true);
+            let alpha_rgn = CreateRectRgn(0, 0, -1, -1);
+            if !alpha_rgn.is_invalid() {
+                let bb = DWM_BLURBEHIND {
+                    dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
+                    fEnable: true.into(),
+                    hRgnBlur: alpha_rgn,
+                    fTransitionOnMaximized: false.into(),
+                };
+                let _ = DwmEnableBlurBehindWindow(hwnd, &bb);
+                let _ = DeleteObject(alpha_rgn.into());
             }
         }
+        false
     } else {
         let palette = resolve_theme_palette(if dark {
             harbor_app_preferences::Theme::Dark
@@ -299,6 +599,7 @@ fn apply_surface_chrome(hwnd: HWND, mode: SurfaceMode, dark: bool) {
         unsafe {
             let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
         }
+        false
     }
 }
 
@@ -356,6 +657,74 @@ fn post_json(webview: &ICoreWebView2, value: &serde_json::Value) {
     }
 }
 
+fn notify_widget_snap_edges(target: HWND, edges: u8, linger: bool) {
+    let flags = (edges as usize) | if linger { 0x100 } else { 0 };
+    unsafe {
+        let _ = PostMessageW(Some(target), WM_WIDGET_SNAP_EDGES, WPARAM(flags), LPARAM(0));
+    }
+}
+
+fn publish_snap_edges(st: &mut WindowState, linger: bool) {
+    let (self_edges, idx_edges) = crate::widget_store::snap_edges_from_state(&st.snap_state);
+    let mut next: Vec<(HWND, u8)> = Vec::with_capacity(idx_edges.len());
+    for (idx, edge) in idx_edges {
+        if let Some((target_hwnd, _)) = st.snap_neighbors_cache.get(idx) {
+            next.push((*target_hwnd, edge));
+        }
+    }
+    for (old_hwnd, _) in &st.snap_targets {
+        if !next.iter().any(|(h, _)| h == old_hwnd) {
+            notify_widget_snap_edges(*old_hwnd, 0, false);
+        }
+    }
+    for (new_hwnd, new_edge) in &next {
+        let changed = !st
+            .snap_targets
+            .iter()
+            .any(|(h, e)| h == new_hwnd && e == new_edge);
+        if changed || linger {
+            notify_widget_snap_edges(*new_hwnd, *new_edge, linger);
+        }
+    }
+    if self_edges != st.snap_self_edges || (linger && self_edges != 0) {
+        st.snap_self_edges = self_edges;
+        if let Some(wv) = st.webview.as_ref() {
+            post_json(
+                wv,
+                &serde_json::json!({
+                    "type": "snapEdges",
+                    "edges": self_edges,
+                    "linger": linger,
+                }),
+            );
+        }
+    }
+    st.snap_targets = next;
+}
+
+fn clear_snap_highlights(st: &mut WindowState, linger: bool) {
+    for (target_hwnd, edge) in &st.snap_targets {
+        notify_widget_snap_edges(*target_hwnd, if linger { *edge } else { 0 }, linger);
+    }
+    let prev_self = st.snap_self_edges;
+    st.snap_state = crate::widget_store::SnapState::default();
+    st.snap_targets.clear();
+    st.snap_neighbors_cache.clear();
+    st.snap_self_edges = 0;
+    if prev_self != 0 {
+        if let Some(wv) = st.webview.as_ref() {
+            post_json(
+                wv,
+                &serde_json::json!({
+                    "type": "snapEdges",
+                    "edges": if linger { prev_self } else { 0 },
+                    "linger": linger,
+                }),
+            );
+        }
+    }
+}
+
 fn execute_window_command(hwnd: HWND, state_cell: &RefCell<WindowState>, cmd: WindowCommand) {
     unsafe {
         match cmd {
@@ -393,7 +762,26 @@ fn execute_window_command(hwnd: HWND, state_cell: &RefCell<WindowState>, cmd: Wi
                     );
                 }
             }
+            WindowCommand::StartResize { hit } => {
+                let is_overlay = state_cell
+                    .try_borrow()
+                    .map(|s| s.mode.is_overlay())
+                    .unwrap_or(true);
+                if !is_overlay {
+                    let _ = ReleaseCapture();
+                    let _ = SendMessageW(
+                        hwnd,
+                        WM_NCLBUTTONDOWN,
+                        Some(WPARAM(hit)),
+                        Some(LPARAM(0)),
+                    );
+                }
+            }
             WindowCommand::ToggleTopmost { topmost } => {
+                if let Ok(mut st) = state_cell.try_borrow_mut() {
+                    st.topmost = topmost;
+                    st.allow_z_reorder = true;
+                }
                 let insert_after = if topmost {
                     HWND(-1isize as *mut core::ffi::c_void)
                 } else {
@@ -408,6 +796,12 @@ fn execute_window_command(hwnd: HWND, state_cell: &RefCell<WindowState>, cmd: Wi
                     0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
                 );
+                if let Ok(mut st) = state_cell.try_borrow_mut() {
+                    st.allow_z_reorder = false;
+                    if !topmost && st.mode == SurfaceMode::Widget {
+                        place_widget_desktop_level(hwnd, &mut st.allow_z_reorder);
+                    }
+                }
             }
             WindowCommand::ResizeWidget { width, height } => {
                 let mut rc = RECT::default();
@@ -434,19 +828,40 @@ fn execute_window_command(hwnd: HWND, state_cell: &RefCell<WindowState>, cmd: Wi
                         height,
                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
                     );
-                    let dark = state_cell.try_borrow().map(|s| s.dark).unwrap_or(true);
-                    apply_surface_chrome(hwnd, SurfaceMode::Widget, dark);
+                    let (dark, blur) = state_cell
+                        .try_borrow()
+                        .map(|s| (s.dark, s.use_native_blur))
+                        .unwrap_or((true, false));
+                    let clip = apply_surface_chrome(hwnd, SurfaceMode::Widget, dark, blur);
+                    if let Ok(mut st) = state_cell.try_borrow_mut() {
+                        st.win10_round_clip = clip;
+                    }
                 }
             }
             WindowCommand::SyncTheme { dark } => {
                 let extracted = state_cell.try_borrow_mut().ok().map(|mut st| {
                     st.dark = dark;
-                    (st.mode, st.controller.clone())
+                    (st.mode, st.use_native_blur, st.controller.clone())
                 });
-                if let Some((mode, ctrl)) = extracted {
-                    apply_surface_chrome(hwnd, mode, dark);
+                if let Some((mode, blur, ctrl)) = extracted {
+                    let clip = apply_surface_chrome(hwnd, mode, dark, blur);
+                    if let Ok(mut st) = state_cell.try_borrow_mut() {
+                        st.win10_round_clip = clip;
+                    }
                     if let Some(ctrl) = ctrl.as_ref() {
                         sync_webview_background(ctrl, mode, dark);
+                    }
+                }
+            }
+            WindowCommand::SyncMaterial { blur } => {
+                let extracted = state_cell.try_borrow_mut().ok().map(|mut st| {
+                    st.use_native_blur = blur;
+                    (st.mode, st.dark)
+                });
+                if let Some((mode, dark)) = extracted {
+                    let clip = apply_surface_chrome(hwnd, mode, dark, blur);
+                    if let Ok(mut st) = state_cell.try_borrow_mut() {
+                        st.win10_round_clip = clip;
                     }
                 }
             }
@@ -488,7 +903,7 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
             }
             HostKind::QuickCenter { anchor } => {
                 let w = 396;
-                let h = 768.min((work.bottom - work.top - 24).max(580));
+                let h = 828.min((work.bottom - work.top - 24).max(580));
                 if let Some([al, at, ar, ab]) = *anchor {
                     let pt = POINT {
                         x: (al + ar) / 2,
@@ -532,7 +947,29 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
             }
             HostKind::Widget { kind } => {
                 let saved = crate::widget_store::get_placement(kind);
-                let (w, h) = crate::widget_store::widget_scaled_size(kind, saved.scale_percent);
+                let (def_w, def_h) = crate::widget_store::widget_scaled_size(kind, saved.scale_percent);
+                let (min_w, min_h) = crate::widget_store::widget_min_size(kind);
+                let w = saved.width.unwrap_or(def_w).clamp(min_w, (work.right - work.left - 24).max(min_w));
+                let org_collapsed = crate::widget_store::organizer_box_id(kind)
+                    .and_then(|bid| {
+                        crate::widget_store::load()
+                            .organizer_boxes
+                            .into_iter()
+                            .find(|b| b.id == bid)
+                    })
+                    .map(|b| b.collapsed)
+                    .unwrap_or(false);
+                let h = if org_collapsed {
+                    50
+                } else {
+                    let effective_min_h = if crate::widget_store::is_organizer_kind(kind) {
+                        180
+                    } else {
+                        min_h
+                    };
+                    let raw_h = saved.height.filter(|&v| v >= effective_min_h).unwrap_or(def_h);
+                    raw_h.clamp(effective_min_h, (work.bottom - work.top - 24).max(effective_min_h))
+                };
                 let (dx, dy) = crate::widget_store::widget_default_slot_offset(kind);
                 let raw_x = saved.x.unwrap_or(work.left + dx);
                 let raw_y = saved.y.unwrap_or(work.top + dy);
@@ -544,6 +981,45 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
                     w,
                     h,
                 )
+            }
+            HostKind::TrayPopup { anchor } => {
+                let w = 368;
+                let h = 412.min((work.bottom - work.top - 28).max(320));
+                if let Some([al, at, ar, ab]) = *anchor {
+                    let pt = POINT {
+                        x: (al + ar) / 2,
+                        y: (at + ab) / 2,
+                    };
+                    let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+                    let mut mi = MONITORINFO {
+                        cbSize: size_of::<MONITORINFO>() as u32,
+                        ..Default::default()
+                    };
+                    if GetMonitorInfoW(mon, &mut mi).as_bool() {
+                        work = mi.rcWork;
+                    }
+                    let margin = 12;
+                    let x = ((al + ar) / 2 - w / 2)
+                        .clamp(work.left + margin, (work.right - w - margin).max(work.left + margin));
+                    let above_y = at - h - margin;
+                    let below_y = ab + margin;
+                    let y = if above_y >= work.top + margin {
+                        above_y
+                    } else if below_y + h <= work.bottom - margin {
+                        below_y
+                    } else {
+                        (work.bottom - h - margin).max(work.top + margin)
+                    };
+                    (x, y, w, h)
+                } else {
+                    let margin = 16;
+                    (
+                        (work.right - w - margin).max(work.left + margin),
+                        (work.bottom - h - margin).max(work.top + margin),
+                        w,
+                        h,
+                    )
+                }
             }
         }
     }
@@ -566,11 +1042,29 @@ unsafe extern "system" fn wnd_proc(
         let extracted = state_cell.try_borrow_mut().ok().map(|mut st| {
             let theme_id = load_studio_theme_id();
             st.dark = find_studio_theme(&theme_id).dark;
-            let payload = st.bridge.full_state_json();
-            (st.mode, st.dark, st.controller.clone(), st.webview.clone(), payload)
+            let payload = if st.mode == SurfaceMode::Widget {
+                let p = st.bridge.widget_refresh_json();
+                if let Some(m) = p.get("material").and_then(|v| v.as_str()) {
+                    st.use_native_blur = material_uses_native_blur(m);
+                }
+                p
+            } else {
+                st.bridge.full_state_json()
+            };
+            (
+                st.mode,
+                st.dark,
+                st.use_native_blur,
+                st.controller.clone(),
+                st.webview.clone(),
+                payload,
+            )
         });
-        if let Some((mode, dark, ctrl, wv, payload)) = extracted {
-            apply_surface_chrome(hwnd, mode, dark);
+        if let Some((mode, dark, blur, ctrl, wv, payload)) = extracted {
+            let clip = apply_surface_chrome(hwnd, mode, dark, blur);
+            if let Ok(mut st) = state_cell.try_borrow_mut() {
+                st.win10_round_clip = clip;
+            }
             if let Some(ctrl) = ctrl.as_ref() {
                 sync_webview_background(ctrl, mode, dark);
             }
@@ -582,6 +1076,52 @@ unsafe extern "system" fn wnd_proc(
     }
 
     match msg {
+        WM_GETMINMAXINFO_MSG => {
+            if lparam.0 != 0 {
+                #[repr(C)]
+                struct MinMaxInfo {
+                    reserved: POINT,
+                    max_size: POINT,
+                    max_pos: POINT,
+                    min_track: POINT,
+                    max_track: POINT,
+                }
+                let info = &mut *(lparam.0 as *mut MinMaxInfo);
+                if let Ok(st) = state_cell.try_borrow() {
+                    match st.mode {
+                        SurfaceMode::Widget => {
+                            let (mw, mh) = st
+                                .widget_kind
+                                .as_deref()
+                                .map(|k| {
+                                    let (w, h) = crate::widget_store::widget_min_size(k);
+                                    if let Some(bid) = crate::widget_store::organizer_box_id(k) {
+                                        let collapsed = crate::widget_store::load()
+                                            .organizer_boxes
+                                            .iter()
+                                            .find(|b| b.id == bid)
+                                            .map(|b| b.collapsed)
+                                            .unwrap_or(false);
+                                        return (w, if collapsed { 46 } else { 180 });
+                                    }
+                                    (w, h)
+                                })
+                                .unwrap_or((236, 160));
+                            let s = dpi_scale(hwnd);
+                            info.min_track.x = px(mw, s);
+                            info.min_track.y = px(mh, s);
+                        }
+                        SurfaceMode::Studio => {
+                            let s = dpi_scale(hwnd);
+                            info.min_track.x = px(820, s);
+                            info.min_track.y = px(540, s);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            LRESULT(0)
+        }
         WM_NCCALCSIZE => {
             if wparam.0 != 0 {
                 return LRESULT(0);
@@ -627,6 +1167,11 @@ unsafe extern "system" fn wnd_proc(
                 .map(|st| (st.mode.is_glass_surface(), st.dark))
                 .unwrap_or((true, true));
             if is_glass {
+                let mut rc = RECT::default();
+                let _ = GetClientRect(hwnd, &mut rc);
+                let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as _);
+                let black = HBRUSH(GetStockObject(BLACK_BRUSH).0);
+                FillRect(hdc, &rc, black);
                 return LRESULT(1);
             }
             let color = if dark { 0x00141212u32 } else { 0x00F7F5F5u32 };
@@ -644,6 +1189,60 @@ unsafe extern "system" fn wnd_proc(
                 if GetClientRect(hwnd, &mut rc).is_ok() {
                     if let Some(ctrl) = st.controller.as_ref() {
                         let _ = ctrl.SetBounds(rc);
+                    }
+                }
+                if st.win10_round_clip {
+                    apply_round_rgn(hwnd, 22);
+                }
+            }
+            LRESULT(0)
+        }
+        WM_MOVE_MSG => {
+            if let Ok(st) = state_cell.try_borrow() {
+                if let Some(ctrl) = st.controller.as_ref() {
+                    let _ = ctrl.NotifyParentWindowPositionChanged();
+                }
+            }
+            LRESULT(0)
+        }
+        WM_WINDOWPOSCHANGING_MSG => {
+            if lparam.0 != 0 {
+                if let Ok(st) = state_cell.try_borrow() {
+                    if st.mode == SurfaceMode::Widget && !st.topmost && !st.allow_z_reorder {
+                        let pos = &mut *(lparam.0 as *mut RawWindowPos);
+                        pos.flags |= SWP_NOZORDER.0;
+                    }
+                }
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+        WM_DROPFILES_MSG => {
+            let paths = extract_dropped_paths(wparam.0 as isize);
+            if !paths.is_empty() {
+                let maybe_box_id = state_cell
+                    .try_borrow()
+                    .ok()
+                    .and_then(|st| {
+                        st.widget_kind
+                            .as_deref()
+                            .and_then(crate::widget_store::organizer_box_id)
+                            .map(String::from)
+                    });
+                if let Some(bid) = maybe_box_id {
+                    let mut added = 0usize;
+                    let _ = crate::widget_store::update(|d| {
+                        if let Some(box_item) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {
+                            for p in &paths {
+                                if !box_item.paths.iter().any(|existing| existing.eq_ignore_ascii_case(p)) {
+                                    box_item.paths.push(p.clone());
+                                    added += 1;
+                                }
+                            }
+                        }
+                    });
+                    if added > 0 {
+                        broadcast_glass_widgets_refresh();
+                        notify_studio_state_changed();
                     }
                 }
             }
@@ -666,7 +1265,16 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_TIMER => {
-            if wparam.0 == TIMER_TELEMETRY {
+            if wparam.0 == TIMER_DESKTOP_LEVEL {
+                if let Ok(mut st) = state_cell.try_borrow_mut() {
+                    if st.mode == SurfaceMode::Widget && !st.topmost && !st.move_anchored && !st.resizing {
+                        let host = find_desktop_host_hwnd();
+                        if host != 0 && is_desktop_in_foreground(host) {
+                            place_widget_desktop_level(hwnd, &mut st.allow_z_reorder);
+                        }
+                    }
+                }
+            } else if wparam.0 == TIMER_TELEMETRY {
                 if let Ok(mut st) = state_cell.try_borrow_mut() {
                     let t = st.bridge.poll_telemetry();
                     let msg_json = serde_json::json!({
@@ -752,10 +1360,16 @@ unsafe extern "system" fn wnd_proc(
             let extracted = state_cell.try_borrow_mut().ok().map(|mut st| {
                 st.dark = dark;
                 let payload = st.bridge.widget_refresh_json();
-                (st.mode, st.controller.clone(), st.webview.clone(), payload)
+                if let Some(m) = payload.get("material").and_then(|v| v.as_str()) {
+                    st.use_native_blur = material_uses_native_blur(m);
+                }
+                (st.mode, st.use_native_blur, st.controller.clone(), st.webview.clone(), payload)
             });
-            if let Some((mode, ctrl, wv, payload)) = extracted {
-                apply_surface_chrome(hwnd, mode, dark);
+            if let Some((mode, blur, ctrl, wv, payload)) = extracted {
+                let clip = apply_surface_chrome(hwnd, mode, dark, blur);
+                if let Ok(mut st) = state_cell.try_borrow_mut() {
+                    st.win10_round_clip = clip;
+                }
                 if let Some(ctrl) = ctrl.as_ref() {
                     sync_webview_background(ctrl, mode, dark);
                 }
@@ -765,11 +1379,155 @@ unsafe extern "system" fn wnd_proc(
             }
             LRESULT(0)
         }
-        WM_EXITSIZEMOVE_MSG => {
+        WM_STUDIO_REFRESH_STATE => {
+            let extracted = state_cell.try_borrow_mut().ok().and_then(|mut st| {
+                if matches!(st.mode, SurfaceMode::Studio | SurfaceMode::QuickCenter) {
+                    let payload = st.bridge.full_state_json();
+                    Some((st.webview.clone(), payload))
+                } else {
+                    None
+                }
+            });
+            if let Some((Some(wv), payload)) = extracted {
+                post_json(&wv, &payload);
+            }
+            LRESULT(0)
+        }
+        WM_WIDGET_SNAP_EDGES => {
+            let edges = (wparam.0 & 0x0F) as u8;
+            let linger = (wparam.0 & 0x100) != 0;
             if let Ok(st) = state_cell.try_borrow() {
-                if let Some(kind) = st.widget_kind.as_deref() {
+                if let Some(wv) = st.webview.as_ref() {
+                    post_json(
+                        wv,
+                        &serde_json::json!({
+                            "type": "snapEdges",
+                            "edges": edges,
+                            "linger": linger,
+                        }),
+                    );
+                }
+            }
+            LRESULT(0)
+        }
+        WM_ENTERSIZEMOVE_MSG => {
+            let is_widget = state_cell
+                .try_borrow()
+                .map(|st| st.widget_kind.is_some())
+                .unwrap_or(false);
+            if is_widget {
+                let mut origin = RECT::default();
+                let mut cursor = POINT::default();
+                let anchored =
+                    GetWindowRect(hwnd, &mut origin).is_ok() && GetCursorPos(&mut cursor).is_ok();
+                let neighbors = collect_neighbor_widgets(hwnd);
+                if let Ok(mut st) = state_cell.try_borrow_mut() {
+                    clear_snap_highlights(&mut st, false);
+                    st.move_anchored = anchored;
+                    st.move_origin = origin;
+                    st.move_cursor = cursor;
+                    st.resizing = false;
+                    st.snap_neighbors_cache = neighbors;
+                }
+            }
+            LRESULT(0)
+        }
+        WM_MOVING_MSG => {
+            if lparam.0 != 0 {
+                if let Ok(mut st) = state_cell.try_borrow_mut() {
+                    if st.widget_kind.is_some() {
+                        let rc = &mut *(lparam.0 as *mut RECT);
+                        let w = (rc.right - rc.left).max(120);
+                        let h = (rc.bottom - rc.top).max(80);
+                        let mut cursor = POINT::default();
+                        if st.move_anchored && GetCursorPos(&mut cursor).is_ok() {
+                            rc.left = st.move_origin.left + (cursor.x - st.move_cursor.x);
+                            rc.top = st.move_origin.top + (cursor.y - st.move_cursor.y);
+                            rc.right = rc.left + w;
+                            rc.bottom = rc.top + h;
+                        }
+                        let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                        let mut mi = MONITORINFO {
+                            cbSize: size_of::<MONITORINFO>() as u32,
+                            ..Default::default()
+                        };
+                        let work = if GetMonitorInfoW(mon, &mut mi).as_bool() {
+                            crate::widget_store::SnapRect::from_ltrb([
+                                mi.rcWork.left,
+                                mi.rcWork.top,
+                                mi.rcWork.right,
+                                mi.rcWork.bottom,
+                            ])
+                        } else {
+                            crate::widget_store::SnapRect::from_ltrb([0, 0, 1920, 1040])
+                        };
+                        let neighbor_rects: Vec<crate::widget_store::SnapRect> =
+                            st.snap_neighbors_cache.iter().map(|(_, r)| *r).collect();
+                        let spacing = crate::widget_store::snap_spacing_for_dpi(GetDpiForWindow(hwnd));
+                        let resolved = crate::widget_store::resolve_widget_move(
+                            crate::widget_store::SnapRect::from_ltrb([
+                                rc.left, rc.top, rc.right, rc.bottom,
+                            ]),
+                            &neighbor_rects,
+                            work,
+                            &mut st.snap_state,
+                            spacing,
+                        );
+                        rc.left = resolved.x.round() as i32;
+                        rc.top = resolved.y.round() as i32;
+                        rc.right = rc.left + w;
+                        rc.bottom = rc.top + h;
+                        publish_snap_edges(&mut st, false);
+                    }
+                }
+            }
+            LRESULT(1)
+        }
+        WM_SIZING_MSG => {
+            if lparam.0 != 0 {
+                if let Ok(mut st) = state_cell.try_borrow_mut() {
+                    if st.widget_kind.is_some() {
+                        st.resizing = true;
+                        st.move_anchored = false;
+                        let edges: u8 = match wparam.0 {
+                            1 => 1,
+                            2 => 2,
+                            3 => 4,
+                            4 => 5,
+                            5 => 6,
+                            6 => 8,
+                            7 => 9,
+                            8 => 10,
+                            _ => 0,
+                        };
+                        let rc = *(lparam.0 as *const RECT);
+                        let neighbor_rects: Vec<crate::widget_store::SnapRect> =
+                            st.snap_neighbors_cache.iter().map(|(_, r)| *r).collect();
+                        let spacing = crate::widget_store::snap_spacing_for_dpi(GetDpiForWindow(hwnd));
+                        st.snap_state = crate::widget_store::detect_widget_resize(
+                            crate::widget_store::SnapRect::from_ltrb([
+                                rc.left, rc.top, rc.right, rc.bottom,
+                            ]),
+                            edges,
+                            &neighbor_rects,
+                            spacing,
+                        );
+                        publish_snap_edges(&mut st, false);
+                    }
+                }
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+        WM_EXITSIZEMOVE_MSG => {
+            if let Ok(mut st) = state_cell.try_borrow_mut() {
+                st.move_anchored = false;
+                let linger = !st.resizing;
+                clear_snap_highlights(&mut st, linger);
+                if let Some(kind) = st.widget_kind.clone() {
                     let mut rc = RECT::default();
                     if GetWindowRect(hwnd, &mut rc).is_ok() {
+                        let cur_w = (rc.right - rc.left).max(160);
+                        let cur_h = (rc.bottom - rc.top).max(100);
                         let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
                         let mut mi = MONITORINFO {
                             cbSize: size_of::<MONITORINFO>() as u32,
@@ -780,11 +1538,9 @@ unsafe extern "system" fn wnd_proc(
                         } else {
                             [0, 0, 1920, 1040]
                         };
-                        let neighbors = collect_neighbor_widget_rects(hwnd);
-                        let (sx, sy) = crate::widget_store::snap_widget_position(
+                        let (sx, sy) = crate::widget_store::clamp_widget_to_work(
                             [rc.left, rc.top, rc.right, rc.bottom],
                             work,
-                            &neighbors,
                         );
                         if sx != rc.left || sy != rc.top {
                             let _ = SetWindowPos(
@@ -797,7 +1553,7 @@ unsafe extern "system" fn wnd_proc(
                                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
                             );
                         }
-                        crate::widget_store::save_placement(kind, sx, sy, None);
+                        crate::widget_store::save_placement_bounds(&kind, sx, sy, cur_w, cur_h);
                     }
                 }
             }
@@ -825,29 +1581,60 @@ unsafe extern "system" fn wnd_proc(
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         WM_DESTROY => {
+            if let Ok(mut st) = state_cell.try_borrow_mut() {
+                clear_snap_highlights(&mut st, false);
+            }
+            let _ = ShowWindow(hwnd, SW_HIDE);
             let _ = KillTimer(Some(hwnd), TIMER_TELEMETRY);
             let _ = KillTimer(Some(hwnd), TIMER_SPECTRUM);
+            let _ = KillTimer(Some(hwnd), TIMER_DESKTOP_LEVEL);
+            let mut closed_widget_kind: Option<String> = None;
+            let mut was_shutting_down = false;
             if let Ok(st) = state_cell.try_borrow() {
+                was_shutting_down = st.shutting_down;
                 if let Some(kind) = st.widget_kind.as_deref() {
+                    let key = crate::widget_store::canonical_widget_key(kind);
+                    if let Ok(mut guard) = active_widgets().lock() {
+                        guard.remove(&key);
+                    }
+                    closed_widget_kind = Some(key);
                     let mut rc = RECT::default();
                     if GetWindowRect(hwnd, &mut rc).is_ok() {
-                        crate::widget_store::save_placement(kind, rc.left, rc.top, None);
+                        let cur_w = (rc.right - rc.left).max(160);
+                        let cur_h = (rc.bottom - rc.top).max(100);
+                        crate::widget_store::save_placement_bounds(kind, rc.left, rc.top, cur_w, cur_h);
                     }
                     if !st.shutting_down {
                         crate::widget_store::mark_widget_closed(kind);
                     }
                 }
             }
+            if let Some(ref closed_key) = closed_widget_kind {
+                if !was_shutting_down
+                    && crate::widget_store::is_organizer_kind(closed_key)
+                    && !is_any_organizer_running()
+                {
+                    let _ = crate::desktop_tools::set_desktop_icons_hidden(false);
+                }
+                notify_studio_state_changed();
+            }
             // Extract controller outside the RefCell borrow: ctrl.Close() pumps synchronous
             // Win32 messages back into wnd_proc and would otherwise trigger a reentrant borrow panic.
-            let (ctrl_to_close, sp_to_close) = state_cell
+            let (wv_to_unhook, token_to_unhook, ctrl_to_close, sp_to_close) = state_cell
                 .try_borrow_mut()
                 .ok()
                 .map(|mut st| {
-                    st.webview = None;
-                    (st.controller.take(), st.spectrum.take())
+                    (
+                        st.webview.take(),
+                        st.web_msg_token.take(),
+                        st.controller.take(),
+                        st.spectrum.take(),
+                    )
                 })
-                .unwrap_or((None, None));
+                .unwrap_or((None, None, None, None));
+            if let (Some(wv), Some(tok)) = (wv_to_unhook, token_to_unhook) {
+                let _ = wv.remove_WebMessageReceived(tok);
+            }
             if let Some(mut sp) = sp_to_close {
                 let _ = sp.close();
             }
@@ -886,6 +1673,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         HostKind::QuickCenter { .. } => SurfaceMode::QuickCenter,
         HostKind::Launcher => SurfaceMode::Launcher,
         HostKind::Widget { .. } => SurfaceMode::Widget,
+        HostKind::TrayPopup { .. } => SurfaceMode::TrayPopup,
     };
     let initial_page = match &kind {
         HostKind::Studio { initial_page } => initial_page.as_str(),
@@ -906,6 +1694,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
             crate::widget_store::widget_window_class(kind),
             crate::widget_store::widget_display_title(kind),
         ),
+        HostKind::TrayPopup { .. } => (TRAY_POPUP_CLASS.to_string(), "HarborDock · 后台程序"),
     };
 
     let hinst = unsafe { GetModuleHandleW(None).map_err(|e| format!("获取模块句柄失败：{e}"))? };
@@ -949,22 +1738,23 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     }
 
     let (x, y, w, h) = compute_initial_rect(&kind);
-    let (style, ex_style) = if mode.is_overlay() {
-        (
-            WS_POPUP | WS_CLIPCHILDREN,
-            WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-        )
-    } else if mode == SurfaceMode::Widget {
-        let saved_topmost = widget_kind
+    let saved_topmost = if mode == SurfaceMode::Widget {
+        widget_kind
             .as_deref()
             .map(|k| crate::widget_store::get_placement(k).topmost)
-            .unwrap_or(false);
+            .unwrap_or(false)
+    } else {
+        mode.is_overlay()
+    };
+    let (style, ex_style) = if mode.is_overlay() {
+        (WS_POPUP, WS_EX_TOPMOST | WS_EX_TOOLWINDOW)
+    } else if mode == SurfaceMode::Widget {
         let ex = if saved_topmost {
             WS_EX_TOOLWINDOW | WS_EX_TOPMOST
         } else {
             WS_EX_TOOLWINDOW
         };
-        (WS_POPUP | WS_CLIPCHILDREN, ex)
+        (WS_POPUP, ex)
     } else {
         (
             WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU | WS_CLIPCHILDREN,
@@ -990,20 +1780,36 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         .map_err(|e| format!("创建窗口失败：{e}"))?
     };
 
+    let initial_bridge = match widget_kind.as_deref() {
+        Some(wk) => StudioBridge::new_widget(wk),
+        None => StudioBridge::new(initial_page),
+    };
+    let initial_blur = if let Some(wk) = widget_kind.as_deref() {
+        let p = crate::widget_store::get_placement(wk);
+        let effective_mat = p
+            .material_override
+            .filter(|m| !m.is_empty())
+            .unwrap_or_else(|| initial_bridge.effective_widget_material(wk));
+        material_uses_native_blur(&effective_mat)
+    } else {
+        true
+    };
     let state = Rc::new(RefCell::new(WindowState {
         hwnd,
         mode,
         widget_kind: widget_kind.clone(),
         shutting_down: false,
+        topmost: saved_topmost,
+        allow_z_reorder: false,
         dark,
+        use_native_blur: initial_blur,
+        win10_round_clip: false,
         created_at: Instant::now(),
         prefs_msg: preferences_changed_message(),
         controller: None,
         webview: None,
-        bridge: match widget_kind.as_deref() {
-            Some(wk) => StudioBridge::new_widget(wk),
-            None => StudioBridge::new(initial_page),
-        },
+        web_msg_token: None,
+        bridge: initial_bridge,
         spectrum: if widget_kind.as_deref() == Some("spectrum") {
             let mut ctrl = harbor_audio_spectrum_panel::new_wasapi_controller();
             let _ = ctrl.start();
@@ -1012,15 +1818,36 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
             None
         },
         spectrum_retry_after: None,
+        move_anchored: false,
+        move_origin: RECT::default(),
+        move_cursor: POINT::default(),
+        resizing: false,
+        snap_state: crate::widget_store::SnapState::default(),
+        snap_self_edges: 0,
+        snap_neighbors_cache: Vec::new(),
+        snap_targets: Vec::new(),
     }));
     if let Some(wk) = widget_kind.as_deref() {
-        crate::widget_store::mark_widget_open(wk);
+        let key = crate::widget_store::canonical_widget_key(wk);
+        if let Ok(mut guard) = active_widgets().lock() {
+            guard.insert(key.clone());
+        }
+        crate::widget_store::mark_widget_open(&key);
+        notify_studio_state_changed();
     }
 
     unsafe {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Rc::as_ptr(&state) as isize);
+        if widget_kind
+            .as_deref()
+            .map(crate::widget_store::is_organizer_kind)
+            .unwrap_or(false)
+        {
+            windows_sys::Win32::UI::Shell::DragAcceptFiles(hwnd.0 as isize, 1);
+        }
     }
-    apply_surface_chrome(hwnd, mode, dark);
+    let clip = apply_surface_chrome(hwnd, mode, dark, initial_blur);
+    state.borrow_mut().win10_round_clip = clip;
 
     // Initialize WebView2 environment in dedicated HarborDesk profile directory.
     let user_data = webview_user_data_dir();
@@ -1095,22 +1922,24 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         }
     }
 
-    // Wire JS -> Rust JSON RPC messages
+    // Wire JS -> Rust JSON RPC messages (avoid capturing webview clone to prevent COM reference cycles)
     let state_for_msg = Rc::clone(&state);
-    let webview_for_msg = webview.clone();
+    let mut msg_token = 0i64;
     unsafe {
-        let mut token = 0i64;
         let _ = webview.add_WebMessageReceived(
             &WebMessageReceivedEventHandler::create(Box::new(move |_sender, args| {
                 if let Some(args) = args {
                     let mut msg_ptr = PWSTR(ptr::null_mut());
                     if args.TryGetWebMessageAsString(&mut msg_ptr).is_ok() {
                         let text = CoTaskMemPWSTR::from(msg_ptr).to_string();
-                        let (wcmd, response) = {
+                        let (wcmd, response, wv_opt) = {
                             let mut st = state_for_msg.borrow_mut();
-                            st.bridge.handle_message(&text)
+                            let (cmd, resp) = st.bridge.handle_message(&text);
+                            (cmd, resp, st.webview.clone())
                         };
-                        post_json(&webview_for_msg, &response);
+                        if let Some(wv) = wv_opt.as_ref() {
+                            post_json(wv, &response);
+                        }
                         if let Some(cmd) = wcmd {
                             let target = state_for_msg.try_borrow().map(|s| s.hwnd).ok();
                             if let Some(target) = target {
@@ -1121,7 +1950,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                 }
                 Ok(())
             })),
-            &mut token,
+            &mut msg_token,
         );
     }
 
@@ -1129,14 +1958,30 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         let mut st = state.borrow_mut();
         st.controller = Some(controller.clone());
         st.webview = Some(webview.clone());
+        st.web_msg_token = Some(msg_token);
     }
+    drop(controller);
 
     // Navigate to embedded HTML and wait for initial paint before showing window (prevents flash!)
+    let html_owned: String;
     let html = match mode {
-        SurfaceMode::Studio => STUDIO_HTML,
-        SurfaceMode::QuickCenter => QUICK_CENTER_HTML,
-        SurfaceMode::Launcher => LAUNCHER_HTML,
-        SurfaceMode::Widget => GLASS_WIDGET_HTML,
+        SurfaceMode::Studio => {
+            html_owned = inject_anime_js(STUDIO_HTML);
+            html_owned.as_str()
+        }
+        SurfaceMode::QuickCenter => {
+            html_owned = inject_anime_js(QUICK_CENTER_HTML);
+            html_owned.as_str()
+        }
+        SurfaceMode::Launcher => {
+            html_owned = inject_anime_js(LAUNCHER_HTML);
+            html_owned.as_str()
+        }
+        SurfaceMode::Widget => {
+            html_owned = inject_anime_js(GLASS_WIDGET_HTML);
+            html_owned.as_str()
+        }
+        SurfaceMode::TrayPopup => TRAY_POPUP_HTML,
     };
     let (nav_tx, nav_rx) = mpsc::channel();
     let nav_handler = NavigationCompletedEventHandler::create(Box::new(move |_sender, _args| {
@@ -1155,16 +2000,18 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     // Push initial state immediately after DOM finishes loading
     {
         let mut st = state.borrow_mut();
-        let init_state = if mode == SurfaceMode::Widget {
-            st.bridge.widget_init_json()
-        } else {
-            st.bridge.full_state_json()
+        let init_state = match mode {
+            SurfaceMode::Widget => Some(st.bridge.widget_init_json()),
+            SurfaceMode::Launcher => Some(st.bridge.launcher_init_json()),
+            SurfaceMode::TrayPopup => None,
+            SurfaceMode::Studio | SurfaceMode::QuickCenter => Some(st.bridge.full_state_json()),
         };
-        if let Some(wv) = st.webview.as_ref() {
-            post_json(wv, &init_state);
+        if let (Some(wv), Some(payload)) = (st.webview.as_ref(), init_state.as_ref()) {
+            post_json(wv, payload);
         }
         st.created_at = Instant::now();
     }
+    drop(webview);
 
     unsafe {
         if mode == SurfaceMode::Studio
@@ -1176,18 +2023,31 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         if widget_kind.as_deref() == Some("spectrum") {
             let _ = SetTimer(Some(hwnd), TIMER_SPECTRUM, 33, None);
         }
+        if mode == SurfaceMode::Widget {
+            let _ = SetTimer(Some(hwnd), TIMER_DESKTOP_LEVEL, 450, None);
+        }
         let _ = ShowWindow(hwnd, SW_SHOW);
         let _ = UpdateWindow(hwnd);
-        let _ = SetFocus(Some(hwnd));
-        let _ = SetWindowPos(
-            hwnd,
-            None,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED,
-        );
+        if mode == SurfaceMode::Widget {
+            if !saved_topmost {
+                if let Ok(mut st) = state.try_borrow_mut() {
+                    place_widget_desktop_level(hwnd, &mut st.allow_z_reorder);
+                }
+            }
+        } else {
+            let _ = SetFocus(Some(hwnd));
+        }
+        if !mode.is_glass_surface() {
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED,
+            );
+        }
     }
 
     let mut msg = MSG::default();

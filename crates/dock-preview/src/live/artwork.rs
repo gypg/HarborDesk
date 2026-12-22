@@ -209,6 +209,48 @@ pub(super) unsafe fn dock(
         }
     }
     for i in 7..s.slots.len() {
+        if s.is_tray(i) {
+            let r = s.slots[i];
+            let dst = map(r.x, r.y, r.x + r.width, r.y + r.height);
+            let side = (dst.right - dst.left).min(dst.bottom - dst.top);
+            let pad = side * 0.06;
+            let box_r = rect(dst.left + pad, dst.top + pad, dst.right - pad, dst.bottom - pad);
+            let bw = box_r.right - box_r.left;
+            let bh = box_r.bottom - box_r.top;
+            let rad = bw * 0.24;
+            let bg_rgb = if s.macos_style { 0x263142 } else { 0x1E293B };
+            p.rounded(box_r, rad, bg_rgb, 0.94);
+            p.rounded_stroke(box_r, rad, 0xFFFFFF, 0.24, 1.0);
+            // Subtle upper highlight sheen
+            p.rounded(
+                rect(box_r.left + 1.5, box_r.top + 1.5, box_r.right - 1.5, box_r.top + bh * 0.44),
+                rad * 0.85,
+                0xFFFFFF,
+                0.08,
+            );
+            // Crisp upward chevron (^ Windows hidden tray overflow symbol)
+            let cx = (box_r.left + box_r.right) * 0.5;
+            let cy = box_r.top + bh * 0.44;
+            let dx = bw * 0.21;
+            let dy = bh * 0.14;
+            let stroke_w = (bw * 0.075).clamp(1.8, 3.0);
+            p.line((cx - dx, cy + dy * 0.5), (cx, cy - dy * 0.65), stroke_w, 0xF8FAFC, 0.96);
+            p.line((cx, cy - dy * 0.65), (cx + dx, cy + dy * 0.5), stroke_w, 0xF8FAFC, 0.96);
+            // Three active background app indicator dots underneath
+            let dot_y = box_r.top + bh * 0.72;
+            let dot_r = (bw * 0.055).clamp(1.6, 2.8);
+            let dot_gap = bw * 0.18;
+            for (idx, col) in [(0, 0x38BDF8u32), (1, 0x34D399u32), (2, 0xFBBF24u32)] {
+                let x = cx + (idx as f32 - 1.0) * dot_gap;
+                p.rounded(
+                    rect(x - dot_r, dot_y - dot_r, x + dot_r, dot_y + dot_r),
+                    dot_r,
+                    col,
+                    0.95,
+                );
+            }
+            continue;
+        }
         if s.is_trash(i) {
             let r = s.slots[i];
             let dst = map(r.x, r.y, r.x + r.width, r.y + r.height);

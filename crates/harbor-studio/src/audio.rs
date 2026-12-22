@@ -49,7 +49,10 @@ impl Default for MasterAudio {
 #[cfg(windows)]
 mod imp {
     use super::{AudioOutputDevice, BrightnessState, MasterAudio};
-    use std::ffi::c_void;
+    use std::{
+        ffi::c_void,
+        sync::{Condvar, Mutex, OnceLock},
+    };
     use windows::core::{GUID, HRESULT, PCWSTR};
     use windows::Win32::{
         Foundation::{HANDLE, POINT, PROPERTYKEY},
@@ -150,6 +153,131 @@ mod imp {
                 })
             })
             .unwrap_or_default()
+        }
+    }
+
+    pub fn read_scalar() -> (f32, bool, bool) {
+        unsafe {
+            with_endpoint(|ep| {
+                let scalar = ep
+                    .GetMasterVolumeLevelScalar()
+                    .map_err(|e| e.to_string())?
+                    .clamp(0.0, 1.0);
+                let muted = ep.GetMute().map_err(|e| e.to_string())?.as_bool();
+                Ok((scalar, muted, true))
+            })
+            .unwrap_or((0.5, false, false))
+        }
+    }
+
+    pub fn set_scalar(scalar: f32) -> Result<(f32, bool), String> {
+        let clamped = scalar.clamp(0.0, 1.0);
+        unsafe {
+            with_endpoint(|ep| {
+                ep.SetMasterVolumeLevelScalar(clamped, std::ptr::null())
+                    .map_err(|e| format!("调整系统音量失败：{e}"))?;
+                if clamped > 0.001 {
+                    let _ = ep.SetMute(false, std::ptr::null());
+                }
+                let actual = ep.GetMasterVolumeLevelScalar().unwrap_or(clamped).clamp(0.0, 1.0);
+                let muted = ep.GetMute().map(|b| b.as_bool()).unwrap_or(false);
+                Ok((actual, muted))
+            })
+        }
+    }
+
+    struct AsyncVolumeState {
+        pending_scalar: Option<f32>,
+        reset_endpoint: bool,
+    }
+
+    fn async_volume_queue() -> &'static (Mutex<AsyncVolumeState>, Condvar) {
+        static QUEUE: OnceLock<(Mutex<AsyncVolumeState>, Condvar)> = OnceLock::new();
+        QUEUE.get_or_init(|| {
+            let pair = (
+                Mutex::new(AsyncVolumeState {
+                    pending_scalar: None,
+                    reset_endpoint: false,
+                }),
+                Condvar::new(),
+            );
+            let _ = std::thread::Builder::new()
+                .name("harbor-audio-writer".into())
+                .spawn(|| unsafe {
+                    let _com = ComGuard::init();
+                    let mut cached_ep: Option<IAudioEndpointVolume> = None;
+                    let q = async_volume_queue();
+                    loop {
+                        let (target, need_reset) = {
+                            let mut guard = match q.0.lock() {
+                                Ok(g) => g,
+                                Err(_) => break,
+                            };
+                            while guard.pending_scalar.is_none() && !guard.reset_endpoint {
+                                guard = match q.1.wait(guard) {
+                                    Ok(g) => g,
+                                    Err(_) => return,
+                                };
+                            }
+                            let reset = guard.reset_endpoint;
+                            guard.reset_endpoint = false;
+                            let target = guard.pending_scalar.take();
+                            (target, reset)
+                        };
+                        if need_reset {
+                            cached_ep = None;
+                        }
+                        let Some(val) = target else {
+                            continue;
+                        };
+                        let mut wrote = false;
+                        if let Some(ep) = cached_ep.as_ref() {
+                            if ep.SetMasterVolumeLevelScalar(val, std::ptr::null()).is_ok() {
+                                if val > 0.001 {
+                                    let _ = ep.SetMute(false, std::ptr::null());
+                                }
+                                wrote = true;
+                            } else {
+                                cached_ep = None;
+                            }
+                        }
+                        if !wrote {
+                            if let Ok(enumerator) = CoCreateInstance::<_, IMMDeviceEnumerator>(
+                                &MMDeviceEnumerator,
+                                None,
+                                CLSCTX_ALL,
+                            ) {
+                                if let Ok(dev) = enumerator.GetDefaultAudioEndpoint(eRender, eConsole) {
+                                    if let Ok(ep) = dev.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None) {
+                                        let _ = ep.SetMasterVolumeLevelScalar(val, std::ptr::null());
+                                        if val > 0.001 {
+                                            let _ = ep.SetMute(false, std::ptr::null());
+                                        }
+                                        cached_ep = Some(ep);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            pair
+        })
+    }
+
+    pub fn set_scalar_async(scalar: f32) {
+        let clamped = scalar.clamp(0.0, 1.0);
+        let (lock, cv) = async_volume_queue();
+        if let Ok(mut guard) = lock.lock() {
+            guard.pending_scalar = Some(clamped);
+            cv.notify_one();
+        }
+    }
+
+    pub fn invalidate_async_endpoint() {
+        let (lock, cv) = async_volume_queue();
+        if let Ok(mut guard) = lock.lock() {
+            guard.reset_endpoint = true;
+            cv.notify_one();
         }
     }
 
@@ -385,6 +513,29 @@ pub fn read_master_audio() -> MasterAudio {
     }
 }
 
+pub fn read_master_volume_scalar() -> (f32, bool, bool) {
+    #[cfg(windows)]
+    {
+        imp::read_scalar()
+    }
+    #[cfg(not(windows))]
+    {
+        (0.5, false, false)
+    }
+}
+
+pub fn set_master_volume_scalar(scalar: f32) -> Result<(f32, bool), String> {
+    #[cfg(windows)]
+    {
+        imp::set_scalar(scalar)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = scalar;
+        Err("仅 Windows 支持系统音量调节".into())
+    }
+}
+
 pub fn set_master_volume(percent: u8) -> Result<MasterAudio, String> {
     #[cfg(windows)]
     {
@@ -422,12 +573,28 @@ pub fn list_audio_output_devices() -> Vec<AudioOutputDevice> {
 pub fn set_default_audio_output(device_id: &str) -> Result<Vec<AudioOutputDevice>, String> {
     #[cfg(windows)]
     {
-        imp::set_default_output(device_id)
+        let res = imp::set_default_output(device_id);
+        if res.is_ok() {
+            imp::invalidate_async_endpoint();
+        }
+        res
     }
     #[cfg(not(windows))]
     {
         let _ = device_id;
         Err("仅 Windows 支持音频输出设备切换".into())
+    }
+}
+
+/// Non-blocking coalesced master volume write for zero-lag slider dragging and mouse wheel tuning.
+pub fn set_master_volume_scalar_async(scalar: f32) {
+    #[cfg(windows)]
+    {
+        imp::set_scalar_async(scalar);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = scalar;
     }
 }
 

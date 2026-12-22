@@ -5,6 +5,7 @@ use std::{
     env, fs,
     path::{Component, Path, PathBuf, Prefix},
     process::Command,
+    sync::{Mutex, OnceLock},
 };
 
 #[cfg(windows)]
@@ -24,6 +25,8 @@ pub struct LaunchEntry {
     pub source: String,
     pub pinned: bool,
     pub favorite: bool,
+    pub on_desktop: bool,
+    pub is_script_or_sys: bool,
     pub search_keys: String,
     pub recent_rank: Option<usize>,
     pub icon_data_url: Option<String>,
@@ -33,6 +36,21 @@ pub struct LaunchEntry {
 pub struct AppCatalog {
     entries: Vec<LaunchEntry>,
     loaded: bool,
+}
+
+static SHARED_CATALOG: OnceLock<Mutex<Option<Vec<LaunchEntry>>>> = OnceLock::new();
+
+pub fn prewarm_catalog() {
+    let cache = SHARED_CATALOG.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = cache.lock() {
+        if guard.is_some() {
+            return;
+        }
+    }
+    let discovered = discover_entries();
+    if let Ok(mut guard) = cache.lock() {
+        *guard = Some(discovered);
+    }
 }
 
 impl AppCatalog {
@@ -47,12 +65,29 @@ impl AppCatalog {
         if self.loaded {
             return;
         }
-        self.entries = discover_entries();
+        let cache = SHARED_CATALOG.get_or_init(|| Mutex::new(None));
+        if let Ok(guard) = cache.lock() {
+            if let Some(cached) = guard.as_ref() {
+                self.entries = cached.clone();
+                self.loaded = true;
+                return;
+            }
+        }
+        let discovered = discover_entries();
+        if let Ok(mut guard) = cache.lock() {
+            *guard = Some(discovered.clone());
+        }
+        self.entries = discovered;
         self.loaded = true;
     }
 
     pub fn refresh(&mut self) {
-        self.entries = discover_entries();
+        let discovered = discover_entries();
+        let cache = SHARED_CATALOG.get_or_init(|| Mutex::new(None));
+        if let Ok(mut guard) = cache.lock() {
+            *guard = Some(discovered.clone());
+        }
+        self.entries = discovered;
         self.loaded = true;
     }
 
@@ -69,6 +104,8 @@ impl AppCatalog {
                     "source": e.source,
                     "pinned": e.pinned,
                     "favorite": e.favorite,
+                    "onDesktop": e.on_desktop,
+                    "isScriptOrSys": e.is_script_or_sys,
                     "searchKeys": e.search_keys,
                     "recent": e.recent_rank.is_some(),
                     "recentRank": e.recent_rank,
@@ -132,11 +169,10 @@ impl AppCatalog {
 
         store::commit(&dir, &previous, &next).map_err(|e| format!("保存 Dock 布局失败：{e}"))?;
         self.entries[idx].pinned = now_pinned;
-        if now_pinned {
-            self.entries[idx].category = "pinned";
-        } else {
-            self.entries[idx].category = classify_category(&name, &self.entries[idx].group, false);
-        }
+        let is_sys = self.entries[idx].is_script_or_sys;
+        let exe = self.entries[idx].program.executable().to_path_buf();
+        self.entries[idx].category =
+            classify_category(&name, &self.entries[idx].group, &exe, is_sys);
         Ok((now_pinned, name))
     }
 
@@ -412,15 +448,109 @@ fn build_search_keys(name: &str, group: &str, exe_stem: &str) -> String {
     tokens.join(" ")
 }
 
-fn classify_category(name: &str, group: &str, pinned: bool) -> &'static str {
-    if pinned {
-        return "pinned";
+fn is_script_or_system_tool(name: &str, group: &str, exe: &Path) -> bool {
+    let ext = exe
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if matches!(ext.as_str(), "bat" | "cmd" | "ps1" | "vbs" | "msc" | "cpl" | "chm" | "url" | "html" | "txt") {
+        return true;
     }
-    let lower = format!("{} {}", name, group).to_ascii_lowercase();
+    let lower = format!("{} {} {}", name, group, exe.to_string_lossy()).to_ascii_lowercase();
+    // Pure CLI / runtime / admin / diagnostic tools that shouldn't clutter regular desktop apps
+    [
+        "administrative tools",
+        "application verifier",
+        "windows administrative",
+        "windows powershell",
+        "command prompt",
+        "developer command prompt",
+        "developer powershell",
+        "x64 native tools",
+        "x86 native tools",
+        "python 3.",
+        "idle (python",
+        "module docs",
+        "node.js command prompt",
+        "git bash",
+        "git cmd",
+        "git gui",
+        "git faqs",
+        "git release",
+        "registry editor",
+        "services",
+        "task scheduler",
+        "event viewer",
+        "component services",
+        "computer management",
+        "disk cleanup",
+        "defragment",
+        "resource monitor",
+        "performance monitor",
+        "system configuration",
+        "system information",
+        "memory diagnostic",
+        "odbc data sources",
+        "iscsi initiator",
+        "print management",
+        "recovery drive",
+        "remote desktop",
+        "steps recorder",
+        "character map",
+        "windows fax",
+        "windows media player",
+        "wordpad",
+        "xps viewer",
+        "narrator",
+        "magnifier",
+        "on-screen keyboard",
+        "speech recognition",
+        "live captions",
+        "管理工具",
+        "命令提示符",
+        "系统信息",
+        "系统配置",
+        "事件查看器",
+        "任务计划",
+        "组件服务",
+        "磁盘清理",
+        "碎片整理",
+        "资源监视器",
+        "性能监视器",
+        "注册表",
+        "服务",
+        "辅助功能",
+        "讲述人",
+        "放大镜",
+        "屏幕键盘",
+        "语音识别",
+        "步骤记录器",
+        "字符映射表",
+        "远程桌面",
+        "日志",
+        "manual",
+        "documentation",
+        "manuals",
+        "release notes",
+        "website",
+        "homepage",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
+}
+
+fn classify_category(name: &str, group: &str, exe: &Path, is_sys: bool) -> &'static str {
+    if is_sys {
+        return "system";
+    }
+    let lower = format!("{} {} {}", name, group, exe.to_string_lossy()).to_ascii_lowercase();
     if [
-        "code", "studio", "git", "terminal", "powershell", "cmd", "python", "node", "rust",
-        "jetbrains", "idea", "pycharm", "docker", "wsl", "postman", "dbeaver", "vim", "开发",
-        "终端", "命令", "调试",
+        "visual studio", "vscode", "android studio", "cherry studio", "codebuddy", "cursor",
+        "windsurf", "trae", "zed", "codex", "claude", "jetbrains", "idea", "pycharm", "webstorm",
+        "goland", "clion", "rider", "docker", "wsl", "postman", "apifox", "dbeaver", "navicat",
+        "finalshell", "xshell", "mobaxterm", "tabby", "warp", "wezterm", "windows terminal",
+        "github", "fork", "sourcetree", "dev", "ide", "开发", "编程", "终端",
     ]
     .iter()
     .any(|k| lower.contains(k))
@@ -428,9 +558,9 @@ fn classify_category(name: &str, group: &str, pinned: bool) -> &'static str {
         return "dev";
     }
     if [
-        "music", "spotify", "qqmusic", "netease", "cloudmusic", "vlc", "potplayer", "obs",
-        "photo", "video", "steam", "game", "discord", "音乐", "视频", "影音", "游戏", "相册",
-        "剪映", "直播",
+        "music", "spotify", "qqmusic", "netease", "cloudmusic", "vlc", "potplayer", "mpv", "obs",
+        "photo", "video", "steam", "epic", "wegame", "game", "discord", "bilibili", "douyin",
+        "音乐", "视频", "影视", "影音", "游戏", "相册", "剪映", "直播", "加速器",
     ]
     .iter()
     .any(|k| lower.contains(k))
@@ -438,10 +568,11 @@ fn classify_category(name: &str, group: &str, pinned: bool) -> &'static str {
         return "media";
     }
     if [
-        "edge", "chrome", "firefox", "browser", "word", "excel", "powerpoint", "office", "wps",
-        "notion", "obsidian", "wechat", "weixin", "qq", "feishu", "dingtalk", "teams", "mail",
-        "outlook", "settings", "explorer", "notepad", "calc", "浏览器", "微信", "飞书", "办公",
-        "记事本", "计算器", "设置", "系统", "windows", "accessories", "管理工具",
+        "edge", "chrome", "firefox", "brave", "arc", "browser", "word", "excel", "powerpoint",
+        "office", "wps", "notion", "obsidian", "typora", "wechat", "weixin", "qq", "feishu",
+        "lark", "dingtalk", "teams", "slack", "telegram", "mail", "outlook", "foxmail",
+        "chatgpt", "doubao", "qianwen", "kimi", "deepseek", "豆包", "千问", "浏览器", "微信",
+        "飞书", "钉钉", "办公", "文档", "笔记", "邮箱", "小艺",
     ]
     .iter()
     .any(|k| lower.contains(k))
@@ -451,12 +582,122 @@ fn classify_category(name: &str, group: &str, pinned: bool) -> &'static str {
     "other"
 }
 
+fn discover_desktop_executables() -> std::collections::HashSet<String> {
+    let mut set = std::collections::HashSet::new();
+    for dir in [
+        env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("Desktop")),
+        env::var_os("PUBLIC").map(|p| PathBuf::from(p).join("Desktop")),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let Ok(rd) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
+            {
+                if let Ok(prog) = Program::resolve(&p) {
+                    set.insert(prog.executable().to_string_lossy().to_ascii_lowercase());
+                }
+            } else if p
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+            {
+                set.insert(p.to_string_lossy().to_ascii_lowercase());
+            }
+        }
+    }
+    set
+}
+
+fn scan_desktop_shortcuts(out: &mut Vec<(String, String, bool, bool, Program)>) {
+    for dir in [
+        env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("Desktop")),
+        env::var_os("PUBLIC").map(|p| PathBuf::from(p).join("Desktop")),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let Ok(rd) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in rd.flatten() {
+            let path = entry.path();
+            let ext = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if ext != "lnk" && ext != "exe" {
+                continue;
+            }
+            let Ok(program) = Program::resolve(&path) else {
+                continue;
+            };
+            let title = program.title();
+            if is_uninstall_noise(&title) {
+                continue;
+            }
+            push_unique(out, (title, "桌面常用".to_string(), false, true, program));
+        }
+    }
+}
+
+fn scan_dev_cli_tools(out: &mut Vec<(String, String, bool, bool, Program)>) {
+    let mut search_dirs: Vec<PathBuf> = Vec::new();
+    if let Some(appdata) = env::var_os("APPDATA") {
+        search_dirs.push(PathBuf::from(&appdata).join("npm"));
+    }
+    if let Some(local) = env::var_os("LOCALAPPDATA") {
+        search_dirs.push(PathBuf::from(&local).join("Programs"));
+        search_dirs.push(PathBuf::from(&local).join("Microsoft").join("WinGet").join("Links"));
+    }
+    if let Some(profile) = env::var_os("USERPROFILE") {
+        let p = PathBuf::from(profile);
+        search_dirs.push(p.join(".local").join("bin"));
+        search_dirs.push(p.join(".cargo").join("bin"));
+        search_dirs.push(p.join(".claude").join("local"));
+    }
+    let known: [(&str, &str); 4] = [
+        ("codex", "Codex CLI"),
+        ("claude", "Claude Code"),
+        ("gemini", "Gemini CLI"),
+        ("opencode", "OpenCode CLI"),
+    ];
+    for (bin, display) in known {
+        let mut found: Option<PathBuf> = None;
+        'outer: for dir in &search_dirs {
+            for ext in ["exe", "cmd", "bat"] {
+                let cand = dir.join(format!("{bin}.{ext}"));
+                if cand.is_file() {
+                    found = Some(cand);
+                    break 'outer;
+                }
+            }
+        }
+        if let Some(path) = found {
+            if let Ok(program) = Program::resolve(&path) {
+                push_unique(out, (display.to_string(), "AI 开发终端".to_string(), false, false, program));
+            }
+        }
+    }
+}
+
 fn discover_entries() -> Vec<LaunchEntry> {
-    let mut raw: Vec<(String, String, bool, Program)> = Vec::new();
+    let mut raw: Vec<(String, String, bool, bool, Program)> = Vec::new();
+    let desktop_exes = discover_desktop_executables();
 
     if let Ok(layout) = store::directory().and_then(|dir| store::load(&dir)) {
-        append_pins(&layout, &mut raw);
+        append_pins(&layout, &desktop_exes, &mut raw);
     }
+
+    scan_desktop_shortcuts(&mut raw);
+    scan_dev_cli_tools(&mut raw);
 
     for (env_key, group) in [("APPDATA", "用户应用"), ("PROGRAMDATA", "系统应用")] {
         let Some(base) = env::var_os(env_key).map(PathBuf::from) else {
@@ -467,11 +708,12 @@ fn discover_entries() -> Vec<LaunchEntry> {
             .join("Windows")
             .join("Start Menu")
             .join("Programs");
-        scan_root(&root, group, &mut raw);
+        scan_root(&root, group, &desktop_exes, &mut raw);
     }
 
     raw.sort_by(|a, b| {
-        b.2.cmp(&a.2)
+        b.3.cmp(&a.3)
+            .then_with(|| b.2.cmp(&a.2))
             .then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase()))
             .then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase()))
     });
@@ -481,7 +723,7 @@ fn discover_entries() -> Vec<LaunchEntry> {
     let favorites = load_favorite_apps();
     raw.into_iter()
         .enumerate()
-        .map(|(idx, (name, group, pinned, program))| {
+        .map(|(idx, (name, group, pinned, on_desktop, program))| {
             let exe_key = program.executable().to_string_lossy().to_ascii_lowercase();
             let recent_rank = recents.iter().position(|r| r == &exe_key);
             let favorite = favorites.iter().any(|f| f == &exe_key);
@@ -495,7 +737,9 @@ fn discover_entries() -> Vec<LaunchEntry> {
                 .entry(exe_key)
                 .or_insert_with(|| extract_icon_data_url(program.source(), program.executable()))
                 .clone();
-            let category = classify_category(&name, &group, pinned);
+            let is_ai_cli = group == "AI 开发终端";
+            let is_sys = !on_desktop && !pinned && !is_ai_cli && is_script_or_system_tool(&name, &group, program.executable());
+            let category = classify_category(&name, &group, program.executable(), is_sys);
             let source = program.source().display().to_string();
             LaunchEntry {
                 id: idx + 1,
@@ -505,6 +749,8 @@ fn discover_entries() -> Vec<LaunchEntry> {
                 source,
                 pinned,
                 favorite,
+                on_desktop,
+                is_script_or_sys: is_sys,
                 search_keys,
                 recent_rank,
                 icon_data_url,
@@ -514,14 +760,19 @@ fn discover_entries() -> Vec<LaunchEntry> {
         .collect()
 }
 
-fn append_pins(layout: &Layout, out: &mut Vec<(String, String, bool, Program)>) {
+fn append_pins(
+    layout: &Layout,
+    desktop_exes: &std::collections::HashSet<String>,
+    out: &mut Vec<(String, String, bool, bool, Program)>,
+) {
     for key in layout.order() {
         let Some(program) = layout.program(*key) else {
             continue;
         };
+        let on_desk = desktop_exes.contains(&program.executable().to_string_lossy().to_ascii_lowercase());
         push_unique(
             out,
-            (program.title(), "Dock 固定项".to_string(), true, program.clone()),
+            (program.title(), "Dock 固定项".to_string(), true, on_desk, program.clone()),
         );
     }
 }
@@ -535,7 +786,12 @@ fn is_uninstall_noise(name: &str) -> bool {
         || lower.contains("帮助文档")
 }
 
-fn scan_root(root: &Path, group: &str, out: &mut Vec<(String, String, bool, Program)>) {
+fn scan_root(
+    root: &Path,
+    group: &str,
+    desktop_exes: &std::collections::HashSet<String>,
+    out: &mut Vec<(String, String, bool, bool, Program)>,
+) {
     if !is_local_directory(root) {
         return;
     }
@@ -617,7 +873,8 @@ fn scan_root(root: &Path, group: &str, out: &mut Vec<(String, String, bool, Prog
             } else {
                 folder.to_string()
             };
-            push_unique(out, (title, label, false, program));
+            let on_desk = desktop_exes.contains(&program.executable().to_string_lossy().to_ascii_lowercase());
+            push_unique(out, (title, label, false, on_desk, program));
         }
         pending.extend(dirs.into_iter().rev());
     }
@@ -659,24 +916,26 @@ fn is_local_directory(path: &Path) -> bool {
 }
 
 fn push_unique(
-    out: &mut Vec<(String, String, bool, Program)>,
-    cand: (String, String, bool, Program),
+    out: &mut Vec<(String, String, bool, bool, Program)>,
+    cand: (String, String, bool, bool, Program),
 ) {
-    let exists = out.iter().any(|existing| {
+    if let Some(existing) = out.iter_mut().find(|existing| {
         existing.0.eq_ignore_ascii_case(&cand.0)
-            && existing
-                .3
+            || existing
+                .4
                 .executable()
                 .as_os_str()
-                .eq_ignore_ascii_case(cand.3.executable().as_os_str())
-    });
-    if !exists {
-        out.push(cand);
+                .eq_ignore_ascii_case(cand.4.executable().as_os_str())
+    }) {
+        existing.2 |= cand.2;
+        existing.3 |= cand.3;
+        return;
     }
+    out.push(cand);
 }
 
 #[cfg(windows)]
-fn extract_icon_data_url(source: &Path, executable: &Path) -> Option<String> {
+pub(crate) fn extract_icon_data_url(source: &Path, executable: &Path) -> Option<String> {
     let target = if executable.exists() { executable } else { source };
     let wide: Vec<u16> = target
         .as_os_str()
@@ -756,12 +1015,31 @@ fn extract_icon_data_url(source: &Path, executable: &Path) -> Option<String> {
 }
 
 #[cfg(not(windows))]
-fn extract_icon_data_url(_source: &Path, _executable: &Path) -> Option<String> {
+pub(crate) fn extract_icon_data_url(_source: &Path, _executable: &Path) -> Option<String> {
     None
 }
 
+pub(crate) fn file_icon_data_url(path: &Path) -> Option<String> {
+    static ICON_CACHE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
+    let key = path.to_string_lossy().to_ascii_lowercase();
+    let cache = ICON_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock() {
+        if let Some(cached) = guard.get(&key) {
+            return cached.clone();
+        }
+    }
+    let extracted = extract_icon_data_url(path, path);
+    if let Ok(mut guard) = cache.lock() {
+        if guard.len() > 512 {
+            guard.clear();
+        }
+        guard.insert(key, extracted.clone());
+    }
+    extracted
+}
+
 /// Minimal zero-dependency stored-deflate PNG encoder for 32x32 RGBA icons.
-fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+pub(crate) fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     let row_bytes = (width as usize) * 4;
     let mut raw = Vec::with_capacity((row_bytes + 1) * (height as usize));
     for y in 0..height as usize {

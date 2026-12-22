@@ -45,7 +45,11 @@ pub struct TrayItem {
 pub enum Operation { Focus, ContextMenu }
 
 #[cfg(windows)]
-pub use win::native::{operate, read_items};
+pub use win::native::{invoke_overflow_chevron, operate, read_items};
+#[cfg(not(windows))]
+pub fn invoke_overflow_chevron() -> bool {
+    false
+}
 #[cfg(all(windows, any(test, feature = "d07-qa")))]
 #[doc(hidden)]
 pub use win::native_qa::{native_self_check, with_owned_items};

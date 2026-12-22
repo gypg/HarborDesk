@@ -153,3 +153,76 @@ pub fn operate(identity: &Identity, operation: Operation) -> Result<(), TrayIssu
         Err(TrayIssue::Unavailable("选中项目已离开通知区域，请刷新列表。".into()))
     }
 }
+
+/// Invokes the Windows 11 XAML taskbar notification-area overflow chevron button
+/// via UI Automation (`SystemTray.NormalButton` with no Image descendant, leftmost).
+pub fn invoke_overflow_chevron() -> bool {
+    unsafe {
+        let _apartment = match Apartment::enter() {
+            Ok(a) => a,
+            Err(_) => return false,
+        };
+        let shell = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
+        if shell == 0 {
+            return false;
+        }
+        let bridge = FindWindowExW(
+            shell,
+            0,
+            wide("Windows.UI.Composition.DesktopWindowContentBridge").as_ptr(),
+            null(),
+        );
+        let Ok(auto) = automation() else {
+            return false;
+        };
+        let Ok(by_class) = auto.CreatePropertyCondition(
+            UIA_ClassNamePropertyId,
+            &VARIANT::from("SystemTray.NormalButton"),
+        ) else {
+            return false;
+        };
+        let Ok(img_cond) = auto.CreatePropertyCondition(
+            UIA_ControlTypePropertyId,
+            &VARIANT::from(UIA_ImageControlTypeId.0),
+        ) else {
+            return false;
+        };
+        for host in [bridge, shell] {
+            if host == 0 {
+                continue;
+            }
+            let Ok(root) = auto.ElementFromHandle(ComHwnd(host as *mut c_void)) else {
+                continue;
+            };
+            let Ok(buttons) = root.FindAll(TreeScope_Descendants, &by_class) else {
+                continue;
+            };
+            let Ok(count) = buttons.Length() else {
+                continue;
+            };
+            let mut candidates: Vec<(i32, IUIAutomationElement)> = Vec::new();
+            for i in 0..count.min(64) {
+                if let Ok(btn) = buttons.GetElement(i) {
+                    if let Ok(rc) = btn.CurrentBoundingRectangle() {
+                        if rc.right > rc.left && rc.bottom > rc.top {
+                            candidates.push((rc.left, btn));
+                        }
+                    }
+                }
+            }
+            candidates.sort_by_key(|(left, _)| *left);
+            for (_, btn) in candidates {
+                let has_img = btn.FindFirst(TreeScope_Descendants, &img_cond).is_ok();
+                if has_img {
+                    continue;
+                }
+                if let Ok(inv) = btn.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId) {
+                    if inv.Invoke().is_ok() {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+}

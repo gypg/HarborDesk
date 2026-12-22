@@ -2,5 +2,8 @@
 /crates/*/target/
 /crates/*/Cargo.lock
 /dist/
+/qa-night9/
+/docs/downloads/HarborDock-preview39-38-trial-1.zip
+/docs/downloads/HarborDock-preview39-development-source-1.zip
 __pycache__/
 *.pdb

@@ -2,26 +2,65 @@ pub mod apps;
 pub mod audio;
 pub mod bridge;
 pub mod desktop_tools;
+pub mod diagnostics;
+pub mod live_wallpaper;
+pub mod tray_popup;
+pub mod updater;
+pub mod wallpaper_online;
+pub mod wallpaper_storage;
 pub mod widget_store;
 #[cfg(windows)]
 mod host;
 
+static APP_VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Registers the host binary version (e.g. `0.7.0`) so Studio,
+/// diagnostics and the GitHub auto-updater always report the real app version.
+pub fn set_app_version(version: &str) {
+    let clean = version.trim();
+    if !clean.is_empty() {
+        let _ = APP_VERSION.set(clean.to_string());
+    }
+}
+
+pub fn app_version() -> &'static str {
+    APP_VERSION
+        .get()
+        .map(String::as_str)
+        .unwrap_or("0.7.0")
+}
+
+pub use live_wallpaper::stop_live_wallpaper;
+
+#[cfg(windows)]
+pub use host::notify_studio_state_changed;
+
+#[cfg(not(windows))]
+pub fn notify_studio_state_changed() {}
+
 #[cfg(windows)]
 pub fn webview2_runtime_version() -> Option<String> {
-    use webview2_com::Microsoft::Web::WebView2::Win32::GetAvailableCoreWebView2BrowserVersionString;
-    use windows_core::{PCWSTR, PWSTR};
+    static CACHED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    CACHED
+        .get_or_init(|| {
+            use webview2_com::Microsoft::Web::WebView2::Win32::GetAvailableCoreWebView2BrowserVersionString;
+            use windows_core::{PCWSTR, PWSTR};
 
-    unsafe {
-        let mut version_ptr = PWSTR::null();
-        if GetAvailableCoreWebView2BrowserVersionString(PCWSTR::null(), &mut version_ptr).is_ok()
-            && !version_ptr.is_null()
-        {
-            let text = version_ptr.to_string().ok();
-            windows::Win32::System::Com::CoTaskMemFree(Some(version_ptr.0 as _));
-            return text.filter(|s| !s.is_empty());
+            unsafe {
+                let mut version_ptr = PWSTR::null();
+                if GetAvailableCoreWebView2BrowserVersionString(PCWSTR::null(), &mut version_ptr)
+                    .is_ok()
+                    && !version_ptr.is_null()
+                {
+                    let text = version_ptr.to_string().ok();
+                    windows::Win32::System::Com::CoTaskMemFree(Some(version_ptr.0 as _));
+                    return text.filter(|s| !s.is_empty());
+                }
+            }
+            None
         }
-    }
-    None
+        )
+        .clone()
 }
 
 #[cfg(not(windows))]
@@ -68,13 +107,58 @@ pub fn run_launcher() -> Result<(), String> {
 pub fn run_glass_widget(kind: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
-        let clean = widget_store::normalize_widget_kind(kind).to_string();
+        let clean = widget_store::canonical_widget_key(kind);
         host::run_host(host::HostKind::Widget { kind: clean })
     }
     #[cfg(not(windows))]
     {
         let _ = kind;
         Err("harbor-studio 仅支持 Windows".into())
+    }
+}
+
+pub fn run_tray_popup(anchor: Option<[i32; 4]>) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if tray_popup::open_native_tray_overflow(anchor) {
+            return Ok(());
+        }
+        host::run_host(host::HostKind::TrayPopup { anchor })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = anchor;
+        Err("harbor-studio 仅支持 Windows".into())
+    }
+}
+
+pub fn prewarm_launcher_catalog() {
+    apps::prewarm_catalog();
+}
+
+pub fn is_organizer_box_running(box_id: &str) -> bool {
+    is_glass_widget_running(&format!("organizer:{box_id}"))
+}
+
+pub fn is_any_organizer_running() -> bool {
+    #[cfg(windows)]
+    {
+        host::is_any_organizer_running()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+pub fn close_all_organizer_widgets() -> usize {
+    #[cfg(windows)]
+    {
+        host::close_all_organizer_widgets()
+    }
+    #[cfg(not(windows))]
+    {
+        0
     }
 }
 
@@ -120,10 +204,16 @@ pub fn restore_saved_glass_widgets() {
             return;
         }
         let kinds = data.open_widgets;
+        let has_organizer = kinds
+            .iter()
+            .any(|k| widget_store::is_organizer_kind(k));
         let _ = std::thread::Builder::new()
             .name("harbor-widgets-restore".to_string())
             .spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(750));
+                if has_organizer {
+                    let _ = desktop_tools::set_desktop_icons_hidden(true);
+                }
                 for kind in kinds {
                     if !is_glass_widget_running(&kind) {
                         let k = kind.clone();

@@ -6,8 +6,8 @@
 <title>HarborDock 启动台</title>
 <style>
 :root {
-  --spring: cubic-bezier(.22, 1.28, .36, 1);
-  --ease: cubic-bezier(.22, 1, .36, 1);
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --shell-bg: rgba(18, 18, 21, 0.78);
   --surface: rgba(255, 255, 255, 0.06);
   --surface-hover: rgba(255, 255, 255, 0.12);
@@ -93,18 +93,20 @@ html, body {
 }
 .pad {
   width: 100vw; height: 100vh;
-  background: var(--shell-bg);
+  background:
+    radial-gradient(ellipse 72% 40% at 50% -10%, var(--accent-soft), transparent 64%),
+    var(--shell-bg);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--rim);
+  border-radius: 22px;
+  box-shadow: var(--rim), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
   padding: 20px 24px 16px;
   display: flex; flex-direction: column; gap: 14px;
   opacity: 0;
-  transform: translateY(14px) scale(0.94);
-  animation: pad-open 380ms var(--spring) forwards, pad-fade 160ms ease-out forwards;
+  transform: translateY(10px) scale(0.97);
+  animation: pad-open 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards, pad-fade 160ms ease-out forwards;
 }
 @keyframes pad-open {
-  from { transform: translateY(14px) scale(0.94); }
+  from { transform: translateY(10px) scale(0.97); }
   to { transform: none; }
 }
 @keyframes pad-fade {
@@ -129,6 +131,7 @@ html, body {
   color: var(--text);
   font: inherit; font-size: 14px;
   outline: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
   transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
 }
 .search-input::placeholder { color: var(--muted); }
@@ -160,6 +163,7 @@ html, body {
   background: var(--surface); color: var(--text);
   font: inherit; font-size: 12px; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: background 150ms ease, transform 160ms var(--spring), border-color 150ms ease;
 }
 .icon-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); transform: translateY(-1px); }
@@ -336,9 +340,13 @@ html, body {
   opacity: 0; pointer-events: none; transition: opacity 180ms ease, transform 220ms var(--spring);
 }
 .toast-pill.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+:is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 @media (prefers-reduced-motion: reduce) {
   .pad, .app-tile { animation: none !important; opacity: 1 !important; transform: none !important; }
-  .app-tile, .app-icon-box, .cat-pill, .icon-btn { transition: none !important; }
+  .app-tile, .app-icon-box, .cat-pill, .icon-btn, .toast-pill, .ctx-item { transition: none !important; }
 }
 </style>
 </head>
@@ -368,13 +376,15 @@ html, body {
   </div>
 
   <div class="cat-row" id="cats">
-    <button class="cat-pill active" data-cat="all">全部应用</button>
+    <button class="cat-pill active" data-cat="common">常用应用</button>
+    <button class="cat-pill" data-cat="desktop">桌面</button>
     <button class="cat-pill" data-cat="favorite">收藏</button>
     <button class="cat-pill" data-cat="recent">最近常用</button>
     <button class="cat-pill" data-cat="pinned">Dock 固定</button>
-    <button class="cat-pill" data-cat="work">办公与系统</button>
+    <button class="cat-pill" data-cat="work">办公与社交</button>
     <button class="cat-pill" data-cat="dev">开发工具</button>
     <button class="cat-pill" data-cat="media">影音与游戏</button>
+    <button class="cat-pill" data-cat="system">系统与脚本</button>
     <button class="cat-pill" data-cat="other">其他应用</button>
   </div>
 
@@ -393,7 +403,7 @@ html, body {
 let req = 1;
 let allApps = [];
 let filtered = [];
-let activeCat = 'all';
+let activeCat = 'common';
 let selectedIndex = 0;
 let ctxApp = null;
 let toastTimer = null;
@@ -534,13 +544,15 @@ function highlightName(name, q) {
 
 function updateCategoryBadges() {
   const counts = {
-    all: allApps.length,
+    common: allApps.filter(a => !a.isScriptOrSys).length,
+    desktop: allApps.filter(a => a.onDesktop).length,
     favorite: allApps.filter(a => a.favorite).length,
     recent: allApps.filter(a => a.recent).length,
     pinned: allApps.filter(a => a.pinned).length,
     work: allApps.filter(a => a.category === 'work').length,
     dev: allApps.filter(a => a.category === 'dev').length,
     media: allApps.filter(a => a.category === 'media').length,
+    system: allApps.filter(a => a.category === 'system').length,
     other: allApps.filter(a => a.category === 'other').length,
   };
   document.querySelectorAll('#cats .cat-pill').forEach(pill => {
@@ -553,7 +565,7 @@ function updateCategoryBadges() {
       pill.appendChild(badge);
     }
     badge.textContent = String(n);
-    badge.style.display = (cat === 'all' || n > 0) ? 'inline-block' : 'none';
+    badge.style.display = (cat === 'common' || n > 0) ? 'inline-block' : 'none';
   });
 }
 
@@ -564,28 +576,36 @@ function filterApps() {
   updateCategoryBadges();
   const scored = [];
   for (const app of allApps) {
-    if (activeCat === 'favorite') {
-      if (!app.favorite) continue;
-    } else if (activeCat === 'recent') {
-      if (!app.recent) continue;
-    } else if (activeCat === 'pinned') {
-      if (!app.pinned) continue;
-    } else if (activeCat !== 'all' && app.category !== activeCat) {
-      continue;
+    // When typing a search query, search across everything including system & scripts
+    if (!q) {
+      if (activeCat === 'common') {
+        if (app.isScriptOrSys) continue;
+      } else if (activeCat === 'desktop') {
+        if (!app.onDesktop) continue;
+      } else if (activeCat === 'favorite') {
+        if (!app.favorite) continue;
+      } else if (activeCat === 'recent') {
+        if (!app.recent) continue;
+      } else if (activeCat === 'pinned') {
+        if (!app.pinned) continue;
+      } else if (app.category !== activeCat) {
+        continue;
+      }
     }
     const score = matchScore(app, q);
     if (score >= 0) scored.push({ app, score });
   }
   if (q) {
-    scored.sort((a, b) => b.score - a.score || Number(b.app.favorite) - Number(a.app.favorite) || a.app.name.toLowerCase().localeCompare(b.app.name.toLowerCase()));
+    scored.sort((a, b) => b.score - a.score || Number(b.app.onDesktop) - Number(a.app.onDesktop) || Number(b.app.favorite) - Number(a.app.favorite) || a.app.name.toLowerCase().localeCompare(b.app.name.toLowerCase()));
   } else if (activeCat === 'recent') {
     scored.sort((a, b) => (a.app.recentRank ?? 999) - (b.app.recentRank ?? 999));
-  } else if (activeCat === 'all') {
+  } else if (activeCat === 'common') {
     scored.sort((a, b) => {
       if (Number(b.app.favorite) !== Number(a.app.favorite)) return Number(b.app.favorite) - Number(a.app.favorite);
       const ar = a.app.recent ? (a.app.recentRank ?? 99) : 999;
       const br = b.app.recent ? (b.app.recentRank ?? 99) : 999;
       if (ar !== br) return ar - br;
+      if (Number(b.app.onDesktop) !== Number(a.app.onDesktop)) return Number(b.app.onDesktop) - Number(a.app.onDesktop);
       return Number(b.app.pinned) - Number(a.app.pinned) || a.app.name.toLowerCase().localeCompare(b.app.name.toLowerCase());
     });
   }
@@ -638,6 +658,10 @@ function renderGrid(q = '') {
     if (fav) {
       fav.onclick = (ev) => {
         ev.stopPropagation();
+        if (window.anime && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          window.anime.remove(fav);
+          window.anime({ targets: fav, scale: [1, 1.28, 0.92, 1], duration: 280, easing: 'easeOutBack' });
+        }
         send('toggleFavoriteApp', { id: Number(fav.dataset.favId) });
       };
     }
@@ -654,6 +678,21 @@ function renderGrid(q = '') {
       syncSelection(false);
     };
   });
+  if (window.anime && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const tiles = Array.from(grid.querySelectorAll('.app-tile')).slice(0, 36);
+    if (tiles.length) {
+      window.anime.remove(tiles);
+      window.anime({
+        targets: tiles,
+        opacity: [0, 1],
+        translateY: [10, 0],
+        scale: [0.96, 1],
+        duration: 240,
+        delay: window.anime.stagger(10, { from: 'first' }),
+        easing: 'easeOutCubic',
+      });
+    }
+  }
   updateStatus();
 }
 
@@ -771,7 +810,13 @@ if (window.chrome && window.chrome.webview) {
   window.chrome.webview.addEventListener('message', e => {
     const m = e.data;
     if (!m) return;
-    if (m.type === 'state' && m.app) {
+    if (m.type === 'launcherInit') {
+      if (m.studioTheme) document.documentElement.dataset.studioTheme = m.studioTheme;
+      if (Array.isArray(m.apps)) {
+        allApps = m.apps;
+        filterApps();
+      }
+    } else if (m.type === 'state' && m.app) {
       document.documentElement.dataset.studioTheme = m.app.studioTheme || 'obsidian';
     } else if (m.type === 'apps' && Array.isArray(m.apps)) {
       allApps = m.apps;
@@ -786,8 +831,6 @@ if (window.chrome && window.chrome.webview) {
 window.addEventListener('load', () => {
   setTimeout(() => document.getElementById('q').focus(), 60);
 });
-send('getState');
-send('getApps');
 </script>
 </body>
 </html>

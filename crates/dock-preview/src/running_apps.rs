@@ -81,6 +81,7 @@ fn friendly_name(path: &Path, title: &str) -> String {
         .trim();
     let lower = stem.to_ascii_lowercase();
     match lower.as_str() {
+        "harbordock" | "harbordesk" => return "HarborDock 主控台".into(),
         "explorer" => return "文件资源管理器".into(),
         "msedge" => return "Microsoft Edge".into(),
         "chrome" => return "Google Chrome".into(),
@@ -161,8 +162,18 @@ fn is_taskbar_window(hwnd: HWND, own_pid: u32) -> Option<(u32, String)> {
         }
         let mut pid: u32 = 0;
         GetWindowThreadProcessId(hwnd, &mut pid);
-        if pid == 0 || pid == own_pid {
+        if pid == 0 {
             return None;
+        }
+        if pid == own_pid {
+            let mut cls = [0u16; 64];
+            let len = GetClassNameW(hwnd, cls.as_mut_ptr(), cls.len() as i32);
+            let is_studio = len > 0
+                && String::from_utf16_lossy(&cls[..len as usize])
+                    == "HarborDesk.Studio.WebView2.v1";
+            if !is_studio {
+                return None;
+            }
         }
         Some((pid, title))
     }

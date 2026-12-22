@@ -38,6 +38,7 @@ pub struct DesktopItem {
     pub extension: String,
     pub is_dir: bool,
     pub size_bytes: u64,
+    pub icon: Option<String>,
 }
 
 #[cfg(windows)]
@@ -399,20 +400,29 @@ mod win_impl {
         };
         let currently_hidden = unsafe { IsWindowVisible(listview) == 0 };
         if currently_hidden != hide {
-            let mut result: usize = 0;
-            let ok = unsafe {
-                SendMessageTimeoutW(
-                    defview,
-                    WM_COMMAND,
-                    IDM_SHOWDESKTOPICONS as WPARAM,
-                    0,
-                    SMTO_ABORTIFHUNG,
-                    600,
-                    &mut result,
-                )
-            };
-            if ok == 0 {
-                return Err("切换桌面图标显隐超时，请重试".into());
+            if hide {
+                let _ = unsafe { ShowWindowAsync(listview, SW_HIDE) };
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            } else {
+                let _ = unsafe { ShowWindowAsync(listview, SW_SHOWNOACTIVATE) };
+                std::thread::sleep(std::time::Duration::from_millis(40));
+                if unsafe { IsWindowVisible(listview) == 0 } {
+                    let mut result: usize = 0;
+                    let ok = unsafe {
+                        SendMessageTimeoutW(
+                            defview,
+                            WM_COMMAND,
+                            IDM_SHOWDESKTOPICONS as WPARAM,
+                            0,
+                            SMTO_ABORTIFHUNG,
+                            600,
+                            &mut result,
+                        )
+                    };
+                    if ok == 0 {
+                        return Err("切换桌面图标显隐超时，请重试".into());
+                    }
+                }
             }
         }
         Ok(read_desktop_icons_status())
@@ -494,10 +504,10 @@ mod win_impl {
     }
 
     pub fn pick_wallpaper_file_dialog() -> Result<Option<String>, String> {
-        let filter: Vec<u16> = "图片文件 (*.jpg;*.jpeg;*.png;*.bmp;*.webp)\0*.jpg;*.jpeg;*.png;*.bmp;*.webp\0所有文件 (*.*)\0*.*\0\0"
+        let filter: Vec<u16> = "所有壁纸文件 (*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif;*.mp4;*.webm;*.mkv;*.mov)\0*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif;*.mp4;*.webm;*.mkv;*.mov\0动态壁纸 (*.mp4;*.webm;*.mkv;*.mov;*.m4v;*.gif)\0*.mp4;*.webm;*.mkv;*.mov;*.m4v;*.gif\0静态图片 (*.jpg;*.jpeg;*.png;*.webp;*.bmp)\0*.jpg;*.jpeg;*.png;*.webp;*.bmp\0所有文件 (*.*)\0*.*\0\0"
             .encode_utf16()
             .collect();
-        let title = wide("选择桌面壁纸图片");
+        let title = wide("选择桌面壁纸（支持图片 / GIF / MP4 / WebM / MKV / MOV）");
         let mut file_buf = vec![0u16; 4096];
         let mut ofn: OpenFileNameW = unsafe { zeroed() };
         ofn.lStructSize = size_of::<OpenFileNameW>() as u32;
@@ -518,6 +528,119 @@ mod win_impl {
         } else {
             Ok(Some(chosen))
         }
+    }
+
+    pub fn load_wallpaper_thumbnail_data_url(
+        path: &str,
+        max_w: i32,
+        max_h: i32,
+    ) -> Result<String, String> {
+        use windows::core::PCWSTR;
+        use windows::Win32::Foundation::SIZE;
+        use windows::Win32::Graphics::Gdi::{
+            DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO,
+            BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
+        };
+        use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+        use windows::Win32::UI::Shell::{
+            IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK,
+            SIIGBF_THUMBNAILONLY,
+        };
+
+        let p = Path::new(path);
+        if !p.exists() || !p.is_file() {
+            return Err("壁纸文件不存在".into());
+        }
+        let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let cleaned = abs
+            .to_string_lossy()
+            .trim_start_matches(r"\\?\")
+            .to_string();
+        let path_w = wide(&cleaned);
+
+        let com_init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+        struct ComDrop(bool);
+        impl Drop for ComDrop {
+            fn drop(&mut self) {
+                if self.0 {
+                    unsafe { CoUninitialize() };
+                }
+            }
+        }
+        let _guard = ComDrop(com_init);
+
+        let factory: IShellItemImageFactory =
+            unsafe { SHCreateItemFromParsingName(PCWSTR(path_w.as_ptr()), None) }
+                .map_err(|e| format!("无法读取文件缩略图项：{e}"))?;
+        let sz = SIZE {
+            cx: max_w.clamp(96, 512),
+            cy: max_h.clamp(64, 320),
+        };
+        let hbmp = unsafe {
+            factory.GetImage(sz, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK)
+        }
+        .map_err(|e| format!("生成缩略图失败：{e}"))?;
+
+        let mut bm = BITMAP::default();
+        let got = unsafe {
+            GetObjectW(
+                hbmp.into(),
+                size_of::<BITMAP>() as i32,
+                Some(&mut bm as *mut _ as *mut c_void),
+            )
+        };
+        if got == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0 {
+            unsafe {
+                let _ = DeleteObject(hbmp.into());
+            }
+            return Err("缩略图位图尺寸无效".into());
+        }
+        let w = bm.bmWidth as usize;
+        let h = bm.bmHeight as usize;
+        let mut bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: bm.bmWidth,
+                biHeight: -bm.bmHeight,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bgra = vec![0u8; w * h * 4];
+        let hdc = unsafe { GetDC(None) };
+        let lines = unsafe {
+            GetDIBits(
+                hdc,
+                hbmp,
+                0,
+                bm.bmHeight as u32,
+                Some(bgra.as_mut_ptr().cast()),
+                &mut bmi,
+                DIB_RGB_COLORS,
+            )
+        };
+        unsafe {
+            let _ = ReleaseDC(None, hdc);
+            let _ = DeleteObject(hbmp.into());
+        }
+        if lines == 0 {
+            return Err("提取缩略图像素失败".into());
+        }
+        let mut rgba = vec![0u8; w * h * 4];
+        for (src, dst) in bgra.chunks_exact(4).zip(rgba.chunks_exact_mut(4)) {
+            dst[0] = src[2];
+            dst[1] = src[1];
+            dst[2] = src[0];
+            dst[3] = 255;
+        }
+        let png = crate::apps::encode_rgba_png(w as u32, h as u32, &rgba);
+        Ok(format!(
+            "data:image/png;base64,{}",
+            crate::apps::base64_encode(&png)
+        ))
     }
 
     pub fn send_media_key(action: &str) -> Result<(), String> {
@@ -629,6 +752,14 @@ mod win_impl {
         Err("仅支持 Windows".into())
     }
 
+    pub fn load_wallpaper_thumbnail_data_url(
+        _path: &str,
+        _max_w: i32,
+        _max_h: i32,
+    ) -> Result<String, String> {
+        Err("仅支持 Windows".into())
+    }
+
     pub fn send_media_key(_action: &str) -> Result<(), String> {
         Err("仅支持 Windows".into())
     }
@@ -644,9 +775,9 @@ mod win_impl {
 
 pub use win_impl::{
     apply_taskbar_policy, apply_wallpaper_file, current_system_wallpaper,
-    keep_taskbar_effect_alive, open_shell_uri_or_path, pick_wallpaper_file_dialog,
-    read_desktop_icons_status, read_taskbar_status, restore_taskbar_default, reveal_in_explorer,
-    send_media_key, set_desktop_icons_hidden,
+    keep_taskbar_effect_alive, load_wallpaper_thumbnail_data_url, open_shell_uri_or_path,
+    pick_wallpaper_file_dialog, read_desktop_icons_status, read_taskbar_status,
+    restore_taskbar_default, reveal_in_explorer, send_media_key, set_desktop_icons_hidden,
 };
 
 pub fn toggle_desktop_icons() -> Result<DesktopIconsStatus, String> {
@@ -828,6 +959,7 @@ pub fn scan_desktop_items() -> Vec<DesktopItem> {
                 extension: ext,
                 is_dir,
                 size_bytes,
+                icon: crate::apps::file_icon_data_url(&path),
             });
         }
     }
@@ -838,6 +970,89 @@ pub fn scan_desktop_items() -> Vec<DesktopItem> {
     });
     out.truncate(120);
     out
+}
+
+pub fn desktop_item_from_path(raw: &str) -> Option<DesktopItem> {
+    let path = PathBuf::from(raw);
+    let meta = std::fs::metadata(&path).ok()?;
+    let raw_name = path.file_name()?.to_string_lossy().to_string();
+    let is_dir = meta.is_dir();
+    let size_bytes = meta.len();
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let display_name = if ext == "lnk" || ext == "url" {
+        path.file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&raw_name)
+            .to_string()
+    } else {
+        raw_name
+    };
+    let category = if is_dir {
+        "folders"
+    } else {
+        match ext.as_str() {
+            "lnk" | "url" | "exe" | "bat" | "cmd" | "appref-ms" => "apps",
+            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "mp4" | "mkv" | "mov"
+            | "mp3" | "flac" | "wav" => "media",
+            "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md" | "csv"
+            | "json" | "zip" | "rar" | "7z" => "docs",
+            _ => "other",
+        }
+    };
+    Some(DesktopItem {
+        name: display_name,
+        path: path.display().to_string(),
+        category: category.to_string(),
+        extension: ext,
+        is_dir,
+        size_bytes,
+        icon: crate::apps::file_icon_data_url(&path),
+    })
+}
+
+pub fn build_auto_organizer_boxes() -> Vec<crate::widget_store::OrganizerBox> {
+    let items = scan_desktop_items();
+    let mut apps = Vec::new();
+    let mut docs = Vec::new();
+    let mut media = Vec::new();
+    let mut folders = Vec::new();
+    for it in items {
+        match it.category.as_str() {
+            "apps" => apps.push(it.path),
+            "docs" => docs.push(it.path),
+            "media" => media.push(it.path),
+            _ => folders.push(it.path),
+        }
+    }
+    let defs = [
+        ("box-apps", "常用应用", "apps", "#38bdf8", apps),
+        ("box-docs", "文档与资料", "docs", "#34d399", docs),
+        ("box-media", "图片与媒体", "media", "#a78bfa", media),
+        ("box-folders", "文件夹与其他", "folders", "#f59e0b", folders),
+    ];
+    let mut boxes = Vec::new();
+    for (id, title, cat, accent, paths) in defs {
+        if !paths.is_empty() {
+            boxes.push(crate::widget_store::OrganizerBox {
+                id: id.to_string(),
+                title: title.to_string(),
+                category: cat.to_string(),
+                accent: accent.to_string(),
+                paths,
+                view_mode: "icons".to_string(),
+                collapsed: false,
+                expanded_height: None,
+            });
+        }
+    }
+    if boxes.is_empty() {
+        boxes.push(crate::widget_store::OrganizerBox::default());
+    }
+    boxes
 }
 
 #[cfg(test)]

@@ -298,6 +298,12 @@ fn run(args: &[OsString]) -> Result<(), String> {
             }
         }
         [a, page] if a == "--studio" => {
+            if let Some(page_str) = page.to_str() {
+                let code = harbor_studio::bridge::studio_page_to_code(page_str);
+                if forward_to_running_dock(200 + code) {
+                    return Ok(());
+                }
+            }
             match harbor_studio::run_studio(page.to_str()) {
                 Err(e) if e == "WEBVIEW2_MISSING" => harbor_settings_panel::run(),
                 other => other,
@@ -449,7 +455,10 @@ fn run(args: &[OsString]) -> Result<(), String> {
             harbor_performance_panel::self_check()?;
             write_stdout_line("PASS hidden performance panel: system CPU and physical memory, pause and resume sampling")
         }
-        [a] if a == "--wallpaper" => harbor_wallpaper_panel::run(),
+        [a] if a == "--wallpaper" => match harbor_studio::run_studio(Some("wallpapers")) {
+            Err(e) if e == "WEBVIEW2_MISSING" => harbor_wallpaper_panel::run(),
+            other => other,
+        },
         [a] if a == "--wallpaper-check" => {
             harbor_wallpaper_panel::self_check()?;
             write_stdout_line("PASS isolated multi-monitor wallpaper manager and restore with native controls")
@@ -657,6 +666,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
     }
 }
 fn main() {
+    harbor_studio::set_app_version(env!("CARGO_PKG_VERSION"));
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if let Err(e) = run(&args) {
         let mut stderr = io::stderr().lock();

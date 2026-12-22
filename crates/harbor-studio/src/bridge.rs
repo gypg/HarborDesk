@@ -19,7 +19,11 @@ use harbor_weather_panel::Store as WeatherStore;
 use harbor_widget_style::{Kind as WidgetKind, Material as WidgetMaterial, Store as WidgetStyleStore};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{path::PathBuf, process::Command};
+use std::{
+    path::PathBuf,
+    process::Command,
+    time::{Duration, Instant},
+};
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,6 +55,63 @@ pub struct TelemetryPayload {
     pub gpu_ready: bool,
 }
 
+#[derive(Default)]
+struct StateCache {
+    brightness: Option<(Instant, crate::audio::BrightnessState)>,
+    audio_outputs: Option<(Instant, Vec<crate::audio::AudioOutputDevice>)>,
+    desktop_items: Option<(Instant, Vec<crate::desktop_tools::DesktopItem>)>,
+    wallpapers: Option<(Instant, String, Value)>,
+    music: Option<(Instant, Value)>,
+}
+
+impl StateCache {
+    fn invalidate_for_action(&mut self, action: &str) {
+        match action {
+            "getState" | "refresh" => {
+                self.brightness = None;
+                self.audio_outputs = None;
+                self.desktop_items = None;
+                self.wallpapers = None;
+                self.music = None;
+            }
+            "setSystemBrightness" => {
+                self.brightness = None;
+            }
+            "setAudioOutput" | "setSystemVolume" | "toggleSystemMute" => {
+                self.audio_outputs = None;
+            }
+            "refreshDesktopItems"
+            | "autoOrganizeDesktop"
+            | "toggleOrganizerQuick"
+            | "toggleDesktopIcons"
+            | "showDesktopIconsNow"
+            | "createOrganizerBox"
+            | "deleteOrganizerBox"
+            | "assignDesktopItemToBox"
+            | "removeItemFromBox" => {
+                self.desktop_items = None;
+            }
+            "applyWallpaper"
+            | "applySceneWallpaper"
+            | "stopLiveWallpaper"
+            | "toggleLiveWallpaperMute"
+            | "pickWallpaper"
+            | "pickWallpaperDir"
+            | "deleteLocalWallpaper"
+            | "setWallpaperEngine"
+            | "pickMpvPath"
+            | "browseOnlineWallpapers"
+            | "downloadOnlineWallpaper"
+            | "syncCloudManifest"
+            | "downloadCloudWallpaper"
+            | "setPreferences" => {
+                self.wallpapers = None;
+            }
+            _ => {}
+        }
+    }
+}
+
 pub struct StudioBridge {
     sampler: SamplerState<WindowsSampler>,
     last_telemetry: TelemetryPayload,
@@ -60,6 +121,7 @@ pub struct StudioBridge {
     widget_kind: Option<String>,
     studio_theme: String,
     apps: AppCatalog,
+    cache: StateCache,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -201,12 +263,13 @@ impl StudioBridge {
             widget_kind: None,
             studio_theme,
             apps: AppCatalog::new(),
+            cache: StateCache::default(),
         }
     }
 
     pub fn new_widget(kind: &str) -> Self {
         let mut s = Self::new("widgets");
-        s.widget_kind = Some(crate::widget_store::normalize_widget_kind(kind).to_string());
+        s.widget_kind = Some(crate::widget_store::canonical_widget_key(kind));
         s
     }
 
@@ -233,6 +296,10 @@ impl StudioBridge {
             .unwrap_or_else(|| "liquid-glass".to_string())
     }
 
+    pub fn effective_widget_material(&self, kind: &str) -> String {
+        self.current_widget_material(kind)
+    }
+
     pub fn widget_init_json(&mut self) -> Value {
         let kind = self.widget_kind.clone().unwrap_or_else(|| "clock".to_string());
         let theme = load_studio_theme_id();
@@ -257,6 +324,59 @@ impl StudioBridge {
         } else {
             None
         };
+        let organizer_box = crate::widget_store::organizer_box_id(&kind).map(|bid| {
+            let found = store
+                .organizer_boxes
+                .iter()
+                .find(|b| b.id == bid)
+                .cloned()
+                .unwrap_or_else(|| crate::widget_store::OrganizerBox {
+                    id: bid.to_string(),
+                    ..Default::default()
+                });
+            let resolved_items: Vec<Value> = found
+                .paths
+                .iter()
+                .filter_map(|p| crate::desktop_tools::desktop_item_from_path(p))
+                .map(|it| json!(it))
+                .collect();
+            json!({
+                "id": found.id,
+                "title": found.title,
+                "category": found.category,
+                "accent": found.accent,
+                "viewMode": found.view_mode,
+                "collapsed": found.collapsed,
+                "items": resolved_items,
+            })
+        });
+        let all_organizer_boxes: Option<Vec<Value>> =
+            crate::widget_store::organizer_box_id(&kind).map(|_| {
+                let list = if store.organizer_boxes.is_empty() {
+                    crate::desktop_tools::build_auto_organizer_boxes()
+                } else {
+                    store.organizer_boxes.clone()
+                };
+                list.into_iter()
+                    .map(|b| {
+                        let items: Vec<Value> = b
+                            .paths
+                            .iter()
+                            .filter_map(|p| crate::desktop_tools::desktop_item_from_path(p))
+                            .map(|it| json!(it))
+                            .collect();
+                        json!({
+                            "id": b.id,
+                            "title": b.title,
+                            "category": b.category,
+                            "accent": b.accent,
+                            "viewMode": b.view_mode,
+                            "collapsed": b.collapsed,
+                            "items": items,
+                        })
+                    })
+                    .collect()
+            });
         json!({
             "type": "widgetInit",
             "kind": kind,
@@ -267,6 +387,8 @@ impl StudioBridge {
             "locked": placement.locked,
             "scalePercent": scale_percent,
             "widgetData": store,
+            "organizerBox": organizer_box,
+            "allOrganizerBoxes": all_organizer_boxes,
             "telemetry": telemetry,
         })
     }
@@ -274,12 +396,70 @@ impl StudioBridge {
     pub fn widget_refresh_json(&self) -> Value {
         let kind = self.widget_kind.clone().unwrap_or_else(|| "clock".to_string());
         let theme = load_studio_theme_id();
-        let placement = crate::widget_store::get_placement(&kind);
+        let store = crate::widget_store::load();
+        let placement = store
+            .placements
+            .get(&crate::widget_store::canonical_widget_key(&kind))
+            .cloned()
+            .unwrap_or_default();
         let mat = placement
             .material_override
             .clone()
             .filter(|m| !m.is_empty())
             .unwrap_or_else(|| self.current_widget_material(&kind));
+        let organizer_box = crate::widget_store::organizer_box_id(&kind).map(|bid| {
+            let found = store
+                .organizer_boxes
+                .iter()
+                .find(|b| b.id == bid)
+                .cloned()
+                .unwrap_or_else(|| crate::widget_store::OrganizerBox {
+                    id: bid.to_string(),
+                    ..Default::default()
+                });
+            let resolved_items: Vec<Value> = found
+                .paths
+                .iter()
+                .filter_map(|p| crate::desktop_tools::desktop_item_from_path(p))
+                .map(|it| json!(it))
+                .collect();
+            json!({
+                "id": found.id,
+                "title": found.title,
+                "category": found.category,
+                "accent": found.accent,
+                "viewMode": found.view_mode,
+                "collapsed": found.collapsed,
+                "items": resolved_items,
+            })
+        });
+        let all_organizer_boxes: Option<Vec<Value>> =
+            crate::widget_store::organizer_box_id(&kind).map(|_| {
+                let list = if store.organizer_boxes.is_empty() {
+                    crate::desktop_tools::build_auto_organizer_boxes()
+                } else {
+                    store.organizer_boxes.clone()
+                };
+                list.into_iter()
+                    .map(|b| {
+                        let items: Vec<Value> = b
+                            .paths
+                            .iter()
+                            .filter_map(|p| crate::desktop_tools::desktop_item_from_path(p))
+                            .map(|it| json!(it))
+                            .collect();
+                        json!({
+                            "id": b.id,
+                            "title": b.title,
+                            "category": b.category,
+                            "accent": b.accent,
+                            "viewMode": b.view_mode,
+                            "collapsed": b.collapsed,
+                            "items": items,
+                        })
+                    })
+                    .collect()
+            });
         json!({
             "type": "widgetRefresh",
             "kind": kind,
@@ -289,6 +469,18 @@ impl StudioBridge {
             "topmost": placement.topmost,
             "locked": placement.locked,
             "scalePercent": crate::widget_store::clamp_widget_scale(placement.scale_percent),
+            "organizerBox": organizer_box,
+            "allOrganizerBoxes": all_organizer_boxes,
+        })
+    }
+
+    pub fn launcher_init_json(&mut self) -> Value {
+        let theme = load_studio_theme_id();
+        let apps = self.apps.to_json();
+        json!({
+            "type": "launcherInit",
+            "studioTheme": theme,
+            "apps": apps,
         })
     }
 
@@ -350,8 +542,27 @@ impl StudioBridge {
             .unwrap_or("edge");
 
         let widgets = collect_widgets();
-        let wallpapers = collect_wallpapers(&wallpaper_dir);
-        let music = collect_music();
+        let now_inst = Instant::now();
+        let wallpapers = match &self.cache.wallpapers {
+            Some((ts, dir, val))
+                if dir == &wallpaper_dir && ts.elapsed() < Duration::from_secs(6) =>
+            {
+                val.clone()
+            }
+            _ => {
+                let fresh = collect_wallpapers(&wallpaper_dir);
+                self.cache.wallpapers = Some((now_inst, wallpaper_dir.clone(), fresh.clone()));
+                fresh
+            }
+        };
+        let music = match &self.cache.music {
+            Some((ts, val)) if ts.elapsed() < Duration::from_secs(15) => val.clone(),
+            _ => {
+                let fresh = collect_music();
+                self.cache.music = Some((now_inst, fresh.clone()));
+                fresh
+            }
+        };
         let weather = collect_weather();
         let account = collect_account();
         let dock_running = is_dock_running();
@@ -361,24 +572,69 @@ impl StudioBridge {
         self.dock_edge = shell_state.dock_edge.clone();
         self.dock_reflection = shell_state.dock_reflection;
         let audio = crate::audio::read_master_audio();
-        let audio_outputs = crate::audio::list_audio_output_devices();
+        let audio_outputs = match &self.cache.audio_outputs {
+            Some((ts, val)) if ts.elapsed() < Duration::from_secs(6) => val.clone(),
+            _ => {
+                let fresh = crate::audio::list_audio_output_devices();
+                self.cache.audio_outputs = Some((now_inst, fresh.clone()));
+                fresh
+            }
+        };
         let audio_device_name = audio_outputs
             .iter()
             .find(|d| d.is_default)
             .or_else(|| audio_outputs.first())
             .map(|d| d.name.clone())
             .unwrap_or_default();
-        let brightness = crate::audio::read_display_brightness();
+        let brightness = match &self.cache.brightness {
+            Some((ts, val)) if ts.elapsed() < Duration::from_secs(12) => val.clone(),
+            _ => {
+                let fresh = crate::audio::read_display_brightness();
+                self.cache.brightness = Some((now_inst, fresh.clone()));
+                fresh
+            }
+        };
         let taskbar = crate::desktop_tools::read_taskbar_status();
         let desktop_icons = crate::desktop_tools::read_desktop_icons_status();
-        let desktop_items = crate::desktop_tools::scan_desktop_items();
+        let desktop_items = match &self.cache.desktop_items {
+            Some((ts, val)) if ts.elapsed() < Duration::from_secs(10) => val.clone(),
+            _ => {
+                let fresh = crate::desktop_tools::scan_desktop_items();
+                self.cache.desktop_items = Some((now_inst, fresh.clone()));
+                fresh
+            }
+        };
         let widget_store_data = crate::widget_store::load();
+        let organizer_boxes_json: Vec<Value> = widget_store_data
+            .organizer_boxes
+            .iter()
+            .map(|b| {
+                let preview_icons: Vec<String> = b
+                    .paths
+                    .iter()
+                    .take(4)
+                    .filter_map(|p| crate::apps::file_icon_data_url(std::path::Path::new(p)))
+                    .collect();
+                json!({
+                    "id": b.id,
+                    "title": b.title,
+                    "category": b.category,
+                    "accent": b.accent,
+                    "count": b.paths.len(),
+                    "paths": b.paths,
+                    "viewMode": b.view_mode,
+                    "collapsed": b.collapsed,
+                    "running": crate::is_organizer_box_running(&b.id),
+                    "previewIcons": preview_icons,
+                })
+            })
+            .collect();
 
         json!({
             "type": "state",
             "initialPage": self.initial_page,
             "app": {
-                "version": env!("CARGO_PKG_VERSION"),
+                "version": crate::app_version(),
                 "webview2Version": crate::webview2_runtime_version().unwrap_or_default(),
                 "language": language_code(prefs.language),
                 "uiTheme": theme_code(prefs.ui_theme),
@@ -417,6 +673,10 @@ impl StudioBridge {
                 "running": island_running,
                 "topmost": is_activity_island_topmost(),
                 "autoHide": shell_state.island_auto_hide,
+                "shape": shell_state.island_shape,
+                "material": shell_state.island_material,
+                "hideFullscreen": shell_state.island_hide_fullscreen,
+                "hoverExpand": shell_state.island_hover_expand,
                 "scalePercent": shell_state.island_scale_percent,
                 "offsetX": shell_state.island_offset_x,
                 "topY": shell_state.island_top_y,
@@ -433,6 +693,7 @@ impl StudioBridge {
             "taskbar": taskbar,
             "desktopIcons": desktop_icons,
             "desktopItems": desktop_items,
+            "organizerBoxes": organizer_boxes_json,
             "widgetPrefs": {
                 "autoRestore": widget_store_data.auto_restore_widgets,
                 "savedOpenCount": widget_store_data.open_widgets.len(),
@@ -444,6 +705,7 @@ impl StudioBridge {
             "account": account,
             "themes": themes_json,
             "telemetry": telemetry,
+            "update": crate::updater::state_json(),
         })
     }
 
@@ -458,6 +720,7 @@ impl StudioBridge {
             }
         };
         let id = req.id.clone();
+        self.cache.invalidate_for_action(&req.action);
         match req.action.as_str() {
             "getState" => {
                 let mut payload = self.full_state_json();
@@ -477,6 +740,20 @@ impl StudioBridge {
                     "maximize" => Some(WindowCommand::MaximizeToggle),
                     "close" => Some(WindowCommand::Close),
                     "startDrag" => Some(WindowCommand::StartDrag),
+                    "startResize" => {
+                        let edge = req.payload.get("edge").and_then(Value::as_str).unwrap_or("bottomRight");
+                        let hit = match edge {
+                            "left" => 10usize,        // HTLEFT
+                            "right" => 11usize,       // HTRIGHT
+                            "top" => 12usize,         // HTTOP
+                            "topLeft" => 13usize,     // HTTOPLEFT
+                            "topRight" => 14usize,    // HTTOPRIGHT
+                            "bottom" => 15usize,      // HTBOTTOM
+                            "bottomLeft" => 16usize,  // HTBOTTOMLEFT
+                            _ => 17usize,             // HTBOTTOMRIGHT
+                        };
+                        Some(WindowCommand::StartResize { hit })
+                    }
                     _ => None,
                 };
                 (
@@ -743,6 +1020,20 @@ impl StudioBridge {
                 if let Some(isl) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
                     isl.insert("running".into(), json!(normalized == "fusion"));
                 }
+                if let Some(widgets) = state.get_mut("widgets").and_then(Value::as_array_mut) {
+                    for w in widgets {
+                        if w.get("key").and_then(Value::as_str) == Some("activity-island") {
+                            w["running"] = json!(normalized == "fusion");
+                        }
+                    }
+                }
+                let _ = std::thread::Builder::new()
+                    .name("harbor-style-sync".to_string())
+                    .spawn(|| {
+                        std::thread::sleep(std::time::Duration::from_millis(320));
+                        #[cfg(windows)]
+                        crate::host::notify_studio_state_changed();
+                    });
                 (
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": toast, "state": state }),
@@ -1046,6 +1337,20 @@ impl StudioBridge {
                 if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
                     obj.insert("running".into(), json!(!was_running));
                 }
+                if let Some(widgets) = state.get_mut("widgets").and_then(Value::as_array_mut) {
+                    for w in widgets {
+                        if w.get("key").and_then(Value::as_str) == Some("activity-island") {
+                            w["running"] = json!(!was_running);
+                        }
+                    }
+                }
+                let _ = std::thread::Builder::new()
+                    .name("harbor-island-sync".to_string())
+                    .spawn(|| {
+                        std::thread::sleep(std::time::Duration::from_millis(280));
+                        #[cfg(windows)]
+                        crate::host::notify_studio_state_changed();
+                    });
                 (
                     None,
                     json!({
@@ -1152,7 +1457,117 @@ impl StudioBridge {
                         "type": "result",
                         "replyTo": id,
                         "ok": true,
-                        "toast": if next { "已开启灵动岛空闲自动收拢" } else { "已关闭灵动岛空闲自动收拢" },
+                        "toast": if next { "已开启灵动岛空闲自动贴顶隐去" } else { "已关闭灵动岛自动隐去（常驻显示）" },
+                        "state": state
+                    }),
+                )
+            }
+            "setIslandShape" => {
+                let raw = req.payload.get("shape").and_then(Value::as_str).unwrap_or("capsule");
+                let (shape, cmd, label) = if raw.eq_ignore_ascii_case("notch") {
+                    ("notch", 7471usize, "贴顶刘海形态")
+                } else {
+                    ("capsule", 7470usize, "悬浮胶囊形态")
+                };
+                if is_activity_island_running() {
+                    send_island_command(cmd);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.island_shape = shape.to_string();
+                        s.island_top_y = None;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("shape".into(), json!(shape));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": format!("灵动岛已切换为{label}"),
+                        "state": state
+                    }),
+                )
+            }
+            "setIslandMaterial" => {
+                let raw = req.payload.get("material").and_then(Value::as_str).unwrap_or("obsidian");
+                let (mat, cmd, label) = match raw.to_ascii_lowercase().as_str() {
+                    "liquid" => ("liquid", 7473usize, "液态玻璃"),
+                    "frosted" => ("frosted", 7474usize, "磨砂玻璃"),
+                    "acrylic" => ("acrylic", 7475usize, "深色亚克力"),
+                    _ => ("obsidian", 7472usize, "经典纯黑"),
+                };
+                if is_activity_island_running() {
+                    send_island_command(cmd);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.island_material = mat.to_string();
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("material".into(), json!(mat));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": format!("灵动岛材质已切换为{label}"),
+                        "state": state
+                    }),
+                )
+            }
+            "toggleIslandFullscreenHide" => {
+                let prev = harbor_app_preferences::shell_state::load_from_env().island_hide_fullscreen;
+                let next = !prev;
+                if is_activity_island_running() {
+                    send_island_command(7476);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.island_hide_fullscreen = next;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("hideFullscreen".into(), json!(next));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": if next { "已开启全屏游戏/视频自动避让" } else { "已关闭全屏自动避让" },
+                        "state": state
+                    }),
+                )
+            }
+            "toggleIslandHoverExpand" => {
+                let prev = harbor_app_preferences::shell_state::load_from_env().island_hover_expand;
+                let next = !prev;
+                if is_activity_island_running() {
+                    send_island_command(7477);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.island_hover_expand = next;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("hoverExpand".into(), json!(next));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": if next { "已开启鼠标悬停自动展开" } else { "已关闭悬停自动展开" },
                         "state": state
                     }),
                 )
@@ -1574,40 +1989,94 @@ impl StudioBridge {
                     .get("path")
                     .and_then(Value::as_str)
                     .unwrap_or("");
-                match crate::desktop_tools::apply_wallpaper_file(path) {
-                    Ok(applied) => (
-                        None,
-                        json!({
-                            "type": "result",
-                            "replyTo": id,
-                            "ok": true,
-                            "message": format!("已设为系统桌面壁纸：{applied}"),
-                            "state": self.full_state_json(),
-                        }),
-                    ),
-                    Err(e) => (
-                        None,
-                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
-                    ),
+                if crate::live_wallpaper::is_live_wallpaper_path(path) {
+                    let muted = req
+                        .payload
+                        .get("muted")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(true);
+                    match crate::live_wallpaper::start_live_wallpaper(path, muted) {
+                        Ok(status) => {
+                            remember_imported_wallpaper(&status.path);
+                            (
+                                None,
+                                json!({
+                                    "type": "result",
+                                    "replyTo": id,
+                                    "ok": true,
+                                    "message": format!("已启用桌面动态壁纸：{}", status.file_name),
+                                    "state": self.full_state_json(),
+                                }),
+                            )
+                        }
+                        Err(e) => (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                        ),
+                    }
+                } else {
+                    let _ = crate::live_wallpaper::stop_live_wallpaper();
+                    match crate::desktop_tools::apply_wallpaper_file(path) {
+                        Ok(applied) => {
+                            remember_imported_wallpaper(&applied);
+                            (
+                                None,
+                                json!({
+                                    "type": "result",
+                                    "replyTo": id,
+                                    "ok": true,
+                                    "message": format!("已设为系统桌面壁纸：{applied}"),
+                                    "state": self.full_state_json(),
+                                }),
+                            )
+                        }
+                        Err(e) => (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                        ),
+                    }
                 }
             }
             "pickWallpaperFile" => match crate::desktop_tools::pick_wallpaper_file_dialog() {
-                Ok(Some(chosen)) => match crate::desktop_tools::apply_wallpaper_file(&chosen) {
-                    Ok(_) => (
-                        None,
-                        json!({
-                            "type": "result",
-                            "replyTo": id,
-                            "ok": true,
-                            "message": "已切换为所选本地壁纸",
-                            "state": self.full_state_json(),
-                        }),
-                    ),
-                    Err(e) => (
-                        None,
-                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
-                    ),
-                },
+                Ok(Some(chosen)) => {
+                    remember_imported_wallpaper(&chosen);
+                    if crate::live_wallpaper::is_live_wallpaper_path(&chosen) {
+                        match crate::live_wallpaper::start_live_wallpaper(&chosen, true) {
+                            Ok(status) => (
+                                None,
+                                json!({
+                                    "type": "result",
+                                    "replyTo": id,
+                                    "ok": true,
+                                    "message": format!("已导入并启用动态壁纸：{}", status.file_name),
+                                    "state": self.full_state_json(),
+                                }),
+                            ),
+                            Err(e) => (
+                                None,
+                                json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                            ),
+                        }
+                    } else {
+                        let _ = crate::live_wallpaper::stop_live_wallpaper();
+                        match crate::desktop_tools::apply_wallpaper_file(&chosen) {
+                            Ok(_) => (
+                                None,
+                                json!({
+                                    "type": "result",
+                                    "replyTo": id,
+                                    "ok": true,
+                                    "message": "已导入并切换为所选本地壁纸",
+                                    "state": self.full_state_json(),
+                                }),
+                            ),
+                            Err(e) => (
+                                None,
+                                json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                            ),
+                        }
+                    }
+                }
                 Ok(None) => (
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": true }),
@@ -1617,7 +2086,98 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                 ),
             },
+            "stopLiveWallpaper" => {
+                let stopped = crate::live_wallpaper::stop_live_wallpaper();
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": if stopped { "已停止动态壁纸并还原系统静态壁纸" } else { "当前未运行动态壁纸" },
+                        "state": self.full_state_json(),
+                    }),
+                )
+            }
+            "toggleLiveWallpaperMute" => {
+                let cur = crate::live_wallpaper::current_status();
+                let next_muted = req
+                    .payload
+                    .get("muted")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(!cur.muted);
+                match crate::live_wallpaper::set_live_wallpaper_muted(next_muted) {
+                    Ok(st) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": if st.muted { "动态壁纸已静音" } else { "动态壁纸已开启声音" },
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "setLiveWallpaperEngine" => {
+                let engine = req
+                    .payload
+                    .get("engine")
+                    .and_then(Value::as_str)
+                    .unwrap_or("auto");
+                match crate::wallpaper_storage::set_playback_engine(engine) {
+                    Ok(info) => {
+                        let cur = crate::live_wallpaper::current_status();
+                        let mut msg = match info.playback_engine.as_str() {
+                            "webview2" => "已切换至 WebView2 兼容模式（不触发游戏监控）".to_string(),
+                            "mpv" if info.mpv_available => "已切换至 mpv 硬解模式（已就绪，全格式通用）".to_string(),
+                            "mpv" => "已设为 mpv 硬解，但当前未检测到 mpv.exe，暂由 WebView2 兜底；可点击「指定 mpv.exe」启用".to_string(),
+                            _ if info.mpv_available => "已切换至自动模式（优先使用 mpv 硬解）".to_string(),
+                            _ => "已切换至自动模式（未检测到 mpv.exe，当前由 WebView2 播放）".to_string(),
+                        };
+                        if cur.active && !cur.path.is_empty() {
+                            let _ = crate::live_wallpaper::stop_live_wallpaper();
+                            match crate::live_wallpaper::start_live_wallpaper(&cur.path, cur.muted) {
+                                Ok(restarted) => {
+                                    msg = format!("{msg}，已用 {} 引擎无缝续播当前壁纸", restarted.engine);
+                                }
+                                Err(e) => {
+                                    return (
+                                        None,
+                                        json!({
+                                            "type": "result",
+                                            "replyTo": id,
+                                            "ok": false,
+                                            "error": e,
+                                            "state": self.full_state_json(),
+                                        }),
+                                    );
+                                }
+                            }
+                        }
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "message": msg,
+                                "state": self.full_state_json(),
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
             "applyWallpaperScene" => {
+                let _ = crate::live_wallpaper::stop_live_wallpaper();
                 let scene_id = req
                     .payload
                     .get("sceneId")
@@ -1657,6 +2217,255 @@ impl StudioBridge {
                         None,
                         json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                     ),
+                }
+            }
+            "pickWallpaperStorageDir" => match crate::wallpaper_storage::pick_storage_folder_dialog() {
+                Ok(Some(chosen)) => match crate::wallpaper_storage::set_storage_dir(&chosen) {
+                    Ok(info) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": format!("已切换壁纸存放目录至：{}", info.path),
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                },
+                Ok(None) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "pickMpvExe" => match crate::wallpaper_storage::pick_mpv_exe_dialog() {
+                Ok(Some(chosen)) => match crate::wallpaper_storage::set_mpv_path(&chosen) {
+                    Ok(info) => {
+                        let cur = crate::live_wallpaper::current_status();
+                        if cur.active && !cur.path.is_empty() && info.playback_engine != "webview2" {
+                            let _ = crate::live_wallpaper::stop_live_wallpaper();
+                            let _ = crate::live_wallpaper::start_live_wallpaper(&cur.path, cur.muted);
+                        }
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "message": format!("已指定 mpv 解码器：{}", info.mpv_path),
+                                "state": self.full_state_json(),
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                },
+                Ok(None) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "exportDiagnosticReport" => {
+                let full_state = self.full_state_json();
+                match crate::diagnostics::export_diagnostic_report(&full_state) {
+                    Ok(rep) => {
+                        let _ = crate::desktop_tools::reveal_in_explorer(&rep.path);
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "message": rep.summary,
+                                "reportPath": rep.path,
+                                "issueCount": rep.issue_count,
+                                "state": full_state,
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "refreshCloudWallpapers" => {
+                let url = req
+                    .payload
+                    .get("manifestUrl")
+                    .and_then(Value::as_str)
+                    .map(str::trim);
+                match crate::wallpaper_storage::refresh_cloud_manifest(url) {
+                    Ok(snap) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": format!("已同步云端壁纸清单（共 {} 项）", snap.items.len()),
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "downloadCloudWallpaper" => {
+                let item_id = req
+                    .payload
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let auto_apply = req
+                    .payload
+                    .get("autoApply")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                match crate::wallpaper_storage::start_cloud_download(item_id, auto_apply) {
+                    Ok(dl) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": if dl.status == "done" {
+                                format!("《{}》已存在于本地机械盘并已应用", dl.title)
+                            } else {
+                                format!("开始下载《{}》至本地壁纸库", dl.title)
+                            },
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "browseOnlineWallpapers" => {
+                let source = req
+                    .payload
+                    .get("source")
+                    .and_then(Value::as_str)
+                    .unwrap_or("all");
+                let query = req
+                    .payload
+                    .get("query")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let category = req
+                    .payload
+                    .get("category")
+                    .and_then(Value::as_str)
+                    .unwrap_or("all");
+                let resolution = req
+                    .payload
+                    .get("resolution")
+                    .and_then(Value::as_str)
+                    .unwrap_or("2k");
+                let sort = req
+                    .payload
+                    .get("sort")
+                    .and_then(Value::as_str)
+                    .unwrap_or("popular");
+                let page = req
+                    .payload
+                    .get("page")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1) as u32;
+                let force = req
+                    .payload
+                    .get("force")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let _ = crate::wallpaper_online::browse_online_wallpapers(
+                    source, query, category, resolution, sort, page, force,
+                );
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "state": self.full_state_json(),
+                    }),
+                )
+            }
+            "downloadOnlineWallpaper" => {
+                let item_id = req
+                    .payload
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let auto_apply = req
+                    .payload
+                    .get("autoApply")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                match crate::wallpaper_online::start_online_download(item_id, auto_apply) {
+                    Ok(dl) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": if dl.status == "done" {
+                                format!("《{}》已存在于本地壁纸库并已应用", dl.title)
+                            } else {
+                                format!("开始从 {} 下载《{}》至本地壁纸库", dl.source_label, dl.title)
+                            },
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "openExternalUrl" => {
+                let raw_url = req
+                    .payload
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                if !raw_url.starts_with("https://") && !raw_url.starts_with("http://") {
+                    (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": "仅允许打开 http:// 或 https:// 网址" }),
+                    )
+                } else {
+                    match open_shell_target(raw_url) {
+                        Ok(()) => (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "message": "已在默认浏览器中打开原网页",
+                            }),
+                        ),
+                        Err(e) => (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                        ),
+                    }
                 }
             }
             "mediaControl" => {
@@ -1760,7 +2569,7 @@ impl StudioBridge {
                     .or(self.widget_kind.as_deref())
                     .unwrap_or("clock")
                     .to_string();
-                let key = crate::widget_store::normalize_widget_kind(&kind).to_string();
+                let key = crate::widget_store::canonical_widget_key(&kind);
                 let next = crate::widget_store::update(|d| {
                     let entry = d.placements.entry(key.clone()).or_default();
                     entry.topmost = !entry.topmost;
@@ -1787,7 +2596,7 @@ impl StudioBridge {
                     .and_then(Value::as_u64)
                     .unwrap_or(100) as u16;
                 let scale = crate::widget_store::clamp_widget_scale(raw_scale);
-                let key = crate::widget_store::normalize_widget_kind(&kind).to_string();
+                let key = crate::widget_store::canonical_widget_key(&kind);
                 let _ = crate::widget_store::update(|d| {
                     let entry = d.placements.entry(key.clone()).or_default();
                     entry.scale_percent = scale;
@@ -1811,7 +2620,7 @@ impl StudioBridge {
                     .or(self.widget_kind.as_deref())
                     .unwrap_or("clock")
                     .to_string();
-                let key = crate::widget_store::normalize_widget_kind(&kind).to_string();
+                let key = crate::widget_store::canonical_widget_key(&kind);
                 let next = crate::widget_store::update(|d| {
                     let entry = d.placements.entry(key.clone()).or_default();
                     entry.locked = !entry.locked;
@@ -1843,7 +2652,7 @@ impl StudioBridge {
                     "liquid-glass" | "frosted-glass" | "solid" | "none" => Some(mat),
                     _ => None,
                 };
-                let key = crate::widget_store::normalize_widget_kind(&kind).to_string();
+                let key = crate::widget_store::canonical_widget_key(&kind);
                 let _ = crate::widget_store::update(|d| {
                     let entry = d.placements.entry(key.clone()).or_default();
                     entry.material_override = clean.clone();
@@ -1851,8 +2660,9 @@ impl StudioBridge {
                 let effective = clean
                     .clone()
                     .unwrap_or_else(|| self.current_widget_material(&key));
+                let use_blur = matches!(effective.as_str(), "frosted-glass" | "acrylic");
                 (
-                    None,
+                    Some(WindowCommand::SyncMaterial { blur: use_blur }),
                     json!({
                         "type": "result",
                         "replyTo": id,
@@ -1930,6 +2740,31 @@ impl StudioBridge {
                     ),
                 }
             }
+            "loadWallpaperThumb" => {
+                let path = req
+                    .payload
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let res = crate::desktop_tools::load_wallpaper_thumbnail_data_url(path, 360, 204)
+                    .or_else(|_| {
+                        if crate::live_wallpaper::is_live_wallpaper_path(path) {
+                            Err("无法生成视频缩略图".to_string())
+                        } else {
+                            load_local_image_data_url(path)
+                        }
+                    });
+                match res {
+                    Ok(data_url) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "dataUrl": data_url }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
             "closeAllWidgets" => {
                 crate::close_all_glass_widgets();
                 let state = self.full_state_json();
@@ -1943,6 +2778,554 @@ impl StudioBridge {
                         "state": state,
                     }),
                 )
+            }
+            "resetWidgetSize" => {
+                let kind = req
+                    .payload
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .or(self.widget_kind.as_deref())
+                    .unwrap_or("clock");
+                let key = crate::widget_store::canonical_widget_key(kind);
+                crate::widget_store::reset_placement_size(&key);
+                let scale = crate::widget_store::get_placement(&key).scale_percent;
+                let (w, h) = crate::widget_store::widget_scaled_size(&key, scale);
+                (
+                    Some(WindowCommand::ResizeWidget { width: w, height: h }),
+                    json!({ "type": "result", "replyTo": id, "ok": true, "scalePercent": scale, "toast": "已恢复组件默认尺寸" }),
+                )
+            }
+            "getTrayItems" => {
+                let items = crate::tray_popup::refresh_tray_items();
+                let active = find_studio_theme(&load_studio_theme_id());
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "items": items,
+                        "theme": {
+                            "id": active.id,
+                            "dark": active.dark,
+                            "accent": active.accent,
+                        },
+                    }),
+                )
+            }
+            "invokeTrayItem" => {
+                let idx = req.payload.get("id").and_then(Value::as_u64).unwrap_or(0) as usize;
+                let right_click = req
+                    .payload
+                    .get("rightClick")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let cursor = crate::tray_popup::current_cursor_pos();
+                let _ = std::thread::Builder::new()
+                    .name("harbor-tray-invoke".to_string())
+                    .spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(75));
+                        let _ = crate::tray_popup::trigger_tray_item_at(idx, right_click, cursor);
+                    });
+                (
+                    Some(WindowCommand::Close),
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                    }),
+                )
+            }
+            "openTrayPopup" => {
+                let cursor_anchor = crate::tray_popup::current_cursor_pos()
+                    .map(|(x, y)| [x - 16, y - 16, x + 16, y + 16]);
+                let _ = std::thread::Builder::new()
+                    .name("harbor-tray-popup".to_string())
+                    .spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(45));
+                        let _ = crate::run_tray_popup(cursor_anchor);
+                    });
+                (
+                    Some(WindowCommand::Close),
+                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已展开系统后台托盘" }),
+                )
+            }
+            "searchWeatherCity" => {
+                let query = req
+                    .payload
+                    .get("query")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                let hits: Vec<Value> = if query.is_empty() {
+                    Vec::new()
+                } else {
+                    harbor_places::search(query, 12)
+                        .into_iter()
+                        .map(|p| {
+                            let full_name = if p.city.is_empty() || p.city == p.name {
+                                if p.province.is_empty() || p.province == p.name {
+                                    p.name.to_string()
+                                } else {
+                                    format!("{} · {}", p.province, p.name)
+                                }
+                            } else {
+                                format!("{} · {}", p.city, p.name)
+                            };
+                            json!({
+                                "name": p.name,
+                                "label": full_name,
+                                "province": p.province,
+                                "city": p.city,
+                                "lat": p.latitude,
+                                "lon": p.longitude,
+                            })
+                        })
+                        .collect()
+                };
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "places": hits }),
+                )
+            }
+            "toggleDesktopOrganizer" => {
+                if crate::is_any_organizer_running() {
+                    crate::close_all_organizer_widgets();
+                    let _ = crate::desktop_tools::set_desktop_icons_hidden(false);
+                    let state = self.full_state_json();
+                    (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "running": false,
+                            "toast": "已关闭桌面收纳盒并恢复原桌面图标",
+                            "state": state,
+                        }),
+                    )
+                } else {
+                    let boxes = crate::desktop_tools::build_auto_organizer_boxes();
+                    let primary_id = boxes
+                        .first()
+                        .map(|b| b.id.clone())
+                        .unwrap_or_else(|| "box-apps".to_string());
+                    match crate::widget_store::update(|d| {
+                        if d.organizer_boxes.is_empty()
+                            || d.organizer_boxes.iter().all(|b| b.paths.is_empty())
+                        {
+                            d.organizer_boxes = boxes;
+                        }
+                    }) {
+                        Ok(_) => {
+                            let target_id = crate::widget_store::load()
+                                .organizer_boxes
+                                .first()
+                                .map(|b| b.id.clone())
+                                .unwrap_or(primary_id);
+                            let key = format!("organizer:{target_id}");
+                            let _ = crate::desktop_tools::set_desktop_icons_hidden(true);
+                            let k = key.clone();
+                            let _ = std::thread::Builder::new()
+                                .name(format!("harbor-org-{target_id}"))
+                                .spawn(move || {
+                                    let _ = crate::run_glass_widget(&k);
+                                });
+                            let state = self.full_state_json();
+                            (
+                                None,
+                                json!({
+                                    "type": "result",
+                                    "replyTo": id,
+                                    "ok": true,
+                                    "running": true,
+                                    "toast": "已开启桌面收纳盒（顶部可切换分类），并隐藏原桌面图标",
+                                    "state": state,
+                                }),
+                            )
+                        }
+                        Err(e) => (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                        ),
+                    }
+                }
+            }
+            "autoOrganizeDesktop" => {
+                let hide_desktop = req
+                    .payload
+                    .get("hideDesktopIcons")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                let boxes = crate::desktop_tools::build_auto_organizer_boxes();
+                let primary_id = boxes
+                    .first()
+                    .map(|b| b.id.clone())
+                    .unwrap_or_else(|| "box-apps".to_string());
+                match crate::widget_store::update(|d| {
+                    d.organizer_boxes = boxes;
+                }) {
+                    Ok(_) => {
+                        crate::close_all_organizer_widgets();
+                        if hide_desktop {
+                            let _ = crate::desktop_tools::set_desktop_icons_hidden(true);
+                        }
+                        let key = format!("organizer:{primary_id}");
+                        let k = key.clone();
+                        let _ = std::thread::Builder::new()
+                            .name(format!("harbor-org-{primary_id}"))
+                            .spawn(move || {
+                                let _ = crate::run_glass_widget(&k);
+                            });
+                        #[cfg(windows)]
+                        crate::host::broadcast_glass_widgets_refresh();
+                        let state = self.full_state_json();
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "toast": "已整理全部桌面分类并弹出单个多标签收纳盒",
+                                "state": state,
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "createOrganizerBox" => {
+                let title = req
+                    .payload
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("新建收纳盒")
+                    .chars()
+                    .take(24)
+                    .collect::<String>();
+                let accent = req
+                    .payload
+                    .get("accent")
+                    .and_then(Value::as_str)
+                    .unwrap_or("#38bdf8")
+                    .to_string();
+                let new_id = format!(
+                    "box-{}",
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis() % 10_000_000)
+                        .unwrap_or(1)
+                );
+                let bid = new_id.clone();
+                match crate::widget_store::update(|d| {
+                    d.organizer_boxes.push(crate::widget_store::OrganizerBox {
+                        id: new_id,
+                        title: title.clone(),
+                        category: "custom".to_string(),
+                        accent,
+                        paths: Vec::new(),
+                        view_mode: "icons".to_string(),
+                        collapsed: false,
+                        expanded_height: None,
+                    });
+                }) {
+                    Ok(_) => {
+                        let k = format!("organizer:{bid}");
+                        let _ = std::thread::Builder::new()
+                            .name(format!("harbor-org-{bid}"))
+                            .spawn(move || {
+                                let _ = crate::run_glass_widget(&k);
+                            });
+                        let state = self.full_state_json();
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "toast": format!("已创建收纳盒「{title}」"),
+                                "state": state,
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "toggleOrganizerBox" => {
+                let bid = req.payload.get("id").and_then(Value::as_str).unwrap_or("");
+                let key = format!("organizer:{bid}");
+                let was_open = crate::is_glass_widget_running(&key);
+                if was_open {
+                    crate::close_glass_widget(&key);
+                    let still_other = crate::widget_store::load()
+                        .organizer_boxes
+                        .iter()
+                        .any(|b| b.id != bid && crate::is_organizer_box_running(&b.id));
+                    if !still_other {
+                        let _ = crate::desktop_tools::set_desktop_icons_hidden(false);
+                    }
+                } else {
+                    let k = key.clone();
+                    let _ = std::thread::Builder::new()
+                        .name(format!("harbor-org-{bid}"))
+                        .spawn(move || {
+                            let _ = crate::run_glass_widget(&k);
+                        });
+                }
+                let state = self.full_state_json();
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": if was_open { "已收起该桌面收纳盒" } else { "已在桌面展开收纳盒" },
+                        "state": state,
+                    }),
+                )
+            }
+            "deleteOrganizerBox" => {
+                let bid = req.payload.get("id").and_then(Value::as_str).unwrap_or("");
+                let key = format!("organizer:{bid}");
+                crate::close_glass_widget(&key);
+                match crate::widget_store::update(|d| {
+                    d.organizer_boxes.retain(|b| b.id != bid);
+                    d.open_widgets.retain(|k| k != &key);
+                }) {
+                    Ok(_) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "toast": "已删除该收纳盒（原桌面文件保持不变）",
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "updateOrganizerBox" => {
+                let bid = req.payload.get("id").and_then(Value::as_str).unwrap_or("");
+                let new_title = req.payload.get("title").and_then(Value::as_str).map(|s| s.trim().to_string());
+                let new_view = req.payload.get("viewMode").and_then(Value::as_str).map(String::from);
+                let new_collapsed = req.payload.get("collapsed").and_then(Value::as_bool);
+                let mut resize_cmd: Option<WindowCommand> = None;
+                let key = self
+                    .widget_kind
+                    .clone()
+                    .unwrap_or_else(|| format!("organizer:{bid}"));
+                match crate::widget_store::update(|d| {
+                    let prev_h = d
+                        .placements
+                        .get(&key)
+                        .and_then(|p| p.height)
+                        .unwrap_or(372);
+                    let prev_w = d
+                        .placements
+                        .get(&key)
+                        .and_then(|p| p.width)
+                        .unwrap_or(520);
+                    if let Some(b) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {
+                        if let Some(t) = new_title.filter(|s| !s.is_empty()) {
+                            b.title = t.chars().take(24).collect();
+                        }
+                        if let Some(v) = new_view.filter(|s| s == "icons" || s == "list") {
+                            b.view_mode = v;
+                        }
+                        if let Some(c) = new_collapsed {
+                            if c && !b.collapsed && prev_h >= 160 {
+                                b.expanded_height = Some(prev_h);
+                            }
+                            b.collapsed = c;
+                            let target_h = if c {
+                                50
+                            } else {
+                                b.expanded_height
+                                    .filter(|&h| h >= 180)
+                                    .unwrap_or_else(|| if prev_h >= 180 { prev_h } else { 372 })
+                            };
+                            let entry = d.placements.entry(key.clone()).or_default();
+                            entry.width = Some(prev_w.max(260));
+                            entry.height = Some(target_h);
+                            resize_cmd = Some(WindowCommand::ResizeWidget {
+                                width: prev_w.max(260),
+                                height: target_h,
+                            });
+                        }
+                    }
+                }) {
+                    Ok(_) => {
+                        #[cfg(windows)]
+                        {
+                            crate::host::broadcast_glass_widgets_refresh();
+                            crate::host::notify_studio_state_changed();
+                        }
+                        (
+                            resize_cmd,
+                            json!({ "type": "result", "replyTo": id, "ok": true }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "assignDesktopItemToBox" => {
+                let bid = req.payload.get("boxId").and_then(Value::as_str).unwrap_or("");
+                let path = req.payload.get("path").and_then(Value::as_str).unwrap_or("");
+                if bid.is_empty() || path.is_empty() {
+                    return (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": "收纳盒或文件路径无效" }),
+                    );
+                }
+                match crate::widget_store::update(|d| {
+                    if let Some(b) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {
+                        if !b.paths.iter().any(|p| p.eq_ignore_ascii_case(path)) {
+                            b.paths.push(path.to_string());
+                        }
+                    }
+                }) {
+                    Ok(_) => {
+                        #[cfg(windows)]
+                        crate::host::broadcast_glass_widgets_refresh();
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "toast": "已加入收纳盒",
+                                "state": self.full_state_json(),
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "removeItemFromBox" => {
+                let bid = req.payload.get("boxId").and_then(Value::as_str).unwrap_or("");
+                let path = req.payload.get("path").and_then(Value::as_str).unwrap_or("");
+                match crate::widget_store::update(|d| {
+                    if let Some(b) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {
+                        b.paths.retain(|p| !p.eq_ignore_ascii_case(path));
+                    }
+                }) {
+                    Ok(_) => {
+                        #[cfg(windows)]
+                        {
+                            crate::host::broadcast_glass_widgets_refresh();
+                            crate::host::notify_studio_state_changed();
+                        }
+                        (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已从收纳盒移出（原文件保留）" }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "checkAppUpdate" => {
+                let manual = req
+                    .payload
+                    .get("manual")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                let upd = crate::updater::start_check(manual);
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "update": upd }),
+                )
+            }
+            "getAppUpdateState" => {
+                let upd = crate::updater::state_json();
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "update": upd }),
+                )
+            }
+            "downloadAppUpdate" => match crate::updater::start_download() {
+                Ok(upd) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "update": upd }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                ),
+            },
+            "cancelAppUpdateDownload" => {
+                let upd = crate::updater::cancel_download();
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "update": upd, "toast": "已取消下载更新" }),
+                )
+            }
+            "installAppUpdate" => match crate::updater::install_staged_update() {
+                Ok(msg) => (
+                    Some(WindowCommand::Close),
+                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": msg, "update": crate::updater::state_json() }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                ),
+            },
+            "skipAppUpdateVersion" => {
+                let ver = req
+                    .payload
+                    .get("version")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                crate::updater::skip_version(ver);
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": format!("已跳过 v{ver} 的自动提醒"), "update": crate::updater::state_json() }),
+                )
+            }
+            "markUpdatePrompted" => {
+                crate::updater::mark_prompted_today();
+                (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true }),
+                )
+            }
+            "openReleasePage" => {
+                let url = req
+                    .payload
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .filter(|s| s.starts_with("https://github.com/"))
+                    .unwrap_or(crate::updater::GITHUB_RELEASES_PAGE);
+                match open_shell_target(url) {
+                    Ok(()) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已在浏览器打开 GitHub 发布页" }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
             }
             other => (
                 None,
@@ -1958,10 +3341,12 @@ pub enum WindowCommand {
     MaximizeToggle,
     Close,
     StartDrag,
+    StartResize { hit: usize },
     SyncTheme { dark: bool },
     ToggleTopmost { topmost: bool },
     ResizeWidget { width: i32, height: i32 },
     SetSpectrumGate { enabled: bool },
+    SyncMaterial { blur: bool },
 }
 
 #[derive(Deserialize)]
@@ -1975,17 +3360,57 @@ struct BridgeRequest {
 
 pub fn normalize_page(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
+        "beauty" | "beautify" => "beauty",
         "appearance" | "dock" | "theme" | "material" => "appearance",
         "island" | "activity-island" | "dynamic-island" => "island",
         "widgets" | "widget" => "widgets",
         "wallpapers" | "wallpaper" => "wallpapers",
         "music" => "music",
         "performance" | "perf" => "performance",
-        "settings" | "general" | "updates" | "account" => "settings",
+        "updates" | "about" => "about",
+        "settings" | "general" | "account" => "settings",
         "taskbar" => "taskbar",
         "desktop-icons" | "icons" => "desktop-icons",
         "organizer" => "organizer",
         "desktop" => "desktop",
+        _ => "overview",
+    }
+}
+
+pub fn studio_page_to_code(page: &str) -> usize {
+    match normalize_page(page) {
+        "appearance" => 1,
+        "island" => 2,
+        "widgets" => 3,
+        "wallpapers" => 4,
+        "music" => 5,
+        "performance" => 6,
+        "settings" => 7,
+        "taskbar" => 8,
+        "desktop-icons" => 9,
+        "organizer" => 10,
+        "desktop" => 11,
+        "beauty" => 12,
+        "about" => 13,
+        _ => 0,
+    }
+}
+
+pub fn studio_code_to_page(code: usize) -> &'static str {
+    match code {
+        1 => "appearance",
+        2 => "island",
+        3 => "widgets",
+        4 => "wallpapers",
+        5 => "music",
+        6 => "performance",
+        7 => "settings",
+        8 => "taskbar",
+        9 => "desktop-icons",
+        10 => "organizer",
+        11 => "desktop",
+        12 => "beauty",
+        13 => "about",
         _ => "overview",
     }
 }
@@ -2281,12 +3706,12 @@ fn collect_widgets() -> Vec<Value> {
     list.push(json!({
         "key": "organizer",
         "title": "桌面整理收纳",
-        "description": "智能分类浏览桌面应用、文件夹与文档",
+        "description": "开启自动分类收纳盒并隐藏原桌面图标，关闭自动恢复",
         "flag": "--organizer",
         "material": "frosted-glass",
         "locked": false,
         "scale": 100,
-        "running": false,
+        "running": crate::is_any_organizer_running(),
         "category": "overlay",
     }));
     list
@@ -2317,6 +3742,144 @@ fn load_local_image_data_url(path: &str) -> Result<String, String> {
     ))
 }
 
+fn discover_wallpaper_library_dir() -> Option<std::path::PathBuf> {
+    let dir = crate::wallpaper_storage::resolve_storage_dir();
+    if dir.is_dir() {
+        Some(dir)
+    } else {
+        None
+    }
+}
+
+fn imported_wallpapers_store_path() -> Option<std::path::PathBuf> {
+    resolve_data_root_from_env().map(|r| r.join("Wallpaper").join("imported_wallpapers.json"))
+}
+
+fn load_imported_wallpapers() -> Vec<String> {
+    let Some(path) = imported_wallpapers_store_path() else {
+        return Vec::new();
+    };
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
+        .unwrap_or_default()
+}
+
+fn remember_imported_wallpaper(raw_path: &str) {
+    let p = std::path::Path::new(raw_path);
+    if !p.is_file() {
+        return;
+    }
+    let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let cleaned = abs
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .to_string();
+    let key = cleaned.to_ascii_lowercase();
+    let mut list = load_imported_wallpapers();
+    list.retain(|item| item.to_ascii_lowercase() != key);
+    list.insert(0, cleaned);
+    list.truncate(200);
+    if let Some(store) = imported_wallpapers_store_path() {
+        if let Some(parent) = store.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(text) = serde_json::to_string_pretty(&list) {
+            let _ = std::fs::write(store, text);
+        }
+    }
+}
+
+fn is_supported_wallpaper_ext(ext: &str) -> bool {
+    matches!(
+        ext,
+        "jpg" | "jpeg" | "png" | "webp" | "bmp" | "gif" | "mp4" | "webm" | "mkv" | "mov" | "m4v"
+    )
+}
+
+fn push_wallpaper_entry(
+    path: &std::path::Path,
+    category: &str,
+    seen: &mut std::collections::HashSet<String>,
+    out: &mut Vec<Value>,
+) {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return;
+    };
+    if !meta.is_file() || meta.len() == 0 {
+        return;
+    }
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !is_supported_wallpaper_ext(&ext) {
+        return;
+    }
+    let abs = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let cleaned = abs
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .to_string();
+    let dedupe_key = cleaned.to_ascii_lowercase();
+    if !seen.insert(dedupe_key) {
+        return;
+    }
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return;
+    };
+    let kind = crate::live_wallpaper::media_kind_for_path(&cleaned);
+    out.push(json!({
+        "name": name,
+        "path": cleaned,
+        "kind": kind,
+        "ext": ext.to_ascii_uppercase(),
+        "category": category,
+        "sizeBytes": meta.len(),
+    }));
+}
+
+fn scan_wallpaper_tree(
+    root: &std::path::Path,
+    default_category: &str,
+    seen: &mut std::collections::HashSet<String>,
+    out: &mut Vec<Value>,
+    limit: usize,
+) {
+    let Ok(rd) = std::fs::read_dir(root) else {
+        return;
+    };
+    let mut entries: Vec<std::path::PathBuf> = rd.flatten().map(|e| e.path()).collect();
+    entries.sort();
+    for path in entries {
+        if out.len() >= limit {
+            break;
+        }
+        if path.is_dir() {
+            let cat = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(default_category);
+            if let Ok(sub_rd) = std::fs::read_dir(&path) {
+                let mut sub_entries: Vec<std::path::PathBuf> =
+                    sub_rd.flatten().map(|e| e.path()).collect();
+                sub_entries.sort();
+                for sub in sub_entries {
+                    if out.len() >= limit {
+                        break;
+                    }
+                    if sub.is_file() {
+                        push_wallpaper_entry(&sub, cat, seen, out);
+                    }
+                }
+            }
+        } else if path.is_file() {
+            push_wallpaper_entry(&path, default_category, seen, out);
+        }
+    }
+}
+
 fn collect_wallpapers(wallpaper_dir: &str) -> Value {
     let scenes: Vec<Value> = builtin_dynamic_catalog()
         .into_iter()
@@ -2336,36 +3899,60 @@ fn collect_wallpapers(wallpaper_dir: &str) -> Value {
         .unwrap_or((0, 0, 0));
 
     let mut local_files = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let library_dir = discover_wallpaper_library_dir();
+    if let Some(lib) = library_dir.as_ref() {
+        scan_wallpaper_tree(lib, "其他", &mut seen, &mut local_files, 240);
+    }
     if !wallpaper_dir.is_empty() {
-        if let Ok(rd) = std::fs::read_dir(wallpaper_dir) {
-            for entry in rd.flatten().take(24) {
-                let path = entry.path();
-                let ext = path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .unwrap_or("")
-                    .to_ascii_lowercase();
-                if matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp" | "bmp" | "mp4") {
-                    if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-                        local_files.push(json!({
-                            "name": name,
-                            "path": path.display().to_string(),
-                            "kind": if ext == "mp4" { "video" } else { "image" },
-                        }));
-                    }
-                }
+        scan_wallpaper_tree(
+            std::path::Path::new(wallpaper_dir),
+            "本地壁纸",
+            &mut seen,
+            &mut local_files,
+            240,
+        );
+    }
+    for imported in load_imported_wallpapers() {
+        if local_files.len() >= 260 {
+            break;
+        }
+        push_wallpaper_entry(
+            std::path::Path::new(&imported),
+            "本地导入",
+            &mut seen,
+            &mut local_files,
+        );
+    }
+
+    let mut categories: Vec<String> = Vec::new();
+    for item in &local_files {
+        if let Some(cat) = item.get("category").and_then(Value::as_str) {
+            if !cat.is_empty() && !categories.iter().any(|c| c == cat) {
+                categories.push(cat.to_string());
             }
         }
     }
+    let live = crate::live_wallpaper::current_status();
+    let live_active = live.active;
+    let storage = crate::wallpaper_storage::storage_info();
+    let cloud = crate::wallpaper_storage::load_cloud_snapshot();
+    let online = crate::wallpaper_online::current_snapshot();
 
     json!({
         "directory": wallpaper_dir,
+        "libraryDirectory": library_dir.map(|p| p.display().to_string()).unwrap_or_default(),
+        "storage": storage,
+        "cloud": cloud,
+        "online": online,
         "currentPath": crate::desktop_tools::current_system_wallpaper(),
+        "liveWallpaper": live,
+        "categories": categories,
         "scenes": scenes,
         "localFiles": local_files,
         "favoritesCount": favorites_count,
         "historyCount": history_count,
-        "activeDynamicCount": active_count,
+        "activeDynamicCount": active_count + usize::from(live_active),
     })
 }
 
@@ -2694,6 +4281,7 @@ fn open_known_folder(target: &str) -> Result<(), String> {
     let path = match target {
         "data" => resolve_data_root_from_env(),
         "wallpaper" => resolve_wallpaper_root_from_env(),
+        "wallpaperLibrary" => discover_wallpaper_library_dir().or_else(resolve_wallpaper_root_from_env),
         _ => None,
     }
     .ok_or_else(|| "无法解析目标目录".to_string())?;

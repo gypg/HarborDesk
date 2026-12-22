@@ -38,6 +38,7 @@ const HEADER_H: f32 = 26.0;
 const SEP_H: f32 = 9.0;
 const CARD_RADIUS: f32 = 13.0;
 const WM_MOUSELEAVE: u32 = 0x02A3;
+const WM_MENU_OUTSIDE: u32 = WM_APP + 0x512;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Icon {
@@ -293,6 +294,21 @@ impl MenuRenderer {
             }));
             self.paint_card(dark, accent_rgb, card_w, card_h, entries, hover, open_sub);
             if self.rt.EndDraw(None, None).is_ok() {
+                let shadow_mul = if dark { 1.0f32 } else { 0.56f32 };
+                super::canvas::composite_smooth_shadow(
+                    bits.cast::<u8>(),
+                    total_w,
+                    total_h,
+                    scale,
+                    PAD_X,
+                    PAD_Y,
+                    card_w,
+                    card_h,
+                    CARD_RADIUS,
+                    shadow_mul,
+                    0.5,
+                    false,
+                );
                 let dst = POINT {
                     x: screen_x,
                     y: screen_y,
@@ -328,27 +344,6 @@ impl MenuRenderer {
     ) {
         let cx = PAD_X;
         let cy = PAD_Y;
-
-        let shadow_mul = if dark { 1.0f32 } else { 0.58f32 };
-        for (spread, dy, alpha) in [
-            (10.0, 6.0, 0.055),
-            (6.5, 4.0, 0.10),
-            (3.2, 2.0, 0.15),
-            (1.0, 1.0, 0.18),
-        ] {
-            let rr = D2D1_ROUNDED_RECT {
-                rect: d2d_rect(
-                    cx - spread,
-                    cy + dy - spread * 0.5,
-                    cx + card_w + spread,
-                    cy + card_h + dy + spread * 0.7,
-                ),
-                radiusX: CARD_RADIUS + spread * 0.45,
-                radiusY: CARD_RADIUS + spread * 0.45,
-            };
-            self.brush.SetColor(&rgba(0x000000, alpha * shadow_mul));
-            self.rt.FillRoundedRectangle(&rr, &self.brush);
-        }
 
         let card_rr = D2D1_ROUNDED_RECT {
             rect: d2d_rect(cx, cy, cx + card_w, cy + card_h),
@@ -941,6 +936,33 @@ thread_local! {
     static ACTIVE: RefCell<Option<*mut MenuSession>> = const { RefCell::new(None) };
 }
 
+unsafe extern "system" fn menu_outside_mouse_hook(
+    code: i32,
+    w: WPARAM,
+    l: LPARAM,
+) -> LRESULT {
+    if code == HC_ACTION as i32
+        && matches!(w as u32, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN)
+    {
+        let pt = (*(l as *const MSLLHOOKSTRUCT)).pt;
+        if let Some(s) = session_mut() {
+            let in_rect = |r: RECT| {
+                pt.x >= r.left && pt.x <= r.right && pt.y >= r.top && pt.y <= r.bottom
+            };
+            let in_root = in_rect(s.root.card_screen_rect(s.scale));
+            let in_sub = s
+                .sub
+                .as_ref()
+                .is_some_and(|(_, p)| in_rect(p.card_screen_rect(s.scale)));
+            if !in_root && !in_sub {
+                s.done = true;
+                PostMessageW(s.root.hwnd, WM_MENU_OUTSIDE, 0, 0);
+            }
+        }
+    }
+    CallNextHookEx(0, code, w, l)
+}
+
 unsafe fn session_mut<'a>() -> Option<&'a mut MenuSession> {
     ACTIVE.with(|c| c.borrow().and_then(|p| p.as_mut()))
 }
@@ -1065,6 +1087,10 @@ unsafe extern "system" fn menu_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
     match msg {
         WM_MOUSEACTIVATE => MA_NOACTIVATE as isize,
         WM_ERASEBKGND => 1,
+        WM_MENU_OUTSIDE => {
+            s.done = true;
+            0
+        }
         WM_SETCURSOR => {
             let has_hover = if is_sub {
                 s.sub.as_ref().and_then(|(_, p)| p.hover).is_some()
@@ -1277,6 +1303,8 @@ pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u3
     paint_pane(&session, false);
     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
 
+    let outside_hook = SetWindowsHookExW(WH_MOUSE_LL, Some(menu_outside_mouse_hook), module, 0);
+    let initial_fg = GetForegroundWindow();
     let _ = GetAsyncKeyState(VK_LBUTTON as i32);
     let _ = GetAsyncKeyState(VK_RBUTTON as i32);
     let opened_at = std::time::Instant::now();
@@ -1370,6 +1398,11 @@ pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u3
             session.done = true;
             break;
         }
+        let fg_now = GetForegroundWindow();
+        if initial_fg != 0 && fg_now != 0 && fg_now != initial_fg && fg_now != hwnd {
+            session.done = true;
+            break;
+        }
         let l_state = GetAsyncKeyState(VK_LBUTTON as i32) as u16;
         let r_state = GetAsyncKeyState(VK_RBUTTON as i32) as u16;
         let l_down = (l_state & 0x8000) != 0;
@@ -1398,6 +1431,9 @@ pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u3
         MsgWaitForMultipleObjectsEx(0, null(), 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     }
 
+    if outside_hook != 0 {
+        UnhookWindowsHookEx(outside_hook);
+    }
     close_submenu(&mut session);
     if IsWindow(hwnd) != 0 {
         DestroyWindow(hwnd);

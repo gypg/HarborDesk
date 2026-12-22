@@ -140,6 +140,16 @@ impl Painter {
             None,
         );
     }
+    pub(super) unsafe fn line(&self, p0: (f32, f32), p1: (f32, f32), width: f32, c: u32, a: f32) {
+        self.brush.SetColor(&color(c, a));
+        self.ctx.DrawLine(
+            Vector2 { X: p0.0, Y: p0.1 },
+            Vector2 { X: p1.0, Y: p1.1 },
+            &self.brush,
+            width,
+            None,
+        );
+    }
     pub(super) unsafe fn finder_icon(&self, r: D2D_RECT_F) {
         let side = (r.right - r.left).min(r.bottom - r.top);
         if side <= 2.0 {
@@ -950,6 +960,7 @@ impl Painter {
                 themed(0xe7f0ed, |p| p.text),
             )?;
         }
+        if !v.edge {
         if let Some(i) = c.scene.hot {
             let r = c.scene.slots[i];
             let h = crate::chrome::label_half(c.scene, i);
@@ -1000,6 +1011,7 @@ impl Painter {
                 self.tooltip_pointer(cx, tip.bottom, tip_bg, tip_alpha, tip_border, border_alpha);
             }
             self.label(tip, c.scene.name(i), 1, tip_text)?;
+        }
         }
         if v.edge {
             return Ok(());

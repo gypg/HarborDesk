@@ -2,13 +2,14 @@
 //! Hosted in-process inside `HarborDock.exe` as an optional desktop style alongside
 //! the existing Harbor Fusion style (Dock + Activity Island).
 
-use super::{modern_menu, wide};
+use super::{modern_menu, volume_flyout, wide};
 use harbor_app_preferences::{runtime::preferences_changed_message, shell_state};
 use harbor_performance_panel::{shared_system_sampler, Metrics, SamplingSubscription, WindowsSampler};
 use std::{
     cell::RefCell,
     mem::{size_of, zeroed},
     ptr::{null, null_mut},
+    sync::atomic::{AtomicIsize, Ordering},
     time::{Duration, Instant},
 };
 use windows::{
@@ -36,7 +37,9 @@ use windows_sys::Win32::{
     },
     UI::{
         HiDpi::GetDpiForWindow,
-        Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT},
+        Input::KeyboardAndMouse::{
+            GetKeyState, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_SHIFT,
+        },
         WindowsAndMessaging::*,
     },
 };
@@ -46,6 +49,10 @@ pub const CMD_RELOAD_THEME: usize = 8101;
 pub const CMD_TOGGLE_TOPMOST: usize = 8102;
 pub const CMD_SET_TOPMOST_ON: usize = 8103;
 pub const CMD_TOGGLE_AUTO_HIDE: usize = 8104;
+pub const CMD_OPEN_VOLUME_FLYOUT: usize = 8105;
+
+static WHEEL_BAR_HWND: AtomicIsize = AtomicIsize::new(0);
+static WHEEL_HOOK: AtomicIsize = AtomicIsize::new(0);
 
 const BAR_H_DIP: f32 = 28.0;
 const WM_MOUSELEAVE: u32 = 0x02A3;
@@ -60,12 +67,6 @@ const MENU_APP_MINIMIZE: u32 = 9103;
 const MENU_APP_CLOSE: u32 = 9104;
 const MENU_BRAND_ABOUT_PERF: u32 = 9110;
 const MENU_BRAND_LOCK: u32 = 9111;
-const MENU_VOL_MUTE: u32 = 9120;
-const MENU_VOL_100: u32 = 9121;
-const MENU_VOL_75: u32 = 9122;
-const MENU_VOL_50: u32 = 9123;
-const MENU_VOL_25: u32 = 9124;
-const MENU_VOL_SETTINGS: u32 = 9125;
 const MENU_MEDIA_TOGGLE: u32 = 9130;
 const MENU_MEDIA_PREV: u32 = 9131;
 const MENU_MEDIA_NEXT: u32 = 9132;
@@ -642,7 +643,30 @@ impl BarCanvas {
                         self.draw_brand_glyph(cx, cy, text_col, 0.96);
                     }
                     BarAction::Volume => {
-                        self.draw_volume_glyph(cx, cy, volume, muted, text_col, 0.94);
+                        if item.label.is_empty() {
+                            self.draw_volume_glyph(cx, cy, volume, muted, text_col, 0.94);
+                        } else {
+                            self.draw_volume_glyph(
+                                item.rect.x + 14.0,
+                                cy,
+                                volume,
+                                muted,
+                                text_col,
+                                0.94,
+                            );
+                            self.draw_text(
+                                &item.label,
+                                &self.fmt_telemetry,
+                                DipRect::new(
+                                    item.rect.x + 23.0,
+                                    item.rect.y,
+                                    (item.rect.w - 26.0).max(16.0),
+                                    item.rect.h,
+                                ),
+                                text_col,
+                                0.94,
+                            );
+                        }
                     }
                     BarAction::ControlCenter => {
                         self.draw_control_center_glyph(cx, cy, text_col, 0.94);
@@ -825,6 +849,7 @@ struct BarState {
     last_anim_tick: Instant,
     volume: u8,
     muted: bool,
+    vol_badge_until: Option<Instant>,
     media_observer: Option<harbor_activity_island::SystemMediaObserver>,
     media: Option<harbor_activity_island::SystemMediaInfo>,
     hover: Option<BarAction>,
@@ -1043,11 +1068,25 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
         bold: false,
     });
 
-    rx -= 28.0 + 2.0;
+    let show_vol_label = state
+        .vol_badge_until
+        .is_some_and(|until| Instant::now() < until)
+        || state.hover == Some(BarAction::Volume);
+    let vol_label = if show_vol_label {
+        if state.muted {
+            "静音".to_string()
+        } else {
+            format!("{}%", state.volume)
+        }
+    } else {
+        String::new()
+    };
+    let vol_w = if vol_label.is_empty() { 28.0 } else { 58.0 };
+    rx -= vol_w + 2.0;
     items.push(HitItem {
         action: BarAction::Volume,
-        rect: DipRect::new(rx, 0.0, 28.0, BAR_H_DIP),
-        label: String::new(),
+        rect: DipRect::new(rx, 0.0, vol_w, BAR_H_DIP),
+        label: vol_label,
         bold: false,
     });
 
@@ -1452,68 +1491,44 @@ unsafe fn show_clock_dropdown(hwnd: HWND) {
 
 unsafe fn show_volume_dropdown(hwnd: HWND) {
     let audio = harbor_studio::audio::read_master_audio();
-    with_bar(|s| {
+    let (dark, accent_rgb) = with_bar(|s| {
         s.volume = audio.volume;
         s.muted = audio.muted;
-    });
+        (s.dark, s.accent_rgb)
+    })
+    .unwrap_or((true, 0x60A5FA));
     let pt = item_dropdown_anchor(BarAction::Volume);
-    let header = if audio.muted {
-        format!("系统音量 · 已静音（{}%）", audio.volume)
-    } else {
-        format!("系统音量 · {}%（滚轮可微调）", audio.volume)
-    };
-    let entries = vec![
-        modern_menu::Entry::Header(header),
-        modern_menu::Entry::checked(MENU_VOL_MUTE, "静音", modern_menu::Icon::Power, audio.muted),
-        modern_menu::Entry::Separator,
-        modern_menu::Entry::checked(MENU_VOL_100, "音量 100%", modern_menu::Icon::Spark, !audio.muted && audio.volume >= 95),
-        modern_menu::Entry::checked(MENU_VOL_75, "音量 75%", modern_menu::Icon::Spark, !audio.muted && (68..=82).contains(&audio.volume)),
-        modern_menu::Entry::checked(MENU_VOL_50, "音量 50%", modern_menu::Icon::Spark, !audio.muted && (43..=57).contains(&audio.volume)),
-        modern_menu::Entry::checked(MENU_VOL_25, "音量 25%", modern_menu::Icon::Spark, !audio.muted && (18..=32).contains(&audio.volume)),
-        modern_menu::Entry::Separator,
-        modern_menu::Entry::action(MENU_VOL_SETTINGS, "打开系统声音设置", modern_menu::Icon::Settings),
-    ];
-    with_bar(|s| s.open_menu = Some(BarAction::Volume));
-    render_bar(hwnd);
-    let cmd = modern_menu::show(hwnd, pt, entries);
-    with_bar(|s| s.open_menu = None);
-    match cmd {
-        MENU_VOL_MUTE => {
-            if let Ok(next) = harbor_studio::audio::toggle_master_mute() {
-                with_bar(|s| {
-                    s.volume = next.volume;
-                    s.muted = next.muted;
-                });
+    volume_flyout::show(hwnd, pt, dark, accent_rgb, move |vol, muted| {
+        with_bar(|s| {
+            s.volume = vol;
+            s.muted = muted;
+            s.vol_badge_until = Some(Instant::now() + Duration::from_millis(1800));
+        });
+        render_bar(hwnd);
+    });
+}
+
+unsafe extern "system" fn menubar_wheel_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if code >= 0 && wp == WM_MOUSEWHEEL as usize && lp != 0 {
+        let bar_hwnd = WHEEL_BAR_HWND.load(Ordering::Acquire);
+        if bar_hwnd != 0 && IsWindowVisible(bar_hwnd) != 0 {
+            let info = &*(lp as *const MSLLHOOKSTRUCT);
+            let mut rc: RECT = zeroed();
+            if GetWindowRect(bar_hwnd, &mut rc) != 0
+                && info.pt.x >= rc.left
+                && info.pt.x < rc.right
+                && info.pt.y >= rc.top
+                && info.pt.y < rc.bottom
+            {
+                let wparam = (info.mouseData as usize) & 0xFFFF_0000;
+                let lparam = (((info.pt.y as i16 as u16) as isize) << 16)
+                    | ((info.pt.x as i16 as u16) as isize);
+                PostMessageW(bar_hwnd, WM_MOUSEWHEEL, wparam, lparam);
+                return 1;
             }
         }
-        MENU_VOL_100 => {
-            if let Ok(next) = harbor_studio::audio::set_master_volume(100) {
-                with_bar(|s| { s.volume = next.volume; s.muted = next.muted; });
-            }
-        }
-        MENU_VOL_75 => {
-            if let Ok(next) = harbor_studio::audio::set_master_volume(75) {
-                with_bar(|s| { s.volume = next.volume; s.muted = next.muted; });
-            }
-        }
-        MENU_VOL_50 => {
-            if let Ok(next) = harbor_studio::audio::set_master_volume(50) {
-                with_bar(|s| { s.volume = next.volume; s.muted = next.muted; });
-            }
-        }
-        MENU_VOL_25 => {
-            if let Ok(next) = harbor_studio::audio::set_master_volume(25) {
-                with_bar(|s| { s.volume = next.volume; s.muted = next.muted; });
-            }
-        }
-        MENU_VOL_SETTINGS => {
-            let _ = std::process::Command::new("cmd")
-                .args(["/C", "start", "", "ms-settings:sound"])
-                .spawn();
-        }
-        _ => {}
     }
-    render_bar(hwnd);
+    CallNextHookEx(0, code, wp, lp)
 }
 
 unsafe fn show_now_playing_dropdown(hwnd: HWND) {
@@ -1708,6 +1723,7 @@ fn show_context_menu(hwnd: HWND) {
         modern_menu::Entry::checked(189, "状态栏始终置顶", modern_menu::Icon::Topmost, topmost),
         modern_menu::Entry::Separator,
         modern_menu::Entry::action(152, "打开控制中心", modern_menu::Icon::Layers),
+        modern_menu::Entry::action(193, "后台运行程序（系统托盘）", modern_menu::Icon::Open),
         modern_menu::Entry::action(164, "系统性能监控", modern_menu::Icon::Open),
         modern_menu::Entry::action(169, "打开 HarborDock Studio", modern_menu::Icon::Settings),
         modern_menu::Entry::Separator,
@@ -1976,14 +1992,25 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         WM_MOUSEWHEEL => {
             let delta = ((wp >> 16) & 0xFFFF) as i16;
-            let step: i32 = if delta > 0 { 4 } else { -4 };
-            let cur = harbor_studio::audio::read_master_audio();
-            let next_vol = (cur.volume as i32 + step).clamp(0, 100) as u8;
-            if let Ok(next) = harbor_studio::audio::set_master_volume(next_vol) {
-                with_bar(|s| {
-                    s.volume = next.volume;
-                    s.muted = next.muted;
-                });
+            let fine = GetKeyState(VK_SHIFT as i32) < 0;
+            let step_pct: i32 = if fine {
+                if delta > 0 { 1 } else { -1 }
+            } else if delta > 0 {
+                2
+            } else {
+                -2
+            };
+            let next_vol = with_bar(|s| {
+                let next = (s.volume as i32 + step_pct).clamp(0, 100) as u8;
+                s.volume = next;
+                if next > 0 {
+                    s.muted = false;
+                }
+                s.vol_badge_until = Some(Instant::now() + Duration::from_millis(1800));
+                next
+            });
+            if let Some(pct) = next_vol {
+                harbor_studio::audio::set_master_volume_scalar_async(pct as f32 / 100.0);
                 render_bar(hwnd);
             }
             0
@@ -2109,6 +2136,8 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                     }
                     sync_anim_timer(hwnd);
                 }
+            } else if cmd == CMD_OPEN_VOLUME_FLYOUT {
+                show_volume_dropdown(hwnd);
             }
             0
         }
@@ -2154,6 +2183,11 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             KillTimer(hwnd, TIMER_POLL);
             KillTimer(hwnd, TIMER_FS);
             KillTimer(hwnd, TIMER_ANIM);
+            WHEEL_BAR_HWND.store(0, Ordering::Release);
+            let hook = WHEEL_HOOK.swap(0, Ordering::AcqRel);
+            if hook != 0 {
+                UnhookWindowsHookEx(hook);
+            }
             unregister_appbar(hwnd);
             PostQuitMessage(0);
             0
@@ -2230,6 +2264,7 @@ pub fn run() -> Result<()> {
                 last_anim_tick: Instant::now(),
                 volume: init_audio.volume,
                 muted: init_audio.muted,
+                vol_badge_until: None,
                 media_observer,
                 media: init_media,
                 hover: None,
@@ -2266,6 +2301,9 @@ pub fn run() -> Result<()> {
         with_bar(|s| {
             s.dpi = GetDpiForWindow(hwnd).max(96);
         });
+        WHEEL_BAR_HWND.store(hwnd, Ordering::Release);
+        let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(menubar_wheel_hook), hinst, 0);
+        WHEEL_HOOK.store(hook, Ordering::Release);
         if !saved.menubar_auto_hide {
             sync_appbar_registration(hwnd);
             render_bar(hwnd);

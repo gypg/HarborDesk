@@ -14,16 +14,61 @@ use std::{
 const WIDGET_STORE_FILE: &str = "glass-widgets-state.json";
 static STORE_LOCK: Mutex<()> = Mutex::new(());
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct WidgetPlacement {
     pub x: Option<i32>,
     pub y: Option<i32>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
     pub topmost: bool,
     #[serde(default = "default_scale_percent")]
     pub scale_percent: u16,
     pub locked: bool,
     pub material_override: Option<String>,
+}
+
+impl Default for WidgetPlacement {
+    fn default() -> Self {
+        Self {
+            x: None,
+            y: None,
+            width: None,
+            height: None,
+            topmost: false,
+            scale_percent: 100,
+            locked: false,
+            material_override: None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OrganizerBox {
+    pub id: String,
+    pub title: String,
+    pub category: String,
+    pub accent: String,
+    pub paths: Vec<String>,
+    pub view_mode: String,
+    pub collapsed: bool,
+    pub expanded_height: Option<i32>,
+}
+
+impl Default for OrganizerBox {
+    fn default() -> Self {
+        Self {
+            id: "box-apps".to_string(),
+            title: "常用应用".to_string(),
+            category: "apps".to_string(),
+            accent: "#38bdf8".to_string(),
+            paths: Vec::new(),
+            view_mode: "icons".to_string(),
+            collapsed: false,
+            expanded_height: None,
+        }
+    }
 }
 
 fn default_scale_percent() -> u16 {
@@ -52,6 +97,7 @@ pub struct GlassWidgetStoreData {
     pub clock_style: String,
     pub spectrum_style: String,
     pub moment_photos: Vec<String>,
+    pub organizer_boxes: Vec<OrganizerBox>,
 }
 
 impl Default for GlassWidgetStoreData {
@@ -80,11 +126,43 @@ impl Default for GlassWidgetStoreData {
             weather_lat: 31.2304,
             weather_lon: 121.4737,
             pomodoro_sessions: 0,
-            clock_style: "hybrid".to_string(),
+            clock_style: "minimal".to_string(),
             spectrum_style: "bars".to_string(),
             moment_photos: Vec::new(),
+            organizer_boxes: Vec::new(),
         }
     }
+}
+
+pub fn is_organizer_kind(kind: &str) -> bool {
+    kind.trim().to_ascii_lowercase().starts_with("organizer:")
+}
+
+pub fn organizer_box_id(kind: &str) -> Option<&str> {
+    let trimmed = kind.trim();
+    if trimmed.len() > "organizer:".len()
+        && trimmed[..10].eq_ignore_ascii_case("organizer:")
+    {
+        let id = trimmed[10..].trim();
+        if !id.is_empty() {
+            return Some(id);
+        }
+    }
+    None
+}
+
+pub fn canonical_widget_key(raw: &str) -> String {
+    if let Some(id) = organizer_box_id(raw) {
+        let safe: String = id
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .take(40)
+            .collect();
+        if !safe.is_empty() {
+            return format!("organizer:{safe}");
+        }
+    }
+    normalize_widget_kind(raw).to_string()
 }
 
 pub fn normalize_widget_kind(raw: &str) -> &'static str {
@@ -121,10 +199,14 @@ pub fn all_widget_kinds() -> &'static [&'static str] {
 }
 
 pub fn widget_window_class(kind: &str) -> String {
-    format!("HarborDesk.GlassWidget.{}.v1", normalize_widget_kind(kind))
+    let key = canonical_widget_key(kind).replace(':', "_");
+    format!("HarborDesk.GlassWidget.{key}.v1")
 }
 
 pub fn widget_display_title(kind: &str) -> &'static str {
+    if is_organizer_kind(kind) {
+        return "HarborDock · 桌面收纳盒";
+    }
     match normalize_widget_kind(kind) {
         "clock" => "HarborDock · 时钟",
         "calendar" => "HarborDock · 日历",
@@ -142,25 +224,42 @@ pub fn widget_display_title(kind: &str) -> &'static str {
 }
 
 pub fn widget_default_size(kind: &str) -> (i32, i32) {
+    if is_organizer_kind(kind) {
+        return (520, 372);
+    }
     match normalize_widget_kind(kind) {
-        "clock" => (320, 198),
+        "clock" => (264, 176),
         "calendar" => (332, 394),
-        "weather" => (318, 238),
+        "weather" => (336, 316),
         "todo" => (324, 362),
         "pomodoro" => (300, 318),
         "almanac" => (322, 316),
-        "countdown" => (322, 294),
-        "recurring" => (326, 324),
+        "countdown" => (322, 304),
+        "recurring" => (326, 348),
         "moments" => (332, 276),
         "spectrum" => (376, 196),
-        "performance" => (342, 288),
+        "performance" => (400, 224),
         _ => (316, 220),
+    }
+}
+
+pub fn widget_min_size(kind: &str) -> (i32, i32) {
+    if is_organizer_kind(kind) {
+        return (236, 48);
+    }
+    match normalize_widget_kind(kind) {
+        "clock" => (196, 132),
+        "weather" => (264, 232),
+        "spectrum" => (256, 148),
+        "performance" => (308, 192),
+        _ => (240, 210),
     }
 }
 
 pub fn clamp_widget_scale(scale_percent: u16) -> u16 {
     match scale_percent {
-        0..=92 => 85,
+        0 => 100,
+        1..=92 => 85,
         93..=107 => 100,
         108..=122 => 115,
         _ => 130,
@@ -173,93 +272,246 @@ pub fn widget_scaled_size(kind: &str, scale_percent: u16) -> (i32, i32) {
     (((bw as f32) * s).round() as i32, ((bh as f32) * s).round() as i32)
 }
 
-/// Magnetically snaps a widget rectangle `[left, top, right, bottom]` to:
-/// 1) Monitor work-area edges (16px breathing margin within 20px threshold),
-/// 2) Neighboring visible glass widgets (aligned edges or clean 12px spacing),
-/// 3) Soft 12px desktop grid fallback so layouts always stay crisp.
-pub fn snap_widget_position(rect: [i32; 4], work: [i32; 4], neighbors: &[[i32; 4]]) -> (i32, i32) {
+pub const SNAP_EDGE_LEFT: u8 = 1;
+pub const SNAP_EDGE_RIGHT: u8 = 2;
+pub const SNAP_EDGE_TOP: u8 = 4;
+pub const SNAP_EDGE_BOTTOM: u8 = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SnapRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl SnapRect {
+    pub fn from_ltrb(rect: [i32; 4]) -> Self {
+        Self {
+            x: rect[0] as f32,
+            y: rect[1] as f32,
+            width: (rect[2] - rect[0]).max(1) as f32,
+            height: (rect[3] - rect[1]).max(1) as f32,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SnapMatch {
+    pub active: bool,
+    pub origin: f32,
+    pub delta: f32,
+    pub gap: f32,
+    pub center: f32,
+    pub priority: i32,
+    pub edge: u8,
+    pub target: Option<usize>,
+    pub target_edge: u8,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SnapState {
+    pub horizontal: SnapMatch,
+    pub vertical: SnapMatch,
+}
+
+pub fn snap_spacing_for_dpi(dpi: u32) -> f32 {
+    let effective_dpi = if dpi == 0 { 96 } else { dpi };
+    (8.0 * (effective_dpi as f32) / 96.0).round()
+}
+
+fn orthogonal_gap(a0: f32, a1: f32, b0: f32, b1: f32) -> f32 {
+    (b0 - a1).max(a0 - b1).max(0.0)
+}
+
+fn match_axis(
+    source: SnapRect,
+    targets: &[SnapRect],
+    area: Option<SnapRect>,
+    horizontal: bool,
+    edges: u8,
+    threshold: f32,
+    spacing: f32,
+) -> SnapMatch {
+    let mut best = SnapMatch::default();
+    let origin = if horizontal { source.x } else { source.y };
+    let length = if horizontal { source.width } else { source.height };
+    let first = if horizontal { SNAP_EDGE_LEFT } else { SNAP_EDGE_TOP };
+    let second = if horizontal { SNAP_EDGE_RIGHT } else { SNAP_EDGE_BOTTOM };
+
+    let mut consider = |coordinate: f32,
+                        trailing: bool,
+                        priority: i32,
+                        other: SnapRect,
+                        edge: u8,
+                        target: Option<usize>,
+                        target_edge: u8| {
+        let (a, b) = if horizontal {
+            (source.y, source.height)
+        } else {
+            (source.x, source.width)
+        };
+        let (c, d) = if horizontal {
+            (other.y, other.height)
+        } else {
+            (other.x, other.width)
+        };
+        let candidate = SnapMatch {
+            active: true,
+            origin: coordinate - if trailing { length } else { 0.0 },
+            delta: (origin + if trailing { length } else { 0.0 } - coordinate).abs(),
+            gap: orthogonal_gap(a, a + b, c, c + d),
+            center: (a + b * 0.5 - (c + d * 0.5)).abs(),
+            priority,
+            edge,
+            target,
+            target_edge,
+        };
+        if candidate.delta > threshold || (priority != 2 && candidate.gap > spacing + 2.0) {
+            return;
+        }
+        let better = !best.active
+            || (
+                candidate.delta,
+                candidate.priority,
+                candidate.gap,
+                candidate.center,
+            ) < (best.delta, best.priority, best.gap, best.center);
+        if better {
+            best = candidate;
+        }
+    };
+
+    for edge in [first, second] {
+        if (edges & edge) == 0 {
+            continue;
+        }
+        let trailing = edge == second;
+        for (index, target) in targets.iter().copied().enumerate() {
+            let other = if horizontal { target.x } else { target.y };
+            let length_other = if horizontal { target.width } else { target.height };
+            consider(
+                other + if trailing { length_other } else { 0.0 },
+                trailing,
+                0,
+                target,
+                edge,
+                Some(index),
+                edge,
+            );
+            consider(
+                if trailing {
+                    other - spacing
+                } else {
+                    other + length_other + spacing
+                },
+                trailing,
+                1,
+                target,
+                edge,
+                Some(index),
+                if trailing { first } else { second },
+            );
+        }
+        if let Some(work) = area {
+            let coord = (if horizontal { work.x } else { work.y })
+                + if trailing {
+                    if horizontal { work.width } else { work.height }
+                } else {
+                    0.0
+                };
+            consider(coord, trailing, 2, source, edge, None, 0);
+        }
+    }
+    best
+}
+
+pub fn resolve_widget_move(
+    mut source: SnapRect,
+    targets: &[SnapRect],
+    work_area: SnapRect,
+    state: &mut SnapState,
+    spacing: f32,
+) -> SnapRect {
+    if !state.horizontal.active || (source.x - state.horizontal.origin).abs() > 12.0 {
+        state.horizontal = match_axis(source, targets, Some(work_area), true, 15, 8.0, spacing);
+    }
+    if state.horizontal.active {
+        source.x = state.horizontal.origin;
+    }
+    if !state.vertical.active || (source.y - state.vertical.origin).abs() > 12.0 {
+        state.vertical = match_axis(source, targets, Some(work_area), false, 15, 8.0, spacing);
+    }
+    if state.vertical.active {
+        source.y = state.vertical.origin;
+    }
+    source
+}
+
+pub fn detect_widget_resize(
+    source: SnapRect,
+    edges: u8,
+    targets: &[SnapRect],
+    spacing: f32,
+) -> SnapState {
+    SnapState {
+        horizontal: match_axis(source, targets, None, true, edges, 2.0, spacing),
+        vertical: match_axis(source, targets, None, false, edges, 2.0, spacing),
+    }
+}
+
+pub fn snap_edges_from_state(state: &SnapState) -> (u8, Vec<(usize, u8)>) {
+    let mut self_edges = 0u8;
+    let mut target_edges: Vec<(usize, u8)> = Vec::new();
+    for item in [&state.horizontal, &state.vertical] {
+        if !item.active {
+            continue;
+        }
+        self_edges |= item.edge;
+        if let Some(idx) = item.target {
+            if let Some(existing) = target_edges.iter_mut().find(|(i, _)| *i == idx) {
+                existing.1 |= item.target_edge;
+            } else {
+                target_edges.push((idx, item.target_edge));
+            }
+        }
+    }
+    (self_edges, target_edges)
+}
+
+pub fn clamp_widget_to_work(rect: [i32; 4], work: [i32; 4]) -> (i32, i32) {
     let w = (rect[2] - rect[0]).max(60);
     let h = (rect[3] - rect[1]).max(60);
-    let margin = 16;
-    let gap = 12;
-    let threshold = 18;
-
-    let mut x = rect[0];
-    let mut y = rect[1];
-    let mut snapped_x = false;
-    let mut snapped_y = false;
-
-    // 1. Neighbor edge & gap snapping (highest priority)
-    let mut best_dx = threshold + 1;
-    let mut best_dy = threshold + 1;
-    for nb in neighbors {
-        let [nl, nt, nr, nb_b] = *nb;
-        // X candidates: align left, align right, snap right-of-neighbor (+gap), snap left-of-neighbor (-gap)
-        for cand_x in [nl, nr - w, nr + gap, nl - gap - w] {
-            let d = (rect[0] - cand_x).abs();
-            if d < best_dx {
-                best_dx = d;
-                x = cand_x;
-                snapped_x = true;
-            }
-        }
-        // Y candidates: align top, align bottom, snap below-neighbor (+gap), snap above-neighbor (-gap)
-        for cand_y in [nt, nb_b - h, nb_b + gap, nt - gap - h] {
-            let d = (rect[1] - cand_y).abs();
-            if d < best_dy {
-                best_dy = d;
-                y = cand_y;
-                snapped_y = true;
-            }
-        }
-    }
-
-    // 2. Monitor work-area edge snapping
-    if !snapped_x {
-        if (rect[0] - (work[0] + margin)).abs() <= threshold {
-            x = work[0] + margin;
-            snapped_x = true;
-        } else if ((work[2] - margin - w) - rect[0]).abs() <= threshold {
-            x = work[2] - margin - w;
-            snapped_x = true;
-        }
-    }
-    if !snapped_y {
-        if (rect[1] - (work[1] + margin)).abs() <= threshold {
-            y = work[1] + margin;
-            snapped_y = true;
-        } else if ((work[3] - margin - h) - rect[1]).abs() <= threshold {
-            y = work[3] - margin - h;
-            snapped_y = true;
-        }
-    }
-
-    // 3. Soft 12px grid alignment
-    if !snapped_x {
-        x = work[0] + (((x - work[0]) as f32 / 12.0).round() as i32) * 12;
-    }
-    if !snapped_y {
-        y = work[1] + (((y - work[1]) as f32 / 12.0).round() as i32) * 12;
-    }
-
-    let max_x = (work[2] - w - 8).max(work[0] + 8);
-    let max_y = (work[3] - h - 8).max(work[1] + 8);
-    (x.clamp(work[0] + 8, max_x), y.clamp(work[1] + 8, max_y))
+    let max_x = (work[2] - w).max(work[0]);
+    let max_y = (work[3] - h).max(work[1]);
+    (rect[0].clamp(work[0], max_x), rect[1].clamp(work[1], max_y))
 }
 
 pub fn widget_default_slot_offset(kind: &str) -> (i32, i32) {
+    if let Some(box_id) = organizer_box_id(kind) {
+        let idx = match box_id {
+            "box-apps" => 0,
+            "box-docs" => 1,
+            "box-media" => 2,
+            "box-folders" => 3,
+            _ => box_id.bytes().fold(0usize, |acc, b| acc.wrapping_add(b as usize)) % 6,
+        };
+        let col = (idx % 2) as i32;
+        let row = (idx / 2) as i32;
+        return (44 + col * 536, 52 + row * 388);
+    }
     match normalize_widget_kind(kind) {
-        "clock" => (48, 56),
-        "weather" => (48, 266),
-        "performance" => (48, 508),
-        "calendar" => (392, 56),
-        "todo" => (392, 452),
-        "pomodoro" => (748, 56),
-        "almanac" => (748, 388),
-        "countdown" => (1092, 56),
-        "recurring" => (1092, 362),
-        "moments" => (1440, 56),
-        "spectrum" => (1440, 352),
+        "clock" => (44, 52),
+        "weather" => (44, 244),
+        "moments" => (44, 576),
+        "calendar" => (396, 52),
+        "todo" => (396, 462),
+        "pomodoro" => (744, 52),
+        "almanac" => (744, 386),
+        "countdown" => (1082, 52),
+        "recurring" => (1082, 372),
+        "performance" => (1424, 52),
+        "spectrum" => (1424, 292),
         _ => (80, 80),
     }
 }
@@ -303,7 +555,7 @@ pub fn update(mutate: impl FnOnce(&mut GlassWidgetStoreData)) -> Result<GlassWid
 }
 
 pub fn save_placement(kind: &str, x: i32, y: i32, topmost: Option<bool>) {
-    let key = normalize_widget_kind(kind).to_string();
+    let key = canonical_widget_key(kind);
     let _ = update(|d| {
         let entry = d.placements.entry(key).or_default();
         entry.x = Some(x);
@@ -314,11 +566,46 @@ pub fn save_placement(kind: &str, x: i32, y: i32, topmost: Option<bool>) {
     });
 }
 
+pub fn save_placement_bounds(kind: &str, x: i32, y: i32, width: i32, height: i32) {
+    let key = canonical_widget_key(kind);
+    let (min_w, min_h) = widget_min_size(&key);
+    let _ = update(|d| {
+        let is_collapsed_org = organizer_box_id(&key)
+            .and_then(|bid| d.organizer_boxes.iter().find(|b| b.id == bid))
+            .map(|b| b.collapsed)
+            .unwrap_or(false);
+        let entry = d.placements.entry(key.clone()).or_default();
+        entry.x = Some(x);
+        entry.y = Some(y);
+        entry.width = Some(width.clamp(min_w, 1280));
+        let clamped_h = height.clamp(min_h, 960);
+        entry.height = Some(clamped_h);
+        if !is_collapsed_org && clamped_h >= 160 {
+            if let Some(bid) = organizer_box_id(&key) {
+                if let Some(b) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {
+                    b.expanded_height = Some(clamped_h);
+                }
+            }
+        }
+    });
+}
+
+pub fn reset_placement_size(kind: &str) {
+    let key = canonical_widget_key(kind);
+    let _ = update(|d| {
+        let entry = d.placements.entry(key).or_default();
+        entry.width = None;
+        entry.height = None;
+        entry.scale_percent = 100;
+    });
+}
+
 pub fn get_placement(kind: &str) -> WidgetPlacement {
     let data = load();
+    let key = canonical_widget_key(kind);
     let mut p = data
         .placements
-        .get(normalize_widget_kind(kind))
+        .get(&key)
         .cloned()
         .unwrap_or_default();
     if p.scale_percent == 0 {
@@ -328,7 +615,7 @@ pub fn get_placement(kind: &str) -> WidgetPlacement {
 }
 
 pub fn mark_widget_open(kind: &str) {
-    let key = normalize_widget_kind(kind).to_string();
+    let key = canonical_widget_key(kind);
     let _ = update(|d| {
         if !d.open_widgets.iter().any(|k| k == &key) {
             d.open_widgets.push(key);
@@ -337,9 +624,9 @@ pub fn mark_widget_open(kind: &str) {
 }
 
 pub fn mark_widget_closed(kind: &str) {
-    let key = normalize_widget_kind(kind);
+    let key = canonical_widget_key(kind);
     let _ = update(|d| {
-        d.open_widgets.retain(|k| k != key);
+        d.open_widgets.retain(|k| k != &key);
     });
 }
 
@@ -357,14 +644,71 @@ mod tests {
     }
 
     #[test]
-    fn magnetic_snap_aligns_to_screen_edges_and_neighbors() {
-        let work = [0, 28, 1920, 1040];
-        // Near left & top work-area edge -> snaps to (16, 44)
-        let (sx, sy) = snap_widget_position([24, 52, 344, 250], work, &[]);
-        assert_eq!((sx, sy), (16, 44));
+    fn default_placement_scale_is_100_and_zero_clamps_to_100() {
+        assert_eq!(WidgetPlacement::default().scale_percent, 100);
+        assert_eq!(clamp_widget_scale(0), 100);
+        assert_eq!(clamp_widget_scale(85), 85);
+        assert_eq!(clamp_widget_scale(100), 100);
+        assert_eq!(clamp_widget_scale(115), 115);
+        assert_eq!(clamp_widget_scale(130), 130);
+    }
 
-        // Near right edge of neighbor [16, 44, 336, 242] -> snaps to 336 + 12 = 348, aligned top = 44
-        let (nx, ny) = snap_widget_position([356, 50, 676, 248], work, &[[16, 44, 336, 242]]);
-        assert_eq!((nx, ny), (348, 44));
+    #[test]
+    fn default_widget_slots_do_not_overlap() {
+        let kinds = all_widget_kinds();
+        let rects: Vec<(&str, i32, i32, i32, i32)> = kinds
+            .iter()
+            .map(|&k| {
+                let (x, y) = widget_default_slot_offset(k);
+                let (w, h) = widget_default_size(k);
+                (k, x, y, x + w, y + h)
+            })
+            .collect();
+        for i in 0..rects.len() {
+            for j in (i + 1)..rects.len() {
+                let (ka, ax1, ay1, ax2, ay2) = rects[i];
+                let (kb, bx1, by1, bx2, by2) = rects[j];
+                let overlap = ax1 < bx2 && bx1 < ax2 && ay1 < by2 && by1 < ay2;
+                assert!(!overlap, "default slots overlap: {ka} and {kb}");
+            }
+        }
+    }
+
+    #[test]
+    fn hysteresis_snap_attaches_within_8px_releases_past_12px_and_ignores_far_neighbors() {
+        let work = SnapRect::from_ltrb([0, 28, 1920, 1040]);
+        let neighbor = SnapRect { x: 40.0, y: 60.0, width: 320.0, height: 200.0 };
+        let mut state = SnapState::default();
+
+        let moved = resolve_widget_move(
+            SnapRect { x: 373.0, y: 65.0, width: 300.0, height: 180.0 },
+            &[neighbor],
+            work,
+            &mut state,
+            8.0,
+        );
+        assert_eq!((moved.x.round() as i32, moved.y.round() as i32), (368, 60));
+        let (self_edges, target_edges) = snap_edges_from_state(&state);
+        assert_eq!(self_edges, SNAP_EDGE_LEFT | SNAP_EDGE_TOP);
+        assert_eq!(target_edges, vec![(0, SNAP_EDGE_RIGHT | SNAP_EDGE_TOP)]);
+
+        let freed = resolve_widget_move(
+            SnapRect { x: 382.0, y: 65.0, width: 300.0, height: 180.0 },
+            &[neighbor],
+            work,
+            &mut state,
+            8.0,
+        );
+        assert_eq!(freed.x.round() as i32, 382);
+
+        let mut far_state = SnapState::default();
+        let far = resolve_widget_move(
+            SnapRect { x: 44.0, y: 500.0, width: 300.0, height: 180.0 },
+            &[neighbor],
+            work,
+            &mut far_state,
+            8.0,
+        );
+        assert_eq!(far.x.round() as i32, 44);
     }
 }

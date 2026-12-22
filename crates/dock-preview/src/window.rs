@@ -14,6 +14,7 @@ mod startup_pref;
 mod theme_pref;
 mod theme_qa;
 mod tray;
+mod volume_flyout;
 mod window_preview;
 pub(crate) use theme_pref::cli as theme_cli;
 use crate::{
@@ -421,6 +422,12 @@ unsafe fn command(h: HWND, id: u32) {
                 s.island_enabled = !was_open;
             });
         }
+        let _ = std::thread::Builder::new()
+            .name("harbor-sync-island".into())
+            .spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(240));
+                harbor_studio::notify_studio_state_changed();
+            });
         return;
     }
     if id == 182 {
@@ -463,6 +470,7 @@ unsafe fn command(h: HWND, id: u32) {
                 });
             }
         }
+        harbor_studio::notify_studio_state_changed();
         return;
     }
     if id == 187 {
@@ -485,6 +493,12 @@ unsafe fn command(h: HWND, id: u32) {
         sync_running_apps(h);
         edge_host::reanchor(h);
         refresh(h);
+        let _ = std::thread::Builder::new()
+            .name("harbor-sync-fusion".into())
+            .spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(280));
+                harbor_studio::notify_studio_state_changed();
+            });
         return;
     }
     if id == 188 {
@@ -512,6 +526,12 @@ unsafe fn command(h: HWND, id: u32) {
         sync_running_apps(h);
         edge_host::reanchor(h);
         refresh(h);
+        let _ = std::thread::Builder::new()
+            .name("harbor-sync-macos".into())
+            .spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(240));
+                harbor_studio::notify_studio_state_changed();
+            });
         return;
     }
     if id == 189 {
@@ -566,6 +586,15 @@ unsafe fn command(h: HWND, id: u32) {
             }
             SetForegroundWindow(h);
         }
+        return;
+    }
+    if id == 193 {
+        let _ = crate::actions::open_tray_popup_in_process(None);
+        return;
+    }
+    if (200..=215).contains(&id) {
+        let page = harbor_studio::bridge::studio_code_to_page((id - 200) as usize);
+        let _ = crate::actions::open_studio_page_in_process(page);
         return;
     }
     if id == 140 {
@@ -1066,9 +1095,31 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             refresh(h);
             0
         }
+        0x0016 => {
+            if w != 0 {
+                let _ = harbor_studio::stop_live_wallpaper();
+                let saved_shell = harbor_app_preferences::shell_state::load_from_env();
+                if saved_shell.taskbar_enabled
+                    && (saved_shell.taskbar_fully_hidden || saved_shell.taskbar_auto_hide)
+                {
+                    let _ = harbor_studio::desktop_tools::restore_taskbar_default();
+                }
+                if harbor_studio::desktop_tools::read_desktop_icons_status().hidden {
+                    let _ = harbor_studio::desktop_tools::set_desktop_icons_hidden(false);
+                }
+            }
+            DefWindowProcW(h, msg, w, l)
+        }
         WM_DESTROY => {
-            if harbor_app_preferences::shell_state::load_from_env().taskbar_fully_hidden {
+            let _ = harbor_studio::stop_live_wallpaper();
+            let saved_shell = harbor_app_preferences::shell_state::load_from_env();
+            if saved_shell.taskbar_enabled
+                && (saved_shell.taskbar_fully_hidden || saved_shell.taskbar_auto_hide)
+            {
                 let _ = harbor_studio::desktop_tools::restore_taskbar_default();
+            }
+            if harbor_studio::desktop_tools::read_desktop_icons_status().hidden {
+                let _ = harbor_studio::desktop_tools::set_desktop_icons_hidden(false);
             }
             crate::actions::close_managed_windows();
             KillTimer(h, RUNNING_POLL_TIMER);
@@ -1414,6 +1465,12 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                 }
                 if with(|u| u.action_log.is_none()).unwrap_or(false) {
                     harbor_studio::restore_saved_glass_widgets();
+                    let _ = std::thread::Builder::new()
+                        .name("harbor-launcher-prewarm".into())
+                        .spawn(|| {
+                            std::thread::sleep(std::time::Duration::from_millis(1400));
+                            harbor_studio::prewarm_launcher_catalog();
+                        });
                 }
                 UpdateWindow(h);
                 let mut m = zeroed();
