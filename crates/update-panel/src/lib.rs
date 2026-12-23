@@ -24,7 +24,7 @@ pub use model::{
     Transport, TransportError, CHECK_TIMEOUT,
 };
 
-pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/gypg/HarborDesk/feature/night9-edge-search/docs/update-catalog.json";
+pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/gypg/HarborDesk/main/docs/update-catalog.json";
 pub const WINDOW_CLASS: &str = "HarborDesk.UpdatePanel.v1";
 
 #[derive(Debug, Clone, PartialEq, Eq)]

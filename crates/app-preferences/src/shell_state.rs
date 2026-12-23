@@ -45,6 +45,14 @@ pub struct ShellState {
     pub desktop_icons_double_click: bool,
     pub desktop_icons_auto_hide: bool,
     pub desktop_icons_idle_seconds: u16,
+    pub live_wallpaper_path: String,
+    pub live_wallpaper_muted: bool,
+    pub live_wallpaper_pause_fullscreen: bool,
+    pub live_wallpaper_pause_maximized: bool,
+    pub live_wallpaper_pause_battery: bool,
+    pub live_wallpaper_display_mode: String,
+    pub global_hotkeys_enabled: bool,
+    pub shell_display_mode: String,
 }
 
 impl Default for ShellState {
@@ -76,6 +84,14 @@ impl Default for ShellState {
             desktop_icons_double_click: false,
             desktop_icons_auto_hide: false,
             desktop_icons_idle_seconds: 15,
+            live_wallpaper_path: String::new(),
+            live_wallpaper_muted: true,
+            live_wallpaper_pause_fullscreen: true,
+            live_wallpaper_pause_maximized: true,
+            live_wallpaper_pause_battery: true,
+            live_wallpaper_display_mode: "primary".to_string(),
+            global_hotkeys_enabled: true,
+            shell_display_mode: "primary".to_string(),
         }
     }
 }
@@ -131,6 +147,42 @@ impl ShellState {
         };
         self.taskbar_effect = normalized_tb.to_string();
         self.desktop_icons_idle_seconds = self.desktop_icons_idle_seconds.clamp(3, 60);
+        self.live_wallpaper_path = self.live_wallpaper_path.trim().to_string();
+        if self.live_wallpaper_path.len() > 1024 {
+            self.live_wallpaper_path.clear();
+        }
+        let dm = self.live_wallpaper_display_mode.trim().to_ascii_lowercase();
+        self.live_wallpaper_display_mode = if dm == "span" {
+            "span".to_string()
+        } else if let Some(rest) = dm.strip_prefix("monitor:") {
+            if let Ok(idx) = rest.parse::<usize>() {
+                if idx < 8 {
+                    format!("monitor:{idx}")
+                } else {
+                    "primary".to_string()
+                }
+            } else {
+                "primary".to_string()
+            }
+        } else {
+            "primary".to_string()
+        };
+        let sm = self.shell_display_mode.trim().to_ascii_lowercase();
+        self.shell_display_mode = if sm == "cursor" {
+            "cursor".to_string()
+        } else if let Some(rest) = sm.strip_prefix("monitor:") {
+            if let Ok(idx) = rest.parse::<usize>() {
+                if idx < 8 {
+                    format!("monitor:{idx}")
+                } else {
+                    "primary".to_string()
+                }
+            } else {
+                "primary".to_string()
+            }
+        } else {
+            "primary".to_string()
+        };
         self
     }
 }

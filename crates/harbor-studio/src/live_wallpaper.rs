@@ -4,6 +4,19 @@ use std::sync::{Mutex, OnceLock};
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DisplayTargetInfo {
+    pub index: usize,
+    pub mode_key: String,
+    pub label: String,
+    pub width: i32,
+    pub height: i32,
+    pub left: i32,
+    pub top: i32,
+    pub primary: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LiveWallpaperStatus {
     pub active: bool,
     pub path: String,
@@ -11,6 +24,80 @@ pub struct LiveWallpaperStatus {
     pub muted: bool,
     pub kind: String,
     pub engine: String,
+    pub paused: bool,
+    pub manual_paused: bool,
+    pub pause_reason: String,
+    pub pause_label: String,
+    pub pause_fullscreen: bool,
+    pub pause_maximized: bool,
+    pub pause_battery: bool,
+    pub display_mode: String,
+    pub displays: Vec<DisplayTargetInfo>,
+}
+
+pub fn normalize_display_mode(raw: &str) -> String {
+    let dm = raw.trim().to_ascii_lowercase();
+    if dm == "span" {
+        "span".to_string()
+    } else if let Some(rest) = dm.strip_prefix("monitor:") {
+        if let Ok(idx) = rest.parse::<usize>() {
+            if idx < 8 {
+                return format!("monitor:{idx}");
+            }
+        }
+        "primary".to_string()
+    } else {
+        "primary".to_string()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LiveWallpaperPausePolicy {
+    pub pause_fullscreen: bool,
+    pub pause_maximized: bool,
+    pub pause_battery: bool,
+}
+
+impl Default for LiveWallpaperPausePolicy {
+    fn default() -> Self {
+        Self {
+            pause_fullscreen: true,
+            pause_maximized: true,
+            pause_battery: true,
+        }
+    }
+}
+
+impl LiveWallpaperPausePolicy {
+    pub fn load_from_env() -> Self {
+        let s = harbor_app_preferences::shell_state::load_from_env();
+        Self {
+            pause_fullscreen: s.live_wallpaper_pause_fullscreen,
+            pause_maximized: s.live_wallpaper_pause_maximized,
+            pause_battery: s.live_wallpaper_pause_battery,
+        }
+    }
+}
+
+pub fn pause_reason_label(reason: &str) -> &'static str {
+    match reason {
+        "manual" => "已手动暂停",
+        "fullscreen" => "全屏应用自动暂停",
+        "maximized" => "最大化窗口遮挡暂停",
+        "battery" => "电池省电自动暂停",
+        "locked" => "锁屏自动暂停",
+        _ => "播放中",
+    }
+}
+
+pub fn decide_effective_pause(manual_paused: bool, auto_reason: Option<&'static str>) -> (bool, &'static str) {
+    if manual_paused {
+        (true, "manual")
+    } else if let Some(r) = auto_reason {
+        (true, r)
+    } else {
+        (false, "")
+    }
 }
 
 pub fn is_live_wallpaper_path(path: &str) -> bool {
@@ -89,13 +176,65 @@ struct DesiredMedia {
     generation: u64,
 }
 
-#[derive(Default)]
 struct SharedRuntime {
     hwnd: isize,
     wall_hwnd: isize,
     status: LiveWallpaperStatus,
     desired: Option<DesiredMedia>,
     generation: u64,
+    manual_paused: bool,
+    auto_pause_reason: &'static str,
+    policy: LiveWallpaperPausePolicy,
+    display_mode: String,
+}
+
+impl Default for SharedRuntime {
+    fn default() -> Self {
+        let saved = harbor_app_preferences::shell_state::load_from_env();
+        let policy = LiveWallpaperPausePolicy::load_from_env();
+        let display_mode = normalize_display_mode(&saved.live_wallpaper_display_mode);
+        let mut status = LiveWallpaperStatus::default();
+        status.pause_fullscreen = policy.pause_fullscreen;
+        status.pause_maximized = policy.pause_maximized;
+        status.pause_battery = policy.pause_battery;
+        status.pause_label = pause_reason_label("").to_string();
+        status.display_mode = display_mode.clone();
+        status.displays = list_display_targets();
+        Self {
+            hwnd: 0,
+            wall_hwnd: 0,
+            status,
+            desired: None,
+            generation: 0,
+            manual_paused: false,
+            auto_pause_reason: "",
+            policy,
+            display_mode,
+        }
+    }
+}
+
+impl SharedRuntime {
+    fn recompute_pause_fields(&mut self) -> bool {
+        let auto = if self.auto_pause_reason.is_empty() {
+            None
+        } else {
+            Some(self.auto_pause_reason)
+        };
+        let (paused, reason) = decide_effective_pause(self.manual_paused, auto);
+        let changed = self.status.paused != paused
+            || self.status.manual_paused != self.manual_paused
+            || self.status.pause_reason != reason;
+        self.status.paused = paused;
+        self.status.manual_paused = self.manual_paused;
+        self.status.pause_reason = reason.to_string();
+        self.status.pause_label = pause_reason_label(reason).to_string();
+        self.status.pause_fullscreen = self.policy.pause_fullscreen;
+        self.status.pause_maximized = self.policy.pause_maximized;
+        self.status.pause_battery = self.policy.pause_battery;
+        self.status.display_mode = self.display_mode.clone();
+        changed
+    }
 }
 
 fn runtime() -> &'static Mutex<SharedRuntime> {
@@ -104,9 +243,14 @@ fn runtime() -> &'static Mutex<SharedRuntime> {
 }
 
 pub fn current_status() -> LiveWallpaperStatus {
+    let displays = list_display_targets();
     runtime()
         .lock()
-        .map(|g| g.status.clone())
+        .map(|mut g| {
+            g.recompute_pause_fields();
+            g.status.displays = displays;
+            g.status.clone()
+        })
         .unwrap_or_default()
 }
 
@@ -123,6 +267,43 @@ pub fn set_live_wallpaper_muted(_muted: bool) -> Result<LiveWallpaperStatus, Str
 #[cfg(not(windows))]
 pub fn stop_live_wallpaper() -> bool {
     false
+}
+
+#[cfg(not(windows))]
+pub fn stop_live_wallpaper_for_shutdown() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn set_live_wallpaper_manual_paused(_paused: bool) -> Result<LiveWallpaperStatus, String> {
+    Ok(current_status())
+}
+
+#[cfg(not(windows))]
+pub fn toggle_live_wallpaper_paused() -> Result<LiveWallpaperStatus, String> {
+    Ok(current_status())
+}
+
+#[cfg(not(windows))]
+pub fn set_live_wallpaper_pause_policy(
+    _pause_fullscreen: bool,
+    _pause_maximized: bool,
+    _pause_battery: bool,
+) -> LiveWallpaperStatus {
+    current_status()
+}
+
+#[cfg(not(windows))]
+pub fn restore_saved_live_wallpaper_async() {}
+
+#[cfg(not(windows))]
+pub fn list_display_targets() -> Vec<DisplayTargetInfo> {
+    Vec::new()
+}
+
+#[cfg(not(windows))]
+pub fn set_live_wallpaper_display_mode(_mode: &str) -> LiveWallpaperStatus {
+    current_status()
 }
 
 #[cfg(windows)]
@@ -156,8 +337,9 @@ mod imp {
         CloseHandle, COLORREF, E_POINTER, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
     };
     use windows::Win32::Graphics::Gdi::{
-        InvalidateRect, MapWindowPoints, RedrawWindow, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE,
-        RDW_UPDATENOW,
+        EnumDisplayMonitors, GetMonitorInfoW, InvalidateRect, MapWindowPoints, MonitorFromWindow,
+        RedrawWindow, HDC, HMONITOR, MONITORINFO, MONITOR_DEFAULTTOPRIMARY, RDW_ALLCHILDREN,
+        RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW,
     };
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::System::JobObjects::{
@@ -168,17 +350,33 @@ mod imp {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumChildWindows,
-        EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetClientRect, GetMessageW,
-        GetParent, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsWindow, IsWindowVisible,
-        KillTimer, PostMessageW, PostQuitMessage, RegisterClassW, SendMessageTimeoutW,
+        EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetClientRect, GetForegroundWindow,
+        GetMessageW, GetParent, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect,
+        GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, KillTimer,
+        PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SendMessageTimeoutW,
         SetLayeredWindowAttributes, SetParent, SetTimer, SetWindowLongPtrW, SetWindowPos,
         ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, GWL_EXSTYLE,
         GWL_STYLE, HWND_BOTTOM, LWA_ALPHA, MSG, SMTO_ABORTIFHUNG, SMTO_NORMAL, SM_CXSCREEN,
-        SM_CYSCREEN, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+        SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
         SWP_SHOWWINDOW, SW_SHOWNA, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_SIZE,
         WM_TIMER, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_LAYERED,
         WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_POPUP,
     };
+
+    #[repr(C)]
+    struct SystemPowerStatus {
+        ac_line_status: u8,
+        battery_flag: u8,
+        battery_life_percent: u8,
+        system_status_flag: u8,
+        battery_life_time: u32,
+        battery_full_life_time: u32,
+    }
+
+    extern "system" {
+        fn GetSystemPowerStatus(lp_system_power_status: *mut SystemPowerStatus) -> i32;
+    }
 
     const LIVE_WALLPAPER_HTML: &str = include_str!("ui/live_wallpaper.html");
     const LIVE_WP_CLASS: &str = "HarborDesk.LiveWallpaper.Host.v2";
@@ -186,6 +384,208 @@ mod imp {
     const TIMER_WATCHDOG: usize = 201;
     const MA_NOACTIVATE: isize = 3;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    fn is_on_battery_power() -> bool {
+        let mut ps = SystemPowerStatus {
+            ac_line_status: 255,
+            battery_flag: 128,
+            battery_life_percent: 255,
+            system_status_flag: 0,
+            battery_life_time: u32::MAX,
+            battery_full_life_time: u32::MAX,
+        };
+        let ok = unsafe { GetSystemPowerStatus(&mut ps as *mut _) != 0 };
+        // ac_line_status == 0 means running on battery; battery_flag & 128 means no battery.
+        ok && ps.ac_line_status == 0 && (ps.battery_flag & 128) == 0
+    }
+
+    fn is_ignored_shell_class(cls: &str) -> bool {
+        matches!(
+            cls,
+            "Progman"
+                | "WorkerW"
+                | "Shell_TrayWnd"
+                | "Shell_SecondaryTrayWnd"
+                | "NotifyIconOverflowWindow"
+                | "Windows.UI.Core.CoreWindow"
+                | "MultitaskingViewFrame"
+                | "TaskListThumbnailWnd"
+        ) || cls.starts_with("HarborDesk.")
+    }
+
+    pub fn list_display_targets() -> Vec<DisplayTargetInfo> {
+        unsafe extern "system" fn enum_mon(
+            hmon: HMONITOR,
+            _hdc: HDC,
+            _rc: *mut RECT,
+            lparam: LPARAM,
+        ) -> windows::core::BOOL {
+            let out = &mut *(lparam.0 as *mut Vec<DisplayTargetInfo>);
+            let mut mi = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if GetMonitorInfoW(hmon, &mut mi).as_bool() {
+                let idx = out.len();
+                let primary = (mi.dwFlags & 1) != 0;
+                let w = (mi.rcMonitor.right - mi.rcMonitor.left).max(1);
+                let h = (mi.rcMonitor.bottom - mi.rcMonitor.top).max(1);
+                let label = if primary {
+                    format!("主屏 {}×{}", w, h)
+                } else {
+                    format!("屏幕 {} ({}×{})", idx + 1, w, h)
+                };
+                out.push(DisplayTargetInfo {
+                    index: idx,
+                    mode_key: format!("monitor:{idx}"),
+                    label,
+                    width: w,
+                    height: h,
+                    left: mi.rcMonitor.left,
+                    top: mi.rcMonitor.top,
+                    primary,
+                });
+            }
+            windows::core::BOOL(1)
+        }
+        let mut list: Vec<DisplayTargetInfo> = Vec::new();
+        unsafe {
+            let _ = EnumDisplayMonitors(
+                None,
+                None,
+                Some(enum_mon),
+                LPARAM(&mut list as *mut Vec<DisplayTargetInfo> as isize),
+            );
+        }
+        list.sort_by_key(|m| (!m.primary, m.left, m.top));
+        for (i, m) in list.iter_mut().enumerate() {
+            m.index = i;
+            m.mode_key = format!("monitor:{i}");
+            m.label = if m.primary {
+                format!("主屏 {}×{}", m.width, m.height)
+            } else {
+                format!("副屏 {} ({}×{})", i + 1, m.width, m.height)
+            };
+        }
+        list
+    }
+
+    fn target_screen_rect_for_mode(mode: &str) -> RECT {
+        let norm = normalize_display_mode(mode);
+        if norm == "span" {
+            let x = unsafe { GetSystemMetrics(SM_XVIRTUALSCREEN) };
+            let y = unsafe { GetSystemMetrics(SM_YVIRTUALSCREEN) };
+            let w = unsafe { GetSystemMetrics(SM_CXVIRTUALSCREEN).max(1280) };
+            let h = unsafe { GetSystemMetrics(SM_CYVIRTUALSCREEN).max(720) };
+            return RECT {
+                left: x,
+                top: y,
+                right: x + w,
+                bottom: y + h,
+            };
+        }
+        let displays = list_display_targets();
+        if let Some(rest) = norm.strip_prefix("monitor:") {
+            if let Ok(idx) = rest.parse::<usize>() {
+                if let Some(d) = displays.get(idx) {
+                    return RECT {
+                        left: d.left,
+                        top: d.top,
+                        right: d.left + d.width,
+                        bottom: d.top + d.height,
+                    };
+                }
+            }
+        }
+        if let Some(primary) = displays.iter().find(|d| d.primary) {
+            return RECT {
+                left: primary.left,
+                top: primary.top,
+                right: primary.left + primary.width,
+                bottom: primary.top + primary.height,
+            };
+        }
+        let screen_w = unsafe { GetSystemMetrics(SM_CXSCREEN).max(1280) };
+        let screen_h = unsafe { GetSystemMetrics(SM_CYSCREEN).max(720) };
+        RECT {
+            left: 0,
+            top: 0,
+            right: screen_w,
+            bottom: screen_h,
+        }
+    }
+
+    fn detect_auto_pause_reason(
+        policy: LiveWallpaperPausePolicy,
+        display_mode: &str,
+    ) -> Option<&'static str> {
+        if policy.pause_battery && is_on_battery_power() {
+            return Some("battery");
+        }
+        if !policy.pause_fullscreen && !policy.pause_maximized {
+            return None;
+        }
+        unsafe {
+            let fg = GetForegroundWindow();
+            if fg.0.is_null() {
+                return None;
+            }
+            if !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() {
+                return None;
+            }
+            let mut fg_pid = 0u32;
+            GetWindowThreadProcessId(fg, Some(&mut fg_pid));
+            if fg_pid == std::process::id() {
+                return None;
+            }
+            let cls = hwnd_class_name(fg);
+            if cls == "LockApp" || cls == "Windows.UI.Core.CoreWindow" && fg_pid == 0 {
+                return Some("locked");
+            }
+            if is_ignored_shell_class(&cls) {
+                return None;
+            }
+            let mut wrc = RECT::default();
+            if GetWindowRect(fg, &mut wrc).is_err() {
+                return None;
+            }
+            let mon = MonitorFromWindow(fg, MONITOR_DEFAULTTOPRIMARY);
+            let mut mi = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if !GetMonitorInfoW(mon, &mut mi).as_bool() {
+                return None;
+            }
+            let mrc = mi.rcMonitor;
+            let target_rc = target_screen_rect_for_mode(display_mode);
+            let overlap_w = (mrc.right.min(target_rc.right) - mrc.left.max(target_rc.left)).max(0);
+            let overlap_h = (mrc.bottom.min(target_rc.bottom) - mrc.top.max(target_rc.top)).max(0);
+            if overlap_w <= 0 || overlap_h <= 0 {
+                return None;
+            }
+            if policy.pause_fullscreen
+                && wrc.left <= mrc.left + 2
+                && wrc.top <= mrc.top + 2
+                && wrc.right >= mrc.right - 2
+                && wrc.bottom >= mrc.bottom - 2
+            {
+                return Some("fullscreen");
+            }
+            if policy.pause_maximized {
+                let work = mi.rcWork;
+                let work_w = (work.right - work.left).max(1) as i64;
+                let work_h = (work.bottom - work.top).max(1) as i64;
+                let inter_w = (wrc.right.min(work.right) - wrc.left.max(work.left)).max(0) as i64;
+                let inter_h = (wrc.bottom.min(work.bottom) - wrc.top.max(work.top)).max(0) as i64;
+                let coverage_pct = (inter_w * inter_h * 100) / (work_w * work_h);
+                if IsZoomed(fg).as_bool() || coverage_pct >= 92 {
+                    return Some("maximized");
+                }
+            }
+        }
+        None
+    }
 
     fn wide(text: &str) -> Vec<u16> {
         OsStr::new(text).encode_wide().chain(Some(0)).collect()
@@ -316,24 +716,27 @@ mod imp {
     }
 
     fn target_rect_in_parent(parent: HWND) -> RECT {
-        let screen_w = unsafe { GetSystemMetrics(SM_CXSCREEN).max(1280) };
-        let screen_h = unsafe { GetSystemMetrics(SM_CYSCREEN).max(720) };
+        let mode = runtime()
+            .lock()
+            .map(|g| g.display_mode.clone())
+            .unwrap_or_else(|_| "primary".to_string());
+        let desired = target_screen_rect_for_mode(&mode);
         let mut parent_rc = RECT::default();
         if unsafe { GetWindowRect(parent, &mut parent_rc).is_ok() } {
-            let left = -parent_rc.left;
-            let top = -parent_rc.top;
+            let left = desired.left - parent_rc.left;
+            let top = desired.top - parent_rc.top;
             RECT {
                 left,
                 top,
-                right: left + screen_w,
-                bottom: top + screen_h,
+                right: left + (desired.right - desired.left),
+                bottom: top + (desired.bottom - desired.top),
             }
         } else {
             RECT {
                 left: 0,
                 top: 0,
-                right: screen_w,
-                bottom: screen_h,
+                right: desired.right - desired.left,
+                bottom: desired.bottom - desired.top,
             }
         }
     }
@@ -465,6 +868,7 @@ mod imp {
         loaded_gen: u64,
         loaded_path: String,
         loaded_muted: bool,
+        loaded_paused: bool,
     }
 
     impl MpvBackend {
@@ -478,6 +882,7 @@ mod imp {
                 loaded_gen: 0,
                 loaded_path: String::new(),
                 loaded_muted: true,
+                loaded_paused: false,
             }
         }
 
@@ -600,6 +1005,7 @@ mod imp {
                 && self.send_ipc(&json!({ "command": ["loadfile", desired.path, "replace"] }))
             {
                 let _ = self.send_ipc(&json!({ "command": ["set_property", "mute", desired.muted] }));
+                let _ = self.send_ipc(&json!({ "command": ["set_property", "pause", self.loaded_paused] }));
                 self.loaded_gen = desired.generation;
                 self.loaded_path = desired.path.clone();
                 self.loaded_muted = desired.muted;
@@ -609,7 +1015,20 @@ mod imp {
             self.loaded_gen = desired.generation;
             self.loaded_path = desired.path.clone();
             self.loaded_muted = desired.muted;
+            if self.loaded_paused {
+                let _ = self.send_ipc(&json!({ "command": ["set_property", "pause", true] }));
+            }
             Ok(())
+        }
+
+        fn set_paused(&mut self, paused: bool) {
+            if self.loaded_paused == paused {
+                return;
+            }
+            self.loaded_paused = paused;
+            if self.is_running() {
+                let _ = self.send_ipc(&json!({ "command": ["set_property", "pause", paused] }));
+            }
         }
 
         fn stop(&mut self) {
@@ -849,6 +1268,7 @@ mod imp {
         loaded_gen: u64,
         loaded_path: String,
         loaded_muted: bool,
+        loaded_paused: bool,
     }
 
     impl WebViewBackend {
@@ -877,10 +1297,19 @@ mod imp {
                 "url": url,
                 "kind": kind,
                 "muted": desired.muted,
+                "paused": self.loaded_paused,
             }));
             self.loaded_gen = desired.generation;
             self.loaded_path = desired.path.clone();
             self.loaded_muted = desired.muted;
+        }
+
+        fn set_paused(&mut self, paused: bool) {
+            if self.loaded_paused == paused {
+                return;
+            }
+            self.loaded_paused = paused;
+            self.post_json(&json!({ "type": "setPaused", "paused": paused }));
         }
 
         fn resize(&self, hwnd: HWND) {
@@ -911,12 +1340,16 @@ mod imp {
 
     struct HostState {
         backend: Backend,
+        taskbar_created_msg: u32,
     }
 
     fn sync_desired_media(hwnd: HWND, st: &mut HostState) {
         let Some(desired) = runtime().lock().ok().and_then(|g| g.desired.clone()) else {
             return;
         };
+        if let Some(desktop) = find_desktop_parent(false) {
+            let _ = attach_host_to_desktop(hwnd, desktop);
+        }
         match &mut st.backend {
             Backend::Mpv(mpv) => {
                 let _ = mpv.sync_media(hwnd, &desired);
@@ -924,6 +1357,29 @@ mod imp {
             Backend::WebView(wv) => {
                 wv.sync_media(&desired);
             }
+        }
+        sync_pause_state(st);
+    }
+
+    fn sync_pause_state(st: &mut HostState) {
+        let (policy, display_mode) = runtime()
+            .lock()
+            .map(|g| (g.policy, g.display_mode.clone()))
+            .unwrap_or_else(|_| (LiveWallpaperPausePolicy::default(), "primary".to_string()));
+        let auto_reason = detect_auto_pause_reason(policy, &display_mode);
+        let (effective_paused, changed) = if let Ok(mut rt) = runtime().lock() {
+            rt.auto_pause_reason = auto_reason.unwrap_or("");
+            let changed = rt.recompute_pause_fields();
+            (rt.status.paused, changed)
+        } else {
+            (false, false)
+        };
+        match &mut st.backend {
+            Backend::Mpv(mpv) => mpv.set_paused(effective_paused),
+            Backend::WebView(wv) => wv.set_paused(effective_paused),
+        }
+        if changed {
+            crate::notify_studio_state_changed();
         }
     }
 
@@ -934,6 +1390,20 @@ mod imp {
         lparam: LPARAM,
     ) -> LRESULT {
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<HostState>;
+        if !ptr.is_null() {
+            if let Ok(st) = (*ptr).try_borrow() {
+                if st.taskbar_created_msg != 0 && msg == st.taskbar_created_msg {
+                    drop(st);
+                    if let Some(desktop) = find_desktop_parent(false) {
+                        let _ = attach_host_to_desktop(hwnd, desktop);
+                        if let Ok(mut rt) = runtime().lock() {
+                            rt.wall_hwnd = desktop.parent.0 as isize;
+                        }
+                    }
+                    return LRESULT(0);
+                }
+            }
+        }
         match msg {
             WM_ERASEBKGND => return LRESULT(1),
             WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE),
@@ -994,6 +1464,7 @@ mod imp {
                                 }
                             }
                         }
+                        sync_pause_state(&mut st);
                     }
                 }
                 return LRESULT(0);
@@ -1116,6 +1587,7 @@ mod imp {
             loaded_gen: 0,
             loaded_path: String::new(),
             loaded_muted: true,
+            loaded_paused: false,
         })
     }
 
@@ -1218,7 +1690,12 @@ mod imp {
             ("webview2".to_string(), Backend::WebView(wv))
         };
 
-        let state = Rc::new(RefCell::new(HostState { backend }));
+        let taskbar_created_msg =
+            unsafe { RegisterWindowMessageW(PCWSTR(wide("TaskbarCreated").as_ptr())) };
+        let state = Rc::new(RefCell::new(HostState {
+            backend,
+            taskbar_created_msg,
+        }));
         unsafe {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Rc::as_ptr(&state) as isize);
         }
@@ -1227,11 +1704,15 @@ mod imp {
             rt.hwnd = hwnd.0 as isize;
             rt.wall_hwnd = desktop.parent.0 as isize;
             rt.status.engine = engine_name.clone();
+            rt.recompute_pause_fields();
+        }
+        if let Ok(mut st) = state.try_borrow_mut() {
+            sync_pause_state(&mut st);
         }
         let _ = ready_tx.send(Ok(engine_name));
 
         unsafe {
-            let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, 1500, None);
+            let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, 700, None);
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 let _ = TranslateMessage(&msg);
@@ -1268,6 +1749,9 @@ mod imp {
                 .map_err(|_| "动态壁纸状态锁异常".to_string())?;
             rt.generation = rt.generation.wrapping_add(1).max(1);
             let gen = rt.generation;
+            rt.policy = LiveWallpaperPausePolicy::load_from_env();
+            rt.manual_paused = false;
+            rt.auto_pause_reason = "";
             rt.desired = Some(DesiredMedia {
                 path: cleaned.clone(),
                 muted,
@@ -1276,12 +1760,14 @@ mod imp {
             let prev_engine = rt.status.engine.clone();
             rt.status = LiveWallpaperStatus {
                 active: true,
-                path: cleaned,
+                path: cleaned.clone(),
                 file_name,
                 muted,
                 kind,
                 engine: prev_engine,
+                ..LiveWallpaperStatus::default()
             };
+            rt.recompute_pause_fields();
             let valid_hwnd = if rt.hwnd != 0
                 && unsafe { IsWindow(Some(HWND(rt.hwnd as *mut _))).as_bool() }
             {
@@ -1292,6 +1778,11 @@ mod imp {
             };
             (valid_hwnd, rt.status.clone())
         };
+        let persist_path = status.path.clone();
+        let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+            s.live_wallpaper_path = persist_path;
+            s.live_wallpaper_muted = muted;
+        });
 
         if existing_hwnd != 0 {
             unsafe {
@@ -1335,6 +1826,9 @@ mod imp {
             }
             (rt.hwnd, rt.status.clone())
         };
+        let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+            s.live_wallpaper_muted = muted;
+        });
         unsafe {
             let _ = PostMessageW(
                 Some(HWND(hwnd as *mut _)),
@@ -1346,15 +1840,145 @@ mod imp {
         Ok(status)
     }
 
+    pub fn set_live_wallpaper_manual_paused(paused: bool) -> Result<LiveWallpaperStatus, String> {
+        let (hwnd, status) = {
+            let mut rt = runtime()
+                .lock()
+                .map_err(|_| "动态壁纸状态锁异常".to_string())?;
+            if !rt.status.active || rt.hwnd == 0 {
+                return Ok(rt.status.clone());
+            }
+            rt.manual_paused = paused;
+            rt.recompute_pause_fields();
+            (rt.hwnd, rt.status.clone())
+        };
+        unsafe {
+            let _ = PostMessageW(
+                Some(HWND(hwnd as *mut _)),
+                WM_LIVE_WP_SYNC,
+                WPARAM(0),
+                LPARAM(0),
+            );
+        }
+        crate::notify_studio_state_changed();
+        Ok(status)
+    }
+
+    pub fn toggle_live_wallpaper_paused() -> Result<LiveWallpaperStatus, String> {
+        let cur = current_status();
+        if !cur.active {
+            return Ok(cur);
+        }
+        set_live_wallpaper_manual_paused(!cur.manual_paused)
+    }
+
+    pub fn set_live_wallpaper_pause_policy(
+        pause_fullscreen: bool,
+        pause_maximized: bool,
+        pause_battery: bool,
+    ) -> LiveWallpaperStatus {
+        let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+            s.live_wallpaper_pause_fullscreen = pause_fullscreen;
+            s.live_wallpaper_pause_maximized = pause_maximized;
+            s.live_wallpaper_pause_battery = pause_battery;
+        });
+        let (hwnd, status) = if let Ok(mut rt) = runtime().lock() {
+            rt.policy = LiveWallpaperPausePolicy {
+                pause_fullscreen,
+                pause_maximized,
+                pause_battery,
+            };
+            rt.recompute_pause_fields();
+            (rt.hwnd, rt.status.clone())
+        } else {
+            (0, current_status())
+        };
+        if hwnd != 0 {
+            unsafe {
+                let _ = PostMessageW(
+                    Some(HWND(hwnd as *mut _)),
+                    WM_LIVE_WP_SYNC,
+                    WPARAM(0),
+                    LPARAM(0),
+                );
+            }
+        }
+        crate::notify_studio_state_changed();
+        status
+    }
+
+    pub fn set_live_wallpaper_display_mode(mode: &str) -> LiveWallpaperStatus {
+        let norm = normalize_display_mode(mode);
+        let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+            s.live_wallpaper_display_mode = norm.clone();
+        });
+        let hwnd = if let Ok(mut rt) = runtime().lock() {
+            rt.display_mode = norm;
+            rt.recompute_pause_fields();
+            rt.hwnd
+        } else {
+            0
+        };
+        if hwnd != 0 {
+            unsafe {
+                let _ = PostMessageW(
+                    Some(HWND(hwnd as *mut _)),
+                    WM_LIVE_WP_SYNC,
+                    WPARAM(0),
+                    LPARAM(0),
+                );
+            }
+        }
+        crate::notify_studio_state_changed();
+        current_status()
+    }
+
+    pub fn restore_saved_live_wallpaper_async() {
+        let saved = harbor_app_preferences::shell_state::load_from_env();
+        let path = saved.live_wallpaper_path.trim().to_string();
+        let muted = saved.live_wallpaper_muted;
+        if path.is_empty() || !is_live_wallpaper_path(&path) || !Path::new(&path).is_file() {
+            return;
+        }
+        let _ = std::thread::Builder::new()
+            .name("harbor-live-wp-restore".into())
+            .spawn(move || {
+                std::thread::sleep(Duration::from_millis(900));
+                if !current_status().active {
+                    let _ = start_live_wallpaper(&path, muted);
+                }
+            });
+    }
+
     pub fn stop_live_wallpaper() -> bool {
+        stop_live_wallpaper_inner(true)
+    }
+
+    pub fn stop_live_wallpaper_for_shutdown() -> bool {
+        stop_live_wallpaper_inner(false)
+    }
+
+    fn stop_live_wallpaper_inner(clear_saved: bool) -> bool {
+        if clear_saved {
+            let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                s.live_wallpaper_path.clear();
+            });
+        }
         let (hwnd, wall) = {
             let Ok(mut rt) = runtime().lock() else {
                 return false;
             };
             let h = rt.hwnd;
             let w = rt.wall_hwnd;
+            let policy = rt.policy;
             rt.status = LiveWallpaperStatus::default();
+            rt.status.pause_fullscreen = policy.pause_fullscreen;
+            rt.status.pause_maximized = policy.pause_maximized;
+            rt.status.pause_battery = policy.pause_battery;
+            rt.status.pause_label = pause_reason_label("").to_string();
             rt.desired = None;
+            rt.manual_paused = false;
+            rt.auto_pause_reason = "";
             (h, w)
         };
         if hwnd == 0 {
@@ -1381,7 +2005,12 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{set_live_wallpaper_muted, start_live_wallpaper, stop_live_wallpaper};
+pub use imp::{
+    list_display_targets, restore_saved_live_wallpaper_async, set_live_wallpaper_display_mode,
+    set_live_wallpaper_manual_paused, set_live_wallpaper_muted, set_live_wallpaper_pause_policy,
+    start_live_wallpaper, stop_live_wallpaper, stop_live_wallpaper_for_shutdown,
+    toggle_live_wallpaper_paused,
+};
 
 #[cfg(test)]
 mod tests {
@@ -1397,5 +2026,32 @@ mod tests {
         assert!(!is_live_wallpaper_path("C:\\wp\\photo.png"));
         assert!(!is_live_wallpaper_path("C:\\wp\\photo.jpg"));
         assert!(!is_live_wallpaper_path("C:\\wp\\photo.webp"));
+    }
+
+    #[test]
+    fn pause_decision_prioritizes_manual_over_auto_reasons() {
+        assert_eq!(decide_effective_pause(false, None), (false, ""));
+        assert_eq!(
+            decide_effective_pause(false, Some("fullscreen")),
+            (true, "fullscreen")
+        );
+        assert_eq!(
+            decide_effective_pause(true, Some("fullscreen")),
+            (true, "manual")
+        );
+        assert_eq!(pause_reason_label("fullscreen"), "全屏应用自动暂停");
+        assert_eq!(pause_reason_label("maximized"), "最大化窗口遮挡暂停");
+        assert_eq!(pause_reason_label("battery"), "电池省电自动暂停");
+        assert_eq!(pause_reason_label(""), "播放中");
+    }
+
+    #[test]
+    fn display_mode_normalization_accepts_primary_span_and_bounded_monitors() {
+        assert_eq!(normalize_display_mode("primary"), "primary");
+        assert_eq!(normalize_display_mode("SPAN"), "span");
+        assert_eq!(normalize_display_mode("monitor:0"), "monitor:0");
+        assert_eq!(normalize_display_mode("monitor:2"), "monitor:2");
+        assert_eq!(normalize_display_mode("monitor:99"), "primary");
+        assert_eq!(normalize_display_mode("bogus"), "primary");
     }
 }

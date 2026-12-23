@@ -17,7 +17,7 @@ use std::{
 use windows_sys::Win32::{Foundation::*, Networking::WinHttp::*};
 
 const HOST: &str = "raw.githubusercontent.com";
-const PATH: &str = "/gypg/HarborDesk/feature/night9-edge-search/docs/update-catalog.json";
+const PATH: &str = "/gypg/HarborDesk/main/docs/update-catalog.json";
 const HTTPS_PORT: u16 = 443;
 const READ_BYTES: usize = 4097;
 

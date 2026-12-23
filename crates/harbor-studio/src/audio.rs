@@ -53,7 +53,7 @@ mod imp {
         ffi::c_void,
         sync::{Condvar, Mutex, OnceLock},
     };
-    use windows::core::{GUID, HRESULT, PCWSTR};
+    use windows::core::{BSTR, GUID, HRESULT, PCWSTR};
     use windows::Win32::{
         Foundation::{HANDLE, POINT, PROPERTYKEY},
         Graphics::Gdi::{MonitorFromPoint, HMONITOR, MONITOR_DEFAULTTOPRIMARY},
@@ -62,8 +62,16 @@ mod imp {
             IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
         },
         System::Com::{
-            CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
-            COINIT_APARTMENTTHREADED, STGM_READ,
+            CoCreateInstance, CoInitializeEx, CoInitializeSecurity, CoSetProxyBlanket,
+            CoTaskMemFree, CoUninitialize, CLSCTX_ALL, CLSCTX_INPROC_SERVER,
+            COINIT_APARTMENTTHREADED, EOAC_NONE, RPC_C_AUTHN_LEVEL_CALL,
+            RPC_C_AUTHN_LEVEL_DEFAULT, RPC_C_IMP_LEVEL_IMPERSONATE, STGM_READ,
+        },
+        System::Rpc::{RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE},
+        System::Variant::{VARIANT, VT_I2, VT_I4, VT_UI1, VT_UI2, VT_UI4},
+        System::Wmi::{
+            IWbemClassObject, IWbemLocator, IWbemServices, WbemLocator,
+            WBEM_FLAG_FORWARD_ONLY, WBEM_FLAG_RETURN_IMMEDIATELY, WBEM_INFINITE,
         },
     };
 
@@ -459,8 +467,171 @@ mod imp {
         res
     }
 
-    pub fn read_brightness() -> BrightnessState {
+    unsafe fn connect_wmi_root() -> Result<IWbemServices, String> {
+        let _ = CoInitializeSecurity(
+            None,
+            -1,
+            None,
+            None,
+            RPC_C_AUTHN_LEVEL_DEFAULT,
+            RPC_C_IMP_LEVEL_IMPERSONATE,
+            None,
+            EOAC_NONE,
+            None,
+        );
+        let locator: IWbemLocator =
+            CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER)
+                .map_err(|e| format!("WMI 定位器不可用：{e}"))?;
+        let ns = BSTR::from("ROOT\\WMI");
+        let services = locator
+            .ConnectServer(&ns, &BSTR::new(), &BSTR::new(), &BSTR::new(), 0, &BSTR::new(), None)
+            .map_err(|e| format!("无法连接 ROOT\\WMI：{e}"))?;
+        let _ = CoSetProxyBlanket(
+            &services,
+            RPC_C_AUTHN_WINNT,
+            RPC_C_AUTHZ_NONE,
+            None,
+            RPC_C_AUTHN_LEVEL_CALL,
+            RPC_C_IMP_LEVEL_IMPERSONATE,
+            None,
+            EOAC_NONE,
+        );
+        Ok(services)
+    }
+
+    fn read_wmi_brightness() -> Result<BrightnessState, String> {
         unsafe {
+            let _guard = ComGuard::init();
+            let services = connect_wmi_root()?;
+            let wql = BSTR::from("WQL");
+            let query = BSTR::from("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE");
+            let enumerator = services
+                .ExecQuery(
+                    &wql,
+                    &query,
+                    WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
+                    None,
+                )
+                .map_err(|e| format!("查询笔记本亮度失败：{e}"))?;
+            let mut objects: [Option<IWbemClassObject>; 1] = [None];
+            let mut returned = 0u32;
+            let _ = enumerator.Next(WBEM_INFINITE, &mut objects, &mut returned);
+            if returned == 0 {
+                return Err("未检测到支持 WMI 调光的内置屏幕".into());
+            }
+            let Some(obj) = objects[0].take() else {
+                return Err("未读取到内置屏幕亮度对象".into());
+            };
+            let prop: Vec<u16> = "CurrentBrightness".encode_utf16().chain(std::iter::once(0)).collect();
+            let mut val = VARIANT::default();
+            obj.Get(PCWSTR(prop.as_ptr()), 0, &mut val, None, None)
+                .map_err(|e| format!("读取内置屏幕亮度属性失败：{e}"))?;
+            let vt = val.Anonymous.Anonymous.vt;
+            let pct_u32 = if vt == VT_UI1 {
+                val.Anonymous.Anonymous.Anonymous.bVal as u32
+            } else if vt == VT_UI2 {
+                val.Anonymous.Anonymous.Anonymous.uiVal as u32
+            } else if vt == VT_I2 {
+                val.Anonymous.Anonymous.Anonymous.iVal.max(0) as u32
+            } else if vt == VT_UI4 {
+                val.Anonymous.Anonymous.Anonymous.ulVal
+            } else if vt == VT_I4 {
+                val.Anonymous.Anonymous.Anonymous.lVal.max(0) as u32
+            } else {
+                u32::try_from(&val)
+                    .or_else(|_| i32::try_from(&val).map(|v| v.max(0) as u32))
+                    .map_err(|_| "内置屏幕亮度值格式无法解析".to_string())?
+            };
+            Ok(BrightnessState {
+                available: true,
+                percent: pct_u32.min(100) as u8,
+                label: "笔记本内置屏幕 (WMI)".to_string(),
+            })
+        }
+    }
+
+    fn set_wmi_brightness(percent: u8) -> Result<BrightnessState, String> {
+        let clamped = percent.min(100);
+        unsafe {
+            let _guard = ComGuard::init();
+            let services = connect_wmi_root()?;
+            let wql = BSTR::from("WQL");
+            let query = BSTR::from("SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE");
+            let enumerator = services
+                .ExecQuery(
+                    &wql,
+                    &query,
+                    WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
+                    None,
+                )
+                .map_err(|e| format!("查询笔记本亮度控制接口失败：{e}"))?;
+            let mut objects: [Option<IWbemClassObject>; 1] = [None];
+            let mut returned = 0u32;
+            let _ = enumerator.Next(WBEM_INFINITE, &mut objects, &mut returned);
+            if returned == 0 {
+                return Err("当前设备不支持 WMI 内置屏亮度调节".into());
+            }
+            let Some(instance) = objects[0].take() else {
+                return Err("未获取到 WMI 亮度实例".into());
+            };
+            let relpath_key: Vec<u16> = "__RELPATH".encode_utf16().chain(std::iter::once(0)).collect();
+            let mut relpath_val = VARIANT::default();
+            instance
+                .Get(PCWSTR(relpath_key.as_ptr()), 0, &mut relpath_val, None, None)
+                .map_err(|e| format!("读取 WMI 实例路径失败：{e}"))?;
+            let relpath_str = BSTR::try_from(&relpath_val)
+                .map_err(|_| "无法解析 WMI 实例路径".to_string())?;
+
+            let class_name = BSTR::from("WmiMonitorBrightnessMethods");
+            let mut class_obj: Option<IWbemClassObject> = None;
+            services
+                .GetObject(&class_name, Default::default(), None, Some(&mut class_obj), None)
+                .map_err(|e| format!("获取 WmiMonitorBrightnessMethods 定义失败：{e}"))?;
+            let class_obj = class_obj.ok_or("WMI 亮度方法类为空")?;
+            let method_name: Vec<u16> = "WmiSetBrightness".encode_utf16().chain(std::iter::once(0)).collect();
+            let mut in_params_def: Option<IWbemClassObject> = None;
+            class_obj
+                .GetMethod(PCWSTR(method_name.as_ptr()), 0, &mut in_params_def, std::ptr::null_mut())
+                .map_err(|e| format!("获取 WmiSetBrightness 参数模板失败：{e}"))?;
+            let in_params = in_params_def
+                .ok_or("WmiSetBrightness 参数模板为空")?
+                .SpawnInstance(0)
+                .map_err(|e| format!("创建 WMI 参数实例失败：{e}"))?;
+
+            let timeout_key: Vec<u16> =
+                "Timeout".encode_utf16().chain(std::iter::once(0)).collect();
+            let brightness_key: Vec<u16> =
+                "Brightness".encode_utf16().chain(std::iter::once(0)).collect();
+            // WMI COM Put() maps CIM uint32 to VT_I4 (i32) and rejects VT_UI4 (u32).
+            let timeout_var = VARIANT::from(1i32);
+            in_params
+                .Put(PCWSTR(timeout_key.as_ptr()), 0, &timeout_var, 0)
+                .map_err(|e| format!("设置 Timeout 参数失败：{e}"))?;
+            let brightness_u8 = VARIANT::from(clamped);
+            if in_params
+                .Put(PCWSTR(brightness_key.as_ptr()), 0, &brightness_u8, 0)
+                .is_err()
+            {
+                let brightness_i32 = VARIANT::from(clamped as i32);
+                in_params
+                    .Put(PCWSTR(brightness_key.as_ptr()), 0, &brightness_i32, 0)
+                    .map_err(|e| format!("设置 Brightness 参数失败：{e}"))?;
+            }
+
+            let method_bstr = BSTR::from("WmiSetBrightness");
+            services
+                .ExecMethod(&relpath_str, &method_bstr, Default::default(), None, &in_params, None, None)
+                .map_err(|e| format!("写入笔记本内置屏亮度失败：{e}"))?;
+            Ok(BrightnessState {
+                available: true,
+                percent: clamped,
+                label: "笔记本内置屏幕 (WMI)".to_string(),
+            })
+        }
+    }
+
+    pub fn read_brightness() -> BrightnessState {
+        let ddc = unsafe {
             with_primary_physical_monitor(|handle, label| {
                 let (mut min, mut cur, mut max) = (0u32, 0u32, 0u32);
                 if GetMonitorBrightness(handle, &mut min, &mut cur, &mut max) == 0 || max <= min {
@@ -475,13 +646,16 @@ mod imp {
                     label: label.to_string(),
                 })
             })
-            .unwrap_or_default()
+        };
+        if let Ok(state) = ddc {
+            return state;
         }
+        read_wmi_brightness().unwrap_or_default()
     }
 
     pub fn set_brightness(percent: u8) -> Result<BrightnessState, String> {
         let clamped = percent.min(100);
-        unsafe {
+        let ddc = unsafe {
             with_primary_physical_monitor(|handle, label| {
                 let (mut min, mut cur, mut max) = (0u32, 0u32, 0u32);
                 if GetMonitorBrightness(handle, &mut min, &mut cur, &mut max) == 0 || max <= min {
@@ -498,7 +672,14 @@ mod imp {
                     label: label.to_string(),
                 })
             })
+        };
+        if ddc.is_ok() {
+            return ddc;
         }
+        set_wmi_brightness(clamped).map_err(|wmi_err| {
+            let ddc_err = ddc.err().unwrap_or_default();
+            format!("{ddc_err}；{wmi_err}")
+        })
     }
 }
 

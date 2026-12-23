@@ -44,14 +44,15 @@
   const video = document.getElementById('wpVideo');
   const img = document.getElementById('wpImg');
   let activeKind = '';
+  let isPaused = false;
 
   function ensurePlay() {
-    if (activeKind !== 'video' || !video.src) return;
+    if (activeKind !== 'video' || !video.src || isPaused) return;
     const p = video.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
         video.muted = true;
-        video.play().catch(() => {});
+        if (!isPaused) video.play().catch(() => {});
       });
     }
   }
@@ -59,11 +60,15 @@
   video.addEventListener('canplay', () => {
     if (activeKind === 'video') {
       video.classList.add('visible');
-      ensurePlay();
+      if (isPaused) {
+        try { video.pause(); } catch {}
+      } else {
+        ensurePlay();
+      }
     }
   });
   video.addEventListener('ended', () => {
-    if (activeKind === 'video') {
+    if (activeKind === 'video' && !isPaused) {
       video.currentTime = 0;
       ensurePlay();
     }
@@ -78,6 +83,7 @@
     const url = String(payload.url || '');
     const kind = payload.kind === 'image' || payload.kind === 'gif' ? 'image' : 'video';
     const muted = payload.muted !== false;
+    isPaused = Boolean(payload.paused);
     if (!url) return;
     activeKind = kind;
     if (kind === 'image') {
@@ -95,7 +101,11 @@
       video.loop = true;
       video.src = url;
       video.load();
-      ensurePlay();
+      if (isPaused) {
+        try { video.pause(); } catch {}
+      } else {
+        ensurePlay();
+      }
     }
   }
 
@@ -107,9 +117,19 @@
         loadMedia(msg);
       } else if (msg.type === 'setMuted') {
         video.muted = Boolean(msg.muted);
-        if (!video.muted) ensurePlay();
+        if (!video.muted && !isPaused) ensurePlay();
+      } else if (msg.type === 'setPaused') {
+        isPaused = Boolean(msg.paused);
+        if (activeKind === 'video') {
+          if (isPaused) {
+            try { video.pause(); } catch {}
+          } else {
+            ensurePlay();
+          }
+        }
       } else if (msg.type === 'stopMedia') {
         activeKind = '';
+        isPaused = false;
         video.classList.remove('visible');
         img.classList.remove('visible');
         try { video.pause(); } catch {}

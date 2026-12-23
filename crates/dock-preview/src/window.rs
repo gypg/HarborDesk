@@ -4,6 +4,7 @@ mod display;
 mod drag_ghost;
 mod edge_host;
 mod fullscreen;
+mod hotkeys;
 mod hover_label;
 mod input;
 pub(crate) mod menubar;
@@ -592,6 +593,28 @@ unsafe fn command(h: HWND, id: u32) {
         let _ = crate::actions::open_tray_popup_in_process(None);
         return;
     }
+    if id == 194 {
+        let _ = harbor_studio::toggle_live_wallpaper_paused();
+        return;
+    }
+    if id == 195 {
+        let cur = harbor_studio::desktop_tools::read_desktop_icons_status();
+        let _ = harbor_studio::desktop_tools::set_desktop_icons_hidden(!cur.hidden);
+        harbor_studio::notify_studio_state_changed();
+        return;
+    }
+    if id == 196 {
+        let _ = crate::actions::open_studio_page_in_process("updates");
+        return;
+    }
+    if id == 197 {
+        if with(|u| u.action_log.is_none()).unwrap_or(false) {
+            let saved_shell = harbor_app_preferences::shell_state::load_from_env();
+            hotkeys::sync(h, saved_shell.global_hotkeys_enabled);
+            harbor_studio::notify_studio_state_changed();
+        }
+        return;
+    }
     if (200..=215).contains(&id) {
         let page = harbor_studio::bridge::studio_code_to_page((id - 200) as usize);
         let _ = crate::actions::open_studio_page_in_process(page);
@@ -828,6 +851,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         },
         tray::CALLBACK_MSG => {
             tray::handle_event(h, w, l, edge_host::active());
+            0
+        }
+        WM_HOTKEY => {
+            let _ = hotkeys::handle(h, w as i32);
             0
         }
         m if m != 0
@@ -1097,7 +1124,8 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         0x0016 => {
             if w != 0 {
-                let _ = harbor_studio::stop_live_wallpaper();
+                hotkeys::unregister_all(h);
+                let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
                 let saved_shell = harbor_app_preferences::shell_state::load_from_env();
                 if saved_shell.taskbar_enabled
                     && (saved_shell.taskbar_fully_hidden || saved_shell.taskbar_auto_hide)
@@ -1111,7 +1139,8 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             DefWindowProcW(h, msg, w, l)
         }
         WM_DESTROY => {
-            let _ = harbor_studio::stop_live_wallpaper();
+            hotkeys::unregister_all(h);
+            let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
             let saved_shell = harbor_app_preferences::shell_state::load_from_env();
             if saved_shell.taskbar_enabled
                 && (saved_shell.taskbar_fully_hidden || saved_shell.taskbar_auto_hide)
@@ -1464,7 +1493,9 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                     let _ = crate::actions::open_activity_island_in_process();
                 }
                 if with(|u| u.action_log.is_none()).unwrap_or(false) {
+                    hotkeys::sync(h, saved_shell.global_hotkeys_enabled);
                     harbor_studio::restore_saved_glass_widgets();
+                    harbor_studio::restore_saved_live_wallpaper_async();
                     let _ = std::thread::Builder::new()
                         .name("harbor-launcher-prewarm".into())
                         .spawn(|| {

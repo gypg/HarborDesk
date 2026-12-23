@@ -106,6 +106,7 @@ fn query_monitors_summary() -> Vec<Value> {
     use windows_sys::Win32::Graphics::Gdi::{
         EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
     };
+    use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 
     unsafe extern "system" fn cb(
         hmon: HMONITOR,
@@ -120,12 +121,22 @@ fn query_monitors_summary() -> Vec<Value> {
             let r = info.rcMonitor;
             let w = r.right - r.left;
             let h = r.bottom - r.top;
+            let mut dx = 96u32;
+            let mut dy = 96u32;
+            let dpi = if GetDpiForMonitor(hmon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy) == 0 && dx >= 48 {
+                dx
+            } else {
+                96
+            };
+            let scale_pct = ((dpi as f64 / 96.0) * 100.0).round() as u32;
             list.push(json!({
                 "index": list.len() + 1,
                 "primary": (info.dwFlags & 1) != 0,
                 "width": w,
                 "height": h,
                 "origin": [r.left, r.top],
+                "dpi": dpi,
+                "scalePercent": scale_pct,
             }));
         }
         1
@@ -146,6 +157,326 @@ fn query_monitors_summary() -> Vec<Value> {
 #[cfg(not(windows))]
 fn query_monitors_summary() -> Vec<Value> {
     Vec::new()
+}
+
+pub(crate) fn classify_gpu_kind(name: &str) -> &'static str {
+    let lower = name.to_ascii_lowercase();
+    const VIRTUAL_KEYS: &[&str] = &[
+        "gameviewer",
+        "mumu",
+        "parsec",
+        "virtual",
+        "indirect",
+        "spacedesk",
+        "mirage",
+        "microsoft basic display",
+        "oray",
+        "sunshine",
+        "idd",
+    ];
+    if VIRTUAL_KEYS.iter().any(|k| lower.contains(k)) {
+        return "virtual";
+    }
+    const DGPU_KEYS: &[&str] = &[
+        "nvidia",
+        "geforce",
+        "rtx",
+        "gtx",
+        "quadro",
+        "radeon rx",
+        "radeon pro",
+        "arc a",
+        "arc b",
+    ];
+    if DGPU_KEYS.iter().any(|k| lower.contains(k)) {
+        return "dgpu";
+    }
+    const IGPU_KEYS: &[&str] = &[
+        "intel",
+        "uhd graphics",
+        "iris",
+        "hd graphics",
+        "radeon(tm) graphics",
+        "amd radeon graphics",
+        "vega",
+    ];
+    if IGPU_KEYS.iter().any(|k| lower.contains(k)) {
+        return "igpu";
+    }
+    "other"
+}
+
+#[cfg(windows)]
+fn query_gpu_preference_for_current_exe() -> String {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+    };
+    let Ok(exe) = std::env::current_exe() else {
+        return "system_default".to_string();
+    };
+    let subkey: Vec<u16> = OsStr::new(r"Software\Microsoft\DirectX\UserGpuPreferences")
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    let mut hkey: HKEY = 0;
+    if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_READ, &mut hkey) } != 0 {
+        return "system_default".to_string();
+    }
+    let val_name: Vec<u16> = exe.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut buf = vec![0u16; 128];
+    let mut bytes = (buf.len() * 2) as u32;
+    let ok = unsafe {
+        RegQueryValueExW(
+            hkey,
+            val_name.as_ptr(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            buf.as_mut_ptr() as *mut u8,
+            &mut bytes,
+        )
+    } == 0;
+    unsafe { RegCloseKey(hkey) };
+    if !ok {
+        return "system_default".to_string();
+    }
+    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    let raw = String::from_utf16_lossy(&buf[..end]);
+    if raw.contains("GpuPreference=1") {
+        "power_saving".to_string()
+    } else if raw.contains("GpuPreference=2") {
+        "high_performance".to_string()
+    } else {
+        "system_default".to_string()
+    }
+}
+
+#[cfg(not(windows))]
+fn query_gpu_preference_for_current_exe() -> String {
+    "system_default".to_string()
+}
+
+#[cfg(windows)]
+pub fn set_current_exe_gpu_preference(mode: &str) -> Result<String, String> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
+        KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ,
+    };
+    let exe = std::env::current_exe().map_err(|e| format!("无法获取当前程序路径：{e}"))?;
+    let subkey: Vec<u16> = OsStr::new(r"Software\Microsoft\DirectX\UserGpuPreferences")
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    let mut hkey: HKEY = 0;
+    let open_rc = unsafe {
+        RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            0,
+            std::ptr::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE,
+            std::ptr::null(),
+            &mut hkey,
+            std::ptr::null_mut(),
+        )
+    };
+    if open_rc != 0 {
+        return Err(format!("无法写入 Windows GPU 偏好注册表（错误码 {open_rc}）"));
+    }
+    let val_name: Vec<u16> = exe.as_os_str().encode_wide().chain(Some(0)).collect();
+    let normalized = mode.trim().to_ascii_lowercase();
+    let res = if normalized == "power_saving" {
+        let data: Vec<u16> = OsStr::new("GpuPreference=1;")
+            .encode_wide()
+            .chain(Some(0))
+            .collect();
+        let rc = unsafe {
+            RegSetValueExW(
+                hkey,
+                val_name.as_ptr(),
+                0,
+                REG_SZ,
+                data.as_ptr() as *const u8,
+                (data.len() * 2) as u32,
+            )
+        };
+        if rc == 0 {
+            Ok("已将 HarborDock 设为「核显节能」渲染偏好（下次重启生效，可显著降低双显卡笔记本掉电并减少游戏监控软件挂钩）".to_string())
+        } else {
+            Err(format!("写入核显偏好失败（错误码 {rc}）"))
+        }
+    } else {
+        let _ = unsafe { RegDeleteValueW(hkey, val_name.as_ptr()) };
+        Ok("已恢复为「系统默认」GPU 调度偏好（下次重启生效）".to_string())
+    };
+    unsafe { RegCloseKey(hkey) };
+    res
+}
+
+#[cfg(not(windows))]
+pub fn set_current_exe_gpu_preference(_mode: &str) -> Result<String, String> {
+    Err("仅 Windows 支持 GPU 偏好配置".into())
+}
+
+#[cfg(windows)]
+fn detect_overlay_tools_running() -> Vec<String> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::ProcessStatus::K32EnumProcesses;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    let mut pids = vec![0u32; 1024];
+    let mut bytes_returned = 0u32;
+    if unsafe {
+        K32EnumProcesses(
+            pids.as_mut_ptr(),
+            (pids.len() * std::mem::size_of::<u32>()) as u32,
+            &mut bytes_returned,
+        )
+    } == 0
+    {
+        return Vec::new();
+    }
+    let count = (bytes_returned as usize / std::mem::size_of::<u32>()).min(pids.len());
+    let mut found: Vec<String> = Vec::new();
+    for &pid in &pids[..count] {
+        if pid == 0 {
+            continue;
+        }
+        let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        if h == 0 {
+            continue;
+        }
+        let mut buf = [0u16; 260];
+        let mut len = buf.len() as u32;
+        let ok = unsafe { QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len) };
+        unsafe { CloseHandle(h) };
+        if ok != 0 && len > 0 {
+            let path = String::from_utf16_lossy(&buf[..len as usize]);
+            let lower = path.to_ascii_lowercase();
+            for (needle, label) in [
+                ("gamepp", "游戏加加 (GamePP)"),
+                ("rtss.exe", "RivaTuner (RTSS)"),
+            ] {
+                if lower.contains(needle) && !found.iter().any(|x| x == label) {
+                    found.push(label.to_string());
+                }
+            }
+        }
+    }
+    found
+}
+
+#[cfg(windows)]
+pub fn query_hardware_environment() -> Value {
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE};
+    use windows_sys::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
+    use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+
+    let mut gpus: Vec<Value> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    let mut has_igpu = false;
+    let mut has_dgpu = false;
+    let mut has_virtual = false;
+    let mut push_gpu = |name: String| {
+        let trimmed = name.trim().to_string();
+        if trimmed.is_empty() || seen.iter().any(|s| s.eq_ignore_ascii_case(&trimmed)) {
+            return;
+        }
+        seen.push(trimmed.clone());
+        let kind = classify_gpu_kind(&trimmed);
+        match kind {
+            "igpu" => has_igpu = true,
+            "dgpu" => has_dgpu = true,
+            "virtual" => has_virtual = true,
+            _ => {}
+        }
+        gpus.push(json!({ "name": trimmed, "kind": kind }));
+    };
+
+    if let Ok(factory) = unsafe { CreateDXGIFactory1::<IDXGIFactory1>() } {
+        let mut idx = 0u32;
+        while idx < 16 {
+            let Ok(adapter) = (unsafe { factory.EnumAdapters1(idx) }) else {
+                break;
+            };
+            idx += 1;
+            if let Ok(desc) = unsafe { adapter.GetDesc1() } {
+                if (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32) != 0 {
+                    continue;
+                }
+                let end = desc
+                    .Description
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(desc.Description.len());
+                let name = String::from_utf16_lossy(&desc.Description[..end]);
+                push_gpu(name);
+            }
+        }
+    }
+
+    for idx in 0..32u32 {
+        let mut dd: DISPLAY_DEVICEW = unsafe { std::mem::zeroed() };
+        dd.cb = std::mem::size_of::<DISPLAY_DEVICEW>() as u32;
+        if unsafe { EnumDisplayDevicesW(std::ptr::null(), idx, &mut dd, 0) } == 0 {
+            break;
+        }
+        let end = dd
+            .DeviceString
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(dd.DeviceString.len());
+        let name = String::from_utf16_lossy(&dd.DeviceString[..end]);
+        push_gpu(name);
+    }
+
+    let mut sps: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+    let (has_battery, on_ac, battery_pct) = if unsafe { GetSystemPowerStatus(&mut sps) } != 0 {
+        let has_bat = (sps.BatteryFlag & 128) == 0 && sps.BatteryFlag != 255;
+        let ac = sps.ACLineStatus == 1;
+        let pct = if has_bat && sps.BatteryLifePercent <= 100 {
+            Some(sps.BatteryLifePercent)
+        } else {
+            None
+        };
+        (has_bat, ac, pct)
+    } else {
+        (false, true, None)
+    };
+    let overlay_tools = detect_overlay_tools_running();
+    let gpu_pref = query_gpu_preference_for_current_exe();
+
+    json!({
+        "isLaptop": has_battery,
+        "hasBattery": has_battery,
+        "onAcPower": on_ac,
+        "batteryPercent": battery_pct,
+        "dualGpu": has_igpu && has_dgpu,
+        "hasVirtualDisplay": has_virtual,
+        "gpus": gpus,
+        "overlayToolsRunning": overlay_tools,
+        "gpuPreference": gpu_pref,
+    })
+}
+
+#[cfg(not(windows))]
+pub fn query_hardware_environment() -> Value {
+    json!({
+        "isLaptop": false,
+        "hasBattery": false,
+        "onAcPower": true,
+        "batteryPercent": null,
+        "dualGpu": false,
+        "hasVirtualDisplay": false,
+        "gpus": [],
+        "overlayToolsRunning": [],
+        "gpuPreference": "system_default",
+    })
 }
 
 #[cfg(windows)]
@@ -218,8 +549,28 @@ pub fn build_diagnostic_markdown(state: &Value) -> (String, usize) {
     let monitors = query_monitors_summary();
     let proxy = query_windows_proxy_summary();
     let mem_mb = current_process_memory_mb();
+    let hw_env = state.get("hardwareEnv").filter(|v| v.is_object()).cloned();
 
     let mut findings: Vec<(&'static str, String, String)> = Vec::new();
+
+    if let Some(hw) = &hw_env {
+        let dual_gpu = hw["dualGpu"].as_bool().unwrap_or(false);
+        let gpu_pref = hw["gpuPreference"].as_str().unwrap_or("system_default");
+        let overlays = hw["overlayToolsRunning"]
+            .as_array()
+            .map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>())
+            .unwrap_or_default();
+        if dual_gpu && !overlays.is_empty() && gpu_pref != "power_saving" {
+            findings.push((
+                "提示",
+                format!(
+                    "检测到双显卡环境且后台运行 {}，当前 HarborDock 未锁定核显节能",
+                    overlays.join(" / ")
+                ),
+                "建议在「系统设置 → 性能与游戏」开启「核显节能渲染偏好」，可减少独显唤醒耗电并规避监控浮层挂钩。".to_string(),
+            ));
+        }
+    }
 
     let wv2 = app["webview2Version"].as_str().unwrap_or("");
     if wv2.is_empty() || wv2 == "missing" {
@@ -304,7 +655,9 @@ pub fn build_diagnostic_markdown(state: &Value) -> (String, usize) {
         "display": {
             "monitorCount": monitors.len(),
             "monitors": monitors,
+            "shellDisplayMode": state["shellDisplayMode"],
         },
+        "hardwareEnv": hw_env.clone().unwrap_or_else(query_hardware_environment),
         "network": proxy,
         "dock": {
             "visible": dock["visible"],
@@ -322,6 +675,11 @@ pub fn build_diagnostic_markdown(state: &Value) -> (String, usize) {
             "liveActive": live["active"],
             "liveEngineActual": live["engine"],
             "liveMuted": live["muted"],
+            "livePaused": live["paused"],
+            "livePauseReason": live["pauseReason"],
+            "livePauseFullscreen": live["pauseFullscreen"],
+            "livePauseMaximized": live["pauseMaximized"],
+            "livePauseBattery": live["pauseBattery"],
             "storageDrive": storage["driveLetter"],
             "storageIsCustom": storage["isCustom"],
             "storageIsSystemDrive": storage["isSystemDrive"],
@@ -329,7 +687,8 @@ pub fn build_diagnostic_markdown(state: &Value) -> (String, usize) {
             "localCount": wp["localFiles"].as_array().map(|a| a.len()).unwrap_or(0),
             "onlineLoadedCount": online["items"].as_array().map(|a| a.len()).unwrap_or(0),
             "onlineDownloadStatus": online["download"]["status"],
-        }
+        },
+        "hotkeys": state["hotkeys"],
     });
 
     let mut md = String::new();
@@ -347,9 +706,10 @@ pub fn build_diagnostic_markdown(state: &Value) -> (String, usize) {
         monitors.len()
     ));
     md.push_str(&format!(
-        "- 动态壁纸引擎：偏好 `{pref_engine}` · mpv 可用 `{mpv_avail}` · 正在播放 `{}`（实际引擎 `{}`）\n",
+        "- 动态壁纸引擎：偏好 `{pref_engine}` · mpv 可用 `{mpv_avail}` · 正在播放 `{}`（实际引擎 `{}` · 状态 `{}`）\n",
         live["active"].as_bool().unwrap_or(false),
-        live["engine"].as_str().unwrap_or("none")
+        live["engine"].as_str().unwrap_or("none"),
+        live["pauseLabel"].as_str().unwrap_or("播放中")
     ));
     md.push_str(&format!(
         "- 壁纸库位置：`{}` 盘（{}，可用 `{:.1} GB`）\n\n",
@@ -446,5 +806,13 @@ mod tests {
         assert!(md.contains("未找到 mpv.exe"));
         assert!(md.contains("```json"));
         assert_eq!(issues, 1);
+    }
+
+    #[test]
+    fn classifies_laptop_igpu_dgpu_and_virtual_adapters() {
+        assert_eq!(classify_gpu_kind("Intel(R) UHD Graphics 630"), "igpu");
+        assert_eq!(classify_gpu_kind("NVIDIA GeForce GTX 1060"), "dgpu");
+        assert_eq!(classify_gpu_kind("GameViewer Virtual Display Adapter"), "virtual");
+        assert_eq!(classify_gpu_kind("MuMu Virtual Display Adapter"), "virtual");
     }
 }

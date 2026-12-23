@@ -386,6 +386,268 @@ fn battery_status_label(power: PowerStatus, lang: Language) -> String {
     .to_string()
 }
 
+const WM_POWERBROADCAST_MSG: u32 = 0x0218;
+
+/// Detects user-facing laptop power events (AC plugged/unplugged, fully charged,
+/// low battery <= 20%) so the island smoothly pops down a hardware toast capsule.
+fn detect_power_event(
+    prev: PowerStatus,
+    next: PowerStatus,
+    low_battery_warned: &mut bool,
+    lang: Language,
+) -> Option<(String, u32, bool, u64)> {
+    if !next.has_battery {
+        *low_battery_warned = false;
+        return None;
+    }
+    if next.plugged || next.battery_percent.is_some_and(|p| p >= 25) {
+        *low_battery_warned = false;
+    }
+    let pct_suffix = next
+        .battery_percent
+        .map(|p| format!(" {p}%"))
+        .unwrap_or_default();
+    if prev.has_battery && !prev.plugged && next.plugged {
+        let label = if next.battery_percent.is_some_and(|p| p >= 100) {
+            format!("{}{}", tr(lang, "已接通电源 · 电量已满", "已接通電源 · 電量已滿", "Power connected · Full"), pct_suffix)
+        } else {
+            format!("{}{}", tr(lang, "已接通电源 · 充电中", "已接通電源 · 充電中", "Power connected · Charging"), pct_suffix)
+        };
+        return Some((label, 0x34D399, true, 3200));
+    }
+    if prev.has_battery && prev.plugged && !next.plugged {
+        let label = format!(
+            "{}{}",
+            tr(lang, "电池供电 · 剩余", "電池供電 · 剩餘", "On battery ·"),
+            pct_suffix
+        );
+        return Some((label, 0xF59E0B, false, 3200));
+    }
+    if prev.has_battery
+        && prev.charging
+        && next.plugged
+        && next.battery_percent.is_some_and(|p| p >= 100)
+        && prev.battery_percent.is_some_and(|p| p < 100)
+    {
+        return Some((
+            tr(lang, "电量已充满 100%", "電量已充滿 100%", "Battery fully charged 100%").to_string(),
+            0x34D399,
+            true,
+            3200,
+        ));
+    }
+    if !next.plugged
+        && !*low_battery_warned
+        && next.battery_percent.is_some_and(|p| p <= 20)
+    {
+        *low_battery_warned = true;
+        let label = format!(
+            "{}{} · {}",
+            tr(lang, "电量偏低", "電量偏低", "Low battery"),
+            pct_suffix,
+            tr(lang, "请连接电源", "請連接電源", "Plug in charger")
+        );
+        return Some((label, 0xF87171, false, 4200));
+    }
+    None
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct AudioHwStatus {
+    available: bool,
+    volume: u8,
+    muted: bool,
+    device_id: String,
+    device_name: String,
+    is_bluetooth: bool,
+}
+
+fn is_bluetooth_audio_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    const KEYWORDS: &[&str] = &[
+        "bluetooth",
+        "airpods",
+        "buds",
+        "freebuds",
+        "earbuds",
+        "wh-1000",
+        "wf-1000",
+        "bose",
+        "beats",
+        "jabra",
+        "hands-free",
+        "bthhfenum",
+        "bth",
+        "蓝牙",
+        "无线耳机",
+    ];
+    KEYWORDS.iter().any(|k| lower.contains(k))
+}
+
+fn compact_audio_device_name(name: &str) -> String {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return "默认音频".to_string();
+    }
+    let cleaned = trimmed
+        .strip_prefix("耳机 (")
+        .or_else(|| trimmed.strip_prefix("扬声器 ("))
+        .or_else(|| trimmed.strip_prefix("Headphones ("))
+        .or_else(|| trimmed.strip_prefix("Speakers ("))
+        .and_then(|s| s.strip_suffix(')'))
+        .unwrap_or(trimmed);
+    let mut out = String::new();
+    for (idx, ch) in cleaned.chars().enumerate() {
+        if idx >= 18 {
+            out.push('…');
+            break;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+fn sample_audio_hw_status() -> AudioHwStatus {
+    use windows::core::GUID;
+    use windows::Win32::{
+        Foundation::PROPERTYKEY,
+        Media::Audio::{
+            eConsole, eRender, Endpoints::IAudioEndpointVolume, IMMDeviceEnumerator,
+            MMDeviceEnumerator,
+        },
+        System::Com::{
+            CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
+            COINIT_APARTMENTTHREADED, STGM_READ,
+        },
+    };
+
+    const PKEY_DEVICE_FRIENDLY_NAME: PROPERTYKEY = PROPERTYKEY {
+        fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0),
+        pid: 14,
+    };
+
+    unsafe {
+        let init_ok = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        let res = (|| -> Option<AudioHwStatus> {
+            let enumerator: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+            let device = enumerator.GetDefaultAudioEndpoint(eRender, eConsole).ok()?;
+            let device_id = device
+                .GetId()
+                .ok()
+                .and_then(|raw| {
+                    let s = raw.to_string().ok();
+                    CoTaskMemFree(Some(raw.0.cast()));
+                    s
+                })
+                .unwrap_or_default();
+            let device_name = device
+                .OpenPropertyStore(STGM_READ)
+                .ok()
+                .and_then(|store| store.GetValue(&PKEY_DEVICE_FRIENDLY_NAME).ok())
+                .map(|val| val.to_string().trim().to_string())
+                .unwrap_or_default();
+            let is_bluetooth = is_bluetooth_audio_name(&device_name);
+            let endpoint: IAudioEndpointVolume = device.Activate(CLSCTX_ALL, None).ok()?;
+            let scalar = endpoint.GetMasterVolumeLevelScalar().ok()?.clamp(0.0, 1.0);
+            let muted = endpoint.GetMute().ok()?.as_bool();
+            Some(AudioHwStatus {
+                available: true,
+                volume: (scalar * 100.0).round() as u8,
+                muted,
+                device_id,
+                device_name,
+                is_bluetooth,
+            })
+        })();
+        if init_ok {
+            CoUninitialize();
+        }
+        res.unwrap_or_default()
+    }
+}
+
+fn detect_audio_hw_event(
+    prev: &AudioHwStatus,
+    next: &AudioHwStatus,
+    lang: Language,
+) -> Option<(String, u32, bool, u64)> {
+    if !prev.available || !next.available {
+        return None;
+    }
+    if !prev.device_id.is_empty()
+        && !next.device_id.is_empty()
+        && prev.device_id != next.device_id
+    {
+        let short = compact_audio_device_name(&next.device_name);
+        if next.is_bluetooth {
+            return Some((
+                format!(
+                    "{} · {short}",
+                    tr(lang, "蓝牙音频已连接", "藍牙音訊已連線", "Bluetooth Audio")
+                ),
+                0x38BDF8,
+                true,
+                2800,
+            ));
+        }
+        if prev.is_bluetooth {
+            return Some((
+                format!(
+                    "{} · {short}",
+                    tr(lang, "蓝牙已断开", "藍牙已斷線", "Bluetooth Disconnected")
+                ),
+                0xF59E0B,
+                false,
+                2600,
+            ));
+        }
+        return Some((
+            format!(
+                "{} · {short}",
+                tr(lang, "音频输出", "音訊輸出", "Audio Output")
+            ),
+            0x60A5FA,
+            true,
+            2400,
+        ));
+    }
+    if prev.muted != next.muted {
+        if next.muted {
+            return Some((
+                tr(lang, "系统已静音", "系統已靜音", "Muted").to_string(),
+                0xF87171,
+                false,
+                1800,
+            ));
+        }
+        return Some((
+            format!(
+                "{} {}%",
+                tr(lang, "音量", "音量", "Volume"),
+                next.volume
+            ),
+            0x34D399,
+            false,
+            1800,
+        ));
+    }
+    if prev.volume != next.volume {
+        let accent = if next.volume == 0 { 0xF87171 } else { 0x38BDF8 };
+        return Some((
+            format!(
+                "{} {}%",
+                tr(lang, "音量", "音量", "Volume"),
+                next.volume
+            ),
+            accent,
+            false,
+            1700,
+        ));
+    }
+    None
+}
+
 #[derive(Clone, Debug)]
 struct Toast {
     text: String,
@@ -473,6 +735,11 @@ struct State {
     is_default_profile: bool,
     power: PowerStatus,
     power_due: std::time::Instant,
+    low_battery_warned: bool,
+    audio_hw: AudioHwStatus,
+    audio_hw_due: std::time::Instant,
+    display_mode: String,
+    last_monitor_area: RECT,
     tab: ExpandTab,
     focus_preset_mins: u16,
     focus_remaining_secs: u32,
@@ -946,20 +1213,84 @@ fn build_model(s: &State) -> RenderModel {
     }
 }
 
-fn monitor_work_area(hwnd: HWND) -> RECT {
-    let mut info: MONITORINFO = unsafe { zeroed() };
-    info.cbSize = size_of::<MONITORINFO>() as u32;
-    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY) };
-    if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
-        info.rcWork
-    } else {
-        RECT {
-            left: 0,
-            top: 0,
-            right: 1920,
-            bottom: 1080,
+fn resolve_monitor_handle(hwnd: HWND, display_mode: &str) -> HMONITOR {
+    unsafe {
+        let mode = display_mode.trim().to_ascii_lowercase();
+        if mode == "cursor" {
+            let mut pt: POINT = zeroed();
+            if GetCursorPos(&mut pt) != 0 {
+                let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+                if mon != 0 {
+                    return mon;
+                }
+            }
+        } else if let Some(rest) = mode.strip_prefix("monitor:") {
+            if let Ok(target_idx) = rest.parse::<usize>() {
+                unsafe extern "system" fn enum_cb(
+                    hmon: HMONITOR,
+                    _hdc: HDC,
+                    _rc: *mut RECT,
+                    data: LPARAM,
+                ) -> BOOL {
+                    let list = &mut *(data as *mut Vec<(i32, i32, HMONITOR)>);
+                    let mut mi: MONITORINFO = zeroed();
+                    mi.cbSize = size_of::<MONITORINFO>() as u32;
+                    if GetMonitorInfoW(hmon, &mut mi) != 0 {
+                        list.push((mi.rcMonitor.left, mi.rcMonitor.top, hmon));
+                    }
+                    1
+                }
+                let mut mons: Vec<(i32, i32, HMONITOR)> = Vec::new();
+                EnumDisplayMonitors(0, null(), Some(enum_cb), &mut mons as *mut _ as LPARAM);
+                mons.sort_by_key(|(l, t, _)| (*l, *t));
+                if let Some((_, _, hmon)) = mons.get(target_idx) {
+                    return *hmon;
+                }
+            }
+        }
+        let primary = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        if primary != 0 {
+            primary
+        } else {
+            MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY)
         }
     }
+}
+
+fn monitor_work_area_for_mode(hwnd: HWND, display_mode: &str) -> (RECT, u32) {
+    unsafe {
+        let monitor = resolve_monitor_handle(hwnd, display_mode);
+        let mut info: MONITORINFO = zeroed();
+        info.cbSize = size_of::<MONITORINFO>() as u32;
+        let mut dpi_x: u32 = 96;
+        let mut dpi_y: u32 = 96;
+        let dpi = if monitor != 0
+            && GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y) == 0
+            && dpi_x >= 48
+        {
+            dpi_x
+        } else {
+            GetDpiForWindow(hwnd).max(96)
+        };
+        let area = if monitor != 0 && GetMonitorInfoW(monitor, &mut info) != 0 {
+            info.rcWork
+        } else {
+            RECT {
+                left: 0,
+                top: 0,
+                right: 1920,
+                bottom: 1080,
+            }
+        };
+        (area, dpi)
+    }
+}
+
+fn monitor_work_area(hwnd: HWND) -> RECT {
+    let mode = unsafe { slot(hwnd) }
+        .map(|cell| cell.borrow().display_mode.clone())
+        .unwrap_or_else(|| "primary".to_string());
+    monitor_work_area_for_mode(hwnd, &mode).0
 }
 
 fn compute_scale(s: &State, area: &RECT) -> f32 {
@@ -1186,8 +1517,20 @@ fn present_now(hwnd: HWND) {
     let Some(cell) = (unsafe { slot(hwnd) }) else {
         return;
     };
-    let area = monitor_work_area(hwnd);
+    let mode = cell.borrow().display_mode.clone();
+    let (area, mon_dpi) = monitor_work_area_for_mode(hwnd, &mode);
     let mut s = cell.borrow_mut();
+    if mon_dpi >= 48 {
+        s.dpi = mon_dpi;
+    }
+    if s.last_monitor_area.left != area.left
+        || s.last_monitor_area.top != area.top
+        || s.last_monitor_area.right != area.right
+        || s.last_monitor_area.bottom != area.bottom
+    {
+        s.last_monitor_area = area;
+        s.has_anchor = false;
+    }
     s.scale = compute_scale(&s, &area);
     let scale = s.scale;
     if !s.has_anchor {
@@ -1977,7 +2320,8 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
     if GetCursorPos(&mut pt) == 0 {
         return;
     }
-    let area = monitor_work_area(hwnd);
+    let mode_now = cell.borrow().display_mode.clone();
+    let (area, mon_dpi) = monitor_work_area_for_mode(hwnd, &mode_now);
     let lbtn_state = GetAsyncKeyState(VK_LBUTTON as i32) as u16;
     let lbtn_down = (lbtn_state & 0x8000) != 0;
     let lbtn_latched = (lbtn_state & 0x0001) != 0;
@@ -1990,10 +2334,26 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
         need_repaint,
         focus_done,
         care_toast,
+        power_toast,
+        audio_toast,
     ) = {
         let mut s = cell.borrow_mut();
         if s.dragging {
             return;
+        }
+        let mut monitor_switched = false;
+        if !s.expanded
+            && (s.last_monitor_area.left != area.left
+                || s.last_monitor_area.top != area.top
+                || s.last_monitor_area.right != area.right
+                || s.last_monitor_area.bottom != area.bottom)
+        {
+            s.last_monitor_area = area;
+            if mon_dpi >= 48 {
+                s.dpi = mon_dpi;
+            }
+            s.has_anchor = false;
+            monitor_switched = true;
         }
         let now = std::time::Instant::now();
         let mut toast_expired = false;
@@ -2023,11 +2383,22 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
         }
         let (sec_repaint, focus_done) = refresh_live_seconds(&mut s);
         let mut power_changed = false;
-        if s.expanded && now >= s.power_due {
+        let mut power_toast: Option<(String, u32, bool, u64)> = None;
+        if now >= s.power_due {
             let next_power = sample_power_status();
             power_changed = next_power.has_battery != s.power.has_battery;
+            let lang = s.prefs.language;
+            power_toast = detect_power_event(s.power, next_power, &mut s.low_battery_warned, lang);
             s.power = next_power;
-            s.power_due = now + std::time::Duration::from_secs(2);
+            s.power_due = now + std::time::Duration::from_secs(if s.expanded { 2 } else { 3 });
+        }
+        let mut audio_toast: Option<(String, u32, bool, u64)> = None;
+        if now >= s.audio_hw_due {
+            let next_audio = sample_audio_hw_status();
+            let lang = s.prefs.language;
+            audio_toast = detect_audio_hw_event(&s.audio_hw, &next_audio, lang);
+            s.audio_hw = next_audio;
+            s.audio_hw_due = now + std::time::Duration::from_millis(320);
         }
         let pr = pill_screen_rect(hwnd, &s);
         let is_visibly_present = s.motion.hide_t.value < 0.85;
@@ -2142,18 +2513,27 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             prev_hover != s.hovered
                 || prev_tucked != s.tucked
                 || toast_expired
-                || power_changed,
+                || power_changed
+                || monitor_switched,
             prev_summoned != s.summoned || toast_expired,
             collapse,
             hover_expand_now,
             sec_repaint || clip_flash_expired,
             focus_done,
             care_toast,
+            power_toast,
+            audio_toast,
         )
     };
     if focus_done {
         trigger_toast(hwnd, "专注已完成 · 休息一下", 0x34D399);
         present_now(hwnd);
+    }
+    if let Some((text, accent, is_check, dur)) = power_toast {
+        trigger_toast_kind(hwnd, text, accent, is_check, dur);
+    }
+    if let Some((text, accent, is_check, dur)) = audio_toast {
+        trigger_toast_kind(hwnd, text, accent, is_check, dur);
     }
     if let Some(msg) = care_toast {
         trigger_toast_kind(hwnd, msg, 0xF59E0B, false, 4500);
@@ -2237,17 +2617,24 @@ fn reload_preferences(hwnd: HWND) {
     let lang = prefs.language;
     let policy = current_runtime_policy(&prefs);
     let theme_accent = load_studio_theme_accent();
+    let shell_display_mode = harbor_app_preferences::shell_state::load_from_env().shell_display_mode;
+    let mut display_changed = false;
     {
         let mut state = cell.borrow_mut();
         state.prefs = prefs;
         state.policy = policy;
         state.theme_accent = theme_accent;
+        if state.is_default_profile && state.display_mode != shell_display_mode {
+            state.display_mode = shell_display_mode;
+            state.has_anchor = false;
+            display_changed = true;
+        }
     }
     unsafe {
         SetWindowTextW(hwnd, wide(island_window_title(lang)).as_ptr());
     }
     sync_performance(hwnd, unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 });
-    sync_targets(hwnd, false);
+    sync_targets(hwnd, display_changed);
 }
 
 fn hit_at_client(s: &State, client_x: i32, client_y: i32) -> (Option<HitAction>, bool) {
@@ -2982,6 +3369,21 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             sync_targets(hwnd, true);
             0
         }
+        WM_POWERBROADCAST_MSG => {
+            let ev = slot(hwnd).and_then(|cell| {
+                let mut s = cell.borrow_mut();
+                let next_power = sample_power_status();
+                let lang = s.prefs.language;
+                let ev = detect_power_event(s.power, next_power, &mut s.low_battery_warned, lang);
+                s.power = next_power;
+                s.power_due = std::time::Instant::now() + std::time::Duration::from_secs(3);
+                ev
+            });
+            if let Some((text, accent, is_check, dur)) = ev {
+                trigger_toast_kind(hwnd, text, accent, is_check, dur);
+            }
+            1
+        }
         WM_SYSCOLORCHANGE | WM_SETTINGCHANGE => {
             reload_preferences(hwnd);
             0
@@ -3247,6 +3649,16 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         is_default_profile,
         power: sample_power_status(),
         power_due: std::time::Instant::now() + std::time::Duration::from_secs(2),
+        low_battery_warned: false,
+        audio_hw: sample_audio_hw_status(),
+        audio_hw_due: std::time::Instant::now() + std::time::Duration::from_millis(600),
+        display_mode: saved_shell.shell_display_mode.clone(),
+        last_monitor_area: RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        },
         tab: ExpandTab::Monitor,
         focus_preset_mins: 25,
         focus_remaining_secs: 25 * 60,
@@ -3318,6 +3730,43 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
             SetTimer(hwnd, HOVER_TIMER, 65, None);
             AddClipboardFormatListener(hwnd);
             DragAcceptFiles(hwnd, 1);
+        }
+        if is_default_profile {
+            let boot_toast = unsafe { slot(hwnd) }.map(|cell| {
+                let s = cell.borrow();
+                let lang = s.prefs.language;
+                if s.power.has_battery {
+                    let pct = s.power.battery_percent.map(|p| format!(" {p}%")).unwrap_or_default();
+                    if s.power.plugged {
+                        (
+                            format!(
+                                "{}{}",
+                                tr(lang, "灵动岛已就绪 · 已接电源", "靈動島已就緒 · 已接電源", "Island Ready · AC"),
+                                pct
+                            ),
+                            0x34D399u32,
+                        )
+                    } else {
+                        (
+                            format!(
+                                "{}{}",
+                                tr(lang, "灵动岛已就绪 · 电池供电", "靈動島已就緒 · 電池供電", "Island Ready · Battery"),
+                                pct
+                            ),
+                            0xF59E0B,
+                        )
+                    }
+                } else {
+                    (
+                        tr(lang, "HarborDock 灵动岛已就绪", "HarborDock 靈動島已就緒", "HarborDock Island Ready")
+                            .to_string(),
+                        0x38BDF8,
+                    )
+                }
+            });
+            if let Some((msg, accent)) = boot_toast {
+                trigger_toast_kind(hwnd, msg, accent, true, 3200);
+            }
         }
         sync_performance(hwnd, true);
         let mut reminder_due = std::time::Instant::now();
@@ -3707,6 +4156,118 @@ mod tests {
         assert!(!discharging.charging);
         assert!(!discharging.plugged);
         assert_eq!(discharging.battery_percent, Some(18));
+    }
+
+    #[test]
+    fn power_event_toasts_cover_plug_unplug_full_and_low_battery_hysteresis() {
+        let mut low_warned = false;
+        let desktop = PowerStatus::default();
+        assert!(
+            detect_power_event(desktop, desktop, &mut low_warned, Language::SimplifiedChinese)
+                .is_none()
+        );
+
+        let batt60 = PowerStatus {
+            has_battery: true,
+            battery_percent: Some(60),
+            charging: false,
+            plugged: false,
+        };
+        let ac60 = PowerStatus {
+            has_battery: true,
+            battery_percent: Some(60),
+            charging: true,
+            plugged: true,
+        };
+        let ev_plug =
+            detect_power_event(batt60, ac60, &mut low_warned, Language::SimplifiedChinese)
+            .expect("plug event");
+        assert!(ev_plug.0.contains("60%"));
+        assert!(ev_plug.2);
+
+        let ev_unplug =
+            detect_power_event(ac60, batt60, &mut low_warned, Language::SimplifiedChinese)
+            .expect("unplug event");
+        assert!(ev_unplug.0.contains("60%"));
+        assert!(!ev_unplug.2);
+
+        let batt18 = PowerStatus {
+            has_battery: true,
+            battery_percent: Some(18),
+            charging: false,
+            plugged: false,
+        };
+        let ev_low =
+            detect_power_event(batt60, batt18, &mut low_warned, Language::SimplifiedChinese)
+            .expect("low battery event");
+        assert!(ev_low.0.contains("18%"));
+        assert!(low_warned);
+        // Must not spam on subsequent polls while still below threshold
+        assert!(
+            detect_power_event(batt18, batt18, &mut low_warned, Language::SimplifiedChinese)
+                .is_none()
+        );
+
+        let ac99 = PowerStatus {
+            has_battery: true,
+            battery_percent: Some(99),
+            charging: true,
+            plugged: true,
+        };
+        let ac100 = PowerStatus {
+            has_battery: true,
+            battery_percent: Some(100),
+            charging: false,
+            plugged: true,
+        };
+        let ev_full =
+            detect_power_event(ac99, ac100, &mut low_warned, Language::SimplifiedChinese)
+            .expect("full event");
+        assert!(ev_full.0.contains("100%"));
+        assert!(!low_warned);
+    }
+
+    #[test]
+    fn audio_and_bluetooth_events_cover_mute_volume_and_bt_switch() {
+        let spk = AudioHwStatus {
+            available: true,
+            volume: 50,
+            muted: false,
+            device_id: "dev-spk".into(),
+            device_name: "扬声器 (Realtek(R) Audio)".into(),
+            is_bluetooth: false,
+        };
+        assert!(detect_audio_hw_event(&spk, &spk, Language::SimplifiedChinese).is_none());
+
+        let spk_vol = AudioHwStatus { volume: 72, ..spk.clone() };
+        let ev_vol = detect_audio_hw_event(&spk, &spk_vol, Language::SimplifiedChinese)
+            .expect("volume event");
+        assert!(ev_vol.0.contains("72%"));
+
+        let spk_mute = AudioHwStatus { muted: true, ..spk_vol.clone() };
+        let ev_mute = detect_audio_hw_event(&spk_vol, &spk_mute, Language::SimplifiedChinese)
+            .expect("mute event");
+        assert!(ev_mute.0.contains("静音"));
+
+        let bt = AudioHwStatus {
+            available: true,
+            volume: 65,
+            muted: false,
+            device_id: "dev-bt".into(),
+            device_name: "耳机 (AirPods Pro Stereo)".into(),
+            is_bluetooth: is_bluetooth_audio_name("耳机 (AirPods Pro Stereo)"),
+        };
+        assert!(bt.is_bluetooth);
+        let ev_bt_in = detect_audio_hw_event(&spk_mute, &bt, Language::SimplifiedChinese)
+            .expect("bt connect event");
+        assert!(ev_bt_in.0.contains("蓝牙音频"));
+        assert!(ev_bt_in.0.contains("AirPods Pro"));
+        assert!(ev_bt_in.2);
+
+        let ev_bt_out = detect_audio_hw_event(&bt, &spk, Language::SimplifiedChinese)
+            .expect("bt disconnect event");
+        assert!(ev_bt_out.0.contains("蓝牙已断开"));
+        assert!(!ev_bt_out.2);
     }
 
     #[test]

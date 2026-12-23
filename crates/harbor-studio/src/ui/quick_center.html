@@ -313,6 +313,70 @@ html, body {
 }
 .studio-cta:hover { filter: brightness(1.07); transform: translateY(-1px); }
 .studio-cta:active { transform: scale(0.97); }
+.subpage {
+  display: none; flex-direction: column; gap: 8px; flex: 1; min-height: 0;
+}
+.subpage.open { display: flex; }
+.main-view.hidden { display: none; }
+.sub-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 8px; border-radius: 12px;
+  background: var(--tile); border: 1px solid var(--border);
+}
+.sub-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sub-title { font-weight: 680; font-size: 13.2px; }
+.sub-desc { font-size: 10.6px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 185px; }
+.sw {
+  position: relative; width: 38px; height: 22px; border-radius: 999px; border: 1px solid var(--border);
+  background: rgba(128,128,128,0.26); cursor: pointer; flex-shrink: 0;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+.sw::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  transition: transform 200ms var(--spring);
+}
+.sw.on { background: var(--accent); border-color: var(--accent); }
+.sw.on::after { transform: translateX(16px); }
+.sw:disabled { opacity: 0.45; cursor: not-allowed; }
+.radio-list {
+  display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 360px; padding-right: 2px;
+}
+.radio-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: 12px;
+  background: var(--tile); border: 1px solid var(--border);
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.radio-item.connected {
+  background: linear-gradient(145deg, var(--accent-bg), rgba(255,255,255,0.04));
+  border-color: var(--accent);
+}
+.radio-item-info { min-width: 0; flex: 1; }
+.radio-item-name { font-size: 12.6px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-item-meta { font-size: 10.6px; color: var(--muted); margin-top: 2px; }
+.radio-act {
+  padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: rgba(128,128,128,0.14); color: var(--text);
+  font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; flex-shrink: 0;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.radio-act:hover { background: var(--tile-hover); border-color: var(--accent); }
+.radio-act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.radio-empty {
+  padding: 18px 12px; text-align: center; color: var(--muted); font-size: 12px;
+  border-radius: 12px; background: var(--tile); border: 1px dashed var(--border);
+}
+.radio-toast {
+  display: none; padding: 6px 10px; border-radius: 10px; font-size: 11.2px;
+  background: var(--accent-bg); border: 1px solid var(--accent); color: var(--text);
+}
+.radio-toast.show { display: block; }
+.radio-toast.err { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.5); color: #fecaca; }
+.sub-foot {
+  margin-top: auto; display: flex; gap: 6px;
+}
+.sub-foot .mbtn { flex: 1; height: 32px; }
 :is(button, input, select):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -349,13 +413,13 @@ html, body {
   </div>
 
   <div class="grid-2">
-    <button class="tile" onclick="send('openSystemSettings',{page:'wifi'})">
+    <button class="tile" id="qc-wifi-tile" onclick="openRadioSubpage('wifi')" title="点击展开 Wi-Fi 快捷面板">
       <div class="tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></div>
-      <div class="tile-copy"><div class="tile-name">Wi-Fi 网络</div><div class="tile-sub">管理无线连接</div></div>
+      <div class="tile-copy"><div class="tile-name">Wi-Fi 网络</div><div class="tile-sub" id="qc-wifi-sub">读取中…</div></div>
     </button>
-    <button class="tile" onclick="send('openSystemSettings',{page:'bluetooth'})">
+    <button class="tile" id="qc-bt-tile" onclick="openRadioSubpage('bluetooth')" title="点击展开蓝牙快捷面板">
       <div class="tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg></div>
-      <div class="tile-copy"><div class="tile-name">蓝牙设备</div><div class="tile-sub">配对与音频</div></div>
+      <div class="tile-copy"><div class="tile-name">蓝牙设备</div><div class="tile-sub" id="qc-bt-sub">读取中…</div></div>
     </button>
     <button class="tile" id="qc-icons-tile" onclick="send('toggleDesktopIcons',{})" title="点击立即隐藏或恢复桌面图标">
       <div class="tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
@@ -506,12 +570,207 @@ html, body {
     <span>打开 HarborDock 主控台 Studio</span>
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
   </button>
+
+  <div class="subpage" id="qc-sub-wifi">
+    <div class="sub-head">
+      <div class="sub-head-left">
+        <button class="mini-btn" onclick="closeRadioSubpage()" title="返回控制中心">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div>
+          <div class="sub-title">Wi-Fi 网络</div>
+          <div class="sub-desc" id="qc-wifi-adapter">读取网卡状态…</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="mini-btn" id="qc-wifi-scan" onclick="scanWifiNow()" title="重新扫描附近网络">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+        <button class="sw" id="qc-wifi-sw" onclick="toggleRadioPower('wifi')" title="开启 / 关闭 Wi-Fi"></button>
+      </div>
+    </div>
+    <div class="radio-toast" id="qc-wifi-toast"></div>
+    <div class="radio-list" id="qc-wifi-list"></div>
+    <div class="sub-foot">
+      <button class="mbtn" onclick="closeRadioSubpage()">返回</button>
+      <button class="mbtn primary" onclick="send('openSystemSettings',{page:'wifi'})">更多网络设置</button>
+    </div>
+  </div>
+
+  <div class="subpage" id="qc-sub-bt">
+    <div class="sub-head">
+      <div class="sub-head-left">
+        <button class="mini-btn" onclick="closeRadioSubpage()" title="返回控制中心">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div>
+          <div class="sub-title">蓝牙设备</div>
+          <div class="sub-desc" id="qc-bt-meta">读取蓝牙状态…</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="mini-btn" onclick="send('refreshRadio',{scanWifi:false})" title="刷新蓝牙设备">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+        <button class="sw" id="qc-bt-sw" onclick="toggleRadioPower('bluetooth')" title="开启 / 关闭蓝牙"></button>
+      </div>
+    </div>
+    <div class="radio-toast" id="qc-bt-toast"></div>
+    <div class="radio-list" id="qc-bt-list"></div>
+    <div class="sub-foot">
+      <button class="mbtn" onclick="closeRadioSubpage()">返回</button>
+      <button class="mbtn primary" onclick="send('openSystemSettings',{page:'bluetooth'})">配对新设备 / 系统设置</button>
+    </div>
+  </div>
 </div>
 <script>
 let req = 1;
+let radioState = null;
+let hwEnvState = null;
+let activeSubpage = null;
 function send(action, payload = {}) {
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.postMessage(JSON.stringify({ id: String(req++), action, payload }));
+  }
+}
+function escHtml(v) {
+  return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function showRadioToast(kind, text, isErr) {
+  const el = document.getElementById(kind === 'bluetooth' ? 'qc-bt-toast' : 'qc-wifi-toast');
+  if (!el) return;
+  if (!text) { el.className = 'radio-toast'; el.textContent = ''; return; }
+  el.textContent = text;
+  el.className = 'radio-toast show' + (isErr ? ' err' : '');
+}
+function setMainVisible(visible) {
+  document.querySelectorAll('.panel > .grid-2, .panel > .section-card, .panel > .quick-strip, .panel > .studio-cta')
+    .forEach(el => { el.style.display = visible ? '' : 'none'; });
+  if (visible && window._lastBrightness) renderBrightness(window._lastBrightness);
+}
+function openRadioSubpage(kind) {
+  activeSubpage = kind;
+  setMainVisible(false);
+  document.getElementById('qc-sub-wifi').classList.toggle('open', kind === 'wifi');
+  document.getElementById('qc-sub-bt').classList.toggle('open', kind === 'bluetooth');
+  showRadioToast('wifi', '', false);
+  showRadioToast('bluetooth', '', false);
+  if (radioState) renderRadio(radioState);
+  send('refreshRadio', { scanWifi: false });
+}
+function closeRadioSubpage() {
+  activeSubpage = null;
+  document.getElementById('qc-sub-wifi').classList.remove('open');
+  document.getElementById('qc-sub-bt').classList.remove('open');
+  setMainVisible(true);
+}
+function scanWifiNow() {
+  showRadioToast('wifi', '正在扫描附近 Wi-Fi 网络…', false);
+  send('refreshRadio', { scanWifi: true });
+}
+function toggleRadioPower(kind) {
+  const cur = kind === 'wifi'
+    ? !!(radioState && radioState.wifi && radioState.wifi.enabled)
+    : !!(radioState && radioState.bluetooth && radioState.bluetooth.enabled);
+  showRadioToast(kind, cur ? '正在关闭…' : '正在开启…', false);
+  send('setRadioPower', { kind, enabled: !cur });
+}
+function connectWifiItem(idx) {
+  const list = (radioState && radioState.wifi && radioState.wifi.networks) || [];
+  const item = list[idx];
+  if (!item) return;
+  if (!item.known) {
+    showRadioToast('wifi', `「${item.ssid}」未保存密码，已为你打开系统网络设置输入密码`, false);
+    send('openSystemSettings', { page: 'wifi' });
+    return;
+  }
+  showRadioToast('wifi', `正在连接 ${item.ssid}…`, false);
+  send('connectWifi', { profileName: item.profileName, ssid: item.ssid });
+}
+function disconnectWifiNow() {
+  showRadioToast('wifi', '正在断开当前 Wi-Fi…', false);
+  send('disconnectWifi', {});
+}
+function renderRadio(r) {
+  if (!r) return;
+  radioState = r;
+  const w = r.wifi || {};
+  const b = r.bluetooth || {};
+  const wTile = document.getElementById('qc-wifi-tile');
+  const wSub = document.getElementById('qc-wifi-sub');
+  if (wTile) wTile.classList.toggle('active', !!(w.supported && w.enabled && w.connectedSsid));
+  if (wSub) wSub.textContent = w.stateLabel || (w.supported ? '已就绪' : '未检测到无线网卡');
+
+  const bTile = document.getElementById('qc-bt-tile');
+  const bSub = document.getElementById('qc-bt-sub');
+  if (bTile) bTile.classList.toggle('active', !!(b.supported && b.enabled));
+  if (bSub) bSub.textContent = b.stateLabel || (b.supported ? '已就绪' : '未检测到蓝牙');
+
+  const wAdapter = document.getElementById('qc-wifi-adapter');
+  if (wAdapter) wAdapter.textContent = w.adapterName || w.stateLabel || '无线网络';
+  const wSw = document.getElementById('qc-wifi-sw');
+  if (wSw) {
+    wSw.classList.toggle('on', !!w.enabled);
+    wSw.disabled = !w.supported;
+  }
+  const wList = document.getElementById('qc-wifi-list');
+  if (wList) {
+    if (!w.supported) {
+      wList.innerHTML = '<div class="radio-empty">当前电脑未检测到可用的 Wi-Fi 无线网卡</div>';
+    } else if (!w.enabled) {
+      wList.innerHTML = '<div class="radio-empty">Wi-Fi 已关闭，点击右上角开关可立即开启</div>';
+    } else if (w.error && (!w.networks || !w.networks.length)) {
+      wList.innerHTML = `<div class="radio-empty">${escHtml(w.error)}</div>`;
+    } else if (!w.networks || !w.networks.length) {
+      wList.innerHTML = '<div class="radio-empty">未发现附近无线网络，点击右上角刷新重试</div>';
+    } else {
+      wList.innerHTML = w.networks.map((n, idx) => {
+        const meta = [
+          n.connected ? '已连接' : (n.known ? '已保存' : '未保存密码'),
+          `信号 ${n.signal}%`,
+          n.secured ? '加密' : '开放'
+        ].join(' · ');
+        const actBtn = n.connected
+          ? `<button class="radio-act" onclick="disconnectWifiNow()">断开</button>`
+          : `<button class="radio-act ${n.known ? 'primary' : ''}" onclick="connectWifiItem(${idx})">${n.known ? '连接' : '输密码'}</button>`;
+        return `<div class="radio-item ${n.connected ? 'connected' : ''}">
+          <div class="radio-item-info">
+            <div class="radio-item-name">${escHtml(n.ssid)}</div>
+            <div class="radio-item-meta">${escHtml(meta)}</div>
+          </div>
+          ${actBtn}
+        </div>`;
+      }).join('');
+    }
+  }
+
+  const bMeta = document.getElementById('qc-bt-meta');
+  if (bMeta) bMeta.textContent = b.stateLabel || '蓝牙适配器';
+  const bSw = document.getElementById('qc-bt-sw');
+  if (bSw) {
+    bSw.classList.toggle('on', !!b.enabled);
+    bSw.disabled = !b.supported;
+  }
+  const bList = document.getElementById('qc-bt-list');
+  if (bList) {
+    if (!b.supported) {
+      bList.innerHTML = '<div class="radio-empty">当前电脑未检测到蓝牙适配器</div>';
+    } else if (!b.enabled) {
+      bList.innerHTML = '<div class="radio-empty">蓝牙已关闭，点击右上角开关可立即开启</div>';
+    } else if (!b.devices || !b.devices.length) {
+      bList.innerHTML = '<div class="radio-empty">暂无已配对蓝牙设备，点击下方可配对新设备</div>';
+    } else {
+      bList.innerHTML = b.devices.map(d => {
+        const statusText = d.connected ? '已连接' : (d.paired ? '已配对' : '已记忆');
+        return `<div class="radio-item ${d.connected ? 'connected' : ''}">
+          <div class="radio-item-info">
+            <div class="radio-item-name">${escHtml(d.name)}</div>
+            <div class="radio-item-meta">${escHtml(statusText)} · ${escHtml(d.address)}</div>
+          </div>
+          <span class="radio-act" style="cursor:default;opacity:0.85;">${d.connected ? '在线' : '待机'}</span>
+        </div>`;
+      }).join('');
+    }
   }
 }
 function openStudio() {
@@ -527,8 +786,11 @@ function openTrayPopup() {
 }
 function tickClock() {
   const d = new Date();
-  document.getElementById('qc-time').textContent =
-    `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  let txt = `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  if (hwEnvState && hwEnvState.hasBattery && hwEnvState.batteryPercent != null) {
+    txt += ` · 电量 ${hwEnvState.batteryPercent}%${hwEnvState.onAcPower ? ' (电源)' : ''}`;
+  }
+  document.getElementById('qc-time').textContent = txt;
 }
 tickClock();
 setInterval(tickClock, 15000);
@@ -571,8 +833,10 @@ function renderAudio(a) {
     : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
 }
 function renderBrightness(b) {
+  window._lastBrightness = b;
   const card = document.getElementById('qc-bright-card');
   if (!card) return;
+  if (activeSubpage) { card.style.display = 'none'; return; }
   if (!b || !b.available) {
     card.style.display = 'none';
     return;
@@ -702,6 +966,8 @@ function applyState(s) {
   }
   if (s.audio) renderAudio(s.audio);
   if (s.brightness) renderBrightness(s.brightness);
+  if (s.hardwareEnv) { hwEnvState = s.hardwareEnv; tickClock(); }
+  if (s.radio) renderRadio(s.radio);
   document.getElementById('qc-weather').textContent = s.weather.configured ? (`${s.weather.name} · 桌面天气`) : '打开桌面天气';
   applyTelemetry(s.telemetry);
 }
@@ -714,10 +980,21 @@ if (window.chrome && window.chrome.webview) {
     else if (m.type === 'result' && m.state) applyState(m.state);
     else if (m.type === 'result' && m.audio) renderAudio(m.audio);
     else if (m.type === 'result' && m.brightness) renderBrightness(m.brightness);
+    else if (m.type === 'result' && m.radio) {
+      renderRadio(m.radio);
+      if (activeSubpage) {
+        if (m.error) showRadioToast(activeSubpage, m.error, true);
+        else if (m.message) showRadioToast(activeSubpage, m.message, false);
+        else showRadioToast(activeSubpage, '', false);
+      }
+    }
   });
 }
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') send('windowCommand', { cmd: 'close' });
+  if (e.key === 'Escape') {
+    if (activeSubpage) closeRadioSubpage();
+    else send('windowCommand', { cmd: 'close' });
+  }
 });
 function animateQuickCenterIn() {
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

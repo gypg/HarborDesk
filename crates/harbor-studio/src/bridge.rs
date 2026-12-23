@@ -663,6 +663,8 @@ impl StudioBridge {
                 "topmost": is_dock_topmost(),
             },
             "desktopStyle": shell_state.desktop_style,
+            "shellDisplayMode": shell_state.shell_display_mode,
+            "hardwareEnv": crate::diagnostics::query_hardware_environment(),
             "menuBar": {
                 "running": is_menubar_running(),
                 "enabled": shell_state.menubar_enabled,
@@ -690,10 +692,12 @@ impl StudioBridge {
                 "outputs": audio_outputs,
             },
             "brightness": brightness,
+            "radio": crate::radio::read_radio_summary(false),
             "taskbar": taskbar,
             "desktopIcons": desktop_icons,
             "desktopItems": desktop_items,
             "organizerBoxes": organizer_boxes_json,
+            "hotkeys": read_hotkeys_snapshot(shell_state.global_hotkeys_enabled),
             "widgetPrefs": {
                 "autoRestore": widget_store_data.auto_restore_widgets,
                 "savedOpenCount": widget_store_data.open_widgets.len(),
@@ -2122,6 +2126,266 @@ impl StudioBridge {
                         json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                     ),
                 }
+            }
+            "toggleLiveWallpaperPause" => {
+                let res = if let Some(p) = req.payload.get("paused").and_then(Value::as_bool) {
+                    crate::live_wallpaper::set_live_wallpaper_manual_paused(p)
+                } else {
+                    crate::live_wallpaper::toggle_live_wallpaper_paused()
+                };
+                match res {
+                    Ok(st) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": if !st.active {
+                                "当前未运行动态壁纸".to_string()
+                            } else if st.manual_paused {
+                                "已手动暂停动态壁纸".to_string()
+                            } else {
+                                format!("动态壁纸状态：{}", st.pause_label)
+                            },
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "setLiveWallpaperPausePolicy" => {
+                let cur = crate::live_wallpaper::current_status();
+                let pf = req
+                    .payload
+                    .get("pauseFullscreen")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(cur.pause_fullscreen);
+                let pm = req
+                    .payload
+                    .get("pauseMaximized")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(cur.pause_maximized);
+                let pb = req
+                    .payload
+                    .get("pauseBattery")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(cur.pause_battery);
+                let _ = crate::live_wallpaper::set_live_wallpaper_pause_policy(pf, pm, pb);
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": "动态壁纸智能暂停策略已更新",
+                        "state": self.full_state_json(),
+                    }),
+                )
+            }
+            "setLiveWallpaperDisplayMode" => {
+                let mode = req
+                    .payload
+                    .get("mode")
+                    .and_then(Value::as_str)
+                    .unwrap_or("primary");
+                let st = crate::live_wallpaper::set_live_wallpaper_display_mode(mode);
+                let msg = match st.display_mode.as_str() {
+                    "span" => "动态壁纸已切换为跨屏全景铺满",
+                    m if m.starts_with("monitor:") => "已切换动态壁纸目标显示器",
+                    _ => "动态壁纸已切换为仅主显示器",
+                };
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": msg,
+                        "state": self.full_state_json(),
+                    }),
+                )
+            }
+            "setShellDisplayMode" => {
+                let raw_mode = req
+                    .payload
+                    .get("mode")
+                    .and_then(Value::as_str)
+                    .unwrap_or("primary");
+                let saved = harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.shell_display_mode = raw_mode.to_string();
+                })
+                .unwrap_or_default();
+                broadcast_preferences_changed();
+                let msg = match saved.shell_display_mode.as_str() {
+                    "cursor" => "顶栏与灵动岛已设为跟随鼠标所在屏幕",
+                    m if m.starts_with("monitor:") => "顶栏与灵动岛已切换至指定显示器",
+                    _ => "顶栏与灵动岛已切换为仅主显示器",
+                };
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": msg,
+                        "state": self.full_state_json(),
+                    }),
+                )
+            }
+            "setGpuPreference" => {
+                let mode = req
+                    .payload
+                    .get("mode")
+                    .and_then(Value::as_str)
+                    .unwrap_or("system_default");
+                match crate::diagnostics::set_current_exe_gpu_preference(mode) {
+                    Ok(msg) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": msg,
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "refreshRadio" => {
+                let scan = req
+                    .payload
+                    .get("scanWifi")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let radio = crate::radio::read_radio_summary(scan);
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "radio": radio,
+                    }),
+                )
+            }
+            "setRadioPower" => {
+                let kind = req
+                    .payload
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let enabled = req
+                    .payload
+                    .get("enabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                match crate::radio::set_radio_power(kind, enabled) {
+                    Ok(msg) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": msg,
+                            "radio": crate::radio::read_radio_summary(false),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": false,
+                            "error": e,
+                            "radio": crate::radio::read_radio_summary(false),
+                        }),
+                    ),
+                }
+            }
+            "connectWifi" => {
+                let profile = req
+                    .payload
+                    .get("profileName")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let ssid = req
+                    .payload
+                    .get("ssid")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match crate::radio::connect_wifi(profile, ssid) {
+                    Ok(msg) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": msg,
+                            "radio": crate::radio::read_radio_summary(false),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": false,
+                            "error": e,
+                            "radio": crate::radio::read_radio_summary(false),
+                        }),
+                    ),
+                }
+            }
+            "disconnectWifi" => match crate::radio::disconnect_wifi() {
+                Ok(msg) => (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": msg,
+                        "radio": crate::radio::read_radio_summary(false),
+                    }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": false,
+                        "error": e,
+                        "radio": crate::radio::read_radio_summary(false),
+                    }),
+                ),
+            },
+            "setGlobalHotkeysEnabled" => {
+                let enabled = req
+                    .payload
+                    .get("enabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.global_hotkeys_enabled = enabled;
+                });
+                send_dock_command(197);
+                std::thread::sleep(std::time::Duration::from_millis(80));
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": if enabled { "已开启全局系统快捷键" } else { "已关闭全局系统快捷键" },
+                        "state": self.full_state_json(),
+                    }),
+                )
             }
             "setLiveWallpaperEngine" => {
                 let engine = req
@@ -4132,6 +4396,35 @@ fn is_dock_visible() -> bool {
 
 fn is_dock_topmost() -> bool {
     harbor_app_preferences::shell_state::load_from_env().dock_topmost
+}
+
+fn read_hotkeys_snapshot(enabled: bool) -> Value {
+    let default_items = || {
+        vec![
+            json!({ "id": "launcher", "combo": "Alt + Space", "label": "呼出应用启动台", "registered": false }),
+            json!({ "id": "quickCenter", "combo": "Alt + Shift + C", "label": "呼出快捷控制中心", "registered": false }),
+            json!({ "id": "capture", "combo": "Alt + Shift + A", "label": "区域截图与标注", "registered": false }),
+            json!({ "id": "desktopIcons", "combo": "Alt + Shift + D", "label": "隐藏 / 恢复系统桌面图标", "registered": false }),
+            json!({ "id": "liveWallpaperPause", "combo": "Alt + Shift + P", "label": "暂停 / 恢复动态壁纸", "registered": false }),
+            json!({ "id": "island", "combo": "Alt + Shift + I", "label": "打开 / 切换灵动岛", "registered": false }),
+        ]
+    };
+    let path = harbor_app_preferences::local_app_data_from_env()
+        .map(|d| d.join("HarborDesk").join("hotkeys-status.json"));
+    if let Some(p) = path {
+        if let Ok(raw) = std::fs::read_to_string(p) {
+            if let Ok(mut parsed) = serde_json::from_str::<Value>(&raw) {
+                if let Some(obj) = parsed.as_object_mut() {
+                    obj.insert("enabled".to_string(), Value::Bool(enabled));
+                }
+                return parsed;
+            }
+        }
+    }
+    json!({
+        "enabled": enabled,
+        "items": default_items(),
+    })
 }
 
 fn is_activity_island_topmost() -> bool {

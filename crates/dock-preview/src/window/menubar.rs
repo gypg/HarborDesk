@@ -36,7 +36,7 @@ use windows_sys::Win32::{
         },
     },
     UI::{
-        HiDpi::GetDpiForWindow,
+        HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI},
         Input::KeyboardAndMouse::{
             GetKeyState, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_SHIFT,
         },
@@ -858,6 +858,7 @@ struct BarState {
     items: Vec<HitItem>,
     dpi: u32,
     mon_rect: RECT,
+    display_mode: String,
 }
 
 thread_local! {
@@ -868,20 +869,67 @@ fn with_bar<T>(f: impl FnOnce(&mut BarState) -> T) -> Option<T> {
     BAR.with(|cell| cell.try_borrow_mut().ok()?.as_mut().map(f))
 }
 
-fn primary_monitor_rect() -> RECT {
+fn resolve_target_monitor(mode: &str) -> (RECT, u32) {
     unsafe {
-        let mon = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        let m = mode.trim().to_ascii_lowercase();
+        let mon: HMONITOR = if m == "cursor" {
+            let mut pt: POINT = zeroed();
+            if GetCursorPos(&mut pt) != 0 {
+                MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
+            } else {
+                MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
+            }
+        } else if let Some(rest) = m.strip_prefix("monitor:") {
+            if let Ok(target_idx) = rest.parse::<usize>() {
+                unsafe extern "system" fn enum_cb(
+                    hmon: HMONITOR,
+                    _hdc: HDC,
+                    _rc: *mut RECT,
+                    data: LPARAM,
+                ) -> BOOL {
+                    let list = &mut *(data as *mut Vec<(i32, i32, HMONITOR)>);
+                    let mut mi: MONITORINFO = zeroed();
+                    mi.cbSize = size_of::<MONITORINFO>() as u32;
+                    if GetMonitorInfoW(hmon, &mut mi) != 0 {
+                        list.push((mi.rcMonitor.left, mi.rcMonitor.top, hmon));
+                    }
+                    1
+                }
+                let mut mons: Vec<(i32, i32, HMONITOR)> = Vec::new();
+                EnumDisplayMonitors(0, null(), Some(enum_cb), &mut mons as *mut _ as LPARAM);
+                mons.sort_by_key(|(l, t, _)| (*l, *t));
+                mons.get(target_idx)
+                    .map(|(_, _, h)| *h)
+                    .unwrap_or_else(|| {
+                        MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
+                    })
+            } else {
+                MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
+            }
+        } else {
+            MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
+        };
+        let mut dx: u32 = 96;
+        let mut dy: u32 = 96;
+        let dpi = if mon != 0 && GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy) == 0 && dx >= 48 {
+            dx
+        } else {
+            96
+        };
         let mut mi: MONITORINFO = zeroed();
         mi.cbSize = size_of::<MONITORINFO>() as u32;
-        if GetMonitorInfoW(mon, &mut mi) != 0 {
-            return mi.rcMonitor;
+        if mon != 0 && GetMonitorInfoW(mon, &mut mi) != 0 {
+            return (mi.rcMonitor, dpi);
         }
-        RECT {
-            left: 0,
-            top: 0,
-            right: GetSystemMetrics(SM_CXSCREEN).max(1280),
-            bottom: GetSystemMetrics(SM_CYSCREEN).max(720),
-        }
+        (
+            RECT {
+                left: 0,
+                top: 0,
+                right: GetSystemMetrics(SM_CXSCREEN).max(1280),
+                bottom: GetSystemMetrics(SM_CYSCREEN).max(720),
+            },
+            dpi,
+        )
     }
 }
 
@@ -1235,7 +1283,13 @@ fn bar_height_px(dpi: u32) -> i32 {
 /// and never have their caption buttons covered.
 unsafe fn sync_appbar_registration(hwnd: HWND) {
     let Some((want_reserve, already_registered, mon_rect, dpi, topmost)) = with_bar(|s| {
-        (!s.auto_hide, s.appbar_registered, s.mon_rect, s.dpi, s.topmost)
+        (
+            !s.auto_hide && s.display_mode != "cursor",
+            s.appbar_registered,
+            s.mon_rect,
+            s.dpi,
+            s.topmost,
+        )
     }) else {
         return;
     };
@@ -1243,6 +1297,18 @@ unsafe fn sync_appbar_registration(hwnd: HWND) {
         if already_registered {
             unregister_appbar(hwnd);
         }
+        let w = (mon_rect.right - mon_rect.left).max(640);
+        let h = bar_height_px(dpi).max(24);
+        let insert = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        SetWindowPos(
+            hwnd,
+            insert,
+            mon_rect.left,
+            mon_rect.top,
+            w,
+            h,
+            SWP_NOACTIVATE,
+        );
         return;
     }
     let mut abd = AppBarData {
@@ -1741,7 +1807,9 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             match wp {
                 ABN_POSCHANGED => {
                     with_bar(|s| {
-                        s.mon_rect = primary_monitor_rect();
+                        let (mr, dpi) = resolve_target_monitor(&s.display_mode);
+                        s.mon_rect = mr;
+                        s.dpi = dpi.max(96);
                     });
                     sync_appbar_registration(hwnd);
                     render_bar(hwnd);
@@ -1767,6 +1835,26 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_TIMER if wp == TIMER_FS => {
+            let cursor_switched = with_bar(|s| {
+                if s.display_mode == "cursor" && s.open_menu.is_none() {
+                    let (mr, dpi) = resolve_target_monitor("cursor");
+                    if mr.left != s.mon_rect.left
+                        || mr.top != s.mon_rect.top
+                        || mr.right != s.mon_rect.right
+                        || mr.bottom != s.mon_rect.bottom
+                    {
+                        s.mon_rect = mr;
+                        s.dpi = dpi.max(96);
+                        return true;
+                    }
+                }
+                false
+            })
+            .unwrap_or(false);
+            if cursor_switched {
+                sync_appbar_registration(hwnd);
+                render_bar(hwnd);
+            }
             let covered = super::fullscreen::covering(hwnd);
             let state_change = with_bar(|s| {
                 let prev = s.hidden_for_fullscreen;
@@ -2158,8 +2246,9 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         WM_DISPLAYCHANGE | WM_DPICHANGED => {
             with_bar(|s| {
-                s.dpi = GetDpiForWindow(hwnd).max(96);
-                s.mon_rect = primary_monitor_rect();
+                let (mr, dpi) = resolve_target_monitor(&s.display_mode);
+                s.mon_rect = mr;
+                s.dpi = dpi.max(GetDpiForWindow(hwnd)).max(96);
             });
             sync_appbar_registration(hwnd);
             render_bar(hwnd);
@@ -2167,10 +2256,24 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         m if m != 0 && m == preferences_changed_message() => {
             let (dark, accent_rgb) = load_theme_visual();
-            with_bar(|s| {
+            let next_mode = shell_state::load_from_env().shell_display_mode;
+            let mode_changed = with_bar(|s| {
                 s.dark = dark;
                 s.accent_rgb = accent_rgb;
-            });
+                if s.display_mode != next_mode {
+                    s.display_mode = next_mode;
+                    let (mr, dpi) = resolve_target_monitor(&s.display_mode);
+                    s.mon_rect = mr;
+                    s.dpi = dpi.max(96);
+                    true
+                } else {
+                    false
+                }
+            })
+            .unwrap_or(false);
+            if mode_changed {
+                sync_appbar_registration(hwnd);
+            }
             render_bar(hwnd);
             0
         }
@@ -2228,7 +2331,7 @@ pub fn run() -> Result<()> {
 
         let saved = shell_state::load_from_env();
         let (dark, accent_rgb) = load_theme_visual();
-        let mon_rect = primary_monitor_rect();
+        let (mon_rect, init_dpi) = resolve_target_monitor(&saved.shell_display_mode);
         let mut sampler = shared_system_sampler().subscribe();
         sampler.set_interval(Duration::from_secs(1));
         sampler.set_active(true);
@@ -2271,8 +2374,9 @@ pub fn run() -> Result<()> {
                 open_menu: None,
                 tracking_leave: false,
                 items: Vec::new(),
-                dpi: 96,
+                dpi: init_dpi.max(96),
                 mon_rect,
+                display_mode: saved.shell_display_mode.clone(),
             });
         });
 

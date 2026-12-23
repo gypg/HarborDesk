@@ -4,6 +4,7 @@ pub mod bridge;
 pub mod desktop_tools;
 pub mod diagnostics;
 pub mod live_wallpaper;
+pub mod radio;
 pub mod tray_popup;
 pub mod updater;
 pub mod wallpaper_online;
@@ -30,7 +31,10 @@ pub fn app_version() -> &'static str {
         .unwrap_or("0.7.0")
 }
 
-pub use live_wallpaper::stop_live_wallpaper;
+pub use live_wallpaper::{
+    current_status as current_live_wallpaper_status, restore_saved_live_wallpaper_async,
+    stop_live_wallpaper, stop_live_wallpaper_for_shutdown, toggle_live_wallpaper_paused,
+};
 
 #[cfg(windows)]
 pub use host::notify_studio_state_changed;
@@ -246,8 +250,36 @@ pub fn self_check() -> Result<String, String> {
         return Err("白名单校验未生效".into());
     }
     let version = webview2_runtime_version().unwrap_or_else(|| "missing".into());
+    let br_avail = state["brightness"]["available"].as_bool().unwrap_or(false);
+    let br_pct = state["brightness"]["percent"].as_u64().unwrap_or(0);
+    let br_label = state["brightness"]["label"].as_str().unwrap_or("");
+    let is_laptop = state["hardwareEnv"]["isLaptop"].as_bool().unwrap_or(false);
+    let dual_gpu = state["hardwareEnv"]["dualGpu"].as_bool().unwrap_or(false);
+    let overlays = state["hardwareEnv"]["overlayToolsRunning"]
+        .as_array()
+        .map(|a| a.len())
+        .unwrap_or(0);
+    let wifi_label = state["radio"]["wifi"]["stateLabel"].as_str().unwrap_or("");
+    let bt_label = state["radio"]["bluetooth"]["stateLabel"].as_str().unwrap_or("");
+    let mut br_write_note = String::new();
+    if std::env::var("HARBORDOCK_TEST_BRIGHTNESS").as_deref() == Ok("1") && br_avail {
+        let orig = br_pct.min(100) as u8;
+        let probe = if orig > 5 { orig - 1 } else { orig + 1 };
+        audio::set_display_brightness(probe)?;
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        let mid = audio::read_display_brightness().percent;
+        audio::set_display_brightness(orig)?;
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        let restored = audio::read_display_brightness().percent;
+        if mid != probe {
+            return Err(format!(
+                "亮度写入未生效：目标 {probe}%，实测回读 {mid}%（原值 {orig}%）"
+            ));
+        }
+        br_write_note = format!(", brightnessWrite=OK({orig}->{mid}->{restored})");
+    }
     Ok(format!(
-        "harbor-studio self-check OK (widgets={widgets}, webview2={version})"
+        "harbor-studio self-check OK (widgets={widgets}, webview2={version}, brightness={br_avail}:{br_pct}%[{br_label}]{br_write_note}, laptop={is_laptop}, dualGpu={dual_gpu}, overlays={overlays}, wifi=[{wifi_label}], bt=[{bt_label}])"
     ))
 }
 

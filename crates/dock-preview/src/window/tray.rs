@@ -21,7 +21,7 @@ const CMD_TOGGLE_SHOW: u32 = 301;
 pub(super) const TRAY_PANELS: &[(u32, &str)] = &[
     (169, "打开主控台 Studio"),
     (152, "控制中心"),
-    (174, "活动小岛"),
+    (174, "灵动岛"),
     (176, "桌面整理与收纳"),
     (178, "桌面图标管理"),
     (179, "任务栏"),
@@ -198,6 +198,28 @@ unsafe fn show_context_menu(hwnd: HWND, edge_active: bool) {
     if !tool_children.is_empty() {
         entries.push(Entry::submenu("桌面工具", Icon::Spark, tool_children));
     }
+    let live_wp = harbor_studio::current_live_wallpaper_status();
+    if live_wp.active {
+        let wp_label = if live_wp.manual_paused {
+            "恢复动态壁纸播放"
+        } else if live_wp.paused {
+            "动态壁纸已自动暂停（点此手动暂停）"
+        } else {
+            "暂停动态壁纸"
+        };
+        entries.push(Entry::action(194, wp_label, Icon::Spark));
+    }
+    let icons_hidden = harbor_studio::desktop_tools::read_desktop_icons_status().hidden;
+    entries.push(Entry::action(
+        195,
+        if icons_hidden {
+            "恢复显示系统桌面图标"
+        } else {
+            "一键隐藏系统桌面图标"
+        },
+        Icon::Layers,
+    ));
+    entries.push(Entry::action(196, "检查更新（GitHub）", Icon::Open));
     entries.push(Entry::Separator);
     if edge_active {
         entries.push(Entry::checked(

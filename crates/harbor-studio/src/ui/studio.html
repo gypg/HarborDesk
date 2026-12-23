@@ -2739,6 +2739,28 @@ svg { display: block; }
             <button class="action-pill" data-pick-mpv="1">${storage.mpvAvailable ? '更换 mpv.exe' : '指定 mpv.exe'}</button>
             ${storage.mpvPath ? `<button class="action-pill" data-reveal-item="${esc(storage.mpvPath)}">定位</button>` : ''}
           </div>
+        </div>
+        <div class="setting-row" style="padding-top:7px;padding-bottom:7px;gap:10px;flex-wrap:wrap;align-items:center;">
+          <div class="row-copy" style="min-width:210px;flex:1;">
+            <div class="row-title" style="font-size:12.5px;">智能性能护航 · 自动暂停解码${live.active ? `<span class="badge ${live.paused ? '' : 'ok'}" style="margin-left:8px;">${esc(live.pauseLabel || (live.paused ? '已暂停' : '播放中'))}</span>` : ''}</div>
+            <div class="row-desc">玩游戏、看全屏视频、窗口最大化遮挡桌面或使用电池时自动暂停动态壁纸，空闲立刻续播，并支持开机与重启后自动恢复</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button class="seg-btn ${live.pauseFullscreen !== false ? 'active' : ''}" data-wp-policy="pauseFullscreen">全屏自动暂停</button>
+            <button class="seg-btn ${live.pauseMaximized !== false ? 'active' : ''}" data-wp-policy="pauseMaximized">最大化遮挡暂停</button>
+            <button class="seg-btn ${live.pauseBattery !== false ? 'active' : ''}" data-wp-policy="pauseBattery">电池省电暂停</button>
+          </div>
+        </div>
+        <div class="setting-row" style="padding-top:7px;padding-bottom:7px;gap:10px;flex-wrap:wrap;align-items:center;">
+          <div class="row-copy" style="min-width:180px;flex:1;">
+            <div class="row-title" style="font-size:12.5px;">多屏显示目标（已检测到 ${(live.displays || []).length || 1} 块显示器）</div>
+            <div class="row-desc">单屏默认铺满主屏；接外接显示器或双屏办公时，可一键跨屏全景铺满或指定副屏单独播放</div>
+          </div>
+          <div class="seg-group" style="flex-wrap:wrap;">
+            <button class="seg-btn ${(live.displayMode || 'primary')==='primary'?'active':''}" data-wp-display="primary">仅主屏</button>
+            <button class="seg-btn ${live.displayMode==='span'?'active':''}" data-wp-display="span">跨屏全景</button>
+            ${(live.displays || []).length > 1 ? (live.displays || []).map(d => `<button class="seg-btn ${live.displayMode===d.modeKey?'active':''}" data-wp-display="${esc(d.modeKey)}">${esc(d.label)}</button>`).join('') : ''}
+          </div>
         </div>`;
       const catChips = (wpFilter !== 'cloud' && wpFilter !== 'online' && categories.length) ? `
         <div class="setting-row" style="padding-top:10px;padding-bottom:10px;gap:6px;flex-wrap:wrap;justify-content:flex-start;">
@@ -2821,6 +2843,7 @@ svg { display: block; }
               ${(cloudItems.length > 0 || wpFilter === 'cloud') ? `<button class="seg-btn ${wpFilter==='cloud'?'active':''}" data-wp-filter="cloud">云端清单 (${cloudItems.length})</button>` : ''}
               <button class="seg-btn ${wpFilter==='scenes'?'active':''}" data-wp-filter="scenes">场景 (${allScenes.length})</button>
             </div>
+            ${live.active ? `<button class="action-pill" data-toggle-wp-pause="1">${live.manualPaused ? '继续播放' : '暂停'}</button>` : ''}
             ${live.active ? `<button class="action-pill" data-toggle-wp-mute="1">${live.muted ? '开启声音' : '静音'}</button>` : ''}
             ${live.active ? `<button class="action-pill" data-stop-live-wp="1">停止动态壁纸</button>` : ''}
             ${(live.active ? live.path : curPath) ? `<button class="action-pill" data-reveal-item="${esc(live.active ? live.path : curPath)}">定位文件</button>` : ''}
@@ -3037,11 +3060,60 @@ svg { display: block; }
             <div class="row-copy"><div class="row-title">开机自动启动</div><div class="row-desc">登录 Windows 后自动在后台运行 HarborDock</div></div>
             <button class="lume-switch" role="switch" aria-checked="${!!a.autostart}" data-pref-toggle="autostart"></button>
           </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">顶栏与灵动岛显示屏幕</div><div class="row-desc">多屏或外接显示器场景下指定顶部状态栏和灵动岛所在屏幕，热插拔断开自动回退主屏</div></div>
+            <div class="seg-group">
+              ${(() => {
+                const curMode = S.shellDisplayMode || 'primary';
+                const displays = ((S.wallpapers && S.wallpapers.liveWallpaper && S.wallpapers.liveWallpaper.displays) || []);
+                let btns = `<button class="seg-btn ${curMode==='primary'?'active':''}" data-shell-display="primary">主显示器</button>`
+                  + `<button class="seg-btn ${curMode==='cursor'?'active':''}" data-shell-display="cursor">跟随鼠标</button>`;
+                if (displays.length > 1) {
+                  btns += displays.map(d => `<button class="seg-btn ${curMode===d.modeKey?'active':''}" data-shell-display="${esc(d.modeKey)}">${esc(d.label)}</button>`).join('');
+                }
+                return btns;
+              })()}
+            </div>
+          </div>
+        </div>
+        <div class="group-label">全局系统快捷键（随时一键唤出）</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">启用全局快捷键</div><div class="row-desc">任意应用前台均可直接按键呼出启动台、控制中心、截图、显隐桌面图标或暂停动态壁纸</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${!(S.hotkeys && S.hotkeys.enabled === false)}" data-toggle-hotkeys="1"></button>
+          </div>
+          ${((S.hotkeys && S.hotkeys.items) || []).map(hk => {
+            const enabled = !(S.hotkeys && S.hotkeys.enabled === false);
+            const stateBadge = !enabled
+              ? '<span class="badge">已关闭</span>'
+              : (hk.registered ? '<span class="badge ok">已生效</span>' : '<span class="badge warn" title="可能被 PowerToys 或其他软件占用">被占用</span>');
+            return `<div class="setting-row" style="padding-top:9px;padding-bottom:9px;">
+              <div class="row-copy"><div class="row-title" style="font-size:13px;">${esc(hk.label)}</div></div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <code style="padding:3px 9px;border-radius:7px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);font-size:12px;">${esc(hk.combo)}</code>
+                ${stateBadge}
+              </div>
+            </div>`;
+          }).join('')}
         </div>`;
       return;
     }
 
     if (activeSettingsSec === 'perf') {
+      const hw = S.hardwareEnv || {};
+      const gpus = hw.gpus || [];
+      const overlays = hw.overlayToolsRunning || [];
+      const gpuPref = hw.gpuPreference || 'system_default';
+      const br = S.brightness || {};
+      const gpuSummary = gpus.length
+        ? gpus.map(g => {
+            const tag = g.kind === 'igpu' ? '核显' : g.kind === 'dgpu' ? '独显' : g.kind === 'virtual' ? '虚拟屏' : '显卡';
+            return `${tag}: ${g.name}`;
+          }).join(' · ')
+        : '正在检测显卡适配器';
+      const powerSummary = hw.hasBattery
+        ? (hw.onAcPower ? `笔记本 · 已接电源${hw.batteryPercent != null ? ` (${hw.batteryPercent}%)` : ''}` : `笔记本 · 电池供电${hw.batteryPercent != null ? ` (${hw.batteryPercent}%)` : ''}`)
+        : '台式机 / 外接电源';
       body.innerHTML = `
         <h3 class="settings-page-title">性能与游戏</h3>
         <div class="group-label">动态资源调度</div>
@@ -3057,6 +3129,26 @@ svg { display: block; }
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">全屏应用自动让位</div><div class="row-desc">检测到全屏游戏或演示时自动进入免打扰</div></div>
             <button class="lume-switch" role="switch" aria-checked="${!!a.autoGameMode}" data-pref-toggle="autoGameMode"></button>
+          </div>
+        </div>
+        <div class="group-label">笔记本与双显卡适配（实时硬件感知）</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy">
+              <div class="row-title">GPU 渲染偏好（双显卡推荐核显节能）</div>
+              <div class="row-desc">将 HarborDock 固定至节能核显，可避免唤醒独显掉电并显著降低游戏加加/RTSS 误挂钩概率（下次重启生效）</div>
+            </div>
+            <div class="seg-group">
+              <button class="seg-btn ${gpuPref!=='power_saving'?'active':''}" data-gpu-pref="system_default">系统默认</button>
+              <button class="seg-btn ${gpuPref==='power_saving'?'active':''}" data-gpu-pref="power_saving">核显节能</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy">
+              <div class="row-title">当前硬件画像 · ${esc(powerSummary)}</div>
+              <div class="row-desc">${esc(gpuSummary)}${br.available ? ` · 亮度控制：${esc(br.label || '已就绪')}` : ''}${overlays.length ? ` · 检测到监控软件：${esc(overlays.join('、'))}` : ''}</div>
+            </div>
+            <span class="badge ${hw.dualGpu || hw.hasBattery ? 'ok' : ''}">${hw.dualGpu ? '双显卡已识别' : (hw.hasBattery ? '笔记本模式' : '桌面模式')}</span>
           </div>
         </div>`;
       return;
@@ -4591,6 +4683,57 @@ svg { display: block; }
     }
     if (e.target.closest('[data-stop-live-wp]')) {
       const res = await rpc('stopLiveWallpaper');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-toggle-wp-pause]')) {
+      const res = await rpc('toggleLiveWallpaperPause');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const wpDisp = e.target.closest('[data-wp-display]');
+    if (wpDisp) {
+      animatePulse(wpDisp);
+      const res = await rpc('setLiveWallpaperDisplayMode', { mode: wpDisp.dataset.wpDisplay });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const wpPol = e.target.closest('[data-wp-policy]');
+    if (wpPol) {
+      animatePulse(wpPol);
+      const key = wpPol.dataset.wpPolicy;
+      const live = (S && S.wallpapers && S.wallpapers.liveWallpaper) || {};
+      const next = {
+        pauseFullscreen: live.pauseFullscreen !== false,
+        pauseMaximized: live.pauseMaximized !== false,
+        pauseBattery: live.pauseBattery !== false,
+      };
+      next[key] = !next[key];
+      const res = await rpc('setLiveWallpaperPausePolicy', next);
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-toggle-hotkeys]')) {
+      const enabled = !(S && S.hotkeys && S.hotkeys.enabled === false);
+      const res = await rpc('setGlobalHotkeysEnabled', { enabled: !enabled });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const shDisp = e.target.closest('[data-shell-display]');
+    if (shDisp) {
+      const res = await rpc('setShellDisplayMode', { mode: shDisp.dataset.shellDisplay });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const gpuPrefBtn = e.target.closest('[data-gpu-pref]');
+    if (gpuPrefBtn) {
+      const res = await rpc('setGpuPreference', { mode: gpuPrefBtn.dataset.gpuPref });
       if (res && res.state) syncState(res.state);
       if (res && (res.message || res.error)) toast(res.message || res.error);
       return;

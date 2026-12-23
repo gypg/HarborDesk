@@ -9,6 +9,8 @@ use std::{env, path::PathBuf};
 pub(super) struct State {
     store: Option<Store>,
     mode: Option<Mode>,
+    has_saved_file: bool,
+    file_path: Option<PathBuf>,
     error: Option<String>,
 }
 
@@ -17,6 +19,8 @@ impl State {
         Self {
             store: None,
             mode: None,
+            has_saved_file: false,
+            file_path: None,
             error: Some(message.into()),
         }
     }
@@ -27,6 +31,7 @@ pub(super) fn open() -> State {
         Ok(directory) => directory,
         Err(error) => return State::unavailable(error),
     };
+    let file_path = directory.join(harbor_dock_startup::FILE_NAME);
     let store = match Store::open_in(directory) {
         Ok(store) => store,
         Err(error) => return State::unavailable(error.to_string()),
@@ -34,6 +39,8 @@ pub(super) fn open() -> State {
     let mut state = State {
         store: Some(store),
         mode: None,
+        has_saved_file: file_path.is_file(),
+        file_path: Some(file_path),
         error: None,
     };
     refresh(&mut state);
@@ -54,6 +61,7 @@ pub(super) fn refresh(state: &mut State) {
     let Some(store) = state.store.as_ref() else {
         return;
     };
+    state.has_saved_file = state.file_path.as_ref().is_some_and(|p| p.is_file());
     match store.read() {
         Ok(mode) => {
             state.mode = Some(mode);
@@ -67,6 +75,9 @@ pub(super) fn refresh(state: &mut State) {
 }
 
 pub(super) fn wants_edge(state: &State) -> bool {
+    if !state.has_saved_file && state.error.is_none() {
+        return true;
+    }
     state.mode == Some(Mode::Edge)
 }
 
@@ -82,7 +93,8 @@ pub(super) fn menu_item(state: &State) -> (String, u32) {
             windows_sys::Win32::UI::WindowsAndMessaging::MF_GRAYED,
         );
     };
-    let flags = if mode == Mode::Edge {
+    let effective_edge = (!state.has_saved_file && state.error.is_none()) || mode == Mode::Edge;
+    let flags = if effective_edge {
         windows_sys::Win32::UI::WindowsAndMessaging::MF_CHECKED
     } else {
         windows_sys::Win32::UI::WindowsAndMessaging::MF_UNCHECKED
@@ -98,7 +110,8 @@ pub(super) fn toggle(state: &mut State) -> Result<String, String> {
             .clone()
             .unwrap_or_else(|| "启动偏好不可读取".into())
     })?;
-    let next = if current == Mode::Edge {
+    let effective_edge = (!state.has_saved_file && state.error.is_none()) || current == Mode::Edge;
+    let next = if effective_edge {
         Mode::Window
     } else {
         Mode::Edge
@@ -108,6 +121,7 @@ pub(super) fn toggle(state: &mut State) -> Result<String, String> {
         .as_ref()
         .ok_or_else(|| "启动偏好存储不可用".to_owned())?;
     store.set(next).map_err(|error| error.to_string())?;
+    state.has_saved_file = true;
     state.mode = Some(next);
     state.error = None;
     Ok(if next == Mode::Edge {
