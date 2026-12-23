@@ -18,6 +18,53 @@ pub struct AudioOutputDevice {
     pub is_default: bool,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAudioSession {
+    pub pid: u32,
+    pub name: String,
+    pub process_name: String,
+    pub volume: u8,
+    pub muted: bool,
+    pub active: bool,
+}
+
+pub(crate) fn friendly_audio_app_name(stem: &str) -> String {
+    match stem.to_ascii_lowercase().as_str() {
+        "cloudmusic" => "网易云音乐".into(),
+        "qqmusic" => "QQ音乐".into(),
+        "kugou" | "kgmusic" => "酷狗音乐".into(),
+        "kwmusic" | "kwbox" => "酷我音乐".into(),
+        "sodamusic" | "soda" => "汽水音乐".into(),
+        "bodian" | "bodianmusic" => "波点音乐".into(),
+        "lx-music-desktop" | "lxmusic" => "洛雪音乐".into(),
+        "spotify" => "Spotify".into(),
+        "applemusic" => "Apple Music".into(),
+        "yesplaymusic" => "YesPlayMusic".into(),
+        "foobar2000" => "foobar2000".into(),
+        "musicbee" => "MusicBee".into(),
+        "aimp" => "AIMP".into(),
+        "msedge" => "Microsoft Edge".into(),
+        "chrome" => "Google Chrome".into(),
+        "firefox" => "Firefox".into(),
+        "wechat" | "weixin" => "微信".into(),
+        "qq" => "QQ".into(),
+        "discord" => "Discord".into(),
+        "bilibili" => "哔哩哔哩".into(),
+        "potplayer" | "potplayermini64" => "PotPlayer".into(),
+        "vlc" => "VLC".into(),
+        "harbordock" => "HarborDock".into(),
+        other if !other.is_empty() => {
+            let mut chars = other.chars();
+            match chars.next() {
+                Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+                None => "应用".into(),
+            }
+        }
+        _ => "系统声音".into(),
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrightnessState {
@@ -815,5 +862,253 @@ mod tests {
         assert!(set_default_audio_output("   ").is_err());
         let br = read_display_brightness();
         assert!(br.percent <= 100);
+        assert_eq!(friendly_audio_app_name("cloudmusic"), "网易云音乐");
+        assert_eq!(friendly_audio_app_name("QQMusic"), "QQ音乐");
+        let sessions = list_app_audio_sessions();
+        assert!(sessions.len() <= 10);
+    }
+}
+#[cfg(windows)]
+mod session_mixer {
+    use super::*;
+    use std::collections::HashMap;
+    use windows::core::Interface;
+    use windows::Win32::Media::Audio::{
+        eMultimedia, eRender, AudioSessionStateActive, IAudioSessionControl2,
+        IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
+    };
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
+    };
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    fn process_stem(pid: u32) -> Option<String> {
+        if pid == 0 {
+            return None;
+        }
+        unsafe {
+            let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if handle == 0 {
+                return None;
+            }
+            let mut buf = vec![0u16; 512];
+            let mut len = buf.len() as u32;
+            let ok = QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &mut len);
+            CloseHandle(handle);
+            if ok == 0 || len == 0 {
+                return None;
+            }
+            let full = String::from_utf16_lossy(&buf[..len as usize]);
+            let fname = full.rsplit(['\\', '/']).next().unwrap_or("");
+            let stem = fname
+                .strip_suffix(".exe")
+                .or_else(|| fname.strip_suffix(".EXE"))
+                .unwrap_or(fname)
+                .trim();
+            if stem.is_empty() {
+                None
+            } else {
+                Some(stem.to_string())
+            }
+        }
+    }
+
+    pub fn list_sessions() -> Vec<AppAudioSession> {
+        unsafe {
+            let com_ok = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+            struct Guard(bool);
+            impl Drop for Guard {
+                fn drop(&mut self) {
+                    if self.0 {
+                        unsafe { CoUninitialize() };
+                    }
+                }
+            }
+            let _g = Guard(com_ok);
+
+            let Ok(enumerator) =
+                CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
+            else {
+                return Vec::new();
+            };
+            let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia) else {
+                return Vec::new();
+            };
+            let Ok(mgr) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {
+                return Vec::new();
+            };
+            let Ok(list) = mgr.GetSessionEnumerator() else {
+                return Vec::new();
+            };
+            let count = list.GetCount().unwrap_or(0);
+            let mut by_proc: HashMap<String, AppAudioSession> = HashMap::new();
+            for idx in 0..count {
+                let Ok(ctrl) = list.GetSession(idx) else {
+                    continue;
+                };
+                let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
+                    continue;
+                };
+                let pid = ctrl2.GetProcessId().unwrap_or(0);
+                let Some(stem) = process_stem(pid) else {
+                    continue;
+                };
+                let key = stem.to_ascii_lowercase();
+                if key.ends_with("_proxy") || key == "audiodg" {
+                    continue;
+                }
+                let Ok(simple) = ctrl.cast::<ISimpleAudioVolume>() else {
+                    continue;
+                };
+                let vol = (simple.GetMasterVolume().unwrap_or(1.0).clamp(0.0, 1.0) * 100.0).round()
+                    as u8;
+                let muted = simple.GetMute().map(|b| b.as_bool()).unwrap_or(false);
+                let active = ctrl.GetState().map(|s| s == AudioSessionStateActive).unwrap_or(false);
+                by_proc
+                    .entry(key)
+                    .and_modify(|e| {
+                        if active && !e.active {
+                            e.pid = pid;
+                            e.volume = vol;
+                            e.muted = muted;
+                            e.active = true;
+                        }
+                    })
+                    .or_insert_with(|| AppAudioSession {
+                        pid,
+                        name: friendly_audio_app_name(&stem),
+                        process_name: stem,
+                        volume: vol,
+                        muted,
+                        active,
+                    });
+            }
+            let mut out: Vec<AppAudioSession> = by_proc.into_values().collect();
+            out.sort_by(|a, b| b.active.cmp(&a.active).then_with(|| a.name.cmp(&b.name)));
+            out.truncate(10);
+            out
+        }
+    }
+
+    pub fn mutate_session(
+        target_pid: u32,
+        target_proc: Option<&str>,
+        volume: Option<u8>,
+        muted: Option<bool>,
+    ) -> Result<Vec<AppAudioSession>, String> {
+        let proc_low = target_proc
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty());
+        unsafe {
+            let com_ok = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+            struct Guard(bool);
+            impl Drop for Guard {
+                fn drop(&mut self) {
+                    if self.0 {
+                        unsafe { CoUninitialize() };
+                    }
+                }
+            }
+            let _g = Guard(com_ok);
+
+            let enumerator: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                    .map_err(|e| format!("初始化音频枚举器失败：{e}"))?;
+            let device = enumerator
+                .GetDefaultAudioEndpoint(eRender, eMultimedia)
+                .map_err(|e| format!("未找到默认音频输出设备：{e}"))?;
+            let mgr: IAudioSessionManager2 = device
+                .Activate(CLSCTX_ALL, None)
+                .map_err(|e| format!("打开音频会话管理器失败：{e}"))?;
+            let list = mgr
+                .GetSessionEnumerator()
+                .map_err(|e| format!("枚举应用音频会话失败：{e}"))?;
+            let count = list.GetCount().unwrap_or(0);
+            let mut touched = false;
+            for idx in 0..count {
+                let Ok(ctrl) = list.GetSession(idx) else {
+                    continue;
+                };
+                let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
+                    continue;
+                };
+                let pid = ctrl2.GetProcessId().unwrap_or(0);
+                let matched = pid == target_pid
+                    || proc_low.as_deref().is_some_and(|want| {
+                        process_stem(pid)
+                            .map(|s| s.to_ascii_lowercase() == want)
+                            .unwrap_or(false)
+                    });
+                if !matched {
+                    continue;
+                }
+                if let Ok(simple) = ctrl.cast::<ISimpleAudioVolume>() {
+                    if let Some(v) = volume {
+                        let scalar = (v.min(100) as f32) / 100.0;
+                        if simple.SetMasterVolume(scalar, std::ptr::null()).is_ok() {
+                            if v > 0 {
+                                let _ = simple.SetMute(false, std::ptr::null());
+                            }
+                            touched = true;
+                        }
+                    }
+                    if let Some(m) = muted {
+                        if simple.SetMute(m, std::ptr::null()).is_ok() {
+                            touched = true;
+                        }
+                    }
+                }
+            }
+            if !touched {
+                return Err("未找到对应的应用音频会话".into());
+            }
+        }
+        Ok(list_sessions())
+    }
+}
+
+pub fn list_app_audio_sessions() -> Vec<AppAudioSession> {
+    #[cfg(windows)]
+    {
+        session_mixer::list_sessions()
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
+}
+
+pub fn set_app_audio_volume(
+    pid: u32,
+    process_name: Option<&str>,
+    percent: u8,
+) -> Result<Vec<AppAudioSession>, String> {
+    #[cfg(windows)]
+    {
+        session_mixer::mutate_session(pid, process_name, Some(percent.min(100)), None)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (pid, process_name, percent);
+        Err("仅 Windows 支持应用独立音量调节".into())
+    }
+}
+
+pub fn set_app_audio_mute(
+    pid: u32,
+    process_name: Option<&str>,
+    muted: bool,
+) -> Result<Vec<AppAudioSession>, String> {
+    #[cfg(windows)]
+    {
+        session_mixer::mutate_session(pid, process_name, None, Some(muted))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (pid, process_name, muted);
+        Err("仅 Windows 支持应用独立静音".into())
     }
 }

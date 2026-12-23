@@ -665,6 +665,7 @@ struct State {
     music: Option<MusicControls>,
     external_media: Option<crate::gsmtc::ExternalMediaSnapshot>,
     gsmtc_sender: Option<crate::gsmtc::GsmtcCommandSender>,
+    lyrics_sync: RefCell<crate::lyrics_sync::LyricsSyncService>,
     consumer: Option<std::rc::Rc<crate::reminders::Consumer>>,
     profile: String,
     feed: Option<PerformanceFeed>,
@@ -904,6 +905,28 @@ fn build_model(s: &State) -> RenderModel {
     if !view.active {
         if let Some(ext) = &s.external_media {
             view = ext.to_view();
+            if let Some(tl) = ext.timeline {
+                let pos = tl.current_position(ext.playing);
+                let dur = if tl.duration_secs > 1.0 {
+                    Some(tl.duration_secs)
+                } else {
+                    None
+                };
+                if let Ok(mut lyr) = s.lyrics_sync.try_borrow_mut() {
+                    if let Some(line) =
+                        lyr.current_lyric(&ext.title, &ext.artist, &ext.album, dur, pos)
+                    {
+                        if !s.expanded && ext.playing {
+                            view.title = format!("♪ {line}");
+                        }
+                        if view.details.is_empty() {
+                            view.details = format!("♪ {line}");
+                        } else {
+                            view.details = format!("♪ {line}\r\n{}", view.details);
+                        }
+                    }
+                }
+            }
         }
     }
     let has_reminder = s.reminder.is_some();
@@ -3317,9 +3340,10 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         }
         WM_MOUSEWHEEL => {
             let delta = ((w >> 16) as u16) as i16;
+            let shift_down = (w & 0x0004) != 0;
             if delta != 0 {
                 if let Some(cell) = slot(hwnd) {
-                    let (expanded, next_tab) = {
+                    let (expanded, next_tab, has_media, media_src, media_plat, media_accent) = {
                         let s = cell.borrow();
                         let tabs = [
                             ExpandTab::Monitor,
@@ -3331,9 +3355,50 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                         let cur = tabs.iter().position(|t| *t == s.tab).unwrap_or(0) as isize;
                         let step = if delta < 0 { 1 } else { -1 };
                         let next = tabs[(cur + step).rem_euclid(tabs.len() as isize) as usize];
-                        (s.expanded, next)
+                        let (hm, src, plat, acc) = if let Some(ext) = &s.external_media {
+                            (
+                                true,
+                                ext.source_id.clone(),
+                                ext.platform.clone(),
+                                ext.artwork
+                                    .as_ref()
+                                    .map(|a| a.accent_rgb)
+                                    .unwrap_or(s.theme_accent),
+                            )
+                        } else if s.view.active && s.music.is_some() {
+                            (
+                                true,
+                                "harbordock.exe".to_string(),
+                                "HarborDock 音乐".to_string(),
+                                s.theme_accent,
+                            )
+                        } else {
+                            (false, String::new(), String::new(), s.theme_accent)
+                        };
+                        (s.expanded, next, hm, src, plat, acc)
                     };
-                    if expanded {
+                    if shift_down && has_media {
+                        let act = if delta > 0 {
+                            HitAction::Previous
+                        } else {
+                            HitAction::Next
+                        };
+                        execute_action(hwnd, act);
+                        let mut s = cell.borrow_mut();
+                        s.toast = Some(Toast {
+                            text: if delta > 0 {
+                                "上一首".into()
+                            } else {
+                                "下一首".into()
+                            },
+                            accent: media_accent,
+                            is_check: false,
+                            expires_at: std::time::Instant::now()
+                                + std::time::Duration::from_millis(1200),
+                        });
+                        drop(s);
+                        sync_targets(hwnd, false);
+                    } else if expanded {
                         let act = match next_tab {
                             ExpandTab::Monitor => HitAction::TabMonitor,
                             ExpandTab::Clock => HitAction::TabClock,
@@ -3342,6 +3407,22 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                             ExpandTab::Stash => HitAction::TabStash,
                         };
                         execute_action(hwnd, act);
+                    } else if has_media {
+                        let steps = if delta > 0 { 1 } else { -1 };
+                        if let Some(out) =
+                            crate::media_volume::adjust_source_volume(&media_src, &media_plat, steps)
+                        {
+                            let mut s = cell.borrow_mut();
+                            s.toast = Some(Toast {
+                                text: format!("{} {}%", out.target_label, out.percent),
+                                accent: media_accent,
+                                is_check: false,
+                                expires_at: std::time::Instant::now()
+                                    + std::time::Duration::from_millis(1600),
+                            });
+                            drop(s);
+                            sync_targets(hwnd, false);
+                        }
                     }
                 }
             }
@@ -3574,6 +3655,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         music: reader.as_ref().and_then(|source| source.controls(&observation)),
         external_media: initial_external,
         gsmtc_sender,
+        lyrics_sync: RefCell::new(crate::lyrics_sync::LyricsSyncService::start()),
         consumer: reminders.clone(),
         profile: options.profile.key().to_owned(),
         feed: None,

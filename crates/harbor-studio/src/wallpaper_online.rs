@@ -28,6 +28,9 @@ impl OnlineQuery {
             "wallpaperwaves" => "wallpaperwaves",
             "loopwalls" => "loopwalls",
             "wallhaven" => "wallhaven",
+            "motionbgs" => "motionbgs",
+            "bing" => "bing",
+            "safebooru" => "safebooru",
             _ => "all",
         };
         let res = match resolution.trim().to_ascii_lowercase().as_str() {
@@ -74,9 +77,17 @@ pub struct OnlineWallpaperItem {
     pub resolution: String,
     pub size_bytes: u64,
     pub thumbnail_url: String,
+    #[serde(default)]
+    pub preview_url: String,
     pub media_url: String,
     pub page_url: String,
     pub file_ext: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub favorite: bool,
     pub downloaded: bool,
     pub local_path: String,
 }
@@ -85,12 +96,16 @@ pub struct OnlineWallpaperItem {
 #[serde(rename_all = "camelCase")]
 pub struct OnlineDownloadStatus {
     pub active: bool,
+    pub task_id: String,
     pub item_id: String,
     pub title: String,
     pub source_label: String,
     pub status: String,
     pub received_bytes: u64,
     pub total_bytes: u64,
+    pub speed_bytes_per_sec: u64,
+    pub connections: u8,
+    pub resumed: bool,
     pub target_path: String,
     pub error: String,
 }
@@ -104,6 +119,7 @@ pub struct OnlineCatalogSnapshot {
     pub error: String,
     pub source_notes: Vec<String>,
     pub items: Vec<OnlineWallpaperItem>,
+    pub favorites: Vec<OnlineWallpaperItem>,
     pub has_more: bool,
     pub download: OnlineDownloadStatus,
 }
@@ -151,6 +167,71 @@ fn download_state() -> &'static Mutex<OnlineDownloadStatus> {
             ..Default::default()
         })
     })
+}
+
+fn favorites_store_path() -> Option<PathBuf> {
+    harbor_app_preferences::resolve_data_root_from_env()
+        .map(|root| root.join("Wallpaper").join("online_favorites.json"))
+}
+
+fn favorites_state() -> &'static Mutex<Vec<OnlineWallpaperItem>> {
+    static FAVS: OnceLock<Mutex<Vec<OnlineWallpaperItem>>> = OnceLock::new();
+    FAVS.get_or_init(|| {
+        let initial = favorites_store_path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|s| serde_json::from_str::<Vec<OnlineWallpaperItem>>(&s).ok())
+            .unwrap_or_default();
+        Mutex::new(initial)
+    })
+}
+
+fn persist_favorites(list: &[OnlineWallpaperItem]) {
+    let Some(path) = favorites_store_path() else {
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(list) {
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, json).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+}
+
+pub fn toggle_online_favorite(item_id: &str) -> Result<bool, String> {
+    let target_id = item_id.trim();
+    if target_id.is_empty() {
+        return Err("缺少壁纸 ID".into());
+    }
+    let candidate = runtime_state().lock().ok().and_then(|st| {
+        st.items
+            .iter()
+            .find(|i| i.id == target_id)
+            .cloned()
+            .or_else(|| st.known_items.get(target_id).cloned())
+    });
+    let now_fav = {
+        let mut favs = favorites_state()
+            .lock()
+            .map_err(|_| "收藏状态锁异常".to_string())?;
+        if let Some(pos) = favs.iter().position(|f| f.id == target_id) {
+            favs.remove(pos);
+            persist_favorites(&favs);
+            false
+        } else if let Some(mut item) = candidate {
+            item.favorite = true;
+            favs.insert(0, item);
+            favs.truncate(200);
+            persist_favorites(&favs);
+            true
+        } else {
+            return Err("未找到该在线壁纸，请刷新列表后再试".into());
+        }
+    };
+    crate::notify_studio_state_changed();
+    Ok(now_fav)
 }
 
 fn url_encode_component(raw: &str) -> String {
@@ -297,7 +378,12 @@ fn find_existing_local_path(storage_root: &Path, item: &OnlineWallpaperItem) -> 
 }
 
 fn annotate_online_local_presence(storage_root: &Path, items: &mut [OnlineWallpaperItem]) {
+    let fav_ids: std::collections::HashSet<String> = favorites_state()
+        .lock()
+        .map(|g| g.iter().map(|i| i.id.clone()).collect())
+        .unwrap_or_default();
     for item in items.iter_mut() {
+        item.favorite = fav_ids.contains(&item.id);
         if let Some(found) = find_existing_local_path(storage_root, item) {
             item.downloaded = true;
             item.local_path = found.to_string_lossy().to_string();
@@ -491,10 +577,14 @@ pub(crate) fn parse_wallpaperwaves_posts(raw_json: &str) -> Result<Vec<OnlineWal
             kind: "video".to_string(),
             resolution,
             size_bytes: 0,
+            preview_url: thumbnail_url.clone(),
             thumbnail_url,
             media_url,
             page_url,
             file_ext: "mp4".to_string(),
+            author: String::new(),
+            tags: Vec::new(),
+            favorite: false,
             downloaded: false,
             local_path: String::new(),
         });
@@ -552,10 +642,14 @@ pub(crate) fn parse_loopwalls_posts(raw_json: &str) -> Result<Vec<OnlineWallpape
             kind: "video".to_string(),
             resolution,
             size_bytes: 0,
+            preview_url: thumbnail_url.clone(),
             thumbnail_url,
             media_url,
             page_url,
             file_ext: "mp4".to_string(),
+            author: String::new(),
+            tags: Vec::new(),
+            favorite: false,
             downloaded: false,
             local_path: String::new(),
         });
@@ -667,15 +761,379 @@ pub(crate) fn parse_wallhaven_search(
             kind: "image".to_string(),
             resolution,
             size_bytes: row.get("file_size").and_then(Value::as_u64).unwrap_or(0),
+            preview_url: media_url.clone(),
             thumbnail_url,
             media_url,
             page_url,
             file_ext: file_ext.to_string(),
+            author: String::new(),
+            tags: Vec::new(),
+            favorite: false,
             downloaded: false,
             local_path: String::new(),
         });
     }
     Ok((out, current_page < last_page))
+}
+
+pub(crate) fn parse_motionbgs_html(
+    html: &str,
+    category_hint: &str,
+) -> Vec<OnlineWallpaperItem> {
+    let mut out = Vec::new();
+    let mut seen_ids = std::collections::HashSet::new();
+    for segment in html.split("<div class=tmb>").skip(1) {
+        let block = if segment.len() > 1400 {
+            &segment[..1400]
+        } else {
+            segment
+        };
+        let title = extract_attr_value(block, "title=\"", "\"")
+            .or_else(|| extract_attr_value(block, "alt=\"", "\""))
+            .map(|t| decode_html_entities(&t))
+            .map(|t| {
+                t.trim_end_matches(" live wallpaper")
+                    .trim_end_matches(" Live Wallpaper")
+                    .trim()
+                    .to_string()
+            })
+            .unwrap_or_default();
+        let href = extract_attr_value(block, "href=/", ">")
+            .or_else(|| extract_attr_value(block, "href=\"/", "\""))
+            .map(|s| s.split_whitespace().next().unwrap_or("").trim_matches('"').to_string())
+            .unwrap_or_default();
+        let Some(media_pos) = block.find("media/") else {
+            continue;
+        };
+        let media_rest = &block[media_pos + 6..];
+        let media_end = media_rest
+            .find(|c: char| c == ' ' || c == '>' || c == '"' || c == '\'')
+            .unwrap_or(media_rest.len());
+        let media_rel = &media_rest[..media_end];
+        let Some((id_part, file_part)) = media_rel.split_once('/') else {
+            continue;
+        };
+        if id_part.is_empty() || !id_part.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        if !seen_ids.insert(id_part.to_string()) {
+            continue;
+        }
+        let file_clean = file_part.trim_end_matches(".webp");
+        let slug = file_clean
+            .split('.')
+            .next()
+            .unwrap_or(href.trim_matches('/'))
+            .trim();
+        if slug.is_empty() {
+            continue;
+        }
+        let resolution = detect_resolution_hint(file_clean);
+        let resolution = if resolution.is_empty() {
+            "4K (3840x2160)".to_string()
+        } else {
+            resolution
+        };
+        let final_title = if title.is_empty() {
+            slug.replace('-', " ")
+        } else {
+            title
+        };
+        let category = if !category_hint.is_empty() && category_hint != "all" {
+            category_hint.to_string()
+        } else {
+            map_keywords_to_category(&final_title).to_string()
+        };
+        let thumbnail_url = format!("https://motionbgs.com/i/c/546x308/media/{id_part}/{file_clean}");
+        let preview_url = format!("https://motionbgs.com/media/{id_part}/{slug}.960x540.mp4");
+        let media_url = format!("https://motionbgs.com/dl/4k/{id_part}/");
+        let page_url = if href.is_empty() {
+            format!("https://motionbgs.com/{slug}")
+        } else {
+            format!("https://motionbgs.com/{}", href.trim_start_matches('/'))
+        };
+        out.push(OnlineWallpaperItem {
+            id: format!("mb:{id_part}"),
+            source: "motionbgs".to_string(),
+            source_label: "MotionBGS".to_string(),
+            title: final_title,
+            category,
+            kind: "video".to_string(),
+            resolution,
+            size_bytes: 0,
+            thumbnail_url,
+            preview_url,
+            media_url,
+            page_url,
+            file_ext: "mp4".to_string(),
+            author: String::new(),
+            tags: Vec::new(),
+            favorite: false,
+            downloaded: false,
+            local_path: String::new(),
+        });
+    }
+    out
+}
+
+fn extract_attr_value(haystack: &str, prefix: &str, end_delim: &str) -> Option<String> {
+    let start = haystack.find(prefix)? + prefix.len();
+    let rest = &haystack[start..];
+    let end = rest.find(end_delim)?;
+    let val = rest[..end].trim();
+    if val.is_empty() {
+        None
+    } else {
+        Some(val.to_string())
+    }
+}
+
+pub(crate) fn parse_bing_uhd_json(raw: &str) -> Result<Vec<OnlineWallpaperItem>, String> {
+    let parsed: Value =
+        serde_json::from_str(raw).map_err(|e| format!("解析 Bing 壁纸数据失败：{e}"))?;
+    let rows = parsed
+        .get("images")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "Bing 壁纸响应缺少 images 列表".to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        let urlbase = row
+            .get("urlbase")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
+        if urlbase.is_empty() {
+            continue;
+        }
+        let startdate = row
+            .get("startdate")
+            .and_then(Value::as_str)
+            .unwrap_or("daily");
+        let raw_title = row
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
+        let copyright = row
+            .get("copyright")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
+        let (desc_part, author_part) = match copyright.rsplit_once('(') {
+            Some((d, a)) => (d.trim(), a.trim_end_matches(')').trim()),
+            None => (copyright, ""),
+        };
+        let title = if !raw_title.is_empty() {
+            raw_title.to_string()
+        } else if !desc_part.is_empty() {
+            desc_part.to_string()
+        } else {
+            format!("Bing 每日壁纸 {startdate}")
+        };
+        let category = map_keywords_to_category(&format!("{title} {desc_part}")).to_string();
+        let category = if category == "其他" {
+            "自然风景".to_string()
+        } else {
+            category
+        };
+        let thumbnail_url = format!("https://www.bing.com{urlbase}_800x480.jpg");
+        let preview_url = format!("https://www.bing.com{urlbase}_1920x1080.jpg");
+        let media_url = format!("https://www.bing.com{urlbase}_UHD.jpg");
+        let page_url = row
+            .get("copyrightlink")
+            .and_then(Value::as_str)
+            .filter(|s| s.starts_with("http"))
+            .unwrap_or("https://www.bing.com/")
+            .to_string();
+        out.push(OnlineWallpaperItem {
+            id: format!("bing:{startdate}"),
+            source: "bing".to_string(),
+            source_label: "Bing 每日4K".to_string(),
+            title,
+            category,
+            kind: "image".to_string(),
+            resolution: "4K UHD".to_string(),
+            size_bytes: 0,
+            thumbnail_url,
+            preview_url,
+            media_url,
+            page_url,
+            file_ext: "jpg".to_string(),
+            author: author_part.to_string(),
+            tags: vec!["Bing".into(), "4K UHD".into()],
+            favorite: false,
+            downloaded: false,
+            local_path: String::new(),
+        });
+    }
+    Ok(out)
+}
+
+pub(crate) fn parse_safebooru_json(
+    raw: &str,
+    category_hint: &str,
+) -> Result<Vec<OnlineWallpaperItem>, String> {
+    let rows: Vec<Value> =
+        serde_json::from_str(raw).map_err(|e| format!("解析 Safebooru 数据失败：{e}"))?;
+    let mut out = Vec::new();
+    for row in rows {
+        let id = row.get("id").and_then(Value::as_u64).unwrap_or(0);
+        let width = row.get("width").and_then(Value::as_u64).unwrap_or(0);
+        let height = row.get("height").and_then(Value::as_u64).unwrap_or(0);
+        if id == 0 || width < 1600 || height < 900 || width <= height {
+            continue;
+        }
+        let dir = row
+            .get("directory")
+            .and_then(|v| v.as_u64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_string)))
+            .unwrap_or_default();
+        let image = row.get("image").and_then(Value::as_str).unwrap_or("").trim();
+        let hash = row.get("hash").and_then(Value::as_str).unwrap_or("").trim();
+        if dir.is_empty() || image.is_empty() || hash.is_empty() {
+            continue;
+        }
+        let ext = image
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_ascii_lowercase())
+            .filter(|e| matches!(e.as_str(), "jpg" | "jpeg" | "png" | "webp"))
+            .unwrap_or_else(|| "jpg".to_string());
+        let tags_raw = row.get("tags").and_then(Value::as_str).unwrap_or("");
+        let tags: Vec<String> = tags_raw
+            .split_whitespace()
+            .filter(|t| t.len() >= 3 && !t.contains("res") && !t.contains("commentary"))
+            .take(5)
+            .map(|t| t.replace('_', " "))
+            .collect();
+        let title_stem = if !tags.is_empty() {
+            tags.iter().take(3).cloned().collect::<Vec<_>>().join(" · ")
+        } else {
+            format!("Anime Wallpaper #{id}")
+        };
+        let has_sample = row.get("sample").and_then(Value::as_bool).unwrap_or(false);
+        let thumbnail_url = format!("https://safebooru.org/thumbnails/{dir}/thumbnail_{hash}.jpg");
+        let media_url = format!("https://safebooru.org/images/{dir}/{image}");
+        let preview_url = if has_sample {
+            format!("https://safebooru.org/samples/{dir}/sample_{hash}.jpg")
+        } else {
+            media_url.clone()
+        };
+        let category = if !category_hint.is_empty() && category_hint != "all" {
+            category_hint.to_string()
+        } else {
+            "动漫二次元".to_string()
+        };
+        out.push(OnlineWallpaperItem {
+            id: format!("sb:{id}"),
+            source: "safebooru".to_string(),
+            source_label: "Safebooru".to_string(),
+            title: format!("{title_stem} #{id}"),
+            category,
+            kind: "image".to_string(),
+            resolution: format!("{width}x{height}"),
+            size_bytes: 0,
+            thumbnail_url,
+            preview_url,
+            media_url,
+            page_url: format!("https://safebooru.org/index.php?page=post&s=view&id={id}"),
+            file_ext: if ext == "jpeg" { "jpg".into() } else { ext },
+            author: row
+                .get("owner")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            tags,
+            favorite: false,
+            downloaded: false,
+            local_path: String::new(),
+        });
+    }
+    Ok(out)
+}
+
+fn build_search_keyword(q: &OnlineQuery) -> String {
+    if !q.query.trim().is_empty() {
+        return q.query.trim().to_string();
+    }
+    let (_, extra) = wallhaven_category_query(&q.category);
+    extra.to_string()
+}
+
+fn fetch_motionbgs(q: &OnlineQuery, limit: usize) -> Result<(Vec<OnlineWallpaperItem>, bool), String> {
+    let kw = build_search_keyword(q);
+    let url = if !kw.is_empty() {
+        let enc = url_encode_component(&kw);
+        if q.page > 1 {
+            format!("https://motionbgs.com/search/{}?q={enc}", q.page)
+        } else {
+            format!("https://motionbgs.com/search?q={enc}")
+        }
+    } else if q.page > 1 {
+        format!("https://motionbgs.com/{}", q.page)
+    } else {
+        "https://motionbgs.com/".to_string()
+    };
+    let html = crate::wallpaper_storage::win_net::http_get_text_with_headers(
+        &url,
+        Some("https://motionbgs.com/"),
+        3 * 1024 * 1024,
+    )?;
+    let mut items = parse_motionbgs_html(&html, &q.category);
+    let has_more = items.len() >= 12;
+    items.truncate(limit);
+    Ok((items, has_more))
+}
+
+fn fetch_bing_uhd(q: &OnlineQuery) -> Result<(Vec<OnlineWallpaperItem>, bool), String> {
+    let idx = (q.page.saturating_sub(1)) * 8;
+    if idx > 8 {
+        return Ok((Vec::new(), false));
+    }
+    let url = format!(
+        "https://www.bing.com/HPImageArchive.aspx?format=js&idx={idx}&n=8&mkt=zh-CN"
+    );
+    let raw = crate::wallpaper_storage::win_net::http_get_text_with_headers(
+        &url,
+        Some("https://www.bing.com/"),
+        512 * 1024,
+    )?;
+    let mut items = parse_bing_uhd_json(&raw)?;
+    if !q.query.trim().is_empty() {
+        let needle = q.query.trim().to_ascii_lowercase();
+        items.retain(|it| {
+            it.title.to_ascii_lowercase().contains(&needle)
+                || it.author.to_ascii_lowercase().contains(&needle)
+                || it.category.to_ascii_lowercase().contains(&needle)
+        });
+    }
+    Ok((items, idx == 0))
+}
+
+fn fetch_safebooru(q: &OnlineQuery, limit: usize) -> Result<(Vec<OnlineWallpaperItem>, bool), String> {
+    let mut tag_terms = vec!["highres".to_string()];
+    let kw = build_search_keyword(q);
+    for word in kw.split_whitespace().take(3) {
+        let clean: String = word
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if !clean.is_empty() {
+            tag_terms.push(clean.to_ascii_lowercase());
+        }
+    }
+    let tags_param = url_encode_component(&tag_terms.join(" "));
+    let pid = q.page.saturating_sub(1);
+    let url = format!(
+        "https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=40&pid={pid}&tags={tags_param}"
+    );
+    let raw = crate::wallpaper_storage::win_net::http_get_text_with_headers(
+        &url,
+        Some("https://safebooru.org/"),
+        2 * 1024 * 1024,
+    )?;
+    let mut items = parse_safebooru_json(&raw, &q.category)?;
+    let has_more = items.len() >= 6;
+    items.truncate(limit);
+    Ok((items, has_more))
 }
 
 pub(crate) fn build_wallhaven_semantic_title(
@@ -814,70 +1272,76 @@ fn execute_online_query(q: &OnlineQuery) -> Result<(Vec<OnlineWallpaperItem>, bo
             notes.push(format!("Wallhaven 已加载 {} 张高清静态壁纸", items.len()));
             Ok((items, more, notes))
         }
+        "motionbgs" => {
+            let (items, more) = fetch_motionbgs(q, 20)?;
+            notes.push(format!("MotionBGS 已加载 {} 个 4K 动态壁纸", items.len()));
+            Ok((items, more, notes))
+        }
+        "bing" => {
+            let (items, more) = fetch_bing_uhd(q)?;
+            notes.push(format!("Bing 每日4K 已加载 {} 张国内直连壁纸", items.len()));
+            Ok((items, more, notes))
+        }
+        "safebooru" => {
+            let (items, more) = fetch_safebooru(q, 20)?;
+            notes.push(format!("Safebooru 已加载 {} 张高清二次元壁纸", items.len()));
+            Ok((items, more, notes))
+        }
         _ => {
             let q1 = q.clone();
             let q2 = q.clone();
             let q3 = q.clone();
-            let h1 = std::thread::spawn(move || fetch_wallpaperwaves(&q1, 8));
-            let h2 = std::thread::spawn(move || fetch_loopwalls(&q2, 6));
+            let q4 = q.clone();
+            let q5 = q.clone();
+            let q6 = q.clone();
+            let h1 = std::thread::spawn(move || fetch_motionbgs(&q1, 8));
+            let h2 = std::thread::spawn(move || fetch_bing_uhd(&q2));
             let h3 = std::thread::spawn(move || fetch_wallhaven(&q3));
+            let h4 = std::thread::spawn(move || fetch_wallpaperwaves(&q4, 6));
+            let h5 = std::thread::spawn(move || fetch_loopwalls(&q5, 4));
+            let h6 = std::thread::spawn(move || fetch_safebooru(&q6, 6));
 
-            let r1 = h1.join().unwrap_or_else(|_| Err("WallpaperWaves 线程异常".into()));
-            let r2 = h2.join().unwrap_or_else(|_| Err("LoopWalls 线程异常".into()));
+            let r1 = h1.join().unwrap_or_else(|_| Err("MotionBGS 线程异常".into()));
+            let r2 = h2.join().unwrap_or_else(|_| Err("Bing 线程异常".into()));
             let r3 = h3.join().unwrap_or_else(|_| Err("Wallhaven 线程异常".into()));
+            let r4 = h4.join().unwrap_or_else(|_| Err("WallpaperWaves 线程异常".into()));
+            let r5 = h5.join().unwrap_or_else(|_| Err("LoopWalls 线程异常".into()));
+            let r6 = h6.join().unwrap_or_else(|_| Err("Safebooru 线程异常".into()));
 
-            let mut v1 = Vec::new();
-            let mut v2 = Vec::new();
-            let mut v3 = Vec::new();
+            let mut buckets: Vec<Vec<OnlineWallpaperItem>> = Vec::new();
             let mut any_more = false;
             let mut err_msgs = Vec::new();
 
-            match r1 {
-                Ok((list, more)) => {
-                    notes.push(format!("WallpaperWaves ({} 个动态)", list.len()));
-                    v1 = list;
-                    any_more |= more;
-                }
-                Err(e) => {
-                    notes.push("WallpaperWaves 暂不可达".to_string());
-                    err_msgs.push(format!("WallpaperWaves: {e}"));
-                }
-            }
-            match r2 {
-                Ok((list, more)) => {
-                    notes.push(format!("LoopWalls ({} 个4K动态)", list.len()));
-                    v2 = list;
-                    any_more |= more;
-                }
-                Err(e) => {
-                    notes.push("LoopWalls 暂不可达".to_string());
-                    err_msgs.push(format!("LoopWalls: {e}"));
-                }
-            }
-            match r3 {
-                Ok((mut list, more)) => {
-                    list.truncate(10);
-                    notes.push(format!("Wallhaven ({} 张高清静态)", list.len()));
-                    v3 = list;
-                    any_more |= more;
-                }
-                Err(e) => {
-                    notes.push("Wallhaven 暂不可达".to_string());
-                    err_msgs.push(format!("Wallhaven: {e}"));
+            for (label, res, cap) in [
+                ("MotionBGS", r1, 8usize),
+                ("Bing 4K", r2, 6usize),
+                ("Wallhaven", r3, 8usize),
+                ("WallpaperWaves", r4, 6usize),
+                ("LoopWalls", r5, 4usize),
+                ("Safebooru", r6, 6usize),
+            ] {
+                match res {
+                    Ok((mut list, more)) => {
+                        list.truncate(cap);
+                        if !list.is_empty() {
+                            notes.push(format!("{label} ({})", list.len()));
+                            buckets.push(list);
+                        }
+                        any_more |= more;
+                    }
+                    Err(e) => {
+                        err_msgs.push(format!("{label}: {e}"));
+                    }
                 }
             }
 
-            let mut merged = Vec::with_capacity(v1.len() + v2.len() + v3.len());
-            let max_len = v1.len().max(v2.len()).max(v3.len());
+            let max_len = buckets.iter().map(|b| b.len()).max().unwrap_or(0);
+            let mut merged = Vec::new();
             for i in 0..max_len {
-                if let Some(it) = v1.get(i) {
-                    merged.push(it.clone());
-                }
-                if let Some(it) = v2.get(i) {
-                    merged.push(it.clone());
-                }
-                if let Some(it) = v3.get(i) {
-                    merged.push(it.clone());
+                for b in &buckets {
+                    if let Some(it) = b.get(i) {
+                        merged.push(it.clone());
+                    }
                 }
             }
             if merged.is_empty() && !err_msgs.is_empty() {
@@ -894,8 +1358,14 @@ pub fn current_snapshot() -> OnlineCatalogSnapshot {
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
+    let mut favs = favorites_state()
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    annotate_online_local_presence(&storage_root, &mut favs);
     let Ok(st) = runtime_state().lock() else {
         return OnlineCatalogSnapshot {
+            favorites: favs,
             download: dl,
             ..Default::default()
         };
@@ -909,6 +1379,7 @@ pub fn current_snapshot() -> OnlineCatalogSnapshot {
         error: st.error.clone(),
         source_notes: st.source_notes.clone(),
         items,
+        favorites: favs,
         has_more: st.has_more,
         download: dl,
     }
@@ -990,21 +1461,28 @@ pub fn browse_online_wallpapers(
 }
 
 pub fn start_online_download(item_id: &str, auto_apply: bool) -> Result<OnlineDownloadStatus, String> {
-    let mut item = {
-        let st = runtime_state()
-            .lock()
-            .map_err(|_| "在线壁纸状态锁异常".to_string())?;
-        st.items
-            .iter()
-            .find(|i| i.id == item_id)
-            .cloned()
-            .or_else(|| st.known_items.get(item_id).cloned())
+    let item = {
+        let from_runtime = runtime_state().lock().ok().and_then(|st| {
+            st.items
+                .iter()
+                .find(|i| i.id == item_id)
+                .cloned()
+                .or_else(|| st.known_items.get(item_id).cloned())
+        });
+        from_runtime
+            .or_else(|| {
+                favorites_state()
+                    .lock()
+                    .ok()
+                    .and_then(|favs| favs.iter().find(|i| i.id == item_id).cloned())
+            })
             .ok_or_else(|| format!("未找到该在线壁纸：{item_id}"))?
     };
 
     let storage_root = crate::wallpaper_storage::resolve_storage_dir();
     if let Some(existing) = find_existing_local_path(&storage_root, &item) {
         let existing_str = existing.to_string_lossy().to_string();
+        crate::wallpaper_storage::remember_downloaded_wallpaper(&existing_str);
         if auto_apply {
             if crate::live_wallpaper::is_live_wallpaper_path(&existing_str) {
                 let _ = crate::live_wallpaper::start_live_wallpaper(&existing_str, true);
@@ -1013,37 +1491,120 @@ pub fn start_online_download(item_id: &str, auto_apply: bool) -> Result<OnlineDo
                 let _ = crate::desktop_tools::apply_wallpaper_file(&existing_str);
             }
         }
+        crate::notify_studio_state_changed();
         return Ok(OnlineDownloadStatus {
             active: false,
+            task_id: String::new(),
             item_id: item.id,
             title: item.title,
             source_label: item.source_label,
             status: "done".to_string(),
             received_bytes: item.size_bytes,
             total_bytes: item.size_bytes,
+            speed_bytes_per_sec: 0,
+            connections: 0,
+            resumed: false,
             target_path: existing_str,
             error: String::new(),
         });
     }
 
+    if let Some(existing_task) = crate::wallpaper_downloader::find_active_or_paused_by_item(&item.id)
+    {
+        if existing_task.status == "downloading" {
+            return Err(format!("《{}》正在下载中，可在下载中心查看进度", existing_task.title));
+        }
+        if existing_task.status == "paused" {
+            return resume_online_download(&existing_task.id);
+        }
+    }
+
+    let task_id = crate::wallpaper_downloader::make_task_id("wp");
+    let initial_dest = target_path_for_online_item(&storage_root, &item)
+        .to_string_lossy()
+        .to_string();
+    let record = crate::wallpaper_downloader::DownloadTaskRecord {
+        id: task_id.clone(),
+        item_id: item.id.clone(),
+        title: item.title.clone(),
+        source: item.source.clone(),
+        source_label: item.source_label.clone(),
+        category: item.category.clone(),
+        kind: item.kind.clone(),
+        thumbnail_url: item.thumbnail_url.clone(),
+        page_url: item.page_url.clone(),
+        media_url: item.media_url.clone(),
+        referer: item.page_url.clone(),
+        target_path: initial_dest.clone(),
+        status: "downloading".to_string(),
+        received_bytes: 0,
+        total_bytes: item.size_bytes,
+        speed_bytes_per_sec: 0,
+        connections: 0,
+        resumed: false,
+        auto_apply,
+        error: String::new(),
+        updated_at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
+    };
+    spawn_download_task(record, Some(item))
+}
+
+pub fn resume_online_download(task_id: &str) -> Result<OnlineDownloadStatus, String> {
+    let mut rec = crate::wallpaper_downloader::find_task_by_id(task_id)
+        .ok_or_else(|| format!("未找到下载任务：{task_id}"))?;
+    if rec.status == "downloading" {
+        return Err(format!("《{}》已在下载中", rec.title));
+    }
+    if rec.status == "done" && Path::new(&rec.target_path).is_file() {
+        crate::wallpaper_storage::remember_downloaded_wallpaper(&rec.target_path);
+        return Ok(OnlineDownloadStatus {
+            active: false,
+            task_id: rec.id,
+            item_id: rec.item_id,
+            title: rec.title,
+            source_label: rec.source_label,
+            status: "done".into(),
+            received_bytes: rec.total_bytes,
+            total_bytes: rec.total_bytes,
+            speed_bytes_per_sec: 0,
+            connections: 0,
+            resumed: false,
+            target_path: rec.target_path,
+            error: String::new(),
+        });
+    }
+    rec.status = "downloading".to_string();
+    rec.error.clear();
+    rec.speed_bytes_per_sec = 0;
+    spawn_download_task(rec, None)
+}
+
+fn spawn_download_task(
+    mut rec: crate::wallpaper_downloader::DownloadTaskRecord,
+    mut maybe_item: Option<OnlineWallpaperItem>,
+) -> Result<OnlineDownloadStatus, String> {
+    let ctrl = crate::wallpaper_downloader::DownloadControl::new();
+    crate::wallpaper_downloader::register_or_update_task(rec.clone(), Some(ctrl.clone()));
     {
         let mut st = download_state()
             .lock()
             .map_err(|_| "下载状态锁异常".to_string())?;
-        if st.active {
-            return Err(format!("正在下载《{}》，请等待当前任务完成", st.title));
-        }
         *st = OnlineDownloadStatus {
             active: true,
-            item_id: item.id.clone(),
-            title: item.title.clone(),
-            source_label: item.source_label.clone(),
+            task_id: rec.id.clone(),
+            item_id: rec.item_id.clone(),
+            title: rec.title.clone(),
+            source_label: rec.source_label.clone(),
             status: "downloading".to_string(),
-            received_bytes: 0,
-            total_bytes: item.size_bytes,
-            target_path: target_path_for_online_item(&storage_root, &item)
-                .to_string_lossy()
-                .to_string(),
+            received_bytes: rec.received_bytes,
+            total_bytes: rec.total_bytes,
+            speed_bytes_per_sec: 0,
+            connections: rec.connections,
+            resumed: rec.resumed,
+            target_path: rec.target_path.clone(),
             error: String::new(),
         };
     }
@@ -1051,23 +1612,41 @@ pub fn start_online_download(item_id: &str, auto_apply: bool) -> Result<OnlineDo
 
     #[cfg(windows)]
     {
+        let storage_root = crate::wallpaper_storage::resolve_storage_dir();
         std::thread::Builder::new()
             .name("harbor-online-wp-dl".into())
             .spawn(move || {
-                if item.source == "wallhaven" {
-                    if let Some(wid) = item.id.strip_prefix("wh:") {
+                if rec.source == "wallhaven" && maybe_item.is_some() {
+                    if let Some(wid) = rec.item_id.strip_prefix("wh:") {
                         let detail_url = format!("https://wallhaven.cc/api/v1/w/{wid}");
                         if let Ok(raw) = crate::wallpaper_storage::win_net::http_get_text_with_headers(
                             &detail_url,
                             Some("https://wallhaven.cc/"),
                             512 * 1024,
                         ) {
+                            let res_hint = maybe_item
+                                .as_ref()
+                                .map(|i| i.resolution.as_str())
+                                .unwrap_or("");
                             if let Some(pretty) =
-                                build_wallhaven_semantic_title(&raw, &item.resolution, wid)
+                                build_wallhaven_semantic_title(&raw, res_hint, wid)
                             {
-                                item.title = pretty.clone();
+                                rec.title = pretty.clone();
+                                if let Some(ref mut it) = maybe_item {
+                                    it.title = pretty.clone();
+                                    rec.target_path = target_path_for_online_item(&storage_root, it)
+                                        .to_string_lossy()
+                                        .to_string();
+                                }
+                                crate::wallpaper_downloader::register_or_update_task(
+                                    rec.clone(),
+                                    None,
+                                );
                                 if let Ok(mut st) = download_state().lock() {
-                                    st.title = pretty;
+                                    if st.task_id == rec.id {
+                                        st.title = pretty;
+                                        st.target_path = rec.target_path.clone();
+                                    }
                                 }
                                 crate::notify_studio_state_changed();
                             }
@@ -1075,48 +1654,67 @@ pub fn start_online_download(item_id: &str, auto_apply: bool) -> Result<OnlineDo
                     }
                 }
 
-                if item.source == "loopwalls" && item.media_url.trim().is_empty() {
+                if rec.source == "loopwalls" && rec.media_url.trim().is_empty() {
                     if let Ok(html) = crate::wallpaper_storage::win_net::http_get_text_with_headers(
-                        &item.page_url,
+                        &rec.page_url,
                         Some("https://loopwalls.com/"),
                         1024 * 1024,
                     ) {
                         if let Some(dl_url) = extract_loopwalls_download_url(&html) {
-                            item.media_url = dl_url;
+                            rec.media_url = dl_url;
+                            crate::wallpaper_downloader::register_or_update_task(rec.clone(), None);
                         }
                     }
                 }
 
-                if item.media_url.trim().is_empty() {
+                if rec.media_url.trim().is_empty() {
+                    let msg = "未能解析出该壁纸的原文件公开下载直链".to_string();
+                    crate::wallpaper_downloader::finish_task(
+                        &rec.id,
+                        "error",
+                        None,
+                        None,
+                        None,
+                        Some(msg.clone()),
+                    );
                     if let Ok(mut st) = download_state().lock() {
-                        st.active = false;
-                        st.status = "error".to_string();
-                        st.error = "未能解析出该壁纸的原文件公开下载直链".to_string();
+                        if st.task_id == rec.id {
+                            st.active = false;
+                            st.status = "error".to_string();
+                            st.error = msg;
+                        }
                     }
                     crate::notify_studio_state_changed();
                     return;
                 }
 
-                let dest = target_path_for_online_item(&storage_root, &item);
-                let referer = if !item.page_url.is_empty() {
-                    Some(item.page_url.as_str())
+                let dest = PathBuf::from(&rec.target_path);
+                let referer = if !rec.referer.trim().is_empty() {
+                    Some(rec.referer.as_str())
                 } else {
                     None
                 };
 
                 let mut last_notify = std::time::Instant::now();
-                let res = crate::wallpaper_storage::win_net::http_download_to_file_ex(
-                    &item.media_url,
+                let res = crate::wallpaper_downloader::download_file_accelerated(
+                    &rec.media_url,
                     referer,
                     &dest,
-                    |rec, tot| {
+                    &ctrl,
+                    |prog| {
+                        crate::wallpaper_downloader::update_task_progress(&rec.id, &prog);
                         if let Ok(mut st) = download_state().lock() {
-                            st.received_bytes = rec;
-                            if tot > 0 {
-                                st.total_bytes = tot;
+                            if st.task_id == rec.id {
+                                st.received_bytes = prog.received_bytes;
+                                if prog.total_bytes > 0 {
+                                    st.total_bytes = prog.total_bytes;
+                                }
+                                st.speed_bytes_per_sec = prog.speed_bytes_per_sec;
+                                st.connections = prog.connections;
+                                st.resumed = prog.resumed;
                             }
                         }
-                        if last_notify.elapsed() >= std::time::Duration::from_millis(400) {
+                        if last_notify.elapsed() >= std::time::Duration::from_millis(250) {
                             last_notify = std::time::Instant::now();
                             crate::notify_studio_state_changed();
                         }
@@ -1124,27 +1722,50 @@ pub fn start_online_download(item_id: &str, auto_apply: bool) -> Result<OnlineDo
                 );
 
                 match res {
-                    Ok(saved_path) => {
+                    Ok(crate::wallpaper_downloader::DownloadOutcome::Completed(saved_path)) => {
                         let final_path = saved_path.to_string_lossy().to_string();
+                        let final_size = std::fs::metadata(&saved_path).map(|m| m.len()).unwrap_or(0);
+                        crate::wallpaper_storage::remember_downloaded_wallpaper(&final_path);
+                        crate::wallpaper_downloader::finish_task(
+                            &rec.id,
+                            "done",
+                            Some(final_path.clone()),
+                            Some(final_size),
+                            Some(final_size),
+                            None,
+                        );
                         if let Ok(mut st) = runtime_state().lock() {
-                            if let Some(found) = st.items.iter_mut().find(|i| i.id == item.id) {
-                                found.title = item.title.clone();
+                            if let Some(found) = st.items.iter_mut().find(|i| i.id == rec.item_id) {
+                                found.title = rec.title.clone();
                                 found.downloaded = true;
                                 found.local_path = final_path.clone();
                             }
-                            if let Some(found) = st.known_items.get_mut(&item.id) {
-                                found.title = item.title.clone();
+                            if let Some(found) = st.known_items.get_mut(&rec.item_id) {
+                                found.title = rec.title.clone();
+                                found.downloaded = true;
+                                found.local_path = final_path.clone();
+                            }
+                        }
+                        if let Ok(mut favs) = favorites_state().lock() {
+                            if let Some(found) = favs.iter_mut().find(|i| i.id == rec.item_id) {
                                 found.downloaded = true;
                                 found.local_path = final_path.clone();
                             }
                         }
                         if let Ok(mut st) = download_state().lock() {
-                            st.active = false;
-                            st.status = "done".to_string();
-                            st.target_path = final_path.clone();
-                            st.error.clear();
+                            if st.task_id == rec.id {
+                                st.active = false;
+                                st.status = "done".to_string();
+                                st.speed_bytes_per_sec = 0;
+                                st.received_bytes = final_size;
+                                if final_size > 0 {
+                                    st.total_bytes = final_size;
+                                }
+                                st.target_path = final_path.clone();
+                                st.error.clear();
+                            }
                         }
-                        if auto_apply {
+                        if rec.auto_apply {
                             if crate::live_wallpaper::is_live_wallpaper_path(&final_path) {
                                 let _ = crate::live_wallpaper::start_live_wallpaper(&final_path, true);
                             } else {
@@ -1153,11 +1774,65 @@ pub fn start_online_download(item_id: &str, auto_apply: bool) -> Result<OnlineDo
                             }
                         }
                     }
-                    Err(err) => {
+                    Ok(crate::wallpaper_downloader::DownloadOutcome::Paused {
+                        received_bytes,
+                        total_bytes,
+                    }) => {
+                        crate::wallpaper_downloader::finish_task(
+                            &rec.id,
+                            "paused",
+                            None,
+                            Some(received_bytes),
+                            Some(total_bytes),
+                            None,
+                        );
                         if let Ok(mut st) = download_state().lock() {
-                            st.active = false;
-                            st.status = "error".to_string();
-                            st.error = err;
+                            if st.task_id == rec.id {
+                                st.active = false;
+                                st.status = "paused".to_string();
+                                st.speed_bytes_per_sec = 0;
+                                st.received_bytes = received_bytes;
+                                if total_bytes > 0 {
+                                    st.total_bytes = total_bytes;
+                                }
+                                st.error.clear();
+                            }
+                        }
+                    }
+                    Ok(crate::wallpaper_downloader::DownloadOutcome::Canceled) => {
+                        crate::wallpaper_downloader::finish_task(
+                            &rec.id,
+                            "canceled",
+                            None,
+                            None,
+                            None,
+                            None,
+                        );
+                        if let Ok(mut st) = download_state().lock() {
+                            if st.task_id == rec.id {
+                                st.active = false;
+                                st.status = "canceled".to_string();
+                                st.speed_bytes_per_sec = 0;
+                                st.error.clear();
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        crate::wallpaper_downloader::finish_task(
+                            &rec.id,
+                            "error",
+                            None,
+                            None,
+                            None,
+                            Some(err.clone()),
+                        );
+                        if let Ok(mut st) = download_state().lock() {
+                            if st.task_id == rec.id {
+                                st.active = false;
+                                st.status = "error".to_string();
+                                st.speed_bytes_per_sec = 0;
+                                st.error = err;
+                            }
                         }
                     }
                 }
@@ -1170,6 +1845,28 @@ pub fn start_online_download(item_id: &str, auto_apply: bool) -> Result<OnlineDo
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default())
+}
+
+pub fn pause_online_download(task_id: &str) -> Result<crate::wallpaper_downloader::DownloadCenterSnapshot, String> {
+    if let Ok(mut st) = download_state().lock() {
+        if st.task_id == task_id {
+            st.active = false;
+            st.status = "paused".to_string();
+            st.speed_bytes_per_sec = 0;
+        }
+    }
+    crate::wallpaper_downloader::pause_task(task_id)
+}
+
+pub fn cancel_online_download(task_id: &str) -> Result<crate::wallpaper_downloader::DownloadCenterSnapshot, String> {
+    if let Ok(mut st) = download_state().lock() {
+        if st.task_id == task_id {
+            st.active = false;
+            st.status = "canceled".to_string();
+            st.speed_bytes_per_sec = 0;
+        }
+    }
+    crate::wallpaper_downloader::cancel_task(task_id)
 }
 
 #[cfg(test)]
@@ -1255,6 +1952,33 @@ mod tests {
         let pretty = build_wallhaven_semantic_title(detail, "3840x2160", "7jmkgy")
             .expect("semantic title");
         assert_eq!(pretty, "cyberpunk - neon city - rain [3840x2160] (7jmkgy)");
+    }
+
+    #[test]
+    fn parses_motionbgs_bing_and_safebooru_sources() {
+        let mb_html = r#"<div class=tmb><a title="Marin Kitagawa Dark Elegance live wallpaper" href=/marin-dark-elegance><figure><picture><source srcset=/i/c/546x308/media/10536/marin-dark-elegance.3840x2160.jpg type=image/jpeg></picture></figure></a></div>"#;
+        let mb_items = parse_motionbgs_html(mb_html, "all");
+        assert_eq!(mb_items.len(), 1);
+        assert_eq!(mb_items[0].id, "mb:10536");
+        assert_eq!(
+            mb_items[0].preview_url,
+            "https://motionbgs.com/media/10536/marin-dark-elegance.960x540.mp4"
+        );
+        assert_eq!(mb_items[0].media_url, "https://motionbgs.com/dl/4k/10536/");
+
+        let bing_json = r#"{"images":[{"startdate":"20261222","urlbase":"/th?id=OHR.EdinburghHoliday_ZH-CN6209444620","title":"爱丁堡冬夜","copyright":"爱丁堡圣诞集市 (© Photographer)","copyrightlink":"https://www.bing.com/search?q=Edinburgh"}]}"#;
+        let bing_items = parse_bing_uhd_json(bing_json).expect("bing parse");
+        assert_eq!(bing_items.len(), 1);
+        assert_eq!(bing_items[0].title, "爱丁堡冬夜");
+        assert_eq!(bing_items[0].author, "© Photographer");
+        assert!(bing_items[0].media_url.ends_with("_UHD.jpg"));
+
+        let sb_json = r#"[{"id":7445646,"width":3840,"height":2160,"hash":"abc123","directory":3938,"image":"abc123.png","owner":"artist","sample":true,"tags":"cyberpunk neon_city highres"}]"#;
+        let sb_items = parse_safebooru_json(sb_json, "all").expect("safebooru parse");
+        assert_eq!(sb_items.len(), 1);
+        assert_eq!(sb_items[0].resolution, "3840x2160");
+        assert_eq!(sb_items[0].file_ext, "png");
+        assert!(sb_items[0].preview_url.contains("/samples/3938/sample_abc123.jpg"));
     }
 
     #[cfg(windows)]

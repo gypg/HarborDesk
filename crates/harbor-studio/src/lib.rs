@@ -7,6 +7,7 @@ pub mod live_wallpaper;
 pub mod radio;
 pub mod tray_popup;
 pub mod updater;
+pub mod wallpaper_downloader;
 pub mod wallpaper_online;
 pub mod wallpaper_storage;
 pub mod widget_store;

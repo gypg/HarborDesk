@@ -266,7 +266,11 @@ fn active_widgets() -> &'static Mutex<HashSet<String>> {
     ACTIVE_WIDGET_KEYS.get_or_init(|| Mutex::new(HashSet::new()))
 }
 
+static STUDIO_REFRESH_PENDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 pub fn notify_studio_state_changed() {
+    STUDIO_REFRESH_PENDING.store(true, std::sync::atomic::Ordering::Release);
     for cls in [STUDIO_CLASS, QUICK_CENTER_CLASS] {
         let cls_w = wide(cls);
         unsafe {
@@ -1380,16 +1384,22 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_STUDIO_REFRESH_STATE => {
-            let extracted = state_cell.try_borrow_mut().ok().and_then(|mut st| {
-                if matches!(st.mode, SurfaceMode::Studio | SurfaceMode::QuickCenter) {
-                    let payload = st.bridge.full_state_json();
-                    Some((st.webview.clone(), payload))
-                } else {
-                    None
+            match state_cell.try_borrow_mut() {
+                Ok(mut st) => {
+                    STUDIO_REFRESH_PENDING.store(false, std::sync::atomic::Ordering::Release);
+                    if matches!(st.mode, SurfaceMode::Studio | SurfaceMode::QuickCenter) {
+                        let payload = st.bridge.full_state_json();
+                        if let Some(wv) = st.webview.clone() {
+                            post_json(&wv, &payload);
+                        }
+                    }
                 }
-            });
-            if let Some((Some(wv), payload)) = extracted {
-                post_json(&wv, &payload);
+                Err(_) => {
+                    STUDIO_REFRESH_PENDING.store(true, std::sync::atomic::Ordering::Release);
+                    unsafe {
+                        let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(0), LPARAM(0));
+                    }
+                }
             }
             LRESULT(0)
         }

@@ -1,0 +1,440 @@
+//! Non-blocking synced lyrics lookup & timeline matcher for external GSMTC music tracks
+//! (inspired by Melos `LrclibLyricsProvider` and LRC bilingual timestamp merging).
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{mpsc, Arc, Mutex};
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct TimedLyricLine {
+    pub time_secs: f64,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SyncedLyrics {
+    pub lines: Vec<TimedLyricLine>,
+    pub instrumental: bool,
+}
+
+impl SyncedLyrics {
+    pub(crate) fn line_at(&self, position_secs: f64) -> Option<&str> {
+        if self.instrumental || self.lines.is_empty() {
+            return None;
+        }
+        let pos = position_secs + 0.18;
+        let idx = self.lines.partition_point(|l| l.time_secs <= pos);
+        if idx == 0 {
+            return None;
+        }
+        let text = self.lines[idx - 1].text.trim();
+        if text.is_empty() {
+            None
+        } else {
+            Some(text)
+        }
+    }
+}
+
+pub(crate) fn parse_lrc(raw: &str) -> Vec<TimedLyricLine> {
+    let mut parsed: Vec<TimedLyricLine> = Vec::new();
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut rest = trimmed;
+        let mut timestamps = Vec::new();
+        while rest.starts_with('[') {
+            let Some(close) = rest.find(']') else {
+                break;
+            };
+            let tag = &rest[1..close];
+            if let Some(secs) = parse_lrc_timestamp(tag) {
+                timestamps.push(secs);
+                rest = &rest[close + 1..];
+            } else {
+                break;
+            }
+        }
+        if timestamps.is_empty() {
+            continue;
+        }
+        let text = strip_inline_word_tags(rest).trim().to_string();
+        if text.is_empty() {
+            continue;
+        }
+        for ts in timestamps {
+            parsed.push(TimedLyricLine {
+                time_secs: ts,
+                text: text.clone(),
+            });
+        }
+    }
+    parsed.sort_by(|a, b| a.time_secs.total_cmp(&b.time_secs));
+
+    let mut merged: Vec<TimedLyricLine> = Vec::with_capacity(parsed.len());
+    for entry in parsed {
+        if let Some(last) = merged.last_mut() {
+            if (last.time_secs - entry.time_secs).abs() < 0.08 {
+                if !last.text.contains(&entry.text) {
+                    last.text.push_str(" · ");
+                    last.text.push_str(&entry.text);
+                }
+                continue;
+            }
+        }
+        merged.push(entry);
+    }
+    merged
+}
+
+fn parse_lrc_timestamp(tag: &str) -> Option<f64> {
+    let (min_s, sec_s) = tag.trim().split_once(':')?;
+    if !min_s.chars().all(|c| c.is_ascii_digit()) || min_s.is_empty() {
+        return None;
+    }
+    let mins: f64 = min_s.parse().ok()?;
+    let secs: f64 = sec_s.parse().ok()?;
+    if !mins.is_finite() || !secs.is_finite() || secs < 0.0 || secs >= 60.0 {
+        return None;
+    }
+    Some(mins * 60.0 + secs)
+}
+
+fn strip_inline_word_tags(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut in_angle = false;
+    for ch in input.chars() {
+        match ch {
+            '<' => in_angle = true,
+            '>' if in_angle => in_angle = false,
+            _ if !in_angle => out.push(ch),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn make_track_key(title: &str, artist: &str) -> String {
+    format!(
+        "{}|{}",
+        title.trim().to_ascii_lowercase(),
+        artist.trim().to_ascii_lowercase()
+    )
+}
+
+fn cache_path_for(track_key: &str) -> Option<PathBuf> {
+    use sha2::{Digest, Sha256};
+    let root = harbor_app_preferences::resolve_data_root_from_env()?;
+    let digest = Sha256::digest(track_key.as_bytes());
+    let mut hex = String::with_capacity(24);
+    for b in &digest[..12] {
+        hex.push_str(&format!("{b:02x}"));
+    }
+    Some(root.join("LyricsCache").join(format!("{hex}.lrc")))
+}
+
+struct LyricsQuery {
+    track_key: String,
+    title: String,
+    artist: String,
+    album: String,
+    duration_secs: Option<f64>,
+}
+
+pub(crate) struct LyricsSyncService {
+    tx: mpsc::Sender<LyricsQuery>,
+    cache: Arc<Mutex<HashMap<String, SyncedLyrics>>>,
+    requested: HashMap<String, bool>,
+}
+
+impl LyricsSyncService {
+    pub(crate) fn start() -> Self {
+        let (tx, rx) = mpsc::channel::<LyricsQuery>();
+        let cache: Arc<Mutex<HashMap<String, SyncedLyrics>>> =
+            Arc::new(Mutex::new(HashMap::new()));
+        let bg_cache = Arc::clone(&cache);
+        let _ = std::thread::Builder::new()
+            .name("harbor-island-lyrics".into())
+            .spawn(move || {
+                while let Ok(q) = rx.recv() {
+                    let mut latest = q;
+                    while let Ok(newer) = rx.try_recv() {
+                        latest = newer;
+                    }
+                    let result = resolve_lyrics(&latest);
+                    if let Ok(mut guard) = bg_cache.lock() {
+                        if guard.len() > 64 {
+                            guard.clear();
+                        }
+                        guard.insert(latest.track_key.clone(), result);
+                    }
+                }
+            });
+        Self {
+            tx,
+            cache,
+            requested: HashMap::new(),
+        }
+    }
+
+    pub(crate) fn current_lyric(
+        &mut self,
+        title: &str,
+        artist: &str,
+        album: &str,
+        duration_secs: Option<f64>,
+        position_secs: f64,
+    ) -> Option<String> {
+        if title.trim().is_empty() {
+            return None;
+        }
+        let key = make_track_key(title, artist);
+        if let Ok(guard) = self.cache.lock() {
+            if let Some(entry) = guard.get(&key) {
+                return entry.line_at(position_secs).map(str::to_string);
+            }
+        }
+        if !self.requested.contains_key(&key) {
+            self.requested.insert(key.clone(), true);
+            if self.requested.len() > 128 {
+                self.requested.clear();
+                self.requested.insert(key.clone(), true);
+            }
+            let _ = self.tx.send(LyricsQuery {
+                track_key: key,
+                title: title.trim().to_string(),
+                artist: artist.trim().to_string(),
+                album: album.trim().to_string(),
+                duration_secs,
+            });
+        }
+        None
+    }
+}
+
+fn resolve_lyrics(q: &LyricsQuery) -> SyncedLyrics {
+    if let Some(path) = cache_path_for(&q.track_key) {
+        if let Ok(cached) = std::fs::read_to_string(&path) {
+            let lines = parse_lrc(&cached);
+            return SyncedLyrics {
+                instrumental: cached.trim() == "[INSTRUMENTAL]",
+                lines,
+            };
+        }
+    }
+    #[cfg(windows)]
+    {
+        if let Some((synced_lrc, instrumental)) = fetch_lrclib_windows(q) {
+            if let Some(path) = cache_path_for(&q.track_key) {
+                if let Some(parent) = path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let content = if instrumental {
+                    "[INSTRUMENTAL]"
+                } else {
+                    synced_lrc.as_str()
+                };
+                let _ = std::fs::write(&path, content);
+            }
+            return SyncedLyrics {
+                lines: if instrumental {
+                    Vec::new()
+                } else {
+                    parse_lrc(&synced_lrc)
+                },
+                instrumental,
+            };
+        }
+    }
+    SyncedLyrics {
+        lines: Vec::new(),
+        instrumental: false,
+    }
+}
+
+#[cfg(windows)]
+fn url_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() * 2);
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else if b == b' ' {
+            out.push_str("%20");
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+#[cfg(windows)]
+fn fetch_lrclib_windows(q: &LyricsQuery) -> Option<(String, bool)> {
+    let mut exact = format!(
+        "/api/get?track_name={}&artist_name={}",
+        url_encode(&q.title),
+        url_encode(&q.artist)
+    );
+    if !q.album.is_empty() {
+        exact.push_str("&album_name=");
+        exact.push_str(&url_encode(&q.album));
+    }
+    if let Some(dur) = q.duration_secs.filter(|d| d.is_finite() && *d > 1.0) {
+        exact.push_str(&format!("&duration={}", dur.round() as u64));
+    }
+    if let Some(body) = winhttp_get_https("lrclib.net", &exact) {
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&body) {
+            if val.get("instrumental").and_then(|v| v.as_bool()) == Some(true) {
+                return Some((String::new(), true));
+            }
+            if let Some(lrc) = val
+                .get("syncedLyrics")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+            {
+                return Some((lrc.to_string(), false));
+            }
+        }
+    }
+    let search = format!(
+        "/api/search?track_name={}&artist_name={}",
+        url_encode(&q.title),
+        url_encode(&q.artist)
+    );
+    let body = winhttp_get_https("lrclib.net", &search)?;
+    let arr: Vec<serde_json::Value> = serde_json::from_str(&body).ok()?;
+    for row in arr {
+        if let Some(dur) = q.duration_secs.filter(|d| d.is_finite() && *d > 1.0) {
+            if let Some(row_dur) = row.get("duration").and_then(|v| v.as_f64()) {
+                if (row_dur - dur).abs() > 6.0 {
+                    continue;
+                }
+            }
+        }
+        if let Some(lrc) = row
+            .get("syncedLyrics")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.trim().is_empty())
+        {
+            return Some((lrc.to_string(), false));
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn winhttp_get_https(host: &str, path: &str) -> Option<String> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::Networking::WinHttp::{
+        WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
+        WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
+        WinHttpSendRequest, WinHttpSetTimeouts, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+        WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
+    };
+    struct H(*mut std::ffi::c_void);
+    impl Drop for H {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe { WinHttpCloseHandle(self.0) };
+            }
+        }
+    }
+    let wide = |s: &str| -> Vec<u16> { OsStr::new(s).encode_wide().chain(Some(0)).collect() };
+    let ua = wide("HarborDock/0.7 (LyricsSync)");
+    let sess = H(unsafe {
+        WinHttpOpen(ua.as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0)
+    });
+    if sess.0.is_null() {
+        return None;
+    }
+    let host_w = wide(host);
+    let conn = H(unsafe { WinHttpConnect(sess.0, host_w.as_ptr(), 443, 0) });
+    if conn.0.is_null() {
+        return None;
+    }
+    let verb = wide("GET");
+    let path_w = wide(path);
+    let req = H(unsafe {
+        WinHttpOpenRequest(
+            conn.0,
+            verb.as_ptr(),
+            path_w.as_ptr(),
+            null(),
+            null(),
+            null(),
+            WINHTTP_FLAG_SECURE,
+        )
+    });
+    if req.0.is_null() {
+        return None;
+    }
+    unsafe {
+        WinHttpSetTimeouts(req.0, 3000, 3000, 4000, 4500);
+    }
+    let hdr = wide("Accept: application/json\r\n");
+    let sent = unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) };
+    if sent == 0 || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0 {
+        return None;
+    }
+    let mut status = 0u32;
+    let mut slen = std::mem::size_of::<u32>() as u32;
+    unsafe {
+        WinHttpQueryHeaders(
+            req.0,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            null(),
+            &mut status as *mut _ as *mut _,
+            &mut slen,
+            null_mut(),
+        );
+    }
+    if !(200..300).contains(&status) {
+        return None;
+    }
+    let mut out = Vec::new();
+    loop {
+        let mut avail = 0u32;
+        if unsafe { WinHttpQueryDataAvailable(req.0, &mut avail) } == 0 || avail == 0 {
+            break;
+        }
+        let take = (avail as usize).min(32768);
+        if out.len() + take > 512 * 1024 {
+            break;
+        }
+        let mut buf = vec![0u8; take];
+        let mut read = 0u32;
+        if unsafe { WinHttpReadData(req.0, buf.as_mut_ptr().cast(), take as u32, &mut read) } == 0
+            || read == 0
+        {
+            break;
+        }
+        out.extend_from_slice(&buf[..read as usize]);
+    }
+    Some(String::from_utf8_lossy(&out).into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_bilingual_and_multi_timestamp_lrc_cleanly() {
+        let sample = "[ti:Test]\n[00:05.00]Hello <00:05.50>world\n[00:05.00]你好世界\n[00:12.50][00:45.20]Chorus line\n";
+        let lines = parse_lrc(sample);
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0].text, "Hello world · 你好世界");
+        assert_eq!(lines[1].text, "Chorus line");
+        assert!((lines[2].time_secs - 45.2).abs() < 0.01);
+
+        let synced = SyncedLyrics {
+            lines,
+            instrumental: false,
+        };
+        assert_eq!(synced.line_at(2.0), None);
+        assert_eq!(synced.line_at(6.0), Some("Hello world · 你好世界"));
+        assert_eq!(synced.line_at(13.0), Some("Chorus line"));
+    }
+}

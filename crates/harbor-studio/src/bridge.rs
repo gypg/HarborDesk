@@ -77,7 +77,11 @@ impl StateCache {
             "setSystemBrightness" => {
                 self.brightness = None;
             }
-            "setAudioOutput" | "setSystemVolume" | "toggleSystemMute" => {
+            "setAudioOutput"
+            | "setSystemVolume"
+            | "toggleSystemMute"
+            | "setAppAudioVolume"
+            | "setAppAudioMute" => {
                 self.audio_outputs = None;
             }
             "refreshDesktopItems"
@@ -586,6 +590,7 @@ impl StudioBridge {
             .or_else(|| audio_outputs.first())
             .map(|d| d.name.clone())
             .unwrap_or_default();
+        let audio_sessions = crate::audio::list_app_audio_sessions();
         let brightness = match &self.cache.brightness {
             Some((ts, val)) if ts.elapsed() < Duration::from_secs(12) => val.clone(),
             _ => {
@@ -690,6 +695,7 @@ impl StudioBridge {
                 "muted": audio.muted,
                 "deviceName": audio_device_name,
                 "outputs": audio_outputs,
+                "sessions": audio_sessions,
             },
             "brightness": brightness,
             "radio": crate::radio::read_radio_summary(false),
@@ -931,6 +937,185 @@ impl StudioBridge {
                             json!({ "type": "result", "replyTo": id, "ok": true, "toast": "默认启动模式已保存", "state": state }),
                         )
                     }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "setAppAudioVolume" => {
+                let pid = req.payload.get("pid").and_then(Value::as_u64).unwrap_or(0) as u32;
+                let proc_name = req.payload.get("processName").and_then(Value::as_str);
+                let vol = req
+                    .payload
+                    .get("volume")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(50)
+                    .min(100) as u8;
+                match crate::audio::set_app_audio_volume(pid, proc_name, vol) {
+                    Ok(sessions) => {
+                        let a = crate::audio::read_master_audio();
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "audio": {
+                                    "available": a.available,
+                                    "volume": a.volume,
+                                    "muted": a.muted,
+                                    "sessions": sessions
+                                }
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "setAppAudioMute" => {
+                let pid = req.payload.get("pid").and_then(Value::as_u64).unwrap_or(0) as u32;
+                let proc_name = req.payload.get("processName").and_then(Value::as_str);
+                let muted = req
+                    .payload
+                    .get("muted")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                match crate::audio::set_app_audio_mute(pid, proc_name, muted) {
+                    Ok(sessions) => {
+                        let a = crate::audio::read_master_audio();
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "audio": {
+                                    "available": a.available,
+                                    "volume": a.volume,
+                                    "muted": a.muted,
+                                    "sessions": sessions
+                                }
+                            }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "pauseWallpaperDownload" => {
+                let task_id = req.payload.get("taskId").and_then(Value::as_str).unwrap_or("");
+                match crate::wallpaper_online::pause_online_download(task_id) {
+                    Ok(_) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": "已暂停下载，可随时从断点继续",
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "resumeWallpaperDownload" => {
+                let task_id = req.payload.get("taskId").and_then(Value::as_str).unwrap_or("");
+                match crate::wallpaper_online::resume_online_download(task_id) {
+                    Ok(dl) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": format!("继续下载《{}》", dl.title),
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "cancelWallpaperDownload" => {
+                let task_id = req.payload.get("taskId").and_then(Value::as_str).unwrap_or("");
+                match crate::wallpaper_online::cancel_online_download(task_id) {
+                    Ok(_) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": "已取消下载并清理临时分片",
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "removeWallpaperDownload" => {
+                let task_id = req.payload.get("taskId").and_then(Value::as_str).unwrap_or("");
+                match crate::wallpaper_downloader::remove_task_record(task_id) {
+                    Ok(_) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": "已移除该下载记录",
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "clearFinishedWallpaperDownloads" => {
+                match crate::wallpaper_downloader::clear_finished_tasks() {
+                    Ok(_) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "message": "已清空已结束的下载记录",
+                            "state": self.full_state_json(),
+                        }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                    ),
+                }
+            }
+            "toggleOnlineWallpaperFavorite" => {
+                let item_id = req.payload.get("id").and_then(Value::as_str).unwrap_or("");
+                match crate::wallpaper_online::toggle_online_favorite(item_id) {
+                    Ok(fav) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": true,
+                            "favorite": fav,
+                            "message": if fav { "已加入在线壁纸收藏" } else { "已取消收藏" },
+                            "state": self.full_state_json(),
+                        }),
+                    ),
                     Err(e) => (
                         None,
                         json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
@@ -4111,36 +4296,41 @@ fn scan_wallpaper_tree(
     out: &mut Vec<Value>,
     limit: usize,
 ) {
-    let Ok(rd) = std::fs::read_dir(root) else {
-        return;
-    };
-    let mut entries: Vec<std::path::PathBuf> = rd.flatten().map(|e| e.path()).collect();
-    entries.sort();
-    for path in entries {
+    let mut discovered: Vec<(std::time::SystemTime, std::path::PathBuf, String)> = Vec::new();
+    fn walk_dir(
+        dir: &std::path::Path,
+        cat: &str,
+        depth: u8,
+        out: &mut Vec<(std::time::SystemTime, std::path::PathBuf, String)>,
+    ) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in rd.flatten() {
+            let path = entry.path();
+            if path.is_dir() && depth < 2 {
+                let next_cat = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(cat)
+                    .to_string();
+                walk_dir(&path, &next_cat, depth + 1, out);
+            } else if path.is_file() {
+                let mtime = entry
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+                out.push((mtime, path, cat.to_string()));
+            }
+        }
+    }
+    walk_dir(root, default_category, 0, &mut discovered);
+    discovered.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    for (_, path, cat) in discovered {
         if out.len() >= limit {
             break;
         }
-        if path.is_dir() {
-            let cat = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or(default_category);
-            if let Ok(sub_rd) = std::fs::read_dir(&path) {
-                let mut sub_entries: Vec<std::path::PathBuf> =
-                    sub_rd.flatten().map(|e| e.path()).collect();
-                sub_entries.sort();
-                for sub in sub_entries {
-                    if out.len() >= limit {
-                        break;
-                    }
-                    if sub.is_file() {
-                        push_wallpaper_entry(&sub, cat, seen, out);
-                    }
-                }
-            }
-        } else if path.is_file() {
-            push_wallpaper_entry(&path, default_category, seen, out);
-        }
+        push_wallpaper_entry(&path, &cat, seen, out);
     }
 }
 
@@ -4166,7 +4356,7 @@ fn collect_wallpapers(wallpaper_dir: &str) -> Value {
     let mut seen = std::collections::HashSet::new();
     let library_dir = discover_wallpaper_library_dir();
     if let Some(lib) = library_dir.as_ref() {
-        scan_wallpaper_tree(lib, "其他", &mut seen, &mut local_files, 240);
+        scan_wallpaper_tree(lib, "其他", &mut seen, &mut local_files, 400);
     }
     if !wallpaper_dir.is_empty() {
         scan_wallpaper_tree(
@@ -4174,11 +4364,11 @@ fn collect_wallpapers(wallpaper_dir: &str) -> Value {
             "本地壁纸",
             &mut seen,
             &mut local_files,
-            240,
+            400,
         );
     }
     for imported in load_imported_wallpapers() {
-        if local_files.len() >= 260 {
+        if local_files.len() >= 440 {
             break;
         }
         push_wallpaper_entry(
@@ -4202,6 +4392,7 @@ fn collect_wallpapers(wallpaper_dir: &str) -> Value {
     let storage = crate::wallpaper_storage::storage_info();
     let cloud = crate::wallpaper_storage::load_cloud_snapshot();
     let online = crate::wallpaper_online::current_snapshot();
+    let downloads = crate::wallpaper_downloader::download_center_snapshot();
 
     json!({
         "directory": wallpaper_dir,
@@ -4209,6 +4400,7 @@ fn collect_wallpapers(wallpaper_dir: &str) -> Value {
         "storage": storage,
         "cloud": cloud,
         "online": online,
+        "downloads": downloads,
         "currentPath": crate::desktop_tools::current_system_wallpaper(),
         "liveWallpaper": live,
         "categories": categories,

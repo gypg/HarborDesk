@@ -1194,6 +1194,60 @@ svg { display: block; }
   background: linear-gradient(90deg, #0a84ff, #38bdf8);
   transition: width 240ms ease;
 }
+.wp-fav-btn {
+  position: absolute; top: 10px; right: 10px; z-index: 5;
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(12,18,30,0.62); color: rgba(255,255,255,0.82);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; backdrop-filter: blur(10px);
+  transition: transform .15s ease, background .15s ease, color .15s ease;
+}
+.wp-fav-btn:hover { transform: scale(1.08); background: rgba(18,26,42,0.84); }
+.wp-fav-btn.fav { color: #ff5d8f; border-color: rgba(255,93,143,0.45); background: rgba(255,93,143,0.18); }
+.wp-dl-center {
+  grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px;
+}
+.wp-dl-row {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px;
+  border-radius: 16px; border: 1px solid var(--border);
+  background: var(--card-bg); backdrop-filter: blur(14px);
+}
+.wp-dl-thumb {
+  width: 96px; height: 56px; border-radius: 10px; object-fit: cover; flex-shrink: 0;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+}
+.wp-dl-info { flex: 1; min-width: 0; }
+.wp-dl-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wp-dl-title { font-size: 13.5px; font-weight: 650; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
+.wp-dl-badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+  background: rgba(255,255,255,0.08); color: var(--text-2);
+}
+.wp-dl-badge.downloading { background: rgba(10,132,255,0.22); color: #60a5fa; }
+.wp-dl-badge.paused { background: rgba(245,158,11,0.22); color: #fbbf24; }
+.wp-dl-badge.done { background: rgba(16,185,129,0.22); color: #34d399; }
+.wp-dl-badge.error { background: rgba(239,68,68,0.22); color: #f87171; }
+.wp-dl-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; }
+.wp-dl-ops { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+.wp-preview-modal {
+  width: min(880px, 92vw); max-height: 90vh; overflow-y: auto;
+  border-radius: 22px; border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(16, 22, 34, 0.94); backdrop-filter: blur(28px);
+  box-shadow: 0 28px 80px rgba(0,0,0,0.58); padding: 18px 20px 20px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.wp-preview-stage {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px;
+  overflow: hidden; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1);
+  display: flex; align-items: center; justify-content: center;
+}
+.wp-preview-stage img, .wp-preview-stage video {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+}
+.wp-preview-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--text-2); }
+.wp-preview-chip { padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.09); }
+.wp-preview-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
 .wp-pager {
   grid-column: 1 / -1;
   display: flex; align-items: center; justify-content: center; gap: 12px;
@@ -2002,6 +2056,29 @@ svg { display: block; }
   </main>
 
   <div id="toast"></div>
+  <div class="upd-backdrop" id="wpPreviewBackdrop" role="dialog" aria-modal="true" aria-labelledby="wpPrevTitle">
+    <div class="wp-preview-modal" id="wpPreviewCard">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="min-width:0;">
+          <div id="wpPrevTitle" style="font-size:16px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">壁纸预览</div>
+          <div id="wpPrevSub" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
+        </div>
+        <button class="upd-close" id="wpPrevCloseBtn" aria-label="关闭预览">✕</button>
+      </div>
+      <div class="wp-preview-stage" id="wpPrevStage"></div>
+      <div class="wp-preview-meta" id="wpPrevMeta"></div>
+      <div class="wp-preview-actions">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="action-pill primary" id="wpPrevApplyBtn" style="padding:8px 20px;font-size:13px;font-weight:650;">设为桌面</button>
+          <button class="action-pill" id="wpPrevDownloadOnlyBtn">仅下载原文件</button>
+          <button class="action-pill" id="wpPrevFavBtn">收藏</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="action-pill" id="wpPrevOpenPageBtn">打开原网页</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="upd-backdrop" id="updateBackdrop" role="dialog" aria-modal="true" aria-labelledby="updTitle">
     <div class="upd-modal" id="updateModalCard">
       <div class="upd-head">
@@ -2060,6 +2137,7 @@ svg { display: block; }
   let wpCategory = 'all';
   let onlineQueryState = { source: 'all', query: '', category: 'all', resolution: '2k', sort: 'popular', page: 1 };
   let onlineAutoLoaded = false;
+  let previewOnlineItem = null;
   let homeWallpapers = [];
   let homeWpIndex = 0;
   let homeStripAnimated = false;
@@ -2091,6 +2169,62 @@ svg { display: block; }
   function closeUpdateModal() {
     const bd = document.getElementById('updateBackdrop');
     if (bd) bd.classList.remove('open');
+  }
+  function findOnlineItemById(id) {
+    if (!id || !S || !S.wallpapers || !S.wallpapers.online) return null;
+    const list = S.wallpapers.online.items || [];
+    const favs = S.wallpapers.online.favorites || [];
+    return list.find(i => i.id === id) || favs.find(i => i.id === id) || null;
+  }
+  function openWpPreview(item) {
+    if (!item) return;
+    previewOnlineItem = item;
+    const bd = document.getElementById('wpPreviewBackdrop');
+    const title = document.getElementById('wpPrevTitle');
+    const sub = document.getElementById('wpPrevSub');
+    const stage = document.getElementById('wpPrevStage');
+    const meta = document.getElementById('wpPrevMeta');
+    const applyBtn = document.getElementById('wpPrevApplyBtn');
+    const dlBtn = document.getElementById('wpPrevDownloadOnlyBtn');
+    const favBtn = document.getElementById('wpPrevFavBtn');
+    const pageBtn = document.getElementById('wpPrevOpenPageBtn');
+    if (!bd || !stage) return;
+    const isLive = item.kind === 'video' || item.kind === 'gif';
+    const pUrl = item.previewUrl || item.thumbnailUrl || '';
+    const isVideoPreview = /\.(mp4|webm)(\?|$)/i.test(pUrl);
+    title.textContent = item.title || item.id;
+    sub.textContent = `${item.sourceLabel || item.source} · ${isLive ? '动态壁纸' : '静态高清壁纸'}${item.author ? ' · 作者 ' + item.author : ''}`;
+    if (isVideoPreview) {
+      stage.innerHTML = `<video id="wpPrevVideo" src="${esc(pUrl)}" poster="${esc(item.thumbnailUrl || '')}" controls autoplay loop muted playsinline referrerpolicy="no-referrer"></video>`;
+    } else if (pUrl) {
+      stage.innerHTML = `<img src="${esc(pUrl)}" alt="${esc(item.title)}" referrerpolicy="no-referrer" />`;
+    } else {
+      stage.innerHTML = `<div style="color:var(--muted);">暂无在线预览图</div>`;
+    }
+    const chips = [
+      item.resolution ? `分辨率 ${item.resolution}` : '',
+      item.category ? `分类 ${item.category}` : '',
+      item.fileExt ? `格式 ${String(item.fileExt).toUpperCase()}` : '',
+      item.sizeBytes ? `大小 ${fmtBytes(item.sizeBytes)}` : '',
+      item.downloaded ? '已在本地壁纸库' : '按需高速下载',
+    ].concat(Array.isArray(item.tags) ? item.tags.slice(0, 4).map(t => '#' + t) : []).filter(Boolean);
+    meta.innerHTML = chips.map(c => `<span class="wp-preview-chip">${esc(c)}</span>`).join('');
+    applyBtn.textContent = item.downloaded ? (isLive ? '设为动态桌面' : '设为桌面') : (isLive ? '下载并设为动态桌面' : '下载并设为桌面');
+    dlBtn.style.display = item.downloaded ? 'none' : '';
+    favBtn.textContent = item.favorite ? '♥ 已收藏' : '♡ 收藏';
+    pageBtn.style.display = item.pageUrl ? '' : 'none';
+    bd.classList.add('open');
+  }
+  function closeWpPreview() {
+    const bd = document.getElementById('wpPreviewBackdrop');
+    const stage = document.getElementById('wpPrevStage');
+    const vid = document.getElementById('wpPrevVideo');
+    if (vid) {
+      try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (_) {}
+    }
+    if (stage) stage.innerHTML = '';
+    if (bd) bd.classList.remove('open');
+    previewOnlineItem = null;
   }
   function renderUpdateModal() {
     const u = updateState;
@@ -2670,15 +2804,18 @@ svg { display: block; }
     const storage = S.wallpapers.storage || {};
     const cloud = S.wallpapers.cloud || { manifestUrl: '', items: [], download: { active: false, status: 'idle' } };
     const cloudItems = Array.isArray(cloud.items) ? cloud.items : [];
-    const online = S.wallpapers.online || { query: onlineQueryState, loading: false, initialized: false, error: '', sourceNotes: [], items: [], hasMore: true, download: { active: false, status: 'idle' } };
+    const online = S.wallpapers.online || { query: onlineQueryState, loading: false, initialized: false, error: '', sourceNotes: [], items: [], favorites: [], hasMore: true, download: { active: false, status: 'idle' } };
     const onlineItems = Array.isArray(online.items) ? online.items : [];
+    const onlineFavs = Array.isArray(online.favorites) ? online.favorites : [];
+    const dlCenter = S.wallpapers.downloads || { tasks: [], activeCount: 0, pausedCount: 0, doneCount: 0 };
+    const dlTasks = Array.isArray(dlCenter.tasks) ? dlCenter.tasks : [];
     if (wpCategory !== 'all' && !categories.includes(wpCategory)) wpCategory = 'all';
     const liveCount = allLocals.filter(f => f.kind === 'video' || f.kind === 'gif').length;
     const staticCount = allLocals.filter(f => f.kind === 'image').length;
-    const scenes = (wpFilter === 'live' || wpFilter === 'static' || wpFilter === 'cloud' || wpFilter === 'online' || wpCategory !== 'all')
+    const scenes = (wpFilter === 'live' || wpFilter === 'static' || wpFilter === 'cloud' || wpFilter === 'online' || wpFilter === 'favorites' || wpFilter === 'downloads' || wpCategory !== 'all')
       ? []
       : allScenes.filter(s => !q || (s.name || '').toLowerCase().includes(q));
-    const locals = (wpFilter === 'scenes' || wpFilter === 'cloud' || wpFilter === 'online')
+    const locals = (wpFilter === 'scenes' || wpFilter === 'cloud' || wpFilter === 'online' || wpFilter === 'favorites' || wpFilter === 'downloads')
       ? []
       : allLocals.filter(f => {
           if (wpFilter === 'live' && f.kind === 'image') return false;
@@ -2719,7 +2856,7 @@ svg { display: block; }
       const mpvLocDesc = storage.mpvPath
         ? `当前解码器：${storage.mpvPath}`
         : '未检测到 mpv.exe（点击右侧「指定 mpv.exe」或放入程序目录 wallpaper-runtime\\ 即可启用）';
-      const engineBar = wpFilter === 'online' ? '' : `
+      const engineBar = (wpFilter === 'online' || wpFilter === 'favorites' || wpFilter === 'downloads') ? '' : `
         <div class="setting-row" style="padding-top:8px;padding-bottom:8px;gap:10px;flex-wrap:wrap;align-items:center;">
           <div class="row-copy" style="min-width:220px;flex:1;">
             <details class="engine-details">
@@ -2762,7 +2899,7 @@ svg { display: block; }
             ${(live.displays || []).length > 1 ? (live.displays || []).map(d => `<button class="seg-btn ${live.displayMode===d.modeKey?'active':''}" data-wp-display="${esc(d.modeKey)}">${esc(d.label)}</button>`).join('') : ''}
           </div>
         </div>`;
-      const catChips = (wpFilter !== 'cloud' && wpFilter !== 'online' && categories.length) ? `
+      const catChips = (wpFilter !== 'cloud' && wpFilter !== 'online' && wpFilter !== 'favorites' && wpFilter !== 'downloads' && categories.length) ? `
         <div class="setting-row" style="padding-top:10px;padding-bottom:10px;gap:6px;flex-wrap:wrap;justify-content:flex-start;">
           <button class="seg-btn ${wpCategory==='all'?'active':''}" data-wp-cat="all">全部分类</button>
           ${categories.map(c => `<button class="seg-btn ${wpCategory===c?'active':''}" data-wp-cat="${esc(c)}">${esc(c)}</button>`).join('')}
@@ -2782,11 +2919,18 @@ svg { display: block; }
       const oPct = (odl.totalBytes && odl.totalBytes > 0)
         ? Math.min(100, Math.round((odl.receivedBytes / odl.totalBytes) * 100))
         : 0;
+      const oSpeed = odl.speedBytesPerSec ? ` · ${fmtSpeed(odl.speedBytesPerSec)}` : '';
+      const oConns = odl.connections > 1 ? ` · ${odl.connections} 线程加速` : '';
+      const oResumed = odl.resumed ? ' · 断点续传' : '';
       const onlineDlBanner = odl.active ? `
         <div class="setting-row" style="padding-top:8px;padding-bottom:10px;flex-direction:column;align-items:stretch;gap:4px;">
-          <div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;">
-            <span style="color:var(--accent);font-weight:600;">正在从 ${esc(odl.sourceLabel || '在线源')} 下载《${esc(odl.title || odl.itemId)}》</span>
-            <span style="color:var(--text-2);">${fmtSize(odl.receivedBytes)}${odl.totalBytes ? ' / ' + fmtSize(odl.totalBytes) + ' (' + oPct + '%)' : ''}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;flex-wrap:wrap;">
+            <span style="color:var(--accent);font-weight:600;">正在从 ${esc(odl.sourceLabel || '在线源')} 下载《${esc(odl.title || odl.itemId)}》${esc(oConns)}${esc(oResumed)}</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="color:var(--text-2);">${fmtSize(odl.receivedBytes)}${odl.totalBytes ? ' / ' + fmtSize(odl.totalBytes) + ' (' + oPct + '%)' : ''}${esc(oSpeed)}</span>
+              ${odl.taskId ? `<button class="seg-btn" data-dl-pause="${esc(odl.taskId)}">暂停</button><button class="seg-btn" data-dl-cancel="${esc(odl.taskId)}">取消</button>` : ''}
+              <button class="seg-btn" data-wp-filter="downloads">下载中心</button>
+            </div>
           </div>
           <div class="wp-dl-bar"><div class="wp-dl-fill" style="width:${oPct || 18}%"></div></div>
         </div>`
@@ -2796,9 +2940,12 @@ svg { display: block; }
         <div class="setting-row" style="padding-top:10px;padding-bottom:10px;gap:8px;flex-wrap:wrap;justify-content:space-between;">
           <div class="seg-group">
             <button class="seg-btn ${oq.source==='all'?'active':''}" data-online-src="all">全部</button>
+            <button class="seg-btn ${oq.source==='motionbgs'?'active':''}" data-online-src="motionbgs">MotionBGS (4K动态)</button>
+            <button class="seg-btn ${oq.source==='bing'?'active':''}" data-online-src="bing">Bing 每日4K</button>
             <button class="seg-btn ${oq.source==='wallpaperwaves'?'active':''}" data-online-src="wallpaperwaves">WallpaperWaves (动态)</button>
             <button class="seg-btn ${oq.source==='loopwalls'?'active':''}" data-online-src="loopwalls">LoopWalls (4K动态)</button>
             <button class="seg-btn ${oq.source==='wallhaven'?'active':''}" data-online-src="wallhaven">Wallhaven (高清静态)</button>
+            <button class="seg-btn ${oq.source==='safebooru'?'active':''}" data-online-src="safebooru">Safebooru (二次元)</button>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1;min-width:260px;justify-content:flex-end;">
             <input id="onlineSearchInput" class="mini-search" style="flex:1;max-width:280px;" placeholder="搜索在线壁纸（建议英文关键词，如 cyberpunk / anime）" value="${esc(preservedOnlineDraft !== null ? preservedOnlineDraft : (oq.query || ''))}" />
@@ -2838,6 +2985,8 @@ svg { display: block; }
             <div class="seg-group">
               <button class="seg-btn ${wpFilter==='all'?'active':''}" data-wp-filter="all">全部 (${allScenes.length + allLocals.length})</button>
               <button class="seg-btn ${wpFilter==='online'?'active':''}" data-wp-filter="online">在线壁纸</button>
+              <button class="seg-btn ${wpFilter==='favorites'?'active':''}" data-wp-filter="favorites">我的收藏 (${onlineFavs.length})</button>
+              <button class="seg-btn ${wpFilter==='downloads'?'active':''}" data-wp-filter="downloads">下载中心${dlCenter.activeCount ? ` (${dlCenter.activeCount} 进行中)` : (dlTasks.length ? ` (${dlTasks.length})` : '')}</button>
               <button class="seg-btn ${wpFilter==='live'?'active':''}" data-wp-filter="live">动态壁纸 (${liveCount})</button>
               <button class="seg-btn ${wpFilter==='static'?'active':''}" data-wp-filter="static">静态壁纸 (${staticCount})</button>
               ${(cloudItems.length > 0 || wpFilter === 'cloud') ? `<button class="seg-btn ${wpFilter==='cloud'?'active':''}" data-wp-filter="cloud">云端清单 (${cloudItems.length})</button>` : ''}
@@ -2857,6 +3006,83 @@ svg { display: block; }
         }
       }
     }
+    if (wpFilter === 'downloads') {
+      const header = `
+        <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;">
+          <div style="font-size:12.5px;color:var(--text-2);">内置 8 线程 HTTP Range 分块引擎 · 支持暂停/断点续传/重启恢复 · 下载目录：${esc(storage.path || '自动分配')}</div>
+          <div style="display:flex;gap:8px;">
+            ${dlTasks.some(t => !['downloading','queued','paused'].includes(t.status)) ? `<button class="action-pill" data-dl-clear-done="1">清空已结束记录</button>` : ''}
+          </div>
+        </div>`;
+      if (!dlTasks.length) {
+        grid.innerHTML = header + `<div style="color:var(--muted);padding:42px 0;grid-column:1/-1;text-align:center;">下载中心暂无任务。去「在线壁纸」点击任意壁纸的「设为桌面」或「仅下载」即可在此管理进度与断点续传。</div>`;
+        return;
+      }
+      const stLabel = (s) => ({ downloading: '下载中', queued: '等待中', paused: '已暂停', done: '已完成', error: '失败', canceled: '已取消' }[s] || s);
+      const rows = dlTasks.map(t => {
+        const pct = t.totalBytes > 0 ? Math.min(100, Math.round((t.receivedBytes / t.totalBytes) * 100)) : (t.status === 'done' ? 100 : 0);
+        const metaParts = [
+          t.sourceLabel || t.source,
+          t.totalBytes ? `${fmtSize(t.receivedBytes)} / ${fmtSize(t.totalBytes)} (${pct}%)` : fmtSize(t.receivedBytes),
+          t.status === 'downloading' && t.speedBytesPerSec ? fmtSpeed(t.speedBytesPerSec) : '',
+          t.status === 'downloading' && t.connections > 1 ? `${t.connections} 线程` : '',
+          t.resumed ? '断点续传' : '',
+          t.error ? `错误：${t.error}` : '',
+        ].filter(Boolean);
+        const isLive = t.kind === 'video' || t.kind === 'gif';
+        return `
+        <div class="wp-dl-row">
+          ${t.thumbnailUrl ? `<img class="wp-dl-thumb" src="${esc(t.thumbnailUrl)}" alt="" referrerpolicy="no-referrer" />` : `<div class="wp-dl-thumb"></div>`}
+          <div class="wp-dl-info">
+            <div class="wp-dl-head">
+              <span class="wp-dl-title" title="${esc(t.title)}">${esc(t.title || t.itemId)}</span>
+              <span class="wp-dl-badge ${esc(t.status)}">${esc(stLabel(t.status))}</span>
+            </div>
+            <div class="wp-dl-meta">${esc(metaParts.join(' · '))}</div>
+            ${(t.status === 'downloading' || t.status === 'paused') ? `<div class="wp-dl-bar"><div class="wp-dl-fill" style="width:${pct || 6}%"></div></div>` : ''}
+          </div>
+          <div class="wp-dl-ops">
+            ${t.status === 'downloading' ? `<button class="action-pill" data-dl-pause="${esc(t.id)}">暂停</button><button class="action-pill" data-dl-cancel="${esc(t.id)}">取消</button>` : ''}
+            ${(t.status === 'paused' || t.status === 'error' || t.status === 'canceled') ? `<button class="action-pill primary" data-dl-resume="${esc(t.id)}">${t.status === 'paused' ? '继续' : '重试'}</button><button class="action-pill" data-dl-cancel="${esc(t.id)}">清理分片</button><button class="action-pill" data-dl-remove="${esc(t.id)}">移除</button>` : ''}
+            ${t.status === 'done' && t.targetPath ? `<button class="action-pill primary" data-apply-wp="${esc(t.targetPath)}">${isLive ? '设为动态壁纸' : '设为桌面'}</button><button class="action-pill" data-reveal-item="${esc(t.targetPath)}">定位</button><button class="action-pill" data-dl-remove="${esc(t.id)}">移除</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+      grid.innerHTML = header + `<div class="wp-dl-center">${rows}</div>`;
+      return;
+    }
+    if (wpFilter === 'favorites') {
+      const favCards = onlineFavs.map((it, i) => {
+        const isLiveMedia = it.kind === 'video' || it.kind === 'gif';
+        const localLower = (it.localPath || '').toLowerCase();
+        const isActive = it.downloaded && (isLiveMedia ? (liveLower && localLower === liveLower) : (!live.active && curLower && localLower === curLower));
+        const meta = [it.category || '精选', it.resolution, fmtSize(it.sizeBytes)].filter(Boolean).join(' · ');
+        return `
+        <div class="wp-card${isActive ? ' active-wp' : ''}">
+          <span class="wp-source-tag">${esc(it.sourceLabel || it.source)} · ${isLiveMedia ? '动态' : '静态'}</span>
+          <button class="wp-fav-btn fav" data-toggle-online-fav="${esc(it.id)}" title="取消收藏">♥</button>
+          ${it.downloaded ? `<span class="wp-live-tag done" style="right:48px;">${isActive ? '当前使用中' : '已在本地'}</span>` : ''}
+          <div class="wp-bg" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;background:${WP_GRADIENTS[(i + 1) % WP_GRADIENTS.length]}"></div>
+          ${it.thumbnailUrl ? `<img class="wp-bg-img" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;" src="${esc(it.thumbnailUrl)}" alt="${esc(it.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+          <div class="wp-caption">
+            <div>
+              <div class="wp-name" title="${esc(it.title)}">${esc(it.title)}</div>
+              <div class="wp-sub">${esc(meta || '点击预览或设为桌面')}</div>
+            </div>
+            <div class="wp-actions">
+              <button class="wp-pill ghost" data-preview-online-wp="${esc(it.id)}">预览</button>
+              ${it.downloaded && it.localPath
+                ? `<button class="wp-pill" data-apply-wp="${esc(it.localPath)}">${isActive ? '使用中' : '设为桌面'}</button>`
+                : `<button class="wp-pill" data-download-online-wp="${esc(it.id)}">设为桌面</button>`}
+            </div>
+          </div>
+        </div>`;
+      });
+      grid.innerHTML = favCards.length
+        ? favCards.join('')
+        : `<div style="color:var(--muted);padding:42px 0;grid-column:1/-1;text-align:center;">还没有收藏的在线壁纸。在「在线壁纸」卡片右上角点击 ♡ 即可收藏。</div>`;
+      return;
+    }
     if (wpFilter === 'online') {
       if (!online.initialized && !online.loading && !onlineAutoLoaded) {
         onlineAutoLoaded = true;
@@ -2872,7 +3098,8 @@ svg { display: block; }
       }
       const onlineCards = onlineItems.map((it, i) => {
         const isLiveMedia = it.kind === 'video' || it.kind === 'gif';
-        const isDownloading = online.download && online.download.active && online.download.itemId === it.id;
+        const activeTask = dlTasks.find(t => t.itemId === it.id && (t.status === 'downloading' || t.status === 'queued'));
+        const isDownloading = !!activeTask || (online.download && online.download.active && online.download.itemId === it.id);
         const meta = [it.category || '精选', it.resolution, fmtSize(it.sizeBytes)].filter(Boolean).join(' · ');
         const srcTag = `${it.sourceLabel || it.source} · ${isLiveMedia ? '动态' : '静态'}`;
         const localLower = (it.localPath || '').toLowerCase();
@@ -2880,19 +3107,20 @@ svg { display: block; }
         return `
         <div class="wp-card${isActive ? ' active-wp' : ''}">
           <span class="wp-source-tag">${esc(srcTag)}</span>
-          ${it.downloaded ? `<span class="wp-live-tag done">${isActive ? '当前使用中' : '已在本地'}</span>` : ''}
-          <div class="wp-bg" style="background:${WP_GRADIENTS[(i + 1) % WP_GRADIENTS.length]}"></div>
-          ${it.thumbnailUrl ? `<img class="wp-bg-img" src="${esc(it.thumbnailUrl)}" alt="${esc(it.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+          <button class="wp-fav-btn${it.favorite ? ' fav' : ''}" data-toggle-online-fav="${esc(it.id)}" title="${it.favorite ? '取消收藏' : '收藏壁纸'}">${it.favorite ? '♥' : '♡'}</button>
+          ${it.downloaded ? `<span class="wp-live-tag done" style="right:48px;">${isActive ? '当前使用中' : '已在本地'}</span>` : ''}
+          <div class="wp-bg" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;background:${WP_GRADIENTS[(i + 1) % WP_GRADIENTS.length]}"></div>
+          ${it.thumbnailUrl ? `<img class="wp-bg-img" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;" src="${esc(it.thumbnailUrl)}" alt="${esc(it.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
           <div class="wp-caption">
             <div>
               <div class="wp-name" title="${esc(it.title)}">${esc(it.title)}</div>
-              <div class="wp-sub">${esc(meta || '点击直接下载并应用')}</div>
+              <div class="wp-sub">${esc(meta || '点击预览或一键设为桌面')}</div>
             </div>
             <div class="wp-actions">
-              ${it.pageUrl ? `<button class="wp-pill ghost" data-open-ext-url="${esc(it.pageUrl)}" title="在浏览器打开壁纸原网页">原网页</button>` : ''}
+              <button class="wp-pill ghost" data-preview-online-wp="${esc(it.id)}" title="查看高清大图或在线动态预览">预览</button>
               ${it.downloaded && it.localPath
-                ? `<button class="wp-pill" data-apply-wp="${esc(it.localPath)}">${isActive ? '使用中' : (isLiveMedia ? '设为动态壁纸' : '设为壁纸')}</button>`
-                : `<button class="wp-pill" data-download-online-wp="${esc(it.id)}" ${isDownloading ? 'disabled' : ''}>${isDownloading ? '下载中...' : '下载并应用'}</button>`}
+                ? `<button class="wp-pill" data-apply-wp="${esc(it.localPath)}">${isActive ? '使用中' : (isLiveMedia ? '设为动态桌面' : '设为桌面')}</button>`
+                : `<button class="wp-pill" data-download-online-wp="${esc(it.id)}" ${isDownloading ? 'disabled' : ''}>${isDownloading ? '下载中...' : '设为桌面'}</button>`}
             </div>
           </div>
         </div>`;
@@ -4639,6 +4867,53 @@ svg { display: block; }
       if (res && (res.message || res.error)) toast(res.message || res.error);
       return;
     }
+    const prevOnline = e.target.closest('[data-preview-online-wp]');
+    if (prevOnline) {
+      const found = findOnlineItemById(prevOnline.dataset.previewOnlineWp);
+      if (found) openWpPreview(found);
+      return;
+    }
+    const favOnline = e.target.closest('[data-toggle-online-fav]');
+    if (favOnline) {
+      const res = await rpc('toggleOnlineWallpaperFavorite', { id: favOnline.dataset.toggleOnlineFav });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const dlPause = e.target.closest('[data-dl-pause]');
+    if (dlPause) {
+      const res = await rpc('pauseWallpaperDownload', { taskId: dlPause.dataset.dlPause });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const dlResume = e.target.closest('[data-dl-resume]');
+    if (dlResume) {
+      const res = await rpc('resumeWallpaperDownload', { taskId: dlResume.dataset.dlResume });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const dlCancel = e.target.closest('[data-dl-cancel]');
+    if (dlCancel) {
+      const res = await rpc('cancelWallpaperDownload', { taskId: dlCancel.dataset.dlCancel });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const dlRemove = e.target.closest('[data-dl-remove]');
+    if (dlRemove) {
+      const res = await rpc('removeWallpaperDownload', { taskId: dlRemove.dataset.dlRemove });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-dl-clear-done]')) {
+      const res = await rpc('clearFinishedWallpaperDownloads');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
     const extUrl = e.target.closest('[data-open-ext-url]');
     if (extUrl) {
       const res = await rpc('openExternalUrl', { url: extUrl.dataset.openExtUrl });
@@ -4772,6 +5047,9 @@ svg { display: block; }
       wpFilter = wpF.dataset.wpFilter;
       renderWallpaperGrid();
       animateStagger(document.getElementById('wallpaperGrid'), '.wp-card', 12);
+      if (wpFilter !== 'online') {
+        rpc('getState').then(st => { if (st && st.type === 'state') syncState(st); });
+      }
       return;
     }
     const wpCat = e.target.closest('[data-wp-cat]');
@@ -4840,6 +5118,10 @@ svg { display: block; }
   });
 
   document.addEventListener('keydown', async (e) => {
+    if (e.key === 'Escape' && document.getElementById('wpPreviewBackdrop')?.classList.contains('open')) {
+      closeWpPreview();
+      return;
+    }
     if (e.key === 'Escape' && document.getElementById('updateBackdrop')?.classList.contains('open')) {
       closeUpdateModal();
       return;
@@ -4851,6 +5133,48 @@ svg { display: block; }
   });
 
   document.getElementById('updCloseBtn')?.addEventListener('click', closeUpdateModal);
+  document.getElementById('wpPrevCloseBtn')?.addEventListener('click', closeWpPreview);
+  document.getElementById('wpPreviewBackdrop')?.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'wpPreviewBackdrop') closeWpPreview();
+  });
+  document.getElementById('wpPrevApplyBtn')?.addEventListener('click', async () => {
+    if (!previewOnlineItem) return;
+    const it = previewOnlineItem;
+    closeWpPreview();
+    if (it.downloaded && it.localPath) {
+      const res = await rpc('applyWallpaperFile', { path: it.localPath });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+    } else {
+      const res = await rpc('downloadOnlineWallpaper', { id: it.id, autoApply: true });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+    }
+  });
+  document.getElementById('wpPrevDownloadOnlyBtn')?.addEventListener('click', async () => {
+    if (!previewOnlineItem) return;
+    const it = previewOnlineItem;
+    closeWpPreview();
+    const res = await rpc('downloadOnlineWallpaper', { id: it.id, autoApply: false });
+    if (res && res.state) syncState(res.state);
+    if (res && (res.message || res.error)) toast(res.message || res.error);
+  });
+  document.getElementById('wpPrevFavBtn')?.addEventListener('click', async () => {
+    if (!previewOnlineItem) return;
+    const res = await rpc('toggleOnlineWallpaperFavorite', { id: previewOnlineItem.id });
+    if (res && res.state) syncState(res.state);
+    if (res && typeof res.favorite === 'boolean') {
+      previewOnlineItem.favorite = res.favorite;
+      const favBtn = document.getElementById('wpPrevFavBtn');
+      if (favBtn) favBtn.textContent = res.favorite ? '♥ 已收藏' : '♡ 收藏';
+    }
+    if (res && (res.message || res.error)) toast(res.message || res.error);
+  });
+  document.getElementById('wpPrevOpenPageBtn')?.addEventListener('click', async () => {
+    if (!previewOnlineItem || !previewOnlineItem.pageUrl) return;
+    const res = await rpc('openExternalUrl', { url: previewOnlineItem.pageUrl });
+    if (res && (res.message || res.error)) toast(res.message || res.error);
+  });
   document.getElementById('updateBackdrop')?.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'updateBackdrop') closeUpdateModal();
   });

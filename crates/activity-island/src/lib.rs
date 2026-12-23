@@ -3,6 +3,8 @@
 //! playback from a queue file, a wall-clock deadline, or a system media scan.
 
 mod gsmtc;
+mod lyrics_sync;
+mod media_volume;
 mod model;
 mod profile;
 pub mod reminders;

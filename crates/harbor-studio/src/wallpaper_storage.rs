@@ -565,15 +565,13 @@ pub fn load_cloud_snapshot() -> CloudCatalogSnapshot {
 pub(crate) mod win_net {
     use super::*;
     use std::ffi::OsStr;
-    use std::io::Write;
     use std::os::windows::ffi::OsStrExt;
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
         WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
         WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
         WinHttpSendRequest, WinHttpSetTimeouts, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-        WINHTTP_FLAG_SECURE, WINHTTP_QUERY_CONTENT_DISPOSITION, WINHTTP_QUERY_CONTENT_LENGTH,
-        WINHTTP_QUERY_CONTENT_TYPE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
+        WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
     };
 
     const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 HarborDock/1.0";
@@ -614,41 +612,6 @@ pub(crate) mod win_net {
             return Err("无效主机名".into());
         }
         Ok((https, host, port, path.to_string()))
-    }
-
-    fn query_header_string(req: *mut std::ffi::c_void, info_level: u32) -> Option<String> {
-        let mut bytes_len = 0u32;
-        unsafe {
-            WinHttpQueryHeaders(
-                req,
-                info_level,
-                null(),
-                null_mut(),
-                &mut bytes_len,
-                null_mut(),
-            );
-        }
-        if bytes_len == 0 || bytes_len > 16384 {
-            return None;
-        }
-        let u16_len = (bytes_len as usize).div_ceil(2) + 1;
-        let mut buf = vec![0u16; u16_len];
-        let ok = unsafe {
-            WinHttpQueryHeaders(
-                req,
-                info_level,
-                null(),
-                buf.as_mut_ptr().cast(),
-                &mut bytes_len,
-                null_mut(),
-            )
-        };
-        if ok == 0 {
-            return None;
-        }
-        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-        let text = String::from_utf16_lossy(&buf[..end]).trim().to_string();
-        if text.is_empty() { None } else { Some(text) }
     }
 
     pub fn http_get_text(url: &str, max_bytes: usize) -> Result<String, String> {
@@ -750,30 +713,7 @@ pub(crate) mod win_net {
         Ok(String::from_utf8_lossy(&out).into_owned())
     }
 
-    fn infer_ext_from_content_type(ct: &str) -> Option<&'static str> {
-        let low = ct.to_ascii_lowercase();
-        if low.contains("video/mp4") {
-            Some("mp4")
-        } else if low.contains("video/webm") {
-            Some("webm")
-        } else if low.contains("video/x-matroska") {
-            Some("mkv")
-        } else if low.contains("video/quicktime") {
-            Some("mov")
-        } else if low.contains("image/png") {
-            Some("png")
-        } else if low.contains("image/jpeg") || low.contains("image/jpg") {
-            Some("jpg")
-        } else if low.contains("image/webp") {
-            Some("webp")
-        } else if low.contains("image/gif") {
-            Some("gif")
-        } else {
-            None
-        }
-    }
-
-    pub fn http_download_to_file<F: FnMut(u64, u64)>(
+    pub fn http_download_to_file<F: FnMut(u64, u64) + Send>(
         url: &str,
         dest: &Path,
         on_progress: F,
@@ -781,153 +721,57 @@ pub(crate) mod win_net {
         http_download_to_file_ex(url, None, dest, on_progress).map(|_| ())
     }
 
-    pub fn http_download_to_file_ex<F: FnMut(u64, u64)>(
+    pub fn http_download_to_file_ex<F: FnMut(u64, u64) + Send>(
         url: &str,
         referer: Option<&str>,
         dest: &Path,
         mut on_progress: F,
     ) -> Result<PathBuf, String> {
-        let (https, host, port, path) = parse_url(url)?;
-        if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("创建目标分类目录失败：{e}"))?;
-        }
-        let ua = wide(BROWSER_UA);
-        let session = HNet(unsafe {
-            WinHttpOpen(ua.as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0)
-        });
-        if session.0.is_null() {
-            return Err("初始化 WinHTTP 会话失败".into());
-        }
-        let host_w = wide(&host);
-        let conn = HNet(unsafe { WinHttpConnect(session.0, host_w.as_ptr(), port, 0) });
-        if conn.0.is_null() {
-            return Err(format!("连接下载源失败：{host}"));
-        }
-        let verb = wide("GET");
-        let path_w = wide(&path);
-        let flags = if https { WINHTTP_FLAG_SECURE } else { 0 };
-        let req = HNet(unsafe {
-            WinHttpOpenRequest(
-                conn.0,
-                verb.as_ptr(),
-                path_w.as_ptr(),
-                null(),
-                null(),
-                null(),
-                flags,
-            )
-        });
-        if req.0.is_null() {
-            return Err("创建下载请求失败".into());
-        }
-        unsafe {
-            WinHttpSetTimeouts(req.0, 12000, 12000, 30000, 45000);
-        }
-        let mut hdr = String::from("Accept: */*\r\n");
-        if let Some(rf) = referer.filter(|s| !s.trim().is_empty()) {
-            hdr.push_str(&format!("Referer: {}\r\n", rf.trim()));
-        }
-        let hdr_w = wide(&hdr);
-        let sent = unsafe {
-            WinHttpSendRequest(
-                req.0,
-                hdr_w.as_ptr(),
-                u32::MAX,
-                null_mut(),
-                0,
-                0,
-                0,
-            )
-        };
-        if sent == 0 || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0 {
-            return Err("下载源无响应".into());
-        }
-        let mut status = 0u32;
-        let mut status_len = std::mem::size_of::<u32>() as u32;
-        unsafe {
-            WinHttpQueryHeaders(
-                req.0,
-                WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                null(),
-                &mut status as *mut _ as *mut _,
-                &mut status_len,
-                null_mut(),
-            );
-        }
-        if !(200..300).contains(&status) {
-            return Err(format!("下载失败：HTTP {status}"));
-        }
-        let content_type = query_header_string(req.0, WINHTTP_QUERY_CONTENT_TYPE).unwrap_or_default();
-        let ct_low = content_type.to_ascii_lowercase();
-        if ct_low.starts_with("text/html") || ct_low.starts_with("text/plain") {
-            return Err(format!(
-                "该下载地址返回了网页而非壁纸原文件（{content_type}），已跳过保存"
-            ));
-        }
-        let total = query_header_string(req.0, WINHTTP_QUERY_CONTENT_LENGTH)
-            .and_then(|s| s.parse::<u64>().ok())
-            .unwrap_or(0);
-        let mut final_dest = dest.to_path_buf();
-        if let Some(real_ext) = infer_ext_from_content_type(&content_type) {
-            let cur_ext = final_dest
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if cur_ext != real_ext && !(cur_ext == "jpeg" && real_ext == "jpg") {
-                final_dest.set_extension(real_ext);
+        let ctrl = crate::wallpaper_downloader::DownloadControl::new();
+        match crate::wallpaper_downloader::download_file_accelerated(
+            url,
+            referer,
+            dest,
+            &ctrl,
+            |prog| on_progress(prog.received_bytes, prog.total_bytes),
+        )? {
+            crate::wallpaper_downloader::DownloadOutcome::Completed(saved) => Ok(saved),
+            crate::wallpaper_downloader::DownloadOutcome::Paused { .. } => {
+                Err("下载已暂停".into())
             }
-        } else if let Some(cd) = query_header_string(req.0, WINHTTP_QUERY_CONTENT_DISPOSITION) {
-            if let Some(ext) = ["mp4", "webm", "mkv", "mov", "png", "jpg", "jpeg", "webp", "gif"]
-                .into_iter()
-                .find(|e| cd.to_ascii_lowercase().contains(&format!(".{e}")))
-            {
-                final_dest.set_extension(if ext == "jpeg" { "jpg" } else { ext });
-            }
+            crate::wallpaper_downloader::DownloadOutcome::Canceled => Err("下载已取消".into()),
         }
-        let part_path = final_dest.with_extension(format!(
-            "{}.part",
-            final_dest
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("tmp")
-        ));
-        let mut file = std::fs::File::create(&part_path)
-            .map_err(|e| format!("创建临时下载文件失败：{e}"))?;
-        let mut received = 0u64;
-        let mut buf = vec![0u8; 65536];
-        loop {
-            let mut avail = 0u32;
-            if unsafe { WinHttpQueryDataAvailable(req.0, &mut avail) } == 0 || avail == 0 {
-                break;
-            }
-            let take = (avail as usize).min(buf.len());
-            let mut read = 0u32;
-            if unsafe { WinHttpReadData(req.0, buf.as_mut_ptr().cast(), take as u32, &mut read) }
-                == 0
-                || read == 0
-            {
-                break;
-            }
-            if let Err(e) = file.write_all(&buf[..read as usize]) {
-                let _ = std::fs::remove_file(&part_path);
-                return Err(format!("写入机械盘失败：{e}"));
-            }
-            received += read as u64;
-            on_progress(received, total);
-        }
-        let _ = file.flush();
-        drop(file);
-        if received == 0 {
-            let _ = std::fs::remove_file(&part_path);
-            return Err("下载内容为空".into());
-        }
-        if final_dest.exists() {
-            let _ = std::fs::remove_file(&final_dest);
-        }
-        std::fs::rename(&part_path, &final_dest)
-            .map_err(|e| format!("落盘重命名失败：{e}"))?;
-        Ok(final_dest)
+    }
+}
+
+pub fn remember_downloaded_wallpaper(raw_path: &str) {
+    let p = Path::new(raw_path);
+    if !p.is_file() {
+        return;
+    }
+    let Some(store) = harbor_app_preferences::resolve_data_root_from_env()
+        .map(|r| r.join("Wallpaper").join("imported_wallpapers.json"))
+    else {
+        return;
+    };
+    let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let cleaned = abs
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .to_string();
+    let key = cleaned.to_ascii_lowercase();
+    let mut list: Vec<String> = std::fs::read_to_string(&store)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
+        .unwrap_or_default();
+    list.retain(|item| item.to_ascii_lowercase() != key);
+    list.insert(0, cleaned);
+    list.truncate(260);
+    if let Some(parent) = store.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&list) {
+        let _ = std::fs::write(store, text);
     }
 }
 
@@ -1034,6 +878,7 @@ pub fn start_cloud_download(item_id: &str, auto_apply: bool) -> Result<CloudDown
                 match res {
                     Ok(()) => {
                         let final_path = dest_clone.to_string_lossy().to_string();
+                        remember_downloaded_wallpaper(&final_path);
                         if let Ok(mut st) = download_state().lock() {
                             st.active = false;
                             st.status = "done".into();
