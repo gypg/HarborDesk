@@ -18,7 +18,7 @@ mod host;
 
 static APP_VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-/// Registers the host binary version (e.g. `0.7.0`) so Studio,
+/// Registers the host binary version (e.g. `0.7.1`) so Studio,
 /// diagnostics and the GitHub auto-updater always report the real app version.
 pub fn set_app_version(version: &str) {
     let clean = version.trim();
@@ -31,7 +31,7 @@ pub fn app_version() -> &'static str {
     APP_VERSION
         .get()
         .map(String::as_str)
-        .unwrap_or("0.7.0")
+        .unwrap_or("0.7.1")
 }
 
 pub use live_wallpaper::{
