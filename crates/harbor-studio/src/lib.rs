@@ -43,10 +43,13 @@ pub use wallpaper_storage::{
 };
 
 #[cfg(windows)]
-pub use host::notify_studio_state_changed;
+pub use host::{notify_studio_download_progress, notify_studio_state_changed};
 
 #[cfg(not(windows))]
 pub fn notify_studio_state_changed() {}
+
+#[cfg(not(windows))]
+pub fn notify_studio_download_progress() {}
 
 #[cfg(windows)]
 pub fn webview2_runtime_version() -> Option<String> {

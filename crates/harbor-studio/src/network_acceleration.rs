@@ -422,11 +422,25 @@ fn handle_connect_client(
     };
     let mut upstream_write = upstream;
 
+    fn relay_buffered(reader: &mut TcpStream, writer: &mut TcpStream) {
+        let mut buf = [0u8; 64 * 1024];
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    if writer.write_all(&buf[..n]).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     let relay_back = std::thread::spawn(move || {
-        let _ = std::io::copy(&mut upstream_read, &mut client_write);
+        relay_buffered(&mut upstream_read, &mut client_write);
         let _ = client_write.shutdown(Shutdown::Write);
     });
-    let _ = std::io::copy(&mut client, &mut upstream_write);
+    relay_buffered(&mut client, &mut upstream_write);
     let _ = upstream_write.shutdown(Shutdown::Write);
     let _ = relay_back.join();
 }

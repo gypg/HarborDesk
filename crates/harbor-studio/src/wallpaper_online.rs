@@ -169,6 +169,18 @@ fn download_state() -> &'static Mutex<OnlineDownloadStatus> {
     })
 }
 
+pub fn download_progress_payload_json() -> serde_json::Value {
+    let dl = download_state()
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    serde_json::json!({
+        "type": "downloadProgress",
+        "downloadCenter": crate::wallpaper_downloader::download_center_snapshot(),
+        "onlineDownload": dl,
+    })
+}
+
 fn favorites_store_path() -> Option<PathBuf> {
     harbor_app_preferences::resolve_data_root_from_env()
         .map(|root| root.join("Wallpaper").join("online_favorites.json"))
@@ -1943,9 +1955,9 @@ fn spawn_download_task(
                                 st.resumed = prog.resumed;
                             }
                         }
-                        if last_notify.elapsed() >= std::time::Duration::from_millis(250) {
+                        if last_notify.elapsed() >= std::time::Duration::from_millis(400) {
                             last_notify = std::time::Instant::now();
-                            crate::notify_studio_state_changed();
+                            crate::notify_studio_download_progress();
                         }
                     },
                 );

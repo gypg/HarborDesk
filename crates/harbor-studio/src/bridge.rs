@@ -69,15 +69,22 @@ struct LocalWallpaperCache {
 struct StateCache {
     brightness: Option<(Instant, crate::audio::BrightnessState)>,
     audio_outputs: Option<(Instant, Vec<crate::audio::AudioOutputDevice>)>,
+    audio_sessions: Option<(Instant, Vec<crate::audio::AppAudioSession>)>,
     desktop_items: Option<(Instant, Vec<crate::desktop_tools::DesktopItem>)>,
+    organizer_boxes: Option<(Instant, Vec<Value>)>,
     local_wallpapers: Option<(Instant, u64, String, LocalWallpaperCache)>,
     music: Option<(Instant, Value)>,
+    hardware_env: Option<(Instant, Value)>,
+    radio: Option<(Instant, Value)>,
+    telemetry_at: Option<Instant>,
 }
 
 impl StateCache {
     fn invalidate_volatile(&mut self) {
         self.local_wallpapers = None;
         self.audio_outputs = None;
+        self.audio_sessions = None;
+        self.organizer_boxes = None;
     }
 
     fn invalidate_for_action(&mut self, action: &str) {
@@ -85,12 +92,22 @@ impl StateCache {
             "getState" | "refresh" => {
                 self.brightness = None;
                 self.audio_outputs = None;
+                self.audio_sessions = None;
                 self.desktop_items = None;
+                self.organizer_boxes = None;
                 self.local_wallpapers = None;
                 self.music = None;
+                self.hardware_env = None;
+                self.radio = None;
             }
             "setSystemBrightness" => {
                 self.brightness = None;
+            }
+            "setRadioState" | "connectWifi" | "disconnectWifi" | "refreshRadio" => {
+                self.radio = None;
+            }
+            "setGpuPreference" => {
+                self.hardware_env = None;
             }
             "setAudioOutput"
             | "setSystemVolume"
@@ -98,6 +115,7 @@ impl StateCache {
             | "setAppAudioVolume"
             | "setAppAudioMute" => {
                 self.audio_outputs = None;
+                self.audio_sessions = None;
             }
             "refreshDesktopItems"
             | "autoOrganizeDesktop"
@@ -109,6 +127,7 @@ impl StateCache {
             | "assignDesktopItemToBox"
             | "removeItemFromBox" => {
                 self.desktop_items = None;
+                self.organizer_boxes = None;
             }
             "applyWallpaper"
             | "applyWallpaperFile"
@@ -125,6 +144,7 @@ impl StateCache {
             | "pickWallpaperDir"
             | "pickWallpaperStorageDir"
             | "rescanWallpaperLibrary"
+            | "cleanupStaleWallpaperParts"
             | "deleteLocalWallpaper"
             | "setWallpaperEngine"
             | "pickMpvPath"
@@ -526,6 +546,7 @@ impl StudioBridge {
     pub fn poll_telemetry(&mut self) -> TelemetryPayload {
         if let Some(m) = self.sampler.tick() {
             self.last_telemetry = metrics_to_payload(&m);
+            self.cache.telemetry_at = Some(Instant::now());
         }
         self.last_telemetry.clone()
     }
@@ -535,7 +556,10 @@ impl StudioBridge {
     }
 
     pub fn full_state_json(&mut self) -> Value {
-        let telemetry = self.poll_telemetry();
+        let telemetry = match self.cache.telemetry_at {
+            Some(ts) if ts.elapsed() < Duration::from_millis(900) => self.last_telemetry.clone(),
+            _ => self.poll_telemetry(),
+        };
         let prefs = harbor_app_preferences::load_from_env();
         let palette = resolve_theme_palette(prefs.ui_theme);
         self.studio_theme = load_studio_theme_id();
@@ -618,7 +642,14 @@ impl StudioBridge {
             .or_else(|| audio_outputs.first())
             .map(|d| d.name.clone())
             .unwrap_or_default();
-        let audio_sessions = crate::audio::list_app_audio_sessions();
+        let audio_sessions = match &self.cache.audio_sessions {
+            Some((ts, val)) if ts.elapsed() < Duration::from_secs(4) => val.clone(),
+            _ => {
+                let fresh = crate::audio::list_app_audio_sessions();
+                self.cache.audio_sessions = Some((now_inst, fresh.clone()));
+                fresh
+            }
+        };
         let brightness = match &self.cache.brightness {
             Some((ts, val)) if ts.elapsed() < Duration::from_secs(12) => val.clone(),
             _ => {
@@ -638,30 +669,54 @@ impl StudioBridge {
             }
         };
         let widget_store_data = crate::widget_store::load();
-        let organizer_boxes_json: Vec<Value> = widget_store_data
-            .organizer_boxes
-            .iter()
-            .map(|b| {
-                let preview_icons: Vec<String> = b
-                    .paths
+        let organizer_boxes_json: Vec<Value> = match &self.cache.organizer_boxes {
+            Some((ts, val)) if ts.elapsed() < Duration::from_secs(10) => val.clone(),
+            _ => {
+                let fresh: Vec<Value> = widget_store_data
+                    .organizer_boxes
                     .iter()
-                    .take(4)
-                    .filter_map(|p| crate::apps::file_icon_data_url(std::path::Path::new(p)))
+                    .map(|b| {
+                        let preview_icons: Vec<String> = b
+                            .paths
+                            .iter()
+                            .take(4)
+                            .filter_map(|p| crate::apps::file_icon_data_url(std::path::Path::new(p)))
+                            .collect();
+                        json!({
+                            "id": b.id,
+                            "title": b.title,
+                            "category": b.category,
+                            "accent": b.accent,
+                            "count": b.paths.len(),
+                            "paths": b.paths,
+                            "viewMode": b.view_mode,
+                            "collapsed": b.collapsed,
+                            "running": crate::is_organizer_box_running(&b.id),
+                            "previewIcons": preview_icons,
+                        })
+                    })
                     .collect();
-                json!({
-                    "id": b.id,
-                    "title": b.title,
-                    "category": b.category,
-                    "accent": b.accent,
-                    "count": b.paths.len(),
-                    "paths": b.paths,
-                    "viewMode": b.view_mode,
-                    "collapsed": b.collapsed,
-                    "running": crate::is_organizer_box_running(&b.id),
-                    "previewIcons": preview_icons,
-                })
-            })
-            .collect();
+                self.cache.organizer_boxes = Some((now_inst, fresh.clone()));
+                fresh
+            }
+        };
+        let hardware_env = match &self.cache.hardware_env {
+            Some((ts, val)) if ts.elapsed() < Duration::from_secs(30) => val.clone(),
+            _ => {
+                let fresh = crate::diagnostics::query_hardware_environment();
+                self.cache.hardware_env = Some((now_inst, fresh.clone()));
+                fresh
+            }
+        };
+        let radio = match &self.cache.radio {
+            Some((ts, val)) if ts.elapsed() < Duration::from_secs(15) => val.clone(),
+            _ => {
+                let fresh = serde_json::to_value(crate::radio::read_radio_summary(false))
+                    .unwrap_or(Value::Null);
+                self.cache.radio = Some((now_inst, fresh.clone()));
+                fresh
+            }
+        };
 
         let (autostart_effective, autostart_registered, autostart_disabled_by_windows) =
             read_autostart_status(prefs.autostart);
@@ -705,7 +760,7 @@ impl StudioBridge {
             },
             "desktopStyle": shell_state.desktop_style,
             "shellDisplayMode": shell_state.shell_display_mode,
-            "hardwareEnv": crate::diagnostics::query_hardware_environment(),
+            "hardwareEnv": hardware_env,
             "menuBar": {
                 "running": is_menubar_running(),
                 "enabled": shell_state.menubar_enabled,
@@ -735,7 +790,7 @@ impl StudioBridge {
                 "sessions": audio_sessions,
             },
             "brightness": brightness,
-            "radio": crate::radio::read_radio_summary(false),
+            "radio": radio,
             "taskbar": taskbar,
             "desktopIcons": desktop_icons,
             "desktopItems": desktop_items,
@@ -2880,6 +2935,42 @@ impl StudioBridge {
                     }),
                 )
             }
+            "cleanupStaleWallpaperParts" => {
+                let (removed, reclaimed, scan) =
+                    crate::wallpaper_storage::cleanup_stale_part_files();
+                self.cache.local_wallpapers = None;
+                let mb = (reclaimed as f64) / (1024.0 * 1024.0);
+                let msg = if removed > 0 {
+                    if scan.stale_part_files > 0 {
+                        format!(
+                            "已清理 {removed} 个残留分片（释放 {mb:.1} MB）；另有 {} 个正在下载或已暂停的分片已保留",
+                            scan.stale_part_files
+                        )
+                    } else {
+                        format!("已清理 {removed} 个未完成残留分片，释放 {mb:.1} MB 空间")
+                    }
+                } else if scan.stale_part_files > 0 {
+                    format!(
+                        "当前 {} 个分片均属于下载中心进行中或已暂停任务，如需删除请先在下载中心取消任务",
+                        scan.stale_part_files
+                    )
+                } else {
+                    "壁纸目录很干净，没有需要清理的残留分片".to_string()
+                };
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "removedCount": removed,
+                        "reclaimedBytes": reclaimed,
+                        "message": msg,
+                        "scan": scan,
+                        "state": self.full_state_json(),
+                    }),
+                )
+            }
             "pickMpvExe" => match crate::wallpaper_storage::pick_mpv_exe_dialog() {
                 Ok(Some(chosen)) => match crate::wallpaper_storage::set_mpv_path(&chosen) {
                     Ok(info) => {
@@ -3440,14 +3531,7 @@ impl StudioBridge {
                     .get("path")
                     .and_then(Value::as_str)
                     .unwrap_or("");
-                let res = crate::desktop_tools::load_wallpaper_thumbnail_data_url(path, 360, 204)
-                    .or_else(|_| {
-                        if crate::live_wallpaper::is_live_wallpaper_path(path) {
-                            Err("无法生成视频缩略图".to_string())
-                        } else {
-                            load_local_image_data_url(path)
-                        }
-                    });
+                let res = load_wallpaper_thumb_cached(path);
                 match res {
                     Ok(data_url) => (
                         None,
@@ -4566,6 +4650,38 @@ fn load_local_image_data_url(path: &str) -> Result<String, String> {
         "data:{mime};base64,{}",
         crate::apps::base64_encode(&bytes)
     ))
+}
+
+pub(crate) fn load_wallpaper_thumb_cached(path: &str) -> Result<String, String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+
+    static THUMB_CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    let cache = THUMB_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = path.trim().to_ascii_lowercase();
+    if key.is_empty() {
+        return Err("壁纸路径为空".into());
+    }
+    if let Ok(guard) = cache.lock() {
+        if let Some(hit) = guard.get(&key) {
+            return Ok(hit.clone());
+        }
+    }
+    let data_url = crate::desktop_tools::load_wallpaper_thumbnail_data_url(path, 360, 204)
+        .or_else(|_| {
+            if crate::live_wallpaper::is_live_wallpaper_path(path) {
+                Err("无法生成视频缩略图".to_string())
+            } else {
+                load_local_image_data_url(path)
+            }
+        })?;
+    if let Ok(mut guard) = cache.lock() {
+        if guard.len() >= 120 {
+            guard.clear();
+        }
+        guard.insert(key, data_url.clone());
+    }
+    Ok(data_url)
 }
 
 fn discover_wallpaper_library_dir() -> Option<std::path::PathBuf> {

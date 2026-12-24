@@ -1234,11 +1234,11 @@ mod imp {
         let len = end - start + 1;
         let hdr = if is_partial {
             format!(
-                "HTTP/1.1 206 Partial Content\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nContent-Range: bytes {start}-{end}/{total}\r\nContent-Length: {len}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+                "HTTP/1.1 206 Partial Content\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nContent-Range: bytes {start}-{end}/{total}\r\nContent-Length: {len}\r\nCache-Control: private, max-age=3600\r\nConnection: close\r\n\r\n"
             )
         } else {
             format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nContent-Length: {len}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+                "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\nContent-Length: {len}\r\nCache-Control: private, max-age=3600\r\nConnection: close\r\n\r\n"
             )
         };
         if stream.write_all(hdr.as_bytes()).is_err() || method == "HEAD" {
@@ -1715,7 +1715,7 @@ mod imp {
         let _ = ready_tx.send(Ok(engine_name));
 
         unsafe {
-            let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, 700, None);
+            let _ = SetTimer(Some(hwnd), TIMER_WATCHDOG, 1500, None);
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 let _ = TranslateMessage(&msg);

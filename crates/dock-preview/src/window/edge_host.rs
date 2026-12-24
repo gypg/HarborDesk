@@ -13,6 +13,85 @@ use windows::Win32::{
 #[cfg(test)]
 type Part = [i32; 5]; // left, top, right, bottom, corner diameter (physical pixels)
 pub(super) const REANCHOR: u32 = WM_APP + 351;
+const SUMMON_KEEP_PAD: i32 = 22;
+
+fn edge_occupied(mon: RECT, work: RECT, edge: Edge) -> bool {
+    if work.right <= work.left || work.bottom <= work.top {
+        return false;
+    }
+    match edge {
+        Edge::Bottom => work.bottom < mon.bottom,
+        Edge::Top => work.top > mon.top,
+        Edge::Left => work.left > mon.left,
+        Edge::Right => work.right < mon.right,
+    }
+}
+
+fn cursor_at_summon_edge(pt: POINT, mon: RECT, work: RECT, dock_rc: RECT, edge: Edge) -> bool {
+    if pt.x < mon.left || pt.x >= mon.right || pt.y < mon.top || pt.y >= mon.bottom {
+        return false;
+    }
+    let occupied = edge_occupied(mon, work, edge);
+    let bounds = if occupied { work } else { mon };
+    if pt.x < bounds.left || pt.x >= bounds.right || pt.y < bounds.top || pt.y >= bounds.bottom {
+        return false;
+    }
+    let depth = if occupied { 4 } else { 3 };
+    let dock_valid = dock_rc.right > dock_rc.left && dock_rc.bottom > dock_rc.top;
+    let mw = (mon.right - mon.left).max(1);
+    let mh = (mon.bottom - mon.top).max(1);
+    let in_along_span = match edge {
+        Edge::Bottom | Edge::Top => {
+            if dock_valid {
+                pt.x >= dock_rc.left - SUMMON_KEEP_PAD && pt.x <= dock_rc.right + SUMMON_KEEP_PAD
+            } else {
+                pt.x >= mon.left + mw / 8 && pt.x <= mon.right - mw / 8
+            }
+        }
+        Edge::Left | Edge::Right => {
+            if dock_valid {
+                pt.y >= dock_rc.top - SUMMON_KEEP_PAD && pt.y <= dock_rc.bottom + SUMMON_KEEP_PAD
+            } else {
+                pt.y >= mon.top + mh / 8 && pt.y <= mon.bottom - mh / 8
+            }
+        }
+    };
+    if !in_along_span {
+        return false;
+    }
+    match edge {
+        Edge::Bottom => bounds.bottom - pt.y <= depth,
+        Edge::Top => pt.y - bounds.top < depth,
+        Edge::Left => pt.x - bounds.left < depth,
+        Edge::Right => bounds.right - pt.x <= depth,
+    }
+}
+
+fn cursor_in_summon_keep_zone(pt: POINT, mon: RECT, work: RECT, dock_rc: RECT, edge: Edge) -> bool {
+    let in_dock = dock_rc.right > dock_rc.left
+        && dock_rc.bottom > dock_rc.top
+        && pt.x >= dock_rc.left - SUMMON_KEEP_PAD
+        && pt.x <= dock_rc.right + SUMMON_KEEP_PAD
+        && pt.y >= dock_rc.top - SUMMON_KEEP_PAD
+        && pt.y <= dock_rc.bottom + SUMMON_KEEP_PAD;
+    in_dock || cursor_at_summon_edge(pt, mon, work, dock_rc, edge)
+}
+
+unsafe fn is_cursor_over_taskbar(pt: POINT) -> bool {
+    let hit = WindowFromPoint(pt);
+    if hit == 0 {
+        return false;
+    }
+    let root = GetAncestor(hit, GA_ROOT);
+    let target = if root != 0 { root } else { hit };
+    let mut cls = [0u16; 48];
+    let len = GetClassNameW(target, cls.as_mut_ptr(), cls.len() as i32);
+    if len <= 0 {
+        return false;
+    }
+    let name = String::from_utf16_lossy(&cls[..len as usize]);
+    name == "Shell_TrayWnd" || name == "Shell_SecondaryTrayWnd"
+}
 pub(super) struct State {
     rect: RECT,
     work: RECT,
@@ -195,31 +274,13 @@ pub(super) unsafe fn poll_edge_summon(h: HWND) {
     let _ = GetWindowRect(h, &mut dock_rc);
 
     if !summoned {
-        let mw = (mon.right - mon.left).max(1);
-        let mh = (mon.bottom - mon.top).max(1);
-        let at_edge = match edge {
-            Edge::Bottom => {
-                (pt.y >= work.bottom - 3 || pt.y >= mon.bottom - 3)
-                    && pt.x >= mon.left + mw / 8
-                    && pt.x <= mon.right - mw / 8
-            }
-            Edge::Top => {
-                pt.y <= mon.top + 3
-                    && pt.x >= mon.left + mw / 8
-                    && pt.x <= mon.right - mw / 8
-            }
-            Edge::Left => {
-                pt.x <= mon.left + 3
-                    && pt.y >= mon.top + mh / 8
-                    && pt.y <= mon.bottom - mh / 8
-            }
-            Edge::Right => {
-                pt.x >= mon.right - 3
-                    && pt.y >= mon.top + mh / 8
-                    && pt.y <= mon.bottom - mh / 8
-            }
-        };
-        if at_edge {
+        let any_button_down =
+            (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) != 0
+                || (GetAsyncKeyState(VK_RBUTTON as i32) as u16 & 0x8000) != 0;
+        if !any_button_down
+            && cursor_at_summon_edge(pt, mon, work, dock_rc, edge)
+            && !is_cursor_over_taskbar(pt)
+        {
             with(|u| {
                 if let Some(s) = u.edge.as_mut() {
                     s.summoned = true;
@@ -229,11 +290,7 @@ pub(super) unsafe fn poll_edge_summon(h: HWND) {
             apply_z_order(h);
         }
     } else {
-        let pad = 22;
-        let inside = pt.x >= dock_rc.left - pad
-            && pt.x <= dock_rc.right + pad
-            && pt.y >= dock_rc.top - pad
-            && pt.y <= dock_rc.bottom + pad;
+        let inside = cursor_in_summon_keep_zone(pt, mon, work, dock_rc, edge);
         if inside
             || dragging
             || super::modern_menu::is_open()
@@ -676,6 +733,49 @@ mod tests {
             let tip = v.tooltip_rect(hover.slots[2], chrome::label_half(&hover, 2));
             assert!(tip.right > tip.left && tip.bottom > tip.top);
             assert!(tip.left >= 0 && tip.top >= 0 && tip.right <= w && tip.bottom <= h);
+        }
+    }
+    #[test]
+    fn summon_edge_ignores_windows_taskbar_and_never_oscillates() {
+        let mon = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let work = RECT { left: 0, top: 0, right: 1920, bottom: 1040 };
+        let dock = RECT { left: 530, top: 888, right: 1390, bottom: 1032 };
+        for y in [1040, 1055, 1070, 1079] {
+            for x in [200, 530, 960, 1390, 1700] {
+                let pt = POINT { x, y };
+                assert!(
+                    !cursor_at_summon_edge(pt, mon, work, dock, Edge::Bottom),
+                    "taskbar cursor ({x},{y}) must not summon Dock"
+                );
+            }
+        }
+        assert!(!cursor_at_summon_edge(POINT { x: 300, y: 1038 }, mon, work, dock, Edge::Bottom));
+        assert!(cursor_at_summon_edge(POINT { x: 960, y: 1038 }, mon, work, dock, Edge::Bottom));
+        assert!(cursor_in_summon_keep_zone(POINT { x: 960, y: 1038 }, mon, work, dock, Edge::Bottom));
+
+        let full_work = mon;
+        let dock_full = RECT { left: 530, top: 928, right: 1390, bottom: 1072 };
+        assert!(cursor_at_summon_edge(POINT { x: 960, y: 1079 }, mon, full_work, dock_full, Edge::Bottom));
+        assert!(cursor_in_summon_keep_zone(POINT { x: 960, y: 1079 }, mon, full_work, dock_full, Edge::Bottom));
+
+        for (w, d, edge) in [
+            (work, dock, Edge::Bottom),
+            (full_work, dock_full, Edge::Bottom),
+            (RECT { left: 0, top: 40, right: 1920, bottom: 1080 }, RECT { left: 530, top: 48, right: 1390, bottom: 192 }, Edge::Top),
+            (RECT { left: 60, top: 0, right: 1920, bottom: 1080 }, RECT { left: 68, top: 110, right: 212, bottom: 970 }, Edge::Left),
+            (RECT { left: 0, top: 0, right: 1860, bottom: 1080 }, RECT { left: 1708, top: 110, right: 1852, bottom: 970 }, Edge::Right),
+        ] {
+            for x in (0..1920).step_by(37) {
+                for y in (0..1080).step_by(3) {
+                    let pt = POINT { x, y };
+                    if cursor_at_summon_edge(pt, mon, w, d, edge) {
+                        assert!(
+                            cursor_in_summon_keep_zone(pt, mon, w, d, edge),
+                            "keep zone must contain summon edge at ({x},{y}) for {edge:?}"
+                        );
+                    }
+                }
+            }
         }
     }
 }

@@ -1741,6 +1741,105 @@ pub fn scan_wallpaper_library_now() -> WallpaperLibraryScanStatus {
     status
 }
 
+fn collect_active_protected_part_paths() -> HashSet<String> {
+    let mut protected = HashSet::new();
+    let snap = crate::wallpaper_downloader::download_center_snapshot();
+    for task in snap.tasks {
+        if !matches!(task.status.as_str(), "downloading" | "queued" | "paused") {
+            continue;
+        }
+        let trimmed = task.target_path.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let dest = Path::new(trimmed);
+        for candidate in [
+            crate::wallpaper_downloader::part_path_for(dest),
+            crate::wallpaper_downloader::resume_meta_path_for(dest),
+            crate::wallpaper_downloader::resume_meta_path_for(dest).with_extension("resume.tmp"),
+        ] {
+            let norm = std::fs::canonicalize(&candidate)
+                .unwrap_or(candidate)
+                .to_string_lossy()
+                .trim_start_matches(r"\\?\")
+                .to_ascii_lowercase();
+            protected.insert(norm);
+        }
+    }
+    protected
+}
+
+fn remove_orphan_part_files_in_dir(
+    dir: &Path,
+    depth: u8,
+    protected: &HashSet<String>,
+    removed_count: &mut usize,
+    reclaimed_bytes: &mut u64,
+) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in rd.flatten() {
+        let path = entry.path();
+        if path.is_dir() && depth < 4 {
+            remove_orphan_part_files_in_dir(
+                &path,
+                depth + 1,
+                protected,
+                removed_count,
+                reclaimed_bytes,
+            );
+        } else if path.is_file() {
+            let name_low = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let is_part_artifact = name_low.ends_with(".part")
+                || name_low.ends_with(".resume.json")
+                || name_low.ends_with(".resume.tmp");
+            if !is_part_artifact {
+                continue;
+            }
+            let norm = std::fs::canonicalize(&path)
+                .unwrap_or_else(|_| path.clone())
+                .to_string_lossy()
+                .trim_start_matches(r"\\?\")
+                .to_ascii_lowercase();
+            if protected.contains(&norm) {
+                continue;
+            }
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            if std::fs::remove_file(&path).is_ok() {
+                if name_low.ends_with(".part") {
+                    *removed_count += 1;
+                }
+                *reclaimed_bytes = reclaimed_bytes.saturating_add(size);
+            }
+        }
+    }
+}
+
+/// Deletes orphan `.part` / `.resume.json` download artifacts that are not owned by
+/// any active or paused Download Center task, then refreshes the library scan status.
+pub fn cleanup_stale_part_files() -> (usize, u64, WallpaperLibraryScanStatus) {
+    let (_primary, roots) = collect_scan_roots();
+    let protected = collect_active_protected_part_paths();
+    let mut removed_count = 0usize;
+    let mut reclaimed_bytes = 0u64;
+    for root in &roots {
+        remove_orphan_part_files_in_dir(
+            root,
+            0,
+            &protected,
+            &mut removed_count,
+            &mut reclaimed_bytes,
+        );
+    }
+    let status = scan_wallpaper_library_now();
+    (removed_count, reclaimed_bytes, status)
+}
+
 /// Runs an automatic wallpaper library scan once per process startup on a background thread.
 pub fn scan_wallpaper_library_on_startup_async() {
     static STARTUP_SCAN: Once = Once::new();
@@ -2102,5 +2201,46 @@ mod tests {
             .to_string();
         println!("mpv version: {first_line}");
         assert!(first_line.to_ascii_lowercase().contains("mpv"));
+    }
+
+    #[test]
+    fn remove_orphan_part_files_deletes_orphans_and_keeps_protected_and_media() {
+        let base = std::env::temp_dir().join(format!(
+            "harbor-wp-clean-parts-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let nested = base.join("动漫二次元");
+        std::fs::create_dir_all(&nested).unwrap();
+        let real_mp4 = nested.join("real.mp4");
+        let orphan_part = nested.join("orphan.jpg.part");
+        let orphan_resume = nested.join("orphan.jpg.resume.json");
+        let active_part = nested.join("active.mp4.part");
+        std::fs::write(&real_mp4, b"mp4-bytes").unwrap();
+        std::fs::write(&orphan_part, vec![1u8; 4096]).unwrap();
+        std::fs::write(&orphan_resume, b"{}").unwrap();
+        std::fs::write(&active_part, vec![2u8; 2048]).unwrap();
+
+        let mut protected = HashSet::new();
+        let active_norm = std::fs::canonicalize(&active_part)
+            .unwrap_or_else(|_| active_part.clone())
+            .to_string_lossy()
+            .trim_start_matches(r"\\?\")
+            .to_ascii_lowercase();
+        protected.insert(active_norm);
+
+        let mut removed = 0usize;
+        let mut reclaimed = 0u64;
+        remove_orphan_part_files_in_dir(&base, 0, &protected, &mut removed, &mut reclaimed);
+
+        assert_eq!(removed, 1);
+        assert!(reclaimed >= 4096);
+        assert!(real_mp4.exists());
+        assert!(active_part.exists());
+        assert!(!orphan_part.exists());
+        assert!(!orphan_resume.exists());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -98,6 +98,7 @@ fn inject_anime_js(html: &str) -> String {
 const TIMER_TELEMETRY: usize = 101;
 const TIMER_SPECTRUM: usize = 102;
 const TIMER_DESKTOP_LEVEL: usize = 103;
+const TIMER_DEFERRED_REFRESH: usize = 104;
 const STUDIO_CLASS: &str = "HarborDesk.Studio.WebView2.v1";
 const QUICK_CENTER_CLASS: &str = "HarborDesk.QuickCenter.WebView2.v1";
 const LAUNCHER_CLASS: &str = "HarborDesk.Launcher.WebView2.v1";
@@ -107,6 +108,8 @@ const WM_WIDGET_REFRESH: u32 = 0x8000 + 78;
 const WM_WIDGET_SHUTDOWN: u32 = 0x8000 + 79;
 const WM_STUDIO_REFRESH_STATE: u32 = 0x8000 + 80;
 const WM_WIDGET_SNAP_EDGES: u32 = 0x8000 + 81;
+const WM_STUDIO_DOWNLOAD_PROGRESS: u32 = 0x8000 + 82;
+const WM_STUDIO_ASYNC_REPLY: u32 = 0x8000 + 83;
 const WM_SIZING_MSG: u32 = 0x0214;
 const WM_ENTERSIZEMOVE_MSG: u32 = 0x0231;
 const WM_EXITSIZEMOVE_MSG: u32 = 0x0232;
@@ -268,19 +271,68 @@ fn active_widgets() -> &'static Mutex<HashSet<String>> {
 
 static STUDIO_REFRESH_PENDING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
+static STUDIO_DL_PROGRESS_PENDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+static ASYNC_REPLIES: OnceLock<Mutex<Vec<(isize, serde_json::Value)>>> = OnceLock::new();
+
+fn async_replies() -> &'static Mutex<Vec<(isize, serde_json::Value)>> {
+    ASYNC_REPLIES.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+fn enqueue_async_reply(hwnd_raw: isize, payload: serde_json::Value) {
+    if let Ok(mut queue) = async_replies().lock() {
+        queue.push((hwnd_raw, payload));
+    }
+    unsafe {
+        let _ = PostMessageW(
+            Some(HWND(hwnd_raw as *mut _)),
+            WM_STUDIO_ASYNC_REPLY,
+            WPARAM(0),
+            LPARAM(0),
+        );
+    }
+}
 
 pub fn notify_studio_state_changed() {
-    STUDIO_REFRESH_PENDING.store(true, std::sync::atomic::Ordering::Release);
+    if STUDIO_REFRESH_PENDING.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return;
+    }
+    let mut posted = false;
     for cls in [STUDIO_CLASS, QUICK_CENTER_CLASS] {
         let cls_w = wide(cls);
         unsafe {
             if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
                 if !hwnd.0.is_null() {
                     let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(0), LPARAM(0));
+                    posted = true;
                 }
             }
         }
     }
+    if !posted {
+        STUDIO_REFRESH_PENDING.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+pub fn notify_studio_download_progress() {
+    if STUDIO_DL_PROGRESS_PENDING.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return;
+    }
+    let cls_w = wide(STUDIO_CLASS);
+    unsafe {
+        if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
+            if !hwnd.0.is_null() {
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_STUDIO_DOWNLOAD_PROGRESS,
+                    WPARAM(0),
+                    LPARAM(0),
+                );
+                return;
+            }
+        }
+    }
+    STUDIO_DL_PROGRESS_PENDING.store(false, std::sync::atomic::Ordering::Release);
 }
 
 fn all_known_widget_keys() -> Vec<String> {
@@ -1340,6 +1392,11 @@ unsafe extern "system" fn wnd_proc(
                         post_json(wv, &msg_json);
                     }
                 }
+            } else if wparam.0 == TIMER_DEFERRED_REFRESH {
+                let _ = KillTimer(Some(hwnd), TIMER_DEFERRED_REFRESH);
+                if STUDIO_REFRESH_PENDING.load(std::sync::atomic::Ordering::Acquire) {
+                    let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(0), LPARAM(0));
+                }
             }
             LRESULT(0)
         }
@@ -1398,7 +1455,48 @@ unsafe extern "system" fn wnd_proc(
                 Err(_) => {
                     STUDIO_REFRESH_PENDING.store(true, std::sync::atomic::Ordering::Release);
                     unsafe {
-                        let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(0), LPARAM(0));
+                        let _ = SetTimer(Some(hwnd), TIMER_DEFERRED_REFRESH, 60, None);
+                    }
+                }
+            }
+            LRESULT(0)
+        }
+        WM_STUDIO_DOWNLOAD_PROGRESS => {
+            STUDIO_DL_PROGRESS_PENDING.store(false, std::sync::atomic::Ordering::Release);
+            if let Ok(st) = state_cell.try_borrow() {
+                if st.mode == SurfaceMode::Studio {
+                    if let Some(wv) = st.webview.as_ref() {
+                        let payload = crate::wallpaper_online::download_progress_payload_json();
+                        post_json(wv, &payload);
+                    }
+                }
+            }
+            LRESULT(0)
+        }
+        WM_STUDIO_ASYNC_REPLY => {
+            let hwnd_raw = hwnd.0 as isize;
+            let replies: Vec<serde_json::Value> = async_replies()
+                .lock()
+                .map(|mut q| {
+                    let mut mine = Vec::new();
+                    let mut rest = Vec::new();
+                    for (target, val) in q.drain(..) {
+                        if target == hwnd_raw {
+                            mine.push(val);
+                        } else {
+                            rest.push((target, val));
+                        }
+                    }
+                    *q = rest;
+                    mine
+                })
+                .unwrap_or_default();
+            if !replies.is_empty() {
+                if let Ok(st) = state_cell.try_borrow() {
+                    if let Some(wv) = st.webview.as_ref() {
+                        for reply in &replies {
+                            post_json(wv, reply);
+                        }
                     }
                 }
             }
@@ -1599,6 +1697,7 @@ unsafe extern "system" fn wnd_proc(
             let _ = KillTimer(Some(hwnd), TIMER_TELEMETRY);
             let _ = KillTimer(Some(hwnd), TIMER_SPECTRUM);
             let _ = KillTimer(Some(hwnd), TIMER_DESKTOP_LEVEL);
+            let _ = KillTimer(Some(hwnd), TIMER_DEFERRED_REFRESH);
             let mut closed_widget_kind: Option<String> = None;
             let mut was_shutting_down = false;
             if let Ok(st) = state_cell.try_borrow() {
@@ -1943,6 +2042,48 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                     let mut msg_ptr = PWSTR(ptr::null_mut());
                     if args.TryGetWebMessageAsString(&mut msg_ptr).is_ok() {
                         let text = CoTaskMemPWSTR::from(msg_ptr).to_string();
+                        if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&text) {
+                            if parsed.get("action").and_then(|v| v.as_str())
+                                == Some("loadWallpaperThumb")
+                            {
+                                let reply_id = parsed
+                                    .get("id")
+                                    .cloned()
+                                    .unwrap_or(serde_json::Value::Null);
+                                let path = parsed
+                                    .get("payload")
+                                    .and_then(|p| p.get("path"))
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("")
+                                    .to_string();
+                                let hwnd_raw = state_for_msg
+                                    .try_borrow()
+                                    .map(|s| s.hwnd.0 as isize)
+                                    .unwrap_or(0);
+                                if hwnd_raw != 0 {
+                                    let _ = std::thread::Builder::new()
+                                        .name("harbor-wp-thumb".into())
+                                        .spawn(move || {
+                                            let payload = match crate::bridge::load_wallpaper_thumb_cached(&path) {
+                                                Ok(data_url) => serde_json::json!({
+                                                    "type": "result",
+                                                    "replyTo": reply_id,
+                                                    "ok": true,
+                                                    "dataUrl": data_url,
+                                                }),
+                                                Err(e) => serde_json::json!({
+                                                    "type": "result",
+                                                    "replyTo": reply_id,
+                                                    "ok": false,
+                                                    "error": e,
+                                                }),
+                                            };
+                                            enqueue_async_reply(hwnd_raw, payload);
+                                        });
+                                    return Ok(());
+                                }
+                            }
+                        }
                         let (wcmd, response, wv_opt) = {
                             let mut st = state_for_msg.borrow_mut();
                             let (cmd, resp) = st.bridge.handle_message(&text);
