@@ -22,6 +22,8 @@ use std::{
 pub const GITHUB_REPO: &str = "gypg/HarborDesk";
 pub const GITHUB_RELEASES_API: &str =
     "https://api.github.com/repos/gypg/HarborDesk/releases?per_page=10";
+pub const GITHUB_RELEASES_ATOM: &str =
+    "https://github.com/gypg/HarborDesk/releases.atom";
 pub const GITHUB_RELEASES_PAGE: &str = "https://github.com/gypg/HarborDesk/releases";
 const MAX_RELEASE_API_BYTES: usize = 512 * 1024;
 const MAX_SUMS_BYTES: usize = 64 * 1024;
@@ -440,8 +442,43 @@ fn updates_dir() -> Result<PathBuf, String> {
 }
 
 fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseInfo>, String> {
-    let raw = http_get_github_text(GITHUB_RELEASES_API, MAX_RELEASE_API_BYTES)?;
-    parse_github_releases_json(&raw, current_version)
+    match http_get_github_text(GITHUB_RELEASES_API, MAX_RELEASE_API_BYTES)
+        .and_then(|raw| parse_github_releases_json(&raw, current_version))
+    {
+        Ok(rel) => Ok(rel),
+        Err(api_err) => {
+            harbor_app_preferences::runtime_log::warn(
+                "updater",
+                format!("GitHub API 获取发布列表失败，自动切换 Atom 兜底通道：{api_err}"),
+            );
+            fetch_latest_github_release_via_atom().map_err(|atom_err| {
+                format!("{api_err}（备用通道：{atom_err}）")
+            })
+        }
+    }
+}
+
+fn fetch_latest_github_release_via_atom() -> Result<Option<ReleaseInfo>, String> {
+    let atom_xml = http_get_github_text(GITHUB_RELEASES_ATOM, MAX_RELEASE_API_BYTES)?;
+    let Some(mut rel) = parse_github_releases_atom(&atom_xml)? else {
+        return Ok(None);
+    };
+    let assets_url = format!(
+        "https://github.com/{GITHUB_REPO}/releases/expanded_assets/{}",
+        rel.tag_name
+    );
+    if let Ok(assets_html) = http_get_github_text(&assets_url, MAX_RELEASE_API_BYTES) {
+        let (asset_name, asset_url, sha256_url) =
+            parse_github_expanded_assets_html(&assets_html, &rel.tag_name);
+        if !asset_url.is_empty() {
+            rel.asset_name = asset_name;
+            rel.asset_url = asset_url;
+        }
+        if sha256_url.is_some() {
+            rel.sha256_url = sha256_url;
+        }
+    }
+    Ok(Some(rel))
 }
 
 fn perform_download_and_stage(
@@ -804,6 +841,190 @@ pub fn parse_github_releases_json(
     Ok(best)
 }
 
+fn decode_xml_entities(input: &str) -> String {
+    input
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+}
+
+fn extract_xml_tag(block: &str, tag: &str) -> Option<String> {
+    let open_prefix = format!("<{tag}");
+    let start = block.find(&open_prefix)?;
+    let after_open = &block[start + open_prefix.len()..];
+    let gt = after_open.find('>')?;
+    let body_start = &after_open[gt + 1..];
+    let close_tag = format!("</{tag}>");
+    let end = body_start.find(&close_tag)?;
+    Some(body_start[..end].to_string())
+}
+
+fn atom_html_to_markdown(raw_escaped_html: &str) -> String {
+    let html = decode_xml_entities(raw_escaped_html);
+    let mut text = html
+        .replace("\r\n", "\n")
+        .replace("<h1>", "\n## ")
+        .replace("<h2>", "\n## ")
+        .replace("<h3>", "\n### ")
+        .replace("<h4>", "\n### ")
+        .replace("</h1>", "\n")
+        .replace("</h2>", "\n")
+        .replace("</h3>", "\n")
+        .replace("</h4>", "\n")
+        .replace("<li>", "\n- ")
+        .replace("</li>", "")
+        .replace("<p>", "\n")
+        .replace("</p>", "\n")
+        .replace("<br>", "\n")
+        .replace("<br/>", "\n")
+        .replace("<br />", "\n")
+        .replace("<strong>", "**")
+        .replace("</strong>", "**")
+        .replace("<b>", "**")
+        .replace("</b>", "**")
+        .replace("<code>", "`")
+        .replace("</code>", "`");
+
+    let mut stripped = String::with_capacity(text.len());
+    let mut in_tag = false;
+    for ch in text.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => stripped.push(ch),
+            _ => {}
+        }
+    }
+    text = decode_xml_entities(&stripped);
+    let mut out_lines = Vec::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        out_lines.push(trimmed.to_string());
+    }
+    out_lines.join("\n")
+}
+
+pub fn parse_github_releases_atom(xml: &str) -> Result<Option<ReleaseInfo>, String> {
+    let mut best: Option<ReleaseInfo> = None;
+    let mut cursor = xml;
+    while let Some(start) = cursor.find("<entry>") {
+        let rest = &cursor[start + 7..];
+        let Some(end) = rest.find("</entry>") else {
+            break;
+        };
+        let entry = &rest[..end];
+        cursor = &rest[end + 8..];
+
+        let tag_marker = "/releases/tag/";
+        let Some(tag_idx) = entry.find(tag_marker) else {
+            continue;
+        };
+        let after_tag = &entry[tag_idx + tag_marker.len()..];
+        let tag_end = after_tag
+            .find(['"', '\'', '<', ' ', '\n', '\r'])
+            .unwrap_or(after_tag.len());
+        let tag = after_tag[..tag_end].trim().to_string();
+        let ver = normalize_version_str(&tag);
+        if ver.is_empty() {
+            continue;
+        }
+        let name = extract_xml_tag(entry, "title")
+            .map(|s| decode_xml_entities(s.trim()))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| tag.clone());
+        let published_at = extract_xml_tag(entry, "updated")
+            .map(|s| s.trim().chars().take(10).collect::<String>())
+            .unwrap_or_default();
+        let notes = extract_xml_tag(entry, "content")
+            .map(|s| atom_html_to_markdown(&s))
+            .unwrap_or_default();
+        let prerelease = ver.contains('-');
+        let candidate = ReleaseInfo {
+            version: ver,
+            tag_name: tag.clone(),
+            name,
+            notes,
+            published_at,
+            html_url: format!("https://github.com/{GITHUB_REPO}/releases/tag/{tag}"),
+            prerelease,
+            asset_name: String::new(),
+            asset_url: String::new(),
+            asset_size: 0,
+            sha256_url: None,
+        };
+        let take = match &best {
+            None => true,
+            Some(prev) => compare_versions(&candidate.version, &prev.version) == Ordering::Greater,
+        };
+        if take {
+            best = Some(candidate);
+        }
+    }
+    Ok(best)
+}
+
+pub fn parse_github_expanded_assets_html(
+    html: &str,
+    tag_name: &str,
+) -> (String, String, Option<String>) {
+    let prefix = format!("/{GITHUB_REPO}/releases/download/{tag_name}/");
+    let mut chosen: Option<(i32, String, String)> = None;
+    let mut sha256_url: Option<String> = None;
+    let mut cursor = html;
+    while let Some(idx) = cursor.find(&prefix) {
+        let rest = &cursor[idx..];
+        let end = rest
+            .find(['"', '\'', '<', '>', ' ', '\n', '\r'])
+            .unwrap_or(rest.len());
+        let rel_href = &rest[..end];
+        cursor = &rest[end..];
+        let aname = rel_href
+            .rsplit('/')
+            .next()
+            .unwrap_or("")
+            .split('?')
+            .next()
+            .unwrap_or("");
+        if aname.is_empty() {
+            continue;
+        }
+        let full_url = format!("https://github.com{rel_href}");
+        let low = aname.to_ascii_lowercase();
+        if low == "sha256sums.txt" || (low.contains("sha256") && low.ends_with(".txt")) {
+            sha256_url = Some(full_url);
+            continue;
+        }
+        if low.contains("source") {
+            continue;
+        }
+        let score = if low == "harbordock.exe" {
+            100
+        } else if low.ends_with(".exe") {
+            90
+        } else if low.ends_with(".zip")
+            && (low.contains("windows") || low.contains("x64") || aname.contains("便携"))
+        {
+            85
+        } else if low.ends_with(".zip") {
+            70
+        } else {
+            0
+        };
+        if score > 0 && chosen.as_ref().is_none_or(|c| score > c.0) {
+            chosen = Some((score, aname.to_string(), full_url));
+        }
+    }
+    let (asset_name, asset_url) = chosen.map(|(_, n, u)| (n, u)).unwrap_or_default();
+    (asset_name, asset_url, sha256_url)
+}
+
 pub fn parse_sha256sums_for_file(raw: &str, filename: &str) -> Option<String> {
     let target = filename.trim().to_ascii_lowercase();
     for line in raw.lines() {
@@ -1134,7 +1355,11 @@ fn http_get_github_text(url: &str, max_bytes: usize) -> Result<String, String> {
     unsafe {
         WinHttpSetTimeouts(req.0, 10_000, 10_000, 15_000, 20_000);
     }
-    let hdr = wide("Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n");
+    let hdr = if host.eq_ignore_ascii_case("api.github.com") {
+        wide("Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n")
+    } else {
+        wide("Accept: application/atom+xml,text/html,*/*\r\n")
+    };
     if unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) } == 0
         || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0
     {
@@ -1482,5 +1707,39 @@ mod tests {
 
         state.custom_proxy_url = "not-valid-proxy".into();
         assert_eq!(resolve_github_proxy_choice_from_state(&state), GitHubProxyChoice::Auto);
+    }
+
+    #[test]
+    fn parses_github_atom_and_expanded_assets_fallback() {
+        let atom = r#"<feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <updated>2026-12-22T23:05:32Z</updated>
+            <link rel="alternate" type="text/html" href="https://github.com/gypg/HarborDesk/releases/tag/v0.7.0"/>
+            <title>HarborDock v0.7.0</title>
+            <content type="html">&lt;h3&gt;核心亮点&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;液态玻璃&lt;/strong&gt;：支持 &lt;code&gt;SHA-256&lt;/code&gt; 校验&lt;/li&gt;&lt;/ul&gt;</content>
+          </entry>
+        </feed>"#;
+        let rel = parse_github_releases_atom(atom).unwrap().expect("atom release");
+        assert_eq!(rel.version, "0.7.0");
+        assert_eq!(rel.tag_name, "v0.7.0");
+        assert_eq!(rel.published_at, "2026-12-22");
+        assert!(rel.notes.contains("### 核心亮点"));
+        assert!(rel.notes.contains("- **液态玻璃**：支持 `SHA-256` 校验"));
+
+        let assets = r#"
+          <a href="/gypg/HarborDesk/releases/download/v0.7.0/HarborDock-v0.7.0-windows-x64-portable.zip">zip</a>
+          <a href="/gypg/HarborDesk/releases/download/v0.7.0/HarborDock.exe">exe</a>
+          <a href="/gypg/HarborDesk/releases/download/v0.7.0/SHA256SUMS.txt">sums</a>
+        "#;
+        let (name, url, sums) = parse_github_expanded_assets_html(assets, "v0.7.0");
+        assert_eq!(name, "HarborDock.exe");
+        assert_eq!(
+            url,
+            "https://github.com/gypg/HarborDesk/releases/download/v0.7.0/HarborDock.exe"
+        );
+        assert_eq!(
+            sums.as_deref(),
+            Some("https://github.com/gypg/HarborDesk/releases/download/v0.7.0/SHA256SUMS.txt")
+        );
     }
 }
