@@ -279,7 +279,7 @@ svg { display: block; }
   background: rgba(16, 22, 32, 0.44);
   border-color: rgba(255, 255, 255, 0.14);
 }
-.tb-theme-btn:hover { background: var(--control-hover); color: var(--text); transform: translateY(-0.5px); }
+.tb-theme-btn:hover { background: var(--control-hover); color: var(--text); border-color: var(--border-hover); }
 .home-mode .tb-theme-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
 .tb-theme-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
 
@@ -574,7 +574,7 @@ svg { display: block; }
 .mini-wcard:hover {
   background: rgba(255, 255, 255, 0.15);
   border-color: rgba(255, 255, 255, 0.28);
-  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 .mini-wcard-k { font-size: 10px; opacity: 0.68; }
 .mini-wcard-v { font-size: 17px; font-weight: 700; margin-top: 1px; font-variant-numeric: tabular-nums; }
@@ -666,7 +666,7 @@ svg { display: block; }
   box-shadow: 0 8px 24px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.30);
   transition: transform 200ms var(--spring), filter 160ms ease, box-shadow 180ms ease;
 }
-.hero-btn-primary:hover { filter: brightness(1.09); transform: translateY(-1px); box-shadow: 0 12px 28px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.36); }
+.hero-btn-primary:hover { filter: brightness(1.09); box-shadow: 0 12px 28px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.38); }
 .hero-btn-primary:active { transform: scale(0.96); }
 .hero-btn-glass {
   display: inline-flex;
@@ -685,7 +685,7 @@ svg { display: block; }
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   transition: background 160ms ease, border-color 160ms ease, transform 200ms var(--spring);
 }
-.hero-btn-glass:hover { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.32); transform: translateY(-1px); }
+.hero-btn-glass:hover { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.34); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
 .hero-btn-glass:active { transform: scale(0.96); }
 .hero-btn-primary svg, .hero-btn-glass svg { width: 14px; height: 14px; flex-shrink: 0; }
 
@@ -773,7 +773,7 @@ svg { display: block; }
   backdrop-filter: blur(14px);
   transition: background 150ms ease, color 150ms ease, transform 180ms var(--spring);
 }
-.home-wp-link:hover { background: rgba(255, 255, 255, 0.24); color: #fff; transform: translateY(-1px); }
+.home-wp-link:hover { background: rgba(255, 255, 255, 0.24); border-color: rgba(255, 255, 255, 0.32); color: #fff; }
 .home-wp-link:active { transform: scale(0.96); }
 .home-wp-row {
   display: grid;
@@ -868,7 +868,6 @@ svg { display: block; }
 }
 .beauty-card:hover {
   border-color: var(--border-hover);
-  transform: translateY(-4px);
   box-shadow: 0 22px 46px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 .card-art {
@@ -1340,7 +1339,7 @@ svg { display: block; }
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 180ms ease;
 }
-.wg-card:hover { transform: translateY(-3px); border-color: var(--border-hover); box-shadow: 0 14px 28px rgba(0, 0, 0, 0.22); }
+.wg-card:hover { border-color: var(--border-hover); box-shadow: 0 14px 28px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
 .wg-card.running { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-soft); }
 .wg-preview {
   position: relative; height: 118px; width: 100%;
@@ -1409,7 +1408,7 @@ svg { display: block; }
   padding: 13px 14px; display: flex; flex-direction: column; gap: 10px;
   transition: border-color 150ms ease, transform 160ms ease;
 }
-.org-box-card:hover { transform: translateY(-1px); border-color: rgba(56,189,248,0.34); }
+.org-box-card:hover { border-color: rgba(56,189,248,0.38); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16); }
 .org-box-card.running { border-color: var(--accent); }
 .org-box-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .org-box-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; min-width: 0; }
@@ -1464,7 +1463,7 @@ svg { display: block; }
   flex-shrink: 0;
   transition: background 150ms ease, transform 180ms var(--spring);
 }
-.wp-pill:hover { background: rgba(255, 255, 255, 0.30); transform: translateY(-1px); }
+.wp-pill:hover { background: rgba(255, 255, 255, 0.30); border-color: rgba(255, 255, 255, 0.36); }
 .wp-pill:active { transform: scale(0.96); }
 .wp-pill.ghost {
   padding: 6px 9px; font-size: 11px;
@@ -1621,7 +1620,7 @@ svg { display: block; }
   transition: background 150ms ease, transform 180ms var(--spring), border-color 150ms ease;
   flex-shrink: 0;
 }
-.action-pill:hover { background: var(--control-hover); border-color: var(--border-hover); transform: translateY(-1px); }
+.action-pill:hover { background: var(--control-hover); border-color: var(--border-hover); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); }
 .action-pill:active { transform: scale(0.96); }
 .action-pill.primary { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 4px 14px var(--accent-glow); }
 .action-pill.primary:hover { filter: brightness(1.08); }
@@ -1641,7 +1640,7 @@ svg { display: block; }
   text-align: left;
   transition: border-color 160ms ease, transform 200ms var(--spring);
 }
-.mat-tile:hover { transform: translateY(-2px); border-color: var(--border-hover); }
+.mat-tile:hover { border-color: var(--border-hover); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18); }
 .mat-tile.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .mat-preview {
   position: relative;
@@ -1678,7 +1677,7 @@ svg { display: block; }
   text-align: left;
   transition: border-color 180ms ease, transform 220ms var(--spring);
 }
-.theme-card:hover { transform: translateY(-2px); border-color: var(--border-hover); }
+.theme-card:hover { border-color: var(--border-hover); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.20); }
 .theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .theme-mini-screen {
   height: 76px;
@@ -1879,7 +1878,7 @@ svg { display: block; }
   background: rgba(128, 128, 128, 0.16); border: 1px solid var(--border);
   color: inherit; transition: background 150ms ease, transform 180ms var(--spring), filter 150ms ease;
 }
-.upd-btn:hover:not(:disabled) { background: rgba(128, 128, 128, 0.25); transform: translateY(-1px); }
+.upd-btn:hover:not(:disabled) { background: rgba(128, 128, 128, 0.25); border-color: var(--border-hover); }
 .upd-btn:active:not(:disabled) { transform: scale(0.97); }
 .upd-btn:disabled { opacity: 0.55; cursor: default; }
 .upd-btn.primary {
@@ -1975,7 +1974,7 @@ svg { display: block; }
   color: rgba(255, 255, 255, 0.86); font-size: 12px; font-weight: 550;
   backdrop-filter: blur(14px); transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
-.hero-btn-mini:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.28); color: #fff; transform: translateY(-1px); }
+.hero-btn-mini:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.30); color: #fff; }
 </style>
 </head>
 <body>
@@ -2492,6 +2491,8 @@ svg { display: block; }
   let homeWallpapers = [];
   let homeWpIndex = 0;
   let homeStripAnimated = false;
+  let lastSyncViewSig = '';
+  let lastSyncHomeWpSig = '';
   let lastDiagReportPath = '';
   let diagOverview = null;
   let updateState = null;
@@ -2998,6 +2999,7 @@ svg { display: block; }
   function switchTab(tab) {
     activeDetail = null;
     activeTab = tab;
+    lastSyncViewSig = '';
     const order = ['home', 'wallpapers', 'beauty', 'settings'];
     const idx = Math.max(0, order.indexOf(tab));
     document.getElementById('tabHighlight').style.transform = `translateX(${idx * 100}%)`;
@@ -3013,6 +3015,7 @@ svg { display: block; }
   function openDetail(moduleId, subIdx = 0) {
     activeDetail = moduleId;
     activeDetailSub = subIdx;
+    lastSyncViewSig = '';
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.getElementById('view-detail').classList.add('active');
     updateChromeMode();
@@ -4936,7 +4939,10 @@ svg { display: block; }
 
   function applyDownloadProgress(msg) {
     if (!S || !S.wallpapers || !msg) return;
-    if (msg.downloadCenter) S.wallpapers.downloadCenter = msg.downloadCenter;
+    if (msg.downloadCenter) {
+      S.wallpapers.downloadCenter = msg.downloadCenter;
+      S.wallpapers.downloads = msg.downloadCenter;
+    }
     if (S.wallpapers.online && msg.onlineDownload) {
       S.wallpapers.online.download = msg.onlineDownload;
     }
@@ -4948,6 +4954,7 @@ svg { display: block; }
     }
     if (activeTab !== 'wallpapers' || activeDetail) return;
     if (wpFilter === 'downloads') {
+      lastSyncViewSig = '';
       renderWallpaperGrid();
       return;
     }
@@ -4961,6 +4968,67 @@ svg { display: block; }
         }
       });
     }
+  }
+
+  function computeCurrentViewSig() {
+    if (!S) return '';
+    const theme = S.app && S.app.studioTheme || '';
+    if (activeDetail) {
+      let slice = null;
+      if (activeDetail === 'dock') {
+        slice = { dock: S.dock, desktopStyle: S.desktopStyle, menuBar: S.menuBar };
+      } else if (activeDetail === 'island') {
+        slice = { activityIsland: S.activityIsland };
+      } else if (activeDetail === 'widgets') {
+        slice = { widgets: S.widgets, widgetData: S.widgetData, widgetFilter };
+      } else if (activeDetail === 'desktop') {
+        slice = {
+          desktop: S.desktop,
+          desktopIcons: S.desktopIcons,
+          organizer: S.organizer,
+          taskbar: S.taskbar,
+          dock: S.dock,
+          desktopOrgCat,
+          desktopOrgQuery,
+        };
+      } else if (activeDetail === 'music') {
+        slice = { music: S.music, activityIsland: S.activityIsland };
+      } else if (activeDetail === 'performance') {
+        slice = { perfOnly: true };
+      } else {
+        slice = S;
+      }
+      return 'detail:' + activeDetail + ':' + activeDetailSub + ':' + theme + ':' + JSON.stringify(slice);
+    }
+    if (activeTab === 'beauty') {
+      return 'beauty:' + theme + ':' + searchQuery + ':' + !!(S.dock && S.dock.visible) + ':' + !!(S.activityIsland && S.activityIsland.running);
+    }
+    if (activeTab === 'wallpapers') {
+      return 'wallpapers:' + theme + ':' + wpFilter + ':' + wpCategory + ':' + searchQuery + ':' + JSON.stringify(S.wallpapers || {});
+    }
+    if (activeTab === 'settings') {
+      return 'settings:' + activeSettingsSec + ':' + theme + ':' + JSON.stringify({
+        app: S.app,
+        update: S.update,
+        networkAcceleration: S.networkAcceleration,
+        startup: S.startup,
+        shortcuts: S.shortcuts,
+      });
+    }
+    return 'home:' + theme;
+  }
+
+  function computeHomeWpSig() {
+    if (!S || !S.wallpapers) return '';
+    const w = S.wallpapers;
+    const locals = Array.isArray(w.localFiles) ? w.localFiles : [];
+    return JSON.stringify({
+      live: w.liveWallpaper,
+      cur: w.currentWallpaper,
+      scenes: (w.scenes || []).map(s => s.id),
+      localLen: locals.length,
+      localHead: locals.slice(0, 8).map(f => f.path),
+    });
   }
 
   function syncState(state) {
@@ -5016,12 +5084,49 @@ svg { display: block; }
     if (firstLoad && S.initialPage) {
       navigateToPage(S.initialPage);
     } else {
-      if (activeDetail) renderDetail();
-      else if (activeTab === 'beauty') renderBeautyGrid();
-      else if (activeTab === 'wallpapers') renderWallpaperGrid();
-      else if (activeTab === 'settings') renderAppSettings();
+      const viewSig = computeCurrentViewSig();
+      if (viewSig !== lastSyncViewSig) {
+        if (activeDetail) {
+          const detailBody = document.getElementById('detailBody');
+          const keepPerfDom = activeDetail === 'performance' && detailBody && detailBody.children.length > 0 && lastSyncViewSig.startsWith('detail:performance:');
+          if (!keepPerfDom) renderDetail();
+        } else if (activeTab === 'beauty') {
+          const grid = document.getElementById('beautyGrid');
+          const sameBeautyQuery = lastSyncViewSig.startsWith('beauty:' + (S.app && S.app.studioTheme || '') + ':' + searchQuery + ':') && grid && grid.children.length > 0;
+          if (sameBeautyQuery) {
+            const dockBtn = grid.querySelector('[data-toggle="dock"]');
+            if (dockBtn) dockBtn.setAttribute('aria-checked', String(!!(S.dock && S.dock.visible)));
+            const islandBtn = grid.querySelector('[data-toggle="island"]');
+            if (islandBtn) islandBtn.setAttribute('aria-checked', String(!!(S.activityIsland && S.activityIsland.running)));
+          } else {
+            renderBeautyGrid();
+          }
+        } else if (activeTab === 'wallpapers') {
+          const activeEl = document.activeElement;
+          const focusId = activeEl && activeEl.id === 'onlineSearchIn' ? activeEl.id : '';
+          const selStart = focusId ? activeEl.selectionStart : null;
+          const selEnd = focusId ? activeEl.selectionEnd : null;
+          renderWallpaperGrid();
+          if (focusId) {
+            const re = document.getElementById(focusId);
+            if (re) {
+              re.focus();
+              if (selStart !== null && selEnd !== null) {
+                try { re.setSelectionRange(selStart, selEnd); } catch (_) {}
+              }
+            }
+          }
+        } else if (activeTab === 'settings') {
+          renderAppSettings();
+        }
+        lastSyncViewSig = viewSig;
+      }
     }
-    renderHomeWallpapers();
+    const homeSig = computeHomeWpSig();
+    if (firstLoad || homeSig !== lastSyncHomeWpSig) {
+      lastSyncHomeWpSig = homeSig;
+      renderHomeWallpapers();
+    }
     renderNetworkStatus();
     if (firstLoad && Number(S.app.onboardingVersion || 0) < 1) setTimeout(openSetup, 300);
     if (S.update) syncUpdateState(S.update);

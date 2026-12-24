@@ -166,7 +166,7 @@ html, body {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: background 150ms ease, transform 160ms var(--spring), border-color 150ms ease;
 }
-.icon-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); transform: translateY(-1px); }
+.icon-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
 .icon-btn:active { transform: scale(0.96); }
 .icon-btn svg { width: 14px; height: 14px; }
 
@@ -229,8 +229,10 @@ html, body {
 .app-tile:hover, .app-tile.selected {
   background: var(--surface-hover);
   border-color: var(--border-strong);
-  transform: translateY(-2px);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
+}
+.app-tile:hover .app-icon-box, .app-tile.selected .app-icon-box {
+  transform: scale(1.06);
 }
 .app-tile.selected {
   border-color: var(--accent);

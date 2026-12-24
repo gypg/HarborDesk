@@ -273,15 +273,37 @@ static STUDIO_REFRESH_PENDING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 static STUDIO_DL_PROGRESS_PENDING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
-static ASYNC_REPLIES: OnceLock<Mutex<Vec<(isize, serde_json::Value)>>> = OnceLock::new();
 
-fn async_replies() -> &'static Mutex<Vec<(isize, serde_json::Value)>> {
+struct AsyncReply {
+    hwnd_raw: isize,
+    payload: serde_json::Value,
+    attach_state: bool,
+    invalidate_wallpapers: bool,
+}
+
+static ASYNC_REPLIES: OnceLock<Mutex<Vec<AsyncReply>>> = OnceLock::new();
+
+fn async_replies() -> &'static Mutex<Vec<AsyncReply>> {
     ASYNC_REPLIES.get_or_init(|| Mutex::new(Vec::new()))
 }
 
 fn enqueue_async_reply(hwnd_raw: isize, payload: serde_json::Value) {
+    enqueue_async_reply_opts(hwnd_raw, payload, false, false);
+}
+
+fn enqueue_async_reply_opts(
+    hwnd_raw: isize,
+    payload: serde_json::Value,
+    attach_state: bool,
+    invalidate_wallpapers: bool,
+) {
     if let Ok(mut queue) = async_replies().lock() {
-        queue.push((hwnd_raw, payload));
+        queue.push(AsyncReply {
+            hwnd_raw,
+            payload,
+            attach_state,
+            invalidate_wallpapers,
+        });
     }
     unsafe {
         let _ = PostMessageW(
@@ -563,6 +585,11 @@ struct WindowState {
     bridge: StudioBridge,
     spectrum: Option<harbor_audio_spectrum_panel::Controller>,
     spectrum_retry_after: Option<Instant>,
+    spectrum_last_status: String,
+    spectrum_last_gate: bool,
+    spectrum_last_nonzero: bool,
+    spectrum_silent_ticks: u8,
+    spectrum_timer_ms: u32,
     move_anchored: bool,
     move_origin: RECT,
     move_cursor: POINT,
@@ -1345,9 +1372,19 @@ unsafe extern "system" fn wnd_proc(
                 if let Ok(mut st) = state_cell.try_borrow_mut() {
                     let mut frame_json = None;
                     let mut need_retry = false;
-                    if let Some(sp) = st.spectrum.as_mut() {
+                    let mut next_interval_ms: Option<u32> = None;
+                    let polled = if let Some(sp) = st.spectrum.as_mut() {
                         sp.poll();
                         let snap = sp.snapshot().clone();
+                        let gate = sp.music_gate_enabled();
+                        Some((snap, gate))
+                    } else {
+                        None
+                    };
+                    if let Some((snap, gate)) = polled {
+                        let prev_status = st.spectrum_last_status.clone();
+                        let prev_gate = st.spectrum_last_gate;
+                        let prev_nonzero = st.spectrum_last_nonzero;
                         let status_str = match snap.status {
                             harbor_audio_spectrum_panel::Status::Listening => "listening",
                             harbor_audio_spectrum_panel::Status::Silent => "silent",
@@ -1362,18 +1399,46 @@ unsafe extern "system" fn wnd_proc(
                             harbor_audio_spectrum_panel::Status::Failed(_) => "failed",
                             _ => "idle",
                         };
-                        let (sample_rate, channels) = snap
-                            .format
-                            .map(|f| (f.sample_rate, f.channels))
-                            .unwrap_or((0, 0));
-                        frame_json = Some(serde_json::json!({
-                            "type": "spectrumFrame",
-                            "status": status_str,
-                            "levels": snap.levels.as_slice(),
-                            "sampleRate": sample_rate,
-                            "channels": channels,
-                            "gate": sp.music_gate_enabled(),
-                        }));
+                        let is_active = snap.levels.iter().any(|&v| v > 0.004);
+                        let status_changed = status_str != prev_status || gate != prev_gate;
+                        let should_post = status_changed || is_active || prev_nonzero;
+                        if is_active {
+                            st.spectrum_silent_ticks = 0;
+                            if st.spectrum_timer_ms != 33 {
+                                next_interval_ms = Some(33);
+                            }
+                        } else if matches!(status_str, "silent" | "gated" | "idle") {
+                            st.spectrum_silent_ticks = st.spectrum_silent_ticks.saturating_add(1);
+                            if st.spectrum_silent_ticks >= 15 && st.spectrum_timer_ms != 120 {
+                                next_interval_ms = Some(120);
+                            }
+                        } else {
+                            st.spectrum_silent_ticks = 0;
+                            if st.spectrum_timer_ms != 66 {
+                                next_interval_ms = Some(66);
+                            }
+                        }
+                        st.spectrum_last_status = status_str.to_string();
+                        st.spectrum_last_gate = gate;
+                        st.spectrum_last_nonzero = is_active;
+                        if should_post {
+                            let (sample_rate, channels) = snap
+                                .format
+                                .map(|f| (f.sample_rate, f.channels))
+                                .unwrap_or((0, 0));
+                            frame_json = Some(serde_json::json!({
+                                "type": "spectrumFrame",
+                                "status": status_str,
+                                "levels": snap.levels.as_slice(),
+                                "sampleRate": sample_rate,
+                                "channels": channels,
+                                "gate": gate,
+                            }));
+                        }
+                    }
+                    if let Some(ms) = next_interval_ms {
+                        st.spectrum_timer_ms = ms;
+                        let _ = SetTimer(Some(hwnd), TIMER_SPECTRUM, ms, None);
                     }
                     if need_retry {
                         let now = Instant::now();
@@ -1475,16 +1540,16 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_STUDIO_ASYNC_REPLY => {
             let hwnd_raw = hwnd.0 as isize;
-            let replies: Vec<serde_json::Value> = async_replies()
+            let replies: Vec<AsyncReply> = async_replies()
                 .lock()
                 .map(|mut q| {
                     let mut mine = Vec::new();
                     let mut rest = Vec::new();
-                    for (target, val) in q.drain(..) {
-                        if target == hwnd_raw {
-                            mine.push(val);
+                    for item in q.drain(..) {
+                        if item.hwnd_raw == hwnd_raw {
+                            mine.push(item);
                         } else {
-                            rest.push((target, val));
+                            rest.push(item);
                         }
                     }
                     *q = rest;
@@ -1492,10 +1557,49 @@ unsafe extern "system" fn wnd_proc(
                 })
                 .unwrap_or_default();
             if !replies.is_empty() {
-                if let Ok(st) = state_cell.try_borrow() {
+                let needs_mut = replies
+                    .iter()
+                    .any(|r| r.attach_state || r.invalidate_wallpapers);
+                if needs_mut {
+                    match state_cell.try_borrow_mut() {
+                        Ok(mut st) => {
+                            if replies.iter().any(|r| r.invalidate_wallpapers) {
+                                st.bridge.invalidate_wallpaper_cache();
+                            }
+                            let shared_state = if replies.iter().any(|r| r.attach_state) {
+                                Some(st.bridge.full_state_json())
+                            } else {
+                                None
+                            };
+                            if let Some(wv) = st.webview.as_ref() {
+                                for mut item in replies {
+                                    if item.attach_state {
+                                        if let (Some(obj), Some(st_val)) =
+                                            (item.payload.as_object_mut(), shared_state.as_ref())
+                                        {
+                                            obj.insert("state".to_string(), st_val.clone());
+                                        }
+                                    }
+                                    post_json(wv, &item.payload);
+                                }
+                            }
+                        }
+                        Err(_) => {
+                            if let Ok(mut q) = async_replies().lock() {
+                                q.extend(replies);
+                            }
+                            let _ = PostMessageW(
+                                Some(hwnd),
+                                WM_STUDIO_ASYNC_REPLY,
+                                WPARAM(0),
+                                LPARAM(0),
+                            );
+                        }
+                    }
+                } else if let Ok(st) = state_cell.try_borrow() {
                     if let Some(wv) = st.webview.as_ref() {
-                        for reply in &replies {
-                            post_json(wv, reply);
+                        for item in &replies {
+                            post_json(wv, &item.payload);
                         }
                     }
                 }
@@ -1928,6 +2032,11 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
             None
         },
         spectrum_retry_after: None,
+        spectrum_last_status: String::new(),
+        spectrum_last_gate: false,
+        spectrum_last_nonzero: false,
+        spectrum_silent_ticks: 0,
+        spectrum_timer_ms: 33,
         move_anchored: false,
         move_origin: RECT::default(),
         move_cursor: POINT::default(),
@@ -2043,44 +2152,191 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                     if args.TryGetWebMessageAsString(&mut msg_ptr).is_ok() {
                         let text = CoTaskMemPWSTR::from(msg_ptr).to_string();
                         if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&text) {
-                            if parsed.get("action").and_then(|v| v.as_str())
-                                == Some("loadWallpaperThumb")
-                            {
-                                let reply_id = parsed
-                                    .get("id")
-                                    .cloned()
-                                    .unwrap_or(serde_json::Value::Null);
-                                let path = parsed
-                                    .get("payload")
-                                    .and_then(|p| p.get("path"))
-                                    .and_then(|v| v.as_str())
-                                    .unwrap_or("")
-                                    .to_string();
+                            let action_str = parsed.get("action").and_then(|v| v.as_str());
+                            if matches!(
+                                action_str,
+                                Some(
+                                    "loadWallpaperThumb"
+                                        | "loadImageDataUrl"
+                                        | "refreshRadio"
+                                        | "rescanWallpaperLibrary"
+                                        | "browseOnlineWallpapers"
+                                        | "downloadOnlineWallpaper"
+                                )
+                            ) {
                                 let hwnd_raw = state_for_msg
                                     .try_borrow()
                                     .map(|s| s.hwnd.0 as isize)
                                     .unwrap_or(0);
                                 if hwnd_raw != 0 {
-                                    let _ = std::thread::Builder::new()
-                                        .name("harbor-wp-thumb".into())
-                                        .spawn(move || {
-                                            let payload = match crate::bridge::load_wallpaper_thumb_cached(&path) {
-                                                Ok(data_url) => serde_json::json!({
-                                                    "type": "result",
-                                                    "replyTo": reply_id,
-                                                    "ok": true,
-                                                    "dataUrl": data_url,
-                                                }),
-                                                Err(e) => serde_json::json!({
-                                                    "type": "result",
-                                                    "replyTo": reply_id,
-                                                    "ok": false,
-                                                    "error": e,
-                                                }),
-                                            };
-                                            enqueue_async_reply(hwnd_raw, payload);
-                                        });
-                                    return Ok(());
+                                    let reply_id = parsed
+                                        .get("id")
+                                        .cloned()
+                                        .unwrap_or(serde_json::Value::Null);
+                                    let req_payload = parsed
+                                        .get("payload")
+                                        .cloned()
+                                        .unwrap_or(serde_json::Value::Null);
+                                    match action_str {
+                                        Some("loadWallpaperThumb") => {
+                                            let path = req_payload
+                                                .get("path")
+                                                .and_then(|v| v.as_str())
+                                                .unwrap_or("")
+                                                .to_string();
+                                            let _ = std::thread::Builder::new()
+                                                .name("harbor-wp-thumb".into())
+                                                .spawn(move || {
+                                                    let payload = match crate::bridge::load_wallpaper_thumb_cached(&path) {
+                                                        Ok(data_url) => serde_json::json!({
+                                                            "type": "result",
+                                                            "replyTo": reply_id,
+                                                            "ok": true,
+                                                            "dataUrl": data_url,
+                                                        }),
+                                                        Err(e) => serde_json::json!({
+                                                            "type": "result",
+                                                            "replyTo": reply_id,
+                                                            "ok": false,
+                                                            "error": e,
+                                                        }),
+                                                    };
+                                                    enqueue_async_reply(hwnd_raw, payload);
+                                                });
+                                            return Ok(());
+                                        }
+                                        Some("loadImageDataUrl") => {
+                                            let path = req_payload
+                                                .get("path")
+                                                .and_then(|v| v.as_str())
+                                                .unwrap_or("")
+                                                .to_string();
+                                            let _ = std::thread::Builder::new()
+                                                .name("harbor-img-url".into())
+                                                .spawn(move || {
+                                                    let payload = match crate::bridge::load_local_image_data_url(&path) {
+                                                        Ok(data_url) => serde_json::json!({
+                                                            "type": "result",
+                                                            "replyTo": reply_id,
+                                                            "ok": true,
+                                                            "dataUrl": data_url,
+                                                        }),
+                                                        Err(e) => serde_json::json!({
+                                                            "type": "result",
+                                                            "replyTo": reply_id,
+                                                            "ok": false,
+                                                            "error": e,
+                                                        }),
+                                                    };
+                                                    enqueue_async_reply(hwnd_raw, payload);
+                                                });
+                                            return Ok(());
+                                        }
+                                        Some("refreshRadio") => {
+                                            let scan = req_payload
+                                                .get("scanWifi")
+                                                .and_then(|v| v.as_bool())
+                                                .unwrap_or(false);
+                                            let _ = std::thread::Builder::new()
+                                                .name("harbor-radio-scan".into())
+                                                .spawn(move || {
+                                                    let radio = crate::radio::read_radio_summary(scan);
+                                                    let payload = serde_json::json!({
+                                                        "type": "result",
+                                                        "replyTo": reply_id,
+                                                        "ok": true,
+                                                        "radio": radio,
+                                                    });
+                                                    enqueue_async_reply(hwnd_raw, payload);
+                                                });
+                                            return Ok(());
+                                        }
+                                        Some("rescanWallpaperLibrary") => {
+                                            let _ = std::thread::Builder::new()
+                                                .name("harbor-wp-rescan".into())
+                                                .spawn(move || {
+                                                    let scan = crate::wallpaper_storage::scan_wallpaper_library_now();
+                                                    let mut msg = format!(
+                                                        "已扫描壁纸目录：共发现 {} 张壁纸（动态 {} · 静态 {}）",
+                                                        scan.total_count, scan.live_count, scan.static_count
+                                                    );
+                                                    if scan.stale_part_files > 0 {
+                                                        msg.push_str(&format!(
+                                                            "，另有 {} 个未完成下载分片",
+                                                            scan.stale_part_files
+                                                        ));
+                                                    }
+                                                    let payload = serde_json::json!({
+                                                        "type": "result",
+                                                        "replyTo": reply_id,
+                                                        "ok": true,
+                                                        "message": msg,
+                                                        "scan": scan,
+                                                    });
+                                                    enqueue_async_reply_opts(hwnd_raw, payload, true, true);
+                                                });
+                                            return Ok(());
+                                        }
+                                        Some("browseOnlineWallpapers") => {
+                                            let source = req_payload.get("source").and_then(|v| v.as_str()).unwrap_or("all").to_string();
+                                            let query = req_payload.get("query").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                            let category = req_payload.get("category").and_then(|v| v.as_str()).unwrap_or("all").to_string();
+                                            let resolution = req_payload.get("resolution").and_then(|v| v.as_str()).unwrap_or("2k").to_string();
+                                            let sort = req_payload.get("sort").and_then(|v| v.as_str()).unwrap_or("popular").to_string();
+                                            let page = req_payload.get("page").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
+                                            let force = req_payload.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
+                                            let _ = std::thread::Builder::new()
+                                                .name("harbor-wp-browse".into())
+                                                .spawn(move || {
+                                                    let _ = crate::wallpaper_online::browse_online_wallpapers(
+                                                        &source, &query, &category, &resolution, &sort, page, force,
+                                                    );
+                                                    let payload = serde_json::json!({
+                                                        "type": "result",
+                                                        "replyTo": reply_id,
+                                                        "ok": true,
+                                                    });
+                                                    enqueue_async_reply_opts(hwnd_raw, payload, true, false);
+                                                });
+                                            return Ok(());
+                                        }
+                                        Some("downloadOnlineWallpaper") => {
+                                            let item_id = req_payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                            let auto_apply = req_payload.get("autoApply").and_then(|v| v.as_bool()).unwrap_or(true);
+                                            let _ = std::thread::Builder::new()
+                                                .name("harbor-wp-dl".into())
+                                                .spawn(move || {
+                                                    match crate::wallpaper_online::start_online_download(&item_id, auto_apply) {
+                                                        Ok(dl) => {
+                                                            let done = dl.status == "done";
+                                                            let msg = if done {
+                                                                format!("《{}》已存在于本地壁纸库并已应用", dl.title)
+                                                            } else {
+                                                                format!("开始从 {} 下载《{}》至本地壁纸库", dl.source_label, dl.title)
+                                                            };
+                                                            let payload = serde_json::json!({
+                                                                "type": "result",
+                                                                "replyTo": reply_id,
+                                                                "ok": true,
+                                                                "message": msg,
+                                                            });
+                                                            enqueue_async_reply_opts(hwnd_raw, payload, true, done);
+                                                        }
+                                                        Err(e) => {
+                                                            let payload = serde_json::json!({
+                                                                "type": "result",
+                                                                "replyTo": reply_id,
+                                                                "ok": false,
+                                                                "error": e,
+                                                            });
+                                                            enqueue_async_reply(hwnd_raw, payload);
+                                                        }
+                                                    }
+                                                });
+                                            return Ok(());
+                                        }
+                                        _ => {}
+                                    }
                                 }
                             }
                         }

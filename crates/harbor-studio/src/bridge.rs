@@ -555,6 +555,10 @@ impl StudioBridge {
         self.cache.invalidate_volatile();
     }
 
+    pub(crate) fn invalidate_wallpaper_cache(&mut self) {
+        self.cache.local_wallpapers = None;
+    }
+
     pub fn full_state_json(&mut self) -> Value {
         let telemetry = match self.cache.telemetry_at {
             Some(ts) if ts.elapsed() < Duration::from_millis(900) => self.last_telemetry.clone(),
@@ -4627,7 +4631,7 @@ fn collect_widgets() -> Vec<Value> {
     list
 }
 
-fn load_local_image_data_url(path: &str) -> Result<String, String> {
+pub(crate) fn load_local_image_data_url(path: &str) -> Result<String, String> {
     let p = std::path::Path::new(path);
     let meta = std::fs::metadata(p).map_err(|_| "图片文件不存在".to_string())?;
     if !meta.is_file() || meta.len() > 8 * 1024 * 1024 {
