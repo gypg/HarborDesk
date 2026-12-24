@@ -1019,13 +1019,72 @@ impl Sha256 {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum GitHubProxyChoice {
+    Auto,
+    Direct,
+    Custom(String),
+}
+
+fn resolve_github_proxy_choice_from_state(
+    state: &harbor_app_preferences::shell_state::ShellState,
+) -> GitHubProxyChoice {
+    match crate::network_acceleration::normalize_network_mode(&state.network_mode) {
+        "custom-proxy" => match crate::network_acceleration::winhttp_proxy_spec(&state.custom_proxy_url) {
+            Some(proxy) => GitHubProxyChoice::Custom(proxy),
+            None => GitHubProxyChoice::Auto,
+        },
+        "cloudflare-direct" => GitHubProxyChoice::Direct,
+        _ => GitHubProxyChoice::Auto,
+    }
+}
+
+fn resolve_github_proxy_choice() -> GitHubProxyChoice {
+    let state = harbor_app_preferences::shell_state::load_from_env();
+    resolve_github_proxy_choice_from_state(&state)
+}
+
+#[cfg(windows)]
+unsafe fn open_github_winhttp_session(
+    ua_w: &[u16],
+    choice: &GitHubProxyChoice,
+) -> *mut std::ffi::c_void {
+    use std::ptr::null;
+    use windows_sys::Win32::Networking::WinHttp::{
+        WinHttpOpen, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ACCESS_TYPE_NAMED_PROXY,
+        WINHTTP_ACCESS_TYPE_NO_PROXY,
+    };
+    match choice {
+        GitHubProxyChoice::Custom(proxy) => {
+            let proxy_w: Vec<u16> = proxy.encode_utf16().chain([0]).collect();
+            WinHttpOpen(
+                ua_w.as_ptr(),
+                WINHTTP_ACCESS_TYPE_NAMED_PROXY,
+                proxy_w.as_ptr(),
+                null(),
+                0,
+            )
+        }
+        GitHubProxyChoice::Direct => {
+            WinHttpOpen(ua_w.as_ptr(), WINHTTP_ACCESS_TYPE_NO_PROXY, null(), null(), 0)
+        }
+        GitHubProxyChoice::Auto => WinHttpOpen(
+            ua_w.as_ptr(),
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+            null(),
+            null(),
+            0,
+        ),
+    }
+}
+
 #[cfg(windows)]
 fn http_get_github_text(url: &str, max_bytes: usize) -> Result<String, String> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
-        WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
-        WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
-        WinHttpSendRequest, WinHttpSetTimeouts, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+        WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryDataAvailable,
+        WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+        WinHttpSetTimeouts,
         WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
     };
 
@@ -1045,9 +1104,8 @@ fn http_get_github_text(url: &str, max_bytes: usize) -> Result<String, String> {
 
     let (https, host, port, path) = parse_http_url(url)?;
     let ua = wide(&format!("HarborDock/{}", crate::app_version()));
-    let session = HNet(unsafe {
-        WinHttpOpen(ua.as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0)
-    });
+    let proxy_choice = resolve_github_proxy_choice();
+    let session = HNet(unsafe { open_github_winhttp_session(&ua, &proxy_choice) });
     if session.0.is_null() {
         return Err("初始化网络会话失败".into());
     }
@@ -1080,7 +1138,16 @@ fn http_get_github_text(url: &str, max_bytes: usize) -> Result<String, String> {
     if unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) } == 0
         || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0
     {
-        return Err("连接 GitHub 失败，请检查网络连接或稍后重试".into());
+        let hint = match &proxy_choice {
+            GitHubProxyChoice::Custom(proxy) => {
+                format!("连接 GitHub 失败（当前自定义代理 {proxy}），请检查代理地址是否可用")
+            }
+            GitHubProxyChoice::Direct => {
+                "直连 GitHub 失败，可在「设置 → 关于」下方的网络设置切换自动模式或自定义代理".into()
+            }
+            GitHubProxyChoice::Auto => "连接 GitHub 失败，请检查网络连接或稍后重试".into(),
+        };
+        return Err(hint);
     }
     let mut status = 0u32;
     let mut slen = std::mem::size_of::<u32>() as u32;
@@ -1136,9 +1203,9 @@ fn http_download_github_asset<F: FnMut(u64, u64)>(
 ) -> Result<(), String> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
-        WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
-        WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
-        WinHttpSendRequest, WinHttpSetTimeouts, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+        WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryDataAvailable,
+        WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+        WinHttpSetTimeouts,
         WINHTTP_FLAG_SECURE, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_FLAG_NUMBER,
         WINHTTP_QUERY_STATUS_CODE,
     };
@@ -1159,9 +1226,8 @@ fn http_download_github_asset<F: FnMut(u64, u64)>(
 
     let (https, host, port, path) = parse_http_url(url)?;
     let ua = wide(&format!("HarborDock/{}", crate::app_version()));
-    let session = HNet(unsafe {
-        WinHttpOpen(ua.as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0)
-    });
+    let proxy_choice = resolve_github_proxy_choice();
+    let session = HNet(unsafe { open_github_winhttp_session(&ua, &proxy_choice) });
     if session.0.is_null() {
         return Err("初始化下载会话失败".into());
     }
@@ -1396,5 +1462,25 @@ mod tests {
             parse_sha256sums_for_file(sums, "HarborDock.exe").as_deref(),
             Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
         );
+    }
+
+    #[test]
+    fn github_proxy_choice_follows_network_mode_settings() {
+        let mut state = harbor_app_preferences::shell_state::ShellState::default();
+        state.network_mode = "auto".into();
+        assert_eq!(resolve_github_proxy_choice_from_state(&state), GitHubProxyChoice::Auto);
+
+        state.network_mode = "cloudflare-direct".into();
+        assert_eq!(resolve_github_proxy_choice_from_state(&state), GitHubProxyChoice::Direct);
+
+        state.network_mode = "custom-proxy".into();
+        state.custom_proxy_url = "http://127.0.0.1:7897".into();
+        assert_eq!(
+            resolve_github_proxy_choice_from_state(&state),
+            GitHubProxyChoice::Custom("127.0.0.1:7897".into())
+        );
+
+        state.custom_proxy_url = "not-valid-proxy".into();
+        assert_eq!(resolve_github_proxy_choice_from_state(&state), GitHubProxyChoice::Auto);
     }
 }

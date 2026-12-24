@@ -1815,95 +1815,263 @@ svg { display: block; }
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(6, 10, 18, 0.44);
-  backdrop-filter: blur(10px);
+  background: rgba(7, 13, 24, 0.36);
+  backdrop-filter: blur(14px) saturate(1.15);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
 }
-.upd-backdrop.open { display: flex; animation: updFadeIn 180ms ease-out; }
+.upd-backdrop.open { display: flex; animation: updFadeIn 200ms ease-out; }
 @keyframes updFadeIn { from { opacity: 0; } to { opacity: 1; } }
 .upd-modal {
-  width: min(468px, calc(100vw - 36px));
+  position: relative;
+  width: min(484px, calc(100vw - 36px));
   max-height: calc(100vh - 48px);
   overflow-y: auto;
-  border-radius: 28px;
-  padding: 24px 26px 22px;
+  border-radius: 30px;
+  padding: 26px 28px 22px;
   background:
-    radial-gradient(ellipse 88% 46% at 16% -6%, var(--accent-soft), transparent 62%),
-    linear-gradient(165deg, rgba(24, 30, 42, 0.92), rgba(14, 18, 26, 0.94));
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(26px) saturate(1.3);
-  color: #f8fafc;
-  animation: updModalIn 260ms var(--spring);
+    radial-gradient(ellipse 92% 48% at 14% -10%, rgba(56, 189, 248, 0.24), transparent 60%),
+    radial-gradient(ellipse 70% 44% at 92% 6%, var(--accent-soft), transparent 62%),
+    linear-gradient(162deg, rgba(24, 35, 52, 0.72), rgba(14, 21, 34, 0.80));
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  box-shadow:
+    0 28px 76px rgba(0, 0, 0, 0.42),
+    0 2px 12px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(28px) saturate(1.42);
+  -webkit-backdrop-filter: blur(28px) saturate(1.42);
+  color: rgba(255, 255, 255, 0.95);
+  animation: updModalIn 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 [data-theme="porcelain"] .upd-modal,
 [data-theme="warm-sand"] .upd-modal {
   background:
-    radial-gradient(ellipse 88% 46% at 16% -6%, var(--accent-soft), transparent 62%),
-    linear-gradient(165deg, rgba(255, 255, 255, 0.95), rgba(244, 246, 251, 0.96));
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    radial-gradient(ellipse 92% 48% at 14% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
+    radial-gradient(ellipse 70% 44% at 92% 6%, var(--accent-soft), transparent 62%),
+    linear-gradient(162deg, rgba(255, 255, 255, 0.84), rgba(244, 247, 252, 0.90));
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow:
+    0 24px 68px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
   color: var(--text);
 }
+[data-theme="porcelain"] .upd-backdrop,
+[data-theme="warm-sand"] .upd-backdrop {
+  background: rgba(15, 23, 42, 0.20);
+}
 @keyframes updModalIn {
-  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
-.upd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.upd-brand { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 700; }
+.upd-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.upd-brand { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 680; letter-spacing: 0.1px; }
 .upd-brand-ico {
-  width: 32px; height: 32px; border-radius: 10px;
+  width: 30px; height: 30px; border-radius: 10px;
   background: linear-gradient(145deg, var(--accent), #38bdf8);
   color: #fff; display: grid; place-items: center;
-  box-shadow: 0 6px 18px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  box-shadow: 0 6px 16px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.46);
 }
+.upd-preview-tag {
+  display: none; align-items: center; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 650;
+  background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.36);
+  color: #7dd3fc;
+}
+[data-theme="porcelain"] .upd-preview-tag,
+[data-theme="warm-sand"] .upd-preview-tag {
+  background: rgba(14, 165, 233, 0.12); border-color: rgba(14, 165, 233, 0.30); color: #0369a1;
+}
+.upd-modal.is-preview .upd-preview-tag { display: inline-flex; }
 .upd-close {
   width: 30px; height: 30px; border-radius: 50%;
-  background: rgba(128, 128, 128, 0.14); color: inherit; opacity: 0.76;
+  background: rgba(255, 255, 255, 0.08); color: inherit; opacity: 0.72;
   display: grid; place-items: center;
   transition: background 150ms ease, opacity 150ms ease, transform 160ms var(--spring);
 }
-.upd-close:hover { background: rgba(128, 128, 128, 0.26); opacity: 1; transform: scale(1.05); }
-.upd-title { margin-top: 18px; font-size: 21px; font-weight: 760; letter-spacing: -0.3px; line-height: 1.3; }
+[data-theme="porcelain"] .upd-close,
+[data-theme="warm-sand"] .upd-close { background: rgba(15, 23, 42, 0.06); }
+.upd-close:hover { background: rgba(255, 255, 255, 0.16); opacity: 1; transform: scale(1.06); }
+[data-theme="porcelain"] .upd-close:hover,
+[data-theme="warm-sand"] .upd-close:hover { background: rgba(15, 23, 42, 0.12); }
+.upd-preview-bar {
+  display: none; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 14px; padding: 5px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.11);
+}
+[data-theme="porcelain"] .upd-preview-bar,
+[data-theme="warm-sand"] .upd-preview-bar {
+  background: rgba(15, 23, 42, 0.045); border-color: rgba(15, 23, 42, 0.08);
+}
+.upd-modal.is-preview .upd-preview-bar { display: flex; }
+.upd-preview-pill {
+  flex: 1; min-width: 68px; height: 28px; padding: 0 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 640; color: var(--muted);
+  transition: background 150ms ease, color 150ms ease;
+}
+.upd-preview-pill:hover { color: inherit; background: rgba(128, 128, 128, 0.14); }
+.upd-preview-pill.active {
+  background: rgba(255, 255, 255, 0.90); color: #12161f;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+[data-theme="porcelain"] .upd-preview-pill.active,
+[data-theme="warm-sand"] .upd-preview-pill.active {
+  background: #141923; color: #ffffff;
+}
+.upd-hero {
+  margin-top: 18px; display: flex; align-items: flex-start; gap: 14px;
+}
+.upd-orb {
+  position: relative; width: 48px; height: 48px; flex-shrink: 0; border-radius: 16px;
+  display: grid; place-items: center; color: #ffffff;
+  background: linear-gradient(145deg, var(--accent), #38bdf8);
+  box-shadow: 0 10px 26px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.44);
+  transition: background 240ms ease, box-shadow 240ms ease;
+}
+.upd-orb::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 20px;
+  border: 1px solid rgba(125, 211, 252, 0.34); opacity: 0.7; pointer-events: none;
+  animation: updOrbPulse 2.6s ease-in-out infinite;
+}
+.upd-orb[data-state="ready"] {
+  background: linear-gradient(145deg, #10b981, #34d399);
+  box-shadow: 0 10px 26px rgba(16, 185, 129, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.44);
+}
+.upd-orb[data-state="ready"]::after { border-color: rgba(52, 211, 153, 0.45); animation: none; }
+.upd-orb[data-state="error"] {
+  background: linear-gradient(145deg, #e11d48, #fb7185);
+  box-shadow: 0 10px 24px rgba(244, 63, 94, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+.upd-orb[data-state="error"]::after { border-color: rgba(251, 113, 133, 0.42); animation: none; }
+.upd-orb[data-state="verifying"] svg,
+.upd-orb[data-state="installing"] svg { animation: updSpin 1.1s linear infinite; }
+@keyframes updOrbPulse {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.06); opacity: 0.16; }
+}
+@keyframes updSpin { to { transform: rotate(360deg); } }
+.upd-hero-copy { min-width: 0; flex: 1; }
+.upd-title { margin: 0; font-size: 21px; font-weight: 740; letter-spacing: -0.35px; line-height: 1.3; }
+.upd-subtitle { margin-top: 4px; font-size: 12.5px; color: rgba(255, 255, 255, 0.68); line-height: 1.45; }
+[data-theme="porcelain"] .upd-subtitle,
+[data-theme="warm-sand"] .upd-subtitle { color: var(--muted); }
 .upd-ver-row {
-  margin-top: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin-top: 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
   font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .upd-ver-pill {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; align-items: center; gap: 7px;
   padding: 4px 11px; border-radius: 999px;
-  background: var(--accent-soft); border: 1px solid var(--accent);
-  color: var(--accent); font-weight: 700;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.92); font-weight: 680;
 }
+[data-theme="porcelain"] .upd-ver-pill,
+[data-theme="warm-sand"] .upd-ver-pill {
+  background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.10); color: var(--text);
+}
+.upd-ver-old { opacity: 0.66; font-weight: 600; }
+.upd-ver-arrow { color: #38bdf8; font-weight: 700; }
+.upd-ver-new { color: #7dd3fc; font-weight: 750; }
+[data-theme="porcelain"] .upd-ver-new,
+[data-theme="warm-sand"] .upd-ver-new { color: var(--accent); }
 .upd-meta-pill {
-  padding: 4px 9px; border-radius: 999px;
-  background: rgba(128, 128, 128, 0.14); color: var(--muted); font-weight: 600;
+  padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.72); font-weight: 600;
+}
+[data-theme="porcelain"] .upd-meta-pill,
+[data-theme="warm-sand"] .upd-meta-pill {
+  background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.08); color: var(--muted);
 }
 .upd-notes {
-  margin-top: 14px; padding: 13px 15px; border-radius: 16px;
-  background: rgba(128, 128, 128, 0.10); border: 1px solid var(--border);
-  max-height: 186px; overflow-y: auto;
-  font-size: 12.5px; line-height: 1.65; color: var(--text-2);
-  white-space: pre-wrap; word-break: break-word;
+  margin-top: 14px; padding: 14px 16px; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.10);
+  max-height: 206px; overflow-y: auto;
+  font-size: 13px; line-height: 1.68; color: rgba(255, 255, 255, 0.86);
+  word-break: break-word;
+}
+[data-theme="porcelain"] .upd-notes,
+[data-theme="warm-sand"] .upd-notes {
+  background: rgba(15, 23, 42, 0.038); border-color: rgba(15, 23, 42, 0.08); color: var(--text-2);
+}
+.upd-md-h {
+  font-size: 12.5px; font-weight: 740; letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.96); margin: 10px 0 6px;
+  display: flex; align-items: center; gap: 6px;
+}
+[data-theme="porcelain"] .upd-md-h,
+[data-theme="warm-sand"] .upd-md-h { color: var(--text); }
+.upd-md-h:first-child { margin-top: 0; }
+.upd-md-h::before {
+  content: ''; width: 4px; height: 12px; border-radius: 999px;
+  background: linear-gradient(180deg, var(--accent), #38bdf8);
+}
+.upd-md-list { margin: 0 0 8px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.upd-md-list:last-child { margin-bottom: 0; }
+.upd-md-list li { position: relative; padding-left: 14px; }
+.upd-md-list li::before {
+  content: ''; position: absolute; left: 2px; top: 0.62em;
+  width: 5px; height: 5px; border-radius: 50%;
+  background: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+}
+.upd-md-p { margin: 0 0 7px; }
+.upd-md-p:last-child { margin-bottom: 0; }
+.upd-notes strong { color: #ffffff; font-weight: 700; }
+[data-theme="porcelain"] .upd-notes strong,
+[data-theme="warm-sand"] .upd-notes strong { color: var(--text); }
+.upd-notes code {
+  padding: 1px 6px; border-radius: 6px; font-size: 11.5px;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  background: rgba(255, 255, 255, 0.11); color: #bae6fd;
+}
+[data-theme="porcelain"] .upd-notes code,
+[data-theme="warm-sand"] .upd-notes code {
+  background: rgba(15, 23, 42, 0.08); color: #0369a1;
 }
 .upd-progress-box {
-  margin-top: 14px; padding: 12px 14px; border-radius: 15px;
-  background: rgba(128, 128, 128, 0.10); border: 1px solid var(--border);
-  display: none; flex-direction: column; gap: 8px;
+  margin-top: 14px; padding: 13px 15px; border-radius: 17px;
+  background: rgba(255, 255, 255, 0.065); border: 1px solid rgba(255, 255, 255, 0.12);
+  display: none; flex-direction: column; gap: 9px;
+}
+[data-theme="porcelain"] .upd-progress-box,
+[data-theme="warm-sand"] .upd-progress-box {
+  background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.09);
 }
 .upd-progress-box.show { display: flex; }
-.upd-prog-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.upd-prog-track { height: 7px; border-radius: 999px; background: rgba(128, 128, 128, 0.22); overflow: hidden; }
+.upd-prog-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; font-weight: 660; font-variant-numeric: tabular-nums; }
+#updProgPct { font-size: 14px; font-weight: 760; color: #7dd3fc; }
+[data-theme="porcelain"] #updProgPct,
+[data-theme="warm-sand"] #updProgPct { color: var(--accent); }
+.upd-prog-track { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+[data-theme="porcelain"] .upd-prog-track,
+[data-theme="warm-sand"] .upd-prog-track { background: rgba(15, 23, 42, 0.10); }
 .upd-prog-fill {
-  height: 100%; width: 0%; border-radius: 999px;
+  position: relative; height: 100%; width: 0%; border-radius: 999px; overflow: hidden;
   background: linear-gradient(90deg, var(--accent), #38bdf8, #34d399);
-  transition: width 220ms ease;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.upd-prog-sub { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.upd-prog-fill::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 22%, rgba(255, 255, 255, 0.52) 50%, transparent 78%);
+  transform: translateX(-100%);
+  animation: updShimmer 1.45s ease-in-out infinite;
+}
+@keyframes updShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(160%); }
+}
+.upd-prog-sub { display: flex; justify-content: space-between; font-size: 11.5px; color: rgba(255, 255, 255, 0.65); font-variant-numeric: tabular-nums; }
+[data-theme="porcelain"] .upd-prog-sub,
+[data-theme="warm-sand"] .upd-prog-sub { color: var(--muted); }
 .upd-ready-badge {
-  margin-top: 12px; padding: 9px 13px; border-radius: 13px;
-  background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.42);
+  margin-top: 12px; padding: 10px 14px; border-radius: 14px;
+  background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.40);
   color: #34d399; font-size: 12px; font-weight: 650;
   display: none; align-items: center; gap: 8px;
+}
+[data-theme="porcelain"] .upd-ready-badge,
+[data-theme="warm-sand"] .upd-ready-badge {
+  background: rgba(16, 185, 129, 0.11); border-color: rgba(16, 185, 129, 0.32); color: #047857;
 }
 .upd-ready-badge.show { display: flex; }
 .upd-err-box {
@@ -1911,30 +2079,60 @@ svg { display: block; }
   background: rgba(244, 63, 94, 0.15); border: 1px solid rgba(251, 113, 133, 0.42);
   color: #fda4af; font-size: 12px; line-height: 1.5; display: none;
 }
-.upd-err-box.show { display: block; }
-.upd-actions { display: flex; gap: 10px; margin-top: 20px; }
-.upd-btn {
-  flex: 1; height: 42px; padding: 0 16px; border-radius: 999px;
-  font-size: 13.5px; font-weight: 680;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  background: rgba(128, 128, 128, 0.16); border: 1px solid var(--border);
-  color: inherit; transition: background 150ms ease, transform 180ms var(--spring), filter 150ms ease;
+[data-theme="porcelain"] .upd-err-box,
+[data-theme="warm-sand"] .upd-err-box {
+  background: rgba(244, 63, 94, 0.09); border-color: rgba(244, 63, 94, 0.28); color: #be123c;
 }
-.upd-btn:hover:not(:disabled) { background: rgba(128, 128, 128, 0.25); border-color: var(--border-hover); }
+.upd-err-box.show { display: block; }
+.upd-preserve-bar {
+  margin-top: 12px; display: flex; align-items: center; gap: 7px;
+  font-size: 11.5px; color: rgba(255, 255, 255, 0.62);
+}
+[data-theme="porcelain"] .upd-preserve-bar,
+[data-theme="warm-sand"] .upd-preserve-bar { color: var(--muted); }
+.upd-preserve-bar svg { flex-shrink: 0; color: #34d399; }
+.upd-actions { display: flex; gap: 12px; margin-top: 20px; }
+.upd-btn {
+  flex: 1; height: 44px; padding: 0 18px; border-radius: 999px;
+  font-size: 14px; font-weight: 660;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.90);
+  transition: background 150ms ease, border-color 150ms ease, transform 160ms var(--spring), box-shadow 150ms ease;
+}
+[data-theme="porcelain"] .upd-btn,
+[data-theme="warm-sand"] .upd-btn {
+  background: rgba(15, 23, 42, 0.055); border-color: rgba(15, 23, 42, 0.12); color: var(--text);
+}
+.upd-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.26); }
+[data-theme="porcelain"] .upd-btn:hover:not(:disabled),
+[data-theme="warm-sand"] .upd-btn:hover:not(:disabled) { background: rgba(15, 23, 42, 0.10); }
 .upd-btn:active:not(:disabled) { transform: scale(0.97); }
 .upd-btn:disabled { opacity: 0.55; cursor: default; }
 .upd-btn.primary {
-  background: linear-gradient(135deg, var(--accent), #38bdf8);
-  border-color: rgba(255, 255, 255, 0.28); color: #ffffff;
-  box-shadow: 0 8px 22px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.80); color: #12161f;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
-.upd-btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.upd-btn.primary:hover:not(:disabled) { background: #ffffff; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28); }
+[data-theme="porcelain"] .upd-btn.primary,
+[data-theme="warm-sand"] .upd-btn.primary {
+  background: linear-gradient(135deg, var(--accent), #0284c7);
+  border-color: transparent; color: #ffffff;
+  box-shadow: 0 10px 24px var(--accent-glow);
+}
+[data-theme="porcelain"] .upd-btn.primary:hover:not(:disabled),
+[data-theme="warm-sand"] .upd-btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
 .upd-foot-links {
   margin-top: 12px; display: flex; justify-content: space-between; align-items: center;
-  font-size: 11.5px; color: var(--muted);
+  font-size: 11.5px; color: rgba(255, 255, 255, 0.56);
 }
-.upd-link { color: var(--muted); text-decoration: none; padding: 2px 4px; border-radius: 6px; }
-.upd-link:hover { color: var(--text); }
+[data-theme="porcelain"] .upd-foot-links,
+[data-theme="warm-sand"] .upd-foot-links { color: var(--muted); }
+.upd-link { color: inherit; text-decoration: none; padding: 2px 6px; border-radius: 6px; transition: color 140ms ease, background 140ms ease; }
+.upd-link:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+[data-theme="porcelain"] .upd-link:hover,
+[data-theme="warm-sand"] .upd-link:hover { color: var(--text); background: rgba(15, 23, 42, 0.06); }
 
 @media (max-width: 960px) {
   .hero-preview-desk { display: none; }
@@ -2270,13 +2468,28 @@ svg { display: block; }
           <div class="upd-brand-ico" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </div>
-          <span>HarborDock · GitHub 自动更新</span>
+          <span>HarborDock</span>
+          <span class="upd-preview-tag">界面预览</span>
         </div>
         <button class="upd-close" id="updCloseBtn" title="关闭">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
         </button>
       </div>
-      <h3 class="upd-title" id="updTitle">发现新版本</h3>
+      <div class="upd-preview-bar" id="updPreviewBar" role="tablist" aria-label="预览更新阶段">
+        <button type="button" class="upd-preview-pill active" data-upd-preview-stage="available">发现新版</button>
+        <button type="button" class="upd-preview-pill" data-upd-preview-stage="downloading">下载中</button>
+        <button type="button" class="upd-preview-pill" data-upd-preview-stage="verifying">校验中</button>
+        <button type="button" class="upd-preview-pill" data-upd-preview-stage="ready">已就绪</button>
+      </div>
+      <div class="upd-hero">
+        <div class="upd-orb" id="updOrb" data-state="available" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.7L19 9.5l-4.2 3.1 1.4 5-4.2-2.8-4.2 2.8 1.4-5L5 9.5l5.1-1.8L12 3z"/></svg>
+        </div>
+        <div class="upd-hero-copy">
+          <h3 class="upd-title" id="updTitle">发现新版本</h3>
+          <div class="upd-subtitle" id="updSubtitle">GitHub Releases 已推送更新包，可一键平滑升级</div>
+        </div>
+      </div>
       <div class="upd-ver-row" id="updVerRow"></div>
       <div class="upd-notes" id="updNotes"></div>
       <div class="upd-progress-box" id="updProgBox">
@@ -2289,6 +2502,10 @@ svg { display: block; }
         <span id="updReadyText">SHA-256 校验通过，更新包已就绪</span>
       </div>
       <div class="upd-err-box" id="updErrBox"></div>
+      <div class="upd-preserve-bar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        <span>原地平滑更新 · 你的设置、壁纸库与组件布局将完整继承</span>
+      </div>
       <div class="upd-actions">
         <button class="upd-btn" id="updSecondaryBtn">稍后提醒</button>
         <button class="upd-btn primary" id="updPrimaryBtn">立即下载更新</button>
@@ -2554,6 +2771,9 @@ svg { display: block; }
   let updatePollTimer = null;
   let autoUpdateCheckedOnce = false;
   let updateModalManualPending = false;
+  let updatePreviewMode = false;
+  let updatePreviewTimer = null;
+  let updateSavedRealState = null;
   const ONLINE_CATEGORIES = ['动漫二次元', '游戏', '科幻赛博朋克', '自然风景', '汽车', '科技抽象', '其他'];
 
   function fmtBytes(n) {
@@ -2568,15 +2788,36 @@ svg { display: block; }
     if (v >= 1024 * 1024) return (v / (1024 * 1024)).toFixed(2) + ' MB/s';
     return (v / 1024).toFixed(0) + ' KB/s';
   }
-  function openUpdateModal(u) {
+  function clearUpdatePreviewTimer() {
+    if (updatePreviewTimer) {
+      clearInterval(updatePreviewTimer);
+      updatePreviewTimer = null;
+    }
+  }
+  function openUpdateModal(u, opts = {}) {
+    clearUpdatePreviewTimer();
+    const isPreview = Boolean(opts && opts.preview);
+    if (isPreview) {
+      if (!updatePreviewMode) updateSavedRealState = updateState;
+      updatePreviewMode = true;
+    } else {
+      updatePreviewMode = false;
+      updateSavedRealState = null;
+    }
     if (u) updateState = u;
     renderUpdateModal();
     const bd = document.getElementById('updateBackdrop');
     if (bd) bd.classList.add('open');
   }
   function closeUpdateModal() {
+    clearUpdatePreviewTimer();
     const bd = document.getElementById('updateBackdrop');
     if (bd) bd.classList.remove('open');
+    if (updatePreviewMode) {
+      updatePreviewMode = false;
+      updateState = updateSavedRealState;
+      updateSavedRealState = null;
+    }
   }
   function findOnlineItemById(id) {
     if (!id || !S || !S.wallpapers || !S.wallpapers.online) return null;
@@ -2698,12 +2939,127 @@ svg { display: block; }
     previewOnlineItem = null;
     previewLocalItem = null;
   }
+  function formatInlineMarkdown(raw) {
+    let html = esc(raw || '');
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    return html;
+  }
+  function renderUpdateNotesMarkdown(raw) {
+    const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+    const parts = [];
+    let listItems = [];
+    const flushList = () => {
+      if (!listItems.length) return;
+      parts.push(`<ul class="upd-md-list">${listItems.map(item => `<li>${formatInlineMarkdown(item)}</li>`).join('')}</ul>`);
+      listItems = [];
+    };
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        flushList();
+        continue;
+      }
+      const heading = line.match(/^#{1,4}\s+(.+)$/);
+      if (heading) {
+        flushList();
+        parts.push(`<div class="upd-md-h">${formatInlineMarkdown(heading[1])}</div>`);
+        continue;
+      }
+      const bullet = line.match(/^(?:[-*•]|(?:\d+\.))\s+(.+)$/);
+      if (bullet) {
+        listItems.push(bullet[1]);
+        continue;
+      }
+      flushList();
+      parts.push(`<p class="upd-md-p">${formatInlineMarkdown(line)}</p>`);
+    }
+    flushList();
+    return parts.join('') || '<p class="upd-md-p">包含界面精修、性能优化与问题修复，推荐立即更新以获得最佳体验。</p>';
+  }
+  function updOrbIcon(st) {
+    if (st === 'ready') {
+      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    }
+    if (st === 'downloading') {
+      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+    }
+    if (st === 'verifying' || st === 'installing') {
+      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/></svg>';
+    }
+    if (st === 'error') {
+      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+    }
+    return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.7L19 9.5l-4.2 3.1 1.4 5-4.2-2.8-4.2 2.8 1.4-5L5 9.5l5.1-1.8L12 3z"/></svg>';
+  }
+  function buildPreviewUpdatePayload(stage = 'available') {
+    const curVer = (S && S.app && S.app.version) || '0.7.0';
+    const realLatest = (updateSavedRealState && updateSavedRealState.latest) || (updateState && updateState.latest) || null;
+    const nextVer = (realLatest && realLatest.version && realLatest.version !== curVer) ? realLatest.version : '0.7.1';
+    const size = (realLatest && realLatest.assetSize) || 8540000;
+    return {
+      currentVersion: curVer,
+      status: stage,
+      updateAvailable: true,
+      downloadedBytes: stage === 'downloading' ? Math.round(size * 0.64) : (stage === 'verifying' || stage === 'ready' ? size : 0),
+      totalBytes: size,
+      percent: stage === 'downloading' ? 64 : (stage === 'verifying' || stage === 'ready' ? 100 : 0),
+      speedBps: stage === 'downloading' ? 4_620_000 : 0,
+      verifiedSha256: stage === 'ready' ? '8c6507e1ebea95ed9cdb054cd9e59bac3667540062a931e36511daa847011cdb' : '',
+      error: '',
+      latest: {
+        version: nextVer,
+        name: `HarborDock v${nextVer}`,
+        prerelease: false,
+        publishedAt: (realLatest && realLatest.publishedAt) || '2026-12-24',
+        assetSize: size,
+        assetUrl: (realLatest && realLatest.assetUrl) || 'https://github.com/gypg/HarborDesk/releases',
+        htmlUrl: (realLatest && realLatest.htmlUrl) || 'https://github.com/gypg/HarborDesk/releases',
+        notes: (realLatest && realLatest.notes && realLatest.notes.trim()) ||
+          '## 视觉与动效精修\n- 参考 Lume 胶囊玻璃规范升级 **自动更新弹窗**，支持深浅双主题通透磨砂与进度条流光\n- 首页壁纸轮播支持 **1–8 张自选排序**，默认每次随机 6 张并平滑交叉淡入淡出\n- 托盘面板同步全 7 套主题配色，Dock 悬停标签新增轻量淡入动效\n## 网络与稳定性\n- GitHub 自动更新接入 **网络设置自定义代理**，并保持 `SHA-256` 校验与失败自动回滚',
+      },
+    };
+  }
+  function startPreviewDownloadDemo() {
+    clearUpdatePreviewTimer();
+    const payload = buildPreviewUpdatePayload('downloading');
+    payload.percent = 8;
+    payload.downloadedBytes = Math.round(payload.totalBytes * 0.08);
+    updateState = payload;
+    renderUpdateModal();
+    updatePreviewTimer = setInterval(() => {
+      if (!updatePreviewMode || !updateState) {
+        clearUpdatePreviewTimer();
+        return;
+      }
+      const nextPct = Math.min(100, Number(updateState.percent || 0) + 14);
+      updateState.percent = nextPct;
+      updateState.downloadedBytes = Math.round((updateState.totalBytes || 8540000) * (nextPct / 100));
+      updateState.speedBps = 3_800_000 + Math.round(Math.random() * 1_900_000);
+      if (nextPct >= 100) {
+        clearUpdatePreviewTimer();
+        updateState.status = 'verifying';
+        updateState.speedBps = 0;
+        renderUpdateModal();
+        setTimeout(() => {
+          if (!updatePreviewMode) return;
+          updateState = buildPreviewUpdatePayload('ready');
+          renderUpdateModal();
+        }, 720);
+        return;
+      }
+      renderUpdateModal();
+    }, 240);
+  }
   function renderUpdateModal() {
     const u = updateState;
     if (!u) return;
     const rel = u.latest || {};
     const st = u.status || 'idle';
+    const card = document.getElementById('updateModalCard');
+    const orb = document.getElementById('updOrb');
     const title = document.getElementById('updTitle');
+    const subtitle = document.getElementById('updSubtitle');
     const verRow = document.getElementById('updVerRow');
     const notes = document.getElementById('updNotes');
     const progBox = document.getElementById('updProgBox');
@@ -2720,20 +3076,39 @@ svg { display: block; }
     const skipBtn = document.getElementById('updSkipBtn');
     if (!title || !verRow) return;
 
+    if (card) card.classList.toggle('is-preview', updatePreviewMode);
+    if (orb) {
+      orb.dataset.state = st;
+      orb.innerHTML = updOrbIcon(st);
+    }
+    document.querySelectorAll('#updPreviewBar [data-upd-preview-stage]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.updPreviewStage === st);
+    });
+
     if (st === 'ready') title.textContent = '更新已就绪，可立即安装';
-    else if (st === 'downloading') title.textContent = '正在从 GitHub 下载新版本';
+    else if (st === 'downloading') title.textContent = '正在下载新版本';
     else if (st === 'verifying') title.textContent = '正在校验安装包完整性';
     else if (st === 'installing') title.textContent = '正在替换程序并自动重启…';
+    else if (st === 'error') title.textContent = '更新遇到网络异常';
     else title.textContent = `发现新版本 ${rel.name || ('v' + (rel.version || ''))}`;
 
+    if (subtitle) {
+      if (st === 'ready') subtitle.textContent = 'SHA-256 校验通过，点击后将原地替换程序并自动重启';
+      else if (st === 'downloading') subtitle.textContent = '从 GitHub Releases 高速流式拉取，支持后台继续下载';
+      else if (st === 'verifying') subtitle.textContent = '正在核对安装包签名摘要与可执行文件完整性';
+      else if (st === 'installing') subtitle.textContent = '请稍候，旧程序退出后将自动拉起新版本';
+      else if (st === 'error') subtitle.textContent = '可重试下载，或在设置中切换网络线路 / 自定义代理';
+      else subtitle.textContent = 'GitHub Releases 已推送更新包，可一键平滑升级';
+    }
+
     verRow.innerHTML = `
-      <span class="upd-ver-pill">v${esc(u.currentVersion || '')} → v${esc(rel.version || '')}</span>
+      <span class="upd-ver-pill"><span class="upd-ver-old">v${esc(u.currentVersion || '')}</span><span class="upd-ver-arrow">→</span><span class="upd-ver-new">v${esc(rel.version || '')}</span></span>
       ${rel.prerelease ? '<span class="upd-meta-pill">预览版</span>' : '<span class="upd-meta-pill">正式版</span>'}
       ${rel.publishedAt ? `<span class="upd-meta-pill">${esc(rel.publishedAt)}</span>` : ''}
       ${rel.assetSize ? `<span class="upd-meta-pill">${fmtBytes(rel.assetSize)}</span>` : ''}`;
 
     const cleanNotes = (rel.notes || '').trim() || '包含界面精修、性能优化与问题修复，推荐立即更新以获得最佳体验。';
-    notes.textContent = cleanNotes;
+    notes.innerHTML = renderUpdateNotesMarkdown(cleanNotes);
 
     const showProg = st === 'downloading' || st === 'verifying';
     progBox.classList.toggle('show', showProg);
@@ -2784,6 +3159,10 @@ svg { display: block; }
   }
   function syncUpdateState(u) {
     if (!u) return;
+    if (updatePreviewMode) {
+      updateSavedRealState = u;
+      return;
+    }
     const prevStatus = updateState && updateState.status;
     updateState = u;
     const busy = ['checking', 'downloading', 'verifying'].includes(u.status);
@@ -2823,21 +3202,7 @@ svg { display: block; }
     }
   }
   window.__previewUpdateModal = (sample) => {
-    openUpdateModal(sample || {
-      currentVersion: (S && S.app && S.app.version) || '0.7.0',
-      status: 'available',
-      updateAvailable: true,
-      latest: {
-        version: '0.7.1',
-        name: 'HarborDock v0.7.1',
-        prerelease: false,
-        publishedAt: '2026-12-24',
-        assetSize: 8540000,
-        assetUrl: 'https://github.com/gypg/HarborDesk/releases',
-        htmlUrl: 'https://github.com/gypg/HarborDesk/releases',
-        notes: '• 灵动岛空闲自动贴顶隐去，剪贴板复制与提醒按需滑出\n• 桌面美化、组件画廊与控制中心全面液态玻璃视觉精修\n• 新增 GitHub 自动检查更新、流式下载与 SHA-256 校验安装',
-      },
-    });
+    openUpdateModal(sample || buildPreviewUpdatePayload('available'), { preview: true });
   };
 
   const canUseAnime = () => Boolean(window.anime) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4151,6 +4516,7 @@ svg { display: block; }
               if (u.updateAvailable && u.latest) return `<button class="action-pill primary" data-open-update-modal="1">查看新版本 v${esc(u.latest.version)}</button>`;
               return `<button class="action-pill primary" data-check-update="1" ${u.status === 'checking' ? 'disabled' : ''}>${u.status === 'checking' ? '检查中…' : '检查更新'}</button>`;
             })()}
+            <button class="action-pill" data-preview-update-modal="1">预览更新界面</button>
             <button class="action-pill" data-open-release-page="1">GitHub 发布页</button>
           </div>
         </div>
@@ -6390,6 +6756,10 @@ svg { display: block; }
       openUpdateModal(updateState || (S && S.update));
       return;
     }
+    if (e.target.closest('[data-preview-update-modal]')) {
+      openUpdateModal(buildPreviewUpdatePayload('available'), { preview: true });
+      return;
+    }
     if (e.target.closest('[data-open-release-page]')) {
       const url = (updateState && updateState.latest && updateState.latest.htmlUrl) || (updateState && updateState.releasesPage) || '';
       const res = await rpc('openReleasePage', { url });
@@ -6531,8 +6901,25 @@ svg { display: block; }
   document.getElementById('updateBackdrop')?.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'updateBackdrop') closeUpdateModal();
   });
+  document.getElementById('updPreviewBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-upd-preview-stage]');
+    if (!btn || !updatePreviewMode) return;
+    clearUpdatePreviewTimer();
+    updateState = buildPreviewUpdatePayload(btn.dataset.updPreviewStage || 'available');
+    renderUpdateModal();
+  });
   document.getElementById('updPrimaryBtn')?.addEventListener('click', async (e) => {
     const act = e.currentTarget.dataset.updAct;
+    if (updatePreviewMode) {
+      if (act === 'download') {
+        startPreviewDownloadDemo();
+      } else if (act === 'install') {
+        toast('界面预览模式：真实更新时将原地替换程序并自动重启，数据完整保留');
+      } else {
+        closeUpdateModal();
+      }
+      return;
+    }
     if (act === 'download') {
       const res = await rpc('downloadAppUpdate');
       if (res && res.update) syncUpdateState(res.update);
@@ -6550,6 +6937,17 @@ svg { display: block; }
   });
   document.getElementById('updSecondaryBtn')?.addEventListener('click', async (e) => {
     const act = e.currentTarget.dataset.updAct;
+    if (updatePreviewMode) {
+      if (act === 'cancel') {
+        clearUpdatePreviewTimer();
+        updateState = buildPreviewUpdatePayload('available');
+        renderUpdateModal();
+        toast('已取消预览下载演示');
+      } else {
+        closeUpdateModal();
+      }
+      return;
+    }
     if (act === 'cancel') {
       const res = await rpc('cancelAppUpdateDownload');
       if (res && res.update) syncUpdateState(res.update);
@@ -6559,6 +6957,11 @@ svg { display: block; }
     }
   });
   document.getElementById('updSkipBtn')?.addEventListener('click', async () => {
+    if (updatePreviewMode) {
+      toast('界面预览模式：未跳过任何真实版本');
+      closeUpdateModal();
+      return;
+    }
     const ver = updateState && updateState.latest && updateState.latest.version;
     if (ver) {
       const res = await rpc('skipAppUpdateVersion', { version: ver });
