@@ -527,42 +527,54 @@ svg { display: block; }
 .hero-preview-desk {
   position: absolute;
   right: clamp(44px, 5.5vw, 92px);
-  top: 39%;
+  top: 40%;
   transform: translateY(-50%);
-  width: clamp(320px, 34vw, 440px);
-  aspect-ratio: 16 / 10;
-  border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(12, 18, 28, 0.34);
-  backdrop-filter: blur(18px);
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  padding: 16px;
+  width: clamp(312px, 31vw, 412px);
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 14, 22, 0.46);
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 10px;
   z-index: 3;
 }
 .mini-island {
-  align-self: center;
-  height: 24px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: rgba(10, 12, 16, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  display: flex; align-items: center; gap: 8px;
-  font-size: 10.5px; color: rgba(255,255,255,0.86);
-  box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; font-weight: 560; color: rgba(255,255,255,0.92);
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, transform 180ms var(--ease);
 }
-.mini-island-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; }
+.mini-island:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+.mini-island-left { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.mini-island-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; flex-shrink: 0; box-shadow: 0 0 8px rgba(52, 211, 153, 0.65); }
+.mini-island-arrow { font-size: 11px; color: rgba(255, 255, 255, 0.56); flex-shrink: 0; }
 .mini-widgets-row {
-  display: flex; gap: 8px; justify-content: space-between; margin: 0 4px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
 }
 .mini-wcard {
-  flex: 1; min-width: 0; padding: 9px 10px; border-radius: 14px;
-  background: rgba(255, 255, 255, 0.10);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  min-width: 0; padding: 10px 10px; border-radius: 13px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(14px);
-  color: #fff;
+  color: #fff; text-align: left; cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, transform 200ms var(--ease);
+}
+.mini-wcard:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-2px);
 }
 .mini-wcard-k { font-size: 10px; opacity: 0.68; }
 .mini-wcard-v { font-size: 17px; font-weight: 700; margin-top: 1px; font-variant-numeric: tabular-nums; }
@@ -571,25 +583,23 @@ svg { display: block; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
-.mini-dock {
-  align-self: center;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(18px);
-  display: flex; align-items: center; gap: 9px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+.hero-desk-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 2px;
 }
-.mini-dock-ico {
-  width: 22px; height: 22px; border-radius: 6px;
-  background: linear-gradient(145deg, rgba(255,255,255,0.88), rgba(200,224,244,0.68));
-  box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+.hero-desk-link {
+  flex: 1; height: 30px; padding: 0 10px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: rgba(255, 255, 255, 0.84); font-size: 11px; font-weight: 540;
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  cursor: pointer; transition: background 160ms ease, border-color 160ms ease;
 }
-.mini-dock-ico.blue { background: linear-gradient(145deg, #13b5d4, #0d629c); }
-.mini-dock-ico.amber { background: linear-gradient(145deg, #fbbf24, #d97706); }
-.mini-dock-ico.emerald { background: linear-gradient(145deg, #34d399, #059669); }
+.hero-desk-link:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
 
 .hero-overlay {
   position: absolute;
@@ -1193,6 +1203,54 @@ svg { display: block; }
   height: 100%; border-radius: 999px;
   background: linear-gradient(90deg, #0a84ff, #38bdf8);
   transition: width 240ms ease;
+}
+.wp-card.wp-scan-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 18px 16px; text-align: center; cursor: pointer;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-hover);
+  color: var(--text);
+}
+.wp-card.wp-scan-card:hover {
+  border-style: solid; border-color: var(--accent);
+  background: var(--surface);
+}
+.wp-card.wp-scan-card.scanning {
+  border-style: solid; border-color: var(--accent);
+  pointer-events: none;
+}
+.wp-scan-ico {
+  width: 38px; height: 38px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent);
+}
+.wp-card.wp-scan-card.scanning .wp-scan-ico svg {
+  animation: wpSpin 0.9s linear infinite;
+}
+@keyframes wpSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.wp-scan-title { font-size: 13.5px; font-weight: 650; color: var(--text); }
+.wp-scan-sub {
+  font-size: 11.5px; color: var(--muted); max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wp-scan-prog {
+  width: 78%; height: 5px; border-radius: 999px;
+  background: rgba(128, 128, 148, 0.22); overflow: hidden; margin-top: 2px;
+}
+.wp-scan-prog-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #38bdf8);
+  transition: width 200ms ease;
+}
+.wp-scan-warn {
+  position: absolute; top: 10px; right: 10px;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 600;
+  background: rgba(245, 158, 11, 0.18); color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.34);
 }
 .wp-fav-btn {
   position: absolute; top: 10px; right: 10px; z-index: 5;
@@ -1849,6 +1907,71 @@ svg { display: block; }
     transition-duration: 0.01ms !important;
   }
 }
+.setup-dialog {
+  color: var(--text);
+  background: color-mix(in srgb, var(--panel, #17202b) 86%, transparent);
+  backdrop-filter: blur(28px) saturate(1.4);
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, rgba(255,255,255,0.22));
+  border-radius: 24px;
+  padding: 26px 28px 24px;
+  width: min(460px, calc(100vw - 48px));
+  margin: auto 24px 24px auto;
+  box-shadow: 0 28px 90px rgba(0,0,0,.50), inset 0 1px 0 rgba(255,255,255,.16);
+}
+.setup-dialog::backdrop { background: rgba(4,8,16,.34); backdrop-filter: blur(4px); }
+.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.setup-kicker { font-size: 12px; font-weight: 600; color: var(--accent); letter-spacing: .08em; }
+.setup-close {
+  width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--border);
+  background: rgba(128,128,128,.12); color: var(--muted); font-size: 16px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+.setup-close:hover { background: rgba(128,128,128,.24); color: var(--text); }
+.setup-dialog h2 { font-size: 22px; font-weight: 700; margin: 12px 0 10px; line-height: 1.35; }
+.setup-dialog p { color: var(--muted); line-height: 1.75; margin: 0 0 18px; font-size: 13.5px; }
+.setup-progress { display: flex; gap: 5px; margin: 14px 0 16px; }
+.setup-progress span { flex: 1; height: 3px; border-radius: 3px; background: var(--border); transition: background 200ms ease; }
+.setup-progress span.active { background: var(--accent); }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.setup-actions button {
+  padding: 9px 15px; border-radius: 11px; border: 1px solid var(--border);
+  background: rgba(128,128,128,.12); color: var(--text); font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: filter 150ms ease, background 150ms ease, transform 150ms ease;
+}
+.setup-actions button:hover:not(:disabled) { background: rgba(128,128,128,.22); }
+.setup-actions button.primary {
+  background: var(--accent); border-color: rgba(255,255,255,.22); color: #fff;
+  box-shadow: 0 6px 18px var(--accent-glow);
+}
+.setup-actions button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+.setup-actions button.accent-soft {
+  width: 100%; justify-content: center;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+  color: var(--text);
+}
+.setup-actions button.accent-soft:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.setup-actions button:disabled { opacity: .5; cursor: wait; }
+.setup-actions[hidden] { display: none; }
+.setup-note { font-size: 12px; color: var(--muted); min-height: 18px; margin-top: 14px; }
+.setup-entry { background: transparent; color: inherit; font-size: 12px; padding: 6px 10px; border-radius: 8px; }
+.setup-entry:hover { background: rgba(128,128,128,.16); }
+.hero-btn-primary:disabled { opacity: .6; cursor: wait; }
+.hero-quick-links {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 2px;
+}
+.hero-btn-mini {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 30px; padding: 0 12px; border-radius: 999px;
+  background: rgba(16, 22, 34, 0.36); border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.86); font-size: 12px; font-weight: 550;
+  backdrop-filter: blur(14px); transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.hero-btn-mini:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.28); color: #fff; transform: translateY(-1px); }
 </style>
 </head>
 <body>
@@ -1867,6 +1990,7 @@ svg { display: block; }
       </div>
     </div>
     <div class="tb-right">
+      <button class="setup-entry" data-open-onboarding="1" title="重新查看新手引导">新手引导</button>
       <button class="tb-theme-btn" id="themeBtn" title="快速切换主题">
         <span class="tb-theme-dot"></span>
         <span id="themeBtnLabel">曜石哑光</span>
@@ -1913,33 +2037,39 @@ svg { display: block; }
         <div class="hero-wp-scrim"></div>
 
         <div class="hero-preview-desk">
-          <div class="mini-island">
-            <span class="mini-island-dot"></span>
-            <span id="heroIslandStatus">灵动岛就绪</span>
-          </div>
+          <button type="button" class="mini-island" id="heroStatusPill" title="前往灵动岛 / 顶栏设置">
+            <span class="mini-island-left">
+              <span class="mini-island-dot" id="heroStatusDot"></span>
+              <span id="heroIslandStatus">灵动岛就绪</span>
+            </span>
+            <span class="mini-island-arrow">配置 →</span>
+          </button>
           <div class="mini-widgets-row">
-            <div class="mini-wcard">
+            <button type="button" class="mini-wcard" data-hero-open-perf="1" title="查看处理器实时监控曲线">
               <div class="mini-wcard-k">处理器</div>
               <div class="mini-wcard-v" id="heroCpu">--%</div>
               <div class="mini-wcard-sub" id="heroCpuSub">--</div>
-            </div>
-            <div class="mini-wcard">
+            </button>
+            <button type="button" class="mini-wcard" data-hero-open-perf="1" title="查看物理内存占用详情">
               <div class="mini-wcard-k">物理内存</div>
               <div class="mini-wcard-v" id="heroMem">--%</div>
               <div class="mini-wcard-sub" id="heroMemSub">--</div>
-            </div>
-            <div class="mini-wcard">
+            </button>
+            <button type="button" class="mini-wcard" data-hero-open-perf="1" title="查看图形处理器监控详情">
               <div class="mini-wcard-k">图形 GPU</div>
               <div class="mini-wcard-v" id="heroGpu">--%</div>
               <div class="mini-wcard-sub" id="heroGpuSub">--</div>
-            </div>
+            </button>
           </div>
-          <div class="mini-dock">
-            <span class="mini-dock-ico blue"></span>
-            <span class="mini-dock-ico"></span>
-            <span class="mini-dock-ico amber"></span>
-            <span class="mini-dock-ico emerald"></span>
-            <span class="mini-dock-ico"></span>
+          <div class="hero-desk-foot">
+            <button type="button" class="hero-desk-link" id="heroWidgetsQuick" title="管理桌面玻璃小组件">
+              <span id="heroWidgetsLabel">桌面组件</span>
+              <span>→</span>
+            </button>
+            <button type="button" class="hero-desk-link" id="heroDockQuick" title="调整 Dock 栏外观与停靠位置">
+              <span id="heroDockLabel">Dock 栏</span>
+              <span>→</span>
+            </button>
           </div>
         </div>
 
@@ -1948,12 +2078,16 @@ svg { display: block; }
           <h1 class="hero-title" id="heroTitle">静谧海港 · 液态玻璃桌面</h1>
           <p class="hero-meta" id="heroMeta">单进程统一托管贴边 Dock、灵动岛、控制中心与毛玻璃启动台，轻盈低耗，开箱即美。</p>
           <div class="hero-actions">
-            <button class="hero-btn-primary" id="heroApplyWp" style="display:none;">设为当前壁纸</button>
+            <button class="hero-btn-primary" id="homeMinimalBeauty" title="开启 Dock、隐藏任务栏、显示灵动岛、自动分类收纳桌面">一键极简美化</button>
+            <button class="hero-btn-glass" id="heroApplyWp" style="display:none;">设为当前壁纸</button>
             <button class="hero-btn-glass" id="heroGoBeauty">探索桌面美化</button>
-            <button class="hero-btn-glass" id="heroToggleStyle">切换为 macOS 经典</button>
-            <button class="hero-btn-glass" id="heroToggleIsland">开启灵动岛</button>
-            <button class="hero-btn-glass" data-launch="--quick-center">控制中心</button>
-            <button class="hero-btn-glass" data-launch="--launcher">启动台</button>
+          </div>
+          <div class="hero-quick-links">
+            <button class="hero-btn-mini" id="homeRestoreDesktop" title="恢复 Windows 任务栏和原桌面图标">恢复系统桌面</button>
+            <button class="hero-btn-mini" id="heroToggleStyle">切换为 macOS 经典</button>
+            <button class="hero-btn-mini" id="heroToggleIsland">开启灵动岛</button>
+            <button class="hero-btn-mini" data-launch="--quick-center">控制中心</button>
+            <button class="hero-btn-mini" data-launch="--launcher">启动台</button>
           </div>
         </div>
 
@@ -2117,12 +2251,173 @@ svg { display: block; }
   </div>
 </div>
 
+<dialog class="setup-dialog" id="onboardingDialog" aria-labelledby="setupTitle" aria-describedby="setupText">
+  <div class="setup-head">
+    <div class="setup-kicker" id="setupStepLabel"></div>
+    <button type="button" class="setup-close" id="setupClose" aria-label="关闭引导" title="关闭引导">×</button>
+  </div>
+  <div class="setup-progress" id="setupProgress" aria-hidden="true"></div>
+  <h2 id="setupTitle"></h2>
+  <p id="setupText"></p>
+  <div class="setup-actions">
+    <button id="setupSkip">跳过引导</button>
+    <button id="setupBack">上一步</button>
+    <button id="setupNext" class="primary">下一步</button>
+  </div>
+  <div class="setup-actions" style="margin-top:10px;" id="setupQuickAction">
+    <button id="setupApplyMinimal" class="accent-soft">一键极简美化（仅开启四项核心功能，保留你的壁纸）</button>
+  </div>
+  <div class="setup-note" id="setupNote" role="status" aria-live="polite"></div>
+</dialog>
 <script>
 (() => {
   const HOST = window.chrome && window.chrome.webview;
   let seq = 0;
   const pending = new Map();
   let S = null;
+  let setupStep = 0;
+  let setupBusy = false;
+  let setupInvokingElement = null;
+  let setupReturnView = null;
+  let setupWasFirstRun = false;
+  let networkPollTimer = null;
+  function renderNetworkStatus() {
+    const n = S && S.networkAcceleration || {};
+    const text = document.getElementById('networkRouteStatus');
+    if (text) {
+      if (n.running) {
+        text.textContent = '正在检测直连线路 ' + n.completed + ' / ' + n.total;
+      } else if (n.message) {
+        text.textContent = n.message;
+      } else if (n.enabled) {
+        const routeEntries = Object.entries(n.routes || {});
+        const detail = routeEntries.map(([host]) => {
+          const info = n.results && n.results[host];
+          if (info && info.status === 'ready') {
+            const colo = info.colo ? ' ' + info.colo : '';
+            return `${host}(${info.latencyMs}ms${colo})`;
+          }
+          return host;
+        }).join(' · ');
+        text.textContent = detail
+          ? '直连优选已开启：' + detail + '（失败自动回退系统线路）'
+          : '直连优选已开启，下载失败时自动回退系统线路';
+      } else {
+        text.textContent = '使用系统线路；可检测并启用 Cloudflare 直连优选';
+      }
+    }
+    const button = document.querySelector('[data-scan-network]');
+    if (button) { button.disabled = !!n.running; button.textContent = n.running ? '检测中…' : '检测并启用优选'; }
+    const off = document.querySelector('[data-disable-network]');
+    if (off) off.hidden = !n.enabled || !!n.running;
+  }
+  function watchNetworkScan() {
+    if (networkPollTimer) return;
+    networkPollTimer = setInterval(async () => {
+      const res = await rpc('getNetworkAcceleration');
+      if (S && res.networkAcceleration) S.networkAcceleration = res.networkAcceleration;
+      renderNetworkStatus();
+      if (!res.networkAcceleration || !res.networkAcceleration.running) {
+        clearInterval(networkPollTimer); networkPollTimer = null;
+      }
+    }, 900);
+  }
+  const SETUP_STEPS = [
+    { title: '欢迎来到 HarborDock', text: '用几个步骤找到常用入口。想马上开始，可以一键开启 Dock、任务栏隐藏、顶部灵动岛和桌面自动收纳。壁纸由你自己选择。', page: 'home' },
+    { title: 'Dock：固定与切换应用', text: '左侧放常用应用，中间显示已打开的应用，右侧是启动台、控制中心和后台托盘。拖动中间图标可排序；拖到左侧即可固定，下次打开仍会保留。右键 Dock 可打开主控台。', detail: 'dock' },
+    { title: '灵动岛：顶部随时可见', text: '在这里开启灵动岛、调整大小和位置，选择是否自动隐藏。音量、亮度、电量和媒体状态会在顶部呈现。', detail: 'island' },
+    { title: '桌面：自动分类收纳', text: '点击自动整理，即可按类别查看应用、文件和文件夹；原文件保留在原位置。收纳盒就绪后可以隐藏原桌面图标。首页的“恢复系统桌面”可恢复任务栏和原图标。', detail: 'desktop', sub: 2 },
+    { title: '壁纸：选择你喜欢的', text: '壁纸库支持本地与在线壁纸。在线内容可以先预览，下载任务统一在下载中心查看、暂停和取消。极简美化会保留你当前的壁纸。', page: 'wallpapers' },
+    { title: '准备好了，按你的习惯使用', text: '首页随时提供“一键极简美化”和“恢复系统桌面”。其他组件按需开启；你也可以通过窗口右上角的“新手引导”再次查看这些步骤。', page: 'home' },
+  ];
+  function renderSetup() {
+    const step = SETUP_STEPS[setupStep];
+    if (step.detail) openDetail(step.detail, step.sub || 0);
+    else switchTab(step.page);
+    document.getElementById('setupStepLabel').textContent = '快速上手 · ' + (setupStep + 1) + ' / ' + SETUP_STEPS.length;
+    document.getElementById('setupProgress').innerHTML = SETUP_STEPS.map((_, i) => '<span class="' + (i <= setupStep ? 'active' : '') + '"></span>').join('');
+    document.getElementById('setupTitle').textContent = step.title;
+    document.getElementById('setupText').textContent = step.text;
+    document.getElementById('setupBack').disabled = setupStep === 0;
+    document.getElementById('setupNext').textContent = setupStep === SETUP_STEPS.length - 1 ? '完成引导' : '下一步';
+    document.getElementById('setupQuickAction').hidden = setupStep !== 0 && setupStep !== SETUP_STEPS.length - 1;
+    document.getElementById('setupNote').textContent = '';
+  }
+  function openSetup() {
+    if (!S || setupBusy) return;
+    const dialog = document.getElementById('onboardingDialog');
+    if (dialog.open) return;
+    setupInvokingElement = document.activeElement;
+    setupReturnView = { tab: activeTab, detail: activeDetail, sub: activeDetailSub };
+    setupWasFirstRun = Number((S.app && S.app.onboardingVersion) || 0) < 1;
+    setupStep = 0;
+    renderSetup();
+    dialog.showModal();
+    document.getElementById('setupNext').focus();
+  }
+  function restorePostSetupView() {
+    if (!setupWasFirstRun && setupReturnView) {
+      if (setupReturnView.detail) openDetail(setupReturnView.detail, setupReturnView.sub || 0);
+      else switchTab(setupReturnView.tab || 'home');
+    } else {
+      switchTab('home');
+    }
+    setupReturnView = null;
+    if (setupInvokingElement && setupInvokingElement.isConnected) setupInvokingElement.focus();
+  }
+  async function completeOnboardingRpc(skipped) {
+    const res = await rpc('finishOnboarding', { skipped });
+    if (!res.ok) {
+      document.getElementById('setupNote').textContent = res.error || '保存引导状态失败，请重试';
+      return false;
+    }
+    if (res.state) syncState(res.state);
+    const dialog = document.getElementById('onboardingDialog');
+    if (dialog.open) dialog.close();
+    restorePostSetupView();
+    return true;
+  }
+  async function finishSetup(skipped) {
+    if (setupBusy) return;
+    setupBusy = true;
+    const buttons = document.querySelectorAll('#onboardingDialog button');
+    buttons.forEach(b => b.disabled = true);
+    try {
+      await completeOnboardingRpc(skipped);
+    } finally {
+      setupBusy = false;
+      buttons.forEach(b => b.disabled = false);
+      document.getElementById('setupBack').disabled = setupStep === 0;
+    }
+  }
+  async function applyMinimalSetup() {
+    if (setupBusy) return;
+    setupBusy = true;
+    const home = document.getElementById('homeMinimalBeauty');
+    const buttons = document.querySelectorAll('#onboardingDialog button');
+    home.disabled = true;
+    home.textContent = '正在设置桌面…';
+    buttons.forEach(b => b.disabled = true);
+    document.getElementById('setupNote').textContent = '正在启动 Dock、灵动岛和收纳盒…';
+    try {
+      const res = await rpc('applyMinimalBeauty');
+      if (res.state) syncState(res.state);
+      if (res.ok) {
+        toast(res.toast);
+        if (document.getElementById('onboardingDialog').open) await completeOnboardingRpc(false);
+      } else {
+        const error = res.error || '设置未完成，请重试';
+        document.getElementById('setupNote').textContent = error;
+        toast(error);
+      }
+    } finally {
+      setupBusy = false;
+      home.disabled = false;
+      home.textContent = '一键极简美化';
+      buttons.forEach(b => b.disabled = false);
+      document.getElementById('setupBack').disabled = setupStep === 0;
+    }
+  }
   let activeTab = 'home';
   let activeDetail = null;
   let activeDetailSub = 0;
@@ -2137,11 +2432,14 @@ svg { display: block; }
   let wpCategory = 'all';
   let onlineQueryState = { source: 'all', query: '', category: 'all', resolution: '2k', sort: 'popular', page: 1 };
   let onlineAutoLoaded = false;
+  let wpRescanBusy = false;
+  let wpRescanPct = 0;
   let previewOnlineItem = null;
   let homeWallpapers = [];
   let homeWpIndex = 0;
   let homeStripAnimated = false;
   let lastDiagReportPath = '';
+  let diagOverview = null;
   let updateState = null;
   let updatePollTimer = null;
   let autoUpdateCheckedOnce = false;
@@ -2474,7 +2772,7 @@ svg { display: block; }
   const BEAUTY_MODULES = [
     { id: 'dock', title: 'Dock 栏', desc: '离屏抗锯齿玻璃材质、四边停靠与倒影动效', badge: '核心浮层', toggle: 'dock', art: 'dock' },
     { id: 'island', title: '灵动岛', desc: '顶部无任务栏悬浮胶囊 · 音乐、天气、性能与提醒', badge: '核心浮层', toggle: 'island', art: 'island' },
-    { id: 'widgets', title: '桌面组件', desc: '12 款原生玻璃小组件 · 一键同步全系材质', badge: '组件库', toggle: null, art: 'widgets' },
+    { id: 'widgets', title: '桌面组件', desc: '11 款原生玻璃小组件 · 一键同步全系材质', badge: '组件库', toggle: null, art: 'widgets' },
     { id: 'desktop', title: '任务栏与桌面整理', desc: '任务栏美化、桌面图标显隐、收纳盒与截图标注', badge: '系统美化', toggle: null, art: 'desktop' },
     { id: 'music', title: '音乐与音频频谱', desc: '本地无损队列管理与实时桌面音频波形', badge: '多媒体', toggle: null, art: 'music' },
     { id: 'performance', title: '系统性能监控', desc: '实时处理器、内存、GPU 与网络速率曲线', badge: '状态监控', toggle: null, art: 'perf' },
@@ -2845,7 +3143,7 @@ svg { display: block; }
       : (prefEngine === 'mpv'
         ? (storage.mpvAvailable
           ? `mpv 硬解模式（已就绪）${actualRunningTag}`
-          : `已设为 mpv 硬解（未找到 mpv.exe，暂回退 WebView2）${actualRunningTag}`)
+          : `已设为 mpv 硬解（未安装硬解组件，暂回退 WebView2）${actualRunningTag}`)
         : (storage.mpvAvailable
           ? `自动模式 · 优先 mpv（已就绪）${actualRunningTag}`
           : `自动模式 · 当前由 WebView2 播放${actualRunningTag}`));
@@ -2853,30 +3151,57 @@ svg { display: block; }
     const onlineSearchFocused = document.activeElement && document.activeElement.id === 'onlineSearchInput';
     const preservedOnlineDraft = onlineSearchFocused ? document.activeElement.value : null;
     if (curBar) {
+      const mpvInst = storage.mpvInstall || { active: false, stage: 'idle', message: '', receivedBytes: 0, totalBytes: 0, speedBytesPerSec: 0, connections: 0, error: '' };
+      const mpvInstPct = mpvInst.totalBytes > 0
+        ? Math.min(100, Math.round((mpvInst.receivedBytes / mpvInst.totalBytes) * 100))
+        : (mpvInst.stage === 'extracting' ? 96 : (mpvInst.stage === 'done' ? 100 : 8));
       const mpvLocDesc = storage.mpvPath
-        ? `当前解码器：${storage.mpvPath}`
-        : '未检测到 mpv.exe（点击右侧「指定 mpv.exe」或放入程序目录 wallpaper-runtime\\ 即可启用）';
+        ? `当前解码器：${storage.mpvPath}${storage.mpvIsCustom ? '（手动指定）' : '（自动检测）'}`
+        : '尚未安装 mpv 硬解组件（点击「一键安装硬解组件」即可自动下载并配置）';
+      const mpvInstBanner = (mpvInst.active || mpvInst.stage === 'error') ? `
+        <div class="setting-row" style="padding-top:6px;padding-bottom:8px;gap:10px;flex-wrap:wrap;align-items:center;">
+          <div class="row-copy" style="flex:1;min-width:220px;">
+            <div class="row-desc" style="${mpvInst.stage === 'error' ? 'color:#ff8a8a;' : ''}">
+              ${esc(mpvInst.message || (mpvInst.active ? '正在准备安装 mpv 硬解组件...' : ''))}
+              ${mpvInst.active && mpvInst.stage === 'downloading' && mpvInst.totalBytes ? ` · ${fmtSize(mpvInst.receivedBytes)} / ${fmtSize(mpvInst.totalBytes)} (${mpvInstPct}%)` : ''}
+              ${mpvInst.active && mpvInst.speedBytesPerSec ? ` · ${fmtSpeed(mpvInst.speedBytesPerSec)}` : ''}
+              ${mpvInst.active && mpvInst.connections > 1 ? ` · ${mpvInst.connections} 线程` : ''}
+            </div>
+            ${mpvInst.active ? `<div class="wp-dl-bar"><div class="wp-dl-fill" style="width:${mpvInstPct}%"></div></div>` : ''}
+          </div>
+          ${mpvInst.stage === 'error' ? `<button class="action-pill primary" data-install-mpv="1">重试安装</button>` : ''}
+        </div>` : '';
       const engineBar = (wpFilter === 'online' || wpFilter === 'favorites' || wpFilter === 'downloads') ? '' : `
         <div class="setting-row" style="padding-top:8px;padding-bottom:8px;gap:10px;flex-wrap:wrap;align-items:center;">
           <div class="row-copy" style="min-width:220px;flex:1;">
             <details class="engine-details">
-              <summary><svg class="engine-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg><span>动态壁纸播放引擎：${esc(engineTag)}</span><span style="font-weight:400;color:var(--muted);margin-left:4px;">（展开兼容说明）</span></summary>
+              <summary><svg class="engine-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg><span>动态壁纸播放引擎：${esc(engineTag)}</span><span style="font-weight:400;color:var(--muted);margin-left:4px;">（兼容说明与高级设置）</span></summary>
               <div class="row-desc" style="margin-top:6px;line-height:1.55;">
                 <div><strong>方案一｜mpv 硬解（推荐，全格式通用）</strong>：通吃 4K H.264 / H.265(HEVC) / AV1 / MKV，支持独显/核显硬解及 CPU 自动兜底。若触发游戏加加 / RTSS 等游戏监控，请在监控软件的“屏蔽进程 / 排除列表”中添加 <code>mpv.exe</code>（${esc(mpvLocDesc)}）。</div>
                 <div style="margin-top:3px;"><strong>方案二｜WebView2 兼容（免改游戏监控）</strong>：走系统 <code>msedgewebview2.exe</code> 内核播放，默认不被游戏加加误判为游戏，适合无独显、纯核显/CPU 或不想调整游戏监控的用户。<strong>注意：</strong>WebView2 仅支持常见 H.264 MP4 / WebM / GIF，部分 H.265(HEVC) 或 MKV 编码视频可能黑屏或无法播放，遇到此类视频请切回 <code>mpv 硬解</code> 并按方案一排除进程。</div>
+                <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <button class="action-pill" data-install-mpv="1" ${mpvInst.active ? 'disabled' : ''}>${storage.mpvAvailable ? '更新/重装官方 mpv 组件' : '一键安装官方 mpv 组件'}</button>
+                  <button class="action-pill" data-pick-mpv="1">${storage.mpvAvailable ? '自定义 mpv.exe 路径' : '手动指定本地 mpv.exe'}</button>
+                  ${storage.mpvIsCustom ? `<button class="action-pill" data-clear-mpv="1">恢复自动检测</button>` : ''}
+                  ${storage.mpvPath ? `<button class="action-pill" data-reveal-item="${esc(storage.mpvPath)}">定位解码器</button>` : ''}
+                </div>
               </div>
             </details>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0;">
             <div class="seg-group">
               <button class="seg-btn ${prefEngine==='auto'?'active':''}" data-set-wp-engine="auto">自动（优先 mpv）</button>
-              <button class="seg-btn ${prefEngine==='mpv'?'active':''}" data-set-wp-engine="mpv"${storage.mpvAvailable ? '' : ' title="未检测到 mpv.exe，点击右侧「指定 mpv.exe」启用"'}>mpv 硬解</button>
+              <button class="seg-btn ${prefEngine==='mpv'?'active':''}" data-set-wp-engine="mpv"${storage.mpvAvailable ? '' : ' title="尚未安装硬解组件，可点击右侧「一键安装硬解组件」自动配置"'}>mpv 硬解</button>
               <button class="seg-btn ${prefEngine==='webview2'?'active':''}" data-set-wp-engine="webview2">WebView2 兼容</button>
             </div>
-            <button class="action-pill" data-pick-mpv="1">${storage.mpvAvailable ? '更换 mpv.exe' : '指定 mpv.exe'}</button>
-            ${storage.mpvPath ? `<button class="action-pill" data-reveal-item="${esc(storage.mpvPath)}">定位</button>` : ''}
+            ${mpvInst.active
+              ? `<button class="action-pill" data-cancel-mpv-install="1">取消安装</button>`
+              : (!storage.mpvAvailable && prefEngine !== 'webview2'
+                ? `<button class="action-pill primary" data-install-mpv="1">一键安装硬解组件</button>`
+                : '')}
           </div>
         </div>
+        ${mpvInstBanner}
         <div class="setting-row" style="padding-top:7px;padding-bottom:7px;gap:10px;flex-wrap:wrap;align-items:center;">
           <div class="row-copy" style="min-width:210px;flex:1;">
             <div class="row-title" style="font-size:12.5px;">智能性能护航 · 自动暂停解码${live.active ? `<span class="badge ${live.paused ? '' : 'ok'}" style="margin-left:8px;">${esc(live.pauseLabel || (live.paused ? '已暂停' : '播放中'))}</span>` : ''}</div>
@@ -2916,27 +3241,16 @@ svg { display: block; }
         ${dlStatusText ? `<div class="setting-row" style="padding-top:6px;padding-bottom:8px;font-size:12px;color:var(--accent);">${esc(dlStatusText)}</div>` : ''}` : '';
       const oq = onlineQueryState;
       const odl = online.download || {};
-      const oPct = (odl.totalBytes && odl.totalBytes > 0)
-        ? Math.min(100, Math.round((odl.receivedBytes / odl.totalBytes) * 100))
-        : 0;
-      const oSpeed = odl.speedBytesPerSec ? ` · ${fmtSpeed(odl.speedBytesPerSec)}` : '';
-      const oConns = odl.connections > 1 ? ` · ${odl.connections} 线程加速` : '';
-      const oResumed = odl.resumed ? ' · 断点续传' : '';
-      const onlineDlBanner = odl.active ? `
-        <div class="setting-row" style="padding-top:8px;padding-bottom:10px;flex-direction:column;align-items:stretch;gap:4px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;flex-wrap:wrap;">
-            <span style="color:var(--accent);font-weight:600;">正在从 ${esc(odl.sourceLabel || '在线源')} 下载《${esc(odl.title || odl.itemId)}》${esc(oConns)}${esc(oResumed)}</span>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span style="color:var(--text-2);">${fmtSize(odl.receivedBytes)}${odl.totalBytes ? ' / ' + fmtSize(odl.totalBytes) + ' (' + oPct + '%)' : ''}${esc(oSpeed)}</span>
-              ${odl.taskId ? `<button class="seg-btn" data-dl-pause="${esc(odl.taskId)}">暂停</button><button class="seg-btn" data-dl-cancel="${esc(odl.taskId)}">取消</button>` : ''}
-              <button class="seg-btn" data-wp-filter="downloads">下载中心</button>
-            </div>
-          </div>
-          <div class="wp-dl-bar"><div class="wp-dl-fill" style="width:${oPct || 18}%"></div></div>
-        </div>`
-        : (odl.status === 'error' && odl.error ? `
-        <div class="setting-row" style="padding-top:6px;padding-bottom:8px;font-size:12px;color:#ff6b6b;">下载失败：${esc(odl.error)}</div>` : '');
+      const onlineDlBanner = (!odl.active && odl.status === 'error' && odl.error) ? `
+        <div class="setting-row" style="padding-top:6px;padding-bottom:8px;font-size:12px;color:#ff6b6b;justify-content:space-between;gap:10px;">
+          <span>最近一次下载失败：${esc(odl.error)}</span>
+          <button class="seg-btn" data-wp-filter="downloads">前往下载中心重试</button>
+        </div>` : '';
       const onlineBar = wpFilter === 'online' ? `
+        <div class="setting-row" style="padding:6px 0;">
+          <div class="row-desc">${S.networkAcceleration && S.networkAcceleration.enabled ? 'Cloudflare 直连优选已开启' : '下载慢？可以检测 Cloudflare 直连优选线路'}</div>
+          <button class="action-pill" data-open-network-settings="1">下载线路设置</button>
+        </div>
         <div class="setting-row" style="padding-top:10px;padding-bottom:10px;gap:8px;flex-wrap:wrap;justify-content:space-between;">
           <div class="seg-group">
             <button class="seg-btn ${oq.source==='all'?'active':''}" data-online-src="all">全部</button>
@@ -3089,7 +3403,7 @@ svg { display: block; }
         fetchOnlineWallpapers({}, false);
       }
       if (online.loading && onlineItems.length === 0) {
-        grid.innerHTML = `<div style="color:var(--muted);padding:42px 0;grid-column:1/-1;text-align:center;">正在从公开壁纸源聚合拉取高清壁纸列表，请稍候...</div>`;
+        grid.innerHTML = `<div style="color:var(--muted);padding:42px 0;grid-column:1/-1;text-align:center;">正在从公开壁纸源聚合拉取高清壁纸列表，请稍候...<div style="margin-top:12px;"><button class="action-pill" data-online-refresh="1">重新拉取</button></div></div>`;
         return;
       }
       if (online.error && onlineItems.length === 0) {
@@ -3100,6 +3414,11 @@ svg { display: block; }
         const isLiveMedia = it.kind === 'video' || it.kind === 'gif';
         const activeTask = dlTasks.find(t => t.itemId === it.id && (t.status === 'downloading' || t.status === 'queued'));
         const isDownloading = !!activeTask || (online.download && online.download.active && online.download.itemId === it.id);
+        const taskPct = activeTask && activeTask.totalBytes > 0
+          ? Math.min(99, Math.round((activeTask.receivedBytes / activeTask.totalBytes) * 100))
+          : ((online.download && online.download.active && online.download.itemId === it.id && online.download.totalBytes > 0)
+            ? Math.min(99, Math.round((online.download.receivedBytes / online.download.totalBytes) * 100))
+            : 0);
         const meta = [it.category || '精选', it.resolution, fmtSize(it.sizeBytes)].filter(Boolean).join(' · ');
         const srcTag = `${it.sourceLabel || it.source} · ${isLiveMedia ? '动态' : '静态'}`;
         const localLower = (it.localPath || '').toLowerCase();
@@ -3120,7 +3439,9 @@ svg { display: block; }
               <button class="wp-pill ghost" data-preview-online-wp="${esc(it.id)}" title="查看高清大图或在线动态预览">预览</button>
               ${it.downloaded && it.localPath
                 ? `<button class="wp-pill" data-apply-wp="${esc(it.localPath)}">${isActive ? '使用中' : (isLiveMedia ? '设为动态桌面' : '设为桌面')}</button>`
-                : `<button class="wp-pill" data-download-online-wp="${esc(it.id)}" ${isDownloading ? 'disabled' : ''}>${isDownloading ? '下载中...' : '设为桌面'}</button>`}
+                : (isDownloading
+                  ? `<button class="wp-pill" data-wp-filter="downloads" title="点击前往下载中心查看进度与暂停/取消">${taskPct > 0 ? `下载中 ${taskPct}%` : '下载中...'}</button>`
+                  : `<button class="wp-pill" data-download-online-wp="${esc(it.id)}">设为桌面</button>`)}
             </div>
           </div>
         </div>`;
@@ -3206,7 +3527,19 @@ svg { display: block; }
         </div>
       </div>`;
     });
-    const cards = localCards.concat(sceneCards);
+    const scanInfo = S.wallpapers.scan || {};
+    const scanPathLabel = storage.path || scanInfo.storageDir || '默认壁纸目录';
+    const scanCard = (wpFilter === 'all' || wpFilter === 'live' || wpFilter === 'static') ? `
+      <button type="button" class="wp-card wp-scan-card${wpRescanBusy ? ' scanning' : ''}" data-rescan-wp="1" title="${esc(scanPathLabel)}">
+        ${scanInfo.stalePartFiles > 0 ? `<span class="wp-scan-warn">${scanInfo.stalePartFiles} 个未完成分片</span>` : ''}
+        <span class="wp-scan-ico" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </span>
+        <div class="wp-scan-title">${wpRescanBusy ? `正在扫描壁纸目录 (${Math.round(wpRescanPct)}%)` : '重新扫描壁纸目录'}</div>
+        <div class="wp-scan-sub">${esc(wpRescanBusy ? '正在同步存放目录与本地索引...' : scanPathLabel)}</div>
+        ${wpRescanBusy ? `<div class="wp-scan-prog"><div class="wp-scan-prog-fill" style="width:${Math.max(12, Math.min(100, wpRescanPct))}%"></div></div>` : ''}
+      </button>` : '';
+    const cards = (scanCard ? [scanCard] : []).concat(localCards, sceneCards);
     grid.innerHTML = cards.length
       ? cards.join('')
       : `<div style="color:var(--muted);padding:32px 0;grid-column:1/-1;text-align:center;">暂无匹配的壁纸 · 点击右上角“导入本地壁纸”即可直接导入图片、GIF 或视频</div>`;
@@ -3285,7 +3618,7 @@ svg { display: block; }
             </div>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">开机自动启动</div><div class="row-desc">登录 Windows 后自动在后台运行 HarborDock</div></div>
+            <div class="row-copy"><div class="row-title">开机自动启动</div><div class="row-desc">${a.autostartDisabledByWindows ? '已写入启动项但被 Windows「启动应用」禁用，请在系统设置或任务管理器中重新启用' : '登录 Windows 后自动在后台运行 HarborDock'}</div></div>
             <button class="lume-switch" role="switch" aria-checked="${!!a.autostart}" data-pref-toggle="autostart"></button>
           </div>
           <div class="setting-row">
@@ -3419,30 +3752,70 @@ svg { display: block; }
           <button class="lume-switch" role="switch" aria-checked="${!!a.updateReminders}" data-pref-toggle="updateReminders"></button>
         </div>
       </div>
+      <div class="group-label">在线壁纸下载线路</div>
+      <div class="setting-group">
+        <div class="setting-row">
+          <div class="row-copy"><div class="row-title">Cloudflare 直连优选</div>
+            <div class="row-desc">为 MotionBgs、Wallhaven、WallpaperWaves、Safebooru 测试可直连的 Cloudflare 边缘线路，无需安装代理。Bing 与 LoopWalls 继续使用系统线路。</div>
+            <div class="row-desc" id="networkRouteStatus"></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="action-pill primary" data-scan-network="1">检测并启用优选</button>
+            <button class="action-pill" data-disable-network="1">恢复系统线路</button>
+          </div>
+        </div>
+      </div>
       <div class="group-label">存储与维护</div>
       <div class="setting-group">
         <div class="setting-row">
-          <div class="row-copy"><div class="row-title">配置数据目录</div><div class="row-desc">${esc(a.dataDirectory || '默认本地目录')}</div></div>
+          <div class="row-copy">
+            <div class="row-title">本地配置与数据目录</div>
+            <div class="row-desc">${esc(a.dataDirectory || '默认本地目录')} · ${(S.account && S.account.issuerConfigured) ? '已连接云端配置同步' : '纯净离线本地模式'}</div>
+          </div>
           <button class="action-pill" data-folder="data">打开目录</button>
         </div>
         <div class="setting-row">
           <div class="row-copy">
-            <div class="row-title">本地配置与账号状态</div>
-            <div class="row-desc">${(S.account && S.account.issuerConfigured) ? '已配置云端签发源，支持本地安全配置持久化' : '当前运行于纯净离线本地模式 · 所有外观与布局保存在本机目录'}</div>
-          </div>
-          <button class="action-pill" data-folder="data">管理本地配置</button>
-        </div>
-        <div class="setting-row">
-          <div class="row-copy">
             <div class="row-title">诊断报告与故障排查</div>
-            <div class="row-desc">${lastDiagReportPath ? `最近已导出：${esc(lastDiagReportPath)}` : '一键导出含系统环境、动态壁纸引擎、桌面状态与排查指引的脱敏报告，方便反馈定位问题'}</div>
+            <div class="row-desc">${lastDiagReportPath ? `最近已导出：${esc(lastDiagReportPath)}` : '覆盖 14 个核心功能组件、进程树内存占用、JSON 配置完整性与近期运行/崩溃日志（自动脱敏路径）'}</div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button class="action-pill" data-run-diag-check="1">${diagOverview ? '重新体检' : '组件体检'}</button>
             ${lastDiagReportPath ? `<button class="action-pill" data-reveal-item="${esc(lastDiagReportPath)}">定位报告</button>` : ''}
             <button class="action-pill primary" data-export-diag="1">导出诊断报告</button>
           </div>
         </div>
+        ${diagOverview ? (() => {
+          const d = diagOverview;
+          const badgeColor = (st) => {
+            if (st === 'error') return 'background:rgba(239,68,68,0.18);color:#fca5a5;border:1px solid rgba(248,113,113,0.4);';
+            if (st === 'warn') return 'background:rgba(245,158,11,0.18);color:#fcd34d;border:1px solid rgba(251,191,36,0.4);';
+            if (st === 'info') return 'background:rgba(56,189,248,0.16);color:#7dd3fc;border:1px solid rgba(56,189,248,0.35);';
+            if (st === 'off') return 'background:rgba(148,163,184,0.12);color:var(--text-muted);border:1px solid rgba(148,163,184,0.22);';
+            return 'background:rgba(16,185,129,0.16);color:#6ee7b7;border:1px solid rgba(52,211,153,0.35);';
+          };
+          const badgeText = (st) => ({ ok: '正常', info: '提示', warn: '警告', error: '异常', off: '未启用' }[st] || '正常');
+          return `<div class="setting-row" style="flex-direction:column;align-items:stretch;gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--text-muted);">
+              <span>体检时间 ${esc(d.generatedAt || '')} · 进程树 ${d.processCount || 1} 个 / 总内存 ${Number(d.totalMemoryMb || 0).toFixed(1)} MB · 日志错误 ${d.recentErrorEvents || 0} 条</span>
+              <span>正常 ${d.okCount || 0} · 提示 ${d.infoCount || 0} · 警告 ${d.warnCount || 0} · 异常 ${d.errorCount || 0} · 未启用 ${d.offCount || 0}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px;">
+              ${(d.components || []).map(c => `<div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:4px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:12.5px;font-weight:600;color:var(--text);">${esc(c.name)}</span>
+                  <span style="font-size:11px;padding:1px 7px;border-radius:999px;${badgeColor(c.status)}">${badgeText(c.status)}</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--text-muted);line-height:1.45;word-break:break-word;">${esc(c.summary || '')}</div>
+                ${c.recentError ? `<div style="font-size:11px;color:#fca5a5;line-height:1.4;word-break:break-word;">最近报错：${esc(c.recentError)}</div>` : ''}
+                ${c.advice ? `<div style="font-size:11px;color:#7dd3fc;line-height:1.4;word-break:break-word;">建议：${esc(c.advice)}</div>` : ''}
+              </div>`).join('')}
+            </div>
+          </div>`;
+        })() : ''}
       </div>`;
+    renderNetworkStatus();
+    if (S.networkAcceleration && S.networkAcceleration.running) watchNetworkScan();
   }
 
   function renderDetail() {
@@ -3559,6 +3932,8 @@ svg { display: block; }
 
     if (activeDetail === 'island') {
       const isl = S.activityIsland || {};
+      const hw = S.hardwareEnv || {};
+      const hasBattery = !!hw.hasBattery;
       const on = !!isl.running;
       const topOn = !!isl.topmost;
       const autoHideOn = !!isl.autoHide;
@@ -3566,8 +3941,14 @@ svg { display: block; }
       const mat = isl.material || 'obsidian';
       const hideFs = isl.hideFullscreen !== false;
       const hoverExp = !!isl.hoverExpand;
+      const showBat = isl.showBattery !== false;
       const scalePct = Number(isl.scalePercent || 100);
       const centered = isl.centered !== false;
+      const batPctText = typeof hw.batteryPercent === 'number' ? `${hw.batteryPercent}%` : '--';
+      const batPowerText = hw.onAcPower ? '已接通电源' : '电池供电';
+      const batRowDesc = hasBattery
+        ? `当前电量 ${batPctText}（${batPowerText}）· 在缩略胶囊右侧常驻显示电量与充电标志，点击电量胶囊直达监控面板${autoHideOn ? '；隐藏任务栏时建议关闭上方「空闲自动贴顶隐去」以便随时查看' : ''}`
+        : '当前设备未检测到电池（台式机自动隐藏）；在笔记本电脑上将自动于缩略胶囊右侧常驻显示实时电量与充电状态';
       const offsetDesc = centered
         ? '当前位于屏幕顶部居中（拖动靠近中轴线将自动磁吸居中）'
         : `当前自定义位置（水平偏移 ${isl.offsetX >= 0 ? '+' : ''}${isl.offsetX} DIP）`;
@@ -3584,6 +3965,10 @@ svg { display: block; }
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">空闲自动贴顶隐去</div><div class="row-desc">桌面空闲时平滑向上淡出隐去踪迹；鼠标移至顶边，或复制/播放/提醒时自动弹出</div></div>
             <button class="lume-switch" role="switch" aria-checked="${autoHideOn}" data-island-autohide="1"></button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">笔记本缩略电量胶囊${hasBattery ? ` <span class="badge-tag" style="margin-left:6px;">${esc(batPctText)}</span>` : ''}</div><div class="row-desc">${esc(batRowDesc)}</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${showBat}" data-island-showbat="1"></button>
           </div>
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">始终置顶显示</div><div class="row-desc">默认关闭（沉在普通应用下方不遮挡标题栏，鼠标移至顶边自动浮起）</div></div>
@@ -3630,16 +4015,16 @@ svg { display: block; }
     if (activeDetail === 'widgets') {
       navTitle.textContent = '桌面组件';
       navList.innerHTML = `<button class="settings-nav-btn active"><span>全部组件</span></button>`;
-      const allWidgets = S.widgets || [];
-      const runningCount = allWidgets.filter(w => w.running && w.key !== 'activity-island').length;
+      const allWidgets = (S.widgets || []).filter(w => w.key !== 'activity-island' && w.key !== 'organizer');
+      const runningCount = allWidgets.filter(w => w.running).length;
       const totalRunning = allWidgets.filter(w => w.running).length;
       const curMat = ((S.widgets && S.widgets[0]) && S.widgets[0].material) || 'liquid-glass';
       const wGroup = (k) => {
         if (['clock', 'calendar', 'weather', 'almanac'].includes(k)) return 'time';
-        if (['todo', 'pomodoro', 'countdown', 'recurring', 'organizer'].includes(k)) return 'focus';
+        if (['todo', 'pomodoro', 'countdown', 'recurring'].includes(k)) return 'focus';
         return 'media';
       };
-      const wTagLabel = { time: '时间与天气', focus: '效率与收纳', media: '媒体与监控' };
+      const wTagLabel = { time: '时间与天气', focus: '效率清单', media: '媒体与监控' };
       const filteredWidgets = allWidgets.filter(w => {
         if (widgetFilter === 'all') return true;
         if (widgetFilter === 'running') return !!w.running;
@@ -3817,7 +4202,7 @@ svg { display: block; }
             <button class="lume-switch" role="switch" aria-checked="${!!(S.widgetPrefs && S.widgetPrefs.autoRestore)}" data-toggle-auto-restore="1"></button>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">桌面浮窗管理</div><div class="row-desc">${runningCount > 0 ? `当前共有 ${runningCount} 个桌面组件浮窗运行中${totalRunning > runningCount ? '（另含灵动岛）' : ''} · 拖动边角可自由拉伸，关闭后状态实时同步` : '点击下方任意组件卡片呼出桌面玻璃浮窗 · 拖动边角可自由拉伸，自动磁吸对齐'}</div></div>
+            <div class="row-copy"><div class="row-title">桌面浮窗管理</div><div class="row-desc">${runningCount > 0 ? `当前共有 ${runningCount} 个桌面组件浮窗运行中 · 拖动边角可自由拉伸，关闭后状态实时同步` : '开启下方任意组件开关即可在桌面呼出玻璃浮窗 · 拖动边角可自由拉伸，自动磁吸对齐'}</div></div>
             <button class="action-pill" data-close-all-widgets="1">关闭全部浮窗</button>
           </div>
         </div>
@@ -3837,15 +4222,12 @@ svg { display: block; }
               <div class="wg-body">
                 <div class="wg-top">
                   <div class="wg-title">${esc(w.title)}</div>
-                  <button class="lume-switch" role="switch" aria-checked="${!!w.running}" ${w.key === 'organizer' ? 'data-toggle-organizer="1"' : `data-launch="${esc(w.flag)}"`} title="${w.running ? '关闭该桌面组件' : '在桌面开启该组件'}"></button>
+                  <button class="lume-switch" role="switch" aria-checked="${!!w.running}" data-launch="${esc(w.flag)}" title="${w.running ? '关闭该桌面组件' : '在桌面开启该组件'}"></button>
                 </div>
                 <div class="wg-desc">${esc(w.description)}</div>
                 <div class="wg-foot">
-                  ${w.key === 'organizer'
-                    ? `<button class="action-pill" data-open-org-page="1" style="padding:3px 9px;font-size:11px;">分类管理</button>
-                       <button class="action-pill ${w.running ? 'primary' : ''}" data-toggle-organizer="1" style="padding:4px 11px;font-size:11.5px;">${w.running ? '关闭收纳' : '开启收纳'}</button>`
-                    : `<span class="wg-tag">${wTagLabel[wGroup(w.key)] || '桌面浮窗'}</span>
-                       <button class="action-pill ${w.running ? 'primary' : ''}" data-launch="${esc(w.flag)}" style="padding:4px 11px;font-size:11.5px;">${w.running ? '关闭浮窗' : '添加到桌面'}</button>`}
+                  <span class="wg-tag">${wTagLabel[wGroup(w.key)] || '桌面浮窗'}</span>
+                  <span style="font-size:11.5px;color:${w.running ? '#34d399' : 'var(--muted)'};font-weight:${w.running ? '600' : '450'};">${w.running ? '已放置桌面' : '切换开关添加'}</span>
                 </div>
               </div>
             </div>`).join('') || `<div class="setting-group" style="grid-column:1/-1;"><div class="setting-row"><div class="row-copy"><div class="row-title">当前筛选下暂无运行中的组件</div><div class="row-desc">切换回「全部」即可一键添加桌面玻璃小组件</div></div></div></div>`}
@@ -4141,6 +4523,9 @@ svg { display: block; }
       const mq = musicQuery.trim().toLowerCase();
       const filteredTracks = mq ? tracks.filter(t => (t.title || '').toLowerCase().includes(mq)) : tracks;
       const outDev = (S.audio && S.audio.deviceName) ? `当前输出：${S.audio.deviceName}` : '支持网易云音乐、QQ 音乐、Spotify、浏览器等全局控制';
+      const specRunning = !!((S.widgets || []).find(w => w.key === 'spectrum' && w.running));
+      const islandRunning = !!(S.activityIsland && S.activityIsland.running);
+      const audioSessions = (S.audio && Array.isArray(S.audio.sessions)) ? S.audio.sessions : [];
       body.innerHTML = `
         <h3 class="settings-page-title">音乐与音频频谱</h3>
         <div class="group-label">系统媒体实时控制（${esc(outDev)}）</div>
@@ -4156,10 +4541,56 @@ svg { display: block; }
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">桌面音频频谱</div><div class="row-desc">基于 WASAPI 系统音频环回，桌面实时呈现律动柱 / 液态波 / 霓虹块</div></div>
             <div style="display:flex;gap:8px;">
-              <button class="action-pill primary" data-launch="--spectrum">开启音频频谱</button>
+              <button class="action-pill ${specRunning ? '' : 'primary'}" data-launch="--spectrum">${specRunning ? '关闭音频频谱' : '开启音频频谱'}</button>
               <button class="action-pill" data-launch="--quick-center">切换输出设备</button>
             </div>
           </div>
+        </div>
+        <div class="group-label">灵动岛歌词与快控（Melos 深度融合）</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy">
+              <div class="row-title">自动实时滚动歌词（GSMTC + LRCLIB）</div>
+              <div class="row-desc">使用网易云、QQ 音乐、酷狗、酷我、汽水、波点、洛雪、Spotify、Apple Music、foobar2000 等桌面音乐播放器播放时（自动过滤浏览器与视频软件防误触），顶部灵动岛自动同步封面、进度条并滚动显示当前歌词（♪），无需额外外挂程序</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-shrink:0;">
+              ${islandRunning
+                ? `<button class="action-pill" data-detail="island">灵动岛设置</button>`
+                : `<button class="action-pill primary" data-toggle="island">开启灵动岛</button>`}
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy">
+              <div class="row-title">灵动岛滚轮独立调音与切歌</div>
+              <div class="row-desc">音乐播放时，光标悬停在缩略灵动岛上直接滚动滚轮 = 仅调节当前音乐软件独立音量；按住 Shift + 滚轮 = 切上一首 / 下一首；展开灵动岛后滚轮 = 切换标签页</div>
+            </div>
+            <span class="badge-tag">${islandRunning ? '灵动岛运行中' : '需开启灵动岛'}</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;">
+          <div class="group-label" style="margin:0;">应用独立音量合成器（WASAPI · ${audioSessions.length} 个活动会话）</div>
+          <button class="action-pill" data-refresh-audio="1" style="padding:4px 10px;font-size:11.5px;">刷新会话</button>
+        </div>
+        <div class="setting-group">
+          ${audioSessions.length
+            ? audioSessions.map(s => {
+                const v = Math.max(0, Math.min(100, Number(s.volume || 0)));
+                const pid = Number(s.pid || 0);
+                const proc = String(s.processName || '');
+                const name = String(s.name || proc || '应用');
+                return `<div class="setting-row">
+                  <div class="row-copy" style="min-width:140px;max-width:220px;">
+                    <div class="row-title">${esc(name)}</div>
+                    <div class="row-desc">${esc(proc || ('PID ' + pid))}${s.muted ? ' · 已静音' : ''}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:10px;flex:1;max-width:340px;">
+                    <button class="action-pill" data-app-mute-pid="${pid}" data-app-mute-proc="${esc(proc)}" data-app-muted="${s.muted ? '1' : '0'}" style="padding:4px 10px;min-width:52px;${s.muted ? 'border-color:rgba(248,113,113,0.45);color:#fca5a5;' : ''}">${s.muted ? '已静音' : '声音'}</button>
+                    <input type="range" min="0" max="100" value="${v}" data-app-vol-pid="${pid}" data-app-vol-proc="${esc(proc)}" style="flex:1;accent-color:var(--accent);cursor:pointer;" />
+                    <span class="app-vol-pct" style="width:36px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text-muted);">${v}%</span>
+                  </div>
+                </div>`;
+              }).join('')
+            : `<div class="setting-row"><div class="row-copy"><div class="row-title">当前暂无正在发声的应用</div><div class="row-desc">打开音乐软件、浏览器视频或游戏开始播放后，点击右上角「刷新会话」即可在此单独控制各应用音量与静音，也可在 Dock 快捷控制中心随时展开音量合成器</div></div><button class="action-pill" data-launch="--quick-center">打开快捷中心</button></div>`}
         </div>
         ${tracks.length
           ? `<div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;">
@@ -4178,6 +4609,23 @@ svg { display: block; }
           if (reInp) { reInp.focus(); reInp.setSelectionRange(reInp.value.length, reInp.value.length); }
         };
       }
+      body.querySelectorAll('input[data-app-vol-pid]').forEach(inp => {
+        let timer = null;
+        inp.oninput = () => {
+          const v = Math.max(0, Math.min(100, Number(inp.value || 0)));
+          const pctEl = inp.parentElement && inp.parentElement.querySelector('.app-vol-pct');
+          if (pctEl) pctEl.textContent = v + '%';
+          const pid = Number(inp.dataset.appVolPid || 0);
+          const proc = inp.dataset.appVolProc || '';
+          clearTimeout(timer);
+          timer = setTimeout(async () => {
+            const res = await rpc('setAppAudioVolume', { pid, processName: proc, volume: v });
+            if (res && res.audio && S && S.audio) {
+              S.audio.sessions = res.audio.sessions || S.audio.sessions;
+            }
+          }, 45);
+        };
+      });
       return;
     }
 
@@ -4185,6 +4633,7 @@ svg { display: block; }
       navTitle.textContent = '系统性能';
       navList.innerHTML = `<button class="settings-nav-btn active"><span>实时监控</span></button>`;
       const t = S.telemetry || {};
+      const perfRunning = !!((S.widgets || []).find(w => w.key === 'performance' && w.running));
       const cpuRatio = t.cpuLogicalCores ? `${(t.cpuActiveCores || 0).toFixed(1)} / ${t.cpuLogicalCores} 核` : '全系统差分';
       const cpuFreq = fmtFreq(t.cpuFreqMhz);
       const cpuBase = t.cpuBaseFreqMhz ? `基准 ${fmtFreq(t.cpuBaseFreqMhz)}` : '基准 --';
@@ -4262,7 +4711,7 @@ svg { display: block; }
                   <div class="perf-k">网络吞吐与功耗概览</div>
                   <div class="perf-ratio" id="pNetVal">下行 ${fmtRate(t.netDownKbs)} · 上行 ${fmtRate(t.netUpKbs)}</div>
                 </div>
-                <button class="action-pill" data-launch="--performance">独立浮窗</button>
+              <button class="action-pill ${perfRunning ? 'primary' : ''}" data-launch="--performance">${perfRunning ? '关闭桌面浮窗' : '开启桌面浮窗'}</button>
               </div>
               <div class="perf-chips" style="margin-top:12px;">
                 <span class="perf-chip"><strong>实时功耗</strong><span id="pPowerTotal">${powerOverview}</span></span>
@@ -4385,6 +4834,22 @@ svg { display: block; }
     document.getElementById('heroIslandStatus').textContent = isMacos
       ? 'macOS 经典风格 · 状态栏 + Dock'
       : (islandOn ? '海港融合风格 · 灵动岛运行中' : '海港融合风格 · 灵动岛已就绪');
+    const statusDot = document.getElementById('heroStatusDot');
+    if (statusDot) {
+      const activeTop = isMacos ? !!(S.menuBar && (S.menuBar.running || S.menuBar.enabled)) : islandOn;
+      statusDot.style.background = activeTop ? '#34d399' : '#94a3b8';
+      statusDot.style.boxShadow = activeTop ? '0 0 8px rgba(52, 211, 153, 0.65)' : 'none';
+    }
+    const heroWidgetsLabel = document.getElementById('heroWidgetsLabel');
+    if (heroWidgetsLabel) {
+      const activeW = (S.widgets || []).filter(w => w.running && w.key !== 'activity-island' && w.key !== 'organizer').length;
+      heroWidgetsLabel.textContent = activeW > 0 ? `桌面组件 · ${activeW} 个运行中` : '桌面组件 · 11 款可用';
+    }
+    const heroDockLabel = document.getElementById('heroDockLabel');
+    if (heroDockLabel) {
+      const dockVis = !!(S.dock && S.dock.visible);
+      heroDockLabel.textContent = dockVis ? 'Dock 栏 · 显示中' : 'Dock 栏 · 已隐藏';
+    }
     const styleBtn = document.getElementById('heroToggleStyle');
     if (styleBtn) {
       styleBtn.textContent = isMacos ? '切换为海港融合' : '切换为 macOS 经典';
@@ -4417,6 +4882,8 @@ svg { display: block; }
       else if (activeTab === 'settings') renderAppSettings();
     }
     renderHomeWallpapers();
+    renderNetworkStatus();
+    if (firstLoad && Number(S.app.onboardingVersion || 0) < 1) setTimeout(openSetup, 300);
     if (S.update) syncUpdateState(S.update);
     if (firstLoad && !autoUpdateCheckedOnce && S.app && S.app.updateReminders !== false) {
       autoUpdateCheckedOnce = true;
@@ -4435,6 +4902,51 @@ svg { display: block; }
 
   document.getElementById('backBtn').addEventListener('click', () => switchTab('beauty'));
   document.getElementById('heroGoBeauty').addEventListener('click', () => switchTab('beauty'));
+  document.addEventListener('click', async e => {
+    if (e.target.closest('[data-open-network-settings]')) {
+      activeSettingsSec = 'about'; switchTab('settings');
+      document.getElementById('networkRouteStatus')?.scrollIntoView({ block: 'center' });
+      return;
+    }
+    const scan = e.target.closest('[data-scan-network]');
+    const off = e.target.closest('[data-disable-network]');
+    if (!scan && !off) return;
+    (scan || off).disabled = true;
+    const res = await rpc(scan ? 'scanNetworkAcceleration' : 'disableNetworkAcceleration');
+    if (S && res.networkAcceleration) S.networkAcceleration = res.networkAcceleration;
+    renderNetworkStatus();
+    if (res.error) toast(res.error);
+    if (res.toast) toast(res.toast);
+    if (scan && res.ok) watchNetworkScan();
+  });
+  document.querySelectorAll('[data-open-onboarding]').forEach(b => b.addEventListener('click', openSetup));
+  document.getElementById('homeMinimalBeauty').addEventListener('click', applyMinimalSetup);
+  document.getElementById('setupApplyMinimal').addEventListener('click', applyMinimalSetup);
+  document.getElementById('setupSkip').addEventListener('click', () => finishSetup(true));
+  document.getElementById('setupClose').addEventListener('click', () => finishSetup(true));
+  document.getElementById('setupBack').addEventListener('click', () => { if (setupStep > 0) { setupStep--; renderSetup(); } });
+  document.getElementById('setupNext').addEventListener('click', () => {
+    if (setupStep < SETUP_STEPS.length - 1) { setupStep++; renderSetup(); }
+    else finishSetup(false);
+  });
+  document.getElementById('onboardingDialog').addEventListener('cancel', e => { e.preventDefault(); if (!setupBusy) finishSetup(true); });
+  document.getElementById('homeRestoreDesktop').addEventListener('click', async e => {
+    e.currentTarget.disabled = true;
+    try {
+      const res = await rpc('restoreSystemDesktop');
+      if (res.state) syncState(res.state);
+      toast(res.toast || res.error);
+    } finally { document.getElementById('homeRestoreDesktop').disabled = false; }
+  });
+  document.getElementById('heroStatusPill')?.addEventListener('click', () => {
+    const isMacos = S && (S.desktopStyle || 'fusion') === 'macos';
+    openDetail(isMacos ? 'dock' : 'island', 0);
+  });
+  document.querySelectorAll('[data-hero-open-perf]').forEach(btn => {
+    btn.addEventListener('click', () => openDetail('performance', 0));
+  });
+  document.getElementById('heroWidgetsQuick')?.addEventListener('click', () => openDetail('widgets', 0));
+  document.getElementById('heroDockQuick')?.addEventListener('click', () => openDetail('dock', 0));
   document.getElementById('homeGoAllWp').addEventListener('click', () => switchTab('wallpapers'));
   document.getElementById('homeGoOnlineWp').addEventListener('click', () => {
     wpFilter = 'online';
@@ -4594,6 +5106,12 @@ svg { display: block; }
     }
     if (e.target.closest('[data-island-hoverexp]')) {
       const res = await rpc('toggleIslandHoverExpand');
+      if (res && res.state) syncState(res.state);
+      if (res && res.toast) toast(res.toast);
+      return;
+    }
+    if (e.target.closest('[data-island-showbat]')) {
+      const res = await rpc('toggleIslandShowBattery');
       if (res && res.state) syncState(res.state);
       if (res && res.toast) toast(res.toast);
       return;
@@ -4832,15 +5350,74 @@ svg { display: block; }
       if (res && (res.message || res.error)) toast(res.message || res.error);
       return;
     }
+    if (e.target.closest('[data-rescan-wp]')) {
+      if (wpRescanBusy) return;
+      wpRescanBusy = true;
+      wpRescanPct = 18;
+      renderWallpaperGrid();
+      const timer = setInterval(() => {
+        if (!wpRescanBusy) return;
+        wpRescanPct = Math.min(88, wpRescanPct + 16);
+        renderWallpaperGrid();
+      }, 110);
+      try {
+        const res = await rpc('rescanWallpaperLibrary');
+        clearInterval(timer);
+        wpRescanPct = 100;
+        if (res && res.state) syncState(res.state);
+        else renderWallpaperGrid();
+        setTimeout(() => {
+          wpRescanBusy = false;
+          wpRescanPct = 0;
+          if (activeTab === 'wallpapers') renderWallpaperGrid();
+        }, 320);
+      } catch (err) {
+        clearInterval(timer);
+        wpRescanBusy = false;
+        wpRescanPct = 0;
+        renderWallpaperGrid();
+      }
+      return;
+    }
     if (e.target.closest('[data-pick-mpv]')) {
       const res = await rpc('pickMpvExe');
       if (res && res.state) syncState(res.state);
       if (res && (res.message || res.error)) toast(res.message || res.error);
       return;
     }
+    if (e.target.closest('[data-install-mpv]')) {
+      const res = await rpc('installMpvRuntime');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-cancel-mpv-install]')) {
+      const res = await rpc('cancelMpvRuntimeInstall');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-clear-mpv]')) {
+      const res = await rpc('clearCustomMpvPath');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-run-diag-check]')) {
+      const res = await rpc('getDiagnosticSummary');
+      if (res && res.overview) {
+        diagOverview = res.overview;
+        renderSettingsPage();
+        toast(`14 项组件体检完成：正常 ${res.overview.okCount} · 警告 ${res.overview.warnCount} · 异常 ${res.overview.errorCount}`);
+      } else if (res && res.error) {
+        toast(res.error);
+      }
+      return;
+    }
     if (e.target.closest('[data-export-diag]')) {
       const res = await rpc('exportDiagnosticReport');
       if (res && res.reportPath) lastDiagReportPath = res.reportPath;
+      if (res && res.overview) diagOverview = res.overview;
       if (res && res.state) syncState(res.state);
       if (res && (res.message || res.error)) toast(res.message || res.error);
       return;
@@ -5063,6 +5640,26 @@ svg { display: block; }
     if (mc) {
       const res = await rpc('mediaControl', { action: mc.dataset.mediaCmd });
       if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-refresh-audio]')) {
+      const st = await rpc('getState');
+      if (st && st.type === 'state') syncState(st);
+      toast('已刷新活动音频会话');
+      return;
+    }
+    const am = e.target.closest('[data-app-mute-pid]');
+    if (am) {
+      const pid = Number(am.dataset.appMutePid || 0);
+      const proc = am.dataset.appMuteProc || '';
+      const nextMuted = am.dataset.appMuted !== '1';
+      const res = await rpc('setAppAudioMute', { pid, processName: proc, muted: nextMuted });
+      if (res && res.ok && res.audio && S && S.audio) {
+        S.audio.sessions = res.audio.sessions || [];
+        renderDetail();
+      } else if (res && res.error) {
+        toast(res.error);
+      }
       return;
     }
     if (e.target.closest('[data-snip]')) {

@@ -4,6 +4,7 @@ pub mod migration;
 #[cfg(windows)]
 pub mod registry;
 pub mod runtime;
+pub mod runtime_log;
 pub mod shell_state;
 pub mod startup;
 mod store;

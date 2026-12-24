@@ -42,6 +42,7 @@ pub struct Scene {
     running_hwnds: Vec<Option<HWND>>,
     preview_hwnds: Vec<Option<HWND>>,
     running_paths: Vec<Option<PathBuf>>,
+    running_keys: Vec<Option<String>>,
     running_dots: Vec<bool>,
     pub left: f32,
     pub width: f32,
@@ -212,6 +213,7 @@ impl Scene {
             running_hwnds: vec![None; n],
             preview_hwnds: vec![None; n],
             running_paths: vec![None; n],
+            running_keys: vec![None; n],
             running_dots: vec![false; n],
             left,
             width: w,
@@ -275,6 +277,15 @@ impl Scene {
     }
     pub fn running_path(&self, id: usize) -> Option<&PathBuf> {
         self.running_paths.get(id).and_then(Option::as_ref)
+    }
+    pub fn running_key(&self, id: usize) -> Option<&str> {
+        self.running_keys.get(id).and_then(Option::as_deref)
+    }
+    pub fn visible_running_keys(&self) -> Vec<String> {
+        self.order
+            .iter()
+            .filter_map(|&id| self.running_key(id).map(str::to_string))
+            .collect()
     }
     pub fn set_pressed(&mut self, id: Option<usize>) -> bool {
         let next = id.filter(|&i| i < self.slots.len() && !self.is_separator(i));
@@ -402,6 +413,7 @@ impl Scene {
                 base.running_hwnds.push(Some(app.hwnd));
                 base.preview_hwnds.push(Some(app.hwnd));
                 base.running_paths.push(Some(app.exe_path.clone()));
+                base.running_keys.push(Some(app.key.clone()));
                 base.running_dots.push(true);
                 running_ids.push(id);
             }
@@ -417,6 +429,7 @@ impl Scene {
             base.running_hwnds.push(None);
             base.preview_hwnds.push(None);
             base.running_paths.push(None);
+            base.running_keys.push(None);
             base.running_dots.push(false);
             base.running_divider_id = Some(div2_id);
 
@@ -441,6 +454,7 @@ impl Scene {
         base.running_hwnds.push(None);
         base.preview_hwnds.push(None);
         base.running_paths.push(None);
+        base.running_keys.push(None);
         base.running_dots.push(false);
         base.tray_id = Some(tray_slot_id);
         base.order.push(tray_slot_id);
@@ -460,6 +474,7 @@ impl Scene {
             base.running_hwnds.push(None);
             base.preview_hwnds.push(None);
             base.running_paths.push(None);
+            base.running_keys.push(None);
             base.running_dots.push(false);
             base.trash_id = Some(tid);
             base.order.push(tid);
@@ -548,7 +563,7 @@ impl Scene {
             return None;
         }
         let div_slot = *self.slots.get(4)?;
-        let max_x = div_slot.x + div_slot.width * 0.5 + 8.0;
+        let max_x = div_slot.x + div_slot.width * 0.5;
         if !(self.left - 8.0..=max_x).contains(&x) {
             return None;
         }
@@ -575,6 +590,29 @@ impl Scene {
             self.left
         };
         Some((index, marker))
+    }
+    /// Running-app insertion index, marker and scene gap position. Both dividers
+    /// bound the target so system tools and pinned items keep their own order.
+    pub fn running_insertion(&self, x: f32, y: f32, skip: usize) -> Option<(usize, f32, usize)> {
+        let end = self.running_divider_id?;
+        let left = self.slots.get(4)?;
+        let right = self.slots.get(end)?;
+        let top = self.bar_top() - self.icon_base() * (self.max_scale() - 1.0);
+        let left_edge = left.x + left.width * 0.5;
+        let right_edge = right.x + right.width * 0.5;
+        if !(x > left_edge && x <= right_edge)
+            || !(top..=HEADROOM + BAR_HEIGHT).contains(&y)
+        {
+            return None;
+        }
+        let items: Vec<_> = self.order.iter().copied()
+            .filter(|&id| id != skip && self.running_key(id).is_some()).collect();
+        let index = items.iter().take_while(|&&id| {
+            x >= self.slots[id].x + self.slots[id].width * 0.5
+        }).count();
+        let target = items.get(index).copied().unwrap_or(end);
+        let pos = self.order.iter().position(|&id| id == target)?;
+        Some((index, self.slots[target].x - self.gap_size() * 0.5, pos))
     }
     fn layout(&mut self) {
         let pad = self.pad_size();
@@ -966,6 +1004,63 @@ mod tests {
             scene.left_segment_insertion(run_slot.x + run_slot.width / 2.0, 120.0),
             None
         );
+        assert_eq!(scene.running_key(run_id), Some("notepad.exe"));
+        assert_eq!(scene.running_insertion(first_slot.x, 120.0, run_id), None);
+        let insertion = scene.running_insertion(run_slot.x + run_slot.width / 2.0, 120.0, run_id)
+            .expect("middle segment accepts reordering independently from pinning");
+        assert_eq!(insertion.0, 0);
+        assert_eq!(scene.order[insertion.2], scene.running_divider_id.unwrap());
+        let system_slot = scene.slots[5];
+        assert_eq!(scene.running_insertion(system_slot.x + system_slot.width, 120.0, run_id), None);
+        assert_eq!(scene.running_insertion(run_slot.x, -200.0, run_id), None);
+    }
+    #[test]
+    fn running_insertion_bounds_segments_without_overlap() {
+        let layout = Layout::default();
+        let mut scene = Scene::from_layout(&layout);
+        let running = vec![
+            RunningApp {
+                key: "app_a.exe".into(),
+                title: "A".into(),
+                exe_path: PathBuf::from(r"C:\Apps\a.exe"),
+                hwnd: 0x1001,
+                art: crate::pin_art::load_from_path_or_hwnd(
+                    std::path::Path::new(r"C:\nonexistent\a.exe"),
+                    0,
+                    "A",
+                ),
+            },
+            RunningApp {
+                key: "app_b.exe".into(),
+                title: "B".into(),
+                exe_path: PathBuf::from(r"C:\Apps\b.exe"),
+                hwnd: 0x1002,
+                art: crate::pin_art::load_from_path_or_hwnd(
+                    std::path::Path::new(r"C:\nonexistent\b.exe"),
+                    0,
+                    "B",
+                ),
+            },
+        ];
+        scene.sync_running(&layout, &running, &HashMap::new(), None, 1400.0);
+        let div_center = scene.slots[4].x + scene.slots[4].width * 0.5;
+        let running_ids: Vec<usize> = scene
+            .order
+            .iter()
+            .copied()
+            .filter(|&id| scene.running_key(id).is_some())
+            .collect();
+        assert_eq!(running_ids.len(), 2);
+        assert!(scene.left_segment_insertion(div_center, 120.0).is_some());
+        assert!(scene.running_insertion(div_center, 120.0, running_ids[0]).is_none());
+        assert!(scene.left_segment_insertion(div_center + 1.0, 120.0).is_none());
+        let (to_start, _, _) = scene
+            .running_insertion(div_center + 1.0, 120.0, running_ids[1])
+            .expect("right of divider 4 enters running reorder segment");
+        assert_eq!(to_start, 0);
+        let right_div = scene.slots[scene.running_divider_id.unwrap()];
+        let right_center = right_div.x + right_div.width * 0.5;
+        assert!(scene.running_insertion(right_center + 2.0, 120.0, running_ids[0]).is_none());
     }
     #[test]
     fn press_and_bounce_lift_then_settle_cleanly() {

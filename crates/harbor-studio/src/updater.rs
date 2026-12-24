@@ -256,6 +256,10 @@ pub fn start_check(manual: bool) -> Value {
                     st.status = "up_to_date".to_string();
                 }
                 Err(err) => {
+                    harbor_app_preferences::runtime_log::warn(
+                        "updater",
+                        format!("检查更新失败：{err}"),
+                    );
                     st.error = err;
                     st.status = "error".to_string();
                 }
@@ -315,6 +319,10 @@ pub fn start_download() -> Result<Value, String> {
                     st.status = "available".to_string();
                 }
                 Err(err) => {
+                    harbor_app_preferences::runtime_log::error(
+                        "updater",
+                        format!("下载更新失败：{err}"),
+                    );
                     st.error = err;
                     st.status = "error".to_string();
                 }

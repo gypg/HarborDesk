@@ -57,6 +57,9 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
         ReleaseCapture();
     }
     match result {
+        pin_ui::FinishOutcome::MoveRunning { key, at } => {
+            pin_ui::apply_running_move(h, &key, at);
+        }
         pin_ui::FinishOutcome::PinRunning { path, at } => {
             pin_ui::apply_pin_running(h, &path, at);
         }

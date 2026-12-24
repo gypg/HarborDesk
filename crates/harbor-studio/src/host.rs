@@ -352,7 +352,7 @@ pub fn close_all_glass_widgets() {
         guard.clear();
     }
     if had_organizer {
-        let _ = crate::desktop_tools::set_desktop_icons_hidden(false);
+        let _ = crate::desktop_tools::restore_desktop_icons_for_shutdown();
     }
     notify_studio_state_changed();
 }
@@ -1388,6 +1388,7 @@ unsafe extern "system" fn wnd_proc(
                 Ok(mut st) => {
                     STUDIO_REFRESH_PENDING.store(false, std::sync::atomic::Ordering::Release);
                     if matches!(st.mode, SurfaceMode::Studio | SurfaceMode::QuickCenter) {
+                        st.bridge.invalidate_volatile_caches();
                         let payload = st.bridge.full_state_json();
                         if let Some(wv) = st.webview.clone() {
                             post_json(&wv, &payload);
@@ -1624,7 +1625,7 @@ unsafe extern "system" fn wnd_proc(
                     && crate::widget_store::is_organizer_kind(closed_key)
                     && !is_any_organizer_running()
                 {
-                    let _ = crate::desktop_tools::set_desktop_icons_hidden(false);
+                    let _ = crate::desktop_tools::restore_desktop_icons_for_shutdown();
                 }
                 notify_studio_state_changed();
             }

@@ -1025,9 +1025,12 @@ mod imp {
             if self.loaded_paused == paused {
                 return;
             }
-            self.loaded_paused = paused;
             if self.is_running() {
-                let _ = self.send_ipc(&json!({ "command": ["set_property", "pause", paused] }));
+                if self.send_ipc(&json!({ "command": ["set_property", "pause", paused] })) {
+                    self.loaded_paused = paused;
+                }
+            } else {
+                self.loaded_paused = paused;
             }
         }
 
@@ -1807,8 +1810,20 @@ mod imp {
                 status.engine = engine;
                 Ok(status)
             }
-            Ok(Err(err)) => Err(err),
-            Err(_) => Err("动态壁纸引擎初始化超时".into()),
+            Ok(Err(err)) => {
+                harbor_app_preferences::runtime_log::error(
+                    "wallpaper-live",
+                    format!("动态壁纸启动失败：{err}"),
+                );
+                Err(err)
+            }
+            Err(_) => {
+                harbor_app_preferences::runtime_log::error(
+                    "wallpaper-live",
+                    "动态壁纸引擎初始化超时（10s）",
+                );
+                Err("动态壁纸引擎初始化超时".into())
+            }
         }
     }
 

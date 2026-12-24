@@ -337,9 +337,41 @@ pub fn target_path_for_online_item(storage_root: &Path, item: &OnlineWallpaperIt
     storage_root.join(cat).join(format!("{stem}.{ext}"))
 }
 
-fn find_existing_local_path(storage_root: &Path, item: &OnlineWallpaperItem) -> Option<PathBuf> {
+fn collect_valid_local_files(storage_root: &Path) -> Vec<(String, PathBuf)> {
+    fn walk(dir: &Path, depth: u8, out: &mut Vec<(String, PathBuf)>) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.is_dir() && depth < 4 {
+                walk(&p, depth + 1, out);
+            } else if crate::wallpaper_storage::is_supported_wallpaper_path(&p) {
+                let name_low = p
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                if !name_low.is_empty() {
+                    out.push((name_low, p));
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if storage_root.is_dir() {
+        walk(storage_root, 0, &mut out);
+    }
+    out
+}
+
+fn match_existing_local_path(
+    storage_root: &Path,
+    item: &OnlineWallpaperItem,
+    indexed_files: Option<&[(String, PathBuf)]>,
+) -> Option<PathBuf> {
     let primary = target_path_for_online_item(storage_root, item);
-    if primary.is_file() {
+    if crate::wallpaper_storage::is_supported_wallpaper_path(&primary) {
         return Some(primary);
     }
     if item.source == "wallhaven" {
@@ -347,29 +379,20 @@ fn find_existing_local_path(storage_root: &Path, item: &OnlineWallpaperItem) -> 
             let needle_a = format!("wallhaven-{raw_id}");
             let needle_b = format!("#{raw_id}");
             let needle_c = format!("({raw_id})");
-            if let Ok(entries) = std::fs::read_dir(storage_root) {
-                for entry in entries.flatten() {
-                    let p = entry.path();
-                    if p.is_dir() {
-                        if let Ok(sub) = std::fs::read_dir(&p) {
-                            for fe in sub.flatten() {
-                                let fp = fe.path();
-                                if fp.is_file() {
-                                    let name = fp
-                                        .file_name()
-                                        .and_then(|n| n.to_str())
-                                        .unwrap_or("")
-                                        .to_ascii_lowercase();
-                                    if name.contains(&needle_a)
-                                        || name.contains(&needle_b)
-                                        || name.contains(&needle_c)
-                                    {
-                                        return Some(fp);
-                                    }
-                                }
-                            }
-                        }
-                    }
+            let owned;
+            let files: &[(String, PathBuf)] = match indexed_files {
+                Some(list) => list,
+                None => {
+                    owned = collect_valid_local_files(storage_root);
+                    &owned
+                }
+            };
+            for (name, fp) in files {
+                if name.contains(&needle_a)
+                    || name.contains(&needle_b)
+                    || name.contains(&needle_c)
+                {
+                    return Some(fp.clone());
                 }
             }
         }
@@ -377,14 +400,23 @@ fn find_existing_local_path(storage_root: &Path, item: &OnlineWallpaperItem) -> 
     None
 }
 
+fn find_existing_local_path(storage_root: &Path, item: &OnlineWallpaperItem) -> Option<PathBuf> {
+    match_existing_local_path(storage_root, item, None)
+}
+
 fn annotate_online_local_presence(storage_root: &Path, items: &mut [OnlineWallpaperItem]) {
+    let indexed_files = if items.is_empty() {
+        Vec::new()
+    } else {
+        collect_valid_local_files(storage_root)
+    };
     let fav_ids: std::collections::HashSet<String> = favorites_state()
         .lock()
         .map(|g| g.iter().map(|i| i.id.clone()).collect())
         .unwrap_or_default();
     for item in items.iter_mut() {
         item.favorite = fav_ids.contains(&item.id);
-        if let Some(found) = find_existing_local_path(storage_root, item) {
+        if let Some(found) = match_existing_local_path(storage_root, item, Some(&indexed_files)) {
             item.downloaded = true;
             item.local_path = found.to_string_lossy().to_string();
         } else {
@@ -1072,10 +1104,12 @@ fn fetch_motionbgs(q: &OnlineQuery, limit: usize) -> Result<(Vec<OnlineWallpaper
     } else {
         "https://motionbgs.com/".to_string()
     };
-    let html = crate::wallpaper_storage::win_net::http_get_text_with_headers(
+    let html = crate::wallpaper_storage::win_net::http_get_text_with_timeout(
         &url,
         Some("https://motionbgs.com/"),
         3 * 1024 * 1024,
+        6500,
+        10000,
     )?;
     let mut items = parse_motionbgs_html(&html, &q.category);
     let has_more = items.len() >= 12;
@@ -1088,14 +1122,30 @@ fn fetch_bing_uhd(q: &OnlineQuery) -> Result<(Vec<OnlineWallpaperItem>, bool), S
     if idx > 8 {
         return Ok((Vec::new(), false));
     }
-    let url = format!(
-        "https://www.bing.com/HPImageArchive.aspx?format=js&idx={idx}&n=8&mkt=zh-CN"
+    let cn_url = format!(
+        "https://cn.bing.com/HPImageArchive.aspx?format=js&idx={idx}&n=8&mkt=zh-CN"
     );
-    let raw = crate::wallpaper_storage::win_net::http_get_text_with_headers(
-        &url,
-        Some("https://www.bing.com/"),
+    let raw = match crate::wallpaper_storage::win_net::http_get_text_with_timeout(
+        &cn_url,
+        Some("https://cn.bing.com/"),
         512 * 1024,
-    )?;
+        5000,
+        8000,
+    ) {
+        Ok(text) => text,
+        Err(_) => {
+            let global_url = format!(
+                "https://www.bing.com/HPImageArchive.aspx?format=js&idx={idx}&n=8&mkt=zh-CN"
+            );
+            crate::wallpaper_storage::win_net::http_get_text_with_timeout(
+                &global_url,
+                Some("https://www.bing.com/"),
+                512 * 1024,
+                6000,
+                9000,
+            )?
+        }
+    };
     let mut items = parse_bing_uhd_json(&raw)?;
     if !q.query.trim().is_empty() {
         let needle = q.query.trim().to_ascii_lowercase();
@@ -1125,10 +1175,12 @@ fn fetch_safebooru(q: &OnlineQuery, limit: usize) -> Result<(Vec<OnlineWallpaper
     let url = format!(
         "https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=40&pid={pid}&tags={tags_param}"
     );
-    let raw = crate::wallpaper_storage::win_net::http_get_text_with_headers(
+    let raw = crate::wallpaper_storage::win_net::http_get_text_with_timeout(
         &url,
         Some("https://safebooru.org/"),
         2 * 1024 * 1024,
+        6500,
+        10000,
     )?;
     let mut items = parse_safebooru_json(&raw, &q.category)?;
     let has_more = items.len() >= 6;
@@ -1180,10 +1232,12 @@ fn fetch_wallpaperwaves(q: &OnlineQuery, per_page: u32) -> Result<(Vec<OnlineWal
         url.push_str("&categories=");
         url.push_str(cat_ids);
     }
-    let raw = crate::wallpaper_storage::win_net::http_get_text_with_headers(
+    let raw = crate::wallpaper_storage::win_net::http_get_text_with_timeout(
         &url,
         Some("https://wallpaperwaves.com/"),
         4 * 1024 * 1024,
+        6500,
+        10000,
     )?;
     let items = parse_wallpaperwaves_posts(&raw)?;
     let has_more = items.len() >= (per_page as usize).saturating_sub(2);
@@ -1205,10 +1259,12 @@ fn fetch_loopwalls(q: &OnlineQuery, per_page: u32) -> Result<(Vec<OnlineWallpape
     } else if q.category == "汽车" {
         url.push_str("&categories=7");
     }
-    let raw = crate::wallpaper_storage::win_net::http_get_text_with_headers(
+    let raw = crate::wallpaper_storage::win_net::http_get_text_with_timeout(
         &url,
         Some("https://loopwalls.com/"),
         4 * 1024 * 1024,
+        6000,
+        9000,
     )?;
     let mut items = parse_loopwalls_posts(&raw)?;
     if q.category != "all" && q.category != "动漫二次元" && q.category != "汽车" {
@@ -1245,16 +1301,18 @@ fn fetch_wallhaven(q: &OnlineQuery) -> Result<(Vec<OnlineWallpaperItem>, bool), 
         url.push_str("&q=");
         url.push_str(&url_encode_component(&combined_q));
     }
-    let raw = crate::wallpaper_storage::win_net::http_get_text_with_headers(
+    let raw = crate::wallpaper_storage::win_net::http_get_text_with_timeout(
         &url,
         Some("https://wallhaven.cc/"),
         4 * 1024 * 1024,
+        6500,
+        10000,
     )?;
     parse_wallhaven_search(&raw, &q.category, &q.query)
 }
 
 #[cfg(windows)]
-fn execute_online_query(q: &OnlineQuery) -> Result<(Vec<OnlineWallpaperItem>, bool, Vec<String>), String> {
+pub(crate) fn execute_online_query(q: &OnlineQuery) -> Result<(Vec<OnlineWallpaperItem>, bool, Vec<String>), String> {
     let mut notes = Vec::new();
     match q.source.as_str() {
         "wallpaperwaves" => {
@@ -1352,6 +1410,161 @@ fn execute_online_query(q: &OnlineQuery) -> Result<(Vec<OnlineWallpaperItem>, bo
     }
 }
 
+#[cfg(windows)]
+fn merge_source_buckets(
+    slots: &[Option<(&'static str, Vec<OnlineWallpaperItem>, bool)>],
+) -> (Vec<OnlineWallpaperItem>, bool, Vec<String>) {
+    let mut buckets: Vec<&Vec<OnlineWallpaperItem>> = Vec::new();
+    let mut notes = Vec::new();
+    let mut any_more = false;
+    for (label, list, more) in slots.iter().flatten() {
+        if !list.is_empty() {
+            notes.push(format!("{label} ({})", list.len()));
+            buckets.push(list);
+        }
+        any_more |= *more;
+    }
+    let max_len = buckets.iter().map(|b| b.len()).max().unwrap_or(0);
+    let mut merged = Vec::new();
+    for i in 0..max_len {
+        for b in &buckets {
+            if let Some(it) = b.get(i) {
+                merged.push(it.clone());
+            }
+        }
+    }
+    (merged, any_more, notes)
+}
+
+#[cfg(windows)]
+fn run_streaming_all_query(q: &OnlineQuery, key: &str, seq: u64) {
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    type SourceRes = (usize, &'static str, usize, Result<(Vec<OnlineWallpaperItem>, bool), String>);
+    let (tx, rx) = mpsc::channel::<SourceRes>();
+    let specs: [(usize, &'static str, usize); 6] = [
+        (0, "MotionBGS", 8),
+        (1, "Bing 4K", 6),
+        (2, "Wallhaven", 8),
+        (3, "WallpaperWaves", 6),
+        (4, "LoopWalls", 4),
+        (5, "Safebooru", 6),
+    ];
+    for (idx, label, cap) in specs {
+        let tx_c = tx.clone();
+        let qc = q.clone();
+        let _ = std::thread::Builder::new()
+            .name(format!("harbor-wp-src-{idx}"))
+            .spawn(move || {
+                let res = match idx {
+                    0 => fetch_motionbgs(&qc, cap),
+                    1 => fetch_bing_uhd(&qc),
+                    2 => fetch_wallhaven(&qc),
+                    3 => fetch_wallpaperwaves(&qc, cap as u32),
+                    4 => fetch_loopwalls(&qc, cap as u32),
+                    _ => fetch_safebooru(&qc, cap),
+                };
+                let _ = tx_c.send((idx, label, cap, res));
+            });
+    }
+    drop(tx);
+
+    let mut slots: [Option<(&'static str, Vec<OnlineWallpaperItem>, bool)>; 6] =
+        Default::default();
+    let mut err_msgs: Vec<String> = Vec::new();
+    let mut received = 0usize;
+    let started = Instant::now();
+    let hard_deadline = Duration::from_secs(12);
+    let soft_deadline = Duration::from_secs(8);
+
+    while received < specs.len() {
+        let elapsed = started.elapsed();
+        let has_any = slots
+            .iter()
+            .any(|s| s.as_ref().map(|(_, l, _)| !l.is_empty()).unwrap_or(false));
+        let limit = if has_any { soft_deadline } else { hard_deadline };
+        if elapsed >= limit {
+            break;
+        }
+        let wait = (limit - elapsed).min(Duration::from_millis(600));
+        match rx.recv_timeout(wait) {
+            Ok((idx, label, cap, res)) => {
+                received += 1;
+                match res {
+                    Ok((mut list, more)) => {
+                        list.truncate(cap);
+                        slots[idx] = Some((label, list, more));
+                    }
+                    Err(e) => {
+                        err_msgs.push(format!("{label}: {e}"));
+                    }
+                }
+                let (merged, any_more, notes) = merge_source_buckets(&slots);
+                let still_loading = received < specs.len();
+                let mut changed = false;
+                if let Ok(mut st) = runtime_state().lock() {
+                    if st.request_seq != seq {
+                        return;
+                    }
+                    if !merged.is_empty() {
+                        for it in &merged {
+                            st.known_items.insert(it.id.clone(), it.clone());
+                        }
+                        st.items = merged;
+                        st.has_more = any_more;
+                        st.source_notes = notes;
+                        st.error.clear();
+                        st.loading = still_loading;
+                        changed = true;
+                    }
+                }
+                if changed {
+                    crate::notify_studio_state_changed();
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+
+    let (merged, any_more, notes) = merge_source_buckets(&slots);
+    if let Ok(mut st) = runtime_state().lock() {
+        if st.request_seq != seq {
+            return;
+        }
+        st.loading = false;
+        if merged.is_empty() {
+            st.items.clear();
+            st.source_notes.clear();
+            st.has_more = false;
+            st.error = if err_msgs.is_empty() {
+                "所有在线壁纸源响应超时，请检查网络连接或系统代理后重试".to_string()
+            } else {
+                err_msgs.join("；")
+            };
+            harbor_app_preferences::runtime_log::warn(
+                "wallpaper-online",
+                format!("在线壁纸聚合拉取失败：{}", st.error),
+            );
+        } else {
+            for it in &merged {
+                st.known_items.insert(it.id.clone(), it.clone());
+            }
+            if st.cache.len() > 24 {
+                st.cache.clear();
+            }
+            st.cache
+                .insert(key.to_string(), (merged.clone(), any_more, notes.clone()));
+            st.items = merged;
+            st.has_more = any_more;
+            st.source_notes = notes;
+            st.error.clear();
+        }
+    }
+    crate::notify_studio_state_changed();
+}
+
 pub fn current_snapshot() -> OnlineCatalogSnapshot {
     let storage_root = crate::wallpaper_storage::resolve_storage_dir();
     let dl = download_state()
@@ -1414,6 +1627,10 @@ pub fn browse_online_wallpapers(
             }
         }
         st.request_seq = st.request_seq.wrapping_add(1);
+        if st.query.cache_key() != key {
+            st.items.clear();
+            st.source_notes.clear();
+        }
         st.query = q.clone();
         st.loading = true;
         st.initialized = true;
@@ -1427,6 +1644,10 @@ pub fn browse_online_wallpapers(
         let _ = std::thread::Builder::new()
             .name("harbor-online-wp-browse".into())
             .spawn(move || {
+                if q.source == "all" {
+                    run_streaming_all_query(&q, &key_clone, seq);
+                    return;
+                }
                 let res = execute_online_query(&q);
                 if let Ok(mut st) = runtime_state().lock() {
                     if st.request_seq != seq {
@@ -1449,6 +1670,10 @@ pub fn browse_online_wallpapers(
                             st.error.clear();
                         }
                         Err(e) => {
+                            harbor_app_preferences::runtime_log::warn(
+                                "wallpaper-online",
+                                format!("在线壁纸源拉取失败：{e}"),
+                            );
                             st.error = e;
                         }
                     }
@@ -1681,6 +1906,10 @@ fn spawn_download_task(
                         if st.task_id == rec.id {
                             st.active = false;
                             st.status = "error".to_string();
+                            harbor_app_preferences::runtime_log::error(
+                                "wallpaper-online",
+                                format!("在线壁纸下载失败（{}）：{msg}", rec.title),
+                            );
                             st.error = msg;
                         }
                     }
@@ -2011,5 +2240,41 @@ mod tests {
                 println!("wallhaven semantic title for {wid}: {pretty:?}");
             }
         }
+    }
+
+    #[test]
+    fn local_presence_ignores_part_and_resume_files() {
+        let base = std::env::temp_dir().join(format!(
+            "harbor-online-part-test-{}",
+            std::process::id()
+        ));
+        let cat = base.join("动漫二次元");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&cat).unwrap();
+        let part_file = cat.join("Memero (3qggv6).jpg.part");
+        let resume_file = cat.join("Memero (3qggv6).jpg.resume.json");
+        std::fs::write(&part_file, b"partial-bytes").unwrap();
+        std::fs::write(&resume_file, b"{}").unwrap();
+
+        let item = OnlineWallpaperItem {
+            id: "wh:3qggv6".to_string(),
+            source: "wallhaven".to_string(),
+            title: "Memero (3qggv6)".to_string(),
+            category: "动漫二次元".to_string(),
+            kind: "image".to_string(),
+            file_ext: "jpg".to_string(),
+            ..Default::default()
+        };
+        assert!(
+            find_existing_local_path(&base, &item).is_none(),
+            ".part and .resume.json must never match as downloaded wallpaper"
+        );
+
+        let real_file = cat.join("Memero (3qggv6).jpg");
+        std::fs::write(&real_file, b"valid-jpeg-payload").unwrap();
+        let matched = find_existing_local_path(&base, &item);
+        assert_eq!(matched.as_deref(), Some(real_file.as_path()));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

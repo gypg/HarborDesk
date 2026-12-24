@@ -6,6 +6,7 @@ use std::path::PathBuf;
 pub(super) struct RunningDrag {
     pub handle: usize,
     pub path: PathBuf,
+    pub key: String,
     pub origin: [i32; 2],
     pub slop: [i32; 2],
     pub active: bool,
@@ -14,6 +15,7 @@ pub(super) struct RunningDrag {
 pub(super) enum FinishOutcome {
     Pinned(End),
     PinRunning { path: PathBuf, at: usize },
+    MoveRunning { key: String, at: usize },
     RemovePinned(Key),
     RunningCancelled,
 }
@@ -143,6 +145,7 @@ pub(super) unsafe fn arm(h: HWND, handle: usize, l: LPARAM) {
             u.running_drag = Some(RunningDrag {
                 handle,
                 path,
+                key: u.scene.running_key(handle).unwrap_or_default().to_string(),
                 origin: pt,
                 slop,
                 active: false,
@@ -172,9 +175,11 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
         let (x, y) = view(h).pos(pt[0], pt[1]);
         let (changed, ghost_info) = with(|u| {
             let insertion = u.scene.left_segment_insertion(x, y);
-            let marker = insertion.map(|(_, mx)| mx);
             let handle = u.running_drag.as_ref().map(|r| r.handle);
-            let gap_pos = insertion.map(|(idx, _)| u.scene.left_segment_gap_order_pos(idx));
+            let running = handle.and_then(|id| u.scene.running_insertion(x, y, id));
+            let marker = insertion.map(|(_, mx)| mx).or(running.map(|(_, mx, _)| mx));
+            let gap_pos = insertion.map(|(idx, _)| u.scene.left_segment_gap_order_pos(idx))
+                .or(running.map(|(_, _, pos)| pos));
             let gap_changed = u.scene.set_drag_gap(handle, gap_pos);
             let old = u.scene.drag_marker;
             u.scene.drag_marker = marker;
@@ -183,10 +188,12 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
             }
             let changed = if first || marker != old || gap_changed {
                 u.notice = Some(
-                    if marker.is_some() {
+                    if insertion.is_some() {
                         "松开以固定到 Dock  ·  Esc 取消"
+                    } else if running.is_some() {
+                        "松开以调整应用顺序  ·  Esc 取消"
                     } else {
-                        "拖到左侧区域以固定  ·  Esc 取消"
+                        "拖动排序，或拖到左侧固定  ·  Esc 取消"
                     }
                     .into(),
                 );
@@ -196,8 +203,10 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
             };
             let title = handle.map(|id| u.scene.name(id).to_owned()).unwrap_or_default();
             let art = handle.and_then(|id| u.scene.pin_art(id).cloned());
-            let state = if marker.is_some() {
+            let state = if insertion.is_some() {
                 drag_ghost::GhostState::PinReady
+            } else if running.is_some() {
+                drag_ghost::GhostState::ReorderReady
             } else {
                 drag_ghost::GhostState::PinHint
             };
@@ -307,7 +316,7 @@ pub(super) unsafe fn cancel(h: HWND) -> bool {
         u.scene.set_drag_gap(None, None);
         u.scene.drag_marker = None;
         if drag {
-            u.notice = Some(if run_active { "已取消固定" } else { "已取消排序" }.into());
+            u.notice = Some(if run_active { "已取消拖动" } else { "已取消排序" }.into());
         }
         (g || run_drag.is_some() || p.is_some(), drag)
     })
@@ -329,8 +338,10 @@ pub(super) unsafe fn finish(h: HWND, l: LPARAM, hit: Option<usize>) -> FinishOut
             if rd.active {
                 return if let Some((at, _)) = u.scene.left_segment_insertion(x, y) {
                     FinishOutcome::PinRunning { path: rd.path, at }
+                } else if let Some((at, _, _)) = u.scene.running_insertion(x, y, rd.handle) {
+                    FinishOutcome::MoveRunning { key: rd.key, at }
                 } else {
-                    u.notice = Some("已取消固定".into());
+                    u.notice = Some("已取消拖动".into());
                     FinishOutcome::RunningCancelled
                 };
             }
@@ -371,6 +382,31 @@ pub(super) unsafe fn apply_remove(h: HWND, k: Key) {
 pub(super) unsafe fn apply_pin_running(h: HWND, path: &Path, at: usize) {
     let note = pin(h, path, at).unwrap_or_else(|e| e);
     with(|u| u.notice = Some(note));
+    refresh(h);
+    animate(h);
+}
+pub(super) unsafe fn apply_running_move(h: HWND, key: &str, at: usize) {
+    let moved = with(|u| {
+        let visible = u.scene.visible_running_keys();
+        let changed = crate::running_apps::move_in_visible_order(
+            &mut u.running_order,
+            &visible,
+            key,
+            at,
+        );
+        if changed {
+            if let Some(dir) = u.persist_dir.as_deref() {
+                let _ = crate::running_apps::save_order(dir, &u.running_order);
+            }
+            u.running_signature.clear();
+            u.notice = Some("应用顺序已调整".into());
+        }
+        changed
+    })
+    .unwrap_or(false);
+    if moved {
+        super::sync_running_apps(h);
+    }
     refresh(h);
     animate(h);
 }

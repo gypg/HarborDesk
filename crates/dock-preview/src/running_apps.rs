@@ -22,6 +22,132 @@ use windows_sys::Win32::{
 };
 
 pub(crate) const MAX_RUNNING_APPS: usize = 8;
+const MAX_PERSISTED_RUNNING_ORDER: usize = 64;
+const RUNNING_ORDER_FILE: &str = "running-order.json";
+
+pub(crate) fn move_in_order(order: &mut Vec<String>, key: &str, at: usize) -> bool {
+    let Some(from) = order.iter().position(|k| k == key) else { return false; };
+    let item = order.remove(from);
+    let to = at.min(order.len());
+    order.insert(to, item);
+    from != to
+}
+
+pub(crate) fn move_in_visible_order(
+    order: &mut Vec<String>,
+    visible_keys: &[String],
+    key: &str,
+    at: usize,
+) -> bool {
+    let mut active: Vec<String> = visible_keys.to_vec();
+    if !move_in_order(&mut active, key, at) {
+        return false;
+    }
+    let active_set: HashSet<&str> = visible_keys.iter().map(String::as_str).collect();
+    let mut active_iter = active.into_iter();
+    let mut rebuilt = Vec::with_capacity(order.len().max(visible_keys.len()));
+    for existing in order.iter() {
+        if active_set.contains(existing.as_str()) {
+            if let Some(next_active) = active_iter.next() {
+                rebuilt.push(next_active);
+            }
+        } else {
+            rebuilt.push(existing.clone());
+        }
+    }
+    rebuilt.extend(active_iter);
+    *order = rebuilt;
+    true
+}
+
+pub(crate) fn load_order(dir: &Path) -> Vec<String> {
+    let path = dir.join(RUNNING_ORDER_FILE);
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let Ok(parsed) = serde_json::from_str::<Vec<String>>(&raw) else {
+        return Vec::new();
+    };
+    let mut seen = HashSet::new();
+    let mut clean = Vec::new();
+    for entry in parsed {
+        let trimmed = entry.trim().to_ascii_lowercase();
+        if !trimmed.is_empty() && seen.insert(trimmed.clone()) {
+            clean.push(trimmed);
+            if clean.len() >= MAX_PERSISTED_RUNNING_ORDER {
+                break;
+            }
+        }
+    }
+    clean
+}
+
+pub(crate) fn save_order(dir: &Path, order: &[String]) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|err| format!("创建 Dock 配置目录失败：{err}"))?;
+    let mut seen = HashSet::new();
+    let mut clean = Vec::new();
+    for entry in order {
+        let trimmed = entry.trim().to_ascii_lowercase();
+        if !trimmed.is_empty() && seen.insert(trimmed.clone()) {
+            clean.push(trimmed);
+            if clean.len() >= MAX_PERSISTED_RUNNING_ORDER {
+                break;
+            }
+        }
+    }
+    let payload = serde_json::to_vec_pretty(&clean).map_err(|err| err.to_string())?;
+    let tmp_path = dir.join(format!("{RUNNING_ORDER_FILE}.{}.tmp", std::process::id()));
+    let final_path = dir.join(RUNNING_ORDER_FILE);
+    std::fs::write(&tmp_path, payload).map_err(|err| format!("写入运行顺序失败：{err}"))?;
+    if std::fs::rename(&tmp_path, &final_path).is_err() {
+        let _ = std::fs::copy(&tmp_path, &final_path)
+            .map_err(|err| format!("保存运行顺序失败：{err}"))?;
+        let _ = std::fs::remove_file(&tmp_path);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::{load_order, move_in_order, move_in_visible_order, save_order};
+
+    #[test]
+    fn moving_running_apps_preserves_identity_and_both_directions() {
+        let mut order = vec!["a".into(), "uwp#one".into(), "uwp#two".into()];
+        assert!(move_in_order(&mut order, "a", 2));
+        assert_eq!(order, ["uwp#one", "uwp#two", "a"]);
+        assert!(move_in_order(&mut order, "a", 0));
+        assert!(!move_in_order(&mut order, "closed", 1));
+        assert_eq!(order, ["a", "uwp#one", "uwp#two"]);
+    }
+
+    #[test]
+    fn visible_reorder_preserves_closed_apps_and_persists_roundtrip() {
+        let mut persisted = vec![
+            "closed_first".into(),
+            "alpha.exe".into(),
+            "closed_mid".into(),
+            "beta.exe".into(),
+            "gamma.exe".into(),
+        ];
+        let visible = vec!["alpha.exe".into(), "beta.exe".into(), "gamma.exe".into()];
+        assert!(!move_in_visible_order(&mut persisted, &visible, "alpha.exe", 0));
+        assert!(move_in_visible_order(&mut persisted, &visible, "gamma.exe", 0));
+        assert_eq!(
+            persisted,
+            vec!["closed_first", "gamma.exe", "closed_mid", "alpha.exe", "beta.exe"]
+        );
+
+        let dir = std::env::temp_dir().join(format!(
+            "harbor-dock-running-order-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        save_order(&dir, &persisted).unwrap();
+        assert_eq!(load_order(&dir), persisted);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
 
 #[derive(Clone)]
 pub(crate) struct RunningApp {
@@ -257,15 +383,32 @@ pub(crate) fn enumerate(
     }
 
     // Maintain stable display order (prevent reshuffling on every Alt+Tab!)
-    stable_order.retain(|k| by_key.contains_key(k));
-    for k in by_key.keys() {
-        if !stable_order.contains(k) {
-            stable_order.push(k.clone());
+    let mut new_keys: Vec<String> = by_key
+        .keys()
+        .filter(|key| !stable_order.contains(*key))
+        .cloned()
+        .collect();
+    new_keys.sort();
+    stable_order.extend(new_keys);
+    if stable_order.len() > MAX_PERSISTED_RUNNING_ORDER {
+        let mut kept = Vec::with_capacity(MAX_PERSISTED_RUNNING_ORDER);
+        let mut inactive_budget = MAX_PERSISTED_RUNNING_ORDER.saturating_sub(by_key.len());
+        for key in stable_order.iter() {
+            if by_key.contains_key(key) {
+                kept.push(key.clone());
+            } else if inactive_budget > 0 {
+                kept.push(key.clone());
+                inactive_budget -= 1;
+            }
         }
+        *stable_order = kept;
     }
 
     let mut apps = Vec::new();
-    for key in stable_order.iter().take(MAX_RUNNING_APPS) {
+    for key in stable_order.iter() {
+        if apps.len() >= MAX_RUNNING_APPS {
+            break;
+        }
         if let Some((exe, raw_title, hwnd)) = by_key.get(key) {
             let title = friendly_name(exe, raw_title);
             let art = art_cache

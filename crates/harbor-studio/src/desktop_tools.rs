@@ -6,6 +6,39 @@ use harbor_app_preferences::shell_state;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
+/// Release Explorer for this session while preserving the user's next-launch
+/// taskbar policy. Explicitly restoring the desktop still clears that policy.
+pub fn restore_taskbar_for_shutdown() -> Result<(), String> {
+    let saved = shell_state::load_from_env();
+    if !should_restore_taskbar_on_shutdown(&saved) {
+        return Ok(());
+    }
+    let target_auto_hide = saved.owned_taskbar_original_auto_hide.unwrap_or(false);
+    release_taskbar_visuals(target_auto_hide)?;
+    shell_state::update_in_env(|state| {
+        state.owned_taskbar_original_auto_hide = None;
+    })?;
+    Ok(())
+}
+
+pub fn restore_desktop_icons_for_shutdown() -> Result<(), String> {
+    let saved = shell_state::load_from_env();
+    if !should_restore_icons_on_shutdown(&saved) {
+        return Ok(());
+    }
+    set_desktop_icons_hidden(false)?;
+    Ok(())
+}
+
+fn should_restore_taskbar_on_shutdown(saved: &shell_state::ShellState) -> bool {
+    saved.owned_taskbar_original_auto_hide.is_some()
+        || (saved.taskbar_enabled && (saved.taskbar_fully_hidden || saved.taskbar_auto_hide))
+}
+
+fn should_restore_icons_on_shutdown(saved: &shell_state::ShellState) -> bool {
+    saved.owned_desktop_icons_original_hidden == Some(false)
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskbarStatus {
@@ -275,6 +308,7 @@ mod win_impl {
         auto_hide: bool,
         fully_hidden: bool,
     ) -> Result<TaskbarStatus, String> {
+        let saved = shell_state::load_from_env();
         let clean_effect = match effect {
             "default" | "transparent" | "blur" | "acrylic" => effect,
             _ => "transparent",
@@ -284,7 +318,10 @@ mod win_impl {
             return Err("未检测到 Windows 系统任务栏窗口".into());
         }
 
-        if enabled {
+        let next_owned_original = if enabled {
+            let original_auto_hide = saved
+                .owned_taskbar_original_auto_hide
+                .unwrap_or_else(read_system_taskbar_auto_hide);
             let want_auto_hide = auto_hide || fully_hidden;
             set_system_taskbar_auto_hide(want_auto_hide)?;
             for &hwnd in &handles {
@@ -302,24 +339,37 @@ mod win_impl {
             if !fully_hidden {
                 apply_taskbar_accent_handles(&handles, clean_effect)?;
             }
+            Some(original_auto_hide)
         } else {
-            for &hwnd in &handles {
-                unsafe {
-                    ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);
-                }
-            }
-            let _ = set_system_taskbar_auto_hide(false);
-            let _ = apply_taskbar_accent_handles(&handles, "default");
-        }
+            let restore_auto_hide = saved.owned_taskbar_original_auto_hide.unwrap_or(false);
+            release_taskbar_visuals(restore_auto_hide)?;
+            None
+        };
 
         let _ = shell_state::update_in_env(|s| {
             s.taskbar_enabled = enabled;
             s.taskbar_effect = clean_effect.to_string();
             s.taskbar_auto_hide = if enabled { auto_hide } else { false };
             s.taskbar_fully_hidden = if enabled { fully_hidden } else { false };
+            s.owned_taskbar_original_auto_hide = next_owned_original;
         });
 
         Ok(read_taskbar_status())
+    }
+
+    pub(super) fn release_taskbar_visuals(restore_auto_hide: bool) -> Result<(), String> {
+        let handles = find_taskbar_windows();
+        if handles.is_empty() {
+            return Err("未检测到 Windows 系统任务栏窗口".into());
+        }
+        for &hwnd in &handles {
+            unsafe {
+                ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);
+            }
+        }
+        let _ = set_system_taskbar_auto_hide(restore_auto_hide);
+        let _ = apply_taskbar_accent_handles(&handles, "default");
+        Ok(())
     }
 
     pub fn keep_taskbar_effect_alive() {
@@ -403,6 +453,11 @@ mod win_impl {
             if hide {
                 let _ = unsafe { ShowWindowAsync(listview, SW_HIDE) };
                 std::thread::sleep(std::time::Duration::from_millis(40));
+                let _ = shell_state::update_in_env(|state| {
+                    if state.owned_desktop_icons_original_hidden.is_none() {
+                        state.owned_desktop_icons_original_hidden = Some(false);
+                    }
+                });
             } else {
                 let _ = unsafe { ShowWindowAsync(listview, SW_SHOWNOACTIVATE) };
                 std::thread::sleep(std::time::Duration::from_millis(40));
@@ -423,7 +478,14 @@ mod win_impl {
                         return Err("切换桌面图标显隐超时，请重试".into());
                     }
                 }
+                let _ = shell_state::update_in_env(|state| {
+                    state.owned_desktop_icons_original_hidden = None;
+                });
             }
+        } else if !hide {
+            let _ = shell_state::update_in_env(|state| {
+                state.owned_desktop_icons_original_hidden = None;
+            });
         }
         Ok(read_desktop_icons_status())
     }
@@ -726,6 +788,10 @@ mod win_impl {
         Err("仅支持 Windows".into())
     }
 
+    pub(super) fn release_taskbar_visuals(_restore_auto_hide: bool) -> Result<(), String> {
+        Err("仅支持 Windows".into())
+    }
+
     pub fn read_desktop_icons_status() -> DesktopIconsStatus {
         DesktopIconsStatus {
             hidden: false,
@@ -779,6 +845,7 @@ pub use win_impl::{
     pick_wallpaper_file_dialog, read_desktop_icons_status, read_taskbar_status,
     restore_taskbar_default, reveal_in_explorer, send_media_key, set_desktop_icons_hidden,
 };
+use win_impl::release_taskbar_visuals;
 
 pub fn toggle_desktop_icons() -> Result<DesktopIconsStatus, String> {
     let cur = read_desktop_icons_status();
@@ -1073,5 +1140,21 @@ mod tests {
         assert_eq!(&bytes[0..2], b"BM");
         assert_eq!(bytes.len(), 54 + 16 * 3 * 12);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn shutdown_restore_only_touches_harbor_owned_shell_state() {
+        let mut state = shell_state::ShellState::default();
+        assert!(!should_restore_taskbar_on_shutdown(&state));
+        assert!(!should_restore_icons_on_shutdown(&state));
+
+        state.owned_desktop_icons_original_hidden = Some(true);
+        assert!(!should_restore_icons_on_shutdown(&state));
+
+        state.owned_desktop_icons_original_hidden = Some(false);
+        assert!(should_restore_icons_on_shutdown(&state));
+
+        state.owned_taskbar_original_auto_hide = Some(true);
+        assert!(should_restore_taskbar_on_shutdown(&state));
     }
 }

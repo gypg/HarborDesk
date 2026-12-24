@@ -1126,30 +1126,16 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             if w != 0 {
                 hotkeys::unregister_all(h);
                 let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
-                let saved_shell = harbor_app_preferences::shell_state::load_from_env();
-                if saved_shell.taskbar_enabled
-                    && (saved_shell.taskbar_fully_hidden || saved_shell.taskbar_auto_hide)
-                {
-                    let _ = harbor_studio::desktop_tools::restore_taskbar_default();
-                }
-                if harbor_studio::desktop_tools::read_desktop_icons_status().hidden {
-                    let _ = harbor_studio::desktop_tools::set_desktop_icons_hidden(false);
-                }
+                let _ = harbor_studio::desktop_tools::restore_taskbar_for_shutdown();
+                let _ = harbor_studio::desktop_tools::restore_desktop_icons_for_shutdown();
             }
             DefWindowProcW(h, msg, w, l)
         }
         WM_DESTROY => {
             hotkeys::unregister_all(h);
             let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
-            let saved_shell = harbor_app_preferences::shell_state::load_from_env();
-            if saved_shell.taskbar_enabled
-                && (saved_shell.taskbar_fully_hidden || saved_shell.taskbar_auto_hide)
-            {
-                let _ = harbor_studio::desktop_tools::restore_taskbar_default();
-            }
-            if harbor_studio::desktop_tools::read_desktop_icons_status().hidden {
-                let _ = harbor_studio::desktop_tools::set_desktop_icons_hidden(false);
-            }
+            let _ = harbor_studio::desktop_tools::restore_taskbar_for_shutdown();
+            let _ = harbor_studio::desktop_tools::restore_desktop_icons_for_shutdown();
             crate::actions::close_managed_windows();
             KillTimer(h, RUNNING_POLL_TIMER);
             KillTimer(h, EDGE_SUMMON_TIMER);
@@ -1413,6 +1399,10 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         let mut scene = Scene::from_layout(&layout);
         let initial_macos = is_interactive(&how) && saved_shell.desktop_style == "macos";
         scene.set_macos_style(initial_macos);
+        let initial_running_order = persist_dir
+            .as_deref()
+            .map(crate::running_apps::load_order)
+            .unwrap_or_default();
         let state = Ui {
             edge: None,
             dock_edge,
@@ -1450,7 +1440,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             last: Instant::now(),
             ticking: false,
             running_art_cache: std::collections::HashMap::new(),
-            running_order: Vec::new(),
+            running_order: initial_running_order,
             running_signature: Vec::new(),
         };
         UI.with(|s| *s.borrow_mut() = Some(state));
@@ -1487,6 +1477,14 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                 }
                 SetTimer(h, RUNNING_POLL_TIMER, 1400, None);
                 SetTimer(h, EDGE_SUMMON_TIMER, 110, None);
+                if saved_shell.taskbar_enabled {
+                    if let Err(error) = harbor_studio::desktop_tools::apply_taskbar_policy(
+                        true, &saved_shell.taskbar_effect, saved_shell.taskbar_auto_hide,
+                        saved_shell.taskbar_fully_hidden,
+                    ) {
+                        harbor_app_preferences::runtime_log::error("taskbar", error);
+                    }
+                }
                 if saved_shell.menubar_enabled {
                     let _ = crate::actions::open_menubar_in_process();
                 } else if saved_shell.desktop_style != "macos" && saved_shell.island_enabled {
@@ -1496,6 +1494,12 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                     hotkeys::sync(h, saved_shell.global_hotkeys_enabled);
                     harbor_studio::restore_saved_glass_widgets();
                     harbor_studio::restore_saved_live_wallpaper_async();
+                    harbor_studio::scan_wallpaper_library_on_startup_async();
+                    if matches!(how, Run::Interactive)
+                        && saved_shell.onboarding_version < harbor_studio::quick_setup::ONBOARDING_VERSION
+                    {
+                        let _ = crate::actions::open_studio_in_process();
+                    }
                     let _ = std::thread::Builder::new()
                         .name("harbor-launcher-prewarm".into())
                         .spawn(|| {

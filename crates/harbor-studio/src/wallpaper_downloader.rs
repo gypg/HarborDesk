@@ -333,7 +333,7 @@ mod win_impl {
         WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
         WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpQueryOption, WinHttpReadData,
         WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
-        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE, WINHTTP_OPTION_URL,
+        WINHTTP_FLAG_SECURE, WINHTTP_OPTION_URL,
         WINHTTP_QUERY_CONTENT_DISPOSITION, WINHTTP_QUERY_CONTENT_LENGTH,
         WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_QUERY_CONTENT_TYPE, WINHTTP_QUERY_ETAG,
         WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LAST_MODIFIED, WINHTTP_QUERY_STATUS_CODE,
@@ -441,9 +441,10 @@ mod win_impl {
     }
 
     struct OpenedResponse {
-        _session: HNet,
-        _conn: HNet,
         req: HNet,
+        _conn: HNet,
+        _session: HNet,
+        _tunnel: Option<crate::network_acceleration::PreferredConnectTunnel>,
         status: u32,
         final_url: String,
         content_type: String,
@@ -460,10 +461,43 @@ mod win_impl {
         connect_ms: i32,
         recv_ms: i32,
     ) -> Result<OpenedResponse, String> {
+        if let Some(ip) = crate::network_acceleration::preferred_ip(url) {
+            if let Ok(response) = open_request_at(url, referer, range_header,
+                connect_ms.min(3500), recv_ms, Some(&ip), "GET") {
+                if (200..300).contains(&response.status) { return Ok(response); }
+            }
+        }
+        open_request_at(url, referer, range_header, connect_ms, recv_ms, None, "GET")
+    }
+
+    fn open_request_at(
+        url: &str, referer: Option<&str>, range_header: Option<&str>,
+        connect_ms: i32, recv_ms: i32, preferred_ip: Option<&str>, method: &str,
+    ) -> Result<OpenedResponse, String> {
+        use windows_sys::Win32::Networking::WinHttp::{
+            WinHttpSetOption, WINHTTP_ACCESS_TYPE_NAMED_PROXY, WINHTTP_OPTION_REDIRECT_POLICY,
+            WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
+        };
         let (https, host, port, path) = parse_url(url)?;
         let ua = wide(BROWSER_UA);
+        let tunnel = match preferred_ip {
+            Some(ip) if https && port == 443 => Some(
+                crate::network_acceleration::PreferredConnectTunnel::start(
+                    &host,
+                    ip,
+                    connect_ms.max(800) as u64,
+                )?,
+            ),
+            Some(_) => return Err("优选线路仅支持标准 HTTPS 443 端口".into()),
+            None => None,
+        };
+        let proxy_w = tunnel.as_ref().map(|item| wide(&item.proxy_spec()));
+        let (access_type, proxy_ptr) = match &proxy_w {
+            Some(spec) => (WINHTTP_ACCESS_TYPE_NAMED_PROXY, spec.as_ptr()),
+            None => (crate::network_acceleration::system_access_type(), null()),
+        };
         let session = HNet(unsafe {
-            WinHttpOpen(ua.as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0)
+            WinHttpOpen(ua.as_ptr(), access_type, proxy_ptr, null(), 0)
         });
         if session.0.is_null() {
             return Err("初始化 WinHTTP 会话失败".into());
@@ -473,7 +507,7 @@ mod win_impl {
         if conn.0.is_null() {
             return Err(format!("连接下载源失败：{host}"));
         }
-        let verb = wide("GET");
+        let verb = wide(method);
         let path_w = wide(&path);
         let flags = if https { WINHTTP_FLAG_SECURE } else { 0 };
         let req = HNet(unsafe {
@@ -490,8 +524,15 @@ mod win_impl {
         if req.0.is_null() {
             return Err("创建下载请求失败".into());
         }
+        if tunnel.is_some() {
+            let mut redirects = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+            if unsafe { WinHttpSetOption(req.0, WINHTTP_OPTION_REDIRECT_POLICY,
+                (&mut redirects as *mut u32).cast(), 4) } == 0 {
+                return Err("无法限制优选线路的重定向".into());
+            }
+        }
         unsafe {
-            WinHttpSetTimeouts(req.0, connect_ms, connect_ms, 25000, recv_ms);
+            WinHttpSetTimeouts(req.0, connect_ms, connect_ms, connect_ms.max(1000), recv_ms);
         }
         let mut hdr = String::from("Accept: */*\r\nAccept-Encoding: identity\r\n");
         if let Some(rf) = referer.filter(|s| !s.trim().is_empty()) {
@@ -513,7 +554,9 @@ mod win_impl {
             )
         };
         if sent == 0 || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0 {
-            return Err(format!("下载源无响应或连接中断（{host}）"));
+            return Err(format!("下载源无响应或连接中断（{host}，Windows 错误 {}）", unsafe {
+                windows_sys::Win32::Foundation::GetLastError()
+            }));
         }
         let mut status = 0u32;
         let mut status_len = std::mem::size_of::<u32>() as u32;
@@ -539,9 +582,10 @@ mod win_impl {
             .unwrap_or_default();
 
         Ok(OpenedResponse {
-            _session: session,
-            _conn: conn,
             req,
+            _conn: conn,
+            _session: session,
+            _tunnel: tunnel,
             status,
             final_url,
             content_type,
@@ -550,6 +594,63 @@ mod win_impl {
             content_range,
             etag,
         })
+    }
+
+    fn query_custom_header_string(req: *mut std::ffi::c_void, name: &str) -> Option<String> {
+        use windows_sys::Win32::Networking::WinHttp::WINHTTP_QUERY_CUSTOM;
+        let name_w = wide(name);
+        let mut bytes_len = 0u32;
+        unsafe {
+            WinHttpQueryHeaders(
+                req,
+                WINHTTP_QUERY_CUSTOM,
+                name_w.as_ptr(),
+                null_mut(),
+                &mut bytes_len,
+                null_mut(),
+            );
+        }
+        if bytes_len == 0 || bytes_len > 2048 {
+            return None;
+        }
+        let u16_len = (bytes_len as usize).div_ceil(2) + 1;
+        let mut buf = vec![0u16; u16_len];
+        let ok = unsafe {
+            WinHttpQueryHeaders(
+                req,
+                WINHTTP_QUERY_CUSTOM,
+                name_w.as_ptr(),
+                buf.as_mut_ptr().cast(),
+                &mut bytes_len,
+                null_mut(),
+            )
+        };
+        if ok == 0 {
+            return None;
+        }
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        let text = String::from_utf16_lossy(&buf[..end]).trim().to_string();
+        if text.is_empty() { None } else { Some(text) }
+    }
+
+    pub(super) fn probe_route(host: &str, ip: &str) -> Result<(u64, String), String> {
+        let start = std::time::Instant::now();
+        let response = open_request_at(&format!("https://{host}/"), None, None,
+            2500, 3000, Some(ip), "HEAD")?;
+        let status_ok = (200..300).contains(&response.status)
+            || response.status == 301
+            || response.status == 302;
+        if !status_ok
+            || !query_header_string(response.req.0,
+                windows_sys::Win32::Networking::WinHttp::WINHTTP_QUERY_SERVER)
+                .is_some_and(|server| server.eq_ignore_ascii_case("cloudflare"))
+        {
+            return Err(format!("该线路未通过站点验证（HTTP {}）", response.status));
+        }
+        let colo = query_custom_header_string(response.req.0, "CF-RAY")
+            .and_then(|ray| ray.rsplit('-').next().map(|part| part.to_string()))
+            .unwrap_or_default();
+        Ok((start.elapsed().as_millis() as u64, colo))
     }
 
     fn is_html_or_text_page(content_type: &str) -> bool {
@@ -723,6 +824,7 @@ mod win_impl {
         total_bytes: u64,
         worker_count: u8,
         resumed: bool,
+        allow_slow_reconnect: bool,
     ) -> Result<(), ChunkError> {
         if control.is_stopped() || abort.load(Ordering::Relaxed) {
             return Err(ChunkError::Stopped);
@@ -732,7 +834,7 @@ mod win_impl {
             return Ok(());
         }
         let range_val = format!("bytes={req_start}-{}", task.end);
-        let resp = open_get_request(url, referer, Some(&range_val), 12000, 30000)
+        let resp = open_get_request(url, referer, Some(&range_val), 10000, 15000)
             .map_err(ChunkError::Transient)?;
 
         if resp.status == 200 {
@@ -762,6 +864,8 @@ mod win_impl {
 
         let mut buf = vec![0u8; IO_BUF_SIZE];
         let expected_len = task.end - task.start + 1;
+        let mut slow_window_start = Instant::now();
+        let mut slow_window_bytes = 0u64;
         while task.written < expected_len {
             if control.is_stopped() || abort.load(Ordering::Relaxed) {
                 return Err(ChunkError::Stopped);
@@ -798,6 +902,7 @@ mod win_impl {
                 }
             }
             task.written += read as u64;
+            slow_window_bytes = slow_window_bytes.saturating_add(read as u64);
             let rec = total_received.fetch_add(read as u64, Ordering::Relaxed) + read as u64;
             let cur_speed = speed
                 .lock()
@@ -824,6 +929,19 @@ mod win_impl {
                         resumed,
                     });
                 }
+            }
+            if allow_slow_reconnect
+                && task.written < expected_len
+                && slow_window_start.elapsed() >= Duration::from_secs(6)
+            {
+                if slow_window_bytes < 24 * 1024 {
+                    return Err(ChunkError::Transient(format!(
+                        "分块 #{} 连接停滞，自动重连续传",
+                        task.index
+                    )));
+                }
+                slow_window_start = Instant::now();
+                slow_window_bytes = 0;
             }
         }
 
@@ -950,10 +1068,15 @@ mod win_impl {
                             let mut done = false;
                             let mut last_chunk_err = String::new();
                             let max_attempts = opts.max_chunk_retries.max(1);
-                            for attempt in 1..=max_attempts {
+                            let mut stagnant_attempts = 0usize;
+                            let mut total_rounds = 0usize;
+                            let max_total_rounds = (max_attempts * 3).max(12);
+                            while stagnant_attempts < max_attempts && total_rounds < max_total_rounds {
                                 if control.is_stopped() || abort.load(Ordering::Relaxed) {
                                     break;
                                 }
+                                total_rounds += 1;
+                                let written_before = task.written;
                                 match fetch_chunk_once(
                                     final_url,
                                     referer,
@@ -968,6 +1091,8 @@ mod win_impl {
                                     total_bytes,
                                     worker_count,
                                     resumed,
+                                    stagnant_attempts + 1 < max_attempts
+                                        && total_rounds < max_total_rounds,
                                 ) {
                                     Ok(()) => {
                                         done = true;
@@ -992,12 +1117,20 @@ mod win_impl {
                                     }
                                     Err(ChunkError::Transient(msg)) => {
                                         last_chunk_err = msg;
-                                        if attempt < max_attempts
+                                        if task.written > written_before + 16 * 1024 {
+                                            stagnant_attempts = 0;
+                                        } else {
+                                            stagnant_attempts += 1;
+                                        }
+                                        if stagnant_attempts < max_attempts
+                                            && total_rounds < max_total_rounds
                                             && !control.is_stopped()
                                             && !abort.load(Ordering::Relaxed)
                                         {
                                             let wait =
-                                                (opts.retry_base_delay_ms * attempt as u64).min(3000);
+                                                (opts.retry_base_delay_ms
+                                                    * (stagnant_attempts.max(1) as u64))
+                                                    .min(2500);
                                             std::thread::sleep(Duration::from_millis(wait));
                                         }
                                     }
@@ -1220,6 +1353,11 @@ mod win_impl {
             Err(e) => Err(e),
         }
     }
+}
+
+#[cfg(windows)]
+pub(crate) fn probe_cloudflare_route(host: &str, ip: &str) -> Result<(u64, String), String> {
+    win_impl::probe_route(host, ip)
 }
 
 #[cfg(windows)]

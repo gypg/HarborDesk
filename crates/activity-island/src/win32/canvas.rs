@@ -82,6 +82,7 @@ pub(super) enum HitAction {
     Next,
     Complete,
     ToggleTopmost,
+    ExpandMonitor,
 }
 
 #[derive(Clone, Debug)]
@@ -156,8 +157,10 @@ pub(super) struct RenderModel {
     pub mem_meta: String,
     pub net_summary: String,
     pub has_battery: bool,
+    pub show_battery: bool,
     pub battery_pct: Option<u8>,
     pub battery_charging: bool,
+    pub battery_plugged: bool,
     pub battery_status: String,
     pub tab: ExpandTab,
     pub tab_slide: f32,
@@ -195,6 +198,34 @@ pub(super) struct RenderModel {
 pub(super) struct HitZone {
     pub action: HitAction,
     pub rect: DipRect,
+}
+
+pub(super) const COMPACT_BATTERY_W: f32 = 68.0;
+
+pub(super) fn compact_battery_rect(
+    m: &RenderModel,
+    px: f32,
+    py: f32,
+    pw: f32,
+    ph: f32,
+) -> Option<DipRect> {
+    let has_toast = m.toast_text.as_deref().is_some_and(|t| !t.is_empty());
+    if m.expanded || !m.has_battery || !m.show_battery || has_toast || pw < 216.0 {
+        return None;
+    }
+    let has_compact_play = m.has_media_controls && !m.has_reminder && pw >= 200.0;
+    let right_edge = if has_compact_play {
+        px + pw - 36.0
+    } else {
+        px + pw - 8.0
+    };
+    let h = 21.0f32.min(ph - 10.0).max(16.0);
+    Some(DipRect::new(
+        right_edge - COMPACT_BATTERY_W,
+        py + (ph - h) * 0.5,
+        COMPACT_BATTERY_W,
+        h,
+    ))
 }
 
 pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
@@ -344,16 +375,20 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
                 rect: DipRect::new(px + pw - 104.0, py + ph - 37.0, 88.0, 25.0),
             });
         }
-    } else if !model.expanded
-        && model.toast_text.is_none()
-        && model.has_media_controls
-        && !model.has_reminder
-        && pw >= 200.0
-    {
-        zones.push(HitZone {
-            action: HitAction::PlayPause,
-            rect: DipRect::new(px + pw - 32.0, py + (ph - 24.0) * 0.5, 24.0, 24.0),
-        });
+    } else if !model.expanded {
+        let has_toast = model.toast_text.as_deref().is_some_and(|t| !t.is_empty());
+        if !has_toast && model.has_media_controls && !model.has_reminder && pw >= 200.0 {
+            zones.push(HitZone {
+                action: HitAction::PlayPause,
+                rect: DipRect::new(px + pw - 32.0, py + (ph - 24.0) * 0.5, 24.0, 24.0),
+            });
+        }
+        if let Some(bat_r) = compact_battery_rect(model, px, py, pw, ph) {
+            zones.push(HitZone {
+                action: HitAction::ExpandMonitor,
+                rect: bat_r,
+            });
+        }
     }
     zones
 }
@@ -380,6 +415,7 @@ pub(super) struct IslandCanvas {
     fmt_pill_btn: IDWriteTextFormat,
     fmt_battery_pct: IDWriteTextFormat,
     fmt_battery_status: IDWriteTextFormat,
+    fmt_battery_compact: IDWriteTextFormat,
     fmt_clock_big: IDWriteTextFormat,
     fmt_focus_big: IDWriteTextFormat,
     fmt_media_time: IDWriteTextFormat,
@@ -459,6 +495,7 @@ impl IslandCanvas {
         let fmt_pill_btn = make_fmt(11.0, 600, DWRITE_TEXT_ALIGNMENT_CENTER)?;
         let fmt_battery_pct = make_fmt(19.5, 700, DWRITE_TEXT_ALIGNMENT_LEADING)?;
         let fmt_battery_status = make_fmt(11.0, 600, DWRITE_TEXT_ALIGNMENT_TRAILING)?;
+        let fmt_battery_compact = make_fmt(10.5, 600, DWRITE_TEXT_ALIGNMENT_CENTER)?;
         let fmt_clock_big = make_fmt(34.0, 700, DWRITE_TEXT_ALIGNMENT_CENTER)?;
         let fmt_focus_big = make_fmt(32.0, 700, DWRITE_TEXT_ALIGNMENT_LEADING)?;
         let fmt_media_time = make_fmt(10.0, 500, DWRITE_TEXT_ALIGNMENT_TRAILING)?;
@@ -485,6 +522,7 @@ impl IslandCanvas {
             fmt_pill_btn,
             fmt_battery_pct,
             fmt_battery_status,
+            fmt_battery_compact,
             fmt_clock_big,
             fmt_focus_big,
             fmt_media_time,
@@ -965,9 +1003,14 @@ impl IslandCanvas {
         // Right info: active track/reminder title or calm date/weather
         let has_compact_play =
             !has_toast && m.has_media_controls && !m.has_reminder && pw >= 200.0;
-        let right_pad = if has_compact_play { 36.0 } else { 14.0 };
+        let bat_rect = compact_battery_rect(m, px, py, pw, ph);
         let text_x = div_x + 9.0;
-        let text_w = (px + pw - right_pad - text_x).max(20.0);
+        let text_right = if let Some(bat_r) = bat_rect {
+            bat_r.x - 8.0
+        } else {
+            px + pw - if has_compact_play { 36.0 } else { 14.0 }
+        };
+        let text_w = (text_right - text_x).max(20.0);
         let focus_compact_text = if show_focus_compact {
             format!(
                 "专注 {:02}:{:02}",
@@ -993,6 +1036,10 @@ impl IslandCanvas {
             info_color,
             0.95 * alpha,
         );
+
+        if let Some(bat_r) = bat_rect {
+            self.draw_compact_battery_capsule(m, bat_r, alpha);
+        }
 
         // Optional borderless play/pause icon ONLY when music is active
         if has_compact_play {
@@ -2407,6 +2454,168 @@ impl IslandCanvas {
                 self.rt.FillGeometry(&path, &self.brush, None);
             }
         }
+    }
+
+    unsafe fn draw_mini_bolt_icon(&self, x: f32, y: f32, color: u32, alpha: f32) {
+        if let Ok(path) = self.d2d.CreatePathGeometry() {
+            if let Ok(sink) = path.Open() {
+                sink.BeginFigure(Vector2 { X: x + 3.8, Y: y }, D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(Vector2 { X: x, Y: y + 5.6 });
+                sink.AddLine(Vector2 {
+                    X: x + 2.8,
+                    Y: y + 5.6,
+                });
+                sink.AddLine(Vector2 {
+                    X: x + 1.4,
+                    Y: y + 9.8,
+                });
+                sink.AddLine(Vector2 {
+                    X: x + 6.6,
+                    Y: y + 3.8,
+                });
+                sink.AddLine(Vector2 {
+                    X: x + 3.8,
+                    Y: y + 3.8,
+                });
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                let _ = sink.Close();
+                self.brush.SetColor(&rgba(color, 0.98 * alpha));
+                self.rt.FillGeometry(&path, &self.brush, None);
+            }
+        }
+    }
+
+    unsafe fn draw_compact_battery_capsule(&self, m: &RenderModel, rect: DipRect, alpha: f32) {
+        let pct = m.battery_pct;
+        let critical = !m.battery_charging && pct.is_some_and(|p| p <= 10);
+        let low = !m.battery_charging && pct.is_some_and(|p| p <= 20);
+        let hovered = m.hover_action == Some(HitAction::ExpandMonitor);
+        let boost = if hovered { 0.08 } else { 0.0 };
+
+        let (bg_rgb, bg_a, border_rgb, border_a, shell_rgb, fill_rgb, text_rgb) =
+            if m.battery_charging {
+                (
+                    0x10B981u32,
+                    0.22 + boost,
+                    0x34D399u32,
+                    0.50 + boost,
+                    0x6EE7B7u32,
+                    0x34D399u32,
+                    0xECFDF5u32,
+                )
+            } else if critical {
+                (
+                    0xEF4444u32,
+                    0.24 + boost,
+                    0xFB7185u32,
+                    0.56 + boost,
+                    0xFDA4AFu32,
+                    0xFB7185u32,
+                    0xFFE4E6u32,
+                )
+            } else if low {
+                (
+                    0xF59E0Bu32,
+                    0.22 + boost,
+                    0xFBBF24u32,
+                    0.52 + boost,
+                    0xFDE68Au32,
+                    0xFBBF24u32,
+                    0xFEF3C7u32,
+                )
+            } else if m.battery_plugged {
+                (
+                    0x34D399u32,
+                    0.14 + boost,
+                    0x34D399u32,
+                    0.34 + boost,
+                    0xA7F3D0u32,
+                    0x34D399u32,
+                    0xF1F5F9u32,
+                )
+            } else {
+                let fill = if pct.is_some_and(|p| p >= 60) {
+                    0x34D399u32
+                } else {
+                    0xE2E8F0u32
+                };
+                (
+                    0xFFFFFFu32,
+                    0.095 + boost,
+                    0xFFFFFFu32,
+                    0.18 + boost,
+                    0xCBD5E1u32,
+                    fill,
+                    0xF1F5F9u32,
+                )
+            };
+
+        let pill = D2D1_ROUNDED_RECT {
+            rect: rect.to_d2d(),
+            radiusX: rect.h * 0.5,
+            radiusY: rect.h * 0.5,
+        };
+        self.brush.SetColor(&rgba(bg_rgb, bg_a * alpha));
+        self.rt.FillRoundedRectangle(&pill, &self.brush);
+        self.brush.SetColor(&rgba(border_rgb, border_a * alpha));
+        self.rt.DrawRoundedRectangle(&pill, &self.brush, 0.85, None);
+
+        let cy = rect.y + rect.h * 0.5;
+        let (bat_x, bat_w, bat_h, text_x) = if m.battery_charging {
+            let pulse = 0.82 + 0.18 * m.pulse_phase.sin();
+            self.draw_mini_bolt_icon(rect.x + 5.2, cy - 4.9, fill_rgb, alpha * pulse);
+            (rect.x + 13.0, 14.5f32, 8.6f32, rect.x + 30.8)
+        } else {
+            (rect.x + 7.2, 15.8f32, 9.0f32, rect.x + 26.8)
+        };
+
+        let bat_y = cy - bat_h * 0.5;
+        self.brush.SetColor(&rgba(shell_rgb, 0.84 * alpha));
+        self.rt.DrawRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: DipRect::new(bat_x, bat_y, bat_w, bat_h).to_d2d(),
+                radiusX: 2.0,
+                radiusY: 2.0,
+            },
+            &self.brush,
+            1.0,
+            None,
+        );
+        self.brush.SetColor(&rgba(shell_rgb, 0.72 * alpha));
+        self.rt.FillRoundedRectangle(
+            &D2D1_ROUNDED_RECT {
+                rect: DipRect::new(bat_x + bat_w + 0.9, cy - 1.9, 1.5, 3.8).to_d2d(),
+                radiusX: 0.65,
+                radiusY: 0.65,
+            },
+            &self.brush,
+        );
+        if let Some(level) = pct.filter(|&p| p > 0) {
+            let max_fill_w = (bat_w - 3.0).max(2.0);
+            let fill_w = (max_fill_w * (level.min(100) as f32 / 100.0)).max(1.8);
+            self.brush.SetColor(&rgba(fill_rgb, 0.95 * alpha));
+            self.rt.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: DipRect::new(bat_x + 1.5, bat_y + 1.5, fill_w, (bat_h - 3.0).max(2.0))
+                        .to_d2d(),
+                    radiusX: 1.0,
+                    radiusY: 1.0,
+                },
+                &self.brush,
+            );
+        }
+
+        let label = pct
+            .map(|p| format!("{p}%"))
+            .unwrap_or_else(|| "--".to_string());
+        let text_w = (rect.x + rect.w - text_x - 4.0).max(24.0);
+        self.draw_text(
+            &label,
+            &self.fmt_battery_compact,
+            DipRect::new(text_x, rect.y - 0.5, text_w, rect.h),
+            text_rgb,
+            0.98 * alpha,
+        );
     }
 
     unsafe fn draw_text(

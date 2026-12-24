@@ -4,7 +4,9 @@ pub mod bridge;
 pub mod desktop_tools;
 pub mod diagnostics;
 pub mod live_wallpaper;
+pub mod network_acceleration;
 pub mod radio;
+pub mod quick_setup;
 pub mod tray_popup;
 pub mod updater;
 pub mod wallpaper_downloader;
@@ -35,6 +37,9 @@ pub fn app_version() -> &'static str {
 pub use live_wallpaper::{
     current_status as current_live_wallpaper_status, restore_saved_live_wallpaper_async,
     stop_live_wallpaper, stop_live_wallpaper_for_shutdown, toggle_live_wallpaper_paused,
+};
+pub use wallpaper_storage::{
+    scan_wallpaper_library_now, scan_wallpaper_library_on_startup_async,
 };
 
 #[cfg(windows)]
@@ -76,6 +81,11 @@ pub fn webview2_runtime_version() -> Option<String> {
 pub fn run_studio(initial_page: Option<&str>) -> Result<(), String> {
     #[cfg(windows)]
     {
+        let _ = std::thread::Builder::new()
+            .name("harbor-studio-wp-scan".into())
+            .spawn(|| {
+                let _ = wallpaper_storage::scan_wallpaper_library_now();
+            });
         let page = bridge::normalize_page(initial_page.unwrap_or("overview")).to_string();
         host::run_host(host::HostKind::Studio { initial_page: page })
     }
@@ -209,17 +219,18 @@ pub fn restore_saved_glass_widgets() {
             return;
         }
         let kinds = data.open_widgets;
-        let has_organizer = kinds
-            .iter()
-            .any(|k| widget_store::is_organizer_kind(k));
         let _ = std::thread::Builder::new()
             .name("harbor-widgets-restore".to_string())
             .spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(750));
-                if has_organizer {
-                    let _ = desktop_tools::set_desktop_icons_hidden(true);
-                }
                 for kind in kinds {
+                    if widget_store::is_organizer_kind(&kind) {
+                        match quick_setup::open_organizer(&kind) {
+                            Ok(()) => { let _ = desktop_tools::set_desktop_icons_hidden(true); }
+                            Err(error) => harbor_app_preferences::runtime_log::error("organizer", error),
+                        }
+                        continue;
+                    }
                     if !is_glass_widget_running(&kind) {
                         let k = kind.clone();
                         let _ = std::thread::Builder::new()

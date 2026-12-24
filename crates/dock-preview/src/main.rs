@@ -90,6 +90,21 @@ fn report_main_error<W: Write>(stderr: &mut W, error: &str) -> (Result<(), Strin
     };
     (stderr_result, detail)
 }
+
+fn process_component_role(args: &[OsString]) -> String {
+    let Some(first) = args.first().and_then(|s| s.to_str()) else {
+        return "dock".to_string();
+    };
+    if !first.starts_with("--") {
+        return "dock".to_string();
+    }
+    let raw = first.trim_start_matches("--");
+    if raw.is_empty() {
+        "dock".to_string()
+    } else {
+        raw.to_ascii_lowercase()
+    }
+}
 const USAGE: &str = concat!(
     "HarborDock [--version | --support-scope | --login-callback URI [--window TITLE] | --edge-dock [--edge bottom/top/left/right] [--mode transparent/frosted/liquid/solid] | --windowed | --launcher | --clock | --clock-check | ",
     "--calendar | --calendar-check | --widget-style-check | --countdown-days | --countdown-days-check | ",
@@ -315,6 +330,9 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a] if a == "--studio-check" => {
             let msg = harbor_studio::self_check()?;
             write_stdout_line(&msg)
+        }
+        [a] if a == "--wallpaper-network-check" => {
+            write_stdout_line(&harbor_studio::network_acceleration::direct_network_check()?)
         }
         [a] if a == "--settings-check" => {
             harbor_settings_panel::self_check()?;
@@ -668,7 +686,10 @@ fn run(args: &[OsString]) -> Result<(), String> {
 fn main() {
     harbor_studio::set_app_version(env!("CARGO_PKG_VERSION"));
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let role = process_component_role(&args);
+    harbor_app_preferences::runtime_log::install_panic_hook(&role);
     if let Err(e) = run(&args) {
+        harbor_app_preferences::runtime_log::error(&role, format!("进程启动/运行异常：{e}"));
         let mut stderr = io::stderr().lock();
         let (stderr_result, detail) = report_main_error(&mut stderr, &e);
         drop(stderr);

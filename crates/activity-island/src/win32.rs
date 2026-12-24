@@ -64,6 +64,7 @@ const CMD_HIDE_ISLAND: u32 = 7452;
 const CMD_OPEN_STUDIO: u32 = 7453;
 const CMD_RESET_POSITION: u32 = 7454;
 const CMD_SWITCH_MACOS_STYLE: u32 = 7455;
+const CMD_SHOW_PERSISTENT: u32 = 7456;
 const CMD_SHAPE_CAPSULE: u32 = 7470;
 const CMD_SHAPE_NOTCH: u32 = 7471;
 const CMD_MAT_OBSIDIAN: u32 = 7472;
@@ -72,6 +73,7 @@ const CMD_MAT_FROSTED: u32 = 7474;
 const CMD_MAT_ACRYLIC: u32 = 7475;
 const CMD_TOGGLE_FULLSCREEN_HIDE: u32 = 7476;
 const CMD_TOGGLE_HOVER_EXPAND: u32 = 7477;
+const CMD_TOGGLE_SHOW_BATTERY: u32 = 7478;
 const CMD_CARE_WATER_OFF: u32 = 7480;
 const CMD_CARE_WATER_45: u32 = 7481;
 const CMD_CARE_WATER_60: u32 = 7482;
@@ -90,6 +92,8 @@ const HOVER_TIMER: usize = 7491;
 const ANIM_FRAME_MS: u32 = 16;
 const COMPACT_IDLE: [f32; 2] = [216.0, 34.0];
 const COMPACT_MAX_WIDTH: f32 = 376.0;
+const COMPACT_BATTERY_EXTRA_W: f32 = 74.0;
+const COMPACT_MAX_WIDTH_BATTERY: f32 = 436.0;
 const IDLE_HIDE_DELAY_MS: u64 = 3500;
 const EXPANDED_IDLE: [f32; 2] = [420.0, 238.0 + TAB_BAR_OFFSET];
 const EXPANDED_ACTIVE: [f32; 2] = [420.0, 290.0 + TAB_BAR_OFFSET];
@@ -698,6 +702,7 @@ struct State {
     hide_fullscreen: bool,
     fullscreen_suppressed: bool,
     hover_expand: bool,
+    show_battery: bool,
     hover_expanded: bool,
     hover_enter_since: Option<std::time::Instant>,
     hover_leave_collapse_since: Option<std::time::Instant>,
@@ -783,13 +788,29 @@ fn estimate_text_dip(value: &str) -> f32 {
         .sum()
 }
 
-fn adaptive_compact_width(active: bool, title: &str, has_media_controls: bool) -> f32 {
+fn adaptive_compact_width(
+    active: bool,
+    title: &str,
+    has_media_controls: bool,
+    show_battery_capsule: bool,
+) -> f32 {
+    let bat_extra = if show_battery_capsule {
+        COMPACT_BATTERY_EXTRA_W
+    } else {
+        0.0
+    };
+    let idle_w = COMPACT_IDLE[0] + bat_extra;
+    let max_w = if show_battery_capsule {
+        COMPACT_MAX_WIDTH_BATTERY
+    } else {
+        COMPACT_MAX_WIDTH
+    };
     if !active {
-        return COMPACT_IDLE[0];
+        return idle_w;
     }
     let text_dip = estimate_text_dip(title).min(200.0);
-    let chrome_dip = if has_media_controls { 142.0 } else { 114.0 };
-    (text_dip + chrome_dip).clamp(COMPACT_IDLE[0], COMPACT_MAX_WIDTH)
+    let chrome_dip = if has_media_controls { 142.0 } else { 114.0 } + bat_extra;
+    (text_dip + chrome_dip).clamp(idle_w, max_w)
 }
 
 fn local_deadline(millis: i64) -> Option<String> {
@@ -869,13 +890,25 @@ fn target_geometry(s: &State) -> (f32, f32, f32) {
             let h = COMPACT_IDLE[1] + 4.0;
             return (w, h, h * 0.5);
         }
-        let base_w = if !s.active && s.focus_running {
-            232.0
+        let show_bat = s.power.has_battery && s.show_battery;
+        let bat_extra = if show_bat {
+            COMPACT_BATTERY_EXTRA_W
         } else {
-            s.compact_width_dip.clamp(COMPACT_IDLE[0], COMPACT_MAX_WIDTH)
+            0.0
+        };
+        let min_w = COMPACT_IDLE[0] + bat_extra;
+        let max_w = if show_bat {
+            COMPACT_MAX_WIDTH_BATTERY
+        } else {
+            COMPACT_MAX_WIDTH
+        };
+        let base_w = if !s.active && s.focus_running {
+            232.0 + bat_extra
+        } else {
+            s.compact_width_dip.clamp(min_w, max_w)
         };
         if s.hovered && !should_hide_idle(s) {
-            let w = (base_w + 16.0).min(COMPACT_MAX_WIDTH);
+            let w = (base_w + 16.0).min(max_w);
             let h = COMPACT_IDLE[1] + 4.0;
             (w, h, h * 0.5)
         } else {
@@ -1194,8 +1227,10 @@ fn build_model(s: &State) -> RenderModel {
         mem_meta,
         net_summary,
         has_battery: s.power.has_battery,
+        show_battery: s.show_battery,
         battery_pct: s.power.battery_percent,
         battery_charging: s.power.charging,
+        battery_plugged: s.power.plugged,
         battery_status: battery_status_label(s.power, lang),
         tab: s.tab,
         tab_slide: s.motion.tab_slide.value,
@@ -1489,6 +1524,7 @@ fn persist_shell_state(state: &State) {
     let material = material_to_str(state.material).to_string();
     let hide_fullscreen = state.hide_fullscreen;
     let hover_expand = state.hover_expand;
+    let show_battery = state.show_battery;
     let care_water_mins = state.care_water_mins;
     let care_stand_mins = state.care_stand_mins;
     let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
@@ -1501,6 +1537,7 @@ fn persist_shell_state(state: &State) {
         s.island_material = material;
         s.island_hide_fullscreen = hide_fullscreen;
         s.island_hover_expand = hover_expand;
+        s.island_show_battery = show_battery;
         s.island_care_water_mins = care_water_mins;
         s.island_care_stand_mins = care_stand_mins;
     });
@@ -1667,7 +1704,12 @@ fn render(hwnd: HWND) {
         let playing = playing_opt.unwrap_or(false) && s.reminder.is_none();
         let prev_active = s.active;
         s.active = active_view;
-        s.compact_width_dip = adaptive_compact_width(active_view, &title, has_media_controls);
+        s.compact_width_dip = adaptive_compact_width(
+            active_view,
+            &title,
+            has_media_controls,
+            s.power.has_battery && s.show_battery,
+        );
         if active_view {
             s.tucked = false;
             s.last_activity = std::time::Instant::now();
@@ -1944,6 +1986,19 @@ fn execute_action(hwnd: HWND, action: HitAction) {
         }
         HitAction::ToggleTopmost => {
             handle_command(hwnd, CMD_TOGGLE_TOPMOST);
+            return;
+        }
+        HitAction::ExpandMonitor => {
+            if let Some(cell) = unsafe { slot(hwnd) } {
+                let mut s = cell.borrow_mut();
+                s.tab = ExpandTab::Monitor;
+                let reduced = reduced_motion_enabled(&s.policy);
+                s.motion
+                    .set_tab_target(tab_to_index(ExpandTab::Monitor), reduced);
+                s.sec_tick_due = std::time::Instant::now();
+                let _ = refresh_live_seconds(&mut s);
+            }
+            set_expanded(hwnd, true);
             return;
         }
         HitAction::TabMonitor
@@ -2406,10 +2461,12 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
         }
         let (sec_repaint, focus_done) = refresh_live_seconds(&mut s);
         let mut power_changed = false;
+        let mut power_visual_changed = false;
         let mut power_toast: Option<(String, u32, bool, u64)> = None;
         if now >= s.power_due {
             let next_power = sample_power_status();
             power_changed = next_power.has_battery != s.power.has_battery;
+            power_visual_changed = next_power != s.power;
             let lang = s.prefs.language;
             power_toast = detect_power_event(s.power, next_power, &mut s.low_battery_warned, lang);
             s.power = next_power;
@@ -2541,7 +2598,7 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             prev_summoned != s.summoned || toast_expired,
             collapse,
             hover_expand_now,
-            sec_repaint || clip_flash_expired,
+            sec_repaint || clip_flash_expired || power_visual_changed,
             focus_done,
             care_toast,
             power_toast,
@@ -2724,6 +2781,17 @@ fn handle_command(hwnd: HWND, id: u32) -> bool {
             present_now(hwnd);
             true
         }
+        CMD_SHOW_PERSISTENT => {
+            {
+                let mut s = cell.borrow_mut();
+                s.auto_hide = false;
+                s.tucked = false;
+                s.last_activity = std::time::Instant::now();
+                persist_shell_state(&s);
+            }
+            sync_targets(hwnd, false);
+            true
+        }
         CMD_TOGGLE_AUTOHIDE => {
             let next = {
                 let mut s = cell.borrow_mut();
@@ -2856,6 +2924,29 @@ fn handle_command(hwnd: HWND, id: u32) -> bool {
             );
             true
         }
+        CMD_TOGGLE_SHOW_BATTERY => {
+            let next = {
+                let mut s = cell.borrow_mut();
+                s.show_battery = !s.show_battery;
+                s.tucked = false;
+                s.last_activity = std::time::Instant::now();
+                persist_shell_state(&s);
+                s.show_battery
+            };
+            render(hwnd);
+            trigger_toast_kind(
+                hwnd,
+                if next {
+                    "已开启灵动岛缩略电量胶囊"
+                } else {
+                    "已关闭缩略电量胶囊"
+                },
+                0x34D399,
+                true,
+                1800,
+            );
+            true
+        }
         CMD_CARE_WATER_OFF | CMD_CARE_WATER_45 | CMD_CARE_WATER_60 => {
             let mins = match id {
                 CMD_CARE_WATER_45 => 45,
@@ -2974,6 +3065,8 @@ unsafe fn show_context_menu(hwnd: HWND) {
         material,
         hide_fs,
         hover_exp,
+        show_bat,
+        has_bat,
         water_mins,
         stand_mins,
         pr,
@@ -2990,6 +3083,8 @@ unsafe fn show_context_menu(hwnd: HWND) {
             s.material,
             s.hide_fullscreen,
             s.hover_expand,
+            s.show_battery,
+            s.power.has_battery,
             s.care_water_mins,
             s.care_stand_mins,
             pr,
@@ -3064,7 +3159,7 @@ unsafe fn show_context_menu(hwnd: HWND) {
         menu::Entry::action(CMD_WIDGET_SPECTRUM, "音频频谱", menu::Icon::Center),
         menu::Entry::action(CMD_WIDGET_PERF, "性能监控浮窗", menu::Icon::Center),
     ];
-    let entries = vec![
+    let mut entries = vec![
         menu::Entry::Header("HarborDock 灵动岛".into()),
         menu::Entry::action(CMD_OPEN_STUDIO, "打开主控台 Studio", menu::Icon::Studio),
         menu::Entry::submenu("桌面玻璃小组件", menu::Icon::Studio, widget_children),
@@ -3101,11 +3196,21 @@ unsafe fn show_context_menu(hwnd: HWND) {
             menu::Icon::AutoHide,
             hover_exp,
         ),
+    ];
+    if has_bat {
+        entries.push(menu::Entry::checked(
+            CMD_TOGGLE_SHOW_BATTERY,
+            "缩略胶囊显示笔记本电量",
+            menu::Icon::Topmost,
+            show_bat,
+        ));
+    }
+    entries.extend([
         menu::Entry::submenu("缩放比例", menu::Icon::Scale, scale_children),
         menu::Entry::action(CMD_RESET_POSITION, "重置位置到顶部居中", menu::Icon::Center),
         menu::Entry::Separator,
         menu::Entry::danger(CMD_HIDE_ISLAND, "关闭灵动岛", menu::Icon::Power),
-    ];
+    ]);
     let mut cursor: POINT = zeroed();
     GetCursorPos(&mut cursor);
     let anchor = if !expanded {
@@ -3451,17 +3556,25 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             0
         }
         WM_POWERBROADCAST_MSG => {
-            let ev = slot(hwnd).and_then(|cell| {
+            let (ev, geom_changed, visual_changed) = slot(hwnd)
+                .map(|cell| {
                 let mut s = cell.borrow_mut();
                 let next_power = sample_power_status();
+                let geom = next_power.has_battery != s.power.has_battery;
+                let visual = next_power != s.power;
                 let lang = s.prefs.language;
                 let ev = detect_power_event(s.power, next_power, &mut s.low_battery_warned, lang);
                 s.power = next_power;
                 s.power_due = std::time::Instant::now() + std::time::Duration::from_secs(3);
-                ev
-            });
+                (ev, geom, visual)
+            })
+                .unwrap_or((None, false, false));
             if let Some((text, accent, is_check, dur)) = ev {
                 trigger_toast_kind(hwnd, text, accent, is_check, dur);
+            } else if geom_changed {
+                render(hwnd);
+            } else if visual_changed {
+                present_now(hwnd);
             }
             1
         }
@@ -3650,6 +3763,13 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
     let now_boot = std::time::Instant::now();
     let initial_shape = parse_island_shape(&saved_shell.island_shape);
     let initial_material = parse_island_material(&saved_shell.island_material);
+    let initial_power = sample_power_status();
+    let initial_compact_w = COMPACT_IDLE[0]
+        + if initial_power.has_battery && saved_shell.island_show_battery {
+            COMPACT_BATTERY_EXTRA_W
+        } else {
+            0.0
+        };
     let state = Box::new(RefCell::new(State {
         view: View::from_observation(&observation),
         music: reader.as_ref().and_then(|source| source.controls(&observation)),
@@ -3691,6 +3811,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         hide_fullscreen: saved_shell.island_hide_fullscreen,
         fullscreen_suppressed: false,
         hover_expand: saved_shell.island_hover_expand,
+        show_battery: saved_shell.island_show_battery,
         hover_expanded: false,
         hover_enter_since: None,
         hover_leave_collapse_since: None,
@@ -3720,8 +3841,8 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         last_frame: std::time::Instant::now(),
         anim_running: false,
         pulse_phase: 0.0,
-        compact_width_dip: COMPACT_IDLE[0],
-        motion: IslandMotion::new(COMPACT_IDLE[0], COMPACT_IDLE[1], COMPACT_IDLE[1] * 0.5),
+        compact_width_dip: initial_compact_w,
+        motion: IslandMotion::new(initial_compact_w, COMPACT_IDLE[1], COMPACT_IDLE[1] * 0.5),
         percent: initial_percent,
         dpi: 96,
         scale: 1.0,
@@ -3729,7 +3850,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         policy,
         theme_accent: load_studio_theme_accent(),
         is_default_profile,
-        power: sample_power_status(),
+        power: initial_power,
         power_due: std::time::Instant::now() + std::time::Duration::from_secs(2),
         low_battery_warned: false,
         audio_hw: sample_audio_hw_status(),
@@ -4092,7 +4213,7 @@ mod tests {
         };
         let (w, h, r) = if !expanded {
             (
-                adaptive_compact_width(active, "晴天 - 周杰伦", media),
+                adaptive_compact_width(active, "晴天 - 周杰伦", media, has_battery),
                 COMPACT_IDLE[1],
                 COMPACT_IDLE[1] * 0.5,
             )
@@ -4132,8 +4253,10 @@ mod tests {
             mem_meta: "可用 16.6G".into(),
             net_summary: "↓ 12.4 KB/s   ↑ 3.1 KB/s".into(),
             has_battery,
+            show_battery: true,
             battery_pct: has_battery.then_some(78),
             battery_charging: has_battery,
+            battery_plugged: has_battery,
             battery_status: if has_battery { "充电中" } else { "" }.into(),
             tab,
             tab_slide: tab_to_index(tab),
@@ -4355,18 +4478,37 @@ mod tests {
     #[test]
     fn adaptive_compact_width_scales_with_content_and_clamps() {
         assert_eq!(
-            adaptive_compact_width(false, "很长的标题", false),
+            adaptive_compact_width(false, "很长的标题", false, false),
             COMPACT_IDLE[0]
         );
-        let short = adaptive_compact_width(true, "夜曲", false);
+        assert_eq!(
+            adaptive_compact_width(false, "很长的标题", false, true),
+            COMPACT_IDLE[0] + COMPACT_BATTERY_EXTRA_W
+        );
+        let short = adaptive_compact_width(true, "夜曲", false, false);
         let long = adaptive_compact_width(
             true,
             "这是一段非常非常长的实时歌曲标题测试内容用于验证上限裁剪",
+            true,
+            false,
+        );
+        let long_bat = adaptive_compact_width(
+            true,
+            "这是一段非常非常长的实时歌曲标题测试内容用于验证上限裁剪",
+            true,
             true,
         );
         assert!(short >= COMPACT_IDLE[0]);
         assert!(long <= COMPACT_MAX_WIDTH);
         assert!(long >= short);
+        assert!(long_bat <= COMPACT_MAX_WIDTH_BATTERY);
+        assert!(long_bat > long);
+
+        let compact_laptop = sample_model(false, false, false, false, true, ExpandTab::Monitor);
+        let zones = hit_zones(&compact_laptop);
+        assert!(zones.iter().any(|z| z.action == HitAction::ExpandMonitor));
+        let compact_desktop = sample_model(false, false, false, false, false, ExpandTab::Monitor);
+        assert!(hit_zones(&compact_desktop).is_empty());
     }
 
     #[test]

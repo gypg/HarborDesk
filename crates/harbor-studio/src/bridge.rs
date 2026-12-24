@@ -55,23 +55,38 @@ pub struct TelemetryPayload {
     pub gpu_ready: bool,
 }
 
+#[derive(Clone)]
+struct LocalWallpaperCache {
+    library_dir: String,
+    categories: Vec<String>,
+    local_files: Vec<Value>,
+    favorites_count: usize,
+    history_count: usize,
+    active_count: usize,
+}
+
 #[derive(Default)]
 struct StateCache {
     brightness: Option<(Instant, crate::audio::BrightnessState)>,
     audio_outputs: Option<(Instant, Vec<crate::audio::AudioOutputDevice>)>,
     desktop_items: Option<(Instant, Vec<crate::desktop_tools::DesktopItem>)>,
-    wallpapers: Option<(Instant, String, Value)>,
+    local_wallpapers: Option<(Instant, u64, String, LocalWallpaperCache)>,
     music: Option<(Instant, Value)>,
 }
 
 impl StateCache {
+    fn invalidate_volatile(&mut self) {
+        self.local_wallpapers = None;
+        self.audio_outputs = None;
+    }
+
     fn invalidate_for_action(&mut self, action: &str) {
         match action {
             "getState" | "refresh" => {
                 self.brightness = None;
                 self.audio_outputs = None;
                 self.desktop_items = None;
-                self.wallpapers = None;
+                self.local_wallpapers = None;
                 self.music = None;
             }
             "setSystemBrightness" => {
@@ -96,20 +111,40 @@ impl StateCache {
                 self.desktop_items = None;
             }
             "applyWallpaper"
+            | "applyWallpaperFile"
             | "applySceneWallpaper"
+            | "applyWallpaperScene"
             | "stopLiveWallpaper"
             | "toggleLiveWallpaperMute"
+            | "toggleLiveWallpaperPause"
+            | "setLiveWallpaperPausePolicy"
+            | "setLiveWallpaperDisplayMode"
+            | "setLiveWallpaperEngine"
             | "pickWallpaper"
+            | "pickWallpaperFile"
             | "pickWallpaperDir"
+            | "pickWallpaperStorageDir"
+            | "rescanWallpaperLibrary"
             | "deleteLocalWallpaper"
             | "setWallpaperEngine"
             | "pickMpvPath"
+            | "pickMpvExe"
+            | "installMpvRuntime"
+            | "cancelMpvRuntimeInstall"
+            | "clearCustomMpvPath"
             | "browseOnlineWallpapers"
             | "downloadOnlineWallpaper"
+            | "pauseWallpaperDownload"
+            | "resumeWallpaperDownload"
+            | "cancelWallpaperDownload"
+            | "removeWallpaperDownload"
+            | "clearFinishedWallpaperDownloads"
+            | "toggleOnlineWallpaperFavorite"
             | "syncCloudManifest"
+            | "refreshCloudWallpapers"
             | "downloadCloudWallpaper"
             | "setPreferences" => {
-                self.wallpapers = None;
+                self.local_wallpapers = None;
             }
             _ => {}
         }
@@ -495,6 +530,10 @@ impl StudioBridge {
         self.last_telemetry.clone()
     }
 
+    pub fn invalidate_volatile_caches(&mut self) {
+        self.cache.invalidate_volatile();
+    }
+
     pub fn full_state_json(&mut self) -> Value {
         let telemetry = self.poll_telemetry();
         let prefs = harbor_app_preferences::load_from_env();
@@ -547,18 +586,7 @@ impl StudioBridge {
 
         let widgets = collect_widgets();
         let now_inst = Instant::now();
-        let wallpapers = match &self.cache.wallpapers {
-            Some((ts, dir, val))
-                if dir == &wallpaper_dir && ts.elapsed() < Duration::from_secs(6) =>
-            {
-                val.clone()
-            }
-            _ => {
-                let fresh = collect_wallpapers(&wallpaper_dir);
-                self.cache.wallpapers = Some((now_inst, wallpaper_dir.clone(), fresh.clone()));
-                fresh
-            }
-        };
+        let wallpapers = collect_wallpapers(&mut self.cache.local_wallpapers, &wallpaper_dir);
         let music = match &self.cache.music {
             Some((ts, val)) if ts.elapsed() < Duration::from_secs(15) => val.clone(),
             _ => {
@@ -635,10 +663,16 @@ impl StudioBridge {
             })
             .collect();
 
+        let (autostart_effective, autostart_registered, autostart_disabled_by_windows) =
+            read_autostart_status(prefs.autostart);
+
         json!({
             "type": "state",
             "initialPage": self.initial_page,
             "app": {
+                "onboardingVersion": shell_state.onboarding_version,
+                "onboardingStatus": shell_state.onboarding_status,
+                "minimalBeautyEnabled": shell_state.minimal_beauty_enabled,
                 "version": crate::app_version(),
                 "webview2Version": crate::webview2_runtime_version().unwrap_or_default(),
                 "language": language_code(prefs.language),
@@ -649,7 +683,9 @@ impl StudioBridge {
                 "prefDark": palette.dark,
                 "highContrast": palette.high_contrast,
                 "interfaceScale": prefs.interface_scale,
-                "autostart": prefs.autostart,
+                "autostart": autostart_effective,
+                "autostartRegistered": autostart_registered,
+                "autostartDisabledByWindows": autostart_disabled_by_windows,
                 "balancedMode": prefs.balanced_mode,
                 "gameMode": prefs.game_mode,
                 "autoGameMode": prefs.auto_game_mode,
@@ -684,6 +720,7 @@ impl StudioBridge {
                 "material": shell_state.island_material,
                 "hideFullscreen": shell_state.island_hide_fullscreen,
                 "hoverExpand": shell_state.island_hover_expand,
+                "showBattery": shell_state.island_show_battery,
                 "scalePercent": shell_state.island_scale_percent,
                 "offsetX": shell_state.island_offset_x,
                 "topY": shell_state.island_top_y,
@@ -716,6 +753,7 @@ impl StudioBridge {
             "themes": themes_json,
             "telemetry": telemetry,
             "update": crate::updater::state_json(),
+            "networkAcceleration": crate::network_acceleration::state_json(),
         })
     }
 
@@ -723,15 +761,82 @@ impl StudioBridge {
         let req: BridgeRequest = match serde_json::from_str(raw) {
             Ok(v) => v,
             Err(e) => {
+                harbor_app_preferences::runtime_log::error(
+                    "studio-rpc",
+                    format!("收到非法 JSON 请求：{e}"),
+                );
                 return (
                     None,
                     json!({ "type": "result", "ok": false, "error": format!("无效请求：{e}") }),
                 );
             }
         };
+        let action_name = req.action.clone();
+        let (cmd, resp) = self.handle_message_inner(req);
+        if resp.get("ok").and_then(Value::as_bool) == Some(false) {
+            let err_msg = resp
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("未知错误");
+            let comp = crate::diagnostics::component_for_rpc_action(&action_name);
+            harbor_app_preferences::runtime_log::error(
+                comp,
+                format!("RPC `{action_name}` 失败：{err_msg}"),
+            );
+        }
+        (cmd, resp)
+    }
+
+    fn handle_message_inner(&mut self, req: BridgeRequest) -> (Option<WindowCommand>, Value) {
         let id = req.id.clone();
         self.cache.invalidate_for_action(&req.action);
         match req.action.as_str() {
+            "getNetworkAcceleration" => (None, json!({"type":"result", "replyTo":id, "ok":true,
+                "networkAcceleration":crate::network_acceleration::state_json()})),
+            "scanNetworkAcceleration" => {
+                match crate::network_acceleration::start_scan() {
+                    Ok(()) => (None, json!({"type":"result", "replyTo":id, "ok":true,
+                        "networkAcceleration":crate::network_acceleration::state_json()})),
+                    Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false,"error":e})),
+                }
+            }
+            "disableNetworkAcceleration" => {
+                match harbor_app_preferences::shell_state::update_in_env(|s| s.cloudflare_acceleration_enabled = false) {
+                    Ok(_) => (None, json!({"type":"result", "replyTo":id, "ok":true,
+                        "networkAcceleration":crate::network_acceleration::state_json(),"toast":"已恢复系统下载线路"})),
+                    Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false,"error":e})),
+                }
+            }
+            "finishOnboarding" => {
+                let skipped = req.payload.get("skipped").and_then(Value::as_bool).unwrap_or(false);
+                match harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.onboarding_version = crate::quick_setup::ONBOARDING_VERSION;
+                    s.onboarding_status = if skipped { "skipped" } else { "completed" }.into();
+                }) {
+                    Ok(_) => (None, json!({"type":"result", "replyTo":id, "ok":true, "state":self.full_state_json()})),
+                    Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":e})),
+                }
+            }
+            "applyMinimalBeauty" => {
+                match apply_minimal_beauty() {
+                    Ok(()) => (None, json!({"type":"result", "replyTo":id, "ok":true,
+                        "toast":"极简桌面已就绪：Dock、灵动岛、任务栏隐藏与桌面收纳", "state":self.full_state_json()})),
+                    Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":e, "state":self.full_state_json()})),
+                }
+            }
+            "restoreSystemDesktop" => {
+                crate::close_all_organizer_widgets();
+                let result = crate::desktop_tools::set_desktop_icons_hidden(false).and_then(|_| {
+                    crate::desktop_tools::restore_taskbar_default()?;
+                    harbor_app_preferences::shell_state::update_in_env(|s| s.minimal_beauty_enabled = false)?;
+                    Ok(())
+                });
+                match result {
+                    Ok(()) => (None, json!({"type":"result", "replyTo":id, "ok":true,
+                        "toast":"已恢复 Windows 任务栏与桌面图标", "state":self.full_state_json()})),
+                    Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":e})),
+                }
+            }
             "getState" => {
                 let mut payload = self.full_state_json();
                 if let Some(obj) = payload.as_object_mut() {
@@ -1761,6 +1866,31 @@ impl StudioBridge {
                     }),
                 )
             }
+            "toggleIslandShowBattery" => {
+                let prev = harbor_app_preferences::shell_state::load_from_env().island_show_battery;
+                let next = !prev;
+                if is_activity_island_running() {
+                    send_island_command(7478);
+                } else {
+                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+                        s.island_show_battery = next;
+                    });
+                }
+                let mut state = self.full_state_json();
+                if let Some(obj) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
+                    obj.insert("showBattery".into(), json!(next));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "toast": if next { "已开启灵动岛缩略电量胶囊" } else { "已关闭缩略电量胶囊" },
+                        "state": state
+                    }),
+                )
+            }
             "setIslandScale" => {
                 let percent = req
                     .payload
@@ -2584,7 +2714,7 @@ impl StudioBridge {
                         let mut msg = match info.playback_engine.as_str() {
                             "webview2" => "已切换至 WebView2 兼容模式（不触发游戏监控）".to_string(),
                             "mpv" if info.mpv_available => "已切换至 mpv 硬解模式（已就绪，全格式通用）".to_string(),
-                            "mpv" => "已设为 mpv 硬解，但当前未检测到 mpv.exe，暂由 WebView2 兜底；可点击「指定 mpv.exe」启用".to_string(),
+                            "mpv" => "已设为 mpv 硬解，本机尚未安装硬解组件，暂由 WebView2 兜底；可点击「一键安装硬解组件」自动配置".to_string(),
                             _ if info.mpv_available => "已切换至自动模式（优先使用 mpv 硬解）".to_string(),
                             _ => "已切换至自动模式（未检测到 mpv.exe，当前由 WebView2 播放）".to_string(),
                         };
@@ -2694,6 +2824,28 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                 ),
             },
+            "rescanWallpaperLibrary" => {
+                let scan = crate::wallpaper_storage::scan_wallpaper_library_now();
+                self.cache.local_wallpapers = None;
+                let mut msg = format!(
+                    "已扫描壁纸目录：共发现 {} 张壁纸（动态 {} · 静态 {}）",
+                    scan.total_count, scan.live_count, scan.static_count
+                );
+                if scan.stale_part_files > 0 {
+                    msg.push_str(&format!("，另有 {} 个未完成下载分片", scan.stale_part_files));
+                }
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": msg,
+                        "scan": scan,
+                        "state": self.full_state_json(),
+                    }),
+                )
+            }
             "pickMpvExe" => match crate::wallpaper_storage::pick_mpv_exe_dialog() {
                 Ok(Some(chosen)) => match crate::wallpaper_storage::set_mpv_path(&chosen) {
                     Ok(info) => {
@@ -2727,6 +2879,51 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                 ),
             },
+            "installMpvRuntime" => match crate::wallpaper_storage::start_mpv_runtime_install() {
+                Ok(st) => (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": st.message,
+                        "state": self.full_state_json(),
+                    }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
+            "cancelMpvRuntimeInstall" => {
+                let st = crate::wallpaper_storage::cancel_mpv_runtime_install();
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": st.message,
+                        "state": self.full_state_json(),
+                    }),
+                )
+            }
+            "clearCustomMpvPath" => match crate::wallpaper_storage::clear_custom_mpv_path() {
+                Ok(_) => (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "message": "已恢复自动检测硬解组件",
+                        "state": self.full_state_json(),
+                    }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
+                ),
+            },
             "exportDiagnosticReport" => {
                 let full_state = self.full_state_json();
                 match crate::diagnostics::export_diagnostic_report(&full_state) {
@@ -2741,6 +2938,7 @@ impl StudioBridge {
                                 "message": rep.summary,
                                 "reportPath": rep.path,
                                 "issueCount": rep.issue_count,
+                                "overview": rep.overview,
                                 "state": full_state,
                             }),
                         )
@@ -2750,6 +2948,19 @@ impl StudioBridge {
                         json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                     ),
                 }
+            }
+            "getDiagnosticSummary" => {
+                let full_state = self.full_state_json();
+                let overview = crate::diagnostics::collect_diagnostic_overview(&full_state);
+                (
+                    None,
+                    json!({
+                        "type": "result",
+                        "replyTo": id,
+                        "ok": true,
+                        "overview": overview,
+                    }),
+                )
             }
             "refreshCloudWallpapers" => {
                 let url = req
@@ -3798,6 +4009,67 @@ pub enum WindowCommand {
     SyncMaterial { blur: bool },
 }
 
+fn apply_minimal_beauty() -> Result<(), String> {
+    let previous = harbor_app_preferences::shell_state::load_from_env();
+    let previous_icons = crate::desktop_tools::read_desktop_icons_status().hidden;
+    let previous_taskbar = crate::desktop_tools::read_taskbar_status();
+    let had_organizer = crate::is_any_organizer_running();
+    let previous_widgets = crate::widget_store::load();
+    let startup = dock_startup_store().ok_or("找不到 Dock 启动配置目录")?;
+    let previous_mode = startup.read().map_err(|e| e.to_string())?;
+    let result = (|| {
+        let mut data = previous_widgets.clone();
+        let key = crate::quick_setup::prepare_organizer(
+            &mut data, crate::desktop_tools::build_auto_organizer_boxes(),
+        )?;
+        crate::widget_store::update(|d| {
+            d.organizer_boxes = data.organizer_boxes;
+            d.auto_restore_widgets = true;
+            d.open_widgets = data.open_widgets;
+        })?;
+        startup.set(StartupMode::Edge).map_err(|e| e.to_string())?;
+        harbor_app_preferences::shell_state::update_in_env(crate::quick_setup::configure_minimal_shell)?;
+        if !is_dock_running() {
+            launch_allowlisted_panel("--edge-dock", None)?;
+            for _ in 0..150 {
+                if is_dock_running() { break; }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        if !is_dock_running() { return Err("Dock 启动尚未完成，请稍后重试".into()); }
+        send_dock_command(192); // Show and ensure edge mode; repeated requests are safe.
+        send_dock_command(187); // Fusion style opens the island and closes the menu bar.
+        for _ in 0..150 {
+            if is_activity_island_running() && is_dock_visible() { break; }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        if !is_activity_island_running() || !is_dock_visible() {
+            return Err("Dock 或灵动岛尚未就绪，已保留系统桌面入口，请重试".into());
+        }
+        send_island_command(7456); // Explicitly show the island without toggling.
+        crate::quick_setup::open_organizer(&key)?;
+        crate::desktop_tools::set_desktop_icons_hidden(true)?;
+        crate::desktop_tools::apply_taskbar_policy(true, "default", true, true)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        if !had_organizer { crate::close_all_organizer_widgets(); }
+        let _ = crate::widget_store::update(|d| {
+            d.organizer_boxes = previous_widgets.organizer_boxes;
+            d.auto_restore_widgets = previous_widgets.auto_restore_widgets;
+            d.open_widgets = previous_widgets.open_widgets;
+        });
+        let _ = crate::desktop_tools::set_desktop_icons_hidden(previous_icons);
+        let _ = crate::desktop_tools::apply_taskbar_policy(
+            previous_taskbar.enabled, &previous_taskbar.effect,
+            previous_taskbar.system_auto_hide, previous_taskbar.fully_hidden,
+        );
+        let _ = startup.set(previous_mode);
+        let _ = harbor_app_preferences::shell_state::update_in_env(|s| *s = previous);
+    }
+    result
+}
+
 #[derive(Deserialize)]
 struct BridgeRequest {
     #[serde(default)]
@@ -3977,11 +4249,29 @@ fn dock_startup_store() -> Option<StartupStore> {
     StartupStore::open_in(dir.join("Dock")).ok()
 }
 
-fn apply_preferences_patch(payload: &Value) -> Result<bool, String> {
-    let local = local_app_data_from_env().ok_or_else(|| "未找到 LOCALAPPDATA 目录".to_string())?;
-    let store = PrefStore::open_in(&local)?;
-    let mut next: Preferences = store.preferences().clone();
+fn read_autostart_status(fallback: bool) -> (bool, bool, bool) {
+    #[cfg(windows)]
+    {
+        use harbor_app_preferences::{
+            registry::WindowsStartup,
+            startup::{command, StartupBackend},
+        };
+        if let Ok(exe) = std::env::current_exe() {
+            if let Ok(expected_cmd) = command(&exe) {
+                if let Ok(obs) = WindowsStartup::production().read() {
+                    return (
+                        obs.effective(&expected_cmd),
+                        obs.registered(&expected_cmd),
+                        obs.disabled_by_windows,
+                    );
+                }
+            }
+        }
+    }
+    (fallback, fallback, false)
+}
 
+fn apply_patch_fields(next: &mut Preferences, payload: &Value) -> Result<(), String> {
     if let Some(lang) = payload.get("language").and_then(Value::as_str) {
         next.language = match lang {
             "zh-CN" => Language::SimplifiedChinese,
@@ -3999,34 +4289,87 @@ fn apply_preferences_patch(payload: &Value) -> Result<bool, String> {
         };
     }
     if let Some(scale) = payload.get("interfaceScale").and_then(Value::as_u64) {
-        let s = scale as u16;
-        if harbor_app_preferences::INTERFACE_SCALES.contains(&s) {
-            next.interface_scale = s;
+        let scale_val = scale as u16;
+        if harbor_app_preferences::INTERFACE_SCALES.contains(&scale_val) {
+            next.interface_scale = scale_val;
         } else {
             return Err("不支持的界面缩放挡位".into());
         }
     }
-    if let Some(v) = payload.get("autostart").and_then(Value::as_bool) {
-        next.autostart = v;
+    if let Some(val) = payload.get("autostart").and_then(Value::as_bool) {
+        next.autostart = val;
     }
-    if let Some(v) = payload.get("balancedMode").and_then(Value::as_bool) {
-        next.balanced_mode = v;
+    if let Some(val) = payload.get("balancedMode").and_then(Value::as_bool) {
+        next.balanced_mode = val;
     }
-    if let Some(v) = payload.get("gameMode").and_then(Value::as_bool) {
-        next.game_mode = v;
+    if let Some(val) = payload.get("gameMode").and_then(Value::as_bool) {
+        next.game_mode = val;
     }
-    if let Some(v) = payload.get("autoGameMode").and_then(Value::as_bool) {
-        next.auto_game_mode = v;
+    if let Some(val) = payload.get("autoGameMode").and_then(Value::as_bool) {
+        next.auto_game_mode = val;
     }
-    if let Some(v) = payload.get("updateReminders").and_then(Value::as_bool) {
-        next.update_reminders = v;
+    if let Some(val) = payload.get("updateReminders").and_then(Value::as_bool) {
+        next.update_reminders = val;
     }
+    Ok(())
+}
 
-    let prepared = store.prepare(&next)?;
-    prepared.commit()?;
-    broadcast_preferences_changed();
+fn apply_preferences_patch_with_backend(
+    local: &std::path::Path,
+    executable: &std::path::Path,
+    payload: &Value,
+    backend_factory: impl FnOnce() -> Box<dyn harbor_app_preferences::startup::StartupBackend>,
+) -> Result<bool, String> {
+    let touches_autostart = payload.get("autostart").and_then(Value::as_bool).is_some();
+    let next = if touches_autostart {
+        let mut session = harbor_app_preferences::Session::open(local, executable, backend_factory())
+            .map_err(|err| format!("初始化开机自启会话失败：{err}"))?;
+        let mut draft = session
+            .saved
+            .clone()
+            .ok_or_else(|| format!("偏好文件当前只读：{}", session.notice))?;
+        apply_patch_fields(&mut draft, payload)?;
+        session.edit(draft.clone())?;
+        session
+            .save_explicit()
+            .map_err(|err| format!("保存开机自启设置失败：{err}"))?;
+        draft
+    } else {
+        let store = PrefStore::open_in(local)?;
+        let mut draft = store.preferences().clone();
+        apply_patch_fields(&mut draft, payload)?;
+        let prepared = store.prepare(&draft)?;
+        prepared.commit()?;
+        draft
+    };
+
     let palette = resolve_theme_palette(next.ui_theme);
     Ok(palette.dark)
+}
+
+fn apply_preferences_patch(payload: &Value) -> Result<bool, String> {
+    let local = local_app_data_from_env().ok_or_else(|| "未找到 LOCALAPPDATA 目录".to_string())?;
+    let dark = {
+        #[cfg(windows)]
+        {
+            let executable = std::env::current_exe()
+                .map_err(|err| format!("无法获取当前程序路径：{err}"))?;
+            apply_preferences_patch_with_backend(&local, &executable, payload, || {
+                Box::new(harbor_app_preferences::registry::WindowsStartup::production())
+            })?
+        }
+        #[cfg(not(windows))]
+        {
+            let store = PrefStore::open_in(&local)?;
+            let mut draft = store.preferences().clone();
+            apply_patch_fields(&mut draft, payload)?;
+            let prepared = store.prepare(&draft)?;
+            prepared.commit()?;
+            resolve_theme_palette(draft.ui_theme).dark
+        }
+    };
+    broadcast_preferences_changed();
+    Ok(dark)
 }
 
 fn widget_material_code(m: WidgetMaterial) -> &'static str {
@@ -4216,7 +4559,7 @@ fn load_imported_wallpapers() -> Vec<String> {
 
 fn remember_imported_wallpaper(raw_path: &str) {
     let p = std::path::Path::new(raw_path);
-    if !p.is_file() {
+    if !crate::wallpaper_storage::is_supported_wallpaper_path(p) {
         return;
     }
     let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
@@ -4226,7 +4569,10 @@ fn remember_imported_wallpaper(raw_path: &str) {
         .to_string();
     let key = cleaned.to_ascii_lowercase();
     let mut list = load_imported_wallpapers();
-    list.retain(|item| item.to_ascii_lowercase() != key);
+    list.retain(|item| {
+        item.to_ascii_lowercase() != key
+            && crate::wallpaper_storage::is_supported_wallpaper_path(std::path::Path::new(item))
+    });
     list.insert(0, cleaned);
     list.truncate(200);
     if let Some(store) = imported_wallpapers_store_path() {
@@ -4237,13 +4583,11 @@ fn remember_imported_wallpaper(raw_path: &str) {
             let _ = std::fs::write(store, text);
         }
     }
+    crate::wallpaper_storage::bump_wallpaper_library_revision();
 }
 
 fn is_supported_wallpaper_ext(ext: &str) -> bool {
-    matches!(
-        ext,
-        "jpg" | "jpeg" | "png" | "webp" | "bmp" | "gif" | "mp4" | "webm" | "mkv" | "mov" | "m4v"
-    )
+    crate::wallpaper_storage::is_supported_wallpaper_ext(ext)
 }
 
 fn push_wallpaper_entry(
@@ -4308,7 +4652,7 @@ fn scan_wallpaper_tree(
         };
         for entry in rd.flatten() {
             let path = entry.path();
-            if path.is_dir() && depth < 2 {
+            if path.is_dir() && depth < 4 {
                 let next_cat = path
                     .file_name()
                     .and_then(|n| n.to_str())
@@ -4334,19 +4678,7 @@ fn scan_wallpaper_tree(
     }
 }
 
-fn collect_wallpapers(wallpaper_dir: &str) -> Value {
-    let scenes: Vec<Value> = builtin_dynamic_catalog()
-        .into_iter()
-        .map(|entry| {
-            json!({
-                "id": entry.id,
-                "name": entry.name,
-                "category": entry.category,
-                "source": entry.source,
-            })
-        })
-        .collect();
-
+fn scan_local_wallpapers_snapshot(wallpaper_dir: &str) -> LocalWallpaperCache {
     let (favorites_count, history_count, active_count) = resolve_data_root_from_env()
         .and_then(|root| WallpaperLibraryStore::open_in(root.join("Wallpaper")).ok())
         .map(|s| (s.favorites().len(), s.history().len(), s.active_dynamic().len()))
@@ -4387,28 +4719,73 @@ fn collect_wallpapers(wallpaper_dir: &str) -> Value {
             }
         }
     }
+
+    LocalWallpaperCache {
+        library_dir: library_dir.map(|p| p.display().to_string()).unwrap_or_default(),
+        categories,
+        local_files,
+        favorites_count,
+        history_count,
+        active_count,
+    }
+}
+
+fn collect_wallpapers(
+    cache: &mut Option<(Instant, u64, String, LocalWallpaperCache)>,
+    wallpaper_dir: &str,
+) -> Value {
+    let scenes: Vec<Value> = builtin_dynamic_catalog()
+        .into_iter()
+        .map(|entry| {
+            json!({
+                "id": entry.id,
+                "name": entry.name,
+                "category": entry.category,
+                "source": entry.source,
+            })
+        })
+        .collect();
+
+    let rev = crate::wallpaper_storage::wallpaper_library_revision();
+    let local = match cache {
+        Some((ts, cached_rev, dir, snap))
+            if *cached_rev == rev
+                && dir == wallpaper_dir
+                && ts.elapsed() < Duration::from_secs(8) =>
+        {
+            snap.clone()
+        }
+        _ => {
+            let fresh = scan_local_wallpapers_snapshot(wallpaper_dir);
+            *cache = Some((Instant::now(), rev, wallpaper_dir.to_string(), fresh.clone()));
+            fresh
+        }
+    };
+
     let live = crate::live_wallpaper::current_status();
     let live_active = live.active;
     let storage = crate::wallpaper_storage::storage_info();
     let cloud = crate::wallpaper_storage::load_cloud_snapshot();
     let online = crate::wallpaper_online::current_snapshot();
     let downloads = crate::wallpaper_downloader::download_center_snapshot();
+    let scan = crate::wallpaper_storage::current_scan_status();
 
     json!({
         "directory": wallpaper_dir,
-        "libraryDirectory": library_dir.map(|p| p.display().to_string()).unwrap_or_default(),
+        "libraryDirectory": local.library_dir,
         "storage": storage,
         "cloud": cloud,
         "online": online,
         "downloads": downloads,
+        "scan": scan,
         "currentPath": crate::desktop_tools::current_system_wallpaper(),
         "liveWallpaper": live,
-        "categories": categories,
+        "categories": local.categories,
         "scenes": scenes,
-        "localFiles": local_files,
-        "favoritesCount": favorites_count,
-        "historyCount": history_count,
-        "activeDynamicCount": active_count + usize::from(live_active),
+        "localFiles": local.local_files,
+        "favoritesCount": local.favorites_count,
+        "historyCount": local.history_count,
+        "activeDynamicCount": local.active_count + usize::from(live_active),
     })
 }
 
@@ -4904,5 +5281,43 @@ mod tests {
             r#"{"id":"s1","action":"setIslandScale","payload":{"percent":999}}"#,
         );
         assert_eq!(bad_scale["ok"], false);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn autostart_patch_commits_and_removes_registry_entry() {
+        use harbor_app_preferences::{registry::TemporaryKey, startup::command};
+        let root = std::env::temp_dir().join(format!(
+            "harbor-bridge-autostart-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let qa_key = TemporaryKey::new().unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let expected_cmd = command(&exe).unwrap();
+
+        apply_preferences_patch_with_backend(
+            &root,
+            &exe,
+            &json!({"autostart": true}),
+            || Box::new(qa_key.backend()),
+        )
+        .unwrap();
+        assert_eq!(qa_key.owned().unwrap(), expected_cmd);
+        assert!(PrefStore::open_in(&root).unwrap().preferences().autostart);
+
+        apply_preferences_patch_with_backend(
+            &root,
+            &exe,
+            &json!({"autostart": false}),
+            || Box::new(qa_key.backend()),
+        )
+        .unwrap();
+        assert!(qa_key.owned().unwrap().bytes.is_none());
+        assert!(!PrefStore::open_in(&root).unwrap().preferences().autostart);
+
+        qa_key.close().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
