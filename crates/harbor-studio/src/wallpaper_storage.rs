@@ -74,7 +74,12 @@ pub struct WallpaperStorageConfig {
     pub playback_engine: String,
     #[serde(default)]
     pub mpv_path: String,
+    #[serde(default)]
+    pub home_carousel_paths: Vec<String>,
 }
+
+pub const HOME_CAROUSEL_DEFAULT_COUNT: usize = 6;
+pub const HOME_CAROUSEL_MAX_COUNT: usize = 8;
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -767,6 +772,105 @@ pub fn save_config(cfg: &WallpaperStorageConfig) -> Result<(), String> {
     }
     let text = serde_json::to_string_pretty(cfg).map_err(|e| format!("序列化配置失败：{e}"))?;
     std::fs::write(path, text).map_err(|e| format!("写入壁纸存储配置失败：{e}"))
+}
+
+fn normalize_wallpaper_path_str(path: &Path) -> String {
+    let abs = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    abs.to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .to_string()
+}
+
+pub(crate) fn sanitize_home_carousel_paths(raw: &[String]) -> (Vec<String>, bool) {
+    let mut out = Vec::with_capacity(raw.len().min(HOME_CAROUSEL_MAX_COUNT));
+    let mut seen = HashSet::new();
+    let mut changed = false;
+    for item in raw {
+        let trimmed = item.trim();
+        if trimmed.is_empty() {
+            changed = true;
+            continue;
+        }
+        let path = Path::new(trimmed);
+        if !is_supported_wallpaper_path(path) {
+            changed = true;
+            continue;
+        }
+        let cleaned = normalize_wallpaper_path_str(path);
+        let key = cleaned.to_ascii_lowercase();
+        if !seen.insert(key) {
+            changed = true;
+            continue;
+        }
+        if out.len() >= HOME_CAROUSEL_MAX_COUNT {
+            changed = true;
+            continue;
+        }
+        if cleaned != trimmed {
+            changed = true;
+        }
+        out.push(cleaned);
+    }
+    if out.len() != raw.len() {
+        changed = true;
+    }
+    (out, changed)
+}
+
+pub fn load_home_carousel_paths() -> Vec<String> {
+    let mut cfg = load_config();
+    let (cleaned, changed) = sanitize_home_carousel_paths(&cfg.home_carousel_paths);
+    if changed {
+        cfg.home_carousel_paths = cleaned.clone();
+        let _ = save_config(&cfg);
+    }
+    cleaned
+}
+
+pub fn toggle_home_carousel_wallpaper(raw_path: &str) -> Result<(bool, Vec<String>), String> {
+    let trimmed = raw_path.trim();
+    if trimmed.is_empty() {
+        return Err("壁纸路径不能为空".into());
+    }
+    let path = Path::new(trimmed);
+    if !is_supported_wallpaper_path(path) {
+        return Err("所选壁纸文件不存在或格式不受支持".into());
+    }
+    let cleaned = normalize_wallpaper_path_str(path);
+    let key = cleaned.to_ascii_lowercase();
+
+    let mut cfg = load_config();
+    let (mut list, _) = sanitize_home_carousel_paths(&cfg.home_carousel_paths);
+    if let Some(pos) = list.iter().position(|item| item.to_ascii_lowercase() == key) {
+        list.remove(pos);
+        cfg.home_carousel_paths = list.clone();
+        save_config(&cfg)?;
+        bump_wallpaper_library_revision();
+        crate::notify_studio_state_changed();
+        return Ok((false, list));
+    }
+    if list.len() >= HOME_CAROUSEL_MAX_COUNT {
+        return Err(format!(
+            "首页轮播最多自选 {HOME_CAROUSEL_MAX_COUNT} 张，请先取消一张再添加"
+        ));
+    }
+    list.push(cleaned);
+    cfg.home_carousel_paths = list.clone();
+    save_config(&cfg)?;
+    bump_wallpaper_library_revision();
+    crate::notify_studio_state_changed();
+    Ok((true, list))
+}
+
+pub fn clear_home_carousel_wallpapers() -> Result<Vec<String>, String> {
+    let mut cfg = load_config();
+    if !cfg.home_carousel_paths.is_empty() {
+        cfg.home_carousel_paths.clear();
+        save_config(&cfg)?;
+    }
+    bump_wallpaper_library_revision();
+    crate::notify_studio_state_changed();
+    Ok(Vec::new())
 }
 
 pub fn set_storage_dir(dir: &str) -> Result<WallpaperStorageInfo, String> {
@@ -1736,6 +1840,7 @@ pub fn scan_wallpaper_library_now() -> WallpaperLibraryScanStatus {
     if let Ok(mut guard) = scan_status_state().lock() {
         *guard = status.clone();
     }
+    let _ = load_home_carousel_paths();
     bump_wallpaper_library_revision();
     crate::notify_studio_state_changed();
     status
@@ -2241,6 +2346,37 @@ mod tests {
         assert!(active_part.exists());
         assert!(!orphan_part.exists());
         assert!(!orphan_resume.exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn sanitize_home_carousel_paths_dedupes_prunes_missing_and_caps_at_eight() {
+        let base = std::env::temp_dir().join(format!(
+            "harbor-home-carousel-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&base).unwrap();
+        let mut inputs = Vec::new();
+        for idx in 1..=10 {
+            let file = base.join(format!("wp-{idx}.mp4"));
+            std::fs::write(&file, b"video").unwrap();
+            inputs.push(file.to_string_lossy().to_string());
+        }
+        let dup = inputs[0].to_uppercase();
+        inputs.insert(1, dup);
+        inputs.insert(2, base.join("missing.mp4").to_string_lossy().to_string());
+        let bad_ext = base.join("readme.txt");
+        std::fs::write(&bad_ext, b"text").unwrap();
+        inputs.insert(3, bad_ext.to_string_lossy().to_string());
+
+        let (cleaned, changed) = sanitize_home_carousel_paths(&inputs);
+        assert!(changed);
+        assert_eq!(cleaned.len(), HOME_CAROUSEL_MAX_COUNT);
+        assert!(cleaned[0].ends_with("wp-1.mp4"));
+        assert!(cleaned[7].ends_with("wp-8.mp4"));
         let _ = std::fs::remove_dir_all(&base);
     }
 }

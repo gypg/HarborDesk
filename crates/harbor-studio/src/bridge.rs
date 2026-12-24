@@ -145,6 +145,8 @@ impl StateCache {
             | "pickWallpaperStorageDir"
             | "rescanWallpaperLibrary"
             | "cleanupStaleWallpaperParts"
+            | "toggleHomeCarouselWallpaper"
+            | "clearHomeCarouselWallpapers"
             | "deleteLocalWallpaper"
             | "setWallpaperEngine"
             | "pickMpvPath"
@@ -2975,6 +2977,87 @@ impl StudioBridge {
                     }),
                 )
             }
+            "toggleHomeCarouselWallpaper" => {
+                let path = req
+                    .payload
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match crate::wallpaper_storage::toggle_home_carousel_wallpaper(path) {
+                    Ok((added, list)) => {
+                        self.cache.local_wallpapers = None;
+                        let count = list.len();
+                        let max_count = crate::wallpaper_storage::HOME_CAROUSEL_MAX_COUNT;
+                        let default_count = crate::wallpaper_storage::HOME_CAROUSEL_DEFAULT_COUNT;
+                        let msg = if added {
+                            if count < default_count {
+                                format!(
+                                    "已加入首页轮播（已自选 {count}/{max_count} 张，不足 {default_count} 张将自动随机补齐）"
+                                )
+                            } else {
+                                format!("已加入首页轮播（已自选 {count}/{max_count} 张）")
+                            }
+                        } else if count == 0 {
+                            format!("已移出首页轮播，恢复默认每次随机 {default_count} 张")
+                        } else if count < default_count {
+                            format!(
+                                "已移出首页轮播（已自选 {count}/{max_count} 张，不足 {default_count} 张将自动随机补齐）"
+                            )
+                        } else {
+                            format!("已移出首页轮播（剩余 {count}/{max_count} 张）")
+                        };
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "selected": added,
+                                "homeCarouselPaths": list,
+                                "message": msg,
+                                "state": self.full_state_json(),
+                            }),
+                        )
+                    }
+                    Err(err) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": false,
+                            "error": err,
+                        }),
+                    ),
+                }
+            }
+            "clearHomeCarouselWallpapers" => {
+                match crate::wallpaper_storage::clear_home_carousel_wallpapers() {
+                    Ok(list) => {
+                        self.cache.local_wallpapers = None;
+                        let default_count = crate::wallpaper_storage::HOME_CAROUSEL_DEFAULT_COUNT;
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "homeCarouselPaths": list,
+                                "message": format!("已恢复默认随机轮播（每次随机 {default_count} 张）"),
+                                "state": self.full_state_json(),
+                            }),
+                        )
+                    }
+                    Err(err) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": false,
+                            "error": err,
+                        }),
+                    ),
+                }
+            }
             "pickMpvExe" => match crate::wallpaper_storage::pick_mpv_exe_dialog() {
                 Ok(Some(chosen)) => match crate::wallpaper_storage::set_mpv_path(&chosen) {
                     Ok(info) => {
@@ -4923,6 +5006,7 @@ fn collect_wallpapers(
     let online = crate::wallpaper_online::current_snapshot();
     let downloads = crate::wallpaper_downloader::download_center_snapshot();
     let scan = crate::wallpaper_storage::current_scan_status();
+    let home_carousel_paths = crate::wallpaper_storage::load_home_carousel_paths();
 
     json!({
         "directory": wallpaper_dir,
@@ -4932,6 +5016,8 @@ fn collect_wallpapers(
         "online": online,
         "downloads": downloads,
         "scan": scan,
+        "homeCarouselPaths": home_carousel_paths,
+        "homeCarouselMax": crate::wallpaper_storage::HOME_CAROUSEL_MAX_COUNT,
         "currentPath": crate::desktop_tools::current_system_wallpaper(),
         "liveWallpaper": live,
         "categories": local.categories,

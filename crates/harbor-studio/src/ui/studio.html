@@ -806,6 +806,11 @@ svg { display: block; }
   font-size: 9.5px; font-weight: 700; color: #fff;
   background: rgba(10, 14, 22, 0.68); border: 1px solid rgba(255, 255, 255, 0.18);
 }
+.home-wp-tile-badge.pinned {
+  background: rgba(245, 158, 11, 0.88);
+  border-color: rgba(254, 243, 199, 0.56);
+  color: #111827;
+}
 .home-wp-tile-cap {
   position: absolute; inset: auto 0 0 0; z-index: 2;
   padding: 14px 8px 6px;
@@ -1266,6 +1271,31 @@ svg { display: block; }
 }
 .wp-fav-btn:hover { transform: scale(1.08); background: rgba(18,26,42,0.84); }
 .wp-fav-btn.fav { color: #ff5d8f; border-color: rgba(255,93,143,0.45); background: rgba(255,93,143,0.18); }
+.wp-carousel-btn {
+  position: absolute; top: 12px; left: 12px; z-index: 5;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 18, 30, 0.68); color: rgba(255, 255, 255, 0.90);
+  font-size: 11px; font-weight: 650;
+  cursor: pointer; backdrop-filter: blur(10px);
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.wp-carousel-btn:hover {
+  background: rgba(22, 32, 52, 0.88);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+}
+.wp-carousel-btn.selected {
+  background: rgba(245, 158, 11, 0.90);
+  border-color: rgba(254, 243, 199, 0.65);
+  color: #111827;
+}
+.wp-carousel-btn.selected:hover {
+  background: rgba(251, 191, 36, 0.96);
+  border-color: rgba(255, 255, 255, 0.85);
+  color: #111827;
+}
 .wp-dl-center {
   grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px;
 }
@@ -2098,6 +2128,8 @@ svg { display: block; }
           <div class="home-wp-head">
             <span id="homeWpHeading">精选壁纸 · 点击预览，双击直接应用</span>
             <div class="home-wp-head-actions">
+              <button class="home-wp-link" id="homeShuffleWp" style="display:none;" title="重新随机抽取本地壁纸">换一批</button>
+              <button class="home-wp-link" id="homeClearCarouselWp" style="display:none;" title="清空自选，恢复每次随机 6 张">切回随机</button>
               <button class="home-wp-link" id="homeGoOnlineWp">在线壁纸</button>
               <button class="home-wp-link" id="homeGoAllWp">全部壁纸 →</button>
             </div>
@@ -2483,12 +2515,17 @@ svg { display: block; }
   let newBoxAccent = '#38bdf8';
   let wpFilter = 'all';
   let wpCategory = 'all';
+  let wpCarouselOnly = false;
   let onlineQueryState = { source: 'all', query: '', category: 'all', resolution: '2k', sort: 'popular', page: 1 };
   let onlineAutoLoaded = false;
   let wpRescanBusy = false;
   let wpRescanPct = 0;
   let previewOnlineItem = null;
+  const HOME_WP_DEFAULT_COUNT = 6;
+  const HOME_WP_MAX_COUNT = 8;
   let homeWallpapers = [];
+  let homeWpRandomOrder = [];
+  let homeWpShuffleNonce = 0;
   let homeWpIndex = 0;
   let homeStripAnimated = false;
   let lastSyncViewSig = '';
@@ -2928,19 +2965,97 @@ svg { display: block; }
     if (heroBg) heroBg.classList.remove('ready');
   }
 
-  function pickHomeWallpapers(locals, maxCount = 6) {
-    if (!Array.isArray(locals) || locals.length === 0 || maxCount <= 0) return [];
-    const liveAll = locals.filter(f => f.kind === 'video' || f.kind === 'gif');
-    const staticAll = locals.filter(f => f.kind === 'image');
-    const otherAll = locals.filter(f => f.kind !== 'video' && f.kind !== 'gif' && f.kind !== 'image');
-    const liveQuota = Math.min(liveAll.length, Math.max(Math.floor(maxCount / 2), maxCount - staticAll.length));
-    const liveList = liveAll.slice(0, liveQuota);
-    const staticList = staticAll.slice(0, maxCount - liveList.length);
-    const picked = liveList.concat(staticList);
-    if (picked.length < maxCount) {
-      picked.push(...otherAll.slice(0, maxCount - picked.length));
+  function shuffleArrayCopy(arr, rng = Math.random) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
     }
-    return picked.slice(0, maxCount);
+    return copy;
+  }
+
+  function syncHomeRandomOrder(locals, forceReshuffle = false, rng = Math.random) {
+    const currentKeys = Array.isArray(locals)
+      ? locals.map(f => String((f && f.path) || '').toLowerCase()).filter(Boolean)
+      : [];
+    if (currentKeys.length === 0) {
+      homeWpRandomOrder = [];
+      return homeWpRandomOrder;
+    }
+    if (forceReshuffle || homeWpRandomOrder.length === 0) {
+      homeWpRandomOrder = shuffleArrayCopy(currentKeys, rng);
+      return homeWpRandomOrder;
+    }
+    const curSet = new Set(currentKeys);
+    const kept = homeWpRandomOrder.filter(k => curSet.has(k));
+    const keptSet = new Set(kept);
+    const added = shuffleArrayCopy(currentKeys.filter(k => !keptSet.has(k)), rng);
+    for (const key of added) {
+      const insertAt = Math.floor(rng() * (kept.length + 1));
+      kept.splice(insertAt, 0, key);
+    }
+    homeWpRandomOrder = kept;
+    return homeWpRandomOrder;
+  }
+
+  function pickHomeWallpapers(
+    locals,
+    selectedPaths = [],
+    randomOrder = [],
+    minCount = HOME_WP_DEFAULT_COUNT,
+    maxCount = HOME_WP_MAX_COUNT
+  ) {
+    if (!Array.isArray(locals) || locals.length === 0 || maxCount <= 0) {
+      return { items: [], pinnedCount: 0, randomCount: 0 };
+    }
+    const byKey = new Map();
+    for (const f of locals) {
+      const key = String((f && f.path) || '').toLowerCase();
+      if (key && !byKey.has(key)) byKey.set(key, f);
+    }
+    const pinned = [];
+    const usedKeys = new Set();
+    if (Array.isArray(selectedPaths)) {
+      for (const raw of selectedPaths) {
+        const key = String(raw || '').trim().toLowerCase();
+        if (!key || usedKeys.has(key)) continue;
+        const match = byKey.get(key);
+        if (!match) continue;
+        usedKeys.add(key);
+        pinned.push({ ...match, homePinned: true });
+        if (pinned.length >= maxCount) break;
+      }
+    }
+    const pinnedCount = pinned.length;
+    if (pinnedCount >= minCount) {
+      return { items: pinned, pinnedCount, randomCount: 0 };
+    }
+    const targetTotal = Math.min(minCount, byKey.size);
+    const fill = [];
+    if (Array.isArray(randomOrder)) {
+      for (const rawKey of randomOrder) {
+        if (pinned.length + fill.length >= targetTotal) break;
+        const key = String(rawKey || '').toLowerCase();
+        if (!key || usedKeys.has(key)) continue;
+        const match = byKey.get(key);
+        if (!match) continue;
+        usedKeys.add(key);
+        fill.push({ ...match, homePinned: false });
+      }
+    }
+    for (const [key, match] of byKey.entries()) {
+      if (pinned.length + fill.length >= targetTotal) break;
+      if (usedKeys.has(key)) continue;
+      usedKeys.add(key);
+      fill.push({ ...match, homePinned: false });
+    }
+    return {
+      items: pinned.concat(fill),
+      pinnedCount,
+      randomCount: fill.length,
+    };
   }
 
   function renderHomeWallpapers() {
@@ -2948,7 +3063,10 @@ svg { display: block; }
     const row = document.getElementById('homeWpRow');
     if (!strip || !row || !S || !S.wallpapers) return;
     const locals = Array.isArray(S.wallpapers.localFiles) ? S.wallpapers.localFiles : [];
-    homeWallpapers = pickHomeWallpapers(locals, 6);
+    const selectedPaths = Array.isArray(S.wallpapers.homeCarouselPaths) ? S.wallpapers.homeCarouselPaths : [];
+    const randomOrder = syncHomeRandomOrder(locals, false);
+    const picked = pickHomeWallpapers(locals, selectedPaths, randomOrder, HOME_WP_DEFAULT_COUNT, HOME_WP_MAX_COUNT);
+    homeWallpapers = picked.items;
     if (homeWallpapers.length === 0) {
       strip.style.display = 'none';
       lastHomeWpSig = 'empty';
@@ -2957,13 +3075,35 @@ svg { display: block; }
     }
     if (homeWpIndex >= homeWallpapers.length) homeWpIndex = 0;
     strip.style.display = 'flex';
+    const cols = Math.max(HOME_WP_DEFAULT_COUNT, Math.min(HOME_WP_MAX_COUNT, homeWallpapers.length));
+    row.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     const heading = document.getElementById('homeWpHeading');
     if (heading) {
-      heading.textContent = locals.length > homeWallpapers.length
-        ? `精选壁纸（轮播 ${homeWallpapers.length} / 本地共 ${locals.length} 项）· 点击预览，双击直接应用`
-        : `精选壁纸（本地共 ${locals.length} 项）· 点击预览，双击直接应用`;
+      if (picked.pinnedCount > 0 && picked.randomCount > 0) {
+        heading.textContent = `首页轮播（已自选 ${picked.pinnedCount} 张 + 随机补齐 ${picked.randomCount} 张）· 点击预览，双击直接应用`;
+      } else if (picked.pinnedCount > 0) {
+        heading.textContent = `自选轮播（${picked.pinnedCount} 张 / 本地共 ${locals.length} 项）· 点击预览，双击直接应用`;
+      } else if (locals.length > homeWallpapers.length) {
+        heading.textContent = `随机精选（每次随机 ${homeWallpapers.length} / 本地共 ${locals.length} 项）· 点击预览，双击直接应用`;
+      } else {
+        heading.textContent = `随机精选（本地共 ${locals.length} 项）· 点击预览，双击直接应用`;
+      }
     }
-    const sig = locals.length + '|' + homeWallpapers.map(f => f.path).join('|');
+    const shuffleBtn = document.getElementById('homeShuffleWp');
+    if (shuffleBtn) {
+      const showShuffle = picked.randomCount > 0 && locals.length > 1;
+      shuffleBtn.style.display = showShuffle ? 'inline-flex' : 'none';
+      shuffleBtn.textContent = picked.pinnedCount > 0 ? '换补齐' : '换一批';
+    }
+    const clearBtn = document.getElementById('homeClearCarouselWp');
+    if (clearBtn) {
+      clearBtn.style.display = picked.pinnedCount > 0 ? 'inline-flex' : 'none';
+    }
+    const allBtn = document.getElementById('homeGoAllWp');
+    if (allBtn) {
+      allBtn.textContent = picked.pinnedCount > 0 ? '调整自选 →' : '自选轮播 →';
+    }
+    const sig = `${locals.length}|${picked.pinnedCount}|${picked.randomCount}|${homeWpShuffleNonce}|` + homeWallpapers.map(f => `${f.path}:${f.homePinned ? 1 : 0}`).join('|');
     if (sig === lastHomeWpSig && row.children.length === homeWallpapers.length) {
       setHero(homeWpIndex, false);
       return;
@@ -2978,7 +3118,7 @@ svg { display: block; }
       return `
         <button class="home-wp-tile ${i === homeWpIndex ? 'active' : ''}" data-home-wp-idx="${i}" data-home-wp-path="${esc(f.path)}" title="${esc(f.name)}">
           <div class="home-wp-tile-bg" data-wp-thumb="${esc(f.path)}" style="${bgStyle}"></div>
-          <span class="home-wp-tile-badge">${isLive ? '动态' : esc(f.ext || '高清')}</span>
+          <span class="home-wp-tile-badge${f.homePinned ? ' pinned' : ''}">${f.homePinned ? '★ ' : ''}${isLive ? '动态' : esc(f.ext || '高清')}</span>
           <div class="home-wp-tile-cap">${esc(f.name)}</div>
         </button>`;
     }).join('');
@@ -3202,10 +3342,18 @@ svg { display: block; }
     const onlineFavs = Array.isArray(online.favorites) ? online.favorites : [];
     const dlCenter = S.wallpapers.downloads || { tasks: [], activeCount: 0, pausedCount: 0, doneCount: 0 };
     const dlTasks = Array.isArray(dlCenter.tasks) ? dlCenter.tasks : [];
+    const homeCarouselPaths = Array.isArray(S.wallpapers.homeCarouselPaths) ? S.wallpapers.homeCarouselPaths : [];
+    const homeCarouselMax = Number(S.wallpapers.homeCarouselMax || HOME_WP_MAX_COUNT);
+    const homeCarouselIndexMap = new Map();
+    homeCarouselPaths.forEach((p, idx) => {
+      const key = String(p || '').toLowerCase();
+      if (key && !homeCarouselIndexMap.has(key)) homeCarouselIndexMap.set(key, idx + 1);
+    });
+    if (wpCarouselOnly && homeCarouselIndexMap.size === 0) wpCarouselOnly = false;
     if (wpCategory !== 'all' && !categories.includes(wpCategory)) wpCategory = 'all';
     const liveCount = allLocals.filter(f => f.kind === 'video' || f.kind === 'gif').length;
     const staticCount = allLocals.filter(f => f.kind === 'image').length;
-    const scenes = (wpFilter === 'live' || wpFilter === 'static' || wpFilter === 'cloud' || wpFilter === 'online' || wpFilter === 'favorites' || wpFilter === 'downloads' || wpCategory !== 'all')
+    const scenes = (wpFilter === 'live' || wpFilter === 'static' || wpFilter === 'cloud' || wpFilter === 'online' || wpFilter === 'favorites' || wpFilter === 'downloads' || wpCategory !== 'all' || wpCarouselOnly)
       ? []
       : allScenes.filter(s => !q || (s.name || '').toLowerCase().includes(q));
     const locals = (wpFilter === 'scenes' || wpFilter === 'cloud' || wpFilter === 'online' || wpFilter === 'favorites' || wpFilter === 'downloads')
@@ -3214,6 +3362,7 @@ svg { display: block; }
           if (wpFilter === 'live' && f.kind === 'image') return false;
           if (wpFilter === 'static' && f.kind !== 'image') return false;
           if (wpCategory !== 'all' && (f.category || '') !== wpCategory) return false;
+          if (wpCarouselOnly && !homeCarouselIndexMap.has(String(f.path || '').toLowerCase())) return false;
           if (!q) return true;
           return (f.name || '').toLowerCase().includes(q) || (f.category || '').toLowerCase().includes(q);
         });
@@ -3324,6 +3473,25 @@ svg { display: block; }
           <button class="seg-btn ${wpCategory==='all'?'active':''}" data-wp-cat="all">全部分类</button>
           ${categories.map(c => `<button class="seg-btn ${wpCategory===c?'active':''}" data-wp-cat="${esc(c)}">${esc(c)}</button>`).join('')}
         </div>` : '';
+      const isLocalTab = wpFilter === 'all' || wpFilter === 'live' || wpFilter === 'static';
+      const pickedTotal = homeCarouselIndexMap.size;
+      const homeCarouselDesc = pickedTotal === 0
+        ? `当前为默认模式：每次启动从本地壁纸库随机抽取 ${HOME_WP_DEFAULT_COUNT} 张轮播；点击下方本地壁纸左上角「☆ 首页轮播」可自选 1–${homeCarouselMax} 张`
+        : (pickedTotal < HOME_WP_DEFAULT_COUNT
+          ? `已自选 ${pickedTotal} 张，首页将自动随机补齐至 ${HOME_WP_DEFAULT_COUNT} 张；继续选满 ${HOME_WP_DEFAULT_COUNT}–${homeCarouselMax} 张可完全锁定首页轮播`
+          : `首页将完全按你自选的 ${pickedTotal} 张展示与轮播（最多 ${homeCarouselMax} 张）`);
+      const homeCarouselBar = (isLocalTab && allLocals.length > 0) ? `
+        <div class="setting-row" style="padding-top:8px;padding-bottom:8px;gap:10px;flex-wrap:wrap;align-items:center;">
+          <div class="row-copy" style="min-width:220px;flex:1;">
+            <div class="row-title" style="font-size:12.5px;">首页壁纸轮播自选<span class="badge ${pickedTotal > 0 ? 'ok' : ''}" style="margin-left:8px;">${pickedTotal > 0 ? `已自选 ${pickedTotal} / ${homeCarouselMax} 张` : `默认每次随机 ${HOME_WP_DEFAULT_COUNT} 张`}</span></div>
+            <div class="row-desc">${esc(homeCarouselDesc)}</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            ${pickedTotal > 0 ? `<button class="seg-btn ${wpCarouselOnly ? 'active' : ''}" data-toggle-wp-carousel-only="1">仅看已选 (${pickedTotal})</button>` : ''}
+            ${pickedTotal > 0 ? `<button class="action-pill" data-clear-home-carousel="1">恢复默认随机</button>` : ''}
+            <button class="action-pill" data-go-home-preview="1">回首页预览</button>
+          </div>
+        </div>` : '';
       const dl = cloud.download || {};
       const dlStatusText = dl.active
         ? `正在下载《${dl.title || dl.itemId}》：${fmtSize(dl.receivedBytes)}${dl.totalBytes ? ' / ' + fmtSize(dl.totalBytes) : ''}`
@@ -3422,7 +3590,7 @@ svg { display: block; }
             ${live.active ? `<button class="action-pill" data-stop-live-wp="1">停止动态壁纸</button>` : ''}
             ${(live.active ? live.path : curPath) ? `<button class="action-pill" data-reveal-item="${esc(live.active ? live.path : curPath)}">定位文件</button>` : ''}
           </div>
-        </div>${engineBar}${stalePartsBanner}${catChips}${onlineBar}${cloudBar}`;
+        </div>${engineBar}${stalePartsBanner}${homeCarouselBar}${catChips}${onlineBar}${cloudBar}`;
       if (onlineSearchFocused) {
         const inp = document.getElementById('onlineSearchInput');
         if (inp) {
@@ -3608,6 +3776,7 @@ svg { display: block; }
       const isActive = isLiveMedia
         ? (liveLower && fLower === liveLower)
         : (!live.active && curLower && fLower === curLower);
+      const carouselRank = homeCarouselIndexMap.get(fLower) || 0;
       const cachedThumb = wpThumbCache[f.path];
       const bgStyle = (cachedThumb && cachedThumb !== 'pending' && cachedThumb !== 'err')
         ? `background-image:url('${cachedThumb}')`
@@ -3615,6 +3784,7 @@ svg { display: block; }
       const metaParts = [f.category || (isLiveMedia ? '动态壁纸' : '静态壁纸'), f.ext || (f.kind === 'video' ? 'MP4' : 'IMG'), fmtSize(f.sizeBytes)].filter(Boolean);
       return `
       <div class="wp-card${isActive ? ' active-wp' : ''}">
+        <button type="button" class="wp-carousel-btn${carouselRank ? ' selected' : ''}" data-toggle-home-carousel="${esc(f.path)}" title="${carouselRank ? `已加入首页轮播第 ${carouselRank} 位，点击移出` : `加入首页轮播（最多 ${homeCarouselMax} 张；不足 ${HOME_WP_DEFAULT_COUNT} 张自动随机补齐）`}">${carouselRank ? `★ 首页 #${carouselRank}` : '☆ 首页轮播'}</button>
         ${isActive ? `<span class="wp-live-tag"><span class="live-dot" aria-hidden="true"></span>${isLiveMedia ? '动态播放中' : '当前使用中'}</span>` : (isLiveMedia ? `<span class="wp-live-tag">${esc(f.ext || 'LIVE')} 动态</span>` : '')}
         <div class="wp-bg" data-wp-thumb="${esc(f.path)}" style="${bgStyle}"></div>
         <div class="wp-caption">
@@ -5022,7 +5192,7 @@ svg { display: block; }
       return 'beauty:' + theme + ':' + searchQuery + ':' + !!(S.dock && S.dock.visible) + ':' + !!(S.activityIsland && S.activityIsland.running);
     }
     if (activeTab === 'wallpapers') {
-      return 'wallpapers:' + theme + ':' + wpFilter + ':' + wpCategory + ':' + searchQuery + ':' + JSON.stringify(S.wallpapers || {});
+      return 'wallpapers:' + theme + ':' + wpFilter + ':' + wpCategory + ':' + (wpCarouselOnly ? 1 : 0) + ':' + searchQuery + ':' + JSON.stringify(S.wallpapers || {});
     }
     if (activeTab === 'settings') {
       return 'settings:' + activeSettingsSec + ':' + theme + ':' + JSON.stringify({
@@ -5040,12 +5210,15 @@ svg { display: block; }
     if (!S || !S.wallpapers) return '';
     const w = S.wallpapers;
     const locals = Array.isArray(w.localFiles) ? w.localFiles : [];
+    const selectedPaths = Array.isArray(w.homeCarouselPaths) ? w.homeCarouselPaths : [];
     return JSON.stringify({
       live: w.liveWallpaper,
       cur: w.currentWallpaper,
       scenes: (w.scenes || []).map(s => s.id),
       localLen: locals.length,
-      homePicked: pickHomeWallpapers(locals, 6).map(f => f.path),
+      selectedPaths,
+      shuffleNonce: homeWpShuffleNonce,
+      localKeys: locals.map(f => f.path),
     });
   }
 
@@ -5268,9 +5441,35 @@ svg { display: block; }
   });
   document.getElementById('heroWidgetsQuick')?.addEventListener('click', () => openDetail('widgets', 0));
   document.getElementById('heroDockQuick')?.addEventListener('click', () => openDetail('dock', 0));
-  document.getElementById('homeGoAllWp').addEventListener('click', () => switchTab('wallpapers'));
+  document.getElementById('homeGoAllWp').addEventListener('click', () => {
+    wpFilter = 'all';
+    wpCategory = 'all';
+    wpCarouselOnly = false;
+    switchTab('wallpapers');
+  });
+  document.getElementById('homeShuffleWp')?.addEventListener('click', () => {
+    if (!S || !S.wallpapers) return;
+    const locals = Array.isArray(S.wallpapers.localFiles) ? S.wallpapers.localFiles : [];
+    syncHomeRandomOrder(locals, true);
+    homeWpShuffleNonce += 1;
+    lastHomeWpSig = '';
+    lastSyncHomeWpSig = '';
+    renderHomeWallpapers();
+    setHero(0, true);
+    resetHeroAuto();
+  });
+  document.getElementById('homeClearCarouselWp')?.addEventListener('click', async () => {
+    const res = await rpc('clearHomeCarouselWallpapers');
+    if (S && S.wallpapers) {
+      syncHomeRandomOrder(Array.isArray(S.wallpapers.localFiles) ? S.wallpapers.localFiles : [], true);
+      homeWpShuffleNonce += 1;
+    }
+    if (res && res.state) syncState(res.state);
+    if (res && (res.message || res.error)) toast(res.message || res.error);
+  });
   document.getElementById('homeGoOnlineWp').addEventListener('click', () => {
     wpFilter = 'online';
+    wpCarouselOnly = false;
     switchTab('wallpapers');
   });
   const homeHeroEl = document.querySelector('.hero-overlay');
@@ -5942,6 +6141,36 @@ svg { display: block; }
       const res = await rpc('setLiveWallpaperEngine', { engine: setEng.dataset.setWpEngine });
       if (res && res.state) syncState(res.state);
       if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    const toggleHomeCar = e.target.closest('[data-toggle-home-carousel]');
+    if (toggleHomeCar) {
+      e.preventDefault();
+      e.stopPropagation();
+      animatePulse(toggleHomeCar);
+      const res = await rpc('toggleHomeCarouselWallpaper', { path: toggleHomeCar.dataset.toggleHomeCarousel });
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-clear-home-carousel]')) {
+      const res = await rpc('clearHomeCarouselWallpapers');
+      if (S && S.wallpapers) {
+        syncHomeRandomOrder(Array.isArray(S.wallpapers.localFiles) ? S.wallpapers.localFiles : [], true);
+        homeWpShuffleNonce += 1;
+      }
+      wpCarouselOnly = false;
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
+      return;
+    }
+    if (e.target.closest('[data-toggle-wp-carousel-only]')) {
+      wpCarouselOnly = !wpCarouselOnly;
+      renderWallpaperGrid();
+      return;
+    }
+    if (e.target.closest('[data-go-home-preview]')) {
+      switchTab('home');
       return;
     }
     const applyWp = e.target.closest('[data-apply-wp]');

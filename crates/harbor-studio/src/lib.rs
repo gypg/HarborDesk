@@ -319,8 +319,12 @@ mod tests {
     fn home_wallpaper_picker_backfills_all_six_slots() {
         let html = include_str!("ui/studio.html");
         assert!(
-            html.contains("function pickHomeWallpapers(locals, maxCount = 6)"),
+            html.contains("function pickHomeWallpapers("),
             "studio.html should define pickHomeWallpapers"
+        );
+        assert!(
+            html.contains("toggleHomeCarouselWallpaper") && html.contains("clearHomeCarouselWallpapers"),
+            "studio.html should wire home carousel custom selection RPCs"
         );
         assert!(
             !html.contains("locals.filter(f => f.kind === 'video' || f.kind === 'gif').slice(0, 3)"),
