@@ -873,6 +873,34 @@ pub fn clear_home_carousel_wallpapers() -> Result<Vec<String>, String> {
     Ok(Vec::new())
 }
 
+pub fn move_home_carousel_wallpaper(raw_path: &str, delta: i32) -> Result<Vec<String>, String> {
+    let trimmed = raw_path.trim();
+    if trimmed.is_empty() {
+        return Err("壁纸路径不能为空".into());
+    }
+    let cleaned = normalize_wallpaper_path_str(Path::new(trimmed));
+    let key = cleaned.to_ascii_lowercase();
+    let mut cfg = load_config();
+    let (mut list, _) = sanitize_home_carousel_paths(&cfg.home_carousel_paths);
+    let Some(pos) = list.iter().position(|item| item.to_ascii_lowercase() == key) else {
+        return Err("该壁纸尚未加入首页自选列表".into());
+    };
+    let target = if delta < 0 {
+        pos.saturating_sub((-delta) as usize)
+    } else {
+        (pos + delta as usize).min(list.len().saturating_sub(1))
+    };
+    if target != pos {
+        let item = list.remove(pos);
+        list.insert(target, item);
+        cfg.home_carousel_paths = list.clone();
+        save_config(&cfg)?;
+        bump_wallpaper_library_revision();
+        crate::notify_studio_state_changed();
+    }
+    Ok(list)
+}
+
 pub fn set_storage_dir(dir: &str) -> Result<WallpaperStorageInfo, String> {
     let clean = dir.trim();
     if clean.is_empty() {

@@ -147,6 +147,7 @@ impl StateCache {
             | "cleanupStaleWallpaperParts"
             | "toggleHomeCarouselWallpaper"
             | "clearHomeCarouselWallpapers"
+            | "moveHomeCarouselWallpaper"
             | "deleteLocalWallpaper"
             | "setWallpaperEngine"
             | "pickMpvPath"
@@ -3043,6 +3044,44 @@ impl StudioBridge {
                                 "ok": true,
                                 "homeCarouselPaths": list,
                                 "message": format!("已恢复默认随机轮播（每次随机 {default_count} 张）"),
+                                "state": self.full_state_json(),
+                            }),
+                        )
+                    }
+                    Err(err) => (
+                        None,
+                        json!({
+                            "type": "result",
+                            "replyTo": id,
+                            "ok": false,
+                            "error": err,
+                        }),
+                    ),
+                }
+            }
+            "moveHomeCarouselWallpaper" => {
+                let path = req
+                    .payload
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let delta = req
+                    .payload
+                    .get("delta")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    .clamp(-8, 8) as i32;
+                match crate::wallpaper_storage::move_home_carousel_wallpaper(path, delta) {
+                    Ok(list) => {
+                        self.cache.local_wallpapers = None;
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "homeCarouselPaths": list,
+                                "message": if delta < 0 { "已前移首页轮播顺序" } else { "已后移首页轮播顺序" },
                                 "state": self.full_state_json(),
                             }),
                         )

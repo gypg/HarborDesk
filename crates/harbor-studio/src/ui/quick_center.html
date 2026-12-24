@@ -194,7 +194,7 @@ html, body {
   padding: 7px 0; border-radius: 10px; border: 1px solid transparent;
   background: rgba(128,128,128,0.10); color: var(--muted);
   font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
-  transition: all 180ms var(--ease), transform 180ms var(--spring);
+  transition: background 180ms var(--ease), color 160ms ease, border-color 160ms ease, box-shadow 180ms ease, transform 180ms var(--spring);
 }
 .seg:hover { color: var(--text); background: rgba(128,128,128,0.18); }
 .seg:active { transform: scale(0.95); }
@@ -257,9 +257,10 @@ html, body {
 .vol-slider::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%;
   background: #fff; border: 2px solid var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  transition: transform 140ms var(--spring);
+  transition: transform 140ms var(--spring), box-shadow 140ms ease;
 }
-.vol-slider::-webkit-slider-thumb:hover { transform: scale(1.16); }
+.vol-slider::-webkit-slider-thumb:hover { transform: scale(1.16); box-shadow: 0 3px 12px var(--accent-glow); }
+.vol-slider:active::-webkit-slider-thumb { transform: scale(1.06); }
 .vol-val { width: 36px; text-align: right; font-size: 12px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .dev-sel {
   max-width: 195px; padding: 2px 8px; border-radius: 7px;
@@ -866,7 +867,7 @@ function renderAudio(a) {
   if (!volDragging) slider.value = v;
   const shown = volDragging ? Number(slider.value) : v;
   valEl.textContent = shown + '%';
-  slider.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${shown}%, rgba(148,163,184,0.22) ${shown}%, rgba(148,163,184,0.22) 100%)`;
+  slider.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--accent-2) ${shown}%, rgba(148,163,184,0.22) ${shown}%, rgba(148,163,184,0.22) 100%)`;
   muteBtn.classList.toggle('muted', !!a.muted);
   if (Array.isArray(a.outputs) && a.outputs.length > 1 && devSel) {
     devSel.style.display = 'inline-block';
@@ -902,7 +903,7 @@ function renderBrightness(b) {
   const shown = brightDragging ? Number(slider.value) : v;
   valEl.textContent = shown + '%';
   if (lbl && b.label) lbl.textContent = b.label;
-  slider.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${shown}%, rgba(148,163,184,0.22) ${shown}%, rgba(148,163,184,0.22) 100%)`;
+  slider.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--accent-2) ${shown}%, rgba(148,163,184,0.22) ${shown}%, rgba(148,163,184,0.22) 100%)`;
 }
 const devSelEl = document.getElementById('qc-audio-dev');
 if (devSelEl) {

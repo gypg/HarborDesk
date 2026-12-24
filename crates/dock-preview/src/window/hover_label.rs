@@ -9,6 +9,7 @@ use std::{
     cell::RefCell,
     mem::{size_of, zeroed},
     ptr::null,
+    time::Instant,
 };
 use windows::{
     core::{w, Result, HSTRING},
@@ -37,6 +38,9 @@ const PILL_PAD_X: f32 = 13.0;
 const MIN_PILL_W: f32 = 44.0;
 const MAX_PILL_W: f32 = 228.0;
 const EDGE_GAP: f32 = 10.0;
+const TIMER_FADE_ID: usize = 701;
+const FADE_DURATION_SECS: f32 = 0.115;
+const FADE_SLIDE_DIP: f32 = 4.5;
 
 struct LabelRenderer {
     _d2d: ID2D1Factory,
@@ -121,6 +125,7 @@ impl LabelRenderer {
         accent_rgb: u32,
         text: &str,
         running: bool,
+        alpha: u8,
     ) {
         let total_w_dip = pill_w_dip + SHADOW_PAD * 2.0;
         let total_h_dip = PILL_H + SHADOW_PAD * 2.0;
@@ -174,7 +179,7 @@ impl LabelRenderer {
                 let blend = BLENDFUNCTION {
                     BlendOp: AC_SRC_OVER as u8,
                     BlendFlags: 0,
-                    SourceConstantAlpha: 255,
+                    SourceConstantAlpha: alpha,
                     AlphaFormat: AC_SRC_ALPHA as u8,
                 };
                 UpdateLayeredWindow(hwnd, 0, &dst, &sz, mem_dc, &src, 0, &blend, ULW_ALPHA);
@@ -300,12 +305,43 @@ impl LabelRenderer {
     }
 }
 
+#[derive(Clone)]
+struct FadeFrame {
+    sx: i32,
+    sy: i32,
+    total_w: i32,
+    total_h: i32,
+    pill_w: f32,
+    scale: f32,
+    dark: bool,
+    accent_rgb: u32,
+    name: String,
+    running: bool,
+    edge: Edge,
+}
+
 #[derive(Default)]
 struct LabelState {
     hwnd: HWND,
     renderer: Option<LabelRenderer>,
     visible: bool,
     last_key: Option<(usize, String, bool, i32, i32, u32, bool, u32)>,
+    fade_started: Option<Instant>,
+    fade_frame: Option<FadeFrame>,
+}
+
+fn fade_progress_and_offset(t: f32, edge: Edge, scale: f32) -> (u8, i32, i32) {
+    let clamped = t.clamp(0.0, 1.0);
+    let eased = 1.0 - (1.0 - clamped).powi(3);
+    let alpha = (38.0 + 217.0 * eased).round().clamp(0.0, 255.0) as u8;
+    let slide = ((1.0 - eased) * FADE_SLIDE_DIP * scale).round() as i32;
+    let (dx, dy) = match edge {
+        Edge::Bottom => (0, slide),
+        Edge::Top => (0, -slide),
+        Edge::Left => (-slide, 0),
+        Edge::Right => (slide, 0),
+    };
+    (alpha, dx, dy)
 }
 
 thread_local! {
@@ -317,6 +353,55 @@ unsafe extern "system" fn label_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM)
         WM_MOUSEACTIVATE => MA_NOACTIVATE as isize,
         WM_NCHITTEST => HTTRANSPARENT as isize,
         WM_ERASEBKGND => 1,
+        WM_TIMER if w == TIMER_FADE_ID => {
+            STATE.with(|cell| {
+                let mut s = cell.borrow_mut();
+                if !s.visible {
+                    KillTimer(hwnd, TIMER_FADE_ID);
+                    s.fade_started = None;
+                    return;
+                }
+                let Some(started) = s.fade_started else {
+                    KillTimer(hwnd, TIMER_FADE_ID);
+                    return;
+                };
+                let Some(frame) = s.fade_frame.clone() else {
+                    KillTimer(hwnd, TIMER_FADE_ID);
+                    s.fade_started = None;
+                    return;
+                };
+                let t = (started.elapsed().as_secs_f32() / FADE_DURATION_SECS).clamp(0.0, 1.0);
+                let (alpha, dx, dy) = fade_progress_and_offset(t, frame.edge, frame.scale);
+                if let Some(ref renderer) = s.renderer {
+                    renderer.present(
+                        hwnd,
+                        frame.sx + dx,
+                        frame.sy + dy,
+                        frame.pill_w,
+                        frame.scale,
+                        frame.dark,
+                        frame.accent_rgb,
+                        &frame.name,
+                        frame.running,
+                        alpha,
+                    );
+                    SetWindowPos(
+                        hwnd,
+                        HWND_TOPMOST,
+                        frame.sx + dx,
+                        frame.sy + dy,
+                        frame.total_w,
+                        frame.total_h,
+                        SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                    );
+                }
+                if t >= 1.0 {
+                    KillTimer(hwnd, TIMER_FADE_ID);
+                    s.fade_started = None;
+                }
+            });
+            0
+        }
         _ => DefWindowProcW(hwnd, msg, w, l),
     }
 }
@@ -476,16 +561,55 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
         if s.visible && s.last_key.as_ref() == Some(&key) {
             return;
         }
-        renderer.present(hwnd, sx, sy, pill_w, scale, dark, accent_rgb, &name, running);
-        SetWindowPos(
-            hwnd,
-            HWND_TOPMOST,
+        let frame = FadeFrame {
             sx,
             sy,
             total_w,
             total_h,
+            pill_w,
+            scale,
+            dark,
+            accent_rgb,
+            name: name.clone(),
+            running,
+            edge,
+        };
+        let was_visible = s.visible;
+        let (init_alpha, dx, dy) = if !was_visible {
+            fade_progress_and_offset(0.0, edge, scale)
+        } else {
+            (255, 0, 0)
+        };
+        renderer.present(
+            hwnd,
+            sx + dx,
+            sy + dy,
+            pill_w,
+            scale,
+            dark,
+            accent_rgb,
+            &name,
+            running,
+            init_alpha,
+        );
+        SetWindowPos(
+            hwnd,
+            HWND_TOPMOST,
+            sx + dx,
+            sy + dy,
+            total_w,
+            total_h,
             SWP_NOACTIVATE | SWP_SHOWWINDOW,
         );
+        if !was_visible {
+            s.fade_started = Some(Instant::now());
+            s.fade_frame = Some(frame);
+            SetTimer(hwnd, TIMER_FADE_ID, 16, None);
+        } else {
+            KillTimer(hwnd, TIMER_FADE_ID);
+            s.fade_started = None;
+            s.fade_frame = Some(frame);
+        }
         s.visible = true;
         s.last_key = Some(key);
     });
@@ -499,7 +623,10 @@ pub(super) unsafe fn hide() {
         }
         s.visible = false;
         s.last_key = None;
+        s.fade_started = None;
+        s.fade_frame = None;
         if s.hwnd != 0 && IsWindow(s.hwnd) != 0 {
+            KillTimer(s.hwnd, TIMER_FADE_ID);
             ShowWindow(s.hwnd, SW_HIDE);
         }
     });
@@ -565,5 +692,16 @@ mod tests {
         };
         let (_, ty) = compute_anchor(Edge::Top, top_icon, work, 140, 48, 10, 10);
         assert!(ty + 10 >= top_icon.bottom);
+    }
+
+    #[test]
+    fn hover_label_fade_ramps_alpha_and_settles_to_zero_offset() {
+        let (a0, dx0, dy0) = fade_progress_and_offset(0.0, Edge::Bottom, 1.0);
+        let (a_mid, _, dy_mid) = fade_progress_and_offset(0.5, Edge::Bottom, 1.0);
+        let (a1, dx1, dy1) = fade_progress_and_offset(1.0, Edge::Bottom, 1.0);
+        assert!(a0 < a_mid && a_mid < a1);
+        assert_eq!(a1, 255);
+        assert!(dy0 > 0 && dy_mid >= 0 && dy_mid <= dy0);
+        assert_eq!((dx0, dx1, dy1), (0, 0, 0));
     }
 }

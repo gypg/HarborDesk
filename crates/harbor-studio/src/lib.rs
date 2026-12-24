@@ -331,4 +331,49 @@ mod tests {
             "studio.html must not hard-cap live home wallpapers to 3 when static slots are empty"
         );
     }
+
+    #[test]
+    fn all_embedded_ui_stylesheets_have_balanced_braces() {
+        let surfaces = [
+            ("studio.html", include_str!("ui/studio.html")),
+            ("quick_center.html", include_str!("ui/quick_center.html")),
+            ("launcher.html", include_str!("ui/launcher.html")),
+            ("tray_popup.html", include_str!("ui/tray_popup.html")),
+            ("glass_widget.html", include_str!("ui/glass_widget.html")),
+        ];
+        for (name, html) in surfaces {
+            let start = html.find("<style").unwrap_or_else(|| panic!("{name} missing <style>"));
+            let tag_end = html[start..].find('>').unwrap() + start + 1;
+            let end = html[tag_end..].find("</style>").unwrap() + tag_end;
+            let css = &html[tag_end..end];
+            let mut depth: i32 = 0;
+            let mut in_comment = false;
+            let bytes = css.as_bytes();
+            let mut idx = 0;
+            while idx < bytes.len() {
+                if !in_comment && idx + 1 < bytes.len() && bytes[idx] == b'/' && bytes[idx + 1] == b'*' {
+                    in_comment = true;
+                    idx += 2;
+                    continue;
+                }
+                if in_comment {
+                    if idx + 1 < bytes.len() && bytes[idx] == b'*' && bytes[idx + 1] == b'/' {
+                        in_comment = false;
+                        idx += 2;
+                    } else {
+                        idx += 1;
+                    }
+                    continue;
+                }
+                if bytes[idx] == b'{' {
+                    depth += 1;
+                } else if bytes[idx] == b'}' {
+                    depth -= 1;
+                    assert!(depth >= 0, "{name} has unmatched closing brace in <style>");
+                }
+                idx += 1;
+            }
+            assert_eq!(depth, 0, "{name} has unclosed CSS brace (depth={depth})");
+        }
+    }
 }
