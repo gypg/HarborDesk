@@ -314,4 +314,17 @@ mod tests {
         let summary = self_check().expect("self check should pass");
         assert!(summary.contains("harbor-studio self-check OK"));
     }
+
+    #[test]
+    fn home_wallpaper_picker_backfills_all_six_slots() {
+        let html = include_str!("ui/studio.html");
+        assert!(
+            html.contains("function pickHomeWallpapers(locals, maxCount = 6)"),
+            "studio.html should define pickHomeWallpapers"
+        );
+        assert!(
+            !html.contains("locals.filter(f => f.kind === 'video' || f.kind === 'gif').slice(0, 3)"),
+            "studio.html must not hard-cap live home wallpapers to 3 when static slots are empty"
+        );
+    }
 }

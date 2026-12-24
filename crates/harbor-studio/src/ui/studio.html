@@ -2928,23 +2928,41 @@ svg { display: block; }
     if (heroBg) heroBg.classList.remove('ready');
   }
 
+  function pickHomeWallpapers(locals, maxCount = 6) {
+    if (!Array.isArray(locals) || locals.length === 0 || maxCount <= 0) return [];
+    const liveAll = locals.filter(f => f.kind === 'video' || f.kind === 'gif');
+    const staticAll = locals.filter(f => f.kind === 'image');
+    const otherAll = locals.filter(f => f.kind !== 'video' && f.kind !== 'gif' && f.kind !== 'image');
+    const liveQuota = Math.min(liveAll.length, Math.max(Math.floor(maxCount / 2), maxCount - staticAll.length));
+    const liveList = liveAll.slice(0, liveQuota);
+    const staticList = staticAll.slice(0, maxCount - liveList.length);
+    const picked = liveList.concat(staticList);
+    if (picked.length < maxCount) {
+      picked.push(...otherAll.slice(0, maxCount - picked.length));
+    }
+    return picked.slice(0, maxCount);
+  }
+
   function renderHomeWallpapers() {
     const strip = document.getElementById('homeWpStrip');
     const row = document.getElementById('homeWpRow');
     if (!strip || !row || !S || !S.wallpapers) return;
     const locals = Array.isArray(S.wallpapers.localFiles) ? S.wallpapers.localFiles : [];
-    const liveList = locals.filter(f => f.kind === 'video' || f.kind === 'gif').slice(0, 3);
-    const staticList = locals.filter(f => f.kind === 'image').slice(0, 6 - liveList.length);
-    homeWallpapers = liveList.concat(staticList).slice(0, 6);
+    homeWallpapers = pickHomeWallpapers(locals, 6);
     if (homeWallpapers.length === 0) {
       strip.style.display = 'none';
       lastHomeWpSig = 'empty';
       setHero(heroIndex, false);
       return;
     }
+    if (homeWpIndex >= homeWallpapers.length) homeWpIndex = 0;
     strip.style.display = 'flex';
     const heading = document.getElementById('homeWpHeading');
-    if (heading) heading.textContent = `精选壁纸（本地共 ${locals.length} 项）· 点击预览，双击直接应用`;
+    if (heading) {
+      heading.textContent = locals.length > homeWallpapers.length
+        ? `精选壁纸（轮播 ${homeWallpapers.length} / 本地共 ${locals.length} 项）· 点击预览，双击直接应用`
+        : `精选壁纸（本地共 ${locals.length} 项）· 点击预览，双击直接应用`;
+    }
     const sig = locals.length + '|' + homeWallpapers.map(f => f.path).join('|');
     if (sig === lastHomeWpSig && row.children.length === homeWallpapers.length) {
       setHero(homeWpIndex, false);
@@ -5027,7 +5045,7 @@ svg { display: block; }
       cur: w.currentWallpaper,
       scenes: (w.scenes || []).map(s => s.id),
       localLen: locals.length,
-      localHead: locals.slice(0, 8).map(f => f.path),
+      homePicked: pickHomeWallpapers(locals, 6).map(f => f.path),
     });
   }
 
