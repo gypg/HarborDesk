@@ -96,6 +96,15 @@ impl Scene {
             w + (self.tile_width(t, 1.0) + if i == 0 { 0.0 } else { gap })
         })
     }
+    fn rest_left(&self) -> f32 {
+        ((self.canvas_width - self.rest_width()) / 2.0).max(0.0)
+    }
+    fn rest_rect_for_id(&self, target_id: usize) -> Option<Rect> {
+        let pos = self.order.iter().position(|&id| id == target_id)?;
+        let mut rect = *self.rest.get(pos)?;
+        rect.x += self.rest_left();
+        Some(rect)
+    }
     fn rebuild_rest(&mut self) {
         let pad = self.pad_size();
         let gap = self.gap_size();
@@ -310,6 +319,9 @@ impl Scene {
         self.drag_gap_pos = clamped_pos;
         if clamped_pos.is_some() {
             self.drag_gap_last_pos = clamped_pos;
+        }
+        if changed {
+            self.layout();
         }
         changed
     }
@@ -537,7 +549,11 @@ impl Scene {
     }
     pub fn insertion(&self, x: f32, y: f32, skip: Option<usize>) -> Option<usize> {
         let top_reach = self.bar_top() - self.icon_base() * (self.max_scale() - 1.0);
-        if !(self.left - 8.0..=self.left + self.width + 8.0).contains(&x)
+        let rest_left = self.rest_left();
+        let rest_right = rest_left + self.rest_width();
+        let min_x = self.left.min(rest_left) - 8.0;
+        let max_x = (self.left + self.width).max(rest_right) + 8.0;
+        if !(min_x..=max_x).contains(&x)
             || !(top_reach..=HEADROOM + BAR_HEIGHT).contains(&y)
         {
             return None;
@@ -547,7 +563,7 @@ impl Scene {
                 .iter()
                 .filter(|id| self.is_layout_item(**id) && Some(**id) != skip)
                 .take_while(|&&id| {
-                    let r = self.slots[id];
+                    let r = self.rest_rect_for_id(id).unwrap_or(self.slots[id]);
                     x >= r.x + r.width / 2.
                 })
                 .count(),
@@ -562,9 +578,10 @@ impl Scene {
         if !(top_reach..=HEADROOM + BAR_HEIGHT).contains(&y) {
             return None;
         }
-        let div_slot = *self.slots.get(4)?;
+        let div_slot = self.rest_rect_for_id(4)?;
+        let min_x = self.left.min(self.rest_left()) - 8.0;
         let max_x = div_slot.x + div_slot.width * 0.5;
-        if !(self.left - 8.0..=max_x).contains(&x) {
+        if !(min_x..=max_x).contains(&x) {
             return None;
         }
         let left_items: Vec<usize> = self
@@ -577,17 +594,17 @@ impl Scene {
         let index = left_items
             .iter()
             .take_while(|&&id| {
-                let r = self.slots[id];
+                let r = self.rest_rect_for_id(id).unwrap_or(self.slots[id]);
                 x >= r.x + r.width / 2.0
             })
             .count();
         let marker = if let Some(&id) = left_items.get(index) {
-            self.slots[id].x - gap / 2.0
+            self.rest_rect_for_id(id).unwrap_or(self.slots[id]).x - gap / 2.0
         } else if let Some(&last_id) = left_items.last() {
-            let r = self.slots[last_id];
+            let r = self.rest_rect_for_id(last_id).unwrap_or(self.slots[last_id]);
             r.x + r.width + gap / 2.0
         } else {
-            self.left
+            self.rest_left()
         };
         Some((index, marker))
     }
@@ -595,8 +612,8 @@ impl Scene {
     /// bound the target so system tools and pinned items keep their own order.
     pub fn running_insertion(&self, x: f32, y: f32, skip: usize) -> Option<(usize, f32, usize)> {
         let end = self.running_divider_id?;
-        let left = self.slots.get(4)?;
-        let right = self.slots.get(end)?;
+        let left = self.rest_rect_for_id(4)?;
+        let right = self.rest_rect_for_id(end)?;
         let top = self.bar_top() - self.icon_base() * (self.max_scale() - 1.0);
         let left_edge = left.x + left.width * 0.5;
         let right_edge = right.x + right.width * 0.5;
@@ -608,11 +625,13 @@ impl Scene {
         let items: Vec<_> = self.order.iter().copied()
             .filter(|&id| id != skip && self.running_key(id).is_some()).collect();
         let index = items.iter().take_while(|&&id| {
-            x >= self.slots[id].x + self.slots[id].width * 0.5
+            let r = self.rest_rect_for_id(id).unwrap_or(self.slots[id]);
+            x >= r.x + r.width * 0.5
         }).count();
         let target = items.get(index).copied().unwrap_or(end);
         let pos = self.order.iter().position(|&id| id == target)?;
-        Some((index, self.slots[target].x - self.gap_size() * 0.5, pos))
+        let target_rect = self.rest_rect_for_id(target).unwrap_or(self.slots[target]);
+        Some((index, target_rect.x - self.gap_size() * 0.5, pos))
     }
     fn layout(&mut self) {
         let pad = self.pad_size();
@@ -642,8 +661,10 @@ impl Scene {
         let mut x = pad;
         let mut gap_center = None;
         for (pos, (&i, k)) in self.order.iter().zip(&self.kinds).enumerate() {
-            if gap_extra > 0.05 && active_gap_pos == Some(pos) {
+            if self.drag_gap_pos == Some(pos) {
                 gap_center = Some(self.left + x + (gap_extra - gap) * 0.5);
+            }
+            if gap_extra > 0.05 && active_gap_pos == Some(pos) {
                 x += gap_extra;
             }
             let w = self.tile_width(*k, self.scales[i].value);
@@ -671,14 +692,14 @@ impl Scene {
             };
             x += w + gap;
         }
-        if gap_extra > 0.05 && active_gap_pos == Some(self.order.len()) {
+        if self.drag_gap_pos == Some(self.order.len()) {
             gap_center = Some(self.left + x + (gap_extra - gap) * 0.5);
         }
-        if self.drag_gap_pos.is_some() {
-            if let Some(cx) = gap_center {
-                self.drag_marker = Some(cx);
-            }
-        }
+        self.drag_marker = if self.drag_gap_pos.is_some() {
+            gap_center
+        } else {
+            None
+        };
     }
     fn rest_of(&self, x: f32) -> f32 {
         let mut rest = self.pad_size();
@@ -1095,11 +1116,86 @@ mod tests {
         assert!(scene.width > rest_w + 18.0);
         assert!(scene.drag_marker.is_some());
         scene.set_drag_gap(None, None);
-        scene.drag_marker = None;
+        assert_eq!(scene.drag_marker, None);
         for _ in 0..45 {
             scene.step(1.0 / 60.0, false);
         }
         assert!((scene.width - rest_w).abs() < 0.2);
+    }
+    #[test]
+    fn running_drag_marker_and_slot_never_oscillate_while_gap_opens() {
+        let layout = Layout::default();
+        let mut scene = Scene::from_layout(&layout);
+        let running = vec![
+            RunningApp {
+                key: "app_a.exe".into(),
+                title: "A".into(),
+                exe_path: PathBuf::from(r"C:\Apps\a.exe"),
+                hwnd: 0x2001,
+                art: crate::pin_art::load_from_path_or_hwnd(
+                    std::path::Path::new(r"C:\nonexistent\a.exe"),
+                    0,
+                    "A",
+                ),
+            },
+            RunningApp {
+                key: "app_b.exe".into(),
+                title: "B".into(),
+                exe_path: PathBuf::from(r"C:\Apps\b.exe"),
+                hwnd: 0x2002,
+                art: crate::pin_art::load_from_path_or_hwnd(
+                    std::path::Path::new(r"C:\nonexistent\b.exe"),
+                    0,
+                    "B",
+                ),
+            },
+            RunningApp {
+                key: "app_c.exe".into(),
+                title: "C".into(),
+                exe_path: PathBuf::from(r"C:\Apps\c.exe"),
+                hwnd: 0x2003,
+                art: crate::pin_art::load_from_path_or_hwnd(
+                    std::path::Path::new(r"C:\nonexistent\c.exe"),
+                    0,
+                    "C",
+                ),
+            },
+        ];
+        scene.sync_running(&layout, &running, &HashMap::new(), None, 1400.0);
+        let running_ids: Vec<usize> = scene
+            .order
+            .iter()
+            .copied()
+            .filter(|&id| scene.running_key(id).is_some())
+            .collect();
+        let dragged = running_ids[1];
+        let probe_x = scene.slots[running_ids[0]].x + scene.slots[running_ids[0]].width * 0.5 + 2.0;
+        let (initial_idx, _, initial_pos) = scene
+            .running_insertion(probe_x, 120.0, dragged)
+            .expect("probe inside running segment");
+        assert!(scene.set_drag_gap(Some(dragged), Some(initial_pos)));
+        let mut prev_marker = scene.drag_marker.expect("marker ready immediately");
+        let mut direction_flips = 0usize;
+        let mut prev_delta = 0.0f32;
+        for _ in 0..40 {
+            scene.step(1.0 / 60.0, false);
+            let (idx, _, gap_pos) = scene
+                .running_insertion(probe_x, 120.0, dragged)
+                .expect("slot stays stable during gap opening");
+            assert_eq!(idx, initial_idx);
+            assert_eq!(gap_pos, initial_pos);
+            assert!(!scene.set_drag_gap(Some(dragged), Some(gap_pos)));
+            let next_marker = scene.drag_marker.expect("marker stays present");
+            let delta = next_marker - prev_marker;
+            if delta.abs() > 0.25 && prev_delta.abs() > 0.25 && delta.signum() != prev_delta.signum() {
+                direction_flips += 1;
+            }
+            if delta.abs() > 0.25 {
+                prev_delta = delta;
+            }
+            prev_marker = next_marker;
+        }
+        assert!(direction_flips <= 1, "marker oscillated {direction_flips} times");
     }
     #[test]
     fn macos_style_uses_compact_shelf_geometry_and_restores_fusion_cleanly() {

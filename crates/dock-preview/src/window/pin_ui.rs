@@ -177,26 +177,22 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
             let insertion = u.scene.left_segment_insertion(x, y);
             let handle = u.running_drag.as_ref().map(|r| r.handle);
             let running = handle.and_then(|id| u.scene.running_insertion(x, y, id));
-            let marker = insertion.map(|(_, mx)| mx).or(running.map(|(_, mx, _)| mx));
             let gap_pos = insertion.map(|(idx, _)| u.scene.left_segment_gap_order_pos(idx))
                 .or(running.map(|(_, _, pos)| pos));
             let gap_changed = u.scene.set_drag_gap(handle, gap_pos);
-            let old = u.scene.drag_marker;
-            u.scene.drag_marker = marker;
             if first {
                 u.scene.pointer(None);
             }
-            let changed = if first || marker != old || gap_changed {
-                u.notice = Some(
-                    if insertion.is_some() {
-                        "松开以固定到 Dock  ·  Esc 取消"
-                    } else if running.is_some() {
-                        "松开以调整应用顺序  ·  Esc 取消"
-                    } else {
-                        "拖动排序，或拖到左侧固定  ·  Esc 取消"
-                    }
-                    .into(),
-                );
+            let next_notice = if insertion.is_some() {
+                "松开以固定到 Dock  ·  Esc 取消"
+            } else if running.is_some() {
+                "松开以调整应用顺序  ·  Esc 取消"
+            } else {
+                "拖动排序，或拖到左侧固定  ·  Esc 取消"
+            };
+            let notice_changed = u.notice.as_deref() != Some(next_notice);
+            let changed = if first || gap_changed || notice_changed {
+                u.notice = Some(next_notice.into());
                 true
             } else {
                 false
@@ -240,46 +236,21 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
         };
         let gap_pos = to.map(|idx| u.scene.layout_gap_order_pos(idx, skip));
         let gap_changed = u.scene.set_drag_gap(skip, gap_pos);
-        let marker = to.map(|index| {
-            let mut order = u
-                .scene
-                .order
-                .iter()
-                .copied()
-                .filter(|id| u.scene.is_layout_item(*id) && Some(*id) != skip);
-            if let Some(id) = order.nth(index) {
-                u.scene.slots[id].x - harbor_dock_core::GAP / 2.
-            } else {
-                u.scene
-                    .order
-                    .iter()
-                    .rev()
-                    .copied()
-                    .find(|id| u.scene.is_layout_item(*id) && Some(*id) != skip)
-                    .map(|id| {
-                        let r = u.scene.slots[id];
-                        r.x + r.width + harbor_dock_core::GAP / 2.
-                    })
-                    .unwrap_or(u.scene.left)
-            }
-        });
-        let old = u.scene.drag_marker;
-        u.scene.drag_marker = marker;
         if first {
             u.scene.pointer(None);
             u.selected = skip;
         }
-        let changed = if first || marker != old || gap_changed {
-            u.notice = Some(
-                if removing {
-                    "松开以从 Dock 移除  ·  Esc 取消"
-                } else if marker.is_some() {
-                    "松开以放到竖线处  ·  Esc 取消"
-                } else {
-                    "松开取消排序"
-                }
-                .into(),
-            );
+        let has_marker = u.scene.drag_marker.is_some();
+        let next_notice = if removing {
+            "松开以从 Dock 移除  ·  Esc 取消"
+        } else if has_marker {
+            "松开以放到竖线处  ·  Esc 取消"
+        } else {
+            "松开取消排序"
+        };
+        let notice_changed = u.notice.as_deref() != Some(next_notice);
+        let changed = if first || gap_changed || notice_changed {
+            u.notice = Some(next_notice.into());
             true
         } else {
             false
@@ -288,7 +259,7 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
         let art = skip.and_then(|id| u.scene.pin_art(id).cloned());
         let state = if removing {
             drag_ghost::GhostState::RemoveReady
-        } else if marker.is_some() {
+        } else if has_marker {
             drag_ghost::GhostState::ReorderReady
         } else {
             drag_ghost::GhostState::Cancel
