@@ -1871,17 +1871,6 @@ svg { display: block; }
   color: #fff; display: grid; place-items: center;
   box-shadow: 0 6px 16px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.46);
 }
-.upd-preview-tag {
-  display: none; align-items: center; padding: 2px 8px; border-radius: 999px;
-  font-size: 11px; font-weight: 650;
-  background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.36);
-  color: #7dd3fc;
-}
-[data-theme="porcelain"] .upd-preview-tag,
-[data-theme="warm-sand"] .upd-preview-tag {
-  background: rgba(14, 165, 233, 0.12); border-color: rgba(14, 165, 233, 0.30); color: #0369a1;
-}
-.upd-modal.is-preview .upd-preview-tag { display: inline-flex; }
 .upd-close {
   width: 30px; height: 30px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.08); color: inherit; opacity: 0.72;
@@ -1893,30 +1882,6 @@ svg { display: block; }
 .upd-close:hover { background: rgba(255, 255, 255, 0.16); opacity: 1; transform: scale(1.06); }
 [data-theme="porcelain"] .upd-close:hover,
 [data-theme="warm-sand"] .upd-close:hover { background: rgba(15, 23, 42, 0.12); }
-.upd-preview-bar {
-  display: none; align-items: center; gap: 6px; flex-wrap: wrap;
-  margin-top: 14px; padding: 5px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.11);
-}
-[data-theme="porcelain"] .upd-preview-bar,
-[data-theme="warm-sand"] .upd-preview-bar {
-  background: rgba(15, 23, 42, 0.045); border-color: rgba(15, 23, 42, 0.08);
-}
-.upd-modal.is-preview .upd-preview-bar { display: flex; }
-.upd-preview-pill {
-  flex: 1; min-width: 68px; height: 28px; padding: 0 10px; border-radius: 999px;
-  font-size: 11.5px; font-weight: 640; color: var(--muted);
-  transition: background 150ms ease, color 150ms ease;
-}
-.upd-preview-pill:hover { color: inherit; background: rgba(128, 128, 128, 0.14); }
-.upd-preview-pill.active {
-  background: rgba(255, 255, 255, 0.90); color: #12161f;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
-}
-[data-theme="porcelain"] .upd-preview-pill.active,
-[data-theme="warm-sand"] .upd-preview-pill.active {
-  background: #141923; color: #ffffff;
-}
 .upd-hero {
   margin-top: 18px; display: flex; align-items: flex-start; gap: 14px;
 }
@@ -2469,17 +2434,10 @@ svg { display: block; }
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </div>
           <span>HarborDock</span>
-          <span class="upd-preview-tag">界面预览</span>
         </div>
         <button class="upd-close" id="updCloseBtn" title="关闭">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
         </button>
-      </div>
-      <div class="upd-preview-bar" id="updPreviewBar" role="tablist" aria-label="预览更新阶段">
-        <button type="button" class="upd-preview-pill active" data-upd-preview-stage="available">发现新版</button>
-        <button type="button" class="upd-preview-pill" data-upd-preview-stage="downloading">下载中</button>
-        <button type="button" class="upd-preview-pill" data-upd-preview-stage="verifying">校验中</button>
-        <button type="button" class="upd-preview-pill" data-upd-preview-stage="ready">已就绪</button>
       </div>
       <div class="upd-hero">
         <div class="upd-orb" id="updOrb" data-state="available" aria-hidden="true">
@@ -2771,9 +2729,6 @@ svg { display: block; }
   let updatePollTimer = null;
   let autoUpdateCheckedOnce = false;
   let updateModalManualPending = false;
-  let updatePreviewMode = false;
-  let updatePreviewTimer = null;
-  let updateSavedRealState = null;
   const ONLINE_CATEGORIES = ['动漫二次元', '游戏', '科幻赛博朋克', '自然风景', '汽车', '科技抽象', '其他'];
 
   function fmtBytes(n) {
@@ -2788,36 +2743,15 @@ svg { display: block; }
     if (v >= 1024 * 1024) return (v / (1024 * 1024)).toFixed(2) + ' MB/s';
     return (v / 1024).toFixed(0) + ' KB/s';
   }
-  function clearUpdatePreviewTimer() {
-    if (updatePreviewTimer) {
-      clearInterval(updatePreviewTimer);
-      updatePreviewTimer = null;
-    }
-  }
-  function openUpdateModal(u, opts = {}) {
-    clearUpdatePreviewTimer();
-    const isPreview = Boolean(opts && opts.preview);
-    if (isPreview) {
-      if (!updatePreviewMode) updateSavedRealState = updateState;
-      updatePreviewMode = true;
-    } else {
-      updatePreviewMode = false;
-      updateSavedRealState = null;
-    }
+  function openUpdateModal(u) {
     if (u) updateState = u;
     renderUpdateModal();
     const bd = document.getElementById('updateBackdrop');
     if (bd) bd.classList.add('open');
   }
   function closeUpdateModal() {
-    clearUpdatePreviewTimer();
     const bd = document.getElementById('updateBackdrop');
     if (bd) bd.classList.remove('open');
-    if (updatePreviewMode) {
-      updatePreviewMode = false;
-      updateState = updateSavedRealState;
-      updateSavedRealState = null;
-    }
   }
   function findOnlineItemById(id) {
     if (!id || !S || !S.wallpapers || !S.wallpapers.online) return null;
@@ -2992,71 +2926,11 @@ svg { display: block; }
     }
     return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.7L19 9.5l-4.2 3.1 1.4 5-4.2-2.8-4.2 2.8 1.4-5L5 9.5l5.1-1.8L12 3z"/></svg>';
   }
-  function buildPreviewUpdatePayload(stage = 'available') {
-    const curVer = (S && S.app && S.app.version) || '0.7.0';
-    const realLatest = (updateSavedRealState && updateSavedRealState.latest) || (updateState && updateState.latest) || null;
-    const nextVer = (realLatest && realLatest.version && realLatest.version !== curVer) ? realLatest.version : '0.7.1';
-    const size = (realLatest && realLatest.assetSize) || 8540000;
-    return {
-      currentVersion: curVer,
-      status: stage,
-      updateAvailable: true,
-      downloadedBytes: stage === 'downloading' ? Math.round(size * 0.64) : (stage === 'verifying' || stage === 'ready' ? size : 0),
-      totalBytes: size,
-      percent: stage === 'downloading' ? 64 : (stage === 'verifying' || stage === 'ready' ? 100 : 0),
-      speedBps: stage === 'downloading' ? 4_620_000 : 0,
-      verifiedSha256: stage === 'ready' ? '8c6507e1ebea95ed9cdb054cd9e59bac3667540062a931e36511daa847011cdb' : '',
-      error: '',
-      latest: {
-        version: nextVer,
-        name: `HarborDock v${nextVer}`,
-        prerelease: false,
-        publishedAt: (realLatest && realLatest.publishedAt) || '2026-12-24',
-        assetSize: size,
-        assetUrl: (realLatest && realLatest.assetUrl) || 'https://github.com/gypg/HarborDesk/releases',
-        htmlUrl: (realLatest && realLatest.htmlUrl) || 'https://github.com/gypg/HarborDesk/releases',
-        notes: (realLatest && realLatest.notes && realLatest.notes.trim()) ||
-          '## 视觉与动效精修\n- 参考 Lume 胶囊玻璃规范升级 **自动更新弹窗**，支持深浅双主题通透磨砂与进度条流光\n- 首页壁纸轮播支持 **1–8 张自选排序**，默认每次随机 6 张并平滑交叉淡入淡出\n- 托盘面板同步全 7 套主题配色，Dock 悬停标签新增轻量淡入动效\n## 网络与稳定性\n- GitHub 自动更新接入 **网络设置自定义代理**，并保持 `SHA-256` 校验与失败自动回滚',
-      },
-    };
-  }
-  function startPreviewDownloadDemo() {
-    clearUpdatePreviewTimer();
-    const payload = buildPreviewUpdatePayload('downloading');
-    payload.percent = 8;
-    payload.downloadedBytes = Math.round(payload.totalBytes * 0.08);
-    updateState = payload;
-    renderUpdateModal();
-    updatePreviewTimer = setInterval(() => {
-      if (!updatePreviewMode || !updateState) {
-        clearUpdatePreviewTimer();
-        return;
-      }
-      const nextPct = Math.min(100, Number(updateState.percent || 0) + 14);
-      updateState.percent = nextPct;
-      updateState.downloadedBytes = Math.round((updateState.totalBytes || 8540000) * (nextPct / 100));
-      updateState.speedBps = 3_800_000 + Math.round(Math.random() * 1_900_000);
-      if (nextPct >= 100) {
-        clearUpdatePreviewTimer();
-        updateState.status = 'verifying';
-        updateState.speedBps = 0;
-        renderUpdateModal();
-        setTimeout(() => {
-          if (!updatePreviewMode) return;
-          updateState = buildPreviewUpdatePayload('ready');
-          renderUpdateModal();
-        }, 720);
-        return;
-      }
-      renderUpdateModal();
-    }, 240);
-  }
   function renderUpdateModal() {
     const u = updateState;
     if (!u) return;
     const rel = u.latest || {};
     const st = u.status || 'idle';
-    const card = document.getElementById('updateModalCard');
     const orb = document.getElementById('updOrb');
     const title = document.getElementById('updTitle');
     const subtitle = document.getElementById('updSubtitle');
@@ -3076,14 +2950,10 @@ svg { display: block; }
     const skipBtn = document.getElementById('updSkipBtn');
     if (!title || !verRow) return;
 
-    if (card) card.classList.toggle('is-preview', updatePreviewMode);
     if (orb) {
       orb.dataset.state = st;
       orb.innerHTML = updOrbIcon(st);
     }
-    document.querySelectorAll('#updPreviewBar [data-upd-preview-stage]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.updPreviewStage === st);
-    });
 
     if (st === 'ready') title.textContent = '更新已就绪，可立即安装';
     else if (st === 'downloading') title.textContent = '正在下载新版本';
@@ -3159,10 +3029,6 @@ svg { display: block; }
   }
   function syncUpdateState(u) {
     if (!u) return;
-    if (updatePreviewMode) {
-      updateSavedRealState = u;
-      return;
-    }
     const prevStatus = updateState && updateState.status;
     updateState = u;
     const busy = ['checking', 'downloading', 'verifying'].includes(u.status);
@@ -3201,10 +3067,6 @@ svg { display: block; }
       openUpdateModal(u);
     }
   }
-  window.__previewUpdateModal = (sample) => {
-    openUpdateModal(sample || buildPreviewUpdatePayload('available'), { preview: true });
-  };
-
   const canUseAnime = () => Boolean(window.anime) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function animateStagger(container, selector, maxCount = 12) {
     if (!canUseAnime() || !container) return;
@@ -4516,7 +4378,6 @@ svg { display: block; }
               if (u.updateAvailable && u.latest) return `<button class="action-pill primary" data-open-update-modal="1">查看新版本 v${esc(u.latest.version)}</button>`;
               return `<button class="action-pill primary" data-check-update="1" ${u.status === 'checking' ? 'disabled' : ''}>${u.status === 'checking' ? '检查中…' : '检查更新'}</button>`;
             })()}
-            <button class="action-pill" data-preview-update-modal="1">预览更新界面</button>
             <button class="action-pill" data-open-release-page="1">GitHub 发布页</button>
           </div>
         </div>
@@ -6756,10 +6617,6 @@ svg { display: block; }
       openUpdateModal(updateState || (S && S.update));
       return;
     }
-    if (e.target.closest('[data-preview-update-modal]')) {
-      openUpdateModal(buildPreviewUpdatePayload('available'), { preview: true });
-      return;
-    }
     if (e.target.closest('[data-open-release-page]')) {
       const url = (updateState && updateState.latest && updateState.latest.htmlUrl) || (updateState && updateState.releasesPage) || '';
       const res = await rpc('openReleasePage', { url });
@@ -6901,25 +6758,8 @@ svg { display: block; }
   document.getElementById('updateBackdrop')?.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'updateBackdrop') closeUpdateModal();
   });
-  document.getElementById('updPreviewBar')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-upd-preview-stage]');
-    if (!btn || !updatePreviewMode) return;
-    clearUpdatePreviewTimer();
-    updateState = buildPreviewUpdatePayload(btn.dataset.updPreviewStage || 'available');
-    renderUpdateModal();
-  });
   document.getElementById('updPrimaryBtn')?.addEventListener('click', async (e) => {
     const act = e.currentTarget.dataset.updAct;
-    if (updatePreviewMode) {
-      if (act === 'download') {
-        startPreviewDownloadDemo();
-      } else if (act === 'install') {
-        toast('界面预览模式：真实更新时将原地替换程序并自动重启，数据完整保留');
-      } else {
-        closeUpdateModal();
-      }
-      return;
-    }
     if (act === 'download') {
       const res = await rpc('downloadAppUpdate');
       if (res && res.update) syncUpdateState(res.update);
@@ -6937,17 +6777,6 @@ svg { display: block; }
   });
   document.getElementById('updSecondaryBtn')?.addEventListener('click', async (e) => {
     const act = e.currentTarget.dataset.updAct;
-    if (updatePreviewMode) {
-      if (act === 'cancel') {
-        clearUpdatePreviewTimer();
-        updateState = buildPreviewUpdatePayload('available');
-        renderUpdateModal();
-        toast('已取消预览下载演示');
-      } else {
-        closeUpdateModal();
-      }
-      return;
-    }
     if (act === 'cancel') {
       const res = await rpc('cancelAppUpdateDownload');
       if (res && res.update) syncUpdateState(res.update);
@@ -6957,11 +6786,6 @@ svg { display: block; }
     }
   });
   document.getElementById('updSkipBtn')?.addEventListener('click', async () => {
-    if (updatePreviewMode) {
-      toast('界面预览模式：未跳过任何真实版本');
-      closeUpdateModal();
-      return;
-    }
     const ver = updateState && updateState.latest && updateState.latest.version;
     if (ver) {
       const res = await rpc('skipAppUpdateVersion', { version: ver });
