@@ -22,6 +22,8 @@ pub struct ShellState {
     pub onboarding_version: u16,
     pub onboarding_status: String,
     pub minimal_beauty_enabled: bool,
+    pub network_mode: String,
+    pub custom_proxy_url: String,
     pub cloudflare_acceleration_enabled: bool,
     pub cloudflare_preferred_ips: std::collections::BTreeMap<String, String>,
     pub desktop_style: String,
@@ -69,6 +71,8 @@ impl Default for ShellState {
             onboarding_version: 0,
             onboarding_status: String::new(),
             minimal_beauty_enabled: false,
+            network_mode: "auto".to_string(),
+            custom_proxy_url: String::new(),
             cloudflare_acceleration_enabled: false,
             cloudflare_preferred_ips: std::collections::BTreeMap::new(),
             desktop_style: "fusion".to_string(),
@@ -114,6 +118,20 @@ impl Default for ShellState {
 
 impl ShellState {
     pub fn sanitized(mut self) -> Self {
+        self.network_mode = match self.network_mode.trim().to_ascii_lowercase().as_str() {
+            "cloudflare-direct" => "cloudflare-direct".to_string(),
+            "custom-proxy" => "custom-proxy".to_string(),
+            _ => "auto".to_string(),
+        };
+        self.custom_proxy_url = self.custom_proxy_url.trim().to_string();
+        if self.custom_proxy_url.len() > 256
+            || self
+                .custom_proxy_url
+                .chars()
+                .any(|ch| ch.is_control() || ch.is_whitespace())
+        {
+            self.custom_proxy_url.clear();
+        }
         let normalized_style = match self.desktop_style.trim().to_ascii_lowercase().as_str() {
             "macos" => "macos",
             _ => "fusion",

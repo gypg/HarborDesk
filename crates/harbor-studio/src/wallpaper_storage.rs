@@ -1340,22 +1340,50 @@ pub(crate) mod win_net {
         connect_ms: i32,
         recv_ms: i32,
     ) -> Result<String, String> {
-        if let Some(ip) = crate::network_acceleration::preferred_ip(url) {
-            if let Ok(text) = http_get_text_at(url, referer, max_bytes,
-                connect_ms.min(3500), recv_ms, Some(&ip)) {
-                return Ok(text);
+        use crate::network_acceleration::RouteDecision;
+        match crate::network_acceleration::resolve_route(url) {
+            RouteDecision::CloudflareTunnel { ip, fallback_no_proxy } => {
+                if let Ok(text) = http_get_text_at(
+                    url,
+                    referer,
+                    max_bytes,
+                    connect_ms.min(3500),
+                    recv_ms,
+                    Some(&ip),
+                    None,
+                    false,
+                ) {
+                    return Ok(text);
+                }
+                http_get_text_at(url, referer, max_bytes, connect_ms, recv_ms, None, None, fallback_no_proxy)
+            }
+            RouteDecision::CustomProxy { proxy } => {
+                http_get_text_at(url, referer, max_bytes, connect_ms, recv_ms, None, Some(&proxy), false)
+            }
+            RouteDecision::DirectNoProxy => {
+                let res = http_get_text_at(url, referer, max_bytes, connect_ms, recv_ms, None, None, true);
+                if res.is_err() {
+                    crate::network_acceleration::maybe_trigger_auto_scan(url);
+                }
+                res
+            }
+            RouteDecision::SystemProxy => {
+                let res = http_get_text_at(url, referer, max_bytes, connect_ms, recv_ms, None, None, false);
+                if res.is_err() {
+                    crate::network_acceleration::maybe_trigger_auto_scan(url);
+                }
+                res
             }
         }
-        http_get_text_at(url, referer, max_bytes, connect_ms, recv_ms, None)
     }
 
     fn http_get_text_at(
         url: &str, referer: Option<&str>, max_bytes: usize,
-        connect_ms: i32, recv_ms: i32, preferred_ip: Option<&str>,
+        connect_ms: i32, recv_ms: i32, preferred_ip: Option<&str>, custom_proxy: Option<&str>, force_no_proxy: bool,
     ) -> Result<String, String> {
         use windows_sys::Win32::Networking::WinHttp::{
-            WinHttpSetOption, WINHTTP_ACCESS_TYPE_NAMED_PROXY, WINHTTP_OPTION_REDIRECT_POLICY,
-            WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
+            WinHttpSetOption, WINHTTP_ACCESS_TYPE_NAMED_PROXY, WINHTTP_ACCESS_TYPE_NO_PROXY,
+            WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
         };
         let (https, host, port, path) = parse_url(url)?;
         let ua = wide(BROWSER_UA);
@@ -1370,9 +1398,13 @@ pub(crate) mod win_net {
             Some(_) => return Err("优选线路仅支持标准 HTTPS 443 端口".into()),
             None => None,
         };
-        let proxy_w = _tunnel.as_ref().map(|item| wide(&item.proxy_spec()));
+        let proxy_w = _tunnel
+            .as_ref()
+            .map(|item| wide(&item.proxy_spec()))
+            .or_else(|| custom_proxy.map(wide));
         let (access_type, proxy_ptr) = match &proxy_w {
             Some(spec) => (WINHTTP_ACCESS_TYPE_NAMED_PROXY, spec.as_ptr()),
+            None if force_no_proxy => (WINHTTP_ACCESS_TYPE_NO_PROXY, null()),
             None => (crate::network_acceleration::system_access_type(), null()),
         };
         let session = HNet(unsafe {

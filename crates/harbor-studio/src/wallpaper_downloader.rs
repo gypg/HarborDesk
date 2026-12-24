@@ -23,6 +23,8 @@ pub struct DownloadOptions {
     pub max_chunk_retries: usize,
     pub min_parallel_bytes: u64,
     pub retry_base_delay_ms: u64,
+    pub steal_min_chunk_bytes: u64,
+    pub steal_threshold_ms: u64,
 }
 
 impl Default for DownloadOptions {
@@ -35,6 +37,8 @@ impl Default for DownloadOptions {
             max_chunk_retries: 5,
             min_parallel_bytes: 512 * 1024,
             retry_base_delay_ms: 400,
+            steal_min_chunk_bytes: 256 * 1024,
+            steal_threshold_ms: 1500,
         }
     }
 }
@@ -461,22 +465,93 @@ mod win_impl {
         connect_ms: i32,
         recv_ms: i32,
     ) -> Result<OpenedResponse, String> {
-        if let Some(ip) = crate::network_acceleration::preferred_ip(url) {
-            if let Ok(response) = open_request_at(url, referer, range_header,
-                connect_ms.min(3500), recv_ms, Some(&ip), "GET") {
-                if (200..300).contains(&response.status) { return Ok(response); }
+        use crate::network_acceleration::RouteDecision;
+        match crate::network_acceleration::resolve_route(url) {
+            RouteDecision::CloudflareTunnel { ip, fallback_no_proxy } => {
+                if let Ok(response) = open_request_at(
+                    url,
+                    referer,
+                    range_header,
+                    connect_ms.min(3500),
+                    recv_ms,
+                    Some(&ip),
+                    None,
+                    false,
+                    "GET",
+                ) {
+                    if (200..300).contains(&response.status) {
+                        return Ok(response);
+                    }
+                }
+                open_request_at(
+                    url,
+                    referer,
+                    range_header,
+                    connect_ms,
+                    recv_ms,
+                    None,
+                    None,
+                    fallback_no_proxy,
+                    "GET",
+                )
+            }
+            RouteDecision::CustomProxy { proxy } => open_request_at(
+                url,
+                referer,
+                range_header,
+                connect_ms,
+                recv_ms,
+                None,
+                Some(&proxy),
+                false,
+                "GET",
+            ),
+            RouteDecision::DirectNoProxy => {
+                let res = open_request_at(
+                    url,
+                    referer,
+                    range_header,
+                    connect_ms,
+                    recv_ms,
+                    None,
+                    None,
+                    true,
+                    "GET",
+                );
+                if res.is_err() {
+                    crate::network_acceleration::maybe_trigger_auto_scan(url);
+                }
+                res
+            }
+            RouteDecision::SystemProxy => {
+                let res = open_request_at(
+                    url,
+                    referer,
+                    range_header,
+                    connect_ms,
+                    recv_ms,
+                    None,
+                    None,
+                    false,
+                    "GET",
+                );
+                if res.is_err() {
+                    crate::network_acceleration::maybe_trigger_auto_scan(url);
+                }
+                res
             }
         }
-        open_request_at(url, referer, range_header, connect_ms, recv_ms, None, "GET")
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn open_request_at(
         url: &str, referer: Option<&str>, range_header: Option<&str>,
-        connect_ms: i32, recv_ms: i32, preferred_ip: Option<&str>, method: &str,
+        connect_ms: i32, recv_ms: i32, preferred_ip: Option<&str>, custom_proxy: Option<&str>,
+        force_no_proxy: bool, method: &str,
     ) -> Result<OpenedResponse, String> {
         use windows_sys::Win32::Networking::WinHttp::{
-            WinHttpSetOption, WINHTTP_ACCESS_TYPE_NAMED_PROXY, WINHTTP_OPTION_REDIRECT_POLICY,
-            WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
+            WinHttpSetOption, WINHTTP_ACCESS_TYPE_NAMED_PROXY, WINHTTP_ACCESS_TYPE_NO_PROXY,
+            WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
         };
         let (https, host, port, path) = parse_url(url)?;
         let ua = wide(BROWSER_UA);
@@ -491,9 +566,17 @@ mod win_impl {
             Some(_) => return Err("优选线路仅支持标准 HTTPS 443 端口".into()),
             None => None,
         };
-        let proxy_w = tunnel.as_ref().map(|item| wide(&item.proxy_spec()));
+        let proxy_w = if let Some(item) = tunnel.as_ref() {
+            Some(wide(&item.proxy_spec()))
+        } else {
+            custom_proxy
+                .map(str::trim)
+                .filter(|spec| !spec.is_empty())
+                .map(wide)
+        };
         let (access_type, proxy_ptr) = match &proxy_w {
             Some(spec) => (WINHTTP_ACCESS_TYPE_NAMED_PROXY, spec.as_ptr()),
+            None if force_no_proxy => (WINHTTP_ACCESS_TYPE_NO_PROXY, null()),
             None => (crate::network_acceleration::system_access_type(), null()),
         };
         let session = HNet(unsafe {
@@ -636,7 +719,7 @@ mod win_impl {
     pub(super) fn probe_route(host: &str, ip: &str) -> Result<(u64, String), String> {
         let start = std::time::Instant::now();
         let response = open_request_at(&format!("https://{host}/"), None, None,
-            2500, 3000, Some(ip), "HEAD")?;
+            2500, 3000, Some(ip), None, false, "HEAD")?;
         let status_ok = (200..300).contains(&response.status)
             || response.status == 301
             || response.status == 302;
@@ -809,12 +892,119 @@ mod win_impl {
         Transient(String),
     }
 
+    struct ActiveChunk {
+        root_index: usize,
+        start: u64,
+        end: u64,
+        written: u64,
+        in_flight: u64,
+        speed_bps: u64,
+        last_speed_check: Instant,
+        last_speed_written: u64,
+        started_at: Instant,
+        active: bool,
+    }
+
+    impl ActiveChunk {
+        fn new(task: &ChunkTask) -> Self {
+            let now = Instant::now();
+            Self {
+                root_index: task.index,
+                start: task.start,
+                end: task.end,
+                written: task.written,
+                in_flight: 0,
+                speed_bps: 0,
+                last_speed_check: now,
+                last_speed_written: task.written,
+                started_at: now,
+                active: true,
+            }
+        }
+
+        fn remain(&self) -> u64 {
+            if self.end < self.start {
+                return 0;
+            }
+            let total = self.end - self.start + 1;
+            total.saturating_sub(self.written.saturating_add(self.in_flight))
+        }
+    }
+
+    fn try_steal_slow_chunk(
+        slots: &Mutex<Vec<Option<ActiveChunk>>>,
+        root_remaining_parts: &Mutex<Vec<usize>>,
+        opts: &DownloadOptions,
+    ) -> Option<ChunkTask> {
+        let min_steal = opts.steal_min_chunk_bytes.max(16 * 1024);
+        let threshold_ms = opts.steal_threshold_ms.max(100);
+        let mut guard = slots.lock().ok()?;
+        let mut victim_idx: Option<usize> = None;
+        let mut best_remain_ms = 0u64;
+        let mut best_remain_bytes = 0u64;
+
+        for (slot_idx, slot_opt) in guard.iter().enumerate() {
+            let Some(slot) = slot_opt.as_ref() else {
+                continue;
+            };
+            if !slot.active {
+                continue;
+            }
+            let remain = slot.remain();
+            if remain < min_steal.saturating_mul(2) {
+                continue;
+            }
+            let est_ms = if slot.speed_bps > 0 {
+                remain.saturating_mul(1000) / slot.speed_bps
+            } else if slot.started_at.elapsed() >= Duration::from_millis(250) {
+                threshold_ms.saturating_add(1000)
+            } else {
+                threshold_ms.saturating_add(1)
+            };
+            if est_ms > threshold_ms
+                && (est_ms > best_remain_ms
+                    || (est_ms == best_remain_ms && remain > best_remain_bytes))
+            {
+                best_remain_ms = est_ms;
+                best_remain_bytes = remain;
+                victim_idx = Some(slot_idx);
+            }
+        }
+
+        let victim_idx = victim_idx?;
+        let victim = guard[victim_idx].as_mut()?;
+        let remain = victim.remain();
+        if remain < min_steal.saturating_mul(2) {
+            return None;
+        }
+        let steal_bytes = remain / 2;
+        let new_end = victim.end;
+        let new_start = new_end.saturating_sub(steal_bytes).saturating_add(1);
+        if new_start <= victim.start.saturating_add(victim.written).saturating_add(victim.in_flight) {
+            return None;
+        }
+        let root_index = victim.root_index;
+        if let Ok(mut parts) = root_remaining_parts.lock() {
+            parts[root_index] = parts[root_index].saturating_add(1);
+        } else {
+            return None;
+        }
+        victim.end = new_start - 1;
+        Some(ChunkTask {
+            index: root_index,
+            start: new_start,
+            end: new_end,
+            written: 0,
+        })
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn fetch_chunk_once(
         url: &str,
         referer: Option<&str>,
         file: &std::fs::File,
-        task: &mut ChunkTask,
+        slots: &Mutex<Vec<Option<ActiveChunk>>>,
+        worker_idx: usize,
         total_received: &AtomicU64,
         speed: &Mutex<SpeedEstimator>,
         abort: &AtomicBool,
@@ -829,11 +1019,20 @@ mod win_impl {
         if control.is_stopped() || abort.load(Ordering::Relaxed) {
             return Err(ChunkError::Stopped);
         }
-        let req_start = task.start + task.written;
-        if req_start > task.end {
-            return Ok(());
-        }
-        let range_val = format!("bytes={req_start}-{}", task.end);
+        let (root_index, req_start, req_end) = {
+            let guard = slots
+                .lock()
+                .map_err(|_| ChunkError::Terminal("分块状态锁异常".into()))?;
+            let Some(slot) = guard.get(worker_idx).and_then(|s| s.as_ref()) else {
+                return Ok(());
+            };
+            let req_start = slot.start + slot.written;
+            if req_start > slot.end {
+                return Ok(());
+            }
+            (slot.root_index, req_start, slot.end)
+        };
+        let range_val = format!("bytes={req_start}-{req_end}");
         let resp = open_get_request(url, referer, Some(&range_val), 10000, 15000)
             .map_err(ChunkError::Transient)?;
 
@@ -863,12 +1062,24 @@ mod win_impl {
         }
 
         let mut buf = vec![0u8; IO_BUF_SIZE];
-        let expected_len = task.end - task.start + 1;
         let mut slow_window_start = Instant::now();
         let mut slow_window_bytes = 0u64;
-        while task.written < expected_len {
+        loop {
             if control.is_stopped() || abort.load(Ordering::Relaxed) {
                 return Err(ChunkError::Stopped);
+            }
+            let remain_before_read = {
+                let guard = slots
+                    .lock()
+                    .map_err(|_| ChunkError::Terminal("分块状态锁异常".into()))?;
+                guard
+                    .get(worker_idx)
+                    .and_then(|s| s.as_ref())
+                    .map(|s| s.remain())
+                    .unwrap_or(0)
+            };
+            if remain_before_read == 0 {
+                return Ok(());
             }
             let mut avail = 0u32;
             if unsafe { WinHttpQueryDataAvailable(resp.req.0, &mut avail) } == 0 {
@@ -877,8 +1088,10 @@ mod win_impl {
             if avail == 0 {
                 break;
             }
-            let remain = (expected_len - task.written) as usize;
-            let take = (avail as usize).min(buf.len()).min(remain);
+            let take = (avail as usize).min(buf.len()).min(remain_before_read as usize);
+            if take == 0 {
+                return Ok(());
+            }
             let mut read = 0u32;
             if unsafe {
                 WinHttpReadData(resp.req.0, buf.as_mut_ptr().cast(), take as u32, &mut read)
@@ -889,24 +1102,74 @@ mod win_impl {
             if read == 0 {
                 break;
             }
-            let mut offset = task.start + task.written;
-            let mut slice = &buf[..read as usize];
+            let (mut offset, effective, finished) = {
+                let mut guard = slots
+                    .lock()
+                    .map_err(|_| ChunkError::Terminal("分块状态锁异常".into()))?;
+                let Some(slot) = guard.get_mut(worker_idx).and_then(|s| s.as_mut()) else {
+                    return Ok(());
+                };
+                let remain = slot.remain();
+                if remain == 0 {
+                    return Ok(());
+                }
+                let effective = (read as u64).min(remain);
+                let write_offset = slot.start + slot.written;
+                slot.in_flight = slot.in_flight.saturating_add(effective);
+                let finished = effective == remain;
+                (write_offset, effective, finished)
+            };
+            let mut slice = &buf[..effective as usize];
+            let mut write_err: Option<ChunkError> = None;
             while !slice.is_empty() {
                 match file.seek_write(slice, offset) {
-                    Ok(0) => return Err(ChunkError::Terminal("磁盘写入返回 0 字节".into())),
+                    Ok(0) => {
+                        write_err = Some(ChunkError::Terminal("磁盘写入返回 0 字节".into()));
+                        break;
+                    }
                     Ok(n) => {
                         slice = &slice[n..];
                         offset += n as u64;
                     }
-                    Err(e) => return Err(ChunkError::Terminal(format!("写入磁盘失败：{e}"))),
+                    Err(e) => {
+                        write_err = Some(ChunkError::Terminal(format!("写入磁盘失败：{e}")));
+                        break;
+                    }
                 }
             }
-            task.written += read as u64;
-            slow_window_bytes = slow_window_bytes.saturating_add(read as u64);
-            let rec = total_received.fetch_add(read as u64, Ordering::Relaxed) + read as u64;
+            if let Some(err) = write_err {
+                if let Ok(mut guard) = slots.lock() {
+                    if let Some(slot) = guard.get_mut(worker_idx).and_then(|s| s.as_mut()) {
+                        slot.in_flight = slot.in_flight.saturating_sub(effective);
+                    }
+                }
+                return Err(err);
+            }
+            let still_remaining = {
+                let mut guard = slots
+                    .lock()
+                    .map_err(|_| ChunkError::Terminal("分块状态锁异常".into()))?;
+                if let Some(slot) = guard.get_mut(worker_idx).and_then(|s| s.as_mut()) {
+                    slot.in_flight = slot.in_flight.saturating_sub(effective);
+                    slot.written = slot.written.saturating_add(effective);
+                    let elapsed = slot.last_speed_check.elapsed();
+                    if elapsed >= Duration::from_millis(300) {
+                        let delta = slot.written.saturating_sub(slot.last_speed_written);
+                        let ms = elapsed.as_millis().max(1) as u64;
+                        slot.speed_bps = delta.saturating_mul(1000) / ms;
+                        slot.last_speed_check = Instant::now();
+                        slot.last_speed_written = slot.written;
+                    }
+                    slot.remain()
+                } else {
+                    0
+                }
+            };
+            slow_window_bytes = slow_window_bytes.saturating_add(effective);
+            let rec = total_received.fetch_add(effective, Ordering::Relaxed) + effective;
             let cur_speed = speed
                 .lock()
-                .map(|mut s| s.record(read as u64))
+                .map(|mut s| s.record(effective))
                 .unwrap_or(0);
             let should_emit = last_emit
                 .lock()
@@ -931,24 +1194,38 @@ mod win_impl {
                 }
             }
             if allow_slow_reconnect
-                && task.written < expected_len
+                && !finished
+                && still_remaining > 0
                 && slow_window_start.elapsed() >= Duration::from_secs(6)
             {
                 if slow_window_bytes < 24 * 1024 {
                     return Err(ChunkError::Transient(format!(
                         "分块 #{} 连接停滞，自动重连续传",
-                        task.index
+                        root_index
                     )));
                 }
                 slow_window_start = Instant::now();
                 slow_window_bytes = 0;
             }
+            if finished || still_remaining == 0 {
+                return Ok(());
+            }
         }
 
-        if task.written < expected_len {
+        let (written, expected_len) = slots
+            .lock()
+            .ok()
+            .and_then(|guard| {
+                guard
+                    .get(worker_idx)
+                    .and_then(|s| s.as_ref())
+                    .map(|s| (s.written, s.end.saturating_sub(s.start) + 1))
+            })
+            .unwrap_or((0, 0));
+        if written < expected_len {
             Err(ChunkError::Transient(format!(
                 "分块 #{} 提前结束（{}/{}）",
-                task.index, task.written, expected_len
+                root_index, written, expected_len
             )))
         } else {
             Ok(())
@@ -1007,17 +1284,24 @@ mod win_impl {
 
         let mut pending = VecDeque::new();
         let mut already_bytes = 0u64;
+        let mut initial_remaining_parts = vec![0usize; chunk_count];
         for chunk in all_chunks {
             if meta.completed[chunk.index] {
                 already_bytes += chunk.end - chunk.start + 1;
             } else {
+                initial_remaining_parts[chunk.index] = 1;
                 pending.push_back(chunk);
             }
         }
 
+        let remaining_bytes = total_bytes.saturating_sub(already_bytes);
+        let steal_min = opts.steal_min_chunk_bytes.max(16 * 1024);
+        let max_useful_workers = pending
+            .len()
+            .max((remaining_bytes / steal_min).max(1) as usize);
         let worker_count = opts
             .max_connections
-            .min(pending.len().max(1))
+            .min(max_useful_workers)
             .clamp(1, 16) as u8;
 
         on_progress(DownloadProgress {
@@ -1031,6 +1315,9 @@ mod win_impl {
         let total_received = AtomicU64::new(already_bytes);
         if !pending.is_empty() {
             let queue = Mutex::new(pending);
+            let active_slots: Mutex<Vec<Option<ActiveChunk>>> =
+                Mutex::new((0..worker_count as usize).map(|_| None).collect());
+            let root_remaining_parts = Mutex::new(initial_remaining_parts);
             let meta_guard = Mutex::new(&mut meta);
             let speed = Mutex::new(SpeedEstimator::new());
             let abort = AtomicBool::new(false);
@@ -1041,29 +1328,57 @@ mod win_impl {
             let last_emit = Mutex::new(Instant::now());
 
             std::thread::scope(|scope| {
-                for _ in 0..worker_count {
-                    scope.spawn(|| {
-                        let file = match OpenOptions::new().write(true).open(&part_path) {
+                for worker_idx in 0..worker_count as usize {
+                    let queue_ref = &queue;
+                    let active_slots_ref = &active_slots;
+                    let root_parts_ref = &root_remaining_parts;
+                    let meta_guard_ref = &meta_guard;
+                    let speed_ref = &speed;
+                    let abort_ref = &abort;
+                    let range_ignored_ref = &range_ignored;
+                    let first_err_ref = &first_err;
+                    let progress_cb_ref = &progress_cb;
+                    let last_emit_ref = &last_emit;
+                    let total_received_ref = &total_received;
+                    let part_path_ref = &part_path;
+                    let meta_path_ref = &meta_path;
+                    scope.spawn(move || {
+                        let file = match OpenOptions::new().write(true).open(part_path_ref) {
                             Ok(f) => f,
                             Err(e) => {
-                                if let Ok(mut g) = first_err.lock() {
+                                if let Ok(mut g) = first_err_ref.lock() {
                                     if g.is_none() {
                                         *g = Some(format!("打开分块写入句柄失败：{e}"));
                                     }
                                 }
-                                abort.store(true, Ordering::Relaxed);
+                                abort_ref.store(true, Ordering::Relaxed);
                                 return;
                             }
                         };
 
                         loop {
-                            if control.is_stopped() || abort.load(Ordering::Relaxed) {
+                            if control.is_stopped() || abort_ref.load(Ordering::Relaxed) {
                                 break;
                             }
-                            let mut task = match queue.lock().ok().and_then(|mut q| q.pop_front()) {
+                            let task = match queue_ref
+                                .lock()
+                                .ok()
+                                .and_then(|mut q| q.pop_front())
+                                .or_else(|| {
+                                    try_steal_slow_chunk(
+                                        active_slots_ref,
+                                        root_parts_ref,
+                                        opts,
+                                    )
+                                }) {
                                 Some(t) => t,
                                 None => break,
                             };
+
+                            let root_index = task.index;
+                            if let Ok(mut guard) = active_slots_ref.lock() {
+                                guard[worker_idx] = Some(ActiveChunk::new(&task));
+                            }
 
                             let mut done = false;
                             let mut last_chunk_err = String::new();
@@ -1072,22 +1387,27 @@ mod win_impl {
                             let mut total_rounds = 0usize;
                             let max_total_rounds = (max_attempts * 3).max(12);
                             while stagnant_attempts < max_attempts && total_rounds < max_total_rounds {
-                                if control.is_stopped() || abort.load(Ordering::Relaxed) {
+                                if control.is_stopped() || abort_ref.load(Ordering::Relaxed) {
                                     break;
                                 }
                                 total_rounds += 1;
-                                let written_before = task.written;
+                                let written_before = active_slots_ref
+                                    .lock()
+                                    .ok()
+                                    .and_then(|g| g[worker_idx].as_ref().map(|s| s.written))
+                                    .unwrap_or(0);
                                 match fetch_chunk_once(
                                     final_url,
                                     referer,
                                     &file,
-                                    &mut task,
-                                    &total_received,
-                                    &speed,
-                                    &abort,
+                                    active_slots_ref,
+                                    worker_idx,
+                                    total_received_ref,
+                                    speed_ref,
+                                    abort_ref,
                                     control,
-                                    &progress_cb,
-                                    &last_emit,
+                                    progress_cb_ref,
+                                    last_emit_ref,
                                     total_bytes,
                                     worker_count,
                                     resumed,
@@ -1099,25 +1419,39 @@ mod win_impl {
                                         break;
                                     }
                                     Err(ChunkError::Stopped) => {
+                                        if let Ok(mut guard) = active_slots_ref.lock() {
+                                            guard[worker_idx] = None;
+                                        }
                                         return;
                                     }
                                     Err(ChunkError::RangeIgnored) => {
-                                        range_ignored.store(true, Ordering::Relaxed);
-                                        abort.store(true, Ordering::Relaxed);
+                                        if let Ok(mut guard) = active_slots_ref.lock() {
+                                            guard[worker_idx] = None;
+                                        }
+                                        range_ignored_ref.store(true, Ordering::Relaxed);
+                                        abort_ref.store(true, Ordering::Relaxed);
                                         return;
                                     }
                                     Err(ChunkError::Terminal(msg)) => {
-                                        if let Ok(mut g) = first_err.lock() {
+                                        if let Ok(mut guard) = active_slots_ref.lock() {
+                                            guard[worker_idx] = None;
+                                        }
+                                        if let Ok(mut g) = first_err_ref.lock() {
                                             if g.is_none() {
                                                 *g = Some(msg);
                                             }
                                         }
-                                        abort.store(true, Ordering::Relaxed);
+                                        abort_ref.store(true, Ordering::Relaxed);
                                         return;
                                     }
                                     Err(ChunkError::Transient(msg)) => {
                                         last_chunk_err = msg;
-                                        if task.written > written_before + 16 * 1024 {
+                                        let written_after = active_slots_ref
+                                            .lock()
+                                            .ok()
+                                            .and_then(|g| g[worker_idx].as_ref().map(|s| s.written))
+                                            .unwrap_or(written_before);
+                                        if written_after > written_before + 16 * 1024 {
                                             stagnant_attempts = 0;
                                         } else {
                                             stagnant_attempts += 1;
@@ -1125,7 +1459,7 @@ mod win_impl {
                                         if stagnant_attempts < max_attempts
                                             && total_rounds < max_total_rounds
                                             && !control.is_stopped()
-                                            && !abort.load(Ordering::Relaxed)
+                                            && !abort_ref.load(Ordering::Relaxed)
                                         {
                                             let wait =
                                                 (opts.retry_base_delay_ms
@@ -1137,22 +1471,35 @@ mod win_impl {
                                 }
                             }
 
+                            if let Ok(mut guard) = active_slots_ref.lock() {
+                                guard[worker_idx] = None;
+                            }
+
                             if done {
-                                if let Ok(mut mg) = meta_guard.lock() {
-                                    mg.completed[task.index] = true;
-                                    save_resume_meta(&meta_path, &mg);
+                                let root_finished = root_parts_ref
+                                    .lock()
+                                    .map(|mut parts| {
+                                        parts[root_index] = parts[root_index].saturating_sub(1);
+                                        parts[root_index] == 0
+                                    })
+                                    .unwrap_or(false);
+                                if root_finished {
+                                    if let Ok(mut mg) = meta_guard_ref.lock() {
+                                        mg.completed[root_index] = true;
+                                        save_resume_meta(meta_path_ref, &mg);
+                                    }
                                 }
-                            } else if !control.is_stopped() && !abort.load(Ordering::Relaxed) {
-                                if let Ok(mut g) = first_err.lock() {
+                            } else if !control.is_stopped() && !abort_ref.load(Ordering::Relaxed) {
+                                if let Ok(mut g) = first_err_ref.lock() {
                                     if g.is_none() {
                                         *g = Some(if last_chunk_err.is_empty() {
-                                            format!("分块 #{} 重试耗尽", task.index)
+                                            format!("分块 #{} 重试耗尽", root_index)
                                         } else {
                                             last_chunk_err
                                         });
                                     }
                                 }
-                                abort.store(true, Ordering::Relaxed);
+                                abort_ref.store(true, Ordering::Relaxed);
                                 break;
                             }
                         }
@@ -1798,6 +2145,7 @@ mod tests {
             max_chunk_retries: 4,
             min_parallel_bytes: 128 * 1024,
             retry_base_delay_ms: 20,
+            ..Default::default()
         };
         let ctrl = DownloadControl::new();
         let mut max_conns = 0u8;
@@ -1883,6 +2231,7 @@ mod tests {
             max_chunk_retries: 3,
             min_parallel_bytes: 256 * 1024,
             retry_base_delay_ms: 10,
+            ..Default::default()
         };
         let part_path = part_path_for(&dest);
         let meta_path = resume_meta_path_for(&dest);
@@ -2002,6 +2351,106 @@ mod tests {
             other => panic!("expected Completed, got {other:?}"),
         };
         assert_eq!(saved.extension().and_then(|e| e.to_str()), Some("jpg"));
+        assert_eq!(std::fs::read(&saved).unwrap(), *payload);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dynamic_work_stealing_splits_slow_chunk_and_matches_bytes() {
+        let payload = Arc::new(make_payload(512 * 1024));
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let fetched_ranges = Arc::new(Mutex::new(Vec::<(u64, u64)>::new()));
+
+        let srv_payload = Arc::clone(&payload);
+        let srv_stop = Arc::clone(&stop);
+        let srv_ranges = Arc::clone(&fetched_ranges);
+        let handle = std::thread::spawn(move || {
+            let _ = listener.set_nonblocking(true);
+            while !srv_stop.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        let p = Arc::clone(&srv_payload);
+                        let r = Arc::clone(&srv_ranges);
+                        std::thread::spawn(move || {
+                            let (_path, range) = parse_request_headers(&mut stream);
+                            let Some((start, end)) = range else {
+                                return;
+                            };
+                            let end = end.min((p.len() - 1) as u64);
+                            if !(start == 0 && end == 0) {
+                                r.lock().unwrap().push((start, end));
+                            }
+                            let slice = &p[start as usize..=end as usize];
+                            let hdr = format!(
+                                "HTTP/1.1 206 Partial Content\r\nContent-Type: video/mp4\r\nETag: \"steal-1\"\r\nContent-Range: bytes {start}-{end}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                p.len(),
+                                slice.len()
+                            );
+                            if stream.write_all(hdr.as_bytes()).is_err() {
+                                return;
+                            }
+                            if start == 0 && end > 0 {
+                                for chunk in slice.chunks(8 * 1024) {
+                                    if stream.write_all(chunk).is_err() {
+                                        return;
+                                    }
+                                    std::thread::sleep(Duration::from_millis(35));
+                                }
+                            } else {
+                                let _ = stream.write_all(slice);
+                            }
+                        });
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
+        let dir = temp_test_dir("steal");
+        let dest = dir.join("slow_tail.mp4");
+        let opts = DownloadOptions {
+            max_connections: 2,
+            chunk_min_bytes: 256 * 1024,
+            chunk_max_bytes: 256 * 1024,
+            target_chunks: 2,
+            max_chunk_retries: 3,
+            min_parallel_bytes: 128 * 1024,
+            retry_base_delay_ms: 20,
+            steal_min_chunk_bytes: 32 * 1024,
+            steal_threshold_ms: 200,
+        };
+        let ctrl = DownloadControl::new();
+        let outcome = win_impl::download_file_with_options(
+            &format!("http://{addr}/slow.mp4"),
+            None,
+            &dest,
+            &opts,
+            &ctrl,
+            |_| {},
+        )
+        .expect("work-stealing download should succeed");
+
+        stop.store(true, Ordering::Relaxed);
+        let _ = handle.join();
+
+        let saved = match outcome {
+            DownloadOutcome::Completed(p) => p,
+            other => panic!("expected Completed, got {other:?}"),
+        };
+        let ranges = fetched_ranges.lock().unwrap();
+        assert!(
+            ranges.len() >= 3,
+            "expected idle worker to steal part of slow chunk 0, got ranges={ranges:?}"
+        );
+        assert!(
+            ranges.iter().any(|&(s, e)| s > 0 && e < 256 * 1024),
+            "expected stolen sub-range inside chunk 0, got ranges={ranges:?}"
+        );
         assert_eq!(std::fs::read(&saved).unwrap(), *payload);
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -2281,35 +2281,85 @@ svg { display: block; }
   let setupReturnView = null;
   let setupWasFirstRun = false;
   let networkPollTimer = null;
+  let selectedNetworkModeDraft = null;
+  function networkModeSummary(n) {
+    const mode = n.networkMode || 'auto';
+    const readyCount = typeof n.readyCount === 'number'
+      ? n.readyCount
+      : Object.keys(n.routes || {}).length;
+    if (n.running) {
+      return {
+        dot: '#f59e0b',
+        badge: `正在测速优选节点 (${n.completed || 0}/${n.total || 0})`,
+        detail: `正在检测直连线路 ${n.completed || 0} / ${n.total || 0}`
+      };
+    }
+    if (mode === 'custom-proxy') {
+      const proxy = (n.customProxyUrl || '').trim();
+      return {
+        dot: '#38bdf8',
+        badge: proxy ? `自定义代理 · ${proxy}` : '自定义代理 · 请先填写代理地址',
+        detail: proxy
+          ? `当前已固定走自定义代理 ${proxy}（适用于裸网无法直连的源，如 Wallhaven）`
+          : '已选择自定义代理，请填写本机或局域网代理地址（如 127.0.0.1:7897）后保存'
+      };
+    }
+    const routeEntries = Object.entries(n.routes || {});
+    const routeText = routeEntries.map(([host]) => {
+      const info = n.results && n.results[host];
+      if (info && info.status === 'ready') {
+        const colo = info.colo ? ' ' + info.colo : '';
+        return `${host}(${info.latencyMs}ms${colo})`;
+      }
+      return host;
+    }).join(' · ');
+    if (mode === 'cloudflare-direct') {
+      return {
+        dot: readyCount > 0 ? '#34d399' : '#f59e0b',
+        badge: readyCount > 0
+          ? `直连优选 · 已提速 ${readyCount} 个源（不走系统代理）`
+          : '直连优选 · 尚未测出可用节点',
+        detail: n.message || (routeText
+          ? `直连优选（不走系统代理）：${routeText}`
+          : '当前为直连优选模式（不走系统代理），点击“检测优选节点”自动匹配最快 Cloudflare 边缘 IP')
+      };
+    }
+    return {
+      dot: (n.enabled && readyCount > 0) ? '#34d399' : '#94a3b8',
+      badge: (n.enabled && readyCount > 0)
+        ? `智能自动 · 已直连提速 ${readyCount} 个源`
+        : '智能自动 · 优先系统网络，异常自动测速',
+      detail: n.message || (n.enabled && routeText
+        ? `智能自动（已启用优选）：${routeText}（失败自动回退系统线路）`
+        : '智能自动（推荐）：默认跟随系统网络，若加载失败会自动在后台探测 Cloudflare 优选直连线路')
+    };
+  }
   function renderNetworkStatus() {
     const n = S && S.networkAcceleration || {};
+    const activeMode = selectedNetworkModeDraft || n.networkMode || 'auto';
+    const info = networkModeSummary(n);
     const text = document.getElementById('networkRouteStatus');
     if (text) {
-      if (n.running) {
-        text.textContent = '正在检测直连线路 ' + n.completed + ' / ' + n.total;
-      } else if (n.message) {
-        text.textContent = n.message;
-      } else if (n.enabled) {
-        const routeEntries = Object.entries(n.routes || {});
-        const detail = routeEntries.map(([host]) => {
-          const info = n.results && n.results[host];
-          if (info && info.status === 'ready') {
-            const colo = info.colo ? ' ' + info.colo : '';
-            return `${host}(${info.latencyMs}ms${colo})`;
-          }
-          return host;
-        }).join(' · ');
-        text.textContent = detail
-          ? '直连优选已开启：' + detail + '（失败自动回退系统线路）'
-          : '直连优选已开启，下载失败时自动回退系统线路';
-      } else {
-        text.textContent = '使用系统线路；可检测并启用 Cloudflare 直连优选';
-      }
+      text.textContent = info.detail;
     }
-    const button = document.querySelector('[data-scan-network]');
-    if (button) { button.disabled = !!n.running; button.textContent = n.running ? '检测中…' : '检测并启用优选'; }
+    const badgeDot = document.getElementById('wallpaperNetworkDot');
+    if (badgeDot) badgeDot.style.background = info.dot;
+    const badgeText = document.getElementById('wallpaperNetworkBadgeText');
+    if (badgeText) badgeText.textContent = info.badge;
+    document.querySelectorAll('[data-network-mode]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.networkMode === activeMode);
+      btn.disabled = !!n.running;
+    });
+    const proxyRow = document.getElementById('customProxyRow');
+    if (proxyRow) proxyRow.style.display = activeMode === 'custom-proxy' ? 'flex' : 'none';
+    document.querySelectorAll('[data-scan-network]').forEach(button => {
+      button.disabled = !!n.running;
+      button.textContent = n.running
+        ? '检测中…'
+        : (button.dataset.scanLabel || '检测优选节点');
+    });
     const off = document.querySelector('[data-disable-network]');
-    if (off) off.hidden = !n.enabled || !!n.running;
+    if (off) off.hidden = (!n.enabled && activeMode === 'auto') || !!n.running;
   }
   function watchNetworkScan() {
     if (networkPollTimer) return;
@@ -3244,12 +3294,22 @@ svg { display: block; }
       const onlineDlBanner = (!odl.active && odl.status === 'error' && odl.error) ? `
         <div class="setting-row" style="padding-top:6px;padding-bottom:8px;font-size:12px;color:#ff6b6b;justify-content:space-between;gap:10px;">
           <span>最近一次下载失败：${esc(odl.error)}</span>
-          <button class="seg-btn" data-wp-filter="downloads">前往下载中心重试</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="seg-btn" data-open-network-settings="1">切换下载线路</button>
+            <button class="seg-btn" data-wp-filter="downloads">前往下载中心重试</button>
+          </div>
         </div>` : '';
+      const netInfo = networkModeSummary(S.networkAcceleration || {});
       const onlineBar = wpFilter === 'online' ? `
-        <div class="setting-row" style="padding:6px 0;">
-          <div class="row-desc">${S.networkAcceleration && S.networkAcceleration.enabled ? 'Cloudflare 直连优选已开启' : '下载慢？可以检测 Cloudflare 直连优选线路'}</div>
-          <button class="action-pill" data-open-network-settings="1">下载线路设置</button>
+        <div class="setting-row" style="padding:7px 12px;margin-bottom:6px;border-radius:12px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+            <span id="wallpaperNetworkDot" style="width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:${netInfo.dot};"></span>
+            <span id="wallpaperNetworkBadgeText" style="font-size:12.5px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(netInfo.badge)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button class="action-pill primary" data-scan-network="1" data-scan-label="一键加速" ${S.networkAcceleration && S.networkAcceleration.running ? 'disabled' : ''}>${S.networkAcceleration && S.networkAcceleration.running ? '检测中…' : '一键加速'}</button>
+            <button class="action-pill" data-open-network-settings="1">切换线路</button>
+          </div>
         </div>
         <div class="setting-row" style="padding-top:10px;padding-bottom:10px;gap:8px;flex-wrap:wrap;justify-content:space-between;">
           <div class="seg-group">
@@ -3754,14 +3814,31 @@ svg { display: block; }
       </div>
       <div class="group-label">在线壁纸下载线路</div>
       <div class="setting-group">
+        <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div class="row-copy">
+              <div class="row-title">网络模式</div>
+              <div class="row-desc">普通用户保持“智能自动”即可；未开代理想加速可选“直连优选”，需访问受限源（如 Wallhaven）可选“自定义代理”。</div>
+            </div>
+            <div class="seg-group">
+              <button class="seg-btn ${(selectedNetworkModeDraft || (S.networkAcceleration && S.networkAcceleration.networkMode) || 'auto') === 'auto' ? 'active' : ''}" data-network-mode="auto">智能自动（推荐）</button>
+              <button class="seg-btn ${(selectedNetworkModeDraft || (S.networkAcceleration && S.networkAcceleration.networkMode) || 'auto') === 'cloudflare-direct' ? 'active' : ''}" data-network-mode="cloudflare-direct">直连优选</button>
+              <button class="seg-btn ${(selectedNetworkModeDraft || (S.networkAcceleration && S.networkAcceleration.networkMode) || 'auto') === 'custom-proxy' ? 'active' : ''}" data-network-mode="custom-proxy">自定义代理</button>
+            </div>
+          </div>
+          <div id="customProxyRow" style="display:${(selectedNetworkModeDraft || (S.networkAcceleration && S.networkAcceleration.networkMode) || 'auto') === 'custom-proxy' ? 'flex' : 'none'};align-items:center;gap:8px;flex-wrap:wrap;">
+            <input id="customProxyInput" class="mini-search" style="flex:1;min-width:240px;" placeholder="例如 127.0.0.1:7897 或 socks5://127.0.0.1:7897" value="${esc((S.networkAcceleration && S.networkAcceleration.customProxyUrl) || '')}" />
+            <button class="action-pill primary" data-save-custom-proxy="1">保存代理</button>
+          </div>
+        </div>
         <div class="setting-row">
-          <div class="row-copy"><div class="row-title">Cloudflare 直连优选</div>
-            <div class="row-desc">为 MotionBgs、Wallhaven、WallpaperWaves、Safebooru 测试可直连的 Cloudflare 边缘线路，无需安装代理。Bing 与 LoopWalls 继续使用系统线路。</div>
+          <div class="row-copy"><div class="row-title">Cloudflare 优选测速</div>
+            <div class="row-desc">为 MotionBgs、WallpaperWaves、Safebooru、Wallhaven 探测低延迟 Cloudflare 边缘 IP；支持 8 线程分块与慢连接动态二次切块。</div>
             <div class="row-desc" id="networkRouteStatus"></div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="action-pill primary" data-scan-network="1">检测并启用优选</button>
-            <button class="action-pill" data-disable-network="1">恢复系统线路</button>
+            <button class="action-pill primary" data-scan-network="1" data-scan-label="检测优选节点">检测优选节点</button>
+            <button class="action-pill" data-disable-network="1">恢复默认</button>
           </div>
         </div>
       </div>
@@ -4908,9 +4985,60 @@ svg { display: block; }
       document.getElementById('networkRouteStatus')?.scrollIntoView({ block: 'center' });
       return;
     }
+    const modeBtn = e.target.closest('[data-network-mode]');
+    if (modeBtn) {
+      const targetMode = modeBtn.dataset.networkMode || 'auto';
+      if (targetMode === 'custom-proxy') {
+        selectedNetworkModeDraft = 'custom-proxy';
+        renderNetworkStatus();
+        const input = document.getElementById('customProxyInput');
+        if (input && input.value.trim()) {
+          const res = await rpc('setNetworkConfig', { networkMode: 'custom-proxy', customProxyUrl: input.value.trim() });
+          if (res.ok && res.networkAcceleration) {
+            selectedNetworkModeDraft = null;
+            if (S) S.networkAcceleration = res.networkAcceleration;
+            renderNetworkStatus();
+            if (res.toast) toast(res.toast);
+          } else if (res.error) {
+            toast(res.error);
+          }
+        } else if (input) {
+          input.focus();
+          toast('请填写代理地址（如 127.0.0.1:7897）后点击保存代理');
+        }
+        return;
+      }
+      selectedNetworkModeDraft = null;
+      modeBtn.disabled = true;
+      const res = await rpc('setNetworkConfig', { networkMode: targetMode });
+      if (S && res.networkAcceleration) S.networkAcceleration = res.networkAcceleration;
+      renderNetworkStatus();
+      if (res.error) toast(res.error);
+      if (res.toast) toast(res.toast);
+      if (res.ok && res.networkAcceleration && res.networkAcceleration.running) watchNetworkScan();
+      return;
+    }
+    const saveProxyBtn = e.target.closest('[data-save-custom-proxy]');
+    if (saveProxyBtn) {
+      const input = document.getElementById('customProxyInput');
+      const proxyVal = input ? input.value.trim() : '';
+      saveProxyBtn.disabled = true;
+      const res = await rpc('setNetworkConfig', { networkMode: 'custom-proxy', customProxyUrl: proxyVal });
+      saveProxyBtn.disabled = false;
+      if (res.ok && res.networkAcceleration) {
+        selectedNetworkModeDraft = null;
+        if (S) S.networkAcceleration = res.networkAcceleration;
+        renderNetworkStatus();
+        if (res.toast) toast(res.toast);
+      } else if (res.error) {
+        toast(res.error);
+      }
+      return;
+    }
     const scan = e.target.closest('[data-scan-network]');
     const off = e.target.closest('[data-disable-network]');
     if (!scan && !off) return;
+    if (off) selectedNetworkModeDraft = null;
     (scan || off).disabled = true;
     const res = await rpc(scan ? 'scanNetworkAcceleration' : 'disableNetworkAcceleration');
     if (S && res.networkAcceleration) S.networkAcceleration = res.networkAcceleration;
@@ -4918,6 +5046,13 @@ svg { display: block; }
     if (res.error) toast(res.error);
     if (res.toast) toast(res.toast);
     if (scan && res.ok) watchNetworkScan();
+  });
+  document.addEventListener('keydown', async e => {
+    if (e.key === 'Enter' && e.target && e.target.id === 'customProxyInput') {
+      e.preventDefault();
+      const btn = document.querySelector('[data-save-custom-proxy]');
+      if (btn) btn.click();
+    }
   });
   document.querySelectorAll('[data-open-onboarding]').forEach(b => b.addEventListener('click', openSetup));
   document.getElementById('homeMinimalBeauty').addEventListener('click', applyMinimalSetup);

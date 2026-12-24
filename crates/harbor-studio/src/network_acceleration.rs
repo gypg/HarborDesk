@@ -20,6 +20,194 @@ pub const HOSTS: &[&str] = &[
     "safebooru.org",
 ];
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum RouteDecision {
+    CloudflareTunnel { ip: String, fallback_no_proxy: bool },
+    CustomProxy { proxy: String },
+    DirectNoProxy,
+    SystemProxy,
+}
+
+pub fn normalize_network_mode(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "cloudflare-direct" => "cloudflare-direct",
+        "custom-proxy" => "custom-proxy",
+        _ => "auto",
+    }
+}
+
+pub fn normalize_custom_proxy(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    if trimmed.len() > 256
+        || trimmed
+            .chars()
+            .any(|ch| ch.is_control() || ch.is_whitespace() || !ch.is_ascii())
+    {
+        return Err("代理地址格式无效，请填写如 127.0.0.1:7897 或 http://127.0.0.1:7897".into());
+    }
+    let (scheme, authority) = if let Some(rest) = trimmed.strip_prefix("http://") {
+        ("http", rest)
+    } else if let Some(rest) = trimmed.strip_prefix("https://") {
+        ("http", rest)
+    } else if let Some(rest) = trimmed.strip_prefix("socks5://") {
+        ("socks", rest)
+    } else if let Some(rest) = trimmed.strip_prefix("socks://") {
+        ("socks", rest)
+    } else if let Some(rest) = trimmed.strip_prefix("socks=") {
+        ("socks", rest)
+    } else {
+        ("http", trimmed)
+    };
+    let authority = authority.trim_end_matches('/');
+    if authority.contains('/') || authority.contains('@') || authority.contains('?') {
+        return Err("代理地址仅支持 主机:端口（如 127.0.0.1:7897）".into());
+    }
+    let Some((host, port_str)) = authority.rsplit_once(':') else {
+        return Err("代理地址缺少端口号，例如 127.0.0.1:7897".into());
+    };
+    let port = port_str
+        .parse::<u16>()
+        .ok()
+        .filter(|&val| val > 0)
+        .ok_or_else(|| "代理端口号无效（需为 1-65535）".to_string())?;
+    if host.is_empty()
+        || !host
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '[' | ']' | ':'))
+    {
+        return Err("代理主机名无效，请检查输入".into());
+    }
+    if scheme == "socks" {
+        Ok(format!("socks={host}:{port}"))
+    } else {
+        Ok(format!("{host}:{port}"))
+    }
+}
+
+pub(crate) fn winhttp_proxy_spec(raw: &str) -> Option<String> {
+    let normalized = normalize_custom_proxy(raw).ok()?;
+    if normalized.is_empty() {
+        None
+    } else {
+        Some(normalized)
+    }
+}
+
+pub(crate) fn resolve_route(url: &str) -> RouteDecision {
+    let force_direct = std::env::var_os("HARBORDOCK_NETWORK_DIRECT").is_some_and(|s| s == "1");
+    let state = harbor_app_preferences::shell_state::load_from_env();
+    resolve_route_with_state(url, &state, force_direct)
+}
+
+fn resolve_route_with_state(
+    url: &str,
+    state: &harbor_app_preferences::shell_state::ShellState,
+    force_direct: bool,
+) -> RouteDecision {
+    let mode = if force_direct {
+        "cloudflare-direct"
+    } else {
+        normalize_network_mode(&state.network_mode)
+    };
+
+    if mode == "custom-proxy" {
+        if let Some(proxy) = winhttp_proxy_spec(&state.custom_proxy_url) {
+            return RouteDecision::CustomProxy { proxy };
+        }
+        return RouteDecision::SystemProxy;
+    }
+
+    let maybe_ip = preferred_ip_in_state(url, state, mode == "cloudflare-direct");
+    if let Some(ip) = maybe_ip {
+        return RouteDecision::CloudflareTunnel {
+            ip,
+            fallback_no_proxy: mode == "cloudflare-direct",
+        };
+    }
+
+    if mode == "cloudflare-direct" {
+        RouteDecision::DirectNoProxy
+    } else {
+        RouteDecision::SystemProxy
+    }
+}
+
+fn preferred_ip_in_state(
+    url: &str,
+    state: &harbor_app_preferences::shell_state::ShellState,
+    ignore_enabled_flag: bool,
+) -> Option<String> {
+    let authority = url.strip_prefix("https://")?.split(['/', '?', '#']).next()?;
+    let route_host = route_host_for(authority)?;
+    if !ignore_enabled_flag && !state.cloudflare_acceleration_enabled {
+        return None;
+    }
+    let ip = state.cloudflare_preferred_ips.get(route_host)?;
+    let parsed = ip.parse::<Ipv4Addr>().ok()?;
+    is_allowed_cloudflare_ip(parsed).then(|| ip.clone())
+}
+
+pub(crate) fn maybe_trigger_auto_scan(url: &str) {
+    let Some(authority) = url.strip_prefix("https://").and_then(|rest| rest.split(['/', '?', '#']).next()) else {
+        return;
+    };
+    let Some(route_host) = route_host_for(authority) else {
+        return;
+    };
+    let saved = harbor_app_preferences::shell_state::load_from_env();
+    if normalize_network_mode(&saved.network_mode) == "custom-proxy" {
+        return;
+    }
+    if saved.cloudflare_preferred_ips.contains_key(route_host)
+        && saved.cloudflare_acceleration_enabled
+    {
+        return;
+    }
+    static LAST_AUTO_SCAN: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
+    let lock = LAST_AUTO_SCAN.get_or_init(|| Mutex::new(None));
+    let mut last = lock.lock().unwrap_or_else(|e| e.into_inner());
+    if last.is_some_and(|ts| ts.elapsed() < Duration::from_secs(300)) {
+        return;
+    }
+    *last = Some(Instant::now());
+    drop(last);
+    let _ = start_scan();
+}
+
+pub fn set_network_config(mode: &str, custom_proxy: Option<&str>) -> Result<Value, String> {
+    let normalized_mode = normalize_network_mode(mode);
+    let validated_proxy = match custom_proxy {
+        Some(raw) => Some(normalize_custom_proxy(raw)?),
+        None => None,
+    };
+    if normalized_mode == "custom-proxy" {
+        let effective_proxy = match validated_proxy.as_deref() {
+            Some(val) => val.to_string(),
+            None => harbor_app_preferences::shell_state::load_from_env().custom_proxy_url,
+        };
+        if effective_proxy.trim().is_empty() {
+            return Err("请先填写自定义代理地址（例如 127.0.0.1:7897）".into());
+        }
+    }
+    let updated = harbor_app_preferences::shell_state::update_in_env(|state| {
+        state.network_mode = normalized_mode.to_string();
+        if let Some(proxy) = validated_proxy {
+            state.custom_proxy_url = proxy;
+        }
+        if normalized_mode == "cloudflare-direct" && !state.cloudflare_preferred_ips.is_empty() {
+            state.cloudflare_acceleration_enabled = true;
+        }
+    })?;
+    if normalized_mode == "cloudflare-direct" && updated.cloudflare_preferred_ips.is_empty() {
+        let _ = start_scan();
+    }
+    crate::notify_studio_state_changed();
+    Ok(state_json())
+}
+
 const CLOUDFLARE_IPV4_CIDRS: &[([u8; 4], u8)] = &[
     ([173, 245, 48, 0], 20),
     ([103, 21, 244, 0], 22),
@@ -326,21 +514,22 @@ fn download_check(items: &[crate::wallpaper_online::OnlineWallpaperItem]) -> Val
 }
 
 pub fn preferred_ip(url: &str) -> Option<String> {
-    let authority = url.strip_prefix("https://")?.split(['/', '?', '#']).next()?;
-    let route_host = route_host_for(authority)?;
     let state = harbor_app_preferences::shell_state::load_from_env();
-    if !state.cloudflare_acceleration_enabled { return None; }
-    let ip = state.cloudflare_preferred_ips.get(route_host)?;
-    let parsed = ip.parse::<Ipv4Addr>().ok()?;
-    is_allowed_cloudflare_ip(parsed).then(|| ip.clone())
+    preferred_ip_in_state(url, &state, false)
 }
 
 pub fn state_json() -> Value {
     let saved = harbor_app_preferences::shell_state::load_from_env();
     let state = scan().lock().unwrap_or_else(|e| e.into_inner());
-    json!({"enabled":saved.cloudflare_acceleration_enabled, "routes":saved.cloudflare_preferred_ips,
+    json!({
+        "networkMode": normalize_network_mode(&saved.network_mode),
+        "customProxyUrl": saved.custom_proxy_url,
+        "readyCount": saved.cloudflare_preferred_ips.len(),
+        "enabled": saved.cloudflare_acceleration_enabled,
+        "routes": saved.cloudflare_preferred_ips,
         "running":state.running, "completed":state.completed, "total":HOSTS.len() * CANDIDATES.len(),
-        "results":state.results, "message":state.message, "supportedHosts":HOSTS})
+        "results":state.results, "message":state.message, "supportedHosts":HOSTS
+    })
 }
 
 pub fn start_scan() -> Result<(), String> {
@@ -500,5 +689,48 @@ mod tests {
         assert_eq!(&echoed, b"ping");
         drop(good_client);
         let _ = echo_thread.join();
+    }
+
+    #[test]
+    fn three_network_modes_and_custom_proxy_validation() {
+        assert_eq!(normalize_custom_proxy("127.0.0.1:7897").unwrap(), "127.0.0.1:7897");
+        assert_eq!(normalize_custom_proxy("http://127.0.0.1:7897/").unwrap(), "127.0.0.1:7897");
+        assert_eq!(normalize_custom_proxy("socks5://127.0.0.1:10808").unwrap(), "socks=127.0.0.1:10808");
+        assert!(normalize_custom_proxy("127.0.0.1").is_err());
+        assert!(normalize_custom_proxy("http://user:pass@127.0.0.1:7897").is_err());
+
+        let mut state = harbor_app_preferences::shell_state::ShellState::default();
+        state.cloudflare_acceleration_enabled = true;
+        state
+            .cloudflare_preferred_ips
+            .insert("motionbgs.com".into(), "104.16.132.229".into());
+
+        state.network_mode = "auto".into();
+        assert_eq!(
+            resolve_route_with_state("https://motionbgs.com/", &state, false),
+            RouteDecision::CloudflareTunnel {
+                ip: "104.16.132.229".into(),
+                fallback_no_proxy: false,
+            }
+        );
+        assert_eq!(
+            resolve_route_with_state("https://loopwalls.com/", &state, false),
+            RouteDecision::SystemProxy
+        );
+
+        state.network_mode = "cloudflare-direct".into();
+        assert_eq!(
+            resolve_route_with_state("https://loopwalls.com/", &state, false),
+            RouteDecision::DirectNoProxy
+        );
+
+        state.network_mode = "custom-proxy".into();
+        state.custom_proxy_url = "http://127.0.0.1:7897".into();
+        assert_eq!(
+            resolve_route_with_state("https://wallhaven.cc/api/v1/search", &state, false),
+            RouteDecision::CustomProxy {
+                proxy: "127.0.0.1:7897".into(),
+            }
+        );
     }
 }

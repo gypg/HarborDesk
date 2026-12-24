@@ -801,10 +801,44 @@ impl StudioBridge {
                 }
             }
             "disableNetworkAcceleration" => {
-                match harbor_app_preferences::shell_state::update_in_env(|s| s.cloudflare_acceleration_enabled = false) {
+                match harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.network_mode = "auto".to_string();
+                    s.cloudflare_acceleration_enabled = false;
+                }) {
                     Ok(_) => (None, json!({"type":"result", "replyTo":id, "ok":true,
-                        "networkAcceleration":crate::network_acceleration::state_json(),"toast":"已恢复系统下载线路"})),
+                        "networkAcceleration":crate::network_acceleration::state_json(),"toast":"已恢复智能自动与系统默认线路"})),
                     Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false,"error":e})),
+                }
+            }
+            "setNetworkConfig" => {
+                let mode = req
+                    .payload
+                    .get("networkMode")
+                    .and_then(Value::as_str)
+                    .unwrap_or("auto");
+                let custom_proxy = req.payload.get("customProxyUrl").and_then(Value::as_str);
+                match crate::network_acceleration::set_network_config(mode, custom_proxy) {
+                    Ok(net) => {
+                        let toast = match net["networkMode"].as_str().unwrap_or("auto") {
+                            "cloudflare-direct" => "已切换为直连优选模式（不走系统代理）",
+                            "custom-proxy" => "已启用自定义代理线路",
+                            _ => "已切换为智能自动网络模式",
+                        };
+                        (
+                            None,
+                            json!({
+                                "type": "result",
+                                "replyTo": id,
+                                "ok": true,
+                                "networkAcceleration": net,
+                                "toast": toast
+                            }),
+                        )
+                    }
+                    Err(err) => (
+                        None,
+                        json!({"type": "result", "replyTo": id, "ok": false, "error": err}),
+                    ),
                 }
             }
             "finishOnboarding" => {
