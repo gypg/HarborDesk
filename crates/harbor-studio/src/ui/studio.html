@@ -1704,6 +1704,41 @@ svg { display: block; }
 .mat-preview.solid .mat-dock-pill { background: #1e222b; border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
 .mat-name { font-size: 13px; font-weight: 680; color: var(--text); }
 .mat-sub { font-size: 11px; color: var(--muted); }
+.layout-picker { container-type: inline-size; padding: 14px; }
+.layout-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@container (width < 540px) { .layout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.layout-grid .mat-tile { min-width: 0; gap: 4px; padding: 8px; }
+.layout-grid .mat-name { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+.layout-grid .active .mat-name::after { content: '✓'; font-size: 13px; color: var(--accent); }
+.layout-screen {
+  position: relative; width: 100%; height: 68px; border-radius: 10px; overflow: hidden; margin-bottom: 4px;
+  background: radial-gradient(ellipse 85% 74% at 80% 112%, #224776 56%, transparent 58%),
+              radial-gradient(ellipse 90% 100% at 0% 123%, #366e96 64%, transparent 66%),
+              radial-gradient(circle at 72% 40%, #fff2ce 4%, transparent 5%),
+              linear-gradient(165deg, #587fc5 0%, #93cbdf 48%, #ffc69c 86%);
+}
+.layout-screen::before {
+  content: ''; position: absolute; top: 3px; left: 38%; width: 24%; height: 7px;
+  border-radius: 9px; background: #172337; box-shadow: 0 1px 3px #0003;
+}
+.layout-screen.has-bar::before { top: 0; left: 0; width: 100%; height: 8px; border-radius: 0; background: #f5fcffba; }
+.layout-screen.has-bar::after {
+  content: ''; position: absolute; top: 3px; left: 9px; right: 9px; height: 2px;
+  background: linear-gradient(to right, #43597a 14%, transparent 14% 80%, #43597a 80% 84%, transparent 84% 88%, #43597a 88%);
+}
+.layout-strip {
+  display: flex; gap: 3px; padding: 3px; border-radius: 5px; background: #edf8ffc9;
+  position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); box-shadow: 0 1px 4px #10264066;
+}
+.layout-strip i { width: 6px; height: 6px; border-radius: 2px; background: #168aff; }
+.layout-strip i:nth-child(2) { background: #17be8e; }
+.layout-strip i:nth-child(3) { background: #f88b45; }
+.layout-strip i:nth-child(4) { background: #8973f0; }
+.layout-strip.left, .layout-strip.right { flex-direction: column; bottom: 50%; transform: translateY(55%); }
+.layout-strip.left { left: 5px; }
+.layout-strip.right { left: auto; right: 5px; }
+.layout-review { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.layout-review span { flex: 1 1 150px; color: var(--muted); font-size: 12px; }
 
 .theme-grid {
   display: grid;
@@ -4510,9 +4545,9 @@ svg { display: block; }
         const mirrorLimit = Math.max(1, Math.min(Number(cfg.maxMirrorCapacity || 20), Number(cfg.mirrorLimit || 4)));
         const maxCap = Number(cfg.maxMirrorCapacity || 20);
         const enabledCount = mirrors.filter(m => m && m.enabled !== false).length;
-        const hasProbeLatency = Object.values(probeResults).some(r => r && r.ok && typeof r.latencyMs === 'number');
+        const hasMirrorSpeed = mirrors.some(m => m.enabled !== false && probeResults[m.url]?.speedBps > 0);
         const modeDescMap = {
-          auto: '智能自动（推荐）：优先复用最近可用通道与已启用镜像（可用时自动结合优选 IP），失败自动回退默认网络与官方直连。',
+          auto: `智能自动（推荐）：下载前比较同一安装包前 64 KiB 的下载速度，优先使用更快的线路。${cfg.proxyUrl ? '已保存的更新代理也会参加测速。' : ''}测速失败时沿用原顺序。`,
           mirror: '镜像加速优先：严格按下方镜像列表优先顺序与数量上限依次尝试，全部失败后自动回退默认网络兜底。',
           'preferred-ip': '优选 IP 通道：通过本地 CONNECT 隧道直连优选公网 IPv4（完整保留 TLS SNI 与证书校验），加速镜像或官方连接。',
           proxy: '代理下载：通过指定更新代理（或复用下方全局自定义代理）直连 GitHub 与镜像拉取更新。',
@@ -4522,9 +4557,10 @@ svg { display: block; }
           if (!item) return '';
           if (item.ok && typeof item.latencyMs === 'number') {
             const ipSuffix = item.ip ? ` · ${item.ip}` : '';
-            return `<span class="upd-mirror-latency ok">${esc(label)}${esc(ipSuffix)} ${item.latencyMs}ms</span>`;
+            const value = item.speedBps > 0 ? `${fmtSpeed(item.speedBps)} · 首字节 ${item.latencyMs} ms` : `延迟 ${item.latencyMs} ms`;
+            return `<span class="upd-mirror-latency ok">${esc(label)}${esc(ipSuffix)} ${value}</span>`;
           }
-          return `<span class="upd-mirror-latency err">${esc(label)} 不可达</span>`;
+          return `<span class="upd-mirror-latency err" title="${esc(item.error || '未取得完整测速片段')}">${esc(label)} 未测得</span>`;
         };
         let enabledRank = 0;
         const mirrorRowsHtml = mirrors.length ? mirrors.map((m, idx) => {
@@ -4532,11 +4568,7 @@ svg { display: block; }
           if (isEnabled) enabledRank += 1;
           const overLimit = isEnabled && enabledRank > mirrorLimit;
           const pInfo = probeResults[m.url];
-          const latencyBadge = pInfo
-            ? (pInfo.ok && typeof pInfo.latencyMs === 'number'
-              ? `<span class="upd-mirror-latency ok">${pInfo.latencyMs} ms</span>`
-              : `<span class="upd-mirror-latency err" title="${esc(pInfo.error || '不可用')}">不可用</span>`)
-            : '';
+          const latencyBadge = probeChip('', pInfo);
           return `
             <div class="upd-mirror-item ${!isEnabled ? 'disabled' : (overLimit ? 'over-limit' : '')}">
               <div class="upd-mirror-main">
@@ -4586,9 +4618,10 @@ svg { display: block; }
             <span>${esc(probe.message || (u.lastWorkingLabel ? `最近成功通道：${u.lastWorkingLabel} · 支持断点续传与 SHA-256 防篡改校验` : '支持断点续传、单源校验失败自动切换下一通道与全通道测速'))}</span>
             ${probe.checkedAt ? `<span>测速于 ${esc(probe.checkedAt)}</span>` : ''}
           </div>
-          ${(probeResults.__direct__ || probeResults.__proxy__ || probeResults.__preferred_ip__) ? `
+          ${(probeResults.__system__ || probeResults.__direct__ || probeResults.__proxy__ || probeResults.__preferred_ip__) ? `
           <div class="upd-probe-chips">
-            ${probeChip('默认网络', probeResults.__direct__)}
+            ${probeChip('系统网络', probeResults.__system__)}
+            ${probeChip('官方直连', probeResults.__direct__)}
             ${probeChip('代理通道', probeResults.__proxy__)}
             ${probeChip('优选 IP', probeResults.__preferred_ip__)}
           </div>` : ''}
@@ -4613,7 +4646,7 @@ svg { display: block; }
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <button class="action-pill primary" data-probe-upd-channels="all" ${probe.running ? 'disabled' : ''}>${probe.running ? '测速中…' : '全通道测速'}</button>
-              <button class="action-pill" data-sort-upd-mirrors="1" ${(!hasProbeLatency || probe.running) ? 'disabled' : ''}>按延迟排序</button>
+              <button class="action-pill" data-sort-upd-mirrors="1" ${(!hasMirrorSpeed || probe.running) ? 'disabled' : ''}>按下载速度排序</button>
               <button class="action-pill" data-reset-upd-mirrors="1">恢复默认</button>
             </div>
           </div>
@@ -4728,33 +4761,28 @@ svg { display: block; }
       navTitle.textContent = 'Dock 栏';
       const tabs = ['外观与材质', '位置与行为'];
       navList.innerHTML = tabs.map((t, i) => `<button class="settings-nav-btn ${activeDetailSub===i?'active':''}" data-dsub="${i}"><span>${t}</span></button>`).join('');
-      const curStyle = S.desktopStyle || 'fusion';
+      const layout = S.desktopLayout || { presets: [] };
       const mb = S.menuBar || {};
       if (activeDetailSub === 0) {
         body.innerHTML = `
           <h3 class="settings-page-title">外观与材质</h3>
-          <div class="group-label">桌面风格方案（保留现有融合风格，可随时一键切换 macOS 经典顶部状态栏）</div>
-          <div class="setting-group" style="padding:14px 20px;">
-            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">
-              <button class="mat-tile ${curStyle==='fusion'?'active':''}" data-desktop-style="fusion" style="align-items:flex-start;text-align:left;">
-                <div style="width:100%;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <div class="mat-name">海港融合风格</div>
-                    <span class="perf-chip">${curStyle==='fusion'?'当前启用':'切换'}</span>
-                  </div>
-                  <div class="mat-sub" style="margin-top:4px;">底部三段式玻璃 Dock + 顶部悬浮灵动岛胶囊，视野更开放</div>
-                </div>
-              </button>
-              <button class="mat-tile ${curStyle==='macos'?'active':''}" data-desktop-style="macos" style="align-items:flex-start;text-align:left;">
-                <div style="width:100%;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <div class="mat-name">macOS 经典风格</div>
-                    <span class="perf-chip">${curStyle==='macos'?'当前启用':'切换'}</span>
-                  </div>
-                  <div class="mat-sub" style="margin-top:4px;">顶部全宽苹果风状态栏（前台应用名 + 硬件温度功耗 + 时钟）+ 底部 Dock</div>
-                </div>
-              </button>
+          <div class="group-label">桌面布局 · 调整贴边 Dock 的位置和顶部组件</div>
+          <div class="setting-group layout-picker">
+            <div class="layout-grid">
+              ${layout.presets.map(item => `
+                <button class="mat-tile ${item.active ? 'active' : ''}" data-layout-preset="${esc(item.key)}" aria-pressed="${!!item.active}">
+                  <span class="layout-screen ${item.menubar ? 'has-bar' : ''}" aria-hidden="true">
+                    <span class="layout-strip ${esc(item.edge)}"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                  <span class="mat-name">${esc(item.title)}</span>
+                  <span class="mat-sub">${item.menubar ? '顶部状态栏' : '灵动岛'} · ${{bottom:'底部', left:'左侧', right:'右侧'}[item.edge]}</span>
+                </button>`).join('')}
             </div>
+            ${layout.canUndo ? `<div class="layout-review">
+              <span>可继续试选，撤销会回到最初的布局。</span>
+              <button class="action-pill" data-layout-preset="undo">撤销</button>
+              <button class="action-pill primary" data-layout-preset="keep">保留当前布局</button>
+            </div>` : ''}
           </div>
           <div class="setting-group">
             <div class="setting-row">
@@ -5171,14 +5199,14 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title">自动隐藏系统任务栏</div>
-                <div class="row-desc">平时自动收起 Windows 任务栏，鼠标移至屏幕底边时滑出</div>
+                <div class="row-desc">平时收起，鼠标移到任务栏所在的屏幕边缘时滑出</div>
               </div>
               <button class="lume-switch" role="switch" aria-checked="${!!tb.autoHide}" data-tb-toggle="autoHide"></button>
             </div>
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title">完全隐藏系统任务栏</div>
-                <div class="row-desc">彻底隐藏系统任务栏，与 HarborDock 底部 Dock 搭配获得纯净桌面（鼠标触底不弹出）</div>
+                <div class="row-desc">鼠标触边也不弹出。开启后替代自动隐藏，退出 HarborDock 时恢复</div>
               </div>
               <button class="lume-switch" role="switch" aria-checked="${!!tb.fullyHidden}" data-tb-toggle="fullyHidden"></button>
             </div>
@@ -5761,7 +5789,7 @@ svg { display: block; }
     if (activeDetail) {
       let slice = null;
       if (activeDetail === 'dock') {
-        slice = { dock: S.dock, desktopStyle: S.desktopStyle, menuBar: S.menuBar };
+        slice = { dock: S.dock, desktopStyle: S.desktopStyle, layout: S.desktopLayout, menuBar: S.menuBar };
       } else if (activeDetail === 'island') {
         slice = { activityIsland: S.activityIsland };
       } else if (activeDetail === 'widgets') {
@@ -6360,11 +6388,11 @@ svg { display: block; }
       if (res && res.toast) toast(res.toast);
       return;
     }
-    const dst = e.target.closest('[data-desktop-style]');
-    if (dst) {
-      const res = await rpc('setDesktopStyle', { style: dst.dataset.desktopStyle });
+    const layout = e.target.closest('[data-layout-preset]');
+    if (layout) {
+      const res = await rpc('setDesktopLayout', { preset: layout.dataset.layoutPreset });
       if (res && res.state) syncState(res.state);
-      if (res && res.toast) toast(res.toast);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
       return;
     }
     if (e.target.closest('[data-menubar-toggle]')) {
@@ -6490,10 +6518,11 @@ svg { display: block; }
     if (tbTog) {
       const tb = (S && S.taskbar) || { enabled: false, effect: 'transparent', autoHide: false, fullyHidden: false };
       const field = tbTog.dataset.tbToggle;
-      let next = { enabled: !!tb.enabled, effect: tb.effect || 'transparent', autoHide: !!tb.autoHide, fullyHidden: !!tb.fullyHidden };
-      if (field === 'enabled') next.enabled = !next.enabled;
-      else if (field === 'autoHide') { next.autoHide = !next.autoHide; if (next.autoHide) next.enabled = true; else next.fullyHidden = false; }
-      else if (field === 'fullyHidden') { next.fullyHidden = !next.fullyHidden; if (next.fullyHidden) { next.enabled = true; next.autoHide = true; } }
+      const next = field === 'enabled' ? { enabled: !tb.enabled } : {
+        enabled: true,
+        autoHide: field === 'autoHide' && !tb.autoHide,
+        fullyHidden: field === 'fullyHidden' && !tb.fullyHidden
+      };
       const res = await rpc('setTaskbarPolicy', next);
       if (res && res.state) syncState(res.state);
       if (res && (res.message || res.error)) toast(res.message || res.error);
@@ -6503,7 +6532,7 @@ svg { display: block; }
     if (tbEff) {
       const tb = (S && S.taskbar) || { autoHide: false, fullyHidden: false };
       const eff = tbEff.dataset.tbEffect;
-      const res = await rpc('setTaskbarPolicy', { enabled: eff !== 'default' || !!tb.autoHide, effect: eff, autoHide: !!tb.autoHide, fullyHidden: false });
+      const res = await rpc('setTaskbarPolicy', { enabled: eff !== 'default' || !!tb.autoHide || !!tb.fullyHidden, effect: eff });
       if (res && res.state) syncState(res.state);
       if (res && (res.message || res.error)) toast(res.message || res.error);
       return;

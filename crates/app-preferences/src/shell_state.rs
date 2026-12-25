@@ -189,6 +189,15 @@ pub fn normalize_update_mirror_url(raw: &str) -> Result<String, String> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopLayout {
+    pub style: String,
+    pub edge: String,
+    pub menubar: bool,
+    pub island: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ShellState {
     pub onboarding_version: u16,
@@ -212,6 +221,8 @@ pub struct ShellState {
     #[serde(default = "default_update_include_prerelease")]
     pub update_include_prerelease: bool,
     pub desktop_style: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layout_before_presets: Option<DesktopLayout>,
     pub menubar_enabled: bool,
     pub menubar_topmost: bool,
     pub menubar_auto_hide: bool,
@@ -269,6 +280,7 @@ impl Default for ShellState {
             update_remember_last_channel: true,
             update_include_prerelease: true,
             desktop_style: "fusion".to_string(),
+            layout_before_presets: None,
             menubar_enabled: false,
             menubar_topmost: true,
             menubar_auto_hide: false,
@@ -310,6 +322,22 @@ impl Default for ShellState {
 }
 
 impl ShellState {
+    pub fn desktop_layout(&self) -> DesktopLayout {
+        DesktopLayout {
+            style: self.desktop_style.clone(),
+            edge: self.dock_edge.clone(),
+            menubar: self.menubar_enabled,
+            island: self.island_enabled,
+        }
+    }
+
+    pub fn set_desktop_layout(&mut self, layout: DesktopLayout) {
+        self.desktop_style = layout.style;
+        self.dock_edge = layout.edge;
+        self.menubar_enabled = layout.menubar;
+        self.island_enabled = layout.island;
+    }
+
     pub fn sanitized(mut self) -> Self {
         self.network_mode = match self.network_mode.trim().to_ascii_lowercase().as_str() {
             "cloudflare-direct" => "cloudflare-direct".to_string(),
@@ -369,6 +397,10 @@ impl ShellState {
             _ => "bottom",
         };
         self.dock_edge = normalized_edge.to_string();
+        self.layout_before_presets = self.layout_before_presets.filter(|layout| {
+            matches!(layout.style.as_str(), "macos" | "fusion")
+                && matches!(layout.edge.as_str(), "bottom" | "top" | "left" | "right")
+        });
         if !INTERFACE_SCALES.contains(&self.island_scale_percent) {
             self.island_scale_percent = 100;
         }
@@ -405,6 +437,8 @@ impl ShellState {
             _ => "transparent",
         };
         self.taskbar_effect = normalized_tb.to_string();
+        self.taskbar_fully_hidden &= self.taskbar_enabled;
+        self.taskbar_auto_hide &= self.taskbar_enabled && !self.taskbar_fully_hidden;
         self.desktop_icons_idle_seconds = self.desktop_icons_idle_seconds.clamp(3, 60);
         self.live_wallpaper_path = self.live_wallpaper_path.trim().to_string();
         if self.live_wallpaper_path.len() > 1024 {
@@ -640,6 +674,26 @@ mod tests {
         assert_eq!(s2.desktop_icons_idle_seconds, 60);
         assert_eq!(load_in(&root), s2);
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn taskbar_hiding_modes_migrate_legacy_double_selection() {
+        let root = temp_root("taskbar");
+        let path = path_in(&root);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, br#"{"taskbarEnabled":true,"taskbarAutoHide":true,"taskbarFullyHidden":true,"ownedTaskbarOriginalAutoHide":false}"#).unwrap();
+        let full = load_in(&root);
+        assert!(full.taskbar_fully_hidden && !full.taskbar_auto_hide);
+        assert_eq!(full.owned_taskbar_original_auto_hide, Some(false));
+        let auto = update_in(&root, |state| {
+            state.taskbar_auto_hide = true;
+            state.taskbar_fully_hidden = false;
+        }).unwrap();
+        assert!(auto.taskbar_auto_hide && !auto.taskbar_fully_hidden);
+        let off = update_in(&root, |state| state.taskbar_enabled = false).unwrap();
+        assert!(!off.taskbar_fully_hidden && !off.taskbar_auto_hide);
+        assert_eq!(load_in(&root), off);
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

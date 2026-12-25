@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+mod throughput;
 use std::{
     cmp::Ordering,
     collections::BTreeMap,
@@ -61,6 +62,7 @@ struct UpdateUiPrefs {
     last_prompt_day: u32,
     last_working_channel: String,
     last_working_label: String,
+    last_download_channel: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -68,6 +70,7 @@ struct UpdateUiPrefs {
 struct ChannelProbeEntry {
     ok: bool,
     latency_ms: Option<u64>,
+    speed_bps: Option<u64>,
     status: String,
     ip: Option<String>,
     error: String,
@@ -188,7 +191,7 @@ fn save_ui_prefs(prefs: &UpdateUiPrefs) {
     }
 }
 
-fn remember_working_channel(channel_id: &str, channel_label: &str) {
+fn remember_working_channel(channel_id: &str, channel_label: &str, downloaded: bool) {
     let saved = shell_state::load_from_env();
     if !saved.update_remember_last_channel {
         return;
@@ -196,6 +199,9 @@ fn remember_working_channel(channel_id: &str, channel_label: &str) {
     let mut prefs = load_ui_prefs();
     prefs.last_working_channel = channel_id.to_string();
     prefs.last_working_label = channel_label.to_string();
+    if downloaded {
+        prefs.last_download_channel = channel_id.to_string();
+    }
     save_ui_prefs(&prefs);
 }
 
@@ -532,21 +538,14 @@ pub fn sort_mirrors_by_speed() -> Result<Value, String> {
         .lock()
         .map(|g| g.probe.results.clone())
         .unwrap_or_default();
-    if results.is_empty() {
-        return Err("请先执行一次全通道测速，再按延迟排序".into());
+    if !shell_state::load_from_env().update_mirrors.iter().any(|mirror| {
+        mirror.enabled && results.get(&mirror.url).is_some_and(|entry| entry.speed_bps.is_some())
+    }) {
+        return Err("没有测得可用镜像的下载速度，请重新测速".into());
     }
     shell_state::update_in_env(|state| {
-        state.update_mirrors.sort_by_key(|entry| {
-            let latency = results
-                .get(&entry.url)
-                .filter(|item| item.ok)
-                .and_then(|item| item.latency_ms);
-            match (entry.enabled, latency) {
-                (true, Some(ms)) => (0u8, ms),
-                (true, None) => (1u8, u64::MAX),
-                (false, Some(ms)) => (2u8, ms),
-                (false, None) => (3u8, u64::MAX),
-            }
+        state.update_mirrors.sort_by_key(|mirror| {
+            (!mirror.enabled, throughput::rank(results.get(&mirror.url)))
         });
     })?;
     crate::notify_studio_state_changed();
@@ -557,10 +556,14 @@ pub fn start_channel_probe(apply_best_ip: bool) -> Result<Value, String> {
     {
         let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
         if st.probe.running {
+            drop(st);
             return Ok(state_json());
         }
+        if matches!(st.status.as_str(), "downloading" | "verifying" | "installing") {
+            return Err("请等待本次更新完成后再测速".into());
+        }
         st.probe.running = true;
-        st.probe.message = "正在并发测速 GitHub 镜像、优选 IP 与默认网络…".to_string();
+        st.probe.message = "正在从各条线路读取同一安装包的前 64 KiB…".to_string();
         st.probe.results.clear();
         st.probe.best_mirror_url.clear();
         st.probe.best_preferred_ip.clear();
@@ -585,89 +588,27 @@ pub fn start_channel_probe(apply_best_ip: bool) -> Result<Value, String> {
 
 fn run_channel_probe(apply_best_ip: bool) {
     let state = shell_state::load_from_env();
-    let mirrors = state.update_mirrors.clone();
-    let probe_plan = build_channel_probe_plan(&state);
-    let probe_results = Mutex::new(BTreeMap::<String, ChannelProbeEntry>::new());
-    let best_ip_slot = Mutex::new(None::<(String, u64)>);
-    let first_mirror_url = mirrors
-        .iter()
-        .find(|m| m.enabled)
-        .or_else(|| mirrors.first())
-        .map(|m| m.url.clone());
-
-    std::thread::scope(|scope| {
-        let mut handles = Vec::new();
-        for item in &probe_plan {
-            let key = item.key.clone();
-            let target = item.url.clone();
-            let transport = item.transport.clone();
-            let results_ref = &probe_results;
-            handles.push(scope.spawn(move || {
-                let started = Instant::now();
-                let timeout_ms = if key.starts_with("__") { 6_000 } else { 5_500 };
-                let invalid_message = if key == "__proxy__" {
-                    "代理返回内容异常"
-                } else {
-                    "响应内容不是有效的 GitHub 发布页"
-                };
-                let entry = match http_get_text_with_transport(
-                    &target,
-                    MAX_RELEASE_API_BYTES,
-                    &transport,
-                    timeout_ms,
-                ) {
-                    Ok(body) if body.contains("<feed") || body.contains("<entry>") => ChannelProbeEntry {
-                        ok: true,
-                        latency_ms: Some(started.elapsed().as_millis() as u64),
-                        status: "ready".to_string(),
-                        ip: None,
-                        error: String::new(),
-                    },
-                    Ok(_) => ChannelProbeEntry {
-                        ok: false,
-                        latency_ms: None,
-                        status: "invalid".to_string(),
-                        ip: None,
-                        error: invalid_message.to_string(),
-                    },
-                    Err(err) => ChannelProbeEntry {
-                        ok: false,
-                        latency_ms: None,
-                        status: "failed".to_string(),
-                        ip: None,
-                        error: err,
-                    },
-                };
-                results_ref
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .insert(key, entry);
-            }));
-        }
-
-        if let Some(mirror_url) = first_mirror_url.clone() {
-            let best_ref = &best_ip_slot;
-            let custom_ip = state.update_preferred_ip.clone();
-            handles.push(scope.spawn(move || {
-                if let Some((ip, ms)) = probe_best_preferred_ip_for_mirror(&mirror_url, &custom_ip) {
-                    *best_ref.lock().unwrap_or_else(|e| e.into_inner()) = Some((ip, ms));
-                }
-            }));
-        }
-
-        for handle in handles {
-            let _ = handle.join();
-        }
+    let latest = runtime().lock().ok().and_then(|st| st.latest.clone());
+    let asset = latest.as_ref().filter(|rel| !rel.asset_url.is_empty());
+    let url = asset.map(|rel| rel.asset_url.as_str()).unwrap_or(
+        "https://github.com/gypg/HarborDesk/releases/latest/download/HarborDock.exe",
+    );
+    let plan = build_channel_probe_plan(&state, url);
+    let first_mirror_url = active_mirrors_from_state(&state).into_iter().next();
+    let (mut final_results, best_ip) = std::thread::scope(|scope| {
+        let probe = scope.spawn(|| throughput::measure(&plan, asset, None));
+        let best_ip = first_mirror_url.as_deref().and_then(|mirror| {
+            probe_best_preferred_ip_for_mirror(mirror, &state.update_preferred_ip)
+        });
+        (probe.join().unwrap_or_default(), best_ip)
     });
-
-    let mut final_results = probe_results.into_inner().unwrap_or_else(|e| e.into_inner());
-    let best_ip = best_ip_slot.into_inner().unwrap_or_else(|e| e.into_inner());
     if let Some((ref ip, ms)) = best_ip {
         final_results.insert(
             "__preferred_ip__".to_string(),
             ChannelProbeEntry {
                 ok: true,
                 latency_ms: Some(ms),
+                speed_bps: None,
                 status: "ready".to_string(),
                 ip: Some(ip.clone()),
                 error: String::new(),
@@ -685,6 +626,7 @@ fn run_channel_probe(apply_best_ip: bool) {
             ChannelProbeEntry {
                 ok: false,
                 latency_ms: None,
+                speed_bps: None,
                 status: "unavailable".to_string(),
                 ip: None,
                 error: "当前镜像未匹配到可用的 Cloudflare 优选 IP".to_string(),
@@ -692,42 +634,26 @@ fn run_channel_probe(apply_best_ip: bool) {
         );
     }
 
-    let best_mirror = mirrors
+    let best_mirror = state.update_mirrors
         .iter()
         .filter(|m| m.enabled)
         .filter_map(|m| {
             final_results
                 .get(&m.url)
                 .filter(|r| r.ok)
-                .and_then(|r| r.latency_ms.map(|ms| (m.url.clone(), ms)))
+                .and_then(|entry| entry.speed_bps.map(|speed| (m.url.clone(), speed)))
         })
-        .min_by_key(|(_, ms)| *ms);
-    let ok_mirror_count = mirrors
-        .iter()
-        .filter(|m| final_results.get(&m.url).is_some_and(|r| r.ok))
-        .count();
+        .min_by_key(|(url, _)| throughput::rank(final_results.get(url)));
+    let measured = final_results.values().filter(|entry| entry.speed_bps.is_some()).count();
 
     let now_hm = local_hh_mm();
-    let summary = match (&best_mirror, &best_ip) {
-        (Some((url, ms)), Some((ip, ip_ms))) => format!(
-            "测速完成：{ok_mirror_count}/{} 个镜像可用，最快 {} ({ms}ms)，优选 IP {ip} ({ip_ms}ms)",
-            mirrors.len(),
-            mirror_display_host(url)
-        ),
-        (Some((url, ms)), None) => format!(
-            "测速完成：{ok_mirror_count}/{} 个镜像可用，最快 {} ({ms}ms)",
-            mirrors.len(),
-            mirror_display_host(url)
-        ),
-        (None, Some((ip, ip_ms))) => format!("测速完成：优选 IP {ip} ({ip_ms}ms) 可用"),
-        (None, None)
-            if final_results
-                .get("__direct__")
-                .is_some_and(|entry| entry.ok) =>
-        {
-            "测速完成：默认网络可用，镜像列表未返回可用结果".to_string()
-        }
-        (None, None) => "测速完成：暂未发现可用镜像，建议切换代理或检查网络".to_string(),
+    let summary = if let Some((url, speed)) = &best_mirror {
+        format!("{measured}/{} 条线路完成 64 KiB 测速，最快镜像 {}（{} KiB/s）",
+            plan.len(), mirror_display_host(url), speed / 1024)
+    } else if measured > 0 {
+        format!("{measured}/{} 条线路完成 64 KiB 测速，未测得镜像下载速度", plan.len())
+    } else {
+        "未取得有效的安装包片段，下载时沿用原顺序".to_string()
     };
 
     if let Ok(mut st) = runtime().lock() {
@@ -801,8 +727,8 @@ fn active_mirrors_from_state(state: &ShellState) -> Vec<String> {
         .collect()
 }
 
-fn build_channel_probe_plan(state: &ShellState) -> Vec<ChannelProbePlanItem> {
-    let candidates = build_download_candidates(GITHUB_RELEASES_ATOM, state, "");
+fn build_channel_probe_plan(state: &ShellState, asset_url: &str) -> Vec<ChannelProbePlanItem> {
+    let candidates = build_download_candidates(asset_url, state, "");
     let mut plan = Vec::new();
 
     for mirror in &state.update_mirrors {
@@ -824,25 +750,17 @@ fn build_channel_probe_plan(state: &ShellState) -> Vec<ChannelProbePlanItem> {
         }
     }
 
-    if let Some(default_candidate) = candidates.iter().find(|candidate| {
-        candidate.mirror_prefix.is_none()
-            && matches!(
-                candidate.transport,
-                UpdateTransport::SystemProxy | UpdateTransport::DirectNoProxy
-            )
-    }) {
+    for candidate in candidates.iter().filter(|item| item.mirror_prefix.is_none()) {
+        let key = match candidate.transport {
+            UpdateTransport::SystemProxy => "__system__",
+            UpdateTransport::DirectNoProxy => "__direct__",
+            UpdateTransport::CustomProxy(_) => "__proxy__",
+            _ => continue,
+        };
         plan.push(ChannelProbePlanItem {
-            key: "__direct__".to_string(),
-            url: default_candidate.url.clone(),
-            transport: default_candidate.transport.clone(),
-        });
-    }
-
-    if let Some(proxy) = effective_update_proxy(state) {
-        plan.push(ChannelProbePlanItem {
-            key: "__proxy__".to_string(),
-            url: GITHUB_RELEASES_ATOM.to_string(),
-            transport: UpdateTransport::CustomProxy(proxy),
+            key: key.to_string(),
+            url: candidate.url.clone(),
+            transport: candidate.transport.clone(),
         });
     }
 
@@ -873,7 +791,6 @@ fn build_download_candidates(
 ) -> Vec<DownloadCandidate> {
     let mode = normalize_update_channel_mode(&state.update_channel_mode);
     let mirrors = active_mirrors_from_state(state);
-    let effective_proxy = effective_update_proxy(state);
     let effective_ip = effective_update_preferred_ip(state);
     let base_transport = base_official_transport(state);
     let mut list = Vec::new();
@@ -998,7 +915,7 @@ fn build_download_candidates(
             );
         }
         "proxy" => {
-            if let Some(proxy) = effective_proxy {
+            if let Some(proxy) = effective_update_proxy(state) {
                 push_unique_candidate(
                     &mut list,
                     DownloadCandidate {
@@ -1045,20 +962,6 @@ fn build_download_candidates(
             );
         }
         _ => {
-            if matches!(base_transport, UpdateTransport::CustomProxy(_)) {
-                if let UpdateTransport::CustomProxy(ref proxy) = base_transport {
-                    push_unique_candidate(
-                        &mut list,
-                        DownloadCandidate {
-                            id: format!("proxy:{proxy}"),
-                            label: format!("自定义代理 · {proxy}"),
-                            mirror_prefix: None,
-                            url: canonical_url.to_string(),
-                            transport: base_transport.clone(),
-                        },
-                    );
-                }
-            }
             if let Some(ip) = effective_ip {
                 if let Some(first_mirror) = mirrors.first() {
                     let host = mirror_display_host(first_mirror);
@@ -1095,6 +998,23 @@ fn build_download_candidates(
                     transport: UpdateTransport::DirectNoProxy,
                 },
             );
+            let global_proxy_active = matches!(base_transport, UpdateTransport::CustomProxy(_));
+            let proxy = crate::network_acceleration::winhttp_proxy_spec(&state.update_proxy_url)
+                .map(UpdateTransport::CustomProxy)
+                .unwrap_or(base_transport);
+            if let UpdateTransport::CustomProxy(proxy) = proxy {
+                let position = if global_proxy_active { 0 } else { list.len() };
+                list.insert(
+                    position,
+                    DownloadCandidate {
+                        id: format!("proxy:{proxy}"),
+                        label: format!("自定义代理 · {proxy}"),
+                        mirror_prefix: None,
+                        url: canonical_url.to_string(),
+                        transport: UpdateTransport::CustomProxy(proxy),
+                    },
+                );
+            }
             if state.update_remember_last_channel && !last_working_channel.trim().is_empty() {
                 if let Some(pos) = list.iter().position(|item| item.id == last_working_channel) {
                     if pos > 0 {
@@ -1132,6 +1052,7 @@ pub fn start_check(manual: bool) -> Value {
     {
         let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
         if matches!(st.status.as_str(), "checking" | "downloading" | "verifying" | "installing") {
+            drop(st);
             return state_json();
         }
         st.status = "checking".to_string();
@@ -1192,7 +1113,11 @@ pub fn start_download() -> Result<Value, String> {
     let (release, cancel) = {
         let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
         if matches!(st.status.as_str(), "downloading" | "verifying" | "installing") {
+            drop(st);
             return Ok(state_json());
+        }
+        if st.probe.running {
+            return Err("更新线路正在测速，请稍后下载".into());
         }
         let Some(rel) = st.latest.clone() else {
             return Err("请先检查更新以获取可下载版本".into());
@@ -1389,7 +1314,7 @@ fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseIn
         };
         match attempt {
             Ok(rel) => {
-                remember_working_channel(&candidate.id, &candidate.label);
+                remember_working_channel(&candidate.id, &candidate.label, false);
                 if let Ok(mut st) = runtime().lock() {
                     st.active_channel = candidate.label.clone();
                     if idx > 0 {
@@ -1506,18 +1431,27 @@ fn build_checksum_candidates(sums_url: &str, state: &ShellState) -> Vec<Download
     build_download_candidates(sums_url, state, "")
 }
 
-fn fetch_sha256sums_with_fallback(sums_url: &str, state: &ShellState) -> Option<String> {
-    for candidate in build_checksum_candidates(sums_url, state) {
+fn fetch_expected_sha256(
+    candidates: &[DownloadCandidate],
+    asset_name: &str,
+    cancel: &AtomicBool,
+) -> Result<String, String> {
+    for candidate in candidates {
+        if cancel.load(AtomicOrdering::Relaxed) {
+            break;
+        }
         if let Ok(raw) = http_get_text_with_transport(
             &candidate.url,
             MAX_SUMS_BYTES,
             &candidate.transport,
             10_000,
         ) {
-            return Some(raw);
+            if let Some(digest) = parse_sha256sums_for_file(&raw, asset_name) {
+                return Ok(digest);
+            }
         }
     }
-    None
+    Err(format!("无法获取 {asset_name} 的 SHA-256 校验值，请切换通道或重试"))
 }
 
 fn perform_download_and_stage(
@@ -1543,7 +1477,12 @@ fn perform_download_and_stage(
     }
 
     let ui = load_ui_prefs();
-    let candidates = build_download_candidates(&rel.asset_url, &state, &ui.last_working_channel);
+    let remembered = if ui.last_download_channel.is_empty() {
+        &ui.last_working_channel
+    } else {
+        &ui.last_download_channel
+    };
+    let mut candidates = build_download_candidates(&rel.asset_url, &state, remembered);
 
     let root = updates_dir()?;
     let ver_dir = root.join(sanitize_dir_segment(&rel.version));
@@ -1552,11 +1491,31 @@ fn perform_download_and_stage(
     let safe_name = sanitize_file_name(&rel.asset_name);
     let part_path = ver_dir.join(format!("{safe_name}.part"));
     let final_path = ver_dir.join(&safe_name);
-    let expected_sha = rel
-        .sha256_url
-        .as_deref()
-        .and_then(|url| fetch_sha256sums_with_fallback(url, &state))
-        .and_then(|raw| parse_sha256sums_for_file(&raw, &rel.asset_name));
+    let speed = if state.update_channel_mode == "auto" && candidates.len() > 1 {
+        if let Ok(mut st) = runtime().lock() {
+            st.active_channel = "正在比较安装包下载速度…".into();
+            st.attempt_summary = "并发读取同一安装包的前 64 KiB，不计入下载进度".into();
+        }
+        crate::notify_studio_state_changed();
+        throughput::select(&mut candidates, rel, cancel)
+    } else {
+        None
+    };
+    let checksum = rel.sha256_url.as_deref().map(|url| {
+        let mut sources = build_checksum_candidates(url, &state);
+        if speed.is_some() {
+            sources.sort_by_key(|source| candidates.iter().position(|item| item.id == source.id).unwrap_or(usize::MAX));
+        }
+        fetch_expected_sha256(&sources, &rel.asset_name, cancel)
+    });
+    if cancel.load(AtomicOrdering::Relaxed) {
+        let _ = fs::remove_file(&part_path);
+        return Err("__CANCELLED__".into());
+    }
+    let expected_sha = checksum.transpose()?;
+    if expected_sha.is_none() {
+        let _ = fs::remove_file(&part_path);
+    }
 
     let mut failures = Vec::new();
     for (idx, candidate) in candidates.iter().enumerate() {
@@ -1569,7 +1528,10 @@ fn perform_download_and_stage(
             st.active_channel = candidate.label.clone();
             st.speed_bps = 0;
             st.attempt_summary = if idx == 0 {
-                format!("正在使用 {} 下载", candidate.label)
+                match speed {
+                    Some(rate) => format!("分段实测 {} KiB/s，优先使用 {}", rate / 1024, candidate.label),
+                    None => format!("正在使用 {} 下载", candidate.label),
+                }
             } else {
                 format!(
                     "前序通道失败，已自动切换至 {}（第 {}/{} 通道）",
@@ -1665,7 +1627,7 @@ fn perform_download_and_stage(
                 }
                 match extract_or_validate_exe(&final_path, &ver_dir) {
                     Ok(staged_exe) => {
-                        remember_working_channel(&candidate.id, &candidate.label);
+                        remember_working_channel(&candidate.id, &candidate.label, true);
                         if let Ok(mut st) = runtime().lock() {
                             st.active_channel = candidate.label.clone();
                             st.attempt_summary = if resumed_from > 0 {
@@ -1700,7 +1662,6 @@ fn perform_download_and_stage(
         }
     }
 
-    let _ = fs::remove_file(&part_path);
     let summary = if failures.is_empty() {
         "没有可用的更新下载通道，请检查网络或镜像设置".to_string()
     } else if failures.len() == 1 {
@@ -1713,6 +1674,15 @@ fn perform_download_and_stage(
             failures[failures.len() - 1]
         )
     };
+    let saved = fs::metadata(&part_path).map(|meta| meta.len()).unwrap_or(0);
+    if expected_sha.is_some()
+        && saved > 0
+        && saved < MAX_PACKAGE_BYTES
+        && (rel.asset_size == 0 || saved < rel.asset_size)
+    {
+        return Err(format!("{summary}。已保留下载进度，重试时将尝试续传"));
+    }
+    let _ = fs::remove_file(&part_path);
     Err(summary)
 }
 
@@ -2662,6 +2632,32 @@ fn query_winhttp_header_string(req: *mut std::ffi::c_void, query_flag: u32) -> O
 }
 
 #[cfg(windows)]
+fn response_length(req: *mut std::ffi::c_void) -> Result<Option<u64>, String> {
+    use windows_sys::Win32::Networking::WinHttp::WINHTTP_QUERY_CONTENT_LENGTH;
+    query_winhttp_header_string(req, WINHTTP_QUERY_CONTENT_LENGTH)
+        .map(|value| value.trim().parse().map_err(|_| "响应长度无效".to_string()))
+        .transpose()
+}
+
+#[cfg(windows)]
+fn read_response_chunk(req: *mut std::ffi::c_void, buf: &mut [u8]) -> Result<usize, String> {
+    use windows_sys::Win32::Networking::WinHttp::{WinHttpQueryDataAvailable, WinHttpReadData};
+    let mut available = 0u32;
+    if unsafe { WinHttpQueryDataAvailable(req, &mut available) } == 0 {
+        return Err("读取响应时连接中断".into());
+    }
+    if available == 0 {
+        return Ok(0);
+    }
+    let want = available.min(buf.len() as u32);
+    let mut read = 0u32;
+    if unsafe { WinHttpReadData(req, buf.as_mut_ptr().cast(), want, &mut read) } == 0 || read == 0 {
+        return Err("读取响应时连接中断".into());
+    }
+    Ok(read as usize)
+}
+
+#[cfg(windows)]
 fn open_transport_session(
     ua_w: &[u16],
     host: &str,
@@ -2712,20 +2708,32 @@ fn open_transport_session(
     }
 }
 
-#[cfg(windows)]
 fn http_get_text_with_transport(
     url: &str,
     max_bytes: usize,
     transport: &UpdateTransport,
     timeout_ms: i32,
 ) -> Result<String, String> {
+    let (body, _) = http_get_buffer(url, max_bytes, transport, timeout_ms, None)?;
+    Ok(String::from_utf8_lossy(&body).into_owned())
+}
+
+#[cfg(windows)]
+fn http_get_buffer(
+    url: &str,
+    max_bytes: usize,
+    transport: &UpdateTransport,
+    timeout_ms: i32,
+    sample: Option<(u64, &AtomicBool)>,
+) -> Result<(Vec<u8>, u64), String> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
-        WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryDataAvailable,
-        WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+        WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryHeaders,
+        WinHttpReceiveResponse, WinHttpSendRequest,
         WinHttpSetOption, WinHttpSetTimeouts, WINHTTP_FLAG_SECURE,
         WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
-        WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION, WINHTTP_QUERY_STATUS_CODE,
+        WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION,
+        WINHTTP_QUERY_STATUS_CODE,
     };
 
     struct HNet(*mut std::ffi::c_void);
@@ -2747,8 +2755,13 @@ fn http_get_text_with_transport(
     let mut current_transport = transport.clone();
     let original_host = parse_http_url(url)?.1;
     let effective_timeout = timeout_ms.clamp(2_000, 30_000);
+    let started = Instant::now();
+    let stopped = || sample.is_some_and(|(_, stop)| stop.load(AtomicOrdering::Relaxed));
 
     for _hop in 0..=MAX_HTTP_REDIRECTS {
+        if stopped() {
+            return Err("测速结束".into());
+        }
         let (https, host, port, path) = parse_http_url(&current_url)?;
         if matches!(current_transport, UpdateTransport::PreferredIp(_))
             && !host.eq_ignore_ascii_case(&original_host)
@@ -2802,10 +2815,12 @@ fn http_get_text_with_transport(
                 effective_timeout,
                 effective_timeout,
                 effective_timeout,
-                effective_timeout + 5_000,
+                if sample.is_some() { effective_timeout } else { effective_timeout + 5_000 },
             );
         }
-        let hdr = if host.eq_ignore_ascii_case("api.github.com") {
+        let hdr = if sample.is_some() {
+            wide(&format!("Accept: application/octet-stream, */*\r\nAccept-Encoding: identity\r\nRange: bytes=0-{}\r\n", max_bytes - 1))
+        } else if host.eq_ignore_ascii_case("api.github.com") {
             wide("Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n")
         } else {
             wide("Accept: application/atom+xml,text/html,*/*\r\n")
@@ -2845,40 +2860,62 @@ fn http_get_text_with_transport(
         if status == 403 {
             return Err("GitHub 请求频率受限（HTTP 403）".into());
         }
-        if !(200..300).contains(&status) {
+        let expected = response_length(req.0)?;
+        if let Some((asset_size, _)) = sample {
+            if status != 206 {
+                return Err(format!("未返回测速分段（HTTP {status}）"));
+            }
+            let range = query_winhttp_header_string(req.0, WINHTTP_QUERY_CONTENT_RANGE)
+                .and_then(|value| parse_content_range_header(&value));
+            let Some((0, end, Some(total))) = range else {
+                return Err("测速分段起点或总长度无效".into());
+            };
+            if end != max_bytes as u64 - 1 || total > MAX_PACKAGE_BYTES
+                || (asset_size != 0 && total != asset_size)
+                || expected.is_some_and(|len| len != max_bytes as u64)
+            {
+                return Err("测速分段与发布信息不符".into());
+            }
+        } else if status != 200 {
             return Err(format!("服务器返回 HTTP {status}"));
         }
         let mut out = Vec::new();
+        let mut first_byte_ms = 0;
+        let mut chunk = vec![0u8; 65_536];
         loop {
-            let mut avail = 0u32;
-            if unsafe { WinHttpQueryDataAvailable(req.0, &mut avail) } == 0 || avail == 0 {
+            if stopped() {
+                return Err("测速结束".into());
+            }
+            let read = read_response_chunk(req.0, &mut chunk)?;
+            if read == 0 {
                 break;
             }
-            let take = (avail as usize).min(65_536);
-            if out.len() + take > max_bytes {
+            if out.is_empty() {
+                first_byte_ms = started.elapsed().as_millis() as u64;
+            }
+            if out.len() + read > max_bytes {
                 return Err("响应体积超限".into());
             }
-            let mut chunk = vec![0u8; take];
-            let mut read = 0u32;
-            if unsafe { WinHttpReadData(req.0, chunk.as_mut_ptr().cast(), take as u32, &mut read) } == 0
-                || read == 0
-            {
-                break;
-            }
-            out.extend_from_slice(&chunk[..read as usize]);
+            out.extend_from_slice(&chunk[..read]);
         }
-        return Ok(String::from_utf8_lossy(&out).into_owned());
+        if expected.is_some_and(|size| size != out.len() as u64)
+            || (sample.is_some() && out.len() != max_bytes)
+        {
+            return Err("响应内容不完整".into());
+        }
+        return Ok((out, first_byte_ms));
     }
     Err("重定向次数过多".into())
 }
 
 #[cfg(not(windows))]
-fn http_get_text_with_transport(
+fn http_get_buffer(
     _url: &str,
     _max_bytes: usize,
     _transport: &UpdateTransport,
     _timeout_ms: i32,
-) -> Result<String, String> {
+    _sample: Option<(u64, &AtomicBool)>,
+) -> Result<(Vec<u8>, u64), String> {
     Err("仅支持 Windows 平台检查更新".into())
 }
 
@@ -2893,11 +2930,11 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
 ) -> Result<u64, String> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
-        WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryDataAvailable,
-        WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+        WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryHeaders,
+        WinHttpReceiveResponse, WinHttpSendRequest,
         WinHttpSetOption, WinHttpSetTimeouts, WINHTTP_FLAG_SECURE,
         WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
-        WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_QUERY_CONTENT_TYPE,
+        WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_QUERY_CONTENT_TYPE,
         WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION,
         WINHTTP_QUERY_STATUS_CODE,
     };
@@ -3025,7 +3062,7 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
                 retry_clean_range = true;
                 break;
             }
-            if !(200..300).contains(&status) {
+            if status != 200 && !(status == 206 && existing_len > 0) {
                 return Err(format!("下载源返回 HTTP {status}"));
             }
             if let Some(ctype) = query_winhttp_header_string(req.0, WINHTTP_QUERY_CONTENT_TYPE) {
@@ -3035,57 +3072,34 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
                 }
             }
 
-            let mut total_u32 = 0u32;
-            let mut clen = std::mem::size_of::<u32>() as u32;
-            let content_len = if unsafe {
-                WinHttpQueryHeaders(
-                    req.0,
-                    WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
-                    null(),
-                    (&mut total_u32 as *mut u32).cast(),
-                    &mut clen,
-                    null_mut(),
-                )
-            } != 0
-            {
-                u64::from(total_u32)
-            } else {
-                0
-            };
-
-            let mut resumed_from = 0u64;
-            let mut total = content_len;
-            if status == 206 && existing_len > 0 {
-                if let Some((start, _end, range_total)) = query_winhttp_header_string(
-                    req.0,
-                    WINHTTP_QUERY_CONTENT_RANGE,
-                )
-                .and_then(|val| parse_content_range_header(&val))
+            let content_len = response_length(req.0)?;
+            let (resumed_from, total) = if status == 206 {
+                let range = query_winhttp_header_string(req.0, WINHTTP_QUERY_CONTENT_RANGE)
+                    .and_then(|value| parse_content_range_header(&value));
+                let Some((start, end, range_total)) = range else {
+                    allow_resume = false;
+                    retry_clean_range = true;
+                    break;
+                };
+                let total = range_total.unwrap_or(expected_size);
+                if start != existing_len
+                    || end.checked_add(1) != Some(total)
+                    || (expected_size != 0 && total != expected_size)
+                    || content_len.is_some_and(|size| size != total - start)
                 {
-                    let size_compatible = expected_size == 0
-                        || range_total.is_none_or(|rt| rt == expected_size);
-                    if start == existing_len && size_compatible {
-                        resumed_from = existing_len;
-                        total = range_total.unwrap_or_else(|| {
-                            if content_len > 0 {
-                                existing_len.saturating_add(content_len)
-                            } else {
-                                expected_size
-                            }
-                        });
-                    } else {
-                        let _ = fs::remove_file(dest);
-                        allow_resume = false;
-                        retry_clean_range = true;
-                        break;
-                    }
-                } else {
-                    let _ = fs::remove_file(dest);
                     allow_resume = false;
                     retry_clean_range = true;
                     break;
                 }
-            }
+                (start, total)
+            } else {
+                if content_len.is_some_and(|size| {
+                    size == 0 || (expected_size != 0 && size != expected_size)
+                }) {
+                    return Err("下载源返回的文件大小与发布信息不符".into());
+                }
+                (0, content_len.unwrap_or(expected_size))
+            };
 
             if total > MAX_PACKAGE_BYTES {
                 return Err("更新包体积超出安全上限".into());
@@ -3108,28 +3122,23 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
                 if cancel.load(AtomicOrdering::Relaxed) {
                     return Err("__CANCELLED__".into());
                 }
-                let mut avail = 0u32;
-                if unsafe { WinHttpQueryDataAvailable(req.0, &mut avail) } == 0 || avail == 0 {
+                let read = read_response_chunk(req.0, &mut buf)?;
+                if read == 0 {
                     break;
                 }
-                let want = (avail as usize).min(buf.len());
-                let mut read = 0u32;
-                if unsafe { WinHttpReadData(req.0, buf.as_mut_ptr().cast(), want as u32, &mut read) }
-                    == 0
-                    || read == 0
-                {
-                    break;
-                }
-                done = done.saturating_add(u64::from(read));
+                done += read as u64;
                 if done > MAX_PACKAGE_BYTES {
                     return Err("更新包体积超出安全上限".into());
                 }
-                file.write_all(&buf[..read as usize])
+                if total != 0 && done > total {
+                    return Err("下载内容超过预期长度".into());
+                }
+                file.write_all(&buf[..read])
                     .map_err(|e| format!("写入更新包失败：{e}"))?;
                 on_progress(done, total, resumed_from);
             }
             file.flush().map_err(|e| format!("落盘更新包失败：{e}"))?;
-            if done < 64 * 1024 {
+            if done < 64 * 1024 || (total != 0 && done != total) {
                 return Err("下载内容不完整，请重试".into());
             }
             on_progress(done, total.max(done), resumed_from);
@@ -3470,6 +3479,112 @@ mod tests {
         .unwrap();
         assert!(text.contains("v0.7.2"));
         let _ = server.join();
+    }
+
+    #[cfg(windows)]
+    fn serve_once(headers: &str, body: &[u8]) -> String {
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let address = listener.local_addr().unwrap();
+        let mut response = format!("HTTP/1.1 {headers}\r\nConnection: close\r\n\r\n").into_bytes();
+        response.extend_from_slice(body);
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0u8; 4096];
+            assert!(stream.read(&mut request).unwrap() > 0);
+            let _ = stream.write_all(&response);
+        });
+        format!("http://{address}/file")
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn range_samples_reject_ignored_misaligned_short_and_wrong_format_responses() {
+        let headers = "206 Partial Content\r\nContent-Range: bytes 0-65535/131072";
+        let mut executable = vec![0; 65536];
+        executable[..2].copy_from_slice(b"MZ");
+        let cases = [
+            ("ok", headers, executable.as_slice()),
+            ("ignored", "200 OK", executable.as_slice()),
+            ("short", headers, &executable[..64000]),
+            ("wrong-start", "206 Partial Content\r\nContent-Range: bytes 1-65536/131072", executable.as_slice()),
+            ("wrong-end", "206 Partial Content\r\nContent-Range: bytes 0-65534/131072", executable.as_slice()),
+            ("invalid", headers, &[1; 65536][..]),
+        ];
+        let plan: Vec<_> = cases.into_iter().map(|(key, headers, body)| ChannelProbePlanItem {
+            key: key.into(),
+            url: serve_once(headers, body),
+            transport: UpdateTransport::DirectNoProxy,
+        }).collect();
+        let measured = throughput::measure(&plan, None, None);
+        assert!(measured["ok"].speed_bps.is_some(), "{measured:?}");
+        assert_eq!(measured.values().filter(|entry| entry.ok).count(), 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn http_rejects_truncated_responses_and_resumes_the_saved_prefix() {
+        let dest = std::env::temp_dir().join(format!("harbor-cut-{}.part", std::process::id()));
+        assert!(!dest.exists());
+        let transport = UpdateTransport::DirectNoProxy;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let download = |url: String, size| {
+            http_download_asset_with_transport(&url, &dest, size, &transport, &cancel, |_, _, _| {})
+        };
+        let prefix = vec![1u8; 81920];
+        let tail = vec![2u8; 49152];
+        let cut = download(serve_once("200 OK\r\nContent-Length: 131072", &prefix), 0);
+        let partial = fs::read(&dest).unwrap();
+        let resumed = download(
+            serve_once(
+                "206 Partial Content\r\nContent-Range: bytes 81920-131071/131072\r\nContent-Length: 49152",
+                &tail,
+            ),
+            131072,
+        );
+        let complete = fs::read(&dest).unwrap();
+        fs::remove_file(&dest).unwrap();
+        assert!(cut.is_err(), "truncated response reported success: {cut:?}");
+        assert_eq!(partial, prefix);
+        assert_eq!(resumed.unwrap(), 81920);
+        assert_eq!(complete, [prefix.as_slice(), tail.as_slice()].concat());
+
+        let unexpected = serve_once("206 Partial Content\r\nContent-Range: bytes 0-81919/131072", &prefix);
+        assert!(download(unexpected, 0).is_err());
+        assert!(!dest.exists());
+        assert!(download(serve_once("200 OK\r\nContent-Length: 81920", &prefix), 131072).is_err());
+        assert!(!dest.exists());
+        assert!(download(serve_once("200 OK", &prefix), 131072).is_err());
+        assert_eq!(fs::metadata(&dest).unwrap().len(), 81920);
+        let full_body = [prefix.as_slice(), tail.as_slice()].concat();
+        assert_eq!(download(serve_once("200 OK", &full_body), 131072).unwrap(), 0);
+        assert_eq!(fs::read(&dest).unwrap(), full_body);
+        fs::remove_file(&dest).unwrap();
+        let text = serve_once("200 OK\r\nContent-Length: 187", b"cut");
+        assert!(http_get_text_with_transport(&text, MAX_SUMS_BYTES, &transport, 5_000).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn http_rejects_html_in_place_of_a_checksum_manifest() {
+        let source = |body: &[u8]| DownloadCandidate {
+            id: "local".into(),
+            label: "local".into(),
+            mirror_prefix: None,
+            url: serve_once("200 OK", body),
+            transport: UpdateTransport::DirectNoProxy,
+        };
+        let cancel = AtomicBool::new(false);
+        let name = "HarborDock.exe";
+        let digest = sha256_bytes(b"package");
+        let html = b"<html>Mirror Error</html>";
+        let other = format!("{digest}  other.zip\n");
+        let invalid = [source(html), source(other.as_bytes())];
+        assert!(fetch_expected_sha256(&invalid, name, &cancel).is_err());
+        let manifest = format!("{digest}  {name}\n");
+        let fallback = [source(html), source(manifest.as_bytes())];
+        assert_eq!(fetch_expected_sha256(&fallback, name, &cancel).unwrap(), digest);
     }
 
     #[cfg(windows)]

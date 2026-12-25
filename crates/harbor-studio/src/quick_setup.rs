@@ -1,7 +1,67 @@
 //! First-run choices and the four-feature desktop preset.
-use harbor_app_preferences::shell_state::ShellState;
+use harbor_app_preferences::shell_state::{self, DesktopLayout, ShellState};
+use serde_json::{json, Value};
 
 pub const ONBOARDING_VERSION: u16 = 1;
+pub const APPLY_SAVED_LAYOUT: usize = 198;
+
+fn layouts() -> impl Iterator<Item = (&'static str, &'static str, DesktopLayout)> {
+    [
+        ("fusion", "海港融合", "bottom", false),
+        ("macos", "macOS 经典", "bottom", true),
+        ("left", "左侧 Dock", "left", false),
+        ("right", "右侧 Dock", "right", true),
+    ].into_iter().map(|(key, title, edge, menubar)| {
+        let layout = DesktopLayout {
+            style: if menubar { "macos" } else { "fusion" }.into(),
+            edge: edge.into(),
+            menubar,
+            island: !menubar,
+        };
+        (key, title, layout)
+    })
+}
+
+pub(crate) fn layout_options(state: &ShellState) -> Value {
+    let current = state.desktop_layout();
+    let presets: Vec<_> = layouts().map(|(key, title, layout)| {
+        json!({"key":key, "title":title, "edge":layout.edge, "menubar":layout.menubar,
+            "active":layout == current})
+    }).collect();
+    json!({"presets":presets, "canUndo":state.layout_before_presets.is_some()})
+}
+
+fn preview_layout(state: &mut ShellState, layout: DesktopLayout) {
+    let current = state.desktop_layout();
+    if layout != current {
+        state.layout_before_presets.get_or_insert(current);
+        state.set_desktop_layout(layout);
+    }
+}
+
+fn undo_layout(state: &mut ShellState) {
+    if let Some(previous) = state.layout_before_presets.take() {
+        state.set_desktop_layout(previous);
+    }
+}
+
+pub(crate) fn choose_layout(key: &str) -> Result<String, String> {
+    match key {
+        "undo" => {
+            shell_state::update_in_env(undo_layout)?;
+            Ok("已恢复试选前的布局".into())
+        }
+        "keep" => {
+            shell_state::update_in_env(|state| state.layout_before_presets = None)?;
+            Ok("已保留当前布局".into())
+        }
+        _ => {
+            let (_, title, layout) = layouts().find(|(id, _, _)| *id == key).ok_or("未知桌面布局")?;
+            shell_state::update_in_env(|state| preview_layout(state, layout))?;
+            Ok(format!("已选择「{title}」布局"))
+        }
+    }
+}
 
 pub fn configure_minimal_shell(state: &mut ShellState) {
     state.minimal_beauty_enabled = true;
@@ -11,7 +71,7 @@ pub fn configure_minimal_shell(state: &mut ShellState) {
     state.island_auto_hide = false;
     state.taskbar_enabled = true;
     state.taskbar_effect = "default".into();
-    state.taskbar_auto_hide = true;
+    state.taskbar_auto_hide = false;
     state.taskbar_fully_hidden = true;
 }
 
@@ -65,12 +125,48 @@ mod tests {
     use super::*;
 
     #[test]
+    fn repeated_previews_restore_only_the_first_layout_across_restarts() {
+        let original = ShellState {
+            dock_edge: "top".into(),
+            island_enabled: false,
+            menubar_enabled: false,
+            taskbar_enabled: true,
+            taskbar_fully_hidden: true,
+            live_wallpaper_path: "D:/personal.mp4".into(),
+            ..ShellState::default()
+        };
+        let mut state = original.clone();
+        for (_, _, layout) in layouts() {
+            let mut direct = original.clone();
+            preview_layout(&mut direct, layout.clone());
+            preview_layout(&mut state, layout.clone());
+            preview_layout(&mut state, layout);
+            assert_eq!(state, direct);
+            assert_eq!(state.layout_before_presets, Some(original.desktop_layout()));
+            assert!(state.taskbar_fully_hidden);
+            assert_eq!(layout_options(&state)["presets"].as_array().unwrap().iter()
+                .filter(|entry| entry["active"] == true).count(), 1);
+        }
+        state = serde_json::from_slice::<ShellState>(&serde_json::to_vec(&state).unwrap()).unwrap().sanitized();
+        state.taskbar_fully_hidden = false;
+        state.taskbar_auto_hide = true;
+        state.dock_reflection = !original.dock_reflection;
+        undo_layout(&mut state);
+        assert_eq!(state.desktop_layout(), original.desktop_layout());
+        assert!(state.layout_before_presets.is_none());
+        assert!(state.taskbar_auto_hide && !state.taskbar_fully_hidden);
+        assert_ne!(state.dock_reflection, original.dock_reflection);
+        assert_eq!(state.live_wallpaper_path, original.live_wallpaper_path);
+    }
+
+    #[test]
     fn minimal_preset_is_idempotent_and_preserves_wallpaper_and_personal_choices() {
         let mut state = ShellState { live_wallpaper_path: "D:/personal.mp4".into(),
             desktop_style: "macos".into(), menubar_enabled: true, ..ShellState::default() };
         let original = state.clone();
         configure_minimal_shell(&mut state);
         assert!(state.island_enabled && state.taskbar_fully_hidden && !state.menubar_enabled);
+        assert!(state.taskbar_enabled && !state.taskbar_auto_hide);
         assert!(!state.island_auto_hide);
         assert_eq!(state.live_wallpaper_path, original.live_wallpaper_path);
         assert_eq!(state.live_wallpaper_muted, original.live_wallpaper_muted);
@@ -150,7 +246,7 @@ mod tests {
             && crate::desktop_tools::read_taskbar_status().system_visible
             && !crate::is_any_organizer_running();
         let _ = crate::desktop_tools::apply_taskbar_policy(before_taskbar.enabled,
-            &before_taskbar.effect, before_taskbar.system_auto_hide, before_taskbar.fully_hidden);
+            &before_taskbar.effect, before_taskbar.auto_hide, before_taskbar.fully_hidden);
         let _ = crate::desktop_tools::set_desktop_icons_hidden(before_icons);
         let _ = harbor_app_preferences::shell_state::update_in_env(|s| *s = before);
         if let Some(path) = std::env::var_os("HARBORDOCK_NATIVE_REPORT") {

@@ -405,6 +405,15 @@ unsafe fn advance(h: HWND) {
     UpdateWindow(h);
     hover_label::sync(h);
 }
+fn layout_edge(edge: &str) -> Edge {
+    match edge {
+        "top" => Edge::Top,
+        "left" => Edge::Left,
+        "right" => Edge::Right,
+        _ => Edge::Bottom,
+    }
+}
+
 unsafe fn command(h: HWND, id: u32) {
     if let Some(action) = crate::actions::panel(id) {
         input::dispatch(h, 6, action);
@@ -474,61 +483,57 @@ unsafe fn command(h: HWND, id: u32) {
         harbor_studio::notify_studio_state_changed();
         return;
     }
-    if id == 187 {
-        // Switch to Harbor Fusion style: Dock + Dynamic Island, close macOS top menu bar
+    let saved_layout = id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT;
+    if matches!(id, 187 | 188) || saved_layout {
         let interactive = with(|u| u.action_log.is_none()).unwrap_or(false);
-        crate::actions::close_menubar_in_process();
-        let _ = crate::actions::open_activity_island_in_process();
-        with(|u| {
-            u.macos_style = false;
-            u.scene.set_macos_style(false);
-            u.running_signature.clear();
-        });
-        if interactive {
-            let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
-                s.desktop_style = "fusion".to_string();
-                s.menubar_enabled = false;
-                s.island_enabled = true;
-            });
+        let (macos, menubar, island) = if saved_layout {
+            if !interactive {
+                return;
+            }
+            let state = harbor_app_preferences::shell_state::load_from_env();
+            edge_host::set_edge(h, layout_edge(&state.dock_edge));
+            (state.desktop_style == "macos", state.menubar_enabled, state.island_enabled)
+        } else {
+            let macos = id == 188;
+            if interactive {
+                let _ = harbor_app_preferences::shell_state::update_in_env(|state| {
+                    state.desktop_style = if macos { "macos" } else { "fusion" }.into();
+                    state.menubar_enabled = macos;
+                    state.island_enabled = !macos;
+                    if macos {
+                        state.menubar_topmost = true;
+                    }
+                });
+            }
+            (macos, macos, !macos)
+        };
+        if !menubar {
+            crate::actions::close_menubar_in_process();
         }
-        sync_running_apps(h);
-        edge_host::reanchor(h);
-        refresh(h);
-        let _ = std::thread::Builder::new()
-            .name("harbor-sync-fusion".into())
-            .spawn(|| {
-                std::thread::sleep(std::time::Duration::from_millis(280));
-                harbor_studio::notify_studio_state_changed();
-            });
-        return;
-    }
-    if id == 188 {
-        // Switch to macOS Classic style: macOS Top Menu Bar + Dock, close Dynamic Island
-        let interactive = with(|u| u.action_log.is_none()).unwrap_or(false);
-        crate::actions::close_activity_island_in_process();
-        with(|u| {
-            u.macos_style = true;
-            u.scene.set_macos_style(true);
-            u.running_signature.clear();
-        });
-        if interactive {
-            let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
-                s.desktop_style = "macos".to_string();
-                s.menubar_enabled = true;
-                s.menubar_topmost = true;
-                s.island_enabled = false;
-            });
+        if !island {
+            crate::actions::close_activity_island_in_process();
         }
-        let _ = crate::actions::open_menubar_in_process();
+        with(|ui| {
+            ui.macos_style = macos;
+            ui.scene.set_macos_style(macos);
+            ui.running_signature.clear();
+        });
+        if island && FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null()) == 0 {
+            let _ = crate::actions::open_activity_island_in_process();
+        }
+        if menubar {
+            let _ = crate::actions::open_menubar_in_process();
+        }
         let bar = FindWindowW(wide(menubar::WINDOW_CLASS).as_ptr(), null());
-        if bar != 0 {
+        if id == 188 && bar != 0 {
             let _ = PostMessageW(bar, WM_COMMAND, menubar::CMD_SET_TOPMOST_ON, 0);
         }
         sync_running_apps(h);
         edge_host::reanchor(h);
+        update_menu(h);
         refresh(h);
         let _ = std::thread::Builder::new()
-            .name("harbor-sync-macos".into())
+            .name("harbor-sync-layout".into())
             .spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(240));
                 harbor_studio::notify_studio_state_changed();
@@ -866,6 +871,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                     icon.re_register();
                 }
             });
+            harbor_studio::desktop_tools::keep_taskbar_effect_alive();
             0
         }
         WM_ERASEBKGND => 1,
@@ -1016,7 +1022,11 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         fullscreen::RECHECK => {
-            edge_host::recheck(h);
+            if w != 0 {
+                harbor_studio::desktop_tools::keep_taskbar_effect_alive();
+            } else {
+                edge_host::recheck(h);
+            }
             0
         }
         edge_host::REANCHOR => {
@@ -1356,12 +1366,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         } else {
             harbor_app_preferences::ShellState::default()
         };
-        let saved_edge = match saved_shell.dock_edge.as_str() {
-            "top" => Edge::Top,
-            "left" => Edge::Left,
-            "right" => Edge::Right,
-            _ => Edge::Bottom,
-        };
+        let saved_edge = layout_edge(&saved_shell.dock_edge);
         let (dock_edge, mode_override) = match how {
             Run::EdgeDockOn { edge, mode } => (edge, mode),
             _ => (saved_edge, None),
@@ -1477,14 +1482,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                 }
                 SetTimer(h, RUNNING_POLL_TIMER, 1400, None);
                 SetTimer(h, EDGE_SUMMON_TIMER, 110, None);
-                if saved_shell.taskbar_enabled {
-                    if let Err(error) = harbor_studio::desktop_tools::apply_taskbar_policy(
-                        true, &saved_shell.taskbar_effect, saved_shell.taskbar_auto_hide,
-                        saved_shell.taskbar_fully_hidden,
-                    ) {
-                        harbor_app_preferences::runtime_log::error("taskbar", error);
-                    }
-                }
+                harbor_studio::desktop_tools::apply_saved_taskbar_policy(&saved_shell);
                 if saved_shell.menubar_enabled {
                     let _ = crate::actions::open_menubar_in_process();
                 } else if saved_shell.desktop_style != "macos" && saved_shell.island_enabled {

@@ -135,7 +135,12 @@ unsafe extern "system" fn on_win_event(
     _event_thread: u32,
     _event_time: u32,
 ) {
-    if event != EVENT_SYSTEM_FOREGROUND && event != EVENT_SYSTEM_DESKTOPSWITCH {
+    let repair_taskbar = event == EVENT_OBJECT_SHOW
+        && hwnd != 0
+        && object_id == OBJID_WINDOW
+        && child_id == CHILDID_SELF
+        && harbor_studio::desktop_tools::taskbar_needs_repair(hwnd);
+    if !repair_taskbar && event != EVENT_SYSTEM_FOREGROUND && event != EVENT_SYSTEM_DESKTOPSWITCH {
         if hwnd == 0
             || object_id != OBJID_WINDOW
             || child_id != CHILDID_SELF
@@ -150,7 +155,7 @@ unsafe extern "system" fn on_win_event(
     let docks = lock_docks().clone();
     for dock in docks {
         unsafe {
-            PostMessageW(dock, RECHECK, 0, 0);
+            PostMessageW(dock, RECHECK, usize::from(repair_taskbar), 0);
         }
     }
 }

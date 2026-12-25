@@ -1359,6 +1359,9 @@ unsafe extern "system" fn wnd_proc(
                 }
             } else if wparam.0 == TIMER_TELEMETRY {
                 if let Ok(mut st) = state_cell.try_borrow_mut() {
+                    if st.mode == SurfaceMode::Studio && !crate::bridge::is_dock_running() {
+                        crate::desktop_tools::keep_taskbar_effect_alive();
+                    }
                     let t = st.bridge.poll_telemetry();
                     let msg_json = serde_json::json!({
                         "type": "telemetry",
@@ -2405,6 +2408,11 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         let _ = webview.remove_NavigationCompleted(nav_token);
     }
 
+    if mode == SurfaceMode::Studio && !crate::bridge::is_dock_running() {
+        let saved = harbor_app_preferences::shell_state::load_from_env();
+        crate::desktop_tools::apply_saved_taskbar_policy(&saved);
+    }
+
     // Push initial state immediately after DOM finishes loading
     {
         let mut st = state.borrow_mut();
@@ -2466,6 +2474,13 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         }
         // Clear GWLP_USERDATA before dropping Rc<RefCell<WindowState>>
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+    }
+
+    let last_panel = mode == SurfaceMode::Studio
+        || (mode == SurfaceMode::QuickCenter
+            && unsafe { FindWindowW(PCWSTR(wide(STUDIO_CLASS).as_ptr()), PCWSTR::null()).is_err() });
+    if last_panel && !crate::bridge::is_dock_running() {
+        crate::desktop_tools::restore_taskbar_for_shutdown()?;
     }
 
     // Suppress unused helper warnings when inspecting placement

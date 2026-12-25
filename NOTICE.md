@@ -1,6 +1,6 @@
 # 来源与许可
 
-HarborDesk 是独立的 Rust 项目。公开发行包对应各自的 Git 标签；最近的可下载版本是 [`HarborDock 0.6.0-preview.6`](https://github.com/gypg/HarborDesk/releases/tag/v0.6.0-preview.6)。项目许可见 [GNU AGPL 3.0](LICENSE)。
+HarborDesk 是独立的 Rust 项目。[公开发行包](https://github.com/gypg/HarborDesk/releases)对应各自的 Git 标签。项目许可见 [GNU AGPL 3.0](LICENSE)。
 
 - **Lume Desktop 1.1.6 / 1.1.7** · Copyright (C) 2026 Lume 作者，AGPL-3.0。初始移植基准为 [HloongDev/Lumedesktop](https://github.com/HloongDev/Lumedesktop) 1.1.6（`a38f30bf86b495d70ab45ba488acd088090ac44e`），后续已同步参考至 1.1.7（[`f1711d705f760070d8e2162026c8114359aaddac`](desktop/lume/SOURCE-REVISION.txt)，仓库提交 `a0435a7148`；含固定图标激活已有窗口、独立系统托盘图标、数据目录迁移冲突检查，并注明上游 1.1.7 已停用内置 Folia 在线播放器）。Dock 的布局、命中、弹簧、倒影、弹出窗口定位、显示器帧时钟和部分系统接口按其实现移植。Rust 版自行管理窗口、渲染和后台读取。[上游许可](desktop/lume/LICENSE)和[第三方说明](desktop/lume/THIRD-PARTY.md)保留在树内。
 - **悬停回放夹具** · `crates/dock-preview/tests/fixtures/lume-motion.tsv` 是上述 Lume 快照在合成轨迹上的数值输出。可用 `tools/p7_motion/generate.py` 从上游源码重建；这个 C++ 对照工具不随 Rust 程序运行。

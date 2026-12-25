@@ -766,6 +766,7 @@ impl StudioBridge {
                 "topmost": is_dock_topmost(),
             },
             "desktopStyle": shell_state.desktop_style,
+            "desktopLayout": crate::quick_setup::layout_options(&shell_state),
             "shellDisplayMode": shell_state.shell_display_mode,
             "hardwareEnv": hardware_env,
             "menuBar": {
@@ -1374,6 +1375,23 @@ impl StudioBridge {
                     }),
                 )
             }
+            "setDesktopLayout" => {
+                let key = req.payload.get("preset").and_then(Value::as_str).unwrap_or("");
+                match crate::quick_setup::choose_layout(key) {
+                    Ok(mut toast) => {
+                        if key != "keep" {
+                            if is_dock_running() {
+                                send_dock_command(crate::quick_setup::APPLY_SAVED_LAYOUT);
+                            } else {
+                                toast.push_str("，启动 Dock 时生效");
+                            }
+                        }
+                        (None, json!({"type":"result", "replyTo":id, "ok":true, "toast":toast,
+                            "state":self.full_state_json()}))
+                    }
+                    Err(error) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error})),
+                }
+            }
             "setDesktopStyle" => {
                 let style = req
                     .payload
@@ -1393,6 +1411,7 @@ impl StudioBridge {
                 let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
                     s.desktop_style = normalized.to_string();
                     s.menubar_enabled = normalized == "macos";
+                    s.island_enabled = normalized == "fusion";
                     if normalized == "macos" {
                         s.menubar_topmost = true;
                     }
@@ -2191,16 +2210,13 @@ impl StudioBridge {
                     .get("effect")
                     .and_then(Value::as_str)
                     .unwrap_or(&cur.effect);
-                let auto_hide = req
-                    .payload
-                    .get("autoHide")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(cur.auto_hide);
+                let requested_auto = req.payload.get("autoHide").and_then(Value::as_bool);
                 let fully_hidden = req
                     .payload
                     .get("fullyHidden")
                     .and_then(Value::as_bool)
-                    .unwrap_or(cur.fully_hidden);
+                    .unwrap_or(cur.fully_hidden && requested_auto != Some(true));
+                let auto_hide = !fully_hidden && requested_auto.unwrap_or(cur.auto_hide);
                 match crate::desktop_tools::apply_taskbar_policy(
                     enabled,
                     effect,
@@ -4377,7 +4393,7 @@ impl StudioBridge {
             "sortUpdateMirrorsBySpeed" => match crate::updater::sort_mirrors_by_speed() {
                 Ok(upd) => (
                     None,
-                    json!({ "type": "result", "replyTo": id, "ok": true, "update": upd, "toast": "已按测速延迟自动重排镜像优先顺序" }),
+                    json!({ "type": "result", "replyTo": id, "ok": true, "update": upd, "toast": "已按实测下载速度重排镜像" }),
                 ),
                 Err(e) => (
                     None,
@@ -4446,7 +4462,7 @@ fn apply_minimal_beauty() -> Result<(), String> {
         send_island_command(7456); // Explicitly show the island without toggling.
         crate::quick_setup::open_organizer(&key)?;
         crate::desktop_tools::set_desktop_icons_hidden(true)?;
-        crate::desktop_tools::apply_taskbar_policy(true, "default", true, true)?;
+        crate::desktop_tools::apply_taskbar_policy(true, "default", false, true)?;
         Ok(())
     })();
     if result.is_err() {
@@ -4459,7 +4475,7 @@ fn apply_minimal_beauty() -> Result<(), String> {
         let _ = crate::desktop_tools::set_desktop_icons_hidden(previous_icons);
         let _ = crate::desktop_tools::apply_taskbar_policy(
             previous_taskbar.enabled, &previous_taskbar.effect,
-            previous_taskbar.system_auto_hide, previous_taskbar.fully_hidden,
+            previous_taskbar.auto_hide, previous_taskbar.fully_hidden,
         );
         let _ = startup.set(previous_mode);
         let _ = harbor_app_preferences::shell_state::update_in_env(|s| *s = previous);
@@ -5363,7 +5379,7 @@ fn launch_allowlisted_panel(flag: &str, extra: Option<&str>) -> Result<(), Strin
 }
 
 #[cfg(windows)]
-fn is_dock_running() -> bool {
+pub(crate) fn is_dock_running() -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
     let cls: Vec<u16> = "HarborDesk.IndependentDock.Interactive"
         .encode_utf16()
