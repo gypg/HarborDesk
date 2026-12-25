@@ -1,23 +1,28 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 0.7.2",
-  "binary_sha256": "2d788b5dc8e6053112958400e8a2ee7316e354a9272a238166122fdbfdbac727",
+  "version": "HarborDesk Dock 0.7.3",
+  "binary_sha256": "076068650682dcb7946a47bfd03993c59e0bacbd06ff0cc2566a3c9254e46d0a",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
-    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "command": "tools/build-public.ps1 -Offline -PeakCGiB 12 -PeakFGiB 1.5",
+    "cargo_arguments": ["build", "--release", "--locked", "--target", "x86_64-pc-windows-msvc", "-p", "harbor-dock-preview", "--offline"],
+    "static_crt": true,
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_app_preferences": { "passed": 44, "failed": 0, "ignored": 0 },
-    "harbor_studio": { "passed": 64, "failed": 0, "ignored": 4 },
+    "harbor_app_preferences": { "passed": 45, "failed": 0, "ignored": 0 },
+    "harbor_dock_preview": { "passed": 98, "failed": 0, "ignored": 1 },
+    "harbor_studio": { "passed": 73, "failed": 0, "ignored": 4 },
     "package_public": { "passed": 3, "failed": 0 }
   },
   "validation": {
     "git_diff_check": true,
     "release_build": true,
+    "studio_self_check": true,
     "portable_layout": true,
-    "updater_strategy": "GitHub Releases API, releases.atom and expanded-assets fallback with mirror, preferred-IP and proxy routing"
+    "updater_strategy": "Rank complete 64 KiB release ranges by throughput, resume interrupted downloads across routes and verify the matching SHA-256 entry"
   }
 }
