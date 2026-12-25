@@ -9,14 +9,22 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     cmp::Ordering,
+    collections::BTreeMap,
     fs,
     io::{Read, Write},
+    net::{Ipv4Addr, Ipv6Addr},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering as AtomicOrdering},
         Arc, Mutex, OnceLock,
     },
     time::Instant,
+};
+
+use harbor_app_preferences::shell_state::{
+    self, default_update_mirrors, is_safe_public_ipv4, normalize_update_channel_mode,
+    normalize_update_mirror_url, normalize_update_preferred_ip, ShellState, UpdateMirrorEntry,
+    DEFAULT_UPDATE_MIRROR_LIMIT, MAX_UPDATE_MIRRORS,
 };
 
 pub const GITHUB_REPO: &str = "gypg/HarborDesk";
@@ -28,6 +36,7 @@ pub const GITHUB_RELEASES_PAGE: &str = "https://github.com/gypg/HarborDesk/relea
 const MAX_RELEASE_API_BYTES: usize = 512 * 1024;
 const MAX_SUMS_BYTES: usize = 64 * 1024;
 const MAX_PACKAGE_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_HTTP_REDIRECTS: usize = 5;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +59,53 @@ pub struct ReleaseInfo {
 struct UpdateUiPrefs {
     skipped_version: String,
     last_prompt_day: u32,
+    last_working_channel: String,
+    last_working_label: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChannelProbeEntry {
+    ok: bool,
+    latency_ms: Option<u64>,
+    status: String,
+    ip: Option<String>,
+    error: String,
+}
+
+#[derive(Clone, Debug, Default)]
+struct ChannelProbeState {
+    running: bool,
+    checked_at: String,
+    message: String,
+    best_mirror_url: String,
+    best_preferred_ip: String,
+    best_preferred_ip_ms: Option<u64>,
+    results: BTreeMap<String, ChannelProbeEntry>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum UpdateTransport {
+    SystemProxy,
+    DirectNoProxy,
+    CustomProxy(String),
+    PreferredIp(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct DownloadCandidate {
+    id: String,
+    label: String,
+    mirror_prefix: Option<String>,
+    url: String,
+    transport: UpdateTransport,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ChannelProbePlanItem {
+    key: String,
+    url: String,
+    transport: UpdateTransport,
 }
 
 #[derive(Clone, Debug)]
@@ -68,6 +124,10 @@ struct UpdaterRuntime {
     error: String,
     source_manual: bool,
     cancel_flag: Option<Arc<AtomicBool>>,
+    active_channel: String,
+    attempt_summary: String,
+    resumed_bytes: u64,
+    probe: ChannelProbeState,
 }
 
 impl Default for UpdaterRuntime {
@@ -87,6 +147,10 @@ impl Default for UpdaterRuntime {
             error: String::new(),
             source_manual: false,
             cancel_flag: None,
+            active_channel: String::new(),
+            attempt_summary: String::new(),
+            resumed_bytes: 0,
+            probe: ChannelProbeState::default(),
         }
     }
 }
@@ -122,6 +186,98 @@ fn save_ui_prefs(prefs: &UpdateUiPrefs) {
     if let Ok(raw) = serde_json::to_string_pretty(prefs) {
         let _ = fs::write(path, raw);
     }
+}
+
+fn remember_working_channel(channel_id: &str, channel_label: &str) {
+    let saved = shell_state::load_from_env();
+    if !saved.update_remember_last_channel {
+        return;
+    }
+    let mut prefs = load_ui_prefs();
+    prefs.last_working_channel = channel_id.to_string();
+    prefs.last_working_label = channel_label.to_string();
+    save_ui_prefs(&prefs);
+}
+
+fn mirror_display_host(mirror_url: &str) -> String {
+    let rest = mirror_url
+        .trim()
+        .strip_prefix("https://")
+        .or_else(|| mirror_url.trim().strip_prefix("http://"))
+        .unwrap_or(mirror_url.trim());
+    rest.trim_end_matches('/').to_string()
+}
+
+pub fn apply_mirror_prefix(mirror_url: &str, target_url: &str) -> String {
+    let prefix = mirror_url.trim().trim_end_matches('/');
+    format!("{prefix}/{}", target_url.trim())
+}
+
+fn effective_update_proxy(state: &ShellState) -> Option<String> {
+    crate::network_acceleration::winhttp_proxy_spec(&state.update_proxy_url)
+        .or_else(|| crate::network_acceleration::winhttp_proxy_spec(&state.custom_proxy_url))
+}
+
+fn effective_update_preferred_ip(state: &ShellState) -> Option<String> {
+    if let Ok(ip) = normalize_update_preferred_ip(&state.update_preferred_ip) {
+        if !ip.is_empty() {
+            return Some(ip);
+        }
+    }
+    if state.cloudflare_acceleration_enabled {
+        for ip in state.cloudflare_preferred_ips.values() {
+            if let Ok(parsed) = ip.parse::<Ipv4Addr>() {
+                if is_safe_public_ipv4(parsed)
+                    && crate::network_acceleration::is_allowed_cloudflare_ip(parsed)
+                {
+                    return Some(parsed.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn channel_config_json(state: &ShellState) -> Value {
+    let effective_proxy = effective_update_proxy(state).unwrap_or_default();
+    let effective_ip = effective_update_preferred_ip(state).unwrap_or_default();
+    let mirrors: Vec<Value> = state
+        .update_mirrors
+        .iter()
+        .map(|entry| {
+            json!({
+                "url": entry.url,
+                "host": mirror_display_host(&entry.url),
+                "enabled": entry.enabled,
+                "builtin": entry.builtin,
+            })
+        })
+        .collect();
+    json!({
+        "channelMode": normalize_update_channel_mode(&state.update_channel_mode),
+        "mirrorsEnabled": state.update_mirrors_enabled,
+        "mirrorLimit": state.update_mirror_limit.clamp(1, MAX_UPDATE_MIRRORS as u8),
+        "maxMirrorCapacity": MAX_UPDATE_MIRRORS,
+        "mirrors": mirrors,
+        "proxyUrl": state.update_proxy_url,
+        "effectiveProxyUrl": effective_proxy,
+        "preferredIp": state.update_preferred_ip,
+        "effectivePreferredIp": effective_ip,
+        "rememberLastChannel": state.update_remember_last_channel,
+        "includePrerelease": state.update_include_prerelease,
+    })
+}
+
+fn probe_state_json(probe: &ChannelProbeState) -> Value {
+    json!({
+        "running": probe.running,
+        "checkedAt": probe.checked_at,
+        "message": probe.message,
+        "bestMirrorUrl": probe.best_mirror_url,
+        "bestPreferredIp": probe.best_preferred_ip,
+        "bestPreferredIpMs": probe.best_preferred_ip_ms,
+        "results": probe.results,
+    })
 }
 
 fn local_day_yyyymmdd() -> u32 {
@@ -161,6 +317,7 @@ fn local_hh_mm() -> String {
 /// Returns the current updater state snapshot for Studio UI (zero heavy I/O).
 pub fn state_json() -> Value {
     let ui = load_ui_prefs();
+    let shell = shell_state::load_from_env();
     let today = local_day_yyyymmdd();
     let cur = crate::app_version();
     let st = runtime()
@@ -194,7 +351,762 @@ pub fn state_json() -> Value {
         "sourceManual": st.source_manual,
         "skippedVersion": ui.skipped_version,
         "shouldAutoPrompt": should_auto_prompt,
+        "activeChannel": st.active_channel,
+        "attemptSummary": st.attempt_summary,
+        "resumedBytes": st.resumed_bytes,
+        "lastWorkingChannel": ui.last_working_channel,
+        "lastWorkingLabel": ui.last_working_label,
+        "channelConfig": channel_config_json(&shell),
+        "probe": probe_state_json(&st.probe),
     })
+}
+
+pub fn set_channel_config(
+    channel_mode: Option<&str>,
+    mirrors_enabled: Option<bool>,
+    mirror_limit: Option<u8>,
+    proxy_url: Option<&str>,
+    preferred_ip: Option<&str>,
+    remember_last_channel: Option<bool>,
+    include_prerelease: Option<bool>,
+) -> Result<Value, String> {
+    let validated_proxy = match proxy_url {
+        Some(raw) => Some(crate::network_acceleration::normalize_custom_proxy(raw)?),
+        None => None,
+    };
+    let validated_ip = match preferred_ip {
+        Some(raw) => Some(normalize_update_preferred_ip(raw)?),
+        None => None,
+    };
+    let current = shell_state::load_from_env();
+    let target_mode = channel_mode
+        .map(normalize_update_channel_mode)
+        .unwrap_or_else(|| normalize_update_channel_mode(&current.update_channel_mode));
+    if target_mode == "proxy" {
+        let candidate_proxy = validated_proxy
+            .as_deref()
+            .unwrap_or(&current.update_proxy_url);
+        let has_proxy = crate::network_acceleration::winhttp_proxy_spec(candidate_proxy)
+            .or_else(|| crate::network_acceleration::winhttp_proxy_spec(&current.custom_proxy_url))
+            .is_some();
+        if !has_proxy {
+            return Err("请先填写更新代理地址（如 127.0.0.1:7897），或在下方网络模式中配置全局代理".into());
+        }
+    }
+
+    shell_state::update_in_env(|state| {
+        if let Some(mode) = channel_mode {
+            state.update_channel_mode = normalize_update_channel_mode(mode).to_string();
+        }
+        if let Some(enabled) = mirrors_enabled {
+            state.update_mirrors_enabled = enabled;
+        }
+        if let Some(limit) = mirror_limit {
+            state.update_mirror_limit = limit.clamp(1, MAX_UPDATE_MIRRORS as u8);
+        }
+        if let Some(proxy) = validated_proxy {
+            state.update_proxy_url = proxy;
+        }
+        if let Some(ip) = validated_ip {
+            state.update_preferred_ip = ip;
+        }
+        if let Some(remember) = remember_last_channel {
+            state.update_remember_last_channel = remember;
+        }
+        if let Some(include_pre) = include_prerelease {
+            state.update_include_prerelease = include_pre;
+        }
+    })?;
+    crate::notify_studio_state_changed();
+    Ok(state_json())
+}
+
+pub fn add_mirror(raw_url: &str, prepend: bool) -> Result<Value, String> {
+    let normalized = normalize_update_mirror_url(raw_url)?;
+    let current = shell_state::load_from_env();
+    if current
+        .update_mirrors
+        .iter()
+        .any(|item| item.url.eq_ignore_ascii_case(&normalized))
+    {
+        return Err("该 GitHub 镜像已在列表中".into());
+    }
+    if current.update_mirrors.len() >= MAX_UPDATE_MIRRORS {
+        return Err(format!("最多支持配置 {MAX_UPDATE_MIRRORS} 个 GitHub 镜像，请先删除不需要的镜像"));
+    }
+    let entry = UpdateMirrorEntry {
+        url: normalized,
+        enabled: true,
+        builtin: false,
+    };
+    shell_state::update_in_env(|state| {
+        if prepend {
+            state.update_mirrors.insert(0, entry);
+        } else {
+            state.update_mirrors.push(entry);
+        }
+    })?;
+    crate::notify_studio_state_changed();
+    Ok(state_json())
+}
+
+pub fn remove_mirror(raw_url: &str) -> Result<Value, String> {
+    let target = normalize_update_mirror_url(raw_url).unwrap_or_else(|_| raw_url.trim().to_string());
+    let mut removed = false;
+    shell_state::update_in_env(|state| {
+        let before = state.update_mirrors.len();
+        state
+            .update_mirrors
+            .retain(|item| !item.url.eq_ignore_ascii_case(&target));
+        removed = state.update_mirrors.len() < before;
+    })?;
+    if !removed {
+        return Err("未找到要删除的镜像项".into());
+    }
+    crate::notify_studio_state_changed();
+    Ok(state_json())
+}
+
+pub fn toggle_mirror(raw_url: &str, enabled: bool) -> Result<Value, String> {
+    let target = normalize_update_mirror_url(raw_url).unwrap_or_else(|_| raw_url.trim().to_string());
+    let mut found = false;
+    shell_state::update_in_env(|state| {
+        for item in &mut state.update_mirrors {
+            if item.url.eq_ignore_ascii_case(&target) {
+                item.enabled = enabled;
+                found = true;
+            }
+        }
+    })?;
+    if !found {
+        return Err("未找到对应的镜像项".into());
+    }
+    crate::notify_studio_state_changed();
+    Ok(state_json())
+}
+
+pub fn move_mirror(index: usize, direction: &str) -> Result<Value, String> {
+    let current = shell_state::load_from_env();
+    let len = current.update_mirrors.len();
+    if index >= len {
+        return Err("镜像序号超出范围".into());
+    }
+    let target_idx = match direction.trim().to_ascii_lowercase().as_str() {
+        "up" => index.saturating_sub(1),
+        "down" => (index + 1).min(len - 1),
+        "top" => 0,
+        "bottom" => len - 1,
+        other => match other.parse::<usize>() {
+            Ok(idx) if idx < len => idx,
+            _ => return Err("无效的排序方向".into()),
+        },
+    };
+    if target_idx == index {
+        return Ok(state_json());
+    }
+    shell_state::update_in_env(|state| {
+        if index < state.update_mirrors.len() {
+            let target = target_idx.min(state.update_mirrors.len() - 1);
+            if target != index {
+                let item = state.update_mirrors.remove(index);
+                state.update_mirrors.insert(target, item);
+            }
+        }
+    })?;
+    crate::notify_studio_state_changed();
+    Ok(state_json())
+}
+
+pub fn reset_mirrors() -> Result<Value, String> {
+    shell_state::update_in_env(|state| {
+        state.update_mirrors = default_update_mirrors();
+        state.update_mirror_limit = DEFAULT_UPDATE_MIRROR_LIMIT;
+        state.update_mirrors_enabled = true;
+    })?;
+    crate::notify_studio_state_changed();
+    Ok(state_json())
+}
+
+pub fn sort_mirrors_by_speed() -> Result<Value, String> {
+    let results = runtime()
+        .lock()
+        .map(|g| g.probe.results.clone())
+        .unwrap_or_default();
+    if results.is_empty() {
+        return Err("请先执行一次全通道测速，再按延迟排序".into());
+    }
+    shell_state::update_in_env(|state| {
+        state.update_mirrors.sort_by_key(|entry| {
+            let latency = results
+                .get(&entry.url)
+                .filter(|item| item.ok)
+                .and_then(|item| item.latency_ms);
+            match (entry.enabled, latency) {
+                (true, Some(ms)) => (0u8, ms),
+                (true, None) => (1u8, u64::MAX),
+                (false, Some(ms)) => (2u8, ms),
+                (false, None) => (3u8, u64::MAX),
+            }
+        });
+    })?;
+    crate::notify_studio_state_changed();
+    Ok(state_json())
+}
+
+pub fn start_channel_probe(apply_best_ip: bool) -> Result<Value, String> {
+    {
+        let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
+        if st.probe.running {
+            return Ok(state_json());
+        }
+        st.probe.running = true;
+        st.probe.message = "正在并发测速 GitHub 镜像、优选 IP 与默认网络…".to_string();
+        st.probe.results.clear();
+        st.probe.best_mirror_url.clear();
+        st.probe.best_preferred_ip.clear();
+        st.probe.best_preferred_ip_ms = None;
+    }
+    crate::notify_studio_state_changed();
+
+    if let Err(err) = std::thread::Builder::new()
+        .name("harbor-update-channel-probe".to_string())
+        .spawn(move || {
+            run_channel_probe(apply_best_ip);
+        })
+    {
+        if let Ok(mut st) = runtime().lock() {
+            st.probe.running = false;
+            st.probe.message = format!("无法启动测速线程：{err}");
+        }
+        return Err(format!("无法启动更新通道测速：{err}"));
+    }
+    Ok(state_json())
+}
+
+fn run_channel_probe(apply_best_ip: bool) {
+    let state = shell_state::load_from_env();
+    let mirrors = state.update_mirrors.clone();
+    let probe_plan = build_channel_probe_plan(&state);
+    let probe_results = Mutex::new(BTreeMap::<String, ChannelProbeEntry>::new());
+    let best_ip_slot = Mutex::new(None::<(String, u64)>);
+    let first_mirror_url = mirrors
+        .iter()
+        .find(|m| m.enabled)
+        .or_else(|| mirrors.first())
+        .map(|m| m.url.clone());
+
+    std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for item in &probe_plan {
+            let key = item.key.clone();
+            let target = item.url.clone();
+            let transport = item.transport.clone();
+            let results_ref = &probe_results;
+            handles.push(scope.spawn(move || {
+                let started = Instant::now();
+                let timeout_ms = if key.starts_with("__") { 6_000 } else { 5_500 };
+                let invalid_message = if key == "__proxy__" {
+                    "代理返回内容异常"
+                } else {
+                    "响应内容不是有效的 GitHub 发布页"
+                };
+                let entry = match http_get_text_with_transport(
+                    &target,
+                    MAX_RELEASE_API_BYTES,
+                    &transport,
+                    timeout_ms,
+                ) {
+                    Ok(body) if body.contains("<feed") || body.contains("<entry>") => ChannelProbeEntry {
+                        ok: true,
+                        latency_ms: Some(started.elapsed().as_millis() as u64),
+                        status: "ready".to_string(),
+                        ip: None,
+                        error: String::new(),
+                    },
+                    Ok(_) => ChannelProbeEntry {
+                        ok: false,
+                        latency_ms: None,
+                        status: "invalid".to_string(),
+                        ip: None,
+                        error: invalid_message.to_string(),
+                    },
+                    Err(err) => ChannelProbeEntry {
+                        ok: false,
+                        latency_ms: None,
+                        status: "failed".to_string(),
+                        ip: None,
+                        error: err,
+                    },
+                };
+                results_ref
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(key, entry);
+            }));
+        }
+
+        if let Some(mirror_url) = first_mirror_url.clone() {
+            let best_ref = &best_ip_slot;
+            let custom_ip = state.update_preferred_ip.clone();
+            handles.push(scope.spawn(move || {
+                if let Some((ip, ms)) = probe_best_preferred_ip_for_mirror(&mirror_url, &custom_ip) {
+                    *best_ref.lock().unwrap_or_else(|e| e.into_inner()) = Some((ip, ms));
+                }
+            }));
+        }
+
+        for handle in handles {
+            let _ = handle.join();
+        }
+    });
+
+    let mut final_results = probe_results.into_inner().unwrap_or_else(|e| e.into_inner());
+    let best_ip = best_ip_slot.into_inner().unwrap_or_else(|e| e.into_inner());
+    if let Some((ref ip, ms)) = best_ip {
+        final_results.insert(
+            "__preferred_ip__".to_string(),
+            ChannelProbeEntry {
+                ok: true,
+                latency_ms: Some(ms),
+                status: "ready".to_string(),
+                ip: Some(ip.clone()),
+                error: String::new(),
+            },
+        );
+        if apply_best_ip || state.update_preferred_ip.trim().is_empty() {
+            let ip_copy = ip.clone();
+            let _ = shell_state::update_in_env(|saved| {
+                saved.update_preferred_ip = ip_copy;
+            });
+        }
+    } else if first_mirror_url.is_some() {
+        final_results.insert(
+            "__preferred_ip__".to_string(),
+            ChannelProbeEntry {
+                ok: false,
+                latency_ms: None,
+                status: "unavailable".to_string(),
+                ip: None,
+                error: "当前镜像未匹配到可用的 Cloudflare 优选 IP".to_string(),
+            },
+        );
+    }
+
+    let best_mirror = mirrors
+        .iter()
+        .filter(|m| m.enabled)
+        .filter_map(|m| {
+            final_results
+                .get(&m.url)
+                .filter(|r| r.ok)
+                .and_then(|r| r.latency_ms.map(|ms| (m.url.clone(), ms)))
+        })
+        .min_by_key(|(_, ms)| *ms);
+    let ok_mirror_count = mirrors
+        .iter()
+        .filter(|m| final_results.get(&m.url).is_some_and(|r| r.ok))
+        .count();
+
+    let now_hm = local_hh_mm();
+    let summary = match (&best_mirror, &best_ip) {
+        (Some((url, ms)), Some((ip, ip_ms))) => format!(
+            "测速完成：{ok_mirror_count}/{} 个镜像可用，最快 {} ({ms}ms)，优选 IP {ip} ({ip_ms}ms)",
+            mirrors.len(),
+            mirror_display_host(url)
+        ),
+        (Some((url, ms)), None) => format!(
+            "测速完成：{ok_mirror_count}/{} 个镜像可用，最快 {} ({ms}ms)",
+            mirrors.len(),
+            mirror_display_host(url)
+        ),
+        (None, Some((ip, ip_ms))) => format!("测速完成：优选 IP {ip} ({ip_ms}ms) 可用"),
+        (None, None)
+            if final_results
+                .get("__direct__")
+                .is_some_and(|entry| entry.ok) =>
+        {
+            "测速完成：默认网络可用，镜像列表未返回可用结果".to_string()
+        }
+        (None, None) => "测速完成：暂未发现可用镜像，建议切换代理或检查网络".to_string(),
+    };
+
+    if let Ok(mut st) = runtime().lock() {
+        st.probe.running = false;
+        st.probe.checked_at = now_hm;
+        st.probe.message = summary;
+        st.probe.best_mirror_url = best_mirror.map(|(url, _)| url).unwrap_or_default();
+        st.probe.best_preferred_ip = best_ip.as_ref().map(|(ip, _)| ip.clone()).unwrap_or_default();
+        st.probe.best_preferred_ip_ms = best_ip.map(|(_, ms)| ms);
+        st.probe.results = final_results;
+    }
+    crate::notify_studio_state_changed();
+}
+
+fn probe_best_preferred_ip_for_mirror(mirror_url: &str, custom_ip: &str) -> Option<(String, u64)> {
+    let mut ips: Vec<String> = Vec::new();
+    if let Ok(ip) = normalize_update_preferred_ip(custom_ip) {
+        if !ip.is_empty() {
+            ips.push(ip);
+        }
+    }
+    for &octets in crate::network_acceleration::cloudflare_candidates().iter().take(6) {
+        let ip = Ipv4Addr::from(octets).to_string();
+        if !ips.contains(&ip) {
+            ips.push(ip);
+        }
+    }
+    let target_url = apply_mirror_prefix(mirror_url, GITHUB_RELEASES_ATOM);
+    let best = Mutex::new(None::<(String, u64)>);
+    std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for ip in ips {
+            let url = target_url.clone();
+            let best_ref = &best;
+            handles.push(scope.spawn(move || {
+                let started = Instant::now();
+                if let Ok(body) = http_get_text_with_transport(
+                    &url,
+                    MAX_RELEASE_API_BYTES,
+                    &UpdateTransport::PreferredIp(ip.clone()),
+                    3_800,
+                ) {
+                    if body.contains("<feed") || body.contains("<entry>") {
+                        let ms = started.elapsed().as_millis() as u64;
+                        let mut guard = best_ref.lock().unwrap_or_else(|e| e.into_inner());
+                        if guard.as_ref().is_none_or(|(_, old)| ms < *old) {
+                            *guard = Some((ip, ms));
+                        }
+                    }
+                }
+            }));
+        }
+        for handle in handles {
+            let _ = handle.join();
+        }
+    });
+    best.into_inner().unwrap_or_else(|e| e.into_inner())
+}
+
+fn active_mirrors_from_state(state: &ShellState) -> Vec<String> {
+    if !state.update_mirrors_enabled {
+        return Vec::new();
+    }
+    let limit = usize::from(state.update_mirror_limit.clamp(1, MAX_UPDATE_MIRRORS as u8));
+    state
+        .update_mirrors
+        .iter()
+        .filter(|entry| entry.enabled)
+        .take(limit)
+        .map(|entry| entry.url.clone())
+        .collect()
+}
+
+fn build_channel_probe_plan(state: &ShellState) -> Vec<ChannelProbePlanItem> {
+    let candidates = build_download_candidates(GITHUB_RELEASES_ATOM, state, "");
+    let mut plan = Vec::new();
+
+    for mirror in &state.update_mirrors {
+        let mirror_url = mirror.url.as_str();
+        let matching: Vec<&DownloadCandidate> = candidates
+            .iter()
+            .filter(|candidate| candidate.mirror_prefix.as_deref() == Some(mirror_url))
+            .collect();
+        let chosen = matching
+            .iter()
+            .find(|candidate| !matches!(candidate.transport, UpdateTransport::PreferredIp(_)))
+            .or_else(|| matching.first());
+        if let Some(candidate) = chosen {
+            plan.push(ChannelProbePlanItem {
+                key: mirror_url.to_string(),
+                url: candidate.url.clone(),
+                transport: candidate.transport.clone(),
+            });
+        }
+    }
+
+    if let Some(default_candidate) = candidates.iter().find(|candidate| {
+        candidate.mirror_prefix.is_none()
+            && matches!(
+                candidate.transport,
+                UpdateTransport::SystemProxy | UpdateTransport::DirectNoProxy
+            )
+    }) {
+        plan.push(ChannelProbePlanItem {
+            key: "__direct__".to_string(),
+            url: default_candidate.url.clone(),
+            transport: default_candidate.transport.clone(),
+        });
+    }
+
+    if let Some(proxy) = effective_update_proxy(state) {
+        plan.push(ChannelProbePlanItem {
+            key: "__proxy__".to_string(),
+            url: GITHUB_RELEASES_ATOM.to_string(),
+            transport: UpdateTransport::CustomProxy(proxy),
+        });
+    }
+
+    plan
+}
+
+fn base_official_transport(state: &ShellState) -> UpdateTransport {
+    match resolve_github_proxy_choice_from_state(state) {
+        GitHubProxyChoice::Custom(proxy) => UpdateTransport::CustomProxy(proxy),
+        GitHubProxyChoice::Direct => UpdateTransport::DirectNoProxy,
+        GitHubProxyChoice::Auto => UpdateTransport::SystemProxy,
+    }
+}
+
+fn push_unique_candidate(list: &mut Vec<DownloadCandidate>, item: DownloadCandidate) {
+    if !list
+        .iter()
+        .any(|existing| existing.url == item.url && existing.transport == item.transport)
+    {
+        list.push(item);
+    }
+}
+
+fn build_download_candidates(
+    canonical_url: &str,
+    state: &ShellState,
+    last_working_channel: &str,
+) -> Vec<DownloadCandidate> {
+    let mode = normalize_update_channel_mode(&state.update_channel_mode);
+    let mirrors = active_mirrors_from_state(state);
+    let effective_proxy = effective_update_proxy(state);
+    let effective_ip = effective_update_preferred_ip(state);
+    let base_transport = base_official_transport(state);
+    let mut list = Vec::new();
+
+    let add_mirrors = |target: &mut Vec<DownloadCandidate>, transport: &UpdateTransport| {
+        for (idx, mirror) in mirrors.iter().enumerate() {
+            let host = mirror_display_host(mirror);
+            let label = match transport {
+                UpdateTransport::PreferredIp(ip) => format!("优选 IP · {host} ({ip})"),
+                UpdateTransport::CustomProxy(_) => format!("代理镜像 #{} · {host}", idx + 1),
+                _ => format!("镜像 #{} · {host}", idx + 1),
+            };
+            let id = match transport {
+                UpdateTransport::PreferredIp(ip) => format!("preferred-ip:{mirror}@{ip}"),
+                UpdateTransport::CustomProxy(proxy) => format!("proxy-mirror:{mirror}@{proxy}"),
+                _ => format!("mirror:{mirror}"),
+            };
+            push_unique_candidate(
+                target,
+                DownloadCandidate {
+                    id,
+                    label,
+                    mirror_prefix: Some(mirror.clone()),
+                    url: apply_mirror_prefix(mirror, canonical_url),
+                    transport: transport.clone(),
+                },
+            );
+        }
+    };
+
+    match mode {
+        "mirror" => {
+            add_mirrors(&mut list, &base_transport);
+            if let Some(ip) = effective_ip {
+                if let Some(first_mirror) = mirrors.first() {
+                    let host = mirror_display_host(first_mirror);
+                    push_unique_candidate(
+                        &mut list,
+                        DownloadCandidate {
+                            id: format!("preferred-ip:{first_mirror}@{ip}"),
+                            label: format!("优选 IP 回退 · {host} ({ip})"),
+                            mirror_prefix: Some(first_mirror.clone()),
+                            url: apply_mirror_prefix(first_mirror, canonical_url),
+                            transport: UpdateTransport::PreferredIp(ip),
+                        },
+                    );
+                }
+            }
+            push_unique_candidate(
+                &mut list,
+                DownloadCandidate {
+                    id: "system".to_string(),
+                    label: "默认网络（系统回退）".to_string(),
+                    mirror_prefix: None,
+                    url: canonical_url.to_string(),
+                    transport: UpdateTransport::SystemProxy,
+                },
+            );
+            push_unique_candidate(
+                &mut list,
+                DownloadCandidate {
+                    id: "direct".to_string(),
+                    label: "官方直连（兜底）".to_string(),
+                    mirror_prefix: None,
+                    url: canonical_url.to_string(),
+                    transport: UpdateTransport::DirectNoProxy,
+                },
+            );
+        }
+        "preferred-ip" => {
+            if let Some(ip) = effective_ip {
+                let parsed = ip.parse::<Ipv4Addr>().ok();
+                let is_cf_ip = parsed
+                    .is_some_and(crate::network_acceleration::is_allowed_cloudflare_ip);
+                if !is_cf_ip {
+                    push_unique_candidate(
+                        &mut list,
+                        DownloadCandidate {
+                            id: format!("preferred-ip-direct:{ip}"),
+                            label: format!("优选 IP 直连官方 ({ip})"),
+                            mirror_prefix: None,
+                            url: canonical_url.to_string(),
+                            transport: UpdateTransport::PreferredIp(ip.clone()),
+                        },
+                    );
+                }
+                if !mirrors.is_empty() {
+                    add_mirrors(&mut list, &UpdateTransport::PreferredIp(ip.clone()));
+                } else if is_cf_ip {
+                    push_unique_candidate(
+                        &mut list,
+                        DownloadCandidate {
+                            id: format!("preferred-ip-direct:{ip}"),
+                            label: format!("优选 IP 直连 ({ip})"),
+                            mirror_prefix: None,
+                            url: canonical_url.to_string(),
+                            transport: UpdateTransport::PreferredIp(ip),
+                        },
+                    );
+                }
+            }
+            add_mirrors(&mut list, &UpdateTransport::DirectNoProxy);
+            push_unique_candidate(
+                &mut list,
+                DownloadCandidate {
+                    id: "direct".to_string(),
+                    label: "官方直连（回退）".to_string(),
+                    mirror_prefix: None,
+                    url: canonical_url.to_string(),
+                    transport: UpdateTransport::DirectNoProxy,
+                },
+            );
+            push_unique_candidate(
+                &mut list,
+                DownloadCandidate {
+                    id: "system".to_string(),
+                    label: "默认网络（系统回退）".to_string(),
+                    mirror_prefix: None,
+                    url: canonical_url.to_string(),
+                    transport: UpdateTransport::SystemProxy,
+                },
+            );
+        }
+        "proxy" => {
+            if let Some(proxy) = effective_proxy {
+                push_unique_candidate(
+                    &mut list,
+                    DownloadCandidate {
+                        id: format!("proxy:{proxy}"),
+                        label: format!("代理下载 · {proxy}"),
+                        mirror_prefix: None,
+                        url: canonical_url.to_string(),
+                        transport: UpdateTransport::CustomProxy(proxy.clone()),
+                    },
+                );
+                add_mirrors(&mut list, &UpdateTransport::CustomProxy(proxy));
+            }
+            push_unique_candidate(
+                &mut list,
+                DownloadCandidate {
+                    id: "system".to_string(),
+                    label: "默认网络（系统回退）".to_string(),
+                    mirror_prefix: None,
+                    url: canonical_url.to_string(),
+                    transport: UpdateTransport::SystemProxy,
+                },
+            );
+        }
+        "direct" => {
+            push_unique_candidate(
+                &mut list,
+                DownloadCandidate {
+                    id: "system".to_string(),
+                    label: "默认网络（系统）".to_string(),
+                    mirror_prefix: None,
+                    url: canonical_url.to_string(),
+                    transport: UpdateTransport::SystemProxy,
+                },
+            );
+            push_unique_candidate(
+                &mut list,
+                DownloadCandidate {
+                    id: "direct".to_string(),
+                    label: "官方直连（无代理）".to_string(),
+                    mirror_prefix: None,
+                    url: canonical_url.to_string(),
+                    transport: UpdateTransport::DirectNoProxy,
+                },
+            );
+        }
+        _ => {
+            if matches!(base_transport, UpdateTransport::CustomProxy(_)) {
+                if let UpdateTransport::CustomProxy(ref proxy) = base_transport {
+                    push_unique_candidate(
+                        &mut list,
+                        DownloadCandidate {
+                            id: format!("proxy:{proxy}"),
+                            label: format!("自定义代理 · {proxy}"),
+                            mirror_prefix: None,
+                            url: canonical_url.to_string(),
+                            transport: base_transport.clone(),
+                        },
+                    );
+                }
+            }
+            if let Some(ip) = effective_ip {
+                if let Some(first_mirror) = mirrors.first() {
+                    let host = mirror_display_host(first_mirror);
+                    push_unique_candidate(
+                        &mut list,
+                        DownloadCandidate {
+                            id: format!("preferred-ip:{first_mirror}@{ip}"),
+                            label: format!("优选 IP · {host} ({ip})"),
+                            mirror_prefix: Some(first_mirror.clone()),
+                            url: apply_mirror_prefix(first_mirror, canonical_url),
+                            transport: UpdateTransport::PreferredIp(ip),
+                        },
+                    );
+                }
+            }
+            add_mirrors(&mut list, &UpdateTransport::SystemProxy);
+            push_unique_candidate(
+                &mut list,
+                DownloadCandidate {
+                    id: "system".to_string(),
+                    label: "默认网络（系统）".to_string(),
+                    mirror_prefix: None,
+                    url: canonical_url.to_string(),
+                    transport: UpdateTransport::SystemProxy,
+                },
+            );
+            push_unique_candidate(
+                &mut list,
+                DownloadCandidate {
+                    id: "direct".to_string(),
+                    label: "官方直连（无代理）".to_string(),
+                    mirror_prefix: None,
+                    url: canonical_url.to_string(),
+                    transport: UpdateTransport::DirectNoProxy,
+                },
+            );
+            if state.update_remember_last_channel && !last_working_channel.trim().is_empty() {
+                if let Some(pos) = list.iter().position(|item| item.id == last_working_channel) {
+                    if pos > 0 {
+                        let remembered = list.remove(pos);
+                        list.insert(0, remembered);
+                    }
+                }
+            }
+        }
+    }
+
+    list
 }
 
 pub fn mark_prompted_today() {
@@ -226,6 +1138,8 @@ pub fn start_check(manual: bool) -> Value {
         st.current_version = current.clone();
         st.error.clear();
         st.source_manual = manual;
+        st.active_channel = "正在选择更新通道…".to_string();
+        st.attempt_summary.clear();
     }
 
     let _ = std::thread::Builder::new()
@@ -296,6 +1210,9 @@ pub fn start_download() -> Result<Value, String> {
         st.staged_exe = None;
         st.error.clear();
         st.cancel_flag = Some(cancel.clone());
+        st.active_channel = "正在连接更新下载通道…".to_string();
+        st.attempt_summary.clear();
+        st.resumed_bytes = 0;
         (rel, cancel)
     };
 
@@ -442,32 +1359,136 @@ fn updates_dir() -> Result<PathBuf, String> {
 }
 
 fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseInfo>, String> {
-    match http_get_github_text(GITHUB_RELEASES_API, MAX_RELEASE_API_BYTES)
-        .and_then(|raw| parse_github_releases_json(&raw, current_version))
-    {
+    let state = shell_state::load_from_env();
+    let ui = load_ui_prefs();
+    let include_prerelease = state.update_include_prerelease;
+    let candidates =
+        build_download_candidates(GITHUB_RELEASES_ATOM, &state, &ui.last_working_channel);
+    let mut errors = Vec::new();
+
+    for (idx, candidate) in candidates.iter().enumerate() {
+        if let Ok(mut st) = runtime().lock() {
+            st.active_channel = candidate.label.clone();
+            if idx > 0 {
+                st.attempt_summary = format!("前序通道不可达，正在尝试 {}", candidate.label);
+            }
+        }
+        let attempt = if let Some(prefix) = &candidate.mirror_prefix {
+            fetch_latest_via_mirror_atom(
+                prefix,
+                &candidate.transport,
+                include_prerelease,
+                current_version,
+            )
+        } else {
+            fetch_latest_official_with_transport(
+                &candidate.transport,
+                include_prerelease,
+                current_version,
+            )
+        };
+        match attempt {
+            Ok(rel) => {
+                remember_working_channel(&candidate.id, &candidate.label);
+                if let Ok(mut st) = runtime().lock() {
+                    st.active_channel = candidate.label.clone();
+                    if idx > 0 {
+                        st.attempt_summary = format!("已自动回退并通过 {} 完成检查", candidate.label);
+                    } else {
+                        st.attempt_summary = format!("通过 {} 检查成功", candidate.label);
+                    }
+                }
+                return Ok(rel);
+            }
+            Err(err) => {
+                harbor_app_preferences::runtime_log::warn(
+                    "updater",
+                    format!("检查更新通道 [{}] 失败：{err}", candidate.label),
+                );
+                errors.push(format!("{}：{}", candidate.label, err));
+            }
+        }
+    }
+    Err(errors
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "所有更新通道均不可达，请检查网络、镜像或代理设置".to_string()))
+}
+
+fn fetch_latest_official_with_transport(
+    transport: &UpdateTransport,
+    include_prerelease: bool,
+    current_version: &str,
+) -> Result<Option<ReleaseInfo>, String> {
+    match http_get_text_with_transport(GITHUB_RELEASES_API, MAX_RELEASE_API_BYTES, transport, 12_000)
+        .and_then(|raw| {
+            parse_github_releases_json_with_options(&raw, current_version, include_prerelease)
+        }) {
         Ok(rel) => Ok(rel),
         Err(api_err) => {
             harbor_app_preferences::runtime_log::warn(
                 "updater",
                 format!("GitHub API 获取发布列表失败，自动切换 Atom 兜底通道：{api_err}"),
             );
-            fetch_latest_github_release_via_atom().map_err(|atom_err| {
-                format!("{api_err}（备用通道：{atom_err}）")
-            })
+            fetch_latest_via_atom_url(
+                GITHUB_RELEASES_ATOM,
+                None,
+                transport,
+                include_prerelease,
+            )
+            .map_err(|atom_err| format!("{api_err}（Atom 备用：{atom_err}）"))
         }
     }
 }
 
-fn fetch_latest_github_release_via_atom() -> Result<Option<ReleaseInfo>, String> {
-    let atom_xml = http_get_github_text(GITHUB_RELEASES_ATOM, MAX_RELEASE_API_BYTES)?;
-    let Some(mut rel) = parse_github_releases_atom(&atom_xml)? else {
+fn fetch_latest_via_mirror_atom(
+    mirror_prefix: &str,
+    transport: &UpdateTransport,
+    include_prerelease: bool,
+    current_version: &str,
+) -> Result<Option<ReleaseInfo>, String> {
+    let atom_url = apply_mirror_prefix(mirror_prefix, GITHUB_RELEASES_ATOM);
+    match fetch_latest_via_atom_url(&atom_url, Some(mirror_prefix), transport, include_prerelease) {
+        Ok(rel) => Ok(rel),
+        Err(atom_err) => {
+            let api_url = apply_mirror_prefix(mirror_prefix, GITHUB_RELEASES_API);
+            http_get_text_with_transport(&api_url, MAX_RELEASE_API_BYTES, transport, 10_000)
+                .and_then(|raw| {
+                    parse_github_releases_json_with_options(
+                        &raw,
+                        current_version,
+                        include_prerelease,
+                    )
+                })
+                .map_err(|_| atom_err)
+        }
+    }
+}
+
+fn fetch_latest_via_atom_url(
+    atom_url: &str,
+    mirror_prefix: Option<&str>,
+    transport: &UpdateTransport,
+    include_prerelease: bool,
+) -> Result<Option<ReleaseInfo>, String> {
+    let atom_xml = http_get_text_with_transport(atom_url, MAX_RELEASE_API_BYTES, transport, 12_000)?;
+    if !atom_xml.contains("<feed") && !atom_xml.contains("<entry>") {
+        return Err("镜像返回非 Atom 发布页内容".into());
+    }
+    let Some(mut rel) = parse_github_releases_atom_with_options(&atom_xml, include_prerelease)? else {
         return Ok(None);
     };
-    let assets_url = format!(
+    let canonical_assets = format!(
         "https://github.com/{GITHUB_REPO}/releases/expanded_assets/{}",
         rel.tag_name
     );
-    if let Ok(assets_html) = http_get_github_text(&assets_url, MAX_RELEASE_API_BYTES) {
+    let assets_url = match mirror_prefix {
+        Some(prefix) => apply_mirror_prefix(prefix, &canonical_assets),
+        None => canonical_assets,
+    };
+    if let Ok(assets_html) =
+        http_get_text_with_transport(&assets_url, MAX_RELEASE_API_BYTES, transport, 12_000)
+    {
         let (asset_name, asset_url, sha256_url) =
             parse_github_expanded_assets_html(&assets_html, &rel.tag_name);
         if !asset_url.is_empty() {
@@ -481,10 +1502,49 @@ fn fetch_latest_github_release_via_atom() -> Result<Option<ReleaseInfo>, String>
     Ok(Some(rel))
 }
 
+fn build_checksum_candidates(sums_url: &str, state: &ShellState) -> Vec<DownloadCandidate> {
+    build_download_candidates(sums_url, state, "")
+}
+
+fn fetch_sha256sums_with_fallback(sums_url: &str, state: &ShellState) -> Option<String> {
+    for candidate in build_checksum_candidates(sums_url, state) {
+        if let Ok(raw) = http_get_text_with_transport(
+            &candidate.url,
+            MAX_SUMS_BYTES,
+            &candidate.transport,
+            10_000,
+        ) {
+            return Some(raw);
+        }
+    }
+    None
+}
+
 fn perform_download_and_stage(
     rel: &ReleaseInfo,
     cancel: &Arc<AtomicBool>,
 ) -> Result<(PathBuf, String), String> {
+    let mut state = shell_state::load_from_env();
+    if normalize_update_channel_mode(&state.update_channel_mode) == "preferred-ip"
+        && effective_update_preferred_ip(&state).is_none()
+    {
+        if let Some(first_mirror) = active_mirrors_from_state(&state).first() {
+            if let Ok(mut st) = runtime().lock() {
+                st.active_channel = "正在探测 Cloudflare 优选 IP…".to_string();
+            }
+            crate::notify_studio_state_changed();
+            if let Some((ip, _)) = probe_best_preferred_ip_for_mirror(first_mirror, "") {
+                let _ = shell_state::update_in_env(|saved| {
+                    saved.update_preferred_ip = ip.clone();
+                });
+                state.update_preferred_ip = ip;
+            }
+        }
+    }
+
+    let ui = load_ui_prefs();
+    let candidates = build_download_candidates(&rel.asset_url, &state, &ui.last_working_channel);
+
     let root = updates_dir()?;
     let ver_dir = root.join(sanitize_dir_segment(&rel.version));
     fs::create_dir_all(&ver_dir).map_err(|e| format!("创建更新暂存目录失败：{e}"))?;
@@ -492,72 +1552,168 @@ fn perform_download_and_stage(
     let safe_name = sanitize_file_name(&rel.asset_name);
     let part_path = ver_dir.join(format!("{safe_name}.part"));
     let final_path = ver_dir.join(&safe_name);
-    let _ = fs::remove_file(&part_path);
+    let expected_sha = rel
+        .sha256_url
+        .as_deref()
+        .and_then(|url| fetch_sha256sums_with_fallback(url, &state))
+        .and_then(|raw| parse_sha256sums_for_file(&raw, &rel.asset_name));
 
-    let started = Instant::now();
-    let mut last_tick = Instant::now();
-    let mut last_bytes = 0u64;
-
-    http_download_github_asset(&rel.asset_url, &part_path, cancel, |done, total| {
-        let now = Instant::now();
-        let elapsed_ms = now.duration_since(last_tick).as_millis();
-        if elapsed_ms >= 140 || (total > 0 && done >= total) {
-            let dt = now.duration_since(last_tick).as_secs_f64().max(0.05);
-            let delta = done.saturating_sub(last_bytes);
-            let inst_speed = (delta as f64 / dt) as u64;
-            let avg_speed = if started.elapsed().as_secs_f64() > 0.2 {
-                (done as f64 / started.elapsed().as_secs_f64()) as u64
-            } else {
-                inst_speed
-            };
-            let eff_total = if total > 0 { total } else { rel.asset_size };
-            let pct = if eff_total > 0 {
-                ((done.saturating_mul(100) / eff_total).min(99)) as u8
-            } else {
-                0
-            };
-            if let Ok(mut st) = runtime().lock() {
-                st.downloaded_bytes = done;
-                st.total_bytes = eff_total;
-                st.percent = pct;
-                st.speed_bps = if inst_speed > 0 { inst_speed } else { avg_speed };
-            }
-            last_tick = now;
-            last_bytes = done;
+    let mut failures = Vec::new();
+    for (idx, candidate) in candidates.iter().enumerate() {
+        if cancel.load(AtomicOrdering::Relaxed) {
+            let _ = fs::remove_file(&part_path);
+            return Err("__CANCELLED__".into());
         }
-    })?;
+        if let Ok(mut st) = runtime().lock() {
+            st.status = "downloading".to_string();
+            st.active_channel = candidate.label.clone();
+            st.speed_bps = 0;
+            st.attempt_summary = if idx == 0 {
+                format!("正在使用 {} 下载", candidate.label)
+            } else {
+                format!(
+                    "前序通道失败，已自动切换至 {}（第 {}/{} 通道）",
+                    candidate.label,
+                    idx + 1,
+                    candidates.len()
+                )
+            };
+        }
+        crate::notify_studio_state_changed();
 
-    if cancel.load(AtomicOrdering::Relaxed) {
-        let _ = fs::remove_file(&part_path);
-        return Err("__CANCELLED__".into());
-    }
+        let started = Instant::now();
+        let mut last_tick = Instant::now();
+        let mut last_bytes = fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0);
 
-    if let Ok(mut st) = runtime().lock() {
-        st.status = "verifying".to_string();
-        st.speed_bps = 0;
-    }
+        let dl_result = http_download_asset_with_transport(
+            &candidate.url,
+            &part_path,
+            rel.asset_size,
+            &candidate.transport,
+            cancel,
+            |done, total, resumed_from| {
+                let now = Instant::now();
+                let elapsed_ms = now.duration_since(last_tick).as_millis();
+                if elapsed_ms >= 140 || (total > 0 && done >= total) {
+                    let dt = now.duration_since(last_tick).as_secs_f64().max(0.05);
+                    let delta = done.saturating_sub(last_bytes);
+                    let inst_speed = (delta as f64 / dt) as u64;
+                    let net_done = done.saturating_sub(resumed_from);
+                    let avg_speed = if started.elapsed().as_secs_f64() > 0.2 {
+                        (net_done as f64 / started.elapsed().as_secs_f64()) as u64
+                    } else {
+                        inst_speed
+                    };
+                    let eff_total = if total > 0 { total } else { rel.asset_size };
+                    let pct = if eff_total > 0 {
+                        ((done.saturating_mul(100) / eff_total).min(99)) as u8
+                    } else {
+                        0
+                    };
+                    if let Ok(mut st) = runtime().lock() {
+                        st.downloaded_bytes = done;
+                        st.total_bytes = eff_total;
+                        st.percent = pct;
+                        st.speed_bps = if inst_speed > 0 { inst_speed } else { avg_speed };
+                        st.resumed_bytes = resumed_from;
+                    }
+                    last_tick = now;
+                    last_bytes = done;
+                }
+            },
+        );
 
-    let actual_sha = sha256_file(&part_path)?;
-    if let Some(sums_url) = &rel.sha256_url {
-        if let Ok(sums_raw) = http_get_github_text(sums_url, MAX_SUMS_BYTES) {
-            if let Some(expected) = parse_sha256sums_for_file(&sums_raw, &rel.asset_name) {
-                if !expected.eq_ignore_ascii_case(&actual_sha) {
+        match dl_result {
+            Ok(resumed_from) => {
+                if cancel.load(AtomicOrdering::Relaxed) {
                     let _ = fs::remove_file(&part_path);
-                    return Err(format!(
-                        "SHA-256 校验失败（文件可能已损坏，预期 {}…，实际 {}…）",
-                        &expected[..expected.len().min(12)],
-                        &actual_sha[..actual_sha.len().min(12)]
-                    ));
+                    return Err("__CANCELLED__".into());
+                }
+                if let Ok(mut st) = runtime().lock() {
+                    st.status = "verifying".to_string();
+                    st.speed_bps = 0;
+                    st.resumed_bytes = resumed_from;
+                }
+                let actual_sha = match sha256_file(&part_path) {
+                    Ok(sha) => sha,
+                    Err(err) => {
+                        let _ = fs::remove_file(&part_path);
+                        failures.push(format!("{}：{err}", candidate.label));
+                        continue;
+                    }
+                };
+                if let Some(ref expected) = expected_sha {
+                    if !expected.eq_ignore_ascii_case(&actual_sha) {
+                        let _ = fs::remove_file(&part_path);
+                        let msg = format!(
+                            "SHA-256 校验失败（预期 {}…，实际 {}…）",
+                            &expected[..expected.len().min(12)],
+                            &actual_sha[..actual_sha.len().min(12)]
+                        );
+                        harbor_app_preferences::runtime_log::warn(
+                            "updater",
+                            format!("通道 [{}] 校验失败，切换下一通道：{msg}", candidate.label),
+                        );
+                        failures.push(format!("{}：{msg}", candidate.label));
+                        continue;
+                    }
+                }
+                let _ = fs::remove_file(&final_path);
+                if let Err(err) = fs::rename(&part_path, &final_path) {
+                    let _ = fs::remove_file(&part_path);
+                    return Err(format!("保存下载包失败：{err}"));
+                }
+                match extract_or_validate_exe(&final_path, &ver_dir) {
+                    Ok(staged_exe) => {
+                        remember_working_channel(&candidate.id, &candidate.label);
+                        if let Ok(mut st) = runtime().lock() {
+                            st.active_channel = candidate.label.clone();
+                            st.attempt_summary = if resumed_from > 0 {
+                                format!("通过 {} 断点续传并校验完成", candidate.label)
+                            } else {
+                                format!("通过 {} 下载并校验完成", candidate.label)
+                            };
+                        }
+                        return Ok((staged_exe, actual_sha));
+                    }
+                    Err(err) => {
+                        let _ = fs::remove_file(&final_path);
+                        harbor_app_preferences::runtime_log::warn(
+                            "updater",
+                            format!("通道 [{}] 安装包校验失败，切换下一通道：{err}", candidate.label),
+                        );
+                        failures.push(format!("{}：{err}", candidate.label));
+                    }
                 }
             }
+            Err(err) if err == "__CANCELLED__" => {
+                let _ = fs::remove_file(&part_path);
+                return Err("__CANCELLED__".into());
+            }
+            Err(err) => {
+                harbor_app_preferences::runtime_log::warn(
+                    "updater",
+                    format!("更新下载通道 [{}] 失败：{err}", candidate.label),
+                );
+                failures.push(format!("{}：{err}", candidate.label));
+            }
         }
     }
 
-    let _ = fs::remove_file(&final_path);
-    fs::rename(&part_path, &final_path).map_err(|e| format!("保存下载包失败：{e}"))?;
-
-    let staged_exe = extract_or_validate_exe(&final_path, &ver_dir)?;
-    Ok((staged_exe, actual_sha))
+    let _ = fs::remove_file(&part_path);
+    let summary = if failures.is_empty() {
+        "没有可用的更新下载通道，请检查网络或镜像设置".to_string()
+    } else if failures.len() == 1 {
+        failures[0].clone()
+    } else {
+        format!(
+            "已尝试 {} 个通道均失败（首错：{}；末错：{}）",
+            failures.len(),
+            failures[0],
+            failures[failures.len() - 1]
+        )
+    };
+    Err(summary)
 }
 
 fn extract_or_validate_exe(downloaded: &Path, ver_dir: &Path) -> Result<PathBuf, String> {
@@ -713,6 +1869,14 @@ pub fn parse_github_releases_json(
     raw: &str,
     _current_version: &str,
 ) -> Result<Option<ReleaseInfo>, String> {
+    parse_github_releases_json_with_options(raw, _current_version, true)
+}
+
+pub fn parse_github_releases_json_with_options(
+    raw: &str,
+    _current_version: &str,
+    include_prerelease: bool,
+) -> Result<Option<ReleaseInfo>, String> {
     let val: Value =
         serde_json::from_str(raw).map_err(|e| format!("解析 GitHub 发布列表失败：{e}"))?;
     let list = if let Some(arr) = val.as_array() {
@@ -742,6 +1906,9 @@ pub fn parse_github_releases_json(
             .get("prerelease")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        if prerelease && !include_prerelease {
+            continue;
+        }
         let name = item
             .get("name")
             .and_then(Value::as_str)
@@ -912,6 +2079,13 @@ fn atom_html_to_markdown(raw_escaped_html: &str) -> String {
 }
 
 pub fn parse_github_releases_atom(xml: &str) -> Result<Option<ReleaseInfo>, String> {
+    parse_github_releases_atom_with_options(xml, true)
+}
+
+pub fn parse_github_releases_atom_with_options(
+    xml: &str,
+    include_prerelease: bool,
+) -> Result<Option<ReleaseInfo>, String> {
     let mut best: Option<ReleaseInfo> = None;
     let mut cursor = xml;
     while let Some(start) = cursor.find("<entry>") {
@@ -946,6 +2120,9 @@ pub fn parse_github_releases_atom(xml: &str) -> Result<Option<ReleaseInfo>, Stri
             .map(|s| atom_html_to_markdown(&s))
             .unwrap_or_default();
         let prerelease = ver.contains('-');
+        if prerelease && !include_prerelease {
+            continue;
+        }
         let candidate = ReleaseInfo {
             version: ver,
             tag_name: tag.clone(),
@@ -1260,11 +2437,6 @@ fn resolve_github_proxy_choice_from_state(
     }
 }
 
-fn resolve_github_proxy_choice() -> GitHubProxyChoice {
-    let state = harbor_app_preferences::shell_state::load_from_env();
-    resolve_github_proxy_choice_from_state(&state)
-}
-
 #[cfg(windows)]
 unsafe fn open_github_winhttp_session(
     ua_w: &[u16],
@@ -1299,14 +2471,261 @@ unsafe fn open_github_winhttp_session(
     }
 }
 
+#[allow(dead_code)]
+fn parse_content_range_header(raw: &str) -> Option<(u64, u64, Option<u64>)> {
+    let trimmed = raw.trim();
+    let bytes = trimmed.as_bytes();
+    if bytes.len() < 6 || !bytes[..6].eq_ignore_ascii_case(b"bytes ") {
+        return None;
+    }
+    let rest = &trimmed[6..];
+    let (range_part, total_part) = rest.split_once('/')?;
+    let (start_str, end_str) = range_part.split_once('-')?;
+    let start = start_str.trim().parse::<u64>().ok()?;
+    let end = end_str.trim().parse::<u64>().ok()?;
+    if end < start {
+        return None;
+    }
+    let total = if total_part.trim() == "*" {
+        None
+    } else {
+        let value = total_part.trim().parse::<u64>().ok()?;
+        if value <= end {
+            return None;
+        }
+        Some(value)
+    };
+    Some((start, end, total))
+}
+
+fn format_url_authority(host: &str, port: u16, https: bool) -> String {
+    let default_port = if https { 443 } else { 80 };
+    let host_part = if host.parse::<Ipv6Addr>().is_ok() {
+        format!("[{host}]")
+    } else {
+        host.to_string()
+    };
+    if port == default_port {
+        host_part
+    } else {
+        format!("{host_part}:{port}")
+    }
+}
+
+fn normalize_url_path(path: &str) -> String {
+    let trailing_slash = path.ends_with('/');
+    let mut segments = Vec::new();
+    for segment in path.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop();
+            }
+            other => segments.push(other),
+        }
+    }
+    let mut normalized = format!("/{}", segments.join("/"));
+    if trailing_slash && normalized != "/" {
+        normalized.push('/');
+    }
+    normalized
+}
+
+fn resolve_redirect_url(base_url: &str, location: &str) -> Result<String, String> {
+    let loc = location.trim();
+    if loc.is_empty() {
+        return Err("重定向地址为空".into());
+    }
+    if loc
+        .chars()
+        .any(|ch| ch.is_whitespace() || ch.is_control() || ch == '\\')
+    {
+        return Err("重定向地址包含无效字符".into());
+    }
+    let (base_https, base_host, base_port, base_path) = parse_http_url(base_url)?;
+    let base_scheme = if base_https { "https" } else { "http" };
+
+    let scheme_prefix = {
+        let mut chars = loc.char_indices();
+        match chars.next() {
+            Some((_, first)) if first.is_ascii_alphabetic() => {
+                let mut end = first.len_utf8();
+                for (idx, ch) in chars {
+                    if ch.is_ascii_alphanumeric() || matches!(ch, '+' | '-' | '.') {
+                        end = idx + ch.len_utf8();
+                    } else {
+                        break;
+                    }
+                }
+                loc[end..].starts_with(':').then(|| &loc[..end])
+            }
+            _ => None,
+        }
+    };
+    if let Some(scheme) = scheme_prefix {
+        if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+            return Err("重定向仅支持 HTTP/HTTPS 地址".into());
+        }
+        let (target_https, _, _, _) = parse_http_url(loc)?;
+        if base_https && !target_https {
+            return Err("出于传输安全考虑，不允许从 HTTPS 重定向到 HTTP".into());
+        }
+        return Ok(loc.to_string());
+    }
+
+    if let Some(rest) = loc.strip_prefix("//") {
+        let candidate = format!("{base_scheme}://{rest}");
+        parse_http_url(&candidate)?;
+        return Ok(candidate);
+    }
+
+    let (loc_before_frag, fragment) = match loc.find('#') {
+        Some(idx) => (&loc[..idx], &loc[idx..]),
+        None => (loc, ""),
+    };
+    let (base_path_only, _) = match base_path.find('?') {
+        Some(idx) => (&base_path[..idx], &base_path[idx..]),
+        None => (base_path.as_str(), ""),
+    };
+    let resolved_path = if loc_before_frag.is_empty() {
+        base_path.as_str()
+    } else if loc_before_frag.starts_with('?') {
+        &base_path_only
+    } else {
+        let (loc_path, _) = match loc_before_frag.find('?') {
+            Some(idx) => (&loc_before_frag[..idx], &loc_before_frag[idx..]),
+            None => (loc_before_frag, ""),
+        };
+        if loc_path.starts_with('/') {
+            // Handled below to keep path normalization on the owned path string.
+            loc_path
+        } else {
+            loc_path
+        }
+    };
+    let joined_path = if loc_before_frag.is_empty() || loc_before_frag.starts_with('?') {
+        resolved_path.to_string()
+    } else if resolved_path.starts_with('/') {
+        resolved_path.to_string()
+    } else {
+        let base_dir = match base_path_only.rfind('/') {
+            Some(idx) => &base_path_only[..=idx],
+            None => "/",
+        };
+        format!("{base_dir}{resolved_path}")
+    };
+    let normalized_path = normalize_url_path(&joined_path);
+    let query_suffix = if loc_before_frag.is_empty() {
+        ""
+    } else if loc_before_frag.starts_with('?') {
+        loc_before_frag
+    } else {
+        match loc_before_frag.find('?') {
+            Some(idx) => &loc_before_frag[idx..],
+            None => "",
+        }
+    };
+    let authority = format_url_authority(&base_host, base_port, base_https);
+    Ok(format!(
+        "{base_scheme}://{authority}{normalized_path}{query_suffix}{fragment}"
+    ))
+}
+
 #[cfg(windows)]
-fn http_get_github_text(url: &str, max_bytes: usize) -> Result<String, String> {
+fn query_winhttp_header_string(req: *mut std::ffi::c_void, query_flag: u32) -> Option<String> {
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::Networking::WinHttp::WinHttpQueryHeaders;
+    let mut byte_len = 0u32;
+    unsafe {
+        WinHttpQueryHeaders(req, query_flag, null(), null_mut(), &mut byte_len, null_mut());
+    }
+    if byte_len == 0 || byte_len > 16_384 {
+        return None;
+    }
+    let mut buf = vec![0u16; (byte_len as usize / 2) + 2];
+    let mut actual_bytes = (buf.len() * 2) as u32;
+    let ok = unsafe {
+        WinHttpQueryHeaders(
+            req,
+            query_flag,
+            null(),
+            buf.as_mut_ptr().cast(),
+            &mut actual_bytes,
+            null_mut(),
+        )
+    };
+    if ok == 0 {
+        return None;
+    }
+    let u16_len = (actual_bytes as usize / 2).min(buf.len());
+    Some(String::from_utf16_lossy(&buf[..u16_len]).trim_end_matches('\0').to_string())
+}
+
+#[cfg(windows)]
+fn open_transport_session(
+    ua_w: &[u16],
+    host: &str,
+    https: bool,
+    port: u16,
+    transport: &UpdateTransport,
+    connect_timeout_ms: u64,
+) -> Result<(*mut std::ffi::c_void, Option<crate::network_acceleration::PreferredConnectTunnel>), String> {
+    use std::ptr::null;
+    use windows_sys::Win32::Networking::WinHttp::{
+        WinHttpOpen, WINHTTP_ACCESS_TYPE_NAMED_PROXY,
+    };
+    match transport {
+        UpdateTransport::PreferredIp(ip) => {
+            if !https || port != 443 {
+                return Err("优选 IP 通道仅支持标准 HTTPS (443) 地址".into());
+            }
+            let tunnel = crate::network_acceleration::PreferredConnectTunnel::start_for_updater(
+                host,
+                ip,
+                connect_timeout_ms,
+            )?;
+            let proxy_w: Vec<u16> = tunnel.proxy_spec().encode_utf16().chain([0]).collect();
+            let handle = unsafe {
+                WinHttpOpen(
+                    ua_w.as_ptr(),
+                    WINHTTP_ACCESS_TYPE_NAMED_PROXY,
+                    proxy_w.as_ptr(),
+                    null(),
+                    0,
+                )
+            };
+            Ok((handle, Some(tunnel)))
+        }
+        UpdateTransport::CustomProxy(proxy) => {
+            let handle =
+                unsafe { open_github_winhttp_session(ua_w, &GitHubProxyChoice::Custom(proxy.clone())) };
+            Ok((handle, None))
+        }
+        UpdateTransport::DirectNoProxy => {
+            let handle = unsafe { open_github_winhttp_session(ua_w, &GitHubProxyChoice::Direct) };
+            Ok((handle, None))
+        }
+        UpdateTransport::SystemProxy => {
+            let handle = unsafe { open_github_winhttp_session(ua_w, &GitHubProxyChoice::Auto) };
+            Ok((handle, None))
+        }
+    }
+}
+
+#[cfg(windows)]
+fn http_get_text_with_transport(
+    url: &str,
+    max_bytes: usize,
+    transport: &UpdateTransport,
+    timeout_ms: i32,
+) -> Result<String, String> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
         WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryDataAvailable,
         WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
-        WinHttpSetTimeouts,
-        WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
+        WinHttpSetOption, WinHttpSetTimeouts, WINHTTP_FLAG_SECURE,
+        WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
+        WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION, WINHTTP_QUERY_STATUS_CODE,
     };
 
     struct HNet(*mut std::ffi::c_void);
@@ -1323,115 +2742,163 @@ fn http_get_github_text(url: &str, max_bytes: usize) -> Result<String, String> {
         s.encode_utf16().chain([0]).collect()
     }
 
-    let (https, host, port, path) = parse_http_url(url)?;
     let ua = wide(&format!("HarborDock/{}", crate::app_version()));
-    let proxy_choice = resolve_github_proxy_choice();
-    let session = HNet(unsafe { open_github_winhttp_session(&ua, &proxy_choice) });
-    if session.0.is_null() {
-        return Err("初始化网络会话失败".into());
-    }
-    let host_w = wide(&host);
-    let conn = HNet(unsafe { WinHttpConnect(session.0, host_w.as_ptr(), port, 0) });
-    if conn.0.is_null() {
-        return Err(format!("无法连接到 {host}"));
-    }
-    let verb = wide("GET");
-    let path_w = wide(&path);
-    let flags = if https { WINHTTP_FLAG_SECURE } else { 0 };
-    let req = HNet(unsafe {
-        WinHttpOpenRequest(
-            conn.0,
-            verb.as_ptr(),
-            path_w.as_ptr(),
-            null(),
-            null(),
-            null(),
-            flags,
-        )
-    });
-    if req.0.is_null() {
-        return Err("创建 GitHub 更新请求失败".into());
-    }
-    unsafe {
-        WinHttpSetTimeouts(req.0, 10_000, 10_000, 15_000, 20_000);
-    }
-    let hdr = if host.eq_ignore_ascii_case("api.github.com") {
-        wide("Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n")
-    } else {
-        wide("Accept: application/atom+xml,text/html,*/*\r\n")
-    };
-    if unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) } == 0
-        || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0
-    {
-        let hint = match &proxy_choice {
-            GitHubProxyChoice::Custom(proxy) => {
-                format!("连接 GitHub 失败（当前自定义代理 {proxy}），请检查代理地址是否可用")
-            }
-            GitHubProxyChoice::Direct => {
-                "直连 GitHub 失败，可在「设置 → 关于」下方的网络设置切换自动模式或自定义代理".into()
-            }
-            GitHubProxyChoice::Auto => "连接 GitHub 失败，请检查网络连接或稍后重试".into(),
-        };
-        return Err(hint);
-    }
-    let mut status = 0u32;
-    let mut slen = std::mem::size_of::<u32>() as u32;
-    unsafe {
-        WinHttpQueryHeaders(
-            req.0,
-            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            null(),
-            (&mut status as *mut u32).cast(),
-            &mut slen,
-            null_mut(),
-        );
-    }
-    if status == 403 {
-        return Err("GitHub API 请求频率受限（HTTP 403），请稍后再试".into());
-    }
-    if !(200..300).contains(&status) {
-        return Err(format!("GitHub 返回异常状态 HTTP {status}"));
-    }
-    let mut out = Vec::new();
-    loop {
-        let mut avail = 0u32;
-        if unsafe { WinHttpQueryDataAvailable(req.0, &mut avail) } == 0 || avail == 0 {
-            break;
-        }
-        let take = (avail as usize).min(65_536);
-        if out.len() + take > max_bytes {
-            return Err("GitHub 响应体积超限".into());
-        }
-        let mut chunk = vec![0u8; take];
-        let mut read = 0u32;
-        if unsafe { WinHttpReadData(req.0, chunk.as_mut_ptr().cast(), take as u32, &mut read) } == 0
-            || read == 0
+    let mut current_url = url.to_string();
+    let mut current_transport = transport.clone();
+    let original_host = parse_http_url(url)?.1;
+    let effective_timeout = timeout_ms.clamp(2_000, 30_000);
+
+    for _hop in 0..=MAX_HTTP_REDIRECTS {
+        let (https, host, port, path) = parse_http_url(&current_url)?;
+        if matches!(current_transport, UpdateTransport::PreferredIp(_))
+            && !host.eq_ignore_ascii_case(&original_host)
         {
-            break;
+            current_transport = UpdateTransport::DirectNoProxy;
         }
-        out.extend_from_slice(&chunk[..read as usize]);
+        let (session_ptr, _tunnel) = open_transport_session(
+            &ua,
+            &host,
+            https,
+            port,
+            &current_transport,
+            effective_timeout as u64,
+        )?;
+        let session = HNet(session_ptr);
+        if session.0.is_null() {
+            return Err("初始化网络会话失败".into());
+        }
+        let host_w = wide(&host);
+        let conn = HNet(unsafe { WinHttpConnect(session.0, host_w.as_ptr(), port, 0) });
+        if conn.0.is_null() {
+            return Err(format!("无法连接到 {host}"));
+        }
+        let verb = wide("GET");
+        let path_w = wide(&path);
+        let flags = if https { WINHTTP_FLAG_SECURE } else { 0 };
+        let req = HNet(unsafe {
+            WinHttpOpenRequest(
+                conn.0,
+                verb.as_ptr(),
+                path_w.as_ptr(),
+                null(),
+                null(),
+                null(),
+                flags,
+            )
+        });
+        if req.0.is_null() {
+            return Err("创建更新请求失败".into());
+        }
+        let policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+        unsafe {
+            WinHttpSetOption(
+                req.0,
+                WINHTTP_OPTION_REDIRECT_POLICY,
+                (&policy as *const u32).cast(),
+                std::mem::size_of::<u32>() as u32,
+            );
+            WinHttpSetTimeouts(
+                req.0,
+                effective_timeout,
+                effective_timeout,
+                effective_timeout,
+                effective_timeout + 5_000,
+            );
+        }
+        let hdr = if host.eq_ignore_ascii_case("api.github.com") {
+            wide("Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n")
+        } else {
+            wide("Accept: application/atom+xml,text/html,*/*\r\n")
+        };
+        if unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) } == 0
+            || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0
+        {
+            let hint = match &current_transport {
+                UpdateTransport::CustomProxy(proxy) => {
+                    format!("代理 {proxy} 连接失败")
+                }
+                UpdateTransport::PreferredIp(ip) => format!("优选 IP {ip} 连接 {host} 失败"),
+                UpdateTransport::DirectNoProxy => format!("直连 {host} 失败"),
+                UpdateTransport::SystemProxy => format!("连接 {host} 超时或失败"),
+            };
+            return Err(hint);
+        }
+        let mut status = 0u32;
+        let mut slen = std::mem::size_of::<u32>() as u32;
+        unsafe {
+            WinHttpQueryHeaders(
+                req.0,
+                WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                null(),
+                (&mut status as *mut u32).cast(),
+                &mut slen,
+                null_mut(),
+            );
+        }
+        if matches!(status, 301 | 302 | 303 | 307 | 308) {
+            let Some(loc) = query_winhttp_header_string(req.0, WINHTTP_QUERY_LOCATION) else {
+                return Err(format!("服务端返回 HTTP {status} 但缺少重定向地址"));
+            };
+            current_url = resolve_redirect_url(&current_url, &loc)?;
+            continue;
+        }
+        if status == 403 {
+            return Err("GitHub 请求频率受限（HTTP 403）".into());
+        }
+        if !(200..300).contains(&status) {
+            return Err(format!("服务器返回 HTTP {status}"));
+        }
+        let mut out = Vec::new();
+        loop {
+            let mut avail = 0u32;
+            if unsafe { WinHttpQueryDataAvailable(req.0, &mut avail) } == 0 || avail == 0 {
+                break;
+            }
+            let take = (avail as usize).min(65_536);
+            if out.len() + take > max_bytes {
+                return Err("响应体积超限".into());
+            }
+            let mut chunk = vec![0u8; take];
+            let mut read = 0u32;
+            if unsafe { WinHttpReadData(req.0, chunk.as_mut_ptr().cast(), take as u32, &mut read) } == 0
+                || read == 0
+            {
+                break;
+            }
+            out.extend_from_slice(&chunk[..read as usize]);
+        }
+        return Ok(String::from_utf8_lossy(&out).into_owned());
     }
-    Ok(String::from_utf8_lossy(&out).into_owned())
+    Err("重定向次数过多".into())
 }
 
 #[cfg(not(windows))]
-fn http_get_github_text(_url: &str, _max_bytes: usize) -> Result<String, String> {
+fn http_get_text_with_transport(
+    _url: &str,
+    _max_bytes: usize,
+    _transport: &UpdateTransport,
+    _timeout_ms: i32,
+) -> Result<String, String> {
     Err("仅支持 Windows 平台检查更新".into())
 }
 
 #[cfg(windows)]
-fn http_download_github_asset<F: FnMut(u64, u64)>(
+fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
     url: &str,
     dest: &Path,
+    expected_size: u64,
+    transport: &UpdateTransport,
     cancel: &Arc<AtomicBool>,
     mut on_progress: F,
-) -> Result<(), String> {
+) -> Result<u64, String> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
         WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryDataAvailable,
         WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
-        WinHttpSetTimeouts,
-        WINHTTP_FLAG_SECURE, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_FLAG_NUMBER,
+        WinHttpSetOption, WinHttpSetTimeouts, WINHTTP_FLAG_SECURE,
+        WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
+        WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_QUERY_CONTENT_TYPE,
+        WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION,
         WINHTTP_QUERY_STATUS_CODE,
     };
 
@@ -1449,121 +2916,241 @@ fn http_download_github_asset<F: FnMut(u64, u64)>(
         s.encode_utf16().chain([0]).collect()
     }
 
-    let (https, host, port, path) = parse_http_url(url)?;
     let ua = wide(&format!("HarborDock/{}", crate::app_version()));
-    let proxy_choice = resolve_github_proxy_choice();
-    let session = HNet(unsafe { open_github_winhttp_session(&ua, &proxy_choice) });
-    if session.0.is_null() {
-        return Err("初始化下载会话失败".into());
-    }
-    let host_w = wide(&host);
-    let conn = HNet(unsafe { WinHttpConnect(session.0, host_w.as_ptr(), port, 0) });
-    if conn.0.is_null() {
-        return Err(format!("无法连接下载服务器：{host}"));
-    }
-    let verb = wide("GET");
-    let path_w = wide(&path);
-    let flags = if https { WINHTTP_FLAG_SECURE } else { 0 };
-    let req = HNet(unsafe {
-        WinHttpOpenRequest(
-            conn.0,
-            verb.as_ptr(),
-            path_w.as_ptr(),
-            null(),
-            null(),
-            null(),
-            flags,
-        )
-    });
-    if req.0.is_null() {
-        return Err("创建下载请求失败".into());
-    }
-    unsafe {
-        WinHttpSetTimeouts(req.0, 12_000, 12_000, 30_000, 60_000);
-    }
-    let hdr = wide("Accept: application/octet-stream, */*\r\n");
-    if unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) } == 0
-        || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0
-    {
-        return Err("下载连接中断，请检查网络或代理设置".into());
-    }
-    let mut status = 0u32;
-    let mut slen = std::mem::size_of::<u32>() as u32;
-    unsafe {
-        WinHttpQueryHeaders(
-            req.0,
-            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            null(),
-            (&mut status as *mut u32).cast(),
-            &mut slen,
-            null_mut(),
-        );
-    }
-    if !(200..300).contains(&status) {
-        return Err(format!("下载源返回 HTTP {status}"));
-    }
-    let mut total_u32 = 0u32;
-    let mut clen = std::mem::size_of::<u32>() as u32;
-    let total = if unsafe {
-        WinHttpQueryHeaders(
-            req.0,
-            WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
-            null(),
-            (&mut total_u32 as *mut u32).cast(),
-            &mut clen,
-            null_mut(),
-        )
-    } != 0
-    {
-        u64::from(total_u32)
-    } else {
-        0
-    };
-    if total > MAX_PACKAGE_BYTES {
-        return Err("更新包体积超出安全上限".into());
-    }
+    let original_host = parse_http_url(url)?.1;
+    let mut allow_resume = true;
 
-    let mut file = fs::File::create(dest).map_err(|e| format!("创建暂存文件失败：{e}"))?;
-    let mut done = 0u64;
-    let mut buf = vec![0u8; 65_536];
-    loop {
-        if cancel.load(AtomicOrdering::Relaxed) {
-            return Err("__CANCELLED__".into());
+    for _attempt in 0..2 {
+        let existing_len = if allow_resume {
+            fs::metadata(dest)
+                .map(|m| m.len())
+                .ok()
+                .filter(|&len| {
+                    len > 0
+                        && len < MAX_PACKAGE_BYTES
+                        && (expected_size == 0 || len < expected_size)
+                })
+                .unwrap_or(0)
+        } else {
+            0
+        };
+
+        let mut current_url = url.to_string();
+        let mut current_transport = transport.clone();
+        let mut retry_clean_range = false;
+
+        for _hop in 0..=MAX_HTTP_REDIRECTS {
+            if cancel.load(AtomicOrdering::Relaxed) {
+                return Err("__CANCELLED__".into());
+            }
+            let (https, host, port, path) = parse_http_url(&current_url)?;
+            if matches!(current_transport, UpdateTransport::PreferredIp(_))
+                && !host.eq_ignore_ascii_case(&original_host)
+            {
+                current_transport = UpdateTransport::DirectNoProxy;
+            }
+            let (session_ptr, _tunnel) =
+                open_transport_session(&ua, &host, https, port, &current_transport, 12_000)?;
+            let session = HNet(session_ptr);
+            if session.0.is_null() {
+                return Err("初始化下载会话失败".into());
+            }
+            let host_w = wide(&host);
+            let conn = HNet(unsafe { WinHttpConnect(session.0, host_w.as_ptr(), port, 0) });
+            if conn.0.is_null() {
+                return Err(format!("无法连接下载服务器：{host}"));
+            }
+            let verb = wide("GET");
+            let path_w = wide(&path);
+            let flags = if https { WINHTTP_FLAG_SECURE } else { 0 };
+            let req = HNet(unsafe {
+                WinHttpOpenRequest(
+                    conn.0,
+                    verb.as_ptr(),
+                    path_w.as_ptr(),
+                    null(),
+                    null(),
+                    null(),
+                    flags,
+                )
+            });
+            if req.0.is_null() {
+                return Err("创建下载请求失败".into());
+            }
+            let policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+            unsafe {
+                WinHttpSetOption(
+                    req.0,
+                    WINHTTP_OPTION_REDIRECT_POLICY,
+                    (&policy as *const u32).cast(),
+                    std::mem::size_of::<u32>() as u32,
+                );
+                WinHttpSetTimeouts(req.0, 12_000, 12_000, 30_000, 60_000);
+            }
+            let hdr_str = if existing_len > 0 {
+                format!(
+                    "Accept: application/octet-stream, */*\r\nRange: bytes={existing_len}-\r\n"
+                )
+            } else {
+                "Accept: application/octet-stream, */*\r\n".to_string()
+            };
+            let hdr = wide(&hdr_str);
+            if unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) } == 0
+                || unsafe { WinHttpReceiveResponse(req.0, null_mut()) } == 0
+            {
+                return Err(format!("下载连接中断（{host}）"));
+            }
+            let mut status = 0u32;
+            let mut slen = std::mem::size_of::<u32>() as u32;
+            unsafe {
+                WinHttpQueryHeaders(
+                    req.0,
+                    WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                    null(),
+                    (&mut status as *mut u32).cast(),
+                    &mut slen,
+                    null_mut(),
+                );
+            }
+            if matches!(status, 301 | 302 | 303 | 307 | 308) {
+                let Some(loc) = query_winhttp_header_string(req.0, WINHTTP_QUERY_LOCATION) else {
+                    return Err(format!("下载源返回 HTTP {status} 但缺少跳转地址"));
+                };
+                current_url = resolve_redirect_url(&current_url, &loc)?;
+                continue;
+            }
+            if status == 416 && existing_len > 0 {
+                let _ = fs::remove_file(dest);
+                allow_resume = false;
+                retry_clean_range = true;
+                break;
+            }
+            if !(200..300).contains(&status) {
+                return Err(format!("下载源返回 HTTP {status}"));
+            }
+            if let Some(ctype) = query_winhttp_header_string(req.0, WINHTTP_QUERY_CONTENT_TYPE) {
+                let low = ctype.to_ascii_lowercase();
+                if low.contains("text/html") || low.contains("application/xhtml") {
+                    return Err("镜像返回了网页而非安装包文件".into());
+                }
+            }
+
+            let mut total_u32 = 0u32;
+            let mut clen = std::mem::size_of::<u32>() as u32;
+            let content_len = if unsafe {
+                WinHttpQueryHeaders(
+                    req.0,
+                    WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
+                    null(),
+                    (&mut total_u32 as *mut u32).cast(),
+                    &mut clen,
+                    null_mut(),
+                )
+            } != 0
+            {
+                u64::from(total_u32)
+            } else {
+                0
+            };
+
+            let mut resumed_from = 0u64;
+            let mut total = content_len;
+            if status == 206 && existing_len > 0 {
+                if let Some((start, _end, range_total)) = query_winhttp_header_string(
+                    req.0,
+                    WINHTTP_QUERY_CONTENT_RANGE,
+                )
+                .and_then(|val| parse_content_range_header(&val))
+                {
+                    let size_compatible = expected_size == 0
+                        || range_total.is_none_or(|rt| rt == expected_size);
+                    if start == existing_len && size_compatible {
+                        resumed_from = existing_len;
+                        total = range_total.unwrap_or_else(|| {
+                            if content_len > 0 {
+                                existing_len.saturating_add(content_len)
+                            } else {
+                                expected_size
+                            }
+                        });
+                    } else {
+                        let _ = fs::remove_file(dest);
+                        allow_resume = false;
+                        retry_clean_range = true;
+                        break;
+                    }
+                } else {
+                    let _ = fs::remove_file(dest);
+                    allow_resume = false;
+                    retry_clean_range = true;
+                    break;
+                }
+            }
+
+            if total > MAX_PACKAGE_BYTES {
+                return Err("更新包体积超出安全上限".into());
+            }
+
+            let mut file = if resumed_from > 0 {
+                fs::OpenOptions::new()
+                    .append(true)
+                    .open(dest)
+                    .map_err(|e| format!("打开续传暂存文件失败：{e}"))?
+            } else {
+                fs::File::create(dest).map_err(|e| format!("创建暂存文件失败：{e}"))?
+            };
+            let mut done = resumed_from;
+            if resumed_from > 0 {
+                on_progress(done, total, resumed_from);
+            }
+            let mut buf = vec![0u8; 65_536];
+            loop {
+                if cancel.load(AtomicOrdering::Relaxed) {
+                    return Err("__CANCELLED__".into());
+                }
+                let mut avail = 0u32;
+                if unsafe { WinHttpQueryDataAvailable(req.0, &mut avail) } == 0 || avail == 0 {
+                    break;
+                }
+                let want = (avail as usize).min(buf.len());
+                let mut read = 0u32;
+                if unsafe { WinHttpReadData(req.0, buf.as_mut_ptr().cast(), want as u32, &mut read) }
+                    == 0
+                    || read == 0
+                {
+                    break;
+                }
+                done = done.saturating_add(u64::from(read));
+                if done > MAX_PACKAGE_BYTES {
+                    return Err("更新包体积超出安全上限".into());
+                }
+                file.write_all(&buf[..read as usize])
+                    .map_err(|e| format!("写入更新包失败：{e}"))?;
+                on_progress(done, total, resumed_from);
+            }
+            file.flush().map_err(|e| format!("落盘更新包失败：{e}"))?;
+            if done < 64 * 1024 {
+                return Err("下载内容不完整，请重试".into());
+            }
+            on_progress(done, total.max(done), resumed_from);
+            return Ok(resumed_from);
         }
-        let mut avail = 0u32;
-        if unsafe { WinHttpQueryDataAvailable(req.0, &mut avail) } == 0 || avail == 0 {
-            break;
+        if !retry_clean_range {
+            return Err("下载重定向次数过多".into());
         }
-        let want = (avail as usize).min(buf.len());
-        let mut read = 0u32;
-        if unsafe { WinHttpReadData(req.0, buf.as_mut_ptr().cast(), want as u32, &mut read) } == 0
-            || read == 0
-        {
-            break;
-        }
-        done = done.saturating_add(u64::from(read));
-        if done > MAX_PACKAGE_BYTES {
-            return Err("更新包体积超出安全上限".into());
-        }
-        file.write_all(&buf[..read as usize])
-            .map_err(|e| format!("写入更新包失败：{e}"))?;
-        on_progress(done, total);
     }
-    file.flush().map_err(|e| format!("落盘更新包失败：{e}"))?;
-    if done < 64 * 1024 {
-        return Err("下载内容不完整，请重试".into());
-    }
-    on_progress(done, total.max(done));
-    Ok(())
+    Err("下载初始化失败，请重试".into())
 }
 
 #[cfg(not(windows))]
-fn http_download_github_asset<F: FnMut(u64, u64)>(
+fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
     _url: &str,
     _dest: &Path,
+    _expected_size: u64,
+    _transport: &UpdateTransport,
     _cancel: &Arc<AtomicBool>,
     _on_progress: F,
-) -> Result<(), String> {
+) -> Result<u64, String> {
     Err("仅支持 Windows 平台下载更新".into())
 }
 
@@ -1741,5 +3328,290 @@ mod tests {
             sums.as_deref(),
             Some("https://github.com/gypg/HarborDesk/releases/download/v0.7.0/SHA256SUMS.txt")
         );
+    }
+
+    #[test]
+    fn download_candidates_respect_channel_mode_mirror_limit_order_and_remembered_channel() {
+        let mut state = ShellState::default();
+        state.update_channel_mode = "mirror".into();
+        state.update_mirrors_enabled = true;
+        state.update_mirror_limit = 2;
+        state.update_mirrors = vec![
+            UpdateMirrorEntry {
+                url: "https://m1.example/".into(),
+                enabled: true,
+                builtin: false,
+            },
+            UpdateMirrorEntry {
+                url: "https://m2.example/".into(),
+                enabled: false,
+                builtin: false,
+            },
+            UpdateMirrorEntry {
+                url: "https://m3.example/".into(),
+                enabled: true,
+                builtin: false,
+            },
+            UpdateMirrorEntry {
+                url: "https://m4.example/".into(),
+                enabled: true,
+                builtin: false,
+            },
+        ];
+        let canonical = "https://github.com/gypg/HarborDesk/releases/download/v0.7.1/HarborDock.exe";
+        let mirror_plan = build_download_candidates(canonical, &state, "mirror:https://m3.example/");
+        assert_eq!(
+            mirror_plan[0].url,
+            "https://m1.example/https://github.com/gypg/HarborDesk/releases/download/v0.7.1/HarborDock.exe"
+        );
+        assert_eq!(
+            mirror_plan[1].url,
+            "https://m3.example/https://github.com/gypg/HarborDesk/releases/download/v0.7.1/HarborDock.exe"
+        );
+        assert!(mirror_plan.iter().all(|c| !c.url.contains("m2.example") && !c.url.contains("m4.example")));
+        assert_eq!(mirror_plan[2].id, "system");
+        assert_eq!(mirror_plan[3].id, "direct");
+
+        state.update_channel_mode = "auto".into();
+        state.update_remember_last_channel = true;
+        let auto_plan = build_download_candidates(canonical, &state, "mirror:https://m3.example/");
+        assert_eq!(auto_plan[0].id, "mirror:https://m3.example/");
+        assert_eq!(auto_plan[1].id, "mirror:https://m1.example/");
+
+        state.update_channel_mode = "preferred-ip".into();
+        state.update_preferred_ip = "104.16.132.229".into();
+        let ip_plan = build_download_candidates(canonical, &state, "");
+        assert_eq!(
+            ip_plan[0].transport,
+            UpdateTransport::PreferredIp("104.16.132.229".into())
+        );
+        assert!(ip_plan[0].url.starts_with("https://m1.example/"));
+
+        state.update_channel_mode = "proxy".into();
+        state.update_proxy_url = "socks5://127.0.0.1:10808".into();
+        let proxy_plan = build_download_candidates(canonical, &state, "");
+        assert_eq!(
+            proxy_plan[0].transport,
+            UpdateTransport::CustomProxy("socks=127.0.0.1:10808".into())
+        );
+        assert_eq!(proxy_plan[0].url, canonical);
+
+        state.update_channel_mode = "direct".into();
+        let direct_plan = build_download_candidates(canonical, &state, "");
+        assert_eq!(direct_plan.len(), 2);
+        assert_eq!(direct_plan[0].transport, UpdateTransport::SystemProxy);
+        assert_eq!(direct_plan[1].transport, UpdateTransport::DirectNoProxy);
+    }
+
+    #[test]
+    fn content_range_and_prerelease_filter_behave_accurately() {
+        assert_eq!(
+            parse_content_range_header("bytes 1024-2047/4096"),
+            Some((1024, 2047, Some(4096)))
+        );
+        assert_eq!(
+            parse_content_range_header("bytes 500-999/*"),
+            Some((500, 999, None))
+        );
+        assert_eq!(parse_content_range_header("invalid"), None);
+
+        let sample = r#"[
+          {"tag_name":"v0.8.0-preview.1","draft":false,"prerelease":true,"name":"Preview","assets":[]},
+          {"tag_name":"v0.7.1","draft":false,"prerelease":false,"name":"Stable","assets":[]}
+        ]"#;
+        let stable_only = parse_github_releases_json_with_options(sample, "0.7.0", false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(stable_only.version, "0.7.1");
+        let with_pre = parse_github_releases_json_with_options(sample, "0.7.0", true)
+            .unwrap()
+            .unwrap();
+        assert_eq!(with_pre.version, "0.8.0-preview.1");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn http_get_text_follows_redirects_manually() {
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    break;
+                };
+                let mut req_buf = [0u8; 2048];
+                let n = stream.read(&mut req_buf).unwrap_or(0);
+                let req_str = String::from_utf8_lossy(&req_buf[..n]);
+                let first_line = req_str.lines().next().unwrap_or("");
+                if first_line.starts_with("GET /start ") {
+                    let resp = "HTTP/1.1 302 Found\r\nLocation: /final\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                    let _ = stream.write_all(resp.as_bytes());
+                } else {
+                    let body = "<feed><entry><title>v0.7.2</title></entry></feed>";
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/atom+xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                }
+            }
+        });
+
+        let url = format!("http://127.0.0.1:{port}/start");
+        let text = http_get_text_with_transport(
+            &url,
+            MAX_RELEASE_API_BYTES,
+            &UpdateTransport::DirectNoProxy,
+            5_000,
+        )
+        .unwrap();
+        assert!(text.contains("v0.7.2"));
+        let _ = server.join();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn http_download_supports_range_resume_416_recovery_and_rejects_html() {
+        use std::net::TcpListener;
+
+        let payload: Vec<u8> = (0..(128 * 1024))
+            .map(|idx| ((idx * 31 + 17) & 0xff) as u8)
+            .collect();
+        let expected_sha = sha256_bytes(&payload);
+        let payload_srv = payload.clone();
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            for _ in 0..4 {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    break;
+                };
+                let mut req_buf = [0u8; 4096];
+                let n = stream.read(&mut req_buf).unwrap_or(0);
+                let req_str = String::from_utf8_lossy(&req_buf[..n]);
+                let first_line = req_str.lines().next().unwrap_or("");
+                let has_range = req_str
+                    .lines()
+                    .any(|line| line.to_ascii_lowercase().starts_with("range: bytes=32768-"));
+                if first_line.starts_with("GET /html ") {
+                    let body = "<html><body>Mirror Error Page</body></html>";
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                } else if first_line.starts_with("GET /bin ") && has_range {
+                    let slice = &payload_srv[32768..];
+                    let header = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Type: application/octet-stream\r\nContent-Range: bytes 32768-{}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload_srv.len() - 1,
+                        payload_srv.len(),
+                        slice.len()
+                    );
+                    let _ = stream.write_all(header.as_bytes());
+                    let _ = stream.write_all(slice);
+                } else if first_line.starts_with("GET /stale ") && has_range {
+                    let resp = "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                    let _ = stream.write_all(resp.as_bytes());
+                } else if first_line.starts_with("GET /stale ") {
+                    let header = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload_srv.len()
+                    );
+                    let _ = stream.write_all(header.as_bytes());
+                    let _ = stream.write_all(&payload_srv);
+                }
+            }
+        });
+
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "harbor-updater-http-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&tmp_dir);
+        fs::create_dir_all(&tmp_dir).unwrap();
+        let cancel = Arc::new(AtomicBool::new(false));
+
+        let html_dest = tmp_dir.join("html.part");
+        let html_err = http_download_asset_with_transport(
+            &format!("http://127.0.0.1:{port}/html"),
+            &html_dest,
+            payload.len() as u64,
+            &UpdateTransport::DirectNoProxy,
+            &cancel,
+            |_, _, _| {},
+        )
+        .unwrap_err();
+        assert!(html_err.contains("网页"));
+
+        let resume_dest = tmp_dir.join("resume.part");
+        fs::write(&resume_dest, &payload[..32768]).unwrap();
+        let resumed = http_download_asset_with_transport(
+            &format!("http://127.0.0.1:{port}/bin"),
+            &resume_dest,
+            payload.len() as u64,
+            &UpdateTransport::DirectNoProxy,
+            &cancel,
+            |_, _, _| {},
+        )
+        .unwrap();
+        assert_eq!(resumed, 32768);
+        assert_eq!(sha256_file(&resume_dest).unwrap(), expected_sha);
+
+        let stale_dest = tmp_dir.join("stale.part");
+        fs::write(&stale_dest, &payload[..32768]).unwrap();
+        let recovered = http_download_asset_with_transport(
+            &format!("http://127.0.0.1:{port}/stale"),
+            &stale_dest,
+            payload.len() as u64,
+            &UpdateTransport::DirectNoProxy,
+            &cancel,
+            |_, _, _| {},
+        )
+        .unwrap();
+        assert_eq!(recovered, 0);
+        assert_eq!(sha256_file(&stale_dest).unwrap(), expected_sha);
+
+        let _ = fs::remove_dir_all(&tmp_dir);
+        let _ = server.join();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "live network probe against GitHub and default mirrors"]
+    fn live_update_channels_probe_smoke() {
+        let mut ok_channels = Vec::new();
+        for &mirror in harbor_app_preferences::shell_state::DEFAULT_UPDATE_MIRRORS {
+            let target = apply_mirror_prefix(mirror, GITHUB_RELEASES_ATOM);
+            let started = Instant::now();
+            if let Ok(body) = http_get_text_with_transport(
+                &target,
+                MAX_RELEASE_API_BYTES,
+                &UpdateTransport::SystemProxy,
+                6_000,
+            ) {
+                if body.contains("<feed") || body.contains("<entry>") {
+                    ok_channels.push(format!("{mirror} ({}ms)", started.elapsed().as_millis()));
+                }
+            }
+        }
+        let started = Instant::now();
+        if let Ok(body) = http_get_text_with_transport(
+            GITHUB_RELEASES_ATOM,
+            MAX_RELEASE_API_BYTES,
+            &UpdateTransport::SystemProxy,
+            6_000,
+        ) {
+            if body.contains("<feed") || body.contains("<entry>") {
+                ok_channels.push(format!("direct ({}ms)", started.elapsed().as_millis()));
+            }
+        }
+        println!("Live reachable update channels: {ok_channels:?}");
+        assert!(!ok_channels.is_empty(), "expected at least one reachable update channel");
     }
 }

@@ -333,6 +333,28 @@ mod tests {
     }
 
     #[test]
+    fn update_channel_and_mirror_controls_are_wired_in_studio_ui() {
+        let html = include_str!("ui/studio.html");
+        for token in [
+            "setUpdateChannelConfig",
+            "addUpdateMirror",
+            "removeUpdateMirror",
+            "toggleUpdateMirror",
+            "moveUpdateMirror",
+            "resetUpdateMirrors",
+            "probeUpdateChannels",
+            "sortUpdateMirrorsBySpeed",
+            "updMirrorLimitInput",
+            "updChannelMeta",
+        ] {
+            assert!(
+                html.contains(token),
+                "studio.html should wire update channel control `{token}`"
+            );
+        }
+    }
+
+    #[test]
     fn all_embedded_ui_stylesheets_have_balanced_braces() {
         let surfaces = [
             ("studio.html", include_str!("ui/studio.html")),

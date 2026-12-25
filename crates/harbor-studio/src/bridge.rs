@@ -4231,6 +4231,159 @@ impl StudioBridge {
                     ),
                 }
             }
+            "setUpdateChannelConfig" => {
+                let channel_mode = req.payload.get("channelMode").and_then(Value::as_str);
+                let mirrors_enabled = req.payload.get("mirrorsEnabled").and_then(Value::as_bool);
+                let mirror_limit = req
+                    .payload
+                    .get("mirrorLimit")
+                    .and_then(Value::as_u64)
+                    .map(|val| val.min(u64::from(u8::MAX)) as u8);
+                let proxy_url = req.payload.get("proxyUrl").and_then(Value::as_str);
+                let preferred_ip = req.payload.get("preferredIp").and_then(Value::as_str);
+                let remember_last = req
+                    .payload
+                    .get("rememberLastChannel")
+                    .and_then(Value::as_bool);
+                let include_pre = req
+                    .payload
+                    .get("includePrerelease")
+                    .and_then(Value::as_bool);
+                match crate::updater::set_channel_config(
+                    channel_mode,
+                    mirrors_enabled,
+                    mirror_limit,
+                    proxy_url,
+                    preferred_ip,
+                    remember_last,
+                    include_pre,
+                ) {
+                    Ok(upd) => {
+                        let toast = req
+                            .payload
+                            .get("toast")
+                            .and_then(Value::as_str)
+                            .unwrap_or("已更新下载通道配置");
+                        (
+                            None,
+                            json!({ "type": "result", "replyTo": id, "ok": true, "update": upd, "toast": toast }),
+                        )
+                    }
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                    ),
+                }
+            }
+            "addUpdateMirror" => {
+                let url = req.payload.get("url").and_then(Value::as_str).unwrap_or("");
+                let prepend = req
+                    .payload
+                    .get("prepend")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                match crate::updater::add_mirror(url, prepend) {
+                    Ok(upd) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "update": upd, "toast": "已添加自定义 GitHub 镜像" }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                    ),
+                }
+            }
+            "removeUpdateMirror" => {
+                let url = req.payload.get("url").and_then(Value::as_str).unwrap_or("");
+                match crate::updater::remove_mirror(url) {
+                    Ok(upd) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "update": upd, "toast": "已移除该 GitHub 镜像" }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                    ),
+                }
+            }
+            "toggleUpdateMirror" => {
+                let url = req.payload.get("url").and_then(Value::as_str).unwrap_or("");
+                let enabled = req
+                    .payload
+                    .get("enabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                match crate::updater::toggle_mirror(url, enabled) {
+                    Ok(upd) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "update": upd }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                    ),
+                }
+            }
+            "moveUpdateMirror" => {
+                let index = req
+                    .payload
+                    .get("index")
+                    .and_then(Value::as_u64)
+                    .map(|val| val as usize)
+                    .unwrap_or(usize::MAX);
+                let direction = req
+                    .payload
+                    .get("direction")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match crate::updater::move_mirror(index, direction) {
+                    Ok(upd) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "update": upd }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                    ),
+                }
+            }
+            "resetUpdateMirrors" => match crate::updater::reset_mirrors() {
+                Ok(upd) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "update": upd, "toast": "已恢复默认 GitHub 镜像列表与数量设置" }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                ),
+            },
+            "probeUpdateChannels" => {
+                let apply_best_ip = req
+                    .payload
+                    .get("applyBestIp")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                match crate::updater::start_channel_probe(apply_best_ip) {
+                    Ok(upd) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": true, "update": upd }),
+                    ),
+                    Err(e) => (
+                        None,
+                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                    ),
+                }
+            }
+            "sortUpdateMirrorsBySpeed" => match crate::updater::sort_mirrors_by_speed() {
+                Ok(upd) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": true, "update": upd, "toast": "已按测速延迟自动重排镜像优先顺序" }),
+                ),
+                Err(e) => (
+                    None,
+                    json!({ "type": "result", "replyTo": id, "ok": false, "error": e, "update": crate::updater::state_json() }),
+                ),
+            },
             other => (
                 None,
                 json!({ "type": "result", "replyTo": id, "ok": false, "error": format!("未注册操作：{other}") }),

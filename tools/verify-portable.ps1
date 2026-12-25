@@ -75,10 +75,11 @@ try {
         }
         if (!$listed.Count -or !$listed.SetEquals($packages)) { throw 'Cargo license files and index differ' }
         $proof = (Read-Note $files['docs/verification.json']) | ConvertFrom-Json
-        if ($proof.version -cnotmatch '^HarborDesk Dock \d+\.\d+\.\d+-preview\.\d+$' -or $proof.binary_sha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid EXE verification record' }
-        $v = [regex]::Match($proof.version, '^HarborDesk Dock (\d+\.\d+\.\d+)-preview\.(\d+)$')
+        if ($proof.version -cnotmatch '^HarborDesk Dock \d+\.\d+\.\d+(?:-preview\.\d+)?$' -or $proof.binary_sha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid EXE verification record' }
+        $v = [regex]::Match($proof.version, '^HarborDesk Dock (\d+\.\d+\.\d+)(?:-preview\.(\d+))?$')
         $coreVersion = [version]$v.Groups[1].Value
-        $needsLunar = $coreVersion -gt [version]'0.6.0' -or ($coreVersion -eq [version]'0.6.0' -and [int]$v.Groups[2].Value -ge 15)
+        $previewNumber = if ($v.Groups[2].Success) { [int]$v.Groups[2].Value } else { [int]::MaxValue }
+        $needsLunar = $coreVersion -gt [version]'0.6.0' -or ($coreVersion -eq [version]'0.6.0' -and $previewNumber -ge 15)
         if ($needsLunar) {
             if (!$files.ContainsKey($lunarLicense)) { throw "Missing: $lunarLicense" }
             $note = (Read-Note $files[$lunarLicense]).Replace("`r`n", "`n")

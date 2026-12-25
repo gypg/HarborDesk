@@ -8,13 +8,185 @@ use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, OpenOptions},
     io::{Read, Write},
+    net::Ipv4Addr,
     path::{Path, PathBuf},
     sync::Mutex,
 };
 
 pub const SHELL_STATE_FILE: &str = "shell-state.json";
-const MAX_SHELL_STATE_BYTES: usize = 8192;
+const MAX_SHELL_STATE_BYTES: usize = 16384;
+pub const MAX_UPDATE_MIRRORS: usize = 20;
+pub const DEFAULT_UPDATE_MIRROR_LIMIT: u8 = 4;
+pub const DEFAULT_UPDATE_MIRRORS: &[&str] = &[
+    "https://gh-proxy.com/",
+    "https://edgeone.gh-proxy.com/",
+    "https://ghfast.top/",
+    "https://ghproxy.net/",
+];
 static STATE_IO_LOCK: Mutex<()> = Mutex::new(());
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateMirrorEntry {
+    pub url: String,
+    pub enabled: bool,
+    pub builtin: bool,
+}
+
+impl Default for UpdateMirrorEntry {
+    fn default() -> Self {
+        Self {
+            url: String::new(),
+            enabled: true,
+            builtin: false,
+        }
+    }
+}
+
+pub fn default_update_mirrors() -> Vec<UpdateMirrorEntry> {
+    DEFAULT_UPDATE_MIRRORS
+        .iter()
+        .map(|url| UpdateMirrorEntry {
+            url: (*url).to_string(),
+            enabled: true,
+            builtin: true,
+        })
+        .collect()
+}
+
+fn default_update_mirrors_enabled() -> bool {
+    true
+}
+
+fn default_update_mirror_limit() -> u8 {
+    DEFAULT_UPDATE_MIRROR_LIMIT
+}
+
+fn default_update_remember_last_channel() -> bool {
+    true
+}
+
+fn default_update_include_prerelease() -> bool {
+    true
+}
+
+pub fn normalize_update_channel_mode(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "mirror" => "mirror",
+        "preferred-ip" => "preferred-ip",
+        "proxy" => "proxy",
+        "direct" => "direct",
+        _ => "auto",
+    }
+}
+
+pub fn is_safe_public_ipv4(ip: Ipv4Addr) -> bool {
+    let octets = ip.octets();
+    !(ip.is_private()
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_broadcast()
+        || ip.is_documentation()
+        || ip.is_unspecified()
+        || ip.is_multicast()
+        || (octets[0] == 100 && (64..=127).contains(&octets[1]))
+        || octets[0] == 0
+        || octets[0] >= 240)
+}
+
+pub fn normalize_update_preferred_ip(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    let ip = trimmed
+        .parse::<Ipv4Addr>()
+        .map_err(|_| "优选 IP 必须是合法的 IPv4 地址（例如 1.1.1.1）".to_string())?;
+    if !is_safe_public_ipv4(ip) {
+        return Err("优选 IP 必须是公网 IPv4 地址，不支持内网或回环地址".into());
+    }
+    Ok(ip.to_string())
+}
+
+pub fn normalize_update_mirror_url(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("镜像地址不能为空".into());
+    }
+    if trimmed.len() > 200
+        || trimmed
+            .chars()
+            .any(|ch| ch.is_control() || ch.is_whitespace() || !ch.is_ascii())
+    {
+        return Err("镜像地址包含无效字符或长度超限".into());
+    }
+    let with_scheme = if trimmed.starts_with("https://") {
+        trimmed.to_string()
+    } else if trimmed.starts_with("http://") {
+        return Err("为保证传输安全，GitHub 镜像仅支持 https:// 地址".into());
+    } else if trimmed.contains("://") {
+        return Err("仅支持 https:// 开头的 GitHub 镜像地址".into());
+    } else {
+        format!("https://{trimmed}")
+    };
+    let rest = with_scheme
+        .strip_prefix("https://")
+        .ok_or_else(|| "仅支持 https:// 开头的 GitHub 镜像地址".to_string())?;
+    if rest.contains('?') || rest.contains('#') || rest.contains('@') || rest.contains('\\') {
+        return Err("镜像前缀不能包含查询参数、锚点或认证信息".into());
+    }
+    let (authority, path_raw) = match rest.find('/') {
+        Some(idx) => (&rest[..idx], &rest[idx..]),
+        None => (rest, ""),
+    };
+    if authority.is_empty() {
+        return Err("镜像地址缺少域名".into());
+    }
+    let (host, port_suffix) = match authority.rsplit_once(':') {
+        Some((host_part, port_part)) => {
+            let port = port_part
+                .parse::<u16>()
+                .ok()
+                .filter(|&val| val > 0)
+                .ok_or_else(|| "镜像端口号无效".to_string())?;
+            if port == 443 {
+                (host_part, String::new())
+            } else {
+                (host_part, format!(":{port}"))
+            }
+        }
+        None => (authority, String::new()),
+    };
+    let host_low = host.to_ascii_lowercase();
+    if host_low.is_empty()
+        || host_low == "localhost"
+        || host_low.ends_with(".localhost")
+        || host_low.ends_with(".local")
+        || !host_low.contains('.')
+        || host_low.starts_with('.')
+        || host_low.ends_with('.')
+        || host_low.contains("..")
+        || !host_low
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-'))
+    {
+        return Err("镜像域名格式无效，请填写公网 HTTPS 域名（如 https://ghfast.top/）".into());
+    }
+    if let Ok(ip) = host_low.parse::<Ipv4Addr>() {
+        if !is_safe_public_ipv4(ip) {
+            return Err("镜像地址不能指向内网或本机 IP".into());
+        }
+    }
+    let clean_path = path_raw.trim_end_matches('/');
+    if clean_path.contains("..") {
+        return Err("镜像路径不能包含 ..".into());
+    }
+    if clean_path.is_empty() {
+        Ok(format!("https://{host_low}{port_suffix}/"))
+    } else {
+        Ok(format!("https://{host_low}{port_suffix}{clean_path}/"))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -26,6 +198,19 @@ pub struct ShellState {
     pub custom_proxy_url: String,
     pub cloudflare_acceleration_enabled: bool,
     pub cloudflare_preferred_ips: std::collections::BTreeMap<String, String>,
+    pub update_channel_mode: String,
+    #[serde(default = "default_update_mirrors_enabled")]
+    pub update_mirrors_enabled: bool,
+    #[serde(default = "default_update_mirror_limit")]
+    pub update_mirror_limit: u8,
+    #[serde(default = "default_update_mirrors")]
+    pub update_mirrors: Vec<UpdateMirrorEntry>,
+    pub update_proxy_url: String,
+    pub update_preferred_ip: String,
+    #[serde(default = "default_update_remember_last_channel")]
+    pub update_remember_last_channel: bool,
+    #[serde(default = "default_update_include_prerelease")]
+    pub update_include_prerelease: bool,
     pub desktop_style: String,
     pub menubar_enabled: bool,
     pub menubar_topmost: bool,
@@ -75,6 +260,14 @@ impl Default for ShellState {
             custom_proxy_url: String::new(),
             cloudflare_acceleration_enabled: false,
             cloudflare_preferred_ips: std::collections::BTreeMap::new(),
+            update_channel_mode: "auto".to_string(),
+            update_mirrors_enabled: true,
+            update_mirror_limit: DEFAULT_UPDATE_MIRROR_LIMIT,
+            update_mirrors: default_update_mirrors(),
+            update_proxy_url: String::new(),
+            update_preferred_ip: String::new(),
+            update_remember_last_channel: true,
+            update_include_prerelease: true,
             desktop_style: "fusion".to_string(),
             menubar_enabled: false,
             menubar_topmost: true,
@@ -132,6 +325,38 @@ impl ShellState {
         {
             self.custom_proxy_url.clear();
         }
+        self.update_channel_mode = normalize_update_channel_mode(&self.update_channel_mode).to_string();
+        self.update_mirror_limit = self.update_mirror_limit.clamp(1, MAX_UPDATE_MIRRORS as u8);
+        self.update_proxy_url = self.update_proxy_url.trim().to_string();
+        if self.update_proxy_url.len() > 256
+            || self
+                .update_proxy_url
+                .chars()
+                .any(|ch| ch.is_control() || ch.is_whitespace())
+        {
+            self.update_proxy_url.clear();
+        }
+        self.update_preferred_ip =
+            normalize_update_preferred_ip(&self.update_preferred_ip).unwrap_or_default();
+        let mut seen_mirrors = std::collections::HashSet::new();
+        let mut clean_mirrors = Vec::with_capacity(self.update_mirrors.len().min(MAX_UPDATE_MIRRORS));
+        for entry in self.update_mirrors.drain(..) {
+            let Ok(url) = normalize_update_mirror_url(&entry.url) else {
+                continue;
+            };
+            if seen_mirrors.insert(url.clone()) {
+                let builtin = entry.builtin || DEFAULT_UPDATE_MIRRORS.contains(&url.as_str());
+                clean_mirrors.push(UpdateMirrorEntry {
+                    url,
+                    enabled: entry.enabled,
+                    builtin,
+                });
+                if clean_mirrors.len() >= MAX_UPDATE_MIRRORS {
+                    break;
+                }
+            }
+        }
+        self.update_mirrors = clean_mirrors;
         let normalized_style = match self.desktop_style.trim().to_ascii_lowercase().as_str() {
             "macos" => "macos",
             _ => "fusion",
@@ -424,6 +649,84 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, b"{not-valid-json").unwrap();
         assert_eq!(load_in(&root), ShellState::default());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn update_mirror_and_channel_sanitization_validates_and_deduplicates() {
+        assert_eq!(
+            normalize_update_mirror_url("ghfast.top").unwrap(),
+            "https://ghfast.top/"
+        );
+        assert_eq!(
+            normalize_update_mirror_url("https://GH-PROXY.COM:443/prefix///").unwrap(),
+            "https://gh-proxy.com/prefix/"
+        );
+        assert!(normalize_update_mirror_url("http://ghfast.top/").is_err());
+        assert!(normalize_update_mirror_url("https://127.0.0.1/").is_err());
+        assert!(normalize_update_mirror_url("https://localhost/").is_err());
+        assert!(normalize_update_mirror_url("https://ghfast.top/?a=1").is_err());
+
+        assert_eq!(
+            normalize_update_preferred_ip("1.1.1.1").unwrap(),
+            "1.1.1.1"
+        );
+        assert!(normalize_update_preferred_ip("127.0.0.1").is_err());
+        assert!(normalize_update_preferred_ip("192.168.1.10").is_err());
+
+        let mut state = ShellState::default();
+        state.update_channel_mode = "MIRROR".into();
+        state.update_mirror_limit = 99;
+        state.update_preferred_ip = "10.0.0.1".into();
+        state.update_mirrors = vec![
+            UpdateMirrorEntry {
+                url: "ghfast.top".into(),
+                enabled: true,
+                builtin: false,
+            },
+            UpdateMirrorEntry {
+                url: "https://ghfast.top/".into(),
+                enabled: false,
+                builtin: true,
+            },
+            UpdateMirrorEntry {
+                url: "http://insecure.example/".into(),
+                enabled: true,
+                builtin: false,
+            },
+            UpdateMirrorEntry {
+                url: "https://custom.mirror.example/gh".into(),
+                enabled: true,
+                builtin: false,
+            },
+        ];
+        let clean = state.sanitized();
+        assert_eq!(clean.update_channel_mode, "mirror");
+        assert_eq!(clean.update_mirror_limit, MAX_UPDATE_MIRRORS as u8);
+        assert_eq!(clean.update_preferred_ip, "");
+        assert_eq!(clean.update_mirrors.len(), 2);
+        assert_eq!(clean.update_mirrors[0].url, "https://ghfast.top/");
+        assert!(clean.update_mirrors[0].builtin);
+        assert_eq!(clean.update_mirrors[1].url, "https://custom.mirror.example/gh/");
+        assert!(!clean.update_mirrors[1].builtin);
+    }
+
+    #[test]
+    fn legacy_shell_state_gets_update_channel_defaults() {
+        let root = temp_root("legacy-update-channel");
+        let path = path_in(&root);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, br#"{"dockEdge":"left"}"#).unwrap();
+
+        let state = load_in(&root);
+        assert_eq!(state.dock_edge, "left");
+        assert_eq!(state.update_channel_mode, "auto");
+        assert!(state.update_mirrors_enabled);
+        assert_eq!(state.update_mirror_limit, DEFAULT_UPDATE_MIRROR_LIMIT);
+        assert_eq!(state.update_mirrors, default_update_mirrors());
+        assert!(state.update_remember_last_channel);
+        assert!(state.update_include_prerelease);
+
         let _ = fs::remove_dir_all(&root);
     }
 }

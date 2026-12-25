@@ -18,14 +18,14 @@ def digest(data):
 
 
 def package(ref, executable, out, *, candidate=False):
-    version_pattern = r'\d+\.\d+\.\d+-preview\.\d+'
+    version_pattern = r'\d+\.\d+\.\d+(?:-preview\.\d+)?'
     if candidate:
         if not re.fullmatch(r'[0-9a-f]{40}', ref):
             raise ValueError('A candidate needs the full immutable source commit, not a branch or tag')
         revision = ref
     else:
         if not re.fullmatch('v' + version_pattern, ref):
-            raise ValueError('Expected a release tag vX.Y.Z-preview.N')
+            raise ValueError('Expected a release tag vX.Y.Z or vX.Y.Z-preview.N')
         revision = 'refs/tags/' + ref
     commit = subprocess.check_output(['git','rev-parse','--verify',revision+'^{commit}'], cwd=ROOT,text=True).strip()
     manifest = subprocess.check_output(['git','show',commit+':crates/dock-preview/Cargo.toml'], cwd=ROOT)

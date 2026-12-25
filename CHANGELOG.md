@@ -2,6 +2,11 @@
 
 All notable changes to **HarborDock (HarborDesk)** are documented in this file.
 
+## [0.7.2] - 2026-12-25
+
+- 扩展 GitHub 更新下载策略：支持镜像列表、并发测速、优选 IP、系统代理/自定义代理路由与失败回退。
+- 增强更新诊断、下载进度与 GitHub Releases 多入口解析，保留校验、原子替换和回退流程。
+
 ## [0.7.0] - 2026-12-23
 
 HarborDock 从早期 Dock 原型正式进化为面向 Windows 10/11 的完整 Rust 桌面美化套件，引入全新液态玻璃 Studio 主控台、自动隐去灵动岛、双桌面风格、动态与在线壁纸中心以及 GitHub 自动更新系统。

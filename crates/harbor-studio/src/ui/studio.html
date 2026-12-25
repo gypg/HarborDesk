@@ -2180,6 +2180,73 @@ svg { display: block; }
   backdrop-filter: blur(14px); transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 .hero-btn-mini:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.30); color: #fff; }
+.upd-channel-meta {
+  display: none; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 0 10px; padding: 7px 11px; border-radius: 10px;
+  background: rgba(56, 189, 248, 0.10); border: 1px solid rgba(56, 189, 248, 0.24);
+  color: var(--text); font-size: 11.5px; line-height: 1.45;
+}
+.upd-channel-meta.show { display: flex; }
+.upd-channel-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  background: rgba(56, 189, 248, 0.18); color: #7dd3fc;
+}
+.upd-mirror-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.upd-mirror-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; border-radius: 11px;
+  background: rgba(128, 128, 128, 0.08); border: 1px solid var(--border);
+  transition: opacity 150ms ease, border-color 150ms ease;
+}
+.upd-mirror-item.disabled { opacity: 0.56; }
+.upd-mirror-item.over-limit { opacity: 0.72; border-style: dashed; }
+.upd-mirror-main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.upd-mirror-rank {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; height: 22px; padding: 0 6px; border-radius: 7px;
+  font-size: 11px; font-weight: 700; font-family: ui-monospace, Consolas, monospace;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text);
+}
+.upd-mirror-url {
+  font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.upd-mirror-tag {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 600; border: 1px solid var(--border); color: var(--muted);
+  flex-shrink: 0;
+}
+.upd-mirror-tag.custom {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  color: var(--text);
+}
+.upd-mirror-tag.warn {
+  background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.36); color: #fcd34d;
+}
+.upd-mirror-latency {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 600; flex-shrink: 0;
+}
+.upd-mirror-latency.ok { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.36); }
+.upd-mirror-latency.err { background: rgba(248, 113, 113, 0.14); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.32); }
+.upd-mirror-ops { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.upd-mini-btn {
+  height: 24px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--border);
+  background: rgba(128, 128, 128, 0.12); color: var(--text); font-size: 11px; font-weight: 600;
+  cursor: pointer; transition: background 140ms ease, border-color 140ms ease;
+}
+.upd-mini-btn:hover:not(:disabled) { background: rgba(128, 128, 128, 0.24); }
+.upd-mini-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.upd-mini-btn.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.22); border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
+.upd-stepper { display: inline-flex; align-items: center; gap: 4px; }
+.upd-stepper input {
+  width: 54px; height: 28px; text-align: center; border-radius: 8px;
+  border: 1px solid var(--border); background: rgba(128, 128, 128, 0.10);
+  color: var(--text); font-size: 12.5px; font-weight: 600;
+}
+.upd-probe-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -2450,6 +2517,7 @@ svg { display: block; }
       </div>
       <div class="upd-ver-row" id="updVerRow"></div>
       <div class="upd-notes" id="updNotes"></div>
+      <div class="upd-channel-meta" id="updChannelMeta"></div>
       <div class="upd-progress-box" id="updProgBox">
         <div class="upd-prog-top"><span id="updProgLabel">正在从 GitHub 下载更新…</span><span id="updProgPct">0%</span></div>
         <div class="upd-prog-track"><div class="upd-prog-fill" id="updProgFill"></div></div>
@@ -2470,6 +2538,7 @@ svg { display: block; }
       </div>
       <div class="upd-foot-links">
         <button class="upd-link" id="updSkipBtn">跳过此版本</button>
+        <button class="upd-link" id="updChannelConfigBtn">配置下载通道 / 镜像</button>
         <button class="upd-link" id="updGithubBtn">在 GitHub 查看发布页 ↗</button>
       </div>
     </div>
@@ -2507,6 +2576,7 @@ svg { display: block; }
   let setupWasFirstRun = false;
   let networkPollTimer = null;
   let selectedNetworkModeDraft = null;
+  let selectedUpdateChannelModeDraft = null;
   function networkModeSummary(n) {
     const mode = n.networkMode || 'auto';
     const readyCount = typeof n.readyCount === 'number'
@@ -2980,11 +3050,49 @@ svg { display: block; }
     const cleanNotes = (rel.notes || '').trim() || '包含界面精修、性能优化与问题修复，推荐立即更新以获得最佳体验。';
     notes.innerHTML = renderUpdateNotesMarkdown(cleanNotes);
 
+    const channelMeta = document.getElementById('updChannelMeta');
+    if (channelMeta) {
+      const cfg = u.channelConfig || {};
+      const modeNames = {
+        auto: '智能自动',
+        mirror: '镜像加速',
+        'preferred-ip': '优选 IP',
+        proxy: '代理下载',
+        direct: '默认网络'
+      };
+      const modeLabel = modeNames[cfg.channelMode || 'auto'] || '智能自动';
+      const activeCh = (u.activeChannel || '').trim();
+      const summary = (u.attemptSummary || '').trim();
+      const resumed = Number(u.resumedBytes || 0);
+      const showMeta = Boolean(activeCh || summary || u.lastWorkingLabel || cfg.channelMode);
+      channelMeta.classList.toggle('show', showMeta);
+      if (showMeta) {
+        const parts = [`<span class="upd-channel-pill">策略：${esc(modeLabel)}</span>`];
+        if (activeCh && (st === 'checking' || st === 'downloading' || st === 'verifying' || st === 'ready')) {
+          parts.push(`<span>当前通道：${esc(activeCh)}</span>`);
+        } else if (u.lastWorkingLabel) {
+          parts.push(`<span>最近可用：${esc(u.lastWorkingLabel)}</span>`);
+        }
+        if (resumed > 0 && st === 'downloading') {
+          parts.push(`<span class="upd-channel-pill">断点续传 +${fmtBytes(resumed)}</span>`);
+        }
+        if (summary && (st === 'downloading' || st === 'error' || st === 'ready')) {
+          parts.push(`<span style="color:var(--muted);">${esc(summary)}</span>`);
+        }
+        channelMeta.innerHTML = parts.join('');
+      }
+    }
+
     const showProg = st === 'downloading' || st === 'verifying';
     progBox.classList.toggle('show', showProg);
     if (showProg) {
       const pct = st === 'verifying' ? 100 : Math.max(0, Math.min(100, Number(u.percent || 0)));
-      progLabel.textContent = st === 'verifying' ? '正在执行 SHA-256 校验与安全解包…' : '正在从 GitHub 下载更新包…';
+      const chHint = u.activeChannel ? `（${u.activeChannel}）` : '';
+      progLabel.textContent = st === 'verifying'
+        ? `正在执行 SHA-256 校验与安全解包…${chHint}`
+        : (Number(u.resumedBytes || 0) > 0
+          ? `正在断点续传更新包…${chHint}`
+          : `正在下载更新包…${chHint}`);
       progPct.textContent = pct + '%';
       progFill.style.width = pct + '%';
       progBytes.textContent = `${fmtBytes(u.downloadedBytes)} / ${fmtBytes(u.totalBytes || rel.assetSize || 0)}`;
@@ -3031,7 +3139,8 @@ svg { display: block; }
     if (!u) return;
     const prevStatus = updateState && updateState.status;
     updateState = u;
-    const busy = ['checking', 'downloading', 'verifying'].includes(u.status);
+    if (S) S.update = u;
+    const busy = ['checking', 'downloading', 'verifying'].includes(u.status) || Boolean(u.probe && u.probe.running);
     if (busy && !updatePollTimer) {
       updatePollTimer = setInterval(async () => {
         const res = await rpc('getAppUpdateState');
@@ -3045,7 +3154,10 @@ svg { display: block; }
       renderUpdateModal();
     }
     if (activeTab === 'settings' && activeSettingsSec === 'about') {
-      renderAppSettings();
+      const activeId = document.activeElement && document.activeElement.id;
+      if (!['updProxyInput', 'updPreferredIpInput', 'updMirrorAddInput', 'updMirrorLimitInput', 'customProxyInput'].includes(activeId)) {
+        renderAppSettings();
+      }
     }
     if (prevStatus === 'checking' && u.status !== 'checking') {
       if (updateModalManualPending) {
@@ -4386,6 +4498,142 @@ svg { display: block; }
           <button class="lume-switch" role="switch" aria-checked="${!!a.updateReminders}" data-pref-toggle="updateReminders"></button>
         </div>
       </div>
+      <div class="group-label" id="updateChannelSection">更新下载通道与 GitHub 镜像</div>
+      ${(() => {
+        const u = updateState || S.update || {};
+        const cfg = u.channelConfig || {};
+        const probe = u.probe || {};
+        const probeResults = probe.results || {};
+        const activeChannelMode = selectedUpdateChannelModeDraft || cfg.channelMode || 'auto';
+        const mirrors = Array.isArray(cfg.mirrors) ? cfg.mirrors : [];
+        const mirrorsEnabled = cfg.mirrorsEnabled !== false;
+        const mirrorLimit = Math.max(1, Math.min(Number(cfg.maxMirrorCapacity || 20), Number(cfg.mirrorLimit || 4)));
+        const maxCap = Number(cfg.maxMirrorCapacity || 20);
+        const enabledCount = mirrors.filter(m => m && m.enabled !== false).length;
+        const hasProbeLatency = Object.values(probeResults).some(r => r && r.ok && typeof r.latencyMs === 'number');
+        const modeDescMap = {
+          auto: '智能自动（推荐）：优先复用最近可用通道与已启用镜像（可用时自动结合优选 IP），失败自动回退默认网络与官方直连。',
+          mirror: '镜像加速优先：严格按下方镜像列表优先顺序与数量上限依次尝试，全部失败后自动回退默认网络兜底。',
+          'preferred-ip': '优选 IP 通道：通过本地 CONNECT 隧道直连优选公网 IPv4（完整保留 TLS SNI 与证书校验），加速镜像或官方连接。',
+          proxy: '代理下载：通过指定更新代理（或复用下方全局自定义代理）直连 GitHub 与镜像拉取更新。',
+          direct: '默认网络：仅跟随 Windows 系统网络与官方直连 GitHub，不经第三方镜像。'
+        };
+        const probeChip = (label, item) => {
+          if (!item) return '';
+          if (item.ok && typeof item.latencyMs === 'number') {
+            const ipSuffix = item.ip ? ` · ${item.ip}` : '';
+            return `<span class="upd-mirror-latency ok">${esc(label)}${esc(ipSuffix)} ${item.latencyMs}ms</span>`;
+          }
+          return `<span class="upd-mirror-latency err">${esc(label)} 不可达</span>`;
+        };
+        let enabledRank = 0;
+        const mirrorRowsHtml = mirrors.length ? mirrors.map((m, idx) => {
+          const isEnabled = m.enabled !== false;
+          if (isEnabled) enabledRank += 1;
+          const overLimit = isEnabled && enabledRank > mirrorLimit;
+          const pInfo = probeResults[m.url];
+          const latencyBadge = pInfo
+            ? (pInfo.ok && typeof pInfo.latencyMs === 'number'
+              ? `<span class="upd-mirror-latency ok">${pInfo.latencyMs} ms</span>`
+              : `<span class="upd-mirror-latency err" title="${esc(pInfo.error || '不可用')}">不可用</span>`)
+            : '';
+          return `
+            <div class="upd-mirror-item ${!isEnabled ? 'disabled' : (overLimit ? 'over-limit' : '')}">
+              <div class="upd-mirror-main">
+                <input type="checkbox" ${isEnabled ? 'checked' : ''} data-toggle-upd-mirror="${esc(m.url)}" title="启用或停用此镜像" />
+                <span class="upd-mirror-rank">${isEnabled ? ('#' + enabledRank) : '停用'}</span>
+                <span class="upd-mirror-url" title="${esc(m.url)}">${esc(m.url)}</span>
+                <span class="upd-mirror-tag ${m.builtin ? '' : 'custom'}">${m.builtin ? '默认' : '自定义'}</span>
+                ${overLimit ? '<span class="upd-mirror-tag warn">超出数量上限</span>' : ''}
+                ${latencyBadge}
+              </div>
+              <div class="upd-mirror-ops">
+                <button class="upd-mini-btn" data-move-upd-mirror="${idx}" data-dir="top" ${idx === 0 ? 'disabled' : ''} title="置顶为第一优先">置顶</button>
+                <button class="upd-mini-btn" data-move-upd-mirror="${idx}" data-dir="up" ${idx === 0 ? 'disabled' : ''} title="提高优先级">↑</button>
+                <button class="upd-mini-btn" data-move-upd-mirror="${idx}" data-dir="down" ${idx === mirrors.length - 1 ? 'disabled' : ''} title="降低优先级">↓</button>
+                <button class="upd-mini-btn danger" data-remove-upd-mirror="${esc(m.url)}" title="从列表中移除">删除</button>
+              </div>
+            </div>`;
+        }).join('') : `<div class="row-desc" style="padding:6px 2px;">当前镜像列表为空，可添加自定义 https:// 镜像前缀，或点击“恢复默认”还原内置镜像。</div>`;
+        return `
+      <div class="setting-group">
+        <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div class="row-copy">
+              <div class="row-title">更新下载策略</div>
+              <div class="row-desc">${esc(modeDescMap[activeChannelMode] || modeDescMap.auto)}</div>
+            </div>
+            <div class="seg-group">
+              <button class="seg-btn ${activeChannelMode === 'auto' ? 'active' : ''}" data-upd-channel-mode="auto">智能自动</button>
+              <button class="seg-btn ${activeChannelMode === 'mirror' ? 'active' : ''}" data-upd-channel-mode="mirror">镜像加速</button>
+              <button class="seg-btn ${activeChannelMode === 'preferred-ip' ? 'active' : ''}" data-upd-channel-mode="preferred-ip">优选 IP</button>
+              <button class="seg-btn ${activeChannelMode === 'proxy' ? 'active' : ''}" data-upd-channel-mode="proxy">代理下载</button>
+              <button class="seg-btn ${activeChannelMode === 'direct' ? 'active' : ''}" data-upd-channel-mode="direct">默认网络</button>
+            </div>
+          </div>
+          <div id="updProxyRow" style="display:${activeChannelMode === 'proxy' ? 'flex' : 'none'};align-items:center;gap:8px;flex-wrap:wrap;">
+            <input id="updProxyInput" class="mini-search" style="flex:1;min-width:240px;" placeholder="留空自动复用全局自定义代理，或填 127.0.0.1:7897 / socks5://127.0.0.1:10808" value="${esc(cfg.proxyUrl || '')}" />
+            <button class="action-pill primary" data-save-upd-proxy="1">保存更新代理</button>
+            ${cfg.effectiveProxyUrl ? `<span class="row-desc">当前生效：${esc(cfg.effectiveProxyUrl)}</span>` : ''}
+          </div>
+          <div id="updPreferredIpRow" style="display:${(activeChannelMode === 'preferred-ip' || Boolean(cfg.preferredIp)) ? 'flex' : 'none'};align-items:center;gap:8px;flex-wrap:wrap;">
+            <input id="updPreferredIpInput" class="mini-search" style="flex:1;min-width:240px;" placeholder="留空自动探测 Cloudflare 优选 IP，或手填公网 IPv4" value="${esc(cfg.preferredIp || '')}" />
+            <button class="action-pill primary" data-save-upd-ip="1">保存优选 IP</button>
+            <button class="action-pill" data-probe-upd-channels="best-ip" ${probe.running ? 'disabled' : ''}>${probe.running ? '探测中…' : '自动优选 IP'}</button>
+            ${cfg.effectivePreferredIp ? `<span class="row-desc">当前优选：${esc(cfg.effectivePreferredIp)}</span>` : ''}
+          </div>
+          <div class="row-desc" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span>${esc(probe.message || (u.lastWorkingLabel ? `最近成功通道：${u.lastWorkingLabel} · 支持断点续传与 SHA-256 防篡改校验` : '支持断点续传、单源校验失败自动切换下一通道与全通道测速'))}</span>
+            ${probe.checkedAt ? `<span>测速于 ${esc(probe.checkedAt)}</span>` : ''}
+          </div>
+          ${(probeResults.__direct__ || probeResults.__proxy__ || probeResults.__preferred_ip__) ? `
+          <div class="upd-probe-chips">
+            ${probeChip('默认网络', probeResults.__direct__)}
+            ${probeChip('代理通道', probeResults.__proxy__)}
+            ${probeChip('优选 IP', probeResults.__preferred_ip__)}
+          </div>` : ''}
+        </div>
+        <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div class="row-copy">
+              <div class="row-title">GitHub 镜像列表与优先顺序</div>
+              <div class="row-desc">已配置 ${mirrors.length}/${maxCap} 个镜像（启用 ${enabledCount} 个），每次更新按优先顺序最多尝试前 ${mirrorLimit} 个启用镜像；安装包仍强制执行 SHA-256 校验。</div>
+            </div>
+            <button class="lume-switch" role="switch" aria-checked="${mirrorsEnabled}" data-upd-toggle="mirrorsEnabled"></button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="row-desc" style="color:var(--text);">自定义尝试镜像数量</span>
+              <div class="upd-stepper">
+                <button class="upd-mini-btn" data-upd-limit-delta="-1" ${mirrorLimit <= 1 ? 'disabled' : ''}>−</button>
+                <input id="updMirrorLimitInput" type="number" min="1" max="${maxCap}" value="${mirrorLimit}" />
+                <button class="upd-mini-btn" data-upd-limit-delta="1" ${mirrorLimit >= maxCap ? 'disabled' : ''}>+</button>
+              </div>
+              <span class="row-desc">个（1–${maxCap}）</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button class="action-pill primary" data-probe-upd-channels="all" ${probe.running ? 'disabled' : ''}>${probe.running ? '测速中…' : '全通道测速'}</button>
+              <button class="action-pill" data-sort-upd-mirrors="1" ${(!hasProbeLatency || probe.running) ? 'disabled' : ''}>按延迟排序</button>
+              <button class="action-pill" data-reset-upd-mirrors="1">恢复默认</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <input id="updMirrorAddInput" class="mini-search" style="flex:1;min-width:240px;" placeholder="添加自定义镜像前缀，如 https://ghfast.top/ 或自建反代域名" />
+            <button class="action-pill primary" data-add-upd-mirror="append">添加镜像</button>
+            <button class="action-pill" data-add-upd-mirror="prepend">添加到首位</button>
+          </div>
+          <div class="upd-mirror-list">${mirrorRowsHtml}</div>
+        </div>
+        <div class="setting-row">
+          <div class="row-copy"><div class="row-title">记住最近可用通道</div><div class="row-desc">智能自动模式下优先复用上次检查或下载成功的通道，减少无效等待</div></div>
+          <button class="lume-switch" role="switch" aria-checked="${cfg.rememberLastChannel !== false}" data-upd-toggle="rememberLastChannel"></button>
+        </div>
+        <div class="setting-row">
+          <div class="row-copy"><div class="row-title">接收预览版更新</div><div class="row-desc">关闭后仅检查并提示正式稳定版 GitHub Release</div></div>
+          <button class="lume-switch" role="switch" aria-checked="${cfg.includePrerelease !== false}" data-upd-toggle="includePrerelease"></button>
+        </div>
+      </div>`;
+      })()}
       <div class="group-label">在线壁纸下载线路</div>
       <div class="setting-group">
         <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:10px;">
@@ -5693,6 +5941,136 @@ svg { display: block; }
       document.getElementById('networkRouteStatus')?.scrollIntoView({ block: 'center' });
       return;
     }
+    const updModeBtn = e.target.closest('[data-upd-channel-mode]');
+    if (updModeBtn) {
+      const targetMode = updModeBtn.dataset.updChannelMode || 'auto';
+      const curCfg = (updateState && updateState.channelConfig) || (S && S.update && S.update.channelConfig) || {};
+      if (targetMode === 'proxy' && !(curCfg.effectiveProxyUrl || '').trim()) {
+        selectedUpdateChannelModeDraft = 'proxy';
+        renderAppSettings();
+        const input = document.getElementById('updProxyInput');
+        if (input) {
+          input.focus();
+          toast('请先填写更新代理地址（如 127.0.0.1:7897）后保存');
+        }
+        return;
+      }
+      selectedUpdateChannelModeDraft = null;
+      const modeLabelMap = {
+        auto: '已切换为智能自动更新通道',
+        mirror: '已切换为 GitHub 镜像加速优先',
+        'preferred-ip': '已切换为优选 IP 更新通道',
+        proxy: '已切换为代理下载更新通道',
+        direct: '已切换为默认网络官方通道'
+      };
+      const res = await rpc('setUpdateChannelConfig', {
+        channelMode: targetMode,
+        toast: modeLabelMap[targetMode] || '已更新下载通道策略'
+      });
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
+    if (e.target.closest('[data-save-upd-proxy]')) {
+      const input = document.getElementById('updProxyInput');
+      const proxyUrl = input ? input.value.trim() : '';
+      const res = await rpc('setUpdateChannelConfig', {
+        channelMode: 'proxy',
+        proxyUrl,
+        toast: proxyUrl ? '已保存更新代理并启用代理下载' : '已切换为代理下载（复用全局自定义代理）'
+      });
+      if (res && res.ok) selectedUpdateChannelModeDraft = null;
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
+    if (e.target.closest('[data-save-upd-ip]')) {
+      const input = document.getElementById('updPreferredIpInput');
+      const preferredIp = input ? input.value.trim() : '';
+      const res = await rpc('setUpdateChannelConfig', {
+        preferredIp,
+        toast: preferredIp ? `已保存优选 IP：${preferredIp}` : '已清空手动优选 IP（将自动探测）'
+      });
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
+    const updToggleBtn = e.target.closest('[data-upd-toggle]');
+    if (updToggleBtn) {
+      const key = updToggleBtn.dataset.updToggle;
+      const nextVal = updToggleBtn.getAttribute('aria-checked') !== 'true';
+      const payload = { [key]: nextVal };
+      if (key === 'mirrorsEnabled') payload.toast = nextVal ? '已启用 GitHub 镜像加速' : '已暂停 GitHub 镜像加速';
+      if (key === 'rememberLastChannel') payload.toast = nextVal ? '已开启记住最近可用通道' : '已关闭记住最近可用通道';
+      if (key === 'includePrerelease') payload.toast = nextVal ? '已开启接收预览版更新' : '已切换为仅接收正式版更新';
+      const res = await rpc('setUpdateChannelConfig', payload);
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
+    const limitDeltaBtn = e.target.closest('[data-upd-limit-delta]');
+    if (limitDeltaBtn) {
+      const curCfg = (updateState && updateState.channelConfig) || (S && S.update && S.update.channelConfig) || {};
+      const maxCap = Number(curCfg.maxMirrorCapacity || 20);
+      const curLimit = Number(curCfg.mirrorLimit || 4);
+      const nextLimit = Math.max(1, Math.min(maxCap, curLimit + Number(limitDeltaBtn.dataset.updLimitDelta || 0)));
+      const res = await rpc('setUpdateChannelConfig', {
+        mirrorLimit: nextLimit,
+        toast: `每次更新最多按序尝试前 ${nextLimit} 个启用镜像`
+      });
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
+    const addMirrorBtn = e.target.closest('[data-add-upd-mirror]');
+    if (addMirrorBtn) {
+      const input = document.getElementById('updMirrorAddInput');
+      const url = input ? input.value.trim() : '';
+      const prepend = addMirrorBtn.dataset.addUpdMirror === 'prepend';
+      const res = await rpc('addUpdateMirror', { url, prepend });
+      if (res && res.ok && input) input.value = '';
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
+    const removeMirrorBtn = e.target.closest('[data-remove-upd-mirror]');
+    if (removeMirrorBtn) {
+      const url = removeMirrorBtn.dataset.removeUpdMirror || '';
+      const res = await rpc('removeUpdateMirror', { url });
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
+    const moveMirrorBtn = e.target.closest('[data-move-upd-mirror]');
+    if (moveMirrorBtn) {
+      const index = Number(moveMirrorBtn.dataset.moveUpdMirror);
+      const direction = moveMirrorBtn.dataset.dir || '';
+      const res = await rpc('moveUpdateMirror', { index, direction });
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && res.error) toast(res.error);
+      return;
+    }
+    if (e.target.closest('[data-reset-upd-mirrors]')) {
+      const res = await rpc('resetUpdateMirrors');
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
+    const probeBtn = e.target.closest('[data-probe-upd-channels]');
+    if (probeBtn) {
+      const applyBestIp = probeBtn.dataset.probeUpdChannels === 'best-ip';
+      const res = await rpc('probeUpdateChannels', { applyBestIp });
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && res.error) toast(res.error);
+      else toast(applyBestIp ? '正在并发探测 Cloudflare 优选 IP…' : '正在并发测速全部镜像与通道…');
+      return;
+    }
+    if (e.target.closest('[data-sort-upd-mirrors]')) {
+      const res = await rpc('sortUpdateMirrorsBySpeed');
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      return;
+    }
     const modeBtn = e.target.closest('[data-network-mode]');
     if (modeBtn) {
       const targetMode = modeBtn.dataset.networkMode || 'auto';
@@ -5760,6 +6138,45 @@ svg { display: block; }
       e.preventDefault();
       const btn = document.querySelector('[data-save-custom-proxy]');
       if (btn) btn.click();
+    }
+    if (e.key === 'Enter' && e.target && e.target.id === 'updProxyInput') {
+      e.preventDefault();
+      const btn = document.querySelector('[data-save-upd-proxy]');
+      if (btn) btn.click();
+    }
+    if (e.key === 'Enter' && e.target && e.target.id === 'updPreferredIpInput') {
+      e.preventDefault();
+      const btn = document.querySelector('[data-save-upd-ip]');
+      if (btn) btn.click();
+    }
+    if (e.key === 'Enter' && e.target && e.target.id === 'updMirrorAddInput') {
+      e.preventDefault();
+      const btn = document.querySelector('[data-add-upd-mirror="append"]');
+      if (btn) btn.click();
+    }
+  });
+  document.addEventListener('change', async e => {
+    const toggleMirrorInput = e.target && e.target.closest && e.target.closest('[data-toggle-upd-mirror]');
+    if (toggleMirrorInput) {
+      const url = toggleMirrorInput.dataset.toggleUpdMirror || '';
+      const enabled = Boolean(toggleMirrorInput.checked);
+      const res = await rpc('toggleUpdateMirror', { url, enabled });
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && res.error) toast(res.error);
+      return;
+    }
+    if (e.target && e.target.id === 'updMirrorLimitInput') {
+      const curCfg = (updateState && updateState.channelConfig) || (S && S.update && S.update.channelConfig) || {};
+      const maxCap = Number(curCfg.maxMirrorCapacity || 20);
+      const rawVal = parseInt(e.target.value, 10);
+      const nextLimit = Number.isFinite(rawVal) ? Math.max(1, Math.min(maxCap, rawVal)) : 4;
+      e.target.value = String(nextLimit);
+      const res = await rpc('setUpdateChannelConfig', {
+        mirrorLimit: nextLimit,
+        toast: `每次更新最多按序尝试前 ${nextLimit} 个启用镜像`
+      });
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && (res.toast || res.error)) toast(res.toast || res.error);
     }
   });
   document.querySelectorAll('[data-open-onboarding]').forEach(b => b.addEventListener('click', openSetup));
@@ -6798,6 +7215,14 @@ svg { display: block; }
     const url = (updateState && updateState.latest && updateState.latest.htmlUrl) || '';
     const res = await rpc('openReleasePage', { url });
     if (res && (res.toast || res.error)) toast(res.toast || res.error);
+  });
+  document.getElementById('updChannelConfigBtn')?.addEventListener('click', () => {
+    closeUpdateModal();
+    activeSettingsSec = 'about';
+    switchTab('settings');
+    setTimeout(() => {
+      document.getElementById('updateChannelSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   });
 
   if (HOST) {

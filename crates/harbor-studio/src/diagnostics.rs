@@ -1673,6 +1673,13 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         };
         let upd_status = update["status"].as_str().unwrap_or("idle");
         let upd_err = update["error"].as_str().unwrap_or("").trim();
+        let upd_mode = update["channelConfig"]["channelMode"]
+            .as_str()
+            .unwrap_or("auto");
+        let upd_mirror_cnt = update["channelConfig"]["mirrors"]
+            .as_array()
+            .map(|arr| arr.iter().filter(|m| m["enabled"].as_bool() != Some(false)).count())
+            .unwrap_or(0);
         let city = weather["city"].as_str().filter(|s| !s.is_empty()).unwrap_or("未设定");
         let (errs, _, latest) = log_summary_for(&log_by_comp, &["weather", "hotkeys", "updater"]);
         let mut st = "ok";
@@ -1689,7 +1696,11 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         if upd_status == "error" && !upd_err.is_empty() {
             st = worst_status(st, "warn");
             let msg = format!("GitHub 自动更新检查/下载失败：{}", redact_user_paths(upd_err));
-            findings.push(("警告", msg.clone(), "请检查网络或代理能否访问 GitHub Releases 后重试。".to_string()));
+            findings.push((
+                "警告",
+                msg.clone(),
+                "可在「设置 → 关于 → 更新下载通道与 GitHub 镜像」切换镜像加速、优选 IP 或代理并执行全通道测速。".to_string(),
+            ));
             if advice.is_empty() {
                 advice = msg;
             }
@@ -1702,7 +1713,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             name: "天气 / 热键 / 自动更新".into(),
             status: st.into(),
             summary: format!(
-                "天气城市={city} · 热键开启={hk_enabled}(未注册 {} 项) · 更新器={upd_status}",
+                "天气城市={city} · 热键开启={hk_enabled}(未注册 {} 项) · 更新器={upd_status}(策略={upd_mode}, 启用镜像={upd_mirror_cnt})",
                 hk_failed.len()
             ),
             recent_error: if !upd_err.is_empty() {

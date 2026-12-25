@@ -240,6 +240,10 @@ const CANDIDATES: &[[u8; 4]] = &[
     [104, 21, 16, 1],
 ];
 
+pub(crate) fn cloudflare_candidates() -> &'static [[u8; 4]] {
+    CANDIDATES
+}
+
 pub(crate) fn route_host_for(host: &str) -> Option<&'static str> {
     match host {
         "motionbgs.com" => Some("motionbgs.com"),
@@ -283,6 +287,33 @@ impl PreferredConnectTunnel {
             return Err("优选 IP 不在 Cloudflare 官方网段内".into());
         }
         Self::start_unchecked(expected_host, SocketAddr::from((parsed_ip, 443)), connect_timeout_ms)
+    }
+
+    pub(crate) fn start_for_updater(
+        expected_host: &str,
+        preferred_ip: &str,
+        connect_timeout_ms: u64,
+    ) -> Result<Self, String> {
+        let host = expected_host.trim().to_ascii_lowercase();
+        if host.is_empty()
+            || host == "localhost"
+            || host.ends_with(".localhost")
+            || host.ends_with(".local")
+            || !host.contains('.')
+            || !host
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-'))
+        {
+            return Err(format!("无效的更新目标主机：{expected_host}"));
+        }
+        let parsed_ip = preferred_ip
+            .trim()
+            .parse::<Ipv4Addr>()
+            .map_err(|_| "无效的优选 IP 地址".to_string())?;
+        if !harbor_app_preferences::shell_state::is_safe_public_ipv4(parsed_ip) {
+            return Err("优选 IP 必须是公网 IPv4 地址".into());
+        }
+        Self::start_unchecked(&host, SocketAddr::from((parsed_ip, 443)), connect_timeout_ms)
     }
 
     fn start_unchecked(
@@ -717,13 +748,13 @@ mod tests {
         state.cloudflare_acceleration_enabled = true;
         state
             .cloudflare_preferred_ips
-            .insert("motionbgs.com".into(), "104.16.132.229".into());
+            .insert("motionbgs.com".into(), "162.159.135.42".into());
 
         state.network_mode = "auto".into();
         assert_eq!(
             resolve_route_with_state("https://motionbgs.com/", &state, false),
             RouteDecision::CloudflareTunnel {
-                ip: "104.16.132.229".into(),
+                ip: "162.159.135.42".into(),
                 fallback_no_proxy: false,
             }
         );

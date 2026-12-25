@@ -79,7 +79,7 @@ public static class HarborDockAtomicStateFile {
 $script:SchemaVersionV1 = 1
 $script:SchemaVersionV2 = 2
 $script:Entropy = [Text.Encoding]::UTF8.GetBytes('HarborDock.UserInstall.state.v1')
-$script:VersionPattern = '^\d+\.\d+\.\d+-preview\.\d+$'
+$script:VersionPattern = '^\d+\.\d+\.\d+(?:-preview\.\d+)?$'
 $script:MinWindowsBuild = 19041
 $script:StartupValueName = 'HarborDesk'
 $script:ProtocolScheme = 'harbordock'
