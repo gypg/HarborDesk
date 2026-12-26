@@ -10,11 +10,12 @@ use std::{
 
 mod history;
 mod persistence;
+mod screens;
 pub(crate) mod almanac;
 pub(crate) mod timers;
 pub(crate) mod todos;
 pub(crate) mod weather;
-pub(crate) use persistence::{load_status, restore_backup, save_patch};
+pub(crate) use persistence::{decode as decode_snapshot, load_status, restore_backup, save_patch};
 pub(crate) use history::{edit_placement, replay_placement};
 
 const WIDGET_STORE_FILE: &str = "glass-widgets-state.json";
@@ -24,6 +25,8 @@ const WIDGET_STORE_FILE: &str = "glass-widgets-state.json";
 pub struct WidgetPlacement {
     pub x: Option<i32>,
     pub y: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_anchor: Option<(String, i32, i32)>,
     pub width: Option<i32>,
     pub height: Option<i32>,
     pub topmost: bool,
@@ -38,6 +41,7 @@ impl Default for WidgetPlacement {
         Self {
             x: None,
             y: None,
+            display_anchor: None,
             width: None,
             height: None,
             topmost: false,
@@ -547,7 +551,7 @@ fn store_path() -> Option<PathBuf> {
     Some(widget_path(&resolve_data_root(&local), &default_data_root(&local)))
 }
 
-fn widget_path(active_root: &Path, default_root: &Path) -> PathBuf {
+pub(crate) fn widget_path(active_root: &Path, default_root: &Path) -> PathBuf {
     let active = active_root.join(WIDGET_STORE_FILE);
     if active_root == default_root { return active; }
     let has_state = |path: &Path| {
@@ -576,6 +580,7 @@ pub fn save_placement(kind: &str, x: i32, y: i32, topmost: Option<bool>) {
         let entry = d.placements.entry(key).or_default();
         entry.x = Some(x);
         entry.y = Some(y);
+        entry.remember_display();
         if let Some(tm) = topmost {
             entry.topmost = tm;
         }
@@ -596,6 +601,7 @@ pub fn save_placement_bounds(kind: &str, x: i32, y: i32, width: i32, height: i32
         entry.width = Some(width.clamp(min_w, 1280));
         let clamped_h = height.clamp(min_h, 960);
         entry.height = Some(clamped_h);
+        entry.remember_display();
         if !is_collapsed_org && clamped_h >= 160 {
             if let Some(bid) = organizer_box_id(&key) {
                 if let Some(b) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {

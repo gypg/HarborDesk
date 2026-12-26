@@ -108,6 +108,12 @@ impl Store {
             directory: self.directory.clone(),
         }
     }
+
+    pub fn verify_snapshot(&self) -> Result<(), Error> {
+        self.read_document()?;
+        self.subtasks().read_document()?;
+        Ok(())
+    }
 }
 
 impl SubtaskStore {

@@ -69,20 +69,25 @@ fn apply(request: Request) -> Result<(), String> {
     let Some((next, source)) = transition(request, hidden, previous, list as u64) else {
         return Ok(());
     };
-    if next != hidden {
-        win_impl::change_icons(view, list, next, matches!(request, Request::Show))?;
+    let record = |value: Option<IconHideSource>| {
+        shell_state::update_in_env(|state| {
+            state.owned_desktop_icons_original_hidden = value.map(|_| false);
+            state.desktop_icons_hide_source = value.unwrap_or_default();
+        })
+    };
+    if previous != source && source.is_some() {
+        record(source)?;
     }
-    if previous != source {
-        let result = shell_state::update_in_env(|state| {
-            state.owned_desktop_icons_original_hidden = source.map(|_| false);
-            state.desktop_icons_hide_source = source.unwrap_or_default();
-        });
-        if let Err(error) = result {
-            if next && !hidden {
-                let _ = win_impl::change_icons(view, list, false, false);
+    if next != hidden {
+        if let Err(error) = win_impl::change_icons(view, list, next, matches!(request, Request::Show)) {
+            if next && unsafe { IsWindowVisible(list) != 0 } {
+                record(previous)?;
             }
             return Err(error);
         }
+    }
+    if previous != source && source.is_none() {
+        record(None)?;
     }
     if hidden != next && !super::session::paused() {
         crate::notify_studio_state_changed();

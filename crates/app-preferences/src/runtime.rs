@@ -37,7 +37,9 @@ pub fn scale_dip(dip: i32, dpi: u32, interface_scale: u16) -> i32 {
 
 /// Read-only consumer load from a `LOCALAPPDATA` root. Never writes files.
 pub fn load_for_consumer(local_app_data: &Path) -> Result<Preferences, String> {
-    Store::read_only_in(local_app_data).map(|(p, _)| p)
+    let (mut preferences, _) = Store::read_only_in(local_app_data)?;
+    crate::shell_state::load_in(local_app_data).desktop_scene.apply(&mut preferences);
+    Ok(preferences)
 }
 
 /// Resolves `LOCALAPPDATA` from the current environment.

@@ -773,6 +773,7 @@ impl StudioBridge {
                 "autostartRegistered": autostart_registered,
                 "autostartDisabledByWindows": autostart_disabled_by_windows,
                 "balancedMode": prefs.balanced_mode,
+                "desktopScene": shell_state.desktop_scene,
                 "gameMode": prefs.game_mode,
                 "autoGameMode": prefs.auto_game_mode,
                 "gamePrograms": prefs.game_programs,
@@ -3297,6 +3298,13 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                 ),
             },
+            "exportProfile" | "restoreProfileCopy" => {
+                let response = match crate::backup::from_studio(req.action == "restoreProfileCopy") {
+                    Ok(path) => json!({"type":"result", "replyTo":id, "ok":true, "path":path}),
+                    Err(error) => json!({"type":"result", "replyTo":id, "ok":false, "error":error}),
+                };
+                (None, response)
+            }
             "exportDiagnosticReport" => {
                 let full_state = self.full_state_json();
                 match crate::diagnostics::export_diagnostic_report(&full_state) {
@@ -4925,6 +4933,12 @@ fn apply_preferences_patch_with_backend(
 
 fn apply_preferences_patch(payload: &Value) -> Result<bool, String> {
     let local = local_app_data_from_env().ok_or_else(|| "未找到 LOCALAPPDATA 目录".to_string())?;
+    if let Some(value) = payload.get("desktopScene") {
+        let scene = serde_json::from_value(value.clone()).map_err(|_| "无法识别桌面场景")?;
+        harbor_app_preferences::shell_state::update_in(&local, |state| state.desktop_scene = scene)?;
+        broadcast_preferences_changed();
+        return Ok(resolve_theme_palette(harbor_app_preferences::load_from_env().ui_theme).dark);
+    }
     let dark = {
         #[cfg(windows)]
         {

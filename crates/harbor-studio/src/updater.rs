@@ -232,6 +232,25 @@ impl Default for UpdaterRuntime {
 }
 
 impl UpdaterRuntime {
+    fn owns_download(&self, ticket: &Arc<AtomicBool>) -> bool {
+        self.cancel_flag.as_ref().is_some_and(|active| Arc::ptr_eq(active, ticket))
+            && !ticket.load(AtomicOrdering::Acquire)
+    }
+
+    fn cancel_active(&mut self) {
+        if let Some(ticket) = self.cancel_flag.take() {
+            ticket.store(true, AtomicOrdering::Release);
+            self.status = "available".into();
+            self.speed_bps = 0;
+            self.percent = 0;
+            self.downloaded_bytes = 0;
+            self.resumed_bytes = 0;
+            self.active_channel.clear();
+            self.attempt_summary.clear();
+            self.error.clear();
+        }
+    }
+
     fn newer_release(&self) -> Option<&ReleaseInfo> {
         let current = Version::parse(&self.current_version).ok()?;
         self.latest.as_ref().filter(|release| {
@@ -1213,6 +1232,11 @@ pub fn start_check(manual: bool) -> Value {
     state_json()
 }
 
+fn active_download(ticket: &Arc<AtomicBool>) -> Option<std::sync::MutexGuard<'static, UpdaterRuntime>> {
+    let state = runtime().lock().unwrap_or_else(|error| error.into_inner());
+    state.owns_download(ticket).then_some(state)
+}
+
 /// Starts streaming download of the detected update asset in a background thread.
 pub fn start_download() -> Result<Value, String> {
     let (mut release, cancel) = {
@@ -1245,20 +1269,18 @@ pub fn start_download() -> Result<Value, String> {
         (rel, cancel)
     };
 
-    let _ = std::thread::Builder::new()
+    let ticket = cancel.clone();
+    let worker = std::thread::Builder::new()
         .name("harbor-github-update-download".to_string())
         .spawn(move || {
+            static STAGING: Mutex<()> = Mutex::new(());
+            let _writer = STAGING.lock().unwrap_or_else(|error| error.into_inner());
+            if cancel.load(AtomicOrdering::Acquire) { return; }
             let res = perform_download_and_stage(&mut release, &cancel);
-            let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
+            let Some(mut st) = active_download(&cancel) else { return };
             st.cancel_flag = None;
             st.speed_bps = 0;
             match res {
-                _ if cancel.load(AtomicOrdering::Relaxed) => {
-                    st.downloaded_bytes = 0;
-                    st.percent = 0;
-                    st.error.clear();
-                    st.status = "available".into();
-                }
                 Ok(package) => {
                     st.staged = Some(package);
                     st.percent = 100;
@@ -1278,15 +1300,20 @@ pub fn start_download() -> Result<Value, String> {
             crate::notify_studio_state_changed();
         });
 
+    if let Err(error) = worker {
+        if let Some(mut state) = active_download(&ticket) {
+            state.cancel_active();
+            state.error = error.to_string();
+            state.status = "error".into();
+        }
+        return Err(error.to_string());
+    }
     Ok(state_json())
 }
 
 pub fn cancel_download() -> Value {
-    if let Ok(st) = runtime().lock() {
-        if let Some(flag) = &st.cancel_flag {
-            flag.store(true, AtomicOrdering::Relaxed);
-        }
-    }
+    runtime().lock().unwrap_or_else(|error| error.into_inner()).cancel_active();
+    crate::notify_studio_state_changed();
     state_json()
 }
 
@@ -1583,11 +1610,12 @@ fn perform_download_and_stage(
         && effective_update_preferred_ip(&state).is_none()
     {
         if let Some(first_mirror) = active_mirrors_from_state(&state).first() {
-            if let Ok(mut st) = runtime().lock() {
+            if let Some(mut st) = active_download(cancel) {
                 st.active_channel = "正在探测 Cloudflare 优选 IP…".to_string();
             }
             crate::notify_studio_state_changed();
             if let Some((ip, _)) = probe_best_preferred_ip_for_mirror(first_mirror, "") {
+                let _active = active_download(cancel).ok_or("__CANCELLED__")?;
                 let _ = shell_state::update_in_env(|saved| {
                     saved.update_preferred_ip = ip.clone();
                 });
@@ -1605,13 +1633,13 @@ fn perform_download_and_stage(
     let recovered = if rel.can_resolve_package() {
         let sources = build_download_candidates(&rel.manifest_url(), &state, remembered);
         let checksums = resolve_download(rel, &sources, cancel, |source, url| {
-            if let Ok(mut runtime) = runtime().lock() {
+            if let Some(mut runtime) = active_download(cancel) {
                 runtime.active_channel = source.label.clone();
                 runtime.attempt_summary = "正在补查同版本 Windows 更新包与 SHA-256 校验清单".into();
             }
             http_get_text_with_transport(url, MAX_SUMS_BYTES, &source.transport, 10_000).ok()
         })?;
-        if let Ok(mut runtime) = runtime().lock() {
+        if let Some(mut runtime) = active_download(cancel) {
             runtime.latest = Some(rel.clone());
             runtime.total_bytes = rel.asset_size;
         }
@@ -1630,7 +1658,7 @@ fn perform_download_and_stage(
     let part_path = ver_dir.join(format!("{safe_name}.part"));
     let final_path = ver_dir.join(&safe_name);
     let speed = if state.update_channel_mode == "auto" && candidates.len() > 1 {
-        if let Ok(mut st) = runtime().lock() {
+        if let Some(mut st) = active_download(cancel) {
             st.active_channel = "正在比较安装包下载速度…".into();
             st.attempt_summary = "并发读取同一安装包的前 64 KiB，不计入下载进度".into();
         }
@@ -1648,8 +1676,7 @@ fn perform_download_and_stage(
         Some(checksums) => Ok(checksums),
         None => fetch_expected_sha256(&sources, &rel.asset_name, cancel),
     };
-    if cancel.load(AtomicOrdering::Relaxed) {
-        let _ = fs::remove_file(&part_path);
+    if cancel.load(AtomicOrdering::Acquire) {
         return Err("__CANCELLED__".into());
     }
     let checksums = checksum?;
@@ -1657,11 +1684,10 @@ fn perform_download_and_stage(
 
     let mut failures = Vec::new();
     for (idx, candidate) in candidates.iter().enumerate() {
-        if cancel.load(AtomicOrdering::Relaxed) {
-            let _ = fs::remove_file(&part_path);
+        if cancel.load(AtomicOrdering::Acquire) {
             return Err("__CANCELLED__".into());
         }
-        if let Ok(mut st) = runtime().lock() {
+        if let Some(mut st) = active_download(cancel) {
             st.status = "downloading".to_string();
             st.active_channel = candidate.label.clone();
             st.speed_bps = 0;
@@ -1709,14 +1735,14 @@ fn perform_download_and_stage(
                         inst_speed
                     };
                     let eff_total = if total > 0 { total } else { rel.asset_size };
-                    #[cfg(windows)]
-                    activity.report(done, eff_total);
                     let pct = if eff_total > 0 {
                         ((done.saturating_mul(100) / eff_total).min(99)) as u8
                     } else {
                         0
                     };
-                    if let Ok(mut st) = runtime().lock() {
+                    if let Some(mut st) = active_download(cancel) {
+                        #[cfg(windows)]
+                        activity.report(done, eff_total);
                         st.downloaded_bytes = done;
                         st.total_bytes = eff_total;
                         st.percent = pct;
@@ -1733,11 +1759,8 @@ fn perform_download_and_stage(
         drop(activity);
         match dl_result {
             Ok(resumed_from) => {
-                if cancel.load(AtomicOrdering::Relaxed) {
-                    let _ = fs::remove_file(&part_path);
-                    return Err("__CANCELLED__".into());
-                }
-                if let Ok(mut st) = runtime().lock() {
+                {
+                    let mut st = active_download(cancel).ok_or("__CANCELLED__")?;
                     st.status = "verifying".to_string();
                     st.speed_bps = 0;
                     st.resumed_bytes = resumed_from;
@@ -1764,6 +1787,7 @@ fn perform_download_and_stage(
                     failures.push(format!("{}：{msg}", candidate.label));
                     continue;
                 }
+                if cancel.load(AtomicOrdering::Acquire) { return Err("__CANCELLED__".into()); }
                 let _ = fs::remove_file(&final_path);
                 if let Err(err) = fs::rename(&part_path, &final_path) {
                     let _ = fs::remove_file(&part_path);
@@ -1776,8 +1800,9 @@ fn perform_download_and_stage(
                             return Err("暂存程序内容已变化，请重新下载".into());
                         }
                         checksums.verify_executable(&executable_sha256)?;
-                        remember_working_channel(&candidate.id, &candidate.label, true);
-                        if let Ok(mut st) = runtime().lock() {
+                        {
+                            let mut st = active_download(cancel).ok_or("__CANCELLED__")?;
+                            remember_working_channel(&candidate.id, &candidate.label, true);
                             st.active_channel = candidate.label.clone();
                             st.attempt_summary = if resumed_from > 0 {
                                 format!("通过 {} 断点续传并校验完成", candidate.label)
@@ -1802,7 +1827,6 @@ fn perform_download_and_stage(
                 }
             }
             Err(err) if err == "__CANCELLED__" => {
-                let _ = fs::remove_file(&part_path);
                 return Err("__CANCELLED__".into());
             }
             Err(err) => {
@@ -3121,7 +3145,7 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
                     (&policy as *const u32).cast(),
                     std::mem::size_of::<u32>() as u32,
                 );
-                WinHttpSetTimeouts(req.0, 12_000, 12_000, 30_000, 60_000);
+                WinHttpSetTimeouts(req.0, 12_000, 12_000, 15_000, 15_000);
             }
             let hdr_str = if existing_len > 0 {
                 format!(
@@ -3155,6 +3179,7 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
                 current_url = resolve_redirect_url(&current_url, &loc)?;
                 continue;
             }
+            if cancel.load(AtomicOrdering::Acquire) { return Err("__CANCELLED__".into()); }
             if status == 416 && existing_len > 0 {
                 let _ = fs::remove_file(dest);
                 allow_resume = false;
@@ -3222,6 +3247,7 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
                     return Err("__CANCELLED__".into());
                 }
                 let read = read_response_chunk(req.0, &mut buf)?;
+                if cancel.load(AtomicOrdering::Acquire) { return Err("__CANCELLED__".into()); }
                 if read == 0 {
                     break;
                 }
@@ -3240,7 +3266,9 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
             if done < 64 * 1024 || (total != 0 && done != total) {
                 return Err("下载内容不完整，请重试".into());
             }
-            on_progress(done, total.max(done), resumed_from);
+            if total == 0 {
+                on_progress(done, done, resumed_from);
+            }
             return Ok(resumed_from);
         }
         if !retry_clean_range {
@@ -3901,6 +3929,85 @@ mod tests {
         let measured = throughput::measure(&plan, None, None);
         assert!(measured["ok"].speed_bps.is_some(), "{measured:?}");
         assert_eq!(measured.values().filter(|entry| entry.ok).count(), 1);
+    }
+
+    #[test]
+    fn immediate_retry_invalidates_every_previous_callback() {
+        let first = Arc::new(AtomicBool::new(false));
+        let second = Arc::new(AtomicBool::new(false));
+        let mut state = UpdaterRuntime {
+            status: "downloading".into(),
+            downloaded_bytes: 81920,
+            cancel_flag: Some(first.clone()),
+            ..Default::default()
+        };
+        assert!(state.owns_download(&first));
+        state.cancel_active();
+        assert_eq!(state.status, "available");
+        assert!(first.load(AtomicOrdering::Acquire));
+        state.cancel_flag = Some(second.clone());
+        state.status = "downloading".into();
+        assert!(!state.owns_download(&first));
+        assert!(state.owns_download(&second));
+        assert_eq!(state.downloaded_bytes, 0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn absent_or_disabled_ranges_restart_without_duplicate_completion() {
+        let dest = std::env::temp_dir().join(format!("harbor-range-{}.part", harbor_update_installer::nonce()));
+        let bytes = vec![42; 98304];
+        for headers in ["200 OK\r\nContent-Length: 98304", "200 OK\r\nAccept-Ranges: none\r\nContent-Length: 98304"] {
+            fs::write(&dest, [3; 2048]).unwrap();
+            let mut reports = Vec::new();
+            let resume = http_download_asset_with_transport(
+                &serve_once(headers, &bytes), &dest, bytes.len() as u64,
+                &UpdateTransport::DirectNoProxy, &Arc::new(AtomicBool::new(false)),
+                |done, total, offset| reports.push((done, total, offset)),
+            ).unwrap();
+            assert_eq!(resume, 0);
+            assert_eq!(reports.last(), Some(&(98304, 98304, 0)));
+            assert!(reports.windows(2).all(|pair| pair[0].0 < pair[1].0));
+            assert_eq!(fs::read(&dest).unwrap(), bytes);
+        }
+        fs::remove_file(dest).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cancellation_during_body_read_keeps_prefix_and_retry_validates_tail() {
+        use std::net::TcpListener;
+        let dest = std::env::temp_dir().join(format!("harbor-retry-{}.part", harbor_update_installer::nonce()));
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/update", listener.local_addr().unwrap());
+        let cancel = Arc::new(AtomicBool::new(false));
+        let sender = cancel.clone();
+        let (ack, wait) = std::sync::mpsc::channel();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0; 4096];
+            assert!(stream.read(&mut request).unwrap() > 0);
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 131072\r\nConnection: close\r\n\r\n").unwrap();
+            stream.write_all(&[9; 65536]).unwrap();
+            wait.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            sender.store(true, AtomicOrdering::Release);
+            let _ = stream.write_all(&[1; 65536]);
+        });
+        let error = http_download_asset_with_transport(&url, &dest, 131072,
+            &UpdateTransport::DirectNoProxy, &cancel, |done, _, _| {
+                assert!(done <= 65536);
+                if done == 65536 { ack.send(()).unwrap(); }
+            }).unwrap_err();
+        server.join().unwrap();
+        assert_eq!(error, "__CANCELLED__");
+        assert_eq!(fs::metadata(&dest).unwrap().len(), 65536);
+        let retry = serve_once("206 Partial Content\r\nContent-Range: bytes 65536-131071/131072\r\nContent-Length: 65536", &[7; 65536]);
+        let resumed = http_download_asset_with_transport(&retry, &dest, 131072,
+            &UpdateTransport::DirectNoProxy, &Arc::new(AtomicBool::new(false)), |_, _, _| {}).unwrap();
+        assert_eq!(resumed, 65536);
+        assert_eq!(fs::read(&dest).unwrap(), [vec![9; 65536], vec![7; 65536]].concat());
+        fs::remove_file(dest).unwrap();
     }
 
     #[cfg(windows)]

@@ -1,5 +1,6 @@
 pub mod apps;
 pub mod audio;
+pub mod backup;
 pub mod bridge;
 mod build_info;
 pub use build_info::build_info;

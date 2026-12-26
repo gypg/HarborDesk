@@ -2,6 +2,34 @@ use super::*;
 use startup::*;
 use std::{cell::RefCell, fs, path::PathBuf, rc::Rc};
 struct Temp(PathBuf);
+
+#[test]
+fn desktop_scene_overlay_survives_restart_without_rewriting_user_preferences() {
+    use shell_state::DesktopScene::*;
+    let temp = Temp::new();
+    let original = Preferences {
+        auto_game_mode: true,
+        game_programs: vec![temp.0.join("Game.exe").display().to_string()],
+        ..Preferences::default()
+    };
+    let bytes = encode(&original).unwrap();
+    temp.put(&bytes);
+    for mac in [true, false] {
+        for (scene, period) in [(Work, 1000), (Game, 2000), (Media, 500), (Custom, 2000)] {
+            shell_state::update_in(&temp.0, |state| {
+                state.set_desktop_style(mac);
+                state.desktop_scene = scene;
+            }).unwrap();
+            let effective = runtime::load_for_consumer(&temp.0).unwrap();
+            let policy = effective.runtime_policy(&[&original.game_programs[0]]);
+            assert_eq!(policy.recommended_sample_ms, period);
+            assert_eq!(policy.pause_background_effects, period == 2000);
+            assert_eq!(fs::read(temp.path()).unwrap(), bytes);
+            assert_eq!(shell_state::load_in(&temp.0).desktop_scene, scene);
+        }
+        assert_eq!(runtime::load_for_consumer(&temp.0).unwrap(), original);
+    }
+}
 impl Temp {
     fn new() -> Self {
         Self(std::env::temp_dir().join(format!("harbor-prefs43-{}", crate::store::nonce())))

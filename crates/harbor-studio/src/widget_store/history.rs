@@ -33,6 +33,7 @@ impl WidgetPlacement {
         self.y = Some(top);
         self.width = Some(width.clamp(min_width, 1280));
         self.height = Some(height.clamp(min_height, 960));
+        self.remember_display();
     }
 }
 
@@ -71,7 +72,7 @@ impl GlassWidgetStoreData {
     ) {
         let placement = self.placements.entry(key.clone()).or_default();
         let mut before = placement.clone();
-        if let Some(bounds) = origin {
+        if let Some(bounds) = origin.filter(|_| before.display_anchor.is_none()) {
             before.set_bounds(&key, bounds);
         }
         let mut after = before.clone();
@@ -120,6 +121,9 @@ impl GlassWidgetStoreData {
         }
         if from.y != to.y {
             placement.y = to.y;
+        }
+        if from.display_anchor != to.display_anchor {
+            placement.display_anchor = to.display_anchor.clone();
         }
         if from.width != to.width {
             placement.width = to.width;

@@ -108,6 +108,7 @@ fn process_component_role(args: &[OsString]) -> String {
 const USAGE: &str = concat!(
     "HarborDock [--version | --build-info | --support-scope | --login-callback URI [--window TITLE] | --edge-dock [--edge bottom/top/left/right] [--mode transparent/frosted/liquid/solid] | --windowed | --launcher | --spotlight | --window-overview | --clock | --clock-check | ",
     "--calendar | --calendar-check | --widget-style-check | --countdown-days | --countdown-days-check | ",
+    "--backup-profile 新文件.hdbak | --restore-profile 文件.hdbak 空目录 | --recover-desktop | ",
     "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | --todo-store-check 绝对目录 | --todo-legacy-export 绝对目录 新文件 | ",
     "--subtasks 父待办UUID | --subtasks-check | ",
     "--almanac | --almanac-date YYYY-MM-DD | --almanac-check | ",
@@ -272,6 +273,18 @@ fn run(args: &[OsString]) -> Result<(), String> {
         _ => {}
     }
     let is_dock_host = is_dock_host_args(args);
+    if matches!(args, [flag] if flag == "--recover-desktop") {
+        if verified_dock_window()? != 0 {
+            return Err("请先退出正在运行的 HarborDock，再执行桌面恢复".into());
+        }
+        harbor_studio::desktop_tools::session::recover_abandoned()?;
+        return write_stdout_line("PASS released recorded desktop changes");
+    }
+    if is_dock_host && verified_dock_window()? == 0 {
+        if let Err(error) = harbor_studio::desktop_tools::session::recover_abandoned() {
+            harbor_app_preferences::runtime_log::error("desktop-recovery", error);
+        }
+    }
     let _reminder_background = if is_dock_host {
         Some(reminders::background()?)
     } else { None };
@@ -369,6 +382,15 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a, root] if a == "--todo-store-check" => {
             let count = reminders::check_store(Path::new(root))?;
             write_stdout_line(&format!("PASS validated todo store: {count} task identities"))
+        }
+        [flag, target] if flag == "--backup-profile" => {
+            let local = harbor_app_preferences::local_app_data_from_env().ok_or("LOCALAPPDATA unavailable")?;
+            harbor_studio::backup::export(&local, Path::new(target))?;
+            write_stdout_line("PASS profile backup")
+        }
+        [flag, source, target] if flag == "--restore-profile" => {
+            harbor_studio::backup::restore(Path::new(source), Path::new(target))?;
+            write_stdout_line("PASS profile restored to isolated folder")
         }
         [a, root, destination] if a == "--todo-legacy-export" => {
             reminders::export_legacy(Path::new(root), Path::new(destination))?;

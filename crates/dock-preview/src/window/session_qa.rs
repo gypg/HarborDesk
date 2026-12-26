@@ -85,6 +85,14 @@ pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {
     let (list, thread) = receive.recv().unwrap();
     assert!(desktop_tools::read_desktop_icons_status().shell_ready);
     with(|ui| ui.action_log = None);
+    desktop_tools::set_desktop_icons_hidden(true)?;
+    assert_eq!(IsWindowVisible(list), 0);
+    desktop_tools::session::recover_abandoned()?;
+    assert_ne!(IsWindowVisible(list), 0);
+    assert_eq!(shell_state::load_from_env().owned_desktop_icons_original_hidden, None);
+    ShowWindow(list, SW_HIDE);
+    desktop_tools::session::recover_abandoned()?;
+    assert_eq!(IsWindowVisible(list), 0);
     for source in [IconHideSource::Manual, IconHideSource::Organizer] {
         desktop_tools::set_desktop_icons_hidden(false)?;
         if source == IconHideSource::Manual {

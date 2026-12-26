@@ -65,6 +65,25 @@ pub fn request_early_shutdown() {
     }
 }
 
+pub fn recover_abandoned() -> Result<(), String> {
+    let saved = shell_state::load_from_env();
+    let mut failures = Vec::new();
+    if super::should_restore_icons_on_shutdown(&saved) {
+        if let Err(error) = super::restore_desktop_icons_for_shutdown() {
+            failures.push(error);
+        }
+    }
+    if super::should_restore_taskbar_on_shutdown(&saved) {
+        if let Err(error) = super::restore_taskbar_for_shutdown() {
+            failures.push(error);
+        }
+    }
+    if let Err(error) = crate::static_wallpaper::end_preview() {
+        failures.push(error);
+    }
+    if failures.is_empty() { Ok(()) } else { Err(failures.join("；")) }
+}
+
 pub fn release(hwnd: HWND) -> Result<(), String> {
     icon_policy::stop(hwnd);
     let icons = super::restore_desktop_icons_for_shutdown();

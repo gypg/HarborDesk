@@ -558,7 +558,7 @@ fn restore_widget_layout(hwnd: HWND, state: &RefCell<WindowState>) {
     if placement.topmost != topmost {
         execute_window_command(hwnd, state, WindowCommand::ToggleTopmost { topmost: placement.topmost });
     }
-    let (Some(left), Some(top), Some(width), Some(height)) = (placement.x, placement.y, placement.width, placement.height) else { return };
+    let (Some((left, top)), Some(width), Some(height)) = (placement.position(), placement.width, placement.height) else { return };
     let (min_width, min_height) = crate::widget_store::widget_min_size(&kind);
     let mut width = width.clamp(min_width, 1280);
     let mut height = height.clamp(min_height, 960);
@@ -1118,6 +1118,14 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
             }
             HostKind::Widget { kind, .. } => {
                 let saved = crate::widget_store::get_placement(kind);
+                let position = saved.position();
+                if let Some((left, top)) = position {
+                    let monitor = MonitorFromPoint(POINT { x: left, y: top }, MONITOR_DEFAULTTONEAREST);
+                    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+                    if GetMonitorInfoW(monitor, &mut info).as_bool() {
+                        work = info.rcWork;
+                    }
+                }
                 let (def_w, def_h) = crate::widget_store::widget_scaled_size(kind, saved.scale_percent);
                 let (min_w, min_h) = crate::widget_store::widget_min_size(kind);
                 let w = saved.width.unwrap_or(def_w).clamp(min_w, (work.right - work.left - 24).max(min_w));
@@ -1142,8 +1150,7 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
                     raw_h.clamp(effective_min_h, (work.bottom - work.top - 24).max(effective_min_h))
                 };
                 let (dx, dy) = crate::widget_store::widget_default_slot_offset(kind);
-                let raw_x = saved.x.unwrap_or(work.left + dx);
-                let raw_y = saved.y.unwrap_or(work.top + dy);
+                let (raw_x, raw_y) = position.unwrap_or((work.left + dx, work.top + dy));
                 let max_x = (work.right - w - 12).max(work.left + 12);
                 let max_y = (work.bottom - h - 12).max(work.top + 12);
                 (
@@ -1391,6 +1398,22 @@ unsafe extern "system" fn wnd_proc(
             if let Ok(mut state) = state_cell.try_borrow_mut() {
                 if msg == WM_WTSSESSION_CHANGE {
                     if let Some(locked) = harbor_performance_panel::session_lock_change(wparam.0) {
+                        if locked != state.session_locked && state.mode == SurfaceMode::Widget {
+                            if locked {
+                                let _ = KillTimer(Some(hwnd), TIMER_DESKTOP_LEVEL);
+                                let _ = KillTimer(Some(hwnd), TIMER_SPECTRUM);
+                                if let Some(spectrum) = state.spectrum.as_mut() {
+                                    let _ = spectrum.stop(harbor_audio_spectrum_panel::StopReason::Paused);
+                                }
+                            } else {
+                                let _ = SetTimer(Some(hwnd), TIMER_DESKTOP_LEVEL, 450, None);
+                                if let Some(spectrum) = state.spectrum.as_mut() {
+                                    let _ = spectrum.start();
+                                    state.spectrum_timer_ms = 33;
+                                    let _ = SetTimer(Some(hwnd), TIMER_SPECTRUM, 33, None);
+                                }
+                            }
+                        }
                         state.session_locked = locked;
                     }
                 }
@@ -1473,6 +1496,9 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_DISPLAYCHANGE => {
             harbor_app_preferences::display::invalidate();
+            if state_cell.try_borrow().is_ok_and(|state| state.mode == SurfaceMode::Widget) {
+                let _ = PostMessageW(Some(hwnd), WM_WIDGET_REFRESH, WPARAM(1), LPARAM(0));
+            }
             if state_cell.try_borrow().is_ok_and(|state| state.mode == SurfaceMode::Studio) {
                 let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(0), LPARAM(0));
             }
@@ -1533,6 +1559,7 @@ unsafe extern "system" fn wnd_proc(
                 }
             } else if wparam.0 == TIMER_SPECTRUM {
                 if let Ok(mut st) = state_cell.try_borrow_mut() {
+                    if st.session_locked { return LRESULT(0); }
                     let mut frame_json = None;
                     let mut need_retry = false;
                     let mut next_interval_ms: Option<u32> = None;
@@ -1977,7 +2004,7 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_DESTROY => {
             if let Ok(mut st) = state_cell.try_borrow_mut() {
-                if st.mode.uses_telemetry(st.widget_kind.as_deref()) {
+                if st.mode == SurfaceMode::Widget || st.mode.uses_telemetry(st.widget_kind.as_deref()) {
                     harbor_performance_panel::watch_session(hwnd.0 as isize, false);
                     st.bridge.set_telemetry_active(false);
                 }
@@ -2001,12 +2028,6 @@ unsafe extern "system" fn wnd_proc(
                         guard.remove(&key);
                     }
                     closed_widget_kind = Some(key);
-                    let mut rc = RECT::default();
-                    if GetWindowRect(hwnd, &mut rc).is_ok() {
-                        let cur_w = (rc.right - rc.left).max(160);
-                        let cur_h = (rc.bottom - rc.top).max(100);
-                        crate::widget_store::save_placement_bounds(kind, rc.left, rc.top, cur_w, cur_h);
-                    }
                     if !st.shutting_down {
                         crate::widget_store::mark_widget_closed(kind);
                     }
@@ -2249,6 +2270,11 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         let key = crate::widget_store::canonical_widget_key(wk);
         if let Ok(mut guard) = active_widgets().lock() {
             guard.insert(key.clone());
+        }
+        let saved = crate::widget_store::get_placement(&key);
+        if saved.display_anchor.is_none() {
+            let (left, top) = saved.position().unwrap_or((x, y));
+            crate::widget_store::save_placement_bounds(&key, left, top, saved.width.unwrap_or(w), saved.height.unwrap_or(h));
         }
         crate::widget_store::mark_widget_open(&key);
         notify_studio_state_changed();
@@ -2667,8 +2693,10 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     drop(webview);
 
     unsafe {
-        if mode.uses_telemetry(widget_kind.as_deref()) {
+        if mode == SurfaceMode::Widget || mode.uses_telemetry(widget_kind.as_deref()) {
             harbor_performance_panel::watch_session(hwnd.0 as isize, true);
+        }
+        if mode.uses_telemetry(widget_kind.as_deref()) {
             let _ = SetTimer(Some(hwnd), TIMER_TELEMETRY, 1200, None);
         }
         if widget_kind.as_deref() == Some("spectrum") {

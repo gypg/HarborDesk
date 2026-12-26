@@ -51,7 +51,10 @@ fn validate(data: &GlassWidgetStoreData) -> Result<(), String> {
     Ok(())
 }
 
-fn decode(bytes: &[u8]) -> Result<GlassWidgetStoreData, String> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<GlassWidgetStoreData, String> {
+    if bytes.len() > MAX_BYTES {
+        return Err("组件存档超过容量上限".into());
+    }
     let data = serde_json::from_slice(bytes).map_err(|error| format!("组件存档损坏：{error}"))?;
     validate(&data)?;
     Ok(data)

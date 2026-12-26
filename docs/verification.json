@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 0.9.0-preview.1",
-  "binary_sha256": "efe01461f254ebb79718af813c705266ea9855f4ba8a32fa31ccf55f5a680ad2",
+  "version": "HarborDesk Dock 0.9.5-preview.1",
+  "binary_sha256": "464efe2778b429cc9af07231d8afe6fea72c0380e4dea870297e6d11f589c7b5",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,24 +13,22 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_activity_island": { "passed": 42, "failed": 0, "ignored": 0 },
-    "harbor_app_preferences": { "passed": 59, "failed": 0, "ignored": 0 },
-    "harbor_performance_panel": { "passed": 30, "failed": 0, "ignored": 0 },
-    "harbor_studio": { "passed": 123, "failed": 0, "ignored": 7 },
-    "harbor_dock_preview": { "passed": 124, "failed": 0, "ignored": 1 },
+    "harbor_app_preferences": { "passed": 60, "failed": 0, "ignored": 0 },
+    "harbor_todo_core": { "passed": 21, "failed": 0, "ignored": 0 },
+    "harbor_studio": { "passed": 128, "failed": 0, "ignored": 7 },
+    "harbor_dock_preview": { "passed": 124, "failed": 0, "ignored": 2 },
     "package_public": { "passed": 3, "failed": 0 }
   },
   "validation": {
     "git_diff_check": true,
     "release_build": true,
     "studio_self_check": true,
-    "isolated_binary_checks": 10,
-    "activity_island_channel_check": true,
-    "native_music_controls_check": true,
-    "hidden_performance_panel_check": true,
+    "isolated_binary_checks": 11,
+    "backup_restore_and_rejection_checks": 4,
+    "isolated_session_recovery": true,
+    "private_desktop_timer_sampling": true,
     "shell_style_replays": 12,
     "edge_widget_layout_and_progress_replays": 12,
-    "direct2d_progress_pixels": true,
     "isolated_trial_identity": true
   }
 }

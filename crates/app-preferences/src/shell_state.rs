@@ -44,6 +44,26 @@ pub enum DockMode {
     Desktop,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DesktopScene {
+    #[default]
+    Custom,
+    Work,
+    Game,
+    Media,
+}
+
+impl DesktopScene {
+    pub fn apply(self, preferences: &mut crate::Preferences) {
+        if self != Self::Custom {
+            preferences.game_mode = self == Self::Game;
+            preferences.balanced_mode = self != Self::Media;
+            preferences.auto_game_mode = false;
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UpdateMirrorEntry {
@@ -317,6 +337,8 @@ pub struct ShellState {
     #[serde(deserialize_with = "optional_setting", skip_serializing_if = "Option::is_none")]
     pub quick_center_before_edit: Option<crate::quick_layout::QuickLayout>,
     pub dock_topmost: bool,
+    #[serde(deserialize_with = "optional_setting")]
+    pub desktop_scene: DesktopScene,
     pub dock_mode: DockMode,
     pub dock_recent_apps: bool,
     #[serde(deserialize_with = "optional_setting")]
@@ -393,6 +415,7 @@ impl Default for ShellState {
             quick_center_layout: Default::default(),
             quick_center_before_edit: None,
             dock_topmost: false,
+            desktop_scene: DesktopScene::Custom,
             dock_mode: DockMode::Desktop,
             dock_recent_apps: true,
             fusion_corners: HotCorners::default(),

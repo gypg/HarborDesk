@@ -507,7 +507,7 @@ pub(super) unsafe fn reshape(h: HWND) -> Result<(), String> {
     Ok(())
 }
 
-unsafe fn quiet(h: HWND) {
+pub(super) unsafe fn quiet(h: HWND) {
     window_preview::hide();
     hover_label::hide();
     pin_ui::cancel(h);
@@ -531,6 +531,7 @@ pub(super) unsafe fn recheck(h: HWND) {
         return;
     }
     let covered = fullscreen::covering(h);
+    polling::coverage(h, covered);
     if !transition(h, |policy| policy.set_fullscreen(covered)) && !covered {
         apply_z_order(h);
     }
@@ -571,6 +572,7 @@ unsafe fn flags(h: HWND, index: i32, value: i32) -> Result<(), String> {
 }
 
 unsafe fn restore(h: HWND, s: State) -> Result<(), String> {
+    polling::coverage(h, false);
     RemovePropW(h, DOCK_TEMPORARILY_HIDDEN);
     let was_visible = IsWindowVisible(h) != 0;
     let result = (|| {

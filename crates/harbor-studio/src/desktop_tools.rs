@@ -638,7 +638,16 @@ mod win_impl {
         let filter: Vec<u16> = "所有壁纸文件 (*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif;*.mp4;*.webm;*.mkv;*.mov)\0*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif;*.mp4;*.webm;*.mkv;*.mov\0动态壁纸 (*.mp4;*.webm;*.mkv;*.mov;*.m4v;*.gif)\0*.mp4;*.webm;*.mkv;*.mov;*.m4v;*.gif\0静态图片 (*.jpg;*.jpeg;*.png;*.webp;*.bmp)\0*.jpg;*.jpeg;*.png;*.webp;*.bmp\0所有文件 (*.*)\0*.*\0\0"
             .encode_utf16()
             .collect();
-        let title = wide("选择桌面壁纸（支持图片 / GIF / MP4 / WebM / MKV / MOV）");
+        pick_data_file(&filter, "选择桌面壁纸（支持图片 / GIF / MP4 / WebM / MKV / MOV）")
+    }
+
+    pub fn pick_backup_file_dialog() -> Result<Option<String>, String> {
+        let filter: Vec<u16> = "HarborDock (*.hdbak)\0*.hdbak\0\0".encode_utf16().collect();
+        pick_data_file(&filter, "HarborDock · 选择本地备份 / Select a backup")
+    }
+
+    fn pick_data_file(filter: &[u16], label: &str) -> Result<Option<String>, String> {
+        let title = wide(label);
         let mut file_buf = vec![0u16; 4096];
         let mut ofn: OpenFileNameW = unsafe { zeroed() };
         ofn.lStructSize = size_of::<OpenFileNameW>() as u32;
@@ -887,6 +896,10 @@ mod win_impl {
         Err("仅支持 Windows".into())
     }
 
+    pub fn pick_backup_file_dialog() -> Result<Option<String>, String> {
+        Err("仅支持 Windows".into())
+    }
+
     pub fn load_wallpaper_thumbnail_data_url(
         _path: &str,
         _max_w: i32,
@@ -911,7 +924,7 @@ mod win_impl {
 pub use win_impl::{
     apply_taskbar_policy, apply_wallpaper_file, current_system_wallpaper,
     keep_taskbar_effect_alive, load_wallpaper_thumbnail_data_url, open_shell_uri_or_path,
-    pick_wallpaper_file_dialog, read_desktop_icons_status, read_taskbar_status,
+    pick_backup_file_dialog, pick_wallpaper_file_dialog, read_desktop_icons_status, read_taskbar_status,
     restore_taskbar_default, reveal_in_explorer, send_media_key, set_desktop_icons_hidden,
 };
 use win_impl::release_taskbar_visuals;

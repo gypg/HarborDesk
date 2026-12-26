@@ -4708,6 +4708,13 @@ svg { display: block; }
 
     if (activeSettingsSec === 'perf') {
       const games = a.gamePrograms || [];
+      const scene = a.desktopScene || 'custom';
+      const scenes = [
+        ['custom',uiText('自定义','自訂','Custom'),uiText('使用下方的个人设置及自动游戏名单。','使用下方的個人設定及自動遊戲清單。','Use your own settings and game list.')],
+        ['work',uiText('工作','工作','Work'),uiText('均衡刷新，保留动效。','平衡更新，保留動效。','Balanced refresh with effects.')],
+        ['game',uiText('游戏','遊戲','Game'),uiText('暂停背景特效，降低采样频率。','暫停背景特效，降低取樣頻率。','Pause background effects and reduce sampling.')],
+        ['media',uiText('影音','影音','Media'),uiText('提高频谱与监控刷新率，保留动效。','提高頻譜與監控更新率，保留動效。','Faster spectrum and monitor refresh with effects.')]
+      ];
       const macStyle = S.desktopStyle === 'macos';
       const hw = S.hardwareEnv || {};
       const gpus = hw.gpus || [];
@@ -4725,19 +4732,24 @@ svg { display: block; }
         : '台式机 / 外接电源';
       body.innerHTML = `
         <h3 class="settings-page-title">${uiText('性能与游戏','效能與遊戲','Performance & Games')}</h3>
+        <div class="group-label">${uiText('桌面场景','桌面場景','Desktop scenes')}</div>
+        <div class="setting-group"><div class="setting-row" style="flex-wrap:wrap">
+          <div class="seg-group">${scenes.map(([key,label]) => `<button class="seg-btn ${scene===key?'active':''}" aria-pressed="${scene===key}" data-pref-k="desktopScene" data-pref-v="${key}">${label}</button>`).join('')}</div>
+          <div class="row-desc">${scenes.find(([key])=>key===scene)?.[2] || ''} ${scene==='custom'?'':uiText('切回自定义恢复原设置。','切回自訂還原設定。','Choose Custom to restore your settings.')}</div>
+        </div></div>
         <div class="group-label">${uiText('动态资源调度','動態資源調度','Resource use')}</div>
         <div class="setting-group">
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">${uiText('节能均衡模式','節能平衡模式','Balanced mode')}</div><div class="row-desc">${uiText('降低空闲刷新频率，减少后台 GPU 与电量占用','閒置時降低更新頻率，節省電量','Refresh less often when idle to save power.')}</div></div>
-            <button class="lume-switch" role="switch" aria-checked="${!!a.balancedMode}" data-pref-toggle="balancedMode"></button>
+            <button class="lume-switch" role="switch" aria-checked="${!!a.balancedMode}" data-pref-toggle="balancedMode" ${scene==='custom'?'':'disabled'}></button>
           </div>
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">${uiText('手动游戏模式','手動遊戲模式','Manual game mode')}</div><div class="row-desc">${uiText('关闭 Dock 倒影、减少动画并降低采样频率，直到手动关闭','停用 Dock 倒影、減少動畫與取樣，直到手動關閉','Disable Dock reflections, reduce motion and sample less often until turned off.')}</div></div>
-            <button class="lume-switch" role="switch" aria-checked="${!!a.gameMode}" data-pref-toggle="gameMode"></button>
+            <button class="lume-switch" role="switch" aria-checked="${!!a.gameMode}" data-pref-toggle="gameMode" ${scene==='custom'?'':'disabled'}></button>
           </div>
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">${uiText('按程序名单自动进入游戏模式','依程式清單切換遊戲模式','Automatic game mode')}</div><div class="row-desc">${games.length ? uiText('名单中任一程序运行时生效；程序全部退出后恢复。手动模式优先。','清單中任一程式執行時生效。手動模式優先。','Active while any listed program runs. Manual mode takes priority.') : uiText('名单为空，请先添加游戏的 .exe 文件。全屏避让单独生效。','請新增遊戲的 .exe 檔案。全螢幕避讓獨立生效。','Add a game .exe first. Full-screen behavior is separate.')}</div></div>
-            <button class="lume-switch" role="switch" aria-checked="${!!a.autoGameMode}" data-pref-toggle="autoGameMode"></button>
+            <button class="lume-switch" role="switch" aria-checked="${!!a.autoGameMode}" data-pref-toggle="autoGameMode" ${scene==='custom'?'':'disabled'}></button>
           </div>
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">${uiText('游戏程序','遊戲程式','Games')} (${games.length} / 16)</div><div class="row-desc">${uiText('按完整路径匹配，同名程序不会互相触发','依完整路徑比對','Matches the full path, not just the file name.')}</div></div>
@@ -5009,6 +5021,16 @@ svg { display: block; }
             <div class="row-desc build-path" id="buildDataPath">${esc(a.dataDirectory || uiText('默认本地目录','預設本機目錄','Default folder'))} · ${uiText('配置保存在本机','設定儲存在本機','Settings are saved locally')}</div>
           </div>
           <button class="action-pill" data-folder="data">打开目录</button>
+        </div>
+        <div class="setting-row">
+          <div class="row-copy">
+            <div class="row-title">${uiText('本地备份与恢复','本機備份與還原','Local backup and recovery')}</div>
+            <div class="row-desc">${uiText('保存偏好、双风格 Dock、组件与待办。恢复到独立文件夹，核对后退出程序再切换。','儲存偏好、雙風格 Dock、元件與待辦。還原到獨立資料夾，確認後退出再切換。','Save preferences, Dock styles, widgets and tasks. Recover to a new folder. Quit before switching profiles.')}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="action-pill" data-profile-copy="exportProfile">${uiText('导出备份','匯出備份','Export backup')}</button>
+            <button class="action-pill" data-profile-copy="restoreProfileCopy">${uiText('恢复副本','還原副本','Recover a copy')}</button>
+          </div>
         </div>
         <div class="setting-row">
           <div class="row-copy">
@@ -7393,6 +7415,16 @@ svg { display: block; }
       } else if (res && res.error) {
         toast(res.error);
       }
+      return;
+    }
+    const profileCopy = e.target.closest('[data-profile-copy]');
+    if (profileCopy) {
+      profileCopy.disabled = true;
+      try {
+        const result = await rpc(profileCopy.dataset.profileCopy, {});
+        if (result?.path) toast(`${uiText('已保存到','已儲存至','Saved to')} ${result.path}`);
+        if (result?.error) toast(result.error);
+      } finally { profileCopy.disabled = false; }
       return;
     }
     if (e.target.closest('[data-export-diag]')) {

@@ -14,6 +14,7 @@ pub(crate) mod menubar;
 mod modern_menu;
 mod pin_qa;
 mod pin_ui;
+mod polling;
 #[cfg(test)]
 mod preview_qa;
 #[cfg(test)]
@@ -75,6 +76,8 @@ pub enum Run<'a> {
     ThemeCheck,
     #[cfg(test)]
     SessionCheck,
+    #[cfg(test)]
+    PollingCheck,
     Check,
     Shot(&'a Path),
     GpuFrames(&'a Path),
@@ -121,6 +124,7 @@ struct Ui {
     policy: RuntimePolicy,
     last: Instant,
     ticking: bool,
+    polling: polling::Mode,
     running_art_cache: std::collections::HashMap<String, crate::pin_art::PinArt>,
     running_order: Vec<String>,
     running_signature: Vec<String>,
@@ -397,7 +401,7 @@ unsafe fn refresh(h: HWND) {
 }
 unsafe fn animate(h: HWND) {
     let timer_ms = with(|u| {
-        if u.ticking || u.display.suspended || u.edge.as_ref().is_some_and(edge_host::State::hidden) {
+        if u.ticking || u.display.suspended || u.polling == polling::Mode::Locked || u.edge.as_ref().is_some_and(edge_host::State::hidden) {
             return None;
         }
         u.ticking = true;
@@ -1137,6 +1141,13 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             update_menu(h);
             0
         }
+        WM_WTSSESSION_CHANGE => {
+            if let Some(locked) = harbor_performance_panel::session_lock_change(w) {
+                polling::session(h, locked);
+            }
+            0
+        }
+        fullscreen::RECHECK if polling::locked() => 0,
         fullscreen::RECHECK => {
             if w != 0 {
                 harbor_studio::desktop_tools::keep_taskbar_effect_alive();
@@ -1166,6 +1177,11 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             feedback::clear_launch(h);
             0
         }
+        WM_TIMER if matches!(w, RUNNING_POLL_TIMER | EDGE_SUMMON_TIMER | icon_policy::IDLE_TIMER) && polling::locked() => 0,
+        WM_TIMER if w == RUNNING_POLL_TIMER && polling::covered() => {
+            edge_host::recheck(h);
+            0
+        }
         WM_TIMER if w == RUNNING_POLL_TIMER => {
             let changed = with(|ui| {
                 if ui.prefs.game_mode || !ui.prefs.auto_game_mode || ui.prefs.game_programs.is_empty() {
@@ -1192,6 +1208,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             icon_policy::click(w, l);
             0
         }
+        WM_TIMER if w == EDGE_SUMMON_TIMER && polling::covered() => 0,
         WM_TIMER if w == EDGE_SUMMON_TIMER => {
             edge_host::poll_edge_summon(h);
             window_preview::tick(h);
@@ -1289,6 +1306,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_DESTROY => {
             if with(|ui| ui.action_log.is_none()) == Some(true) {
+                harbor_performance_panel::watch_session(h, false);
                 let _ = session::release(h);
                 harbor_studio::restore_preview_for_shutdown();
                 hotkeys::unregister_all(h);
@@ -1615,6 +1633,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             policy,
             last: Instant::now(),
             ticking: false,
+            polling: polling::Mode::Idle,
             running_art_cache: std::collections::HashMap::new(),
             running_order: initial_running_order,
             running_signature: Vec::new(),
@@ -1655,8 +1674,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                 } else {
                     ShowWindow(h, SW_SHOWNORMAL);
                 }
-                SetTimer(h, RUNNING_POLL_TIMER, 1400, None);
-                SetTimer(h, EDGE_SUMMON_TIMER, 110, None);
+                harbor_performance_panel::watch_session(h, true);
+                polling::start(h);
                 harbor_studio::desktop_tools::apply_saved_taskbar_policy(&saved_shell);
                 harbor_studio::desktop_tools::icon_policy::refresh(h);
                 if saved_shell.menubar_enabled {
@@ -1701,6 +1720,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             Run::ThemeCheck => theme_qa::check(h),
             #[cfg(test)]
             Run::SessionCheck => session_qa::check(h),
+            #[cfg(test)]
+            Run::PollingCheck => polling::measure(h),
             Run::Shot(path) => hidden(h, Some(path)),
         };
         if IsWindow(h) != 0 {
