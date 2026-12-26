@@ -10,6 +10,7 @@ pub mod runtime;
 pub mod runtime_log;
 pub mod shell_state;
 pub mod startup;
+pub mod trial;
 mod store;
 mod transaction;
 pub mod ui_kit;

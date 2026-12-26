@@ -1157,6 +1157,9 @@ fn discover_library_from_imported_store() -> Option<PathBuf> {
 /// 4) Largest writable non-system fixed drive (avoids C: SSD by default)
 /// 5) Fallback to per-user app data only if no non-system drive exists
 pub fn resolve_storage_dir() -> PathBuf {
+    if harbor_app_preferences::trial::active() {
+        return harbor_app_preferences::resolve_wallpaper_root_from_env().expect("trial profile initialized");
+    }
     let cfg = load_config();
     if !cfg.storage_dir.trim().is_empty() {
         let chosen = PathBuf::from(cfg.storage_dir.trim());

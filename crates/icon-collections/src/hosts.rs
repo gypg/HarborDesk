@@ -1931,8 +1931,8 @@ pub fn run(root: Option<&Path>) -> Result<(), String> {
         (Session::open(root)?, None)
     } else {
         let roots = DesktopRoots::system()?;
-        let local = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA 不可用")?;
-        let state = resolve_data_root(&PathBuf::from(local)).join("IconCollections45");
+        let local = harbor_app_preferences::local_app_data_from_env().ok_or("LOCALAPPDATA 不可用")?;
+        let state = resolve_data_root(&local).join("IconCollections45");
         std::fs::create_dir_all(&state).map_err(|e| e.to_string())?;
         (Session::open_desktops(&state, &roots)?, Some(roots))
     };

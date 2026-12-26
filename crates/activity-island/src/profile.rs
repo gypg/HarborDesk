@@ -1,5 +1,5 @@
 use sha2::{Digest, Sha256};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path};
 
 /// Explicit absolute profile identity. Constructing it does not create or
 /// modify a directory. Kernel objects use its SHA-256, never its private path.
@@ -43,9 +43,9 @@ impl Profile {
     }
 
     pub fn default_profile() -> Result<Self, String> {
-        let base = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA 未设置")?;
+        let base = harbor_app_preferences::resolve_data_root_from_env().ok_or("LOCALAPPDATA 未设置")?;
         Self::open_in(
-            harbor_app_preferences::resolve_data_root(&PathBuf::from(base)).join("ActivityIsland"),
+            base.join("ActivityIsland"),
         )
     }
 

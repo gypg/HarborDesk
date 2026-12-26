@@ -12,10 +12,8 @@ use std::{
 };
 use windows_sys::Win32::System::Registry::*;
 fn dir() -> Result<PathBuf, String> {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|d| d.is_absolute())
-        .map(|d| harbor_app_preferences::resolve_data_root(&d).join("InteractiveDock"))
+    harbor_app_preferences::resolve_data_root_from_env()
+        .map(|root| root.join("InteractiveDock"))
         .ok_or_else(|| "找不到本地配置目录".into())
 }
 fn read(dir: &Path) -> Result<Option<Pin>, String> {

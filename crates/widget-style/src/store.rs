@@ -14,10 +14,7 @@ pub struct Store {
 }
 impl Store {
     pub fn directory(kind: Kind) -> Result<PathBuf, String> {
-        std::env::var_os("LOCALAPPDATA")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
+        harbor_app_preferences::local_app_data_from_env()
             .map(|p| p.join("HarborDesk").join(kind.directory()))
             .ok_or_else(|| "找不到样式本地配置目录".into())
     }

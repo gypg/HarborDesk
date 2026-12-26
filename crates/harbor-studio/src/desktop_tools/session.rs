@@ -66,6 +66,9 @@ pub fn request_early_shutdown() {
 }
 
 pub fn recover_abandoned() -> Result<(), String> {
+    if harbor_app_preferences::trial::active() {
+        return Ok(());
+    }
     let saved = shell_state::load_from_env();
     let mut failures = Vec::new();
     if super::should_restore_icons_on_shutdown(&saved) {
@@ -98,6 +101,9 @@ pub fn release(hwnd: HWND) -> Result<(), String> {
 }
 
 pub fn handle(hwnd: HWND, message: u32, ending: bool, monitor_icons: bool) -> isize {
+    if harbor_app_preferences::trial::active() {
+        return isize::from(message == WM_QUERYENDSESSION);
+    }
     if message == WM_QUERYENDSESSION {
         if !paused() {
             let saved = shell_state::load_from_env();

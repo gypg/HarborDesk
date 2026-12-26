@@ -4,7 +4,7 @@
 //! response to command 114, so F8 and an explicit `--edge-dock` launch never
 //! alter the saved choice.
 use harbor_dock_startup::{Mode, Store};
-use std::{env, path::PathBuf};
+use std::path::PathBuf;
 
 pub(super) struct State {
     store: Option<Store>,
@@ -48,12 +48,8 @@ pub(super) fn open() -> State {
 }
 
 fn data_directory() -> Result<PathBuf, String> {
-    let root = env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
+    let root = harbor_app_preferences::local_app_data_from_env()
         .ok_or_else(|| "找不到 LOCALAPPDATA，无法读取 Dock 启动偏好".to_owned())?;
-    if !root.is_absolute() {
-        return Err("LOCALAPPDATA 不是绝对路径，无法读取 Dock 启动偏好".into());
-    }
     Ok(harbor_app_preferences::resolve_data_root(&root).join("Dock"))
 }
 

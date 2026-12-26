@@ -73,7 +73,7 @@ pub fn data_root_pointer_path(local_app_data: &Path) -> PathBuf {
 /// preserving seamless upgrade and rollback compatibility.
 pub fn resolve_data_root(local_app_data: &Path) -> PathBuf {
     let default_root = default_data_root(local_app_data);
-    if validate_local_path(local_app_data).is_err() {
+    if crate::trial::active() || validate_local_path(local_app_data).is_err() {
         return default_root;
     }
     let pointer = data_root_pointer_path(local_app_data);
@@ -100,6 +100,9 @@ pub fn resolve_data_root(local_app_data: &Path) -> PathBuf {
 /// explicit `wallpaperDirectory` from `application.json` (if valid local path),
 /// otherwise `<active_data_root>/Wallpapers`. Never writes to disk.
 pub fn resolve_wallpaper_root(local_app_data: &Path) -> PathBuf {
+    if crate::trial::active() {
+        return default_data_root(local_app_data).join("Wallpapers");
+    }
     if let Ok((prefs, _)) = Store::read_only_in(local_app_data) {
         if !prefs.wallpaper_directory.is_empty() {
             let candidate = PathBuf::from(&prefs.wallpaper_directory);

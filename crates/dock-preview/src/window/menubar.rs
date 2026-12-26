@@ -1430,6 +1430,9 @@ fn bar_height_px(scale: f32) -> i32 {
 /// maximized windows (Codex, browsers, Explorer) dock neatly below the menu bar
 /// and never have their caption buttons covered.
 unsafe fn sync_appbar_registration(hwnd: HWND) {
+    if harbor_app_preferences::trial::active() {
+        return;
+    }
     let Some((want_reserve, already_registered, mon_rect, scale, topmost)) = with_bar(|s| {
         (
             !s.auto_hide && s.display_mode != "cursor",
@@ -1590,8 +1593,12 @@ unsafe fn show_brand_dropdown(hwnd: HWND) {
         modern_menu::Entry::action(MENU_BRAND_ABOUT_PERF, bar_text("关于本机与硬件状态", "關於本機與硬體狀態", "About This PC"), modern_menu::Icon::Open),
         modern_menu::Entry::action(169, bar_text("系统偏好设置（Studio）", "系統偏好設定（Studio）", "Preferences (Studio)"), modern_menu::Icon::Settings),
         modern_menu::Entry::action(MENU_BRAND_WALLPAPER, bar_text("壁纸与预览", "桌布與預覽", "Wallpaper & Preview"), modern_menu::Icon::Spark),
-        modern_menu::Entry::checked(195, bar_text("隐藏桌面图标", "隱藏桌面圖示", "Hide Desktop Icons"), modern_menu::Icon::Edge,
-            harbor_studio::desktop_tools::read_desktop_icons_status().hidden),
+        if harbor_app_preferences::trial::active() {
+            modern_menu::Entry::Header(bar_text("共存试用 · 保留系统桌面", "共存試用 · 保留系統桌面", "Trial · Windows desktop preserved").into())
+        } else {
+            modern_menu::Entry::checked(195, bar_text("隐藏桌面图标", "隱藏桌面圖示", "Hide Desktop Icons"), modern_menu::Icon::Edge,
+                harbor_studio::desktop_tools::read_desktop_icons_status().hidden)
+        },
         modern_menu::Entry::Separator,
         modern_menu::Entry::action(187, bar_text("切换至「海港融合风格」（灵动岛）", "切換至海港融合（動態島）", "Use Harbor Fusion (Island)"), modern_menu::Icon::Spark),
         modern_menu::Entry::checked(190, bar_text("自动隐藏（鼠标移至顶边滑出）", "自動隱藏（移至頂端顯示）", "Auto-hide Menu Bar"), modern_menu::Icon::Edge, auto_hide),
@@ -2649,6 +2656,10 @@ pub fn run() -> Result<()> {
             hinst,
             null(),
         );
+        if hwnd != 0 && harbor_app_preferences::trial::mark_window(hwnd).is_err() {
+            DestroyWindow(hwnd);
+            return Err(windows::core::Error::new(windows::Win32::Foundation::E_FAIL, "无法标记共存试用顶栏"));
+        }
         if hwnd == 0 {
             BAR.with(|cell| {
                 let _ = cell.try_borrow_mut().map(|mut s| s.take());

@@ -56,6 +56,9 @@ fn finish(_store: &Store) -> Result<usize, String> {
 }
 
 pub(crate) fn end_preview() -> Result<usize, String> {
+    if harbor_app_preferences::trial::active() {
+        return Ok(0);
+    }
     let _lock = CHANGE.lock().unwrap_or_else(|error| error.into_inner());
     finish(&store()?)
 }
@@ -68,6 +71,7 @@ pub fn restore_preview_for_shutdown() {
 
 #[cfg(windows)]
 pub(crate) fn preview(path: &str) -> Result<String, String> {
+    harbor_app_preferences::trial::require_daily()?;
     let _lock = CHANGE.lock().unwrap_or_else(|error| error.into_inner());
     if crate::live_wallpaper::current_status().active {
         return Err("请先停止动态壁纸，再临时预览静态图片".into());
@@ -100,6 +104,7 @@ pub(crate) fn preview(_path: &str) -> Result<String, String> {
 }
 
 pub(crate) fn set_system(path: &str) -> Result<String, String> {
+    harbor_app_preferences::trial::require_daily()?;
     if !Path::new(path).is_file() {
         return Err("壁纸文件不存在".into());
     }

@@ -43,10 +43,12 @@ pub fn load_for_consumer(local_app_data: &Path) -> Result<Preferences, String> {
 }
 
 /// Resolves `LOCALAPPDATA` from the current environment.
+pub fn profile_path() -> Option<PathBuf> {
+    crate::trial::root().cloned().or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
+}
+
 pub fn local_app_data_from_env() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
+    profile_path().filter(|path| path.is_absolute())
 }
 
 /// Loads effective preferences from `LOCALAPPDATA`, falling back cleanly to defaults.

@@ -93,7 +93,7 @@ impl Ticket {
 }
 struct Bridge { tickets:Arc<Mutex<HashMap<String,Ticket>>>, _owner:std::fs::File }
 static BRIDGE:OnceLock<Result<Bridge,String>>=OnceLock::new();
-fn local()->Result<PathBuf,String>{std::env::var_os("LOCALAPPDATA").map(PathBuf::from).filter(|p|p.is_absolute()).ok_or("LOCALAPPDATA必须为绝对路径".into())}
+fn local()->Result<PathBuf,String>{harbor_app_preferences::local_app_data_from_env().ok_or("LOCALAPPDATA必须为绝对路径".into())}
 fn random_token()->Result<String,String>{
     #[link(name="advapi32")] extern "system"{fn SystemFunction036(buffer:*mut u8,length:u32)->u8;}
     let mut bytes=[0u8;32];if unsafe{SystemFunction036(bytes.as_mut_ptr(),32)}==0{return Err("生成组件launch token失败".into())}
@@ -152,7 +152,7 @@ pub fn launch(spec:Spec)->Result<(),String>{
     let endpoint=Endpoint{protocol:PROTOCOL,address:listener.local_addr().map_err(|e|e.to_string())?,token:token.clone(),pid:std::process::id()};
     let launch=Launch{endpoint,spec:spec.clone(),local:local.clone()};
     let encoded=serde_json::to_string(&launch).map_err(|e|e.to_string())?;
-    let mut child=Command::new(std::env::current_exe().map_err(|e|e.to_string())?).arg("--widget-host-child").env("HARBOR_WIDGET_LAUNCH",encoded).spawn().map_err(|e|e.to_string())?;
+    let mut child=harbor_app_preferences::trial::inherit(&mut Command::new(std::env::current_exe().map_err(|e|e.to_string())?)).arg("--widget-host-child").env("HARBOR_WIDGET_LAUNCH",encoded).spawn().map_err(|e|e.to_string())?;
     let until=Instant::now()+BOUND;
     let mut stream=loop{
         if let Some(code)=child.try_wait().map_err(|e|e.to_string())?{return Err(format!("组件启动提前退出：{code}"))}

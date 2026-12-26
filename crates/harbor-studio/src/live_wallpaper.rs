@@ -1662,6 +1662,7 @@ mod imp {
     }
 
     pub fn start_live_wallpaper(path: &str, muted: bool) -> Result<LiveWallpaperStatus, String> {
+        harbor_app_preferences::trial::require_daily()?;
         let p = Path::new(path);
         if !p.exists() || !p.is_file() {
             return Err(format!("动态壁纸文件不存在：{path}"));
@@ -1886,6 +1887,9 @@ mod imp {
     }
 
     pub fn restore_saved_live_wallpaper_async() {
+        if harbor_app_preferences::trial::active() {
+            return;
+        }
         let saved = harbor_app_preferences::shell_state::load_from_env();
         let path = saved.live_wallpaper_path.trim().to_string();
         let muted = saved.live_wallpaper_muted;

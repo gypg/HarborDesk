@@ -106,7 +106,7 @@ fn process_component_role(args: &[OsString]) -> String {
     }
 }
 const USAGE: &str = concat!(
-    "HarborDock [--version | --build-info | --support-scope | --login-callback URI [--window TITLE] | --edge-dock [--edge bottom/top/left/right] [--mode transparent/frosted/liquid/solid] | --windowed | --launcher | --spotlight | --window-overview | --clock | --clock-check | ",
+    "HarborDock [--try [--build-info] | --version | --build-info | --support-scope | --login-callback URI [--window TITLE] | --edge-dock [--edge bottom/top/left/right] [--mode transparent/frosted/liquid/solid] | --windowed | --launcher | --spotlight | --window-overview | --clock | --clock-check | ",
     "--calendar | --calendar-check | --widget-style-check | --countdown-days | --countdown-days-check | ",
     "--backup-profile 新文件.hdbak | --restore-profile 文件.hdbak 空目录 | --recover-desktop | ",
     "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | --todo-store-check 绝对目录 | --todo-legacy-export 绝对目录 新文件 | ",
@@ -222,6 +222,7 @@ fn should_show_gui_error(args: &[OsString]) -> bool {
                     | "--launcher"
                     | "--spotlight"
                     | "--window-overview"
+                    | "--try"
                     | "--edge-dock"
                     | "--windowed"
                     | "--organizer"
@@ -260,6 +261,11 @@ fn should_show_gui_error(args: &[OsString]) -> bool {
     }
 }
 fn run(args: &[OsString]) -> Result<(), String> {
+    use harbor_app_preferences::trial;
+    if trial::active() && matches!(args.first().and_then(|flag| flag.to_str()),
+        Some("--settings" | "--taskbar" | "--desktop-icons" | "--wallpaper" | "--recover-desktop" | "--updates")) {
+        return Err(trial::READ_ONLY.into());
+    }
     if let [a, rest @ ..] = args {
         if a == "--edge-dock" {
             parse_edge_dock_args(rest)?;
@@ -335,7 +341,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
                 return Ok(());
             }
             match harbor_studio::run_studio(None) {
-                Err(e) if e == "WEBVIEW2_MISSING" => harbor_settings_panel::run(),
+                Err(e) if e == "WEBVIEW2_MISSING" && !trial::active() => harbor_settings_panel::run(),
                 other => other,
             }
         }
@@ -347,7 +353,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
                 }
             }
             match harbor_studio::run_studio(page.to_str()) {
-                Err(e) if e == "WEBVIEW2_MISSING" => harbor_settings_panel::run(),
+                Err(e) if e == "WEBVIEW2_MISSING" && !trial::active() => harbor_settings_panel::run(),
                 other => other,
             }
         }
@@ -737,13 +743,29 @@ fn run(args: &[OsString]) -> Result<(), String> {
         _ => Err(USAGE.into()),
     }
 }
+fn launch(args: &[OsString], role: &str) -> Result<(), String> {
+    let requested = args.first().is_some_and(|flag| flag == "--try");
+    let entry = if requested {
+        match &args[1..] {
+            [] => &[OsString::from("--edge-dock")][..],
+            [flag] if flag == "--build-info" => &args[1..],
+            _ => return Err(USAGE.into()),
+        }
+    } else {
+        args
+    };
+    harbor_app_preferences::trial::initialize(requested)?;
+    harbor_app_preferences::runtime_log::install_panic_hook(role);
+    run(entry).inspect_err(|error| {
+        harbor_app_preferences::runtime_log::error(role, format!("进程启动/运行异常：{error}"));
+    })
+}
+
 fn main() {
     harbor_studio::set_app_version(VERSION);
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let role = process_component_role(&args);
-    harbor_app_preferences::runtime_log::install_panic_hook(&role);
-    if let Err(e) = run(&args) {
-        harbor_app_preferences::runtime_log::error(&role, format!("进程启动/运行异常：{e}"));
+    if let Err(e) = launch(&args, &role) {
         let mut stderr = io::stderr().lock();
         let (stderr_result, detail) = report_main_error(&mut stderr, &e);
         drop(stderr);

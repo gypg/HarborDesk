@@ -93,6 +93,24 @@ class Packaging(unittest.TestCase):
             for name in pack.INSTALL_TOOLS:
                 self.assertEqual(archive.read(name), b'qualified script')
 
+    def test_coexist_launcher_keeps_the_previous_updater_layout(self):
+        self.version = '1.0.0-preview.3'
+        manifest = self.repo / 'crates/dock-preview/Cargo.toml'
+        manifest.write_text(f'[package]\nversion="{self.version}"\n', encoding='utf-8')
+        launcher = '共存试用.cmd'
+        for name in (*pack.INSTALL_TOOLS, launcher):
+            tool = self.repo / name
+            tool.parent.mkdir(parents=True, exist_ok=True)
+            tool.write_bytes(b'qualified script')
+        self.record(distribution='public')
+        tag = 'v' + self.version
+        self.git('tag', tag)
+        pack.package(tag, self.exe, self.out)
+        with ZipFile(next(self.out.glob('*-windows-x64-public.zip'))) as archive:
+            self.assertNotIn(launcher, archive.namelist())
+        with ZipFile(next(self.out.glob('*-source-public.zip'))) as archive:
+            self.assertEqual(archive.read(f'HarborDesk-{self.version}/{launcher}'), b'qualified script')
+
     def test_release_and_candidate_channels_cannot_be_interchanged(self):
         tag = 'v' + self.version
         self.record(distribution='candidate')

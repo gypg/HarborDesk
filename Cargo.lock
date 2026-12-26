@@ -183,6 +183,7 @@ name = "harbor-almanac-widget"
 version = "0.1.0"
 dependencies = [
  "harbor-almanac-core",
+ "harbor-app-preferences",
  "harbor-widget-layout",
  "harbor-widget-style",
  "windows-sys",
@@ -224,6 +225,7 @@ dependencies = [
 name = "harbor-calendar-widget"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "harbor-task-series",
  "harbor-todo-core",
  "harbor-widget-layout",
@@ -250,6 +252,7 @@ dependencies = [
 name = "harbor-clock-widget"
 version = "0.4.0"
 dependencies = [
+ "harbor-app-preferences",
  "harbor-widget-layout",
  "harbor-widget-style",
  "serde",
@@ -273,6 +276,7 @@ dependencies = [
 name = "harbor-countdown-days"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "harbor-calendar-widget",
  "harbor-widget-layout",
  "harbor-widget-style",
@@ -295,6 +299,7 @@ dependencies = [
 name = "harbor-dock-appearance"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "serde",
  "serde_json",
 ]
@@ -314,6 +319,7 @@ dependencies = [
 name = "harbor-dock-pins"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "serde",
  "serde_json",
  "windows 0.62.2",
@@ -322,7 +328,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "1.0.0-preview.2"
+version = "1.0.0-preview.3"
 dependencies = [
  "harbor-account-panel",
  "harbor-activity-island",
@@ -382,6 +388,7 @@ dependencies = [
 name = "harbor-dock-theme"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "serde",
  "serde_json",
 ]
@@ -448,6 +455,7 @@ dependencies = [
 name = "harbor-moments-widget"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "harbor-moments-library",
  "harbor-moments-playback",
  "harbor-widget-layout",
@@ -563,6 +571,7 @@ version = "0.2.0"
 name = "harbor-pomodoro-widget"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "harbor-widget-layout",
  "harbor-widget-style",
  "serde",
@@ -797,6 +806,7 @@ dependencies = [
 name = "harbor-widget-layout"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "serde",
  "serde_json",
  "windows-sys",

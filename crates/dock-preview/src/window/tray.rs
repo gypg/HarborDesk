@@ -70,7 +70,11 @@ impl TrayIcon {
         } else {
             LoadIconW(0, IDI_APPLICATION)
         };
-        let tip = wide("HarborDock · 桌面美化中心");
+        let tip = wide(if harbor_app_preferences::trial::active() {
+            "HarborDock · 共存试用"
+        } else {
+            "HarborDock · 桌面美化中心"
+        });
         let copy_len = tip.len().min(data.szTip.len());
         data.szTip[..copy_len].copy_from_slice(&tip[..copy_len]);
         if copy_len == data.szTip.len() {
@@ -148,7 +152,7 @@ unsafe fn show_context_menu(hwnd: HWND, edge_active: bool) {
     let language = harbor_app_preferences::load_from_env().language;
     let widget_children = super::modern_menu::widget_entries(language);
     let mut entries = vec![
-        Entry::Header("HarborDock".into()),
+        Entry::Header(if harbor_app_preferences::trial::active() { "HarborDock · 共存试用" } else { "HarborDock" }.into()),
         Entry::action(169, "打开主控台 Studio", Icon::Settings),
         Entry::action(CMD_TOGGLE_SHOW, toggle_label, Icon::Open),
         Entry::Separator,
@@ -192,16 +196,14 @@ unsafe fn show_context_menu(hwnd: HWND, edge_active: bool) {
         };
         entries.push(Entry::action(194, wp_label, Icon::Spark));
     }
-    let icons_hidden = harbor_studio::desktop_tools::read_desktop_icons_status().hidden;
-    entries.push(Entry::action(
-        195,
-        if icons_hidden {
+    if !harbor_app_preferences::trial::active() {
+        let icons_hidden = harbor_studio::desktop_tools::read_desktop_icons_status().hidden;
+        entries.push(Entry::action(195, if icons_hidden {
             "恢复显示系统桌面图标"
         } else {
             "一键隐藏系统桌面图标"
-        },
-        Icon::Layers,
-    ));
+        }, Icon::Layers));
+    }
     entries.push(Entry::action(196, "检查更新（GitHub）", Icon::Open));
     entries.push(Entry::Separator);
     if edge_active {

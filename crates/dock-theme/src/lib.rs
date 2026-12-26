@@ -166,8 +166,7 @@ impl Store {
     }
 
     pub fn open_profile(alternate: bool) -> Result<Self, Error> {
-        let local = std::env::var_os("LOCALAPPDATA").ok_or(Error::MissingLocalAppData)?;
-        let local = PathBuf::from(local);
+        let local = harbor_app_preferences::runtime::profile_path().ok_or(Error::MissingLocalAppData)?;
         validate_directory(&local)?;
         let root = local.join("HarborDesk").join("Theme");
         Self::open_in(if alternate { root.join("Alternate") } else { root })

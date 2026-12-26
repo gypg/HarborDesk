@@ -752,6 +752,7 @@ impl StudioBridge {
             "type": "state",
             "initialPage": self.initial_page,
             "app": {
+                "coexist": build.coexist,
                 "onboardingVersion": shell_state.onboarding_version,
                 "onboardingStatus": shell_state.onboarding_status,
                 "minimalBeautyEnabled": shell_state.minimal_beauty_enabled,
@@ -836,7 +837,7 @@ impl StudioBridge {
             "desktopIcons": desktop_icons,
             "desktopItems": desktop_items,
             "organizerBoxes": organizer_boxes_json,
-            "hotkeys": read_hotkeys_snapshot(shell_state.global_hotkeys_enabled),
+            "hotkeys": read_hotkeys_snapshot(shell_state.global_hotkeys_enabled && !build.coexist),
             "widgetPrefs": {
                 "autoRestore": widget_store_data.auto_restore_widgets,
                 "savedOpenCount": widget_store_data.open_widgets.len(),
@@ -884,6 +885,10 @@ impl StudioBridge {
 
     fn handle_message_inner(&mut self, req: BridgeRequest) -> (Option<WindowCommand>, Value) {
         let id = req.id.clone();
+        if harbor_app_preferences::trial::active() && req.changes_windows_desktop() {
+            return (None, json!({"type":"result", "replyTo":id, "ok":false,
+                "error":harbor_app_preferences::trial::READ_ONLY}));
+        }
         self.cache.invalidate_for_action(&req.action);
         match req.action.as_str() {
             "getNetworkAcceleration" => (None, json!({"type":"result", "replyTo":id, "ok":true,
@@ -4641,6 +4646,21 @@ struct BridgeRequest {
     payload: Value,
 }
 
+impl BridgeRequest {
+    fn changes_windows_desktop(&self) -> bool {
+        match self.action.as_str() {
+            "savePreferences" => self.payload.get("autostart").is_some(),
+            "downloadCloudWallpaper" | "downloadOnlineWallpaper" => self.payload["autoApply"] != false,
+            "applyMinimalBeauty" | "restoreSystemDesktop" | "setHotCorner" | "setGlobalHotkeysEnabled"
+            | "setTaskbarPolicy" | "toggleTaskbarQuick" | "resetTaskbar" | "toggleDesktopIcons"
+            | "setDesktopIconsHidden" | "saveDesktopIconsPrefs" | "applyWallpaperFile"
+            | "previewWallpaperFile" | "cancelWallpaperPreview" | "pickWallpaperFile"
+            | "applyWallpaperScene" | "pickWallpaperStorageDir" => true,
+            _ => false,
+        }
+    }
+}
+
 pub fn normalize_page(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
         "beauty" | "beautify" => "beauty",
@@ -5505,6 +5525,7 @@ fn launch_allowlisted_panel(flag: &str, extra: Option<&str>) -> Result<(), Strin
     }
     let exe = std::env::current_exe().map_err(|e| format!("无法获取程序路径：{e}"))?;
     let mut cmd = Command::new(exe);
+    harbor_app_preferences::trial::inherit(&mut cmd);
     cmd.arg(flag);
     if flag == "--studio" {
         if let Some(page) = extra {

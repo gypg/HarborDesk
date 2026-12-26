@@ -83,9 +83,7 @@ fn today() -> Result<Date, String> {
 }
 
 fn data_directory() -> Result<PathBuf, String> {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
+    harbor_app_preferences::local_app_data_from_env()
         .map(|path| path.join("HarborDesk").join("Almanac"))
         .ok_or_else(|| "找不到有效的 LOCALAPPDATA 配置目录".into())
 }

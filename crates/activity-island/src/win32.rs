@@ -4041,6 +4041,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         return Err("创建活动小岛窗口失败".into());
     }
     let result = (|| {
+        harbor_app_preferences::trial::mark_window(hwnd)?;
         state.borrow_mut().dpi = unsafe { GetDpiForWindow(hwnd) }.max(48);
         refresh_clock(hwnd, &state);
         sync_targets(hwnd, true);

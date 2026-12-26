@@ -23,7 +23,7 @@
 
 ## 为什么选择 HarborDock
 
-正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.2](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.2)。新版修复按 `Win+D` 后贴边 Dock 和组件消失的问题，智能下载遇到持续低速时可换线续传。Windows ZIP 可直接解压使用，或选择按用户安装、并排升级和回退。点击主控台左上角「HarborDock · 试用版」核对程序和数据路径。操作见[使用说明](docs/使用说明.md)。
+正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.3](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.3)。想先保留 Windows 桌面？退出已有副本，在解压目录运行 `HarborDock.exe --try`。两套风格都可试，设置与日常模式分开。应用内更新、安装和回退见[使用说明](docs/使用说明.md)。
 
 HarborDock 以 **Rust + Win32 / Direct3D / Direct2D** 打造低占用常驻核心（Dock、灵动岛、系统状态守护与窗口合成），搭配轻量按需拉起的 **HarborDock Studio 主控台**，在保留系统稳定性的前提下提供完整的桌面美学与日常效率体验：
 

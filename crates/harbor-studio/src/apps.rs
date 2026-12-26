@@ -243,9 +243,8 @@ fn recent_key(program: &Program) -> String {
 }
 
 fn recent_apps_path() -> Option<PathBuf> {
-    let base = env::var_os("LOCALAPPDATA")?;
     Some(
-        PathBuf::from(base)
+        harbor_app_preferences::local_app_data_from_env()?
             .join("HarborDesk")
             .join("Studio")
             .join("recent_apps.json"),
@@ -287,9 +286,8 @@ fn record_recent_app(key: &str) {
 }
 
 fn favorite_apps_path() -> Option<PathBuf> {
-    let base = env::var_os("LOCALAPPDATA")?;
     Some(
-        PathBuf::from(base)
+        harbor_app_preferences::local_app_data_from_env()?
             .join("HarborDesk")
             .join("Studio")
             .join("launcher_favorites.json"),

@@ -2,6 +2,11 @@
 
 All notable changes to **HarborDock (HarborDesk)** are documented in this file.
 
+## [1.0.0-preview.3] - 2026-12-27
+
+- 新增 `HarborDock.exe --try` 共存试用。海港融合和 macOS 经典使用独立的偏好、组件和布局，保留 Windows 任务栏、桌面图标、壁纸、启动项与快捷键。
+- 主控台、托盘和控制中心标明试用状态。更新重启和失败回退沿用试用目录；切换到日常模式前请从托盘退出。
+
 ## [1.0.0-preview.2] - 2026-12-27
 
 - 海港融合和 macOS 经典修复 `Win+D` 显示桌面时贴边 Dock 与玻璃组件被遮住或最小化的问题。保持手动隐藏、自动收起、全屏让位和置顶偏好。

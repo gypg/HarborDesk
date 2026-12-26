@@ -178,6 +178,9 @@ impl StartupBackend for WindowsStartup {
         })
     }
     fn compare_exchange(&mut self, expected: &Entry, next: &Entry) -> Result<(), String> {
+        if self.production {
+            crate::trial::require_daily()?;
+        }
         if read_value(&self.path, VALUE)? != *expected {
             return Err("startup value changed externally".into());
         }

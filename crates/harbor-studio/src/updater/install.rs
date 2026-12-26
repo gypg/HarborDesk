@@ -231,7 +231,8 @@ pub(super) fn launch(
     let mut command = std::process::Command::new(
         Path::new(&system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"),
     );
-    let local = harbor_app_preferences::local_app_data_from_env().ok_or("未找到本地数据目录")?;
+    let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from)
+        .filter(|path| path.is_absolute()).ok_or("未找到本地数据目录")?;
     managed_update(
         &mut command,
         &local,
@@ -240,7 +241,7 @@ pub(super) fn launch(
         version,
         package,
     )?;
-    let mut installer = command
+    let mut installer = harbor_app_preferences::trial::inherit(&mut command)
         .env_remove("PSModulePath")
         .args([
             "-NoProfile",

@@ -2,7 +2,7 @@
 
 **公开版本：** [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3) 提供任务栏「自动隐藏 / 完全隐藏」互斥切换、可撤销布局和更新下载选线。
 
-**当前预览版：[1.0.0-preview.2](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.2)。** Windows ZIP 支持直接运行、用户级安装、并排升级与回退。操作见[使用说明](docs/使用说明.md)。
+**当前预览版：[1.0.0-preview.3](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.3)。** 新增与 Windows 共存试用。随后对照混合刷新率下的动画节奏，扩展聚焦搜索、媒体与文件操作、窗口总览、配色和读屏。正式发布前按[实机清单](docs/field-validation.md)核验。操作见[使用说明](docs/使用说明.md)。
 
 | 目标版本 | 下一阶段的完成条件 |
 | --- | --- |

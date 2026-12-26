@@ -1400,6 +1400,9 @@ unsafe fn create() -> Result<HWND, String> {
     if h == 0 {
         DestroyMenu(menu);
         Err(format!("创建窗口：{}", std::io::Error::last_os_error()))
+    } else if let Err(error) = harbor_app_preferences::trial::mark_window(h) {
+        DestroyWindow(h);
+        Err(error)
     } else {
         Ok(h)
     }

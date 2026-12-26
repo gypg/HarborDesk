@@ -85,6 +85,9 @@ impl State {
 }
 
 pub(super) unsafe fn poll(dock: HWND) {
+    if harbor_app_preferences::trial::active() {
+        return;
+    }
     let Some(busy) = with(|ui| {
         if ui.action_log.is_some() || ui.corners.config.actions == [CornerAction::Off; 4] {
             return None;

@@ -55,6 +55,12 @@ fn owner(saved: &ShellState) -> Option<IconHideSource> {
 }
 
 fn apply(request: Request) -> Result<(), String> {
+    if harbor_app_preferences::trial::active() {
+        return match request {
+            Request::Release(_) => Ok(()),
+            _ => Err(harbor_app_preferences::trial::READ_ONLY.into()),
+        };
+    }
     let _lock = super::restore_lock(&ICON_LOCK)?;
     if super::session::paused() && !matches!(request, Request::Release(_)) {
         return Err("Windows 正在结束会话，已暂停桌面图标设置".into());
@@ -160,7 +166,7 @@ fn run(step: impl FnOnce(&mut Runtime) -> Result<(), String>) {
 }
 
 pub fn refresh(hwnd: HWND) {
-    if super::session::paused() {
+    if harbor_app_preferences::trial::active() || super::session::paused() {
         return;
     }
     run(|runtime| {

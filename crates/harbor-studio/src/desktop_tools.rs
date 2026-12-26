@@ -32,7 +32,7 @@ fn restore_lock(lock: &std::sync::Mutex<()>) -> Result<std::sync::MutexGuard<'_,
 }
 
 pub fn apply_saved_taskbar_policy(saved: &shell_state::ShellState) {
-    if saved.taskbar_enabled {
+    if saved.taskbar_enabled && !harbor_app_preferences::trial::active() {
         if let Err(error) = apply_taskbar_policy(
             true,
             &saved.taskbar_effect,
@@ -47,6 +47,9 @@ pub fn apply_saved_taskbar_policy(saved: &shell_state::ShellState) {
 /// Release Explorer for this session while preserving the user's next-launch
 /// taskbar policy. Explicitly restoring the desktop still clears that policy.
 pub fn restore_taskbar_for_shutdown() -> Result<(), String> {
+    if harbor_app_preferences::trial::active() {
+        return Ok(());
+    }
     let _guard = restore_lock(&TASKBAR_LOCK)?;
     let saved = shell_state::load_from_env();
     if !should_restore_taskbar_on_shutdown(&saved) {
@@ -322,6 +325,7 @@ mod win_impl {
     }
 
     pub fn set_system_taskbar_auto_hide(enable: bool) -> Result<(), String> {
+        harbor_app_preferences::trial::require_daily()?;
         unsafe {
             let primary = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
             if primary == 0 {
@@ -367,6 +371,7 @@ mod win_impl {
         auto_hide: bool,
         fully_hidden: bool,
     ) -> Result<TaskbarStatus, String> {
+        harbor_app_preferences::trial::require_daily()?;
         let _guard = restore_lock(&TASKBAR_LOCK)?;
         if session::paused() {
             return Err("Windows 正在结束会话，已暂停任务栏设置".into());
@@ -454,7 +459,7 @@ mod win_impl {
     }
 
     pub fn keep_taskbar_effect_alive() {
-        if session::paused() {
+        if harbor_app_preferences::trial::active() || session::paused() {
             return;
         }
         let Ok(_guard) = TASKBAR_LOCK.try_lock() else { return };
@@ -579,6 +584,7 @@ mod win_impl {
     }
 
     pub fn apply_wallpaper_file(path: &str) -> Result<String, String> {
+        harbor_app_preferences::trial::require_daily()?;
         let p = Path::new(path);
         if !p.exists() || !p.is_file() {
             return Err(format!("壁纸文件不存在：{path}"));
@@ -941,6 +947,7 @@ pub fn save_desktop_icons_prefs(
     auto_hide_idle: Option<bool>,
     idle_seconds: Option<u16>,
 ) -> Result<DesktopIconsStatus, String> {
+    harbor_app_preferences::trial::require_daily()?;
     shell_state::update_in_env(|s| {
         if let Some(v) = double_click_hide {
             s.desktop_icons_double_click = v;

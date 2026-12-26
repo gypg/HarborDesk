@@ -11,6 +11,7 @@ name = "harbor_countdown_days"
 path = "src/lib.rs"
 
 [dependencies]
+harbor-app-preferences = { path = "../app-preferences" }
 harbor-widget-style = { path = "../widget-style" }
 harbor-calendar-widget = { path = "../calendar-widget" }
 harbor-widget-layout = { path = "../widget-layout" }

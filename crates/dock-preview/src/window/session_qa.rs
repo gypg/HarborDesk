@@ -70,6 +70,145 @@ fn show_desktop_keeps_the_dock_visible_without_stealing_focus() {
     preview_qa::isolated_desktop(|| run(Run::DesktopCheck).unwrap());
 }
 
+#[test]
+fn coexist_preserves_daily_profile_and_shell_across_relaunch() {
+    use harbor_app_preferences::trial;
+    use std::{fs, process::Command};
+    const CHILD: &str = "HARBOR_PRIVATE_TRIAL_CHECK";
+    const TEST: &str =
+        "window::session_qa::coexist_preserves_daily_profile_and_shell_across_relaunch";
+    let mut child = Command::new(std::env::current_exe().unwrap());
+    child.args(["--exact", TEST, "--nocapture"]);
+    let Some(stage) = std::env::var_os(CHILD) else {
+        let temp = std::env::temp_dir();
+        let daily = temp.join(format!("HarborDock-Trial-{}", std::process::id()));
+        fs::create_dir(&daily).unwrap();
+        fs::create_dir(daily.join("HarborDesk")).unwrap();
+        let sentinel = daily.join("HarborDesk/shell-state.json");
+        fs::write(&sentinel, b"{\"desktopStyle\":\"macos\"}").unwrap();
+        let result = child
+            .env(CHILD, "try")
+            .env_remove("HARBORDOCK_COEXIST_ROOT")
+            .env("LOCALAPPDATA", &daily)
+            .status()
+            .unwrap();
+        assert!(result.success());
+        assert_eq!(
+            fs::read(&sentinel).unwrap(),
+            b"{\"desktopStyle\":\"macos\"}"
+        );
+        assert_eq!(fs::read_dir(daily.join("HarborDesk")).unwrap().count(), 1);
+        assert_eq!(
+            daily.canonicalize().unwrap().parent(),
+            Some(temp.canonicalize().unwrap().as_path())
+        );
+        fs::remove_dir_all(daily).unwrap();
+        return;
+    };
+    let daily = harbor_app_preferences::local_app_data_from_env().unwrap();
+    trial::initialize(stage == "try").unwrap();
+    assert!(trial::active());
+    let profile = daily.join("HarborDock/TrialData");
+    assert_eq!(
+        harbor_app_preferences::local_app_data_from_env().unwrap(),
+        profile
+    );
+    assert_eq!(std::env::var_os("LOCALAPPDATA").unwrap(), daily);
+    if stage == "restart" {
+        assert!(shell_state::load_from_env().taskbar_fully_hidden);
+        assert!(harbor_studio::build_info().coexist);
+        return;
+    }
+    preview_qa::isolated_desktop(move || unsafe {
+        assert_eq!(GetShellWindow(), 0);
+        let desktop = shell_window("Progman", 0);
+        let view = shell_window("SHELLDLL_DefView", desktop);
+        let list = shell_window("SysListView32", view);
+        let dock = shell_window("HarborDock.Trial.Test", 0);
+        assert!(harbor_studio::verify_running_copy(dock).is_err());
+        trial::mark_window(dock).unwrap();
+        harbor_studio::verify_running_copy(dock).unwrap();
+        for macos in [false, true] {
+            let saved = shell_state::update_in_env(|state| {
+                state.set_desktop_style(macos);
+                state.taskbar_enabled = true;
+                state.taskbar_fully_hidden = true;
+                state.owned_taskbar_original_auto_hide = Some(true);
+                state.desktop_icons_auto_hide = true;
+                state.desktop_icons_double_click = true;
+                state.owned_desktop_icons_original_hidden = Some(false);
+                state.global_hotkeys_enabled = true;
+            })
+            .unwrap();
+            let file = profile.join("HarborDesk/shell-state.json");
+            let before = fs::read(&file).unwrap();
+            ShowWindow(list, if macos { SW_HIDE } else { SW_SHOWNOACTIVATE });
+            desktop_tools::session::recover_abandoned().unwrap();
+            desktop_tools::apply_saved_taskbar_policy(&saved);
+            desktop_tools::keep_taskbar_effect_alive();
+            desktop_tools::icon_policy::refresh(dock);
+            hotkeys::sync(dock, true);
+            let status: serde_json::Value = serde_json::from_slice(
+                &fs::read(profile.join("HarborDesk/hotkeys-status.json")).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(status["enabled"], false);
+            assert!(status["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|item| item["registered"] == false));
+            assert_eq!(
+                desktop_tools::apply_taskbar_policy(true, "blur", true, false).unwrap_err(),
+                trial::READ_ONLY
+            );
+            assert_eq!(
+                desktop_tools::set_desktop_icons_hidden(!macos).unwrap_err(),
+                trial::READ_ONLY
+            );
+            assert_eq!(
+                desktop_tools::apply_wallpaper_file("unavailable").unwrap_err(),
+                trial::READ_ONLY
+            );
+            let mut bridge = harbor_studio::bridge::StudioBridge::new("overview");
+            for action in [
+                "applyMinimalBeauty",
+                "restoreSystemDesktop",
+                "toggleTaskbarQuick",
+                "toggleDesktopIcons",
+                "saveDesktopIconsPrefs",
+                "setGlobalHotkeysEnabled",
+                "setHotCorner",
+                "applyWallpaperScene",
+                "previewWallpaperFile",
+                "applyWallpaperFile",
+                "savePreferences",
+                "downloadCloudWallpaper",
+            ] {
+                let raw = serde_json::json!({"action":action, "payload":{"autostart":true}});
+                let (command, result) = bridge.handle_message(&raw.to_string());
+                assert!(command.is_none());
+                assert_eq!(result["error"], trial::READ_ONLY, "{action}");
+            }
+            assert_eq!(
+                desktop_tools::session::handle(dock, WM_QUERYENDSESSION, false, true),
+                1
+            );
+            desktop_tools::session::handle(dock, WM_ENDSESSION, false, true);
+            desktop_tools::session::release(dock).unwrap();
+            assert_eq!(IsWindowVisible(list) == 0, macos);
+            assert_eq!(before, fs::read(file).unwrap());
+        }
+        DestroyWindow(dock);
+        DestroyWindow(desktop);
+    });
+    assert!(trial::inherit(&mut child)
+        .env(CHILD, "restart")
+        .status()
+        .unwrap()
+        .success());
+}
+
 unsafe fn above(window: HWND, reference: HWND) -> bool {
     let mut current = reference;
     for _ in 0..128 {
@@ -103,10 +242,13 @@ pub(super) unsafe fn show_desktop(dock: HWND) -> Result<(), String> {
     for classic in [false, true] {
         with(|ui| ui.set_style(classic));
         for mode in [DockMode::Desktop, DockMode::Smart, DockMode::Auto] {
-            edge_host::reload(dock, &harbor_app_preferences::ShellState {
-                dock_mode: mode,
-                ..Default::default()
-            });
+            edge_host::reload(
+                dock,
+                &harbor_app_preferences::ShellState {
+                    dock_mode: mode,
+                    ..Default::default()
+                },
+            );
             for coordinates in [0, 0x01230123] {
                 SetWindowPos(app, HWND_TOP, 0, 0, 0, 0, flags);
                 edge_host::apply_z_order(dock);
@@ -180,7 +322,10 @@ pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {
     assert_eq!(IsWindowVisible(list), 0);
     desktop_tools::session::recover_abandoned()?;
     assert_ne!(IsWindowVisible(list), 0);
-    assert_eq!(shell_state::load_from_env().owned_desktop_icons_original_hidden, None);
+    assert_eq!(
+        shell_state::load_from_env().owned_desktop_icons_original_hidden,
+        None
+    );
     ShowWindow(list, SW_HIDE);
     desktop_tools::session::recover_abandoned()?;
     assert_eq!(IsWindowVisible(list), 0);
@@ -230,7 +375,10 @@ pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {
     SendMessageW(dock, WM_CLOSE, 0, 0);
     assert_eq!(IsWindow(dock), 0);
     assert_ne!(IsWindowVisible(list), 0, "a normal exit must restore icons");
-    assert_eq!(shell_state::load_from_env().owned_desktop_icons_original_hidden, None);
+    assert_eq!(
+        shell_state::load_from_env().owned_desktop_icons_original_hidden,
+        None
+    );
     assert_ne!(PostThreadMessageW(thread, WM_QUIT, 0, 0), 0);
     explorer.join().unwrap();
     Ok(())

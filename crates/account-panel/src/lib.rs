@@ -56,8 +56,7 @@ fn checked_arguments(args: &[OsString]) -> Result<Vec<String>> {
 
 /// Resolve the default account storage directory, honoring D15 custom data root migration.
 pub fn default_storage_root() -> Result<std::path::PathBuf> {
-    let local = std::env::var_os("LOCALAPPDATA")
-        .map(std::path::PathBuf::from)
+    let local = harbor_app_preferences::local_app_data_from_env()
         .ok_or("LOCALAPPDATA 未设置，使用 --storage 指定账号数据目录")?;
     Ok(harbor_app_preferences::resolve_data_root(&local).join("Account"))
 }

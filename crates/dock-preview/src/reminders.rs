@@ -1,5 +1,7 @@
 //! Dock-lifetime reminder owner and validated compatibility exports.
-use std::{fs, io::Write, path::{Path, PathBuf}};
+use std::{fs, io::Write, path::Path};
+#[cfg(test)]
+use std::path::PathBuf;
 
 pub fn background() -> Result<harbor_task_series::reminders::Background, String> {
     let tasks = harbor_todo_core::Store::open_default().map_err(|error| error.to_string())?;
@@ -10,9 +12,7 @@ pub fn background() -> Result<harbor_task_series::reminders::Background, String>
 
 #[cfg(windows)]
 pub fn update_session(current_version: &str) -> Result<harbor_update_panel::session::HostSession, String> {
-    let local = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
+    let local = harbor_app_preferences::local_app_data_from_env()
         .ok_or("找不到选定的本地应用配置目录")?;
     harbor_update_panel::session::HostSession::start(current_version, local)
 }

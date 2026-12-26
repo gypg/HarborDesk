@@ -62,12 +62,9 @@ pub struct Store {
 
 impl Store {
     pub fn from_env() -> Result<Self, String> {
-        let base = std::env::var_os("LOCALAPPDATA")
-            .filter(|v| !v.is_empty())
+        let base = harbor_app_preferences::resolve_data_root_from_env()
             .ok_or_else(|| "LOCALAPPDATA 未设置，无法定位配置目录".to_owned())?;
-        Ok(Self::at(harbor_app_preferences::resolve_data_root(
-            &PathBuf::from(base),
-        )))
+        Ok(Self::at(base))
     }
 
     pub fn at(dir: impl Into<PathBuf>) -> Self {

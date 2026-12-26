@@ -2807,7 +2807,7 @@ svg { display: block; }
     document.getElementById('setupText').textContent = step.text;
     document.getElementById('setupBack').disabled = setupStep === 0;
     document.getElementById('setupNext').textContent = setupStep === SETUP_STEPS.length - 1 ? '完成引导' : '下一步';
-    document.getElementById('setupQuickAction').hidden = setupStep !== 0 && setupStep !== SETUP_STEPS.length - 1;
+    document.getElementById('setupQuickAction').hidden = S.app.coexist || (setupStep !== 0 && setupStep !== SETUP_STEPS.length - 1);
     document.getElementById('setupNote').textContent = '';
   }
   function openSetup() {
@@ -2858,6 +2858,10 @@ svg { display: block; }
     }
   }
   async function applyMinimalSetup() {
+    if (S.app.coexist) {
+      toast(uiText('先从托盘退出，再直接打开 HarborDock.exe。日常设置与试用分开保存。','先從系統匣退出，再直接開啟 HarborDock.exe。日常設定與試用分開儲存。','Exit from the tray, then open HarborDock.exe. Trial settings stay separate.'));
+      return;
+    }
     if (setupBusy) return;
     setupBusy = true;
     const home = document.getElementById('homeMinimalBeauty');
@@ -4667,7 +4671,7 @@ svg { display: block; }
           </div>
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">${uiText('开机自动启动','開機自動啟動','Launch at sign-in')}</div><div class="row-desc">${a.autostartDisabledByWindows ? uiText('请在 Windows 启动应用或任务管理器中重新启用','請在 Windows 啟動應用程式中重新啟用','Re-enable HarborDock in Windows Startup Apps.') : uiText('登录 Windows 后自动在后台运行 HarborDock','登入 Windows 後在背景執行 HarborDock','Run HarborDock in the background when you sign in.')}</div></div>
-            <button class="lume-switch" role="switch" aria-checked="${!!a.autostart}" data-pref-toggle="autostart"></button>
+            <button class="lume-switch" role="switch" aria-checked="${!!a.autostart}" data-pref-toggle="autostart" ${a.coexist?'disabled':''}></button>
           </div>
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">${uiText('顶栏与灵动岛显示屏幕','狀態列與動態島的顯示器','Menu Bar & Island display')}</div><div class="row-desc">${uiText('指定屏幕断开时临时使用主屏。','指定螢幕中斷時暫用主螢幕。','Use the primary display while the selected display is disconnected.')}</div></div>
@@ -6430,7 +6434,15 @@ svg { display: block; }
     S = state;
     if (changedLanguage) applyStudioLanguage(S.app.language);
     const channel = releaseLabel(S.app.releaseChannel);
-    document.getElementById('brandName').textContent = S.app.releaseChannel === 'preview' ? `HarborDock · ${channel}` : 'HarborDock';
+    document.getElementById('brandName').textContent = S.app.coexist
+      ? uiText('HarborDock · 共存试用','HarborDock · 共存試用','HarborDock · Trial')
+      : S.app.releaseChannel === 'preview' ? `HarborDock · ${channel}` : 'HarborDock';
+    if (S.app.coexist) {
+      const guide = document.getElementById('homeMinimalBeauty');
+      guide.textContent = uiText('如何切到日常模式？','如何切到日常模式？','How to exit trial');
+      guide.title = uiText('共存试用保留任务栏、桌面图标、壁纸与系统快捷键','共存試用保留工作列、桌面圖示、桌布與系統快速鍵','Trial keeps the taskbar, icons, wallpaper and shortcuts unchanged');
+      document.getElementById('homeRestoreDesktop').style.display = 'none';
+    }
     document.getElementById('brandChip').title = `HarborDock ${S.app.version || ''} ${channel}\n${S.app.executablePath || ''}`.trim();
     applyTheme(S.app.studioTheme);
     updateTelemetry(S.telemetry);
@@ -6527,7 +6539,7 @@ svg { display: block; }
       renderHomeWallpapers();
     }
     renderNetworkStatus();
-    if (firstLoad && Number(S.app.onboardingVersion || 0) < 1) setTimeout(openSetup, 300);
+    if (firstLoad && !S.app.coexist && Number(S.app.onboardingVersion || 0) < 1) setTimeout(openSetup, 300);
     if (S.update) syncUpdateState(S.update);
     if (firstLoad && !autoUpdateCheckedOnce && S.app && S.app.updateReminders !== false) {
       autoUpdateCheckedOnce = true;

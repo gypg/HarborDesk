@@ -142,10 +142,7 @@ pub struct Store {
 
 /// `%LOCALAPPDATA%/HarborDesk/CountdownDays`.
 pub fn directory() -> Result<PathBuf, String> {
-    std::env::var_os("LOCALAPPDATA")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
+    harbor_app_preferences::local_app_data_from_env()
         .map(|path| path.join("HarborDesk").join("CountdownDays"))
         .ok_or_else(|| "找不到有效的 LOCALAPPDATA 倒数日配置目录".to_owned())
 }

@@ -97,7 +97,7 @@ pub(crate) fn widget_kind(action: Action) -> Option<&'static str> {
 }
 
 fn launch_child(flag: &str, name: &str) -> Result<(), String> {
-    Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
+    harbor_app_preferences::trial::inherit(&mut Command::new(std::env::current_exe().map_err(|e| e.to_string())?))
         .arg(flag)
         .spawn()
         .map(|_| ())
@@ -123,7 +123,7 @@ where
 pub(crate) fn open_studio_in_process() -> Result<(), String> {
     spawn_in_process("harbor-studio", "主控台", || {
         match harbor_studio::run_studio(None) {
-            Err(e) if e == "WEBVIEW2_MISSING" => harbor_settings_panel::run(),
+            Err(e) if e == "WEBVIEW2_MISSING" && !harbor_app_preferences::trial::active() => harbor_settings_panel::run(),
             other => other,
         }
     })
@@ -132,7 +132,7 @@ pub(crate) fn open_studio_in_process() -> Result<(), String> {
 pub(crate) fn open_studio_page_in_process(page: &'static str) -> Result<(), String> {
     spawn_in_process("harbor-studio", "主控台", move || {
         match harbor_studio::run_studio(Some(page)) {
-            Err(e) if e == "WEBVIEW2_MISSING" => harbor_settings_panel::run(),
+            Err(e) if e == "WEBVIEW2_MISSING" && !harbor_app_preferences::trial::active() => harbor_settings_panel::run(),
             other => other,
         }
     })
@@ -207,6 +207,7 @@ pub(crate) fn toggle_activity_island_in_process() -> Result<(), String> {
     unsafe {
         let existing = FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null());
         if existing != 0 {
+            harbor_studio::verify_running_copy(existing)?;
             let _ = PostMessageW(existing, WM_CLOSE, 0, 0);
             return Ok(());
         }
@@ -217,7 +218,7 @@ pub(crate) fn toggle_activity_island_in_process() -> Result<(), String> {
 pub(crate) fn close_activity_island_in_process() {
     unsafe {
         let existing = FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null());
-        if existing != 0 {
+        if existing != 0 && harbor_studio::verify_running_copy(existing).is_ok() {
             let _ = PostMessageW(existing, WM_CLOSE, 0, 0);
         }
     }
@@ -248,6 +249,7 @@ pub(crate) fn toggle_menubar_in_process() -> Result<bool, String> {
     unsafe {
         let existing = FindWindowW(wide(crate::window::menubar::WINDOW_CLASS).as_ptr(), null());
         if existing != 0 {
+            harbor_studio::verify_running_copy(existing)?;
             let _ = PostMessageW(existing, WM_CLOSE, 0, 0);
             return Ok(false);
         }

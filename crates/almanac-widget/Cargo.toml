@@ -11,6 +11,7 @@ name = "harbor_almanac_widget"
 path = "src/lib.rs"
 
 [dependencies]
+harbor-app-preferences = { path = "../app-preferences" }
 harbor-widget-style = { path = "../widget-style" }
 harbor-almanac-core = { path = "../almanac-core" }
 harbor-widget-layout = { path = "../widget-layout" }

@@ -11,6 +11,7 @@ name = "harbor_pomodoro_widget"
 path = "src/lib.rs"
 
 [dependencies]
+harbor-app-preferences = { path = "../app-preferences" }
 harbor-widget-style = { path = "../widget-style" }
 harbor-widget-layout = { path = "../widget-layout" }
 serde = { version = "=1.0.228", features = ["derive"] }

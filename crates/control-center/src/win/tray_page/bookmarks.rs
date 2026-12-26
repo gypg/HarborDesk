@@ -37,9 +37,7 @@ impl Bookmarks {
         if fixture {
             Self::with_backend(Backend::Fixture)
         } else {
-            let dir = std::env::var_os("LOCALAPPDATA")
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute());
+            let dir = harbor_app_preferences::local_app_data_from_env();
             match dir {
                 Some(p) => Self::directory(p.join("HarborDesk").join("Tray")),
                 None => Self::with_backend(Backend::Unavailable),

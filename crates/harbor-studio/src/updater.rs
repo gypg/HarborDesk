@@ -305,8 +305,7 @@ fn runtime() -> &'static Mutex<UpdaterRuntime> {
 }
 
 fn ui_prefs_path() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
+    harbor_app_preferences::local_app_data_from_env()
         .map(|root| root.join("HarborDesk").join("update-ui-state.json"))
 }
 
@@ -1338,8 +1337,7 @@ pub fn install_staged_update(version: &str, target: &str) -> Result<String, Stri
 }
 
 fn updates_dir() -> Result<PathBuf, String> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
+    let base = harbor_app_preferences::local_app_data_from_env()
         .ok_or_else(|| "未找到 LOCALAPPDATA 环境变量".to_string())?;
     Ok(base.join("HarborDesk").join("updates"))
 }

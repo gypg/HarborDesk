@@ -14,9 +14,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 pub const FILE: &str = "dock-pins-v3.json";
 const MAX_BYTES: u64 = 256 * 1024;
 pub fn directory() -> Result<PathBuf, String> {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|x| x.is_absolute())
+    harbor_app_preferences::local_app_data_from_env()
         .map(|x| x.join("HarborDesk/InteractiveDock"))
         .ok_or_else(|| "找不到用户的本地配置目录。".into())
 }

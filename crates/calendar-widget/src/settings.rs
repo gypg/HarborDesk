@@ -94,10 +94,7 @@ pub(crate) struct PreferencesStore {
 
 impl SettingsStore {
     pub(crate) fn config_dir() -> Result<PathBuf, String> {
-        let local = std::env::var_os("LOCALAPPDATA")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
+        let local = harbor_app_preferences::local_app_data_from_env()
             .ok_or("找不到日历本地配置目录")?;
         Ok(local.join("HarborDesk").join("Calendar"))
     }

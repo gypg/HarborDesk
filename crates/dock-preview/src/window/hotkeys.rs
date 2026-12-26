@@ -127,6 +127,7 @@ fn write_status(enabled: bool, rows: &[(&HotkeySpec, bool)]) {
 }
 
 pub(super) unsafe fn sync(hwnd: HWND, enabled: bool) {
+    let enabled = enabled && !harbor_app_preferences::trial::active();
     unregister_all(hwnd);
     let mut rows = Vec::with_capacity(HOTKEYS.len());
     for spec in HOTKEYS {
@@ -147,6 +148,9 @@ pub(super) unsafe fn unregister_all(hwnd: HWND) {
 }
 
 pub(super) unsafe fn handle(hwnd: HWND, id: i32) -> bool {
+    if harbor_app_preferences::trial::active() {
+        return false;
+    }
     match id {
         HK_LAUNCHER => {
             let _ = crate::actions::open_launcher_in_process();

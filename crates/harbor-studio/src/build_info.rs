@@ -5,6 +5,7 @@ use std::sync::OnceLock;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildInfo {
+    pub coexist: bool,
     pub version: &'static str,
     pub release_channel: &'static str,
     pub build_number: String,
@@ -39,6 +40,7 @@ pub fn build_info() -> &'static BuildInfo {
         let (release_channel, build_number) = release_fields(version);
         let executable = std::env::current_exe().ok();
         BuildInfo {
+            coexist: harbor_app_preferences::trial::active(),
             version,
             release_channel,
             build_number,
@@ -59,6 +61,9 @@ pub fn build_info() -> &'static BuildInfo {
 #[cfg(windows)]
 pub fn verify_running_copy(window: isize) -> Result<(), String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    if !harbor_app_preferences::trial::matches_window(window) {
+        return Err("切换共存试用与日常模式前，请先从托盘退出 HarborDock。".into());
+    }
     let mut owner = 0;
     unsafe { GetWindowThreadProcessId(window, &mut owner) };
     if owner == std::process::id() {

@@ -1063,6 +1063,16 @@ function applyState(s) {
         : (s.taskbar.fullyHidden ? uiText('已完全隐藏','已完全隱藏','Fully hidden') : (labels[s.taskbar.effect] || labels.transparent));
     }
   }
+  for (const name of ['icons','taskbar']) {
+    const tile = document.getElementById(`qc-${name}-tile`);
+    if (!tile) continue;
+    tile.disabled = !!s.app?.coexist;
+    if (tile.disabled) {
+      const hint = uiText('共存试用 · 保留原状','共存試用 · 保留原狀','Trial · Unchanged');
+      tile.title = hint;
+      document.getElementById(`qc-${name}-sub`).textContent = hint;
+    }
+  }
   if (s.audio) renderAudio(s.audio);
   if (s.brightness) renderBrightness(s.brightness);
   if (s.hardwareEnv) { hwEnvState = s.hardwareEnv; tickClock(); }

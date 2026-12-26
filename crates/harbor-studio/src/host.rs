@@ -2138,6 +2138,10 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         .map_err(|e| format!("创建窗口失败：{e}"))?
     };
 
+    if let Err(error) = harbor_app_preferences::trial::mark_window(hwnd.0 as isize) {
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd.0 as isize); }
+        return Err(error);
+    }
     let initial_bridge = match widget_kind.as_deref() {
         Some(wk) => StudioBridge::new_widget(wk),
         None => StudioBridge::with_telemetry(initial_page, mode.uses_telemetry(None)),

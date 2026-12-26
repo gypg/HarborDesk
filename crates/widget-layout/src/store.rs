@@ -137,9 +137,7 @@ pub struct Store {
 
 /// Opens the widget-layout sidecar under `%LOCALAPPDATA%/HarborDesk/WidgetLayout`.
 pub fn open(kind: Kind) -> Result<Store, String> {
-    let dir = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
+    let dir = harbor_app_preferences::local_app_data_from_env()
         .map(|path| path.join("HarborDesk").join("WidgetLayout"))
         .ok_or_else(|| "找不到有效的 LOCALAPPDATA 配置目录".to_owned())?;
     open_in(&dir, kind)

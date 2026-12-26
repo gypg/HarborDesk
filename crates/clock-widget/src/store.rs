@@ -27,9 +27,7 @@ impl Validate for Record {
     }
 }
 pub(crate) fn directory() -> Result<PathBuf, String> {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
+    harbor_app_preferences::local_app_data_from_env()
         .map(|p| p.join("HarborDesk/Clock"))
         .ok_or_else(|| "找不到时钟配置目录".into())
 }
