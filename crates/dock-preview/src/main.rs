@@ -106,7 +106,7 @@ fn process_component_role(args: &[OsString]) -> String {
     }
 }
 const USAGE: &str = concat!(
-    "HarborDock [--version | --build-info | --support-scope | --login-callback URI [--window TITLE] | --edge-dock [--edge bottom/top/left/right] [--mode transparent/frosted/liquid/solid] | --windowed | --launcher | --clock | --clock-check | ",
+    "HarborDock [--version | --build-info | --support-scope | --login-callback URI [--window TITLE] | --edge-dock [--edge bottom/top/left/right] [--mode transparent/frosted/liquid/solid] | --windowed | --launcher | --spotlight | --window-overview | --clock | --clock-check | ",
     "--calendar | --calendar-check | --widget-style-check | --countdown-days | --countdown-days-check | ",
     "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | --todo-store-check 绝对目录 | --todo-legacy-export 绝对目录 新文件 | ",
     "--subtasks 父待办UUID | --subtasks-check | ",
@@ -219,6 +219,8 @@ fn should_show_gui_error(args: &[OsString]) -> bool {
                     | "--edge-documents"
                     | "--recurring"
                     | "--launcher"
+                    | "--spotlight"
+                    | "--window-overview"
                     | "--edge-dock"
                     | "--windowed"
                     | "--organizer"
@@ -401,6 +403,21 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a] if a == "--desktop-icons-check" => {
             harbor_desktop_icon_visibility::self_check()?;
             write_stdout_line("PASS desktop icons: synthetic Shell transaction and clean restoration; no system changes")
+        }
+        [flag] if flag == "--window-overview" => {
+            if forward_to_running_dock(harbor_studio::bridge::OPEN_WINDOW_OVERVIEW)? {
+                return Ok(());
+            }
+            window::run_window_overview()
+        }
+        [flag] if flag == "--spotlight" => {
+            if forward_to_running_dock(harbor_studio::bridge::OPEN_SPOTLIGHT)? {
+                return Ok(());
+            }
+            match harbor_studio::run_spotlight() {
+                Err(error) if error == "WEBVIEW2_MISSING" => launcher::run(),
+                result => result,
+            }
         }
         [a] if a == "--launcher" => {
             if forward_to_running_dock(180)? {

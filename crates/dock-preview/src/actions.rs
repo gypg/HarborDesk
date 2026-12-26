@@ -159,6 +159,15 @@ pub(crate) fn open_tray_popup_in_process(
     })
 }
 
+pub(crate) fn open_spotlight_in_process() -> Result<(), String> {
+    spawn_in_process("harbor-spotlight", "聚焦搜索", || {
+        match harbor_studio::run_spotlight() {
+            Err(error) if error == "WEBVIEW2_MISSING" => crate::launcher::run(),
+            result => result,
+        }
+    })
+}
+
 pub(crate) fn open_launcher_in_process() -> Result<(), String> {
     spawn_in_process("harbor-launcher", "启动台", || {
         match harbor_studio::run_launcher() {
@@ -252,6 +261,7 @@ pub(crate) fn close_managed_windows() {
         "HarborDesk.Studio.WebView2.v1",
         "HarborDesk.QuickCenter.WebView2.v1",
         "HarborDesk.Launcher.WebView2.v1",
+        "HarborDesk.Spotlight.WebView2.v1",
         harbor_activity_island::WINDOW_CLASS,
     ] {
         unsafe {

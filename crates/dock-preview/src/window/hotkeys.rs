@@ -16,6 +16,8 @@ pub(super) const HK_CAPTURE: i32 = 9103;
 pub(super) const HK_DESKTOP_ICONS: i32 = 9104;
 pub(super) const HK_LIVE_WP_PAUSE: i32 = 9105;
 pub(super) const HK_ISLAND: i32 = 9106;
+pub(super) const HK_SPOTLIGHT: i32 = 9107;
+pub(super) const HK_WINDOW_OVERVIEW: i32 = 9108;
 
 #[derive(Clone, Copy)]
 pub(super) struct HotkeySpec {
@@ -35,6 +37,22 @@ pub(super) const HOTKEYS: &[HotkeySpec] = &[
         label: "呼出应用启动台",
         modifiers: MOD_ALT | MOD_NOREPEAT,
         vk: VK_SPACE as u32,
+    },
+    HotkeySpec {
+        id: HK_SPOTLIGHT,
+        key_id: "spotlight",
+        combo: "Alt + Shift + S",
+        label: "聚焦搜索",
+        modifiers: MOD_ALT | MOD_SHIFT | MOD_NOREPEAT,
+        vk: b'S' as u32,
+    },
+    HotkeySpec {
+        id: HK_WINDOW_OVERVIEW,
+        key_id: "windowOverview",
+        combo: "Alt + Shift + W",
+        label: "窗口总览",
+        modifiers: MOD_ALT | MOD_SHIFT | MOD_NOREPEAT,
+        vk: b'W' as u32,
     },
     HotkeySpec {
         id: HK_QUICK_CENTER,
@@ -134,6 +152,14 @@ pub(super) unsafe fn handle(hwnd: HWND, id: i32) -> bool {
             let _ = crate::actions::open_launcher_in_process();
             true
         }
+        HK_SPOTLIGHT => {
+            super::command(hwnd, harbor_studio::bridge::OPEN_SPOTLIGHT as u32);
+            true
+        }
+        HK_WINDOW_OVERVIEW => {
+            super::command(hwnd, harbor_studio::bridge::OPEN_WINDOW_OVERVIEW as u32);
+            true
+        }
         HK_QUICK_CENTER => {
             let _ = crate::actions::open_quick_center_in_process(None);
             true
@@ -166,7 +192,9 @@ mod tests {
     fn hotkey_specs_have_unique_ids_and_keys() {
         let mut ids = std::collections::HashSet::new();
         let mut keys = std::collections::HashSet::new();
+        let mut chords = std::collections::HashSet::new();
         for spec in HOTKEYS {
+            assert!(chords.insert((spec.modifiers & !MOD_NOREPEAT, spec.vk)));
             assert!(ids.insert(spec.id), "duplicate hotkey id {}", spec.id);
             assert!(keys.insert(spec.key_id), "duplicate key_id {}", spec.key_id);
             assert!(!spec.combo.is_empty());

@@ -12,6 +12,7 @@ mod music;
 pub mod network_acceleration;
 pub mod radio;
 pub mod quick_setup;
+mod spotlight;
 mod static_wallpaper;
 mod surface_editor;
 pub use static_wallpaper::restore_preview_for_shutdown;
@@ -123,6 +124,17 @@ pub fn run_launcher() -> Result<(), String> {
     #[cfg(windows)]
     {
         host::run_host(host::HostKind::Launcher)
+    }
+    #[cfg(not(windows))]
+    {
+        Err("harbor-studio 仅支持 Windows".into())
+    }
+}
+
+pub fn run_spotlight() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        host::run_host(host::HostKind::Spotlight)
     }
     #[cfg(not(windows))]
     {
@@ -405,6 +417,7 @@ mod tests {
             ("studio.html", include_str!("ui/studio.html")),
             ("quick_center.html", include_str!("ui/quick_center.html")),
             ("launcher.html", include_str!("ui/launcher.html")),
+            ("spotlight.html", include_str!("ui/spotlight.html")),
             ("tray_popup.html", include_str!("ui/tray_popup.html")),
             ("glass_widget.html", include_str!("ui/glass_widget.html")),
         ];

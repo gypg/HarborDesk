@@ -158,6 +158,144 @@ unsafe fn click(hwnd: HWND, index: usize, action: Action) {
 }
 
 #[test]
+fn overview_grid_reaches_every_window_across_monitors_and_scales() {
+    let windows = source(&(1..=37).collect::<Vec<_>>()).windows;
+    for macos in [false, true] {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            for (width, height) in [(800, 600), (1080, 1920), (1920, 1080), (3840, 2160)] {
+                let anchor = fixture(Edge::Bottom, scale, macos, width, height);
+                assert!(Layout::grid(anchor, 0, 0).unwrap().cards.is_empty());
+                let last = Layout::grid(anchor, windows.len(), usize::MAX).unwrap();
+                let mut seen = 0;
+                for page in 0..last.pages {
+                    let layout = Layout::grid(anchor, windows.len(), page).unwrap();
+                    assert_eq!(layout.screen, last.screen);
+                    assert!(
+                        layout.screen.left >= anchor.work.left
+                            && layout.screen.right <= anchor.work.right
+                    );
+                    assert!(
+                        layout.screen.top >= anchor.work.top
+                            && layout.screen.bottom <= anchor.work.bottom
+                    );
+                    for card in &layout.cards {
+                        assert_eq!(
+                            layout.hit(
+                                &windows,
+                                (card.left + card.right) / 2,
+                                (card.top + card.bottom) / 2
+                            ),
+                            Some(Hit::Window(windows[seen].target, Action::Activate))
+                        );
+                        seen += 1;
+                    }
+                }
+                assert_eq!(seen, windows.len());
+            }
+        }
+    }
+}
+
+#[test]
+fn overview_navigates_live_windows_and_restores_focus_on_escape() {
+    isolated_desktop(|| unsafe {
+        for macos in [false, true] {
+            let handles = test_windows(15);
+            let original = handles[3];
+            SetActiveWindow(original);
+            assert!(overview::show(macos, Language::English, true));
+            let host = STATE.with(|cell| cell.borrow().hwnd);
+            let selected = || {
+                STATE.with(|cell| {
+                    cell.borrow()
+                        .gallery
+                        .as_ref()?
+                        .navigation
+                        .as_ref()?
+                        .selected
+                })
+            };
+            let send = |key: u16| SendMessageW(host, WM_KEYDOWN, key as usize, 0);
+            assert_eq!(GetActiveWindow(), host);
+            UpdateWindow(host);
+            let thumbs = STATE.with(|cell| {
+                let state = cell.borrow();
+                let gallery = state.gallery.as_ref().unwrap();
+                assert_eq!(gallery.source.windows.len(), handles.len());
+                assert!(state.renderer.is_some());
+                let thumbs = gallery
+                    .thumbnails
+                    .iter()
+                    .flatten()
+                    .map(|thumbnail| thumbnail.0)
+                    .collect::<Vec<_>>();
+                if DwmIsCompositionEnabled().is_ok_and(|enabled| enabled.as_bool()) {
+                    assert_eq!(thumbs.len(), gallery.layout.cards.len());
+                }
+                eprintln!(
+                    "overview macos={macos} windows={} live={}",
+                    handles.len(),
+                    thumbs.len()
+                );
+                thumbs
+            });
+            let initial = selected();
+            send(VK_RIGHT);
+            assert_ne!(selected(), initial);
+            send(VK_END);
+            for thumb in thumbs {
+                assert!(DwmQueryThumbnailSourceSize(thumb).is_err());
+            }
+            send(VK_ESCAPE);
+            assert!(!is_open());
+            assert_eq!(GetActiveWindow(), original);
+            assert!(overview::show(macos, Language::English, true));
+            send(VK_END);
+            let last = selected().unwrap();
+            ShowWindow(last.hwnd, SW_SHOWMINNOACTIVE);
+            overview::refresh(host);
+            assert_eq!(selected(), Some(last));
+            send(VK_RETURN);
+            assert_eq!(GetActiveWindow(), last.hwnd);
+            assert_eq!(IsIconic(last.hwnd), 0);
+            assert!(overview::show(macos, Language::English, true));
+            send(VK_RIGHT);
+            let lost = selected().unwrap();
+            let pressed = position(0, Action::Activate);
+            SendMessageW(host, WM_LBUTTONDOWN, 0, pressed);
+            DestroyWindow(lost.hwnd);
+            overview::refresh(host);
+            SendMessageW(host, WM_LBUTTONUP, 0, pressed);
+            assert_eq!(selected(), None);
+            send(VK_RETURN);
+            assert_eq!(GetActiveWindow(), host);
+            let extra = test_windows(1)[0];
+            overview::refresh(host);
+            send(VK_END);
+            assert_eq!(selected().unwrap().hwnd, extra);
+            send(VK_HOME);
+            let first = selected().unwrap();
+            click(host, 0, Action::Activate);
+            assert_eq!(GetActiveWindow(), first.hwnd);
+            assert!(!is_open());
+            present(
+                0,
+                fixture(Edge::Bottom, 1.0, macos, 960, 720),
+                source(&[extra]),
+                false,
+            );
+            assert!(is_open() && !overview::active());
+            destroy();
+            for handle in handles.into_iter().chain([extra]) {
+                if IsWindow(handle) != 0 {
+                    DestroyWindow(handle);
+                }
+            }
+        }
+    });
+}
+
+#[test]
 fn restore_runs_on_the_selected_windows_ui_thread() {
     use windows_sys::Win32::System::{StationsAndDesktops::*, Threading::GetCurrentThreadId};
     isolated_desktop(|| unsafe {

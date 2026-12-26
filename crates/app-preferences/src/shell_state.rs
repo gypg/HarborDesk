@@ -238,6 +238,40 @@ pub struct DesktopLayout {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub enum CornerAction {
+    #[default]
+    Off,
+    Spotlight,
+    WindowOverview,
+    Launcher,
+    QuickCenter,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct HotCorners {
+    pub actions: [CornerAction; 4],
+    pub dwell_ms: u16,
+}
+
+impl Default for HotCorners {
+    fn default() -> Self {
+        Self { actions: [CornerAction::Off; 4], dwell_ms: 550 }
+    }
+}
+
+impl HotCorners {
+    pub const DELAYS: [u16; 4] = [300, 550, 900, 1300];
+
+    fn normalize(&mut self) {
+        if !Self::DELAYS.contains(&self.dwell_ms) {
+            self.dwell_ms = Self::default().dwell_ms;
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum IconHideSource {
     #[default]
     Manual,
@@ -285,6 +319,10 @@ pub struct ShellState {
     pub dock_topmost: bool,
     pub dock_mode: DockMode,
     pub dock_recent_apps: bool,
+    #[serde(deserialize_with = "optional_setting")]
+    pub fusion_corners: HotCorners,
+    #[serde(deserialize_with = "optional_setting")]
+    pub classic_corners: HotCorners,
     pub dock_edge: String,
     pub dock_reflection: bool,
     #[serde(deserialize_with = "optional_setting")]
@@ -356,6 +394,8 @@ impl Default for ShellState {
             dock_topmost: false,
             dock_mode: DockMode::Desktop,
             dock_recent_apps: true,
+            fusion_corners: HotCorners::default(),
+            classic_corners: HotCorners::default(),
             dock_edge: "bottom".to_string(),
             dock_reflection: true,
             dock_original_macos: None,
@@ -410,6 +450,22 @@ impl ShellState {
         }
     }
 
+    pub fn hot_corners(&self) -> HotCorners {
+        if self.desktop_style == "macos" {
+            self.classic_corners
+        } else {
+            self.fusion_corners
+        }
+    }
+
+    pub fn update_hot_corners(&mut self) -> &mut HotCorners {
+        if self.desktop_style == "macos" {
+            &mut self.classic_corners
+        } else {
+            &mut self.fusion_corners
+        }
+    }
+
     pub fn update_dock_motion(&mut self) -> &mut DockMotion {
         if self.desktop_style == "macos" {
             &mut self.classic_motion
@@ -443,6 +499,8 @@ impl ShellState {
     }
 
     pub fn sanitized(mut self) -> Self {
+        self.fusion_corners.normalize();
+        self.classic_corners.normalize();
         self.menubar_layout.normalize();
         if let Some(layout) = &mut self.menubar_before_edit {
             layout.normalize();
@@ -788,6 +846,31 @@ mod tests {
         let reopened = serde_json::to_value(load_in(&root)).unwrap();
         let _ = fs::remove_dir_all(&root);
         assert_eq!(reopened["menubarLayout"], layout);
+    }
+
+    #[test]
+    fn hot_corners_default_off_and_roundtrip_independently_across_styles() {
+        let mut state: ShellState = serde_json::from_str(r#"{"dockRecentApps":false}"#).unwrap();
+        assert_eq!(state.hot_corners(), HotCorners::default());
+        state.update_hot_corners().actions[2] = CornerAction::WindowOverview;
+        state.update_hot_corners().dwell_ms = 900;
+        state.set_desktop_style(true);
+        assert_eq!(state.hot_corners(), HotCorners::default());
+        state.update_hot_corners().actions[0] = CornerAction::Spotlight;
+        let mut data = serde_json::to_value(&state).unwrap();
+        assert_eq!(data["fusionCorners"]["actions"][2], "windowOverview");
+        let mut reopened: ShellState = serde_json::from_value(data.clone()).unwrap();
+        assert_eq!(reopened.hot_corners().actions[0], CornerAction::Spotlight);
+        reopened.set_desktop_style(false);
+        assert_eq!(reopened.hot_corners().actions[2], CornerAction::WindowOverview);
+        assert_eq!(reopened.hot_corners().dwell_ms, 900);
+        data["classicCorners"]["actions"][0] = serde_json::json!("bad");
+        data["fusionCorners"]["dwellMs"] = serde_json::json!(0);
+        let recovered = serde_json::from_value::<ShellState>(data).unwrap().sanitized();
+        assert_eq!(recovered.classic_corners, HotCorners::default());
+        assert_eq!(recovered.fusion_corners.dwell_ms, 550);
+        assert_eq!(recovered.fusion_corners.actions[2], CornerAction::WindowOverview);
+        assert!(!recovered.dock_recent_apps);
     }
 
     #[test]

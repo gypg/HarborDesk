@@ -6,6 +6,7 @@ mod edge_host;
 mod feedback;
 mod folder_stack;
 mod fullscreen;
+mod hot_corners;
 mod hotkeys;
 mod hover_label;
 mod input;
@@ -23,6 +24,7 @@ mod theme_qa;
 mod tray;
 mod volume_flyout;
 mod window_preview;
+pub(crate) use window_preview::run_standalone as run_window_overview;
 pub(crate) use theme_pref::cli as theme_cli;
 use crate::{
     capture,
@@ -105,6 +107,7 @@ struct Ui {
     reflection: bool,
     macos_style: bool,
     motion: harbor_app_preferences::shell_state::DockMotion,
+    corners: hot_corners::State,
     shell_message: u32,
     reduced: bool,
     selected: Option<usize>,
@@ -137,6 +140,7 @@ impl Ui {
 
     unsafe fn apply_behavior(&mut self, shell: &harbor_app_preferences::ShellState) {
         self.motion = shell.dock_motion();
+        self.corners.configure(shell.hot_corners());
         self.reduced = self.motion.reduced || system_reduced();
         self.reflection = shell.dock_reflection;
         self.recent.set_enabled(shell.dock_recent_apps);
@@ -471,6 +475,14 @@ fn layout_edge(edge: &str) -> Edge {
 unsafe fn command(h: HWND, id: u32) {
     if let Some(action) = crate::actions::panel(id) {
         input::dispatch(h, 6, action);
+        return;
+    }
+    if id as usize == harbor_studio::bridge::OPEN_SPOTLIGHT {
+        let _ = crate::actions::open_spotlight_in_process();
+        return;
+    }
+    if id as usize == harbor_studio::bridge::OPEN_WINDOW_OVERVIEW {
+        window_preview::toggle_overview();
         return;
     }
     if id == 180 {
@@ -1184,6 +1196,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             edge_host::poll_edge_summon(h);
             window_preview::tick(h);
             hover_label::sync(h);
+            hot_corners::poll(h);
             0
         }
         0x85e1 => {
@@ -1584,6 +1597,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             macos_style: is_interactive(&how) && saved_shell.desktop_style == "macos",
             reduced: system_reduced() || saved_shell.dock_motion().reduced,
             motion: saved_shell.dock_motion(),
+            corners: hot_corners::State::new(saved_shell.hot_corners()),
             shell_message: 0,
             selected: None,
             warning: None,

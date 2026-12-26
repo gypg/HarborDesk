@@ -1,5 +1,9 @@
 mod chrome;
 mod layout;
+mod overview;
+
+pub(crate) use overview::run_standalone;
+pub(super) use overview::toggle_overview;
 
 use super::{edge_host, modern_menu, wide, with};
 use crate::running_apps::{self, AppWindow, WindowTarget};
@@ -90,9 +94,40 @@ struct Gallery {
     wheel: i32,
     opening: Option<Instant>,
     last_scan: Instant,
+    navigation: Option<overview::Navigation>,
 }
 
 impl Gallery {
+    unsafe fn new(
+        hwnd: HWND,
+        source: Source,
+        layout: Layout,
+        navigation: Option<overview::Navigation>,
+    ) -> Self {
+        let theme = Theme::load();
+        let dark = i32::from(theme.dark);
+        let _ = DwmSetWindowAttribute(
+            WinHwnd(hwnd as _),
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            (&dark as *const i32).cast(),
+            size_of::<i32>() as u32,
+        );
+        Self {
+            thumbnails: std::iter::repeat_with(|| None)
+                .take(layout.cards.len())
+                .collect(),
+            opening: (!source.reduced).then(Instant::now),
+            source,
+            layout,
+            theme,
+            hover: None,
+            pressed: None,
+            wheel: 0,
+            last_scan: Instant::now(),
+            navigation,
+        }
+    }
+
     fn hit(&self, position: LPARAM) -> Option<Hit> {
         self.layout.hit(
             &self.source.windows,
@@ -238,7 +273,17 @@ unsafe fn change_page(hwnd: HWND, page: usize) {
     let changed = STATE.with(|cell| {
         let mut state = cell.borrow_mut();
         let gallery = state.gallery.as_mut()?;
-        let layout = Layout::new(gallery.layout.anchor, gallery.source.windows.len(), page)?;
+        let layout = if let Some(nav) = &mut gallery.navigation {
+            let layout = Layout::grid(gallery.layout.anchor, gallery.source.windows.len(), page)?;
+            nav.selected = gallery
+                .source
+                .windows
+                .get(layout.first)
+                .map(|window| window.target);
+            layout
+        } else {
+            Layout::new(gallery.layout.anchor, gallery.source.windows.len(), page)?
+        };
         gallery.set_layout(layout);
         Some(())
     });
@@ -255,7 +300,11 @@ unsafe fn perform(hwnd: HWND, hit: Hit) {
         Hit::Page(page) => change_page(hwnd, page),
         Hit::Window(target, action) => {
             if !target.is_current() {
-                hide();
+                if overview::active() {
+                    overview::refresh(hwnd);
+                } else {
+                    hide();
+                }
                 return;
             }
             match action {
@@ -280,7 +329,14 @@ unsafe extern "system" fn preview_proc(
     position: LPARAM,
 ) -> LRESULT {
     match message {
-        WM_MOUSEACTIVATE => return MA_NOACTIVATE as isize,
+        WM_MOUSEACTIVATE if !overview::active() => return MA_NOACTIVATE as isize,
+        WM_ACTIVATE if param & 0xffff == WA_INACTIVE as usize && overview::active() => hide(),
+        WM_KEYDOWN if overview::active() => overview::key(hwnd, param as u16),
+        WM_CLOSE if overview::active() => overview::dismiss(),
+        WM_DISPLAYCHANGE | WM_DPICHANGED if overview::active() => {
+            PostMessageW(hwnd, WM_TIMER, overview::TIMER, 0);
+        }
+        WM_TIMER if param == overview::TIMER => overview::refresh(hwnd),
         WM_ERASEBKGND => return 1,
         WM_TIMER if param == TIMER_PREVIEW_ANIM => update_frame(hwnd, false),
         WM_PAINT => {
@@ -372,10 +428,14 @@ unsafe extern "system" fn preview_proc(
     0
 }
 
-unsafe fn ensure_window(owner: HWND) -> HWND {
+unsafe fn ensure_window(owner: HWND, interactive: bool) -> HWND {
     let existing = STATE.with(|cell| cell.borrow().hwnd);
     if existing != 0 && IsWindow(existing) != 0 {
-        return existing;
+        let active = GetWindowLongPtrW(existing, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE == 0;
+        if active == interactive {
+            return existing;
+        }
+        destroy();
     }
     let module = GetModuleHandleW(null());
     let name = wide("HarborDesk.WindowPreview.v1");
@@ -388,9 +448,17 @@ unsafe fn ensure_window(owner: HWND) -> HWND {
         ..zeroed()
     });
     let hwnd = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
+        WS_EX_TOPMOST
+            | WS_EX_TOOLWINDOW
+            | WS_EX_LAYERED
+            | if interactive { 0 } else { WS_EX_NOACTIVATE },
         name.as_ptr(),
-        wide("").as_ptr(),
+        wide(if interactive {
+            "HarborDock · Window Overview"
+        } else {
+            ""
+        })
+        .as_ptr(),
         WS_POPUP,
         0,
         0,
@@ -444,7 +512,7 @@ unsafe fn anchor(dock: HWND, item: usize) -> Option<Anchor> {
 }
 
 unsafe fn present(owner: HWND, anchor: Anchor, mut source: Source, rescan: bool) {
-    let hwnd = ensure_window(owner);
+    let hwnd = ensure_window(owner, false);
     if hwnd == 0 {
         return;
     }
@@ -489,28 +557,8 @@ unsafe fn present(owner: HWND, anchor: Anchor, mut source: Source, rescan: bool)
             }
         } else {
             let layout = Layout::new(anchor, source.windows.len(), 0)?;
-            let theme = Theme::load();
-            let dark = i32::from(theme.dark);
-            let _ = DwmSetWindowAttribute(
-                WinHwnd(hwnd as _),
-                DWMWA_USE_IMMERSIVE_DARK_MODE,
-                (&dark as *const i32).cast(),
-                size_of::<i32>() as u32,
-            );
-            let opening = (!source.reduced && state.gallery.is_none()).then(Instant::now);
-            state.gallery = Some(Gallery {
-                thumbnails: std::iter::repeat_with(|| None)
-                    .take(layout.cards.len())
-                    .collect(),
-                source,
-                layout,
-                theme,
-                hover: None,
-                pressed: None,
-                wheel: 0,
-                opening,
-                last_scan: Instant::now(),
-            });
+            source.reduced |= state.gallery.is_some();
+            state.gallery = Some(Gallery::new(hwnd, source, layout, None));
             reposition = true;
         }
         Some(())
@@ -553,7 +601,9 @@ pub(super) unsafe fn hide() {
             ReleaseCapture();
         }
         KillTimer(hwnd, TIMER_PREVIEW_ANIM);
+        KillTimer(hwnd, overview::TIMER);
         ShowWindow(hwnd, SW_HIDE);
+        PostMessageW(hwnd, WM_NULL, 0, 0);
     }
 }
 
@@ -566,6 +616,9 @@ pub(super) unsafe fn destroy() {
 }
 
 pub(super) unsafe fn tick(dock: HWND) {
+    if overview::active() {
+        return;
+    }
     if !edge_host::active()
         || modern_menu::is_open()
         || IsWindowVisible(dock) == 0

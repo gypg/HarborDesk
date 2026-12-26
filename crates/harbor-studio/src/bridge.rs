@@ -182,6 +182,7 @@ pub struct StudioBridge {
     widget_kind: Option<String>,
     studio_theme: String,
     apps: AppCatalog,
+    spotlight: crate::spotlight::Catalog,
     cache: StateCache,
 }
 
@@ -328,6 +329,7 @@ impl StudioBridge {
             widget_kind: None,
             studio_theme,
             apps: AppCatalog::new(),
+            spotlight: crate::spotlight::Catalog::default(),
             cache: StateCache::default(),
         }
     }
@@ -549,6 +551,16 @@ impl StudioBridge {
             "scalePercent": crate::widget_store::clamp_widget_scale(placement.scale_percent),
             "organizerBox": organizer_box,
             "allOrganizerBoxes": all_organizer_boxes,
+        })
+    }
+
+    pub fn spotlight_init_json(&self) -> Value {
+        let shell = harbor_app_preferences::shell_state::load_from_env();
+        json!({
+            "type": "spotlightInit",
+            "language": language_code(harbor_app_preferences::load_from_env().language),
+            "desktopStyle": shell.desktop_style,
+            "dark": find_studio_theme(&load_studio_theme_id()).dark,
         })
     }
 
@@ -783,6 +795,8 @@ impl StudioBridge {
             },
             "desktopStyle": shell_state.desktop_style,
             "desktopLayout": crate::quick_setup::layout_options(&shell_state),
+            "hotCorners": shell_state.hot_corners(),
+            "cornerDelays": harbor_app_preferences::shell_state::HotCorners::DELAYS,
             "shellDisplayMode": shell_state.shell_display_mode,
             "hardwareEnv": hardware_env,
             "quickCenter": crate::surface_editor::quick_center(&shell_state, prefs.language),
@@ -1040,6 +1054,27 @@ impl StudioBridge {
                         None,
                         json!({ "type": "result", "replyTo": id, "ok": false, "error": "未知的 Dock 材质" }),
                     ),
+                }
+            }
+            "setHotCorner" => {
+                let style = req.payload["style"].as_str().unwrap_or_default();
+                let Some(edit) = CornerEdit::parse(&req.payload) else {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请选择有效的触发角操作或停留时间"}));
+                };
+                let saved = harbor_app_preferences::shell_state::update_in_env(|shell| {
+                    if shell.desktop_style == style {
+                        edit.apply(shell.update_hot_corners());
+                    }
+                });
+                match saved {
+                    Err(error) => (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                    Ok(shell) if shell.desktop_style != style => {
+                        (None, json!({"type":"result","replyTo":id,"ok":false,"error":"桌面风格已切换，请重新选择","state":self.full_state_json()}))
+                    }
+                    Ok(_) => {
+                        send_dock_command(SYNC_DOCK_BEHAVIOR);
+                        (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()}))
+                    }
                 }
             }
             "setDockMotion" => {
@@ -1520,6 +1555,34 @@ impl StudioBridge {
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": toast, "state": self.full_state_json() }),
                 )
+            }
+            "getSpotlightIndex" => {
+                let response = match self.spotlight.poll(&mut self.apps) {
+                    Ok(data) => json!({"type":"spotlightIndex", "replyTo":id, "ok":true, "data":data}),
+                    Err(error) => json!({"type":"spotlightIndex", "replyTo":id, "ok":false, "error":error}),
+                };
+                (None, response)
+            }
+            "openSpotlightTarget" => {
+                let page = req.payload["page"].as_str().unwrap_or("");
+                let outcome = match req.payload["kind"].as_str() {
+                    Some("folder") => self.spotlight.folder(req.payload["id"].as_u64())
+                        .and_then(|path| open_shell_target(&path.to_string_lossy())),
+                    Some("windows") => open_windows_settings(page),
+                    Some("settings") if normalize_page(page) == page && page != "overview" => {
+                        if is_dock_running() {
+                            send_dock_command(200 + studio_page_to_code(page));
+                            Ok(())
+                        } else {
+                            launch_allowlisted_panel("--studio", Some(page))
+                        }
+                    }
+                    _ => Err("未找到该设置页".into()),
+                };
+                match outcome {
+                    Ok(()) => (Some(WindowCommand::Close), json!({"type":"result", "replyTo":id, "ok":true})),
+                    Err(error) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error})),
+                }
             }
             "getApps" => {
                 let items = self.apps.to_json();
@@ -5349,12 +5412,45 @@ fn collect_account() -> Value {
     json!({"status":status})
 }
 
+enum CornerEdit {
+    Action(usize, harbor_app_preferences::shell_state::CornerAction),
+    Delay(u16),
+}
+
+impl CornerEdit {
+    fn parse(payload: &Value) -> Option<Self> {
+        if !matches!(payload["style"].as_str(), Some("fusion" | "macos")) {
+            return None;
+        }
+        match (payload.get("corner"), payload.get("action"), payload.get("dwellMs")) {
+            (Some(corner), Some(action), None) => {
+                let index = corner.as_u64().filter(|index| *index < 4)? as usize;
+                Some(Self::Action(index, serde_json::from_value(action.clone()).ok()?))
+            }
+            (None, None, Some(delay)) => {
+                let delay = u16::try_from(delay.as_u64()?).ok()?;
+                harbor_app_preferences::shell_state::HotCorners::DELAYS.contains(&delay).then_some(Self::Delay(delay))
+            }
+            _ => None,
+        }
+    }
+
+    fn apply(self, config: &mut harbor_app_preferences::shell_state::HotCorners) {
+        match self {
+            Self::Action(index, action) => config.actions[index] = action,
+            Self::Delay(delay) => config.dwell_ms = delay,
+        }
+    }
+}
+
 pub fn is_allowlisted_flag(flag: &str) -> bool {
     crate::widget_store::kind_for_flag(flag).is_some() || matches!(
         flag,
         "--edge-dock"
             | "--windowed"
             | "--launcher"
+            | "--spotlight"
+            | "--window-overview"
             | "--activity-island"
             | "--organizer"
             | "--capture"
@@ -5380,6 +5476,8 @@ fn launch_allowlisted_panel(flag: &str, extra: Option<&str>) -> Result<(), Strin
             ("--activity-island", _) => Some(174),
             ("--quick-center", _) => Some(152),
             ("--launcher", _) => Some(180),
+            ("--spotlight", _) => Some(OPEN_SPOTLIGHT),
+            ("--window-overview", _) => Some(OPEN_WINDOW_OVERVIEW),
             ("--studio", None) => Some(169),
             _ => None,
         };
@@ -5419,6 +5517,8 @@ fn is_dock_running() -> bool {
 pub const SYNC_DOCK_BEHAVIOR: usize = 199;
 pub const SYNC_DOCK_MATERIAL: usize = 8190;
 pub const SYNC_DOCK_THEME: usize = 8191;
+pub const OPEN_SPOTLIGHT: usize = 8192;
+pub const OPEN_WINDOW_OVERVIEW: usize = 8193;
 #[cfg(windows)]
 pub const DOCK_TEMPORARILY_HIDDEN: *const u16 = windows_sys::core::w!("HarborDock.TemporarilyHidden.v1");
 
@@ -5448,6 +5548,8 @@ fn read_hotkeys_snapshot(enabled: bool) -> Value {
     let default_items = || {
         vec![
             json!({ "id": "launcher", "combo": "Alt + Space", "label": "呼出应用启动台", "registered": false }),
+            json!({ "id": "spotlight", "combo": "Alt + Shift + S", "label": "聚焦搜索", "registered": false }),
+            json!({ "id": "windowOverview", "combo": "Alt + Shift + W", "label": "窗口总览", "registered": false }),
             json!({ "id": "quickCenter", "combo": "Alt + Shift + C", "label": "呼出快捷控制中心", "registered": false }),
             json!({ "id": "capture", "combo": "Alt + Shift + A", "label": "区域截图与标注", "registered": false }),
             json!({ "id": "desktopIcons", "combo": "Alt + Shift + D", "label": "隐藏 / 恢复系统桌面图标", "registered": false }),
@@ -5749,6 +5851,78 @@ mod tests {
         assert_eq!(normalize_page("perf"), "performance");
         assert_eq!(normalize_page("general"), "settings");
         assert_eq!(normalize_page("../../../evil"), "overview");
+    }
+
+    #[test]
+    #[ignore = "Requires isolated USERPROFILE/Desktop/HarborSearchProbe.exe and LOCALAPPDATA under HARBORDOCK_SEARCH_FIXTURE"]
+    fn spotlight_opens_the_indexed_test_application() {
+        let base = std::path::PathBuf::from(std::env::var_os("HARBORDOCK_SEARCH_FIXTURE").unwrap());
+        assert!(base.is_absolute());
+        assert_eq!(std::env::var_os("USERPROFILE").unwrap(), base.as_os_str());
+        assert_eq!(std::env::var_os("LOCALAPPDATA").unwrap(), base.join("Local").as_os_str());
+        let probe = base.join("Desktop/HarborSearchProbe.exe");
+        let receipt = probe.with_extension("exe.log");
+        assert!(probe.is_file() && !receipt.exists());
+        let mut bridge = StudioBridge::with_telemetry("overview", false);
+        let started = std::time::Instant::now();
+        let index = loop {
+            let (_, reply) = bridge.handle_message(r#"{"action":"getSpotlightIndex"}"#);
+            assert_eq!(reply["ok"], true);
+            if reply["data"]["loading"] != true { break reply; }
+            assert!(started.elapsed().as_secs() < 20);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        };
+        let entry = index["data"]["apps"].as_array().unwrap().iter().find(|app| {
+            app["source"].as_str().is_some_and(|source| std::path::Path::new(source) == probe)
+        }).unwrap();
+        let request = json!({"action":"launchApp","payload":{"id":entry["id"]}});
+        let (command, reply) = bridge.handle_message(&request.to_string());
+        assert_eq!(reply["ok"], true);
+        assert!(matches!(command, Some(WindowCommand::Close)));
+        while !receipt.is_file() {
+            assert!(started.elapsed().as_secs() < 30);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+
+    #[test]
+    fn hot_corner_edits_are_scoped_and_allow_only_known_actions_and_delays() {
+        let mut state = harbor_app_preferences::shell_state::HotCorners::default();
+        for (index, name) in ["spotlight", "windowOverview", "launcher", "quickCenter"].iter().enumerate() {
+            CornerEdit::parse(&json!({"style":"fusion","corner":index,"action":name})).unwrap().apply(&mut state);
+        }
+        CornerEdit::parse(&json!({"style":"fusion","dwellMs":300})).unwrap().apply(&mut state);
+        assert_eq!(serde_json::to_value(state).unwrap(), json!({"actions":["spotlight","windowOverview","launcher","quickCenter"],"dwellMs":300}));
+        for invalid in [
+            json!({"style":"other","corner":0,"action":"spotlight"}),
+            json!({"style":"fusion","corner":4,"action":"launcher"}),
+            json!({"style":"macos","corner":2,"action":"unknown"}),
+            json!({"style":"macos","dwellMs":0}),
+            json!({"style":"fusion","dwellMs":300,"corner":1,"action":"off"}),
+        ] {
+            assert!(CornerEdit::parse(&invalid).is_none());
+        }
+    }
+
+    #[test]
+    fn spotlight_targets_only_existing_folders_and_named_pages() {
+        assert!(is_allowlisted_flag("--spotlight"));
+        assert!(is_allowlisted_flag("--window-overview"));
+        let mut bridge = StudioBridge::with_telemetry("overview", false);
+        for target in [
+            json!({"kind":"folder", "id":0,"path":"C:\\Windows"}),
+            json!({"kind":"windows", "page":"unsupported"}),
+            json!({"kind":"settings", "page":"not-a-page"}),
+            json!({"kind":"settings", "page":""}),
+        ] {
+            let message = json!({"action":"openSpotlightTarget", "payload":target});
+            let (command, response) = bridge.handle_message(&message.to_string());
+            assert!(command.is_none());
+            assert_eq!(response["ok"], false);
+        }
+        for page in ["appearance", "quick-center", "settings", "widgets", "wallpapers", "taskbar", "desktop-icons", "organizer", "music", "island", "performance", "about"] {
+            assert_eq!(studio_code_to_page(studio_page_to_code(page)), page);
+        }
     }
 
     #[test]

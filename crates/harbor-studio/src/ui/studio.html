@@ -1735,6 +1735,11 @@ svg { display: block; }
 .surface-editor button:disabled { opacity:.4; cursor:default; }
 .surface-editor select { padding: 0 10px; max-width: 160px; color: var(--text); border:1px solid var(--border); background:var(--control-bg); height:32px; border-radius:10px; }
 .surface-editor option { color:CanvasText; background:Canvas; }
+.corner-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:10px; }
+.corner-control { display:flex; justify-content:space-between; gap:8px; align-items:center; background:var(--control-bg); padding:10px; border-radius:12px; font-size:13px; }
+.corner-control select { min-width:0; flex:1; font:inherit; }
+.corner-classic .corner-control { border-radius:16px; }
+@container (min-width:450px) { .corner-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .surface-editor [data-step] { padding:0; width:32px; height:32px; font-size:16px; }
 .surface-preview { background:var(--control-bg); border:1px solid var(--border); border-radius:10px; position:relative; height:38px; margin:6px 0 12px; }
 .surface-preview span { position:absolute; top:5px; height:26px; text-align:center; line-height:26px; font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; border-radius:6px; background:color-mix(in srgb,var(--accent) 17%,transparent); }
@@ -3146,7 +3151,8 @@ svg { display: block; }
 
     const targetPath = S?.app?.executablePath || '';
     const canInstall = u.updateAvailable && u.readyToInstall && targetPath && rel.version;
-    const canDownload = Boolean(u.updateAvailable && rel.assetUrl?.trim() && rel.sha256Url?.trim());
+    const canResolve = Boolean(u.updateAvailable && rel.version && u.canResolvePackage);
+    const canDownload = canResolve || Boolean(u.updateAvailable && rel.assetUrl?.trim() && rel.sha256Url?.trim());
     const target = document.getElementById('updTarget');
     target.textContent = targetPath
       ? `${uiText('更新目标：','更新目標：','Update target: ')}${targetPath}`
@@ -3163,14 +3169,15 @@ svg { display: block; }
 
     if (subtitle) {
       if (st === 'ready' && canInstall) subtitle.textContent = uiText('确认下方路径后安装，旧程序将保留在同一目录。','確認下方路徑後安裝，舊程式將保留在同一目錄。','Check the path below. A backup will be kept in the same folder.');
-      else if (st === 'downloading') subtitle.textContent = '从 GitHub Releases 高速流式拉取，支持后台继续下载';
+      else if (st === 'downloading') subtitle.textContent = canResolve
+        ? uiText('正在核对同版本更新包和校验清单…','正在核對同版本更新包和校驗清單…','Checking the package and checksums for this version…')
+        : uiText('可在后台继续下载，完成后再安装。','可在背景繼續下載，完成後再安裝。','You can download in the background and install when ready.');
       else if (st === 'verifying') subtitle.textContent = '正在核对安装包 SHA-256、程序格式和版本';
       else if (st === 'installing') subtitle.textContent = '请稍候，旧程序退出后将自动拉起新版本';
       else if (st === 'error') subtitle.textContent = '请按提示操作后重试';
       else if (st === 'checking') subtitle.textContent = u.attemptSummary || uiText('正在核对安装包和校验清单…','正在核對安裝包與校驗清單…','Checking package and checksums…');
-      else if (!canDownload) subtitle.textContent = rel.assetUrl
-        ? uiText('未取得校验清单。请重试，或切换到默认网络再检查。','未取得校驗清單。請重試，或切換到預設網路再檢查。','Checksums unavailable. Retry or switch to the default network.')
-        : uiText('已读到版本说明，但未取得安装包地址。请重试或切换到默认网络。','已讀到版本說明，但未取得安裝包位址。請重試或切換到預設網路。','Release notes loaded but the package link is missing. Retry or switch to the default network.');
+      else if (canResolve) subtitle.textContent = uiText('点击下载后自动补查此版本的更新包并校验。','點擊下載後自動補查此版本的更新包並校驗。','Download will locate and verify the package for this version.');
+      else if (!canDownload) subtitle.textContent = uiText('无法确认目标版本，请重新检查更新。','無法確認目標版本，請重新檢查更新。','Check again to confirm the target version.');
       else subtitle.textContent = uiText('下载完成后请核对程序路径再安装。','下載完成後請核對程式路徑再安裝。','Check the executable path before installing.');
     }
 
@@ -3204,7 +3211,7 @@ svg { display: block; }
         const parts = [`<span class="upd-channel-pill">策略：${esc(modeLabel)}</span>`];
         if (activeCh && (st === 'checking' || st === 'downloading' || st === 'verifying' || st === 'ready')) {
           parts.push(`<span>当前通道：${esc(activeCh)}</span>`);
-        } else if (u.lastWorkingLabel && (!u.updateAvailable || canDownload)) {
+        } else if (u.lastWorkingLabel && !canResolve && (!u.updateAvailable || canDownload) && cfg.channelMode !== 'direct') {
           parts.push(`<span>最近可用：${esc(u.lastWorkingLabel)}</span>`);
         }
         if (resumed > 0 && st === 'downloading') {
@@ -3273,7 +3280,9 @@ svg { display: block; }
     } else {
       secBtn.textContent = '稍后提醒';
       secBtn.dataset.updAct = 'hide';
-      priBtn.textContent = canDownload ? uiText('下载更新包','下載更新包','Download update') : uiText('重新检查更新','重新檢查更新','Check again');
+      priBtn.textContent = !canDownload ? uiText('重新检查更新','重新檢查更新','Check again')
+        : st === 'error' ? uiText('重试下载更新','重試下載更新','Retry download')
+        : uiText('立即下载更新','立即下載更新','Download update');
       priBtn.dataset.updAct = canDownload ? 'download' : 'retry';
       priBtn.disabled = false;
     }
@@ -4573,6 +4582,37 @@ svg { display: block; }
   }
   window.addEventListener('focus', refreshAccount);
 
+  function desktopNavigationHtml() {
+    const config = S.hotCorners || {};
+    const classic = S.desktopStyle === 'macos';
+    const names = [uiText('左上','左上','Top left'),uiText('右上','右上','Top right'),uiText('左下','左下','Bottom left'),uiText('右下','右下','Bottom right')];
+    const choices = [
+      ['off',uiText('关闭','關閉','Off')],
+      ['spotlight',uiText('聚焦搜索','聚焦搜尋','Spotlight')],
+      ['windowOverview',uiText('窗口总览','視窗總覽','Window overview')],
+      ['launcher',uiText('启动台','啟動台','Launchpad')],
+      ['quickCenter',uiText('控制中心','控制中心','Control Center')]
+    ];
+    const delayLabel = uiText('停留时间','停留時間','Dwell time');
+    return `<div class="group-label">${uiText('桌面导航','桌面導覽','Desktop navigation')}</div>
+      <div class="setting-group surface-editor layout-picker ${classic?'corner-classic':''}">
+        <div class="setting-row">
+          <button class="action-pill" data-launch="--spotlight">${choices[1][1]} · Alt+Shift+S</button>
+          <button class="action-pill" data-launch="--window-overview">${choices[2][1]} · Alt+Shift+W</button>
+        </div>
+        <div class="setting-row">
+          <div class="row-copy"><div class="row-title">${uiText('触发角','觸發角','Hot corners')} · ${classic?uiText('macOS 经典','macOS 經典','macOS Classic'):uiText('海港融合','海港融合','Harbor Fusion')}</div>
+          <div class="row-desc">${uiText('指针停留在屏幕角落时触发一次，移开后可再用。全屏、游戏模式和拖动时暂停。','游標停留在螢幕角落時觸發一次，移開後可再用。全螢幕、遊戲模式和拖曳時暫停。','Dwell in a screen corner once. Move away to reset. Paused in full screen, game mode and while dragging.')}</div></div>
+        </div>
+        <div class="corner-grid">${names.map((name,index) => `<label class="corner-control">${name}
+          <select aria-label="${name}" data-hot-corner="${index}">${choices.map(([value,label]) => `<option value="${value}" ${(config.actions?.[index] || 'off') === value?'selected':''}>${label}</option>`).join('')}</select>
+        </label>`).join('')}</div>
+        <label class="setting-row"><span class="row-title">${delayLabel}</span>
+          <select aria-label="${delayLabel}" data-corner-delay>${(S.cornerDelays || [300,550,900,1300]).map(delay => `<option value="${Number(delay)}" ${delay === (config.dwellMs || 550)?'selected':''}>${Number(delay)} ms</option>`).join('')}</select>
+        </label>
+      </div>`;
+  }
+
   function renderAppSettings() {
     if (!S) return;
     document.querySelectorAll('#appSettingsNav .settings-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.sec === activeSettingsSec));
@@ -4642,6 +4682,7 @@ svg { display: block; }
             </div>
           </div>
         </div>
+        ${desktopNavigationHtml()}
         <div class="group-label">${uiText('全局系统快捷键','全域快速鍵','Keyboard shortcuts')}</div>
         <div class="setting-group">
           <div class="setting-row">
@@ -4654,7 +4695,7 @@ svg { display: block; }
               ? `<span class="badge">${uiText('已关闭','已關閉','Off')}</span>`
               : (hk.registered ? `<span class="badge ok">${uiText('已生效','已啟用','Active')}</span>` : `<span class="badge warn">${uiText('被占用','已被占用','In use')}</span>`);
             return `<div class="setting-row" style="padding-top:9px;padding-bottom:9px;">
-              <div class="row-copy"><div class="row-title" style="font-size:13px;">${esc(hk.label)}</div></div>
+              <div class="row-copy"><div class="row-title" style="font-size:13px;">${esc(hk.id === 'spotlight' ? uiText('聚焦搜索','聚焦搜尋','Spotlight') : hk.id === 'windowOverview' ? uiText('窗口总览','視窗總覽','Window overview') : hk.label)}</div></div>
               <div style="display:flex;align-items:center;gap:8px;">
                 <code style="padding:3px 9px;border-radius:7px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);font-size:12px;">${esc(hk.combo)}</code>
                 ${stateBadge}
@@ -4758,7 +4799,7 @@ svg { display: block; }
               if (u.status === 'verifying') return '正在校验更新包 SHA-256 哈希与完整性…';
               if (u.status === 'ready' && u.readyToInstall) return `v${esc(u.latest?.version || '')} · ${uiText('已就绪，安装前请核对程序路径','已就緒，安裝前請核對程式路徑','Ready. Check the executable path before installing.')}`;
               if (u.status === 'error' && u.error) return `更新未完成：${esc(u.error)}`;
-              if (u.updateAvailable && u.latest) return `GitHub · v${esc(u.latest.version)}${u.latest.publishedAt ? `（${esc(u.latest.publishedAt)}）` : ''} · ${u.latest.assetUrl && u.latest.sha256Url ? uiText('可下载','可下載','Available') : uiText('请查看发布页','請查看發布頁','See release page')}`;
+              if (u.updateAvailable && u.latest) return `GitHub · v${esc(u.latest.version)}${u.latest.publishedAt ? `（${esc(u.latest.publishedAt)}）` : ''} · ${u.canResolvePackage ? uiText('下载时自动补查附件','下載時自動補查附件','Find package on download') : u.latest.assetUrl && u.latest.sha256Url ? uiText('可下载','可下載','Available') : uiText('请重新检查','請重新檢查','Check again')}`;
               if (u.checkedAt) {
                 const lv = u.latest && u.latest.version ? ` · GitHub 最新 v${esc(u.latest.version)}` : '';
                 return `WebView2 ${esc(a.webview2Version || '已就绪')} · 已于 ${esc(u.checkedAt)} 核验，当前已是最新${lv}`;
@@ -6716,6 +6757,20 @@ svg { display: block; }
     }
   });
   document.addEventListener('change', async e => {
+    if (e.target.matches('[data-hot-corner],[data-corner-delay]')) {
+      const control = e.target;
+      const edit = control.matches('[data-corner-delay]') ? { dwellMs:Number(control.value) } : { corner:Number(control.dataset.hotCorner),action:control.value };
+      control.disabled = true;
+      try {
+        const res = await rpc('setHotCorner', { style:S.desktopStyle || 'fusion', ...edit });
+        if (res?.state) syncState(res.state);
+        else renderAppSettings();
+        if (res?.error) toast(res.error);
+      } finally {
+        control.disabled = false;
+      }
+      return;
+    }
     if (e.target.matches('[data-surface-zone]')) { await editSurface(e.target); return; }
     const toggleMirrorInput = e.target && e.target.closest && e.target.closest('[data-toggle-upd-mirror]');
     if (toggleMirrorInput) {

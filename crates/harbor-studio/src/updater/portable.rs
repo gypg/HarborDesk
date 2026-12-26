@@ -159,7 +159,19 @@ mod tests {
         let source = root.join(&release.asset_name);
         assert_eq!(fs::metadata(&source).unwrap().len(), release.asset_size);
         let sums = fs::read_to_string(root.join("SHA256SUMS.txt")).unwrap();
-        let checksums = portable::Checksums::parse(&sums, &release.asset_name).unwrap();
+        let mut partial = release.clone();
+        partial.asset_name.clear();
+        partial.asset_url.clear();
+        partial.sha256_url = None;
+        let state = ShellState { update_channel_mode: "direct".into(), ..Default::default() };
+        let sources = build_download_candidates(&partial.manifest_url(), &state, "");
+        let checksums = resolve_download(&mut partial, &sources, &AtomicBool::new(false), |_, url| {
+            assert_eq!(Some(url), release.sha256_url.as_deref());
+            Some(sums.clone())
+        }).unwrap();
+        assert_eq!(partial.asset_url, release.asset_url);
+        assert_eq!(partial.asset_name, release.asset_name);
+        println!("Recovered package from notes-only release: {}", partial.asset_name);
         let digest = &checksums.package;
         let staging = std::env::temp_dir().join(format!(
             "Harbor-压缩包-{}",

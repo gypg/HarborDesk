@@ -204,6 +204,13 @@ pub(crate) struct WindowTarget {
 }
 
 impl WindowTarget {
+    pub fn capture(hwnd: HWND) -> Option<Self> {
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        let target = Self { hwnd, pid };
+        target.is_current().then_some(target)
+    }
+
     pub fn is_current(self) -> bool {
         let mut owner = 0;
         unsafe {
@@ -443,17 +450,34 @@ fn group_windows(
     (paths, groups)
 }
 
-pub(crate) fn enumerate(
-    art_cache: &mut HashMap<String, PinArt>,
-    stable_order: &mut Vec<String>,
-    pinned_keys: &HashSet<String>,
-) -> (Vec<RunningApp>, WindowGroups) {
+fn candidates() -> Vec<AppWindow> {
     let own_pid = unsafe { GetCurrentProcessId() };
     let mut ctx = (own_pid, Vec::<AppWindow>::new());
     unsafe {
         EnumWindows(Some(enum_proc), (&mut ctx as *mut _) as LPARAM);
     }
-    let (by_key, groups) = group_windows(ctx.1, pinned_keys, process_image_path);
+    ctx.1
+}
+
+pub(crate) fn overview_windows() -> Vec<AppWindow> {
+    let mut windows = candidates();
+    let mut allowed = HashMap::new();
+    windows.retain(|window| {
+        *allowed.entry(window.target.pid).or_insert_with(|| {
+            process_image_path(window.target.pid).is_some_and(|path| {
+                path.file_name().is_some_and(|name| !system_overlay(&name.to_string_lossy().to_ascii_lowercase()))
+            })
+        })
+    });
+    windows
+}
+
+pub(crate) fn enumerate(
+    art_cache: &mut HashMap<String, PinArt>,
+    stable_order: &mut Vec<String>,
+    pinned_keys: &HashSet<String>,
+) -> (Vec<RunningApp>, WindowGroups) {
+    let (by_key, groups) = group_windows(candidates(), pinned_keys, process_image_path);
 
     // Maintain stable display order (prevent reshuffling on every Alt+Tab!)
     let mut new_keys: Vec<String> = by_key

@@ -34,6 +34,8 @@ pub(super) struct Layout {
     pub page: usize,
     pub pages: usize,
     pub first: usize,
+    pub columns: usize,
+    pub capacity: usize,
 }
 
 pub(super) fn contains(rect: WinRect, horizontal: i32, vertical: i32) -> bool {
@@ -134,6 +136,68 @@ impl Layout {
             page,
             pages,
             first,
+            columns: cols as usize,
+            capacity,
+        })
+    }
+
+    pub fn grid(anchor: Anchor, total: usize, requested: usize) -> Option<Self> {
+        let work = anchor.work;
+        let pixels = |dip: f32| (dip * anchor.scale).round() as i32;
+        let gap = pixels(if anchor.macos { 14.0 } else { 12.0 });
+        let available_width = work.right - work.left - 4 * gap;
+        let available_height = work.bottom - work.top - 4 * gap - pixels(HEADER + FOOTER);
+        if available_width < pixels(128.0) || available_height < pixels(100.0) {
+            return None;
+        }
+        let max_cols = ((available_width + gap) / (pixels(260.0) + gap)).clamp(1, 4);
+        let max_rows = ((available_height + gap) / (pixels(172.0) + gap)).clamp(1, 3);
+        let slots = total.max(1).min((max_rows * max_cols) as usize);
+        let columns = (slots as f32).sqrt().ceil() as usize;
+        let columns = columns
+            .max(slots.div_ceil(max_rows as usize))
+            .min(max_cols as usize);
+        let rows = slots.div_ceil(columns);
+        let capacity = columns * rows;
+        let pages = total.max(1).div_ceil(capacity);
+        let page = requested.min(pages - 1);
+        let first = page * capacity;
+        let count = (total - first).min(capacity);
+        let width = ((available_width + gap) / columns as i32 - gap).min(pixels(444.0));
+        let height = ((available_height + gap) / rows as i32 - gap).min(width * 2 / 3);
+        let panel_width = (width + gap) * columns as i32 + gap;
+        let panel_height = (height + gap) * rows as i32 + gap + pixels(HEADER + FOOTER);
+        let left = work.left + (work.right - work.left - panel_width) / 2;
+        let top = work.top + (work.bottom - work.top - panel_height) / 2;
+        let cards = (0..count)
+            .map(|index| {
+                let row = index / columns;
+                let row_size = (count - row * columns).min(columns);
+                let inset = (columns - row_size) as i32 * (width + gap) / 2;
+                let left = gap + inset + (index % columns) as i32 * (width + gap);
+                let top = pixels(HEADER) + gap + row as i32 * (height + gap);
+                WinRect {
+                    left,
+                    top,
+                    right: left + width,
+                    bottom: top + height,
+                }
+            })
+            .collect();
+        Some(Self {
+            anchor,
+            screen: WinRect {
+                left,
+                top,
+                right: left + panel_width,
+                bottom: top + panel_height,
+            },
+            cards,
+            page,
+            pages,
+            first,
+            columns,
+            capacity,
         })
     }
 

@@ -21,7 +21,7 @@ use std::{
 use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
         CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2, ICoreWebView2Controller,
-        ICoreWebView2Controller2, COREWEBVIEW2_COLOR,
+        ICoreWebView2Controller2, COREWEBVIEW2_COLOR, COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC,
     },
     CoTaskMemPWSTR, CreateCoreWebView2ControllerCompletedHandler,
     CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler,
@@ -551,6 +551,7 @@ pub enum HostKind {
     Studio { initial_page: String },
     QuickCenter { anchor: Option<[i32; 4]> },
     Launcher,
+    Spotlight,
     Widget { kind: String, toggle: bool },
     TrayPopup { anchor: Option<[i32; 4]> },
 }
@@ -560,6 +561,7 @@ enum SurfaceMode {
     Studio,
     QuickCenter,
     Launcher,
+    Spotlight,
     Widget,
     TrayPopup,
 }
@@ -570,10 +572,10 @@ impl SurfaceMode {
     }
 
     fn is_overlay(self) -> bool {
-        matches!(self, Self::QuickCenter | Self::Launcher | Self::TrayPopup)
+        matches!(self, Self::QuickCenter | Self::Launcher | Self::Spotlight | Self::TrayPopup)
     }
     fn is_glass_surface(self) -> bool {
-        matches!(self, Self::QuickCenter | Self::Launcher | Self::Widget | Self::TrayPopup)
+        self.is_overlay() || self == Self::Widget
     }
 }
 
@@ -714,7 +716,7 @@ fn apply_round_rgn(hwnd: HWND, radius_dip: i32) {
 }
 
 fn sync_webview_background(controller: &ICoreWebView2Controller, mode: SurfaceMode, dark: bool) {
-    if matches!(mode, SurfaceMode::Studio | SurfaceMode::QuickCenter | SurfaceMode::Launcher) {
+    if matches!(mode, SurfaceMode::Studio | SurfaceMode::QuickCenter | SurfaceMode::Launcher | SurfaceMode::Spotlight) {
         let zoom = f64::from(harbor_app_preferences::load_from_env().interface_scale) / 100.0;
         unsafe { let _ = controller.SetZoomFactor(zoom); }
     }
@@ -1060,6 +1062,12 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
                     (x, y, w, h)
                 }
             }
+            HostKind::Spotlight => {
+                let (width, height) = surface_size(work, 656, 454, 16);
+                let left = work.left + (work.right - work.left - width) / 2;
+                let top = work.top + (work.bottom - work.top - height) / 3;
+                (left, top, width, height)
+            }
             HostKind::Launcher => {
                 let (w, h) = surface_size(work, 920, 620, 32);
                 let x = work.left + ((work.right - work.left) - w) / 2;
@@ -1192,7 +1200,9 @@ unsafe extern "system" fn wnd_proc(
         let extracted = state_cell.try_borrow_mut().ok().map(|mut st| {
             let theme_id = load_studio_theme_id();
             st.dark = find_studio_theme(&theme_id).dark;
-            let payload = if st.mode == SurfaceMode::Launcher {
+            let payload = if st.mode == SurfaceMode::Spotlight {
+                st.bridge.spotlight_init_json()
+            } else if st.mode == SurfaceMode::Launcher {
                 st.bridge.launcher_init_json()
             } else if st.mode == SurfaceMode::Widget {
                 let p = st.bridge.widget_refresh_json();
@@ -2011,6 +2021,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         HostKind::Studio { .. } => SurfaceMode::Studio,
         HostKind::QuickCenter { .. } => SurfaceMode::QuickCenter,
         HostKind::Launcher => SurfaceMode::Launcher,
+        HostKind::Spotlight => SurfaceMode::Spotlight,
         HostKind::Widget { .. } => SurfaceMode::Widget,
         HostKind::TrayPopup { .. } => SurfaceMode::TrayPopup,
     };
@@ -2029,6 +2040,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         HostKind::Studio { .. } => (STUDIO_CLASS.to_string(), "HarborDock Studio"),
         HostKind::QuickCenter { .. } => (QUICK_CENTER_CLASS.to_string(), "HarborDock · 控制中心"),
         HostKind::Launcher => (LAUNCHER_CLASS.to_string(), "HarborDock · 启动台"),
+        HostKind::Spotlight => ("HarborDesk.Spotlight.WebView2.v1".to_string(), "HarborDock · 聚焦搜索"),
         HostKind::Widget { kind, .. } => (
             crate::widget_store::widget_window_class(kind),
             crate::widget_store::widget_display_title(kind),
@@ -2547,6 +2559,10 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
             html_owned = inject_anime_js(LAUNCHER_HTML);
             html_owned.as_str()
         }
+        SurfaceMode::Spotlight => {
+            html_owned = inject_anime_js(include_str!("ui/spotlight.html"));
+            html_owned.as_str()
+        }
         SurfaceMode::Widget => {
             html_owned = inject_anime_js(GLASS_WIDGET_HTML);
             html_owned.as_str()
@@ -2582,6 +2598,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         let init_state = match mode {
             SurfaceMode::Widget => Some(st.bridge.widget_init_json()),
             SurfaceMode::Launcher => Some(st.bridge.launcher_init_json()),
+            SurfaceMode::Spotlight => Some(st.bridge.spotlight_init_json()),
             SurfaceMode::TrayPopup => None,
             SurfaceMode::Studio | SurfaceMode::QuickCenter => Some(st.bridge.full_state_json()),
         };
@@ -2610,6 +2627,12 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                 if let Ok(mut st) = state.try_borrow_mut() {
                     place_widget_desktop_level(hwnd, &mut st.allow_z_reorder);
                 }
+            }
+        } else if mode == SurfaceMode::Spotlight {
+            let _ = SetForegroundWindow(hwnd);
+            let controller = state.borrow().controller.clone();
+            if let Some(controller) = controller {
+                let _ = controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
             }
         } else {
             let _ = SetFocus(Some(hwnd));

@@ -229,7 +229,7 @@ impl AppCatalog {
         }
     }
 
-    fn sync_recent_ranks(&mut self) {
+    pub(crate) fn sync_recent_ranks(&mut self) {
         let recents = load_recent_apps();
         for entry in &mut self.entries {
             let k = recent_key(&entry.program);
@@ -370,7 +370,7 @@ fn hanzi_pinyin_initial(ch: char) -> Option<char> {
     Some(c)
 }
 
-fn build_search_keys(name: &str, group: &str, exe_stem: &str) -> String {
+pub(crate) fn build_search_keys(name: &str, group: &str, exe_stem: &str) -> String {
     let mut tokens: Vec<String> = Vec::new();
     let lower_name = name.to_ascii_lowercase();
     let lower_stem = exe_stem.to_ascii_lowercase();

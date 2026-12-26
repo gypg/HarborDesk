@@ -214,10 +214,41 @@ impl ChromeRenderer {
         self.target.BindDC(dc, &panel)?;
         self.target.BeginDraw();
         self.target.Clear(Some(&color(base, 1.0)));
+        if gallery.navigation.is_some() {
+            self.target.SetTransform(&Matrix3x2::scale(scale, scale));
+            let width = panel.right as f32 / scale;
+            let title = tr(language, "窗口总览", "視窗總覽", "Window overview");
+            self.text(
+                &format!("{title}   ·   {}", gallery.source.windows.len()),
+                &self.title,
+                rect(16.0, 4.0, width - 12.0, HEADER + 4.0),
+                ink,
+            );
+            if gallery.source.windows.is_empty() {
+                self.text(
+                    tr(
+                        language,
+                        "暂无可切换的窗口",
+                        "暫無可切換的視窗",
+                        "No windows to switch to",
+                    ),
+                    &self.label,
+                    rect(
+                        8.0,
+                        HEADER,
+                        width - 8.0,
+                        panel.bottom as f32 / scale - FOOTER,
+                    ),
+                    muted,
+                );
+            }
+        }
         for (index, card) in layout.cards.iter().enumerate() {
             let window = &gallery.source.windows[layout.first + index];
-            let hot =
-                matches!(gallery.hover, Some(Hit::Window(target, _)) if target == window.target);
+            let selected =
+                gallery.navigation.as_ref().and_then(|nav| nav.selected) == Some(window.target);
+            let hot = selected
+                || matches!(gallery.hover, Some(Hit::Window(target, _)) if target == window.target);
             let width = (card.right - card.left) as f32 / scale;
             let height = (card.bottom - card.top) as f32 / scale;
             self.target.SetTransform(&Matrix3x2 {
@@ -241,7 +272,13 @@ impl ChromeRenderer {
             self.target.DrawRoundedRectangle(
                 &surface,
                 &self.brush,
-                if hot { 1.6 } else { 0.8 },
+                if selected {
+                    2.5
+                } else if hot {
+                    1.6
+                } else {
+                    0.8
+                },
                 None,
             );
             let (minimize, close) = buttons(width, macos);
@@ -308,14 +345,28 @@ impl ChromeRenderer {
                 );
             }
         }
-        if layout.pages > 1 {
+        if layout.pages > 1 || gallery.navigation.is_some() {
             self.target.SetTransform(&Matrix3x2::scale(scale, scale));
             let width = panel.right as f32 / scale;
             let bottom = panel.bottom as f32 / scale;
             let top = bottom - FOOTER;
             let hint = tr(language, "滚轮翻页", "滾輪翻頁", "Scroll");
             let pages = format!("{} / {}", layout.page + 1, layout.pages);
-            let caption = if width >= 180.0 {
+            let caption = if gallery.navigation.is_some() {
+                let guide = tr(
+                    language,
+                    "方向键选择 · Enter 切换 · Esc 返回",
+                    "方向鍵選擇 · Enter 切換 · Esc 返回",
+                    "Arrows to select · Enter to switch · Esc to return",
+                );
+                if width < 360.0 {
+                    format!("{pages}  ·  ↔  Enter  Esc")
+                } else if layout.pages > 1 {
+                    format!("{pages}  ·  {guide}")
+                } else {
+                    guide.to_string()
+                }
+            } else if width >= 180.0 {
                 format!("{pages}  ·  {hint}")
             } else {
                 pages

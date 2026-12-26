@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HarborDock · 聚焦搜索</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:rgba(15,27,43,.96);--ink:#f3f8ff;--muted:#a4b6ca;--line:#9fcef42a;--accent:#66d4ff;--selected:#258ddd3b;--chip:#7bb2e51a;--radius:19px}
+:root.light{color-scheme:light;--bg:rgba(245,250,255,.97);--ink:#112038;--muted:#506178;--line:#335e8b2b;--accent:#0069ae;--selected:#1085e61a;--chip:#23496a10}
+:root.mac{--bg:rgba(32,33,39,.93);--accent:#adcaff;--line:#ffffff24;--muted:#b5b6c1;--radius:23px;--chip:#ffffff10}
+:root.mac.light{--bg:rgba(250,250,252,.95);--accent:#1269db;--line:#14151b20;--muted:#5c606b;--chip:#23232b0c}
+body{margin:0;height:100vh;color:var(--ink);font:14px/1.35 'Segoe UI Variable','Microsoft YaHei UI',sans-serif;user-select:none;overflow:hidden}
+main{height:100%;border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(ellipse at 3% 0%,#258ddd20,transparent 68%),var(--bg)}
+.mac main{background:var(--bg);font-family:'Segoe UI','Microsoft YaHei UI',sans-serif}
+header,footer,.item,.keyset{display:flex;align-items:center;gap:10px}
+header{padding:16px 20px;gap:14px;border-bottom:1px solid var(--line)}
+svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header svg{width:25px;height:25px;color:var(--accent)}.mac header svg{color:var(--muted)}
+input{min-width:0;width:100%;font-family:inherit;font-size:20px;line-height:1.5;font-weight:500;color:inherit;background:none;outline:none;border:0;caret-color:var(--accent)}
+.mac input{font-size:23px;font-weight:400}input::placeholder{color:var(--muted);font-size:17px}
+button{cursor:pointer;border:0;background:none;color:inherit;font:inherit}button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#dismiss,kbd{padding:3px 7px;border-radius:6px;font:12px 'Segoe UI',sans-serif;line-height:17px;background:var(--chip);color:var(--muted);border:1px solid var(--line)}
+#caption,footer{color:var(--muted);font-size:12px;letter-spacing:.2px}
+#caption{margin:12px 21px 5px;font-weight:600}#results{flex:1;overflow:auto;padding:0 9px 7px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.item{width:100%;text-align:left;padding:8px 12px;gap:12px;border-radius:11px;height:20%;min-height:55px}
+.item:hover{background:var(--chip)}.item[aria-selected=true]{background:var(--selected);box-shadow:inset 0 0 0 1px var(--line)}
+.mac .item{border-radius:8px}.mac .item[aria-selected=true]{background:#0863d9;color:white;--muted:#e0edff;--accent:white;--chip:#ffffff18}
+.tile{height:34px;width:34px;display:grid;place-items:center;flex:none;background:var(--chip);color:var(--accent);border-radius:10px;font-weight:600;font-size:17px}
+.tile img{width:30px;height:30px;object-fit:contain}.tile.folder{background:linear-gradient(150deg,#41c6fd,#1478e8);color:white}
+.tile.calc{background:linear-gradient(145deg,#ffbf51,#dd6d00);color:white}
+.details{flex:1;min-width:0}.details>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+strong{font-size:14px;font-weight:600}.calc+span strong{font-size:20px}small,.category{color:var(--muted);font-size:12px;margin-top:2px}
+.category{font-size:11px;padding:3px 7px;background:var(--chip);border-radius:6px}
+#empty{text-align:center;margin:auto;padding:30px 20px;color:var(--muted);overflow-wrap:anywhere}
+footer{padding:10px 19px;border-top:1px solid var(--line);justify-content:space-between;min-height:45px}#status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.keyset{gap:6px;flex:none}kbd{padding:0 5px}
+@media(max-width:470px){header{padding:12px}.category,.keyset span{display:none}.mac input,input{font-size:17px}input::placeholder{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){header{animation:arrive .16s ease-out}@keyframes arrive{from{opacity:.3;transform:translateY(-5px)}}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="m15.4 15.4 6 6"/></svg>
+    <input id="query" autocomplete="off" spellcheck="false" autofocus aria-controls="results" role="combobox" aria-autocomplete="list" aria-expanded="true" maxlength="200">
+    <button id="dismiss">Esc</button>
+  </header>
+  <div id="caption"></div>
+  <div id="results" role="listbox"></div>
+  <footer><span id="status" role="status"></span><span class="keyset"><kbd>↑</kbd><kbd>↓</kbd><span id="move"></span><kbd>Enter</kbd><span id="action"></span></span></footer>
+</main>
+<script>
+const element = id => document.getElementById(id);
+const input = element('query');
+const list = element('results');
+const host = window.chrome?.webview;
+let sequence = 0, selected = 0, composing = false, loading = true, started = false, opening = false;
+let catalog = {apps:[],folders:[]}, matches = [], items = [], failure = '';
+const settings = [
+  ['appearance','Dock 外观','Dock 外觀','Dock appearance','dock theme 主题 主題 配色 材质 材質 动效 animation'],
+  ['settings','应用设置','應用程式設定','App settings','快捷键 快速鍵 hotkeys 语言 語言 language 更新 update 触发角 觸發角 hot corners'],
+  ['taskbar','任务栏','工作列','Taskbar','隐藏 隱藏 hide'],
+  ['desktop-icons','桌面图标','桌面圖示','Desktop icons','隐藏 隱藏 hide'],
+  ['wallpapers','壁纸','桌布','Wallpapers','背景 动态 動態 background'],
+  ['quick-center','控制中心','控制中心','Control Center','quick'],
+  ['widgets','桌面组件','桌面小工具','Widgets','weather 天气 天氣 时钟 時鐘 clock'],
+  ['island','灵动岛','動態島','Dynamic Island','activity'],
+  ['organizer','桌面整理','桌面整理','Desktop organizer','收纳 收納'],
+  ['music','音乐','音樂','Music','播放 歌词 歌詞 lyrics'],
+  ['performance','性能','效能','Performance','监控 監控 cpu memory'],
+  ['about','关于 HarborDock','關於 HarborDock','About HarborDock','version 版本'],
+  ['display','显示设置','顯示設定','Display settings','resolution 分辨率 解析度'],
+  ['sound','声音设置','音效設定','Sound settings','volume 音量'],
+  ['wifi','无线网络','無線網路','Wi-Fi','wifi network'],
+  ['bluetooth','蓝牙','藍牙','Bluetooth',''],
+  ['personalization','个性化','個人化','Personalization','']
+];
+const text = (...labels) => uiText(...labels);
+function send(action,payload={}) {
+  host?.postMessage(JSON.stringify({id:String(++sequence),action,payload}));
+}
+function closePanel(){ send('windowCommand',{cmd:'close'}); }
+function calculate(raw) {
+  const expression = raw.normalize('NFKC').replace(/^=/,'').replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-');
+  if (!raw.startsWith('=') && (!/^[\d\s.()+*/-]+$/.test(expression) || !/[\d]/.test(expression) || !/[+*/-]/.test(expression))) return null;
+  if (expression.length>128) throw Error('syntax');
+  let offset = 0;
+  function take(token) {
+    while (/\s/.test(expression[offset] || '')) offset++;
+    if (expression[offset] !== token) return false;
+    offset++;
+    return true;
+  }
+  function factor(depth) {
+    if (depth>16) throw Error('depth');
+    if (take('-')) return -factor(depth+1);
+    if (take('+')) return factor(depth+1);
+    if (take('(')) {
+      const value = sum(depth+1);
+      if (!take(')')) throw Error('syntax');
+      return value;
+    }
+    const number = /^(?:\d+\.?\d*|\.\d+)/.exec(expression.slice(offset));
+    if (!number) throw Error('syntax');
+    offset+=number[0].length;
+    return Number(number[0]);
+  }
+  function product(depth) {
+    let value = factor(depth);
+    for (;;) {
+      if (take('*')) value *= factor(depth);
+      else if (take('/')) {
+        const divisor = factor(depth);
+        if (!divisor) throw Error('zero');
+        value /= divisor;
+      } else return value;
+    }
+  }
+  function sum(depth) {
+    let value = product(depth);
+    for (;;) {
+      if (take('+')) value += product(depth);
+      else if (take('-')) value -= product(depth);
+      else return value;
+    }
+  }
+  const result = sum(0);
+  if (expression.length !== offset || !Number.isFinite(result)) throw Error('syntax');
+  return String(Number(result.toPrecision(15)));
+}
+function rebuild() {
+  const appTitle = text('应用','應用程式','App');
+  const folderTitle = text('文件夹','資料夾','Folder');
+  const settingTitle = text('设置','設定','Settings');
+  items = [
+    ...catalog.apps.map(app=>({...app,kind:'app',category:appTitle,detail:app.source,keywords:[app.searchKeys,app.group],rank:app.recent ? 60-(app.recentRank||0) : app.favorite ? 40 : app.pinned ? 35 : 0})),
+    ...catalog.folders.map(folder=>({...folder,kind:'folder',category:folderTitle,name:folder.labels ? text(...folder.labels) : folder.name,detail:folder.path,keywords:[folder.name,folder.searchKeys,...(folder.labels||[])],rank:folder.labels ? 20 : 2})),
+    ...settings.map(([page,simplified,traditional,english,keywords])=>{
+      const windows = ['display','sound','wifi','bluetooth','personalization'].includes(page);
+      const detail = `${windows ? 'Windows' : 'HarborDock'} · ${settingTitle}`;
+      return {kind:windows?'windows':'settings',page,category:settingTitle,detail,name:text(simplified,traditional,english),keywords:[simplified,traditional,english,keywords,detail,page],rank:10};
+    })
+  ];
+  for(const item of items){
+    item.normal = item.name.normalize('NFKC').toLowerCase();
+    item.keywords = [item.normal,item.category,...item.keywords].join(' ').normalize('NFKC').toLowerCase();
+  }
+  if(!composing) render();
+}
+function select(index) {
+  if (!matches.length) return;
+  list.children[selected]?.setAttribute('aria-selected','false');
+  selected = (index+matches.length)%matches.length;
+  const result = list.children[selected];
+  result.setAttribute('aria-selected','true');
+  input.setAttribute('aria-activedescendant',result.id);
+  result.scrollIntoView({block:'nearest'});
+}
+function row(item,index) {
+  const button = document.createElement('button');
+  button.className='item';button.id='entry-'+index;button.tabIndex=-1;button.dataset.kind=item.kind;
+  button.setAttribute('role','option');button.setAttribute('aria-selected','false');
+  button.innerHTML='<span class="tile"></span><span class="details"><strong></strong><small></small></span><span class="category"></span>';
+  const icon = button.firstElementChild;
+  icon.classList.add(item.kind);
+  if (item.icon?.startsWith('data:image/png;base64,')) {
+    const image = new Image(); image.alt='';image.src=item.icon;icon.append(image);
+  } else if(item.kind==='folder') icon.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>';
+  else if(item.kind==='settings'||item.kind==='windows') icon.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg>';
+  else icon.textContent=item.kind==='calc'?'=':item.name[0]?.toUpperCase();
+  button.querySelector('strong').textContent=item.name;
+  button.querySelector('small').textContent=item.detail;
+  button.lastElementChild.textContent=item.category;
+  button.addEventListener('mousedown',event=>event.preventDefault());
+  button.addEventListener('click',()=>openItem(item));
+  return button;
+}
+function render() {
+  const query = input.value.trim().normalize('NFKC').toLowerCase();
+  const terms = query.split(/\s+/).filter(Boolean);
+  let empty = loading ? text('正在整理本机应用与文件夹…','正在整理本機應用程式與資料夾…','Loading apps and folders…') : text('未找到匹配项','找不到相符項目','No matches');
+  const score = item => item.rank+(item.normal===query?500:item.normal.startsWith(query)?300:item.normal.includes(query)?200:0);
+  matches = [];
+  try {
+    const value=calculate(query);
+    if(value!==null) matches=[{kind:'calc',name:value,detail:input.value,category:text('计算结果','計算結果','Result')}];
+    else matches=items.filter(item=>terms.every(term=>item.keywords.includes(term))).sort((left,right)=>score(right)-score(left)).slice(0,80);
+  } catch(error) {
+    empty=error.message==='zero'?text('不能除以零','不能除以零','Cannot divide by zero'):text('请检查算式和括号','請檢查算式和括號','Check the expression and parentheses');
+  }
+  input.removeAttribute('aria-activedescendant');
+  element('caption').textContent=query?text('搜索结果','搜尋結果','Results'):text('常用与快捷入口','常用與快速入口','Suggested');
+  element('action').textContent=matches[0]?.kind==='calc'?text('使用结果','使用結果','Use result'):text('打开','開啟','Open');
+  element('status').textContent=failure||(loading?text('正在加载…','載入中…','Loading…'):text('聚焦搜索','聚焦搜尋','Spotlight'));
+  list.replaceChildren(...matches.map(row));
+  list.scrollTop=0;
+  if(matches.length) select(0);
+  else {const hint=document.createElement('div');hint.id='empty';hint.textContent=empty;list.append(hint);}
+}
+function openItem(item){
+  if(!item || composing || opening) return;
+  if(item.kind==='calc') {input.value=item.name;input.focus();input.select();render();return;}
+  opening=true;
+  if(item.kind==='app') send('launchApp',{id:item.id});
+  else send('openSpotlightTarget',{kind:item.kind,id:item.id,page:item.page});
+}
+input.addEventListener('compositionstart',()=>{composing=true;});
+input.addEventListener('compositionend',()=>{composing=false;render();});
+input.addEventListener('input',event=>{if(!composing&&!event.isComposing)render();});
+document.addEventListener('keydown',event=>{
+  if(composing||event.isComposing||event.keyCode===229)return;
+  if(event.key==='Escape') closePanel();
+  else if(event.key==='ArrowDown') select(selected+1);
+  else if(event.key==='ArrowUp') select(selected-1);
+  else if(event.key==='Enter' && event.target!==element('dismiss')) openItem(matches[selected]);
+  else if(event.ctrlKey && event.key.toLowerCase()==='l') {input.focus();input.select();}
+  else return;
+  event.preventDefault();
+});
+element('dismiss').onclick=closePanel;
+host?.addEventListener('message',event=>{
+  const message = event.data;
+  if(message.type==='spotlightInit'){
+    setUiLanguage(message.language);
+    document.documentElement.classList.toggle('mac',message.desktopStyle==='macos');
+    document.documentElement.classList.toggle('light',!message.dark);
+    input.placeholder=text('搜索应用、文件夹、设置或输入算式','搜尋應用程式、資料夾、設定或輸入算式','Search apps, folders, settings or calculate');
+    input.setAttribute('aria-label',input.placeholder);
+    element('move').textContent=text('选择','選取','Select');
+    rebuild();
+    if(!started){started=true;input.focus();send('getSpotlightIndex');}
+  } else if(message.type==='spotlightIndex'){
+    if(message.data?.loading){setTimeout(()=>send('getSpotlightIndex'),65);return;}
+    loading=false;
+    if(message.ok) catalog=message.data;
+    else failure=message.error;
+    rebuild();
+  } else if(message.type==='result' && !message.ok){
+    opening=false;
+    element('status').textContent=message.error;
+    input.focus();
+  }
+});
+</script>
+</body>
+</html>

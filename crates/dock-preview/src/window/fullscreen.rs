@@ -209,18 +209,26 @@ unsafe fn shell_surface(hwnd: HWND) -> bool {
 /// Returns true only when the real foreground window is a visible, borderless
 /// window covering the Dock monitor's physical `rcMonitor` bounds.
 pub(super) fn covering(dock: HWND) -> bool {
+    if dock == 0 || unsafe { IsWindow(dock) } == 0 {
+        return false;
+    }
+    foreground_covers(Some(dock))
+}
+
+pub(super) fn foreground_fullscreen() -> bool {
+    foreground_covers(None)
+}
+
+fn foreground_covers(reference: Option<HWND>) -> bool {
     unsafe {
-        if dock == 0 || IsWindow(dock) == 0 {
-            return false;
-        }
         let foreground = GetForegroundWindow();
-        if foreground == 0 || foreground == dock || IsWindow(foreground) == 0 {
+        if foreground == 0 || Some(foreground) == reference || IsWindow(foreground) == 0 {
             return false;
         }
 
         let mut monitor_info: MONITORINFO = zeroed();
         monitor_info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-        let monitor = MonitorFromWindow(dock, MONITOR_DEFAULTTONEAREST);
+        let monitor = MonitorFromWindow(reference.unwrap_or(foreground), MONITOR_DEFAULTTONEAREST);
         if monitor == 0 || GetMonitorInfoW(monitor, &mut monitor_info) == 0 {
             return false;
         }

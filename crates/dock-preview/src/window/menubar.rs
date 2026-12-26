@@ -1564,6 +1564,8 @@ unsafe fn show_active_app_dropdown(hwnd: HWND) {
         vec![
             modern_menu::Entry::Header(app_name),
             modern_menu::Entry::action(180, bar_text("打开启动台", "開啟啟動台", "Launchpad"), modern_menu::Icon::Spark),
+            modern_menu::Entry::action(harbor_studio::bridge::OPEN_SPOTLIGHT as u32, bar_text("聚焦搜索", "聚焦搜尋", "Spotlight"), modern_menu::Icon::Open),
+            modern_menu::Entry::action(harbor_studio::bridge::OPEN_WINDOW_OVERVIEW as u32, bar_text("窗口总览", "視窗總覽", "Window overview"), modern_menu::Icon::Open),
             modern_menu::Entry::action(169, bar_text("打开 HarborDock Studio", "開啟 HarborDock Studio", "Open HarborDock Studio"), modern_menu::Icon::Settings),
             modern_menu::Entry::action(164, bar_text("打开性能监控", "開啟效能監視器", "Performance Monitor"), modern_menu::Icon::Open),
         ]
