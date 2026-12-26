@@ -1,4 +1,5 @@
 use crate::{
+    activities::{Activity, Command, Focus, Frame, Session},
     channel::{wide, Handle, MusicControls},
     MusicAction, MusicReader, MusicState, Observation, Options, SourceIssue, View, WINDOW_CLASS,
 };
@@ -8,7 +9,8 @@ use harbor_app_preferences::{
     tr, Language, Preferences, RuntimePolicy,
 };
 use harbor_performance_panel::{
-    snapshot_info, PerformanceFeed, Snapshot, SNAPSHOT_INFO, SNAPSHOT_READY,
+    compact_system_sampler, snapshot_info, PerformanceFeed, SamplingSubscription, Snapshot,
+    WindowsSampler, SNAPSHOT_INFO, SNAPSHOT_READY,
 };
 use std::{
     cell::RefCell,
@@ -76,6 +78,7 @@ const CMD_MAT_ACRYLIC: u32 = 7475;
 const CMD_TOGGLE_FULLSCREEN_HIDE: u32 = 7476;
 const CMD_TOGGLE_HOVER_EXPAND: u32 = 7477;
 const CMD_TOGGLE_SHOW_BATTERY: u32 = 7478;
+const CMD_COMPACT_MONITOR: u32 = 7479;
 const CMD_CARE_WATER_OFF: u32 = 7480;
 const CMD_CARE_WATER_45: u32 = 7481;
 const CMD_CARE_WATER_60: u32 = 7482;
@@ -662,8 +665,9 @@ struct State {
     view: View,
     music: Option<MusicControls>,
     external_media: Option<crate::gsmtc::ExternalMediaSnapshot>,
-    gsmtc_sender: Option<crate::gsmtc::GsmtcCommandSender>,
-    lyrics_sync: RefCell<crate::lyrics_sync::LyricsSyncService>,
+    media_observer: Option<crate::SystemMediaObserver>,
+    external_pinned: bool,
+    local_progress: Option<(f32, String)>,
     consumer: Option<std::rc::Rc<crate::reminders::Consumer>>,
     profile: String,
     feed: Option<PerformanceFeed>,
@@ -700,6 +704,9 @@ struct State {
     hover_interval_ms: u32,
     hover_expand: bool,
     show_battery: bool,
+    compact_monitor: bool,
+    compact_sampler: SamplingSubscription<WindowsSampler>,
+    compact_reading: Option<String>,
     hover_expanded: bool,
     hover_enter_since: Option<std::time::Instant>,
     hover_leave_collapse_since: Option<std::time::Instant>,
@@ -744,10 +751,9 @@ struct State {
     display_mode: String,
     last_monitor_area: RECT,
     tab: ExpandTab,
-    focus_preset_mins: u16,
-    focus_remaining_secs: u32,
-    focus_running: bool,
-    focus_last_tick: std::time::Instant,
+    session: Session,
+    activities: Frame,
+    activity_due: std::time::Instant,
     sec_tick_due: std::time::Instant,
     notices: Notices,
     clip_history: Vec<ClipRecord>,
@@ -767,12 +773,57 @@ struct State {
 type Slot = RefCell<State>;
 
 impl State {
+    fn local_active(&self) -> bool {
+        self.view.active && !(self.external_pinned && self.external_media.is_some())
+    }
+
+    fn update_music(&mut self, reader: Option<&MusicReader>, observation: &Observation) {
+        let controls = reader.and_then(|source| source.controls(observation));
+        if controls != self.music { self.cancel_media_press(); }
+        self.music = controls;
+        self.local_progress = local_progress(observation);
+        self.status_override = None;
+    }
+
+    fn cancel_media_press(&mut self) {
+        if matches!(self.pressed_action, Some(HitAction::PlayPause | HitAction::Previous | HitAction::Next)) {
+            self.pressed_action = None;
+        }
+    }
+
+    fn media_playing(&self) -> Option<bool> {
+        if self.local_active() {
+            self.music.as_ref().map(|music| music.playing)
+        } else {
+            self.external_media.as_ref().map(|media| media.playing)
+        }
+    }
+
+    fn primary(&self) -> Option<Activity> {
+        if self.reminder.is_some() { return None; }
+        self.activities.primary(self.media_playing())
+    }
+
     fn active_toast(&self) -> Option<&Toast> {
-        self.notices.active(std::time::Instant::now(), self.reminder.is_some())
+        self.notices.active(std::time::Instant::now(), self.reminder.is_some() || self.hovered || self.menu_open || self.dragging)
     }
 
     fn suspended(&self) -> bool {
         self.session_locked || self.fullscreen_suppressed
+    }
+
+    fn show_monitor(&self) -> bool {
+        self.compact_monitor && !self.suspended() && !self.policy.pause_background_effects
+            && !self.expanded && !self.active && self.primary().is_none() && !should_hide_idle(self)
+            && self.reminder.is_none() && self.active_toast().is_none()
+    }
+
+    fn refresh_monitor(&mut self, visible: bool) -> bool {
+        self.compact_sampler.set_active(visible && self.show_monitor());
+        let next = self.compact_sampler.tick().map(|metrics| metrics.compact_label());
+        let changed = self.compact_reading != next;
+        self.compact_reading = next;
+        changed
     }
 }
 
@@ -875,7 +926,7 @@ fn should_hide_idle(s: &State) -> bool {
         && !s.hovered
         && !s.expanded
         && !s.active
-        && !s.focus_running
+        && s.primary().is_none()
         && !s.menu_open
         && !s.dragging
         && s.active_toast().is_none()
@@ -901,8 +952,10 @@ fn target_geometry(s: &State) -> (f32, f32, f32) {
         } else {
             COMPACT_MAX_WIDTH
         };
-        let base_w = if !s.active && s.focus_running {
-            232.0 + bat_extra
+        let base_w = if s.show_monitor() {
+            260.0 + bat_extra
+        } else if let Some(label) = s.primary().and_then(|item| s.activities.label(item, s.prefs.language)) {
+            adaptive_compact_width(true, &label, false, show_bat).max(232.0 + bat_extra)
         } else {
             s.compact_width_dip.clamp(min_w, max_w)
         };
@@ -919,7 +972,7 @@ fn target_geometry(s: &State) -> (f32, f32, f32) {
         } else {
             0.0
         };
-        if s.active || s.reminder.is_some() {
+        if s.active || s.reminder.is_some() || s.primary().is_some() {
             (EXPANDED_ACTIVE[0], EXPANDED_ACTIVE[1] + extra_h, 26.0)
         } else {
             (EXPANDED_IDLE[0], EXPANDED_IDLE[1] + extra_h, 26.0)
@@ -932,32 +985,38 @@ fn format_mm_ss(secs: f64) -> String {
     format!("{:02}:{:02}", total / 60, total % 60)
 }
 
+fn local_progress(observation: &Observation) -> Option<(f32, String)> {
+    let Observation::Live(sample) = observation else { return None };
+    let total = sample.duration_ms.filter(|duration| *duration > 0)?;
+    let position = sample.position_ms?.min(total);
+    Some((position as f32 / total as f32, format!("{} / {}",
+        format_mm_ss(position as f64 / 1000.0), format_mm_ss(total as f64 / 1000.0))))
+}
+
 fn build_model(s: &State) -> RenderModel {
+    let activity = s.primary();
+    let playing_opt = s.media_playing();
+    let count = s.activities.items(playing_opt.is_some()).count();
+    let focus = s.activities.focus;
     let mut view = s.view.clone();
-    if !view.active {
+    if let Some(label) = activity.and_then(|item| s.activities.label(item, s.prefs.language)) {
+        view.active = true;
+        view.title = label;
+        view.details = if count > 1 {
+            tr(s.prefs.language, "点击切换活动 · Ctrl + 滚轮", "點擊切換活動 · Ctrl + 滾輪", "Switch activity · Ctrl + wheel")
+        } else if activity == Some(Activity::Focus) {
+            tr(s.prefs.language, "点击暂停专注", "點擊暫停專注", "Click to pause focus")
+        } else {
+            tr(s.prefs.language, "正在下载", "正在下載", "Downloading")
+        }.into();
+    } else if !s.local_active() && s.reminder.is_none() {
         if let Some(ext) = &s.external_media {
             view = ext.to_view();
-            if let Some(tl) = ext.timeline {
-                let pos = tl.current_position(ext.playing);
-                let dur = if tl.duration_secs > 1.0 {
-                    Some(tl.duration_secs)
-                } else {
-                    None
-                };
-                if let Ok(mut lyr) = s.lyrics_sync.try_borrow_mut() {
-                    if let Some(line) =
-                        lyr.current_lyric(&ext.title, &ext.artist, &ext.album, dur, pos)
-                    {
-                        if !s.expanded && ext.playing {
-                            view.title = format!("♪ {line}");
-                        }
-                        if view.details.is_empty() {
-                            view.details = format!("♪ {line}");
-                        } else {
-                            view.details = format!("♪ {line}\r\n{}", view.details);
-                        }
-                    }
+            if let Some(line) = s.media_observer.as_ref().and_then(|observer| observer.lyric(ext.target)) {
+                if !s.expanded && ext.playing {
+                    view.title = format!("♪ {line}");
                 }
+                view.details = format!("♪ {line}");
             }
         }
     }
@@ -980,15 +1039,8 @@ fn build_model(s: &State) -> RenderModel {
         };
     }
 
-    let playing_opt = if s.view.active {
-        s.music.as_ref().map(|m| m.playing)
-    } else if let Some(ext) = &s.external_media {
-        Some(ext.playing)
-    } else {
-        s.music.as_ref().map(|m| m.playing)
-    };
-    let has_media_controls = playing_opt.is_some() && !has_reminder;
-    let playing = playing_opt.unwrap_or(false) && !has_reminder;
+    let has_media_controls = activity == Some(Activity::Media);
+    let playing = playing_opt == Some(true) && has_media_controls;
 
     let (cpu_pct, gpu_pct, mem_pct, cpu_ratio, cpu_meta, gpu_ratio, gpu_meta, mem_ratio, mem_meta, net_summary) =
         if let Some(msg) = &s.perf_status_override {
@@ -1134,6 +1186,8 @@ fn build_model(s: &State) -> RenderModel {
         .unwrap_or_else(|| view.status.clone());
     let date_text = if s.expanded {
         s.date_expanded.clone()
+    } else if s.show_monitor() {
+        s.compact_reading.clone().unwrap_or_else(|| harbor_performance_panel::Metrics::default().compact_label())
     } else {
         s.date_compact.clone()
     };
@@ -1171,7 +1225,9 @@ fn build_model(s: &State) -> RenderModel {
         })
         .collect();
     let stash_copied_flash = s.stash_copied_until.is_some_and(|u| now_inst < u);
-    let (album_art, media_progress) = if !s.view.active && !has_reminder {
+    let (album_art, media_progress) = if s.local_active() && has_media_controls {
+        (None, s.local_progress.clone())
+    } else if has_media_controls {
         if let Some(ext) = &s.external_media {
             let prog = ext.timeline.and_then(|tl| {
                 if tl.duration_secs > 1.0 {
@@ -1196,6 +1252,7 @@ fn build_model(s: &State) -> RenderModel {
     };
 
     RenderModel {
+        language: lang,
         pill_w: s.motion.width.value.max(24.0),
         pill_h: s.motion.height.value.max(8.0),
         radius: s.motion.radius.value.max(2.0),
@@ -1205,6 +1262,9 @@ fn build_model(s: &State) -> RenderModel {
         tucked: s.tucked,
         expanded: s.expanded,
         active: view.active,
+        activity,
+        activity_count: count,
+        activity_progress: activity.and_then(|item| s.activities.visible_progress(item, media_progress.as_ref().map(|value| value.0))),
         has_media_controls,
         playing,
         has_reminder,
@@ -1239,10 +1299,10 @@ fn build_model(s: &State) -> RenderModel {
         clock_week_progress: s.clock_week_progress,
         clock_day_label: s.clock_day_label.clone(),
         clock_week_label: s.clock_week_label.clone(),
-        focus_running: s.focus_running,
-        focus_preset_mins: s.focus_preset_mins,
-        focus_remaining_secs: s.focus_remaining_secs,
-        focus_total_secs: u32::from(s.focus_preset_mins) * 60,
+        focus_running: focus.running(),
+        focus_preset_mins: focus.minutes,
+        focus_remaining_secs: focus.seconds,
+        focus_progress: focus.progress(),
         album_art,
         media_progress,
         snap_center_guide: s.dragging && s.snap_center_guide,
@@ -1508,6 +1568,7 @@ fn persist_shell_state(state: &State) {
     let hide_fullscreen = state.hide_fullscreen;
     let hover_expand = state.hover_expand;
     let show_battery = state.show_battery;
+    let compact_monitor = state.compact_monitor;
     let care_water_mins = state.care_water_mins;
     let care_stand_mins = state.care_stand_mins;
     let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
@@ -1521,6 +1582,7 @@ fn persist_shell_state(state: &State) {
         s.island_hide_fullscreen = hide_fullscreen;
         s.island_hover_expand = hover_expand;
         s.island_show_battery = show_battery;
+        s.island_compact_monitor = compact_monitor;
         s.island_care_water_mins = care_water_mins;
         s.island_care_stand_mins = care_stand_mins;
     });
@@ -1662,27 +1724,21 @@ fn render(hwnd: HWND) {
         let mut s = cell.borrow_mut();
         let active_view = if s.reminder.is_some() {
             true
-        } else if s.view.active {
+        } else if s.local_active() {
             true
         } else {
             s.external_media.as_ref().is_some_and(|e| e.to_view().active)
         };
         let title = if let Some(a) = &s.reminder {
             a.notice.title.clone()
-        } else if s.view.active {
+        } else if s.local_active() {
             s.view.title.clone()
         } else if let Some(ext) = &s.external_media {
             ext.to_view().title
         } else {
             String::new()
         };
-        let playing_opt = if s.view.active {
-            s.music.as_ref().map(|m| m.playing)
-        } else if let Some(ext) = &s.external_media {
-            Some(ext.playing)
-        } else {
-            s.music.as_ref().map(|m| m.playing)
-        };
+        let playing_opt = s.media_playing();
         let has_media_controls = playing_opt.is_some() && s.reminder.is_none();
         let playing = playing_opt.unwrap_or(false) && s.reminder.is_none();
         let prev_active = s.active;
@@ -1703,7 +1759,8 @@ fn render(hwnd: HWND) {
                 let had_prev = !s.last_track_sig.is_empty() || !prev_active;
                 s.last_track_sig = sig;
                 if had_prev && !s.expanded {
-                    Some(format!("正在播放 · {title}"))
+                    let prefix = tr(s.prefs.language, "正在播放", "播放中", "Now playing");
+                    Some(format!("{prefix} · {title}"))
                 } else {
                     None
                 }
@@ -1728,7 +1785,8 @@ fn render(hwnd: HWND) {
         s.motion.set_targets(tw, th, tr, expanded, hovered, hidden);
         s.metrics[2] += 1;
         (
-            playing || prev_active != active_view || s.active_toast().is_some() || !s.expanded,
+            s.motion.needs_frame() || (playing && s.primary() == Some(Activity::Media)
+                && s.active_toast().is_none() && !reduced_motion_enabled(&s.policy)),
             prev_active != active_view || s.reminder.is_some() || s.active_toast().is_some()
                 || (!s.topmost && !s.summoned && !s.expanded
                     && unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0 }),
@@ -1759,12 +1817,8 @@ fn step_animation(hwnd: HWND) {
         s.last_frame = now;
         let reduced = reduced_motion_enabled(&s.policy);
         let moving = s.motion.step(dt, reduced);
-        let playing = s.reminder.is_none() && s.active_toast().is_none()
-            && if s.view.active {
-                s.music.as_ref().is_some_and(|m| m.playing)
-            } else {
-                s.external_media.as_ref().is_some_and(|e| e.playing)
-            };
+        let playing = s.primary() == Some(Activity::Media) && s.active_toast().is_none()
+            && s.media_playing() == Some(true);
         if playing && !reduced {
             s.pulse_phase = (s.pulse_phase + dt * 4.8) % std::f32::consts::TAU;
         }
@@ -1822,10 +1876,9 @@ fn refresh_clock(hwnd: HWND, state: &Slot) {
     present_now(hwnd);
 }
 
-fn refresh_live_seconds(state: &mut State) -> (bool, bool) {
+fn refresh_live_seconds(state: &mut State) -> bool {
     let now = std::time::Instant::now();
     let mut repaint = false;
-    let mut focus_done = false;
     if state.expanded && state.tab == ExpandTab::Clock && now >= state.sec_tick_due {
         let mut local: SYSTEMTIME = unsafe { zeroed() };
         unsafe { GetLocalTime(&mut local) };
@@ -1843,7 +1896,7 @@ fn refresh_live_seconds(state: &mut State) -> (bool, bool) {
         state.sec_tick_due = now + std::time::Duration::from_millis(250);
         repaint = true;
     } else if state.expanded
-        && !state.view.active
+        && !state.local_active()
         && state.reminder.is_none()
         && state.external_media.as_ref().is_some_and(|ext| {
             ext.playing && ext.timeline.is_some_and(|tl| tl.duration_secs > 1.0)
@@ -1853,21 +1906,43 @@ fn refresh_live_seconds(state: &mut State) -> (bool, bool) {
         state.sec_tick_due = now + std::time::Duration::from_millis(500);
         repaint = true;
     }
-    if state.focus_running {
-        let elapsed_secs = now.duration_since(state.focus_last_tick).as_secs() as u32;
-        if elapsed_secs >= 1 {
-            state.focus_last_tick += std::time::Duration::from_secs(u64::from(elapsed_secs));
-            if elapsed_secs >= state.focus_remaining_secs {
-                state.focus_running = false;
-                state.focus_remaining_secs = u32::from(state.focus_preset_mins) * 60;
-                focus_done = true;
-            } else {
-                state.focus_remaining_secs -= elapsed_secs;
-            }
-            repaint = true;
-        }
+    repaint
+}
+
+fn refresh_activities(hwnd: HWND, cell: &Slot) {
+    let (changed, completed, language) = {
+        let mut state = cell.borrow_mut();
+        let now = std::time::Instant::now();
+        if now < state.activity_due { return; }
+        state.activity_due = now + std::time::Duration::from_secs(1);
+        let can_present = !state.hovered && !state.expanded && !state.dragging && !state.menu_open && state.reminder.is_none();
+        let (next, completed) = state.session.poll(can_present);
+        let changed = state.activities != next;
+        state.activities = next;
+        let sample_changed = state.refresh_monitor(true);
+        (changed || sample_changed, completed, state.prefs.language)
+    };
+    if completed {
+        queue_toast(hwnd, ToastKind::Focus, Focus::complete_label(language), 0x34D399, false, TOAST_DURATION_MS);
     }
-    (repaint, focus_done)
+    if changed || completed { render(hwnd); }
+}
+
+fn cycle_activity(hwnd: HWND, reverse: bool) {
+    let Some(cell) = (unsafe { slot(hwnd) }) else { return };
+    {
+        let mut state = cell.borrow_mut();
+        let Some(current) = state.primary() else { return };
+        let mut items: Vec<_> = state.activities.items(state.media_playing().is_some()).collect();
+        if reverse { items.reverse(); }
+        let Some(index) = items.iter().position(|item| *item == current) else { return };
+        let next = items[(index + 1) % items.len()];
+        let command = if next == Activity::Media && state.media_playing() == Some(false) {
+            Command::PeekPaused
+        } else { Command::Select(Some(next)) };
+        state.activities = state.session.command(command);
+    }
+    render(hwnd);
 }
 
 fn sync_performance(hwnd: HWND, visible: bool) {
@@ -1876,6 +1951,7 @@ fn sync_performance(hwnd: HWND, visible: bool) {
     };
     {
         let mut state = cell.borrow_mut();
+        state.refresh_monitor(visible);
         if !visible || state.suspended() || !state.expanded || state.tab != ExpandTab::Monitor {
             if let Some(snap) = state.snapshot {
                 state.cached_snapshot = Some((snap, std::time::Instant::now()));
@@ -2092,42 +2168,25 @@ fn execute_action(hwnd: HWND, action: HitAction) {
             present_now(hwnd);
             return;
         }
-        HitAction::FocusToggle => {
-            if let Some(cell) = unsafe { slot(hwnd) } {
-                let mut s = cell.borrow_mut();
-                s.focus_running = !s.focus_running;
-                if s.focus_running {
-                    if s.focus_remaining_secs == 0 {
-                        s.focus_remaining_secs = u32::from(s.focus_preset_mins) * 60;
-                    }
-                    s.focus_last_tick = std::time::Instant::now();
-                }
-            }
-            present_now(hwnd);
+        HitAction::CycleActivity => {
+            cycle_activity(hwnd, false);
             return;
         }
-        HitAction::FocusReset => {
-            if let Some(cell) = unsafe { slot(hwnd) } {
-                let mut s = cell.borrow_mut();
-                s.focus_running = false;
-                s.focus_remaining_secs = u32::from(s.focus_preset_mins) * 60;
-            }
-            present_now(hwnd);
-            return;
-        }
-        HitAction::FocusPreset15 | HitAction::FocusPreset25 | HitAction::FocusPreset45 => {
-            let mins = match action {
-                HitAction::FocusPreset15 => 15,
-                HitAction::FocusPreset45 => 45,
-                _ => 25,
+        HitAction::FocusToggle | HitAction::FocusReset | HitAction::FocusPreset15
+        | HitAction::FocusPreset25 | HitAction::FocusPreset45 => {
+            let command = match action {
+                HitAction::FocusToggle => Command::Toggle,
+                HitAction::FocusReset => Command::Reset,
+                HitAction::FocusPreset15 => Command::Preset(15),
+                HitAction::FocusPreset45 => Command::Preset(45),
+                _ => Command::Preset(25),
             };
             if let Some(cell) = unsafe { slot(hwnd) } {
-                let mut s = cell.borrow_mut();
-                s.focus_preset_mins = mins;
-                s.focus_running = false;
-                s.focus_remaining_secs = u32::from(mins) * 60;
+                let mut state = cell.borrow_mut();
+                state.activities = state.session.command(command);
+                state.activity_due = std::time::Instant::now() + std::time::Duration::from_secs(1);
             }
-            present_now(hwnd);
+            render(hwnd);
             return;
         }
         _ => {}
@@ -2135,13 +2194,13 @@ fn execute_action(hwnd: HWND, action: HitAction) {
     let Some(cell) = (unsafe { slot(hwnd) }) else {
         return;
     };
-    let (music, external_playing, gsmtc_sender, local_active, reminder, consumer) = {
+    let (music, external_playing, observer, local_active, reminder, consumer) = {
         let state = cell.borrow();
         (
             state.music.clone(),
             state.external_media.as_ref().map(|ext| (ext.target, ext.playing)),
-            state.gsmtc_sender.clone(),
-            state.view.active,
+            state.media_observer.clone(),
+            state.local_active(),
             state.reminder.clone(),
             state.consumer.clone(),
         )
@@ -2185,7 +2244,7 @@ fn execute_action(hwnd: HWND, action: HitAction) {
                 present_now(hwnd);
             }
         }
-    } else if let (Some((target, playing)), Some(sender)) = (external_playing, gsmtc_sender) {
+    } else if let (Some((target, playing)), Some(observer)) = (external_playing, observer) {
         let cmd = match action {
             HitAction::Previous => MusicAction::Previous,
             HitAction::PlayPause if playing => MusicAction::Pause,
@@ -2193,7 +2252,7 @@ fn execute_action(hwnd: HWND, action: HitAction) {
             HitAction::Next => MusicAction::Next,
             _ => return,
         };
-        if !sender.send(target, cmd) {
+        if !observer.control(target, cmd) {
             cell.borrow_mut().status_override = Some("系统媒体会话已断开".into());
             present_now(hwnd);
         }
@@ -2213,7 +2272,6 @@ fn set_expanded(hwnd: HWND, expanded: bool) {
             s.hover_enter_since = None;
             s.hover_leave_collapse_since = None;
             if expanded {
-                s.notices.clear();
                 s.power = sample_power_status();
                 s.power_due = std::time::Instant::now() + std::time::Duration::from_secs(2);
             } else {
@@ -2360,8 +2418,8 @@ unsafe fn sync_hover_timer(hwnd: HWND, pointer_event: bool) {
     let mut state = cell.borrow_mut();
     let now = std::time::Instant::now();
     let mut deadline = state.active_toast().map(|toast| toast.expires_at);
-    if state.focus_running {
-        let tick = state.focus_last_tick + std::time::Duration::from_secs(1);
+    if state.activities.focus.running() || !state.activities.downloads.is_empty() {
+        let tick = state.activity_due;
         deadline = Some(deadline.map_or(tick, |due| due.min(tick)));
     }
     let delay = poll_interval_ms(
@@ -2412,6 +2470,7 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
     if fs_now || IsWindowVisible(hwnd) == 0 {
         return;
     }
+    refresh_activities(hwnd, cell);
     let mut pt: POINT = zeroed();
     if GetCursorPos(&mut pt) == 0 {
         return;
@@ -2428,7 +2487,6 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
         need_collapse,
         need_hover_expand,
         need_repaint,
-        focus_done,
         care_toast,
         power_toast,
         audio_toast,
@@ -2475,7 +2533,7 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             s.care_stand_due = now + std::time::Duration::from_secs(u64::from(s.care_stand_mins) * 60);
             care_toast = Some("久坐提醒 · 起身舒展一下");
         }
-        let (sec_repaint, focus_done) = refresh_live_seconds(&mut s);
+        let sec_repaint = refresh_live_seconds(&mut s);
         let mut power_changed = false;
         let mut power_visual_changed = false;
         let mut power_toast: Option<(String, u32, bool, u64)> = None;
@@ -2567,7 +2625,7 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             || over_pill
             || s.expanded
             || s.active
-            || s.focus_running
+            || s.primary().is_some()
             || s.menu_open
             || s.active_toast().is_some()
             || s.reminder.is_some();
@@ -2596,7 +2654,7 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             if s.auto_hide
                 && !s.active
                 && !s.expanded
-                && !s.focus_running
+                && s.primary().is_none()
                 && !s.menu_open
                 && s.active_toast().is_none()
                 && s.reminder.is_none()
@@ -2615,16 +2673,11 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             collapse,
             hover_expand_now,
             sec_repaint || clip_flash_expired || power_visual_changed,
-            focus_done,
             care_toast,
             power_toast,
             audio_toast,
         )
     };
-    if focus_done {
-        queue_toast(hwnd, ToastKind::Focus, "专注已完成 · 休息一下", 0x34D399, false, TOAST_DURATION_MS);
-        present_now(hwnd);
-    }
     if let Some((text, accent, is_check, dur)) = power_toast {
         queue_toast(hwnd, ToastKind::Power, text, accent, is_check, dur);
     }
@@ -2940,6 +2993,16 @@ fn handle_command(hwnd: HWND, id: u32) -> bool {
             );
             true
         }
+        CMD_COMPACT_MONITOR => {
+            {
+                let mut state = cell.borrow_mut();
+                state.compact_monitor = !state.compact_monitor;
+                state.refresh_monitor(true);
+                persist_shell_state(&state);
+            }
+            sync_targets(hwnd, false);
+            true
+        }
         CMD_TOGGLE_SHOW_BATTERY => {
             let next = {
                 let mut s = cell.borrow_mut();
@@ -3227,6 +3290,27 @@ unsafe fn show_context_menu(hwnd: HWND) {
         menu::Entry::Separator,
         menu::Entry::danger(CMD_HIDE_ISLAND, "关闭灵动岛", menu::Icon::Power),
     ]);
+    const PLAYER_MENU: u32 = 9600;
+    let (observer, lang) = {
+        let state = cell.borrow();
+        (state.media_observer.clone(), state.prefs.language)
+    };
+    let players = observer.as_ref().map(|observer| observer.players()).unwrap_or_default();
+    entries.insert(3, menu::Entry::checked(CMD_COMPACT_MONITOR,
+        tr(lang, "轻量监控 · CPU / 内存", "輕量監控 · CPU / 記憶體", "Compact monitor · CPU / RAM"),
+        menu::Icon::Center, cell.borrow().compact_monitor));
+    if let Some(observer) = observer.as_ref().filter(|_| !players.is_empty()) {
+        let current = observer.latest().map(|track| track.target);
+        let mut options = vec![menu::Entry::checked(PLAYER_MENU,
+            tr(lang, "自动选择 · 本地优先", "自動選擇 · 本機優先", "Auto · local first"), menu::Icon::Center, !observer.pinned())];
+        for (index, player) in players.iter().enumerate() {
+            let title: String = player.title.chars().take(22).collect();
+            options.push(menu::Entry::checked(PLAYER_MENU + index as u32 + 1,
+                format!("{} · {title}", player.platform), menu::Icon::Studio,
+                observer.pinned() && current == Some(player.target)));
+        }
+        entries.insert(2, menu::Entry::submenu(tr(lang, "播放器", "播放器", "Player"), menu::Icon::Studio, options));
+    }
     let mut cursor: POINT = zeroed();
     GetCursorPos(&mut cursor);
     let anchor = if !expanded {
@@ -3245,7 +3329,20 @@ unsafe fn show_context_menu(hwnd: HWND) {
         s.outside_lbtn_was_down = (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) != 0;
     }
     let _ = GetAsyncKeyState(VK_LBUTTON as i32);
-    if chosen != 0 {
+    if chosen >= PLAYER_MENU && chosen <= PLAYER_MENU + players.len() as u32 {
+        if let Some(observer) = observer {
+            let player = (chosen - PLAYER_MENU).checked_sub(1).and_then(|index| players.get(index as usize));
+            if observer.select(player.map(|track| track.target)) {
+                let mut state = cell.borrow_mut();
+                let command = if player.is_some_and(|track| !track.playing) {
+                    Command::PeekPaused
+                } else {
+                    Command::Select(Some(Activity::Media))
+                };
+                state.activities = state.session.command(command);
+            }
+        }
+    } else if chosen != 0 {
         handle_command(hwnd, chosen);
     }
 }
@@ -3457,6 +3554,10 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         }
         WM_MOUSEWHEEL => {
             let delta = ((w >> 16) as u16) as i16;
+            if delta != 0 && w & 0x0008 != 0 {
+                cycle_activity(hwnd, delta > 0);
+                return 0;
+            }
             let shift_down = (w & 0x0004) != 0;
             if delta != 0 {
                 if let Some(cell) = slot(hwnd) {
@@ -3472,7 +3573,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                         let cur = tabs.iter().position(|t| *t == s.tab).unwrap_or(0) as isize;
                         let step = if delta < 0 { 1 } else { -1 };
                         let next = tabs[(cur + step).rem_euclid(tabs.len() as isize) as usize];
-                        let (hm, src, plat, acc) = if let Some(ext) = &s.external_media {
+                        let (hm, src, plat, acc) = if let Some(ext) = s.external_media.as_ref().filter(|_| !s.local_active()) {
                             (
                                 true,
                                 ext.source_id.clone(),
@@ -3745,12 +3846,11 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         .map(|binding| binding.connect(&options.profile).map(std::rc::Rc::new))
         .transpose()?;
     let gsmtc = if options.discover_system_media {
-        crate::gsmtc::GsmtcMonitor::start()
+        crate::SystemMediaObserver::start()
     } else {
         None
     };
-    let initial_external = gsmtc.as_ref().and_then(|monitor| monitor.latest());
-    let gsmtc_sender = gsmtc.as_ref().map(|monitor| monitor.sender());
+    let initial_external = gsmtc.as_ref().and_then(|observer| observer.monitor.latest());
     let prefs = load_from_env();
     let policy = current_runtime_policy(&prefs);
     let initial_title = island_window_title(prefs.language);
@@ -3786,8 +3886,9 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         view: View::from_observation(&observation),
         music: reader.as_ref().and_then(|source| source.controls(&observation)),
         external_media: initial_external,
-        gsmtc_sender,
-        lyrics_sync: RefCell::new(crate::lyrics_sync::LyricsSyncService::start()),
+        media_observer: gsmtc.clone(),
+        external_pinned: gsmtc.as_ref().is_some_and(|observer| observer.pinned()),
+        local_progress: local_progress(&observation),
         consumer: reminders.clone(),
         profile: options.profile.key().to_owned(),
         feed: None,
@@ -3827,6 +3928,9 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         hover_interval_ms: 0,
         hover_expand: saved_shell.island_hover_expand,
         show_battery: saved_shell.island_show_battery,
+        compact_monitor: saved_shell.island_compact_monitor,
+        compact_sampler: compact_system_sampler().subscribe(),
+        compact_reading: None,
         hover_expanded: false,
         hover_enter_since: None,
         hover_leave_collapse_since: None,
@@ -3878,10 +3982,9 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
             bottom: 0,
         },
         tab: ExpandTab::Monitor,
-        focus_preset_mins: 25,
-        focus_remaining_secs: 25 * 60,
-        focus_running: false,
-        focus_last_tick: std::time::Instant::now(),
+        session: Session::open(&options.profile),
+        activities: Frame::default(),
+        activity_due: std::time::Instant::now(),
         sec_tick_due: std::time::Instant::now(),
         notices: Notices::default(),
         clip_history: persisted_clips,
@@ -4020,7 +4123,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
             }
             let gsmtc_index = handles.len();
             if let Some(monitor) = &gsmtc {
-                handles.push(monitor.event.0);
+                handles.push(monitor.monitor.event.0);
             }
             let wait = unsafe {
                 MsgWaitForMultipleObjectsEx(
@@ -4035,12 +4138,18 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
                 return Err("活动小岛消息等待失败".into());
             }
             if gsmtc.is_some() && wait == WAIT_OBJECT_0 + gsmtc_index as u32 {
-                let next = gsmtc.as_ref().and_then(|monitor| monitor.latest());
+                let next = gsmtc.as_ref().and_then(|observer| observer.monitor.latest());
+                let pinned = gsmtc.as_ref().is_some_and(|observer| observer.pinned());
                 let changed = {
                     let mut s = state.borrow_mut();
-                    if s.external_media == next {
+                    if s.external_media == next && s.external_pinned == pinned {
                         false
                     } else {
+                        if s.external_media.as_ref().map(|track| track.target) != next.as_ref().map(|track| track.target)
+                            || s.external_pinned != pinned {
+                            s.cancel_media_press();
+                        }
+                        s.external_pinned = pinned;
                         s.external_media = next;
                         s.status_override = None;
                         true
@@ -4079,9 +4188,8 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
                 };
                 {
                     let mut s = state.borrow_mut();
-                    s.music = reader.as_ref().and_then(|source| source.controls(&observation));
+                    s.update_music(reader.as_ref(), &observation);
                     s.view = View::from_observation(&observation);
-                    s.status_override = None;
                 }
                 render(hwnd);
             } else if reader.is_some() && wait < WAIT_OBJECT_0 + 2 {
@@ -4104,8 +4212,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
                 let view = View::from_observation(&observation);
                 let changed = {
                     let mut s = state.borrow_mut();
-                    s.music = reader.as_ref().and_then(|source| source.controls(&observation));
-                    s.status_override = None;
+                    s.update_music(reader.as_ref(), &observation);
                     if s.view == view {
                         false
                     } else {
@@ -4256,6 +4363,7 @@ mod tests {
             (EXPANDED_IDLE[0], EXPANDED_IDLE[1] + extra_h, 26.0)
         };
         RenderModel {
+            language: Language::SimplifiedChinese,
             pill_w: w,
             pill_h: h,
             radius: r,
@@ -4265,6 +4373,9 @@ mod tests {
             tucked: false,
             expanded,
             active,
+            activity: (media && !reminder).then_some(Activity::Media),
+            activity_count: usize::from(media),
+            activity_progress: None,
             has_media_controls: media && !reminder,
             playing: media && !reminder,
             has_reminder: reminder,
@@ -4302,7 +4413,7 @@ mod tests {
             focus_running: false,
             focus_preset_mins: 25,
             focus_remaining_secs: 1500,
-            focus_total_secs: 1500,
+            focus_progress: 0.0,
             album_art: None,
             media_progress: None,
             snap_center_guide: false,
@@ -4542,6 +4653,25 @@ mod tests {
         assert!(zones.iter().any(|z| z.action == HitAction::ExpandMonitor));
         let compact_desktop = sample_model(false, false, false, false, false, ExpandTab::Monitor);
         assert!(hit_zones(&compact_desktop).is_empty());
+    }
+
+    #[test]
+    fn expanded_activity_card_resizes_without_media_or_hover_change() {
+        for reduced in [false, true] {
+            let mut motion = IslandMotion::new(EXPANDED_IDLE[0], EXPANDED_IDLE[1], 26.0);
+            motion.snap(EXPANDED_IDLE[0], EXPANDED_IDLE[1], 26.0, true, false, false);
+            for size in [EXPANDED_ACTIVE, EXPANDED_IDLE] {
+                motion.set_targets(size[0], size[1], 26.0, true, false, false);
+                assert!(motion.needs_frame());
+                for _ in 0..90 {
+                    if !motion.step(1.0 / 60.0, reduced) {
+                        break;
+                    }
+                }
+                assert_eq!(motion.height.value, size[1]);
+                assert!(!motion.needs_frame());
+            }
+        }
     }
 
     #[test]

@@ -1520,6 +1520,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             std::fs::create_dir(&local).map_err(|e| e.to_string())?;
             std::env::set_var("LOCALAPPDATA", local);
         }
+        let _activity_session = is_interactive(&how).then(harbor_activity_island::activities::Session::default);
         let (layout, persist_dir, mut notice) =
             pin_ui::initial(is_interactive(&how) || matches!(how, Run::PinDrop(_)));
         let saved_shell = if is_interactive(&how) {

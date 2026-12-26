@@ -8,16 +8,18 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod history;
 mod persistence;
 pub(crate) mod almanac;
 pub(crate) mod timers;
 pub(crate) mod todos;
 pub(crate) mod weather;
 pub(crate) use persistence::{load_status, restore_backup, save_patch};
+pub(crate) use history::{edit_placement, replay_placement};
 
 const WIDGET_STORE_FILE: &str = "glass-widgets-state.json";
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct WidgetPlacement {
     pub x: Option<i32>,
@@ -86,6 +88,8 @@ fn default_true() -> bool {
 #[serde(rename_all = "camelCase", default)]
 pub struct GlassWidgetStoreData {
     pub placements: BTreeMap<String, WidgetPlacement>,
+    #[serde(skip_serializing_if = "history::LayoutHistory::empty")]
+    layout_history: history::LayoutHistory,
     pub open_widgets: Vec<String>,
     #[serde(default = "default_true")]
     pub auto_restore_widgets: bool,
@@ -101,6 +105,8 @@ pub struct GlassWidgetStoreData {
     pub pomodoro_sessions: u32,
     pub pomodoro_timer: Option<harbor_pomodoro_widget::Snapshot>,
     pub clock_timer: Option<harbor_clock_widget::rules::SavedTimer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clock_total_ms: Option<u64>,
     pub clock_style: String,
     pub spectrum_style: String,
     pub moment_photos: Vec<String>,
@@ -113,6 +119,7 @@ impl Default for GlassWidgetStoreData {
     fn default() -> Self {
         Self {
             placements: BTreeMap::new(),
+            layout_history: history::LayoutHistory::default(),
             open_widgets: Vec::new(),
             auto_restore_widgets: true,
             todos: json!([]),
@@ -127,6 +134,7 @@ impl Default for GlassWidgetStoreData {
             pomodoro_sessions: 0,
             pomodoro_timer: None,
             clock_timer: None,
+            clock_total_ms: None,
             clock_style: "minimal".to_string(),
             spectrum_style: "bars".to_string(),
             moment_photos: Vec::new(),

@@ -92,6 +92,14 @@ pub struct Metrics {
 }
 
 impl Metrics {
+    pub fn compact_label(&self) -> String {
+        let percent = |value: Option<f64>| match value.filter(|value| (0.0..=100.0).contains(value)) {
+            Some(value) => format!("{value:3.0}%"),
+            None => "  —%".to_string(),
+        };
+        format!("CPU {}  RAM {}", percent(self.cpu_percent), percent(self.memory_percent()))
+    }
+
     pub fn cpu_active_cores(&self) -> Option<f64> {
         let pct = self.cpu_percent.filter(|v| v.is_finite())?;
         (self.cpu_logical_cores > 0)

@@ -6,9 +6,11 @@ mod reminder;
 
 use super::{modern_menu, volume_flyout, wide};
 use reminder::Banner;
+use harbor_activity_island::activities::{Activity, Command, Focus, Frame, Session};
+use harbor_activity_island::progress::Gauge;
 use harbor_app_preferences::bar_layout::{BarAction, BarLayout};
 use harbor_app_preferences::{runtime::preferences_changed_message, shell_state, tr, Language};
-use harbor_performance_panel::{shared_system_sampler, Metrics, SamplingSubscription, WindowsSampler};
+use harbor_performance_panel::{compact_system_sampler, shared_system_sampler, Metrics, SamplingSubscription, WindowsSampler};
 use std::{
     cell::RefCell,
     mem::{size_of, zeroed},
@@ -75,6 +77,10 @@ const MENU_BRAND_WALLPAPER: u32 = 9112;
 const MENU_MEDIA_TOGGLE: u32 = 9130;
 const MENU_MEDIA_PREV: u32 = 9131;
 const MENU_MEDIA_NEXT: u32 = 9132;
+const MENU_FOCUS: u32 = 9133;
+const MENU_RESET_FOCUS: u32 = 9134;
+const MENU_ACTIVITY: u32 = 9200;
+const MENU_SOURCE: u32 = 9300;
 const MENU_WIDGET_STUDIO: u32 = 9146;
 const MENU_WIDGET_CLOSE_ALL: u32 = 9147;
 
@@ -502,7 +508,8 @@ impl BarCanvas {
         hover_pill: Option<(f32, f32, f32)>,
         volume: u8,
         muted: bool,
-        media_playing: bool,
+        media_playing: Option<bool>,
+        progress: Option<Gauge>,
         eq_phase: f32,
         opacity: f32,
     ) -> bool {
@@ -681,10 +688,11 @@ impl BarCanvas {
                     }
                     BarAction::NowPlaying => {
                         let pill = DipRect::new(item.rect.x, 3.5, item.rect.w, h_dip - 7.0);
+                        let card = D2D1_ROUNDED_RECT { rect: pill.to_d2d(), radiusX: 6.0, radiusY: 6.0 };
                         if !is_hovered {
                             self.brush.SetColor(&rgba(
                                 accent_rgb,
-                                if media_playing {
+                                if media_playing == Some(true) {
                                     if dark { 0.16 } else { 0.12 }
                                 } else if dark {
                                     0.06
@@ -692,27 +700,21 @@ impl BarCanvas {
                                     0.05
                                 },
                             ));
-                            self.rt.FillRoundedRectangle(
-                                &D2D1_ROUNDED_RECT {
-                                    rect: pill.to_d2d(),
-                                    radiusX: 6.0,
-                                    radiusY: 6.0,
-                                },
-                                &self.brush,
-                            );
+                            self.rt.FillRoundedRectangle(&card, &self.brush);
                         }
-                        self.draw_now_playing_bars(
-                            item.rect.x + 8.0,
-                            cy,
-                            media_playing,
-                            eq_phase,
-                            dark,
-                            accent_rgb,
-                        );
+                        if let Some(meter) = progress {
+                            let track = DipRect::new(pill.x + 7.0, pill.y + pill.h - 2.4, pill.w - 14.0, 1.7);
+                            meter.paint(&self.rt, &self.brush, Some(&card), track.to_d2d(), 1.0);
+                        }
+                        if let Some(playing) = media_playing {
+                            self.draw_now_playing_bars(item.rect.x + 8.0, cy, playing, eq_phase, dark,
+                                progress.map_or(accent_rgb, Gauge::tip));
+                        }
+                        let inset = if media_playing.is_some() { 21.0 } else { 7.0 };
                         let text_rect = DipRect::new(
-                            item.rect.x + 21.0,
+                            item.rect.x + inset,
                             item.rect.y,
-                            (item.rect.w - 27.0).max(16.0),
+                            (item.rect.w - inset - 6.0).max(16.0),
                             item.rect.h,
                         );
                         self.draw_text(
@@ -840,6 +842,9 @@ struct BarState {
     canvas: Option<BarCanvas>,
     banner: Option<Banner>,
     sampler: SamplingSubscription<WindowsSampler>,
+    compact_sampler: SamplingSubscription<WindowsSampler>,
+    pause_effects: bool,
+    reduced_motion: bool,
     metrics: Metrics,
     active_app: String,
     last_external_hwnd: HWND,
@@ -865,7 +870,12 @@ struct BarState {
     muted: bool,
     vol_badge_until: Option<Instant>,
     media_observer: Option<harbor_activity_island::SystemMediaObserver>,
+    local_observer: Option<harbor_activity_island::LocalMediaObserver>,
+    lyric_line: Option<String>,
     media: Option<harbor_activity_island::SystemMediaInfo>,
+    session: Session,
+    activities: Frame,
+    focus_alert: Option<Instant>,
     hover: Option<BarAction>,
     open_menu: Option<BarAction>,
     tracking_leave: bool,
@@ -887,17 +897,85 @@ impl BarState {
         }
         self.pressed = None;
         self.hover = None;
+        if !layout.contains(BarAction::Telemetry) { self.set_sampling(false); }
         if !layout.contains(BarAction::NowPlaying) {
             self.media_observer = None;
+            self.local_observer = None;
+            self.lyric_line = None;
             self.media = None;
-        } else if self.media_observer.is_none() {
-            self.media_observer = harbor_activity_island::SystemMediaObserver::start();
+        } else {
+            if self.media_observer.is_none() { self.media_observer = harbor_activity_island::SystemMediaObserver::start(); }
+            if self.local_observer.is_none() { self.local_observer = harbor_activity_island::LocalMediaObserver::start(); }
         }
         self.layout = layout;
     }
 
+    fn primary(&self) -> Option<Activity> {
+        self.activities.primary(self.media.as_ref().map(|media| media.playing))
+    }
+
+    fn poll_media(&mut self) {
+        let system = self.media_observer.as_ref();
+        self.media = if system.is_some_and(|observer| observer.pinned()) {
+            system.and_then(|observer| observer.latest())
+        } else {
+            self.local_observer.as_mut().and_then(|observer| observer.poll())
+                .or_else(|| system.and_then(|observer| observer.latest()))
+        };
+        self.lyric_line = self.media.as_ref().filter(|track| track.playing && self.primary() == Some(Activity::Media))
+            .and_then(|track| system?.lyric(track.target));
+    }
+
+    fn control(&self, target: u64, action: harbor_activity_island::MusicAction) {
+        if self.media.as_ref().map(|track| track.target) != Some(target) { return; }
+        if !self.local_observer.as_ref().is_some_and(|observer| observer.control(target, action)) {
+            if let Some(observer) = &self.media_observer { observer.control(target, action); }
+        }
+    }
+
+    fn showing_focus_alert(&self) -> bool {
+        self.focus_alert.is_some_and(|until| Instant::now() < until)
+    }
+
+    fn activity_visual(&self) -> (Option<bool>, Option<Gauge>) {
+        let Some(item) = self.primary().filter(|_| !self.showing_focus_alert()) else { return (None, None) };
+        let track = self.media.as_ref().filter(|_| item == Activity::Media);
+        let media = track.and_then(|track| {
+            let duration = track.duration_secs.filter(|value| *value > 0)?;
+            Some(track.position_secs? as f32 / duration as f32)
+        });
+        let gauge = self.activities.visible_progress(item, media)
+            .map(|ratio| Gauge::activity(item, ratio, self.accent_rgb, self.dark));
+        (track.map(|track| track.playing), gauge)
+    }
+
+    fn activity_label(&self) -> Option<String> {
+        if self.showing_focus_alert() {
+            return Some(Focus::complete_label(self.language).to_string());
+        }
+        if self.primary().is_none() && self.activities.focus_alert_pending() {
+            return Some(tr(self.language, "专注 00:00", "專注 00:00", "Focus 00:00").to_string());
+        }
+        let item = self.primary()?;
+        let label = self.activities.label(item, self.language)
+            .or_else(|| self.lyric_line.as_ref().map(|line| format!("♪ {}", truncate_chars(line, 21))))
+            .or_else(|| self.media.as_ref().map(format_now_playing_pill))?;
+        let count = self.activities.items(self.media.is_some()).count();
+        Some(if count > 1 { format!("{count} · {label}") } else { label })
+    }
+
+    fn set_sampling(&mut self, visible: bool) {
+        let active = visible && !self.pause_effects && !self.has_reminder()
+            && self.items.iter().any(|item| item.action == BarAction::Telemetry);
+        let detailed = active && self.hover == Some(BarAction::Telemetry);
+        self.sampler.set_active(detailed);
+        self.compact_sampler.set_active(active && !detailed);
+        if !active { self.metrics = Metrics::default(); }
+    }
+
     fn animate_media(&self) -> bool {
-        self.media.as_ref().is_some_and(|media| media.playing)
+        !self.pause_effects && !self.reduced_motion && !self.showing_focus_alert() && self.primary() == Some(Activity::Media)
+            && self.media.as_ref().is_some_and(|media| media.playing)
             && self.items.iter().any(|item| item.action == BarAction::NowPlaying)
     }
 
@@ -917,7 +995,7 @@ impl BarState {
     fn set_fullscreen(&mut self, covered: bool) {
         if covered && !self.hidden_for_fullscreen {
             self.pressed = None;
-            self.sampler.set_active(false);
+            self.set_sampling(false);
             if let Some(banner) = &mut self.banner {
                 banner.clear();
             }
@@ -1199,10 +1277,12 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
                     String::new()
                 }
             }
+            BarAction::Telemetry if state.pause_effects => tr(language, "监控暂停", "監控暫停", "Monitor paused").into(),
+            BarAction::Telemetry if !state.sampler.is_active() => state.metrics.compact_label(),
             BarAction::Telemetry => format_telemetry_strip(&state.metrics, language),
             BarAction::NowPlaying => {
-                let Some(media) = &state.media else { continue };
-                format_now_playing_pill(media)
+                let Some(label) = state.activity_label() else { continue };
+                label
             }
             _ => action.caption(language).into(),
         };
@@ -1213,7 +1293,8 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
             BarAction::Volume => 58.0,
             BarAction::Clock => clock_width,
             BarAction::ControlCenter => 30.0,
-            BarAction::Telemetry => (measure(true) + 18.0).clamp(80.0, 340.0),
+            BarAction::Telemetry if !state.sampler.is_active() => 156.0,
+            BarAction::Telemetry => (measure(true) + 18.0).clamp(156.0, 340.0),
             BarAction::NowPlaying => (measure(true) + 30.0).clamp(76.0, 220.0),
             _ => (measure(false) + 16.0).clamp(36.0, 170.0),
         };
@@ -1259,6 +1340,7 @@ fn render_bar(hwnd: HWND) {
         let hover_pill = (s.hover_pill_alpha > 0.01)
             .then_some((s.hover_pill_x, s.hover_pill_w, s.hover_pill_alpha));
         if let Some(canvas) = &s.canvas {
+            let (playing, progress) = s.activity_visual();
             unsafe {
                 let presented = canvas.present(
                     hwnd,
@@ -1274,7 +1356,8 @@ fn render_bar(hwnd: HWND) {
                     hover_pill,
                     s.volume,
                     s.muted,
-                    s.media.as_ref().is_some_and(|m| m.playing),
+                    playing,
+                    progress,
                     s.eq_phase,
                     opacity,
                 );
@@ -1608,10 +1691,28 @@ unsafe fn show_active_app_dropdown(hwnd: HWND) {
     }
 }
 
+fn focus_entry() -> modern_menu::Entry {
+    let focus = with_bar(|state| state.activities.focus).unwrap_or_default();
+    let verb = if focus.running() {
+        bar_text("暂停", "暫停", "Pause")
+    } else {
+        bar_text("开始", "開始", "Start")
+    };
+    modern_menu::Entry::action(MENU_FOCUS, format!("{verb} · {}", focus.label(bar_language())), modern_menu::Icon::Spark)
+}
+
+fn activity_command(command: Command) {
+    with_bar(|state| {
+        state.activities = state.session.command(command);
+        state.focus_alert = None;
+    });
+}
+
 unsafe fn show_clock_dropdown(hwnd: HWND) {
     let pt = item_dropdown_anchor(BarAction::Clock);
     let entries = vec![
         modern_menu::Entry::Header(format_full_date_header()),
+        focus_entry(),
         modern_menu::Entry::action(154, bar_text("打开桌面日历", "開啟桌面日曆", "Calendar"), modern_menu::Icon::Open),
         modern_menu::Entry::action(158, bar_text("打开今日待办", "開啟今日待辦", "Today’s Tasks"), modern_menu::Icon::Spark),
         modern_menu::Entry::action(157, bar_text("打开全部待办", "開啟全部待辦", "All Tasks"), modern_menu::Icon::Spark),
@@ -1624,6 +1725,11 @@ unsafe fn show_clock_dropdown(hwnd: HWND) {
     render_bar(hwnd);
     let cmd = modern_menu::show(hwnd, pt, entries);
     with_bar(|s| s.open_menu = None);
+    if cmd == MENU_FOCUS {
+        activity_command(Command::Toggle);
+        render_bar(hwnd);
+        return;
+    }
     render_bar(hwnd);
     if cmd != 0 {
         send_dock_cmd(cmd as usize);
@@ -1673,50 +1779,88 @@ unsafe extern "system" fn menubar_wheel_hook(code: i32, wp: WPARAM, lp: LPARAM) 
 }
 
 unsafe fn show_now_playing_dropdown(hwnd: HWND) {
-    let Some(media) = with_bar(|s| s.media.clone()).flatten() else {
+    let Some((media, activities, primary)) = with_bar(|state| (state.media.clone(), state.activities.clone(), state.primary())) else {
         return;
     };
     let pt = item_dropdown_anchor(BarAction::NowPlaying);
-    let header = if media.artist.is_empty() {
-        format!("{} · {}", media.platform, truncate_chars(&media.title, 26))
-    } else {
-        format!(
-            "{} · {} — {}",
-            media.platform,
-            truncate_chars(&media.title, 18),
-            truncate_chars(&media.artist, 12)
-        )
-    };
-    let entries = vec![
-        modern_menu::Entry::Header(header),
-        modern_menu::Entry::action(
-            MENU_MEDIA_TOGGLE,
-            if media.playing { bar_text("暂停播放", "暫停播放", "Pause") } else { bar_text("继续播放", "繼續播放", "Play") },
-            modern_menu::Icon::Spark,
-        ),
-        modern_menu::Entry::action(MENU_MEDIA_PREV, bar_text("上一曲", "上一首", "Previous"), modern_menu::Icon::Open),
-        modern_menu::Entry::action(MENU_MEDIA_NEXT, bar_text("下一曲", "下一首", "Next"), modern_menu::Icon::Open),
-        modern_menu::Entry::Separator,
-        modern_menu::Entry::action(162, bar_text("打开本地音乐播放器", "開啟本機音樂播放器", "Local Music Player"), modern_menu::Icon::Layers),
-    ];
+    let items: Vec<_> = activities.items(media.is_some()).collect();
+    let mut entries = vec![modern_menu::Entry::Header(bar_text("实时活动", "即時活動", "Live Activities").into())];
+    for (index, &item) in items.iter().enumerate() {
+        if let Some(label) = activities.label(item, bar_language()).or_else(|| media.as_ref().map(format_now_playing_pill)) {
+            entries.push(modern_menu::Entry::checked(MENU_ACTIVITY + index as u32, label, modern_menu::Icon::Layers, Some(item) == primary));
+        }
+    }
+    entries.push(focus_entry());
+    entries.push(modern_menu::Entry::action(MENU_RESET_FOCUS, bar_text("重置专注", "重設專注", "Reset focus"), modern_menu::Icon::Open));
+    let observer = with_bar(|state| state.media_observer.clone()).flatten();
+    let players = observer.as_ref().map(|observer| observer.players()).unwrap_or_default();
+    if let Some(observer) = observer.as_ref().filter(|_| !players.is_empty()) {
+        let mut options = vec![modern_menu::Entry::checked(MENU_SOURCE,
+            bar_text("自动选择 · 本地优先", "自動選擇 · 本機優先", "Auto · local first"), modern_menu::Icon::Spark, !observer.pinned())];
+        for (index, track) in players.iter().enumerate() {
+            options.push(modern_menu::Entry::checked(MENU_SOURCE + 1 + index as u32,
+                format!("{} · {}", track.platform, truncate_chars(&track.title, 20)), modern_menu::Icon::Layers,
+                observer.pinned() && media.as_ref().is_some_and(|item| item.target == track.target)));
+        }
+        entries.push(modern_menu::Entry::submenu(bar_text("播放器", "播放器", "Player"), modern_menu::Icon::Layers, options));
+    }
+    if let Some(media) = &media {
+        let header = if media.artist.is_empty() {
+            format!("{} · {}", media.platform, truncate_chars(&media.title, 26))
+        } else {
+            format!(
+                "{} · {} — {}",
+                media.platform,
+                truncate_chars(&media.title, 18),
+                truncate_chars(&media.artist, 12)
+            )
+        };
+        entries.extend([
+            modern_menu::Entry::Separator,
+            modern_menu::Entry::Header(header),
+            modern_menu::Entry::action(
+                MENU_MEDIA_TOGGLE,
+                if media.playing { bar_text("暂停播放", "暫停播放", "Pause") } else { bar_text("继续播放", "繼續播放", "Play") },
+                modern_menu::Icon::Spark,
+            ),
+            modern_menu::Entry::action(MENU_MEDIA_PREV, bar_text("上一曲", "上一首", "Previous"), modern_menu::Icon::Open),
+            modern_menu::Entry::action(MENU_MEDIA_NEXT, bar_text("下一曲", "下一首", "Next"), modern_menu::Icon::Open),
+            modern_menu::Entry::Separator,
+            modern_menu::Entry::action(162, bar_text("打开本地音乐播放器", "開啟本機音樂播放器", "Local Music Player"), modern_menu::Icon::Layers),
+        ]);
+    }
     with_bar(|s| s.open_menu = Some(BarAction::NowPlaying));
     render_bar(hwnd);
     let cmd = modern_menu::show(hwnd, pt, entries);
     with_bar(|s| s.open_menu = None);
     match cmd {
+        MENU_FOCUS => activity_command(Command::Toggle),
+        MENU_RESET_FOCUS => activity_command(Command::Reset),
+        id if id >= MENU_SOURCE => {
+            if let Some(observer) = observer {
+                let track = (id - MENU_SOURCE).checked_sub(1).and_then(|index| players.get(index as usize));
+                if observer.select(track.map(|track| track.target)) {
+                    activity_command(if track.is_some_and(|track| !track.playing) { Command::PeekPaused } else { Command::Select(Some(Activity::Media)) });
+                }
+            }
+        }
+        id if id >= MENU_ACTIVITY => {
+            if let Some(&item) = items.get((id - MENU_ACTIVITY) as usize) {
+                activity_command(if item == Activity::Media && media.as_ref().is_some_and(|track| !track.playing) {
+                    Command::PeekPaused
+                } else { Command::Select(Some(item)) });
+            }
+        }
         MENU_MEDIA_TOGGLE | MENU_MEDIA_PREV | MENU_MEDIA_NEXT => {
             use harbor_activity_island::MusicAction;
+            let Some(media) = media else { return };
             let action = match cmd {
                 MENU_MEDIA_PREV => MusicAction::Previous,
                 MENU_MEDIA_NEXT => MusicAction::Next,
                 _ if media.playing => MusicAction::Pause,
                 _ => MusicAction::Resume,
             };
-            with_bar(|state| {
-                if let Some(observer) = &state.media_observer {
-                    observer.control(media.target, action);
-                }
-            });
+            with_bar(|state| state.control(media.target, action));
         }
         0 => {}
         other => send_dock_cmd(other as usize),
@@ -1864,8 +2008,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 with_bar(|state| {
                     state.session_locked = locked;
                     if locked {
-                        state.sampler.set_active(false);
-                        state.metrics = Metrics::default();
+                        state.set_sampling(false);
                         if let Some(banner) = &mut state.banner {
                             banner.clear();
                         }
@@ -2131,7 +2274,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             }
             let hidden = with_bar(|s| {
                 let hidden = s.session_locked || s.hidden_for_fullscreen || (s.auto_hide && !s.auto_hide_visible && s.slide_t <= 0.01);
-                s.sampler.set_active(!hidden && !s.has_reminder() && s.layout.contains(BarAction::Telemetry));
+                s.set_sampling(!hidden);
                 hidden
             })
             .unwrap_or(false);
@@ -2141,7 +2284,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             let audio = harbor_studio::audio::read_master_audio();
             let (dark, accent_rgb) = load_theme_visual();
             with_bar(|s| {
-                if let Some(m) = s.sampler.tick() {
+                if let Some(m) = s.sampler.tick().or_else(|| s.compact_sampler.tick()) {
                     s.metrics = m;
                 }
                 let (next_app, next_hwnd) = sample_foreground_app(&s.active_app, s.last_external_hwnd);
@@ -2152,7 +2295,14 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 s.accent_rgb = accent_rgb;
                 s.volume = audio.volume;
                 s.muted = audio.muted;
-                s.media = s.media_observer.as_ref().and_then(|o| o.latest());
+                if s.layout.contains(BarAction::NowPlaying) || s.layout.contains(BarAction::Clock) {
+                    let present = !s.has_reminder() && s.hover.is_none() && s.open_menu.is_none()
+                        && s.items.iter().any(|item| item.action == BarAction::NowPlaying);
+                    let (frame, finished) = s.session.poll(present);
+                    s.activities = frame;
+                    if finished { s.focus_alert = Some(Instant::now() + Duration::from_secs(3)); }
+                }
+                s.poll_media();
             });
             render_bar(hwnd);
             sync_anim_timer(hwnd);
@@ -2162,10 +2312,11 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             let hit = with_bar(|state| hit_at(&state.items, state.scale(), lp)).flatten();
             if hit == Some(BarAction::NowPlaying) {
                 with_bar(|state| {
+                    if state.primary() != Some(Activity::Media) { return; }
                     use harbor_activity_island::MusicAction;
-                    if let (Some(observer), Some(media)) = (&state.media_observer, &state.media) {
+                    if let Some(media) = &state.media {
                         let action = if media.playing { MusicAction::Pause } else { MusicAction::Resume };
-                        observer.control(media.target, action);
+                        state.control(media.target, action);
                     }
                 });
             }
@@ -2341,6 +2492,8 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 s.dark = dark;
                 s.accent_rgb = accent_rgb;
                 s.language = prefs.language;
+                s.pause_effects = harbor_app_preferences::runtime::current_runtime_policy(&prefs).pause_background_effects;
+                s.reduced_motion = super::system_reduced();
                 s.sync_layout(saved.menubar_layout);
                 s.clock_text = format_clock(s.language);
                 if s.display_mode != next_mode || s.interface_scale != prefs.interface_scale {
@@ -2418,9 +2571,7 @@ pub fn run() -> Result<()> {
         let prefs = harbor_app_preferences::load_from_env();
         let (dark, accent_rgb) = load_theme_visual();
         let (mon_rect, init_dpi) = resolve_target_monitor(&saved.shell_display_mode);
-        let mut sampler = shared_system_sampler().subscribe();
-        sampler.set_active(!saved.menubar_auto_hide && saved.menubar_layout.contains(BarAction::Telemetry));
-        let initial_metrics = sampler.tick().unwrap_or_default();
+        let pause_effects = harbor_app_preferences::runtime::current_runtime_policy(&prefs).pause_background_effects;
 
         let (init_app, init_hwnd) = sample_foreground_app("HarborDock", 0);
         let init_audio = harbor_studio::audio::read_master_audio();
@@ -2431,8 +2582,11 @@ pub fn run() -> Result<()> {
             *cell.borrow_mut() = Some(BarState {
                 canvas: None,
                 banner: Banner::open().ok(),
-                sampler,
-                metrics: initial_metrics,
+                sampler: shared_system_sampler().subscribe(),
+                compact_sampler: compact_system_sampler().subscribe(),
+                metrics: Metrics::default(),
+                pause_effects,
+                reduced_motion: super::system_reduced(),
                 active_app: init_app,
                 last_external_hwnd: init_hwnd,
                 clock_text: format_clock(prefs.language),
@@ -2458,6 +2612,12 @@ pub fn run() -> Result<()> {
                 vol_badge_until: None,
                 media_observer,
                 media: init_media,
+                local_observer: saved.menubar_layout.contains(BarAction::NowPlaying)
+                    .then(harbor_activity_island::LocalMediaObserver::start).flatten(),
+                lyric_line: None,
+                session: Session::default(),
+                activities: Frame::default(),
+                focus_alert: None,
                 hover: None,
                 open_menu: None,
                 tracking_leave: false,

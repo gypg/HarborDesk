@@ -3593,6 +3593,20 @@ impl StudioBridge {
                     ),
                 }
             }
+            "widgetLayoutHistory" => {
+                let (undo, redo) = crate::widget_store::load().layout_steps();
+                (None, json!({"type":"result","replyTo":id,"ok":true,"undo":undo,"redo":redo}))
+            }
+            "undoWidgetLayout" | "redoWidgetLayout" => {
+                match crate::widget_store::replay_placement(req.action == "redoWidgetLayout") {
+                    Ok(key) => {
+                        #[cfg(windows)]
+                        crate::host::refresh_widget(&key, true);
+                        (None, json!({"type":"result","replyTo":id,"ok":true,"kind":key}))
+                    }
+                    Err(error) => (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                }
+            }
             "toggleWidgetTopmost" => {
                 let kind = req
                     .payload
@@ -3602,12 +3616,11 @@ impl StudioBridge {
                     .unwrap_or("clock")
                     .to_string();
                 let key = crate::widget_store::canonical_widget_key(&kind);
-                let saved = crate::widget_store::update(|d| {
-                    let entry = d.placements.entry(key.clone()).or_default();
+                let saved = crate::widget_store::edit_placement(&key, None, |entry| {
                     entry.topmost = !entry.topmost;
                 });
                 let next = match saved {
-                    Ok(data) => data.placements[&key].topmost,
+                    Ok(entry) => entry.topmost,
                     Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
                 };
                 (
@@ -3615,7 +3628,7 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": true, "topmost": next }),
                 )
             }
-            "setWidgetScale" => {
+            "setWidgetScale" | "resetWidgetSize" => {
                 let kind = req
                     .payload
                     .get("kind")
@@ -3628,15 +3641,23 @@ impl StudioBridge {
                     .get("scalePercent")
                     .and_then(Value::as_u64)
                     .unwrap_or(100) as u16;
-                let scale = crate::widget_store::clamp_widget_scale(raw_scale);
+                let reset = req.action == "resetWidgetSize";
+                let scale = if reset { 100 } else { crate::widget_store::clamp_widget_scale(raw_scale) };
                 let key = crate::widget_store::canonical_widget_key(&kind);
-                if let Err(error) = crate::widget_store::update(|d| {
-                    let entry = d.placements.entry(key.clone()).or_default();
+                let (width, height) = crate::widget_store::widget_scaled_size(&key, scale);
+                let (min_width, min_height) = crate::widget_store::widget_min_size(&key);
+                let (width, height) = (width.max(min_width), height.max(min_height));
+                #[cfg(windows)]
+                let origin = crate::host::widget_bounds(&key);
+                #[cfg(not(windows))]
+                let origin = None;
+                if let Err(error) = crate::widget_store::edit_placement(&key, origin, |entry| {
+                    entry.width = Some(width);
+                    entry.height = Some(height);
                     entry.scale_percent = scale;
                 }) {
                     return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error}));
                 }
-                let (width, height) = crate::widget_store::widget_scaled_size(&key, scale);
                 (
                     Some(WindowCommand::ResizeWidget { width, height }),
                     json!({
@@ -3644,6 +3665,7 @@ impl StudioBridge {
                         "replyTo": id,
                         "ok": true,
                         "scalePercent": scale,
+                        "toast": reset.then_some("已恢复组件默认尺寸"),
                     }),
                 )
             }
@@ -3656,12 +3678,11 @@ impl StudioBridge {
                     .unwrap_or("clock")
                     .to_string();
                 let key = crate::widget_store::canonical_widget_key(&kind);
-                let saved = crate::widget_store::update(|d| {
-                    let entry = d.placements.entry(key.clone()).or_default();
+                let saved = crate::widget_store::edit_placement(&key, None, |entry| {
                     entry.locked = !entry.locked;
                 });
                 let next = match saved {
-                    Ok(data) => data.placements[&key].locked,
+                    Ok(entry) => entry.locked,
                     Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
                 };
                 (
@@ -3689,8 +3710,7 @@ impl StudioBridge {
                     _ => None,
                 };
                 let key = crate::widget_store::canonical_widget_key(&kind);
-                if let Err(error) = crate::widget_store::update(|d| {
-                    let entry = d.placements.entry(key.clone()).or_default();
+                if let Err(error) = crate::widget_store::edit_placement(&key, None, |entry| {
                     entry.material_override = clean.clone();
                 }) {
                     return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error}));
@@ -3822,24 +3842,6 @@ impl StudioBridge {
                         "toast": "已关闭全部桌面玻璃浮窗",
                         "state": state,
                     }),
-                )
-            }
-            "resetWidgetSize" => {
-                let kind = req
-                    .payload
-                    .get("kind")
-                    .and_then(Value::as_str)
-                    .or(self.widget_kind.as_deref())
-                    .unwrap_or("clock");
-                let key = crate::widget_store::canonical_widget_key(kind);
-                if let Err(error) = crate::widget_store::reset_placement_size(&key) {
-                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error}));
-                }
-                let scale = 100;
-                let (w, h) = crate::widget_store::widget_scaled_size(&key, scale);
-                (
-                    Some(WindowCommand::ResizeWidget { width: w, height: h }),
-                    json!({ "type": "result", "replyTo": id, "ok": true, "scalePercent": scale, "toast": "已恢复组件默认尺寸" }),
                 )
             }
             "getTrayItems" => {
@@ -4146,6 +4148,7 @@ impl StudioBridge {
                 match crate::widget_store::update(|d| {
                     d.organizer_boxes.retain(|b| b.id != bid);
                     d.open_widgets.retain(|k| k != &key);
+                    d.forget_layout(&key);
                 }) {
                     Ok(_) => (
                         None,

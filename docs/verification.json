@@ -1,20 +1,22 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 0.8.2-preview.1",
-  "binary_sha256": "bde7edcd6417f7d8618a135d44fde647f1904edf257b2ef505fc5e8b8b13dafb",
+  "version": "HarborDesk Dock 0.9.0-preview.1",
+  "binary_sha256": "efe01461f254ebb79718af813c705266ea9855f4ba8a32fa31ccf55f5a680ad2",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "command": "tools/build-public.ps1 -Offline -PeakCGiB 14 -PeakFGiB 4",
+    "command": "tools/build-public.ps1 -Offline -PeakCGiB 15 -PeakFGiB 4",
     "cargo_arguments": ["build", "--release", "--locked", "--target", "x86_64-pc-windows-msvc", "-p", "harbor-dock-preview", "--offline"],
     "static_crt": true,
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
+    "harbor_activity_island": { "passed": 42, "failed": 0, "ignored": 0 },
     "harbor_app_preferences": { "passed": 59, "failed": 0, "ignored": 0 },
-    "harbor_studio": { "passed": 120, "failed": 0, "ignored": 7 },
+    "harbor_performance_panel": { "passed": 30, "failed": 0, "ignored": 0 },
+    "harbor_studio": { "passed": 123, "failed": 0, "ignored": 7 },
     "harbor_dock_preview": { "passed": 124, "failed": 0, "ignored": 1 },
     "package_public": { "passed": 3, "failed": 0 }
   },
@@ -22,15 +24,13 @@
     "git_diff_check": true,
     "release_build": true,
     "studio_self_check": true,
-    "isolated_binary_checks": 7,
+    "isolated_binary_checks": 10,
+    "activity_island_channel_check": true,
+    "native_music_controls_check": true,
+    "hidden_performance_panel_check": true,
     "shell_style_replays": 12,
-    "update_dialog_replays": 12,
-    "edge_update_button_replays": 2,
-    "isolated_installer_checks": 6,
-    "spotlight_replays": 6,
-    "hot_corner_setting_replays": 6,
-    "isolated_native_overview": true,
-    "notes_only_live_download": "v0.8.1-preview.1",
-    "portable_update_fixture": "v0.8.1-preview.1"
+    "edge_widget_layout_and_progress_replays": 12,
+    "direct2d_progress_pixels": true,
+    "isolated_trial_identity": true
   }
 }

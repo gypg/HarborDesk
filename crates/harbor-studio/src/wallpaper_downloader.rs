@@ -1713,15 +1713,21 @@ pub fn download_file_accelerated<F: FnMut(DownloadProgress) + Send>(
     referer: Option<&str>,
     dest: &Path,
     control: &DownloadControl,
-    on_progress: F,
+    mut on_progress: F,
 ) -> Result<DownloadOutcome, String> {
+    let mut activity = harbor_activity_island::activities::Download::start(
+        harbor_activity_island::activities::Source::Wallpaper, 0, 0,
+    );
     win_impl::download_file_with_options(
         url,
         referer,
         dest,
         &DownloadOptions::default(),
         control,
-        on_progress,
+        |progress| {
+            activity.report(progress.received_bytes, progress.total_bytes);
+            on_progress(progress);
+        },
     )
 }
 
@@ -2333,15 +2339,24 @@ mod tests {
         let dir = temp_test_dir("fallback");
         let dest = dir.join("photo.bin");
         let ctrl = DownloadControl::new();
-        let outcome = win_impl::download_file_with_options(
+        let mut session = harbor_activity_island::activities::Session::default();
+        let mut seen = None;
+        let outcome = download_file_accelerated(
             &format!("http://{addr}/photo"),
             None,
             &dest,
-            &DownloadOptions::default(),
             &ctrl,
-            |_| {},
+            |progress| {
+                let frame = session.poll(false).0;
+                if let Some(job) = frame.downloads.iter().find(|job| job.bytes == progress.received_bytes && job.bytes > 0) {
+                    assert_eq!(job.source, harbor_activity_island::activities::Source::Wallpaper);
+                    seen = Some(job.id);
+                }
+            },
         )
         .expect("single-stream fallback should succeed");
+        let id = seen.expect("wallpaper transfer should reach the activity surfaces");
+        assert!(!session.poll(false).0.downloads.iter().any(|job| job.id == id));
 
         stop.store(true, Ordering::Relaxed);
         let _ = handle.join();

@@ -2,7 +2,8 @@
 //! Zero Win32 child windows: smooth subpixel superellipse, soft floating shadow,
 //! Lume-style 3-ring telemetry gauges, animated media bars, and borderless vector controls.
 
-use crate::gsmtc::AlbumArt;
+use crate::{activities::Activity, gsmtc::AlbumArt, progress::Gauge};
+use harbor_app_preferences::{tr, Language};
 use std::{
     mem::{size_of, zeroed},
     sync::Arc,
@@ -58,6 +59,7 @@ pub(super) enum IslandMaterial {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum HitAction {
+    CycleActivity,
     Collapse,
     Close,
     TabMonitor,
@@ -127,6 +129,7 @@ impl DipRect {
 
 #[derive(Clone, Debug)]
 pub(super) struct RenderModel {
+    pub language: Language,
     pub pill_w: f32,
     pub pill_h: f32,
     pub radius: f32,
@@ -137,6 +140,9 @@ pub(super) struct RenderModel {
     pub expanded: bool,
     pub active: bool,
     pub has_media_controls: bool,
+    pub activity: Option<crate::activities::Activity>,
+    pub activity_count: usize,
+    pub activity_progress: Option<f32>,
     pub playing: bool,
     pub has_reminder: bool,
     pub topmost: bool,
@@ -173,7 +179,7 @@ pub(super) struct RenderModel {
     pub focus_running: bool,
     pub focus_preset_mins: u16,
     pub focus_remaining_secs: u32,
-    pub focus_total_secs: u32,
+    pub focus_progress: f32,
     pub album_art: Option<Arc<AlbumArt>>,
     pub media_progress: Option<(f32, String)>,
     pub snap_center_guide: bool,
@@ -357,6 +363,12 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
                 rect: DipRect::new(px + pw - 96.0, by, 72.0, 30.0),
             });
         } else if model.has_media_controls {
+            if model.activity_count > 1 {
+                zones.push(HitZone {
+                    action: HitAction::CycleActivity,
+                    rect: DipRect::new(card_x, bot_y, (pw - 150.0).max(24.0), 60.0),
+                });
+            }
             zones.push(HitZone {
                 action: HitAction::Previous,
                 rect: DipRect::new(px + pw - 122.0, by, 30.0, 30.0),
@@ -369,6 +381,13 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
                 action: HitAction::Next,
                 rect: DipRect::new(px + pw - 46.0, by, 30.0, 30.0),
             });
+        } else if let Some(activity) = model.activity {
+            if model.activity_count > 1 || activity == crate::activities::Activity::Focus {
+                zones.push(HitZone {
+                    action: if model.activity_count > 1 { HitAction::CycleActivity } else { HitAction::FocusToggle },
+                    rect: DipRect::new(card_x, bot_y, pw - 28.0, 64.0),
+                });
+            }
         } else {
             zones.push(HitZone {
                 action: HitAction::ToggleTopmost,
@@ -377,6 +396,12 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
         }
     } else if !model.expanded {
         let has_toast = model.toast_text.as_deref().is_some_and(|t| !t.is_empty());
+        if !has_toast && !model.has_reminder && model.activity_count > 1 {
+            zones.push(HitZone {
+                action: HitAction::CycleActivity,
+                rect: DipRect::new(px + 3.0, py, 30.0, ph),
+            });
+        }
         if !has_toast && model.has_media_controls && !model.has_reminder && pw >= 200.0 {
             zones.push(HitZone {
                 action: HitAction::PlayPause,
@@ -887,10 +912,23 @@ impl IslandCanvas {
     ) {
         let cy = py + ph * 0.5;
         let has_toast = m.toast_text.as_deref().is_some_and(|t| !t.is_empty());
-        let show_focus_compact = !has_toast && !m.active && !m.has_reminder && m.focus_running;
+        let show_focus_compact = !has_toast && m.activity == Some(crate::activities::Activity::Focus);
+        let multiple = !has_toast && !m.has_reminder && m.activity_count > 1;
         let has_compact_art =
-            !has_toast && m.active && !m.has_reminder && self.cached_art_bmp.is_some();
-        if has_compact_art {
+            !has_toast && m.has_media_controls && !m.has_reminder && self.cached_art_bmp.is_some();
+        let progress = m.activity.zip(m.activity_progress).filter(|_| !has_toast && !m.has_reminder);
+        if multiple {
+            self.brush.SetColor(&rgba(m.theme_accent, 0.32 * alpha));
+            self.rt.FillEllipse(&D2D1_ELLIPSE {
+                point: Vector2 { X: px + 18.0, Y: cy }, radiusX: 10.0, radiusY: 10.0,
+            }, &self.brush);
+            if let Some((item, ratio)) = progress {
+                let tint = Gauge::activity(item, ratio, m.theme_accent, true).tip();
+                self.draw_ring(px + 18.0, cy, 10.0, 1.7, Some(ratio * 100.0), tint, alpha);
+            }
+            self.draw_text(&m.activity_count.to_string(), &self.fmt_pill_btn,
+                DipRect::new(px + 6.0, cy - 11.0, 24.0, 22.0), 0xFFFFFF, alpha);
+        } else if has_compact_art {
             let art_r = DipRect::new(px + 9.0, cy - 10.0, 20.0, 20.0);
             if self.draw_rounded_artwork(art_r, 5.5, alpha) {
                 let accent = m
@@ -972,7 +1010,7 @@ impl IslandCanvas {
         }
 
         // Crisp tabular clock
-        let time_x = if has_compact_art
+        let time_x = if multiple || has_compact_art
             || (has_toast && m.toast_is_check)
             || (!has_toast && m.active && !m.has_reminder && m.playing)
         {
@@ -1011,21 +1049,17 @@ impl IslandCanvas {
             px + pw - if has_compact_play { 36.0 } else { 14.0 }
         };
         let text_w = (text_right - text_x).max(20.0);
-        let focus_compact_text = if show_focus_compact {
-            format!(
-                "专注 {:02}:{:02}",
-                m.focus_remaining_secs / 60,
-                m.focus_remaining_secs % 60
-            )
-        } else {
-            String::new()
-        };
+        if let Some((item, ratio)) = progress {
+            Gauge::activity(item, ratio, m.theme_accent, true).paint(
+                &self.rt, &self.brush, None, DipRect::new(text_x, py + ph - 4.0, text_w, 1.7).to_d2d(), alpha,
+            );
+        }
         let (info_text, info_color) = if let Some(ref toast) = m.toast_text {
             (toast.as_str(), 0xF1F5F9)
+        } else if show_focus_compact {
+            (m.title_text.as_str(), 0xFCD34D)
         } else if m.active && !m.title_text.is_empty() {
             (m.title_text.as_str(), 0xE2E8F0)
-        } else if show_focus_compact {
-            (focus_compact_text.as_str(), 0xFCD34D)
         } else {
             (m.date_text.as_str(), 0xA6B0C3)
         };
@@ -1208,11 +1242,11 @@ impl IslandCanvas {
             None,
         );
         for (idx, (tab_kind, action, label)) in [
-            (ExpandTab::Monitor, HitAction::TabMonitor, "监控"),
-            (ExpandTab::Clock, HitAction::TabClock, "时钟"),
-            (ExpandTab::Focus, HitAction::TabFocus, "专注"),
-            (ExpandTab::Clipboard, HitAction::TabClipboard, "剪贴板"),
-            (ExpandTab::Stash, HitAction::TabStash, "暂存"),
+            (ExpandTab::Monitor, HitAction::TabMonitor, tr(m.language, "监控", "監控", "Monitor")),
+            (ExpandTab::Clock, HitAction::TabClock, tr(m.language, "时钟", "時鐘", "Clock")),
+            (ExpandTab::Focus, HitAction::TabFocus, tr(m.language, "专注", "專注", "Focus")),
+            (ExpandTab::Clipboard, HitAction::TabClipboard, tr(m.language, "剪贴板", "剪貼簿", "Clipboard")),
+            (ExpandTab::Stash, HitAction::TabStash, tr(m.language, "暂存", "暫存", "Stash")),
         ]
         .into_iter()
         .enumerate()
@@ -1363,46 +1397,9 @@ impl IslandCanvas {
                         0.92 * alpha,
                     );
                     let bar_y = by + 22.0;
-                    self.brush.SetColor(&rgba(0xFFFFFF, 0.11 * alpha));
-                    self.rt.FillRoundedRectangle(
-                        &D2D1_ROUNDED_RECT {
-                            rect: DipRect::new(bx, bar_y, half_w, 6.0).to_d2d(),
-                            radiusX: 3.0,
-                            radiusY: 3.0,
-                        },
-                        &self.brush,
+                    Gauge::tinted(progress, col_a, col_b).paint(
+                        &self.rt, &self.brush, None, DipRect::new(bx, bar_y, half_w, 6.0).to_d2d(), alpha,
                     );
-                    let fill_w = (half_w * progress.clamp(0.0, 1.0)).max(6.0);
-                    let fill_rr = D2D1_ROUNDED_RECT {
-                        rect: DipRect::new(bx, bar_y, fill_w, 6.0).to_d2d(),
-                        radiusX: 3.0,
-                        radiusY: 3.0,
-                    };
-                    if let Ok(stops) = self.rt.CreateGradientStopCollection(
-                        &[
-                            D2D1_GRADIENT_STOP {
-                                position: 0.0,
-                                color: rgba(col_a, 0.96 * alpha),
-                            },
-                            D2D1_GRADIENT_STOP {
-                                position: 1.0,
-                                color: rgba(col_b, 0.96 * alpha),
-                            },
-                        ],
-                        D2D1_GAMMA_2_2,
-                        D2D1_EXTEND_MODE_CLAMP,
-                    ) {
-                        let lg = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-                            startPoint: Vector2 { X: bx, Y: bar_y },
-                            endPoint: Vector2 {
-                                X: bx + fill_w,
-                                Y: bar_y,
-                            },
-                        };
-                        if let Ok(grad) = self.rt.CreateLinearGradientBrush(&lg, None, &stops) {
-                            self.rt.FillRoundedRectangle(&fill_rr, &grad);
-                        }
-                    }
                 }
             }
             ExpandTab::Focus => {
@@ -1411,9 +1408,9 @@ impl IslandCanvas {
                 let timer_str = format!("{mm:02}:{ss:02}");
                 self.draw_text(
                     if m.focus_running {
-                        "专注计时中"
+                        tr(m.language, "专注计时中", "專注計時中", "Focusing")
                     } else {
-                        "专注番茄钟"
+                        tr(m.language, "专注番茄钟", "專注番茄鐘", "Focus timer")
                     },
                     &self.fmt_caption,
                     DipRect::new(card_x + 16.0, card_y + 12.0, 130.0, 18.0),
@@ -1476,33 +1473,9 @@ impl IslandCanvas {
                 let bar_x = card_x + 16.0;
                 let bar_y = card_y + 84.0;
                 let bar_w = (card_w - 190.0).max(80.0);
-                self.brush.SetColor(&rgba(0xFFFFFF, 0.12 * alpha));
-                self.rt.FillRoundedRectangle(
-                    &D2D1_ROUNDED_RECT {
-                        rect: DipRect::new(bar_x, bar_y, bar_w, 6.0).to_d2d(),
-                        radiusX: 3.0,
-                        radiusY: 3.0,
-                    },
-                    &self.brush,
+                Gauge::activity(Activity::Focus, m.focus_progress, m.theme_accent, true).paint(
+                    &self.rt, &self.brush, Some(&card_rr), DipRect::new(bar_x, bar_y, bar_w, 6.0).to_d2d(), alpha,
                 );
-                let ratio = if m.focus_total_secs > 0 {
-                    1.0 - (m.focus_remaining_secs as f32 / m.focus_total_secs as f32)
-                } else {
-                    0.0
-                }
-                .clamp(0.0, 1.0);
-                if ratio > 0.005 {
-                    self.brush.SetColor(&rgba(0xF59E0B, 0.96 * alpha));
-                    self.rt.FillRoundedRectangle(
-                        &D2D1_ROUNDED_RECT {
-                            rect: DipRect::new(bar_x, bar_y, (bar_w * ratio).max(6.0), 6.0)
-                                .to_d2d(),
-                            radiusX: 3.0,
-                            radiusY: 3.0,
-                        },
-                        &self.brush,
-                    );
-                }
 
                 let btn_y = card_y + 68.0;
                 let reset_r = DipRect::new(card_x + card_w - 156.0, btn_y, 58.0, 28.0);
@@ -1519,12 +1492,12 @@ impl IslandCanvas {
                     },
                     &self.brush,
                 );
-                self.draw_text("重置", &self.fmt_pill_btn, reset_r, 0xCBD5E1, 0.95 * alpha);
+                self.draw_text(tr(m.language, "重置", "重設", "Reset"), &self.fmt_pill_btn, reset_r, 0xCBD5E1, 0.95 * alpha);
 
                 let toggle_r = DipRect::new(card_x + card_w - 92.0, btn_y, 78.0, 28.0);
                 let toggle_hov = m.hover_action == Some(HitAction::FocusToggle);
                 let (bg_col, fg_col, lbl) = if m.focus_running {
-                    (if toggle_hov { 0xFBBF24 } else { 0xF59E0B }, 0x090B10, "暂停")
+                    (if toggle_hov { 0xFBBF24 } else { 0xF59E0B }, 0x090B10, tr(m.language, "暂停", "暫停", "Pause"))
                 } else {
                     (
                         if toggle_hov {
@@ -1533,7 +1506,7 @@ impl IslandCanvas {
                             m.theme_accent
                         },
                         0x081018,
-                        "开始专注",
+                        tr(m.language, "开始专注", "開始專注", "Start focus"),
                     )
                 };
                 self.brush.SetColor(&rgba(bg_col, 0.96 * alpha));
@@ -2033,24 +2006,8 @@ impl IslandCanvas {
                 let bar_x = card_x + 14.0;
                 let bar_y = bot_y + 65.5;
                 let bar_w = (card_w - 110.0).max(80.0);
-                self.brush.SetColor(&rgba(0xFFFFFF, 0.12 * alpha));
-                self.rt.FillRoundedRectangle(
-                    &D2D1_ROUNDED_RECT {
-                        rect: DipRect::new(bar_x, bar_y, bar_w, 4.0).to_d2d(),
-                        radiusX: 2.0,
-                        radiusY: 2.0,
-                    },
-                    &self.brush,
-                );
-                let fill_w = (bar_w * ratio.clamp(0.0, 1.0)).max(4.0);
-                self.brush.SetColor(&rgba(accent, 0.94 * alpha));
-                self.rt.FillRoundedRectangle(
-                    &D2D1_ROUNDED_RECT {
-                        rect: DipRect::new(bar_x, bar_y, fill_w, 4.0).to_d2d(),
-                        radiusX: 2.0,
-                        radiusY: 2.0,
-                    },
-                    &self.brush,
+                Gauge::activity(Activity::Media, ratio, m.theme_accent, true).paint(
+                    &self.rt, &self.brush, Some(&rr), DipRect::new(bar_x, bar_y, bar_w, 4.0).to_d2d(), alpha,
                 );
                 self.draw_text(
                     time_label,
@@ -2120,6 +2077,22 @@ impl IslandCanvas {
                 );
             }
             self.draw_skip_icon(next_r.x + 15.0, next_r.y + 15.0, false, 0xE2E8F0, alpha);
+        } else if let Some(activity) = m.activity {
+            let card = D2D1_ROUNDED_RECT {
+                rect: DipRect::new(card_x, bot_y, card_w, 64.0).to_d2d(), radiusX: 15.0, radiusY: 15.0,
+            };
+            let accent = if activity == Activity::Focus { 0xFBBF24 } else { m.theme_accent };
+            self.brush.SetColor(&rgba(accent, 0.12 * alpha));
+            self.rt.FillRoundedRectangle(&card, &self.brush);
+            self.draw_text(&m.title_text, &self.fmt_title,
+                DipRect::new(card_x + 16.0, bot_y + 7.0, card_w - 32.0, 23.0), 0xF8FAFC, alpha);
+            self.draw_text(&m.detail_text, &self.fmt_caption,
+                DipRect::new(card_x + 16.0, bot_y + 30.0, card_w - 32.0, 18.0), 0xCBD5E1, alpha);
+            if let Some(ratio) = m.activity_progress {
+                Gauge::activity(activity, ratio, m.theme_accent, true).paint(
+                    &self.rt, &self.brush, Some(&card), DipRect::new(card_x + 16.0, bot_y + 53.0, card_w - 32.0, 4.0).to_d2d(), alpha,
+                );
+            }
         } else {
             // Clean minimal idle footer + 1-click topmost pill toggle
             let foot_y = py + ph - 37.0;
@@ -2188,18 +2161,26 @@ impl IslandCanvas {
             return;
         };
         let clamped = value.clamp(0.0, 100.0);
-        if clamped <= 0.4 {
+        if !clamped.is_finite() || clamped <= 0.0 {
             return;
         }
         self.brush.SetColor(&rgba(color, 0.96 * alpha));
-        if clamped >= 99.6 {
+        let gradient = Gauge::tinted(clamped / 100.0, lighten_rgb(color, 0.5), color)
+            .gradient(&self.rt, cx - radius, cx + radius);
+        let ink: &ID2D1Brush = if let Some(gradient) = &gradient {
+            gradient.SetOpacity(0.96 * alpha);
+            gradient
+        } else {
+            &self.brush
+        };
+        if clamped >= 100.0 {
             self.rt.DrawEllipse(
                 &D2D1_ELLIPSE {
                     point: Vector2 { X: cx, Y: cy },
                     radiusX: radius,
                     radiusY: radius,
                 },
-                &self.brush,
+                ink,
                 stroke,
                 None,
             );
@@ -2234,7 +2215,7 @@ impl IslandCanvas {
                 sink.EndFigure(D2D1_FIGURE_END_OPEN);
                 let _ = sink.Close();
                 self.rt
-                    .DrawGeometry(&path, &self.brush, stroke, &self.round_stroke);
+                    .DrawGeometry(&path, ink, stroke, &self.round_stroke);
             }
         }
     }
@@ -2651,6 +2632,41 @@ impl Drop for IslandCanvas {
             self.release_bitmap();
             if self.mem_dc != 0 {
                 DeleteDC(self.mem_dc);
+            }
+        }
+    }
+}
+
+#[test]
+fn d2d_card_line_and_ring_share_zero_half_and_full_coverage() {
+    unsafe {
+        let mut canvas = IslandCanvas::new().unwrap();
+        assert!(canvas.ensure_surface(144, 40));
+        let surface = WinRect { left: 0, top: 0, right: 144, bottom: 40 };
+        let card = D2D1_ROUNDED_RECT {
+            rect: DipRect::new(0.0, 0.0, 100.0, 40.0).to_d2d(),
+            radiusX: 8.0,
+            radiusY: 8.0,
+        };
+        let track = DipRect::new(10.0, 28.0, 80.0, 4.0).to_d2d();
+        for dark in [true, false] {
+            for (ratio, left, right) in [(0.0, false, false), (0.5, true, false), (1.0, true, true)] {
+                canvas.rt.BindDC(WinHdc(canvas.mem_dc as _), &surface).unwrap();
+                canvas.rt.BeginDraw();
+                canvas.rt.Clear(Some(&rgba(0, 0.0)));
+                let gauge = Gauge::activity(Activity::Download(1), ratio, 0x0A84FF, dark);
+                gauge.paint(&canvas.rt, &canvas.brush, Some(&card), track, 1.0);
+                canvas.draw_ring(122.0, 20.0, 12.0, 4.0, Some(ratio * 100.0), gauge.tip(), 1.0);
+                canvas.rt.EndDraw(None, None).unwrap();
+                let pixels = std::slice::from_raw_parts(canvas.bits.cast::<u32>(), 144 * 40);
+                let alpha = |column: usize, row: usize| pixels[row * 144 + column] >> 24;
+                assert_eq!(alpha(24, 15) > 0, left);
+                assert_eq!(alpha(76, 15) > 0, right);
+                assert_eq!(alpha(24, 30) > 160, left);
+                assert_eq!(alpha(76, 30) > 160, right);
+                assert_eq!(alpha(134, 20) > 160, left);
+                assert_eq!(alpha(110, 20) > 160, right);
+                if left { assert_ne!(pixels[30 * 144 + 16], pixels[30 * 144 + 40]); }
             }
         }
     }

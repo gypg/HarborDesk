@@ -197,10 +197,62 @@ pub fn friendly_platform_name(source: &str) -> &'static str {
     "系统媒体"
 }
 
+#[derive(Default, Clone, PartialEq)]
+struct Roster {
+    tracks: Vec<ExternalMediaSnapshot>,
+    active: Option<usize>,
+    pinned: bool,
+}
+
+impl Roster {
+    fn current(&self) -> Option<&ExternalMediaSnapshot> {
+        self.tracks.get(self.active?)
+    }
+
+    fn refresh<Identity: PartialEq>(
+        &self,
+        previous: &[Identity],
+        sessions: &[Identity],
+        mut tracks: Vec<ExternalMediaSnapshot>,
+        requested: Option<Option<u64>>,
+    ) -> Self {
+        let previous_index = match requested {
+            Some(Some(target)) => self.tracks.iter().position(|track| track.target == target),
+            Some(None) => None,
+            None if self.pinned => self.active,
+            None => None,
+        };
+        let mut pinned = previous_index.and_then(|index| {
+            let identity = previous.get(index)?;
+            let current = sessions.iter().position(|session| session == identity)?;
+            if let Some(Some(target)) = requested {
+                let mut fresh = tracks[current].clone();
+                fresh.bind(self.tracks.get(index));
+                if fresh.target != target { return None; }
+            }
+            Some(current)
+        });
+        if matches!(requested, Some(Some(_))) && pinned.is_none() && self.pinned {
+            pinned = self.active.and_then(|old| previous.get(old))
+                .and_then(|identity| sessions.iter().position(|session| session == identity));
+        }
+        let active = pinned.or_else(|| tracks.iter().position(|track| track.playing))
+            .or_else(|| (!tracks.is_empty()).then_some(0));
+        for (index, track) in tracks.iter_mut().enumerate() {
+            let prior = previous.iter().position(|session| session == &sessions[index])
+                .filter(|old| (self.active == Some(*old)) == (active == Some(index)))
+                .and_then(|old| self.tracks.get(old));
+            track.bind(prior);
+        }
+        Self { tracks, active, pinned: pinned.is_some() }
+    }
+}
+
 #[cfg(windows)]
 mod native {
     use super::*;
     use crate::channel::Handle;
+    use crate::lyrics_sync::LyricsSyncService;
     use std::{
         ptr::null,
         sync::{mpsc, Arc, Mutex},
@@ -347,6 +399,7 @@ mod native {
 
     enum Command {
         Action(u64, MusicAction),
+        Select(Option<u64>),
         Stop,
     }
 
@@ -356,6 +409,10 @@ mod native {
     }
 
     impl GsmtcCommandSender {
+        pub(crate) fn select(&self, target: Option<u64>) -> bool {
+            self.tx.send(Command::Select(target)).is_ok()
+        }
+
         pub(crate) fn send(&self, target: u64, action: MusicAction) -> bool {
             self.tx.send(Command::Action(target, action)).is_ok()
         }
@@ -363,7 +420,8 @@ mod native {
 
     pub(crate) struct GsmtcMonitor {
         pub(crate) event: Handle,
-        latest: Arc<Mutex<Option<ExternalMediaSnapshot>>>,
+        latest: Arc<Mutex<Roster>>,
+        lyrics: Arc<Mutex<Option<LyricsSyncService>>>,
         tx: mpsc::Sender<Command>,
         worker: Option<JoinHandle<()>>,
     }
@@ -374,17 +432,21 @@ mod native {
             if raw_event == 0 {
                 return None;
             }
-            let latest = Arc::new(Mutex::new(None));
+            let event = Handle(raw_event);
+            let latest = Arc::new(Mutex::new(Roster::default()));
+            let lyrics = Arc::new(Mutex::new(None));
+            let worker_lyrics = lyrics.clone();
             let (tx, rx) = mpsc::channel();
             let shared = latest.clone();
             let event_val = raw_event as usize;
             let worker = thread::Builder::new()
                 .name("harbor-island-gsmtc".into())
-                .spawn(move || worker_loop(shared, event_val, rx))
+                .spawn(move || worker_loop(shared, worker_lyrics, event_val, rx))
                 .ok()?;
             Some(Self {
-                event: Handle(raw_event),
+                event,
                 latest,
+                lyrics,
                 tx,
                 worker: Some(worker),
             })
@@ -397,15 +459,28 @@ mod native {
         }
 
         pub(crate) fn latest(&self) -> Option<ExternalMediaSnapshot> {
-            self.latest
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .clone()
+            self.latest.lock().unwrap_or_else(|err| err.into_inner()).current().cloned()
+        }
+
+        pub(crate) fn players(&self) -> (Vec<ExternalMediaSnapshot>, bool) {
+            let roster = self.latest.lock().unwrap_or_else(|err| err.into_inner());
+            (roster.tracks.clone(), roster.pinned)
+        }
+
+        pub(crate) fn pinned(&self) -> bool {
+            self.latest.lock().is_ok_and(|roster| roster.pinned)
+        }
+
+        pub(crate) fn lyric(&self, target: u64) -> Option<String> {
+            let roster = self.latest.lock().ok()?;
+            let track = roster.current().filter(|track| track.target == target && track.timeline.is_some())?;
+            self.lyrics.lock().ok()?.get_or_insert_with(LyricsSyncService::start).current_lyric(track)
         }
     }
 
     impl Drop for GsmtcMonitor {
         fn drop(&mut self) {
+            if let Ok(mut lyrics) = self.lyrics.lock() { lyrics.take(); }
             let _ = self.tx.send(Command::Stop);
             if let Some(worker) = self.worker.take() {
                 let _ = worker.join();
@@ -443,92 +518,28 @@ mod native {
         op.GetResults()
     }
 
-    fn pick_session(
-        manager: &Manager,
-        art_cache: &mut Option<(String, Option<Arc<AlbumArt>>)>,
-    ) -> Option<(Session, ExternalMediaSnapshot)> {
-        let sessions = manager.GetSessions().ok()?;
-        let count = sessions.Size().ok()?.min(64);
-        let mut paused_fallback: Option<(Session, ExternalMediaSnapshot)> = None;
-        for index in 0..count {
-            let Ok(session) = sessions.GetAt(index) else {
-                continue;
-            };
-            let Ok(raw_source) = session.SourceAppUserModelId() else {
-                continue;
-            };
-            let source_id = raw_source.to_string();
-            if !is_external_music_source(&source_id) {
-                continue;
-            }
-            let Ok(info) = session.GetPlaybackInfo() else {
-                continue;
-            };
-            let Ok(status) = info.PlaybackStatus() else {
-                continue;
-            };
-            let playing = if status == PlaybackStatus::Playing {
-                true
-            } else if status == PlaybackStatus::Paused {
-                false
-            } else {
-                continue;
-            };
-            let Ok(props_op) = session.TryGetMediaPropertiesAsync() else {
-                continue;
-            };
-            let Ok(props) = bounded(props_op, Duration::from_millis(450)) else {
-                continue;
-            };
-            let title = props
-                .Title()
-                .map(|s| s.to_string().trim().to_owned())
-                .unwrap_or_default();
-            if title.is_empty() {
-                continue;
-            }
-            let artist = props
-                .Artist()
-                .map(|s| s.to_string().trim().to_owned())
-                .unwrap_or_default();
-            let album = props
-                .AlbumTitle()
-                .map(|s| s.to_string().trim().to_owned())
-                .unwrap_or_default();
-            let art_key = format!("{source_id}|{title}|{artist}|{album}");
-            let artwork = if art_cache
-                .as_ref()
-                .is_some_and(|(cached_key, _)| cached_key == &art_key)
-            {
-                art_cache.as_ref().and_then(|(_, art)| art.clone())
-            } else {
-                let decoded = props
-                    .Thumbnail()
-                    .ok()
-                    .and_then(|thumb| decode_thumbnail_art(&thumb, art_key.clone()));
-                *art_cache = Some((art_key, decoded.clone()));
-                decoded
-            };
-            let timeline = read_timeline(&session);
-            let snap = ExternalMediaSnapshot {
-                target: 0,
-                platform: friendly_platform_name(&source_id).to_owned(),
-                source_id,
-                title,
-                artist,
-                album,
-                playing,
-                artwork,
-                timeline,
-            };
-            if playing {
-                return Some((session, snap));
-            }
-            if paused_fallback.is_none() {
-                paused_fallback = Some((session, snap));
-            }
-        }
-        paused_fallback
+    fn sample(session: &Session) -> Option<(ExternalMediaSnapshot, Option<IRandomAccessStreamReference>)> {
+        let source_id = session.SourceAppUserModelId().ok()?.to_string();
+        if !is_external_music_source(&source_id) { return None; }
+        let playing = match session.GetPlaybackInfo().ok()?.PlaybackStatus().ok()? {
+            PlaybackStatus::Playing => true,
+            PlaybackStatus::Paused => false,
+            _ => return None,
+        };
+        let props = bounded(session.TryGetMediaPropertiesAsync().ok()?, Duration::from_millis(450)).ok()?;
+        let title = props.Title().ok()?.to_string().trim().to_owned();
+        if title.is_empty() { return None; }
+        Some((ExternalMediaSnapshot {
+            target: 0,
+            platform: friendly_platform_name(&source_id).to_owned(),
+            source_id,
+            title,
+            artist: props.Artist().unwrap_or_default().to_string().trim().to_owned(),
+            album: props.AlbumTitle().unwrap_or_default().to_string().trim().to_owned(),
+            playing,
+            artwork: None,
+            timeline: read_timeline(session),
+        }, props.Thumbnail().ok()))
     }
 
     fn dispatch_action(session: &Session, action: MusicAction) {
@@ -544,7 +555,8 @@ mod native {
     }
 
     fn worker_loop(
-        shared: Arc<Mutex<Option<ExternalMediaSnapshot>>>,
+        shared: Arc<Mutex<Roster>>,
+        lyrics: Arc<Mutex<Option<LyricsSyncService>>>,
         event_val: usize,
         rx: mpsc::Receiver<Command>,
     ) {
@@ -556,27 +568,58 @@ mod native {
         else {
             return;
         };
-        let mut last: Option<ExternalMediaSnapshot> = None;
-        let mut last_session = None;
+        let mut last = Roster::default();
+        let mut previous = Vec::new();
         let mut pending = None;
+        let mut requested = None;
         let mut art_cache: Option<(String, Option<Arc<AlbumArt>>)> = None;
         loop {
-            let current = pick_session(&manager, &mut art_cache).map(|(session, mut snap)| {
-                snap.bind(last.as_ref().filter(|_| last_session.as_ref() == Some(&session)));
-                if let Some((target, action)) = pending.take() {
-                    if snap.target == target {
-                        dispatch_action(&session, action);
+            let mut sessions = Vec::new();
+            let mut tracks = Vec::new();
+            let mut thumbnails = Vec::new();
+            if let Ok(all) = manager.GetSessions() {
+                let started = Instant::now();
+                for index in 0..all.Size().unwrap_or(0).min(64) {
+                    if sessions.len() == 8 || started.elapsed() >= Duration::from_millis(900) { break; }
+                    let Ok(session) = all.GetAt(index) else { continue };
+                    let Some((track, thumbnail)) = sample(&session) else { continue };
+                    sessions.push(session);
+                    tracks.push(track);
+                    thumbnails.push(thumbnail);
+                }
+            }
+            let mut current = last.refresh(&previous, &sessions, tracks, requested.take());
+            let action = pending.take();
+            if let Some(index) = current.active {
+                let track = &mut current.tracks[index];
+                let session = &sessions[index];
+                if let Some((target, action)) = action {
+                    if track.target == target {
+                        if let Some((mut live, _)) = sample(session) {
+                            live.bind(Some(track));
+                            if live.target == target { dispatch_action(session, action); }
+                        }
                     }
                 }
-                last_session = Some(session);
-                snap
-            });
-            if current.is_none() {
-                last_session = None;
-            }
+                let key = format!("{}|{}|{}|{}", track.source_id, track.title, track.artist, track.album);
+                if !art_cache.as_ref().is_some_and(|(cached, _)| cached == &key) {
+                    let art = thumbnails[index].as_ref().and_then(|thumb| decode_thumbnail_art(thumb, key.clone()));
+                    art_cache = Some((key, art));
+                }
+                track.artwork = art_cache.as_ref().and_then(|(_, art)| art.clone());
+            } else { art_cache = None; }
+            previous = sessions;
             if current != last {
+                let invalidate = current.current().map(|track| track.target) != last.current().map(|track| track.target);
                 last = current.clone();
-                *shared.lock().unwrap_or_else(|e| e.into_inner()) = current;
+                let mut published = shared.lock().unwrap_or_else(|err| err.into_inner());
+                if invalidate {
+                    if let Some(service) = lyrics.lock().unwrap_or_else(|err| err.into_inner()).as_ref() {
+                        service.invalidate();
+                    }
+                }
+                *published = current;
+                drop(published);
                 unsafe {
                     SetEvent(event_val as isize);
                 }
@@ -584,6 +627,7 @@ mod native {
             match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(Command::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 Ok(Command::Action(target, action)) => pending = Some((target, action)),
+                Ok(Command::Select(target)) => requested = Some(target),
                 Err(mpsc::RecvTimeoutError::Timeout) => pending = None,
             }
         }
@@ -638,6 +682,33 @@ mod tests {
         assert_eq!(view.status, "网易云音乐 · 播放中");
         assert_eq!(view.title, "晴天");
         assert!(view.details.contains("周杰伦 · 叶惠美"));
+    }
+
+    #[test]
+    fn pinned_player_survives_reordering_but_old_commands_never_follow() {
+        let song = |name: &str, playing| ExternalMediaSnapshot {
+            target: 0, source_id: "same-player".into(), platform: "player".into(), title: name.into(),
+            artist: "Artist".into(), album: "Album".into(), playing, artwork: None, timeline: None,
+        };
+        let players = vec![song("One", true), song("Two", false)];
+        let first = Roster::default().refresh(&[], &[10, 20], players.clone(), None);
+        let original = first.current().unwrap().target;
+        let choice = first.tracks[1].target;
+        let selected = first.refresh(&[10, 20], &[10, 20], players.clone(), Some(Some(choice)));
+        assert_eq!(selected.current().unwrap().title, "Two");
+        assert!(selected.pinned);
+        assert_ne!(selected.current().unwrap().target, original);
+        let next = selected.refresh(&[10, 20], &[20, 10], vec![song("Three", true), song("One", true)], None);
+        assert_eq!(next.current().unwrap().title, "Three");
+        assert_ne!(next.current().unwrap().target, selected.current().unwrap().target);
+        let rejected = next.refresh(&[20, 10], &[10, 20], players.clone(), Some(Some(original)));
+        assert_eq!(rejected.current().unwrap().title, "Two");
+        let automatic = rejected.refresh(&[10, 20], &[10, 20], players, Some(None));
+        assert!(!automatic.pinned);
+        assert_ne!(automatic.current().unwrap().target, original);
+        let gone = next.refresh(&[20, 10], &[10], vec![song("One", true)], None);
+        assert!(!gone.pinned);
+        assert_eq!(gone.current().unwrap().title, "One");
     }
 
     #[test]

@@ -108,6 +108,15 @@ impl IslandMotion {
         self.hide_t.target = if hidden { 1.0 } else { 0.0 };
     }
 
+    pub fn needs_frame(&self) -> bool {
+        [
+            self.width, self.height, self.radius, self.expand_t, self.hover_t, self.hide_t,
+            self.tab_slide,
+        ]
+        .iter()
+        .any(|spring| spring.value != spring.target || spring.velocity != 0.0)
+    }
+
     pub fn snap(
         &mut self,
         width: f32,

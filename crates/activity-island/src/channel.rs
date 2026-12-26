@@ -71,7 +71,7 @@ fn stamp(nonce: &str, generation: u64, action: MusicAction) -> isize {
     isize::from_le_bytes(digest[..size_of::<isize>()].try_into().unwrap())
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct MusicControls {
     binding: SourceBinding,
     generation: u64,
@@ -142,7 +142,7 @@ fn hex(s: &str, length: usize) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-fn process_created(process: HANDLE) -> Result<u64, SourceIssue> {
+pub(crate) fn process_created(process: HANDLE) -> Result<u64, SourceIssue> {
     let (mut created, mut exit, mut kernel, mut user) =
         unsafe { (zeroed(), zeroed(), zeroed(), zeroed()) };
     if unsafe { GetProcessTimes(process, &mut created, &mut exit, &mut kernel, &mut user) } == 0 {
@@ -152,14 +152,14 @@ fn process_created(process: HANDLE) -> Result<u64, SourceIssue> {
 }
 
 #[repr(C)]
-struct Slot {
+pub(crate) struct Slot {
     sequence: Sequence,
     length: Sequence,
     data: [AtomicU8; MAX_WIRE_BYTES],
 }
 
 impl Slot {
-    fn write(&self, bytes: &[u8]) -> Result<(), SourceIssue> {
+    pub(crate) fn write(&self, bytes: &[u8]) -> Result<(), SourceIssue> {
         if bytes.len() > MAX_WIRE_BYTES {
             return Err(SourceIssue::Corrupt);
         }
@@ -176,7 +176,7 @@ impl Slot {
         Ok(())
     }
 
-    fn read(&self) -> Result<(u32, Vec<u8>), SourceIssue> {
+    pub(crate) fn read(&self) -> Result<(u32, Vec<u8>), SourceIssue> {
         // A busy producer cannot make the GUI spin. Its final SetEvent causes
         // a later read if all bounded attempts overlap publication.
         for _ in 0..3 {
@@ -202,12 +202,12 @@ impl Slot {
     }
 }
 
-struct Mapping {
+pub(crate) struct Mapping {
     view: NonNull<Slot>,
     _object: Handle,
 }
 impl Mapping {
-    fn open(object: Handle, access: FILE_MAP) -> Result<Self, SourceIssue> {
+    pub(crate) fn open(object: Handle, access: FILE_MAP) -> Result<Self, SourceIssue> {
         let view = unsafe { MapViewOfFile(object.0, access, 0, 0, size_of::<Slot>()) };
         let view = NonNull::new(view.Value.cast::<Slot>()).ok_or(SourceIssue::Unavailable)?;
         Ok(Self {
@@ -215,7 +215,7 @@ impl Mapping {
             _object: object,
         })
     }
-    fn slot(&self) -> &Slot {
+    pub(crate) fn slot(&self) -> &Slot {
         unsafe { self.view.as_ref() }
     }
 }

@@ -22,7 +22,7 @@ mod shared;
 pub use metrics::{gpu_usage, GpuEngine, MetricStatus, NetworkCounters, NetworkRates};
 pub use model::{CpuCounters, MemoryReading, Metrics, RawSample, Sampler, SamplerState};
 #[cfg(windows)]
-pub use sampler::{shared_system_sampler, WindowsSampler};
+pub use sampler::{compact_system_sampler, shared_system_sampler, WindowsSampler};
 #[cfg(windows)]
 pub use session::{snapshot_info, PerformanceFeed, Snapshot, SNAPSHOT_INFO, SNAPSHOT_READY};
 pub use shared::{SamplingStats, SamplingSubscription, SharedSampler};

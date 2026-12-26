@@ -31,6 +31,7 @@ fn countdown(data: &mut GlassWidgetStoreData, operation: &str, payload: &Value, 
         "start" => {
             let seconds = payload["seconds"].as_u64().filter(|value| (1..=86400).contains(value)).ok_or("倒计时可设为 1 到 86400 秒")?;
             timer.start(seconds as f64, now);
+            data.clock_total_ms = Some(seconds * 1000);
         }
         "pause" => timer.pause(now),
         "resume" => { timer.resume(now); }
@@ -44,7 +45,8 @@ fn countdown(data: &mut GlassWidgetStoreData, operation: &str, payload: &Value, 
         SavedTimer::Running { due_unix_ms } => ("running", Some(due_unix_ms)),
     };
     data.clock_timer = (mode != "idle").then_some(saved);
-    Ok(json!({"status":mode,"dueMs":due,"remainingMs":timer.remaining_ms(now),"expired":expired && operation != "start"}))
+    if mode == "idle" { data.clock_total_ms = None; }
+    Ok(json!({"status":mode,"dueMs":due,"totalMs":data.clock_total_ms,"remainingMs":timer.remaining_ms(now),"expired":expired && operation != "start"}))
 }
 
 fn focus(data: &mut GlassWidgetStoreData, operation: &str, payload: &Value, now: i64) -> Result<Value, String> {
@@ -141,8 +143,11 @@ mod tests {
             assert_eq!(run("start", 1000)["dueMs"], 4000);
             assert_eq!(run("pause", 2100)["remainingMs"], 1900);
             assert_eq!(run("read", 55555)["status"], "paused");
+            assert_eq!(run("read", 55555)["totalMs"], 3000);
             assert_eq!(run("resume", 60000)["dueMs"], 61900);
+            assert_eq!(run("read", 60001)["totalMs"], 3000);
             assert_eq!(run("read", 61900)["expired"], true);
+            assert!(run("read", 62000)["totalMs"].is_null());
             assert_eq!(run("read", 62000)["expired"], false);
             assert!(run_in(path,"clock",&json!({"operation":"start","seconds":0}),62000).is_err());
         });

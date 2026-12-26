@@ -27,6 +27,7 @@ fn ticks(value: windows_sys::Win32::Foundation::FILETIME) -> u64 {
 
 #[derive(Default)]
 pub struct WindowsSampler {
+    compact: bool,
     gpu: gpu::GpuQuery,
     hw: hardware::HardwareProbe,
 }
@@ -37,6 +38,13 @@ pub fn shared_system_sampler() -> SharedSampler<WindowsSampler> {
     static HUB: OnceLock<SharedSampler<WindowsSampler>> = OnceLock::new();
     HUB.get_or_init(|| SharedSampler::new(WindowsSampler::default(), Duration::from_secs(1)))
         .clone()
+}
+
+pub fn compact_system_sampler() -> SharedSampler<WindowsSampler> {
+    static HUB: OnceLock<SharedSampler<WindowsSampler>> = OnceLock::new();
+    HUB.get_or_init(|| SharedSampler::new(
+        WindowsSampler { compact: true, ..WindowsSampler::default() }, Duration::from_secs(2),
+    )).clone()
 }
 
 fn error(api: &'static str) -> MetricStatus {
@@ -70,6 +78,12 @@ impl Sampler for WindowsSampler {
                 )
             }
         };
+        if self.compact {
+            return RawSample {
+                cpu, memory, processor_count, monotonic_ms, cpu_status, memory_status,
+                ..RawSample::default()
+            };
+        }
         let (interfaces, network_status) = match read_network() {
             Ok(rows) => {
                 let status = if rows.is_empty() {
@@ -115,6 +129,28 @@ impl Sampler for WindowsSampler {
     fn resource_count(&self) -> usize {
         usize::from(self.gpu.is_open()) + self.hw.resource_count()
     }
+}
+
+#[test]
+fn compact_consumers_share_a_read_without_opening_hardware_or_network_probes() {
+    let hub = compact_system_sampler();
+    let mut island = hub.subscribe();
+    let mut bar = hub.subscribe();
+    let before = hub.stats().sample_count;
+    assert!(bar.tick().is_none());
+    island.set_active(true);
+    bar.set_active(true);
+    let metrics = island.tick().unwrap();
+    assert_eq!(bar.tick(), Some(metrics));
+    assert_eq!(hub.stats().sample_count, before + 1);
+    assert_eq!(hub.stats().backend_resources, 0);
+    assert!(metrics.gpu_percent.is_none() && metrics.network.is_none());
+    assert!(metrics.memory_percent().is_some());
+    bar.set_active(false);
+    island.set_active(false);
+    assert_eq!(hub.stats().active_consumers, 0);
+    assert!(island.tick().is_none());
+    assert_eq!(hub.stats().sample_count, before + 1);
 }
 
 struct InterfaceTable(*mut MIB_IF_TABLE2);

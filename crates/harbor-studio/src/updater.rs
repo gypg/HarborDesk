@@ -1684,6 +1684,10 @@ fn perform_download_and_stage(
         let started = Instant::now();
         let mut last_tick = Instant::now();
         let mut last_bytes = fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0);
+        #[cfg(windows)]
+        let mut activity = harbor_activity_island::activities::Download::start(
+            harbor_activity_island::activities::Source::Update, last_bytes, rel.asset_size,
+        );
 
         let dl_result = http_download_asset_with_transport(
             &candidate.url,
@@ -1705,6 +1709,8 @@ fn perform_download_and_stage(
                         inst_speed
                     };
                     let eff_total = if total > 0 { total } else { rel.asset_size };
+                    #[cfg(windows)]
+                    activity.report(done, eff_total);
                     let pct = if eff_total > 0 {
                         ((done.saturating_mul(100) / eff_total).min(99)) as u8
                     } else {
@@ -1723,6 +1729,8 @@ fn perform_download_and_stage(
             },
         );
 
+        #[cfg(windows)]
+        drop(activity);
         match dl_result {
             Ok(resumed_from) => {
                 if cancel.load(AtomicOrdering::Relaxed) {

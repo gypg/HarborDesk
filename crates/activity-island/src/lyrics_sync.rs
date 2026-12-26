@@ -116,12 +116,9 @@ fn strip_inline_word_tags(input: &str) -> String {
     out
 }
 
-fn make_track_key(title: &str, artist: &str) -> String {
-    format!(
-        "{}|{}",
-        title.trim().to_ascii_lowercase(),
-        artist.trim().to_ascii_lowercase()
-    )
+fn make_track_key(track: &crate::gsmtc::ExternalMediaSnapshot) -> String {
+    let duration = track.timeline.map(|timeline| timeline.duration_secs.round() as u64);
+    format!("{:?}", (&track.source_id, &track.title, &track.artist, &track.album, duration))
 }
 
 fn cache_path_for(track_key: &str) -> Option<PathBuf> {
@@ -136,6 +133,7 @@ fn cache_path_for(track_key: &str) -> Option<PathBuf> {
 }
 
 struct LyricsQuery {
+    target: u64,
     track_key: String,
     title: String,
     artist: String,
@@ -143,18 +141,34 @@ struct LyricsQuery {
     duration_secs: Option<f64>,
 }
 
+#[derive(Default)]
+struct LyricsResults {
+    cache: HashMap<String, SyncedLyrics>,
+    pending: Option<(u64, String)>,
+}
+
+impl LyricsResults {
+    fn accept(&mut self, query: &LyricsQuery, result: SyncedLyrics) -> bool {
+        if !self.pending.as_ref().is_some_and(|(target, key)| *target == query.target && *key == query.track_key) {
+            return false;
+        }
+        self.pending = None;
+        if self.cache.len() >= 64 { self.cache.clear(); }
+        self.cache.insert(query.track_key.clone(), result);
+        true
+    }
+}
+
 pub(crate) struct LyricsSyncService {
     tx: mpsc::Sender<LyricsQuery>,
-    cache: Arc<Mutex<HashMap<String, SyncedLyrics>>>,
-    requested: HashMap<String, bool>,
+    results: Arc<Mutex<LyricsResults>>,
 }
 
 impl LyricsSyncService {
     pub(crate) fn start() -> Self {
         let (tx, rx) = mpsc::channel::<LyricsQuery>();
-        let cache: Arc<Mutex<HashMap<String, SyncedLyrics>>> =
-            Arc::new(Mutex::new(HashMap::new()));
-        let bg_cache = Arc::clone(&cache);
+        let results = Arc::new(Mutex::new(LyricsResults::default()));
+        let background = Arc::downgrade(&results);
         let _ = std::thread::Builder::new()
             .name("harbor-island-lyrics".into())
             .spawn(move || {
@@ -163,95 +177,70 @@ impl LyricsSyncService {
                     while let Ok(newer) = rx.try_recv() {
                         latest = newer;
                     }
-                    let result = resolve_lyrics(&latest);
-                    if let Ok(mut guard) = bg_cache.lock() {
-                        if guard.len() > 64 {
-                            guard.clear();
-                        }
-                        guard.insert(latest.track_key.clone(), result);
+                    if background.strong_count() == 0 { break; }
+                    let (result, raw) = resolve_lyrics(&latest);
+                    let Some(shared) = background.upgrade() else { break };
+                    if !shared.lock().is_ok_and(|mut state| state.accept(&latest, result)) { continue; }
+                    if let (Some(content), Some(path)) = (raw, cache_path_for(&latest.track_key)) {
+                        if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
+                        let _ = std::fs::write(path, content);
                     }
                 }
             });
-        Self {
-            tx,
-            cache,
-            requested: HashMap::new(),
-        }
+        Self { tx, results }
     }
 
-    pub(crate) fn current_lyric(
-        &mut self,
-        title: &str,
-        artist: &str,
-        album: &str,
-        duration_secs: Option<f64>,
-        position_secs: f64,
-    ) -> Option<String> {
-        if title.trim().is_empty() {
-            return None;
+    pub(crate) fn invalidate(&self) {
+        if let Ok(mut state) = self.results.lock() { state.pending = None; }
+    }
+
+    pub(crate) fn current_lyric(&self, track: &crate::gsmtc::ExternalMediaSnapshot) -> Option<String> {
+        let timeline = track.timeline?;
+        let position = timeline.current_position(track.playing);
+        let key = make_track_key(track);
+        let mut state = self.results.lock().ok()?;
+        if let Some(entry) = state.cache.get(&key) {
+            return entry.line_at(position).map(str::to_string);
         }
-        let key = make_track_key(title, artist);
-        if let Ok(guard) = self.cache.lock() {
-            if let Some(entry) = guard.get(&key) {
-                return entry.line_at(position_secs).map(str::to_string);
-            }
-        }
-        if !self.requested.contains_key(&key) {
-            self.requested.insert(key.clone(), true);
-            if self.requested.len() > 128 {
-                self.requested.clear();
-                self.requested.insert(key.clone(), true);
-            }
-            let _ = self.tx.send(LyricsQuery {
-                track_key: key,
-                title: title.trim().to_string(),
-                artist: artist.trim().to_string(),
-                album: album.trim().to_string(),
-                duration_secs,
-            });
+        if !state.pending.as_ref().is_some_and(|(target, pending)| *target == track.target && *pending == key) {
+            self.tx.send(LyricsQuery {
+                target: track.target,
+                track_key: key.clone(),
+                title: track.title.clone(),
+                artist: track.artist.clone(),
+                album: track.album.clone(),
+                duration_secs: (timeline.duration_secs > 1.0).then_some(timeline.duration_secs),
+            }).ok()?;
+            state.pending = Some((track.target, key));
         }
         None
     }
 }
 
-fn resolve_lyrics(q: &LyricsQuery) -> SyncedLyrics {
+fn resolve_lyrics(q: &LyricsQuery) -> (SyncedLyrics, Option<String>) {
     if let Some(path) = cache_path_for(&q.track_key) {
         if let Ok(cached) = std::fs::read_to_string(&path) {
             let lines = parse_lrc(&cached);
-            return SyncedLyrics {
+            return (SyncedLyrics {
                 instrumental: cached.trim() == "[INSTRUMENTAL]",
                 lines,
-            };
+            }, None);
         }
     }
     #[cfg(windows)]
     {
         if let Some((synced_lrc, instrumental)) = fetch_lrclib_windows(q) {
-            if let Some(path) = cache_path_for(&q.track_key) {
-                if let Some(parent) = path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                let content = if instrumental {
-                    "[INSTRUMENTAL]"
-                } else {
-                    synced_lrc.as_str()
-                };
-                let _ = std::fs::write(&path, content);
-            }
-            return SyncedLyrics {
+            return (SyncedLyrics {
                 lines: if instrumental {
                     Vec::new()
                 } else {
                     parse_lrc(&synced_lrc)
                 },
                 instrumental,
-            };
+            }, Some(if instrumental { "[INSTRUMENTAL]".into() } else { synced_lrc }));
         }
     }
-    SyncedLyrics {
-        lines: Vec::new(),
-        instrumental: false,
-    }
+    (SyncedLyrics::default(), None)
 }
 
 #[cfg(windows)]
@@ -419,6 +408,24 @@ fn winhttp_get_https(host: &str, path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn late_lyrics_for_another_session_album_or_closed_surface_are_discarded() {
+        let query = LyricsQuery {
+            target: 12, track_key: "player-one/album-a".into(), title: "Song".into(),
+            artist: "Artist".into(), album: "Album".into(), duration_secs: Some(200.0),
+        };
+        let mut state = LyricsResults::default();
+        for pending in [None, Some((12, "player-one/album-b".into())), Some((13, query.track_key.clone()))] {
+            state.pending = pending;
+            assert!(!state.accept(&query, SyncedLyrics::default()));
+            assert!(state.cache.is_empty());
+        }
+        state.pending = Some((12, query.track_key.clone()));
+        assert!(state.accept(&query, SyncedLyrics::default()));
+        assert!(!state.accept(&query, SyncedLyrics::default()));
+        assert_eq!(state.cache.len(), 1);
+    }
 
     #[test]
     fn parses_bilingual_and_multi_timestamp_lrc_cleanly() {

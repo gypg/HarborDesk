@@ -698,7 +698,10 @@ html[data-studio-theme="warm-sand"] .org-tile:hover { background: rgba(15, 23, 4
 
 /* Pomodoro */
 .pomo-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
-.pomo-ring-box { position: relative; width: 146px; height: 146px; display: grid; place-items: center; }
+.pomo-ring-box { position: relative; width: 146px; height: 146px; display: grid; place-items: center; border-radius: 50%; }
+.pomo-ring-box, .perf-cell { background: linear-gradient(105deg, color-mix(in srgb, var(--meter-tone, var(--accent)) 15%, transparent), transparent var(--meter-stop, 0%)); }
+.timer-track { border-radius: 6px; width: 72%; height: 4px; background: var(--bg-card); overflow: hidden; }
+#timerProgress { height: 100%; border-radius: inherit; background: linear-gradient(90deg,var(--accent),var(--meter-tone)); transition: width 240ms ease; }
 .pomo-ring-box svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 #pomoRingProg { transition: stroke-dashoffset 360ms var(--spring), filter 260ms ease; }
 #pomoRingProg.running { filter: drop-shadow(0 0 8px var(--accent)); }
@@ -851,14 +854,14 @@ html[data-studio-theme="warm-sand"] .perf-net-row {
 }
 .perf-net-down { color: #58b3ff; }
 .perf-net-up { color: #79e6b3; }
-.perf-cell { display: flex; flex-direction: column; min-width: 0; }
+.perf-cell { display: flex; flex-direction: column; min-width: 0; border-radius: 8px; padding-inline: 5px; }
 .perf-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .perf-k { font-size: 11.5px; font-weight: 550; opacity: 0.84; }
 .perf-v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
 .perf-track { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.16); overflow: hidden; margin-top: 6px; }
 html[data-studio-theme="porcelain"] .perf-track,
 html[data-studio-theme="warm-sand"] .perf-track { background: rgba(15,23,42,0.12); }
-.perf-fill { height: 100%; border-radius: 999px; transition: width 260ms ease, background-color 360ms ease; }
+.perf-fill { height: 100%; border-radius: 999px; background-image: linear-gradient(90deg, var(--accent), var(--meter-tone)); }
 .perf-sub {
   font-size: 10px; opacity: 0.68; margin-top: 5px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -872,7 +875,8 @@ html[data-studio-theme="warm-sand"] .perf-track { background: rgba(15,23,42,0.12
 }
 .ctx-mask.open { display: block; }
 .ctx-menu {
-  position: absolute; min-width: 196px; max-width: calc(100vw - 16px);
+  position: absolute; min-width: min(210px, 100vw - 16px); max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain;
   border-radius: 14px; padding: 7px;
   background: rgba(18, 22, 30, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -894,7 +898,9 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   color: var(--text); border-radius: 7px; padding: 3px 5px; font: inherit; font-size: 10.5px;
   cursor: pointer; text-align: center;
 }
-.ctx-chip:hover { background: var(--bg-card-hover); }
+.ctx-menu > * { flex-shrink: 0; }
+.ctx-chip:hover:not(:disabled) { background: var(--bg-card-hover); }
+.ctx-chip:disabled { opacity: .45; cursor: default; }
 .ctx-chip.active { background: var(--accent); border-color: transparent; color: #fff; font-weight: 650; }
 .ctx-sep { height: 1px; background: var(--border); margin: 2px 4px; }
 .ctx-item {
@@ -1229,6 +1235,10 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       <button class="ctx-item" data-ctx-act="orgCollapse"><span>${ORG_BOX.collapsed ? '展开收纳盒' : '折叠为标题栏'}</span><span class="ctx-ico">${ico(ORG_BOX.collapsed ? 'chevronDown' : 'chevronUp', 13)}</span></button>
       <div class="ctx-sep"></div>` : '';
     ctxMenu.innerHTML = `
+      <div class="ctx-row">
+        <button class="ctx-chip" disabled data-ctx-act="undoWidgetLayout">${uiText('撤销布局','復原佈局','Undo layout')}</button>
+        <button class="ctx-chip" disabled data-ctx-act="redoWidgetLayout">${uiText('重做布局','重做佈局','Redo layout')}</button>
+      </div>
       ${extraWeather}${extraClock}${extraOrg}
       <div class="ctx-lbl">${uiText('浮窗缩放','浮窗縮放','Widget scale')}</div>
       <div class="ctx-row">
@@ -1246,6 +1256,14 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       <div class="ctx-sep"></div>
       <button class="ctx-item danger" data-ctx-act="close"><span>${uiText('关闭此浮窗','關閉此浮窗','Close widget')}</span><span class="ctx-ico">${ico('x', 13)}</span></button>`;
     ctxMask.classList.add('open');
+    ctxMenu.scrollTop = 0;
+    const undo = ctxMenu.querySelector('[data-ctx-act="undoWidgetLayout"]');
+    const redo = ctxMenu.querySelector('[data-ctx-act="redoWidgetLayout"]');
+    rpc('widgetLayoutHistory').then(steps => {
+      if (!steps?.ok) return;
+      undo.disabled = !steps.undo;
+      redo.disabled = !steps.redo;
+    });
     const mw = ctxMenu.offsetWidth || 200;
     const mh = ctxMenu.offsetHeight || 220;
     const x = Math.max(8, Math.min(e.clientX, window.innerWidth - mw - 8));
@@ -1282,7 +1300,9 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     if (act) {
       const a = act.dataset.ctxAct;
       closeCtx();
-      if (a === 'pin') {
+      if (a === 'undoWidgetLayout' || a === 'redoWidgetLayout') {
+        await rpc(a);
+      } else if (a === 'pin') {
         const res = await rpc('toggleWidgetTopmost', { kind: KIND });
         if (res && typeof res.topmost === 'boolean') syncChrome(null, null, res.topmost);
       } else if (a === 'wxLocate') {
@@ -1438,6 +1458,12 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     }
   }
 
+  function meterTone(element, fraction, tint) {
+    const percent = Math.max(0, Math.min(100, fraction * 100));
+    element.style.setProperty('--meter-stop', `${percent}%`);
+    element.style.setProperty('--meter-tone', `color-mix(in srgb, ${tint} ${42 + percent * .58}%, var(--accent))`);
+  }
+
   function drawTimer(root) {
     clearInterval(timerTick);
     clearInterval(clockTimer);
@@ -1454,6 +1480,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       root.innerHTML = `<div class="pomo-center">
         <div class="todo-row"><button class="pill-btn" id="timerBack">‹ 时钟</button><span class="pomo-phase">${state.expired?'时间到':idle?'倒计时 · 秒':running?'倒计时':'已暂停'}</span></div>
         ${idle ? '<input class="txt-in" type="number" min="1" max="86400" step="1" required value="300" id="timerSeconds" aria-label="倒计时秒数" style="flex:none;width:112px;text-align:center;" />' : '<div class="pomo-time" id="timerLeft"></div>'}
+        ${!idle && state.totalMs > 0 ? '<div class="timer-track"><div id="timerProgress"></div></div>' : ''}
         <div class="todo-row"><button class="pill-btn primary" id="timerToggle">${idle?'开始计时':running?'暂停':'继续'}</button>${idle?'':'<button class="pill-btn" id="timerCancel">取消</button>'}</div>
       </div>`;
       document.getElementById('timerBack').onclick = () => { showCountdown = false; render(); };
@@ -1478,6 +1505,11 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       } else if (state.status !== 'idle') {
         const display = document.getElementById(showCountdown ? 'timerLeft' : 'clockCountdown');
         if (display) display.textContent = formatTimer(seconds);
+        const track = document.getElementById('timerProgress');
+        if (track && state.totalMs > 0) {
+          meterTone(track, 1 - seconds * 1000 / state.totalMs, '#f59e0b');
+          track.style.width = 'var(--meter-stop)';
+        }
       }
       if (running && seconds === 0) requestTimer('read');
     };
@@ -2424,7 +2456,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     const r = 62, circ = 2 * Math.PI * r;
     const updatePomoView = () => {
       const sessions = timerState.sessions;
-      const frac = pomoTotal > 0 ? (pomoLeft / pomoTotal) : 1;
+      const frac = pomoTotal > 0 ? Math.min(1, Math.max(0, 1 - pomoLeft / pomoTotal)) : 0;
       const mm = String(Math.floor(pomoLeft / 60)).padStart(2, '0');
       const ss = String(pomoLeft % 60).padStart(2, '0');
       const targetDash = circ * (1 - frac);
@@ -2434,6 +2466,8 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       if (phaseEl) phaseEl.textContent = pomoRunning ? (pomoMode === 'focus' ? '专注计时中' : '轻松休息中') : `${timerState.expired?'时间到 · ':''}已完成 ${sessions} 个番茄`;
       const ringEl = document.getElementById('pomoRingProg');
       if (ringEl) {
+        meterTone(ringEl.closest('.pomo-ring-box'), frac, pomoMode === 'focus' ? '#f59e0b' : '#10b981');
+        ringEl.style.visibility = frac > 0 ? 'visible' : 'hidden';
         ringEl.setAttribute('stroke-dashoffset', String(targetDash));
         ringEl.classList.toggle('running', pomoRunning);
       }
@@ -2460,9 +2494,12 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
           </div>
           <div class="pomo-ring-box">
             <svg viewBox="0 0 146 146">
+              <defs><linearGradient id="pomoTone" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop stop-color="var(--accent)"/><stop offset="1" stop-color="var(--meter-tone)"/>
+              </linearGradient></defs>
               <circle cx="73" cy="73" r="${r}" fill="none" stroke="var(--bg-card)" stroke-width="8"/>
-              <circle id="pomoRingProg" cx="73" cy="73" r="${r}" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round"
-                stroke-dasharray="${circ}" stroke-dashoffset="0"/>
+              <circle id="pomoRingProg" cx="73" cy="73" r="${r}" fill="none" stroke="url(#pomoTone)" stroke-width="8" stroke-linecap="round"
+                stroke-dasharray="${circ}" stroke-dashoffset="${circ}"/>
             </svg>
             <div>
               <div class="pomo-time" id="pomoTime">--:--</div>
@@ -3131,22 +3168,22 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         <div class="perf-grid" id="perfGridRoot">
           <div class="perf-cell">
             <div class="perf-top"><span class="perf-k">CPU</span><span class="perf-v" id="perfCpuVal">--</span></div>
-            <div class="perf-track"><div class="perf-fill" id="perfCpuBar" style="width:0%;background:#58b3ff;"></div></div>
+            <div class="perf-track"><div class="perf-fill" id="perfCpuBar" style="width:0%;background-color:#58b3ff;"></div></div>
             <div class="perf-sub" id="perfCpuSub"></div>
           </div>
           <div class="perf-cell">
             <div class="perf-top"><span class="perf-k">GPU</span><span class="perf-v" id="perfGpuVal">--</span></div>
-            <div class="perf-track"><div class="perf-fill" id="perfGpuBar" style="width:0%;background:#ffb488;"></div></div>
+            <div class="perf-track"><div class="perf-fill" id="perfGpuBar" style="width:0%;background-color:#ffb488;"></div></div>
             <div class="perf-sub" id="perfGpuSub"></div>
           </div>
           <div class="perf-cell">
             <div class="perf-top"><span class="perf-k">内存</span><span class="perf-v" id="perfMemVal">0%</span></div>
-            <div class="perf-track"><div class="perf-fill" id="perfMemBar" style="width:0%;background:#79e6b3;"></div></div>
+            <div class="perf-track"><div class="perf-fill" id="perfMemBar" style="width:0%;background-color:#79e6b3;"></div></div>
             <div class="perf-sub" id="perfMemSub"></div>
           </div>
           <div class="perf-cell">
             <div class="perf-top"><span class="perf-k">显存</span><span class="perf-v" id="perfVramVal">--</span></div>
-            <div class="perf-track"><div class="perf-fill" id="perfVramBar" style="width:0%;background:#a78bfa;"></div></div>
+            <div class="perf-track"><div class="perf-fill" id="perfVramBar" style="width:0%;background-color:#a78bfa;"></div></div>
             <div class="perf-sub" id="perfVramSub"></div>
           </div>
         </div>
@@ -3181,14 +3218,12 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       setElText('perfGpuVal', t.gpuReady ? `${Math.round(gpuV)}%` : '--');
       setElText('perfMemVal', Number.isFinite(t.memoryPercent) ? `${Math.round(memV)}%` : '--');
       setElText('perfVramVal', hasVram ? `${Math.round(vramV)}%` : '--');
-      const cb = document.getElementById('perfCpuBar');
-      if (cb) { cb.style.width = `${Math.max(0, Math.min(100, cpuV))}%`; cb.style.backgroundColor = loadTone(cpuV, '#38bdf8'); }
-      const gb = document.getElementById('perfGpuBar');
-      if (gb) { gb.style.width = `${Math.max(0, Math.min(100, gpuV))}%`; gb.style.backgroundColor = loadTone(gpuV, '#34d399'); }
-      const mb = document.getElementById('perfMemBar');
-      if (mb) { mb.style.width = `${Math.max(0, Math.min(100, memV))}%`; mb.style.backgroundColor = loadTone(memV, '#2dd4bf'); }
-      const vb = document.getElementById('perfVramBar');
-      if (vb) { vb.style.width = `${Math.max(0, Math.min(100, vramV))}%`; vb.style.backgroundColor = loadTone(vramV, '#a78bfa'); }
+      for (const [metric, value, tint] of [['Cpu',cpuV,'#22d3ee'],['Gpu',gpuV,'#34d399'],['Mem',memV,'#2dd4bf'],['Vram',vramV,'#a78bfa']]) {
+        const fill = document.getElementById(`perf${metric}Bar`);
+        if (!fill) continue;
+        meterTone(fill.closest('.perf-cell'), value / 100, loadTone(value, tint));
+        fill.style.width = 'var(--meter-stop)';
+      }
     };
     if (canUseAnime()) {
       if (perfAnimInst) perfAnimInst.pause();

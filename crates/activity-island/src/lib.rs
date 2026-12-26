@@ -3,6 +3,10 @@
 //! playback from a queue file, a wall-clock deadline, or a system media scan.
 
 mod gsmtc;
+#[cfg(windows)]
+pub mod activities;
+#[cfg(windows)]
+pub mod progress;
 mod lyrics_sync;
 mod media_volume;
 mod model;
@@ -32,6 +36,7 @@ pub struct SystemMediaInfo {
 }
 
 #[cfg(windows)]
+#[derive(Clone)]
 pub struct SystemMediaObserver {
     monitor: std::sync::Arc<gsmtc::GsmtcMonitor>,
     sender: gsmtc::GsmtcCommandSender,
@@ -56,7 +61,26 @@ impl SystemMediaObserver {
     }
 
     pub fn latest(&self) -> Option<SystemMediaInfo> {
-        let snap = self.monitor.latest()?;
+        Self::info(self.monitor.latest()?)
+    }
+
+    pub fn players(&self) -> Vec<SystemMediaInfo> {
+        self.monitor.players().0.into_iter().filter_map(Self::info).collect()
+    }
+
+    pub fn pinned(&self) -> bool {
+        self.monitor.pinned()
+    }
+
+    pub fn select(&self, target: Option<u64>) -> bool {
+        target.is_none_or(|id| self.players().iter().any(|item| item.target == id)) && self.sender.select(target)
+    }
+
+    pub fn lyric(&self, target: u64) -> Option<String> {
+        self.monitor.lyric(target)
+    }
+
+    fn info(snap: gsmtc::ExternalMediaSnapshot) -> Option<SystemMediaInfo> {
         let title = snap.title.trim();
         if title.is_empty() {
             return None;
@@ -75,6 +99,61 @@ impl SystemMediaObserver {
     pub fn control(&self, target: u64, action: MusicAction) -> bool {
         self.monitor.latest().is_some_and(|current| current.target == target)
             && self.sender.send(target, action)
+    }
+}
+
+#[cfg(windows)]
+pub struct LocalMediaObserver {
+    profile: Profile,
+    directory: channel::MusicDirectory,
+    controls: Option<channel::MusicControls>,
+    target: u64,
+}
+
+#[cfg(windows)]
+impl LocalMediaObserver {
+    pub fn start() -> Option<Self> {
+        let profile = Profile::default_profile().ok()?;
+        Self::open(profile)
+    }
+
+    fn open(profile: Profile) -> Option<Self> {
+        let directory = channel::MusicDirectory::open(&profile).ok()?;
+        Some(Self { profile, directory, controls: None, target: 1 << 63 })
+    }
+
+    pub fn poll(&mut self) -> Option<SystemMediaInfo> {
+        let Some((sample, controls)) = self.sample() else {
+            self.controls = None;
+            return None;
+        };
+        if self.controls.as_ref() != Some(&controls) {
+            self.target = self.target.wrapping_add(1);
+        }
+        self.controls = Some(controls);
+        Some(SystemMediaInfo {
+            target: self.target,
+            platform: "HarborDock".into(),
+            title: sample.title?,
+            artist: String::new(),
+            playing: sample.state == MusicState::Playing,
+            position_secs: sample.position_ms.map(|value| value / 1000),
+            duration_secs: sample.duration_ms.map(|value| value / 1000),
+        })
+    }
+
+    fn sample(&self) -> Option<(MusicSnapshot, channel::MusicControls)> {
+        let binding = self.directory.binding().ok()??;
+        let mut reader = MusicReader::connect(&self.profile, &binding).ok()?;
+        let sample = reader.sample().ok()?;
+        let controls = reader.controls(&Observation::Live(sample.clone()))?;
+        Some((sample, controls))
+    }
+
+    pub fn control(&self, target: u64, action: MusicAction) -> bool {
+        self.target == target && self.sample().is_some_and(|(_, controls)| {
+            self.controls.as_ref() == Some(&controls) && controls.post(action)
+        })
     }
 }
 

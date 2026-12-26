@@ -524,16 +524,58 @@ fn collect_neighbor_widgets(self_hwnd: HWND) -> Vec<(HWND, crate::widget_store::
     items
 }
 
+fn widget_hwnd(kind: &str) -> Option<HWND> {
+    let class = wide(&crate::widget_store::widget_window_class(kind));
+    unsafe { FindWindowW(PCWSTR(class.as_ptr()), PCWSTR::null()).ok() }
+}
+
+pub(crate) fn widget_bounds(kind: &str) -> Option<[i32; 4]> {
+    let mut rect = RECT::default();
+    unsafe { GetWindowRect(widget_hwnd(kind)?, &mut rect).ok()?; }
+    Some([rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top])
+}
+
+pub(crate) fn refresh_widget(kind: &str, restore_layout: bool) {
+    if let Some(hwnd) = widget_hwnd(kind) {
+        unsafe {
+            let _ = PostMessageW(Some(hwnd), WM_WIDGET_REFRESH, WPARAM(restore_layout as usize), LPARAM(0));
+        }
+    }
+}
+
 pub fn broadcast_glass_widgets_refresh() {
     for kind in all_known_widget_keys() {
-        let cls = crate::widget_store::widget_window_class(&kind);
-        let cls_w = wide(&cls);
-        unsafe {
-            if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
-                if !hwnd.0.is_null() {
-                    let _ = PostMessageW(Some(hwnd), WM_WIDGET_REFRESH, WPARAM(0), LPARAM(0));
-                }
-            }
+        refresh_widget(&kind, false);
+    }
+}
+
+fn restore_widget_layout(hwnd: HWND, state: &RefCell<WindowState>) {
+    let Some((kind, topmost)) = state.try_borrow().ok().and_then(|window| {
+        Some((window.widget_kind.clone()?, window.topmost))
+    }) else { return };
+    let data = crate::widget_store::load();
+    let Some(placement) = data.placements.get(&kind) else { return };
+    if placement.topmost != topmost {
+        execute_window_command(hwnd, state, WindowCommand::ToggleTopmost { topmost: placement.topmost });
+    }
+    let (Some(left), Some(top), Some(width), Some(height)) = (placement.x, placement.y, placement.width, placement.height) else { return };
+    let (min_width, min_height) = crate::widget_store::widget_min_size(&kind);
+    let mut width = width.clamp(min_width, 1280);
+    let mut height = height.clamp(min_height, 960);
+    if let Some(id) = crate::widget_store::organizer_box_id(&kind) {
+        let Some(item) = data.organizer_boxes.iter().find(|item| item.id == id) else { return };
+        height = if item.collapsed { 50 } else { height.max(180) };
+    }
+    unsafe {
+        let monitor = MonitorFromPoint(POINT { x: left, y: top }, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if GetMonitorInfoW(monitor, &mut info).as_bool() {
+            let work = info.rcWork;
+            width = width.min((work.right - work.left).max(min_width));
+            height = height.min((work.bottom - work.top).max(min_height));
+            let left = left.clamp(work.left, (work.right - width).max(work.left));
+            let top = top.clamp(work.top, (work.bottom - height).max(work.top));
+            let _ = SetWindowPos(hwnd, None, left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
 }
@@ -1606,6 +1648,9 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_WIDGET_REFRESH => {
+            if wparam.0 == 1 {
+                restore_widget_layout(hwnd, state_cell);
+            }
             let theme_id = load_studio_theme_id();
             let dark = find_studio_theme(&theme_id).dark;
             let extracted = state_cell.try_borrow_mut().ok().map(|mut st| {
@@ -1891,7 +1936,19 @@ unsafe extern "system" fn wnd_proc(
                                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
                             );
                         }
-                        crate::widget_store::save_placement_bounds(&kind, sx, sy, cur_w, cur_h);
+                        let origin = std::mem::take(&mut st.move_origin);
+                        let width = origin.right - origin.left;
+                        let height = origin.bottom - origin.top;
+                        if width > 0 && height > 0 {
+                            let start = [origin.left, origin.top, width, height];
+                            let end = [sx, sy, cur_w, cur_h];
+                            if start != end && crate::widget_store::edit_placement(&kind, Some(start), |entry| {
+                                entry.set_bounds(&kind, end);
+                            }).is_err() {
+                                drop(st);
+                                let _ = SetWindowPos(hwnd, None, origin.left, origin.top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+                            }
+                        }
                     }
                 }
             }
