@@ -1,4 +1,5 @@
 use crate::apps::AppCatalog;
+pub(crate) mod files;
 use harbor_dock_pins::{checked_folder, store};
 use serde_json::{json, Value};
 use std::{

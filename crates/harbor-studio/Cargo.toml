@@ -44,6 +44,8 @@ windows = { version = "=0.61.3", features = [
     "Devices_Radios",
     "Foundation",
     "Foundation_Collections",
+    "Storage_Search",
+    "Storage_Streams",
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Dxgi",

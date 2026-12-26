@@ -1,5 +1,7 @@
 //! Window lifecycle and paint scheduling. Modal input and shell actions live in distinct modules.
 mod appearance_pref;
+#[cfg(test)]
+mod cadence_qa;
 mod display;
 mod drag_ghost;
 mod edge_host;
@@ -78,6 +80,8 @@ pub enum Run<'a> {
     SessionCheck,
     #[cfg(test)]
     DesktopCheck,
+    #[cfg(test)]
+    CadenceCheck,
     #[cfg(test)]
     PollingCheck,
     Check,
@@ -1732,6 +1736,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             Run::SessionCheck => session_qa::check(h),
             #[cfg(test)]
             Run::DesktopCheck => session_qa::show_desktop(h),
+            #[cfg(test)]
+            Run::CadenceCheck => cadence_qa::sweep(h),
             #[cfg(test)]
             Run::PollingCheck => polling::measure(h),
             Run::Shot(path) => hidden(h, Some(path)),

@@ -183,6 +183,7 @@ pub struct StudioBridge {
     studio_theme: String,
     apps: AppCatalog,
     spotlight: crate::spotlight::Catalog,
+    spotlight_files: crate::spotlight::files::Search,
     cache: StateCache,
 }
 
@@ -330,6 +331,7 @@ impl StudioBridge {
             studio_theme,
             apps: AppCatalog::new(),
             spotlight: crate::spotlight::Catalog::default(),
+            spotlight_files: crate::spotlight::files::Search::default(),
             cache: StateCache::default(),
         }
     }
@@ -1569,9 +1571,19 @@ impl StudioBridge {
                 };
                 (None, response)
             }
+            "getSpotlightFiles" => {
+                let serial = req.payload["serial"].as_u64().unwrap_or_default();
+                let query = req.payload["query"].as_str().unwrap_or_default();
+                let response = match self.spotlight_files.poll(serial, query) {
+                    Ok(data) => json!({"type":"spotlightFiles","serial":serial,"replyTo":id,"ok":true,"data":data}),
+                    Err(error) => json!({"type":"spotlightFiles","serial":serial,"replyTo":id,"ok":false,"error":error}),
+                };
+                (None, response)
+            }
             "openSpotlightTarget" => {
                 let page = req.payload["page"].as_str().unwrap_or("");
                 let outcome = match req.payload["kind"].as_str() {
+                    Some("file") => self.spotlight_files.open(&req.payload),
                     Some("folder") => self.spotlight.folder(req.payload["id"].as_u64())
                         .and_then(|path| open_shell_target(&path.to_string_lossy())),
                     Some("windows") => open_windows_settings(page),
@@ -5796,7 +5808,7 @@ fn open_known_folder(_target: &str) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn open_shell_target(target: &str) -> Result<(), String> {
+pub(crate) fn open_shell_target(target: &str) -> Result<(), String> {
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
     let open: Vec<u16> = "open".encode_utf16().chain([0]).collect();
     let dst: Vec<u16> = target.encode_utf16().chain([0]).collect();
@@ -5818,7 +5830,7 @@ fn open_shell_target(target: &str) -> Result<(), String> {
 }
 
 #[cfg(not(windows))]
-fn open_shell_target(_target: &str) -> Result<(), String> {
+pub(crate) fn open_shell_target(_target: &str) -> Result<(), String> {
     Err("仅支持 Windows".into())
 }
 
@@ -5949,6 +5961,7 @@ mod tests {
         let mut bridge = StudioBridge::with_telemetry("overview", false);
         for target in [
             json!({"kind":"folder", "id":0,"path":"C:\\Windows"}),
+            json!({"kind":"file", "id":0,"serial":1,"path":"C:\\Windows\\notepad.exe"}),
             json!({"kind":"windows", "page":"unsupported"}),
             json!({"kind":"settings", "page":"not-a-page"}),
             json!({"kind":"settings", "page":""}),

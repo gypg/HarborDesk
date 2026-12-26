@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.0-preview.3",
-  "binary_sha256": "69aa1587453bfda1a000e4189aff1d4ec104d84f12c198fb18787afa1dc2d8b3",
+  "version": "HarborDesk Dock 1.0.0-preview.4",
+  "binary_sha256": "0acc6bea431b0a12a73daf16cffb3aec8896c6ed4a9b03252760b885fa590a09",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,9 +13,8 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_studio": { "passed": 135, "failed": 0, "ignored": 8 },
-    "harbor_dock_preview": { "passed": 127, "failed": 0, "ignored": 2 },
-    "harbor_app_preferences": { "passed": 60, "failed": 0, "ignored": 0 },
+    "harbor_studio": { "passed": 137, "failed": 0, "ignored": 9 },
+    "harbor_dock_preview": { "passed": 127, "failed": 0, "ignored": 4 },
     "package_public": { "passed": 5, "failed": 0 }
   },
   "validation": {
@@ -29,9 +28,11 @@
     "private_desktop_show_desktop_dock_modes": 3,
     "private_desktop_coexist_styles": 2,
     "coexist_daily_profile_preserved": true,
-    "coexist_inherited_after_update_and_rollback": true,
-    "portable_update_scenarios": 6,
-    "managed_install_switch_and_recovery_fixtures": 2,
+    "spotlight_file_replays": 6,
+    "spotlight_search_provider_and_supersession": true,
+    "frame_clock_idle_seconds": 30,
+    "single_monitor_60hz_submission_rounds": 24,
+    "default_sync": "dwm",
     "support_scope_windows_10_x64": true,
     "shell_style_replays": 12,
     "isolated_trial_identity": true

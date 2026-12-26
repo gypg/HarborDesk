@@ -2,6 +2,11 @@
 
 All notable changes to **HarborDock (HarborDesk)** are documented in this file.
 
+## [1.0.0-preview.4] - 2026-12-27
+
+- 两套风格的聚焦搜索支持本地文件名。常用目录先出结果，系统索引随后补充。按回车打开常见文档或媒体，按 `Ctrl+Enter` 定位。脚本和程序结果只定位。
+- 增加跟随 Dock 所在显示器的动画同步对照选项，输出变化时丢弃旧帧。单屏绘制对照未显示一致收益，默认继续使用 Windows 桌面合成器。
+
 ## [1.0.0-preview.3] - 2026-12-27
 
 - 新增 `HarborDock.exe --try` 共存试用。海港融合和 macOS 经典使用独立的偏好、组件和布局，保留 Windows 任务栏、桌面图标、壁纸、启动项与快捷键。
