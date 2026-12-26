@@ -11,12 +11,16 @@ mod lyrics_sync;
 mod media_volume;
 mod model;
 mod profile;
+mod seek;
+pub use seek::{SeekDrag, SeekRange};
 pub mod reminders;
 
 #[cfg(windows)]
 mod channel;
 #[cfg(windows)]
 mod win32;
+#[cfg(windows)]
+pub use win32::stash;
 
 #[cfg(windows)]
 pub use channel::{MusicAction, MusicPublisher, MusicReader, MusicRegistration, SourceBinding, MUSIC_ACTION};
@@ -33,6 +37,7 @@ pub struct SystemMediaInfo {
     pub playing: bool,
     pub position_secs: Option<u64>,
     pub duration_secs: Option<u64>,
+    pub seek: Option<SeekRange>,
 }
 
 #[cfg(windows)]
@@ -93,12 +98,18 @@ impl SystemMediaObserver {
             playing: snap.playing,
             position_secs: snap.timeline.map(|clock| clock.current_position(snap.playing) as u64),
             duration_secs: snap.timeline.map(|clock| clock.duration_secs as u64),
+            seek: snap.timeline.and_then(|clock| clock.seek),
         })
     }
 
     pub fn control(&self, target: u64, action: MusicAction) -> bool {
         self.monitor.latest().is_some_and(|current| current.target == target)
             && self.sender.send(target, action)
+    }
+
+    pub fn seek(&self, drag: SeekDrag) -> bool {
+        self.monitor.latest().is_some_and(|live| drag.position(live.target, live.timeline.and_then(|clock| clock.seek)).is_some())
+            && self.sender.seek(drag)
     }
 }
 
@@ -139,6 +150,7 @@ impl LocalMediaObserver {
             playing: sample.state == MusicState::Playing,
             position_secs: sample.position_ms.map(|value| value / 1000),
             duration_secs: sample.duration_ms.map(|value| value / 1000),
+            seek: None,
         })
     }
 

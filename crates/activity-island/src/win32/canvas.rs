@@ -79,6 +79,7 @@ pub(super) enum HitAction {
     StashDelete(u8),
     StashCopyAll,
     StashClear,
+    Seek,
     Previous,
     PlayPause,
     Next,
@@ -182,6 +183,7 @@ pub(super) struct RenderModel {
     pub focus_progress: f32,
     pub album_art: Option<Arc<AlbumArt>>,
     pub media_progress: Option<(f32, String)>,
+    pub can_seek: bool,
     pub snap_center_guide: bool,
     pub toast_text: Option<String>,
     pub toast_accent: u32,
@@ -192,6 +194,7 @@ pub(super) struct RenderModel {
     pub clip_total: usize,
     pub stash_items: Vec<StashPreview>,
     pub stash_total: usize,
+    pub stash_offset: usize,
     pub stash_copied_flash: bool,
     pub complete_label: String,
     pub topmost_label: String,
@@ -232,6 +235,10 @@ pub(super) fn compact_battery_rect(
         COMPACT_BATTERY_W,
         h,
     ))
+}
+
+fn seek_track(card_x: f32, card_w: f32, bot_y: f32) -> DipRect {
+    DipRect::new(card_x + 14.0, bot_y + 65.5, (card_w - 110.0).max(80.0), 4.0)
 }
 
 pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
@@ -363,6 +370,13 @@ pub(super) fn hit_zones(model: &RenderModel) -> Vec<HitZone> {
                 rect: DipRect::new(px + pw - 96.0, by, 72.0, 30.0),
             });
         } else if model.has_media_controls {
+            if model.can_seek && model.media_progress.is_some() {
+                let track = seek_track(card_x, card_w, bot_y);
+                zones.push(HitZone {
+                    action: HitAction::Seek,
+                    rect: DipRect::new(track.x, track.y - 5.0, track.w, 14.0),
+                });
+            }
             if model.activity_count > 1 {
                 zones.push(HitZone {
                     action: HitAction::CycleActivity,
@@ -1651,9 +1665,11 @@ impl IslandCanvas {
             ExpandTab::Stash => {
                 let header_r = DipRect::new(card_x + 12.0, card_y + 7.0, card_w - 134.0, 20.0);
                 let head_text = if m.stash_total == 0 {
-                    "文件暂存箱 · 拖入文件即可暂存".to_string()
+                    tr(m.language, "拖入文件即可暂存", "拖入檔案即可暫存", "Drop files to stash").to_string()
+                } else if m.stash_total > 4 {
+                    format!("{}/{} · {}", m.stash_offset / 4 + 1, m.stash_total.div_ceil(4), tr(m.language, "滚轮翻页，拖出复制", "滾輪翻頁，拖出複製", "Scroll · Drag to copy"))
                 } else {
-                    format!("文件暂存箱 · 共 {} 项（点击打开）", m.stash_total)
+                    tr(m.language, "单击打开，拖出复制", "按一下開啟，拖出複製", "Click to open · Drag to copy").to_string()
                 };
                 self.draw_text(&head_text, &self.fmt_caption, header_r, 0x94A3B8, 0.90 * alpha);
                 if !m.stash_items.is_empty() {
@@ -2003,16 +2019,22 @@ impl IslandCanvas {
                 0.85 * alpha,
             );
             if let Some((ratio, ref time_label)) = m.media_progress {
-                let bar_x = card_x + 14.0;
-                let bar_y = bot_y + 65.5;
-                let bar_w = (card_w - 110.0).max(80.0);
+                let track = seek_track(card_x, card_w, bot_y);
                 Gauge::activity(Activity::Media, ratio, m.theme_accent, true).paint(
-                    &self.rt, &self.brush, Some(&rr), DipRect::new(bar_x, bar_y, bar_w, 4.0).to_d2d(), alpha,
+                    &self.rt, &self.brush, Some(&rr), track.to_d2d(), alpha,
                 );
+                if m.can_seek {
+                    let radius = if m.hover_action == Some(HitAction::Seek) || m.pressed_action == Some(HitAction::Seek) { 5.0 } else { 3.0 };
+                    self.brush.SetColor(&rgba(0xFFFFFF, alpha));
+                    self.rt.FillEllipse(&D2D1_ELLIPSE {
+                        point: Vector2 { X: track.x + ratio.clamp(0.0, 1.0) * track.w, Y: track.y + 2.0 },
+                        radiusX: radius, radiusY: radius,
+                    }, &self.brush);
+                }
                 self.draw_text(
                     time_label,
                     &self.fmt_media_time,
-                    DipRect::new(bar_x + bar_w + 6.0, bot_y + 60.0, 76.0, 14.0),
+                    DipRect::new(track.x + track.w + 6.0, bot_y + 60.0, 76.0, 14.0),
                     0x94A3B8,
                     0.88 * alpha,
                 );

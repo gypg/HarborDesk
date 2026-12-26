@@ -1292,6 +1292,19 @@ pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u3
 pub(super) unsafe fn show_with_pages(
     owner: HWND, anchor: POINT, entries: Vec<Entry>, page_commands: Option<[u32; 2]>,
 ) -> u32 {
+    show_inner(owner, anchor, entries, page_commands, &[])
+}
+
+pub(super) unsafe fn show_stash_page(
+    owner: HWND, anchor: POINT, entries: Vec<Entry>, page_commands: [u32; 2], files: &[(u32, String)],
+) -> u32 {
+    show_inner(owner, anchor, entries, Some(page_commands), files)
+}
+
+unsafe fn show_inner(
+    owner: HWND, anchor: POINT, entries: Vec<Entry>, page_commands: Option<[u32; 2]>, files: &[(u32, String)],
+) -> u32 {
+    use harbor_activity_island::stash;
     if entries.is_empty() || is_open() {
         return 0;
     }
@@ -1412,6 +1425,8 @@ pub(super) unsafe fn show_with_pages(
     let mut msg: MSG = zeroed();
     let owner_visible = IsWindowVisible(owner) != 0;
     let mut pressed_row = None;
+    let mut file_press: Option<stash::Press> = None;
+    let mut drag_out = None;
     let mut wheel = 0;
     while !session.done && IsWindow(hwnd) != 0 && (!owner_visible || IsWindowVisible(owner) != 0) {
         while !session.done && PeekMessageW(&mut msg, 0, 0, 0, PM_REMOVE) != 0 {
@@ -1419,6 +1434,29 @@ pub(super) unsafe fn show_with_pages(
                 PostQuitMessage(msg.wParam as i32);
                 session.done = true;
                 break;
+            }
+            if let Some(press) = &file_press {
+                if GetCapture() != hwnd || matches!(msg.message, WM_CANCELMODE | WM_CAPTURECHANGED | WM_RBUTTONDOWN)
+                    || (msg.message == WM_KEYDOWN && msg.wParam as u16 == VK_ESCAPE)
+                {
+                    session.done = true;
+                    continue;
+                }
+                if matches!(msg.message, WM_KEYDOWN | WM_MOUSEWHEEL) { continue; }
+                if msg.hwnd == hwnd && matches!(msg.message, WM_MOUSEMOVE | WM_LBUTTONUP) {
+                    let moved = press.moved(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32);
+                    if moved {
+                        if msg.message == WM_MOUSEMOVE && msg.wParam & 1 != 0 {
+                            drag_out = file_press.take();
+                        }
+                        session.done = true;
+                        continue;
+                    }
+                    if msg.message == WM_LBUTTONUP {
+                        file_press = None;
+                        ReleaseCapture();
+                    }
+                }
             }
             if let Some([previous, next]) = page_commands {
                 let page = match msg.message {
@@ -1435,6 +1473,12 @@ pub(super) unsafe fn show_with_pages(
                         let row = session.root.hit(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32, scale);
                         if msg.message == WM_LBUTTONDOWN {
                             pressed_row = row;
+                            if let Some(Entry::Action { id, .. }) = row.and_then(|idx| session.root.entries.get(idx)) {
+                                if let Some((_, path)) = files.iter().find(|(command, _)| command == id) {
+                                    file_press = Some(stash::Press::new(path.clone(), msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32));
+                                    SetCapture(hwnd);
+                                }
+                            }
                         } else if msg.message != WM_LBUTTONUP || pressed_row.take() != row {
                             continue;
                         }
@@ -1526,7 +1570,7 @@ pub(super) unsafe fn show_with_pages(
             break;
         }
         // Detect Escape or click outside BOTH root & submenu cards
-        if (GetAsyncKeyState(VK_ESCAPE as i32) as u16 & 0x8000) != 0 {
+        if (GetAsyncKeyState(VK_ESCAPE as i32) as u16 & 0x8000) != 0 || file_press.is_some() && GetCapture() != hwnd {
             session.done = true;
             break;
         }
@@ -1558,11 +1602,20 @@ pub(super) unsafe fn show_with_pages(
         MsgWaitForMultipleObjectsEx(0, null(), 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     }
 
+    if GetCapture() == hwnd { ReleaseCapture(); }
     close_submenu(&mut session);
     if IsWindow(hwnd) != 0 {
         DestroyWindow(hwnd);
     }
     ACTIVE.with(|c| *c.borrow_mut() = None);
     MENU_OPEN.store(false, Ordering::Relaxed);
+    if let Some(press) = drag_out {
+        if IsWindow(owner) != 0 && stash::files().contains(&press.path)
+            && GetAsyncKeyState(VK_LBUTTON as i32) < 0 && GetAsyncKeyState(VK_ESCAPE as i32) >= 0
+        {
+            stash::drag_copy(owner, press);
+        }
+        return 0;
+    }
     session.chosen
 }

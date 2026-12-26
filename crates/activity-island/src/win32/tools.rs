@@ -93,6 +93,38 @@ fn tools_store_path() -> Option<PathBuf> {
     Some(local.join("HarborDesk").join("island-tools.json"))
 }
 
+pub(super) fn store_stash(files: &[String]) -> bool {
+    tools_store_path().is_some_and(|path| write_stash(&path, files))
+}
+
+fn write_stash(path: &Path, files: &[String]) -> bool {
+    update_tools(path, "stashFiles", serde_json::json!(&files[..files.len().min(STASH_FILES_LIMIT)]))
+}
+
+fn update_tools(path: &Path, key: &str, value: serde_json::Value) -> bool {
+    static STORE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = STORE.lock().unwrap_or_else(|error| error.into_inner());
+    let mut data = match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() && meta.len() <= MAX_PERSIST_BYTES => {
+            let Some(value) = fs::read(path).ok().and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok()) else { return false };
+            if !value.is_object() { return false; }
+            value
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => serde_json::json!({}),
+        _ => return false,
+    };
+    data[key] = value;
+    let Ok(bytes) = serde_json::to_vec_pretty(&data) else { return false };
+    if bytes.len() as u64 > MAX_PERSIST_BYTES || !path.parent().is_some_and(|parent| fs::create_dir_all(parent).is_ok()) { return false; }
+    let tmp = path.with_extension(format!("{}.stash.tmp", std::process::id()));
+    let Ok(mut file) = fs::File::create_new(&tmp) else { return false };
+    let saved = std::io::Write::write_all(&mut file, &bytes).is_ok();
+    drop(file);
+    if saved && fs::rename(&tmp, path).is_ok() { return true; }
+    let _ = fs::remove_file(tmp);
+    false
+}
+
 pub(super) fn normalize_clip_preview(text: &str) -> String {
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut out = String::new();
@@ -193,13 +225,10 @@ pub(super) fn load_persisted_tools() -> (Vec<ClipRecord>, Vec<String>, u64) {
     (clips, stash, next_id.max(1))
 }
 
-pub(super) fn save_persisted_tools(clips: &[ClipRecord], stash_files: &[String]) {
+pub(super) fn save_clip_history(clips: &[ClipRecord]) {
     let Some(path) = tools_store_path() else {
         return;
     };
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
     let mut out_clips = Vec::new();
     for rec in clips.iter().take(CLIP_HISTORY_LIMIT) {
         match &rec.payload {
@@ -210,16 +239,7 @@ pub(super) fn save_persisted_tools(clips: &[ClipRecord], stash_files: &[String])
             ClipPayload::Image { .. } => {}
         }
     }
-    let payload = PersistedTools {
-        clips: out_clips,
-        stash_files: stash_files.iter().take(STASH_FILES_LIMIT).cloned().collect(),
-    };
-    if let Ok(json) = serde_json::to_string_pretty(&payload) {
-        let tmp = path.with_extension("json.tmp");
-        if fs::write(&tmp, json).is_ok() {
-            let _ = fs::rename(&tmp, &path);
-        }
-    }
+    update_tools(&path, "clips", serde_json::json!(out_clips));
 }
 
 pub(super) fn parse_dib_dimensions(dib: &[u8]) -> (u32, u32) {
@@ -411,6 +431,27 @@ pub(super) unsafe fn open_stashed_file(path: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clearing_stash_preserves_documents_and_clipboard_entries() {
+        let folder = std::env::temp_dir().join(format!("HarborStashStore-{}", std::process::id()));
+        fs::create_dir(&folder).unwrap();
+        let original = folder.join("海港 文件.txt");
+        let store = folder.join("store.json");
+        fs::write(&original, "test").unwrap();
+        let saved = serde_json::json!({"clips":[{"kind":"text","text":"sample"}], "future":true});
+        fs::write(&store, saved.to_string()).unwrap();
+        assert!(write_stash(&store, &[original.to_string_lossy().into_owned()]));
+        assert!(write_stash(&store, &[]));
+        let result: serde_json::Value = serde_json::from_slice(&fs::read(&store).unwrap()).unwrap();
+        assert_eq!(result["clips"],saved["clips"]);
+        assert_eq!(result["future"],true);
+        assert_eq!(result["stashFiles"],serde_json::json!([]));
+        assert_eq!(fs::read_to_string(&original).unwrap(),"test");
+        fs::remove_file(store).unwrap();
+        fs::remove_file(original).unwrap();
+        fs::remove_dir(folder).unwrap();
+    }
 
     #[test]
     fn hdrop_buffer_encodes_double_null_utf16_paths() {

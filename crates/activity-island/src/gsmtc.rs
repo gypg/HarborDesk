@@ -2,7 +2,7 @@
 //! LX Music, Soda Music, Spotify, foobar2000). Browsers, video players, and
 //! HarborDock's own local queue are excluded to prevent noise or duplicate display.
 
-use crate::{MusicAction, View};
+use crate::{MusicAction, SeekDrag, SeekRange, View};
 use std::{sync::Arc, time::Instant};
 
 #[derive(Clone, Debug)]
@@ -16,6 +16,7 @@ pub(crate) struct AlbumArt {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct MediaTimeline {
+    pub seek: Option<SeekRange>,
     pub position_secs: f64,
     pub duration_secs: f64,
     pub captured_at: Instant,
@@ -52,8 +53,8 @@ impl PartialEq for ExternalMediaSnapshot {
         let tl_eq = match (self.timeline, other.timeline) {
             (None, None) => true,
             (Some(a), Some(b)) => {
-                (a.duration_secs - b.duration_secs).abs() < 0.5
-                    && (a.position_secs - b.position_secs).abs() < 1.5
+                a.seek == b.seek && (a.duration_secs - b.duration_secs).abs() < 0.5
+                    && (a.position_secs - b.position_secs).abs() < if self.playing { 1.5 } else { 0.05 }
             }
             _ => false,
         };
@@ -390,7 +391,12 @@ mod native {
             return None;
         }
         let pos_ticks = pos.saturating_sub(start).clamp(0, dur_ticks);
+        let seek = session.GetPlaybackInfo().and_then(|info| info.Controls())
+            .and_then(|controls| controls.IsPlaybackPositionEnabled()).unwrap_or(false)
+            .then(|| SeekRange::from_ticks(start, end, tl.MinSeekTime().ok()?.Duration, tl.MaxSeekTime().ok()?.Duration))
+            .flatten();
         Some(MediaTimeline {
+            seek,
             position_secs: pos_ticks as f64 / 10_000_000.0,
             duration_secs: dur_ticks as f64 / 10_000_000.0,
             captured_at: Instant::now(),
@@ -399,6 +405,7 @@ mod native {
 
     enum Command {
         Action(u64, MusicAction),
+        Seek(SeekDrag, Instant),
         Select(Option<u64>),
         Stop,
     }
@@ -415,6 +422,10 @@ mod native {
 
         pub(crate) fn send(&self, target: u64, action: MusicAction) -> bool {
             self.tx.send(Command::Action(target, action)).is_ok()
+        }
+
+        pub(crate) fn seek(&self, drag: SeekDrag) -> bool {
+            self.tx.send(Command::Seek(drag, Instant::now())).is_ok()
         }
     }
 
@@ -554,6 +565,23 @@ mod native {
         }
     }
 
+    fn dispatch_seek(session: &Session, track: &mut ExternalMediaSnapshot, drag: SeekDrag, sent: Instant) {
+        if track.target != drag.target || sent.elapsed() >= Duration::from_secs(2) { return; }
+        let Some((mut live, _)) = sample(session) else { return };
+        live.bind(Some(track));
+        let Some(ticks) = drag.position(live.target, live.timeline.and_then(|clock| clock.seek)) else { return };
+        if sent.elapsed() >= Duration::from_secs(2) { return; }
+        let accepted = session.TryChangePlaybackPositionAsync(ticks)
+            .and_then(|op| bounded(op, Duration::from_millis(900))).unwrap_or(false);
+        if accepted {
+            thread::sleep(Duration::from_millis(55));
+            if let Some((mut updated, _)) = sample(session) {
+                updated.bind(Some(track));
+                if updated.target == track.target { *track = updated; }
+            }
+        }
+    }
+
     fn worker_loop(
         shared: Arc<Mutex<Roster>>,
         lyrics: Arc<Mutex<Option<LyricsSyncService>>>,
@@ -590,10 +618,13 @@ mod native {
             }
             let mut current = last.refresh(&previous, &sessions, tracks, requested.take());
             let action = pending.take();
+            let seek_requested = matches!(&action, Some(Command::Seek(..)));
             if let Some(index) = current.active {
                 let track = &mut current.tracks[index];
                 let session = &sessions[index];
-                if let Some((target, action)) = action {
+                if let Some(Command::Seek(drag, sent)) = action {
+                    dispatch_seek(session, track, drag, sent);
+                } else if let Some(Command::Action(target, action)) = action {
                     if track.target == target {
                         if let Some((mut live, _)) = sample(session) {
                             live.bind(Some(track));
@@ -609,7 +640,7 @@ mod native {
                 track.artwork = art_cache.as_ref().and_then(|(_, art)| art.clone());
             } else { art_cache = None; }
             previous = sessions;
-            if current != last {
+            if current != last || seek_requested {
                 let invalidate = current.current().map(|track| track.target) != last.current().map(|track| track.target);
                 last = current.clone();
                 let mut published = shared.lock().unwrap_or_else(|err| err.into_inner());
@@ -626,7 +657,7 @@ mod native {
             }
             match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(Command::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                Ok(Command::Action(target, action)) => pending = Some((target, action)),
+                Ok(command @ (Command::Action(..) | Command::Seek(..))) => pending = Some(command),
                 Ok(Command::Select(target)) => requested = Some(target),
                 Err(mpsc::RecvTimeoutError::Timeout) => pending = None,
             }
@@ -727,6 +758,7 @@ mod tests {
         original.bind(None);
         let mut current = original.clone();
         current.timeline = Some(MediaTimeline {
+            seek: None,
             position_secs: 33.0,
             duration_secs: 184.0,
             captured_at: Instant::now(),

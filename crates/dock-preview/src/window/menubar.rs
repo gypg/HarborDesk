@@ -8,6 +8,7 @@ use super::{modern_menu, volume_flyout, wide};
 use reminder::Banner;
 use harbor_activity_island::activities::{Activity, Command, Focus, Frame, Session};
 use harbor_activity_island::progress::Gauge;
+use harbor_activity_island::stash;
 use harbor_app_preferences::bar_layout::{BarAction, BarLayout};
 use harbor_app_preferences::{runtime::preferences_changed_message, shell_state, tr, Language};
 use harbor_performance_panel::{compact_system_sampler, shared_system_sampler, Metrics, SamplingSubscription, WindowsSampler};
@@ -43,8 +44,9 @@ use windows_sys::Win32::{
     },
     UI::{
         HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI},
+        Shell::DragAcceptFiles,
         Input::KeyboardAndMouse::{
-            GetKeyState, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_SHIFT,
+            GetCapture, GetKeyState, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_SHIFT,
         },
         WindowsAndMessaging::*,
     },
@@ -83,6 +85,7 @@ const MENU_ACTIVITY: u32 = 9200;
 const MENU_SOURCE: u32 = 9300;
 const MENU_WIDGET_STUDIO: u32 = 9146;
 const MENU_WIDGET_CLOSE_ALL: u32 = 9147;
+const MENU_STASH: u32 = 9148;
 
 const ABM_NEW: u32 = 0x0000_0000;
 const ABM_REMOVE: u32 = 0x0000_0001;
@@ -154,6 +157,18 @@ fn hit_at(items: &[HitItem], scale: f32, point: LPARAM) -> Option<BarAction> {
     let left = (point & 0xFFFF) as i16 as f32 / scale;
     let top = ((point >> 16) & 0xFFFF) as i16 as f32 / scale;
     items.iter().find(|item| item.rect.contains(left, top)).map(|item| item.action)
+}
+
+fn media_track(item: &HitItem) -> DipRect {
+    DipRect::new(item.rect.x + 7.0, BAR_H_DIP - 5.9, item.rect.w - 14.0, 1.7)
+}
+
+fn begin_seek(items: &[HitItem], media: &harbor_activity_island::SystemMediaInfo, scale: f32, point: LPARAM) -> Option<harbor_activity_island::SeekDrag> {
+    let track = media_track(items.iter().find(|item| item.action == BarAction::NowPlaying)?);
+    let pointer = point as i16 as f32;
+    let height = (point >> 16) as i16 as f32 / scale;
+    if !(track.y - 4.0..=track.y + 4.0).contains(&height) || !(track.x..=track.x + track.w).contains(&(pointer / scale)) { return None; }
+    harbor_activity_island::SeekDrag::begin(media.target, media.seek?, track.x * scale, track.w * scale, pointer)
 }
 
 fn place_items(layout: &BarLayout, width: f32, mut measured: Vec<HitItem>) -> (Vec<HitItem>, Vec<BarAction>) {
@@ -703,7 +718,7 @@ impl BarCanvas {
                             self.rt.FillRoundedRectangle(&card, &self.brush);
                         }
                         if let Some(meter) = progress {
-                            let track = DipRect::new(pill.x + 7.0, pill.y + pill.h - 2.4, pill.w - 14.0, 1.7);
+                            let track = media_track(item);
                             meter.paint(&self.rt, &self.brush, Some(&card), track.to_d2d(), 1.0);
                         }
                         if let Some(playing) = media_playing {
@@ -883,6 +898,7 @@ struct BarState {
     layout: BarLayout,
     overflow: Vec<BarAction>,
     pressed: Option<BarAction>,
+    seek: Option<harbor_activity_island::SeekDrag>,
     dpi: u32,
     interface_scale: u16,
     language: Language,
@@ -896,6 +912,7 @@ impl BarState {
             return;
         }
         self.pressed = None;
+        self.seek = None;
         self.hover = None;
         if !layout.contains(BarAction::Telemetry) { self.set_sampling(false); }
         if !layout.contains(BarAction::NowPlaying) {
@@ -937,13 +954,18 @@ impl BarState {
         self.focus_alert.is_some_and(|until| Instant::now() < until)
     }
 
+    fn seeking(&self) -> Option<(f32, String)> {
+        let track = self.media.as_ref().filter(|_| self.primary() == Some(Activity::Media) && !self.showing_focus_alert())?;
+        self.seek?.preview(track.target, track.seek)
+    }
+
     fn activity_visual(&self) -> (Option<bool>, Option<Gauge>) {
         let Some(item) = self.primary().filter(|_| !self.showing_focus_alert()) else { return (None, None) };
         let track = self.media.as_ref().filter(|_| item == Activity::Media);
-        let media = track.and_then(|track| {
+        let media = self.seeking().map(|preview| preview.0).or_else(|| track.and_then(|track| {
             let duration = track.duration_secs.filter(|value| *value > 0)?;
             Some(track.position_secs? as f32 / duration as f32)
-        });
+        }));
         let gauge = self.activities.visible_progress(item, media)
             .map(|ratio| Gauge::activity(item, ratio, self.accent_rgb, self.dark));
         (track.map(|track| track.playing), gauge)
@@ -995,6 +1017,7 @@ impl BarState {
     fn set_fullscreen(&mut self, covered: bool) {
         if covered && !self.hidden_for_fullscreen {
             self.pressed = None;
+            self.seek = None;
             self.set_sampling(false);
             if let Some(banner) = &mut self.banner {
                 banner.clear();
@@ -1317,7 +1340,13 @@ fn render_bar(hwnd: HWND) {
                 canvas.ensure_wallpaper_strip(s.mon_rect, h_px);
             }
         }
-        rebuild_layout(s, w_dip);
+        if let Some((_, label)) = s.seeking() {
+            if let Some(item) = s.items.iter_mut().find(|item| item.action == BarAction::NowPlaying) {
+                item.label = label;
+            }
+        } else {
+            rebuild_layout(s, w_dip);
+        }
         let active_hover = s.open_menu.or(s.hover);
         if let Some(act) = active_hover {
             if let Some(item) = s.items.iter().find(|i| i.action == act) {
@@ -1875,6 +1904,52 @@ unsafe fn show_now_playing_dropdown(hwnd: HWND) {
     render_bar(hwnd);
 }
 
+fn stash_page(files: &[String], page: usize) -> Vec<(u32, String)> {
+    files.iter().enumerate().skip(page * 6).take(6)
+        .map(|(index, path)| (9200 + index as u32, path.clone())).collect()
+}
+
+unsafe fn show_stash(hwnd: HWND) {
+    use modern_menu::{Entry, Icon};
+    const PREVIOUS: u32 = 1;
+    const NEXT: u32 = 2;
+    const CLEAR: u32 = 3;
+    if modern_menu::is_open() { return; }
+    let anchor = item_dropdown_anchor(BarAction::Widgets);
+    let files = stash::files();
+    let pages = files.len().div_ceil(6).max(1);
+    let mut page = 0;
+    with_bar(|state| state.open_menu = Some(BarAction::Widgets));
+    render_bar(hwnd);
+    while IsWindow(hwnd) != 0 {
+        let items = stash_page(&files, page);
+        let mut entries = vec![Entry::Header(if files.is_empty() {
+            bar_text("拖入文件到顶栏即可暂存", "拖入檔案到頂欄即可暫存", "Drop files on the bar to stash").into()
+        } else {
+            format!("{} · {}/{}", bar_text("单击打开，拖出复制", "按一下開啟，拖出複製", "Open or drag to copy"), page + 1, pages)
+        })];
+        entries.extend(items.iter().map(|(id, path)| Entry::action(*id, stash::display_name(path, &files), Icon::Open)));
+        if page > 0 { entries.push(Entry::action(PREVIOUS, bar_text("上一页", "上一頁", "Previous"), Icon::Layers)); }
+        if page + 1 < pages { entries.push(Entry::action(NEXT, bar_text("下一页", "下一頁", "Next"), Icon::Layers)); }
+        if !files.is_empty() {
+            entries.push(Entry::Separator);
+            entries.push(Entry::danger(CLEAR, bar_text("清空记录（保留原件）", "清空記錄（保留原檔）", "Clear list (keep files)"), Icon::Danger));
+        }
+        match modern_menu::show_stash_page(hwnd, anchor, entries, [PREVIOUS, NEXT], &items) {
+            PREVIOUS if page > 0 => page -= 1,
+            NEXT if page + 1 < pages => page += 1,
+            CLEAR => { stash::clear(&files); break; }
+            id => {
+                if let Some((_, path)) = items.iter().find(|(command, _)| *command == id) { stash::open(path); }
+                break;
+            }
+        }
+    }
+    with_bar(|state| state.open_menu = None);
+    render_bar(hwnd);
+    sync_anim_timer(hwnd);
+}
+
 unsafe fn show_widgets_dropdown(hwnd: HWND) {
     let pt = item_dropdown_anchor(BarAction::Widgets);
     let mut entries = vec![
@@ -1883,6 +1958,11 @@ unsafe fn show_widgets_dropdown(hwnd: HWND) {
     entries.extend(modern_menu::widget_entries(bar_language()));
     entries.extend([
         modern_menu::Entry::Separator,
+        modern_menu::Entry::action(
+            MENU_STASH,
+            bar_text("文件暂存", "檔案暫存", "File Stash"),
+            modern_menu::Icon::Folder,
+        ),
         modern_menu::Entry::action(
             MENU_WIDGET_STUDIO,
             bar_text("管理全部小组件（Studio）", "管理所有小工具（Studio）", "Manage Widgets (Studio)"),
@@ -1901,6 +1981,7 @@ unsafe fn show_widgets_dropdown(hwnd: HWND) {
     render_bar(hwnd);
     sync_anim_timer(hwnd);
     match cmd {
+        MENU_STASH => show_stash(hwnd),
         MENU_WIDGET_STUDIO => {
             let _ = crate::actions::open_studio_page_in_process("widgets");
         }
@@ -2100,7 +2181,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                     s.auto_hide,
                     s.auto_hide_visible,
                     s.auto_hide_leave_since,
-                    s.open_menu.is_some(),
+                    s.open_menu.is_some() || s.seek.is_some(),
                     s.mon_rect,
                     s.scale(),
                     s.slide_target,
@@ -2356,6 +2437,10 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         WM_MOUSEMOVE => {
             let changed = with_bar(|s| {
+                if let Some(drag) = &mut s.seek {
+                    drag.update(lp as i16 as f32);
+                    return true;
+                }
                 if !s.tracking_leave {
                     let mut tme = TRACKMOUSEEVENT {
                         cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
@@ -2395,10 +2480,39 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_LBUTTONDOWN => {
-            with_bar(|state| state.pressed = hit_at(&state.items, state.scale(), lp));
+            let seeking = with_bar(|state| {
+                state.pressed = hit_at(&state.items, state.scale(), lp);
+                if state.pressed != Some(BarAction::NowPlaying) || state.primary() != Some(Activity::Media) || state.showing_focus_alert() { return false; }
+                state.seek = state.media.as_ref().and_then(|media| begin_seek(&state.items, media, state.scale(), lp));
+                if state.seek.is_some() { state.pressed = None; }
+                state.seek.is_some()
+            });
+            if seeking == Some(true) {
+                SetCapture(hwnd);
+                render_bar(hwnd);
+            }
             0
         }
+        WM_CAPTURECHANGED | WM_CANCELMODE => {
+            if with_bar(|state| state.seek.take()).flatten().is_some() { render_bar(hwnd); }
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
         WM_LBUTTONUP => {
+            if let Some(mut drag) = with_bar(|state| state.seek.take()).flatten() {
+                if GetCapture() == hwnd {
+                    ReleaseCapture();
+                    drag.update(lp as i16 as f32);
+                    with_bar(|state| {
+                        state.poll_media();
+                        if state.primary() != Some(Activity::Media) || state.showing_focus_alert() { return; }
+                        if let (Some(media), Some(observer)) = (&state.media, &state.media_observer) {
+                            if drag.preview(media.target, media.seek).is_some() { observer.seek(drag); }
+                        }
+                    });
+                }
+                render_bar(hwnd);
+                return 0;
+            }
             let hit = with_bar(|state| {
                 let pressed = state.pressed.take()?;
                 hit_at(&state.items, state.scale(), lp).filter(|action| *action == pressed)
@@ -2521,12 +2635,17 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             render_bar(hwnd);
             0
         }
+        WM_DROPFILES => {
+            if stash::receive(wp as isize) { show_stash(hwnd); }
+            0
+        }
         WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
         WM_CLOSE => {
             DestroyWindow(hwnd);
             0
         }
         WM_DESTROY => {
+            DragAcceptFiles(hwnd, 0);
             harbor_performance_panel::watch_session(hwnd, false);
             KillTimer(hwnd, TIMER_POLL);
             KillTimer(hwnd, TIMER_FS);
@@ -2632,6 +2751,7 @@ pub fn run() -> Result<()> {
                 layout: saved.menubar_layout.clone(),
                 overflow: Vec::new(),
                 pressed: None,
+                seek: None,
                 dpi: init_dpi.max(96),
                 interface_scale: prefs.interface_scale,
                 language: prefs.language,
@@ -2669,6 +2789,7 @@ pub fn run() -> Result<()> {
         with_bar(|s| {
             s.dpi = GetDpiForWindow(hwnd).max(96);
         });
+        DragAcceptFiles(hwnd, 1);
         WHEEL_BAR_HWND.store(hwnd, Ordering::Release);
         let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(menubar_wheel_hook), hinst, 0);
         WHEEL_HOOK.store(hook, Ordering::Release);
@@ -2700,6 +2821,18 @@ pub fn run() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stash_pagination_keeps_same_named_files_bound_to_their_original_paths() {
+        let files: Vec<_> = (0..13).map(|index| format!(r"C:\folder{index}\海港.txt")).collect();
+        let rows: Vec<_> = (0..4).flat_map(|page| stash_page(&files, page)).collect();
+        assert_eq!(rows.len(), files.len());
+        for (index, (command, path)) in rows.iter().enumerate() {
+            assert_eq!(*command as usize, 9200 + index);
+            assert_eq!(path, &files[index]);
+            assert_eq!(stash::display_name(path, &files), format!("海港.txt · folder{index}"));
+        }
+    }
 
     #[test]
     fn moved_actions_and_overflow_use_the_painted_bounds_at_each_scale() {
@@ -2779,6 +2912,23 @@ mod tests {
         assert_eq!(y, 28 + (1012 - 700) / 2);
         let (_, _, big_w, big_h) = centered_window_rect(work, 3000, 2000);
         assert!(big_w <= 1920 - 48 && big_h <= 1012 - 48);
+    }
+
+    #[test]
+    fn seek_stays_on_the_media_strip_and_leaves_menu_clicks_alone() {
+        let mut track = harbor_activity_island::SystemMediaInfo { target: 34, ..Default::default() };
+        let items = [HitItem { action: BarAction::NowPlaying, rect: DipRect::new(100.0, 0.0, 120.0, BAR_H_DIP), label: "Player".into(), bold: false }];
+        for scale in [1.0, 1.25, 2.0] {
+            let point = |height: f32| (160.0_f32 * scale) as isize | (((height * scale).round() as isize) << 16);
+            let bottom = point(BAR_H_DIP - 5.0);
+            track.seek = None;
+            assert!(begin_seek(&items, &track, scale, bottom).is_none());
+            track.seek = harbor_activity_island::SeekRange::from_ticks(0, 600_000_000, 0, 600_000_000);
+            assert!(begin_seek(&items, &track, scale, point(7.0)).is_none());
+            let drag = begin_seek(&items, &track, scale, bottom).unwrap();
+            assert_eq!(drag.preview(track.target, track.seek).unwrap().0, 0.5);
+            assert!(drag.preview(99, track.seek).is_none());
+        }
     }
 
     #[test]

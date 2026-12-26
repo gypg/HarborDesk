@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.0-preview.4",
-  "binary_sha256": "0acc6bea431b0a12a73daf16cffb3aec8896c6ed4a9b03252760b885fa590a09",
+  "version": "HarborDesk Dock 1.0.0-preview.5",
+  "binary_sha256": "5c3859884c5358c6fb5e91e4094b21e2bf03027752dc1d11fc017cf0db9221ee",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -14,7 +14,8 @@
   },
   "workspace_tests": {
     "harbor_studio": { "passed": 137, "failed": 0, "ignored": 9 },
-    "harbor_dock_preview": { "passed": 127, "failed": 0, "ignored": 4 },
+    "harbor_dock_preview": { "passed": 129, "failed": 0, "ignored": 4 },
+    "harbor_activity_island": { "passed": 48, "failed": 0, "ignored": 0 },
     "package_public": { "passed": 5, "failed": 0 }
   },
   "validation": {
@@ -28,13 +29,11 @@
     "private_desktop_show_desktop_dock_modes": 3,
     "private_desktop_coexist_styles": 2,
     "coexist_daily_profile_preserved": true,
-    "spotlight_file_replays": 6,
-    "spotlight_search_provider_and_supersession": true,
-    "frame_clock_idle_seconds": 30,
-    "single_monitor_60hz_submission_rounds": 24,
-    "default_sync": "dwm",
+    "media_seek_range_and_identity": true,
+    "media_seek_input_styles": 2,
+    "native_shell_file_drop_round_trip": true,
+    "stash_pagination_and_clear": true,
     "support_scope_windows_10_x64": true,
-    "shell_style_replays": 12,
     "isolated_trial_identity": true
   }
 }

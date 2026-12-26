@@ -41,6 +41,7 @@ mod canvas;
 mod menu;
 mod notices;
 mod spring;
+pub mod stash;
 mod tools;
 
 use canvas::{
@@ -52,8 +53,8 @@ use notices::{Kind as ToastKind, Notices, Toast};
 use spring::IslandMotion;
 use tools::{
     describe_payload, file_display_name, load_persisted_tools, open_stashed_file, read_drop_paths,
-    read_system_clipboard, save_persisted_tools, write_payload_to_clipboard, ClipPayload,
-    ClipRecord, CLIP_HISTORY_LIMIT, STASH_FILES_LIMIT,
+    read_system_clipboard, save_clip_history, write_payload_to_clipboard, ClipPayload,
+    ClipRecord, CLIP_HISTORY_LIMIT,
 };
 
 const STYLE: u32 = WS_POPUP;
@@ -729,6 +730,7 @@ struct State {
     snap_center_guide: bool,
     hover_action: Option<HitAction>,
     pressed_action: Option<HitAction>,
+    seek: Option<crate::SeekDrag>,
     last_activity: std::time::Instant,
     leave_since: Option<std::time::Instant>,
     last_frame: std::time::Instant,
@@ -763,6 +765,8 @@ struct State {
     clip_flash: Option<(u64, std::time::Instant)>,
     clip_retries: u8,
     stash_files: Vec<String>,
+    stash_press: Option<stash::Press>,
+    stash_offset: usize,
     stash_copied_until: Option<std::time::Instant>,
     last_track_sig: String,
     canvas: Option<IslandCanvas>,
@@ -786,9 +790,16 @@ impl State {
     }
 
     fn cancel_media_press(&mut self) {
-        if matches!(self.pressed_action, Some(HitAction::PlayPause | HitAction::Previous | HitAction::Next)) {
+        self.seek = None;
+        if matches!(self.pressed_action, Some(HitAction::PlayPause | HitAction::Previous | HitAction::Next | HitAction::Seek)) {
             self.pressed_action = None;
         }
+    }
+
+    fn seek_target(&self) -> Option<(u64, crate::SeekRange)> {
+        if !self.expanded || self.local_active() || self.primary() != Some(Activity::Media) { return None; }
+        let track = self.external_media.as_ref()?;
+        Some((track.target, track.timeline?.seek?))
     }
 
     fn media_playing(&self) -> Option<bool> {
@@ -1218,9 +1229,10 @@ fn build_model(s: &State) -> RenderModel {
     let stash_items: Vec<StashPreview> = s
         .stash_files
         .iter()
+        .skip(s.stash_offset)
         .take(4)
         .map(|p| StashPreview {
-            name: file_display_name(p),
+            name: stash::display_name(p, &s.stash_files),
             ext: file_ext_badge(p),
         })
         .collect();
@@ -1243,7 +1255,8 @@ fn build_model(s: &State) -> RenderModel {
                     None
                 }
             });
-            (ext.artwork.clone(), prog)
+            let preview = s.seek.and_then(|drag| drag.preview(ext.target, ext.timeline.and_then(|clock| clock.seek)));
+            (ext.artwork.clone(), preview.or(prog))
         } else {
             (None, None)
         }
@@ -1305,6 +1318,7 @@ fn build_model(s: &State) -> RenderModel {
         focus_progress: focus.progress(),
         album_art,
         media_progress,
+        can_seek: s.seek_target().is_some(),
         snap_center_guide: s.dragging && s.snap_center_guide,
         toast_text,
         toast_accent,
@@ -1315,6 +1329,7 @@ fn build_model(s: &State) -> RenderModel {
         clip_total: s.clip_history.len(),
         stash_items,
         stash_total: s.stash_files.len(),
+        stash_offset: s.stash_offset,
         stash_copied_flash,
         complete_label: tr(lang, "完成", "完成", "Done").to_string(),
         topmost_label,
@@ -1503,7 +1518,7 @@ unsafe fn capture_clipboard_update(hwnd: HWND) {
             s.clip_history.truncate(CLIP_HISTORY_LIMIT);
         }
         if s.is_default_profile {
-            save_persisted_tools(&s.clip_history, &s.stash_files);
+            save_clip_history(&s.clip_history);
         }
         (toast, s.expanded)
     };
@@ -1525,16 +1540,11 @@ unsafe fn handle_dropped_files(hwnd: HWND, hdrop: HDROP) {
     };
     let (added_count, first_name, was_expanded) = {
         let mut s = cell.borrow_mut();
-        let mut added = 0usize;
-        for p in &dropped {
-            if !s.stash_files.iter().any(|e| e.eq_ignore_ascii_case(p)) {
-                s.stash_files.insert(0, p.clone());
-                added += 1;
-            }
-        }
-        s.stash_files.truncate(STASH_FILES_LIMIT);
+        if s.is_default_profile { s.stash_files = stash::files(); }
+        let added = stash::merge(&mut s.stash_files, &dropped);
+        s.stash_offset = 0;
         if s.is_default_profile {
-            save_persisted_tools(&s.clip_history, &s.stash_files);
+            tools::store_stash(&s.stash_files);
         }
         let first = dropped
             .first()
@@ -2056,6 +2066,10 @@ fn execute_action(hwnd: HWND, action: HitAction) {
             if let Some(cell) = unsafe { slot(hwnd) } {
                 let mut s = cell.borrow_mut();
                 s.tab = next;
+                if next == ExpandTab::Stash {
+                    if s.is_default_profile { s.stash_files = stash::files(); }
+                    s.stash_offset = 0;
+                }
                 let reduced = reduced_motion_enabled(&s.policy);
                 s.motion.set_tab_target(tab_to_index(next), reduced);
                 s.sec_tick_due = std::time::Instant::now();
@@ -2071,7 +2085,7 @@ fn execute_action(hwnd: HWND, action: HitAction) {
                 s.clip_history.clear();
                 s.clip_flash = None;
                 if s.is_default_profile {
-                    save_persisted_tools(&s.clip_history, &s.stash_files);
+                    save_clip_history(&s.clip_history);
                 }
             }
             present_now(hwnd);
@@ -2084,7 +2098,7 @@ fn execute_action(hwnd: HWND, action: HitAction) {
                 if i < s.clip_history.len() {
                     s.clip_history.remove(i);
                     if s.is_default_profile {
-                        save_persisted_tools(&s.clip_history, &s.stash_files);
+                        save_clip_history(&s.clip_history);
                     }
                 }
             }
@@ -2116,7 +2130,10 @@ fn execute_action(hwnd: HWND, action: HitAction) {
         }
         HitAction::StashOpen(idx) => {
             if let Some(cell) = unsafe { slot(hwnd) } {
-                let path = cell.borrow().stash_files.get(idx as usize).cloned();
+                let path = {
+                    let state = cell.borrow();
+                    state.stash_files.get(state.stash_offset + idx as usize).cloned()
+                };
                 if let Some(p) = path {
                     unsafe {
                         open_stashed_file(&p);
@@ -2128,11 +2145,15 @@ fn execute_action(hwnd: HWND, action: HitAction) {
         HitAction::StashDelete(idx) => {
             if let Some(cell) = unsafe { slot(hwnd) } {
                 let mut s = cell.borrow_mut();
-                let i = idx as usize;
-                if i < s.stash_files.len() {
-                    s.stash_files.remove(i);
+                let index = s.stash_offset + idx as usize;
+                if s.is_default_profile && stash::files() != s.stash_files {
+                    s.stash_files = stash::files();
+                    s.stash_offset = 0;
+                } else if index < s.stash_files.len() {
+                    s.stash_files.remove(index);
+                    if s.stash_offset >= s.stash_files.len() { s.stash_offset = s.stash_offset.saturating_sub(4); }
                     if s.is_default_profile {
-                        save_persisted_tools(&s.clip_history, &s.stash_files);
+                        tools::store_stash(&s.stash_files);
                     }
                 }
             }
@@ -2159,11 +2180,13 @@ fn execute_action(hwnd: HWND, action: HitAction) {
         HitAction::StashClear => {
             if let Some(cell) = unsafe { slot(hwnd) } {
                 let mut s = cell.borrow_mut();
-                s.stash_files.clear();
-                s.stash_copied_until = None;
-                if s.is_default_profile {
-                    save_persisted_tools(&s.clip_history, &s.stash_files);
+                if s.is_default_profile && !stash::clear(&s.stash_files) {
+                    s.stash_files = stash::files();
+                } else {
+                    s.stash_files.clear();
                 }
+                s.stash_offset = 0;
+                s.stash_copied_until = None;
             }
             present_now(hwnd);
             return;
@@ -2269,6 +2292,12 @@ fn set_expanded(hwnd: HWND, expanded: bool) {
             false
         } else {
             s.expanded = expanded;
+            s.seek = None;
+            s.stash_press = None;
+            if expanded && s.is_default_profile && s.tab == ExpandTab::Stash {
+                s.stash_files = stash::files();
+                s.stash_offset = 0;
+            }
             s.hover_enter_since = None;
             s.hover_leave_collapse_since = None;
             if expanded {
@@ -2492,7 +2521,7 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
         audio_toast,
     ) = {
         let mut s = cell.borrow_mut();
-        if s.dragging {
+        if s.dragging || s.seek.is_some() || s.stash_press.is_some() {
             return;
         }
         let mut monitor_switched = false;
@@ -2802,6 +2831,10 @@ fn hit_at_client(s: &State, client_x: i32, client_y: i32) -> (Option<HitAction>,
 fn key(hwnd: HWND, key_code: usize) -> bool {
     match key_code as u16 {
         VK_ESCAPE => {
+            if unsafe { slot(hwnd) }.is_some_and(|cell| cell.borrow().seek.is_some() || cell.borrow().stash_press.is_some()) {
+                unsafe { SendMessageW(hwnd, WM_CANCELMODE, 0, 0); }
+                return true;
+            }
             let expanded = unsafe { slot(hwnd) }.is_some_and(|c| c.borrow().expanded);
             if expanded {
                 set_expanded(hwnd, false);
@@ -3375,6 +3408,23 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             let Some(cell) = slot(hwnd) else {
                 return 0;
             };
+            let armed = cell.borrow().stash_press.as_ref().is_some_and(|press| press.moved(cx, cy));
+            if armed && w & 1 != 0 && GetCapture() == hwnd {
+                let press = {
+                    let mut state = cell.borrow_mut();
+                    state.pressed_action = None;
+                    state.stash_press.take()
+                };
+                ReleaseCapture();
+                present_now(hwnd);
+                if let Some(press) = press { stash::drag_copy(hwnd, press); }
+                return 0;
+            }
+            if cell.borrow().seek.is_some() {
+                if let Some(drag) = &mut cell.borrow_mut().seek { drag.update(cx as f32); }
+                present_now(hwnd);
+                return 0;
+            }
             let is_dragging = cell.borrow().dragging;
             if is_dragging {
                 let mut pt: POINT = zeroed();
@@ -3449,6 +3499,17 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                 (h, p, s.expanded, s.scale)
             };
             if let Some(action) = hit {
+                if let HitAction::StashOpen(index) = action {
+                    let mut state = cell.borrow_mut();
+                    let Some(path) = state.stash_files.get(state.stash_offset + index as usize).cloned() else { return 0 };
+                    state.stash_press = Some(stash::Press::new(path, cx, cy));
+                }
+                if action == HitAction::Seek {
+                    let mut state = cell.borrow_mut();
+                    let Some((target, range)) = state.seek_target() else { return 0 };
+                    let Some(zone) = hit_zones(&build_model(&state)).into_iter().find(|zone| zone.action == HitAction::Seek) else { return 0 };
+                    state.seek = crate::SeekDrag::begin(target, range, zone.rect.x * scale, zone.rect.w * scale, cx as f32);
+                }
                 cell.borrow_mut().pressed_action = Some(action);
                 SetCapture(hwnd);
                 present_now(hwnd);
@@ -3472,12 +3533,40 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             }
             0
         }
+        WM_CANCELMODE | WM_CAPTURECHANGED => {
+            if let Some(cell) = slot(hwnd) {
+                let cancelled = {
+                    let mut state = cell.borrow_mut();
+                    state.seek.take().is_some() | state.stash_press.take().is_some()
+                };
+                if cancelled {
+                    cell.borrow_mut().pressed_action = None;
+                    present_now(hwnd);
+                }
+            }
+            DefWindowProcW(hwnd, msg, w, l)
+        }
         WM_LBUTTONUP => {
             let cx = l as i16 as i32;
             let cy = (l >> 16) as i16 as i32;
             let Some(cell) = slot(hwnd) else {
                 return 0;
             };
+            let seek = cell.borrow_mut().seek.take();
+            let file_press = cell.borrow_mut().stash_press.take();
+            if let Some(mut drag) = seek {
+                cell.borrow_mut().pressed_action = None;
+                if GetCapture() == hwnd {
+                    ReleaseCapture();
+                    drag.update(cx as f32);
+                    let state = cell.borrow();
+                    if state.seek_target().is_some_and(|(target, range)| drag.position(target, Some(range)).is_some()) {
+                        if let Some(observer) = &state.media_observer { observer.seek(drag); }
+                    }
+                }
+                present_now(hwnd);
+                return 0;
+            }
             if GetCapture() == hwnd {
                 ReleaseCapture();
             }
@@ -3503,7 +3592,12 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                         s.notices.push(ToastKind::Confirmation, "已磁吸居中".into(), 0x38BDF8, false, 1600);
                     }
                 }
-                let pr = s.pressed_action.take();
+                let pr = s.pressed_action.take().filter(|action| match action {
+                    HitAction::StashOpen(index) => file_press.as_ref().is_some_and(|press| {
+                        !press.moved(cx, cy) && s.stash_files.get(s.stash_offset + *index as usize) == Some(&press.path)
+                    }),
+                    _ => true,
+                });
                 let (h, _) = hit_at_client(&s, cx, cy);
                 (wd, pr, h)
             };
@@ -3561,6 +3655,18 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             let shift_down = (w & 0x0004) != 0;
             if delta != 0 {
                 if let Some(cell) = slot(hwnd) {
+                    if !shift_down {
+                        let mut state = cell.borrow_mut();
+                        if state.stash_press.is_some() || state.seek.is_some() { return 0; }
+                        if state.expanded && state.tab == ExpandTab::Stash && state.stash_files.len() > 4 {
+                            let pages = state.stash_files.len().div_ceil(4);
+                            let next = (state.stash_offset / 4 + if delta < 0 { 1 } else { pages - 1 }) % pages;
+                            state.stash_offset = next * 4;
+                            drop(state);
+                            present_now(hwnd);
+                            return 0;
+                        }
+                    }
                     let (expanded, next_tab, has_media, media_src, media_plat, media_accent) = {
                         let s = cell.borrow();
                         let tabs = [
@@ -3955,6 +4061,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         snap_center_guide: false,
         hover_action: None,
         pressed_action: None,
+        seek: None,
         last_activity: std::time::Instant::now(),
         leave_since: None,
         last_frame: std::time::Instant::now(),
@@ -3994,6 +4101,8 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         clip_flash: None,
         clip_retries: 0,
         stash_files: persisted_stash,
+        stash_press: None,
+        stash_offset: 0,
         stash_copied_until: None,
         last_track_sig: String::new(),
         canvas: None,
@@ -4417,6 +4526,7 @@ mod tests {
             focus_progress: 0.0,
             album_art: None,
             media_progress: None,
+            can_seek: false,
             snap_center_guide: false,
             toast_text: None,
             toast_accent: 0x38BDF8,
@@ -4438,6 +4548,7 @@ mod tests {
                 },
             ],
             stash_total: 1,
+            stash_offset: 0,
             stash_copied_flash: false,
             complete_label: "完成".into(),
             topmost_label: "桌面层模式".into(),
@@ -4445,6 +4556,17 @@ mod tests {
             hover_action: None,
             pressed_action: None,
         }
+    }
+
+    #[test]
+    fn progress_input_uses_the_painted_media_track() {
+        let mut model = sample_model(true, true, true, false, true, ExpandTab::Monitor);
+        model.media_progress = Some((0.25, "0:30 / 2:00".into()));
+        assert!(!hit_zones(&model).iter().any(|zone| zone.action == HitAction::Seek));
+        model.can_seek = true;
+        let zones = hit_zones(&model);
+        let buttons = zones.iter().find(|zone| zone.action == HitAction::Previous).unwrap();
+        assert!(zones.iter().any(|zone| zone.action == HitAction::Seek && zone.rect.contains(PAD_X + 46.0, buttons.rect.y + 48.5)));
     }
 
     #[test]
