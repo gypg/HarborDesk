@@ -77,6 +77,8 @@ pub enum Run<'a> {
     #[cfg(test)]
     SessionCheck,
     #[cfg(test)]
+    DesktopCheck,
+    #[cfg(test)]
     PollingCheck,
     Check,
     Shot(&'a Path),
@@ -1183,6 +1185,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_TIMER if w == RUNNING_POLL_TIMER => {
+            edge_host::maintain_desktop(h);
             let changed = with(|ui| {
                 if ui.prefs.game_mode || !ui.prefs.auto_game_mode || ui.prefs.game_programs.is_empty() {
                     return false;
@@ -1220,6 +1223,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             telemetry::phase(w);
             0
         }
+        WM_SYSCOMMAND if w as u32 & 0xfff0 == SC_MINIMIZE && edge_host::active() => 0,
         WM_SIZE if w == SIZE_MINIMIZED as usize => {
             with(|u| {
                 u.ticking = false;
@@ -1230,6 +1234,9 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                 }
             });
             KillTimer(h, TICK);
+            if edge_host::active() {
+                PostMessageW(h, fullscreen::RECHECK, 0, 0);
+            }
             0
         }
         WM_SETTINGCHANGE if w == SPI_SETCLIENTAREAANIMATION as usize => {
@@ -1720,6 +1727,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             Run::ThemeCheck => theme_qa::check(h),
             #[cfg(test)]
             Run::SessionCheck => session_qa::check(h),
+            #[cfg(test)]
+            Run::DesktopCheck => session_qa::show_desktop(h),
             #[cfg(test)]
             Run::PollingCheck => polling::measure(h),
             Run::Shot(path) => hidden(h, Some(path)),

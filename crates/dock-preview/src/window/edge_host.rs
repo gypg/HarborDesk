@@ -4,6 +4,7 @@ mod slide;
 mod visibility;
 use super::*;
 use harbor_studio::bridge::DOCK_TEMPORARILY_HIDDEN;
+use harbor_studio::desktop_tools::desktop_layer::{self, Desktop};
 use visibility::{Layer, Visibility};
 use harbor_dock_core::reflection::Edge;
 use harbor_dock_core::{surface::HEADROOM, BAR_HEIGHT};
@@ -125,7 +126,7 @@ pub(super) fn is_topmost() -> bool {
 }
 
 unsafe fn reveal(hwnd: HWND) {
-    if IsWindowVisible(hwnd) == 0 {
+    if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
         refresh(hwnd);
         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
@@ -292,11 +293,34 @@ unsafe fn find_application_ceiling(dock_hwnd: HWND) -> HWND {
 /// - Otherwise sit strictly below ordinary application windows (above wallpaper),
 ///   so browser/IDE/game windows naturally cover the Dock instead of being blocked.
 pub(super) unsafe fn apply_z_order(h: HWND) {
-    let Some(layer) = with(|ui| ui.edge.as_ref().map(|state| state.visibility.layer())).flatten()
+    if IsWindowVisible(h) != 0 {
+        place(h, Desktop::foreground());
+    }
+}
+
+pub(super) unsafe fn maintain_desktop(dock: HWND) {
+    if active() {
+        if let Some(desktop) = Desktop::foreground() {
+            place(dock, Some(desktop));
+        }
+    }
+}
+
+pub(super) unsafe fn place(h: HWND, desktop: Option<Desktop>) {
+    let Some(layer) = with(|ui| {
+        if ui.polling != polling::Mode::Idle || ui.display.suspended {
+            return None;
+        }
+        ui.edge.as_ref().map(|state| state.visibility.layer())
+    }).flatten()
     else {
         return;
     };
     if matches!(layer, Layer::Disabled | Layer::Suppressed) {
+        return;
+    }
+    if let Some(desktop) = desktop {
+        desktop.reconcile(h, layer == Layer::Raised);
         return;
     }
     let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
@@ -572,6 +596,7 @@ unsafe fn flags(h: HWND, index: i32, value: i32) -> Result<(), String> {
 }
 
 unsafe fn restore(h: HWND, s: State) -> Result<(), String> {
+    desktop_layer::exclude_from_peek(h, false);
     polling::coverage(h, false);
     RemovePropW(h, DOCK_TEMPORARILY_HIDDEN);
     let was_visible = IsWindowVisible(h) != 0;
@@ -670,6 +695,7 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
             GWL_EXSTYLE,
             ((ex as u32 & !WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW | WS_EX_LAYERED) as i32,
         )?;
+        desktop_layer::exclude_from_peek(h, true);
         anchor(h)?;
         reshape(h)?;
         recheck(h);
@@ -692,6 +718,26 @@ pub(super) unsafe fn finish() {
             DestroyMenu(s.menu);
         }
     }
+}
+
+#[cfg(test)]
+pub(super) unsafe fn check_desktop_auto_hide(dock: HWND, desktop: Option<Desktop>) {
+    let start = Instant::now();
+    let step = |millis, edge| {
+        let now = start + std::time::Duration::from_millis(millis);
+        transition(dock, |policy| policy.step(now, None, edge, false, false));
+        place(dock, desktop);
+        IsWindowVisible(dock) != 0
+    };
+    assert!(step(0, false));
+    assert!(!step(500, false));
+    assert!(!step(1000, false));
+    assert!(step(1100, true));
+    transition(dock, |policy| policy.set_fullscreen(true));
+    assert!(!step(1200, true));
+    transition(dock, |policy| policy.set_fullscreen(false));
+    assert!(!step(1300, false));
+    assert!(step(1400, true));
 }
 
 #[cfg(test)]

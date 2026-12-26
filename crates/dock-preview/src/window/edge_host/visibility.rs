@@ -146,12 +146,20 @@ fn overlaps(bar: RECT, frame: RECT) -> bool {
 }
 
 pub(super) unsafe fn obstructed(bar: RECT) -> bool {
+    obstructed_above(bar, Desktop::foreground())
+}
+
+unsafe fn obstructed_above(bar: RECT, desktop: Option<Desktop>) -> bool {
     struct Check {
         bar: RECT,
+        desktop: Option<Desktop>,
         found: bool,
     }
     unsafe extern "system" fn check_window(hwnd: HWND, data: LPARAM) -> BOOL {
         let check = &mut *(data as *mut Check);
+        if check.desktop.is_some_and(|desktop| desktop.is_host(hwnd)) {
+            return 0;
+        }
         let mut frame: RECT = zeroed();
         if IsWindowVisible(hwnd) == 0
             || IsIconic(hwnd) != 0
@@ -177,7 +185,7 @@ pub(super) unsafe fn obstructed(bar: RECT) -> bool {
         check.found = overlaps(check.bar, frame);
         i32::from(!check.found)
     }
-    let mut check = Check { bar, found: false };
+    let mut check = Check { bar, desktop, found: false };
     EnumWindows(Some(check_window), (&mut check as *mut Check) as LPARAM);
     check.found
 }
@@ -274,6 +282,14 @@ mod tests {
                 state.layer()
             };
             assert!(obstructed(bar));
+            let host = crate::window::session_qa::shell_window("Progman", 0);
+            SetWindowPos(host, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            let desktop = Desktop::detect(host, host);
+            assert!(desktop.is_some());
+            assert!(!obstructed_above(bar, desktop));
+            SetWindowPos(target, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            assert!(obstructed_above(bar, desktop));
+            DestroyWindow(host);
             assert_eq!(step(0), Layer::Desktop);
             assert_eq!(step(460), Layer::Suppressed);
             ShowWindow(target, SW_SHOWMINNOACTIVE);

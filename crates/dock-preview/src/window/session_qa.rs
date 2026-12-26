@@ -36,7 +36,7 @@ fn shutdown_releases_icons_before_explorer_leaves_and_cancel_resumes() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
-unsafe fn shell_window(class: &str, parent: HWND) -> HWND {
+pub(super) unsafe fn shell_window(class: &str, parent: HWND) -> HWND {
     let name = wide(class);
     let module = GetModuleHandleW(null());
     let definition = WNDCLASSW {
@@ -63,6 +63,97 @@ unsafe fn shell_window(class: &str, parent: HWND) -> HWND {
     );
     assert_ne!(hwnd, 0);
     hwnd
+}
+
+#[test]
+fn show_desktop_keeps_the_dock_visible_without_stealing_focus() {
+    preview_qa::isolated_desktop(|| run(Run::DesktopCheck).unwrap());
+}
+
+unsafe fn above(window: HWND, reference: HWND) -> bool {
+    let mut current = reference;
+    for _ in 0..128 {
+        current = GetWindow(current, GW_HWNDPREV);
+        if current == 0 {
+            return false;
+        }
+        if current == window {
+            return true;
+        }
+    }
+    false
+}
+
+pub(super) unsafe fn show_desktop(dock: HWND) -> Result<(), String> {
+    use harbor_app_preferences::shell_state::DockMode;
+    use harbor_studio::desktop_tools::desktop_layer::Desktop;
+
+    assert_eq!(GetShellWindow(), 0);
+    let flags = SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOMOVE;
+    let host = shell_window("Progman", 0);
+    let view = shell_window("SHELLDLL_DefView", host);
+    let app = preview_qa::test_windows(1)[0];
+    assert!(Desktop::detect(host, app).is_none());
+    assert!(Desktop::detect(0, view).is_none());
+    let desktop = Desktop::detect(host, view);
+    assert!(desktop.is_some_and(|desktop| desktop.is_host(host)));
+    with(|ui| ui.reduced = true);
+    edge_host::toggle(dock)?;
+    ShowWindow(dock, SW_SHOWNOACTIVATE);
+    for classic in [false, true] {
+        with(|ui| ui.set_style(classic));
+        for mode in [DockMode::Desktop, DockMode::Smart, DockMode::Auto] {
+            edge_host::reload(dock, &harbor_app_preferences::ShellState {
+                dock_mode: mode,
+                ..Default::default()
+            });
+            for coordinates in [0, 0x01230123] {
+                SetWindowPos(app, HWND_TOP, 0, 0, 0, 0, flags);
+                edge_host::apply_z_order(dock);
+                assert!(above(app, dock));
+                SetWindowPos(host, HWND_TOP, 0, 0, 0, 0, flags);
+                assert!(above(host, app));
+                let foreground = GetForegroundWindow();
+                edge_host::place(dock, desktop);
+                let covered = above(host, dock);
+                SendMessageW(dock, WM_SYSCOMMAND, SC_MINIMIZE as usize, coordinates);
+                let minimized = IsIconic(dock) != 0;
+                ShowWindow(dock, SW_SHOWMINNOACTIVE);
+                edge_host::place(dock, desktop);
+                let still_minimized = IsIconic(dock) != 0;
+                println!("classic={classic} {mode:?} covered={covered} SC_MINIMIZE={minimized} still_minimized={still_minimized}");
+                assert!(!covered && !minimized && !still_minimized);
+                assert_eq!(GetForegroundWindow(), foreground);
+                assert_eq!(GetWindowLongW(dock, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST, 0);
+                ShowWindow(dock, SW_HIDE);
+                for mode in [polling::Mode::Locked, polling::Mode::Covered] {
+                    with(|ui| ui.polling = mode);
+                    edge_host::place(dock, desktop);
+                    assert_eq!(IsWindowVisible(dock), 0);
+                }
+                with(|ui| ui.polling = polling::Mode::Idle);
+                edge_host::place(dock, desktop);
+                assert_ne!(IsWindowVisible(dock), 0);
+                assert!(above(dock, host));
+            }
+            if mode == DockMode::Auto {
+                edge_host::check_desktop_auto_hide(dock, desktop);
+            }
+        }
+    }
+    edge_host::set_topmost(dock, true);
+    edge_host::place(dock, desktop);
+    assert_ne!(GetWindowLongW(dock, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST, 0);
+    edge_host::toggle_enabled(dock);
+    edge_host::place(dock, desktop);
+    assert_eq!(IsWindowVisible(dock), 0);
+    edge_host::toggle(dock)?;
+    ShowWindow(dock, SW_SHOWNOACTIVATE);
+    SendMessageW(dock, WM_SYSCOMMAND, SC_MINIMIZE as usize, 0);
+    assert_ne!(IsIconic(dock), 0);
+    DestroyWindow(app);
+    DestroyWindow(host);
+    Ok(())
 }
 
 pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {

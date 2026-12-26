@@ -1,8 +1,11 @@
 #![cfg(windows)]
 
 mod moments;
+#[cfg(test)]
+mod desktop_qa;
 
 use crate::bridge::{find_studio_theme, load_studio_theme_id, StudioBridge, WindowCommand};
+use crate::desktop_tools::desktop_layer::{self, Desktop};
 use harbor_app_preferences::{
     local_app_data_from_env,
     runtime::{preferences_changed_message, resolve_theme_palette},
@@ -76,6 +79,8 @@ use windows::{
     },
 };
 
+use windows_sys::Win32::UI::WindowsAndMessaging::{SC_MINIMIZE, WM_SYSCOMMAND};
+
 const STUDIO_HTML: &str = include_str!("ui/studio.html");
 const QUICK_CENTER_HTML: &str = include_str!("ui/quick_center.html");
 const LAUNCHER_HTML: &str = include_str!("ui/launcher.html");
@@ -136,114 +141,35 @@ struct RawWindowPos {
     flags: u32,
 }
 
-fn find_desktop_host_hwnd() -> isize {
+fn place_widget_desktop_level(hwnd: HWND, state_cell: &RefCell<WindowState>, desktop: Option<Desktop>) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, FindWindowExW, GetClassNameW, GetShellWindow, GetWindowThreadProcessId,
+        SetWindowPos as RawSetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOOWNERZORDER, SWP_NOSIZE,
     };
-    unsafe extern "system" fn enum_proc(hwnd: isize, lparam: isize) -> i32 {
-        let defview_cls = [
-            b'S' as u16, b'H' as u16, b'E' as u16, b'L' as u16, b'L' as u16, b'D' as u16,
-            b'L' as u16, b'L' as u16, b'_' as u16, b'D' as u16, b'e' as u16, b'f' as u16,
-            b'V' as u16, b'i' as u16, b'e' as u16, b'w' as u16, 0,
-        ];
-        if FindWindowExW(hwnd, 0, defview_cls.as_ptr(), ptr::null()) == 0 {
-            return 1;
+    let topmost = {
+        let Ok(mut state) = state_cell.try_borrow_mut() else { return };
+        if state.mode != SurfaceMode::Widget
+            || state.session_locked
+            || state.shutting_down
+            || state.move_anchored
+            || state.resizing
+            || state.allow_z_reorder
+        {
+            return;
         }
-        let shell = GetShellWindow();
-        let mut shell_pid = 0u32;
-        let mut pid = 0u32;
-        if shell != 0 {
-            GetWindowThreadProcessId(shell, &mut shell_pid);
-        }
-        GetWindowThreadProcessId(hwnd, &mut pid);
-        if shell_pid == 0 || pid != shell_pid {
-            return 1;
-        }
-        let mut cls = [0u16; 32];
-        let len = GetClassNameW(hwnd, cls.as_mut_ptr(), cls.len() as i32);
-        if len > 0 {
-            let name = String::from_utf16_lossy(&cls[..len as usize]);
-            if name == "Progman" || name == "WorkerW" {
-                *(lparam as *mut isize) = hwnd;
-                return 0;
-            }
-        }
-        1
-    }
-    let mut host: isize = 0;
-    unsafe {
-        EnumWindows(Some(enum_proc), (&mut host as *mut isize) as isize);
-        if host == 0 {
-            host = GetShellWindow();
-        }
-    }
-    host
-}
-
-fn is_desktop_in_foreground(host: isize) -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetAncestor, GetClassNameW, GetForegroundWindow, GetShellWindow, GetWindowThreadProcessId,
-        GA_ROOT,
-    };
-    if host == 0 {
-        return false;
-    }
-    unsafe {
-        let fg = GetForegroundWindow();
-        if fg == 0 {
-            return false;
-        }
-        if fg == host || GetAncestor(fg, GA_ROOT) == host {
-            return true;
-        }
-        let mut shell_pid = 0u32;
-        let mut fg_pid = 0u32;
-        let shell = GetShellWindow();
-        if shell != 0 {
-            GetWindowThreadProcessId(shell, &mut shell_pid);
-        }
-        GetWindowThreadProcessId(fg, &mut fg_pid);
-        if shell_pid != 0 && fg_pid == shell_pid {
-            let mut cls = [0u16; 32];
-            let len = GetClassNameW(fg, cls.as_mut_ptr(), cls.len() as i32);
-            if len > 0 {
-                let name = String::from_utf16_lossy(&cls[..len as usize]);
-                return name == "Progman" || name == "WorkerW";
-            }
-        }
-    }
-    false
-}
-
-fn place_widget_desktop_level(hwnd: HWND, allow_z_flag: &mut bool) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindow, GetWindowLongPtrW, IsWindowVisible, SetWindowPos as RawSetWindowPos,
-        GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOOWNERZORDER, SWP_NOSIZE, WS_EX_TOPMOST as RAW_WS_EX_TOPMOST,
+        state.allow_z_reorder = true;
+        state.topmost
     };
     let raw = hwnd.0 as isize;
-    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
-    *allow_z_flag = true;
-    unsafe {
-        let host = find_desktop_host_hwnd();
-        if host != 0 && is_desktop_in_foreground(host) {
-            let mut above = GetWindow(host, GW_HWNDPREV);
-            while above != 0 && (above == raw || IsWindowVisible(above) == 0) {
-                above = GetWindow(above, GW_HWNDPREV);
-            }
-            let anchor = if above == 0
-                || ((GetWindowLongPtrW(above, GWL_EXSTYLE) as u32) & RAW_WS_EX_TOPMOST) != 0
-            {
-                HWND_TOP
-            } else {
-                above
-            };
-            let _ = RawSetWindowPos(raw, anchor, 0, 0, 0, 0, flags);
-        } else {
-            let _ = RawSetWindowPos(raw, HWND_BOTTOM, 0, 0, 0, 0, flags);
-        }
+    if let Some(desktop) = desktop {
+        desktop.reconcile(raw, topmost);
+    } else if !topmost {
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        unsafe { RawSetWindowPos(raw, HWND_BOTTOM, 0, 0, 0, 0, flags) };
     }
-    *allow_z_flag = false;
+    if let Ok(mut state) = state_cell.try_borrow_mut() {
+        state.allow_z_reorder = false;
+    }
 }
 
 fn extract_dropped_paths(hdrop: isize) -> Vec<String> {
@@ -941,9 +867,9 @@ fn execute_window_command(hwnd: HWND, state_cell: &RefCell<WindowState>, cmd: Wi
                 );
                 if let Ok(mut st) = state_cell.try_borrow_mut() {
                     st.allow_z_reorder = false;
-                    if !topmost && st.mode == SurfaceMode::Widget {
-                        place_widget_desktop_level(hwnd, &mut st.allow_z_reorder);
-                    }
+                }
+                if !topmost {
+                    place_widget_desktop_level(hwnd, state_cell, Desktop::foreground());
                 }
             }
             WindowCommand::ResizeWidget { width, height } => {
@@ -1394,6 +1320,8 @@ unsafe extern "system" fn wnd_proc(
             let _ = DeleteObject(brush.into());
             LRESULT(1)
         }
+        WM_SYSCOMMAND if wparam.0 as u32 & 0xfff0 == SC_MINIMIZE
+            && state_cell.try_borrow().is_ok_and(|state| state.mode == SurfaceMode::Widget) => LRESULT(0),
         WM_WTSSESSION_CHANGE | WM_SHOWWINDOW => {
             if let Ok(mut state) = state_cell.try_borrow_mut() {
                 if msg == WM_WTSSESSION_CHANGE {
@@ -1429,6 +1357,9 @@ unsafe extern "system" fn wnd_proc(
                 let active = state.mode.uses_telemetry(state.widget_kind.as_deref())
                     && !state.session_locked && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool();
                 state.bridge.set_telemetry_active(active);
+                if state.mode == SurfaceMode::Widget && IsIconic(hwnd).as_bool() {
+                    return LRESULT(0);
+                }
             }
             if let Ok(st) = state_cell.try_borrow() {
                 let mut rc = RECT::default();
@@ -1522,13 +1453,8 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_TIMER => {
             if wparam.0 == TIMER_DESKTOP_LEVEL {
-                if let Ok(mut st) = state_cell.try_borrow_mut() {
-                    if st.mode == SurfaceMode::Widget && !st.topmost && !st.move_anchored && !st.resizing {
-                        let host = find_desktop_host_hwnd();
-                        if host != 0 && is_desktop_in_foreground(host) {
-                            place_widget_desktop_level(hwnd, &mut st.allow_z_reorder);
-                        }
-                    }
+                if let Some(desktop) = Desktop::foreground() {
+                    place_widget_desktop_level(hwnd, state_cell, Some(desktop));
                 }
             } else if wparam.0 == TIMER_TELEMETRY {
                 if let Ok(mut st) = state_cell.try_borrow_mut() {
@@ -1931,7 +1857,7 @@ unsafe extern "system" fn wnd_proc(
         WM_EXITSIZEMOVE_MSG => {
             if let Ok(mut st) = state_cell.try_borrow_mut() {
                 st.move_anchored = false;
-                let linger = !st.resizing;
+                let linger = !std::mem::take(&mut st.resizing);
                 clear_snap_highlights(&mut st, linger);
                 if let Some(kind) = st.widget_kind.clone() {
                     let mut rc = RECT::default();
@@ -2703,15 +2629,14 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
             let _ = SetTimer(Some(hwnd), TIMER_SPECTRUM, 33, None);
         }
         if mode == SurfaceMode::Widget {
+            desktop_layer::exclude_from_peek(hwnd.0 as isize, true);
             let _ = SetTimer(Some(hwnd), TIMER_DESKTOP_LEVEL, 450, None);
         }
         let _ = ShowWindow(hwnd, SW_SHOW);
         let _ = UpdateWindow(hwnd);
         if mode == SurfaceMode::Widget {
             if !saved_topmost {
-                if let Ok(mut st) = state.try_borrow_mut() {
-                    place_widget_desktop_level(hwnd, &mut st.allow_z_reorder);
-                }
+                place_widget_desktop_level(hwnd, &state, Desktop::foreground());
             }
         } else if mode == SurfaceMode::Spotlight {
             let _ = SetForegroundWindow(hwnd);

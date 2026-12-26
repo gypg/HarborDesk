@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.0-preview.1",
-  "binary_sha256": "35eaf56d6a28f12b5d6be91870962cafdeaf96c3782e1e54f2924976459eefcc",
+  "version": "HarborDesk Dock 1.0.0-preview.2",
+  "binary_sha256": "bfaaf91b851bb1132041734233e5123ff3ed7bf6822318bcd05dab6b6e90931d",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,8 +13,8 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_studio": { "passed": 130, "failed": 0, "ignored": 7 },
-    "harbor_dock_preview": { "passed": 125, "failed": 0, "ignored": 2 },
+    "harbor_studio": { "passed": 135, "failed": 0, "ignored": 8 },
+    "harbor_dock_preview": { "passed": 126, "failed": 0, "ignored": 2 },
     "package_public": { "passed": 4, "failed": 0 }
   },
   "validation": {
@@ -24,10 +24,13 @@
     "isolated_binary_checks": 12,
     "backup_restore_and_rejection_checks": 4,
     "isolated_session_recovery": true,
+    "private_desktop_show_desktop_dock_styles": 2,
+    "private_desktop_show_desktop_dock_modes": 3,
+    "private_desktop_widget_host_recovery": ["clock", "weather"],
+    "slow_transfer_handoff_and_byte_comparison": true,
+    "rejected_handoff_preserves_partial_download": true,
     "portable_update_scenarios": 6,
     "managed_install_switch_and_recovery_fixtures": 2,
-    "installer_090_to_095_assertions_per_host": 50,
-    "installer_hosts": ["Windows PowerShell 5.1", "PowerShell 7"],
     "support_scope_windows_10_x64": true,
     "shell_style_replays": 12,
     "edge_widget_layout_and_progress_replays": 12,

@@ -1661,8 +1661,20 @@ fn perform_download_and_stage(
     if managed && rel.asset_name != bundle {
         return Err("安装版需要同版 Windows ZIP，暂未取得完整安装清单，请重试下载".into());
     }
-    let mut candidates = build_download_candidates(&rel.asset_url, &state, remembered);
+    let candidates = build_download_candidates(&rel.asset_url, &state, remembered);
+    let url = rel.sha256_url.as_deref().ok_or("发布页缺少 SHA-256 校验清单")?;
+    let sources = build_checksum_candidates(url, &state);
+    download_from_candidates(rel, cancel, state.update_channel_mode == "auto", candidates, sources, recovered)
+}
 
+fn download_from_candidates(
+    rel: &ReleaseInfo,
+    cancel: &Arc<AtomicBool>,
+    automatic: bool,
+    mut candidates: Vec<DownloadCandidate>,
+    mut sources: Vec<DownloadCandidate>,
+    recovered: Option<portable::Checksums>,
+) -> Result<StagedPackage, String> {
     let root = updates_dir()?;
     let ver_dir = root.join(sanitize_dir_segment(&rel.version));
     fs::create_dir_all(&ver_dir).map_err(|e| format!("创建更新暂存目录失败：{e}"))?;
@@ -1671,7 +1683,7 @@ fn perform_download_and_stage(
     let safe_name = sanitize_file_name(&rel.asset_name);
     let part_path = ver_dir.join(format!("{safe_name}.part"));
     let final_path = ver_dir.join(&safe_name);
-    let speed = if state.update_channel_mode == "auto" && candidates.len() > 1 {
+    let speed = if automatic && candidates.len() > 1 {
         if let Some(mut st) = active_download(cancel) {
             st.active_channel = "正在比较安装包下载速度…".into();
             st.attempt_summary = "并发读取同一安装包的前 64 KiB，不计入下载进度".into();
@@ -1681,8 +1693,6 @@ fn perform_download_and_stage(
     } else {
         None
     };
-    let url = rel.sha256_url.as_deref().ok_or("发布页缺少 SHA-256 校验清单")?;
-    let mut sources = build_checksum_candidates(url, &state);
     if speed.is_some() {
         sources.sort_by_key(|source| candidates.iter().position(|item| item.id == source.id).unwrap_or(usize::MAX));
     }
@@ -1697,15 +1707,29 @@ fn perform_download_and_stage(
     let expected_sha = &checksums.package;
 
     let mut failures = Vec::new();
-    for (idx, candidate) in candidates.iter().enumerate() {
+    let channel_count = candidates.len();
+    let mut can_switch = automatic;
+    let mut handoff = None;
+    while !candidates.is_empty() {
         if cancel.load(AtomicOrdering::Acquire) {
             return Err("__CANCELLED__".into());
         }
+        let candidate = candidates.remove(0);
+        let idx = failures.len();
+        let (mode, expected_size, switch_message) = match handoff.take() {
+            Some((offset, total, message)) => (DownloadMode::ResumeOnly(offset), total, Some(message)),
+            None if can_switch && !candidates.is_empty() => (
+                DownloadMode::Compare(throughput::Watch::new(&candidates, rel)), rel.asset_size, None,
+            ),
+            None => (DownloadMode::Normal, rel.asset_size, None),
+        };
         if let Some(mut st) = active_download(cancel) {
             st.status = "downloading".to_string();
             st.active_channel = candidate.label.clone();
             st.speed_bps = 0;
-            st.attempt_summary = if idx == 0 {
+            st.attempt_summary = if let Some(message) = switch_message {
+                message
+            } else if idx == 0 {
                 match speed {
                     Some(rate) => format!("分段实测 {} KiB/s，优先使用 {}", rate / 1024, candidate.label),
                     None => format!("正在使用 {} 下载", candidate.label),
@@ -1715,28 +1739,35 @@ fn perform_download_and_stage(
                     "前序通道失败，已自动切换至 {}（第 {}/{} 通道）",
                     candidate.label,
                     idx + 1,
-                    candidates.len()
+                    channel_count
                 )
             };
         }
         crate::notify_studio_state_changed();
 
         let started = Instant::now();
-        let mut last_tick = Instant::now();
+        let mut first_byte = None;
+        let mut received = 0;
+        let mut last_tick = started;
         let mut last_bytes = fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0);
         #[cfg(windows)]
         let mut activity = harbor_activity_island::activities::Download::start(
             harbor_activity_island::activities::Source::Update, last_bytes, rel.asset_size,
         );
 
-        let dl_result = http_download_asset_with_transport(
+        let dl_result = transfer_asset(
             &candidate.url,
             &part_path,
-            rel.asset_size,
+            expected_size,
             &candidate.transport,
             cancel,
+            mode,
             |done, total, resumed_from| {
                 let now = Instant::now();
+                received = done.saturating_sub(resumed_from);
+                if received > 0 && first_byte.is_none() {
+                    first_byte = Some(now.duration_since(started));
+                }
                 let elapsed_ms = now.duration_since(last_tick).as_millis();
                 if elapsed_ms >= 140 || (total > 0 && done >= total) {
                     let dt = now.duration_since(last_tick).as_secs_f64().max(0.05);
@@ -1771,8 +1802,23 @@ fn perform_download_and_stage(
 
         #[cfg(windows)]
         drop(activity);
+        if let Some(first) = first_byte {
+            let elapsed = started.elapsed();
+            let rate = (received as f64 / elapsed.as_secs_f64().max(0.001)) as u64;
+            harbor_app_preferences::runtime_log::info("updater", format!(
+                "更新包首字节 {} ms，接收 {received} 字节，用时 {} ms，平均 {rate} B/s",
+                first.as_millis(), elapsed.as_millis(),
+            ));
+        }
         match dl_result {
-            Ok(resumed_from) => {
+            Ok(Transfer::Switch(change)) => {
+                let (offset, total) = (change.offset, change.total);
+                let message = change.schedule(&mut candidates, candidate);
+                harbor_app_preferences::runtime_log::info("updater", format!("{message}，已保留 {offset} 字节"));
+                can_switch = false;
+                handoff = Some((offset, total, message));
+            }
+            Ok(Transfer::Complete(resumed_from)) => {
                 {
                     let mut st = active_download(cancel).ok_or("__CANCELLED__")?;
                     st.status = "verifying".to_string();
@@ -3057,15 +3103,42 @@ fn http_get_buffer(
     Err("仅支持 Windows 平台检查更新".into())
 }
 
-#[cfg(windows)]
+enum DownloadMode<'a> {
+    Normal,
+    Compare(throughput::Watch<'a>),
+    ResumeOnly(u64),
+}
+
+enum Transfer {
+    Complete(u64),
+    Switch(throughput::Switch),
+}
+
+#[cfg(all(windows, test))]
 fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
     url: &str,
     dest: &Path,
     expected_size: u64,
     transport: &UpdateTransport,
     cancel: &Arc<AtomicBool>,
-    mut on_progress: F,
+    on_progress: F,
 ) -> Result<u64, String> {
+    match transfer_asset(url, dest, expected_size, transport, cancel, DownloadMode::Normal, on_progress)? {
+        Transfer::Complete(offset) => Ok(offset),
+        Transfer::Switch(_) => unreachable!(),
+    }
+}
+
+#[cfg(windows)]
+fn transfer_asset<F: FnMut(u64, u64, u64)>(
+    url: &str,
+    dest: &Path,
+    expected_size: u64,
+    transport: &UpdateTransport,
+    cancel: &Arc<AtomicBool>,
+    mut mode: DownloadMode<'_>,
+    mut on_progress: F,
+) -> Result<Transfer, String> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
         WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryHeaders,
@@ -3110,6 +3183,11 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
             0
         };
 
+        if let DownloadMode::ResumeOnly(offset) = mode {
+            if existing_len != offset || offset == 0 {
+                return Err("切线时下载进度已变化，保留原分片".into());
+            }
+        }
         let mut current_url = url.to_string();
         let mut current_transport = transport.clone();
         let mut retry_clean_range = false;
@@ -3164,10 +3242,10 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
             }
             let hdr_str = if existing_len > 0 {
                 format!(
-                    "Accept: application/octet-stream, */*\r\nRange: bytes={existing_len}-\r\n"
+                    "Accept: application/octet-stream, */*\r\nAccept-Encoding: identity\r\nRange: bytes={existing_len}-\r\n"
                 )
             } else {
-                "Accept: application/octet-stream, */*\r\n".to_string()
+                "Accept: application/octet-stream, */*\r\nAccept-Encoding: identity\r\n".to_string()
             };
             let hdr = wide(&hdr_str);
             if unsafe { WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null_mut(), 0, 0, 0) } == 0
@@ -3195,6 +3273,9 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
                 continue;
             }
             if cancel.load(AtomicOrdering::Acquire) { return Err("__CANCELLED__".into()); }
+            if matches!(mode, DownloadMode::ResumeOnly(_)) && status != 206 {
+                return Err(format!("备用通道未接受续传（HTTP {status}），保留原分片"));
+            }
             if status == 416 && existing_len > 0 {
                 let _ = fs::remove_file(dest);
                 allow_resume = false;
@@ -3220,6 +3301,9 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
                     retry_clean_range = true;
                     break;
                 };
+                if matches!(mode, DownloadMode::ResumeOnly(_)) && range_total != Some(expected_size) {
+                    return Err("备用通道未确认原文件长度，保留原分片".into());
+                }
                 let total = range_total.unwrap_or(expected_size);
                 if start != existing_len
                     || end.checked_add(1) != Some(total)
@@ -3276,6 +3360,12 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
                 file.write_all(&buf[..read])
                     .map_err(|e| format!("写入更新包失败：{e}"))?;
                 on_progress(done, total, resumed_from);
+                if let DownloadMode::Compare(watch) = &mut mode {
+                    if let Some(change) = watch.observe(done, total) {
+                        file.flush().map_err(|err| format!("保存下载分片失败：{err}"))?;
+                        return Ok(Transfer::Switch(change));
+                    }
+                }
             }
             file.flush().map_err(|e| format!("落盘更新包失败：{e}"))?;
             if done < 64 * 1024 || (total != 0 && done != total) {
@@ -3284,7 +3374,10 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
             if total == 0 {
                 on_progress(done, done, resumed_from);
             }
-            return Ok(resumed_from);
+            return Ok(Transfer::Complete(resumed_from));
+        }
+        if matches!(mode, DownloadMode::ResumeOnly(_)) && retry_clean_range {
+            return Err("备用通道的续传范围不匹配，保留原分片".into());
         }
         if !retry_clean_range {
             return Err("下载重定向次数过多".into());
@@ -3294,14 +3387,15 @@ fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
 }
 
 #[cfg(not(windows))]
-fn http_download_asset_with_transport<F: FnMut(u64, u64, u64)>(
+fn transfer_asset<F: FnMut(u64, u64, u64)>(
     _url: &str,
     _dest: &Path,
     _expected_size: u64,
     _transport: &UpdateTransport,
     _cancel: &Arc<AtomicBool>,
+    _mode: DownloadMode<'_>,
     _on_progress: F,
-) -> Result<u64, String> {
+) -> Result<Transfer, String> {
     Err("仅支持 Windows 平台下载更新".into())
 }
 
@@ -3344,6 +3438,42 @@ mod tests {
             ]
         });
         parse_github_releases_json(&sample.to_string(), "0.7.3").unwrap().unwrap()
+    }
+
+    #[test]
+    #[cfg(windows)]
+    #[ignore = "Set HARBORDOCK_UPDATE_FIXTURE and empty LOCALAPPDATA; downloads a public Windows ZIP without a proxy, stages only"]
+    fn live_smart_download_without_a_local_proxy() {
+        let fixture = PathBuf::from(std::env::var_os("HARBORDOCK_UPDATE_FIXTURE").unwrap());
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
+        assert!(local.is_absolute() && local.read_dir().unwrap().next().is_none());
+        let feed = fs::read_to_string(fixture.join("releases.json")).unwrap();
+        let release = parse_github_releases_json(&feed, "0.7.3").unwrap().unwrap();
+        assert_eq!(release.asset_name, format!("HarborDock-{}-windows-x64-public.zip", release.version));
+        let sums = fs::read_to_string(fixture.join("SHA256SUMS.txt")).unwrap();
+        let expected = portable::Checksums::parse(&sums, &release.asset_name).unwrap();
+        let state = ShellState::default();
+        let mut candidates = build_download_candidates(&release.asset_url, &state, "");
+        candidates.retain(|item| item.id == "direct" || item.id.starts_with("mirror:"));
+        for item in &mut candidates {
+            item.transport = UpdateTransport::DirectNoProxy;
+        }
+        let mut sources = build_checksum_candidates(&release.manifest_url(), &state);
+        sources.retain(|item| item.transport == UpdateTransport::DirectNoProxy);
+        assert!(candidates.len() > 1 && !sources.is_empty());
+        println!("{} / {} bytes / {} direct connections", release.asset_name, release.asset_size, candidates.len());
+        let cancel = Arc::new(AtomicBool::new(false));
+        runtime().lock().unwrap().cancel_flag = Some(cancel.clone());
+        let started = Instant::now();
+        let staged = download_from_candidates(&release, &cancel, true, candidates, sources, None).unwrap();
+        let elapsed = started.elapsed();
+        let current = runtime().lock().unwrap();
+        println!("{} / resumed {} / {:.3}s / {:.2} KiB/s", current.active_channel, current.resumed_bytes,
+            elapsed.as_secs_f64(), release.asset_size as f64 / 1024.0 / elapsed.as_secs_f64());
+        assert!(staged.executable.starts_with(updates_dir().unwrap()));
+        assert_eq!(staged.package_sha256, expected.package);
+        assert_eq!(staged.executable_sha256, parse_sha256sums_for_file(&sums, "HarborDock.exe").unwrap());
+        println!("ZIP {} / EXE {}", staged.package_sha256, staged.executable_sha256);
     }
 
     #[test]
@@ -3988,6 +4118,104 @@ mod tests {
             assert_eq!(fs::read(&dest).unwrap(), bytes);
         }
         fs::remove_file(dest).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn slow_continuous_body_can_switch_and_resume_without_losing_bytes() {
+        use std::{net::TcpListener, time::Duration};
+        let size = 2 * 1024 * 1024;
+        let path = std::env::temp_dir().join(format!("slow-{}.part", harbor_update_installer::nonce()));
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/update", server.local_addr().unwrap());
+        let sender = std::thread::spawn(move || {
+            let (mut stream, _) = server.accept().unwrap();
+            let mut request = [0; 4096];
+            assert!(stream.read(&mut request).unwrap() > 0);
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n").unwrap();
+            for chunk in 0..19 {
+                if chunk != 0 { std::thread::sleep(Duration::from_millis(510)); }
+                let mut bytes = [7; 16384];
+                if chunk == 0 { bytes[..2].copy_from_slice(b"MZ"); }
+                if stream.write_all(&bytes).is_err() { return; }
+            }
+            let _ = stream.write_all(&vec![7; size - 19 * 16384]);
+        });
+        let backup = TcpListener::bind("127.0.0.1:0").unwrap();
+        let faster = DownloadCandidate {
+            id: "fast".into(), label: "fast".into(), mirror_prefix: None,
+            url: format!("http://{}/update", backup.local_addr().unwrap()),
+            transport: UpdateTransport::DirectNoProxy,
+        };
+        let mut pending = vec![faster.clone()];
+        let fallback = DownloadCandidate { id: "slow".into(), url: url.clone(), ..faster.clone() };
+        let tail = std::thread::spawn(move || {
+            let mut offset = 0;
+            for attempt in 0..2 {
+                let (mut stream, _) = backup.accept().unwrap();
+                let mut request = [0; 4096];
+                let count = stream.read(&mut request).unwrap();
+                let headers = String::from_utf8_lossy(&request[..count]).to_ascii_lowercase();
+                let range = headers.lines().find_map(|line| line.strip_prefix("range: bytes=")).unwrap();
+                let end = if attempt == 0 {
+                    assert_eq!(range, "0-262143");
+                    262143
+                } else {
+                    offset = range.strip_suffix('-').unwrap().parse::<usize>().unwrap();
+                    size - 1
+                };
+                let mut bytes = vec![7; end - offset + 1];
+                if offset == 0 { bytes[..2].copy_from_slice(b"MZ"); }
+                write!(stream, "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {offset}-{end}/{size}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", bytes.len()).unwrap();
+                stream.write_all(&bytes).unwrap();
+            }
+            offset as u64
+        });
+        let cancel = Arc::new(AtomicBool::new(false));
+        let start = Instant::now();
+        let asset = test_release("0.9.5");
+        let result = transfer_asset(&url, &path, size as u64, &UpdateTransport::DirectNoProxy, &cancel,
+            DownloadMode::Compare(throughput::Watch::new(&pending, &asset)), |_, _, _| {}).unwrap();
+        let saved = fs::metadata(&path).unwrap().len();
+        let Transfer::Switch(change) = result else { panic!("slow transfer did not switch") };
+        assert!(saved > 0 && saved < size as u64);
+        assert_eq!(saved, change.offset);
+        let message = change.schedule(&mut pending, fallback.clone());
+        assert_eq!(pending, [faster, fallback]);
+        let resumed = transfer_asset(&pending[0].url, &path, size as u64, &pending[0].transport,
+            &cancel, DownloadMode::ResumeOnly(saved), |_, _, _| {}).unwrap();
+        assert!(matches!(resumed, Transfer::Complete(offset) if offset == saved));
+        assert_eq!(tail.join().unwrap(), saved);
+        let mut expected = vec![7; size];
+        expected[..2].copy_from_slice(b"MZ");
+        assert_eq!(fs::read(&path).unwrap(), expected);
+        println!("{message} / {saved} bytes resumed in {:?}", start.elapsed());
+        sender.join().unwrap();
+        fs::remove_file(path).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn rejected_handoff_never_truncates_the_working_prefix() {
+        let path = std::env::temp_dir().join(format!("handoff-{}.part", harbor_update_installer::nonce()));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let prefix = [9; 32768];
+        fs::write(&path, prefix).unwrap();
+        for headers in [
+            "200 OK", "416 Range Not Satisfiable", "206 Partial Content",
+            "206 Partial Content\r\nContent-Range: bytes 1-131071/131072",
+            "206 Partial Content\r\nContent-Range: bytes 32768-131071/*",
+        ] {
+            let result = transfer_asset(&serve_once(headers, &[]), &path, 131072, &UpdateTransport::DirectNoProxy,
+                &cancel, DownloadMode::ResumeOnly(32768), |_, _, _| {});
+            assert!(result.is_err(), "{headers}");
+            assert_eq!(fs::read(&path).unwrap(), prefix);
+        }
+        let original = serve_once("206 Partial Content\r\nContent-Range: bytes 32768-131071/131072", &[9; 98304]);
+        assert_eq!(http_download_asset_with_transport(&original, &path, 131072, &UpdateTransport::DirectNoProxy,
+            &cancel, |_, _, _| {}).unwrap(), 32768);
+        assert_eq!(fs::read(&path).unwrap(), vec![9; 131072]);
+        fs::remove_file(path).unwrap();
     }
 
     #[cfg(windows)]

@@ -7,6 +7,8 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 #[cfg(windows)]
+pub mod desktop_layer;
+#[cfg(windows)]
 pub mod icon_policy;
 #[cfg(windows)]
 pub mod session;

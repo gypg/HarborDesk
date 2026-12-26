@@ -11,6 +11,8 @@ use std::{
 const SAMPLE_BYTES: usize = 64 * 1024;
 const PARALLEL_LIMIT: usize = 6;
 const TIMEOUT: Duration = Duration::from_secs(6);
+const SLOW_WINDOW: Duration = Duration::from_secs(6);
+const CONFIRM_BYTES: usize = 256 * 1024;
 
 pub(super) fn rank(entry: Option<&ChannelProbeEntry>) -> (Reverse<u64>, u64) {
     let measured = entry.filter(|item| item.ok && item.speed_bps.is_some());
@@ -34,12 +36,13 @@ fn sample(
     item: &ChannelProbePlanItem,
     size: u64,
     zip: bool,
+    length: usize,
     stop: &AtomicBool,
 ) -> Result<ChannelProbeEntry, String> {
     let started = Instant::now();
     let (bytes, first_byte) = http_get_buffer(
         &item.url,
-        SAMPLE_BYTES,
+        length,
         &item.transport,
         TIMEOUT.as_millis() as i32,
         Some((size, stop)),
@@ -81,7 +84,8 @@ pub(super) fn measure(
             let _ = std::thread::Builder::new()
                 .name("harbor-update-sample".into())
                 .spawn(move || {
-                    let result = sample(&item, size, zip, &stop).unwrap_or_else(failed);
+                    let result =
+                        sample(&item, size, zip, SAMPLE_BYTES, &stop).unwrap_or_else(failed);
                     let _ = sender.send((item.key, result));
                 });
         }
@@ -138,12 +142,184 @@ pub(super) fn select(
     results.get(&candidates.first()?.id)?.speed_bps
 }
 
+pub(super) struct Switch {
+    index: usize,
+    current: u64,
+    faster: u64,
+    pub(super) total: u64,
+    pub(super) offset: u64,
+}
+
+impl Switch {
+    pub(super) fn schedule(
+        self,
+        pending: &mut Vec<DownloadCandidate>,
+        fallback: DownloadCandidate,
+    ) -> String {
+        let next = pending.remove(self.index);
+        pending.insert(0, fallback);
+        pending.insert(0, next);
+        format!(
+            "持续低速 {} KiB/s，切换至实测 {} KiB/s 的通道续传",
+            self.current / 1024,
+            self.faster / 1024
+        )
+    }
+}
+
+struct Confirmation {
+    started: Instant,
+    offset: u64,
+    stop: Arc<AtomicBool>,
+    speeds: mpsc::Receiver<(usize, u64)>,
+}
+
+impl Drop for Confirmation {
+    fn drop(&mut self) {
+        self.stop.store(true, AtomicOrdering::Release);
+    }
+}
+
+pub(super) struct Watch<'a> {
+    alternatives: &'a [DownloadCandidate],
+    zip: bool,
+    window: Option<(Instant, u64)>,
+    confirmation: Option<Confirmation>,
+}
+
+fn worth_checking(current: u64, remaining: u64) -> bool {
+    current < 256 * 1024 && remaining >= 1024 * 1024 && remaining >= current * 12
+}
+
+impl<'a> Watch<'a> {
+    pub(super) fn new(alternatives: &'a [DownloadCandidate], asset: &ReleaseInfo) -> Self {
+        Self {
+            alternatives,
+            zip: asset.asset_name.to_ascii_lowercase().ends_with(".zip"),
+            window: None,
+            confirmation: None,
+        }
+    }
+
+    fn confirm(&self, total: u64, offset: u64) -> Confirmation {
+        let (sender, speeds) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let zip = self.zip;
+        let started = Instant::now();
+        for (index, candidate) in self.alternatives.iter().take(3).enumerate() {
+            let sender = sender.clone();
+            let stop = stop.clone();
+            let item = ChannelProbePlanItem {
+                key: candidate.id.clone(),
+                url: candidate.url.clone(),
+                transport: candidate.transport.clone(),
+            };
+            let _ = std::thread::Builder::new()
+                .name("harbor-update-confirm".into())
+                .spawn(move || {
+                    if let Ok(entry) = sample(&item, total, zip, CONFIRM_BYTES, &stop) {
+                        if let Some(rate) = entry.speed_bps {
+                            let _ = sender.send((index, rate));
+                        }
+                    }
+                });
+        }
+        Confirmation {
+            started,
+            offset,
+            stop,
+            speeds,
+        }
+    }
+
+    pub(super) fn observe(&mut self, done: u64, total: u64) -> Option<Switch> {
+        let remaining = total.saturating_sub(done);
+        if remaining < 1024 * 1024 || self.alternatives.is_empty() {
+            self.confirmation = None;
+            return None;
+        }
+        let now = Instant::now();
+        let (since, offset) = *self.window.get_or_insert((now, done));
+        let elapsed = now.duration_since(since);
+        if elapsed < SLOW_WINDOW {
+            return None;
+        }
+        let mut current = (done.saturating_sub(offset) as f64 / elapsed.as_secs_f64()) as u64;
+        let Some(check) = &self.confirmation else {
+            if worth_checking(current, remaining) {
+                self.confirmation = Some(self.confirm(total, done));
+            } else {
+                self.window = Some((now, done));
+            }
+            return None;
+        };
+        let probing = now.duration_since(check.started);
+        if probing >= TIMEOUT {
+            self.alternatives = &[];
+            self.confirmation = None;
+            return None;
+        }
+        if probing >= Duration::from_secs(1) {
+            current = current
+                .max((done.saturating_sub(check.offset) as f64 / probing.as_secs_f64()) as u64);
+        }
+        let (index, faster) = check.speeds.try_iter().max_by_key(|entry| entry.1)?;
+        (worth_checking(current, remaining) && faster >= (current * 2).max(64 * 1024)).then_some(
+            Switch {
+                index,
+                current,
+                faster,
+                total,
+                offset: done,
+            },
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::updater::{
         build_channel_probe_plan, build_download_candidates, ShellState, UpdateMirrorEntry,
     };
+
+    #[test]
+    fn fast_short_and_nearly_complete_downloads_keep_their_route() {
+        assert!(!worth_checking(256 * 1024, 20 * 1024 * 1024));
+        assert!(!worth_checking(12 * 1024, 1024 * 1024 - 1));
+        assert!(!worth_checking(128 * 1024, 1024 * 1024));
+        assert!(worth_checking(128 * 1024, 2 * 1024 * 1024));
+        assert!(worth_checking(28 * 1024, 1024 * 1024));
+    }
+
+    #[test]
+    fn only_a_clear_gain_while_still_slow_warrants_a_handoff() {
+        let routes =
+            build_download_candidates("https://github.com/example", &ShellState::default(), "");
+        let stop = Arc::new(AtomicBool::new(false));
+        let (sender, speeds) = mpsc::channel();
+        let now = Instant::now();
+        let mut watch = Watch {
+            alternatives: &routes,
+            zip: true,
+            window: Some((now - Duration::from_secs(10), 0)),
+            confirmation: Some(Confirmation {
+                started: now - Duration::from_secs(2),
+                offset: 800_000,
+                stop: stop.clone(),
+                speeds,
+            }),
+        };
+        sender.send((0, 150_000)).unwrap();
+        assert!(watch.observe(1_000_000, 10_000_000).is_none());
+        sender.send((0, 280_000)).unwrap();
+        sender.send((1, 400_000)).unwrap();
+        assert_eq!(watch.observe(1_000_000, 10_000_000).unwrap().index, 1);
+        sender.send((1, 2_000_000)).unwrap();
+        assert!(watch.observe(1_500_000, 10_000_000).is_none());
+        drop(watch);
+        assert!(stop.load(AtomicOrdering::Acquire));
+    }
 
     #[test]
     fn throughput_precedes_latency_and_invalid_entries_keep_their_order() {
