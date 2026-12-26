@@ -1032,9 +1032,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   let weatherSerial = 0;
   let weatherTimer = null;
   let weatherSearchOpen = false;
-  let weatherSearchQuery = '';
-  let weatherSearchHits = [];
-  let weatherLocating = false;
+  let weatherLocating = null;
   let weatherStatusNote = '';
   let ORG_BOX = null;
   let ALL_ORG_BOXES = [];
@@ -1290,8 +1288,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       } else if (a === 'wxLocate') {
         if (window.__wxLocate) window.__wxLocate();
       } else if (a === 'wxSearch') {
-        weatherSearchOpen = true; render();
-        const inp = document.getElementById('wSearchIn'); if (inp) inp.focus();
+        openWeatherSearch();
       } else if (a === 'wxRefresh') {
         refreshWeather(true);
       } else if (a === 'clockCountdown') {
@@ -1907,7 +1904,70 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     }
   }
 
+  function openWeatherSearch() {
+    if (weatherLocating) {
+      weatherLocating.abort();
+      weatherLocating = null;
+      weatherStatusNote = '';
+    }
+    weatherSearchOpen = true;
+    renderWeather(document.getElementById('root'));
+    document.getElementById('wSearchIn').focus();
+  }
+
+  function bindWeatherSearch(root, applyCity) {
+    const input = root.querySelector('#wSearchIn');
+    const results = root.querySelector('#wSearchResults');
+    let composing = false;
+    let lastQuery = null;
+    let serial = 0;
+    const search = async () => {
+      const query = input.value.trim();
+      if (query === lastQuery) return;
+      lastQuery = query;
+      const request = ++serial;
+      if (!query) {
+        results.innerHTML = `
+          <div style="font-size:10.5px;opacity:0.68;">${uiText('热门城市','熱門城市','Popular cities')}</div>
+          <div class="w-hot-pills">
+            ${CITIES.slice(0, 14).map((city, index) => `<button class="w-hot-pill" data-w-hot="${index}">${esc(city.name)}</button>`).join('')}
+          </div>`;
+        results.querySelectorAll('[data-w-hot]').forEach(button => button.onclick = () => applyCity(CITIES[Number(button.dataset.wHot)]));
+        return;
+      }
+      results.replaceChildren();
+      const response = await rpc('searchWeatherCity', {query});
+      if (request !== serial || !input.isConnected || !weatherSearchOpen || input.value.trim() !== query) return;
+      const places = Array.isArray(response.places) ? response.places : [];
+      results.innerHTML = places.length ? places.map((place, index) => `
+        <button class="w-search-item" data-w-pick="${index}">
+          <span>${esc(place.label || place.name)}</span>
+          <span style="opacity:0.65;font-size:10px;">${Number(place.lat).toFixed(1)}, ${Number(place.lon).toFixed(1)}</span>
+        </button>`).join('') : `<div style="text-align:center;opacity:0.65;padding:18px 0;font-size:11.5px;">${uiText('未找到匹配城市，请尝试输入省/市/区名称','找不到符合的城市，請試著輸入省/市/區名稱','No matches. Try a province, city or district.')}</div>`;
+      results.querySelectorAll('[data-w-pick]').forEach(button => button.onclick = () => applyCity(places[Number(button.dataset.wPick)]));
+    };
+    input.addEventListener('compositionstart', () => {
+      composing = true;
+      ++serial;
+      lastQuery = null;
+      results.replaceChildren();
+    });
+    input.addEventListener('compositionend', () => {
+      composing = false;
+      search();
+    });
+    input.oninput = event => {
+      if (!composing && !event.isComposing) search();
+    };
+    root.querySelector('#wSearchClose').onclick = () => {
+      weatherSearchOpen = false;
+      renderWeather(root);
+    };
+    search();
+  }
+
   function renderWeather(root) {
+    if (weatherSearchOpen && root.querySelector('#wSearchIn')) return;
     const city = weatherPlace?.city || '选择城市';
     const w = weatherCache;
     const [desc, iconKind, wxClass] = w ? weatherDesc(w.code, w.isDay) : [weatherStatusNote === '更新中…' ? '同步实况中' : '暂无数据', null, null];
@@ -1959,32 +2019,20 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       ${weatherSearchOpen ? `
       <div class="w-search-pop" id="wSearchPop">
         <div style="display:flex;align-items:center;gap:6px;">
-          <input class="txt-in w-search-in" id="wSearchIn" placeholder="输入城市/区县名称，如 苏州、南山…" value="${esc(weatherSearchQuery)}" />
-          <button class="pill-btn w-search-close" id="wSearchClose">取消</button>
+          <input class="txt-in w-search-in" id="wSearchIn" placeholder="${uiText('输入城市/区县名称，如 苏州、南山…','輸入城市/區縣名稱，如 蘇州、南山…','City or district name…')}" />
+          <button class="pill-btn w-search-close" id="wSearchClose">${uiText('取消','取消','Cancel')}</button>
         </div>
-        ${weatherSearchQuery.trim() ? `
-          <div class="w-search-list">
-            ${weatherSearchHits.length ? weatherSearchHits.map((p, idx) => `
-              <button class="w-search-item" data-w-pick="${idx}">
-                <span>${esc(p.label || p.name)}</span>
-                <span style="opacity:0.65;font-size:10px;">${Number(p.lat).toFixed(1)}, ${Number(p.lon).toFixed(1)}</span>
-              </button>`).join('') : `<div style="text-align:center;opacity:0.65;padding:18px 0;font-size:11.5px;">未找到匹配城市，请尝试输入省/市/区名称</div>`}
-          </div>` : `
-          <div style="font-size:10.5px;opacity:0.68;">热门城市</div>
-          <div class="w-hot-pills">
-            ${CITIES.slice(0, 14).map((c, idx) => `<button class="w-hot-pill" data-w-hot="${idx}">${esc(c.name)}</button>`).join('')}
-          </div>`}
+        <div class="w-search-list" id="wSearchResults"></div>
       </div>` : ''}`;
-    const applyCity = (name, nLat, nLon, note) => {
+    const applyCity = ({name, lat, lon}, note = '') => {
       weatherSearchOpen = false;
-      weatherSearchQuery = '';
-      weatherSearchHits = [];
-      weatherStatusNote = note || '';
-      refreshWeather(true, {city:name, lat:Number(nLat), lon:Number(nLon)});
+      weatherStatusNote = note;
+      renderWeather(root);
+      refreshWeather(true, {city:name, lat:Number(lat), lon:Number(lon)});
     };
     const locateMe = async () => {
       if (weatherLocating) return;
-      weatherLocating = true;
+      weatherSearchOpen = false;
       weatherStatusNote = '正在定位…';
       renderWeather(root);
       const endpoints = [
@@ -1994,18 +2042,22 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       ];
       let detected = null;
       for (const ep of endpoints) {
+        const controller = new AbortController();
+        weatherLocating = controller;
+        const timeout = setTimeout(() => controller.abort(), 2600);
         try {
-          const ctrl = new AbortController();
-          const tm = setTimeout(() => ctrl.abort(), 2600);
-          const r = await fetch(ep.url, { signal: ctrl.signal });
-          clearTimeout(tm);
-          const j = await r.json();
-          const hit = ep.parse(j);
+          const response = await fetch(ep.url, {signal:controller.signal});
+          const hit = ep.parse(await response.json());
+          if (weatherLocating !== controller) return;
           if (hit && Number.isFinite(hit.lat) && Number.isFinite(hit.lon)) { detected = hit; break; }
-        } catch {}
+        } catch {
+          if (weatherLocating !== controller) return;
+        } finally {
+          clearTimeout(timeout);
+        }
       }
-      weatherLocating = false;
       if (detected) {
+        const controller = weatherLocating;
         let finalName = detected.city || '当前位置';
         try {
           const qRes = await rpc('searchWeatherCity', { query: finalName });
@@ -2013,48 +2065,18 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
             finalName = qRes.places[0].name;
           }
         } catch {}
-        applyCity(finalName, detected.lat, detected.lon, '已定位');
+        if (weatherLocating !== controller) return;
+        weatherLocating = null;
+        applyCity({...detected, name:finalName}, '已定位');
       } else {
+        weatherLocating = null;
         weatherStatusNote = '定位超时，请搜索城市';
         if (KIND === 'weather') renderWeather(root);
       }
     };
     window.__wxLocate = locateMe;
-    document.getElementById('wCityBtn').onclick = () => {
-      weatherSearchOpen = true;
-      renderWeather(root);
-      const inp = document.getElementById('wSearchIn');
-      if (inp) inp.focus();
-    };
-    if (weatherSearchOpen) {
-      document.getElementById('wSearchClose').onclick = () => { weatherSearchOpen = false; renderWeather(root); };
-      const sInp = document.getElementById('wSearchIn');
-      if (sInp) {
-        sInp.oninput = async (ev) => {
-          weatherSearchQuery = ev.target.value;
-          const q = weatherSearchQuery.trim();
-          if (q) {
-            const res = await rpc('searchWeatherCity', { query: q });
-            weatherSearchHits = (res && Array.isArray(res.places)) ? res.places : [];
-          } else {
-            weatherSearchHits = [];
-          }
-          if (KIND === 'weather' && weatherSearchOpen) {
-            renderWeather(root);
-            const re = document.getElementById('wSearchIn');
-            if (re) { re.focus(); re.setSelectionRange(re.value.length, re.value.length); }
-          }
-        };
-      }
-      root.querySelectorAll('[data-w-pick]').forEach(b => b.onclick = () => {
-        const p = weatherSearchHits[Number(b.dataset.wPick)];
-        if (p) applyCity(p.name, p.lat, p.lon, '');
-      });
-      root.querySelectorAll('[data-w-hot]').forEach(b => b.onclick = () => {
-        const c = CITIES[Number(b.dataset.wHot)];
-        if (c) applyCity(c.name, c.lat, c.lon, '');
-      });
-    }
+    document.getElementById('wCityBtn').onclick = openWeatherSearch;
+    if (weatherSearchOpen) bindWeatherSearch(root, applyCity);
   }
 
   function fallbackFileIconSvg(cat) {

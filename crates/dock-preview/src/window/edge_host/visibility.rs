@@ -91,6 +91,10 @@ impl Visibility {
         !self.topmost && !self.manual && !self.fullscreen
     }
 
+    pub fn forced_hidden(&self) -> bool {
+        self.manual || self.fullscreen
+    }
+
     pub fn needs_scan(&self, now: Instant) -> bool {
         self.mode == DockMode::Smart
             && self

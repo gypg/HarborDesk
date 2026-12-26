@@ -1,5 +1,7 @@
 //! Shared, versioned preferences. Reading never writes files or startup entries.
 //! Hosts opt into consumption through `Consumer`; persistence alone is not application.
+pub mod bar_layout;
+pub mod quick_layout;
 pub mod display;
 pub mod migration;
 #[cfg(windows)]

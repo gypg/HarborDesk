@@ -51,8 +51,8 @@ impl State {
     pub(super) fn isolated(directory: &std::path::Path) -> Self {
         Self::from_store(Store::open_in(directory))
     }
-    pub(super) fn open() -> Self {
-        Self::from_store(Store::open())
+    pub(super) fn open(alternate: bool) -> Self {
+        Self::from_store(Store::open_profile(alternate))
     }
     pub(super) fn notice(&self) -> Option<String> {
         self.error
@@ -163,7 +163,8 @@ pub(super) unsafe fn system_colors() -> Option<SystemColors> {
 }
 
 pub(crate) fn cli(value: Option<&str>) -> Result<(), String> {
-    let mut store = Store::open().map_err(|e| e.to_string())?;
+    let alternate = harbor_app_preferences::shell_state::load_from_env().alternate_dock_profile();
+    let mut store = Store::open_profile(alternate).map_err(|e| e.to_string())?;
     match value {
         None => {}
         Some("dark-violet") => store

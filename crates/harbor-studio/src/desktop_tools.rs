@@ -9,11 +9,25 @@ use std::path::{Path, PathBuf};
 #[cfg(windows)]
 pub mod icon_policy;
 #[cfg(windows)]
+pub mod session;
+#[cfg(windows)]
 mod taskbar_visibility;
 #[cfg(windows)]
 pub use taskbar_visibility::taskbar_needs_repair;
 
 static TASKBAR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn restore_lock(lock: &std::sync::Mutex<()>) -> Result<std::sync::MutexGuard<'_, ()>, String> {
+    #[cfg(windows)]
+    if session::paused() {
+        return match lock.try_lock() {
+            Ok(guard) => Ok(guard),
+            Err(std::sync::TryLockError::Poisoned(error)) => Ok(error.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => Err("桌面设置正在变更，稍后重试恢复".into()),
+        };
+    }
+    Ok(lock.lock().unwrap_or_else(|error| error.into_inner()))
+}
 
 pub fn apply_saved_taskbar_policy(saved: &shell_state::ShellState) {
     if saved.taskbar_enabled {
@@ -31,7 +45,7 @@ pub fn apply_saved_taskbar_policy(saved: &shell_state::ShellState) {
 /// Release Explorer for this session while preserving the user's next-launch
 /// taskbar policy. Explicitly restoring the desktop still clears that policy.
 pub fn restore_taskbar_for_shutdown() -> Result<(), String> {
-    let _guard = TASKBAR_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+    let _guard = restore_lock(&TASKBAR_LOCK)?;
     let saved = shell_state::load_from_env();
     if !should_restore_taskbar_on_shutdown(&saved) {
         #[cfg(windows)]
@@ -291,16 +305,17 @@ mod win_impl {
         }
     }
 
-    pub fn read_system_taskbar_auto_hide() -> bool {
+    fn read_system_taskbar_auto_hide() -> Option<bool> {
         unsafe {
             let primary = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
             if primary == 0 {
-                return false;
+                return None;
             }
             let mut abd: APPBARDATA = zeroed();
             abd.cbSize = size_of::<APPBARDATA>() as u32;
             abd.hWnd = primary;
-            (SHAppBarMessage(ABM_GETSTATE, &mut abd) & (ABS_AUTOHIDE as usize)) != 0
+            let state = SHAppBarMessage(ABM_GETSTATE, &mut abd);
+            (IsWindow(primary) != 0).then_some(state & (ABS_AUTOHIDE as usize) != 0)
         }
     }
 
@@ -337,7 +352,7 @@ mod win_impl {
             effect: saved.taskbar_effect,
             auto_hide: saved.taskbar_auto_hide,
             fully_hidden: saved.taskbar_fully_hidden,
-            system_auto_hide: read_system_taskbar_auto_hide(),
+            system_auto_hide: read_system_taskbar_auto_hide().unwrap_or(false),
             system_visible,
             taskbar_count: handles.len(),
             windows_build: windows_build_number(),
@@ -350,7 +365,10 @@ mod win_impl {
         auto_hide: bool,
         fully_hidden: bool,
     ) -> Result<TaskbarStatus, String> {
-        let _guard = TASKBAR_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+        let _guard = restore_lock(&TASKBAR_LOCK)?;
+        if session::paused() {
+            return Err("Windows 正在结束会话，已暂停任务栏设置".into());
+        }
         let saved = shell_state::load_from_env();
         let clean_effect = match effect {
             "default" | "transparent" | "blur" | "acrylic" => effect,
@@ -362,7 +380,8 @@ mod win_impl {
         }
 
         let original = saved.owned_taskbar_original_auto_hide
-            .unwrap_or_else(read_system_taskbar_auto_hide);
+            .or_else(read_system_taskbar_auto_hide)
+            .ok_or("无法读取 Windows 任务栏原有设置")?;
         if enabled && saved.owned_taskbar_original_auto_hide.is_none() {
             shell_state::update_in_env(|state| state.owned_taskbar_original_auto_hide = Some(original))?;
         }
@@ -404,6 +423,18 @@ mod win_impl {
         Ok(read_taskbar_status())
     }
 
+    pub(super) fn verify_auto_hide(original: bool, mut read: impl FnMut() -> Option<bool>) -> Result<(), String> {
+        for attempt in 0..=8 {
+            if attempt > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+            if read().ok_or("Windows 任务栏已退出，无法确认自动隐藏设置")? == original {
+                return Ok(());
+            }
+        }
+        Err("Windows 尚未恢复任务栏自动隐藏设置".into())
+    }
+
     pub(super) fn release_taskbar_visuals(restore_auto_hide: Option<bool>) -> Result<(), String> {
         let mut handles = find_taskbar_windows();
         let Some(original) = restore_auto_hide else {
@@ -415,11 +446,15 @@ mod win_impl {
         }
         let visibility = taskbar_visibility::restore_all(&handles);
         set_system_taskbar_auto_hide(original)?;
+        verify_auto_hide(original, read_system_taskbar_auto_hide)?;
         let _ = apply_taskbar_accent_handles(&handles, "default");
         visibility
     }
 
     pub fn keep_taskbar_effect_alive() {
+        if session::paused() {
+            return;
+        }
         let Ok(_guard) = TASKBAR_LOCK.try_lock() else { return };
         let saved = shell_state::load_from_env();
         if !saved.taskbar_enabled || saved.owned_taskbar_original_auto_hide.is_none() {
@@ -1193,5 +1228,22 @@ mod tests {
 
         state.owned_taskbar_original_auto_hide = Some(true);
         assert!(should_restore_taskbar_on_shutdown(&state));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn taskbar_restore_needs_a_live_shell_and_confirmed_original_state() {
+        for original in [true, false] {
+            let mut states = [!original, original].into_iter();
+            win_impl::verify_auto_hide(original, || states.next()).unwrap();
+            assert_eq!(states.len(), 0);
+            assert!(win_impl::verify_auto_hide(original, || None).is_err());
+        }
+        let mut attempts = 0;
+        assert!(win_impl::verify_auto_hide(false, || {
+            attempts += 1;
+            Some(true)
+        }).is_err());
+        assert_eq!(attempts, 9);
     }
 }

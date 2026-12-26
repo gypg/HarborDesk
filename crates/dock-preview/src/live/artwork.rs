@@ -283,7 +283,21 @@ pub(super) unsafe fn dock(
     // Draw crisp running indicator dots beneath every running app icon (both pinned and live-running segments)
     let mut any_running_dot = false;
     for &id in &s.order {
-        if s.is_running(id) {
+        let attention = s.needs_attention(id);
+        if attention || s.launching(id) {
+            let slot = s.slots[id];
+            let center = slot.x + slot.width * 0.5;
+            let depth = if macos_style { 166.6 } else { 159.2 };
+            let half = if attention { 8.0 } else { 5.5 };
+            let color = match (attention, is_light) {
+                (true, true) => 0xd64509,
+                (true, false) => 0xffb24a,
+                (false, true) => 0x0062bc,
+                (false, false) => 0x65d7ff,
+            };
+            p.rounded(map(center - half, depth - 2.3, center + half, depth + 2.3), 2.3, color, 1.0);
+            any_running_dot = true;
+        } else if s.is_running(id) {
             let r = s.slots[id];
             let x = r.x + r.width / 2.;
             if macos_style {

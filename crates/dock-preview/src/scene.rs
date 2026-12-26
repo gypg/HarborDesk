@@ -25,6 +25,8 @@ pub struct Scene {
     scales: Vec<Spring>,
     press_offsets: Vec<f32>,
     bounces: Vec<Option<f32>>,
+    launch_mark: Option<usize>,
+    attention: Vec<WindowTarget>,
     pressed_id: Option<usize>,
     drag_gap_pos: Option<usize>,
     drag_gap_last_pos: Option<usize>,
@@ -217,6 +219,8 @@ impl Scene {
             scales: vec![Spring::at(1.); n],
             press_offsets: vec![0.0; n],
             bounces: vec![None; n],
+            launch_mark: None,
+            attention: Vec::new(),
             pressed_id: None,
             drag_gap_pos: None,
             drag_gap_last_pos: None,
@@ -298,7 +302,56 @@ impl Scene {
             return false;
         }
         self.windows = windows;
+        self.retain_attention();
         true
+    }
+    fn retain_attention(&mut self) {
+        self.attention.retain(|target| {
+            self.windows.values().flatten().any(|window| window.target == *target)
+        });
+    }
+    pub fn notify_window(&mut self, target: WindowTarget, animate: bool) -> bool {
+        if self.attention.contains(&target) {
+            return false;
+        }
+        let Some(slot) = self.order.iter().copied().find(|&slot| {
+            self.preview(slot).is_some_and(|(_, windows)| {
+                windows.iter().any(|window| window.target == target)
+            })
+        }) else {
+            return false;
+        };
+        self.attention.push(target);
+        if animate {
+            self.trigger_bounce(slot);
+        }
+        true
+    }
+    pub fn acknowledge_window(&mut self, hwnd: HWND) -> bool {
+        let count = self.attention.len();
+        self.attention.retain(|target| target.hwnd != hwnd);
+        count != self.attention.len()
+    }
+    pub fn needs_attention(&self, slot: usize) -> bool {
+        !self.attention.is_empty() && self.preview(slot).is_some_and(|(_, windows)| {
+            windows.iter().any(|window| self.attention.contains(&window.target))
+        })
+    }
+    pub fn mark_launch(&mut self, slot: usize, animate: bool) -> bool {
+        if slot >= self.slots.len() || self.is_separator(slot) {
+            return false;
+        }
+        self.launch_mark = Some(slot);
+        if animate {
+            self.trigger_bounce(slot);
+        }
+        true
+    }
+    pub fn launching(&self, slot: usize) -> bool {
+        self.launch_mark == Some(slot)
+    }
+    pub fn clear_launch(&mut self) -> bool {
+        self.launch_mark.take().is_some()
     }
     pub fn app_path(&self, id: usize) -> Option<&PathBuf> {
         self.app_paths.get(id).and_then(Option::as_ref)
@@ -427,6 +480,8 @@ impl Scene {
 
         // Preserve current running indicators on pinned segment (Edge & user pins)
         base.windows = windows;
+        base.attention = std::mem::take(&mut self.attention);
+        base.retain_attention();
         base.preview_keys[2] = Some(EDGE_GROUP.into());
         for i in 7..base.keys.len() {
             if let Some(prog) = layout.program(base.keys[i]) {
@@ -456,6 +511,23 @@ impl Scene {
             })
             .collect();
         base.fit_contents(max_canvas_width.min(1560.0));
+        if let Some(previous) = self.launch_mark {
+            let current = if let Some(key) = self.keys.get(previous) {
+                base.handle(*key)
+            } else if self.is_trash(previous) {
+                base.trash_id
+            } else if self.is_tray(previous) {
+                base.tray_id
+            } else {
+                self.app_path(previous).and_then(|path| {
+                    base.order.iter().copied().find(|&slot| base.app_path(slot) == Some(path))
+                })
+            };
+            if let Some(slot) = current {
+                base.launch_mark = Some(slot);
+                base.bounces[slot] = self.bounces[previous];
+            }
+        }
         base.pointer = self.pointer;
         base.layout();
         base.hot = base.pointer.and_then(|(x, y)| base.hit(x, y));
@@ -1032,6 +1104,41 @@ mod tests {
         let right_center = right_div.x + right_div.width * 0.5;
         assert!(scene.running_insertion(right_center + 2.0, 120.0, running_ids[0]).is_none());
     }
+    #[test]
+    fn launch_and_window_attention_stay_visible_without_motion_or_stale_handles() {
+        let layout = Layout::default();
+        let mut scene = Scene::from_layout(&layout);
+        let first = WindowTarget { hwnd: 321, pid: 77 };
+        let second = WindowTarget { hwnd: 322, pid: 77 };
+        let group = |targets: &[WindowTarget]| WindowGroups::from([(
+            EDGE_GROUP.into(),
+            targets.iter().copied().map(|target| AppWindow {
+                target, title: "Edge".into(), minimized: false,
+            }).collect(),
+        )]);
+        for classic in [false, true] {
+            scene.set_macos_style(classic);
+            scene.sync_running(&layout, &[], &[], group(&[first, second]), 1400.0);
+            let rest = scene.slots[2].y;
+            assert!(scene.mark_launch(2, false));
+            assert!(scene.notify_window(second, false));
+            assert!(!scene.notify_window(second, true));
+            scene.step(0.08, true);
+            assert_eq!(scene.slots[2].y, rest);
+            assert!(scene.launching(2) && scene.needs_attention(2));
+            assert!(!scene.acknowledge_window(first.hwnd));
+            assert!(scene.clear_launch() && scene.acknowledge_window(second.hwnd));
+            assert!(scene.notify_window(second, true));
+            scene.step(0.04, false);
+            assert!(scene.slots[2].y < rest);
+            scene.sync_running(&layout, &[], &[], group(&[second]), 1024.0);
+            assert!(scene.needs_attention(2));
+            scene.update_windows(group(&[WindowTarget { pid: 78, ..second }]));
+            assert!(!scene.needs_attention(2));
+            assert!(!scene.notify_window(second, true));
+        }
+    }
+
     #[test]
     fn press_and_bounce_lift_then_settle_cleanly() {
         let mut scene = Scene::default();

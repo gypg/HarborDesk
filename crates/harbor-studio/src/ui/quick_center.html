@@ -144,6 +144,7 @@ html, body {
 .mini-btn svg { width: 14px; height: 14px; }
 
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+.grid-2[hidden], .quick-strip[hidden], .tile[hidden], .qbtn[hidden] { display:none !important; }
 .tile {
   position: relative;
   display: flex; align-items: center; gap: 10px;
@@ -401,6 +402,9 @@ html, body {
       </div>
     </div>
     <div class="head-btns">
+      <button class="mini-btn" id="qc-edit" onclick="openStudioPage('quick-center')" title="编辑控制中心">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 16L16 4l4 4L8 20H4zM13 7l4 4"/></svg>
+      </button>
       <button class="mini-btn" id="qc-theme" title="切换深浅主题">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
@@ -540,35 +544,35 @@ html, body {
   </div>
 
   <div class="quick-strip">
-    <button class="qbtn" onclick="send('launchPanel',{flag:'--launcher'})">
+    <button class="qbtn" data-shortcut="launcher" onclick="send('launchPanel',{flag:'--launcher'})">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>
       <span>启动台</span>
     </button>
-    <button class="qbtn" id="qc-island-btn">
+    <button class="qbtn" data-shortcut="top" id="qc-island-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="8" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
       <span class="qbtn-row"><span>灵动岛</span></span>
     </button>
-    <button class="qbtn" onclick="send('launchPanel',{flag:'--spectrum'})">
+    <button class="qbtn" data-shortcut="spectrum" onclick="send('launchPanel',{flag:'--spectrum'})">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="14" x2="4" y2="10"/><line x1="8" y1="18" x2="8" y2="6"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="16" y1="16" x2="16" y2="8"/><line x1="20" y1="13" x2="20" y2="11"/></svg>
       <span>音频频谱</span>
     </button>
-    <button class="qbtn" onclick="openTrayPopup()">
+    <button class="qbtn" data-shortcut="tray" onclick="openTrayPopup()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/><rect x="3" y="18" width="18" height="3" rx="1.5"/></svg>
       <span>后台托盘</span>
     </button>
-    <button class="qbtn" onclick="send('triggerSnip',{})">
+    <button class="qbtn" data-shortcut="snip" onclick="send('triggerSnip',{})">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><line x1="20" y1="4" x2="8.2" y2="15.8"/><line x1="14.2" y1="14.2" x2="20" y2="20"/><line x1="8.2" y1="8.2" x2="12" y2="12"/></svg>
       <span>区域截图</span>
     </button>
-    <button class="qbtn" onclick="openStudioPage('wallpapers')">
+    <button class="qbtn" data-shortcut="wallpapers" onclick="openStudioPage('wallpapers')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-4.5-4.5L7 20"/></svg>
       <span>壁纸中心</span>
     </button>
-    <button class="qbtn" onclick="openStudioPage('organizer')">
+    <button class="qbtn" data-shortcut="organizer" onclick="openStudioPage('organizer')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
       <span>桌面收纳</span>
     </button>
-    <button class="qbtn" onclick="openStudioPage('widgets')">
+    <button class="qbtn" data-shortcut="widgets" onclick="openStudioPage('widgets')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg>
       <span>桌面组件</span>
     </button>
@@ -970,8 +974,33 @@ function applyTelemetry(t) {
   if (typeof t.gpuTempC === 'number') gpuParts.push(`${t.gpuTempC}°C`);
   document.getElementById('f-gpu').textContent = gpuParts.length ? gpuParts.join(' · ') : '--';
 }
+function applyQuickLayout(editor) {
+  const edit = document.getElementById('qc-edit');
+  edit.title = uiText('编辑控制中心','編輯控制中心','Edit Control Center');
+  edit.setAttribute('aria-label', edit.title);
+  if (!editor?.layout) return;
+  for (const [group, selector] of [['tiles','.grid-2'],['shortcuts','.quick-strip']]) {
+    const container = document.querySelector(selector);
+    const visible = editor.layout[group];
+    const buttons = new Map(Array.from(container.children, button => [button.dataset.shortcut || button.id.slice(3,-5), button]));
+    for (const [key,button] of buttons) button.hidden = !visible.includes(key);
+    container.hidden = !visible.length;
+    visible.forEach((key, index) => {
+      const button = buttons.get(key);
+      if (button && container.children[index] !== button) container.insertBefore(button,container.children[index] || null);
+    });
+    if (group === 'shortcuts') {
+      for (const item of editor.catalog) {
+        const label = buttons.get(item.key)?.querySelector('span');
+        if (item.key !== 'top' && label) label.textContent = item.label;
+      }
+    }
+  }
+}
+
 function applyState(s) {
   setUiLanguage(s.app.language);
+  applyQuickLayout(s.quickCenter);
   document.querySelector('.head-title').textContent = uiText('HarborDock 控制中心','HarborDock 控制中心','HarborDock Control Center');
   for (const [key,label] of Object.entries({
     wifi:uiText('Wi-Fi 网络','Wi-Fi 網路','Wi-Fi'), bt:uiText('蓝牙设备','藍牙裝置','Bluetooth'),

@@ -13,6 +13,7 @@ pub mod network_acceleration;
 pub mod radio;
 pub mod quick_setup;
 mod static_wallpaper;
+mod surface_editor;
 pub use static_wallpaper::restore_preview_for_shutdown;
 pub mod tray_popup;
 pub mod updater;

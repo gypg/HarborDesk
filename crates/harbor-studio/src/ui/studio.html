@@ -1730,6 +1730,17 @@ svg { display: block; }
 .mat-name { font-size: 13px; font-weight: 680; color: var(--text); }
 .mat-sub { font-size: 11px; color: var(--muted); }
 .layout-picker { container-type: inline-size; padding: 14px; }
+.surface-editor .setting-row { gap: 8px; min-height: 52px; flex-wrap:wrap; padding: 8px 0; }
+.surface-editor .surface-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.surface-editor button:disabled { opacity:.4; cursor:default; }
+.surface-editor select { padding: 0 10px; max-width: 160px; color: var(--text); border:1px solid var(--border); background:var(--control-bg); height:32px; border-radius:10px; }
+.surface-editor option { color:CanvasText; background:Canvas; }
+.surface-editor [data-step] { padding:0; width:32px; height:32px; font-size:16px; }
+.surface-preview { background:var(--control-bg); border:1px solid var(--border); border-radius:10px; position:relative; height:38px; margin:6px 0 12px; }
+.surface-preview span { position:absolute; top:5px; height:26px; text-align:center; line-height:26px; font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; border-radius:6px; background:color-mix(in srgb,var(--accent) 17%,transparent); }
+.surface-preview [data-zone="center"] { background:color-mix(in srgb,#36c795 24%,transparent); }
+.surface-preview [data-zone="right"] { background:color-mix(in srgb,#9c8afb 23%,transparent); }
+.surface-editor .surface-caption { margin: 0 0 12px; line-height:1.65; }
 .layout-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 @container (width < 540px) { .layout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .layout-grid .mat-tile { min-width: 0; gap: 4px; padding: 8px; }
@@ -2069,9 +2080,23 @@ svg { display: block; }
 .upd-prog-track { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 [data-theme="porcelain"] .upd-prog-track,
 [data-theme="warm-sand"] .upd-prog-track { background: rgba(15, 23, 42, 0.10); }
+.upd-progress-box.show {
+  position: relative; isolation: isolate; overflow: hidden;
+  border-color: hsla(var(--progress-hue), var(--progress-chroma), 57%, .42);
+}
+.upd-progress-box::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; transform-origin: left;
+  transform: scaleX(var(--progress-fraction));
+  background: linear-gradient(100deg, rgba(56,189,248,.04), hsla(var(--progress-hue),var(--progress-chroma),54%,.19));
+  transition: transform 220ms ease-out;
+}
+.upd-progress-meter { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.upd-progress-meter svg { transform: rotate(-90deg); color: hsl(var(--progress-hue),var(--progress-chroma),52%); }
+#updProgRing { transition: stroke-dashoffset 220ms ease-out; }
+#updProgLabel { min-width: 0; overflow-wrap: anywhere; }
 .upd-prog-fill {
   position: relative; height: 100%; width: 0%; border-radius: 999px; overflow: hidden;
-  background: linear-gradient(90deg, var(--accent), #38bdf8, #34d399);
+  background: linear-gradient(90deg, var(--accent), #38bdf8, hsl(var(--progress-hue),var(--progress-chroma),55%));
   box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
   transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -2080,6 +2105,10 @@ svg { display: block; }
   background: linear-gradient(105deg, transparent 22%, rgba(255, 255, 255, 0.52) 50%, transparent 78%);
   transform: translateX(-100%);
   animation: updShimmer 1.45s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .upd-progress-box::before, .upd-prog-fill, #updProgRing { transition: none; }
+  .upd-prog-fill::after, #updOrb::after, #updOrb svg { animation: none; }
 }
 @keyframes updShimmer {
   0% { transform: translateX(-100%); }
@@ -2592,15 +2621,18 @@ svg { display: block; }
         </div>
         <div class="upd-hero-copy">
           <h3 class="upd-title" id="updTitle">发现新版本</h3>
-          <div class="upd-subtitle" id="updSubtitle">GitHub Releases 已推送更新包，可一键平滑升级</div>
+          <div class="upd-subtitle" id="updSubtitle">正在核对安装包和校验清单…</div>
         </div>
       </div>
       <div class="upd-ver-row" id="updVerRow"></div>
       <div class="upd-target build-path" id="updTarget"></div>
       <div class="upd-notes" id="updNotes"></div>
       <div class="upd-channel-meta" id="updChannelMeta"></div>
-      <div class="upd-progress-box" id="updProgBox">
-        <div class="upd-prog-top"><span id="updProgLabel">正在从 GitHub 下载更新…</span><span id="updProgPct">0%</span></div>
+      <div class="upd-progress-box" id="updProgBox" role="progressbar" aria-labelledby="updProgLabel" aria-valuemin="0" aria-valuemax="100">
+        <div class="upd-prog-top"><span id="updProgLabel">正在从 GitHub 下载更新…</span><span class="upd-progress-meter">
+          <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
+            <circle cx="12" cy="12" r="9" opacity=".2"/><circle id="updProgRing" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/>
+          </svg><span id="updProgPct">0%</span></span></div>
         <div class="upd-prog-track"><div class="upd-prog-fill" id="updProgFill"></div></div>
         <div class="upd-prog-sub"><span id="updProgBytes">0 MB</span><span id="updProgSpeed">-- MB/s</span></div>
       </div>
@@ -3114,7 +3146,7 @@ svg { display: block; }
 
     const targetPath = S?.app?.executablePath || '';
     const canInstall = u.updateAvailable && u.readyToInstall && targetPath && rel.version;
-    const canDownload = u.updateAvailable && rel.assetUrl && rel.sha256Url;
+    const canDownload = Boolean(u.updateAvailable && rel.assetUrl?.trim() && rel.sha256Url?.trim());
     const target = document.getElementById('updTarget');
     target.textContent = targetPath
       ? `${uiText('更新目标：','更新目標：','Update target: ')}${targetPath}`
@@ -3125,7 +3157,8 @@ svg { display: block; }
     else if (st === 'downloading') title.textContent = '正在下载新版本';
     else if (st === 'verifying') title.textContent = '正在校验安装包完整性';
     else if (st === 'installing') title.textContent = '正在替换程序并自动重启…';
-    else if (st === 'error') title.textContent = '更新未完成';
+    else if (st === 'checking') title.textContent = uiText('正在检查更新','正在檢查更新','Checking for updates');
+    else if (st === 'error') title.textContent = u.updateAvailable ? uiText('更新未完成','更新未完成','Update incomplete') : uiText('检查更新失败','檢查更新失敗','Update check failed');
     else title.textContent = `发现新版本 ${rel.name || ('v' + (rel.version || ''))}`;
 
     if (subtitle) {
@@ -3134,10 +3167,14 @@ svg { display: block; }
       else if (st === 'verifying') subtitle.textContent = '正在核对安装包 SHA-256、程序格式和版本';
       else if (st === 'installing') subtitle.textContent = '请稍候，旧程序退出后将自动拉起新版本';
       else if (st === 'error') subtitle.textContent = '请按提示操作后重试';
-      else if (!canDownload) subtitle.textContent = uiText('缺少程序包或校验清单，请查看发布页','缺少程式包或校驗清單，請查看發布頁','Package or checksums unavailable. See the release page.');
+      else if (st === 'checking') subtitle.textContent = u.attemptSummary || uiText('正在核对安装包和校验清单…','正在核對安裝包與校驗清單…','Checking package and checksums…');
+      else if (!canDownload) subtitle.textContent = rel.assetUrl
+        ? uiText('未取得校验清单。请重试，或切换到默认网络再检查。','未取得校驗清單。請重試，或切換到預設網路再檢查。','Checksums unavailable. Retry or switch to the default network.')
+        : uiText('已读到版本说明，但未取得安装包地址。请重试或切换到默认网络。','已讀到版本說明，但未取得安裝包位址。請重試或切換到預設網路。','Release notes loaded but the package link is missing. Retry or switch to the default network.');
       else subtitle.textContent = uiText('下载完成后请核对程序路径再安装。','下載完成後請核對程式路徑再安裝。','Check the executable path before installing.');
     }
 
+    verRow.style.display = rel.version ? '' : 'none';
     verRow.innerHTML = `
       <span class="upd-ver-pill"><span class="upd-ver-old">v${esc(u.currentVersion || '')}</span><span class="upd-ver-arrow">→</span><span class="upd-ver-new">v${esc(rel.version || '')}</span></span>
       ${rel.prerelease ? '<span class="upd-meta-pill">预览版</span>' : '<span class="upd-meta-pill">正式版</span>'}
@@ -3145,7 +3182,7 @@ svg { display: block; }
       ${rel.assetSize ? `<span class="upd-meta-pill">${fmtBytes(rel.assetSize)}</span>` : ''}`;
 
     const cleanNotes = (rel.notes || '').trim() || '包含界面精修、性能优化与问题修复，推荐立即更新以获得最佳体验。';
-    notes.innerHTML = renderUpdateNotesMarkdown(cleanNotes);
+    notes.innerHTML = rel.version ? renderUpdateNotesMarkdown(cleanNotes) : '';
 
     const channelMeta = document.getElementById('updChannelMeta');
     if (channelMeta) {
@@ -3167,13 +3204,13 @@ svg { display: block; }
         const parts = [`<span class="upd-channel-pill">策略：${esc(modeLabel)}</span>`];
         if (activeCh && (st === 'checking' || st === 'downloading' || st === 'verifying' || st === 'ready')) {
           parts.push(`<span>当前通道：${esc(activeCh)}</span>`);
-        } else if (u.lastWorkingLabel) {
+        } else if (u.lastWorkingLabel && (!u.updateAvailable || canDownload)) {
           parts.push(`<span>最近可用：${esc(u.lastWorkingLabel)}</span>`);
         }
         if (resumed > 0 && st === 'downloading') {
           parts.push(`<span class="upd-channel-pill">断点续传 +${fmtBytes(resumed)}</span>`);
         }
-        if (summary && (st === 'downloading' || st === 'error' || st === 'ready')) {
+        if (summary && (st === 'downloading' || st === 'error' || st === 'ready' || (st === 'available' && !canDownload))) {
           parts.push(`<span style="color:var(--muted);">${esc(summary)}</span>`);
         }
         channelMeta.innerHTML = parts.join('');
@@ -3190,9 +3227,16 @@ svg { display: block; }
         : (Number(u.resumedBytes || 0) > 0
           ? `正在断点续传更新包…${chHint}`
           : `正在下载更新包…${chHint}`);
-      progPct.textContent = pct + '%';
+      const known = st === 'verifying' || Number(u.totalBytes || rel.assetSize) > 0;
+      if (known) progBox.setAttribute('aria-valuenow', String(pct));
+      else progBox.removeAttribute('aria-valuenow');
+      progBox.style.setProperty('--progress-fraction', String(pct / 100));
+      progBox.style.setProperty('--progress-hue', String(Math.round(212 - pct * .56)));
+      progBox.style.setProperty('--progress-chroma', (62 + Math.round(pct * .26)) + '%');
+      document.getElementById('updProgRing').style.strokeDashoffset = String(100 - pct);
+      progPct.textContent = known ? pct + '%' : '…';
       progFill.style.width = pct + '%';
-      progBytes.textContent = `${fmtBytes(u.downloadedBytes)} / ${fmtBytes(u.totalBytes || rel.assetSize || 0)}`;
+      progBytes.textContent = known ? `${fmtBytes(u.downloadedBytes)} / ${fmtBytes(u.totalBytes || rel.assetSize || 0)}` : fmtBytes(u.downloadedBytes);
       progSpeed.textContent = st === 'verifying' ? '校验中' : fmtSpeed(u.speedBps);
     }
 
@@ -3229,8 +3273,8 @@ svg { display: block; }
     } else {
       secBtn.textContent = '稍后提醒';
       secBtn.dataset.updAct = 'hide';
-      priBtn.textContent = canDownload ? uiText('下载更新包','下載更新包','Download update') : uiText('前往 GitHub 下载','前往 GitHub 下載','Open GitHub');
-      priBtn.dataset.updAct = canDownload ? 'download' : 'github';
+      priBtn.textContent = canDownload ? uiText('下载更新包','下載更新包','Download update') : uiText('重新检查更新','重新檢查更新','Check again');
+      priBtn.dataset.updAct = canDownload ? 'download' : 'retry';
       priBtn.disabled = false;
     }
   }
@@ -3249,7 +3293,9 @@ svg { display: block; }
       clearInterval(updatePollTimer);
       updatePollTimer = null;
     }
-    if (document.getElementById('updateBackdrop')?.classList.contains('open')) {
+    if (u.status === 'up_to_date' && !u.updateAvailable) {
+      closeUpdateModal();
+    } else if (document.getElementById('updateBackdrop')?.classList.contains('open')) {
       renderUpdateModal();
     }
     if (activeTab === 'settings' && activeSettingsSec === 'about') {
@@ -3267,7 +3313,7 @@ svg { display: block; }
           toast(u.error || '检查更新失败，请稍后重试');
         } else {
           const lv = u.latest && u.latest.version ? `（GitHub 最新 v${u.latest.version}）` : '';
-          toast(`当前 v${u.currentVersion} 已是最新构建${lv}`);
+          toast(uiText(`当前 v${u.currentVersion} 已是最新构建${lv}`,`目前 v${u.currentVersion} 已是最新版本`,`You are up to date (v${u.currentVersion}).`));
         }
       } else if (u.shouldAutoPrompt && S && S.app && S.app.updateReminders !== false) {
         rpc('markUpdatePrompted');
@@ -4727,6 +4773,7 @@ svg { display: block; }
               if (u.updateAvailable && u.latest) return `<button class="action-pill primary" data-open-update-modal="1">查看新版本 v${esc(u.latest.version)}</button>`;
               return `<button class="action-pill primary" data-check-update="1" ${u.status === 'checking' ? 'disabled' : ''}>${u.status === 'checking' ? '检查中…' : '检查更新'}</button>`;
             })()}
+            ${(updateState || S.update)?.updateAvailable && ['available','error'].includes((updateState || S.update)?.status) ? `<button class="action-pill" data-check-update="1">${uiText('重新检查','重新檢查','Check again')}</button>` : ''}
             <button class="action-pill" data-open-release-page="1">GitHub 发布页</button>
           </div>
         </div>
@@ -5045,6 +5092,114 @@ svg { display: block; }
     else { refreshMusicSession(); loadMusicPage(musicPage); }
   });
 
+  let barSampleIndex = 0;
+  let surfaceSaving = false;
+
+  function surfaceEditorHtml(surface, title) {
+    const isBar = surface === 'menuBar';
+    const editor = isBar ? S.menuBar.editor : S.quickCenter;
+    if (!editor) return '';
+    const names = isBar ? {
+      left:uiText('左侧','左側','Left'), center:uiText('中间','中間','Center'), right:uiText('右侧','右側','Right')
+    } : {tiles:uiText('常用开关','常用開關','Controls'), shortcuts:uiText('快捷入口','快速入口','Shortcuts')};
+    const hidden = uiText('已隐藏','已隱藏','Hidden');
+    const entries = new Map(editor.catalog.map(item => [item.key,item]));
+    const shown = Object.values(editor.layout).flat();
+    const groups = {...editor.layout, hidden:editor.catalog.map(item => item.key).filter(key => !shown.includes(key))};
+    const hint = isBar
+      ? uiText('调整项目的区域和顺序。窄屏会把放不下的项目移入「•••」。','調整項目的區域和順序。窄螢幕會把放不下的項目移入「•••」。','Move or hide items. Extra items are available under ••• on narrow screens.')
+      : uiText('调整开关和快捷入口的顺序。两套风格共用此组合。','調整開關與快速入口的順序。兩套風格共用此組合。','Reorder controls and shortcuts. Both desktop styles share this arrangement.');
+    const status = editor.canUndo ? uiText('已应用，可一次撤销本轮调整','已套用，可一次復原本輪調整','Applied · undo all changes in this session') : uiText('更改自动保存','變更自動儲存','Changes saved automatically');
+    const section = ([zone, keys]) => {
+      if (!keys.length) return '';
+      const rows = keys.map((key, index) => {
+        const label = esc(entries.get(key).label);
+        const zones = isBar ? Object.keys(names) : [entries.get(key).group];
+        const arrows = zone === 'hidden' ? '' : [-1,1].map(step => {
+          const text = step < 0 ? uiText('上移','上移','Move up') : uiText('下移','下移','Move down');
+          return `<button class="action-pill" data-step="${step}" aria-label="${text} · ${label}" title="${text}" ${keys[index + step] ? '' : 'disabled'}>${step < 0 ? '↑' : '↓'}</button>`;
+        }).join('');
+        const choices = [...zones,'hidden'].map(target => `<option value="${target}" ${zone === target ? 'selected' : ''} ${isBar && target === 'hidden' && shown.length === 1 && zone !== 'hidden' ? 'disabled' : ''}>${names[target] || hidden}</option>`).join('');
+        return `<div class="setting-row" data-item="${esc(key)}" data-zone="${zone}">
+          <span class="row-title">${label}</span><div class="surface-actions">${arrows}
+          <select aria-label="${label}" data-surface-zone>${choices}</select></div></div>`;
+      }).join('');
+      return `<div class="group-label">${names[zone] || hidden} · ${keys.length}</div><div class="setting-group">${rows}</div>`;
+    };
+    let preview = '';
+    if (isBar) {
+      const sample = editor.samples[barSampleIndex];
+      const buttons = [100,125,150].map((scale,index) => `<button class="seg-btn ${index===barSampleIndex?'active':''}" data-bar-sample="${index}" aria-pressed="${index===barSampleIndex}">${scale}%</button>`).join('');
+      const slots = sample.slots.map(slot => {
+        const zone = Object.keys(names).find(key => groups[key].includes(slot.action)) || 'right';
+        const label = entries.get(slot.action)?.label || '•••';
+        const short = {brand:'H', controlCenter:'☷', volume:'♪', more:'•••'}[slot.action] || label;
+        return `<span data-zone="${zone}" title="${esc(label)}" style="left:${slot.left/sample.width*100}%;width:${slot.width/sample.width*100}%">${esc(short)}</span>`;
+      }).join('');
+      const more = sample.overflow.map(key => esc(entries.get(key).label)).join(' · ');
+      preview = `<div class="setting-row"><span class="row-desc">${uiText('1280 px 布局示例','1280 px 配置範例','1280 px example')}</span><div class="seg-group">${buttons}</div></div>
+        <div class="surface-preview">${slots}</div>${more ? `<p class="row-desc surface-caption">••• &nbsp; ${more}</p>` : ''}`;
+    }
+    return `<section class="surface-editor" data-surface="${surface}">
+      <h3 class="settings-page-title">${title}</h3><p class="row-desc surface-caption">${hint}</p>
+      <div class="setting-group">${preview}
+        <div class="setting-row"><span class="row-desc" role="status">${status}</span>
+          <div class="surface-actions"><button class="action-pill" data-surface-op="defaults">${uiText('恢复默认','恢復預設','Defaults')}</button>
+          <button class="action-pill" data-surface-op="undo" ${editor.canUndo?'':'disabled'}>${uiText('撤销','復原','Undo')}</button>
+          <button class="action-pill primary" data-surface-op="keep" ${editor.canUndo?'':'disabled'}>${uiText('保留','保留','Keep')}</button></div>
+        </div></div>${Object.entries(groups).map(section).join('')}</section>`;
+  }
+
+  async function editSurface(control) {
+    if (surfaceSaving) return;
+    const surface = control.closest('[data-surface]').dataset.surface;
+    const operation = control.dataset.surfaceOp || 'preview';
+    const payload = {surface, operation};
+    if (operation === 'preview') {
+      const editor = surface === 'menuBar' ? S.menuBar.editor : S.quickCenter;
+      const layout = Object.fromEntries(Object.entries(editor.layout).map(([zone,keys]) => [zone,[...keys]]));
+      const {item,zone} = control.closest('[data-item]').dataset;
+      if (control.dataset.step) {
+        const keys = layout[zone];
+        const index = keys.indexOf(item);
+        const target = index + Number(control.dataset.step);
+        if (index < 0 || !keys[target]) return;
+        [keys[index],keys[target]] = [keys[target],keys[index]];
+      } else {
+        if (layout[zone]) layout[zone] = layout[zone].filter(key => key !== item);
+        if (layout[control.value]) layout[control.value].push(item);
+      }
+      payload.layout = layout;
+    }
+    surfaceSaving = true;
+    const section = control.closest('[data-surface]');
+    section.inert = true;
+    try {
+      const result = await rpc('editSurface',payload);
+      if (result?.state) syncState(result.state);
+      if (result?.error) { renderDetail(); toast(result.error); }
+    } finally {
+      section.inert = false;
+      surfaceSaving = false;
+    }
+  }
+
+  function dockMotionHtml(dock) {
+    const style = S.desktopStyle === 'macos' ? uiText('macOS 经典','macOS 經典','macOS Classic') : uiText('海港融合','海港融合','Harbor Fusion');
+    const motion = dock.motion || {launch:true, attention:true, edge:true, reduced:false};
+    const entries = [
+      ['launch',uiText('启动反馈','啟動回饋','Launch'),uiText('启动时滑入，点击应用时图标轻弹。','啟動時滑入，點擊應用程式時圖示輕彈。','Slide in on startup and bounce a clicked icon.')],
+      ['attention',uiText('窗口提醒','視窗提醒','Window attention'),uiText('后台窗口请求注意时弹跳一次，橙色标记保留到切回该窗口。','背景視窗要求注意時彈跳一次，橙色標記保留到切回該視窗。','Bounce once when a window requests attention. Its orange mark stays until you return.')],
+      ['edge',uiText('触边滑动','觸邊滑動','Edge slide'),uiText('智能避让或自动隐藏时平滑收起，触碰边缘唤回。','智慧避讓或自動隱藏時平滑收起，觸碰邊緣喚回。','Smoothly hide and reveal the Dock in smart or auto-hide mode.')],
+      ['reduced',uiText('减少动态效果','減少動態效果','Reduce motion'),uiText('直接到位，保留蓝色启动和橙色提醒标记。也遵循 Windows 动画设置。','直接到位，保留藍色啟動和橙色提醒標記。也遵循 Windows 動畫設定。','Keep blue launch and orange attention marks without movement. Windows animation settings also apply.')],
+    ];
+    return `<div class="group-label">${style} · ${uiText('动效与外观按风格保存','動效與外觀依風格儲存','Motion and appearance saved per style')}</div>
+      <div class="setting-group">${entries.map(([kind,label,hint]) => `
+        <div class="setting-row"><div class="row-copy"><div class="row-title">${label}</div><div class="row-desc">${hint}</div></div>
+          <button class="lume-switch" role="switch" aria-label="${label}" aria-checked="${!!motion[kind]}" data-dock-motion="${kind}"></button>
+        </div>`).join('')}</div>`;
+  }
+
   function renderDetail() {
     if (!S || !activeDetail) return;
     const navTitle = document.getElementById('detailNavTitle');
@@ -5054,11 +5209,14 @@ svg { display: block; }
 
     if (activeDetail === 'dock') {
       navTitle.textContent = 'Dock 栏';
-      const tabs = ['外观与材质', '位置与行为'];
+      const tabs = [uiText('外观与材质','外觀與材質','Appearance'),uiText('位置与行为','位置與行為','Position & behavior'),
+        uiText('顶栏分区','頂欄分區','Menu bar layout'),uiText('控制中心','控制中心','Control Center')];
       navList.innerHTML = tabs.map((t, i) => `<button class="settings-nav-btn ${activeDetailSub===i?'active':''}" data-dsub="${i}"><span>${t}</span></button>`).join('');
       const layout = S.desktopLayout || { presets: [] };
       const mb = S.menuBar || {};
-      if (activeDetailSub === 0) {
+      if (activeDetailSub === 2 || activeDetailSub === 3) {
+        body.innerHTML = surfaceEditorHtml(activeDetailSub === 2 ? 'menuBar' : 'quickCenter', tabs[activeDetailSub]);
+      } else if (activeDetailSub === 0) {
         body.innerHTML = `
           <h3 class="settings-page-title">外观与材质</h3>
           <div class="group-label">桌面布局 · 调整贴边 Dock 的位置和顶部组件</div>
@@ -5126,7 +5284,7 @@ svg { display: block; }
                 ${[['original','默认哑光'],['light_blue','晴空浅蓝'],['dark_violet','深紫夜色']].map(([k,l]) => `<button class="seg-btn ${d.theme===k?'active':''}" data-dock-theme="${k}">${l}</button>`).join('')}
               </div>
             </div>
-          </div>`;
+          </div>${dockMotionHtml(d)}`;
       } else {
         body.innerHTML = `
           <h3 class="settings-page-title">位置与行为</h3>
@@ -6111,7 +6269,7 @@ svg { display: block; }
     if (activeDetail) {
       let slice = null;
       if (activeDetail === 'dock') {
-        slice = { dock: S.dock, desktopStyle: S.desktopStyle, layout: S.desktopLayout, menuBar: S.menuBar };
+        slice = { dock: S.dock, desktopStyle: S.desktopStyle, layout: S.desktopLayout, menuBar: S.menuBar, quickCenter: S.quickCenter };
       } else if (activeDetail === 'island') {
         slice = { activityIsland: S.activityIsland };
       } else if (activeDetail === 'widgets') {
@@ -6241,6 +6399,7 @@ svg { display: block; }
 
     function navigateToPage(page) {
       if (page === 'appearance') openDetail('dock', 0);
+      else if (page === 'quick-center') openDetail('dock', 3);
       else if (page === 'island') openDetail('island', 0);
       else if (page === 'widgets') openDetail('widgets', 0);
       else if (page === 'wallpapers') switchTab('wallpapers');
@@ -6363,6 +6522,13 @@ svg { display: block; }
       });
       if (res && res.update) syncUpdateState(res.update);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
+      const current = res?.update || updateState;
+      if (res?.ok && current?.updateAvailable && ['available','error'].includes(current.status)
+          && (!current.latest?.assetUrl || !current.latest?.sha256Url)) {
+        updateModalManualPending = true;
+        const checked = await rpc('checkAppUpdate', {manual:true});
+        if (checked?.update) syncUpdateState(checked.update);
+      }
       return;
     }
     if (e.target.closest('[data-save-upd-proxy]')) {
@@ -6550,6 +6716,7 @@ svg { display: block; }
     }
   });
   document.addEventListener('change', async e => {
+    if (e.target.matches('[data-surface-zone]')) { await editSurface(e.target); return; }
     const toggleMirrorInput = e.target && e.target.closest && e.target.closest('[data-toggle-upd-mirror]');
     if (toggleMirrorInput) {
       const url = toggleMirrorInput.dataset.toggleUpdMirror || '';
@@ -6724,6 +6891,10 @@ svg { display: block; }
     const det = e.target.closest('[data-detail]');
     if (det) { openDetail(det.dataset.detail, 0); return; }
 
+    const sampleButton = e.target.closest('[data-bar-sample]');
+    if (sampleButton) { barSampleIndex = Number(sampleButton.dataset.barSample); renderDetail(); return; }
+    const surfaceButton = e.target.closest('[data-surface-op],[data-surface] [data-step]');
+    if (surfaceButton) { await editSurface(surfaceButton); return; }
     const dsub = e.target.closest('[data-dsub]');
     if (dsub) { activeDetailSub = Number(dsub.dataset.dsub); renderDetail(); return; }
 
@@ -6732,6 +6903,15 @@ svg { display: block; }
       const res = await rpc('setDockMaterial', { material: mat.dataset.dockMat, persist: true });
       if (res && res.state) syncState(res.state);
       if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const motionToggle = e.target.closest('[data-dock-motion]');
+    if (motionToggle) {
+      const res = await rpc('setDockMotion', {
+        kind:motionToggle.dataset.dockMotion,style:S.desktopStyle || 'fusion',enabled:motionToggle.getAttribute('aria-checked') !== 'true'
+      });
+      if (res?.state) syncState(res.state);
+      if (res?.error) toast(res.error);
       return;
     }
     const dockRecent = e.target.closest('[data-dock-recent]');
@@ -7655,9 +7835,11 @@ svg { display: block; }
       const res = await rpc('installAppUpdate', {version, target});
       if (res && res.update) syncUpdateState(res.update);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
-    } else if (act === 'github') {
-      const url = (updateState && updateState.latest && updateState.latest.htmlUrl) || '';
-      await rpc('openReleasePage', { url });
+    } else if (act === 'retry') {
+      updateModalManualPending = true;
+      const res = await rpc('checkAppUpdate', { manual: true });
+      if (res && res.update) syncUpdateState(res.update);
+      if (res && res.error) toast(res.error);
     } else {
       closeUpdateModal();
     }

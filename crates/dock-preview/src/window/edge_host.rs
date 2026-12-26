@@ -1,5 +1,6 @@
 //! Owns the window-mode transition. The shell's taskbar, work area and
 //! desktop settings are read-only; only our own HWND changes geometry.
+mod slide;
 mod visibility;
 use super::*;
 use harbor_studio::bridge::DOCK_TEMPORARILY_HIDDEN;
@@ -102,11 +103,20 @@ pub(super) struct State {
     menu: HMENU,
     _events: fullscreen::Watch,
     visibility: Visibility,
+    slide: slide::Slide,
 }
 
 impl State {
     pub(super) fn hidden(&self) -> bool {
-        matches!(self.visibility.layer(), Layer::Disabled | Layer::Suppressed)
+        !self.slide.moving() && matches!(self.visibility.layer(), Layer::Disabled | Layer::Suppressed)
+    }
+
+    pub(super) fn advance(&mut self, seconds: f32, reduced: bool, classic: bool) -> bool {
+        self.slide.advance(seconds, reduced, classic)
+    }
+
+    pub(super) fn view(&self, view: View) -> View {
+        self.slide.view(view)
     }
 }
 
@@ -116,32 +126,67 @@ pub(super) fn is_topmost() -> bool {
 
 unsafe fn reveal(hwnd: HWND) {
     if IsWindowVisible(hwnd) == 0 {
-        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         refresh(hwnd);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
     apply_z_order(hwnd);
 }
 
-unsafe fn transition(hwnd: HWND, mutate: impl FnOnce(&mut Visibility)) -> bool {
-    let Some((before, after)) = with(|ui| {
-        let policy = &mut ui.edge.as_mut()?.visibility;
-        let before = policy.layer();
-        mutate(policy);
-        Some((before, policy.layer()))
-    }).flatten() else { return false };
-    if before == after {
+pub(super) unsafe fn start(hwnd: HWND) {
+    if with(|ui| {
+        let Some(state) = ui.edge.as_mut() else { return false };
+        if state.hidden() || !ui.motion.launch || ui.reduced || ui.policy.pause_background_effects {
+            return false;
+        }
+        state.slide.retarget(false, false);
+        state.slide.retarget(true, true);
+        true
+    }) == Some(true) {
+        refresh(hwnd);
+        animate(hwnd);
+    }
+}
+
+pub(super) unsafe fn hide_at_rest(hwnd: HWND) -> bool {
+    if with(|ui| ui.edge.as_ref().is_some_and(State::hidden)) != Some(true) {
         return false;
     }
+    quiet(hwnd);
+    ShowWindow(hwnd, SW_HIDE);
+    true
+}
+
+unsafe fn transition(hwnd: HWND, mutate: impl FnOnce(&mut Visibility)) -> bool {
+    let Some((after, moving)) = with(|ui| {
+        let state = ui.edge.as_mut()?;
+        let policy = &mut state.visibility;
+        let before = policy.layer();
+        let forced = policy.forced_hidden();
+        mutate(policy);
+        let after = policy.layer();
+        let allow_motion = !forced && !policy.forced_hidden()
+            && !ui.reduced && !ui.policy.pause_background_effects && !ui.display.suspended;
+        if before == after && (!state.slide.moving() || allow_motion) {
+            return None;
+        }
+        state.slide.retarget(matches!(after, Layer::Raised | Layer::Desktop), allow_motion && ui.motion.edge);
+        Some((after, state.slide.moving()))
+    }).flatten() else { return false };
     if after == Layer::Suppressed {
         SetPropW(hwnd, DOCK_TEMPORARILY_HIDDEN, 1);
     } else {
         RemovePropW(hwnd, DOCK_TEMPORARILY_HIDDEN);
     }
-    if matches!(after, Layer::Suppressed | Layer::Disabled) {
-        quiet(hwnd);
-        ShowWindow(hwnd, SW_HIDE);
-    } else {
+    if hide_at_rest(hwnd) {
+        return true;
+    }
+    if !matches!(after, Layer::Suppressed | Layer::Disabled) {
         reveal(hwnd);
+    }
+    if moving {
+        animate(hwnd);
+    } else {
+        refresh(hwnd);
     }
     true
 }
@@ -292,7 +337,7 @@ pub(super) unsafe fn poll_edge_summon(h: HWND) {
     let _ = GetWindowRect(h, &mut dock_rc);
 
     let overlap = if scan {
-        let viewport = view(h);
+        let viewport = resting_view(h);
         let mut origin: POINT = zeroed();
         ClientToScreen(h, &mut origin);
         with(|ui| {
@@ -500,10 +545,18 @@ pub(super) unsafe fn fallback(h: HWND, reason: String) {
 
 pub(super) unsafe fn reanchor(h: HWND) {
     if active() {
+        with(|ui| {
+            if let Some(state) = ui.edge.as_mut() {
+                state.slide.advance(0.0, true, ui.macos_style);
+            }
+        });
         if let Err(e) = anchor(h) {
             fallback(h, e);
         } else {
             recheck(h);
+            if hide_at_rest(h) {
+                return;
+            }
         }
         refresh(h);
     }
@@ -598,6 +651,7 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
             menu: old_menu,
             _events: events,
             visibility: Visibility::new(saved.dock_mode, saved.dock_topmost),
+            slide: slide::Slide::visible(),
         })
     });
     let change = (|| {

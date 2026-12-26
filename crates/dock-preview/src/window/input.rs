@@ -104,9 +104,7 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
     }
 }
 pub(super) unsafe fn activate(h: HWND, i: usize) {
-    if with(|u| u.scene.trigger_bounce(i)) == Some(true) {
-        animate(h);
-    }
+    feedback::launch(h, i);
     if with(|u| u.scene.is_trash(i)).unwrap_or(false) {
         crate::actions::open_recycle_bin();
         return;
@@ -739,9 +737,7 @@ pub(super) unsafe fn drop_file(h: HWND, w: WPARAM) {
             if let Some(Target::Item(id)) = target(h, p.x, p.y) {
                 if with(|u| u.scene.is_trash(id)).unwrap_or(false) {
                     let moved = actions::recycle_files(h, &files)?;
-                    if with(|u| u.scene.trigger_bounce(id)) == Some(true) {
-                        animate(h);
-                    }
+                    feedback::launch(h, id);
                     with(|u| u.running_signature.clear());
                     super::sync_running_apps(h);
                     return Ok(format!("已将 {moved} 个项目移入废纸篓。"));

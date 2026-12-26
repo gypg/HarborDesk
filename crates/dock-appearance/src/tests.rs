@@ -796,6 +796,13 @@ fn child_process() {
             assert_eq!(store.prefs(), None);
             assert!(!root.join("Local").exists());
             store.save(prefs(Preset::Liquid)).unwrap();
+            let mut alternate = Store::open_profile(true).unwrap();
+            assert_eq!(alternate.prefs(), None);
+            alternate.save(prefs(Preset::Frosted)).unwrap();
+            assert_eq!(
+                Store::open_profile(true).unwrap().prefs(),
+                Some(prefs(Preset::Frosted))
+            );
             assert_eq!(Store::open().unwrap().prefs(), Some(prefs(Preset::Liquid)));
             assert!(root
                 .join("Local/HarborDesk/Appearance/dock-v1.json")

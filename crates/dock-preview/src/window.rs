@@ -3,6 +3,7 @@ mod appearance_pref;
 mod display;
 mod drag_ghost;
 mod edge_host;
+mod feedback;
 mod folder_stack;
 mod fullscreen;
 mod hotkeys;
@@ -14,6 +15,8 @@ mod pin_qa;
 mod pin_ui;
 #[cfg(test)]
 mod preview_qa;
+#[cfg(test)]
+mod session_qa;
 mod startup_pref;
 mod theme_pref;
 mod theme_qa;
@@ -68,6 +71,8 @@ pub enum Run<'a> {
     },
     DisplayCheck,
     ThemeCheck,
+    #[cfg(test)]
+    SessionCheck,
     Check,
     Shot(&'a Path),
     GpuFrames(&'a Path),
@@ -99,6 +104,8 @@ struct Ui {
     back: Backdrop,
     reflection: bool,
     macos_style: bool,
+    motion: harbor_app_preferences::shell_state::DockMotion,
+    shell_message: u32,
     reduced: bool,
     selected: Option<usize>,
     warning: Option<String>,
@@ -126,6 +133,29 @@ impl Ui {
 
     fn draw_reflections(&self) -> bool {
         self.reflection && !self.macos_style && !self.policy.pause_background_effects
+    }
+
+    unsafe fn apply_behavior(&mut self, shell: &harbor_app_preferences::ShellState) {
+        self.motion = shell.dock_motion();
+        self.reduced = self.motion.reduced || system_reduced();
+        self.reflection = shell.dock_reflection;
+        self.recent.set_enabled(shell.dock_recent_apps);
+    }
+
+    unsafe fn apply_look(&mut self, shell: &harbor_app_preferences::ShellState, material: bool, theme: bool) {
+        let alternate = shell.alternate_dock_profile();
+        if material {
+            self.appearance = appearance_pref::open(alternate);
+            self.mode = self.appearance.initial_mode(Mode::Liquid);
+            self.notice = self.appearance.notice();
+        }
+        if theme {
+            self.theme = theme_pref::State::open(alternate);
+            self.palette = self.theme.palette(theme_pref::system_colors());
+            if let Some(message) = self.theme.notice() {
+                self.notice = Some(message);
+            }
+        }
     }
 }
 
@@ -163,6 +193,11 @@ unsafe fn system_reduced() -> bool {
     anim == 0
 }
 unsafe fn view(h: HWND) -> View {
+    let rest = resting_view(h);
+    with(|ui| ui.edge.as_ref().map_or(rest, |state| state.view(rest))).unwrap_or(rest)
+}
+
+unsafe fn resting_view(h: HWND) -> View {
     let mut r = zeroed();
     GetClientRect(h, &mut r);
     if edge_host::active() {
@@ -381,8 +416,13 @@ unsafe fn animate(h: HWND) {
             with(|u| {
                 u.ticking = false;
                 u.scene.step(1. / 60., true);
+                if let Some(edge) = u.edge.as_mut() {
+                    edge.advance(0.0, true, u.macos_style);
+                }
             });
-            refresh(h);
+            if !edge_host::hide_at_rest(h) {
+                refresh(h);
+            }
         }
     }
 }
@@ -397,6 +437,9 @@ unsafe fn advance(h: HWND) {
         telemetry::step();
         let reduced = u.reduced || u.policy.pause_background_effects;
         u.ticking = u.scene.step(dt, reduced);
+        if let Some(edge) = u.edge.as_mut() {
+            u.ticking |= edge.advance(dt, reduced, u.macos_style);
+        }
         telemetry::pose(u.scene.width, u.scene.hot);
         if !u.ticking {
             if let Some(c) = &u.clock {
@@ -408,6 +451,9 @@ unsafe fn advance(h: HWND) {
     .unwrap_or(false);
     if !more {
         KillTimer(h, TICK);
+    }
+    if edge_host::hide_at_rest(h) {
+        return;
     }
     refresh(h);
     UpdateWindow(h);
@@ -450,9 +496,22 @@ unsafe fn command(h: HWND, id: u32) {
     }
     if id as usize == harbor_studio::bridge::SYNC_DOCK_BEHAVIOR {
         let shell = harbor_app_preferences::shell_state::load_from_env();
+        with(|ui| ui.apply_behavior(&shell));
         edge_host::reload(h, &shell);
-        with(|ui| ui.recent.set_enabled(shell.dock_recent_apps));
         sync_running_apps(h);
+        update_menu(h);
+        refresh(h);
+        return;
+    }
+    if matches!(id as usize, harbor_studio::bridge::SYNC_DOCK_MATERIAL | harbor_studio::bridge::SYNC_DOCK_THEME) {
+        if with(|ui| ui.action_log.is_none()) == Some(true) {
+            let shell = harbor_app_preferences::shell_state::load_from_env();
+            let material = id as usize == harbor_studio::bridge::SYNC_DOCK_MATERIAL;
+            with(|ui| ui.apply_look(&shell, material, !material));
+            update_menu(h);
+            refresh(h);
+            harbor_studio::notify_studio_state_changed();
+        }
         return;
     }
     if id == 182 {
@@ -520,28 +579,37 @@ unsafe fn command(h: HWND, id: u32) {
             }
             return;
         }
-        let (macos, menubar, island) = if saved_layout {
+        let shell = if saved_layout {
             let state = harbor_app_preferences::shell_state::load_from_env();
             edge_host::set_edge(h, layout_edge(&state.dock_edge));
-            (state.desktop_style == "macos", state.menubar_enabled, state.island_enabled)
+            state
         } else {
             let macos = id == 188;
-            if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|state| {
+            match harbor_app_preferences::shell_state::update_in_env(|state| {
                 state.set_desktop_style(macos);
             }) {
-                with(|ui| ui.notice = Some(error));
-                refresh(h);
-                return;
+                Ok(state) => state,
+                Err(error) => {
+                    with(|ui| ui.notice = Some(error));
+                    refresh(h);
+                    return;
+                }
             }
-            (macos, macos, !macos)
         };
+        let (macos, menubar, island) = (shell.desktop_style == "macos", shell.menubar_enabled, shell.island_enabled);
         if !menubar {
             crate::actions::close_menubar_in_process();
         }
         if !island {
             crate::actions::close_activity_island_in_process();
         }
-        with(|ui| ui.set_style(macos));
+        with(|ui| {
+            if ui.macos_style != macos {
+                ui.apply_look(&shell, true, true);
+            }
+            ui.set_style(macos);
+            ui.apply_behavior(&shell);
+        });
         if island && FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null()) == 0 {
             let _ = crate::actions::open_activity_island_in_process();
         }
@@ -683,6 +751,7 @@ unsafe fn command(h: HWND, id: u32) {
         let note = with(|u| appearance_pref::command(&mut u.appearance, u.mode, id))
             .unwrap_or_else(|| "窗口状态尚未就绪".into());
         with(|u| u.notice = Some(note));
+        harbor_studio::notify_studio_state_changed();
         update_menu(h);
         refresh(h);
         return;
@@ -696,6 +765,7 @@ unsafe fn command(h: HWND, id: u32) {
             u.notice = Some(u.theme.command(id));
             u.palette = u.theme.palette(system);
         });
+        harbor_studio::notify_studio_state_changed();
         update_menu(h);
         refresh(h);
         return;
@@ -718,7 +788,19 @@ unsafe fn command(h: HWND, id: u32) {
                 });
             }
         }
-        111 => u.reduced = !u.reduced,
+        111 => {
+            if u.action_log.is_some() {
+                u.reduced = !u.reduced;
+            } else {
+                match harbor_app_preferences::shell_state::update_in_env(|shell| {
+                    let motion = shell.update_dock_motion();
+                    motion.reduced = !motion.reduced;
+                }) {
+                    Ok(shell) => u.apply_behavior(&shell),
+                    Err(error) => u.notice = Some(error),
+                }
+            }
+        }
         112 => {
             u.back = if u.back == Backdrop::Harbor {
                 Backdrop::Grid
@@ -728,6 +810,9 @@ unsafe fn command(h: HWND, id: u32) {
         }
         _ => {}
     });
+    if matches!(id, 110 | 111) && with(|ui| ui.action_log.is_none()) == Some(true) {
+        harbor_studio::notify_studio_state_changed();
+    }
     refresh(h);
     animate(h);
 }
@@ -859,7 +944,7 @@ unsafe fn update_menu(h: HWND) {
     }
 }
 unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    use harbor_studio::desktop_tools::icon_policy;
+    use harbor_studio::desktop_tools::{icon_policy, session};
     match msg {
         theme_qa::CAPTURE_FRAME => match theme_qa::capture_current(h, w) {
             Ok(()) => 1,
@@ -876,6 +961,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             let _ = hotkeys::handle(h, w as i32);
             0
         }
+        message if message >= 0xc000 && with(|ui| ui.shell_message == message) == Some(true) => {
+            feedback::shell_event(h, w as u32, l);
+            0
+        }
         m if m != 0
             && with(|u| u.tray.as_ref().is_some_and(|t| t.taskbar_created_msg() == m))
                 == Some(true) =>
@@ -885,6 +974,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                     icon.re_register();
                 }
             });
+            feedback::register(h);
             harbor_studio::desktop_tools::keep_taskbar_effect_alive();
             0
         }
@@ -1060,6 +1150,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             advance(h);
             0
         }
+        WM_TIMER if w == feedback::CLEAR_LAUNCH => {
+            feedback::clear_launch(h);
+            0
+        }
         WM_TIMER if w == RUNNING_POLL_TIMER => {
             let changed = with(|ui| {
                 if ui.prefs.game_mode || !ui.prefs.auto_game_mode || ui.prefs.game_programs.is_empty() {
@@ -1110,7 +1204,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_SETTINGCHANGE if w == SPI_SETCLIENTAREAANIMATION as usize => {
             let r = system_reduced();
-            with(|u| u.reduced = r);
+            with(|u| u.reduced = r || u.motion.reduced);
             animate(h);
             0
         }
@@ -1171,29 +1265,26 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             refresh(h);
             0
         }
-        0x0016 => {
-            if w != 0 && with(|ui| ui.action_log.is_none()) == Some(true) {
-                icon_policy::stop(h);
+        WM_QUERYENDSESSION | WM_ENDSESSION if with(|ui| ui.action_log.is_none()) == Some(true) => {
+            let result = session::handle(h, msg, w != 0, true);
+            if msg == WM_ENDSESSION && w != 0 {
                 harbor_studio::restore_preview_for_shutdown();
                 hotkeys::unregister_all(h);
                 let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
-                let _ = harbor_studio::desktop_tools::restore_taskbar_for_shutdown();
-                let _ = harbor_studio::desktop_tools::restore_desktop_icons_for_shutdown();
             }
-            DefWindowProcW(h, msg, w, l)
+            result
         }
         WM_DESTROY => {
             if with(|ui| ui.action_log.is_none()) == Some(true) {
-                icon_policy::stop(h);
+                let _ = session::release(h);
                 harbor_studio::restore_preview_for_shutdown();
                 hotkeys::unregister_all(h);
                 let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
-                let _ = harbor_studio::desktop_tools::restore_taskbar_for_shutdown();
-                let _ = harbor_studio::desktop_tools::restore_desktop_icons_for_shutdown();
                 crate::actions::close_managed_windows();
             }
             KillTimer(h, RUNNING_POLL_TIMER);
             KillTimer(h, EDGE_SUMMON_TIMER);
+            feedback::release(h);
             hover_label::destroy();
             window_preview::destroy();
             edge_host::finish();
@@ -1418,15 +1509,16 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         }
         let (layout, persist_dir, mut notice) =
             pin_ui::initial(is_interactive(&how) || matches!(how, Run::PinDrop(_)));
-        let appearance = if is_interactive(&how) {
-            appearance_pref::open()
-        } else {
-            appearance_pref::State::disabled()
-        };
         let saved_shell = if is_interactive(&how) {
             harbor_app_preferences::shell_state::migrate_display_modes()
         } else {
             harbor_app_preferences::ShellState::default()
+        };
+        let alternate = saved_shell.alternate_dock_profile();
+        let appearance = if is_interactive(&how) {
+            appearance_pref::open(alternate)
+        } else {
+            appearance_pref::State::disabled()
         };
         let saved_edge = layout_edge(&saved_shell.dock_edge);
         let (dock_edge, mode_override) = match how {
@@ -1442,7 +1534,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             });
         }
         let theme = if is_interactive(&how) {
-            theme_pref::State::open()
+            theme_pref::State::open(alternate)
         } else {
             theme_pref::State::disabled()
         };
@@ -1490,7 +1582,9 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             back: Backdrop::Harbor,
             reflection: saved_shell.dock_reflection,
             macos_style: is_interactive(&how) && saved_shell.desktop_style == "macos",
-            reduced: system_reduced(),
+            reduced: system_reduced() || saved_shell.dock_motion().reduced,
+            motion: saved_shell.dock_motion(),
+            shell_message: 0,
             selected: None,
             warning: None,
             startup: if is_interactive(&how) {
@@ -1520,10 +1614,12 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         });
         let result = match how {
             Run::Interactive | Run::Windowed | Run::EdgeDock | Run::EdgeDockOn { .. } => {
+                harbor_studio::desktop_tools::session::request_early_shutdown();
                 with(|u| {
                     u.clock = FrameClock::new(h).ok();
                     u.tray = Some(tray::TrayIcon::register(h));
                 });
+                feedback::register(h);
                 windows_sys::Win32::UI::Shell::DragAcceptFiles(h, 1);
                 // Resolve placement before the first ShowWindow so a saved edge launch
                 // cannot flash its normal window or take focus from a fullscreen app.
@@ -1535,6 +1631,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                         with(|u| u.notice = Some(e));
                     }
                     if with(|u| u.edge.as_ref().is_some_and(edge_host::State::hidden)) != Some(true) {
+                        edge_host::start(h);
                         ShowWindow(h, SW_SHOWNOACTIVATE);
                         sync_running_apps(h);
                         edge_host::apply_z_order(h);
@@ -1587,6 +1684,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             Run::Check => hidden(h, None),
             Run::DisplayCheck => display::check(h),
             Run::ThemeCheck => theme_qa::check(h),
+            #[cfg(test)]
+            Run::SessionCheck => session_qa::check(h),
             Run::Shot(path) => hidden(h, Some(path)),
         };
         if IsWindow(h) != 0 {

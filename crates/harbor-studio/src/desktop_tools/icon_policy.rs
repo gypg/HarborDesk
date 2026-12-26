@@ -55,7 +55,10 @@ fn owner(saved: &ShellState) -> Option<IconHideSource> {
 }
 
 fn apply(request: Request) -> Result<(), String> {
-    let _lock = ICON_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = super::restore_lock(&ICON_LOCK)?;
+    if super::session::paused() && !matches!(request, Request::Release(_)) {
+        return Err("Windows 正在结束会话，已暂停桌面图标设置".into());
+    }
     let saved = shell_state::load_from_env();
     let previous = owner(&saved);
     if matches!(request, Request::Release(_)) && previous.is_none() {
@@ -81,7 +84,7 @@ fn apply(request: Request) -> Result<(), String> {
             return Err(error);
         }
     }
-    if hidden != next {
+    if hidden != next && !super::session::paused() {
         crate::notify_studio_state_changed();
     }
     Ok(())
@@ -152,6 +155,9 @@ fn run(step: impl FnOnce(&mut Runtime) -> Result<(), String>) {
 }
 
 pub fn refresh(hwnd: HWND) {
+    if super::session::paused() {
+        return;
+    }
     run(|runtime| {
         let saved = shell_state::load_from_env();
         let prefs = preferences(&saved);

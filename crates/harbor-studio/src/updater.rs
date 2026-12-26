@@ -9,6 +9,7 @@ use harbor_update_catalog::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 mod install;
+mod portable;
 #[cfg(all(windows, target_env = "msvc"))]
 pub(crate) use install::check_running_version;
 mod throughput;
@@ -57,6 +58,35 @@ pub struct ReleaseInfo {
     pub asset_url: String,
     pub asset_size: u64,
     pub sha256_url: Option<String>,
+}
+
+impl ReleaseInfo {
+    fn has_download(&self) -> bool {
+        !self.asset_name.trim().is_empty() && !self.asset_url.trim().is_empty()
+            && self.sha256_url.as_deref().is_some_and(|url| !url.trim().is_empty())
+    }
+
+    fn recover_from_manifest(&mut self, candidate: &DownloadCandidate, fetch: impl FnOnce(&str) -> Option<String>) {
+        if self.has_download() || Version::parse(&self.version).is_err() || self.tag_name != format!("v{}", self.version) {
+            return;
+        }
+        let base = format!("https://github.com/{GITHUB_REPO}/releases/download/{}", self.tag_name);
+        let sums = format!("{base}/SHA256SUMS.txt");
+        let url = candidate.mirror_prefix.as_ref().map_or_else(|| sums.clone(), |prefix| apply_mirror_prefix(prefix, &sums));
+        let Some(raw) = fetch(&url) else { return };
+        let portable = format!("HarborDock-{}-windows-x64-public.zip", self.version);
+        for name in ["HarborDock.exe", &portable] {
+            if parse_sha256sums_for_file(&raw, name).is_some() {
+                if self.asset_name != name {
+                    self.asset_size = 0;
+                }
+                self.asset_name = name.to_owned();
+                self.asset_url = format!("{base}/{name}");
+                self.sha256_url = Some(sums);
+                return;
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -1160,8 +1190,8 @@ pub fn start_download() -> Result<Value, String> {
         let Some(rel) = st.newer_release().cloned() else {
             return Err("没有比当前程序更新的版本，请重新检查更新".into());
         };
-        if rel.asset_url.trim().is_empty() || rel.sha256_url.as_deref().is_none_or(|url| url.trim().is_empty()) {
-            return Err("缺少 Windows 程序包或 SHA-256 校验清单，请前往发布页查看".into());
+        if !rel.has_download() {
+            return Err("缺少 Windows 程序包或 SHA-256 校验清单，请切换到默认网络再检查更新".into());
         }
         let cancel = Arc::new(AtomicBool::new(false));
         st.status = "downloading".to_string();
@@ -1249,6 +1279,34 @@ fn updates_dir() -> Result<PathBuf, String> {
     Ok(base.join("HarborDesk").join("updates"))
 }
 
+enum ChannelCheck {
+    Complete(Option<ReleaseInfo>),
+    MissingAssets(ReleaseInfo),
+}
+
+fn resolve_channel(
+    current_version: &str,
+    previous: Option<ReleaseInfo>,
+    attempt: Result<Option<ReleaseInfo>, String>,
+    candidate: &DownloadCandidate,
+    fetch: impl FnOnce(&str) -> Option<String>,
+) -> Result<ChannelCheck, String> {
+    let mut release = match (previous, attempt) {
+        (None, Err(error)) => return Err(error),
+        (None, Ok(None)) => return Ok(ChannelCheck::Complete(None)),
+        (Some(pending), Ok(Some(next))) if compare_versions(&next.version, &pending.version) == Ordering::Less => pending,
+        (_, Ok(Some(next))) => next,
+        (Some(pending), _) => pending,
+    };
+    if compare_versions(&release.version, current_version) == Ordering::Greater && !release.has_download() {
+        release.recover_from_manifest(candidate, fetch);
+        if !release.has_download() {
+            return Ok(ChannelCheck::MissingAssets(release));
+        }
+    }
+    Ok(ChannelCheck::Complete(Some(release)))
+}
+
 fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseInfo>, String> {
     let state = shell_state::load_from_env();
     let ui = load_ui_prefs();
@@ -1256,11 +1314,14 @@ fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseIn
     let candidates =
         build_download_candidates(GITHUB_RELEASES_ATOM, &state, &ui.last_working_channel);
     let mut errors = Vec::new();
+    let mut incomplete: Option<ReleaseInfo> = None;
 
     for (idx, candidate) in candidates.iter().enumerate() {
         if let Ok(mut st) = runtime().lock() {
             st.active_channel = candidate.label.clone();
-            if idx > 0 {
+            if incomplete.is_some() {
+                st.attempt_summary = format!("已读到新版本，正在通过 {} 补查安装包和校验清单", candidate.label);
+            } else if idx > 0 {
                 st.attempt_summary = format!("前序通道不可达，正在尝试 {}", candidate.label);
             }
         }
@@ -1278,8 +1339,17 @@ fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseIn
                 current_version,
             )
         };
-        match attempt {
-            Ok(rel) => {
+        match resolve_channel(current_version, incomplete.take(), attempt, candidate, |url| {
+            http_get_text_with_transport(url, MAX_SUMS_BYTES, &candidate.transport, 5_000).ok()
+        }) {
+            Ok(ChannelCheck::MissingAssets(release)) => {
+                harbor_app_preferences::runtime_log::warn(
+                    "updater",
+                    format!("通道 [{}] 仅返回 {} 的部分发布信息，继续补查", candidate.label, release.tag_name),
+                );
+                incomplete = Some(release);
+            }
+            Ok(ChannelCheck::Complete(rel)) => {
                 remember_working_channel(&candidate.id, &candidate.label, false);
                 if let Ok(mut st) = runtime().lock() {
                     st.active_channel = candidate.label.clone();
@@ -1299,6 +1369,12 @@ fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseIn
                 errors.push(format!("{}：{}", candidate.label, err));
             }
         }
+    }
+    if incomplete.is_some() {
+        if let Ok(mut state) = runtime().lock() {
+            state.attempt_summary = "已找到新版本，可用线路未取全安装包和校验清单".into();
+        }
+        return Ok(incomplete);
     }
     Err(errors
         .first()
@@ -1340,6 +1416,14 @@ fn fetch_latest_via_mirror_atom(
 ) -> Result<Option<ReleaseInfo>, String> {
     let atom_url = apply_mirror_prefix(mirror_prefix, GITHUB_RELEASES_ATOM);
     match fetch_latest_via_atom_url(&atom_url, Some(mirror_prefix), transport, include_prerelease) {
+        Ok(Some(release)) if !release.has_download() && compare_versions(&release.version, current_version) == Ordering::Greater => {
+            let api = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/tags/{}", release.tag_name);
+            let recovered = http_get_text_with_transport(&apply_mirror_prefix(mirror_prefix, &api), MAX_RELEASE_API_BYTES, transport, 5_000)
+                .ok()
+                .and_then(|raw| parse_github_releases_json_with_options(&raw, current_version, include_prerelease).ok().flatten())
+                .filter(|result| result.tag_name == release.tag_name && result.has_download());
+            Ok(Some(recovered.unwrap_or(release)))
+        }
         Ok(rel) => Ok(rel),
         Err(atom_err) => {
             let api_url = apply_mirror_prefix(mirror_prefix, GITHUB_RELEASES_API);
@@ -1401,7 +1485,7 @@ fn fetch_expected_sha256(
     candidates: &[DownloadCandidate],
     asset_name: &str,
     cancel: &AtomicBool,
-) -> Result<String, String> {
+) -> Result<portable::Checksums, String> {
     for candidate in candidates {
         if cancel.load(AtomicOrdering::Relaxed) {
             break;
@@ -1412,8 +1496,8 @@ fn fetch_expected_sha256(
             &candidate.transport,
             10_000,
         ) {
-            if let Some(digest) = parse_sha256sums_for_file(&raw, asset_name) {
-                return Ok(digest);
+            if let Some(checksums) = portable::Checksums::parse(&raw, asset_name) {
+                return Ok(checksums);
             }
         }
     }
@@ -1478,7 +1562,8 @@ fn perform_download_and_stage(
         let _ = fs::remove_file(&part_path);
         return Err("__CANCELLED__".into());
     }
-    let expected_sha = checksum?;
+    let checksums = checksum?;
+    let expected_sha = &checksums.package;
 
     let mut failures = Vec::new();
     for (idx, candidate) in candidates.iter().enumerate() {
@@ -1592,6 +1677,7 @@ fn perform_download_and_stage(
                         if staged_exe == final_path && executable_sha256 != actual_sha {
                             return Err("暂存程序内容已变化，请重新下载".into());
                         }
+                        checksums.verify_executable(&executable_sha256)?;
                         remember_working_channel(&candidate.id, &candidate.label, true);
                         if let Ok(mut st) = runtime().lock() {
                             st.active_channel = candidate.label.clone();
@@ -1883,7 +1969,7 @@ pub fn parse_github_releases_json_with_options(
             .map(|(_, n, u, s)| (n, u, s))
             .unwrap_or_default();
 
-        let candidate = ReleaseInfo {
+        let mut candidate = ReleaseInfo {
             version: ver,
             tag_name: tag,
             name,
@@ -1896,6 +1982,7 @@ pub fn parse_github_releases_json_with_options(
             asset_size,
             sha256_url,
         };
+        candidate.prefer_smaller_portable(&assets);
         let take = match &best {
             None => true,
             Some(prev) => compare_versions(&candidate.version, &prev.version) == Ordering::Greater,
@@ -3119,6 +3206,70 @@ mod tests {
     }
 
     #[test]
+    fn partial_mirror_skips_stale_results_and_recovers_on_another_channel() {
+        let candidate = DownloadCandidate {
+            id: "system".into(), label: "system".into(), mirror_prefix: None,
+            url: String::new(), transport: UpdateTransport::SystemProxy,
+        };
+        let version = "0.8.0-preview.1";
+        let mut partial = test_release(version);
+        partial.asset_url.clear();
+        partial.sha256_url = None;
+        let pending = resolve_channel("0.7.3", None, Ok(Some(partial)), &candidate, |_| None).unwrap();
+        let ChannelCheck::MissingAssets(release) = pending else { panic!("must continue checking") };
+        let stale = Ok(Some(test_release("0.7.3")));
+        let next = resolve_channel("0.7.3", Some(release), stale, &candidate, |_| None).unwrap();
+        let ChannelCheck::MissingAssets(release) = next else { panic!("stale feed masked preview") };
+        assert_eq!(release.version, version);
+        let failure = Err("feed unavailable".into());
+        let repaired = resolve_channel("0.7.3", Some(release.clone()), failure, &candidate, |url| {
+            assert!(url.ends_with("/v0.8.0-preview.1/SHA256SUMS.txt"));
+            Some(format!("{}  HarborDock.exe", "a".repeat(64)))
+        }).unwrap();
+        assert!(matches!(repaired, ChannelCheck::Complete(Some(found)) if found.version == version && found.has_download()));
+        let mut actual = test_release(version);
+        actual.asset_size = 25_622_528;
+        let direct = resolve_channel("0.7.3", Some(release), Ok(Some(actual)), &candidate, |_| {
+            panic!("direct response already includes both assets")
+        }).unwrap();
+        assert!(matches!(direct, ChannelCheck::Complete(Some(found)) if found.asset_size == 25_622_528));
+    }
+
+    #[test]
+    fn partial_mirror_feed_recovers_only_the_same_tag_from_matching_sums() {
+        let atom = r#"<feed><entry><link href="https://github.com/gypg/HarborDesk/releases/tag/v0.8.0-preview.1"/><title>HarborDock v0.8.0-preview.1</title></entry></feed>"#;
+        let mut release = parse_github_releases_atom(atom).unwrap().unwrap();
+        let candidate = DownloadCandidate {
+            id: "mirror".into(),
+            label: "mirror".into(),
+            mirror_prefix: Some("https://mirror.invalid/".into()),
+            url: String::new(),
+            transport: UpdateTransport::SystemProxy,
+        };
+        assert!(!release.has_download());
+        let digest = "a".repeat(64);
+        release.recover_from_manifest(&candidate, |_| Some(format!("{digest}  HarborDock-0.7.3-windows-x64-public.zip")));
+        assert!(!release.has_download());
+        release.recover_from_manifest(&candidate, |_| Some("<html>blocked</html>".into()));
+        assert!(!release.has_download());
+        let base = "https://github.com/gypg/HarborDesk/releases/download/v0.8.0-preview.1";
+        for name in ["HarborDock.exe", "HarborDock-0.8.0-preview.1-windows-x64-public.zip"] {
+            let mut repaired = release.clone();
+            repaired.recover_from_manifest(&candidate, |url| {
+                assert_eq!(url, format!("https://mirror.invalid/{base}/SHA256SUMS.txt"));
+                Some(format!("{digest}  {name}"))
+            });
+            assert!(repaired.has_download());
+            assert_eq!(repaired.asset_name, name);
+            assert_eq!(repaired.asset_url, format!("{base}/{name}"));
+            assert_eq!(repaired.sha256_url, Some(format!("{base}/SHA256SUMS.txt")));
+            repaired.recover_from_manifest(&candidate, |_| panic!("complete releases need no repair"));
+        }
+        release.tag_name = "v0.7.3".into();
+        release.recover_from_manifest(&candidate, |_| panic!("mismatched tags must be ignored"));
+    }
+
+    #[test]
     fn stable_channel_ignores_unmarked_previews_and_invalid_tags() {
         let sample = r#"[{"tag_name":"v0.7.4-preview.1","prerelease":false},
             {"tag_name":"v999.0.0-local"},{"tag_name":"v0.7.3"}]"#;
@@ -3514,7 +3665,7 @@ mod tests {
     }
 
     #[cfg(windows)]
-    fn serve_once(headers: &str, body: &[u8]) -> String {
+    pub(super) fn serve_once(headers: &str, body: &[u8]) -> String {
         use std::net::TcpListener;
 
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
@@ -3616,7 +3767,7 @@ mod tests {
         assert!(fetch_expected_sha256(&invalid, name, &cancel).is_err());
         let manifest = format!("{digest}  {name}\n");
         let fallback = [source(html), source(manifest.as_bytes())];
-        assert_eq!(fetch_expected_sha256(&fallback, name, &cancel).unwrap(), digest);
+        assert_eq!(fetch_expected_sha256(&fallback, name, &cancel).unwrap().package, digest);
     }
 
     #[cfg(windows)]

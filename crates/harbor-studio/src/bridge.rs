@@ -607,15 +607,17 @@ impl StudioBridge {
             .map(|p| p.display().to_string())
             .unwrap_or_default();
 
-        let saved_material = DockAppearanceStore::open()
+        let shell_state = harbor_app_preferences::shell_state::load_from_env();
+        let alternate = shell_state.alternate_dock_profile();
+        let saved_material = DockAppearanceStore::open_profile(alternate)
             .ok()
-            .and_then(|mut s| s.read().ok().flatten())
+            .and_then(|store| store.prefs())
             .map(|p| dock_preset_key(p.0))
             .unwrap_or("liquid");
 
-        let saved_dock_theme = DockThemeStore::open()
+        let saved_dock_theme = DockThemeStore::open_profile(alternate)
             .ok()
-            .and_then(|mut s| s.read().ok().flatten())
+            .and_then(|store| store.prefs())
             .map(|p| match p.0 {
                 DockThemePreset::DarkViolet => "dark_violet",
                 DockThemePreset::LightBlue => "light_blue",
@@ -638,7 +640,6 @@ impl StudioBridge {
         let dock_running = is_dock_running();
         let dock_visible = is_dock_visible();
         let island_running = is_activity_island_running();
-        let shell_state = harbor_app_preferences::shell_state::load_from_env();
         self.dock_edge = shell_state.dock_edge.clone();
         self.dock_reflection = shell_state.dock_reflection;
         let audio = crate::audio::read_master_audio();
@@ -771,6 +772,7 @@ impl StudioBridge {
                 "material": saved_material,
                 "edge": shell_state.dock_edge,
                 "reflection": shell_state.dock_reflection,
+                "motion": shell_state.dock_motion(),
                 "theme": saved_dock_theme,
                 "startupMode": startup_mode,
                 "running": dock_running,
@@ -783,7 +785,9 @@ impl StudioBridge {
             "desktopLayout": crate::quick_setup::layout_options(&shell_state),
             "shellDisplayMode": shell_state.shell_display_mode,
             "hardwareEnv": hardware_env,
+            "quickCenter": crate::surface_editor::quick_center(&shell_state, prefs.language),
             "menuBar": {
+                "editor": crate::surface_editor::menu_bar(&shell_state, prefs.language),
                 "running": is_menubar_running(),
                 "enabled": shell_state.menubar_enabled,
                 "topmost": shell_state.menubar_topmost,
@@ -1005,17 +1009,19 @@ impl StudioBridge {
                     .unwrap_or(true);
                 match parse_dock_preset(material) {
                     Some((preset, cmd_id)) => {
-                        send_dock_command(cmd_id);
                         let mut err_msg = None;
                         if persist {
-                            match DockAppearanceStore::open()
+                            let alternate = harbor_app_preferences::shell_state::load_from_env().alternate_dock_profile();
+                            match DockAppearanceStore::open_profile(alternate)
                                 .and_then(|mut s| s.save(DockAppearancePrefs(preset)))
                             {
                                 Ok(()) => {
-                                    send_dock_command(166);
+                                    send_dock_command(SYNC_DOCK_MATERIAL);
                                 }
                                 Err(e) => err_msg = Some(e.to_string()),
                             }
+                        } else {
+                            send_dock_command(cmd_id);
                         }
                         if let Some(err) = err_msg {
                             (
@@ -1035,6 +1041,36 @@ impl StudioBridge {
                         json!({ "type": "result", "replyTo": id, "ok": false, "error": "未知的 Dock 材质" }),
                     ),
                 }
+            }
+            "setDockMotion" => {
+                let (Some(kind), Some(enabled), Some(style)) = (
+                    req.payload["kind"].as_str(), req.payload["enabled"].as_bool(), req.payload["style"].as_str()
+                ) else {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请指定风格、动效及开关状态"}));
+                };
+                if !matches!(kind, "launch" | "attention" | "edge" | "reduced") || !matches!(style, "fusion" | "macos") {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"未知的风格或动效"}));
+                }
+                let saved = harbor_app_preferences::shell_state::update_in_env(|shell| {
+                    if shell.desktop_style != style {
+                        return;
+                    }
+                    let motion = shell.update_dock_motion();
+                    match kind {
+                        "launch" => motion.launch = enabled,
+                        "attention" => motion.attention = enabled,
+                        "edge" => motion.edge = enabled,
+                        _ => motion.reduced = enabled,
+                    }
+                });
+                match saved {
+                    Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                    Ok(shell) if shell.desktop_style != style => {
+                        return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"桌面风格已切换，请重新选择","state":self.full_state_json()}));
+                    }
+                    _ => send_dock_command(SYNC_DOCK_BEHAVIOR),
+                }
+                (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()}))
             }
             "setDockRecentApps" => {
                 let Some(enabled) = req.payload.get("enabled").and_then(Value::as_bool) else {
@@ -1105,18 +1141,13 @@ impl StudioBridge {
                     return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"macOS 经典不使用图标倒影"}));
                 }
                 let next = !shell.dock_reflection;
-                self.dock_reflection = next;
-                if is_dock_running() {
-                    send_dock_command(110);
-                } else {
-                    let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
-                        s.dock_reflection = next;
-                    });
+                if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|state| {
+                    state.dock_reflection = next;
+                }) {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error}));
                 }
-                let mut state = self.full_state_json();
-                if let Some(obj) = state.get_mut("dock").and_then(Value::as_object_mut) {
-                    obj.insert("reflection".into(), json!(next));
-                }
+                send_dock_command(SYNC_DOCK_BEHAVIOR);
+                let state = self.full_state_json();
                 (
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "已开启 Dock 倒影" } else { "已关闭 Dock 倒影" }, "state": state }),
@@ -1128,29 +1159,7 @@ impl StudioBridge {
                     .get("preset")
                     .and_then(Value::as_str)
                     .unwrap_or("original");
-                let res = match preset_name {
-                    "dark_violet" => {
-                        send_dock_command(170);
-                        DockThemeStore::open()
-                            .and_then(|mut s| s.save(DockThemePrefs(DockThemePreset::DarkViolet)))
-                    }
-                    "light_blue" => {
-                        send_dock_command(171);
-                        DockThemeStore::open()
-                            .and_then(|mut s| s.save(DockThemePrefs(DockThemePreset::LightBlue)))
-                    }
-                    "original" => {
-                        send_dock_command(172);
-                        DockThemeStore::open().and_then(|mut s| s.clear())
-                    }
-                    _ => {
-                        return (
-                            None,
-                            json!({ "type": "result", "replyTo": id, "ok": false, "error": "不支持的 Dock 配色" }),
-                        );
-                    }
-                };
-                match res {
+                match save_dock_theme(preset_name) {
                     Ok(()) => {
                         let state = self.full_state_json();
                         (
@@ -1397,22 +1406,7 @@ impl StudioBridge {
                 self.studio_theme = meta.id.to_string();
                 let pref_theme = if meta.dark { "dark" } else { "light" };
                 let _ = apply_preferences_patch(&json!({ "uiTheme": pref_theme }));
-                match meta.dock_preset {
-                    "dark_violet" => {
-                        send_dock_command(170);
-                        let _ = DockThemeStore::open()
-                            .and_then(|mut s| s.save(DockThemePrefs(DockThemePreset::DarkViolet)));
-                    }
-                    "light_blue" => {
-                        send_dock_command(171);
-                        let _ = DockThemeStore::open()
-                            .and_then(|mut s| s.save(DockThemePrefs(DockThemePreset::LightBlue)));
-                    }
-                    _ => {
-                        send_dock_command(172);
-                        let _ = DockThemeStore::open().and_then(|mut s| s.clear());
-                    }
-                }
+                let _ = save_dock_theme(meta.dock_preset);
                 send_menubar_command(8101);
                 crate::broadcast_glass_widgets_refresh();
                 let state = self.full_state_json();
@@ -1450,9 +1444,9 @@ impl StudioBridge {
                     .get("style")
                     .and_then(Value::as_str)
                     .unwrap_or("fusion");
-                let (normalized, cmd, toast) = match style {
-                    "macos" => ("macos", 188usize, "已切换为 macOS 经典风格（顶部状态栏 + Dock）"),
-                    "fusion" => ("fusion", 187usize, "已切换为海港融合风格（灵动岛 + Dock）"),
+                let toast = match style {
+                    "macos" => "已切换为 macOS 经典风格（顶部状态栏 + Dock）",
+                    "fusion" => "已切换为海港融合风格（灵动岛 + Dock）",
                     _ => {
                         return (
                             None,
@@ -1460,13 +1454,13 @@ impl StudioBridge {
                         );
                     }
                 };
-                if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|s| {
-                    s.set_desktop_style(normalized == "macos");
+                if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|state| {
+                    state.set_desktop_style(style == "macos");
                 }) {
                     return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
                 }
                 let toast = if is_dock_running() {
-                    send_dock_command(cmd);
+                    send_dock_command(crate::quick_setup::APPLY_SAVED_LAYOUT);
                     toast
                 } else {
                     "桌面风格已保存，启动 Dock 后生效"
@@ -1483,6 +1477,20 @@ impl StudioBridge {
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": toast, "state": state }),
                 )
+            }
+            "editSurface" => {
+                let result = crate::surface_editor::parse(&req.payload)
+                    .map_err(str::to_string)
+                    .and_then(harbor_app_preferences::shell_state::update_in_env);
+                if let Err(error) = result {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error}));
+                }
+                if req.payload["surface"] == "menuBar" {
+                    send_menubar_command(8106);
+                }
+                #[cfg(windows)]
+                crate::host::notify_studio_state_changed();
+                (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()}))
             }
             action @ ("toggleMenuBar" | "toggleMenuBarTopmost" | "toggleMenuBarAutoHide") => {
                 let saved = match harbor_app_preferences::shell_state::update_in_env(|state| match action {
@@ -4563,6 +4571,7 @@ pub fn normalize_page(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
         "beauty" | "beautify" => "beauty",
         "appearance" | "dock" | "theme" | "material" => "appearance",
+        "quick-center" => "quick-center",
         "island" | "activity-island" | "dynamic-island" => "island",
         "widgets" | "widget" => "widgets",
         "wallpapers" | "wallpaper" => "wallpapers",
@@ -4593,6 +4602,7 @@ pub fn studio_page_to_code(page: &str) -> usize {
         "desktop" => 11,
         "beauty" => 12,
         "about" => 13,
+        "quick-center" => 14,
         _ => 0,
     }
 }
@@ -4612,6 +4622,7 @@ pub fn studio_code_to_page(code: usize) -> &'static str {
         11 => "desktop",
         12 => "beauty",
         13 => "about",
+        14 => "quick-center",
         _ => "overview",
     }
 }
@@ -4663,6 +4674,19 @@ fn metrics_to_payload(m: &Metrics) -> TelemetryPayload {
         cpu_ready: cpu_percent.is_some(),
         gpu_ready: gpu_percent.is_some(),
     }
+}
+
+fn save_dock_theme(name: &str) -> Result<(), String> {
+    let alternate = harbor_app_preferences::shell_state::load_from_env().alternate_dock_profile();
+    let mut store = DockThemeStore::open_profile(alternate).map_err(|error| error.to_string())?;
+    match name {
+        "dark_violet" => store.save(DockThemePrefs(DockThemePreset::DarkViolet)),
+        "light_blue" => store.save(DockThemePrefs(DockThemePreset::LightBlue)),
+        "original" => store.clear(),
+        _ => return Err("不支持的 Dock 配色".into()),
+    }.map_err(|error| error.to_string())?;
+    send_dock_command(SYNC_DOCK_THEME);
+    Ok(())
 }
 
 fn dock_preset_key(p: DockPreset) -> &'static str {
@@ -5393,6 +5417,8 @@ fn is_dock_running() -> bool {
 }
 
 pub const SYNC_DOCK_BEHAVIOR: usize = 199;
+pub const SYNC_DOCK_MATERIAL: usize = 8190;
+pub const SYNC_DOCK_THEME: usize = 8191;
 #[cfg(windows)]
 pub const DOCK_TEMPORARILY_HIDDEN: *const u16 = windows_sys::core::w!("HarborDock.TemporarilyHidden.v1");
 
@@ -5712,6 +5738,7 @@ mod tests {
 
     #[test]
     fn normalizes_studio_pages_safely() {
+        assert_eq!(studio_code_to_page(studio_page_to_code("quick-center")), "quick-center");
         assert_eq!(normalize_page("appearance"), "appearance");
         assert_eq!(normalize_page("DOCK"), "appearance");
         assert_eq!(normalize_page("island"), "island");

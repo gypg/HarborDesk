@@ -66,7 +66,7 @@ use windows::{
                 IDC_ARROW, MSG, SPI_GETWORKAREA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
                 SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
                 SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WINDOWPLACEMENT, WM_ACTIVATE,
-                WM_CLOSE,
+                WM_CLOSE, WM_ENDSESSION, WM_QUERYENDSESSION,
                 WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCHITTEST,
                 WM_NCLBUTTONDOWN, WM_SHOWWINDOW, WM_SIZE, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_APPWINDOW,
                 WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP,
@@ -1146,6 +1146,13 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
     }
 }
 
+fn manages_desktop(mode: SurfaceMode) -> bool {
+    let owner = mode == SurfaceMode::Studio
+        || (mode == SurfaceMode::QuickCenter
+            && unsafe { FindWindowW(PCWSTR(wide(STUDIO_CLASS).as_ptr()), PCWSTR::null()).is_err() });
+    owner && !crate::bridge::is_dock_running()
+}
+
 unsafe extern "system" fn wnd_proc(
     hwnd: HWND,
     msg: u32,
@@ -1157,6 +1164,16 @@ unsafe extern "system" fn wnd_proc(
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
     let state_cell = &*ptr;
+
+    if matches!(msg, WM_QUERYENDSESSION | WM_ENDSESSION) {
+        let mode = state_cell.try_borrow().ok().map(|state| state.mode);
+        if let Some(mode) = mode.filter(|mode| manages_desktop(*mode)) {
+            return LRESULT(crate::desktop_tools::session::handle(
+                hwnd.0 as isize, msg, wparam.0 != 0, mode == SurfaceMode::Studio,
+            ));
+        }
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
 
     use crate::desktop_tools::icon_policy;
     if msg == icon_policy::CLICK || (msg == WM_TIMER && wparam.0 == icon_policy::IDLE_TIMER) {
@@ -2550,6 +2567,9 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         let _ = webview.remove_NavigationCompleted(nav_token);
     }
 
+    if manages_desktop(mode) {
+        crate::desktop_tools::session::request_early_shutdown();
+    }
     if mode == SurfaceMode::Studio && !crate::bridge::is_dock_running() {
         let saved = harbor_app_preferences::shell_state::load_from_env();
         crate::desktop_tools::apply_saved_taskbar_policy(&saved);
@@ -2617,13 +2637,10 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
     }
 
-    let last_panel = mode == SurfaceMode::Studio
-        || (mode == SurfaceMode::QuickCenter
-            && unsafe { FindWindowW(PCWSTR(wide(STUDIO_CLASS).as_ptr()), PCWSTR::null()).is_err() });
-    if last_panel && !crate::bridge::is_dock_running() {
+    if manages_desktop(mode) {
+        let released = crate::desktop_tools::session::release(hwnd.0 as isize);
         crate::restore_preview_for_shutdown();
-        crate::desktop_tools::restore_desktop_icons_for_shutdown()?;
-        crate::desktop_tools::restore_taskbar_for_shutdown()?;
+        released?;
     }
 
     // Suppress unused helper warnings when inspecting placement

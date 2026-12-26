@@ -14,7 +14,16 @@ use std::{
 };
 
 pub const SHELL_STATE_FILE: &str = "shell-state.json";
-const MAX_SHELL_STATE_BYTES: usize = 16384;
+const MAX_SHELL_STATE_BYTES: usize = 32768;
+
+fn optional_setting<'de, Deserializer, Setting>(source: Deserializer) -> Result<Setting, Deserializer::Error>
+where
+    Deserializer: serde::Deserializer<'de>,
+    Setting: serde::de::DeserializeOwned + Default,
+{
+    let value = serde_json::Value::deserialize(source)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
+}
 pub const MAX_UPDATE_MIRRORS: usize = 20;
 pub const DEFAULT_UPDATE_MIRROR_LIMIT: u8 = 4;
 pub const DEFAULT_UPDATE_MIRRORS: &[&str] = &[
@@ -198,6 +207,26 @@ pub fn normalize_update_mirror_url(raw: &str) -> Result<String, String> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DockMotion {
+    pub launch: bool,
+    pub attention: bool,
+    pub edge: bool,
+    pub reduced: bool,
+}
+
+impl Default for DockMotion {
+    fn default() -> Self {
+        Self {
+            launch: true,
+            attention: true,
+            edge: true,
+            reduced: false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesktopLayout {
@@ -245,11 +274,25 @@ pub struct ShellState {
     pub menubar_enabled: bool,
     pub menubar_topmost: bool,
     pub menubar_auto_hide: bool,
+    #[serde(deserialize_with = "optional_setting")]
+    pub menubar_layout: crate::bar_layout::BarLayout,
+    #[serde(deserialize_with = "optional_setting", skip_serializing_if = "Option::is_none")]
+    pub menubar_before_edit: Option<crate::bar_layout::BarLayout>,
+    #[serde(deserialize_with = "optional_setting")]
+    pub quick_center_layout: crate::quick_layout::QuickLayout,
+    #[serde(deserialize_with = "optional_setting", skip_serializing_if = "Option::is_none")]
+    pub quick_center_before_edit: Option<crate::quick_layout::QuickLayout>,
     pub dock_topmost: bool,
     pub dock_mode: DockMode,
     pub dock_recent_apps: bool,
     pub dock_edge: String,
     pub dock_reflection: bool,
+    #[serde(deserialize_with = "optional_setting")]
+    pub dock_original_macos: Option<bool>,
+    #[serde(deserialize_with = "optional_setting")]
+    pub fusion_motion: DockMotion,
+    #[serde(deserialize_with = "optional_setting")]
+    pub classic_motion: DockMotion,
     pub island_enabled: bool,
     pub island_topmost: bool,
     pub island_auto_hide: bool,
@@ -306,11 +349,18 @@ impl Default for ShellState {
             menubar_enabled: false,
             menubar_topmost: true,
             menubar_auto_hide: false,
+            menubar_layout: Default::default(),
+            menubar_before_edit: None,
+            quick_center_layout: Default::default(),
+            quick_center_before_edit: None,
             dock_topmost: false,
             dock_mode: DockMode::Desktop,
             dock_recent_apps: true,
             dock_edge: "bottom".to_string(),
             dock_reflection: true,
+            dock_original_macos: None,
+            fusion_motion: DockMotion::default(),
+            classic_motion: DockMotion::default(),
             island_enabled: true,
             island_topmost: false,
             island_auto_hide: true,
@@ -347,7 +397,29 @@ impl Default for ShellState {
 }
 
 impl ShellState {
+    pub fn alternate_dock_profile(&self) -> bool {
+        self.dock_original_macos
+            .is_some_and(|original| original != (self.desktop_style == "macos"))
+    }
+
+    pub fn dock_motion(&self) -> DockMotion {
+        if self.desktop_style == "macos" {
+            self.classic_motion
+        } else {
+            self.fusion_motion
+        }
+    }
+
+    pub fn update_dock_motion(&mut self) -> &mut DockMotion {
+        if self.desktop_style == "macos" {
+            &mut self.classic_motion
+        } else {
+            &mut self.fusion_motion
+        }
+    }
+
     pub fn set_desktop_style(&mut self, macos: bool) {
+        self.dock_original_macos.get_or_insert(self.desktop_style == "macos");
         self.desktop_style = if macos { "macos" } else { "fusion" }.into();
         self.menubar_enabled = macos;
         self.island_enabled = !macos;
@@ -363,6 +435,7 @@ impl ShellState {
     }
 
     pub fn set_desktop_layout(&mut self, layout: DesktopLayout) {
+        self.dock_original_macos.get_or_insert(self.desktop_style == "macos");
         self.desktop_style = layout.style;
         self.dock_edge = layout.edge;
         self.menubar_enabled = layout.menubar;
@@ -370,6 +443,14 @@ impl ShellState {
     }
 
     pub fn sanitized(mut self) -> Self {
+        self.menubar_layout.normalize();
+        if let Some(layout) = &mut self.menubar_before_edit {
+            layout.normalize();
+        }
+        self.quick_center_layout.normalize();
+        if let Some(layout) = &mut self.quick_center_before_edit {
+            layout.normalize();
+        }
         self.network_mode = match self.network_mode.trim().to_ascii_lowercase().as_str() {
             "cloudflare-direct" => "cloudflare-direct".to_string(),
             "custom-proxy" => "custom-proxy".to_string(),
@@ -421,6 +502,7 @@ impl ShellState {
             _ => "fusion",
         };
         self.desktop_style = normalized_style.to_string();
+        self.dock_original_macos.get_or_insert(normalized_style == "macos");
         let normalized_edge = match self.dock_edge.trim().to_ascii_lowercase().as_str() {
             "top" => "top",
             "left" => "left",
@@ -529,6 +611,9 @@ fn save_in_locked(local_app_data: &Path, state: &ShellState) -> Result<(), Strin
     fs::create_dir_all(parent).map_err(|e| format!("创建配置目录失败：{e}"))?;
 
     let payload = serde_json::to_vec_pretty(&clean).map_err(|e| e.to_string())?;
+    if payload.len() > MAX_SHELL_STATE_BYTES {
+        return Err("设置超过可读取的大小，已保留上一次配置".to_string());
+    }
     let tmp_name = format!("{SHELL_STATE_FILE}.{}.tmp", store::nonce());
     let tmp_path = parent.join(tmp_name);
     {
@@ -638,6 +723,72 @@ fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dock_motion_keeps_both_profiles_across_style_changes() {
+        let root = temp_root("style-motion");
+        let mut state: ShellState = serde_json::from_value(serde_json::json!({
+            "desktopStyle":"macos", "dockReflection":false,
+            "fusionMotion":{"launch":false,"attention":true,"edge":true,"reduced":false},
+            "classicMotion":{"launch":true,"attention":false,"edge":false,"reduced":true}
+        })).unwrap();
+        state = state.sanitized();
+        assert!(!state.alternate_dock_profile());
+        state.set_desktop_style(false);
+        save_in(&root, &state).unwrap();
+        let mut reopened = load_in(&root);
+        let _ = fs::remove_dir_all(&root);
+        assert!(reopened.alternate_dock_profile());
+        assert!(!reopened.dock_motion().launch && reopened.dock_motion().attention);
+        reopened.update_dock_motion().attention = false;
+        reopened.set_desktop_style(true);
+        assert!(!reopened.alternate_dock_profile());
+        assert!(!reopened.dock_motion().edge && reopened.dock_motion().reduced);
+        assert!(reopened.dock_motion().launch);
+        reopened.update_dock_motion().attention = true;
+        assert!(!reopened.fusion_motion.attention);
+        assert!(!reopened.dock_reflection);
+    }
+
+    #[test]
+    fn quick_center_invalid_fields_do_not_reset_other_settings() {
+        let state: ShellState = serde_json::from_value(serde_json::json!({
+            "menubarLayout": null, "quickCenterBeforeEdit": 12, "dockRecentApps": false,
+            "quickCenterLayout": {"tiles":["wifi","unknown","wifi","tray"],"shortcuts":["top","icons"]}
+        })).unwrap();
+        let clean = state.sanitized();
+        assert!(!clean.dock_recent_apps);
+        assert_eq!(clean.menubar_layout, Default::default());
+        assert!(clean.quick_center_before_edit.is_none());
+        assert_eq!(serde_json::to_value(clean.quick_center_layout).unwrap(),
+            serde_json::json!({"tiles":["wifi"],"shortcuts":["top"]}));
+    }
+
+    #[test]
+    fn quick_center_sections_survive_style_switch_and_restart() {
+        let root = temp_root("quick-sections");
+        let layout = serde_json::json!({"tiles":["taskbar","wifi"],"shortcuts":[]});
+        let state = serde_json::from_value(serde_json::json!({"quickCenterLayout":layout})).unwrap();
+        save_in(&root, &state).unwrap();
+        update_in(&root, |state| state.set_desktop_style(true)).unwrap();
+        update_in(&root, |state| state.set_desktop_style(false)).unwrap();
+        let reopened = serde_json::to_value(load_in(&root)).unwrap();
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(reopened["quickCenterLayout"], layout);
+    }
+
+    #[test]
+    fn menubar_sections_survive_style_switch_and_restart() {
+        let root = temp_root("bar-zones");
+        let layout = serde_json::json!({"left":["volume"],"center":["clock"],"right":[]});
+        let state = serde_json::from_value(serde_json::json!({"menubarLayout":layout})).unwrap();
+        save_in(&root, &state).unwrap();
+        update_in(&root, |state| state.set_desktop_style(true)).unwrap();
+        update_in(&root, |state| state.set_desktop_style(false)).unwrap();
+        let reopened = serde_json::to_value(load_in(&root)).unwrap();
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(reopened["menubarLayout"], layout);
+    }
 
     #[test]
     fn dock_recent_apps_switch_survives_style_changes() {

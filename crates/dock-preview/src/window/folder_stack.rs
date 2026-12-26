@@ -379,9 +379,8 @@ pub(super) unsafe fn drop_onto(
     if !copied {
         return Ok("已取消复制".into());
     }
-    if path(slot).as_deref() == Some(root) && with(|ui| ui.scene.trigger_bounce(slot)) == Some(true)
-    {
-        animate(owner);
+    if path(slot).as_deref() == Some(root) {
+        feedback::launch(owner, slot);
     }
     Ok(format!("已复制 {} 项到 {}", files.len(), root.display()))
 }

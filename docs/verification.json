@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 0.8.0-preview.1",
-  "binary_sha256": "3a671045303dc02800ef0e81f9759ecc9db79ae0a0ee2493411f87827952dfbc",
+  "version": "HarborDesk Dock 0.8.1-preview.1",
+  "binary_sha256": "94f426441409131d2bcb88a6f3dd65fab5ead92c7e1ecc352cac9f6437dec267",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,9 +13,13 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_app_preferences_and_dock_pins": { "passed": 64, "failed": 0, "ignored": 0 },
-    "harbor_dock_preview": { "passed": 115, "failed": 0, "ignored": 1 },
-    "harbor_studio_targeted": { "passed": 15, "failed": 0, "ignored": 1 },
+    "harbor_app_preferences": { "passed": 58, "failed": 0, "ignored": 0 },
+    "harbor_dock_appearance": { "passed": 34, "failed": 0, "ignored": 1 },
+    "harbor_dock_theme": { "passed": 32, "failed": 0, "ignored": 1 },
+    "harbor_places": { "passed": 3, "failed": 0, "ignored": 0 },
+    "harbor_studio": { "passed": 115, "failed": 0, "ignored": 5 },
+    "harbor_weather_panel": { "passed": 58, "failed": 0, "ignored": 0 },
+    "harbor_dock_preview": { "passed": 120, "failed": 0, "ignored": 1 },
     "package_public": { "passed": 3, "failed": 0 }
   },
   "validation": {
@@ -23,6 +27,10 @@
     "release_build": true,
     "studio_self_check": true,
     "isolated_binary_checks": 7,
-    "shell_style_replays": 12
+    "shell_style_replays": 12,
+    "update_dialog_replays": 6,
+    "weather_ime_replays": 6,
+    "isolated_session_end_and_cancel": true,
+    "portable_update_fixture": "v0.8.0-preview.1"
   }
 }

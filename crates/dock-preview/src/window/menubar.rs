@@ -6,6 +6,7 @@ mod reminder;
 
 use super::{modern_menu, volume_flyout, wide};
 use reminder::Banner;
+use harbor_app_preferences::bar_layout::{BarAction, BarLayout};
 use harbor_app_preferences::{runtime::preferences_changed_message, shell_state, tr, Language};
 use harbor_performance_panel::{shared_system_sampler, Metrics, SamplingSubscription, WindowsSampler};
 use std::{
@@ -52,6 +53,7 @@ pub const CMD_RELOAD_THEME: usize = 8101;
 pub const CMD_SYNC_TOPMOST: usize = 8102;
 pub const CMD_SYNC_AUTO_HIDE: usize = 8104;
 pub const CMD_OPEN_VOLUME_FLYOUT: usize = 8105;
+pub const CMD_SYNC_LAYOUT: usize = 8106;
 
 static WHEEL_BAR_HWND: AtomicIsize = AtomicIsize::new(0);
 static WHEEL_HOOK: AtomicIsize = AtomicIsize::new(0);
@@ -107,22 +109,6 @@ extern "system" {
     fn LockWorkStation() -> i32;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum BarAction {
-    Brand,
-    ActiveApp,
-    Launcher,
-    Appearance,
-    Widgets,
-    Performance,
-    Reminder,
-    NowPlaying,
-    Telemetry,
-    Volume,
-    ControlCenter,
-    Clock,
-}
-
 #[derive(Clone, Copy, Debug)]
 struct DipRect {
     x: f32,
@@ -156,6 +142,30 @@ struct HitItem {
     rect: DipRect,
     label: String,
     bold: bool,
+}
+
+fn hit_at(items: &[HitItem], scale: f32, point: LPARAM) -> Option<BarAction> {
+    let left = (point & 0xFFFF) as i16 as f32 / scale;
+    let top = ((point >> 16) & 0xFFFF) as i16 as f32 / scale;
+    items.iter().find(|item| item.rect.contains(left, top)).map(|item| item.action)
+}
+
+fn place_items(layout: &BarLayout, width: f32, mut measured: Vec<HitItem>) -> (Vec<HitItem>, Vec<BarAction>) {
+    let arrangement = layout.arrange(width, |action| {
+        measured.iter().find(|item| item.action == action).map(|item| item.rect.w)
+    });
+    let mut items = Vec::with_capacity(arrangement.slots.len());
+    for slot in arrangement.slots {
+        let rect = DipRect::new(slot.left, 0.0, slot.width, BAR_H_DIP);
+        if slot.action == BarAction::More {
+            items.push(HitItem { action: slot.action, rect, label: "•••".into(), bold: true });
+        } else if let Some(index) = measured.iter().position(|item| item.action == slot.action) {
+            let mut item = measured.swap_remove(index);
+            item.rect = rect;
+            items.push(item);
+        }
+    }
+    (items, arrangement.overflow)
 }
 
 struct BarCanvas {
@@ -860,6 +870,9 @@ struct BarState {
     open_menu: Option<BarAction>,
     tracking_leave: bool,
     items: Vec<HitItem>,
+    layout: BarLayout,
+    overflow: Vec<BarAction>,
+    pressed: Option<BarAction>,
     dpi: u32,
     interface_scale: u16,
     language: Language,
@@ -868,6 +881,31 @@ struct BarState {
 }
 
 impl BarState {
+    fn sync_layout(&mut self, layout: BarLayout) {
+        if self.layout == layout {
+            return;
+        }
+        self.pressed = None;
+        self.hover = None;
+        if !layout.contains(BarAction::NowPlaying) {
+            self.media_observer = None;
+            self.media = None;
+        } else if self.media_observer.is_none() {
+            self.media_observer = harbor_activity_island::SystemMediaObserver::start();
+        }
+        self.layout = layout;
+    }
+
+    fn animate_media(&self) -> bool {
+        self.media.as_ref().is_some_and(|media| media.playing)
+            && self.items.iter().any(|item| item.action == BarAction::NowPlaying)
+    }
+
+    fn anchor_item(&self, action: BarAction) -> Option<&HitItem> {
+        self.items.iter().find(|item| item.action == action)
+            .or_else(|| self.items.iter().find(|item| item.action == BarAction::More))
+    }
+
     fn has_reminder(&self) -> bool {
         self.banner.as_ref().and_then(Banner::title).is_some()
     }
@@ -878,6 +916,7 @@ impl BarState {
 
     fn set_fullscreen(&mut self, covered: bool) {
         if covered && !self.hidden_for_fullscreen {
+            self.pressed = None;
             self.sampler.set_active(false);
             if let Some(banner) = &mut self.banner {
                 banner.clear();
@@ -1096,29 +1135,23 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
     let Some(canvas) = &state.canvas else {
         return;
     };
-    let mut items = Vec::with_capacity(9);
-    let mut x = 10.0f32;
-    let push_left = |items: &mut Vec<HitItem>, x: &mut f32, action: BarAction, label: String, bold: bool, pad: f32| {
-        let w = if action == BarAction::Brand {
-            28.0
-        } else {
-            (unsafe { canvas.measure_width(&label, bold, false) } + pad * 2.0).clamp(36.0, 170.0)
-        };
-        items.push(HitItem {
-            action,
-            rect: DipRect::new(*x, 0.0, w, BAR_H_DIP),
-            label,
-            bold,
-        });
-        *x += w + 2.0;
-    };
-
-    push_left(&mut items, &mut x, BarAction::Brand, String::new(), true, 8.0);
+    let mut items = Vec::with_capacity(BarAction::ITEMS.len());
+    let clock_width = (unsafe { canvas.measure_width(&state.clock_text, false, false) } + 16.0).clamp(108.0, 190.0);
     let language = state.language;
     if let Some(title) = state.banner.as_ref().and_then(Banner::title) {
-        let clock_width = (unsafe { canvas.measure_width(&state.clock_text, false, false) } + 16.0).clamp(108.0, 190.0);
+        state.overflow.clear();
+        let mut start = 10.0;
+        if state.layout.contains(BarAction::Brand) && w_dip >= 100.0 {
+            items.push(HitItem {
+                action: BarAction::Brand,
+                rect: DipRect::new(start, 0.0, 28.0, BAR_H_DIP),
+                label: String::new(),
+                bold: true,
+            });
+            start += 30.0;
+        }
         let mut right = w_dip - 10.0;
-        if right - x > clock_width + 190.0 {
+        if state.layout.contains(BarAction::Clock) && right - start > clock_width + 190.0 {
             right -= clock_width;
             items.push(HitItem {
                 action: BarAction::Clock,
@@ -1128,7 +1161,7 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
             });
             right -= 8.0;
         }
-        let available = right - x;
+        let available = right - start;
         if available >= 48.0 {
             let prefix = if available > 156.0 { tr(language, "待办提醒 · ", "待辦提醒 · ", "Reminder · ") } else { "" };
             let budget = ((available - 24.0) / 14.0) as usize;
@@ -1137,7 +1170,7 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
             let width = (unsafe { canvas.measure_width(&label, true, false) } + 24.0).clamp(48.0, available);
             items.push(HitItem {
                 action: BarAction::Reminder,
-                rect: DipRect::new(((w_dip - width) * 0.5).clamp(x, (right - width).max(x)), 0.0, width, BAR_H_DIP),
+                rect: DipRect::new(((w_dip - width) * 0.5).clamp(start, (right - width).max(start)), 0.0, width, BAR_H_DIP),
                 label,
                 bold: true,
             });
@@ -1153,93 +1186,46 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
         "记事本" => tr(language, "记事本", "記事本", "Notepad"),
         name => name,
     };
-    push_left(&mut items, &mut x, BarAction::ActiveApp, app_name.into(), true, 9.0);
-    for (action, label) in [
-        (BarAction::Launcher, tr(language, "启动台", "啟動台", "Launchpad")),
-        (BarAction::Appearance, tr(language, "外观", "外觀", "Appearance")),
-        (BarAction::Widgets, tr(language, "组件", "小工具", "Widgets")),
-        (BarAction::Performance, tr(language, "性能", "效能", "Performance")),
-    ] {
-        push_left(&mut items, &mut x, action, label.to_owned(), false, 8.0);
+    for action in BarAction::ITEMS.into_iter().filter(|item| state.layout.contains(*item)) {
+        let bold = matches!(action, BarAction::Brand | BarAction::ActiveApp);
+        let label = match action {
+            BarAction::Brand | BarAction::ControlCenter => String::new(),
+            BarAction::ActiveApp => app_name.into(),
+            BarAction::Clock => state.clock_text.clone(),
+            BarAction::Volume => {
+                if state.hover == Some(action) || state.vol_badge_until.is_some_and(|until| Instant::now() < until) {
+                    if state.muted { tr(language, "静音", "靜音", "Mute").into() } else { format!("{}%", state.volume) }
+                } else {
+                    String::new()
+                }
+            }
+            BarAction::Telemetry => format_telemetry_strip(&state.metrics, language),
+            BarAction::NowPlaying => {
+                let Some(media) = &state.media else { continue };
+                format_now_playing_pill(media)
+            }
+            _ => action.caption(language).into(),
+        };
+        let measure = |compact| unsafe { canvas.measure_width(&label, bold, compact) };
+        let width = match action {
+            BarAction::Brand => 28.0,
+            BarAction::Volume if label.is_empty() => 28.0,
+            BarAction::Volume => 58.0,
+            BarAction::Clock => clock_width,
+            BarAction::ControlCenter => 30.0,
+            BarAction::Telemetry => (measure(true) + 18.0).clamp(80.0, 340.0),
+            BarAction::NowPlaying => (measure(true) + 30.0).clamp(76.0, 220.0),
+            _ => (measure(false) + 16.0).clamp(36.0, 170.0),
+        };
+        items.push(HitItem { action, rect: DipRect::new(0.0, 0.0, width, BAR_H_DIP), label, bold });
     }
-    let left_items = items.len();
-
-    let mut rx = w_dip - 10.0;
-    let clock_w = (unsafe { canvas.measure_width(&state.clock_text, false, false) } + 16.0).clamp(108.0, 190.0);
-    rx -= clock_w;
-    items.push(HitItem {
-        action: BarAction::Clock,
-        rect: DipRect::new(rx, 0.0, clock_w, BAR_H_DIP),
-        label: state.clock_text.clone(),
-        bold: false,
-    });
-
-    rx -= 30.0 + 4.0;
-    items.push(HitItem {
-        action: BarAction::ControlCenter,
-        rect: DipRect::new(rx, 0.0, 30.0, BAR_H_DIP),
-        label: String::new(),
-        bold: false,
-    });
-
-    let show_vol_label = state
-        .vol_badge_until
-        .is_some_and(|until| Instant::now() < until)
-        || state.hover == Some(BarAction::Volume);
-    let vol_label = if show_vol_label {
-        if state.muted {
-            tr(language, "静音", "靜音", "Mute").to_string()
-        } else {
-            format!("{}%", state.volume)
-        }
-    } else {
-        String::new()
-    };
-    let vol_w = if vol_label.is_empty() { 28.0 } else { 58.0 };
-    rx -= vol_w + 2.0;
-    items.push(HitItem {
-        action: BarAction::Volume,
-        rect: DipRect::new(rx, 0.0, vol_w, BAR_H_DIP),
-        label: vol_label,
-        bold: false,
-    });
-
-    if x > rx - 8.0 {
-        let visible = items[..left_items].iter().take_while(|item| item.rect.x + item.rect.w <= rx - 8.0).count();
-        items.drain(visible..left_items);
-    }
-    let telem = format_telemetry_strip(&state.metrics, language);
-    let telem_w = (unsafe { canvas.measure_width(&telem, false, true) } + 18.0).clamp(80.0, 340.0);
-    if rx - telem_w - 8.0 > x + 12.0 {
-        rx -= telem_w + 6.0;
-        items.push(HitItem {
-            action: BarAction::Telemetry,
-            rect: DipRect::new(rx, 0.0, telem_w, BAR_H_DIP),
-            label: telem,
-            bold: false,
-        });
-    }
-    if let Some(ref media) = state.media {
-        let label = format_now_playing_pill(media);
-        let media_w =
-            (unsafe { canvas.measure_width(&label, false, true) } + 30.0).clamp(76.0, 220.0);
-        if rx - media_w - 10.0 > x + 14.0 {
-            rx -= media_w + 6.0;
-            items.push(HitItem {
-                action: BarAction::NowPlaying,
-                rect: DipRect::new(rx, 0.0, media_w, BAR_H_DIP),
-                label,
-                bold: false,
-            });
-        }
-    }
-    state.items = items;
+    (state.items, state.overflow) = place_items(&state.layout, w_dip, items);
 }
 
 fn render_bar(hwnd: HWND) {
     with_bar(|s| {
         let scale = s.scale();
-        let w_px = (s.mon_rect.right - s.mon_rect.left).max(640);
+        let w_px = (s.mon_rect.right - s.mon_rect.left).max(1);
         let h_px = (BAR_H_DIP * scale).round().max(24.0) as i32;
         let w_dip = w_px as f32 / scale;
         if s.canvas.is_none() {
@@ -1323,7 +1309,7 @@ fn needs_anim(s: &BarState) -> bool {
         None => s.hover_pill_alpha > 0.015,
     };
     let visible = !s.auto_hide || s.auto_hide_visible || s.slide_t > 0.01;
-    let eq_playing = visible && !s.has_reminder() && s.media.as_ref().is_some_and(|m| m.playing);
+    let eq_playing = visible && s.animate_media();
     slide_moving || (visible && hover_moving) || eq_playing
 }
 
@@ -1376,7 +1362,7 @@ unsafe fn sync_appbar_registration(hwnd: HWND) {
         if already_registered {
             unregister_appbar(hwnd);
         }
-        let w = (mon_rect.right - mon_rect.left).max(640);
+        let w = (mon_rect.right - mon_rect.left).max(1);
         let h = bar_height_px(scale);
         let insert = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
         SetWindowPos(
@@ -1422,7 +1408,7 @@ unsafe fn sync_appbar_registration(hwnd: HWND) {
     SHAppBarMessage(ABM_QUERYPOS, &mut abd);
     abd.rc.bottom = abd.rc.top + h_px;
     SHAppBarMessage(ABM_SETPOS, &mut abd);
-    let w = (abd.rc.right - abd.rc.left).max(640);
+    let w = (abd.rc.right - abd.rc.left).max(1);
     let h = (abd.rc.bottom - abd.rc.top).max(24);
     let insert = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
     SetWindowPos(
@@ -1485,10 +1471,7 @@ fn item_dropdown_anchor(action: BarAction) -> POINT {
     with_bar(|s| {
         let scale = s.scale();
         let y = s.mon_rect.top + (BAR_H_DIP * scale).round() as i32 + 2;
-        let x = s
-            .items
-            .iter()
-            .find(|i| i.action == action)
+        let x = s.anchor_item(action)
             .map(|i| {
                 let left = s.mon_rect.left + (i.rect.x * scale).round() as i32;
                 if matches!(
@@ -1781,6 +1764,25 @@ unsafe fn show_widgets_dropdown(hwnd: HWND) {
 
 fn execute_bar_action(hwnd: HWND, action: BarAction) {
     match action {
+        BarAction::More => {
+            let Some((actions, language)) = with_bar(|state| {
+                state.open_menu = Some(BarAction::More);
+                (state.overflow.clone(), state.language)
+            }) else { return };
+            let entries = actions.iter().enumerate().map(|(index, item)| {
+                modern_menu::Entry::action(index as u32 + 1, item.caption(language), modern_menu::Icon::Open)
+            }).collect();
+            let command = unsafe { modern_menu::show(hwnd, item_dropdown_anchor(action), entries) };
+            let selected = with_bar(|state| {
+                state.open_menu = None;
+                let item = *actions.get(command.checked_sub(1)? as usize)?;
+                (!state.has_reminder() && state.layout.contains(item) && !state.hidden_for_fullscreen).then_some(item)
+            }).flatten();
+            render_bar(hwnd);
+            if let Some(item) = selected {
+                execute_bar_action(hwnd, item);
+            }
+        }
         BarAction::Brand => unsafe { show_brand_dropdown(hwnd) },
         BarAction::ActiveApp => unsafe { show_active_app_dropdown(hwnd) },
         BarAction::Launcher => send_dock_cmd(180),
@@ -1813,10 +1815,12 @@ fn execute_bar_action(hwnd: HWND, action: BarAction) {
             let anchor = with_bar(|s| {
                 let scale = s.scale();
                 let h_px = (BAR_H_DIP * scale).round() as i32;
+                let rect = s.anchor_item(action).map(|item| item.rect);
+                let left = s.mon_rect.left + (rect.map_or(10.0, |rect| rect.x) * scale).round() as i32;
                 harbor_control_center::Bounds {
-                    left: s.mon_rect.right - 220,
+                    left,
                     top: s.mon_rect.top,
-                    right: s.mon_rect.right - 12,
+                    right: left + (rect.map_or(30.0, |rect| rect.w) * scale).round() as i32,
                     bottom: s.mon_rect.top + h_px,
                 }
             });
@@ -2095,7 +2099,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 }
 
                 let visible = !s.auto_hide || s.auto_hide_visible || s.slide_t > 0.01;
-                if visible && !s.has_reminder() && s.media.as_ref().is_some_and(|m| m.playing) {
+                if visible && s.animate_media() {
                     s.eq_phase = (s.eq_phase + dt * 4.4) % std::f32::consts::TAU;
                     should_paint = true;
                 }
@@ -2125,7 +2129,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             }
             let hidden = with_bar(|s| {
                 let hidden = s.session_locked || s.hidden_for_fullscreen || (s.auto_hide && !s.auto_hide_visible && s.slide_t <= 0.01);
-                s.sampler.set_active(!hidden);
+                s.sampler.set_active(!hidden && !s.has_reminder() && s.layout.contains(BarAction::Telemetry));
                 hidden
             })
             .unwrap_or(false);
@@ -2153,18 +2157,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_MBUTTONUP => {
-            let px = (lp & 0xFFFF) as i16 as f32;
-            let py = ((lp >> 16) & 0xFFFF) as i16 as f32;
-            let hit = with_bar(|s| {
-                let scale = s.scale();
-                let dx = px / scale;
-                let dy = py / scale;
-                s.items
-                    .iter()
-                    .find(|item| item.rect.contains(dx, dy))
-                    .map(|item| item.action)
-            })
-            .flatten();
+            let hit = with_bar(|state| hit_at(&state.items, state.scale(), lp)).flatten();
             if hit == Some(BarAction::NowPlaying) {
                 with_bar(|state| {
                     use harbor_activity_island::MusicAction;
@@ -2202,8 +2195,6 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_MOUSEMOVE => {
-            let px = (lp & 0xFFFF) as i16 as f32;
-            let py = ((lp >> 16) & 0xFFFF) as i16 as f32;
             let changed = with_bar(|s| {
                 if !s.tracking_leave {
                     let mut tme = TRACKMOUSEEVENT {
@@ -2215,14 +2206,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                     TrackMouseEvent(&mut tme);
                     s.tracking_leave = true;
                 }
-                let scale = s.scale();
-                let dx = px / scale;
-                let dy = py / scale;
-                let next = s
-                    .items
-                    .iter()
-                    .find(|item| item.rect.contains(dx, dy))
-                    .map(|item| item.action);
+                let next = hit_at(&s.items, s.scale(), lp);
                 if next != s.hover {
                     s.hover = next;
                     true
@@ -2240,6 +2224,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         WM_MOUSELEAVE => {
             let changed = with_bar(|s| {
                 s.tracking_leave = false;
+                s.pressed = None;
                 s.hover.take().is_some()
             })
             .unwrap_or(false);
@@ -2249,19 +2234,15 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             }
             0
         }
+        WM_LBUTTONDOWN => {
+            with_bar(|state| state.pressed = hit_at(&state.items, state.scale(), lp));
+            0
+        }
         WM_LBUTTONUP => {
-            let px = (lp & 0xFFFF) as i16 as f32;
-            let py = ((lp >> 16) & 0xFFFF) as i16 as f32;
-            let hit = with_bar(|s| {
-                let scale = s.scale();
-                let dx = px / scale;
-                let dy = py / scale;
-                s.items
-                    .iter()
-                    .find(|item| item.rect.contains(dx, dy))
-                    .map(|item| item.action)
-            })
-            .flatten();
+            let hit = with_bar(|state| {
+                let pressed = state.pressed.take()?;
+                hit_at(&state.items, state.scale(), lp).filter(|action| *action == pressed)
+            }).flatten();
             if let Some(action) = hit {
                 execute_bar_action(hwnd, action);
             }
@@ -2280,6 +2261,11 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                     s.accent_rgb = accent_rgb;
                 });
                 render_bar(hwnd);
+            } else if cmd == CMD_SYNC_LAYOUT {
+                let layout = shell_state::load_from_env().menubar_layout;
+                with_bar(|state| state.sync_layout(layout));
+                render_bar(hwnd);
+                sync_anim_timer(hwnd);
             } else if cmd == CMD_SYNC_TOPMOST {
                 let next = harbor_app_preferences::shell_state::load_from_env().menubar_topmost;
                 if let Some(pin) = with_bar(|state| {
@@ -2346,12 +2332,14 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         m if m != 0 && m == preferences_changed_message() => {
             let (dark, accent_rgb) = load_theme_visual();
-            let next_mode = shell_state::load_from_env().shell_display_mode;
+            let saved = shell_state::load_from_env();
+            let next_mode = saved.shell_display_mode;
             let prefs = harbor_app_preferences::load_from_env();
             let mode_changed = with_bar(|s| {
                 s.dark = dark;
                 s.accent_rgb = accent_rgb;
                 s.language = prefs.language;
+                s.sync_layout(saved.menubar_layout);
                 s.clock_text = format_clock(s.language);
                 if s.display_mode != next_mode || s.interface_scale != prefs.interface_scale {
                     s.interface_scale = prefs.interface_scale;
@@ -2429,12 +2417,13 @@ pub fn run() -> Result<()> {
         let (dark, accent_rgb) = load_theme_visual();
         let (mon_rect, init_dpi) = resolve_target_monitor(&saved.shell_display_mode);
         let mut sampler = shared_system_sampler().subscribe();
-        sampler.set_active(!saved.menubar_auto_hide);
+        sampler.set_active(!saved.menubar_auto_hide && saved.menubar_layout.contains(BarAction::Telemetry));
         let initial_metrics = sampler.tick().unwrap_or_default();
 
         let (init_app, init_hwnd) = sample_foreground_app("HarborDock", 0);
         let init_audio = harbor_studio::audio::read_master_audio();
-        let media_observer = harbor_activity_island::SystemMediaObserver::start();
+        let media_observer = saved.menubar_layout.contains(BarAction::NowPlaying)
+            .then(harbor_activity_island::SystemMediaObserver::start).flatten();
         let init_media = media_observer.as_ref().and_then(|o| o.latest());
         BAR.with(|cell| {
             *cell.borrow_mut() = Some(BarState {
@@ -2471,6 +2460,9 @@ pub fn run() -> Result<()> {
                 open_menu: None,
                 tracking_leave: false,
                 items: Vec::new(),
+                layout: saved.menubar_layout.clone(),
+                overflow: Vec::new(),
+                pressed: None,
                 dpi: init_dpi.max(96),
                 interface_scale: prefs.interface_scale,
                 language: prefs.language,
@@ -2488,7 +2480,7 @@ pub fn run() -> Result<()> {
             WS_POPUP,
             mon_rect.left,
             mon_rect.top,
-            (mon_rect.right - mon_rect.left).max(640),
+            (mon_rect.right - mon_rect.left).max(1),
             32,
             0,
             0,
@@ -2535,6 +2527,34 @@ pub fn run() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moved_actions_and_overflow_use_the_painted_bounds_at_each_scale() {
+        let mut layout = BarLayout::default();
+        layout.center.push(layout.right.pop().unwrap());
+        layout.left.reverse();
+        for dpi in [96, 120, 144] {
+            let scale = bar_scale(dpi, 100);
+            for pixels in [460, 800, 1920] {
+                let measured = BarAction::ITEMS.iter().map(|action| HitItem {
+                    action: *action,
+                    rect: DipRect::new(0.0, 0.0, 92.0, BAR_H_DIP),
+                    label: action.caption(Language::English).into(),
+                    bold: false,
+                }).collect();
+                let (items, overflow) = place_items(&layout, pixels as f32 / scale, measured);
+                assert_eq!(overflow.is_empty(), pixels == 1920);
+                assert_eq!(items.iter().any(|item| item.action == BarAction::More), !overflow.is_empty());
+                for item in &items {
+                    let center = ((item.rect.x + item.rect.w * 0.5) * scale).round() as isize;
+                    assert_eq!(hit_at(&items, scale, center | (12 << 16)), Some(item.action));
+                    assert!(!overflow.contains(&item.action));
+                    assert!(center < pixels);
+                }
+                assert_eq!(hit_at(&items, scale, -1), None);
+            }
+        }
+    }
 
     #[test]
     fn scaled_bar_reserves_the_same_pixels_it_paints() {

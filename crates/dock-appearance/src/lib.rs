@@ -162,10 +162,15 @@ pub struct Store {
 impl Store {
     /// 打开 `%LOCALAPPDATA%/HarborDesk/Appearance/dock-v1.json`，不创建目录。
     pub fn open() -> Result<Self, Error> {
+        Self::open_profile(false)
+    }
+
+    pub fn open_profile(alternate: bool) -> Result<Self, Error> {
         let local = std::env::var_os("LOCALAPPDATA").ok_or(Error::MissingLocalAppData)?;
         let local = PathBuf::from(local);
         validate_directory(&local)?;
-        Self::open_in(local.join("HarborDesk").join("Appearance"))
+        let root = local.join("HarborDesk").join("Appearance");
+        Self::open_in(if alternate { root.join("Alternate") } else { root })
     }
 
     /// `directory` 是专用 Appearance 目录的绝对路径，不自动追加目录层级。

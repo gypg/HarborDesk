@@ -60,6 +60,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn chinese_search_selection_survives_reopening_with_the_right_district() {
+        persistence::tests::isolated(|path| {
+            let directory = path.parent().unwrap();
+            for (query, province) in [("苏州", "江苏省"), ("南山", "广东省")] {
+                let place = harbor_places::search(query, 12)
+                    .into_iter()
+                    .find(|place| place.province == province && place.name.contains(query))
+                    .unwrap();
+                let choice = json!({"city":place.name,"lat":place.latitude,"lon":place.longitude});
+                run_in(path, &Store::at(directory), "selectWidgetWeather", &choice, 501).unwrap();
+                let saved = run_in(path, &Store::at(directory), "getWidgetWeather", &Value::Null, 502).unwrap();
+                assert_eq!(saved["city"], choice["city"]);
+                assert_eq!(saved["lat"], choice["lat"]);
+                assert_eq!(saved["lon"], choice["lon"]);
+            }
+        });
+    }
+
+    #[test]
     fn migrated_zero_longitude_is_shared_and_old_response_cannot_replace_new_city() {
         persistence::tests::isolated(|path| {
             let store = Store::at(path.parent().unwrap());

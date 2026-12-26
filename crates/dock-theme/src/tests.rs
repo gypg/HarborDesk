@@ -740,6 +740,13 @@ fn child_process() {
             assert_eq!(store.prefs(), None);
             assert!(!root.join("Local").exists());
             store.save(prefs(Preset::LightBlue)).unwrap();
+            let mut alternate = Store::open_profile(true).unwrap();
+            assert_eq!(alternate.prefs(), None);
+            alternate.save(prefs(Preset::DarkViolet)).unwrap();
+            assert_eq!(
+                Store::open_profile(true).unwrap().prefs(),
+                Some(prefs(Preset::DarkViolet))
+            );
             assert_eq!(
                 Store::open().unwrap().prefs(),
                 Some(prefs(Preset::LightBlue))

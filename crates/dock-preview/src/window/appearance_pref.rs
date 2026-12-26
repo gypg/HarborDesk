@@ -11,7 +11,7 @@ const SAVE_LABEL: &str = "将当前材质用于下次启动";
 const CLEAR_LABEL: &str = "清除启动材质";
 
 enum Source {
-    Profile,
+    Profile(bool),
     #[cfg(test)]
     Isolated(std::path::PathBuf),
 }
@@ -19,7 +19,7 @@ enum Source {
 impl Source {
     fn open(&self) -> Result<Store, Error> {
         match self {
-            Self::Profile => Store::open(),
+            Self::Profile(alternate) => Store::open_profile(*alternate),
             #[cfg(test)]
             Self::Isolated(directory) => Store::open_in(directory),
         }
@@ -64,8 +64,8 @@ impl State {
     }
 }
 
-pub(super) fn open() -> State {
-    State::from_source(Source::Profile)
+pub(super) fn open(alternate: bool) -> State {
+    State::from_source(Source::Profile(alternate))
 }
 
 pub(super) fn refresh(state: &mut State) {
