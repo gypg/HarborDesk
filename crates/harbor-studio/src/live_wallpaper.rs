@@ -36,19 +36,7 @@ pub struct LiveWallpaperStatus {
 }
 
 pub fn normalize_display_mode(raw: &str) -> String {
-    let dm = raw.trim().to_ascii_lowercase();
-    if dm == "span" {
-        "span".to_string()
-    } else if let Some(rest) = dm.strip_prefix("monitor:") {
-        if let Ok(idx) = rest.parse::<usize>() {
-            if idx < 8 {
-                return format!("monitor:{idx}");
-            }
-        }
-        "primary".to_string()
-    } else {
-        "primary".to_string()
-    }
+    harbor_app_preferences::display::normalize_mode(raw, "span")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -302,8 +290,8 @@ pub fn list_display_targets() -> Vec<DisplayTargetInfo> {
 }
 
 #[cfg(not(windows))]
-pub fn set_live_wallpaper_display_mode(_mode: &str) -> LiveWallpaperStatus {
-    current_status()
+pub fn set_live_wallpaper_display_mode(_mode: &str) -> Result<LiveWallpaperStatus, String> {
+    Ok(current_status())
 }
 
 #[cfg(windows)]
@@ -337,8 +325,8 @@ mod imp {
         CloseHandle, COLORREF, E_POINTER, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
     };
     use windows::Win32::Graphics::Gdi::{
-        EnumDisplayMonitors, GetMonitorInfoW, InvalidateRect, MapWindowPoints, MonitorFromWindow,
-        RedrawWindow, HDC, HMONITOR, MONITORINFO, MONITOR_DEFAULTTOPRIMARY, RDW_ALLCHILDREN,
+        GetMonitorInfoW, InvalidateRect, MapWindowPoints, MonitorFromWindow,
+        RedrawWindow, MONITORINFO, MONITOR_DEFAULTTOPRIMARY, RDW_ALLCHILDREN,
         RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW,
     };
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
@@ -414,60 +402,19 @@ mod imp {
     }
 
     pub fn list_display_targets() -> Vec<DisplayTargetInfo> {
-        unsafe extern "system" fn enum_mon(
-            hmon: HMONITOR,
-            _hdc: HDC,
-            _rc: *mut RECT,
-            lparam: LPARAM,
-        ) -> windows::core::BOOL {
-            let out = &mut *(lparam.0 as *mut Vec<DisplayTargetInfo>);
-            let mut mi = MONITORINFO {
-                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-                ..Default::default()
-            };
-            if GetMonitorInfoW(hmon, &mut mi).as_bool() {
-                let idx = out.len();
-                let primary = (mi.dwFlags & 1) != 0;
-                let w = (mi.rcMonitor.right - mi.rcMonitor.left).max(1);
-                let h = (mi.rcMonitor.bottom - mi.rcMonitor.top).max(1);
-                let label = if primary {
-                    format!("主屏 {}×{}", w, h)
-                } else {
-                    format!("屏幕 {} ({}×{})", idx + 1, w, h)
-                };
-                out.push(DisplayTargetInfo {
-                    index: idx,
-                    mode_key: format!("monitor:{idx}"),
-                    label,
-                    width: w,
-                    height: h,
-                    left: mi.rcMonitor.left,
-                    top: mi.rcMonitor.top,
-                    primary,
-                });
+        harbor_app_preferences::display::connected().iter().enumerate().map(|(index, target)| {
+            let name = if target.name.is_empty() { "".into() } else { format!("{} · ", target.name) };
+            DisplayTargetInfo {
+                index,
+                mode_key: target.key.clone(),
+                label: format!("#{} {name}{}×{}", index + 1, target.width, target.height),
+                width: target.width,
+                height: target.height,
+                left: target.left,
+                top: target.top,
+                primary: target.primary,
             }
-            windows::core::BOOL(1)
-        }
-        let mut list: Vec<DisplayTargetInfo> = Vec::new();
-        unsafe {
-            let _ = EnumDisplayMonitors(
-                None,
-                None,
-                Some(enum_mon),
-                LPARAM(&mut list as *mut Vec<DisplayTargetInfo> as isize),
-            );
-        }
-        list.sort_by_key(|m| (!m.primary, m.left, m.top));
-        for (i, m) in list.iter_mut().enumerate() {
-            m.index = i;
-            m.mode_key = format!("monitor:{i}");
-            m.label = if m.primary {
-                format!("主屏 {}×{}", m.width, m.height)
-            } else {
-                format!("副屏 {} ({}×{})", i + 1, m.width, m.height)
-            };
-        }
-        list
+        }).collect()
     }
 
     fn target_screen_rect_for_mode(mode: &str) -> RECT {
@@ -484,25 +431,13 @@ mod imp {
                 bottom: y + h,
             };
         }
-        let displays = list_display_targets();
-        if let Some(rest) = norm.strip_prefix("monitor:") {
-            if let Ok(idx) = rest.parse::<usize>() {
-                if let Some(d) = displays.get(idx) {
-                    return RECT {
-                        left: d.left,
-                        top: d.top,
-                        right: d.left + d.width,
-                        bottom: d.top + d.height,
-                    };
-                }
-            }
-        }
-        if let Some(primary) = displays.iter().find(|d| d.primary) {
+        let displays = harbor_app_preferences::display::connected();
+        if let Some(target) = harbor_app_preferences::display::selected(&norm, &displays) {
             return RECT {
-                left: primary.left,
-                top: primary.top,
-                right: primary.left + primary.width,
-                bottom: primary.top + primary.height,
+                left: target.left,
+                top: target.top,
+                right: target.left + target.width,
+                bottom: target.top + target.height,
             };
         }
         let screen_w = unsafe { GetSystemMetrics(SM_CXSCREEN).max(1280) };
@@ -1734,6 +1669,7 @@ mod imp {
         if !is_live_wallpaper_path(path) {
             return Err("当前文件不是支持的动态壁纸格式（支持 MP4 / WebM / MKV / MOV / GIF）".into());
         }
+        crate::static_wallpaper::end_preview()?;
         let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
         let cleaned = abs
             .to_string_lossy()
@@ -1922,11 +1858,12 @@ mod imp {
         status
     }
 
-    pub fn set_live_wallpaper_display_mode(mode: &str) -> LiveWallpaperStatus {
+    pub fn set_live_wallpaper_display_mode(mode: &str) -> Result<LiveWallpaperStatus, String> {
         let norm = normalize_display_mode(mode);
-        let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+        let norm = harbor_app_preferences::display::upgrade_mode(&norm, &harbor_app_preferences::display::connected());
+        harbor_app_preferences::shell_state::update_in_env(|s| {
             s.live_wallpaper_display_mode = norm.clone();
-        });
+        })?;
         let hwnd = if let Ok(mut rt) = runtime().lock() {
             rt.display_mode = norm;
             rt.recompute_pause_fields();
@@ -1945,7 +1882,7 @@ mod imp {
             }
         }
         crate::notify_studio_state_changed();
-        current_status()
+        Ok(current_status())
     }
 
     pub fn restore_saved_live_wallpaper_async() {

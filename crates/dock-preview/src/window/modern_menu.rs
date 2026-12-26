@@ -79,6 +79,34 @@ pub(super) enum Entry {
     },
 }
 
+pub(super) fn widget_entries(language: harbor_app_preferences::Language) -> Vec<Entry> {
+    use crate::actions::{widget_kind, PANELS};
+    PANELS.iter().filter_map(|&(id, label, action)| {
+        let kind = widget_kind(action)?;
+        let (traditional, english, icon) = match kind {
+            "clock" => ("時鐘與倒數計時", "Clock & Timer", Icon::Open),
+            "weather" => ("天氣與地點", "Weather", Icon::Palette),
+            "calendar" => ("日曆", "Calendar", Icon::Layers),
+            "countdown" => ("倒數日", "Countdown Days", Icon::Layers),
+            "todo" => ("今日待辦", "Today’s Tasks", Icon::Spark),
+            "todo-all" => ("全部待辦", "All Tasks", Icon::Spark),
+            "recurring" => ("重複日程與習慣", "Recurring Tasks & Habits", Icon::Spark),
+            "pomodoro" => ("番茄鐘", "Pomodoro", Icon::Layers),
+            "almanac" => ("黃曆", "Almanac", Icon::Layers),
+            "moments" => ("時光相簿", "Moments", Icon::Palette),
+            "spectrum" => ("音訊頻譜", "Audio Spectrum", Icon::Spark),
+            "performance" => ("系統效能", "Performance", Icon::Edge),
+            _ => (label, label, Icon::Layers),
+        };
+        Some(Entry::checked(
+            id,
+            harbor_app_preferences::tr(language, label, traditional, english),
+            icon,
+            harbor_studio::is_glass_widget_running(kind),
+        ))
+    }).collect()
+}
+
 impl Entry {
     pub fn action(id: u32, label: impl Into<String>, icon: Icon) -> Self {
         Self::Action {
@@ -1258,7 +1286,13 @@ fn step_hover(entries: &[Entry], current: Option<usize>, delta: isize) -> Option
 }
 
 pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u32 {
-    if entries.is_empty() {
+    show_with_pages(owner, anchor, entries, None)
+}
+
+pub(super) unsafe fn show_with_pages(
+    owner: HWND, anchor: POINT, entries: Vec<Entry>, page_commands: Option<[u32; 2]>,
+) -> u32 {
+    if entries.is_empty() || is_open() {
         return 0;
     }
     let Ok(renderer) = MenuRenderer::new() else {
@@ -1278,7 +1312,8 @@ pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u3
     let _ = RegisterClassW(&cls);
 
     let dpi = GetDpiForWindow(owner).max(96);
-    let scale = dpi as f32 / 96.0;
+    let prefs = harbor_app_preferences::load_from_env();
+    let scale = harbor_app_preferences::runtime::effective_dpi_scale(dpi, prefs.interface_scale);
     let mut mi: MONITORINFO = zeroed();
     mi.cbSize = size_of::<MONITORINFO>() as u32;
     let mon = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
@@ -1294,6 +1329,9 @@ pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u3
     };
 
     let (cw, ch) = card_size(&entries, 212.0);
+    let scale = scale
+        .min((work.right - work.left).max(1) as f32 / (cw + PAD_X * 2.0))
+        .min((work.bottom - work.top).max(1) as f32 / (ch + PAD_Y * 2.0));
     let total_w = ((cw + PAD_X * 2.0) * scale).ceil() as i32;
     let total_h = ((ch + PAD_Y * 2.0) * scale).ceil() as i32;
     let pad_x = (PAD_X * scale).round() as i32;
@@ -1308,7 +1346,7 @@ pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u3
     } else {
         (anchor.y + 8).min(work.bottom - card_h_px - 6)
     };
-    let card_x = (anchor.x - card_w_px / 2).clamp(work.left + 8, work.right - card_w_px - 8);
+    let card_x = (anchor.x - card_w_px / 2).clamp(work.left + 8, (work.right - card_w_px - 8).max(work.left + 8));
     let sx = card_x - pad_x;
     let sy = card_y - pad_y;
 
@@ -1372,12 +1410,45 @@ pub(super) unsafe fn show(owner: HWND, anchor: POINT, entries: Vec<Entry>) -> u3
     let mut r_was = (GetAsyncKeyState(VK_RBUTTON as i32) as u16 & 0x8000) != 0;
 
     let mut msg: MSG = zeroed();
-    while !session.done && IsWindow(hwnd) != 0 {
-        while PeekMessageW(&mut msg, 0, 0, 0, PM_REMOVE) != 0 {
+    let owner_visible = IsWindowVisible(owner) != 0;
+    let mut pressed_row = None;
+    let mut wheel = 0;
+    while !session.done && IsWindow(hwnd) != 0 && (!owner_visible || IsWindowVisible(owner) != 0) {
+        while !session.done && PeekMessageW(&mut msg, 0, 0, 0, PM_REMOVE) != 0 {
             if msg.message == WM_QUIT {
                 PostQuitMessage(msg.wParam as i32);
                 session.done = true;
                 break;
+            }
+            if let Some([previous, next]) = page_commands {
+                let page = match msg.message {
+                    WM_KEYDOWN if msg.wParam as u16 == VK_PRIOR => Some(previous),
+                    WM_KEYDOWN if msg.wParam as u16 == VK_NEXT => Some(next),
+                    WM_MOUSEWHEEL if msg.hwnd == hwnd => {
+                        wheel += (msg.wParam >> 16) as i16 as i32;
+                        if wheel.abs() < WHEEL_DELTA as i32 { continue; }
+                        let command = if wheel > 0 { previous } else { next };
+                        wheel = 0;
+                        Some(command)
+                    }
+                    WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONUP if msg.hwnd == hwnd => {
+                        let row = session.root.hit(msg.lParam as i16 as i32, (msg.lParam >> 16) as i16 as i32, scale);
+                        if msg.message == WM_LBUTTONDOWN {
+                            pressed_row = row;
+                        } else if msg.message != WM_LBUTTONUP || pressed_row.take() != row {
+                            continue;
+                        }
+                        None
+                    }
+                    _ => None,
+                };
+                if let Some(command) = page {
+                    if session.root.entries.iter().any(|entry| matches!(entry, Entry::Action { id, enabled: true, .. } if *id == command)) {
+                        session.chosen = command;
+                        session.done = true;
+                    }
+                    continue;
+                }
             }
             if msg.message == WM_KEYDOWN {
                 match msg.wParam as u16 {

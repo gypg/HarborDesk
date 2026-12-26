@@ -51,21 +51,12 @@ impl View {
     }
 }
 
-pub(crate) fn profile_directory() -> Result<PathBuf, String> {
-    let Some(path) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else {
-        return Err("HarborDesk 用户配置目录不可用".to_owned());
-    };
-    if !path.is_absolute() {
-        return Err("HarborDesk 用户配置目录不可用".to_owned());
-    }
-    Ok(path.join("HarborDesk").join("Todo"))
-}
-
 fn run(view: View) -> Result<(), String> {
     let store = Store::open_default().map_err(|error| error.to_string())?;
     #[cfg(windows)]
     {
-        win32::run(view, store, profile_directory()?)
+        let directory = store.directory().to_path_buf();
+        win32::run(view, store, directory)
     }
     #[cfg(not(windows))]
     {

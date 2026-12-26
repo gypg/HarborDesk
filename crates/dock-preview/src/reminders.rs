@@ -2,10 +2,9 @@
 use std::{fs, io::Write, path::{Path, PathBuf}};
 
 pub fn background() -> Result<harbor_task_series::reminders::Background, String> {
-    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
-        .filter(|p| p.is_absolute()).ok_or("找不到选定的本地应用配置目录")?;
+    let tasks = harbor_todo_core::Store::open_default().map_err(|error| error.to_string())?;
     Ok(harbor_task_series::reminders::Background::start(
-        harbor_app_preferences::resolve_data_root(&local).join("Todo"),
+        tasks.directory().to_path_buf(),
     ))
 }
 

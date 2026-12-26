@@ -29,17 +29,6 @@ pub(super) const TRAY_PANELS: &[(u32, &str)] = &[
     (168, "截图与标注"),
 ];
 
-pub(super) const TRAY_WIDGETS: &[(u32, &str, &str)] = &[
-    (153, "时钟与倒计时", "clock"),
-    (154, "桌面日历", "calendar"),
-    (151, "天气与地点", "weather"),
-    (158, "今日待办", "todo"),
-    (156, "番茄专注钟", "pomodoro"),
-    (164, "系统性能监控", "performance"),
-    (175, "音频频谱", "spectrum"),
-    (160, "时光相册", "moments"),
-];
-
 pub(super) struct TrayIcon {
     hwnd: HWND,
     registered: bool,
@@ -110,13 +99,15 @@ impl Drop for TrayIcon {
 }
 
 pub(super) unsafe fn toggle_visibility(hwnd: HWND, edge_active: bool) {
-    if IsWindowVisible(hwnd) == 0 {
-        ShowWindow(hwnd, if edge_active { SW_SHOWNOACTIVATE } else { SW_SHOWNORMAL });
+    if edge_active {
+        super::edge_host::show(hwnd);
+    } else if IsWindowVisible(hwnd) == 0 {
+        ShowWindow(hwnd, SW_SHOWNORMAL);
         SetForegroundWindow(hwnd);
     } else if IsIconic(hwnd) != 0 {
         ShowWindow(hwnd, SW_RESTORE);
         SetForegroundWindow(hwnd);
-    } else if !edge_active && GetForegroundWindow() == hwnd {
+    } else if GetForegroundWindow() == hwnd {
         ShowWindow(hwnd, SW_HIDE);
     } else {
         SetForegroundWindow(hwnd);
@@ -154,17 +145,8 @@ unsafe fn show_context_menu(hwnd: HWND, edge_active: bool) {
         .filter(|&&(id, _)| !matches!(id, 169 | 152 | 174))
         .map(|&(id, label)| Entry::action(id, label, Icon::Spark))
         .collect();
-    let widget_children: Vec<Entry> = TRAY_WIDGETS
-        .iter()
-        .map(|&(id, label, kind)| {
-            Entry::checked(
-                id,
-                label,
-                Icon::Layers,
-                harbor_studio::is_glass_widget_running(kind),
-            )
-        })
-        .collect();
+    let language = harbor_app_preferences::load_from_env().language;
+    let widget_children = super::modern_menu::widget_entries(language);
     let mut entries = vec![
         Entry::Header("HarborDock".into()),
         Entry::action(169, "打开主控台 Studio", Icon::Settings),
@@ -193,7 +175,8 @@ unsafe fn show_context_menu(hwnd: HWND, edge_active: bool) {
         Entry::action(186, "macOS 顶部状态栏", Icon::Edge),
     ];
     if !widget_children.is_empty() {
-        entries.push(Entry::submenu("桌面玻璃小组件", Icon::Layers, widget_children));
+        let label = harbor_app_preferences::tr(language, "桌面玻璃小组件", "桌面玻璃小工具", "Glass Widgets");
+        entries.push(Entry::submenu(label, Icon::Layers, widget_children));
     }
     if !tool_children.is_empty() {
         entries.push(Entry::submenu("桌面工具", Icon::Spark, tool_children));
@@ -224,7 +207,7 @@ unsafe fn show_context_menu(hwnd: HWND, edge_active: bool) {
     if edge_active {
         entries.push(Entry::checked(
             183,
-            "始终置顶（关闭则沉入桌面层）",
+            "始终置顶（暂停自动收起）",
             Icon::Topmost,
             super::edge_host::is_topmost(),
         ));
@@ -264,12 +247,24 @@ mod tests {
                 "tray menu panel id {id} ({label}) must resolve to a valid Action"
             );
         }
-        for &(id, label, kind) in TRAY_WIDGETS {
-            assert!(!label.is_empty() && !kind.is_empty());
-            assert!(
-                crate::actions::panel(id).is_some(),
-                "tray widget id {id} ({label}) must resolve to a valid Action"
-            );
+    }
+
+    #[test]
+    fn dock_tray_and_macos_menus_cover_each_gallery_widget_once() {
+        use super::super::modern_menu::{widget_entries, Entry};
+        use harbor_app_preferences::Language;
+        let mut expected = harbor_studio::widget_store::all_widget_kinds().to_vec();
+        expected.sort_unstable();
+        for language in [Language::SimplifiedChinese, Language::TraditionalChinese, Language::English] {
+            let mut actual = Vec::new();
+            for entry in widget_entries(language) {
+                let Entry::Action { id, label, .. } = entry else { panic!("expected widget command") };
+                assert!(!label.is_empty());
+                let action = crate::actions::panel(id).unwrap();
+                actual.push(crate::actions::widget_kind(action).unwrap());
+            }
+            actual.sort_unstable();
+            assert_eq!(actual, expected);
         }
     }
 }

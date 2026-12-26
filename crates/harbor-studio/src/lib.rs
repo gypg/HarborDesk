@@ -1,12 +1,19 @@
 pub mod apps;
 pub mod audio;
 pub mod bridge;
+mod build_info;
+pub use build_info::build_info;
+#[cfg(windows)]
+pub use build_info::verify_running_copy;
 pub mod desktop_tools;
 pub mod diagnostics;
 pub mod live_wallpaper;
+mod music;
 pub mod network_acceleration;
 pub mod radio;
 pub mod quick_setup;
+mod static_wallpaper;
+pub use static_wallpaper::restore_preview_for_shutdown;
 pub mod tray_popup;
 pub mod updater;
 pub mod wallpaper_downloader;
@@ -31,7 +38,7 @@ pub fn app_version() -> &'static str {
     APP_VERSION
         .get()
         .map(String::as_str)
-        .unwrap_or("0.7.1")
+        .unwrap_or("unknown")
 }
 
 pub use live_wallpaper::{
@@ -123,14 +130,22 @@ pub fn run_launcher() -> Result<(), String> {
 }
 
 pub fn run_glass_widget(kind: &str) -> Result<(), String> {
+    open_glass_widget(kind, true)
+}
+
+pub fn show_glass_widget(kind: &str) -> Result<(), String> {
+    open_glass_widget(kind, false)
+}
+
+fn open_glass_widget(kind: &str, toggle: bool) -> Result<(), String> {
     #[cfg(windows)]
     {
         let clean = widget_store::canonical_widget_key(kind);
-        host::run_host(host::HostKind::Widget { kind: clean })
+        host::run_host(host::HostKind::Widget { kind: clean, toggle })
     }
     #[cfg(not(windows))]
     {
-        let _ = kind;
+        let _ = (kind, toggle);
         Err("harbor-studio 仅支持 Windows".into())
     }
 }
@@ -229,7 +244,7 @@ pub fn restore_saved_glass_widgets() {
                 for kind in kinds {
                     if widget_store::is_organizer_kind(&kind) {
                         match quick_setup::open_organizer(&kind) {
-                            Ok(()) => { let _ = desktop_tools::set_desktop_icons_hidden(true); }
+                            Ok(()) => { let _ = desktop_tools::hide_organizer_icons(); }
                             Err(error) => harbor_app_preferences::runtime_log::error("organizer", error),
                         }
                         continue;
@@ -253,13 +268,42 @@ pub fn broadcast_glass_widgets_refresh() {
     host::broadcast_glass_widgets_refresh();
 }
 
+fn check_widget_catalog(entries: &[serde_json::Value]) -> Result<usize, String> {
+    let gallery = widget_store::all_widget_kinds();
+    let mut missing: std::collections::BTreeSet<_> = gallery.iter().copied().collect();
+    missing.extend(["activity-island", "organizer"]);
+    for entry in entries {
+        let key = entry["key"].as_str().ok_or("组件目录缺少标识")?;
+        let flag = entry["flag"].as_str().ok_or("组件目录缺少启动参数")?;
+        if !missing.remove(key) {
+            return Err(format!("组件目录存在未知或重复项：{key}"));
+        }
+        let matched = match key {
+            "activity-island" => flag == "--activity-island",
+            "organizer" => flag == "--organizer",
+            _ => widget_store::kind_for_flag(flag) == Some(key),
+        };
+        if !matched || !bridge::is_allowlisted_flag(flag) {
+            return Err(format!("组件入口不匹配：{key} → {flag}"));
+        }
+    }
+    if !missing.is_empty() {
+        return Err(format!("组件目录缺少：{missing:?}"));
+    }
+    Ok(gallery.len())
+}
+
 pub fn self_check() -> Result<String, String> {
+    #[cfg(all(windows, target_env = "msvc"))]
+    updater::check_running_version()?;
     let mut bridge = bridge::StudioBridge::new("overview");
     let state = bridge.full_state_json();
-    let widgets = state["widgets"].as_array().map(|a| a.len()).unwrap_or(0);
-    if widgets < 10 {
-        return Err(format!("组件目录不完整：{widgets}"));
+    if state["app"]["version"] != app_version() || state["update"]["currentVersion"] != app_version() {
+        return Err("主控台与更新器的程序版本不一致".into());
     }
+    let entries = state["widgets"].as_array().ok_or("未读取到组件目录")?;
+    let registered = entries.len();
+    let widgets = check_widget_catalog(entries)?;
     let (_, rejected) = bridge.handle_message(r#"{"id":"chk","action":"launchPanel","payload":{"flag":"cmd.exe"}}"#);
     if rejected["ok"].as_bool() != Some(false) {
         return Err("白名单校验未生效".into());
@@ -294,7 +338,7 @@ pub fn self_check() -> Result<String, String> {
         br_write_note = format!(", brightnessWrite=OK({orig}->{mid}->{restored})");
     }
     Ok(format!(
-        "harbor-studio self-check OK (widgets={widgets}, webview2={version}, brightness={br_avail}:{br_pct}%[{br_label}]{br_write_note}, laptop={is_laptop}, dualGpu={dual_gpu}, overlays={overlays}, wifi=[{wifi_label}], bt=[{bt_label}])"
+        "harbor-studio self-check OK (widgets={widgets}, registered={registered}, webview2={version}, brightness={br_avail}:{br_pct}%[{br_label}]{br_write_note}, laptop={is_laptop}, dualGpu={dual_gpu}, overlays={overlays}, wifi=[{wifi_label}], bt=[{bt_label}])"
     ))
 }
 
@@ -312,7 +356,7 @@ mod tests {
     #[test]
     fn studio_self_check_passes() {
         let summary = self_check().expect("self check should pass");
-        assert!(summary.contains("harbor-studio self-check OK"));
+        assert!(summary.contains("harbor-studio self-check OK (widgets=12, registered=14,"));
     }
 
     #[test]

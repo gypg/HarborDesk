@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 pub const ONBOARDING_VERSION: u16 = 1;
 pub const APPLY_SAVED_LAYOUT: usize = 198;
+pub const APPLY_SAVED_MENUBAR: usize = 199;
 
 fn layouts() -> impl Iterator<Item = (&'static str, &'static str, DesktopLayout)> {
     [
@@ -65,10 +66,12 @@ pub(crate) fn choose_layout(key: &str) -> Result<String, String> {
 
 pub fn configure_minimal_shell(state: &mut ShellState) {
     state.minimal_beauty_enabled = true;
-    state.desktop_style = "fusion".into();
-    state.menubar_enabled = false;
-    state.island_enabled = true;
-    state.island_auto_hide = false;
+    let macos = state.desktop_style == "macos";
+    state.menubar_enabled = macos;
+    state.island_enabled = !macos;
+    if !macos {
+        state.island_auto_hide = false;
+    }
     state.taskbar_enabled = true;
     state.taskbar_effect = "default".into();
     state.taskbar_auto_hide = false;
@@ -102,7 +105,7 @@ pub fn open_organizer(key: &str) -> Result<(), String> {
         if let Err(error) = crate::run_glass_widget(&kind) {
             harbor_app_preferences::runtime_log::error("organizer", &error);
             if !crate::is_any_organizer_running() {
-                let _ = crate::desktop_tools::set_desktop_icons_hidden(false);
+                let _ = crate::desktop_tools::restore_organizer_icons();
             }
         }
     }).map_err(|e| format!("启动桌面收纳失败：{e}"))?;
@@ -165,15 +168,19 @@ mod tests {
             desktop_style: "macos".into(), menubar_enabled: true, ..ShellState::default() };
         let original = state.clone();
         configure_minimal_shell(&mut state);
-        assert!(state.island_enabled && state.taskbar_fully_hidden && !state.menubar_enabled);
+        assert_eq!(state.desktop_style, "macos");
+        assert!(state.menubar_enabled && state.taskbar_fully_hidden && !state.island_enabled);
         assert!(state.taskbar_enabled && !state.taskbar_auto_hide);
-        assert!(!state.island_auto_hide);
+        assert_eq!(state.island_auto_hide, original.island_auto_hide);
         assert_eq!(state.live_wallpaper_path, original.live_wallpaper_path);
         assert_eq!(state.live_wallpaper_muted, original.live_wallpaper_muted);
         assert_eq!(state.global_hotkeys_enabled, original.global_hotkeys_enabled);
         let once = state.clone();
         configure_minimal_shell(&mut state);
         assert_eq!(state, once);
+        state.desktop_style = "fusion".into();
+        configure_minimal_shell(&mut state);
+        assert!(state.island_enabled && !state.menubar_enabled && !state.island_auto_hide);
     }
 
     #[test]
@@ -219,7 +226,8 @@ mod tests {
                 for (label, actual, expected) in [
                     ("dock.running", state["dock"]["running"].as_bool(), true),
                     ("dock.visible", state["dock"]["visible"].as_bool(), true),
-                    ("island.running", state["activityIsland"]["running"].as_bool(), true),
+                    ("island.running", state["activityIsland"]["running"].as_bool(), before.desktop_style != "macos"),
+                    ("menuBar.running", state["menuBar"]["running"].as_bool(), before.desktop_style == "macos"),
                     ("taskbar.hidden", state["taskbar"]["systemVisible"].as_bool(), false),
                     ("icons.hidden", state["desktopIcons"]["hidden"].as_bool(), true),
                 ] {
@@ -230,8 +238,9 @@ mod tests {
                     return Err("系统壁纸发生变化".into());
                 }
                 let saved = harbor_app_preferences::shell_state::load_from_env();
-                if saved.island_auto_hide || saved.live_wallpaper_path != before.live_wallpaper_path {
-                    return Err("常驻灵动岛或壁纸偏好不正确".into());
+                if saved.desktop_style != before.desktop_style || (saved.island_enabled && saved.island_auto_hide)
+                    || saved.live_wallpaper_path != before.live_wallpaper_path {
+                    return Err("风格、顶部组件或壁纸偏好不正确".into());
                 }
                 proofs.push(serde_json::json!({"round":round,"taskbar":state["taskbar"],
                     "desktopIcons":state["desktopIcons"],"dock":state["dock"],

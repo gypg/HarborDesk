@@ -71,6 +71,40 @@ fn write_link(path: &Path, exe: &Path, args: &str, cwd: &Path) {
 }
 
 #[test]
+fn folder_stacks_survive_reopen_and_can_be_unpinned_offline() {
+    let root = Temp::new();
+    let mut layout = Layout::default();
+    let legacy = serde_json::to_value(&layout).unwrap();
+    assert!(legacy.get("folders").is_none());
+    assert_eq!(serde_json::from_value::<Layout>(legacy).unwrap(), layout);
+    let before = layout.clone();
+    for index in 0..MAX_PINS {
+        layout.pin(Program::resolve(&root.exe(&format!("app{index}.exe"))).unwrap(), 0).unwrap();
+    }
+    let mut stacks = Vec::new();
+    for index in 0..harbor_dock_pins::MAX_FOLDERS {
+        let folder = root.0.join(format!("资料.组 {index}"));
+        fs::create_dir(&folder).unwrap();
+        let key = layout.pin_folder(&folder, 2).unwrap();
+        assert!(layout.program(key).is_none());
+        assert_eq!(layout.pin_folder(&folder, 1).unwrap(), key);
+        assert_eq!(layout.title(key).unwrap(), format!("资料.组 {index}"));
+        stacks.push((key, folder));
+    }
+    assert!(layout.pin_folder(&root.0, 0).is_err());
+    assert!(layout.pin_folder(&root.exe("file.txt"), 0).is_err());
+    store::commit(&root.0, &before, &layout).unwrap();
+    let (key, folder) = &stacks[0];
+    fs::remove_dir(folder).unwrap();
+    let mut reloaded = store::load(&root.0).unwrap();
+    assert_eq!(reloaded, layout);
+    assert!(harbor_dock_pins::checked_folder(reloaded.folder(*key).unwrap()).is_err());
+    assert!(reloaded.remove(*key));
+    store::commit(&root.0, &layout, &reloaded).unwrap();
+    assert_eq!(store::load(&root.0).unwrap(), reloaded);
+}
+
+#[test]
 fn move_duplicate_remove_and_reopen_keep_stable_keys() {
     let tmp = Temp::new();
     let old = Layout::default();

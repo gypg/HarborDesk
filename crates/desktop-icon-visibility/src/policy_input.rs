@@ -38,12 +38,18 @@ pub unsafe fn observation()->Result<(u32,u32,bool),String>{
 pub unsafe fn hit(snapshot:&Snapshot,x:i32,y:i32)->Result<bool,String>{
     let view=snapshot.target.view_window as HWND;let mut list=FindWindowExW(view,0,"SysListView32\0".encode_utf16().collect::<Vec<_>>().as_ptr(),std::ptr::null());
     if list==0 {unsafe extern "system" fn find(h:HWND,d:LPARAM)->BOOL{let out=&mut*(d as *mut HWND);let mut name=[0;64];let n=GetClassNameW(h,name.as_mut_ptr(),64);if n>0 && String::from_utf16_lossy(&name[..n as usize])=="SysListView32"{*out=h;return 0;}1}EnumChildWindows(view,Some(find),(&mut list as *mut HWND) as LPARAM);}
-    if IsWindow(view)==0||list==0{return Err("桌面命中目标不可用".into());}
-    let point=POINT{x,y};let top=WindowFromPoint(point);
+    hit_view(view, list, x, y)
+}
+pub unsafe fn hit_view(view: HWND, list: HWND, left: i32, top_px: i32) -> Result<bool, String> {
+    if IsWindow(view) == 0 || list == 0 || IsChild(view, list) == 0 {
+        return Err("桌面命中目标不可用".into());
+    }
+    let point = POINT { x: left, y: top_px };
+    let top = WindowFromPoint(point);
     // A hidden icon list exposes only its verified desktop view, never widgets.
     if top!=view && top!=list && IsChild(list,top)==0{return Ok(false);}
     if IsWindowVisible(list)==0 {return Ok(top==view);}
-    hit_list(list,x,y)
+    hit_list(list, left, top_px)
 }
 pub unsafe fn hit_list(list:HWND,x:i32,y:i32)->Result<bool,String>{
     let mut ptr=std::ptr::null_mut();

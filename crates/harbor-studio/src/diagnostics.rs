@@ -1831,6 +1831,9 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         "generatedAt": human_ts,
         "app": {
             "version": app["version"],
+            "releaseChannel": app["releaseChannel"],
+            "buildNumber": app["buildNumber"],
+            "executableSha256": app["executableSha256"],
             "webview2Version": app["webview2Version"],
             "studioTheme": app["studioTheme"],
             "desktopStyle": state["desktopStyle"],
@@ -1911,6 +1914,13 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
     let mut md = String::new();
     md.push_str("# HarborDock 全组件诊断报告\n\n");
     md.push_str(&format!("- 生成时间：`{human_ts}`\n"));
+    if let Some(number) = app["buildNumber"].as_str().filter(|value| !value.is_empty()) {
+        md.push_str(&format!(
+            "- 构建：`{number}` · 渠道：`{}` · 程序 SHA-256：`{}`\n",
+            app["releaseChannel"].as_str().unwrap_or("unknown"),
+            app["executableSha256"].as_str().unwrap_or("未读取")
+        ));
+    }
     md.push_str(&format!(
         "- 软件版本：`v{}` · WebView2：`{}` · 进程树：`{total_proc_cnt}` 个进程 / 总计 `{total_mem_mb:.1} MB`（当前进程 `{mem_mb:.1} MB`）\n",
         app["version"].as_str().unwrap_or("unknown"),
@@ -2074,7 +2084,9 @@ mod tests {
     #[test]
     fn builds_redacted_markdown_report_with_actionable_advice() {
         let mock_state = json!({
-            "app": { "version": "0.6.0", "webview2Version": "159.0", "studioTheme": "obsidian" },
+            "app": { "version": "0.7.4-preview.1", "webview2Version": "159.0", "studioTheme": "obsidian",
+                "releaseChannel":"preview", "buildNumber":"0.7.4.1", "executableSha256":"ab".repeat(32),
+                "executablePath":"F:\\private-trial\\HarborDock.exe", "dataDirectory":"F:\\private-data" },
             "desktopStyle": "fusion",
             "dock": { "visible": true, "position": "bottom", "material": "liquid-glass", "topmost": false },
             "taskbar": { "windowsBuild": 26100, "enabled": false },
@@ -2097,6 +2109,8 @@ mod tests {
         });
         let (md, issues) = build_diagnostic_markdown(&mock_state);
         assert!(md.contains("# HarborDock 全组件诊断报告"));
+        assert!(md.contains("0.7.4.1") && md.contains(&"ab".repeat(32)));
+        assert!(!md.contains("private-trial") && !md.contains("private-data"));
         assert!(md.contains("## 全组件健康诊断矩阵（14 项）"));
         assert!(md.contains("未找到 mpv.exe"));
         assert!(md.contains("```json"));

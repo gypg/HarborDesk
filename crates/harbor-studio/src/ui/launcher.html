@@ -544,6 +544,21 @@ function highlightName(name, q) {
   return escHtml(name);
 }
 
+function localizeLauncher(language) {
+  setUiLanguage(language);
+  document.getElementById('q').placeholder = uiText('搜索应用名、拼音首字母…','搜尋應用程式、拼音首字母…','Search apps or pinyin initials…');
+  const categories = {
+    common: ['常用应用','常用應用','Apps'], desktop: ['桌面','桌面','Desktop'], favorite: ['收藏','收藏','Favorites'],
+    recent: ['最近常用','最近使用','Recent'], pinned: ['Dock 固定','Dock 固定','Pinned'], work: ['办公与社交','辦公與社交','Work'],
+    dev: ['开发工具','開發工具','Development'], media: ['影音与游戏','影音與遊戲','Media & Games'],
+    system: ['系统与脚本','系統與指令碼','System'], other: ['其他应用','其他應用','Other'],
+  };
+  document.querySelectorAll('#cats .cat-pill').forEach(pill => {
+    const labels = categories[pill.dataset.cat];
+    if (labels) pill.firstChild.textContent = uiText(...labels);
+  });
+}
+
 function updateCategoryBadges() {
   const counts = {
     common: allApps.filter(a => !a.isScriptOrSys).length,
@@ -618,21 +633,21 @@ function filterApps() {
 
 function renderGrid(q = '') {
   const grid = document.getElementById('grid');
-  document.getElementById('count').textContent = `${filtered.length} 项`;
+  document.getElementById('count').textContent = `${filtered.length} ${uiText('项','項','apps')}`;
   if (!filtered.length) {
     const emptyTitle = activeCat === 'favorite'
-      ? '还没有收藏的应用'
-      : activeCat === 'recent' ? '暂无最近启动记录' : '未找到匹配的应用';
+      ? uiText('还没有收藏的应用','尚未收藏應用程式','No favorites yet')
+      : activeCat === 'recent' ? uiText('暂无最近启动记录','無最近使用紀錄','No recent apps') : uiText('未找到匹配的应用','找不到符合的應用程式','No matching apps');
     const emptyHint = activeCat === 'favorite'
-      ? '将鼠标悬停在任意应用上点击右上角星标，或右键选择“加入收藏”'
+      ? uiText('将鼠标悬停在应用上点击星标','將滑鼠移至應用程式上按星號','Hover over an app and select the star.')
       : activeCat === 'recent'
-      ? '从启动台打开过的应用会自动记录到这里，方便下次一键直达'
-      : '换个关键词、拼音首字母，或点击右上角“全部系统应用”浏览';
+      ? uiText('从启动台打开过的应用会显示在这里','從啟動台開啟的應用會顯示在這裡','Apps opened from Launchpad appear here.')
+      : uiText('换个关键词或拼音首字母','請嘗試其他關鍵字或拼音首字母','Try another name or initials.');
     grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;min-height:280px;">
       <div style="font-size:15px;font-weight:600;color:var(--text);">${emptyTitle}</div>
       <div>${emptyHint}</div>
     </div>`;
-    document.getElementById('status-line').textContent = '无匹配结果';
+    document.getElementById('status-line').textContent = emptyTitle;
     return;
   }
   const show = filtered.slice(0, 120);
@@ -702,7 +717,7 @@ function updateStatus() {
   const cur = filtered[selectedIndex];
   document.getElementById('status-line').textContent = cur
     ? `${cur.name} · ${cur.group}`
-    : `共 ${allApps.length} 项本地应用`;
+    : `${allApps.length} ${uiText('项本地应用','項本機應用','local apps')}`;
 }
 
 function syncSelection(scrollIntoView = true) {
@@ -813,12 +828,14 @@ if (window.chrome && window.chrome.webview) {
     const m = e.data;
     if (!m) return;
     if (m.type === 'launcherInit') {
+      localizeLauncher(m.language);
       if (m.studioTheme) document.documentElement.dataset.studioTheme = m.studioTheme;
       if (Array.isArray(m.apps)) {
         allApps = m.apps;
         filterApps();
       }
     } else if (m.type === 'state' && m.app) {
+      localizeLauncher(m.app.language);
       document.documentElement.dataset.studioTheme = m.app.studioTheme || 'obsidian';
     } else if (m.type === 'apps' && Array.isArray(m.apps)) {
       allApps = m.apps;

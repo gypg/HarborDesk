@@ -174,6 +174,7 @@ impl Account {
         self.completed(result, now)
     }
     fn accept(&mut self, t: Tokens, p: Profile, now: i64) {
+        let _ = self.store.record_verified_login(self.epoch, t.expires.saturating_sub(self.api.clock_skew()));
         self.snapshot.status = Status::SignedIn;
         self.snapshot.profile = Some(p);
         self.snapshot.access_expires_at = Some(t.expires);
@@ -204,6 +205,7 @@ impl Account {
         if self.store.load()?.0 != epoch {
             return Err(Error::ConcurrentChange);
         }
+        let _ = self.store.record_verified_login(epoch, t.expires.saturating_sub(self.api.clock_skew()));
         drop(exchange);
         self.snapshot.status = Status::SignedIn;
         self.snapshot.profile = Some(p);

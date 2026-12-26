@@ -155,7 +155,7 @@ unsafe extern "system" fn on_win_event(
     let docks = lock_docks().clone();
     for dock in docks {
         unsafe {
-            PostMessageW(dock, RECHECK, usize::from(repair_taskbar), 0);
+            PostMessageW(dock, RECHECK, usize::from(repair_taskbar), isize::from(event == EVENT_SYSTEM_FOREGROUND));
         }
     }
 }

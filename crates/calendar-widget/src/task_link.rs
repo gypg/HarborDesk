@@ -228,16 +228,9 @@ impl TaskLink {
         }
     }
 
-    /// Open the shared `%LOCALAPPDATA%/HarborDesk/Todo` store without creating
-    /// its directory or file. The first `refresh` performs one `Query::All`.
     pub fn open_default() -> Result<Self, TaskLinkError> {
-        let root = std::env::var_os("LOCALAPPDATA")
-            .ok_or(TaskLinkError::Store(TodoError::InvalidInput))?;
-        if root.is_empty() {
-            return Err(TaskLinkError::Store(TodoError::InvalidInput));
-        }
-        let todo_dir = PathBuf::from(root).join("HarborDesk").join("Todo");
-        Self::open_in(&todo_dir)
+        let store = Store::open_default().map_err(TaskLinkError::Store)?;
+        Self::open_in(store.directory())
     }
 
     pub(crate) fn open_in(todo_dir: &Path) -> Result<Self, TaskLinkError> {

@@ -6,8 +6,10 @@ pub mod store;
 pub use program::Program;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 pub const MAX_PINS: usize = 4;
+pub const MAX_FOLDERS: usize = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Builtin {
@@ -35,6 +37,29 @@ impl Builtin {
 pub enum Key {
     Builtin(Builtin),
     App(u32),
+    Folder(u32),
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Folder {
+    id: u32,
+    path: PathBuf,
+}
+
+pub fn checked_folder(path: &Path) -> Result<PathBuf, String> {
+    checked_item(path, true)
+}
+
+pub fn checked_item(path: &Path, directory: bool) -> Result<PathBuf, String> {
+    let current = program::local(path, directory)?;
+    if !current.as_os_str().eq_ignore_ascii_case(path.as_os_str()) {
+        return Err("项目位置已改变，请重新选择。".into());
+    }
+    Ok(current)
+}
+
+fn folder_key(path: &Path) -> String {
+    path.to_string_lossy().replace('/', "\\").to_lowercase()
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -49,6 +74,8 @@ pub struct Layout {
     next_id: u32,
     order: Vec<Key>,
     pins: Vec<Pin>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    folders: Vec<Folder>,
 }
 impl Default for Layout {
     fn default() -> Self {
@@ -57,6 +84,7 @@ impl Default for Layout {
             next_id: 1,
             order: Builtin::ALL.into_iter().map(Key::Builtin).collect(),
             pins: Vec::new(),
+            folders: Vec::new(),
         }
     }
 }
@@ -69,6 +97,17 @@ impl Layout {
             return None;
         };
         self.pins.iter().find(|p| p.id == id).map(|p| &p.program)
+    }
+    pub fn folder(&self, key: Key) -> Option<&Path> {
+        let Key::Folder(id) = key else { return None };
+        self.folders.iter().find(|folder| folder.id == id).map(|folder| folder.path.as_path())
+    }
+    pub fn title(&self, key: Key) -> Option<String> {
+        if let Some(path) = self.folder(key) {
+            let label = path.file_name().unwrap_or_else(|| path.as_os_str());
+            return Some(label.to_string_lossy().chars().take(96).collect());
+        }
+        self.program(key).map(Program::title)
     }
     pub fn position(&self, key: Key) -> Option<usize> {
         self.order.iter().position(|k| *k == key)
@@ -111,15 +150,34 @@ impl Layout {
         self.order.insert(at.min(self.order.len()), key);
         Ok(key)
     }
+    pub fn pin_folder(&mut self, path: &Path, at: usize) -> Result<Key, String> {
+        let path = program::local(path, true)?;
+        let identity = folder_key(&path);
+        if let Some(found) = self.folders.iter().find(|folder| folder_key(&folder.path) == identity) {
+            let key = Key::Folder(found.id);
+            self.move_to(key, at.min(self.order.len() - 1));
+            return Ok(key);
+        }
+        if self.folders.len() >= MAX_FOLDERS {
+            return Err(format!("最多固定 {MAX_FOLDERS} 个文件夹堆栈，请先移除一项。"));
+        }
+        let id = self.next_id;
+        self.next_id = id.checked_add(1).ok_or("固定项 ID 已用尽")?;
+        let key = Key::Folder(id);
+        self.folders.push(Folder { id, path });
+        self.order.insert(at.min(self.order.len()), key);
+        Ok(key)
+    }
     pub fn remove(&mut self, key: Key) -> bool {
-        let Key::App(id) = key else {
-            return false;
-        };
         let Some(at) = self.position(key) else {
             return false;
         };
+        match key {
+            Key::Builtin(_) => return false,
+            Key::App(id) => self.pins.retain(|pin| pin.id != id),
+            Key::Folder(id) => self.folders.retain(|folder| folder.id != id),
+        }
         self.order.remove(at);
-        self.pins.retain(|p| p.id != id);
         true
     }
     /// Validate stored structure without touching any executable. Offline/missing pins remain removable.
@@ -129,7 +187,8 @@ impl Layout {
         }
         if self.next_id == 0
             || self.pins.len() > MAX_PINS
-            || self.order.len() != 7 + self.pins.len()
+            || self.folders.len() > MAX_FOLDERS
+            || self.order.len() != Builtin::ALL.len() + self.pins.len() + self.folders.len()
         {
             return Err("固定项配置数量或编号异常。".into());
         }
@@ -144,6 +203,15 @@ impl Layout {
                     .any(|q| q.program.same_source(&p.program))
             {
                 return Err("固定项配置中存在重复或无效的身份。".into());
+            }
+        }
+        let mut paths = HashSet::new();
+        for folder in &self.folders {
+            program::local_syntax(&folder.path)?;
+            if folder.id == 0 || folder.id >= self.next_id || keys.contains(&Key::App(folder.id))
+                || !keys.insert(Key::Folder(folder.id)) || !paths.insert(folder_key(&folder.path))
+            {
+                return Err("文件夹堆栈包含重复或无效的身份。".into());
             }
         }
         if !self.order.iter().all(|k| keys.remove(k)) || !keys.is_empty() {

@@ -262,6 +262,7 @@ fn describe_layout(layout: &Layout) -> String {
         .iter()
         .map(|key| match key {
             Key::Builtin(builtin) => format!("Builtin::{builtin:?}"),
+            Key::Folder(id) => format!("Folder({id})"),
             Key::App(id) => layout
                 .program(*key)
                 .map(|program| {
@@ -494,7 +495,7 @@ unsafe fn remove_pin(hwnd: HWND, key: Key) -> Result<(), String> {
     };
     input::choice(hwnd, id, 204);
     ensure(
-        fixture_layout()?.program(key).is_none(),
+        fixture_layout()?.position(key).is_none(),
         format!("{key:?} 移除未落盘"),
     )
 }
@@ -515,9 +516,89 @@ fn first_layout_record(report: &Path, layout: &Layout) -> Result<(), String> {
     )
 }
 
+unsafe fn recent_round(hwnd: HWND, fixture: &Fixture) -> Result<(), String> {
+    use crate::running_apps::{pinned_keys, RecentApps, WindowGroups};
+    let mut shortcut = fixture_layout()?;
+    shortcut.pin(Program::resolve(&fixture.one)?, 0)?;
+    let exe = plain(&fixture.exe)?;
+    let output = fixture.root.join("pin-fixture.argv");
+    let saved = with(|ui| ui.macos_style).unwrap_or(false);
+    for classic in [false, true] {
+        let before = fixture_layout()?;
+        let (start, end) = with(|ui| {
+            ui.set_style(classic);
+            ui.recent = RecentApps::new(true);
+            ui.recent.note(exe.clone(), &mut ui.running_art_cache);
+            let items = ui.recent.visible(&pinned_keys(&ui.layout), &WindowGroups::new());
+            ui.scene.sync_running(&ui.layout, &[], &items, WindowGroups::new(), WIDTH as f32);
+            let slot = ui.scene.order.iter().copied().find(|&slot| ui.scene.is_recent(slot))?;
+            let tile = ui.scene.slots[slot];
+            let first = ui.scene.slots[ui.scene.order[0]];
+            Some((logical_point(hwnd, tile.x + tile.width * 0.5, 120.), logical_point(hwnd, first.x + 1., 120.)))
+        }).flatten().ok_or("没有生成最近应用分区")?;
+        with(|ui| ui.action_log = None);
+        SendMessageW(hwnd, WM_LBUTTONDOWN, 1, mouse_lparam(start));
+        SendMessageW(hwnd, WM_LBUTTONUP, 0, mouse_lparam(start));
+        with(|ui| ui.action_log = Some(Vec::new()));
+        wait_for_file(&output)?;
+        ensure(fs::read(&output).is_ok_and(|args| args.is_empty()), "最近应用重开带入了快捷方式的参数")?;
+        fs::remove_file(&output).map_err(|error| error.to_string())?;
+        for cancel in [true, false] {
+            SendMessageW(hwnd, WM_LBUTTONDOWN, 1, mouse_lparam(start));
+            SendMessageW(hwnd, WM_MOUSEMOVE, 1, mouse_lparam(end));
+            if cancel { SendMessageW(hwnd, WM_KEYDOWN, VK_ESCAPE as usize, 0); }
+            SendMessageW(hwnd, WM_LBUTTONUP, 0, mouse_lparam(end));
+            settle(hwnd);
+            if cancel { ensure(fixture_layout()? == before, "取消最近应用拖动时改变了固定项")?; }
+        }
+        let pinned = fixture_layout()?;
+        let (key, _) = key_for(&pinned, &fixture.exe)?;
+        ensure(pinned.position(key) == Some(0), "最近应用未固定在目标位置")?;
+        for layout in [&pinned, &shortcut] {
+            let hidden = with(|ui| {
+                ui.recent.note(exe.clone(), &mut ui.running_art_cache);
+                ui.recent.visible(&pinned_keys(layout), &WindowGroups::new()).is_empty()
+            });
+            ensure(hidden == Some(true), "固定程序或快捷方式与最近应用重复")?;
+        }
+        remove_pin(hwnd, key)?;
+    }
+    with(|ui| {
+        ui.set_style(saved);
+        ui.recent.set_enabled(false);
+    });
+    Ok(())
+}
+
 unsafe fn parent_round(hwnd: HWND, output: &Path, fixture: &Fixture) -> Result<(), String> {
     let report = output.join(REPORT);
     let drop = logical_point(hwnd, 202., 120.);
+    let original = fixture_layout()?;
+    native_drop(hwnd, &fixture.cwd_one, drop)?;
+    let pinned = fixture_layout()?;
+    let stack = pinned.order().iter().copied().find(|key| original.position(*key).is_none())
+        .ok_or("原生 HDROP 未生成文件夹堆栈")?;
+    ensure(pinned.folder(stack) == Some(plain(&fixture.cwd_one)?.as_path()), "堆栈目录身份错误")?;
+    native_drop(hwnd, &fixture.cwd_one, drop)?;
+    let pinned = fixture_layout()?;
+    ensure(pinned.order().len() == original.order().len() + 1 && pinned.position(stack).is_some(), "重复拖入创建了第二个堆栈")?;
+    let previous_style = with(|ui| ui.macos_style).unwrap_or(false);
+    for classic in [false, true] {
+        with(|ui| ui.set_style(classic));
+        native_drop(hwnd, &fixture.exe, key_point(hwnd, stack)?)?;
+        ensure(with(|ui| ui.notice.as_deref() == Some("已取消复制")) == Some(true), "未命中堆栈的复制确认")?;
+        ensure(fixture_layout()? == pinned && !fixture.cwd_one.join("pin_argv_recorder.exe").exists(), "取消复制改变了目录或固定项")?;
+    }
+    with(|ui| ui.set_style(previous_style));
+    append_report(&report, "PASS folder-stack: both styles routed HDROP to stack, declined copy kept layout and directory intact")?;
+    cancel_by_escape(hwnd, stack, &pinned)?;
+    cancel_by_capture_loss(hwnd, stack, &pinned)?;
+    reorder_to_end(hwnd, stack)?;
+    remove_pin(hwnd, stack)?;
+    ensure(fixture.cwd_one.join("pin-fixture.token").is_file(), "取消或移除改变了源目录")?;
+    append_report(&report, "PASS folder-stack: native HDROP, dedup, Esc, capture loss, reorder and unpin kept original files")?;
+    recent_round(hwnd, fixture)?;
+    append_report(&report, "PASS recent apps: both styles reopened recorder, cancelled and pinned by drag, deduplicated EXE and shortcut")?;
     native_drop(hwnd, &fixture.exe, drop)?;
     native_drop(hwnd, &fixture.one, logical_point(hwnd, 202., 120.))?;
     native_drop(hwnd, &fixture.two, logical_point(hwnd, 202., 120.))?;

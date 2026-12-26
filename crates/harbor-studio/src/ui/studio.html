@@ -211,6 +211,7 @@ svg { display: block; }
 }
 .brand-chip {
   display: inline-flex;
+  cursor: pointer;
   align-items: center;
   gap: 7px;
   padding: 4px 11px 4px 6px;
@@ -955,6 +956,24 @@ svg { display: block; }
   background: radial-gradient(ellipse at center, rgba(56,189,248,0.38), transparent 72%);
   filter: blur(4px);
 }
+.mc-menubar {
+  background: radial-gradient(ellipse at 78% 25%, #5f7dc2, transparent 56%), linear-gradient(145deg, #17244a, #394d81 56%, #152746);
+}
+.mc-menu-strip {
+  position: absolute; top: 27%; left: 0; right: 0;
+  display: flex; align-items: center; gap: 9px; padding: 4px 5%;
+  background: rgba(242,246,255,0.88); color: #14213e;
+  font-size: 10px; font-weight: 530; white-space: nowrap;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.22);
+}
+.mc-menu-strip strong { font-weight: 750; }
+.mc-menu-strip time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.mc-menu-active { position: relative; padding: 1px 6px; background: #315fcc; color: #fff; border-radius: 4px; }
+.mc-menu-list {
+  position: absolute; top: calc(100% + 5px); left: 0; padding: 5px 10px;
+  background: rgba(241,246,255,0.9); color: #14213e; border-radius: 6px;
+  line-height: 1.55; box-shadow: 0 8px 14px rgba(0,0,0,0.2);
+}
 .mc-isl-pill {
   position: absolute; left: 50%; top: 27%; transform: translate(-50%, -50%);
   display: flex; align-items: center; gap: 10px;
@@ -1121,6 +1140,7 @@ svg { display: block; }
   align-items: center;
   transition: background-color 200ms ease;
 }
+.lume-switch:disabled { cursor: not-allowed; opacity: 0.45; }
 .lume-switch::after {
   content: "";
   position: absolute;
@@ -1616,9 +1636,14 @@ svg { display: block; }
 .row-copy { min-width: 0; }
 .row-title { font-size: 14px; font-weight: 620; color: var(--text); }
 .row-desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.build-path { user-select: text; overflow-wrap: anywhere; white-space: normal; line-height: 1.5; }
+.build-channel { color: var(--accent); font-size: 12px; font-weight: 650; margin-left: 6px; }
+.upd-target { font-size: 12px; margin: 8px 0; opacity: .88; }
 
 .seg-group {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 3px;
   border-radius: 12px;
   background: var(--control-bg);
@@ -2138,6 +2163,23 @@ svg { display: block; }
   .hero-preview-desk { display: none; }
   .hero-overlay { max-width: 82%; }
   .mat-grid { grid-template-columns: repeat(2, 1fr); }
+  .module-tab { min-width: 76px; padding: 0 10px; }
+  .module-search { min-width: 0; width: 100%; }
+  .settings-shell { grid-template-columns: 156px minmax(0, 1fr); gap: 8px; }
+  .setting-row:has(.seg-group) { flex-wrap: wrap; gap: 8px; }
+  .settings-nav-btn { height: auto; min-height: 36px; white-space: normal; }
+}
+@media (max-width: 680px) {
+  .module-toolbar { grid-template-columns: auto minmax(0,1fr); gap: 6px; }
+  .module-toolbar > :first-child:not(.module-tabs) { display: none; }
+  .module-tab { min-width: 0; padding: 0 6px; font-size: 11px; }
+  .settings-shell { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); padding-inline: 8px; }
+  .settings-nav { padding: 4px; }
+  .settings-nav-title, .settings-nav-btn svg { display: none; }
+  .settings-nav-list { display: flex; overflow-x: auto; }
+  .settings-nav-btn { flex: 1 0 auto; width: auto; padding: 5px 8px; }
+  .setting-row { flex-wrap: wrap; gap: 6px; }
+  .seg-btn { padding-inline: 7px; }
 }
 :is(button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
@@ -2292,12 +2334,12 @@ svg { display: block; }
       <button class="back-btn" id="backBtn" title="返回桌面美化">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
-      <div class="brand-chip" id="brandChip">
+      <button class="brand-chip" id="brandChip" type="button">
         <span class="brand-dot">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="4" y1="8" x2="20" y2="8"/><circle cx="15" cy="8" r="2.5" fill="currentColor"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="16" r="2.5" fill="currentColor"/></svg>
         </span>
-        <span>HarborDock</span>
-      </div>
+        <span id="brandName">HarborDock</span>
+      </button>
     </div>
     <div class="tb-right">
       <button class="setup-entry" data-open-onboarding="1" title="重新查看新手引导">新手引导</button>
@@ -2389,12 +2431,12 @@ svg { display: block; }
           <h1 class="hero-title" id="heroTitle">静谧海港 · 液态玻璃桌面</h1>
           <p class="hero-meta" id="heroMeta">单进程统一托管贴边 Dock、灵动岛、控制中心与毛玻璃启动台，轻盈低耗，开箱即美。</p>
           <div class="hero-actions">
-            <button class="hero-btn-primary" id="homeMinimalBeauty" title="开启 Dock、隐藏任务栏、显示灵动岛、自动分类收纳桌面">一键极简美化</button>
+            <button class="hero-btn-primary" id="homeMinimalBeauty" title="开启 Dock、隐藏任务栏、保留当前风格的灵动岛或 macOS 顶栏、自动分类收纳桌面">一键极简美化</button>
             <button class="hero-btn-glass" id="heroApplyWp" style="display:none;">设为当前壁纸</button>
             <button class="hero-btn-glass" id="heroGoBeauty">探索桌面美化</button>
           </div>
           <div class="hero-quick-links">
-            <button class="hero-btn-mini" id="homeRestoreDesktop" title="恢复 Windows 任务栏和原桌面图标">恢复系统桌面</button>
+            <button class="hero-btn-mini" id="homeRestoreDesktop" title="还原任务栏和图标，关闭图标自动显隐并结束临时壁纸预览">恢复系统桌面</button>
             <button class="hero-btn-mini" id="heroToggleStyle">切换为 macOS 经典</button>
             <button class="hero-btn-mini" id="heroToggleIsland">开启灵动岛</button>
             <button class="hero-btn-mini" data-launch="--quick-center">控制中心</button>
@@ -2440,9 +2482,11 @@ svg { display: block; }
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="action-pill" data-pick-wp-dir="1">更改存放目录</button>
             <button class="action-pill" data-folder="wallpaperLibrary">打开壁纸库</button>
-            <button class="action-pill primary" data-pick-wp="1">导入本地壁纸</button>
+            <button class="action-pill" data-preview-desktop="" title="选择静态图片，退出 HarborDock 时自动还原">临时预览图片</button>
+            <button class="action-pill primary" data-pick-wp="1">导入并设为壁纸</button>
           </div>
         </div>
+        <div class="setting-group" style="margin-bottom:12px;" id="wpRestoreBar" role="status" hidden></div>
         <div class="setting-group" style="margin-bottom:18px;" id="wpCurrentBar"></div>
         <div class="card-grid" id="wallpaperGrid"></div>
       </div>
@@ -2516,7 +2560,8 @@ svg { display: block; }
       <div class="wp-preview-meta" id="wpPrevMeta"></div>
       <div class="wp-preview-actions">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="action-pill primary" id="wpPrevApplyBtn" style="padding:8px 20px;font-size:13px;font-weight:650;">设为桌面</button>
+          <button class="action-pill" id="wpPrevTryBtn" title="退出 HarborDock 或结束预览时还原原壁纸">临时预览到桌面</button>
+          <button class="action-pill primary" id="wpPrevApplyBtn" style="padding:8px 20px;font-size:13px;font-weight:650;">设为系统壁纸</button>
           <button class="action-pill" id="wpPrevDownloadOnlyBtn">仅下载原文件</button>
           <button class="action-pill" id="wpPrevFavBtn">收藏</button>
           <button class="action-pill" id="wpPrevCarouselBtn" style="display:none;">☆ 加入首页轮播</button>
@@ -2551,6 +2596,7 @@ svg { display: block; }
         </div>
       </div>
       <div class="upd-ver-row" id="updVerRow"></div>
+      <div class="upd-target build-path" id="updTarget"></div>
       <div class="upd-notes" id="updNotes"></div>
       <div class="upd-channel-meta" id="updChannelMeta"></div>
       <div class="upd-progress-box" id="updProgBox">
@@ -2703,7 +2749,7 @@ svg { display: block; }
     }, 900);
   }
   const SETUP_STEPS = [
-    { title: '欢迎来到 HarborDock', text: '用几个步骤找到常用入口。想马上开始，可以一键开启 Dock、任务栏隐藏、顶部灵动岛和桌面自动收纳。壁纸由你自己选择。', page: 'home' },
+    { title: '欢迎来到 HarborDock', text: '一键极简美化会开启 Dock、隐藏任务栏并自动收纳桌面。海港融合使用灵动岛，macOS 经典保留顶部状态栏。壁纸由你自己选择。', page: 'home' },
     { title: 'Dock：固定与切换应用', text: '左侧放常用应用，中间显示已打开的应用，右侧是启动台、控制中心和后台托盘。拖动中间图标可排序；拖到左侧即可固定，下次打开仍会保留。右键 Dock 可打开主控台。', detail: 'dock' },
     { title: '灵动岛：顶部随时可见', text: '在这里开启灵动岛、调整大小和位置，选择是否自动隐藏。音量、亮度、电量和媒体状态会在顶部呈现。', detail: 'island' },
     { title: '桌面：自动分类收纳', text: '点击自动整理，即可按类别查看应用、文件和文件夹；原文件保留在原位置。收纳盒就绪后可以隐藏原桌面图标。首页的“恢复系统桌面”可恢复任务栏和原图标。', detail: 'desktop', sub: 2 },
@@ -2711,7 +2757,11 @@ svg { display: block; }
     { title: '准备好了，按你的习惯使用', text: '首页随时提供“一键极简美化”和“恢复系统桌面”。其他组件按需开启；你也可以通过窗口右上角的“新手引导”再次查看这些步骤。', page: 'home' },
   ];
   function renderSetup() {
-    const step = SETUP_STEPS[setupStep];
+    const base = SETUP_STEPS[setupStep];
+    const step = base.detail === 'island' && topSurface(S).mac ? {
+      title: 'macOS 顶部状态栏', detail: 'menubar',
+      text: '从顶栏打开组件、查看性能和控制音乐。开启自动隐藏后，移到屏幕顶边即可唤出。这里也可以单独调整置顶。',
+    } : base;
     if (step.detail) openDetail(step.detail, step.sub || 0);
     else switchTab(step.page);
     document.getElementById('setupStepLabel').textContent = '快速上手 · ' + (setupStep + 1) + ' / ' + SETUP_STEPS.length;
@@ -2900,7 +2950,8 @@ svg { display: block; }
       item.downloaded ? '已在本地壁纸库' : '按需高速下载',
     ].concat(Array.isArray(item.tags) ? item.tags.slice(0, 4).map(t => '#' + t) : []).filter(Boolean);
     meta.innerHTML = chips.map(c => `<span class="wp-preview-chip">${esc(c)}</span>`).join('');
-    applyBtn.textContent = item.downloaded ? (isLive ? '设为动态桌面' : '设为桌面') : (isLive ? '下载并设为动态桌面' : '下载并设为桌面');
+    applyBtn.textContent = item.downloaded ? (isLive ? '设为动态桌面' : '设为系统壁纸') : (isLive ? '下载并设为动态桌面' : '下载并设为系统壁纸');
+    document.getElementById('wpPrevTryBtn').style.display = !isLive && item.downloaded && item.localPath ? '' : 'none';
     dlBtn.style.display = item.downloaded ? 'none' : '';
     favBtn.style.display = '';
     favBtn.textContent = item.favorite ? '♥ 已收藏' : '♡ 收藏';
@@ -2953,7 +3004,8 @@ svg { display: block; }
       isLive ? '支持 mpv 硬解 / WebView2' : '本地高清原图',
     ].filter(Boolean);
     meta.innerHTML = chips.map(c => `<span class="wp-preview-chip">${esc(c)}</span>`).join('');
-    applyBtn.textContent = isLive ? '设为动态桌面' : '设为当前壁纸';
+    applyBtn.textContent = isLive ? '设为动态桌面' : '设为系统壁纸';
+    document.getElementById('wpPrevTryBtn').style.display = isLive ? 'none' : '';
     dlBtn.style.display = 'none';
     favBtn.style.display = 'none';
     pageBtn.style.display = 'none';
@@ -3060,20 +3112,30 @@ svg { display: block; }
       orb.innerHTML = updOrbIcon(st);
     }
 
-    if (st === 'ready') title.textContent = '更新已就绪，可立即安装';
+    const targetPath = S?.app?.executablePath || '';
+    const canInstall = u.updateAvailable && u.readyToInstall && targetPath && rel.version;
+    const canDownload = u.updateAvailable && rel.assetUrl && rel.sha256Url;
+    const target = document.getElementById('updTarget');
+    target.textContent = targetPath
+      ? `${uiText('更新目标：','更新目標：','Update target: ')}${targetPath}`
+      : uiText('无法确认更新目标','無法確認更新目標','Update target unavailable');
+    if (st === 'ready') title.textContent = canInstall
+      ? uiText('更新已就绪，可立即安装','更新已就緒，可立即安裝','Ready to install')
+      : uiText('更新包已失效，请重新下载','更新包已失效，請重新下載','Download the update again');
     else if (st === 'downloading') title.textContent = '正在下载新版本';
     else if (st === 'verifying') title.textContent = '正在校验安装包完整性';
     else if (st === 'installing') title.textContent = '正在替换程序并自动重启…';
-    else if (st === 'error') title.textContent = '更新遇到网络异常';
+    else if (st === 'error') title.textContent = '更新未完成';
     else title.textContent = `发现新版本 ${rel.name || ('v' + (rel.version || ''))}`;
 
     if (subtitle) {
-      if (st === 'ready') subtitle.textContent = 'SHA-256 校验通过，点击后将原地替换程序并自动重启';
+      if (st === 'ready' && canInstall) subtitle.textContent = uiText('确认下方路径后安装，旧程序将保留在同一目录。','確認下方路徑後安裝，舊程式將保留在同一目錄。','Check the path below. A backup will be kept in the same folder.');
       else if (st === 'downloading') subtitle.textContent = '从 GitHub Releases 高速流式拉取，支持后台继续下载';
-      else if (st === 'verifying') subtitle.textContent = '正在核对安装包签名摘要与可执行文件完整性';
+      else if (st === 'verifying') subtitle.textContent = '正在核对安装包 SHA-256、程序格式和版本';
       else if (st === 'installing') subtitle.textContent = '请稍候，旧程序退出后将自动拉起新版本';
-      else if (st === 'error') subtitle.textContent = '可重试下载，或在设置中切换网络线路 / 自定义代理';
-      else subtitle.textContent = 'GitHub Releases 已推送更新包，可一键平滑升级';
+      else if (st === 'error') subtitle.textContent = '请按提示操作后重试';
+      else if (!canDownload) subtitle.textContent = uiText('缺少程序包或校验清单，请查看发布页','缺少程式包或校驗清單，請查看發布頁','Package or checksums unavailable. See the release page.');
+      else subtitle.textContent = uiText('下载完成后请核对程序路径再安装。','下載完成後請核對程式路徑再安裝。','Check the executable path before installing.');
     }
 
     verRow.innerHTML = `
@@ -3134,10 +3196,10 @@ svg { display: block; }
       progSpeed.textContent = st === 'verifying' ? '校验中' : fmtSpeed(u.speedBps);
     }
 
-    readyBadge.classList.toggle('show', st === 'ready');
+    readyBadge.classList.toggle('show', st === 'ready' && !!canInstall);
     if (st === 'ready') {
       const shaShort = u.verifiedSha256 ? `（SHA-256: ${String(u.verifiedSha256).slice(0, 12)}…）` : '';
-      readyText.textContent = `安装包校验通过并已解包就绪${shaShort}`;
+      readyText.textContent = uiText('安装包与版本校验通过','安裝包與版本校驗通過','Package and version verified') + shaShort;
     }
 
     const hasErr = st === 'error' && !!u.error;
@@ -3151,22 +3213,24 @@ svg { display: block; }
       priBtn.textContent = '后台继续下载';
       priBtn.dataset.updAct = 'hide';
       priBtn.disabled = false;
-    } else if (st === 'verifying' || st === 'installing') {
+    } else if (st === 'verifying' || st === 'installing' || st === 'checking') {
       secBtn.textContent = '关闭窗口';
       secBtn.dataset.updAct = 'hide';
-      priBtn.textContent = st === 'installing' ? '正在重启安装…' : '正在校验…';
+      priBtn.textContent = st === 'installing' ? '正在重启安装…' : st === 'checking' ? '正在检查…' : '正在校验…';
       priBtn.disabled = true;
-    } else if (st === 'ready') {
-      secBtn.textContent = '稍后安装';
+    } else if (st === 'ready' && canInstall) {
+      secBtn.textContent = uiText('稍后安装','稍後安裝','Install later');
       secBtn.dataset.updAct = 'hide';
-      priBtn.textContent = '立即重启并安装';
+      priBtn.textContent = uiText('立即重启并安装','立即重新啟動並安裝','Restart and install');
       priBtn.dataset.updAct = 'install';
+      priBtn.dataset.updVersion = rel.version;
+      priBtn.dataset.updTarget = targetPath;
       priBtn.disabled = false;
     } else {
       secBtn.textContent = '稍后提醒';
       secBtn.dataset.updAct = 'hide';
-      priBtn.textContent = rel.assetUrl ? '立即下载并更新' : '前往 GitHub 下载';
-      priBtn.dataset.updAct = rel.assetUrl ? 'download' : 'github';
+      priBtn.textContent = canDownload ? uiText('下载更新包','下載更新包','Download update') : uiText('前往 GitHub 下载','前往 GitHub 下載','Open GitHub');
+      priBtn.dataset.updAct = canDownload ? 'download' : 'github';
       priBtn.disabled = false;
     }
   }
@@ -3270,6 +3334,11 @@ svg { display: block; }
     if (res && res.error) toast(res.error);
   }
   let musicQuery = '';
+  let musicPage = 0;
+  let libraryRequest = 0;
+  let musicRequest = 0;
+  let libraryDelay = null;
+  let musicPoll = null;
   const wpThumbCache = {};
   let wpThumbQueue = [];
   let wpThumbActive = 0;
@@ -3305,9 +3374,9 @@ svg { display: block; }
   let lastHeroKey = null;
   let lastHomeWpSig = null;
   let homeHeroHoverPaused = false;
-  const cpuHist = new Array(28).fill(0);
-  const memHist = new Array(28).fill(0);
-  const gpuHist = new Array(28).fill(0);
+  const cpuHist = new Array(28).fill(null);
+  const memHist = new Array(28).fill(null);
+  const gpuHist = new Array(28).fill(null);
 
   const HERO_SCENES = [
     { tag: 'HARBORDOCK · 沉浸桌面', title: '静谧海港 · 液态玻璃桌面', desc: '单进程统一托管贴边 Dock、灵动岛、控制中心与毛玻璃启动台，轻盈低耗，开箱即美。' },
@@ -3319,7 +3388,7 @@ svg { display: block; }
   const BEAUTY_MODULES = [
     { id: 'dock', title: 'Dock 栏', desc: '离屏抗锯齿玻璃材质、四边停靠与倒影动效', badge: '核心浮层', toggle: 'dock', art: 'dock' },
     { id: 'island', title: '灵动岛', desc: '顶部无任务栏悬浮胶囊 · 音乐、天气、性能与提醒', badge: '核心浮层', toggle: 'island', art: 'island' },
-    { id: 'widgets', title: '桌面组件', desc: '11 款原生玻璃小组件 · 一键同步全系材质', badge: '组件库', toggle: null, art: 'widgets' },
+    { id: 'widgets', title: '桌面组件', desc: '桌面玻璃小组件 · 一键同步全系材质', badge: '组件库', toggle: null, art: 'widgets' },
     { id: 'desktop', title: '任务栏与桌面整理', desc: '任务栏美化、桌面图标显隐、收纳盒与截图标注', badge: '系统美化', toggle: null, art: 'desktop' },
     { id: 'music', title: '音乐与音频频谱', desc: '本地无损队列管理与实时桌面音频波形', badge: '多媒体', toggle: null, art: 'music' },
     { id: 'performance', title: '系统性能监控', desc: '实时处理器、内存、GPU 与网络速率曲线', badge: '状态监控', toggle: null, art: 'perf' },
@@ -3419,12 +3488,12 @@ svg { display: block; }
       const isLive = wp.kind === 'video' || wp.kind === 'gif';
       if (changed) {
         lastHeroKey = key;
-        document.getElementById('heroTag').textContent = `${isLive ? '精选动态壁纸' : '精选高清壁纸'} · ${wp.category || '壁纸库'}`;
-        document.getElementById('heroTitle').textContent = wp.name || '精选壁纸';
-        document.getElementById('heroMeta').textContent = `${wp.ext || (isLive ? 'MP4' : 'IMG')} · 点击下方壁纸卡片自由切换预览，双击或点「设为壁纸」一键生效。`;
+        document.getElementById('heroTag').textContent = `${isLive ? uiText('精选动态壁纸','精選動態桌布','Live wallpaper') : uiText('精选高清壁纸','精選高畫質桌布','Featured wallpaper')} · ${wp.category || uiText('壁纸库','桌布庫','Library')}`;
+        document.getElementById('heroTitle').textContent = wp.name || uiText('精选壁纸','精選桌布','Wallpaper');
+        document.getElementById('heroMeta').textContent = `${wp.ext || (isLive ? 'MP4' : 'IMG')} · ${uiText('点击下方卡片预览，双击或点击设为壁纸。','點選下方卡片預覽，連按兩下套用。','Select a card to preview it. Double-click to apply.')}`;
         if (applyBtn) {
           applyBtn.style.display = 'inline-flex';
-          applyBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/><path d="M12 18v2"/></svg><span>${isLive ? '设为动态壁纸' : '设为当前壁纸'}</span>`;
+          applyBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/><path d="M12 18v2"/></svg><span>${isLive ? uiText('设为动态壁纸','設為動態桌布','Set live wallpaper') : uiText('设为当前壁纸','設為目前桌布','Set wallpaper')}</span>`;
           applyBtn.dataset.applyWp = wp.path || '';
         }
       }
@@ -3446,7 +3515,17 @@ svg { display: block; }
     lastHeroKey = sceneKey;
     document.querySelectorAll('.hero-slide').forEach((el, i) => el.classList.toggle('active', i === heroIndex));
     document.querySelectorAll('.hero-dot').forEach((el, i) => el.classList.toggle('active', i === heroIndex));
-    const sc = HERO_SCENES[heroIndex];
+    const sc = uiText(HERO_SCENES[heroIndex], [
+      { tag:'HARBORDOCK · 沉浸桌面', title:'靜謐海港 · 液態玻璃桌面', desc:'使用 Dock、頂部狀態列或動態島、控制中心與啟動台。' },
+      { tag:'OBSIDIAN · 霧黑主題', title:'極簡曜石', desc:'高對比霧面質感，讓注意力回到桌布與內容。' },
+      { tag:'PORCELAIN · 晴空淺白', title:'晨光瓷白', desc:'主控台、控制中心與 Dock 同步切換主題。' },
+      { tag:'WIDGETS · 材質同步', title:'桌面小工具', desc:'同步時鐘、日曆、天氣與專注鐘的玻璃材質。' },
+    ][heroIndex], [
+      { tag:'HARBORDOCK · DESKTOP', title:'A glass desktop', desc:'Bring the Dock, Menu Bar or Island, Control Center and Launchpad together.' },
+      { tag:'OBSIDIAN · DARK', title:'Matte obsidian', desc:'A quiet, high-contrast finish that keeps your wallpaper in focus.' },
+      { tag:'PORCELAIN · LIGHT', title:'Morning light', desc:'Use the same theme in Studio, Control Center and the Dock.' },
+      { tag:'WIDGETS · MATERIALS', title:'Desktop widgets', desc:'Match the glass finish on the clock, calendar, weather and focus timer.' },
+    ][heroIndex]);
     document.getElementById('heroTag').textContent = sc.tag;
     document.getElementById('heroTitle').textContent = sc.title;
     document.getElementById('heroMeta').textContent = sc.desc;
@@ -3647,6 +3726,7 @@ svg { display: block; }
   }
 
   function switchTab(tab) {
+    if (activeDetail === 'music') stopMusic();
     activeDetail = null;
     activeTab = tab;
     lastSyncViewSig = '';
@@ -3659,17 +3739,20 @@ svg { display: block; }
     updateChromeMode();
     if (tab === 'beauty') { renderBeautyGrid(); animateStagger(document.getElementById('beautyGrid'), '.beauty-card', 12); }
     if (tab === 'wallpapers') { renderWallpaperGrid(); animateStagger(document.getElementById('wallpaperGrid'), '.wp-card', 12); }
-    if (tab === 'settings') renderAppSettings();
+    if (tab === 'settings') { renderAppSettings(); refreshAccount(); }
   }
 
   function openDetail(moduleId, subIdx = 0) {
-    activeDetail = moduleId;
+    if (activeDetail === 'music' && moduleId !== 'music') stopMusic();
+    const menuBar = moduleId === 'menubar' || (moduleId === 'island' && topSurface(S).mac);
+    activeDetail = menuBar ? 'dock' : moduleId;
     activeDetailSub = subIdx;
     lastSyncViewSig = '';
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.getElementById('view-detail').classList.add('active');
     updateChromeMode();
     renderDetail();
+    if (menuBar) document.querySelector('[data-menubar-toggle]')?.closest('.setting-group')?.scrollIntoView({block:'center'});
   }
 
   function cardArtworkSvg(kind) {
@@ -3693,7 +3776,18 @@ svg { display: block; }
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
             </div>
           </div>
-          <div class="mc-dock-refl"></div>
+          ${dockReflectionVisible(S) ? '<div class="mc-dock-refl"></div>' : ''}
+        </div>`;
+      case 'menubar':
+        return `<div class="mc-stage mc-menubar" aria-hidden="true">
+          <div class="mc-menu-strip">
+            <strong>HarborDock</strong>
+            <span class="mc-menu-active">${uiText('组件','小工具','Widgets')}
+              <span class="mc-menu-list">${uiText('今日待办','今日待辦','Today')}<br>${uiText('日历','日曆','Calendar')}</span>
+            </span>
+            <span>${uiText('性能','效能','Stats')}</span>
+            <time>10:09</time>
+          </div>
         </div>`;
       case 'island':
         return `<div class="mc-stage mc-island">
@@ -3790,19 +3884,60 @@ svg { display: block; }
     }
   }
 
+  function galleryWidgets(widgets) {
+    const names = {
+      clock: ['時鐘與倒數計時','Clock & Timer','數位、錶盤與翻頁時鐘','Three clock faces and a countdown'],
+      calendar: ['桌面日曆','Calendar','月曆、備註與待辦','Monthly view, notes and tasks'],
+      todo: ['今日待辦','Today’s Tasks','今日任務、子任務與提醒','Tasks and reminders for today'],
+      'todo-all': ['全部待辦','All Tasks','所有日期與未排程的任務','All dates and unscheduled tasks'],
+      pomodoro: ['番茄專注鐘','Pomodoro','專注與休息計時','Focus and break timers'],
+      almanac: ['傳統黃曆','Almanac','農曆節氣與每日宜忌','Lunar dates and solar terms'],
+      countdown: ['倒數日','Countdown','重要日期的剩餘天數','Days until important dates'],
+      recurring: ['重複日程與習慣','Schedule & Habits','設定重複待辦，依日期記錄習慣','Repeat tasks and track habits by date'],
+      moments: ['時光相簿','Moments','本機照片與影片輪播','Local photo and video slideshow'],
+      weather: ['天氣與地點','Weather','城市天氣與預報','Local conditions and forecast'],
+      performance: ['硬體效能','Performance','處理器、記憶體與 GPU','CPU, memory and GPU readings'],
+      spectrum: ['音訊頻譜','Audio Spectrum','即時音訊頻譜','Live audio visualization'],
+    };
+    return (widgets || []).filter(widget => !['activity-island', 'organizer'].includes(widget.key)).map(widget => {
+      const labels = names[widget.key];
+      return labels ? { ...widget, title:uiText(widget.title, labels[0], labels[1]), description:uiText(widget.description, labels[2], labels[3]) } : widget;
+    });
+  }
+
+  function localizeModule(module) {
+    const labels = {
+      dock: ['Dock 欄', 'Dock', '玻璃材質、四邊停靠與倒影動效', 'Glass, screen edges and reflections', '核心浮層', 'Desktop'],
+      island: ['動態島', 'Island', '音樂、天氣、效能與提醒', 'Music, weather, performance and alerts', '核心浮層', 'Desktop'],
+      widgets: ['桌面小工具', 'Widgets', '同步桌面小工具的玻璃材質', 'Manage widgets and their glass finish', '小工具庫', 'Gallery'],
+      desktop: ['工作列與桌面整理', 'Taskbar & Desktop', '工作列、圖示、收納盒與螢幕擷取', 'Taskbar, icons, organizers and screenshots', '系統美化', 'System'],
+      music: ['音樂與音訊頻譜', 'Music & Spectrum', '本機播放佇列與即時音訊波形', 'Local queue and live audio spectrum', '多媒體', 'Media'],
+      performance: ['系統效能監視器', 'Performance', '處理器、記憶體、GPU 與網路速率', 'CPU, memory, GPU and network speed', '狀態監視', 'Monitor'],
+    }[module.id];
+    if (module.id === 'island' && S.desktopStyle === 'macos') {
+      return { ...module, id:'menubar', art:'menubar', title: uiText('macOS 顶部状态栏','macOS 頂部狀態列','macOS Menu Bar'),
+        desc: uiText('顶栏菜单、自动隐藏与置顶','頂部選單、自動隱藏與置頂','Menus, auto-hide and always on top'),
+        badge: uiText('核心浮层','核心浮層','Desktop') };
+    }
+    const desc = module.id === 'dock' && S.desktopStyle === 'macos'
+      ? uiText('玻璃材质、四边停靠与布局','玻璃材質、四邊停靠與版面','Glass, screen edges and layouts')
+      : uiText(module.desc, labels[2], labels[3]);
+    return { ...module, title:uiText(module.title, labels[0], labels[1]), desc, badge:uiText(module.badge, labels[4], labels[5]) };
+  }
+
   function renderBeautyGrid() {
     const grid = document.getElementById('beautyGrid');
     if (!S) return;
     const q = searchQuery.trim().toLowerCase();
-    const list = BEAUTY_MODULES.filter(m => !q || m.title.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q));
+    const list = BEAUTY_MODULES.map(localizeModule).filter(m => !q || m.title.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q));
     grid.innerHTML = list.map(m => {
       let toggleHtml = '';
       if (m.toggle === 'dock') {
         const on = !!(S.dock && S.dock.visible);
-        toggleHtml = `<div class="card-toggle-wrap"><button class="lume-switch" role="switch" aria-checked="${on}" data-toggle="dock" title="显示/隐藏 Dock 栏"></button></div>`;
+        toggleHtml = `<div class="card-toggle-wrap"><button class="lume-switch" role="switch" aria-checked="${on}" data-toggle="dock" title="${uiText('显示/隐藏 Dock 栏','顯示/隱藏 Dock 欄','Toggle Dock')}"></button></div>`;
       } else if (m.toggle === 'island') {
-        const on = !!(S.activityIsland && S.activityIsland.running);
-        toggleHtml = `<div class="card-toggle-wrap"><button class="lume-switch" role="switch" aria-checked="${on}" data-toggle="island" title="开启/关闭灵动岛"></button></div>`;
+        const top = topSurface(S);
+        toggleHtml = `<div class="card-toggle-wrap"><button class="lume-switch" role="switch" aria-checked="${top.enabled}" data-toggle="island" title="${top.title}"></button></div>`;
       }
       return `
         <article class="beauty-card">
@@ -3817,10 +3952,35 @@ svg { display: block; }
     }).join('');
   }
 
+  function displayButtons(displays, current, attribute) {
+    const pinned = /^(display|monitor):/.test(current);
+    const choices = displays.length > 1 || pinned ? displays : [];
+    let html = choices.map(target => {
+      const selected = current === target.modeKey;
+      const transient = target.modeKey.startsWith('monitor:');
+      const suffix = transient ? uiText('（按顺序）','（依順序）',' (by order)') : '';
+      return `<button class="seg-btn ${selected ? 'active' : ''}" ${attribute}="${esc(target.modeKey)}">${esc(target.label)}${suffix}</button>`;
+    }).join('');
+    if (pinned && !displays.some(target => target.modeKey === current)) {
+      html += `<span class="seg-btn active">${uiText('指定屏幕已断开 · 暂用主屏','指定螢幕已中斷 · 暫用主螢幕','Display disconnected · using primary')}</span>`;
+    }
+    return html;
+  }
+
   function renderWallpaperGrid() {
     const grid = document.getElementById('wallpaperGrid');
     const curBar = document.getElementById('wpCurrentBar');
     if (!S || !S.wallpapers) return;
+    const restoreBar = document.getElementById('wpRestoreBar');
+    const preview = S.wallpapers.staticPreview || {};
+    restoreBar.hidden = !preview.active && !preview.error;
+    restoreBar.innerHTML = preview.error ? `<div class="setting-row">${esc(preview.error)}</div>` : preview.active ? `
+      <div class="setting-row" style="gap:10px;flex-wrap:wrap;">
+        <div class="row-copy"><div class="row-title">${preview.needsRecovery ? '上次预览待还原' : '正在临时预览静态壁纸'}</div>
+        <div class="row-desc">退出 HarborDock 时自动还原，保留你在其他程序中更换的壁纸。</div></div>
+        <button class="action-pill" data-cancel-wp-preview="1">结束预览并还原</button>
+        ${preview.path && !preview.needsRecovery ? `<button class="action-pill primary" data-apply-wp="${esc(preview.path)}">设为系统壁纸 · 退出保留</button>` : ''}
+      </div>` : '';
     const q = searchQuery.trim().toLowerCase();
     const allScenes = S.wallpapers.scenes || [];
     const allLocals = S.wallpapers.localFiles || [];
@@ -3957,7 +4117,7 @@ svg { display: block; }
           <div class="seg-group" style="flex-wrap:wrap;">
             <button class="seg-btn ${(live.displayMode || 'primary')==='primary'?'active':''}" data-wp-display="primary">仅主屏</button>
             <button class="seg-btn ${live.displayMode==='span'?'active':''}" data-wp-display="span">跨屏全景</button>
-            ${(live.displays || []).length > 1 ? (live.displays || []).map(d => `<button class="seg-btn ${live.displayMode===d.modeKey?'active':''}" data-wp-display="${esc(d.modeKey)}">${esc(d.label)}</button>`).join('') : ''}
+            ${displayButtons(live.displays || [], live.displayMode, 'data-wp-display')}
           </div>
         </div>`;
       const catChips = (wpFilter !== 'cloud' && wpFilter !== 'online' && wpFilter !== 'favorites' && wpFilter !== 'downloads' && categories.length) ? `
@@ -3987,7 +4147,7 @@ svg { display: block; }
       const dl = cloud.download || {};
       const dlStatusText = dl.active
         ? `正在下载《${dl.title || dl.itemId}》：${fmtSize(dl.receivedBytes)}${dl.totalBytes ? ' / ' + fmtSize(dl.totalBytes) : ''}`
-        : (dl.status === 'error' && dl.error ? `上次下载失败：${dl.error}` : '');
+        : (dl.status === 'error' && dl.error ? `上次下载失败：${dl.error}` : (dl.status === 'done' ? dl.error : ''));
       const cloudBar = wpFilter === 'cloud' ? `
         <div class="setting-row" style="padding-top:10px;padding-bottom:10px;gap:8px;flex-wrap:wrap;">
           <input id="cloudManifestInput" class="search-input" style="flex:1;min-width:260px;height:32px;padding:0 12px;" placeholder="输入云端壁纸清单地址（HTTPS manifest.json，如自建 CDN / OSS / R2 / NAS）" value="${esc(cloud.manifestUrl || '')}" />
@@ -3996,7 +4156,9 @@ svg { display: block; }
         ${dlStatusText ? `<div class="setting-row" style="padding-top:6px;padding-bottom:8px;font-size:12px;color:var(--accent);">${esc(dlStatusText)}</div>` : ''}` : '';
       const oq = onlineQueryState;
       const odl = online.download || {};
-      const onlineDlBanner = (!odl.active && odl.status === 'error' && odl.error) ? `
+      const onlineDlBanner = (!odl.active && odl.status === 'done' && odl.error) ? `
+        <div class="setting-row"><span>${esc(odl.error)}</span>
+          <button class="action-pill" data-apply-wp="${esc(odl.targetPath)}">重试应用</button></div>` : (!odl.active && odl.status === 'error' && odl.error) ? `
         <div class="setting-row" style="padding-top:6px;padding-bottom:8px;font-size:12px;color:#ff6b6b;justify-content:space-between;gap:10px;">
           <span>最近一次下载失败：${esc(odl.error)}</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -4116,7 +4278,7 @@ svg { display: block; }
             ? (t.connections > 1 ? `${t.connections} 线程并发` : '单线程（源站不支持分段）')
             : '',
           t.resumed ? '断点续传' : '',
-          t.error ? `错误：${t.error}` : '',
+          t.error ? (t.status === 'done' ? t.error : `错误：${t.error}`) : '',
         ].filter(Boolean);
         const isLive = t.kind === 'video' || t.kind === 'gif';
         return `
@@ -4323,7 +4485,7 @@ svg { display: block; }
     const cards = (scanCard ? [scanCard] : []).concat(localCards, sceneCards);
     grid.innerHTML = cards.length
       ? cards.join('')
-      : `<div style="color:var(--muted);padding:32px 0;grid-column:1/-1;text-align:center;">暂无匹配的壁纸 · 点击右上角“导入本地壁纸”即可直接导入图片、GIF 或视频</div>`;
+      : `<div style="color:var(--muted);padding:32px 0;grid-column:1/-1;text-align:center;">暂无匹配的壁纸 · 可临时预览本地图片，或导入图片、GIF 和视频作为壁纸</div>`;
     const toQueue = locals.filter(f => f.path && !wpThumbCache[f.path]).slice(0, 40);
     toQueue.forEach(f => {
       wpThumbCache[f.path] = 'queued';
@@ -4346,6 +4508,25 @@ svg { display: block; }
       </button>`).join('');
   }
 
+  function accountStatusText(status) {
+    return ({
+      'signed-in': uiText('已登录','已登入','Signed in'),
+      'signed-out': uiText('未登录','未登入','Signed out'),
+      expired: uiText('登录已过期，请重新验证','登入已過期，請重新驗證','Session expired. Sign in again.'),
+    })[status] || uiText('打开账号面板确认登录状态','開啟帳號面板確認登入狀態','Open Account to verify your session.');
+  }
+
+  async function refreshAccount() {
+    if (!S || activeDetail || activeTab !== 'settings' || activeSettingsSec !== 'about') return;
+    const state = S;
+    const result = await rpc('getAccountStatus');
+    if (S !== state || !result?.account) return;
+    S.account = result.account;
+    const label = document.getElementById('accountStatus');
+    if (label) label.textContent = accountStatusText(S.account.status);
+  }
+  window.addEventListener('focus', refreshAccount);
+
   function renderAppSettings() {
     if (!S) return;
     document.querySelectorAll('#appSettingsNav .settings-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.sec === activeSettingsSec));
@@ -4354,8 +4535,8 @@ svg { display: block; }
 
     if (activeSettingsSec === 'themes') {
       body.innerHTML = `
-        <h3 class="settings-page-title">视觉主题</h3>
-        <div class="group-label">内置精选主题（一键同步主控台、控制中心与 Dock 底板）</div>
+        <h3 class="settings-page-title">${uiText('视觉主题','視覺主題','Themes')}</h3>
+        <div class="group-label">${uiText('内置精选主题（一键同步主控台、控制中心与 Dock 底板）','主題套用至主控台、控制中心與 Dock','Themes for Studio, Control Center and the Dock')}</div>
         <div class="setting-group" style="padding:14px 20px 18px;">
           <div class="theme-grid">
             ${S.themes.map(t => `
@@ -4383,52 +4564,49 @@ svg { display: block; }
 
     if (activeSettingsSec === 'general') {
       body.innerHTML = `
-        <h3 class="settings-page-title">通用与显示</h3>
-        <div class="group-label">界面与语言</div>
+        <h3 class="settings-page-title">${uiText('通用与显示','一般與顯示','General & Display')}</h3>
+        <div class="group-label">${uiText('界面与语言','介面與語言','Interface & Language')}</div>
         <div class="setting-group">
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">界面语言</div><div class="row-desc">切换主控台与原生组件显示语言</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('界面语言','介面語言','Language')}</div><div class="row-desc">${uiText('主控台导航、常用设置、顶栏及支持的组件','主控台導覽、常用設定、頂部狀態列及支援的小工具','Studio navigation, common settings, Menu Bar and supported widgets')}</div></div>
             <div class="seg-group">
               ${[['zh-CN','简体中文'],['zh-TW','繁體中文'],['en','English']].map(([v,l]) => `<button class="seg-btn ${a.language===v?'active':''}" data-pref-k="language" data-pref-v="${v}">${l}</button>`).join('')}
             </div>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">组件与界面缩放</div><div class="row-desc">适配不同高分屏 DPI 观感</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('界面缩放','介面縮放','Interface scale')}</div><div class="row-desc">${uiText('主控台、控制中心、启动台与 macOS 顶栏跟随屏幕 DPI；玻璃组件由右键菜单独立缩放。','主控台、控制中心、啟動台與 macOS 狀態列跟隨螢幕 DPI；小工具可按右鍵獨立縮放。','Scales Studio, Control Center, Launchpad and the macOS Menu Bar on top of display DPI. Right-click a widget to resize it separately.')}</div></div>
             <div class="seg-group">
-              ${[75,100,125,150].map(v => `<button class="seg-btn ${a.interfaceScale===v?'active':''}" data-pref-k="interfaceScale" data-pref-num="${v}">${v}%</button>`).join('')}
+              ${[75,100,125,150,200].map(v => `<button class="seg-btn ${a.interfaceScale===v?'active':''}" data-pref-k="interfaceScale" data-pref-num="${v}">${v}%</button>`).join('')}
             </div>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">开机自动启动</div><div class="row-desc">${a.autostartDisabledByWindows ? '已写入启动项但被 Windows「启动应用」禁用，请在系统设置或任务管理器中重新启用' : '登录 Windows 后自动在后台运行 HarborDock'}</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('开机自动启动','開機自動啟動','Launch at sign-in')}</div><div class="row-desc">${a.autostartDisabledByWindows ? uiText('请在 Windows 启动应用或任务管理器中重新启用','請在 Windows 啟動應用程式中重新啟用','Re-enable HarborDock in Windows Startup Apps.') : uiText('登录 Windows 后自动在后台运行 HarborDock','登入 Windows 後在背景執行 HarborDock','Run HarborDock in the background when you sign in.')}</div></div>
             <button class="lume-switch" role="switch" aria-checked="${!!a.autostart}" data-pref-toggle="autostart"></button>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">顶栏与灵动岛显示屏幕</div><div class="row-desc">多屏或外接显示器场景下指定顶部状态栏和灵动岛所在屏幕，热插拔断开自动回退主屏</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('顶栏与灵动岛显示屏幕','狀態列與動態島的顯示器','Menu Bar & Island display')}</div><div class="row-desc">${uiText('指定屏幕断开时临时使用主屏。','指定螢幕中斷時暫用主螢幕。','Use the primary display while the selected display is disconnected.')}</div></div>
             <div class="seg-group">
               ${(() => {
                 const curMode = S.shellDisplayMode || 'primary';
                 const displays = ((S.wallpapers && S.wallpapers.liveWallpaper && S.wallpapers.liveWallpaper.displays) || []);
-                let btns = `<button class="seg-btn ${curMode==='primary'?'active':''}" data-shell-display="primary">主显示器</button>`
-                  + `<button class="seg-btn ${curMode==='cursor'?'active':''}" data-shell-display="cursor">跟随鼠标</button>`;
-                if (displays.length > 1) {
-                  btns += displays.map(d => `<button class="seg-btn ${curMode===d.modeKey?'active':''}" data-shell-display="${esc(d.modeKey)}">${esc(d.label)}</button>`).join('');
-                }
-                return btns;
+                let btns = `<button class="seg-btn ${curMode==='primary'?'active':''}" data-shell-display="primary">${uiText('主显示器','主顯示器','Primary')}</button>`
+                  + `<button class="seg-btn ${curMode==='cursor'?'active':''}" data-shell-display="cursor">${uiText('跟随鼠标','跟隨滑鼠','Follow cursor')}</button>`;
+                return btns + displayButtons(displays, curMode, 'data-shell-display');
               })()}
             </div>
           </div>
         </div>
-        <div class="group-label">全局系统快捷键（随时一键唤出）</div>
+        <div class="group-label">${uiText('全局系统快捷键','全域快速鍵','Keyboard shortcuts')}</div>
         <div class="setting-group">
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">启用全局快捷键</div><div class="row-desc">任意应用前台均可直接按键呼出启动台、控制中心、截图、显隐桌面图标或暂停动态壁纸</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('启用全局快捷键','啟用全域快速鍵','Enable global shortcuts')}</div><div class="row-desc">${uiText('随时呼出启动台、控制中心、截图、显隐桌面图标或暂停动态壁纸','隨時開啟啟動台、控制中心、螢幕擷取、切換圖示或暫停動態桌布','Access Launchpad, Control Center, screenshots, icons and live wallpaper from any app.')}</div></div>
             <button class="lume-switch" role="switch" aria-checked="${!(S.hotkeys && S.hotkeys.enabled === false)}" data-toggle-hotkeys="1"></button>
           </div>
           ${((S.hotkeys && S.hotkeys.items) || []).map(hk => {
             const enabled = !(S.hotkeys && S.hotkeys.enabled === false);
             const stateBadge = !enabled
-              ? '<span class="badge">已关闭</span>'
-              : (hk.registered ? '<span class="badge ok">已生效</span>' : '<span class="badge warn" title="可能被 PowerToys 或其他软件占用">被占用</span>');
+              ? `<span class="badge">${uiText('已关闭','已關閉','Off')}</span>`
+              : (hk.registered ? `<span class="badge ok">${uiText('已生效','已啟用','Active')}</span>` : `<span class="badge warn">${uiText('被占用','已被占用','In use')}</span>`);
             return `<div class="setting-row" style="padding-top:9px;padding-bottom:9px;">
               <div class="row-copy"><div class="row-title" style="font-size:13px;">${esc(hk.label)}</div></div>
               <div style="display:flex;align-items:center;gap:8px;">
@@ -4442,6 +4620,8 @@ svg { display: block; }
     }
 
     if (activeSettingsSec === 'perf') {
+      const games = a.gamePrograms || [];
+      const macStyle = S.desktopStyle === 'macos';
       const hw = S.hardwareEnv || {};
       const gpus = hw.gpus || [];
       const overlays = hw.overlayToolsRunning || [];
@@ -4457,20 +4637,41 @@ svg { display: block; }
         ? (hw.onAcPower ? `笔记本 · 已接电源${hw.batteryPercent != null ? ` (${hw.batteryPercent}%)` : ''}` : `笔记本 · 电池供电${hw.batteryPercent != null ? ` (${hw.batteryPercent}%)` : ''}`)
         : '台式机 / 外接电源';
       body.innerHTML = `
-        <h3 class="settings-page-title">性能与游戏</h3>
-        <div class="group-label">动态资源调度</div>
+        <h3 class="settings-page-title">${uiText('性能与游戏','效能與遊戲','Performance & Games')}</h3>
+        <div class="group-label">${uiText('动态资源调度','動態資源調度','Resource use')}</div>
         <div class="setting-group">
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">节能均衡模式</div><div class="row-desc">降低空闲刷新频率，减少后台 GPU 与电量占用</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('节能均衡模式','節能平衡模式','Balanced mode')}</div><div class="row-desc">${uiText('降低空闲刷新频率，减少后台 GPU 与电量占用','閒置時降低更新頻率，節省電量','Refresh less often when idle to save power.')}</div></div>
             <button class="lume-switch" role="switch" aria-checked="${!!a.balancedMode}" data-pref-toggle="balancedMode"></button>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">游戏免打扰模式</div><div class="row-desc">暂停后台倒影与动态特效，避免影响帧率</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('手动游戏模式','手動遊戲模式','Manual game mode')}</div><div class="row-desc">${uiText('关闭 Dock 倒影、减少动画并降低采样频率，直到手动关闭','停用 Dock 倒影、減少動畫與取樣，直到手動關閉','Disable Dock reflections, reduce motion and sample less often until turned off.')}</div></div>
             <button class="lume-switch" role="switch" aria-checked="${!!a.gameMode}" data-pref-toggle="gameMode"></button>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">全屏应用自动让位</div><div class="row-desc">检测到全屏游戏或演示时自动进入免打扰</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('按程序名单自动进入游戏模式','依程式清單切換遊戲模式','Automatic game mode')}</div><div class="row-desc">${games.length ? uiText('名单中任一程序运行时生效；程序全部退出后恢复。手动模式优先。','清單中任一程式執行時生效。手動模式優先。','Active while any listed program runs. Manual mode takes priority.') : uiText('名单为空，请先添加游戏的 .exe 文件。全屏避让单独生效。','請新增遊戲的 .exe 檔案。全螢幕避讓獨立生效。','Add a game .exe first. Full-screen behavior is separate.')}</div></div>
             <button class="lume-switch" role="switch" aria-checked="${!!a.autoGameMode}" data-pref-toggle="autoGameMode"></button>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">${uiText('游戏程序','遊戲程式','Games')} (${games.length} / 16)</div><div class="row-desc">${uiText('按完整路径匹配，同名程序不会互相触发','依完整路徑比對','Matches the full path, not just the file name.')}</div></div>
+            <button class="action-pill" data-add-game ${games.length >= 16 ? 'disabled' : ''}>${uiText('添加程序','新增程式','Add program')}</button>
+          </div>
+          ${games.map(path => `<div class="setting-row"><div class="row-copy" style="min-width:0;overflow-wrap:anywhere"><div class="row-desc">${esc(path)}</div></div>
+            <button class="action-pill" data-remove-game="${esc(path)}">${uiText('移出名单','移出清單','Remove')}</button></div>`).join('')}
+        </div>
+        <div class="group-label">${uiText('全屏应用让位','全螢幕應用程式','Full-screen apps')}</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">${macStyle ? uiText('Dock 与 macOS 顶部状态栏','Dock 與 macOS 頂部狀態列','Dock & macOS Menu Bar') : 'Dock'}</div><div class="row-desc">${uiText('当前屏幕有全屏应用时自动退避，退出全屏后恢复，无需添加游戏名单','目前螢幕全螢幕時自動避讓，無須加入遊戲清單','Hides for full-screen apps on this display, regardless of the game list.')}</div></div>
+            <span class="badge-tag">${uiText('自动避让','自動避讓','Automatic')}</span>
+          </div>
+          ${macStyle ? '' : `<div class="setting-row">
+            <div class="row-copy"><div class="row-title">${uiText('全屏时隐藏灵动岛','全螢幕時隱藏動態島','Hide Island in full screen')}</div><div class="row-desc">${uiText('与灵动岛设置使用同一开关','與動態島設定同步','Shared with Island settings.')}</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${S.activityIsland?.hideFullscreen !== false}" data-island-hidefs="1"></button>
+          </div>`}
+          <div class="setting-row">
+            <div class="row-copy"><div class="row-title">${uiText('全屏时暂停动态壁纸','全螢幕時暫停動態桌布','Pause live wallpaper in full screen')}</div><div class="row-desc">${uiText('与壁纸页使用同一开关，保留电池和最大化暂停设置','與桌布設定同步，保留電池和最大化暫停設定','Shared with Wallpapers. Battery and maximized-window rules stay unchanged.')}</div></div>
+            <button class="lume-switch" role="switch" aria-checked="${S.wallpapers?.liveWallpaper?.pauseFullscreen !== false}" data-wp-policy="pauseFullscreen"></button>
           </div>
         </div>
         <div class="group-label">笔记本与双显卡适配（实时硬件感知）</div>
@@ -4497,20 +4698,21 @@ svg { display: block; }
     }
 
     body.innerHTML = `
-      <h3 class="settings-page-title">数据与关于</h3>
+      <h3 class="settings-page-title">${uiText('数据与关于','資料與關於','Data & About')}</h3>
       <div class="group-label">GitHub 自动更新与版本（开源仓库 ${esc((updateState && updateState.repo) || 'gypg/HarborDesk')}）</div>
       <div class="setting-group">
         <div class="setting-row">
           <div class="row-copy">
-            <div class="row-title">HarborDock v${esc(a.version)}</div>
+            <div class="row-title" id="buildVersion">HarborDock v${esc(a.version)}<span class="build-channel">${releaseLabel(a.releaseChannel)}</span></div>
+            <div class="row-desc build-path" id="buildNumber">${uiText('构建','建置','Build')} ${esc(a.buildNumber || '—')}${a.executableSha256 ? ` · SHA-256 ${esc(a.executableSha256.slice(0,12))}…` : ''}</div>
             <div class="row-desc">${(() => {
               const u = updateState || S.update || {};
               if (u.status === 'checking') return '正在连接 GitHub Releases 检查最新版本…';
               if (u.status === 'downloading') return `正在后台下载 v${esc((u.latest && u.latest.version) || '')} · ${Number(u.percent || 0)}% (${fmtSpeed(u.speedBps)})`;
               if (u.status === 'verifying') return '正在校验更新包 SHA-256 哈希与完整性…';
-              if (u.status === 'ready') return `新版本 v${esc((u.latest && u.latest.version) || '')} 已校验就绪，点击右侧立即重启安装`;
-              if (u.updateAvailable && u.latest) return `发现 GitHub 新版本 v${esc(u.latest.version)}${u.latest.publishedAt ? `（${esc(u.latest.publishedAt)}）` : ''}，支持一键下载更新`;
-              if (u.status === 'error' && u.error) return `上次检查失败：${esc(u.error)}`;
+              if (u.status === 'ready' && u.readyToInstall) return `v${esc(u.latest?.version || '')} · ${uiText('已就绪，安装前请核对程序路径','已就緒，安裝前請核對程式路徑','Ready. Check the executable path before installing.')}`;
+              if (u.status === 'error' && u.error) return `更新未完成：${esc(u.error)}`;
+              if (u.updateAvailable && u.latest) return `GitHub · v${esc(u.latest.version)}${u.latest.publishedAt ? `（${esc(u.latest.publishedAt)}）` : ''} · ${u.latest.assetUrl && u.latest.sha256Url ? uiText('可下载','可下載','Available') : uiText('请查看发布页','請查看發布頁','See release page')}`;
               if (u.checkedAt) {
                 const lv = u.latest && u.latest.version ? ` · GitHub 最新 v${esc(u.latest.version)}` : '';
                 return `WebView2 ${esc(a.webview2Version || '已就绪')} · 已于 ${esc(u.checkedAt)} 核验，当前已是最新${lv}`;
@@ -4521,12 +4723,19 @@ svg { display: block; }
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             ${(() => {
               const u = updateState || S.update || {};
-              if (u.status === 'ready') return `<button class="action-pill primary" data-open-update-modal="1">立即重启安装</button>`;
+              if (u.status === 'ready' && u.readyToInstall) return `<button class="action-pill primary" data-open-update-modal="1">${uiText('确认更新目标','確認更新目標','Review update')}</button>`;
               if (u.updateAvailable && u.latest) return `<button class="action-pill primary" data-open-update-modal="1">查看新版本 v${esc(u.latest.version)}</button>`;
               return `<button class="action-pill primary" data-check-update="1" ${u.status === 'checking' ? 'disabled' : ''}>${u.status === 'checking' ? '检查中…' : '检查更新'}</button>`;
             })()}
             <button class="action-pill" data-open-release-page="1">GitHub 发布页</button>
           </div>
+        </div>
+        <div class="setting-row">
+          <div class="row-copy">
+            <div class="row-title">${uiText('正在运行的程序','執行中的程式','Running executable')}</div>
+            <div class="row-desc build-path" id="buildPath">${esc(a.executablePath || '—')}</div>
+          </div>
+          <button class="action-pill" data-folder="program" ${a.executablePath ? '' : 'disabled'}>${uiText('打开目录','開啟資料夾','Open folder')}</button>
         </div>
         <div class="setting-row">
           <div class="row-copy"><div class="row-title">启动时自动检查 GitHub 新版本</div><div class="row-desc">打开主控台时静默连接 GitHub 检查新版，发现新版本时每日仅弹出一次精美更新提示</div></div>
@@ -4701,8 +4910,15 @@ svg { display: block; }
       <div class="setting-group">
         <div class="setting-row">
           <div class="row-copy">
-            <div class="row-title">本地配置与数据目录</div>
-            <div class="row-desc">${esc(a.dataDirectory || '默认本地目录')} · ${(S.account && S.account.issuerConfigured) ? '已连接云端配置同步' : '纯净离线本地模式'}</div>
+            <div class="row-title">${uiText('HarborDock 账号','HarborDock 帳號','HarborDock Account')}</div>
+            <div class="row-desc" id="accountStatus">${accountStatusText(S.account?.status)}</div>
+          </div>
+          <button class="action-pill" data-launch="--account">${uiText('账号面板','帳號面板','Account')}</button>
+        </div>
+        <div class="setting-row">
+          <div class="row-copy">
+            <div class="row-title">${uiText('本地配置与数据目录','本機設定與資料目錄','Local settings and data')}</div>
+            <div class="row-desc build-path" id="buildDataPath">${esc(a.dataDirectory || uiText('默认本地目录','預設本機目錄','Default folder'))} · ${uiText('配置保存在本机','設定儲存在本機','Settings are saved locally')}</div>
           </div>
           <button class="action-pill" data-folder="data">打开目录</button>
         </div>
@@ -4750,6 +4966,85 @@ svg { display: block; }
     if (S.networkAcceleration && S.networkAcceleration.running) watchNetworkScan();
   }
 
+  function stopMusic() {
+    clearTimeout(musicPoll);
+    clearTimeout(libraryDelay);
+    ++musicRequest;
+    ++libraryRequest;
+    rpc('releaseMusicSession');
+  }
+
+  function trackTime(seconds) {
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+
+  async function refreshMusicSession() {
+    clearTimeout(musicPoll);
+    if (activeDetail !== 'music' || document.hidden) return;
+    const ticket = ++musicRequest;
+    const result = await rpc('getMusicSession');
+    if (ticket !== musicRequest) return;
+    const song = result?.data;
+    const controls = document.getElementById('musicControls');
+    if (!controls) return;
+    const title = document.getElementById('musicNow');
+    const subtitle = document.getElementById('musicProgress');
+    if (song) {
+      title.textContent = [song.title, song.artist].filter(Boolean).join(' · ');
+      const time = song.duration > 0 && Number.isFinite(song.position)
+        ? `${trackTime(song.position)} / ${trackTime(song.duration)}` : '未提供进度';
+      subtitle.textContent = `${song.platform} · ${song.playing ? '播放中' : '已暂停'} · ${time}`;
+      if (controls.dataset.target !== String(song.target)) {
+        controls.dataset.target = String(song.target);
+        controls.innerHTML = `<button class="action-pill" data-media-cmd="prev">上一首</button>
+          <button class="action-pill primary" data-media-cmd="${song.playing ? 'pause' : 'resume'}">${song.playing ? '暂停' : '继续'}</button>
+          <button class="action-pill" data-media-cmd="next">下一首</button>`;
+      }
+    } else {
+      title.textContent = result?.error || '当前没有可控制的系统音乐会话';
+      subtitle.textContent = '请在桌面音乐播放器中播放歌曲，或从本地曲库打开独立播放面板';
+      delete controls.dataset.target;
+      controls.replaceChildren();
+    }
+    musicPoll = setTimeout(refreshMusicSession, 1000);
+  }
+
+  async function loadMusicPage(page) {
+    clearTimeout(libraryDelay);
+    if (activeDetail !== 'music' || document.hidden) return;
+    const ticket = ++libraryRequest;
+    const result = await rpc('getMusicLibrary', { query: musicQuery, page });
+    if (ticket !== libraryRequest) return;
+    const rows = document.getElementById('musicRows');
+    if (!rows) return;
+    const count = document.getElementById('musicCount');
+    const pager = document.getElementById('musicPager');
+    const data = result?.data;
+    if (!data) {
+      count.textContent = '本地曲库';
+      rows.textContent = result?.error || '无法读取曲库';
+      pager.replaceChildren();
+      return;
+    }
+    musicPage = data.page;
+    count.textContent = `本地曲库（${data.matched} / ${data.total} 首）`;
+    rows.innerHTML = data.tracks.map(track => `<div class="setting-row">
+      <div class="row-copy" style="min-width:0;overflow-wrap:anywhere"><div class="row-title">${esc(track.title)}</div><div class="row-desc">${esc(track.path)}</div></div>
+      <button class="action-pill" data-play-track="${esc(track.id)}">在本地面板播放</button></div>`).join('') ||
+      `<div class="setting-row"><div class="row-copy"><div class="row-title">${data.total ? '未匹配到曲目' : '还没有添加曲目'}</div>
+      <div class="row-desc">${data.total ? '试试其他文件名或目录，或清空关键词' : '点击「导入音乐」选择一个或多个本地音频文件'}</div></div></div>`;
+    pager.innerHTML = data.pages > 1 ? `
+      <button class="action-pill" data-music-page="${data.page - 1}" ${data.page ? '' : 'disabled'}>上一页</button>
+      <span class="row-desc">${data.page + 1} / ${data.pages}</span>
+      <button class="action-pill" data-music-page="${data.page + 1}" ${data.page + 1 < data.pages ? '' : 'disabled'}>下一页</button>` : '';
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (activeDetail !== 'music') return;
+    if (document.hidden) stopMusic();
+    else { refreshMusicSession(); loadMusicPage(musicPage); }
+  });
+
   function renderDetail() {
     if (!S || !activeDetail) return;
     const navTitle = document.getElementById('detailNavTitle');
@@ -4786,15 +5081,15 @@ svg { display: block; }
           </div>
           <div class="setting-group">
             <div class="setting-row">
-              <div class="row-copy"><div class="row-title">独立开关 · macOS 顶部状态栏</div><div class="row-desc">可单独开启或关闭顶部苹果风状态栏，自动跟随当前深浅主题</div></div>
-              <button class="lume-switch" role="switch" aria-checked="${!!(mb.running || mb.enabled)}" data-menubar-toggle="1"></button>
+              <div class="row-copy"><div class="row-title">${uiText('独立开关 · macOS 顶部状态栏','獨立開關 · macOS 頂部狀態列','macOS Menu Bar')}</div><div class="row-desc">${uiText('可单独开启或关闭，自动跟随深浅主题','可單獨開關，跟隨深淺主題','Works independently and follows your theme.')}</div></div>
+              <button class="lume-switch" role="switch" aria-checked="${!!(mb.enabled ?? mb.running)}" data-menubar-toggle="1"></button>
             </div>
             <div class="setting-row">
-              <div class="row-copy"><div class="row-title">自动隐藏顶部状态栏</div><div class="row-desc">关闭时向系统保留顶部 28px 工作区，最大化窗口自动排在下方不挡按钮；开启后平时隐藏，鼠标移至顶边滑出</div></div>
+              <div class="row-copy"><div class="row-title">${uiText('自动隐藏顶部状态栏','自動隱藏頂部狀態列','Auto-hide Menu Bar')}</div><div class="row-desc">${uiText('开启后移到顶边显示；关闭时按缩放比例为顶栏预留空间。','開啟後移至頂端顯示；關閉時依縮放比例保留空間。','Move to the top edge to reveal it. When off, the desktop reserves space for the scaled bar.')}</div></div>
               <button class="lume-switch" role="switch" aria-checked="${!!mb.autoHide}" data-menubar-autohide="1"></button>
             </div>
             <div class="setting-row">
-              <div class="row-copy"><div class="row-title">顶部状态栏始终置顶</div><div class="row-desc">开启后保持在应用上方，进入全屏游戏或视频时自动隐藏</div></div>
+              <div class="row-copy"><div class="row-title">${uiText('顶部状态栏始终置顶','頂部狀態列永遠置頂','Keep Menu Bar on Top')}</div><div class="row-desc">${uiText('进入全屏游戏或视频时自动隐藏','全螢幕時自動隱藏','Hides for full-screen games and video.')}</div></div>
               <button class="lume-switch" role="switch" aria-checked="${!!mb.topmost}" data-menubar-topmost="1"></button>
             </div>
           </div>
@@ -4820,8 +5115,10 @@ svg { display: block; }
               <button class="lume-switch" role="switch" aria-checked="${!!d.visible}" data-toggle="dock"></button>
             </div>
             <div class="setting-row">
-              <div class="row-copy"><div class="row-title">图标镜面倒影</div><div class="row-desc">在图标下方呈现柔和玻璃倒影效果</div></div>
-              <button class="lume-switch" role="switch" aria-checked="${!!d.reflection}" data-dock-refl="1"></button>
+              <div class="row-copy"><div class="row-title">${uiText('图标镜面倒影','圖示鏡面倒影','Icon reflections')}</div><div class="row-desc">${S.desktopStyle === 'macos'
+                ? uiText('macOS 经典不使用倒影，切回海港融合时保留原设置','macOS 經典不使用倒影，切回海港融合時保留原設定','macOS Classic keeps your reflection setting for Harbor Fusion.')
+                : uiText('在图标下方呈现柔和玻璃倒影效果','在圖示下方顯示玻璃倒影','Show soft reflections under Dock icons.')}</div></div>
+              <button class="lume-switch" role="switch" aria-checked="${dockReflectionVisible(S)}" data-dock-refl="1" ${S.desktopStyle === 'macos' ? 'disabled' : ''}></button>
             </div>
             <div class="setting-row">
               <div class="row-copy"><div class="row-title">Dock 底板配色</div><div class="row-desc">可独立调整或跟随当前主题</div></div>
@@ -4849,8 +5146,21 @@ svg { display: block; }
               </div>
             </div>
             <div class="setting-row">
-              <div class="row-copy"><div class="row-title">始终置顶显示</div><div class="row-desc">默认关闭（沉在普通应用下方不遮挡窗口，鼠标贴边自动浮起）</div></div>
+              <div class="row-copy"><div class="row-title">${uiText('贴边显示方式','貼邊顯示方式','Dock visibility')}</div><div class="row-desc">${uiText('智能避让在窗口遮挡时收起。移到停靠边缘可唤回 Dock，全屏时暂停唤回。','智慧避讓在視窗遮擋時收起。移至停靠邊緣可叫回 Dock，全螢幕時暫停叫回。','Dodge hides the Dock when a window overlaps it. Move to its edge to reveal it, except in full screen.')}</div></div>
+              <div class="seg-group">
+                ${[['desktop',uiText('桌面层','桌面層','Desktop')],['smart',uiText('智能避让','智慧避讓','Dodge')],['auto',uiText('自动隐藏','自動隱藏','Auto-hide')]].map(([key,label]) => {
+                  const chosen = !d.topmost && (d.mode || 'desktop') === key;
+                  return `<button class="seg-btn ${chosen?'active':''}" aria-pressed="${chosen}" data-dock-mode="${key}">${label}</button>`;
+                }).join('')}
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">${uiText('始终置顶显示','永遠置頂顯示','Always on top')}</div><div class="row-desc">${uiText('开启时暂停避让和自动隐藏，选择显示方式可取消置顶。','開啟時暫停避讓與自動隱藏，選取顯示方式可取消置頂。','Overrides visibility settings until you choose a mode.')}</div></div>
               <button class="lume-switch" role="switch" aria-checked="${!!d.topmost}" data-dock-topmost="1"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title">${uiText('显示最近应用','顯示最近應用程式','Show recent apps')}</div><div class="row-desc">${uiText('最多显示 3 个本次用过且已关闭窗口的应用，跳过固定项。关闭开关或退出 Dock 即清空。','最多顯示 3 個本次用過且已關閉視窗的應用程式，略過固定項目。關閉開關或退出 Dock 即清空。','Show up to 3 recently used apps with no open windows. Pinned apps are excluded. Turn off or quit the Dock to clear.')}</div></div>
+              <button class="lume-switch" role="switch" aria-checked="${d.recentApps !== false}" data-dock-recent="1"></button>
             </div>
           </div>`;
       }
@@ -4940,18 +5250,17 @@ svg { display: block; }
     }
 
     if (activeDetail === 'widgets') {
-      navTitle.textContent = '桌面组件';
-      navList.innerHTML = `<button class="settings-nav-btn active"><span>全部组件</span></button>`;
-      const allWidgets = (S.widgets || []).filter(w => w.key !== 'activity-island' && w.key !== 'organizer');
+      navTitle.textContent = uiText('桌面组件','桌面小工具','Widgets');
+      navList.innerHTML = `<button class="settings-nav-btn active"><span>${uiText('全部组件','所有小工具','All Widgets')}</span></button>`;
+      const allWidgets = galleryWidgets(S.widgets);
       const runningCount = allWidgets.filter(w => w.running).length;
-      const totalRunning = allWidgets.filter(w => w.running).length;
       const curMat = ((S.widgets && S.widgets[0]) && S.widgets[0].material) || 'liquid-glass';
       const wGroup = (k) => {
         if (['clock', 'calendar', 'weather', 'almanac'].includes(k)) return 'time';
-        if (['todo', 'pomodoro', 'countdown', 'recurring'].includes(k)) return 'focus';
+        if (['todo', 'todo-all', 'pomodoro', 'countdown', 'recurring'].includes(k)) return 'focus';
         return 'media';
       };
-      const wTagLabel = { time: '时间与天气', focus: '效率清单', media: '媒体与监控' };
+      const wTagLabel = { time: uiText('时间与天气','時間與天氣','Time & Weather'), focus: uiText('效率清单','效率清單','Productivity'), media: uiText('媒体与监控','媒體與監視','Media & System') };
       const filteredWidgets = allWidgets.filter(w => {
         if (widgetFilter === 'all') return true;
         if (widgetFilter === 'running') return !!w.running;
@@ -5007,6 +5316,7 @@ svg { display: block; }
                 </div>
               </div>
             </div>`;
+          case 'todo-all':
           case 'todo':
             return `<div class="wgm-wrap" style="background:radial-gradient(circle at 20% 20%,rgba(16,185,129,0.30),transparent 62%),linear-gradient(145deg,#0c1c1a,#132c28);">
               <div class="wgm-glass" style="padding:7px 11px;">
@@ -5112,11 +5422,11 @@ svg { display: block; }
         }
       };
       body.innerHTML = `
-        <h3 class="settings-page-title">桌面组件画廊</h3>
-        <div class="group-label">全系玻璃质感与自由拉伸（支持四边/四角自由拉伸、自动磁吸对齐、实时状态同步）</div>
+        <h3 class="settings-page-title">${uiText('桌面组件画廊','桌面小工具庫','Widget Gallery')}</h3>
+        <div class="group-label">${uiText('拖动边角调整大小，靠近其他组件时自动对齐','拖曳邊角調整大小，靠近其他小工具時自動對齊','Drag an edge or corner to resize. Widgets snap together.')}</div>
         <div class="setting-group">
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">统一组件玻璃风格</div><div class="row-desc">将时钟、日历、天气、待办、番茄钟、黄历、倒数日等浮窗同步为同一质感</div></div>
+            <div class="row-copy"><div class="row-title">${uiText('统一组件玻璃风格','統一小工具玻璃風格','Widget finish')}</div><div class="row-desc">${uiText('同步使用默认材质的浮窗','同步使用預設材質的浮窗','Apply to widgets using the default finish.')}</div></div>
             <div class="seg-group">
               <button class="seg-btn ${curMat==='liquid-glass'?'active':''}" data-all-wmat="liquid-glass">液态玻璃</button>
               <button class="seg-btn ${curMat==='frosted-glass'?'active':''}" data-all-wmat="frosted-glass">磨砂玻璃</button>
@@ -5129,14 +5439,14 @@ svg { display: block; }
             <button class="lume-switch" role="switch" aria-checked="${!!(S.widgetPrefs && S.widgetPrefs.autoRestore)}" data-toggle-auto-restore="1"></button>
           </div>
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">桌面浮窗管理</div><div class="row-desc">${runningCount > 0 ? `当前共有 ${runningCount} 个桌面组件浮窗运行中 · 拖动边角可自由拉伸，关闭后状态实时同步` : '开启下方任意组件开关即可在桌面呼出玻璃浮窗 · 拖动边角可自由拉伸，自动磁吸对齐'}</div></div>
-            <button class="action-pill" data-close-all-widgets="1">关闭全部浮窗</button>
+            <div class="row-copy"><div class="row-title">${uiText('桌面浮窗管理','桌面浮窗管理','Desktop widgets')}</div><div class="row-desc">${runningCount} / ${allWidgets.length} ${uiText('运行中','執行中','active')}</div></div>
+            <button class="action-pill" data-close-all-widgets="1">${uiText('关闭全部浮窗','關閉所有浮窗','Close all')}</button>
           </div>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:16px;">
-          <div class="group-label" style="margin:0;">可视化组件库（${filteredWidgets.length} / ${allWidgets.length} 项）</div>
+          <div class="group-label" style="margin:0;">${uiText('可视化组件库','小工具庫','Widgets')} (${filteredWidgets.length} / ${allWidgets.length})</div>
           <div class="seg-group">
-            ${[['all','全部'],['time','时间与天气'],['focus','效率清单'],['media','媒体与监控'],['running',`已开启 (${totalRunning})`]].map(([k,l]) => `<button class="seg-btn ${widgetFilter===k?'active':''}" data-wfilter="${k}">${l}</button>`).join('')}
+            ${[['all',uiText('全部','全部','All')], ...Object.entries(wTagLabel), ['running',`${uiText('已开启','已開啟','Active')} (${runningCount})`]].map(([k,l]) => `<button class="seg-btn ${widgetFilter===k?'active':''}" data-wfilter="${k}">${l}</button>`).join('')}
           </div>
         </div>
         <div class="wg-grid">
@@ -5144,12 +5454,12 @@ svg { display: block; }
             <div class="wg-card ${w.running ? 'running' : ''}">
               <div class="wg-preview">
                 ${widgetArt(w.key)}
-                ${w.running ? `<span class="wg-live-pill"><span class="wg-live-dot"></span>运行中</span>` : ''}
+                ${w.running ? `<span class="wg-live-pill"><span class="wg-live-dot"></span>${uiText('运行中','執行中','Active')}</span>` : ''}
               </div>
               <div class="wg-body">
                 <div class="wg-top">
                   <div class="wg-title">${esc(w.title)}</div>
-                  <button class="lume-switch" role="switch" aria-checked="${!!w.running}" data-launch="${esc(w.flag)}" title="${w.running ? '关闭该桌面组件' : '在桌面开启该组件'}"></button>
+                  <button class="lume-switch" role="switch" aria-checked="${!!w.running}" data-launch="${esc(w.flag)}" title="${w.running ? uiText('关闭该桌面组件','關閉小工具','Close widget') : uiText('在桌面开启该组件','開啟小工具','Open widget')}"></button>
                 </div>
                 <div class="wg-desc">${esc(w.description)}</div>
                 <div class="wg-foot">
@@ -5239,14 +5549,14 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title">双击桌面空白处切换显隐</div>
-                <div class="row-desc">记录双击桌面快速隐藏/显示图标偏好设置</div>
+                <div class="row-desc">双击桌面空白处隐藏或显示图标，不影响双击文件。Dock 运行时关闭主控台仍生效。</div>
               </div>
               <button class="lume-switch" role="switch" aria-checked="${!!di.doubleClickHide}" data-di-pref="doubleClickHide"></button>
             </div>
             <div class="setting-row">
               <div class="row-copy">
                 <div class="row-title">空闲自动隐藏桌面图标</div>
-                <div class="row-desc">桌面长时间无操作时自动隐藏图标，移动鼠标或按键恢复</div>
+                <div class="row-desc">全屏时暂停隐藏。移动鼠标或按键只恢复因空闲隐藏的图标，保留手动和收纳盒的隐藏状态。</div>
               </div>
               <button class="lume-switch" role="switch" aria-checked="${!!di.autoHideIdle}" data-di-pref="autoHideIdle"></button>
             </div>
@@ -5446,24 +5756,17 @@ svg { display: block; }
     if (activeDetail === 'music') {
       navTitle.textContent = '音乐与频谱';
       navList.innerHTML = `<button class="settings-nav-btn active"><span>播放控制与曲库</span></button>`;
-      const tracks = (S.music && S.music.tracks) || [];
-      const mq = musicQuery.trim().toLowerCase();
-      const filteredTracks = mq ? tracks.filter(t => (t.title || '').toLowerCase().includes(mq)) : tracks;
-      const outDev = (S.audio && S.audio.deviceName) ? `当前输出：${S.audio.deviceName}` : '支持网易云音乐、QQ 音乐、Spotify、浏览器等全局控制';
+      const outDev = (S.audio && S.audio.deviceName) ? `当前输出：${S.audio.deviceName}` : '网易云音乐、QQ 音乐、Spotify 等桌面播放器';
       const specRunning = !!((S.widgets || []).find(w => w.key === 'spectrum' && w.running));
-      const islandRunning = !!(S.activityIsland && S.activityIsland.running);
+      const top = topSurface(S);
       const audioSessions = (S.audio && Array.isArray(S.audio.sessions)) ? S.audio.sessions : [];
       body.innerHTML = `
         <h3 class="settings-page-title">音乐与音频频谱</h3>
         <div class="group-label">系统媒体实时控制（${esc(outDev)}）</div>
         <div class="setting-group">
           <div class="setting-row">
-            <div class="row-copy"><div class="row-title">全局播放控制</div><div class="row-desc">${esc((S.music && S.music.currentTitle) || '正在监听系统正在播放媒体，顶部状态栏与灵动岛同步显示')}</div></div>
-            <div style="display:flex;gap:8px;">
-              <button class="action-pill" data-media-cmd="prev">上一首</button>
-              <button class="action-pill primary" data-media-cmd="playpause">播放 / 暂停</button>
-              <button class="action-pill" data-media-cmd="next">下一首</button>
-            </div>
+            <div class="row-copy" style="min-width:0;overflow-wrap:anywhere"><div id="musicNow" class="row-title">正在读取系统音乐会话…</div><div id="musicProgress" class="row-desc"></div></div>
+            <div id="musicControls" style="display:flex;gap:8px;flex-shrink:0;"></div>
           </div>
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">桌面音频频谱</div><div class="row-desc">基于 WASAPI 系统音频环回，桌面实时呈现律动柱 / 液态波 / 霓虹块</div></div>
@@ -5473,6 +5776,18 @@ svg { display: block; }
             </div>
           </div>
         </div>
+        ${top.mac ? `
+        <div class="group-label">${uiText('顶栏音乐快控','頂部音樂快控','Menu Bar playback')}</div>
+        <div class="setting-group">
+          <div class="setting-row">
+            <div class="row-copy">
+              <div class="row-title">${uiText('正在播放','正在播放','Now Playing')}</div>
+              <div class="row-desc">${uiText('顶栏空间足够时，点击曲名可暂停、继续或切歌。','頂部空間足夠時，點選曲名可暫停、繼續或切歌。','When space allows, click the song in the menu bar to pause, resume or skip.')}</div>
+            </div>
+            ${top.enabled ? `<button class="action-pill" data-detail="menubar">${uiText('顶栏设置','頂部狀態列設定','Menu Bar Settings')}</button>`
+              : `<button class="action-pill primary" data-menubar-toggle="1">${uiText('开启顶栏','開啟頂部狀態列','Show Menu Bar')}</button>`}
+          </div>
+        </div>` : `
         <div class="group-label">灵动岛歌词与快控（Melos 深度融合）</div>
         <div class="setting-group">
           <div class="setting-row">
@@ -5481,7 +5796,7 @@ svg { display: block; }
               <div class="row-desc">使用网易云、QQ 音乐、酷狗、酷我、汽水、波点、洛雪、Spotify、Apple Music、foobar2000 等桌面音乐播放器播放时（自动过滤浏览器与视频软件防误触），顶部灵动岛自动同步封面、进度条并滚动显示当前歌词（♪），无需额外外挂程序</div>
             </div>
             <div style="display:flex;gap:8px;flex-shrink:0;">
-              ${islandRunning
+              ${top.running
                 ? `<button class="action-pill" data-detail="island">灵动岛设置</button>`
                 : `<button class="action-pill primary" data-toggle="island">开启灵动岛</button>`}
             </div>
@@ -5491,9 +5806,9 @@ svg { display: block; }
               <div class="row-title">灵动岛滚轮独立调音与切歌</div>
               <div class="row-desc">音乐播放时，光标悬停在缩略灵动岛上直接滚动滚轮 = 仅调节当前音乐软件独立音量；按住 Shift + 滚轮 = 切上一首 / 下一首；展开灵动岛后滚轮 = 切换标签页</div>
             </div>
-            <span class="badge-tag">${islandRunning ? '灵动岛运行中' : '需开启灵动岛'}</span>
+            <span class="badge-tag">${top.running ? '灵动岛运行中' : '需开启灵动岛'}</span>
           </div>
-        </div>
+        </div>`}
         <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;">
           <div class="group-label" style="margin:0;">应用独立音量合成器（WASAPI · ${audioSessions.length} 个活动会话）</div>
           <button class="action-pill" data-refresh-audio="1" style="padding:4px 10px;font-size:11.5px;">刷新会话</button>
@@ -5519,23 +5834,24 @@ svg { display: block; }
               }).join('')
             : `<div class="setting-row"><div class="row-copy"><div class="row-title">当前暂无正在发声的应用</div><div class="row-desc">打开音乐软件、浏览器视频或游戏开始播放后，点击右上角「刷新会话」即可在此单独控制各应用音量与静音，也可在 Dock 快捷控制中心随时展开音量合成器</div></div><button class="action-pill" data-launch="--quick-center">打开快捷中心</button></div>`}
         </div>
-        ${tracks.length
-          ? `<div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;">
-               <div class="group-label" style="margin:0;">本地曲库（${filteredTracks.length} / ${tracks.length} 首）</div>
-               <input class="mini-search" id="musicSearchIn" value="${esc(musicQuery)}" placeholder="搜索本地曲目…" />
-             </div>
-             <div class="setting-group">${filteredTracks.slice(0, 24).map(t => `<div class="setting-row"><div class="row-copy"><div class="row-title">${esc(t.title)}</div><div class="row-desc">${esc(t.path)}</div></div><button class="action-pill" data-open-item="${esc(t.path)}">播放</button></div>`).join('') || `<div class="setting-row"><div class="row-copy"><div class="row-title">未匹配到曲目</div><div class="row-desc">清空关键词查看全部本地歌曲</div></div></div>`}</div>`
-          : `<div class="group-label">本地曲库</div>
-             <div class="setting-group"><div class="setting-row"><div class="row-copy"><div class="row-title">本地音乐目录暂无曲目</div><div class="row-desc">将 MP3 / FLAC / WAV 音频放入系统音乐文件夹后自动识别，或直接使用上方全局播放控制与 WASAPI 音频频谱</div></div><button class="action-pill" data-folder="music">打开音乐目录</button></div></div>`}`;
-      const mInp = document.getElementById('musicSearchIn');
-      if (mInp) {
-        mInp.oninput = (ev) => {
-          musicQuery = ev.target.value;
-          renderDetail();
-          const reInp = document.getElementById('musicSearchIn');
-          if (reInp) { reInp.focus(); reInp.setSelectionRange(reInp.value.length, reInp.value.length); }
-        };
-      }
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 8px;">
+          <div class="group-label" id="musicCount" style="margin:0 auto 0 0;">本地曲库</div>
+          <input class="mini-search" id="musicSearchIn" value="${esc(musicQuery)}" placeholder="搜索全库文件名或目录…" />
+          <button class="action-pill" data-refresh-music>刷新曲库</button>
+          <button class="action-pill primary" data-import-music>导入音乐</button>
+        </div>
+        <div class="row-desc">本地曲目在独立播放面板中控制，与上方系统播放器分开。</div>
+        <div id="musicPager" style="display:flex;align-items:center;gap:8px;margin:8px 0;"></div>
+        <div class="setting-group" id="musicRows"></div>`;
+      document.getElementById('musicSearchIn').oninput = event => {
+        musicQuery = event.target.value;
+        musicPage = 0;
+        ++libraryRequest;
+        clearTimeout(libraryDelay);
+        libraryDelay = setTimeout(() => loadMusicPage(0), 160);
+      };
+      refreshMusicSession();
+      loadMusicPage(musicPage);
       body.querySelectorAll('input[data-app-vol-pid]').forEach(inp => {
         let timer = null;
         inp.oninput = () => {
@@ -5561,13 +5877,11 @@ svg { display: block; }
       navList.innerHTML = `<button class="settings-nav-btn active"><span>实时监控</span></button>`;
       const t = S.telemetry || {};
       const perfRunning = !!((S.widgets || []).find(w => w.key === 'performance' && w.running));
-      const cpuRatio = t.cpuLogicalCores ? `${(t.cpuActiveCores || 0).toFixed(1)} / ${t.cpuLogicalCores} 核` : '全系统差分';
+      const cpuRatio = coreLabel(t) || '--';
       const cpuFreq = fmtFreq(t.cpuFreqMhz);
       const cpuBase = t.cpuBaseFreqMhz ? `基准 ${fmtFreq(t.cpuBaseFreqMhz)}` : '基准 --';
       const cpuPower = fmtWatts(t.cpuPowerWatts);
-      const memUsed = (t.memoryUsedGb || 0).toFixed(1);
-      const memTotal = (t.memoryTotalGb || 0).toFixed(1);
-      const memFree = Math.max(0, (t.memoryTotalGb || 0) - (t.memoryUsedGb || 0)).toFixed(1);
+      const {memUsed, memTotal, memFree, ratio} = memoryLabels(t);
       const vramRatio = (t.gpuVramTotalGb > 0)
         ? `显存 ${Math.round(t.gpuVramPercent || 0)}% · ${(t.gpuVramUsedGb || 0).toFixed(2)} / ${(t.gpuVramTotalGb || 0).toFixed(2)} GB`
         : '最忙物理引擎';
@@ -5601,7 +5915,7 @@ svg { display: block; }
             <div class="perf-head">
               <div>
                 <div class="perf-k">物理内存占用</div>
-                <div class="perf-ratio" id="pMemRatio">${memUsed} / ${memTotal} GB</div>
+                <div class="perf-ratio" id="pMemRatio">${ratio}</div>
               </div>
               <span class="perf-v" id="pMemVal">${fmtPct(t.memoryPercent)}</span>
             </div>
@@ -5669,8 +5983,8 @@ svg { display: block; }
     return (typeof w === 'number' && !isNaN(w)) ? w.toFixed(1) + ' W' : '-- W';
   }
   function fmtRate(kbs) {
-    const v = typeof kbs === 'number' && !isNaN(kbs) ? Math.max(0, kbs) : 0;
-    return v >= 1024 ? (v / 1024).toFixed(2) + ' MB/s' : v.toFixed(1) + ' KB/s';
+    if (!Number.isFinite(kbs) || kbs < 0) return '--';
+    return kbs >= 1024 ? (kbs / 1024).toFixed(2) + ' MB/s' : kbs.toFixed(1) + ' KB/s';
   }
   function fmtPowerOverview(t) {
     const parts = [];
@@ -5684,8 +5998,12 @@ svg { display: block; }
   function drawSpark(svgId, arr, color) {
     const svg = document.getElementById(svgId);
     if (!svg) return;
-    const pts = arr.map((v, i) => `${(i / (arr.length - 1)) * 280},${50 - Math.min(100, Math.max(0, v)) * 0.46}`).join(' ');
-    svg.innerHTML = `<polyline fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>`;
+    const line = arr.map((value, index) => {
+      if (!Number.isFinite(value)) return '';
+      const command = Number.isFinite(arr[index - 1]) ? 'L' : 'M';
+      return `${command}${index * 280 / (arr.length - 1)},${50 - Math.min(100, Math.max(0, value)) * 0.46}`;
+    }).join(' ');
+    svg.innerHTML = `<path fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="${line}"/>`;
   }
 
   function drawSparks() {
@@ -5698,34 +6016,34 @@ svg { display: block; }
   function updateTelemetry(t) {
     if (!t) return;
     if (S) S.telemetry = t;
-    cpuHist.push(t.cpuPercent || 0); if (cpuHist.length > 28) cpuHist.shift();
-    memHist.push(t.memoryPercent || 0); if (memHist.length > 28) memHist.shift();
-    gpuHist.push(t.gpuPercent || 0); if (gpuHist.length > 28) gpuHist.shift();
+    cpuHist.push(t.cpuPercent ?? null); if (cpuHist.length > 28) cpuHist.shift();
+    memHist.push(t.memoryPercent ?? null); if (memHist.length > 28) memHist.shift();
+    gpuHist.push(t.gpuPercent ?? null); if (gpuHist.length > 28) gpuHist.shift();
     const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
     const setW = (id, pct) => { const el = document.getElementById(id); if (el) el.style.width = Math.round(Math.min(100, Math.max(0, pct || 0))) + '%'; };
     setTxt('heroCpu', fmtPct(t.cpuPercent));
-    setTxt('heroCpuSub', [t.cpuLogicalCores ? `${(t.cpuActiveCores||0).toFixed(1)}/${t.cpuLogicalCores}核` : '', t.cpuFreqMhz ? fmtFreq(t.cpuFreqMhz) : ''].filter(Boolean).join(' · ') || '--');
+    setTxt('heroCpuSub', [coreLabel(t), t.cpuFreqMhz ? fmtFreq(t.cpuFreqMhz) : ''].filter(Boolean).join(' · ') || '--');
     setTxt('heroMem', fmtPct(t.memoryPercent));
-    setTxt('heroMemSub', `${(t.memoryUsedGb||0).toFixed(1)} / ${(t.memoryTotalGb||0).toFixed(1)} GB`);
+    const {memUsed, memTotal, memFree, ratio} = memoryLabels(t);
+    setTxt('heroMemSub', ratio);
     setTxt('heroGpu', t.gpuReady ? fmtPct(t.gpuPercent) : '--%');
     setTxt('heroGpuSub', [t.gpuFreqMhz ? `${t.gpuFreqMhz}MHz` : '', typeof t.gpuPowerWatts === 'number' ? `${t.gpuPowerWatts.toFixed(1)}W` : ''].filter(Boolean).join(' · ') || '--');
 
     setTxt('pCpuVal', fmtPct(t.cpuPercent));
-    setTxt('pCpuRatio', t.cpuLogicalCores ? `${(t.cpuActiveCores||0).toFixed(1)} / ${t.cpuLogicalCores} 核` : '全系统差分');
+    setTxt('pCpuRatio', coreLabel(t) || '--');
     setTxt('pCpuFreq', fmtFreq(t.cpuFreqMhz));
     setTxt('pCpuBase', t.cpuBaseFreqMhz ? `基准 ${fmtFreq(t.cpuBaseFreqMhz)}` : '基准 --');
     setTxt('pCpuPower', fmtWatts(t.cpuPowerWatts));
-    if (typeof t.cpuTempC === 'number') {
-      const el = document.getElementById('pCpuTemp');
-      if (el) { el.textContent = t.cpuTempC + '°C'; if (el.parentElement) el.parentElement.style.display = ''; }
+    const temperature = document.getElementById('pCpuTemp');
+    if (temperature) {
+      const measured = Number.isFinite(t.cpuTempC);
+      temperature.textContent = measured ? `${t.cpuTempC}°C` : '--';
+      if (temperature.parentElement) temperature.parentElement.style.display = measured ? '' : 'none';
     }
     setW('pCpuBar', t.cpuPercent);
 
-    const memUsed = (t.memoryUsedGb || 0).toFixed(1);
-    const memTotal = (t.memoryTotalGb || 0).toFixed(1);
-    const memFree = Math.max(0, (t.memoryTotalGb || 0) - (t.memoryUsedGb || 0)).toFixed(1);
     setTxt('pMemVal', fmtPct(t.memoryPercent));
-    setTxt('pMemRatio', `${memUsed} / ${memTotal} GB`);
+    setTxt('pMemRatio', ratio);
     setTxt('pMemUsed', `${memUsed} GB`);
     setTxt('pMemFree', `${memFree} GB`);
     setTxt('pMemTotal', `${memTotal} GB`);
@@ -5783,9 +6101,13 @@ svg { display: block; }
     }
   }
 
+  function beautyGridKey() {
+    return `beauty:${JSON.stringify([S.app?.studioTheme, S.app?.language, S.desktopStyle, dockReflectionVisible(S), searchQuery])}:`;
+  }
+
   function computeCurrentViewSig() {
     if (!S) return '';
-    const theme = S.app && S.app.studioTheme || '';
+    const theme = `${S.app?.studioTheme || ''}:${S.app?.language || 'zh-CN'}`;
     if (activeDetail) {
       let slice = null;
       if (activeDetail === 'dock') {
@@ -5805,7 +6127,7 @@ svg { display: block; }
           desktopOrgQuery,
         };
       } else if (activeDetail === 'music') {
-        slice = { music: S.music, activityIsland: S.activityIsland };
+        slice = { spectrum: S.widgets?.find(widget => widget.key === 'spectrum'), top: topSurface(S), audio: S.audio };
       } else if (activeDetail === 'performance') {
         slice = { perfOnly: true };
       } else {
@@ -5814,7 +6136,7 @@ svg { display: block; }
       return 'detail:' + activeDetail + ':' + activeDetailSub + ':' + theme + ':' + JSON.stringify(slice);
     }
     if (activeTab === 'beauty') {
-      return 'beauty:' + theme + ':' + searchQuery + ':' + !!(S.dock && S.dock.visible) + ':' + !!(S.activityIsland && S.activityIsland.running);
+      return beautyGridKey() + !!S.dock?.visible + ':' + topSurface(S).enabled;
     }
     if (activeTab === 'wallpapers') {
       return 'wallpapers:' + theme + ':' + wpFilter + ':' + wpCategory + ':' + (wpCarouselOnly ? 1 : 0) + ':' + searchQuery + ':' + JSON.stringify(S.wallpapers || {});
@@ -5822,6 +6144,12 @@ svg { display: block; }
     if (activeTab === 'settings') {
       return 'settings:' + activeSettingsSec + ':' + theme + ':' + JSON.stringify({
         app: S.app,
+        account: S.account,
+        screen: S.shellDisplayMode,
+        displays: S.wallpapers?.liveWallpaper?.displays,
+        desktopStyle: S.desktopStyle,
+        hideFullscreen: S.activityIsland?.hideFullscreen,
+        pauseFullscreen: S.wallpapers?.liveWallpaper?.pauseFullscreen,
         update: S.update,
         networkAcceleration: S.networkAcceleration,
         startup: S.startup,
@@ -5847,38 +6175,69 @@ svg { display: block; }
     });
   }
 
+  function applyStudioLanguage(language) {
+    setUiLanguage(language);
+    const tabs = {
+      home: uiText('首页','首頁','Home'), wallpapers: uiText('壁纸中心','桌布中心','Wallpapers'),
+      beauty: uiText('桌面美化','桌面美化','Desktop'), settings: uiText('应用设置','應用程式設定','Settings'),
+    };
+    const sections = {
+      themes: uiText('视觉主题','視覺主題','Themes'), general: uiText('通用与显示','一般與顯示','General & Display'),
+      perf: uiText('性能与游戏','效能與遊戲','Performance & Games'), about: uiText('数据与关于','資料與關於','Data & About'),
+    };
+    document.querySelectorAll('#moduleTabs [data-tab]').forEach(button => button.textContent = tabs[button.dataset.tab]);
+    document.querySelectorAll('#appSettingsNav [data-sec]').forEach(button => button.querySelector('span').textContent = sections[button.dataset.sec]);
+    document.querySelector('#view-settings .settings-nav-title').textContent = tabs.settings;
+    document.getElementById('globalSearch').placeholder = uiText('搜索模块、组件或壁纸','搜尋模組、小工具或桌布','Search desktop and wallpapers');
+    document.getElementById('heroGoBeauty').textContent = uiText('探索桌面美化','探索桌面美化','Customize desktop');
+    document.getElementById('homeMinimalBeauty').textContent = uiText('一键极简美化','一鍵極簡美化','Minimal setup');
+    document.getElementById('homeRestoreDesktop').textContent = uiText('恢复系统桌面','還原系統桌面','Restore desktop');
+    lastHeroKey = null;
+    setHero(heroIndex, false);
+  }
+
+  function releaseLabel(channel) {
+    if (channel === 'preview') return uiText('试用版','試用版','Preview');
+    if (channel === 'stable') return uiText('正式版','正式版','Stable');
+    return '';
+  }
+
   function syncState(state) {
     if (!state) return;
     const firstLoad = !S;
+    const changedLanguage = firstLoad || S.app.language !== state.app.language;
     S = state;
+    if (changedLanguage) applyStudioLanguage(S.app.language);
+    const channel = releaseLabel(S.app.releaseChannel);
+    document.getElementById('brandName').textContent = S.app.releaseChannel === 'preview' ? `HarborDock · ${channel}` : 'HarborDock';
+    document.getElementById('brandChip').title = `HarborDock ${S.app.version || ''} ${channel}\n${S.app.executablePath || ''}`.trim();
     applyTheme(S.app.studioTheme);
     updateTelemetry(S.telemetry);
-    const islandOn = !!(S.activityIsland && S.activityIsland.running);
-    const isMacos = (S.desktopStyle || 'fusion') === 'macos';
-    document.getElementById('heroIslandStatus').textContent = isMacos
-      ? 'macOS 经典风格 · 状态栏 + Dock'
-      : (islandOn ? '海港融合风格 · 灵动岛运行中' : '海港融合风格 · 灵动岛已就绪');
+    const top = topSurface(S);
+    const style = top.mac ? uiText('macOS 经典','macOS 經典','macOS Classic') : uiText('海港融合','海港融合','Harbor Fusion');
+    document.getElementById('heroIslandStatus').textContent = `${style} · ${top.title} ${top.running ? uiText('已开启','已開啟','On') : uiText('未运行','未執行','Off')}`;
     const statusDot = document.getElementById('heroStatusDot');
     if (statusDot) {
-      const activeTop = isMacos ? !!(S.menuBar && (S.menuBar.running || S.menuBar.enabled)) : islandOn;
+      const activeTop = top.running;
       statusDot.style.background = activeTop ? '#34d399' : '#94a3b8';
       statusDot.style.boxShadow = activeTop ? '0 0 8px rgba(52, 211, 153, 0.65)' : 'none';
     }
     const heroWidgetsLabel = document.getElementById('heroWidgetsLabel');
     if (heroWidgetsLabel) {
-      const activeW = (S.widgets || []).filter(w => w.running && w.key !== 'activity-island' && w.key !== 'organizer').length;
-      heroWidgetsLabel.textContent = activeW > 0 ? `桌面组件 · ${activeW} 个运行中` : '桌面组件 · 11 款可用';
+      const widgets = galleryWidgets(S.widgets);
+      const activeW = widgets.filter(widget => widget.running).length;
+      heroWidgetsLabel.textContent = `${uiText('桌面组件','桌面小工具','Widgets')} · ${activeW} / ${widgets.length} ${uiText('运行中','執行中','active')}`;
     }
     const heroDockLabel = document.getElementById('heroDockLabel');
     if (heroDockLabel) {
       const dockVis = !!(S.dock && S.dock.visible);
-      heroDockLabel.textContent = dockVis ? 'Dock 栏 · 显示中' : 'Dock 栏 · 已隐藏';
+      heroDockLabel.textContent = dockVis ? uiText('Dock 栏 · 显示中','Dock 欄 · 顯示中','Dock · Visible') : uiText('Dock 栏 · 已隐藏','Dock 欄 · 已隱藏','Dock · Hidden');
     }
     const styleBtn = document.getElementById('heroToggleStyle');
     if (styleBtn) {
-      styleBtn.textContent = isMacos ? '切换为海港融合' : '切换为 macOS 经典';
+      styleBtn.textContent = top.mac ? uiText('切换为海港融合','切換為海港融合','Use Harbor Fusion') : uiText('切换为 macOS 经典','切換為 macOS 經典','Use macOS Classic');
     }
-    document.getElementById('heroToggleIsland').textContent = islandOn ? '关闭灵动岛' : '开启灵动岛';
+    document.getElementById('heroToggleIsland').textContent = (top.enabled ? uiText('关闭','關閉','Hide ') : uiText('开启','開啟','Show ')) + top.title;
 
     function navigateToPage(page) {
       if (page === 'appearance') openDetail('dock', 0);
@@ -5897,7 +6256,9 @@ svg { display: block; }
     }
     window.__harborNavigate = navigateToPage;
 
-    if (firstLoad && S.initialPage) {
+    if (top.mac && activeDetail === 'island') {
+      openDetail('menubar');
+    } else if (firstLoad && S.initialPage) {
       navigateToPage(S.initialPage);
     } else {
       const viewSig = computeCurrentViewSig();
@@ -5908,12 +6269,12 @@ svg { display: block; }
           if (!keepPerfDom) renderDetail();
         } else if (activeTab === 'beauty') {
           const grid = document.getElementById('beautyGrid');
-          const sameBeautyQuery = lastSyncViewSig.startsWith('beauty:' + (S.app && S.app.studioTheme || '') + ':' + searchQuery + ':') && grid && grid.children.length > 0;
+          const sameBeautyQuery = lastSyncViewSig.startsWith(beautyGridKey()) && grid && grid.children.length > 0;
           if (sameBeautyQuery) {
             const dockBtn = grid.querySelector('[data-toggle="dock"]');
             if (dockBtn) dockBtn.setAttribute('aria-checked', String(!!(S.dock && S.dock.visible)));
             const islandBtn = grid.querySelector('[data-toggle="island"]');
-            if (islandBtn) islandBtn.setAttribute('aria-checked', String(!!(S.activityIsland && S.activityIsland.running)));
+            if (islandBtn) islandBtn.setAttribute('aria-checked', String(top.enabled));
           } else {
             renderBeautyGrid();
           }
@@ -5962,6 +6323,11 @@ svg { display: block; }
   document.getElementById('btnClose').addEventListener('click', () => rpc('windowCommand', { cmd: 'close' }));
 
   document.getElementById('backBtn').addEventListener('click', () => switchTab('beauty'));
+  document.getElementById('brandChip').addEventListener('click', () => {
+    activeSettingsSec = 'about';
+    switchTab('settings');
+    document.getElementById('buildVersion')?.scrollIntoView({block:'nearest'});
+  });
   document.getElementById('heroGoBeauty').addEventListener('click', () => switchTab('beauty'));
   document.addEventListener('click', async e => {
     if (e.target.closest('[data-open-network-settings]')) {
@@ -6227,8 +6593,7 @@ svg { display: block; }
     } finally { document.getElementById('homeRestoreDesktop').disabled = false; }
   });
   document.getElementById('heroStatusPill')?.addEventListener('click', () => {
-    const isMacos = S && (S.desktopStyle || 'fusion') === 'macos';
-    openDetail(isMacos ? 'dock' : 'island', 0);
+    openDetail(topSurface(S).mac ? 'menubar' : 'island');
   });
   document.querySelectorAll('[data-hero-open-perf]').forEach(btn => {
     btn.addEventListener('click', () => openDetail('performance', 0));
@@ -6301,7 +6666,7 @@ svg { display: block; }
     if (res && res.toast) toast(res.toast);
   });
   document.getElementById('heroToggleIsland').addEventListener('click', async () => {
-    const res = await rpc('toggleActivityIsland');
+    const res = await rpc(topSurface(S).action);
     if (res && res.state) syncState(res.state);
     if (res && res.toast) toast(res.toast);
   });
@@ -6335,7 +6700,7 @@ svg { display: block; }
 
   document.getElementById('appSettingsNav').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-sec]');
-    if (btn) { activeSettingsSec = btn.dataset.sec; renderAppSettings(); }
+    if (btn) { activeSettingsSec = btn.dataset.sec; renderAppSettings(); refreshAccount(); }
   });
 
   document.body.addEventListener('click', async (e) => {
@@ -6350,7 +6715,7 @@ svg { display: block; }
     const tog = e.target.closest('[data-toggle]');
     if (tog) {
       e.stopPropagation();
-      const action = tog.dataset.toggle === 'dock' ? 'toggleDock' : 'toggleActivityIsland';
+      const action = tog.dataset.toggle === 'dock' ? 'toggleDock' : topSurface(S).action;
       const res = await rpc(action);
       if (res && res.state) syncState(res.state);
       if (res && res.toast) toast(res.toast);
@@ -6367,6 +6732,21 @@ svg { display: block; }
       const res = await rpc('setDockMaterial', { material: mat.dataset.dockMat, persist: true });
       if (res && res.state) syncState(res.state);
       if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const dockRecent = e.target.closest('[data-dock-recent]');
+    if (dockRecent) {
+      const res = await rpc('setDockRecentApps', { enabled: dockRecent.getAttribute('aria-checked') !== 'true' });
+      if (res && res.state) syncState(res.state);
+      if (res && res.error) toast(res.error);
+      return;
+    }
+    const dockMode = e.target.closest('[data-dock-mode]');
+    if (dockMode) {
+      if (dockMode.getAttribute('aria-pressed') === 'true') return;
+      const res = await rpc('setDockMode', { mode: dockMode.dataset.dockMode });
+      if (res && res.state) syncState(res.state);
+      if (res && res.error) toast(res.error);
       return;
     }
     const edge = e.target.closest('[data-dock-edge]');
@@ -6491,12 +6871,31 @@ svg { display: block; }
       if (res && res.toast) toast(res.toast);
       return;
     }
+    const gameButton = e.target.closest('[data-add-game],[data-remove-game]');
+    if (gameButton) {
+      gameButton.disabled = true;
+      try {
+        const remove = gameButton.dataset.removeGame;
+        let patch = {removeGameProgram:remove};
+        if (!remove) {
+          const selected = await rpc('pickGameProgram');
+          if (!selected?.path) { toast(selected?.error); return; }
+          patch = {addGameProgram:selected.path};
+        }
+        const result = await rpc('savePreferences', patch);
+        if (result?.state) syncState(result.state);
+        toast(result?.error || (remove ? '已移出名单' : '已添加游戏程序'));
+      } finally {
+        gameButton.disabled = false;
+      }
+      return;
+    }
     const pt = e.target.closest('[data-pref-toggle]');
     if (pt && S) {
       const k = pt.dataset.prefToggle;
       const res = await rpc('savePreferences', { [k]: !S.app[k] });
       if (res && res.state) syncState(res.state);
-      if (res && res.toast) toast(res.toast);
+      toast(res?.error || res?.toast);
       return;
     }
     const pk = e.target.closest('[data-pref-k]');
@@ -6505,7 +6904,7 @@ svg { display: block; }
       const v = pk.dataset.prefNum ? Number(pk.dataset.prefNum) : pk.dataset.prefV;
       const res = await rpc('savePreferences', { [k]: v });
       if (res && res.state) syncState(res.state);
-      if (res && res.toast) toast(res.toast);
+      toast(res?.error || res?.toast);
       return;
     }
     const fl = e.target.closest('[data-folder]');
@@ -6664,6 +7063,13 @@ svg { display: block; }
     if (revIt) {
       const res = await rpc('revealDesktopItem', { path: revIt.dataset.revealItem });
       if (res && res.error) toast(res.error);
+      return;
+    }
+    const tryDesktop = e.target.closest('[data-preview-desktop]');
+    if (tryDesktop || e.target.closest('[data-cancel-wp-preview]')) {
+      const res = tryDesktop ? await rpc('previewWallpaperFile', { path: tryDesktop.dataset.previewDesktop }) : await rpc('cancelWallpaperPreview');
+      if (res && res.state) syncState(res.state);
+      if (res && (res.message || res.error)) toast(res.message || res.error);
       return;
     }
     if (e.target.closest('[data-pick-wp]')) {
@@ -7023,8 +7429,34 @@ svg { display: block; }
     }
     const mc = e.target.closest('[data-media-cmd]');
     if (mc) {
-      const res = await rpc('mediaControl', { action: mc.dataset.mediaCmd });
-      if (res && (res.message || res.error)) toast(res.message || res.error);
+      const target = Number(mc.closest('[data-target]')?.dataset.target);
+      if (target) {
+        const res = await rpc('controlMusicSession', { target, action: mc.dataset.mediaCmd });
+        if (!res?.ok) toast(res?.error);
+        refreshMusicSession();
+      }
+      return;
+    }
+    const localTrack = e.target.closest('[data-play-track]');
+    if (localTrack) {
+      localTrack.disabled = true;
+      const res = await rpc('playMusicTrack', {id:localTrack.dataset.playTrack});
+      localTrack.disabled = false;
+      if (!res?.ok) { toast(res?.error); loadMusicPage(musicPage); }
+      return;
+    }
+    const importMusic = e.target.closest('[data-import-music]');
+    if (importMusic) {
+      importMusic.disabled = true;
+      const result = await rpc('importMusic');
+      importMusic.disabled = false;
+      toast(result?.error || result?.data?.message);
+      if (result?.data) loadMusicPage(musicPage);
+      return;
+    }
+    const musicNav = e.target.closest('[data-music-page],[data-refresh-music]');
+    if (musicNav) {
+      loadMusicPage(Number(musicNav.dataset.musicPage ?? musicPage));
       return;
     }
     if (e.target.closest('[data-refresh-audio]')) {
@@ -7138,6 +7570,14 @@ svg { display: block; }
   document.getElementById('wpPreviewBackdrop')?.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'wpPreviewBackdrop') closeWpPreview();
   });
+  document.getElementById('wpPrevTryBtn')?.addEventListener('click', async () => {
+    const path = previewLocalItem?.path || previewOnlineItem?.localPath;
+    if (!path) return;
+    const res = await rpc('previewWallpaperFile', { path });
+    if (res.ok) closeWpPreview();
+    if (res.state) syncState(res.state);
+    toast(res.message || res.error);
+  });
   document.getElementById('wpPrevApplyBtn')?.addEventListener('click', async () => {
     if (previewLocalItem) {
       const path = previewLocalItem.path;
@@ -7211,7 +7651,8 @@ svg { display: block; }
       if (res && res.update) syncUpdateState(res.update);
       if (res && res.error) toast(res.error);
     } else if (act === 'install') {
-      const res = await rpc('installAppUpdate');
+      const {updVersion:version, updTarget:target} = e.currentTarget.dataset;
+      const res = await rpc('installAppUpdate', {version, target});
       if (res && res.update) syncUpdateState(res.update);
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
     } else if (act === 'github') {

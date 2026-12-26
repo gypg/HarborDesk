@@ -216,7 +216,8 @@ struct FlyoutState {
     muted: bool,
     dark: bool,
     accent_rgb: u32,
-    dpi: u32,
+    scale: f32,
+    language: harbor_app_preferences::Language,
     origin_x: i32,
     origin_y: i32,
     card_h: f32,
@@ -325,7 +326,7 @@ unsafe fn render(hwnd: HWND) {
         let Some(canvas) = s.canvas.as_ref() else {
             return;
         };
-        let scale = s.dpi as f32 / 96.0;
+        let scale = s.scale;
         let w_dip = CARD_W + SHADOW_PAD * 2.0;
         let h_dip = s.card_h + SHADOW_PAD * 2.0;
         let w_px = (w_dip * scale).ceil().max(1.0) as i32;
@@ -406,14 +407,14 @@ unsafe fn render(hwnd: HWND) {
             // Header row: "声音" + live % & 256-level readout
             let pct = (s.scalar * 100.0).round().clamp(0.0, 100.0) as u8;
             canvas.text(
-                "系统声音",
+                harbor_app_preferences::tr(s.language, "系统声音", "系統音效", "Sound"),
                 rect(ox + 16.0, oy + 14.0, ox + 120.0, oy + 38.0),
                 &canvas.fmt_title,
                 text_c,
                 0.95,
             );
             let readout = if s.muted {
-                format!("已静音 · {pct}%")
+                format!("{} · {pct}%", harbor_app_preferences::tr(s.language, "已静音", "已靜音", "Muted"))
             } else {
                 format!("{pct}%")
             };
@@ -489,7 +490,7 @@ unsafe fn render(hwnd: HWND) {
                     if s.dark { 0.12 } else { 0.10 },
                 );
                 canvas.text(
-                    "音频输出设备",
+                    harbor_app_preferences::tr(s.language, "音频输出设备", "音訊輸出裝置", "Audio Output"),
                     rect(ox + 16.0, oy + 93.0, ox + CARD_W - 16.0, oy + 111.0),
                     &canvas.fmt_small,
                     muted_c,
@@ -527,7 +528,7 @@ unsafe fn render(hwnd: HWND) {
                 canvas.fill_round(setr, 8.0, hover_bg, if s.dark { 0.10 } else { 0.07 });
             }
             canvas.text(
-                "打开系统声音设置…",
+                harbor_app_preferences::tr(s.language, "打开系统声音设置…", "開啟系統音效設定…", "Sound Settings…"),
                 rect(setr.left + 8.0, setr.top, setr.right - 8.0, setr.bottom),
                 &canvas.fmt_item,
                 muted_c,
@@ -578,7 +579,7 @@ fn apply_scalar_from_x(hwnd: HWND, px: f32) {
         let Some(s) = slot.as_mut() else {
             return false;
         };
-        let dx = px / (s.dpi as f32 / 96.0);
+        let dx = px / s.scale;
         let sr = slider_rect();
         let raw = ((dx - (sr.left + 8.0)) / ((sr.right - sr.left - 16.0).max(1.0))).clamp(0.0, 1.0);
         // Smooth 100-level (1% step) quantization with non-blocking coalesced audio write
@@ -629,7 +630,7 @@ unsafe extern "system" fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
                 if s.dragging {
                     return (true, false);
                 }
-                let scale = s.dpi as f32 / 96.0;
+                let scale = s.scale;
                 let next = hit_test(px / scale, py / scale, s.outputs.len().min(4));
                 if next != s.hover {
                     s.hover = next;
@@ -666,7 +667,7 @@ unsafe extern "system" fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
                     return None;
                 };
                 let s = slot.as_mut()?;
-                let scale = s.dpi as f32 / 96.0;
+                let scale = s.scale;
                 let hit = hit_test(px / scale, py / scale, s.outputs.len().min(4));
                 if hit == Some(HoverTarget::Slider) {
                     s.dragging = true;
@@ -833,13 +834,12 @@ pub(crate) unsafe fn show(
     RegisterClassW(&wc);
 
     let dpi = GetDpiForWindow(owner).max(96);
-    let scale = dpi as f32 / 96.0;
+    let prefs = harbor_app_preferences::load_from_env();
+    let scale = harbor_app_preferences::runtime::effective_dpi_scale(dpi, prefs.interface_scale);
     let (scalar, muted, _) = read_master_volume_scalar();
     let outputs = list_audio_output_devices();
     let dev_count = outputs.len().min(4);
     let card_h = compute_card_height(dev_count);
-    let w_px = ((CARD_W + SHADOW_PAD * 2.0) * scale).ceil() as i32;
-    let h_px = ((card_h + SHADOW_PAD * 2.0) * scale).ceil() as i32;
 
     let mon = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
     let mut mi: MONITORINFO = zeroed();
@@ -854,7 +854,12 @@ pub(crate) unsafe fn show(
             bottom: 1080,
         }
     };
-    let x = (anchor.x - w_px / 2).clamp(work.left + 4, (work.right - w_px - 4).max(work.left));
+    let scale = scale
+        .min((work.right - work.left - 8).max(1) as f32 / (CARD_W + SHADOW_PAD * 2.0))
+        .min((work.bottom - work.top - 8).max(1) as f32 / (card_h + SHADOW_PAD * 2.0));
+    let w_px = ((CARD_W + SHADOW_PAD * 2.0) * scale).ceil() as i32;
+    let h_px = ((card_h + SHADOW_PAD * 2.0) * scale).ceil() as i32;
+    let x = (anchor.x - w_px / 2).clamp(work.left + 4, (work.right - w_px - 4).max(work.left + 4));
     let y = (anchor.y - (SHADOW_PAD * scale).round() as i32 + 4)
         .clamp(work.top, (work.bottom - h_px - 4).max(work.top));
 
@@ -865,7 +870,8 @@ pub(crate) unsafe fn show(
             muted,
             dark,
             accent_rgb,
-            dpi,
+            scale,
+            language: prefs.language,
             origin_x: x,
             origin_y: y,
             card_h,

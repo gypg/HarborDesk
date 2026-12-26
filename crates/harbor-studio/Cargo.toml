@@ -8,23 +8,37 @@ description = "Unified WebView2 Studio console and floating Quick Control Center
 
 [dependencies]
 harbor-account-core = { path = "../account-core" }
+harbor-almanac-core = { path = "../almanac-core" }
 harbor-app-preferences = { path = "../app-preferences" }
 harbor-audio-spectrum-panel = { path = "../audio-spectrum-panel" }
+harbor-clock-widget = { path = "../clock-widget" }
+harbor-desktop-icon-visibility = { path = "../desktop-icon-visibility" }
 harbor-dock-appearance = { path = "../dock-appearance" }
 harbor-dock-pins = { path = "../dock-pins" }
 harbor-dock-startup = { path = "../dock-startup" }
 harbor-dock-theme = { path = "../dock-theme" }
+harbor-moments-library = { path = "../moments-library" }
+harbor-moments-playback = { path = "../moments-playback" }
 harbor-music-library = { path = "../music-library" }
 harbor-performance-panel = { path = "../performance-panel" }
 harbor-places = { path = "../places" }
+harbor-pomodoro-widget = { path = "../pomodoro-widget" }
+harbor-task-series = { path = "../task-series" }
+harbor-todo-core = { path = "../todo-core" }
 harbor-tray-bridge = { path = "../tray-bridge" }
+harbor-update-catalog = { path = "../update-catalog" }
+harbor-update-installer = { path = "../update-installer" }
 harbor-wallpaper-core = { path = "../wallpaper-core" }
+harbor-wallpaper-windows = { path = "../wallpaper-windows" }
 harbor-weather-panel = { path = "../weather-panel" }
 harbor-widget-style = { path = "../widget-style" }
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.157"
+zip = { version = "=6.0.0", default-features = false, features = ["deflate-flate2"] }
 
 [target.'cfg(windows)'.dependencies]
+harbor-activity-island = { path = "../activity-island" }
+harbor-music-panel = { path = "../music-panel" }
 webview2-com = "=0.38.2"
 windows = { version = "=0.61.3", features = [
     "Devices_Radios",

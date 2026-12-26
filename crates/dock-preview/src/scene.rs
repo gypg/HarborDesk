@@ -1,13 +1,13 @@
 //! Bottom Dock geometry. Built-in artwork keeps its logical handle as items move visually.
 use crate::pin_art::PinArt;
-use crate::running_apps::RunningApp;
+use crate::running_apps::{AppWindow, RunningApp, WindowGroups, WindowTarget, EDGE_GROUP};
 use harbor_dock_core::surface::{bottom_surface, Surface, SurfaceInput, HEADROOM};
 use harbor_dock_core::{
     self as dock, Motion, Rect, Spring, Tile, BAR_HEIGHT, GAP, ICON, ICON_BOTTOM, MAX_SCALE,
     PADDING,
 };
 use harbor_dock_pins::{Builtin, Key, Layout};
-use std::{collections::HashMap, path::PathBuf};
+use std::path::PathBuf;
 use windows_sys::Win32::Foundation::HWND;
 pub const WIDTH: usize = 860;
 pub const HEIGHT: usize = 260;
@@ -38,12 +38,12 @@ pub struct Scene {
     rest: Vec<Rect>,
     anchor: Spring,
     pub canvas_width: f32,
+    density: f32,
     running_divider_id: Option<usize>,
-    running_hwnds: Vec<Option<HWND>>,
-    preview_hwnds: Vec<Option<HWND>>,
-    running_paths: Vec<Option<PathBuf>>,
-    running_keys: Vec<Option<String>>,
-    running_dots: Vec<bool>,
+    recent_divider_id: Option<usize>,
+    windows: WindowGroups,
+    preview_keys: Vec<Option<String>>,
+    app_paths: Vec<Option<PathBuf>>,
     pub left: f32,
     pub width: f32,
     pub slots: Vec<Rect>,
@@ -62,10 +62,10 @@ impl Default for Scene {
 }
 impl Scene {
     fn icon_base(&self) -> f32 {
-        if self.macos_style { 46.0 } else { ICON }
+        self.density * if self.macos_style { 46.0 } else { ICON }
     }
     fn gap_size(&self) -> f32 {
-        if self.macos_style { 7.0 } else { GAP }
+        self.density * if self.macos_style { 7.0 } else { GAP }
     }
     fn pad_size(&self) -> f32 {
         if self.macos_style { 12.0 } else { PADDING }
@@ -73,11 +73,11 @@ impl Scene {
     fn bar_height(&self) -> f32 {
         if self.macos_style { 64.0 } else { BAR_HEIGHT }
     }
-    fn bar_top(&self) -> f32 {
+    pub(crate) fn bar_top(&self) -> f32 {
         HEADROOM + BAR_HEIGHT - self.bar_height()
     }
     fn icon_bottom(&self) -> f32 {
-        if self.macos_style { 11.0 } else { ICON_BOTTOM }
+        if self.macos_style { 11.0 + (46.0 - self.icon_base()) * 0.5 } else { ICON_BOTTOM + (ICON - self.icon_base()) * 0.5 }
     }
     fn max_scale(&self) -> f32 {
         if self.macos_style { 1.56 } else { MAX_SCALE }
@@ -126,16 +126,28 @@ impl Scene {
             })
             .collect();
     }
+    fn fit_contents(&mut self, limit: f32) {
+        self.density = 1.;
+        let width = self.rest_width();
+        self.canvas_width = (width + 120.).clamp(WIDTH as f32, limit.max(WIDTH as f32));
+        let fixed = 2. * self.pad_size() + self.kinds.iter().filter(|tile| **tile == Tile::Separator).count() as f32;
+        self.density = ((self.canvas_width - 120. - fixed) / (width - fixed).max(1.)).min(1.);
+        self.rebuild_rest();
+        for (slot, key) in self.keys.iter().enumerate() {
+            if matches!(key, Key::Folder(_)) {
+                self.pin_art[slot] = Some(crate::pin_art::folder(self.macos_style));
+            }
+        }
+        self.width = self.rest_width();
+        self.left = self.rest_left();
+        self.anchor = Spring::at(self.left);
+    }
     pub fn set_macos_style(&mut self, enabled: bool) {
         if self.macos_style == enabled {
             return;
         }
         self.macos_style = enabled;
-        self.rebuild_rest();
-        let w = self.rest_width();
-        self.width = w;
-        self.left = ((self.canvas_width - w) / 2.).max(0.);
-        self.anchor = Spring::at(self.left);
+        self.fit_contents(self.canvas_width);
         self.layout();
         self.hot = self.pointer.and_then(|(x, y)| self.hit(x, y));
     }
@@ -161,15 +173,14 @@ impl Scene {
             .order()
             .iter()
             .filter_map(|k| {
-                if let Key::App(id) = k {
-                    Some(*id)
-                } else {
-                    None
+                match k {
+                    Key::App(id) | Key::Folder(id) => Some((*id, *k)),
+                    Key::Builtin(_) => None,
                 }
             })
             .collect();
-        user.sort_unstable();
-        keys.extend(user.into_iter().map(Key::App));
+        user.sort_unstable_by_key(|entry| entry.0);
+        keys.extend(user.into_iter().map(|entry| entry.1));
         let order: Vec<_> = layout
             .order()
             .iter()
@@ -179,9 +190,6 @@ impl Scene {
             .iter()
             .map(|&i| if i == 4 { Tile::Separator } else { Tile::Icon })
             .collect();
-        let rest = (0..order.len())
-            .map(|i| dock::slot(&kinds, i, GAP))
-            .collect();
         let names = keys
             .iter()
             .enumerate()
@@ -189,7 +197,7 @@ impl Scene {
                 NAMES
                     .get(i)
                     .map(|s| s.to_string())
-                    .unwrap_or_else(|| layout.program(k).expect("validated app").title())
+                    .unwrap_or_else(|| layout.title(k).expect("validated pin"))
             })
             .collect();
         let pin_art = keys
@@ -204,8 +212,6 @@ impl Scene {
                 })
             })
             .collect();
-        let w = dock::width(&kinds, GAP);
-        let left = (WIDTH as f32 - w) / 2.;
         let n = keys.len();
         let mut s = Self {
             scales: vec![Spring::at(1.); n],
@@ -216,21 +222,21 @@ impl Scene {
             drag_gap_last_pos: None,
             drag_gap_open: Spring::at(0.0),
             drag_source_id: None,
-            anchor: Spring::at(left),
+            anchor: Spring::at(0.),
             canvas_width: WIDTH as f32,
+            density: 1.,
             running_divider_id: None,
-            running_hwnds: vec![None; n],
-            preview_hwnds: vec![None; n],
-            running_paths: vec![None; n],
-            running_keys: vec![None; n],
-            running_dots: vec![false; n],
-            left,
-            width: w,
+            recent_divider_id: None,
+            windows: WindowGroups::new(),
+            preview_keys: vec![None; n],
+            app_paths: vec![None; n],
+            left: 0.,
+            width: 0.,
             slots: vec![Rect::default(); n],
             order,
             keys,
             kinds,
-            rest,
+            rest: Vec::new(),
             names,
             pin_art,
             pointer: None,
@@ -241,6 +247,7 @@ impl Scene {
             tray_id: None,
             trash_count: 0,
         };
+        s.fit_contents(WIDTH as f32);
         s.layout();
         s
     }
@@ -248,7 +255,7 @@ impl Scene {
         self.keys.get(id).copied()
     }
     pub fn is_separator(&self, id: usize) -> bool {
-        id == 4 || self.running_divider_id == Some(id)
+        id == 4 || self.running_divider_id == Some(id) || self.recent_divider_id == Some(id)
     }
     pub fn is_trash(&self, id: usize) -> bool {
         self.trash_id == Some(id)
@@ -272,23 +279,38 @@ impl Scene {
         id < self.keys.len() && self.trash_id != Some(id)
     }
     pub fn is_running(&self, id: usize) -> bool {
-        self.running_dots.get(id).copied().unwrap_or(false)
+        self.preview(id).is_some()
     }
     pub fn running_hwnd(&self, id: usize) -> Option<HWND> {
-        self.running_hwnds.get(id).copied().flatten()
+        self.running_target(id).map(|target| target.hwnd)
     }
-    pub fn preview_hwnd(&self, id: usize) -> Option<HWND> {
-        self.preview_hwnds
-            .get(id)
-            .copied()
-            .flatten()
-            .or_else(|| self.running_hwnd(id))
+    pub fn running_target(&self, id: usize) -> Option<WindowTarget> {
+        let key = self.running_key(id)?;
+        Some(self.windows.get(key)?.first()?.target)
     }
-    pub fn running_path(&self, id: usize) -> Option<&PathBuf> {
-        self.running_paths.get(id).and_then(Option::as_ref)
+    pub fn preview(&self, id: usize) -> Option<(&str, &[AppWindow])> {
+        let key = self.preview_keys.get(id)?.as_deref()?;
+        let windows = self.windows.get(key)?;
+        (!windows.is_empty()).then_some((key, windows))
+    }
+    pub fn update_windows(&mut self, windows: WindowGroups) -> bool {
+        if self.windows == windows {
+            return false;
+        }
+        self.windows = windows;
+        true
+    }
+    pub fn app_path(&self, id: usize) -> Option<&PathBuf> {
+        self.app_paths.get(id).and_then(Option::as_ref)
+    }
+    pub fn is_recent(&self, id: usize) -> bool {
+        self.app_path(id).is_some() && self.running_key(id).is_none()
     }
     pub fn running_key(&self, id: usize) -> Option<&str> {
-        self.running_keys.get(id).and_then(Option::as_deref)
+        if self.is_layout_item(id) {
+            return None;
+        }
+        self.preview_keys.get(id)?.as_deref()
     }
     pub fn visible_running_keys(&self) -> Vec<String> {
         self.order
@@ -367,15 +389,32 @@ impl Scene {
             0.0
         }
     }
-    /// Rebuild the Dock into Lume's three-segment layout:
-    /// `[Pinned items] | [Live running apps] | [Launcher · Control Center]`.
-    /// Returns `true` if the required canvas width changed (caller should re-anchor).
+    fn add_slot(&mut self, name: &str, app: Option<&RunningApp>, running: bool) -> usize {
+        let slot = self.slots.len();
+        self.scales.push(Spring::at(1.));
+        self.press_offsets.push(0.);
+        self.bounces.push(None);
+        self.slots.push(Rect::default());
+        self.names.push(name.to_owned());
+        self.pin_art.push(app.map(|item| item.art.clone()));
+        self.preview_keys.push(app.filter(|_| running).map(|item| item.key.clone()));
+        self.app_paths.push(app.map(|item| item.exe_path.clone()));
+        self.order.push(slot);
+        slot
+    }
+    fn add_section(&mut self, apps: &[RunningApp], running: bool) -> Option<usize> {
+        if apps.is_empty() { return None; }
+        for app in apps {
+            self.add_slot(&app.title, Some(app), running);
+        }
+        Some(self.add_slot("分隔线", None, false))
+    }
     pub(crate) fn sync_running(
         &mut self,
         layout: &Layout,
         running: &[RunningApp],
-        active_hwnds: &HashMap<String, HWND>,
-        edge_hwnd: Option<HWND>,
+        recent: &[RunningApp],
+        windows: WindowGroups,
         max_canvas_width: f32,
     ) -> bool {
         let prev_canvas = self.canvas_width;
@@ -387,130 +426,36 @@ impl Scene {
         base.trash_count = prev_trash_count;
 
         // Preserve current running indicators on pinned segment (Edge & user pins)
-        base.running_dots[2] = edge_hwnd.is_some();
-        base.preview_hwnds[2] = edge_hwnd;
+        base.windows = windows;
+        base.preview_keys[2] = Some(EDGE_GROUP.into());
         for i in 7..base.keys.len() {
             if let Some(prog) = layout.program(base.keys[i]) {
-                let k = crate::running_apps::path_key(prog.executable());
-                if let Some(&hwnd) = active_hwnds.get(&k) {
-                    base.running_dots[i] = true;
-                    base.preview_hwnds[i] = Some(hwnd);
-                }
+                base.preview_keys[i] = Some(crate::running_apps::path_key(prog.executable()));
             }
         }
 
-        if !running.is_empty() {
-            // Separate base order into left segment (before divider 4) and right segment (after divider 4)
-            let div_pos = base
-                .order
-                .iter()
-                .position(|&id| id == 4)
-                .unwrap_or(base.order.len());
-            let left_seg: Vec<usize> = base.order[..div_pos].to_vec();
-            let right_seg: Vec<usize> = if div_pos < base.order.len() {
-                base.order[div_pos + 1..].to_vec()
-            } else {
-                Vec::new()
-            };
-
-            let mut running_ids = Vec::with_capacity(running.len());
-            for app in running {
-                let id = base.slots.len();
-                base.scales.push(Spring::at(1.));
-                base.press_offsets.push(0.0);
-                base.bounces.push(None);
-                base.slots.push(Rect::default());
-                base.names.push(app.title.clone());
-                base.pin_art.push(Some(app.art.clone()));
-                base.running_hwnds.push(Some(app.hwnd));
-                base.preview_hwnds.push(Some(app.hwnd));
-                base.running_paths.push(Some(app.exe_path.clone()));
-                base.running_keys.push(Some(app.key.clone()));
-                base.running_dots.push(true);
-                running_ids.push(id);
-            }
-
-            // Second separator between running apps and right system tools (Launchpad & Control Center)
-            let div2_id = base.slots.len();
-            base.scales.push(Spring::at(1.));
-            base.press_offsets.push(0.0);
-            base.bounces.push(None);
-            base.slots.push(Rect::default());
-            base.names.push("分隔线".into());
-            base.pin_art.push(None);
-            base.running_hwnds.push(None);
-            base.preview_hwnds.push(None);
-            base.running_paths.push(None);
-            base.running_keys.push(None);
-            base.running_dots.push(false);
-            base.running_divider_id = Some(div2_id);
-
-            let mut new_order = Vec::with_capacity(
-                left_seg.len() + 1 + running_ids.len() + 1 + right_seg.len(),
-            );
-            new_order.extend(left_seg);
-            new_order.push(4);
-            new_order.extend(running_ids);
-            new_order.push(div2_id);
-            new_order.extend(right_seg);
-            base.order = new_order;
-        }
-        // Windows background system-tray aggregator icon right next to Control Center
-        let tray_slot_id = base.slots.len();
-        base.scales.push(Spring::at(1.));
-        base.press_offsets.push(0.0);
-        base.bounces.push(None);
-        base.slots.push(Rect::default());
-        base.names.push("后台托盘".into());
-        base.pin_art.push(None);
-        base.running_hwnds.push(None);
-        base.preview_hwnds.push(None);
-        base.running_paths.push(None);
-        base.running_keys.push(None);
-        base.running_dots.push(false);
-        base.tray_id = Some(tray_slot_id);
-        base.order.push(tray_slot_id);
+        let divider = layout.position(Key::Builtin(Builtin::Divider)).expect("validated layout");
+        let tools = base.order.split_off(divider + 1);
+        base.running_divider_id = base.add_section(running, true);
+        base.recent_divider_id = base.add_section(recent, false);
+        base.order.extend(tools);
+        base.tray_id = Some(base.add_slot("后台托盘", None, false));
         if base.macos_style {
-            // Classic macOS Dock rightmost Trash / Recycle Bin slot
-            let tid = base.slots.len();
-            base.scales.push(Spring::at(1.));
-            base.press_offsets.push(0.0);
-            base.bounces.push(None);
-            base.slots.push(Rect::default());
-            base.names.push(if prev_trash_count > 0 {
-                format!("废纸篓 ({prev_trash_count})")
-            } else {
-                "废纸篓".into()
-            });
-            base.pin_art.push(None);
-            base.running_hwnds.push(None);
-            base.preview_hwnds.push(None);
-            base.running_paths.push(None);
-            base.running_keys.push(None);
-            base.running_dots.push(false);
-            base.trash_id = Some(tid);
-            base.order.push(tid);
+            base.trash_id = Some(base.add_slot("废纸篓", None, false));
+            base.set_trash_count(prev_trash_count);
         }
         base.kinds = base
             .order
             .iter()
             .map(|&id| {
-                if id == 4 || Some(id) == base.running_divider_id {
+                if base.is_separator(id) {
                     Tile::Separator
                 } else {
                     Tile::Icon
                 }
             })
             .collect();
-        base.rebuild_rest();
-
-        let w = base.rest_width();
-        let needed = w + 120.0;
-        let cap = max_canvas_width.max(WIDTH as f32).min(1560.0);
-        base.canvas_width = needed.clamp(WIDTH as f32, cap);
-        base.width = w;
-        base.left = ((base.canvas_width - w) / 2.).max(0.);
-        base.anchor = Spring::at(base.left);
+        base.fit_contents(max_canvas_width.min(1560.0));
         base.pointer = self.pointer;
         base.layout();
         base.hot = base.pointer.and_then(|(x, y)| base.hit(x, y));
@@ -611,6 +556,7 @@ impl Scene {
     /// Running-app insertion index, marker and scene gap position. Both dividers
     /// bound the target so system tools and pinned items keep their own order.
     pub fn running_insertion(&self, x: f32, y: f32, skip: usize) -> Option<(usize, f32, usize)> {
+        self.running_key(skip)?;
         let end = self.running_divider_id?;
         let left = self.rest_rect_for_id(4)?;
         let right = self.rest_rect_for_id(end)?;
@@ -773,7 +719,7 @@ impl Scene {
                             1.0 + (max_scale - 1.0) * (u * u)
                         }
                     } else {
-                        dock::magnification(dist, GAP)
+                        dock::magnification(dist / self.density, GAP)
                     }
                 }
                 _ => 1.,
@@ -993,14 +939,19 @@ mod tests {
             key: "notepad.exe".into(),
             title: "记事本".into(),
             exe_path: PathBuf::from(r"C:\Windows\notepad.exe"),
-            hwnd: 0x1234,
             art: crate::pin_art::load_from_path_or_hwnd(
                 std::path::Path::new(r"C:\nonexistent\test-notepad.exe"),
                 0,
                 "记事本",
             ),
         }];
-        scene.sync_running(&layout, &running, &HashMap::new(), None, 1400.0);
+        let windows = vec![AppWindow {
+            target: WindowTarget { hwnd: 0x1234, pid: 12 },
+            title: "Untitled".into(),
+            minimized: false,
+        }];
+        let groups = WindowGroups::from([(running[0].key.clone(), windows)]);
+        scene.sync_running(&layout, &running, &[], groups, 1400.0);
 
         let first_slot = scene.slots[scene.order[0]];
         let (idx_start, marker_start) = scene
@@ -1044,7 +995,6 @@ mod tests {
                 key: "app_a.exe".into(),
                 title: "A".into(),
                 exe_path: PathBuf::from(r"C:\Apps\a.exe"),
-                hwnd: 0x1001,
                 art: crate::pin_art::load_from_path_or_hwnd(
                     std::path::Path::new(r"C:\nonexistent\a.exe"),
                     0,
@@ -1055,7 +1005,6 @@ mod tests {
                 key: "app_b.exe".into(),
                 title: "B".into(),
                 exe_path: PathBuf::from(r"C:\Apps\b.exe"),
-                hwnd: 0x1002,
                 art: crate::pin_art::load_from_path_or_hwnd(
                     std::path::Path::new(r"C:\nonexistent\b.exe"),
                     0,
@@ -1063,7 +1012,7 @@ mod tests {
                 ),
             },
         ];
-        scene.sync_running(&layout, &running, &HashMap::new(), None, 1400.0);
+        scene.sync_running(&layout, &running, &[], WindowGroups::new(), 1400.0);
         let div_center = scene.slots[4].x + scene.slots[4].width * 0.5;
         let running_ids: Vec<usize> = scene
             .order
@@ -1131,7 +1080,6 @@ mod tests {
                 key: "app_a.exe".into(),
                 title: "A".into(),
                 exe_path: PathBuf::from(r"C:\Apps\a.exe"),
-                hwnd: 0x2001,
                 art: crate::pin_art::load_from_path_or_hwnd(
                     std::path::Path::new(r"C:\nonexistent\a.exe"),
                     0,
@@ -1142,7 +1090,6 @@ mod tests {
                 key: "app_b.exe".into(),
                 title: "B".into(),
                 exe_path: PathBuf::from(r"C:\Apps\b.exe"),
-                hwnd: 0x2002,
                 art: crate::pin_art::load_from_path_or_hwnd(
                     std::path::Path::new(r"C:\nonexistent\b.exe"),
                     0,
@@ -1153,7 +1100,6 @@ mod tests {
                 key: "app_c.exe".into(),
                 title: "C".into(),
                 exe_path: PathBuf::from(r"C:\Apps\c.exe"),
-                hwnd: 0x2003,
                 art: crate::pin_art::load_from_path_or_hwnd(
                     std::path::Path::new(r"C:\nonexistent\c.exe"),
                     0,
@@ -1161,7 +1107,7 @@ mod tests {
                 ),
             },
         ];
-        scene.sync_running(&layout, &running, &HashMap::new(), None, 1400.0);
+        scene.sync_running(&layout, &running, &[], WindowGroups::new(), 1400.0);
         let running_ids: Vec<usize> = scene
             .order
             .iter()
@@ -1228,7 +1174,7 @@ mod tests {
         let mut scene = Scene::from_layout(&layout);
         scene.set_macos_style(true);
         scene.set_trash_count(3);
-        scene.sync_running(&layout, &[], &HashMap::new(), None, 1400.0);
+        scene.sync_running(&layout, &[], &[], WindowGroups::new(), 1400.0);
         let last = *scene.order.last().unwrap();
         assert!(scene.is_trash(last));
         assert_eq!(scene.name(last), "废纸篓 (3)");
@@ -1236,7 +1182,7 @@ mod tests {
         assert_eq!(scene.name(last), "废纸篓");
 
         scene.set_macos_style(false);
-        scene.sync_running(&layout, &[], &HashMap::new(), None, 1400.0);
+        scene.sync_running(&layout, &[], &[], WindowGroups::new(), 1400.0);
         assert!(scene.order.iter().all(|&id| !scene.is_trash(id)));
     }
 }

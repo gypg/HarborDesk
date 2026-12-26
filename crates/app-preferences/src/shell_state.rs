@@ -25,6 +25,16 @@ pub const DEFAULT_UPDATE_MIRRORS: &[&str] = &[
 ];
 static STATE_IO_LOCK: Mutex<()> = Mutex::new(());
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DockMode {
+    Smart,
+    Auto,
+    #[default]
+    #[serde(other)]
+    Desktop,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UpdateMirrorEntry {
@@ -197,6 +207,15 @@ pub struct DesktopLayout {
     pub island: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum IconHideSource {
+    #[default]
+    Manual,
+    Organizer,
+    Idle { list: u64, input: u32 },
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ShellState {
@@ -227,6 +246,8 @@ pub struct ShellState {
     pub menubar_topmost: bool,
     pub menubar_auto_hide: bool,
     pub dock_topmost: bool,
+    pub dock_mode: DockMode,
+    pub dock_recent_apps: bool,
     pub dock_edge: String,
     pub dock_reflection: bool,
     pub island_enabled: bool,
@@ -251,6 +272,7 @@ pub struct ShellState {
     pub desktop_icons_auto_hide: bool,
     pub desktop_icons_idle_seconds: u16,
     pub owned_desktop_icons_original_hidden: Option<bool>,
+    pub desktop_icons_hide_source: IconHideSource,
     pub live_wallpaper_path: String,
     pub live_wallpaper_muted: bool,
     pub live_wallpaper_pause_fullscreen: bool,
@@ -285,6 +307,8 @@ impl Default for ShellState {
             menubar_topmost: true,
             menubar_auto_hide: false,
             dock_topmost: false,
+            dock_mode: DockMode::Desktop,
+            dock_recent_apps: true,
             dock_edge: "bottom".to_string(),
             dock_reflection: true,
             island_enabled: true,
@@ -309,6 +333,7 @@ impl Default for ShellState {
             desktop_icons_auto_hide: false,
             desktop_icons_idle_seconds: 15,
             owned_desktop_icons_original_hidden: None,
+            desktop_icons_hide_source: IconHideSource::Manual,
             live_wallpaper_path: String::new(),
             live_wallpaper_muted: true,
             live_wallpaper_pause_fullscreen: true,
@@ -322,6 +347,12 @@ impl Default for ShellState {
 }
 
 impl ShellState {
+    pub fn set_desktop_style(&mut self, macos: bool) {
+        self.desktop_style = if macos { "macos" } else { "fusion" }.into();
+        self.menubar_enabled = macos;
+        self.island_enabled = !macos;
+    }
+
     pub fn desktop_layout(&self) -> DesktopLayout {
         DesktopLayout {
             style: self.desktop_style.clone(),
@@ -440,42 +471,15 @@ impl ShellState {
         self.taskbar_fully_hidden &= self.taskbar_enabled;
         self.taskbar_auto_hide &= self.taskbar_enabled && !self.taskbar_fully_hidden;
         self.desktop_icons_idle_seconds = self.desktop_icons_idle_seconds.clamp(3, 60);
+        if self.owned_desktop_icons_original_hidden != Some(false) {
+            self.desktop_icons_hide_source = IconHideSource::Manual;
+        }
         self.live_wallpaper_path = self.live_wallpaper_path.trim().to_string();
         if self.live_wallpaper_path.len() > 1024 {
             self.live_wallpaper_path.clear();
         }
-        let dm = self.live_wallpaper_display_mode.trim().to_ascii_lowercase();
-        self.live_wallpaper_display_mode = if dm == "span" {
-            "span".to_string()
-        } else if let Some(rest) = dm.strip_prefix("monitor:") {
-            if let Ok(idx) = rest.parse::<usize>() {
-                if idx < 8 {
-                    format!("monitor:{idx}")
-                } else {
-                    "primary".to_string()
-                }
-            } else {
-                "primary".to_string()
-            }
-        } else {
-            "primary".to_string()
-        };
-        let sm = self.shell_display_mode.trim().to_ascii_lowercase();
-        self.shell_display_mode = if sm == "cursor" {
-            "cursor".to_string()
-        } else if let Some(rest) = sm.strip_prefix("monitor:") {
-            if let Ok(idx) = rest.parse::<usize>() {
-                if idx < 8 {
-                    format!("monitor:{idx}")
-                } else {
-                    "primary".to_string()
-                }
-            } else {
-                "primary".to_string()
-            }
-        } else {
-            "primary".to_string()
-        };
+        self.live_wallpaper_display_mode = crate::display::normalize_mode(&self.live_wallpaper_display_mode, "span");
+        self.shell_display_mode = crate::display::normalize_mode(&self.shell_display_mode, "cursor");
         self
     }
 }
@@ -568,6 +572,27 @@ pub fn load_from_env() -> ShellState {
         .unwrap_or_default()
 }
 
+pub fn migrate_display_modes() -> ShellState {
+    let saved = load_from_env();
+    if !saved.shell_display_mode.starts_with("monitor:") && !saved.live_wallpaper_display_mode.starts_with("monitor:") {
+        return saved;
+    }
+    let targets = crate::display::connected();
+    let shell = crate::display::upgrade_mode(&saved.shell_display_mode, &targets);
+    let wallpaper = crate::display::upgrade_mode(&saved.live_wallpaper_display_mode, &targets);
+    if shell == saved.shell_display_mode && wallpaper == saved.live_wallpaper_display_mode {
+        return saved;
+    }
+    update_in_env(|current| {
+        if current.shell_display_mode == saved.shell_display_mode {
+            current.shell_display_mode = shell;
+        }
+        if current.live_wallpaper_display_mode == saved.live_wallpaper_display_mode {
+            current.live_wallpaper_display_mode = wallpaper;
+        }
+    }).unwrap_or(saved)
+}
+
 pub fn update_in_env(mutate: impl FnOnce(&mut ShellState)) -> Result<ShellState, String> {
     let root = local_app_data_from_env().ok_or("LOCALAPPDATA 未设置")?;
     update_in(&root, mutate)
@@ -614,6 +639,32 @@ fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn dock_recent_apps_switch_survives_style_changes() {
+        let mut shell: ShellState = serde_json::from_str(r#"{"dockRecentApps":false}"#).unwrap();
+        for classic in [true, false] {
+            shell.set_desktop_style(classic);
+            assert_eq!(serde_json::to_value(&shell).unwrap()["dockRecentApps"], false);
+        }
+        let previous: ShellState = serde_json::from_str("{}").unwrap();
+        assert_eq!(serde_json::to_value(previous).unwrap()["dockRecentApps"], true);
+    }
+
+    #[test]
+    fn dock_modes_roundtrip_without_changing_taskbar_or_desktop_style() {
+        for data in [serde_json::json!({}), serde_json::json!({"dockMode":"unknown"})] {
+            let state = serde_json::from_value::<ShellState>(data).unwrap();
+            assert_eq!(state.dock_mode, DockMode::Desktop);
+        }
+        for mode in ["smart", "auto", "desktop"] {
+            let data = serde_json::json!({"dockMode": mode, "desktopStyle": "macos", "taskbarEnabled": true, "taskbarFullyHidden": true});
+            let state = serde_json::from_value::<ShellState>(data).unwrap().sanitized();
+            assert_eq!(serde_json::to_value(&state).unwrap()["dockMode"], mode);
+            assert!(state.taskbar_fully_hidden && !state.taskbar_auto_hide);
+            assert_eq!(state.desktop_style, "macos");
+        }
+    }
+
     fn temp_root(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "harbor-shell-state-{tag}-{}",
@@ -630,6 +681,27 @@ mod tests {
         assert_eq!(state, ShellState::default());
         assert!(!path_in(&root).exists());
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn style_switch_preserves_individual_surface_settings() {
+        let mut state = ShellState {
+            menubar_topmost: false,
+            menubar_auto_hide: true,
+            dock_reflection: true,
+            dock_edge: "right".into(),
+            island_auto_hide: true,
+            ..ShellState::default()
+        };
+        for macos in [true, false, true] {
+            state.set_desktop_style(macos);
+            assert_eq!(state.desktop_style, if macos { "macos" } else { "fusion" });
+            assert_eq!((state.menubar_enabled, state.island_enabled), (macos, !macos));
+            assert!(!state.menubar_topmost);
+            assert!(state.menubar_auto_hide && state.island_auto_hide);
+            assert!(state.dock_reflection);
+            assert_eq!(state.dock_edge, "right");
+        }
     }
 
     #[test]

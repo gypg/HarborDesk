@@ -7,7 +7,6 @@ use crate::{
     WINDOW_CLASS,
 };
 use harbor_app_preferences::{
-    resolve_data_root_from_env,
     runtime::{current_runtime_policy, preferences_changed_message, ThemeSurface},
     ui_kit::{self, PixelBuffer, SkinOptions},
     scale_dip, tr, Language,
@@ -49,6 +48,8 @@ mod online;
 const TITLE: &str = "HarborDesk · 本地音乐";
 const TIMER_POLL: usize = 1;
 const POLL_INTERVAL_MS: u32 = 120;
+const PLAY_STUDIO_TRACK: u32 = WM_APP + 0x4d2;
+static STUDIO_PANEL: std::sync::Mutex<Option<(HWND, Option<String>)>> = std::sync::Mutex::new(None);
 const WS_EX_APPWINDOW: u32 = 0x0004_0000;
 const WS_CLIPCHILDREN: u32 = 0x0200_0000;
 const WS_TABSTOP_STYLE: u32 = 0x0001_0000;
@@ -908,7 +909,7 @@ fn parse_file_dialog_buffer(buffer: &[u16]) -> Vec<PathBuf> {
         .collect()
 }
 
-fn choose_files(hwnd: HWND) -> Result<Option<Vec<PathBuf>>, String> {
+pub fn choose_files(hwnd: HWND) -> Result<Option<Vec<PathBuf>>, String> {
     let mut buffer = vec![0u16; 65_536];
     let filter = wide(
         "音频文件\0*.mp3;*.m4a;*.m4b;*.aac;*.flac;*.wav;*.wave;*.ogg;*.oga;*.opus;*.wma;*.aif;*.aiff;*.alac;*.amr\0所有文件\0*.*\0\0",
@@ -1284,6 +1285,24 @@ unsafe extern "system" fn window_proc(
             }
             0
         }
+        PLAY_STUDIO_TRACK => {
+            let request = STUDIO_PANEL.lock().unwrap_or_else(|error| error.into_inner())
+                .as_mut().filter(|(window, _)| *window == hwnd)
+                .and_then(|(_, pending)| pending.take());
+            if let Some(id) = request {
+                with_widget(|widget| {
+                    if let Err(error) = widget.queue.play_by_id(&id) {
+                        widget.queue.show_error(format!("无法播放所选曲目，请刷新曲库：{error}"));
+                    }
+                });
+                update_controls(hwnd);
+                unsafe {
+                    ShowWindow(hwnd, if IsIconic(hwnd) != 0 { SW_RESTORE } else { SW_SHOW });
+                    SetForegroundWindow(hwnd);
+                }
+            }
+            0
+        }
         WM_KEYDOWN if keyboard_action(hwnd, hwnd, wparam) => 0,
         m if m == WM_APP + 0x4d1 => with_widget(|widget| match wparam {
             0 => widget.queue.activity_ended() as isize,
@@ -1365,10 +1384,7 @@ fn create_window(
     let player = NativeTransport::new(profile_dir)?;
     let queue = match profile_dir {
         Some(profile) => MusicQueue::open_in(profile, player)?,
-        None => match resolve_data_root_from_env() {
-            Some(root) => MusicQueue::open_in(&root.join("Music"), player)?,
-            None => MusicQueue::open_default(player)?,
-        },
+        None => MusicQueue::open_default(player)?,
     };
     let theme = ThemeSurface::from_env();
     let initial_title = window_title(theme.language());
@@ -1496,6 +1512,40 @@ fn pre_translate_message(message: &mut MSG) -> bool {
         return true;
     }
     unsafe { IsDialogMessageW(window, message) != 0 }
+}
+
+pub fn play_from_studio(id: String) -> Result<(), String> {
+    let mut slot = STUDIO_PANEL.lock().unwrap_or_else(|error| error.into_inner());
+    if !slot.as_ref().is_some_and(|(window, _)| unsafe { IsWindow(*window) } != 0) {
+        let (sender, ready) = std::sync::mpsc::sync_channel(0);
+        std::thread::Builder::new().name("harbor-local-music".into()).spawn(move || {
+            let result = create_window(None, false, false);
+            let window = result.as_ref().ok().copied();
+            let received = sender.send(result).is_ok();
+            if let Some(hwnd) = window {
+                if received {
+                    let _ = message_loop();
+                }
+                if unsafe { IsWindow(hwnd) } != 0 {
+                    unsafe { DestroyWindow(hwnd) };
+                }
+                let mut slot = STUDIO_PANEL.lock().unwrap_or_else(|error| error.into_inner());
+                if slot.as_ref().is_some_and(|(window, _)| *window == hwnd) {
+                    *slot = None;
+                }
+            }
+        }).map_err(|error| format!("启动音乐面板失败：{error}"))?;
+        let hwnd = ready.recv_timeout(std::time::Duration::from_secs(6))
+            .map_err(|_| "音乐面板未就绪，请重试")??;
+        *slot = Some((hwnd, None));
+    }
+    let (hwnd, pending) = slot.as_mut().ok_or("音乐面板已关闭")?;
+    *pending = Some(id);
+    if unsafe { PostMessageW(*hwnd, PLAY_STUDIO_TRACK, 0, 0) } == 0 {
+        *pending = None;
+        return Err("音乐面板已关闭，请重试".into());
+    }
+    Ok(())
 }
 
 pub(super) fn run() -> Result<(), String> {

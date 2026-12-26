@@ -106,7 +106,7 @@ fn process_component_role(args: &[OsString]) -> String {
     }
 }
 const USAGE: &str = concat!(
-    "HarborDock [--version | --support-scope | --login-callback URI [--window TITLE] | --edge-dock [--edge bottom/top/left/right] [--mode transparent/frosted/liquid/solid] | --windowed | --launcher | --clock | --clock-check | ",
+    "HarborDock [--version | --build-info | --support-scope | --login-callback URI [--window TITLE] | --edge-dock [--edge bottom/top/left/right] [--mode transparent/frosted/liquid/solid] | --windowed | --launcher | --clock | --clock-check | ",
     "--calendar | --calendar-check | --widget-style-check | --countdown-days | --countdown-days-check | ",
     "--todo | --todo-today | --todo-date YYYY-MM-DD | --todo-check | --todo-store-check 绝对目录 | --todo-legacy-export 绝对目录 新文件 | ",
     "--subtasks 父待办UUID | --subtasks-check | ",
@@ -170,19 +170,29 @@ fn is_dock_host_args(args: &[OsString]) -> bool {
     }
 }
 
-fn forward_to_running_dock(cmd_id: usize) -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_COMMAND};
+fn verified_dock_window() -> Result<isize, String> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
     let cls: Vec<u16> = "HarborDesk.IndependentDock.Interactive"
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect();
-    unsafe {
-        let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
-        if hwnd != 0 {
-            return PostMessageW(hwnd, WM_COMMAND, cmd_id, 0) != 0;
-        }
+    let hwnd = unsafe { FindWindowW(cls.as_ptr(), std::ptr::null()) };
+    if hwnd != 0 {
+        harbor_studio::verify_running_copy(hwnd)?;
     }
-    false
+    Ok(hwnd)
+}
+
+fn forward_to_running_dock(cmd_id: usize) -> Result<bool, String> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_COMMAND};
+    let hwnd = verified_dock_window()?;
+    if hwnd == 0 {
+        return Ok(false);
+    }
+    if unsafe { PostMessageW(hwnd, WM_COMMAND, cmd_id, 0) } == 0 {
+        return Err("无法通知正在运行的 HarborDock，请从托盘退出后重试。".into());
+    }
+    Ok(true)
 }
 fn should_show_gui_error(args: &[OsString]) -> bool {
     match args {
@@ -253,8 +263,10 @@ fn run(args: &[OsString]) -> Result<(), String> {
         }
     }
     match args {
-        [] if forward_to_running_dock(191) => return Ok(()),
-        [a] if a == "--edge-dock" && forward_to_running_dock(192) => return Ok(()),
+        [] if forward_to_running_dock(191)? => return Ok(()),
+        [a] if a == "--edge-dock" && forward_to_running_dock(192)? => return Ok(()),
+        [flag] if flag == "--windowed" => { verified_dock_window()?; }
+        [flag, _, ..] if flag == "--edge-dock" => { verified_dock_window()?; }
         _ => {}
     }
     let is_dock_host = is_dock_host_args(args);
@@ -304,7 +316,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
         }
         [a] if a == "--settings" => harbor_settings_panel::run(),
         [a] if a == "--studio" => {
-            if forward_to_running_dock(169) {
+            if forward_to_running_dock(169)? {
                 return Ok(());
             }
             match harbor_studio::run_studio(None) {
@@ -315,7 +327,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
         [a, page] if a == "--studio" => {
             if let Some(page_str) = page.to_str() {
                 let code = harbor_studio::bridge::studio_page_to_code(page_str);
-                if forward_to_running_dock(200 + code) {
+                if forward_to_running_dock(200 + code)? {
                     return Ok(());
                 }
             }
@@ -339,7 +351,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
             write_stdout_line("PASS hidden unified settings panel: application preferences, language/theme/scale, explicit startup transactions and grouped saves")
         }
         [a] if a == "--activity-island" => {
-            if forward_to_running_dock(174) {
+            if forward_to_running_dock(174)? {
                 return Ok(());
             }
             harbor_activity_island::run()
@@ -391,7 +403,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
             write_stdout_line("PASS desktop icons: synthetic Shell transaction and clean restoration; no system changes")
         }
         [a] if a == "--launcher" => {
-            if forward_to_running_dock(180) {
+            if forward_to_running_dock(180)? {
                 return Ok(());
             }
             match harbor_studio::run_launcher() {
@@ -615,7 +627,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
             harbor_control_center::run_visual(Some(r))
         }
         [a] if a == "--quick-center" => {
-            if forward_to_running_dock(152) {
+            if forward_to_running_dock(152)? {
                 return Ok(());
             }
             match harbor_studio::run_quick_center(None) {
@@ -634,6 +646,9 @@ fn run(args: &[OsString]) -> Result<(), String> {
             }
         }
         [a] if a == "--version" => write_stdout_line(&format!("HarborDesk Dock {VERSION}")),
+        [flag] if flag == "--build-info" => write_stdout_line(
+            &serde_json::to_string(harbor_studio::build_info()).map_err(|error| error.to_string())?,
+        ),
         [a] if a == "--support-scope" => support::print_support_scope(VERSION),
         [a, uri] if a == "--login-callback" || a == "--callback" => {
             let raw = uri
@@ -684,7 +699,7 @@ fn run(args: &[OsString]) -> Result<(), String> {
     }
 }
 fn main() {
-    harbor_studio::set_app_version(env!("CARGO_PKG_VERSION"));
+    harbor_studio::set_app_version(VERSION);
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let role = process_component_role(&args);
     harbor_app_preferences::runtime_log::install_panic_hook(&role);
@@ -855,6 +870,7 @@ mod entry_tests {
         assert!(!is_dock_host_args(&os(&["--edge-dock", "--edge", "bogus"])));
         assert!(!is_dock_host_args(&os(&["--windowed", "extra"])));
         assert!(!is_dock_host_args(&os(&["--version"])));
+        assert!(!is_dock_host_args(&os(&["--build-info"])));
     }
 
     #[test]
@@ -885,6 +901,7 @@ mod entry_tests {
 
         for cli_only in [
             &["--version"][..],
+            &["--build-info"],
             &["--support-scope"],
             &["--account-check"],
             &["--account-platform-probe"],

@@ -426,6 +426,8 @@ html[data-studio-theme="warm-sand"] .org-tab.active {
 .cal-day .dn { font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .cal-day .ln { font-size: 8.5px; opacity: 0.72; line-height: 1; }
 .cal-note-row { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+.calendar-scroll { overflow-y: auto; padding: 1px 3px 2px 1px; }
+.calendar-scroll .todo-item { padding-block: 5px; margin-top: 5px; }
 
 /* Weather (material-faithful, airy & borderless like Lume) */
 .shell.wx-sunny::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); pointer-events: none; background: radial-gradient(circle at 84% 16%, rgba(96, 185, 255, 0.14), transparent 58%); }
@@ -676,6 +678,18 @@ html[data-studio-theme="warm-sand"] .org-tile:hover { background: rgba(15, 23, 4
 .pop-spring { animation: popSpring 240ms var(--spring); }
 .todo-txt { flex: 1; font-size: 12.5px; line-height: 1.3; word-break: break-word; transition: opacity 180ms ease; }
 .todo-txt.done { text-decoration: line-through; opacity: 0.48; }
+.todo-open { border: 0; background: none; padding: 0; color: inherit; cursor: pointer; text-align: left; min-width: 0; }
+.todo-open small { display: block; color: var(--muted); margin-top: 3px; font-size: 10px; }
+.todo-row { display: flex; align-items: center; gap: 6px; }
+.todo-row label { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); }
+.todo-editor { overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 3px; }
+.todo-editor input, .todo-editor select { width: 100%; }
+.todo-row select option { color: CanvasText; background: Canvas; }
+.todo-item .pill-btn { font-size: 10.5px; flex-shrink: 0; padding: 3px 7px; }
+.series-tabs { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.series-meta { color: var(--muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.todo-editor .del-x { opacity: 1; }
+.todo-empty { color: var(--muted); text-align: center; font-size: 12px; padding: 18px 0; }
 .prio { width: 7px; height: 7px; border-radius: 50%; cursor: pointer; flex-shrink: 0; }
 .del-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; font-size: 13px; padding: 2px 3px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; transition: opacity 140ms ease, color 140ms ease; }
 .todo-item:hover .del-x { opacity: 1; }
@@ -781,6 +795,7 @@ html[data-studio-theme="warm-sand"] .org-tile:hover { background: rgba(15, 23, 4
   opacity: 1;
   animation: momKenBurns 11s ease-out forwards;
 }
+#momCanvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .mom-overlay {
   position: relative; z-index: 2;
   width: 100%; padding: 10px 12px;
@@ -902,6 +917,13 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     transition-duration: 0.01ms !important;
   }
 }
+.store-notice {
+  position: fixed; inset: auto 10px 10px; z-index: 90; padding: 9px 12px;
+  border: 1px solid var(--warn); border-radius: 13px; background: #242329;
+  color: #fff; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere;
+  max-height: 64vh; overflow: auto; user-select: text; -webkit-app-region: no-drag;
+}
+.store-notice button { margin: 5px 10px 0 0; color: #9cdfef; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -922,6 +944,12 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   <div class="rz-grip"></div>
 </div>
 <div class="ctx-mask" id="ctxMask"><div class="ctx-menu" id="ctxMenu"></div></div>
+<div class="store-notice" id="storeNotice" role="alert" hidden>
+  <div id="storeReason"></div>
+  <button id="storeRestore" hidden>恢复备份并保留原件</button>
+  <button id="storeRetry" hidden>重试保存</button>
+  <button id="storeReload">重新加载</button>
+</div>
 <script>
 (function() {
   const HOST = window.chrome && window.chrome.webview;
@@ -929,13 +957,20 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   const pending = new Map();
   let KIND = 'clock';
   let STORE = null;
+  let savedFields = {};
+  let draft = {};
+  let saving = false;
+  let canRestoreBackup = false;
   let TELEMETRY = null;
   let TOPMOST = false;
   let LOCKED = false;
   let SCALE_PCT = 100;
   let MAT_OVERRIDE = '';
   let clockTimer = null;
-  let pomoTimer = null;
+  let timerTick = null;
+  let timerState = null;
+  let timerBusy = false;
+  let showCountdown = false;
   let pomoLeft = 25 * 60;
   let pomoTotal = 25 * 60;
   let pomoMode = 'focus';
@@ -943,11 +978,21 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   let pomoCustomMins = 25;
   let todoFilter = 'all';
   let todoEditId = null;
+  let todoRows = null;
+  let todoBusy = false;
+  let todoSerial = 0;
+  let todoPending = false;
+  const todoDrafts = new Map();
+  let recurringTab = 'series';
+  let seriesDay = todayKey();
+  let calendarDays = [];
+  let widgetDay = todayKey();
+  let dayTimer = null;
+  const calendarDrafts = new Map();
   let calView = new Date();
   let calSelKey = todayKey();
   let cdIndex = 0;
   let cdPrevPct = 0;
-  let pomoPrevDash = null;
   let cachedAccent = '#38bdf8';
   let widgetEntered = false;
   let clockSecAcc = null;
@@ -965,7 +1010,10 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   let specDrawFn = null;
   let cdAdding = false;
   let momIndex = 0;
-  let momLoadedMap = {};
+  let momTicket = 0;
+  let momPaused = false;
+  let momVideo = false;
+  let momFailed = false;
   let momAutoPlay = false;
   let momAutoTimer = null;
   let specAnim = null;
@@ -977,6 +1025,12 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   let specGate = false;
   let specIdleTick = 0;
   let weatherCache = null;
+  let weatherPlace = null;
+  let weatherReady = false;
+  let weatherRequest = null;
+  let weatherRetry = 0;
+  let weatherSerial = 0;
+  let weatherTimer = null;
   let weatherSearchOpen = false;
   let weatherSearchQuery = '';
   let weatherSearchHits = [];
@@ -1006,11 +1060,12 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     clock: '时钟 · CLOCK',
     calendar: '日历 · CALENDAR',
     weather: '天气 · WEATHER',
-    todo: '待办 · TODO',
+    todo: '今日待办 · TODAY',
+    'todo-all': '全部待办 · TASKS',
     pomodoro: '番茄钟 · FOCUS',
     almanac: '黄历 · ALMANAC',
     countdown: '倒数日 · DAYS',
-    recurring: '习惯打卡 · HABITS',
+    recurring: '日程与习惯 · REPEAT',
     moments: '时光相册 · MOMENTS',
     spectrum: '音频频谱 · SPECTRUM',
     performance: '性能监控 · MONITOR',
@@ -1049,8 +1104,14 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     return new Promise((resolve) => {
       if (!HOST) return resolve({ ok: false });
       const id = String(seq++);
-      pending.set(id, resolve);
+      if (action !== 'getWidgetInit') pending.set(id, result => {
+        if (result.ok === false && /widget|organizer|momentphoto/i.test(action) && action !== 'saveWidgetData') {
+          showStoreNotice(result.error || '操作失败');
+        }
+        resolve(result);
+      });
       HOST.postMessage(JSON.stringify({ id, action, payload }));
+      if (action === 'getWidgetInit') resolve();
     });
   }
   function esc(s) {
@@ -1085,29 +1146,16 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   function todayKey(d = new Date()) {
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   }
-  function getLunarInfo(date) {
-    try {
-      const fmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' });
-      const parts = fmt.formatToParts(date);
-      const rYear = parts.find(p => p.type === 'relatedYear')?.value || '';
-      const yearName = parts.find(p => p.type === 'yearName')?.value || '';
-      const month = parts.find(p => p.type === 'month')?.value || '';
-      const day = parts.find(p => p.type === 'day')?.value || '';
-      const dayNames = ['','初一','初二','初三','初四','初五','初六','初七','初八','初九','初十',
-        '十一','十二','十三','十四','十五','十六','十七','十八','十九','二十',
-        '廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
-      const dn = Number(day);
-      const shortDay = dayNames[dn] || day;
-      const branches = '子丑寅卯辰巳午未申酉戌亥';
-      const zodiacs = ['鼠','牛','虎','兔','龙','蛇','马','羊','猴','鸡','狗','猪'];
-      const branchIdx = yearName.length >= 2 ? branches.indexOf(yearName[1]) : -1;
-      const zIdx = branchIdx >= 0
-        ? branchIdx
-        : (((Number(rYear || date.getFullYear()) - 4) % 12 + 12) % 12);
-      return { yearName, zodiac: zodiacs[zIdx], month, dayText: shortDay, short: dn === 1 ? month : shortDay };
-    } catch {
-      return { yearName: '丙午', zodiac: '马', month: '冬月', dayText: '初一', short: '初一' };
+  const lunarDays = new Map();
+  async function loadLunarDays(days) {
+    const missing = days.filter(day => !lunarDays.has(day));
+    if (!missing.length) return;
+    const result = await rpc('getWidgetDates', { days: missing });
+    if (!result.ok) return;
+    if (lunarDays.size + missing.length > 168) {
+      for (const key of lunarDays.keys()) if (!days.includes(key)) lunarDays.delete(key);
     }
+    for (const day of missing) lunarDays.set(day, result.data[day] || null);
   }
 
   function syncChrome(themeId, material, topmost, locked, scalePercent, matOverride) {
@@ -1167,13 +1215,14 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       return;
     }
     orgCtxItem = null;
-    const mats = [['', '跟随'], ['liquid-glass', '液态'], ['frosted-glass', '磨砂'], ['none', '透明'], ['solid', '实心']];
+    const mats = [['', uiText('跟随','跟隨','Auto')], ['liquid-glass', uiText('液态','液態','Liquid')], ['frosted-glass', uiText('磨砂','磨砂','Frost')], ['none', uiText('透明','透明','Clear')], ['solid', uiText('实心','實心','Solid')]];
     const extraWeather = KIND === 'weather' ? `
       <button class="ctx-item" data-ctx-act="wxLocate"><span>自动定位当前城市</span><span class="ctx-ico">${ico('locate', 13)}</span></button>
       <button class="ctx-item" data-ctx-act="wxSearch"><span>搜索 / 切换城市…</span><span class="ctx-ico">${ico('search', 13)}</span></button>
       <button class="ctx-item" data-ctx-act="wxRefresh"><span>立即刷新天气实况</span><span class="ctx-ico">${ico('refresh', 13)}</span></button>
       <div class="ctx-sep"></div>` : '';
     const extraClock = KIND === 'clock' ? `
+      <button class="ctx-item" data-ctx-act="clockCountdown"><span>${showCountdown ? '返回时钟' : '秒级倒计时'}</span><span class="ctx-ico">${ico('clock', 13)}</span></button>
       <button class="ctx-item" data-ctx-act="clockStyle"><span>切换时钟样式（${({ minimal: '极简 → 表盘', hybrid: '表盘 → 翻页', flip: '翻页 → 极简' })[(STORE && STORE.clockStyle) || 'minimal'] || '极简 → 表盘'}）</span><span class="ctx-ico">${ico('clock', 13)}</span></button>
       <div class="ctx-sep"></div>` : '';
     const extraOrg = KIND.startsWith('organizer:') && ORG_BOX ? `
@@ -1183,21 +1232,21 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       <div class="ctx-sep"></div>` : '';
     ctxMenu.innerHTML = `
       ${extraWeather}${extraClock}${extraOrg}
-      <div class="ctx-lbl">浮窗缩放</div>
+      <div class="ctx-lbl">${uiText('浮窗缩放','浮窗縮放','Widget scale')}</div>
       <div class="ctx-row">
         ${[85, 100, 115, 130].map(p => `<button class="ctx-chip${SCALE_PCT===p?' active':''}" data-ctx-scale="${p}">${p}%</button>`).join('')}
       </div>
-      <div class="ctx-lbl">独立玻璃材质</div>
+      <div class="ctx-lbl">${uiText('独立玻璃材质','獨立玻璃材質','Widget finish')}</div>
       <div class="ctx-row">
         ${mats.map(([k, l]) => `<button class="ctx-chip${MAT_OVERRIDE===k?' active':''}" data-ctx-mat="${k}">${l}</button>`).join('')}
       </div>
       <div class="ctx-sep"></div>
-      <button class="ctx-item" data-ctx-act="resetSize"><span>恢复默认尺寸</span><span class="ctx-ico">${ico('rotateCcw', 13)}</span></button>
-      <button class="ctx-item" data-ctx-act="pin"><span>始终置顶显示</span><span class="ctx-ico">${TOPMOST ? ico('check', 13) : ''}</span></button>
-      <button class="ctx-item" data-ctx-act="lock"><span>锁定位置防误拖</span><span class="ctx-ico">${LOCKED ? ico('check', 13) : ''}</span></button>
-      <button class="ctx-item" data-ctx-act="studio"><span>${KIND.startsWith('organizer:') ? '打开桌面收纳设置' : '打开组件管理'}</span><span class="ctx-ico">${ico('arrowRight', 13)}</span></button>
+      <button class="ctx-item" data-ctx-act="resetSize"><span>${uiText('恢复默认尺寸','還原預設大小','Reset size')}</span><span class="ctx-ico">${ico('rotateCcw', 13)}</span></button>
+      <button class="ctx-item" data-ctx-act="pin"><span>${uiText('始终置顶显示','永遠置頂','Always on top')}</span><span class="ctx-ico">${TOPMOST ? ico('check', 13) : ''}</span></button>
+      <button class="ctx-item" data-ctx-act="lock"><span>${uiText('锁定位置防误拖','鎖定位置','Lock position')}</span><span class="ctx-ico">${LOCKED ? ico('check', 13) : ''}</span></button>
+      <button class="ctx-item" data-ctx-act="studio"><span>${KIND.startsWith('organizer:') ? uiText('打开桌面收纳设置','桌面收納設定','Organizer settings') : uiText('打开组件管理','管理小工具','Manage widgets')}</span><span class="ctx-ico">${ico('arrowRight', 13)}</span></button>
       <div class="ctx-sep"></div>
-      <button class="ctx-item danger" data-ctx-act="close"><span>关闭此浮窗</span><span class="ctx-ico">${ico('x', 13)}</span></button>`;
+      <button class="ctx-item danger" data-ctx-act="close"><span>${uiText('关闭此浮窗','關閉此浮窗','Close widget')}</span><span class="ctx-ico">${ico('x', 13)}</span></button>`;
     ctxMask.classList.add('open');
     const mw = ctxMenu.offsetWidth || 200;
     const mh = ctxMenu.offsetHeight || 220;
@@ -1244,8 +1293,12 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         weatherSearchOpen = true; render();
         const inp = document.getElementById('wSearchIn'); if (inp) inp.focus();
       } else if (a === 'wxRefresh') {
-        weatherCache = null; weatherStatusNote = ''; render();
+        refreshWeather(true);
+      } else if (a === 'clockCountdown') {
+        showCountdown = !showCountdown;
+        render();
       } else if (a === 'clockStyle') {
+        showCountdown = false;
         const cur = (STORE && STORE.clockStyle) || 'minimal';
         const order = ['minimal', 'hybrid', 'flip'];
         const nextStyle = order[(order.indexOf(cur) + 1) % order.length];
@@ -1262,7 +1315,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         rpc('updateOrganizerBox', { id: ORG_BOX.id, collapsed: !ORG_BOX.collapsed });
       } else if (a === 'resetSize') {
         const res = await rpc('resetWidgetSize', { kind: KIND });
-        syncChrome(null, null, null, null, (res && res.scalePercent) || 100);
+        if (res && res.ok) syncChrome(null, null, null, null, res.scalePercent);
       } else if (a === 'lock') {
         const res = await rpc('toggleWidgetLocked', { kind: KIND });
         if (res && typeof res.locked === 'boolean') syncChrome(null, null, null, res.locked);
@@ -1274,10 +1327,60 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     }
   });
 
+  function showStoreNotice(reason) {
+    const dirty = Object.keys(draft).length > 0;
+    document.getElementById('storeNotice').hidden = !reason;
+    document.getElementById('storeReason').textContent = reason || '';
+    document.getElementById('storeRetry').hidden = !dirty || canRestoreBackup;
+    document.getElementById('storeRestore').hidden = !canRestoreBackup;
+    document.getElementById('storeReload').textContent = dirty ? '放弃草稿并重新加载' : '重新加载';
+  }
+
+  async function flushDraft() {
+    if (saving || !Object.keys(draft).length) return;
+    saving = true;
+    try {
+      while (Object.keys(draft).length) {
+        const patch = { ...draft };
+        const base = Object.fromEntries(Object.keys(patch).map(key => [key, savedFields[key]]));
+        const result = await rpc('saveWidgetData', { patch, base });
+        if (!result.ok) {
+          showStoreNotice('未保存 · ' + (result.error || '请重试，关闭窗口前请保留草稿'));
+          return;
+        }
+        Object.assign(savedFields, patch);
+        for (const key of Object.keys(patch)) {
+          if (draft[key] === patch[key]) delete draft[key];
+        }
+      }
+      showStoreNotice('');
+    } catch (error) {
+      showStoreNotice('未保存 · ' + error.message);
+    } finally {
+      saving = false;
+    }
+  }
+
   function saveStorePatch(patch) {
     STORE = Object.assign({}, STORE || {}, patch);
-    rpc('saveWidgetData', { patch });
+    Object.assign(draft, patch);
+    return flushDraft();
   }
+
+  document.getElementById('storeRetry').onclick = flushDraft;
+  document.getElementById('storeReload').onclick = () => {
+    if (saving) return;
+    draft = {};
+    rpc('getWidgetInit');
+  };
+  document.getElementById('storeRestore').onclick = async () => {
+    if (saving) return;
+    const result = await rpc('restoreWidgetBackup');
+    if (!result.ok) return;
+    canRestoreBackup = false;
+    if (Object.keys(draft).length) await flushDraft();
+    else rpc('getWidgetInit');
+  };
 
   function render() {
     clearInterval(clockTimer);
@@ -1296,17 +1399,93 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       return;
     }
     const root = document.getElementById('root');
-    if (KIND === 'clock') renderClock(root);
-    else if (KIND === 'calendar') renderCalendar(root);
-    else if (KIND === 'weather') renderWeather(root);
-    else if (KIND === 'todo') renderTodo(root);
-    else if (KIND === 'pomodoro') renderPomodoro(root);
+    if (KIND === 'clock' || KIND === 'pomodoro') {
+      if (!timerState) requestTimer('read');
+      else drawTimer(root);
+    }
+    else if (isTodoView()) refreshTodos(true);
+    else if (KIND === 'weather') {
+      renderWeather(root);
+      if (!weatherReady) refreshWeather();
+    }
     else if (KIND === 'almanac') renderAlmanac(root);
     else if (KIND === 'countdown') renderCountdown(root);
     else if (KIND === 'recurring') renderRecurring(root);
     else if (KIND === 'moments') renderMoments(root);
     else if (KIND === 'spectrum') renderSpectrum(root);
     else if (KIND === 'performance') renderPerformance(root);
+  }
+
+  function remainingSeconds(state, now = Date.now()) {
+    const left = state.dueMs == null ? state.remainingMs : Math.min(state.remainingMs, state.dueMs - now);
+    return Math.ceil(Math.max(0, left) / 1000);
+  }
+
+  function formatTimer(seconds) {
+    const two = value => String(value).padStart(2, '0');
+    return (seconds >= 3600 ? two(Math.floor(seconds / 3600)) + ':' : '') + two(Math.floor(seconds / 60) % 60) + ':' + two(seconds % 60);
+  }
+
+  async function requestTimer(operation, values = {}) {
+    if (timerBusy) return;
+    timerBusy = true;
+    clearInterval(timerTick);
+    try {
+      const response = await rpc('widgetTimer', {operation, ...values});
+      if (!response.ok) return;
+      timerState = response.data;
+      if (KIND === 'clock' && (timerState.expired || timerState.status !== 'idle')) showCountdown = true;
+      drawTimer(document.getElementById('root'));
+    } finally {
+      timerBusy = false;
+    }
+  }
+
+  function drawTimer(root) {
+    clearInterval(timerTick);
+    clearInterval(clockTimer);
+    const state = timerState;
+    const running = state.status === 'running';
+    const focus = KIND === 'pomodoro';
+    if (focus) {
+      pomoCustomMins = state.focusMinutes;
+      pomoTotal = state.totalMs / 1000;
+      pomoMode = state.phase;
+      pomoRunning = running;
+    } else if (showCountdown) {
+      const idle = state.status === 'idle';
+      root.innerHTML = `<div class="pomo-center">
+        <div class="todo-row"><button class="pill-btn" id="timerBack">‹ 时钟</button><span class="pomo-phase">${state.expired?'时间到':idle?'倒计时 · 秒':running?'倒计时':'已暂停'}</span></div>
+        ${idle ? '<input class="txt-in" type="number" min="1" max="86400" step="1" required value="300" id="timerSeconds" aria-label="倒计时秒数" style="flex:none;width:112px;text-align:center;" />' : '<div class="pomo-time" id="timerLeft"></div>'}
+        <div class="todo-row"><button class="pill-btn primary" id="timerToggle">${idle?'开始计时':running?'暂停':'继续'}</button>${idle?'':'<button class="pill-btn" id="timerCancel">取消</button>'}</div>
+      </div>`;
+      document.getElementById('timerBack').onclick = () => { showCountdown = false; render(); };
+      const toggle = () => {
+        const input = document.getElementById('timerSeconds');
+        if (idle && input.reportValidity()) requestTimer('start', {seconds: Number(input.value)});
+        else if (!idle) requestTimer(running ? 'pause' : 'resume');
+      };
+      document.getElementById('timerToggle').onclick = toggle;
+      if (idle) document.getElementById('timerSeconds').onkeydown = event => { if (event.key === 'Enter') toggle(); };
+      else document.getElementById('timerCancel').onclick = () => requestTimer('cancel');
+    } else {
+      renderClock(root);
+      root.insertAdjacentHTML('beforeend', '<button class="pill-btn" id="clockCountdown" style="position:absolute;right:0;top:0;padding:2px 6px;font-size:10px;">倒计时</button>');
+      document.getElementById('clockCountdown').onclick = () => { showCountdown = true; render(); };
+    }
+    const tick = () => {
+      const seconds = remainingSeconds(state);
+      if (focus) {
+        pomoLeft = seconds;
+        renderPomodoro(root);
+      } else if (state.status !== 'idle') {
+        const display = document.getElementById(showCountdown ? 'timerLeft' : 'clockCountdown');
+        if (display) display.textContent = formatTimer(seconds);
+      }
+      if (running && seconds === 0) requestTimer('read');
+    };
+    tick();
+    if (running) timerTick = setInterval(tick, 1000);
   }
 
   function renderClock(root) {
@@ -1393,14 +1572,17 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       if (clockLastKey !== dayKey) {
         clockLastKey = dayKey;
         const wds = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
-        const ln = getLunarInfo(now);
+        const key = todayKey(now);
         const wkEl = document.getElementById('clkWk');
         if (wkEl) wkEl.textContent = wds[now.getDay()];
         const dateEl = document.getElementById('clkDate');
         if (dateEl) {
-          dateEl.textContent = style === 'hybrid'
-            ? `${now.getMonth()+1}月${now.getDate()}日 ${wds[now.getDay()]} · ${ln.month}${ln.dayText}`
-            : `${now.getMonth()+1}月${now.getDate()}日 ${style === 'flip' ? wds[now.getDay()] + ' ' : ''}· ${ln.month}${ln.dayText}`;
+          const label = `${now.getMonth()+1}月${now.getDate()}日${style === 'minimal' ? '' : ' ' + wds[now.getDay()]}`;
+          dateEl.textContent = label;
+          loadLunarDays([key]).then(() => {
+            const record = lunarDays.get(key);
+            if (record && clockLastKey === dayKey) dateEl.textContent = label + ' · ' + record.lunar;
+          });
         }
       }
       const progEl = document.getElementById('clkProg');
@@ -1433,6 +1615,129 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     clockTimer = setInterval(tick, 1000);
   }
 
+  function isTodoView() {
+    return KIND === 'todo' || KIND === 'todo-all' || KIND === 'calendar' || (KIND === 'recurring' && recurringTab === 'series');
+  }
+
+  function editingTodo() {
+    return todoBusy || !!todoEditId || document.activeElement?.matches('#root input, #root textarea, #root select');
+  }
+
+  function todoQuery() {
+    const query = { today: todayKey(), todayOnly: KIND === 'todo' };
+    if (KIND === 'calendar') {
+      const year = calView.getFullYear(), month = calView.getMonth();
+      const start = 1 - (new Date(year, month, 1).getDay() + 6) % 7;
+      query.occurrenceDate = calSelKey;
+      query.calendarStart = todayKey(new Date(year, month, start));
+      query.calendarEnd = todayKey(new Date(year, month, start + 41));
+    } else if (KIND === 'recurring') {
+      query.occurrenceDate = seriesDay;
+      query.seriesView = true;
+    }
+    return query;
+  }
+
+  async function refreshTodos(force = false) {
+    if (!isTodoView()) return;
+    todoPending = true;
+    if (todoEditId || (!force && editingTodo())) return;
+    const serial = ++todoSerial;
+    const root = document.getElementById('root');
+    if (todoRows === null) root.innerHTML = '<div class="todo-empty">正在读取待办…</div>';
+    const result = await rpc('getWidgetTodos', todoQuery());
+    if (serial !== todoSerial || !isTodoView() || todoEditId) return;
+    if (!force && editingTodo()) return;
+    todoPending = false;
+    if (!result.ok) {
+      if (todoRows === null) {
+        if (KIND === 'calendar') renderCalendar(root);
+        else if (KIND === 'recurring') renderSeries(root);
+        else root.innerHTML = '<div class="todo-empty">待办暂不可用，请重新加载</div>';
+      }
+      return;
+    }
+    const rows = KIND === 'calendar' ? result.data.rows : result.data;
+    const scheduled = result.data.scheduled || [];
+    if (!force && JSON.stringify(rows) === JSON.stringify(todoRows) && JSON.stringify(scheduled) === JSON.stringify(calendarDays)) return;
+    const scroll = root.querySelector('.list-scroll, .calendar-scroll')?.scrollTop || 0;
+    todoRows = rows;
+    calendarDays = scheduled;
+    if (KIND === 'calendar') renderCalendar(root);
+    else if (KIND === 'recurring') renderSeries(root);
+    else renderTodo(root);
+    const panel = root.querySelector('.list-scroll, .calendar-scroll');
+    if (panel) panel.scrollTop = scroll;
+  }
+
+  async function changeTodo(operation, item, values = {}, afterSave) {
+    if (todoBusy) return;
+    todoBusy = true;
+    ++todoSerial;
+    const root = document.getElementById('root');
+    root.inert = true;
+    try {
+      const result = await rpc('editWidgetTodo', { operation, id: item?.id, revision: item?.revision, ruleRevision: item?.rule?.revision, ...values });
+      if (!result.ok) return;
+      if (afterSave) afterSave(result.data);
+      if (todoEditId) return;
+      if (!Object.keys(draft).length && !canRestoreBackup) showStoreNotice('');
+      await refreshTodos(true);
+    } finally {
+      root.inert = false;
+      todoBusy = false;
+    }
+  }
+
+  function taskCheck(item, index) {
+    return `<button class="chk${item.done?' done':''}" data-t-chk="${index}" aria-label="${item.done?'取消完成':'标记完成'}">${item.done?ico('check',11):''}</button>`;
+  }
+
+  function setOccurrence(item, state) {
+    return changeTodo('setOccurrence', item, { occurrenceDate: item.occurrenceDate, state });
+  }
+
+  function bindChecks(root, rows) {
+    root.querySelectorAll('[data-t-chk]').forEach(button => button.onclick = () => {
+      const item = rows[button.dataset.tChk];
+      if (item.occurrenceDate) setOccurrence(item, item.done ? 'pending' : 'done');
+      else changeTodo('complete', item, { done: !item.done });
+    });
+  }
+
+  function bindTodoRows(root, rows, date) {
+    const input = document.getElementById('todoIn');
+    if (!input) return;
+    const key = date || KIND;
+    input.value = todoDrafts.get(key) || '';
+    input.oninput = () => { todoDrafts.set(key, input.value); };
+    const add = () => {
+      const title = input.value.trim();
+      if (!title) return;
+      changeTodo('add', null, { text: title, dueDate: KIND === 'todo' ? todayKey() : date }, () => {
+        todoDrafts.delete(key);
+        input.value = '';
+        if (todoFilter === 'done') todoFilter = 'all';
+      });
+    };
+    document.getElementById('todoAdd').onclick = add;
+    input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) add(); };
+    bindChecks(root, rows);
+  }
+
+  function refreshDay() {
+    const current = todayKey();
+    if (current === widgetDay || editingTodo()) return;
+    if (calSelKey === widgetDay) {
+      calView = new Date();
+      calSelKey = current;
+    }
+    if (seriesDay === widgetDay) seriesDay = current;
+    widgetDay = current;
+    if (isTodoView()) refreshTodos(true);
+    else if (['recurring', 'countdown', 'almanac'].includes(KIND)) render();
+  }
+
   function renderCalendar(root) {
     const y = calView.getFullYear(), m = calView.getMonth();
     const first = new Date(y, m, 1);
@@ -1441,6 +1746,8 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     const prevDays = new Date(y, m, 0).getDate();
     const tk = todayKey();
     const notes = (STORE && STORE.calendarNotes) || {};
+    const due = (todoRows || []).filter(item => (item.occurrenceDate || item.dueDate) === calSelKey);
+    const scheduled = new Set(calendarDays);
     const cells = [];
     for (let i = 0; i < 42; i++) {
       let dObj, dim = false;
@@ -1448,15 +1755,15 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       else if (i >= startOffset + daysInMonth) { dObj = new Date(y, m + 1, i - startOffset - daysInMonth + 1); dim = true; }
       else { dObj = new Date(y, m, i - startOffset + 1); }
       const k = todayKey(dObj);
-      const ln = getLunarInfo(dObj);
       const wknd = dObj.getDay() === 0 || dObj.getDay() === 6;
-      const hasNote = !!notes[k];
+      const hasNote = !!notes[k] || scheduled.has(k);
       cells.push(`<button class="cal-day${dim?' dim':''}${wknd?' wknd':''}${k===tk?' today':''}${k===calSelKey?' sel':''}" data-cal-k="${k}">
         <span class="dn">${dObj.getDate()}</span>
-        <span class="ln">${hasNote ? '●' : esc(ln.short)}</span>
+        <span class="ln" ${hasNote ? '' : `data-lunar="${k}"`}>${hasNote ? '●' : esc(lunarDays.get(k)?.short)}</span>
       </button>`);
     }
     root.innerHTML = `
+      <div class="calendar-scroll">
       <div class="cal-head">
         <div class="cal-title">${y}年 ${m+1}月</div>
         <div style="display:flex;gap:4px;">
@@ -1470,36 +1777,60 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         ${cells.join('')}
       </div>
       <div class="cal-note-row">
-        <input class="txt-in" id="calNoteIn" placeholder="${calSelKey} 记一条日程备注..." value="${esc(notes[calSelKey] || '')}" />
+        <input class="txt-in" id="calNoteIn" placeholder="${calSelKey} 日程备注" value="${esc(calendarDrafts.get(calSelKey) ?? notes[calSelKey] ?? '')}" />
         <button class="pill-btn primary" id="calNoteSave">保存</button>
+      </div>
+      ${todoRows === null ? '<div class="todo-empty">待办暂不可用</div>' : `
+        <div class="cal-note-row">
+          <input class="txt-in" id="todoIn" placeholder="${calSelKey} · ${due.length} 项待办" maxlength="256" />
+          <button class="pill-btn primary" id="todoAdd">添加</button>
+        </div>
+        ${due.map((item, index) => `<div class="todo-item">${taskCheck(item, index)}<button class="todo-txt todo-open${item.done?' done':''}" data-t-edit="${index}">${esc(item.text)}${item.rule?`<small>↻ ${ruleLabel(item.rule)}</small>`:''}</button>${ruleButton(item, index)}</div>`).join('')}`}
       </div>`;
+    bindTodoRows(root, due, calSelKey);
+    bindEditors(root, due);
+    const labels = Array.from(root.querySelectorAll('[data-lunar]'));
+    loadLunarDays(labels.map(label => label.dataset.lunar)).then(() => {
+      for (const label of labels) label.textContent = lunarDays.get(label.dataset.lunar)?.short || '';
+    });
     calAnimClass = '';
-    document.getElementById('calPrev').onclick = () => { calAnimClass = 'anim-prev'; calView = new Date(y, m - 1, 1); renderCalendar(root); };
-    document.getElementById('calNext').onclick = () => { calAnimClass = 'anim-next'; calView = new Date(y, m + 1, 1); renderCalendar(root); };
-    document.getElementById('calToday').onclick = () => { calAnimClass = 'anim-fade'; calView = new Date(); calSelKey = todayKey(); renderCalendar(root); };
-    root.querySelectorAll('[data-cal-k]').forEach(b => b.onclick = () => { calAnimClass = ''; calSelKey = b.dataset.calK; renderCalendar(root); });
+    const selectDay = (day, animation) => {
+      calAnimClass = animation;
+      calView = day;
+      calSelKey = todayKey(day);
+      todoRows = null;
+      calendarDays = [];
+      refreshTodos(true);
+    };
+    document.getElementById('calPrev').onclick = () => selectDay(new Date(y, m - 1, 1), 'anim-prev');
+    document.getElementById('calNext').onclick = () => selectDay(new Date(y, m + 1, 1), 'anim-next');
+    document.getElementById('calToday').onclick = () => selectDay(new Date(), 'anim-fade');
+    root.querySelectorAll('[data-cal-k]').forEach(button => button.onclick = () => selectDay(new Date(button.dataset.calK + 'T12:00:00'), ''));
     const saveNote = () => {
       const next = Object.assign({}, notes);
       const val = document.getElementById('calNoteIn').value.trim();
       if (val) next[calSelKey] = val; else delete next[calSelKey];
+      calendarDrafts.delete(calSelKey);
       saveStorePatch({ calendarNotes: next });
       renderCalendar(root);
     };
     document.getElementById('calNoteSave').onclick = saveNote;
-    document.getElementById('calNoteIn').onkeydown = (e) => { if (e.key === 'Enter') saveNote(); };
+    document.getElementById('calNoteIn').oninput = event => calendarDrafts.set(calSelKey, event.target.value);
+    document.getElementById('calNoteIn').onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) saveNote(); };
   }
 
-  function weatherDesc(code) {
+  function weatherDesc(code, daylight) {
+    if (!Number.isInteger(code)) return ['暂无天气状况', null, null];
     const hr = new Date().getHours();
-    const isNight = hr < 6 || hr >= 19;
+    const isNight = daylight == null ? hr < 6 || hr >= 19 : daylight === 0;
     if (code === 0) return [isNight ? '晴夜' : '晴朗', isNight ? 'moon' : 'sun', isNight ? 'wx-night' : 'wx-sunny'];
     if (code <= 2) return [isNight ? '晴间多云' : '晴间多云', isNight ? 'moon' : 'partly', isNight ? 'wx-night' : 'wx-sunny'];
     if (code === 3) return ['阴天多云', 'cloud', 'wx-cloud'];
-    if (code <= 48) return ['轻雾', 'cloud', 'wx-cloud'];
-    if (code <= 67 || (code >= 80 && code <= 82)) return ['降雨', 'rain', 'wx-rain'];
-    if (code <= 77 || (code >= 85 && code <= 86)) return ['降雪', 'snow', 'wx-snow'];
-    if (code >= 95) return ['雷阵雨', 'storm', 'wx-storm'];
-    return ['晴间多云', 'partly', 'wx-sunny'];
+    if (code === 45 || code === 48) return ['轻雾', 'cloud', 'wx-cloud'];
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return ['降雨', 'rain', 'wx-rain'];
+    if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return ['降雪', 'snow', 'wx-snow'];
+    if ([95,96,99].includes(code)) return ['雷阵雨', 'storm', 'wx-storm'];
+    return ['暂无天气状况', null, null];
   }
   function weatherIconSvg(kind, sz = 62) {
     const anim = sz >= 40;
@@ -1511,16 +1842,82 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     if (kind === 'cloud') return `<svg class="wx-svg" width="${sz}" height="${sz}" viewBox="0 0 64 64"><path class="${anim?'wx-cloud':''}" d="M16 44h31a11 11 0 0 0 1-22 15 15 0 0 0-29-3 12 12 0 0 0-3 25z" fill="rgba(241,245,249,0.94)"/></svg>`;
     return `<svg class="wx-svg" width="${sz}" height="${sz}" viewBox="0 0 64 64"><defs><radialGradient id="wsG${sz}" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#f59e0b"/></radialGradient></defs><circle class="${anim?'wx-sun-core':''}" cx="32" cy="32" r="15" fill="url(#wsG${sz})"/><g class="${anim?'wx-sun-rays':''}" stroke="#fde047" stroke-width="3" stroke-linecap="round"><line x1="32" y1="6" x2="32" y2="12"/><line x1="32" y1="52" x2="32" y2="58"/><line x1="6" y1="32" x2="12" y2="32"/><line x1="52" y1="32" x2="58" y2="32"/><line x1="14" y1="14" x2="18" y2="18"/><line x1="46" y1="46" x2="50" y2="50"/><line x1="50" y1="14" x2="46" y2="18"/><line x1="18" y1="46" x2="14" y2="50"/></g></svg>`;
   }
+  function weatherTime(reading) {
+    if (!reading?.received) return '';
+    const updated = new Date(reading.received * 1000);
+    const date = todayKey(updated);
+    return (date !== todayKey() ? date.slice(5) + ' ' : '') + updated.toTimeString().slice(0,5);
+  }
+
+  async function refreshWeather(force = false, selection = null) {
+    const serial = ++weatherSerial;
+    clearTimeout(weatherTimer);
+    weatherRequest?.abort();
+    const controller = new AbortController();
+    weatherRequest = controller;
+    const root = document.getElementById('root');
+    const repaint = () => { if (!weatherSearchOpen && !weatherLocating) renderWeather(root); };
+    let timeout;
+    let delay = 1800000;
+    try {
+      const selected = selection ? await rpc('selectWidgetWeather', selection) : await rpc('getWidgetWeather');
+      if (serial !== weatherSerial) return;
+      weatherReady = true;
+      if (!selected.ok) throw new Error('地点读取失败');
+      const place = selected.data;
+      if (!place) {
+        weatherPlace = weatherCache = null;
+        weatherStatusNote = '点击选择城市';
+        return;
+      }
+      weatherPlace = {city: place.city, lat: place.lat, lon: place.lon};
+      weatherCache = place.cache;
+      const age = weatherCache ? Date.now() - weatherCache.received * 1000 : Infinity;
+      if (!force && age >= 0 && age < delay) {
+        delay -= age;
+        weatherStatusNote = '';
+        return;
+      }
+      weatherStatusNote = '更新中…';
+      repaint();
+      timeout = setTimeout(() => controller.abort(), 8000);
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,surface_pressure,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4`;
+      const response = await fetch(url, {signal:controller.signal});
+      if (!response.ok) throw new Error('天气服务暂不可用');
+      const forecast = await response.json();
+      if (serial !== weatherSerial) return;
+      if (!Number.isFinite(forecast.current?.temperature_2m)) throw new Error('实况温度缺失');
+      const saved = await rpc('shareWidgetWeather', {...weatherPlace, forecast});
+      if (serial !== weatherSerial) return;
+      if (!saved.ok || !saved.data?.cache) throw new Error('实况未保存');
+      weatherCache = saved.data.cache;
+      weatherRetry = 0;
+      weatherStatusNote = '';
+    } catch {
+      if (serial !== weatherSerial) return;
+      weatherStatusNote = weatherCache ? `上次更新 ${weatherTime(weatherCache)}` : '暂无数据 · 稍后重试';
+      delay = Math.min(300000, 30000 * Math.pow(2, Math.min(4, weatherRetry++)));
+    } finally {
+      clearTimeout(timeout);
+      if (serial === weatherSerial) {
+        weatherRequest = null;
+        weatherTimer = setTimeout(() => refreshWeather(), Math.max(1000, delay));
+        repaint();
+      }
+    }
+  }
+
   function renderWeather(root) {
-    const city = (STORE && STORE.weatherCity) || '上海';
-    const lat = (STORE && STORE.weatherLat) || 31.2304;
-    const lon = (STORE && STORE.weatherLon) || 121.4737;
-    const w = (weatherCache && weatherCache.city === city) ? weatherCache : null;
-    const [desc, iconKind, wxClass] = w ? weatherDesc(w.code) : ['同步实况中', 'partly', 'wx-sunny'];
+    const city = weatherPlace?.city || '选择城市';
+    const w = weatherCache;
+    const [desc, iconKind, wxClass] = w ? weatherDesc(w.code, w.isDay) : [weatherStatusNote === '更新中…' ? '同步实况中' : '暂无数据', null, null];
     const shell = document.getElementById('shell');
     shell.classList.remove('wx-sunny', 'wx-night', 'wx-cloud', 'wx-rain', 'wx-snow', 'wx-storm');
-    shell.classList.add(wxClass);
-    const days = (w && Array.isArray(w.daily) && w.daily.length) ? w.daily : [];
+    if (wxClass) shell.classList.add(wxClass);
+    const days = Array.isArray(w?.daily) ? w.daily.filter(day => day && typeof day.date === 'string' && day.date >= todayKey() && (Number.isFinite(day.high) || Number.isFinite(day.low))) : [];
+    const today = days.find(day => day.date === todayKey());
+    const metric = (value, unit, precision = 0) => Number.isFinite(value) ? value.toFixed(precision) + unit : '—';
+    const details = [Number.isFinite(w?.feels) && `体感 ${metric(w.feels, '°')}`, today && `今日 ${metric(today.low,'°')} ~ ${metric(today.high,'°')}`].filter(Boolean);
     const wdNames = ['周日','周一','周二','周三','周四','周五','周六'];
     root.innerHTML = `
       <div class="w-head">
@@ -1528,34 +1925,34 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
           <span class="w-loc-name">${esc(city)}</span>
         </button>
-        <span style="font-size:10.5px;opacity:0.72;">${weatherStatusNote ? esc(weatherStatusNote) : (w ? esc(w.updated || '') : '同步中…')}</span>
+        <span style="font-size:10.5px;opacity:0.72;">${esc(weatherStatusNote || (w ? weatherTime(w) + ' 更新' : '同步中…'))}</span>
       </div>
       <div class="w-top">
         <div>
-          <div class="w-temp">${w ? Math.round(w.temp) + '°' : '--°'}</div>
+          <div class="w-temp">${metric(w?.temperature, '°')}</div>
           <div class="w-cond"><span>${esc(desc)}</span></div>
-          <div class="w-sub">${w ? `体感 ${Math.round(w.feels)}° · 今日 ${Math.round(w.low)}° ~ ${Math.round(w.high)}°` : '正在获取实时气象与多日预报'}</div>
+          <div class="w-sub">${details.join(' · ') || (w ? '' : weatherPlace ? '联网后自动更新' : '选择地点后与灵动岛共用天气')}</div>
         </div>
-        <div>${weatherIconSvg(iconKind, 60)}</div>
+        <div>${iconKind ? weatherIconSvg(iconKind, 60) : ''}</div>
       </div>
       <div class="w-sep"></div>
       <div class="w-grid">
-        <div class="w-chip"><div class="k">相对湿度</div><div class="v">${w ? Math.round(w.humidity)+'%' : '--'}</div></div>
-        <div class="w-chip"><div class="k">风速</div><div class="v">${w ? w.wind.toFixed(1)+' km/h' : '--'}</div></div>
-        <div class="w-chip"><div class="k">气压</div><div class="v">${w ? Math.round(w.pressure)+' hPa' : '--'}</div></div>
+        <div class="w-chip"><div class="k">相对湿度</div><div class="v">${metric(w?.humidity, '%')}</div></div>
+        <div class="w-chip"><div class="k">风速</div><div class="v">${metric(w?.wind, ' km/h', 1)}</div></div>
+        <div class="w-chip"><div class="k">气压</div><div class="v">${metric(w?.pressure, ' hPa')}</div></div>
       </div>
       ${days.length ? `
       <div class="w-sep"></div>
       <div class="w-forecast">
-        ${days.slice(0, 4).map((d, idx) => {
-          const [, dk] = weatherDesc(d.code);
+        ${days.slice(0, 4).map(d => {
+          const [, dk] = weatherDesc(d.code, 1);
           const dt = new Date(d.date + 'T00:00:00');
-          const lbl = idx === 0 ? '今天' : (idx === 1 ? '明天' : wdNames[dt.getDay()]);
+          const lbl = d.date === todayKey() ? '今天' : wdNames[dt.getDay()] || '—';
           return `<div class="w-fday">
             <div class="fd-d">${lbl}</div>
-            ${weatherIconSvg(dk, 22)}
-            <div class="fd-t">${Math.round(d.high)}°</div>
-            <div class="fd-l">${Math.round(d.low)}°</div>
+            ${dk ? weatherIconSvg(dk, 22) : ''}
+            <div class="fd-t">${metric(d.high,'°')}</div>
+            <div class="fd-l">${metric(d.low,'°')}</div>
           </div>`;
         }).join('')}
       </div>` : ''}
@@ -1583,61 +1980,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       weatherSearchQuery = '';
       weatherSearchHits = [];
       weatherStatusNote = note || '';
-      weatherCache = null;
-      saveStorePatch({ weatherCity: name, weatherLat: Number(nLat), weatherLon: Number(nLon) });
-      renderWeather(root);
-    };
-    const fetchLive = async () => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 3200);
-      try {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,surface_pressure&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4`;
-        const r = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(timer);
-        const j = await r.json();
-        if (j && j.current) {
-          const dDates = (j.daily && j.daily.time) || [];
-          const dMax = (j.daily && j.daily.temperature_2m_max) || [];
-          const dMin = (j.daily && j.daily.temperature_2m_min) || [];
-          const dCode = (j.daily && j.daily.weather_code) || [];
-          const dailyList = dDates.map((date, i) => ({
-            date,
-            high: dMax[i] ?? j.current.temperature_2m + 3,
-            low: dMin[i] ?? j.current.temperature_2m - 4,
-            code: dCode[i] ?? j.current.weather_code,
-          }));
-          weatherCache = {
-            city,
-            temp: j.current.temperature_2m,
-            feels: j.current.apparent_temperature,
-            humidity: j.current.relative_humidity_2m,
-            wind: j.current.wind_speed_10m,
-            pressure: j.current.surface_pressure,
-            code: j.current.weather_code,
-            high: dMax[0] ?? j.current.temperature_2m + 3,
-            low: dMin[0] ?? j.current.temperature_2m - 4,
-            daily: dailyList,
-            updated: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} 已同步`; })(),
-          };
-          weatherStatusNote = '';
-          if (KIND === 'weather') renderWeather(root);
-        }
-      } catch {
-        clearTimeout(timer);
-        if (!weatherCache || weatherCache.city !== city) {
-          const today = new Date();
-          const mkDay = (off, h, l, code) => {
-            const dt = new Date(today.getTime() + off * 86400000);
-            return { date: todayKey(dt), high: h, low: l, code };
-          };
-          weatherCache = {
-            city, temp: 19, feels: 18, humidity: 56, wind: 8.6, pressure: 1016, code: 1, high: 22, low: 13,
-            daily: [mkDay(0, 22, 13, 1), mkDay(1, 24, 14, 0), mkDay(2, 20, 12, 3), mkDay(3, 18, 11, 61)],
-            updated: '离线预览',
-          };
-          if (KIND === 'weather') renderWeather(root);
-        }
-      }
+      refreshWeather(true, {city:name, lat:Number(nLat), lon:Number(nLon)});
     };
     const locateMe = async () => {
       if (weatherLocating) return;
@@ -1712,7 +2055,6 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         if (c) applyCity(c.name, c.lat, c.lon, '');
       });
     }
-    if (!w) fetchLive();
   }
 
   function fallbackFileIconSvg(cat) {
@@ -1860,9 +2202,144 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     });
   }
 
+  function reminderLocal(value) {
+    if (value == null) return '';
+    const time = new Date(value);
+    if (!Number.isFinite(time.getTime())) return '';
+    return todayKey(time) + 'T' + String(time.getHours()).padStart(2, '0') + ':' + String(time.getMinutes()).padStart(2, '0');
+  }
+
+  function ruleLabel(rule) {
+    const count = rule.interval;
+    if (rule.frequency === 'daily') return count === 1 ? uiText('每天','每天','Daily') : uiText(`每 ${count} 天`,`每 ${count} 天`,`Every ${count} days`);
+    if (rule.frequency === 'weekly') return count === 1 ? uiText('每周','每週','Weekly') : uiText(`每 ${count} 周`,`每 ${count} 週`,`Every ${count} weeks`);
+    if (rule.frequency === 'weekdays') return uiText('周一至周五','週一至週五','Weekdays');
+    return uiText('每月','每月','Monthly');
+  }
+
+  function ruleButton(item, index) {
+    if (!item.rule && (!item.dueDate || item.sourceDone)) return '';
+    return `<button class="pill-btn${item.rule?' active':''}" data-t-rule="${index}">${item.rule?uiText('规则','規則','Rule'):uiText('重复','重複','Repeat')}</button>`;
+  }
+
+  function bindEditors(root, rows) {
+    root.querySelectorAll('[data-t-edit]').forEach(button => button.onclick = () => editTodo(root, rows[button.dataset.tEdit]));
+    root.querySelectorAll('[data-t-rule]').forEach(button => button.onclick = () => editRule(root, rows[button.dataset.tRule]));
+  }
+
+  function editRule(root, item) {
+    ++todoSerial;
+    todoEditId = item.id;
+    const rule = item.rule || { frequency: 'daily', interval: 1 };
+    const canEdit = item.dueDate && !item.sourceDone;
+    const options = ['daily', 'weekdays', 'weekly', 'monthly'].map(frequency =>
+      `<option value="${frequency}" ${frequency===rule.frequency?'selected':''}>${ruleLabel({frequency,interval:1})}</option>`).join('');
+    root.innerHTML = `<div class="todo-editor">
+      <div class="todo-row">
+        <button class="pill-btn" id="ruleBack">${uiText('返回','返回','Back')}</button>
+        <strong style="flex:1;text-align:center;font-size:13px;">${uiText('重复规则','重複規則','Repeat')}</strong>
+        ${canEdit?`<button class="pill-btn primary" id="ruleSave">${uiText('保存','儲存','Save')}</button>`:''}
+      </div>
+      <div class="series-meta">${esc(item.text)} · ${canEdit?esc(item.dueDate) + uiText(' 起',' 起',' onwards'):uiText('请先恢复待办并设置日期','請先還原待辦並設定日期','Restore the task and set a start date')}</div>
+      ${canEdit?`<div class="todo-row"><label>${uiText('频率','頻率','Frequency')}<select class="txt-in" id="ruleFrequency">${options}</select></label>
+        <label id="intervalRow"><span id="intervalUnit"></span><input class="txt-in" type="number" id="ruleInterval" min="1" max="65535" step="1" required value="${rule.interval}" /></label></div>
+        <div class="todo-row"><label>${uiText('截止日期 · 留空表示长期','截止日期 · 留空表示長期','End date · optional')}<input class="txt-in" type="date" id="ruleEnd" min="${item.dueDate}" value="${esc(rule.end)}" /></label></div>
+        <div class="series-meta" id="ruleInfo"></div>`:''}
+      ${item.rule ? `<button class="pill-btn" id="ruleRemove">${uiText('停止重复，保留待办','停止重複，保留待辦','Stop repeating, keep task')}</button>` : ''}
+    </div>`;
+    const close = () => { todoEditId = null; };
+    document.getElementById('ruleBack').onclick = () => { close(); refreshTodos(true); };
+    const remove = document.getElementById('ruleRemove');
+    if (remove) remove.onclick = () => {
+      remove.textContent = uiText('再次点击删除规则及单日记录','再按一次刪除規則及單日記錄','Confirm removing rule and dates');
+      remove.onclick = () => changeTodo('removeRule', item, {}, close);
+    };
+    if (!canEdit) return;
+    const frequency = document.getElementById('ruleFrequency');
+    const interval = document.getElementById('ruleInterval');
+    const end = document.getElementById('ruleEnd');
+    const describe = () => {
+      interval.disabled = !['daily', 'weekly'].includes(frequency.value);
+      document.getElementById('intervalRow').hidden = interval.disabled;
+      document.getElementById('intervalUnit').textContent = frequency.value === 'daily' ? uiText('间隔（天）','間隔（天）','Days') : uiText('间隔（周）','間隔（週）','Weeks');
+      document.getElementById('ruleInfo').textContent = frequency.value === 'monthly'
+        ? uiText('当月没有对应日期时，安排在月末。','當月沒有對應日期時，安排在月底。','Shorter months use their last day.')
+        : uiText('勾选只完成当天，其他日期照常提醒。','勾選只完成當天，其他日期照常提醒。','Checking an occurrence completes only that day.');
+    };
+    frequency.onchange = describe;
+    describe();
+    document.getElementById('ruleSave').onclick = () => {
+      if (!interval.reportValidity() || !end.reportValidity()) return;
+      changeTodo('setRule', item, { frequency: frequency.value, interval: interval.disabled ? 1 : interval.valueAsNumber, end: end.value || null }, close);
+    };
+  }
+
+  function editTodo(root, item) {
+    ++todoSerial;
+    todoEditId = item.id;
+    const previous = reminderLocal(item.reminderAtMs);
+    root.innerHTML = `<div class="todo-editor">
+      <div class="todo-row">
+        <button class="pill-btn" id="todoBack">取消</button>
+        <strong style="flex:1;text-align:center;font-size:13px;">${item.rule?'编辑整个系列':'编辑待办'}</strong>
+        <button class="pill-btn primary" id="todoSave">保存</button>
+      </div>
+      <input class="txt-in" id="todoEditIn" value="${esc(item.text)}" maxlength="256" aria-label="待办标题" />
+      <div class="todo-row"><label>${item.rule?'起始日期 · '+ruleLabel(item.rule):'到期日期 · 可清空'}<input class="txt-in" type="date" id="todoDate" ${item.rule?'required':''} value="${esc(item.dueDate)}" /></label></div>
+      <div class="todo-row"><label>${item.rule?'首个提醒 · 后续按相同时间差提醒':item.claimed?'提醒时间 · 已处理':'提醒时间 · 本地时间'}<input class="txt-in" type="datetime-local" id="todoRemind" value="${previous}" /></label></div>
+      <div class="todo-row"><input class="txt-in" id="childIn" placeholder="添加子任务" maxlength="256" /><button class="pill-btn" id="childAdd">添加</button></div>
+      <div id="childRows"></div>
+    </div>`;
+    const title = document.getElementById('todoEditIn');
+    const due = document.getElementById('todoDate');
+    const reminder = document.getElementById('todoRemind');
+    const cancel = () => { todoEditId = null; refreshTodos(true); };
+    const save = () => {
+      if (!title.value.trim()) { title.focus(); return; }
+      if (!due.reportValidity() || !reminder.reportValidity()) return;
+      const reminderAtMs = reminder.value === previous ? item.reminderAtMs : reminder.value ? new Date(reminder.value).getTime() : null;
+      if (reminder.value && (!Number.isFinite(reminderAtMs) || reminderLocal(reminderAtMs) !== reminder.value)) {
+        showStoreNotice('提醒时间无效，请选择有效的本地时间');
+        return;
+      }
+      changeTodo('update', item, { text: title.value.trim(), dueDate: due.value || null, reminderAtMs }, () => { todoEditId = null; });
+    };
+    document.getElementById('todoSave').onclick = save;
+    document.getElementById('todoBack').onclick = cancel;
+    title.onkeydown = event => {
+      if (event.isComposing) return;
+      if (event.key === 'Enter') save();
+      else if (event.key === 'Escape') cancel();
+    };
+    const childInput = document.getElementById('childIn');
+    const panel = document.getElementById('childRows');
+    const draw = children => {
+      panel.innerHTML = children.map((child, index) => `<div class="todo-item">
+        ${taskCheck(child, index)}<span class="todo-txt${child.done?' done':''}">${esc(child.text)}</span>
+        <button class="del-x" data-remove-child="${index}" aria-label="删除子任务">${ico('x', 12)}</button>
+      </div>`).join('');
+      panel.querySelectorAll('[data-t-chk]').forEach(button => button.onclick = () => {
+        const child = children[button.dataset.tChk];
+        changeTodo('checkChild', item, { child, done: !child.done }, draw);
+      });
+      panel.querySelectorAll('[data-remove-child]').forEach(button => button.onclick = () => {
+        changeTodo('removeChild', item, { child: children[button.dataset.removeChild] }, draw);
+      });
+    };
+    const addChild = () => {
+      const text = childInput.value.trim();
+      if (text) changeTodo('addChild', item, { text }, children => { childInput.value = ''; draw(children); });
+    };
+    document.getElementById('childAdd').onclick = addChild;
+    childInput.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) addChild(); };
+    changeTodo('children', item, {}, draw);
+  }
+
   function renderTodo(root) {
-    const list = Array.isArray(STORE && STORE.todos) ? STORE.todos : [];
+    const list = todoRows || [];
+    const today = KIND === 'todo';
     const doneCount = list.filter(x => x.done).length;
+    const clearable = list.filter(item => item.done && !item.rule);
     const pct = list.length ? Math.round((doneCount / list.length) * 100) : 0;
     const pColor = { high: '#fb7185', normal: '#38bdf8', low: '#94a3b8' };
     const visible = list
@@ -1870,15 +2347,15 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       .filter(({ item }) => todoFilter === 'all' || (todoFilter === 'open' ? !item.done : item.done));
     root.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
-        <span style="font-size:15px;font-weight:700;">今日待办</span>
+        <button class="pill-btn" id="todoOther" title="切换另一个待办窗口">${today?'全部待办':'今日待办'} ↗</button>
         <div style="display:flex;align-items:center;gap:6px;">
           <span id="todoStats" style="font-size:11px;color:var(--muted);">${doneCount}/${list.length} (${pct}%)</span>
-          ${doneCount > 0 ? `<button class="pill-btn" id="todoClearDone" style="padding:2px 7px;font-size:10px;">清已完</button>` : ''}
+          ${clearable.length ? `<button class="pill-btn" id="todoClearDone" title="只清理已完成的非重复待办" style="padding:2px 7px;font-size:10px;">清已完</button>` : ''}
         </div>
       </div>
       <div class="prog-bar" style="height:4px;margin-bottom:7px;"><div class="prog-fill" id="todoProgFill" style="width:${pct}%"></div></div>
       <div style="display:flex;gap:6px;">
-        <input class="txt-in" id="todoIn" placeholder="添加新任务，回车确认..." />
+        <input class="txt-in" id="todoIn" maxlength="256" placeholder="${today?'添加今天的任务':'添加未排期的任务'}" />
         <button class="pill-btn primary" id="todoAdd">添加</button>
       </div>
       <div style="display:flex;gap:5px;margin-top:6px;">
@@ -1889,112 +2366,42 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       <div class="list-scroll">
         ${visible.map(({ item: t, origIdx: i }) => `
           <div class="todo-item">
-            <button class="chk${t.done?' done':''}" data-t-chk="${i}" aria-label="${t.done ? '取消完成' : '标记完成'}">${t.done ? ico('check', 11) : ''}</button>
-            ${todoEditId === t.id
-              ? `<input class="txt-in" id="todoEditIn" value="${esc(t.text)}" style="padding:3px 7px;font-size:12px;" />`
-              : `<span class="todo-txt${t.done?' done':''}" data-t-edit="${esc(t.id)}" title="双击编辑文案">${esc(t.text)}</span>`}
+            ${t.rule && !today && !t.sourceDone ? '<span class="series-meta" title="在日历或今日待办中勾选单日">↻</span>' : taskCheck(t, i)}
+            <button class="todo-open todo-txt${t.done?' done':''}" data-t-edit="${i}" title="设置日期、提醒及子任务">${esc(t.text)}
+              ${t.rule?`<small>↻ ${ruleLabel(t.rule)}${today?'':' · '+esc(t.dueDate || '未排期')}${t.reminderAtMs != null?' · 已设提醒':''}</small>`:!today || t.reminderAtMs != null ? `<small>${esc([!today && (t.dueDate || '未排期'), t.reminderAtMs != null && `${t.claimed?'已处理':'提醒'} ${reminderLocal(t.reminderAtMs).replace('T',' ')}`].filter(Boolean).join(' · '))}</small>` : ''}
+            </button>
+            ${ruleButton(t, i)}
             <span class="prio" data-t-prio="${i}" title="点击切换优先级" style="background:${pColor[t.priority]||'#38bdf8'}"></span>
-            <button class="del-x" data-t-del="${i}" title="删除" aria-label="删除">${ico('x', 12)}</button>
+            ${!t.rule || today ? `<button class="del-x" data-t-del="${i}" title="${t.rule?'跳过今天':'删除'}" aria-label="${t.rule?'跳过今天':'删除'}">${ico('x', 12)}</button>` : ''}
           </div>`).join('') || `<div style="text-align:center;color:var(--muted);padding:26px 0;font-size:12px;">${todoFilter==='done' ? '还没有已完成的事项' : '当前分组暂无待办'}</div>`}
       </div>`;
-    const add = () => {
-      const inp = document.getElementById('todoIn');
-      const txt = inp.value.trim();
-      if (!txt) return;
-      const next = [{ id: 't' + Date.now(), text: txt, done: false, priority: 'normal' }, ...list];
-      if (todoFilter === 'done') todoFilter = 'all';
-      saveStorePatch({ todos: next });
-      renderTodo(root);
-    };
-    document.getElementById('todoAdd').onclick = add;
-    document.getElementById('todoIn').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+    bindTodoRows(root, list, null);
+    document.getElementById('todoOther').onclick = () => rpc('launchPanel', { flag: today ? '--todo' : '--todo-today' });
     const clearBtn = document.getElementById('todoClearDone');
     if (clearBtn) clearBtn.onclick = () => {
-      saveStorePatch({ todos: list.filter(x => !x.done) });
-      renderTodo(root);
+      const rows = clearable.map(({id, revision}) => ({id, revision}));
+      changeTodo('clearDone', null, {rows});
     };
     root.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => {
       todoFilter = b.dataset.tf;
       renderTodo(root);
     });
-    root.querySelectorAll('[data-t-edit]').forEach(sp => sp.ondblclick = () => {
-      todoEditId = sp.dataset.tEdit;
-      renderTodo(root);
-      const ei = document.getElementById('todoEditIn');
-      if (ei) { ei.focus(); ei.select(); }
+    bindEditors(root, list);
+    root.querySelectorAll('[data-t-prio]').forEach(button => button.onclick = () => {
+      const item = list[button.dataset.tPrio];
+      changeTodo('priority', item, { previous: item.priority });
     });
-    const editInput = document.getElementById('todoEditIn');
-    if (editInput) {
-      const commitEdit = () => {
-        const val = editInput.value.trim();
-        const tid = todoEditId;
-        todoEditId = null;
-        if (val) {
-          saveStorePatch({ todos: list.map(x => x.id === tid ? { ...x, text: val } : x) });
-        }
-        renderTodo(root);
-      };
-      editInput.onkeydown = (e) => {
-        if (e.key === 'Enter') commitEdit();
-        else if (e.key === 'Escape') { todoEditId = null; renderTodo(root); }
-      };
-      editInput.onblur = commitEdit;
-    }
-    root.querySelectorAll('[data-t-chk]').forEach(b => b.onclick = () => {
-      const idx = Number(b.dataset.tChk);
-      const curList = Array.isArray(STORE && STORE.todos) ? STORE.todos : [];
-      const next = curList.map((x, i) => i === idx ? { ...x, done: !x.done } : x);
-      const nextDone = !!(next[idx] && next[idx].done);
-      const nextDoneCount = next.filter(x => x.done).length;
-      const nextPct = next.length ? Math.round((nextDoneCount / next.length) * 100) : 0;
-      const clearExisted = !!document.getElementById('todoClearDone');
-      saveStorePatch({ todos: next });
-      if (todoFilter === 'all' && clearExisted === (nextDoneCount > 0)) {
-        b.classList.toggle('done', nextDone);
-        b.setAttribute('aria-label', nextDone ? '取消完成' : '标记完成');
-        b.innerHTML = nextDone ? ico('check', 11) : '';
-        if (!prefersReducedMotion()) {
-          b.classList.remove('pop-spring');
-          void b.offsetWidth;
-          b.classList.add('pop-spring');
-        }
-        const itemEl = b.closest('.todo-item');
-        const txtEl = itemEl && itemEl.querySelector('.todo-txt');
-        if (txtEl) txtEl.classList.toggle('done', nextDone);
-        const stEl = document.getElementById('todoStats');
-        if (stEl) stEl.textContent = `${nextDoneCount}/${next.length} (${nextPct}%)`;
-        const pf = document.getElementById('todoProgFill');
-        if (pf) pf.style.width = `${nextPct}%`;
-        const tfOpen = document.getElementById('tfOpen');
-        if (tfOpen) tfOpen.textContent = `待办 ${next.length - nextDoneCount}`;
-        const tfDone = document.getElementById('tfDone');
-        if (tfDone) tfDone.textContent = `已完 ${nextDoneCount}`;
-      } else {
-        renderTodo(root);
-        if (!prefersReducedMotion()) {
-          const toggledBtn = root.querySelector(`[data-t-chk="${idx}"]`);
-          if (toggledBtn) toggledBtn.classList.add('pop-spring');
-        }
-      }
-    });
-    root.querySelectorAll('[data-t-prio]').forEach(b => b.onclick = () => {
-      const idx = Number(b.dataset.tPrio);
-      const order = ['normal', 'high', 'low'];
-      const next = list.map((x, i) => i === idx ? { ...x, priority: order[(order.indexOf(x.priority)+1)%3] } : x);
-      saveStorePatch({ todos: next });
-      renderTodo(root);
-    });
-    root.querySelectorAll('[data-t-del]').forEach(b => b.onclick = () => {
-      const idx = Number(b.dataset.tDel);
-      saveStorePatch({ todos: list.filter((_, i) => i !== idx) });
-      renderTodo(root);
+    root.querySelectorAll('[data-t-del]').forEach(button => button.onclick = () => {
+      const item = list[button.dataset.tDel];
+      if (item.occurrenceDate) setOccurrence(item, 'skip');
+      else changeTodo('delete', item);
     });
   }
 
   function renderPomodoro(root) {
     const r = 62, circ = 2 * Math.PI * r;
     const updatePomoView = () => {
-      const sessions = (STORE && STORE.pomodoroSessions) || 0;
+      const sessions = timerState.sessions;
       const frac = pomoTotal > 0 ? (pomoLeft / pomoTotal) : 1;
       const mm = String(Math.floor(pomoLeft / 60)).padStart(2, '0');
       const ss = String(pomoLeft % 60).padStart(2, '0');
@@ -2002,20 +2409,19 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       const timeEl = document.getElementById('pomoTime');
       if (timeEl) timeEl.textContent = `${mm}:${ss}`;
       const phaseEl = document.getElementById('pomoPhase');
-      if (phaseEl) phaseEl.textContent = pomoRunning ? (pomoMode === 'focus' ? '专注计时中' : '轻松休息中') : `已完成 ${sessions} 个番茄`;
+      if (phaseEl) phaseEl.textContent = pomoRunning ? (pomoMode === 'focus' ? '专注计时中' : '轻松休息中') : `${timerState.expired?'时间到 · ':''}已完成 ${sessions} 个番茄`;
       const ringEl = document.getElementById('pomoRingProg');
       if (ringEl) {
         ringEl.setAttribute('stroke-dashoffset', String(targetDash));
         ringEl.classList.toggle('running', pomoRunning);
       }
-      pomoPrevDash = targetDash;
       const focusTab = root.querySelector('[data-pm="focus"]');
       if (focusTab) focusTab.textContent = `专注 ${pomoCustomMins}m`;
       root.querySelectorAll('[data-pm]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.pm === pomoMode);
       });
       const toggleBtn = document.getElementById('pmToggle');
-      if (toggleBtn) toggleBtn.textContent = pomoRunning ? '暂停' : '开始专注';
+      if (toggleBtn) toggleBtn.textContent = pomoRunning ? '暂停' : pomoLeft < pomoTotal ? '继续' : pomoMode === 'focus' ? '开始专注' : '开始休息';
       const showStep = pomoMode === 'focus' && !pomoRunning;
       const minusBtn = document.getElementById('pmMinus');
       const plusBtn = document.getElementById('pmPlus');
@@ -2048,64 +2454,30 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
             <button class="pill-btn" id="pmReset">重置</button>
           </div>
         </div>`;
-      root.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => {
-        clearInterval(pomoTimer); pomoRunning = false;
-        pomoMode = b.dataset.pm;
-        pomoTotal = pomoMode === 'focus' ? pomoCustomMins * 60 : (pomoMode === 'short' ? 300 : 900);
-        pomoLeft = pomoTotal;
-        updatePomoView();
-      });
-      document.getElementById('pmMinus').onclick = () => {
-        pomoCustomMins = Math.max(5, pomoCustomMins - 5);
-        pomoTotal = pomoCustomMins * 60;
-        pomoLeft = pomoTotal;
-        updatePomoView();
-      };
-      document.getElementById('pmPlus').onclick = () => {
-        pomoCustomMins = Math.min(90, pomoCustomMins + 5);
-        pomoTotal = pomoCustomMins * 60;
-        pomoLeft = pomoTotal;
-        updatePomoView();
-      };
-      document.getElementById('pmReset').onclick = () => {
-        clearInterval(pomoTimer); pomoRunning = false; pomoLeft = pomoTotal;
-        updatePomoView();
-      };
-      document.getElementById('pmToggle').onclick = () => {
-        if (pomoRunning) {
-          clearInterval(pomoTimer); pomoRunning = false;
-          updatePomoView();
-        } else {
-          pomoRunning = true;
-          pomoTimer = setInterval(() => {
-            if (pomoLeft > 0) {
-              pomoLeft--;
-              if (KIND === 'pomodoro') updatePomoView();
-            } else {
-              clearInterval(pomoTimer); pomoRunning = false;
-              if (pomoMode === 'focus') saveStorePatch({ pomodoroSessions: ((STORE && STORE.pomodoroSessions) || 0) + 1 });
-              pomoLeft = pomoTotal;
-              if (KIND === 'pomodoro') updatePomoView();
-            }
-          }, 1000);
-          updatePomoView();
-        }
-      };
+      root.querySelectorAll('[data-pm]').forEach(button => button.onclick = () => requestTimer('phase', {phase: button.dataset.pm}));
+      document.getElementById('pmMinus').onclick = () => requestTimer('minutes', {minutes: Math.max(5, pomoCustomMins - 5)});
+      document.getElementById('pmPlus').onclick = () => requestTimer('minutes', {minutes: Math.min(120, pomoCustomMins + 5)});
+      document.getElementById('pmReset').onclick = () => requestTimer('reset');
+      document.getElementById('pmToggle').onclick = () => requestTimer('toggle');
     }
     updatePomoView();
   }
 
-  function renderAlmanac(root) {
+  async function renderAlmanac(root) {
     const now = new Date();
-    const ln = getLunarInfo(now);
+    const key = todayKey(now);
+    await loadLunarDays([key]);
+    if (key !== todayKey()) return;
+    const record = lunarDays.get(key);
+    if (!record) {
+      root.innerHTML = `<div class="todo-empty">${key} 暂无黄历数据<br>离线日期范围：1900–2100 年</div>`;
+      return;
+    }
     const wds = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
-    const seed = now.getFullYear()*10000 + (now.getMonth()+1)*100 + now.getDate();
-    const yiPool = ['规划日程','代码重构','读书学习','整理桌面','约见好友','出行散步','签署协议','打扫整理','锻炼身体','品茶休憩'];
-    const jiPool = ['熬夜加班','冲动消费','争执口角','久坐不动','仓促决策','拖延推诿'];
-    const pick = (arr, n, off) => Array.from({length:n}, (_,i) => arr[(seed + off + i*3) % arr.length]);
-    const yi = [...new Set(pick(yiPool, 4, 1))];
-    const ji = [...new Set(pick(jiPool, 3, 2))];
+    const events = [...new Set([record.term, ...record.festivals].filter(Boolean))];
+    const activities = list => list.map(value => `<span class="alm-pill">${esc(value)}</span>`).join('') || '—';
     root.innerHTML = `
+      <div class="calendar-scroll">
       <div class="alm-hero">
         <div class="alm-seal">
           <span class="alm-seal-mo">${now.getMonth()+1}月</span>
@@ -2113,24 +2485,23 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         </div>
         <div class="alm-meta">
           <div class="alm-lunar-row">
-            <div class="alm-lunar">${esc(ln.month)}${esc(ln.dayText)}</div>
-            <span class="alm-badge">${esc(ln.yearName)} · ${esc(ln.zodiac)}</span>
+            <div class="alm-lunar">${esc(record.lunar)}</div>
+            ${events.length ? `<span class="alm-badge">${esc(events.join(' · '))}</span>` : ''}
           </div>
           <div class="alm-sub">${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 · ${wds[now.getDay()]}</div>
         </div>
       </div>
       <div class="alm-block">
         <div class="alm-tag yi">宜</div>
-        <div class="alm-pills">${yi.map(x=>`<span class="alm-pill">${x}</span>`).join('')}</div>
+        <div class="alm-pills">${activities(record.yi)}</div>
       </div>
       <div class="alm-block">
         <div class="alm-tag ji">忌</div>
-        <div class="alm-pills">${ji.map(x=>`<span class="alm-pill">${x}</span>`).join('')}</div>
+        <div class="alm-pills">${activities(record.ji)}</div>
       </div>
       <div style="margin-top:auto;padding-top:10px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;">
-        <span>顺时而动 · 静心致远</span>
-        <span>第 ${Math.ceil((now - new Date(now.getFullYear(),0,1))/86400000)} 天</span>
-      </div>`;
+        <span>${esc(record.year)} · ${esc(record.month)}月 · ${esc(record.day)}日</span>
+      </div></div>`;
   }
 
   function renderCountdown(root) {
@@ -2201,17 +2572,99 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     cdPrevPct = pct;
   }
 
+  function habitWeek(day = new Date()) {
+    const monday = day.getDate() - (day.getDay() + 6) % 7;
+    return Array.from({ length: 7 }, (_, index) => todayKey(new Date(day.getFullYear(), day.getMonth(), monday + index, 12)));
+  }
+
+  function datedHabit(habit, week) {
+    if (!Array.isArray(habit.days)) return habit;
+    const { days, ...stored } = habit;
+    const dates = new Set(stored.dates || []);
+    week.forEach((date, index) => { if (days[index]) dates.add(date); });
+    return { ...stored, dates: [...dates].sort() };
+  }
+
+  function recurringTabs() {
+    return `<div class="series-tabs"><div class="seg">
+      <button data-series-tab="series" class="${recurringTab==='series'?'active':''}">${uiText('重复日程','重複日程','Schedule')}</button>
+      <button data-series-tab="habits" class="${recurringTab==='habits'?'active':''}">${uiText('习惯打卡','習慣打卡','Habits')}</button>
+    </div>${recurringTab==='series'?`<button id="newScheduledTask" class="pill-btn">${uiText('今日待办','今日待辦','Tasks')} ↗</button>`:''}</div>`;
+  }
+
+  function bindRecurringTabs(root) {
+    root.querySelectorAll('[data-series-tab]').forEach(button => button.onclick = () => {
+      if (recurringTab === button.dataset.seriesTab) return;
+      ++todoSerial;
+      recurringTab = button.dataset.seriesTab;
+      if (recurringTab === 'series') {
+        todoRows = null;
+        refreshTodos(true);
+      } else renderRecurring(root);
+    });
+    const add = document.getElementById('newScheduledTask');
+    if (add) add.onclick = () => rpc('launchPanel', { flag: '--todo-today' });
+  }
+
+  function renderSeries(root) {
+    const series = (todoRows || []).filter(item => item.rule).sort((left, right) => Number(!!right.occurrenceDate) - Number(!!left.occurrenceDate));
+    const candidates = (todoRows || []).filter(item => !item.rule);
+    root.innerHTML = `${recurringTabs()}
+      <div class="todo-row"><input class="txt-in" id="seriesDay" type="date" value="${seriesDay}" aria-label="日程日期" />
+        <button class="pill-btn" id="seriesToday">${uiText('今天','今天','Today')}</button></div>
+      ${candidates.length?`<div class="todo-row" style="margin-top:6px"><select id="addRule" class="txt-in" aria-label="选择待办">
+        <option value="">${uiText('＋ 选择有日期的待办设置重复','＋ 選擇有日期的待辦設定重複','＋ Repeat a dated task')}</option>
+        ${candidates.map((item,index) => `<option value="${index}">${esc(item.dueDate)} · ${esc(item.text)}</option>`).join('')}
+      </select></div>`:''}
+      <div class="list-scroll">${series.map((item, index) => {
+        const active = item.occurrenceDate && !item.sourceDone;
+        const status = item.sourceDone ? uiText('系列已完成','系列已完成','Completed')
+          : item.skipped ? uiText('已跳过','已略過','Skipped')
+          : !active ? uiText('当日未安排','當日未安排','Not scheduled') : '';
+        return `<div class="todo-item">
+          ${active && !item.skipped ? taskCheck(item,index) : ''}
+          <button class="todo-open todo-txt${item.done?' done':''}" data-t-edit="${index}">${esc(item.text)}
+            <small>${[ruleLabel(item.rule),status,item.rule.end?'→ '+esc(item.rule.end):''].filter(Boolean).join(' · ')}</small>
+          </button>
+          ${active && !item.done ? `<button class="pill-btn" data-skip="${index}">${item.skipped?uiText('恢复','還原','Undo'):uiText('跳过','略過','Skip')}</button>`:''}
+          ${ruleButton(item, index)}
+        </div>`;
+      }).join('') || `<div class="todo-empty">${todoRows === null ? uiText('日程暂不可用','日程暫不可用','Schedule unavailable') : candidates.length ? uiText('选择待办，设置重复频率。','選擇待辦，設定重複頻率。','Choose a task to repeat.') : uiText('先在今日待办或日历中添加任务，再设置重复。','先在今日待辦或日曆中新增任務，再設定重複。','Create a dated task in Tasks or Calendar first.')}</div>`}</div>`;
+    bindRecurringTabs(root);
+    bindChecks(root, series);
+    bindEditors(root, series);
+    const date = document.getElementById('seriesDay');
+    const selectDay = day => {
+      if (!day || day === seriesDay) { date.value = seriesDay; return; }
+      seriesDay = day;
+      todoRows = null;
+      refreshTodos(true);
+    };
+    date.onchange = () => selectDay(date.value);
+    document.getElementById('seriesToday').onclick = () => selectDay(todayKey());
+    const add = document.getElementById('addRule');
+    if (add) add.onchange = () => { if (add.value !== '') editRule(root, candidates[Number(add.value)]); };
+    root.querySelectorAll('[data-skip]').forEach(button => button.onclick = () => {
+      const item = series[button.dataset.skip];
+      setOccurrence(item, item.skipped ? 'pending' : 'skip');
+    });
+  }
+
   function renderRecurring(root) {
-    const habits = Array.isArray(STORE && STORE.habits) ? STORE.habits : [];
+    const week = habitWeek();
+    const original = Array.isArray(STORE && STORE.habits) ? STORE.habits : [];
+    const habits = original.map(habit => datedHabit(habit, week));
+    if (habits.some((habit, index) => habit !== original[index])) saveStorePatch({ habits });
     const wds = ['一','二','三','四','五','六','日'];
     root.innerHTML = `
+      ${recurringTabs()}
       <div style="display:flex;gap:6px;margin-bottom:8px;">
         <input class="txt-in" id="habIn" placeholder="新建每日习惯..." />
         <button class="pill-btn primary" id="habAdd">添加</button>
       </div>
       <div class="list-scroll" style="margin-top:0;">
         ${habits.map((h, hi) => {
-          const streak = (h.days || []).filter(Boolean).length;
+          const streak = week.filter(day => h.dates?.includes(day)).length;
           return `<div class="habit-card">
             <div class="habit-top">
               <span style="font-size:12.5px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(h.title)}</span>
@@ -2221,43 +2674,85 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
               </div>
             </div>
             <div class="habit-dots">
-              ${wds.map((w, di) => `<button class="h-dot${h.days && h.days[di] ? ' on' : ''}" data-hi="${hi}" data-di="${di}">${w}</button>`).join('')}
+              ${wds.map((label, index) => `<button class="h-dot${h.dates?.includes(week[index]) ? ' on' : ''}" data-hi="${hi}" data-di="${index}" title="${week[index]}" aria-pressed="${!!h.dates?.includes(week[index])}">${label}</button>`).join('')}
             </div>
           </div>`;
         }).join('')}
       </div>`;
+    bindRecurringTabs(root);
+    const input = document.getElementById('habIn');
+    input.value = todoDrafts.get('habits') || '';
+    input.oninput = () => todoDrafts.set('habits', input.value);
     const add = () => {
-      const v = document.getElementById('habIn').value.trim();
+      const v = input.value.trim();
       if (!v) return;
-      saveStorePatch({ habits: [...habits, { id: 'h'+Date.now(), title: v, days: [false,false,false,false,false,false,false] }] });
+      todoDrafts.delete('habits');
+      saveStorePatch({ habits: [...STORE.habits, { id: 'h'+Date.now(), title: v, dates: [] }] });
       renderRecurring(root);
     };
     document.getElementById('habAdd').onclick = add;
-    document.getElementById('habIn').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+    input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) add(); };
     root.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => {
       const hi = Number(b.dataset.hi), di = Number(b.dataset.di);
       const curHabits = Array.isArray(STORE && STORE.habits) ? STORE.habits : [];
-      const next = curHabits.map((h, i) => i === hi ? { ...h, days: (h.days || Array(7).fill(false)).map((v, j) => j === di ? !v : v) } : h);
+      if (week[0] !== habitWeek()[0]) { renderRecurring(root); return; }
+      const dates = new Set(curHabits[hi].dates || []);
+      if (dates.has(week[di])) dates.delete(week[di]); else dates.add(week[di]);
+      const next = curHabits.map((habit, index) => index === hi ? { ...habit, dates: [...dates].sort() } : habit);
       saveStorePatch({ habits: next });
-      const targetHabit = next[hi];
-      const nowOn = !!(targetHabit && targetHabit.days && targetHabit.days[di]);
+      const nowOn = dates.has(week[di]);
       b.classList.toggle('on', nowOn);
+      b.setAttribute('aria-pressed', String(nowOn));
       if (!prefersReducedMotion()) {
         b.classList.remove('pop-spring');
         void b.offsetWidth;
         b.classList.add('pop-spring');
       }
       const streakEl = root.querySelector(`[data-hab-streak="${hi}"]`);
-      if (streakEl && targetHabit) {
-        const stCount = (targetHabit.days || []).filter(Boolean).length;
+      if (streakEl) {
+        const stCount = week.filter(day => dates.has(day)).length;
         streakEl.textContent = `本周 ${stCount}/7`;
       }
     });
     root.querySelectorAll('[data-hab-del]').forEach(b => b.onclick = () => {
       const hi = Number(b.dataset.habDel);
-      saveStorePatch({ habits: habits.filter((_, i) => i !== hi) });
+      saveStorePatch({ habits: STORE.habits.filter((_, i) => i !== hi) });
       renderRecurring(root);
     });
+  }
+
+  function scheduleMoment() {
+    clearTimeout(momAutoTimer);
+    if (!momAutoPlay || document.hidden || (momVideo && !momFailed)) return;
+    momAutoTimer = setTimeout(() => {
+      if (KIND !== 'moments' || !momAutoPlay) return;
+      momIndex++;
+      renderMoments(document.getElementById('root'));
+    }, momFailed ? 3000 : 8000);
+  }
+
+  function displayMoment(event) {
+    const buffer = event.getBuffer();
+    try {
+      const info = event.additionalData;
+      if (KIND !== 'moments' || !info || info.ticket !== momTicket) return;
+      if (info.loops && momAutoPlay && STORE.momentPhotos.length > 1) {
+        momIndex++;
+        renderMoments(document.getElementById('root'));
+        return;
+      }
+      const canvas = document.getElementById('momCanvas');
+      if (!canvas) return;
+      if (canvas.width !== info.width || canvas.height !== info.height) {
+        canvas.width = info.width;
+        canvas.height = info.height;
+      }
+      const pixels = new Uint8ClampedArray(buffer);
+      canvas.getContext('2d').putImageData(new ImageData(pixels, info.width, info.height), 0, 0);
+      canvas.hidden = false;
+    } finally {
+      HOST.releaseBuffer(buffer);
+    }
   }
 
   function renderMoments(root) {
@@ -2266,18 +2761,13 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     const count = hasLocal ? photos.length : AMBIENT_SLIDES.length;
     momIndex = ((momIndex % count) + count) % count;
     let bgCss = '', bgKey = '', title = '', sub = '';
+    momVideo = false;
     if (hasLocal) {
-      const p = photos[momIndex];
-      const dataUrl = momLoadedMap[p];
-      bgCss = dataUrl ? `url('${dataUrl}')` : AMBIENT_SLIDES[0].bg;
-      bgKey = dataUrl ? `img:${p}` : `fallback:${p}`;
-      title = p.split(/[\\/]/).pop();
-      sub = `本地照片 ${momIndex + 1} / ${photos.length}`;
-      if (!dataUrl) {
-        rpc('loadImageDataUrl', { path: p }).then(res => {
-          if (res && res.dataUrl) { momLoadedMap[p] = res.dataUrl; if (KIND === 'moments') renderMoments(root); }
-        });
-      }
+      const path = photos[momIndex];
+      momVideo = /\.(mp4|mov|webm|wmv|avi|m4v|mkv)$/i.test(path);
+      bgKey = `media:${path}`;
+      title = path.split(/[\\/]/).pop();
+      sub = `${momVideo?'静音视频':'本地照片'} ${momIndex + 1} / ${photos.length}`;
     } else {
       const sl = AMBIENT_SLIDES[momIndex];
       bgCss = sl.bg;
@@ -2291,9 +2781,11 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         <div class="mom-frame" id="momFrame">
           <div class="mom-bg" id="momBg0"></div>
           <div class="mom-bg" id="momBg1"></div>
+          <canvas id="momCanvas" hidden></canvas>
           <div style="position:absolute;z-index:3;top:10px;right:10px;display:flex;gap:5px;align-items:center;">
+            <button class="pill-btn" id="momPause" style="background:rgba(0,0,0,0.45);color:#fff;padding:3px 7px;font-size:10.5px;" hidden>暂停</button>
             <button class="pill-btn" id="momAuto" style="background:rgba(0,0,0,0.45);color:#fff;border-color:rgba(255,255,255,0.25);padding:3px 8px;font-size:10.5px;">自动轮播</button>
-            <button class="pill-btn" id="momDel" style="background:rgba(0,0,0,0.45);color:#fca5a5;border-color:rgba(248,113,113,0.35);padding:3px 7px;font-size:10.5px;display:none;" title="从相册移除当前照片">移除</button>
+            <button class="pill-btn" id="momDel" style="background:rgba(0,0,0,0.45);color:#fca5a5;border-color:rgba(248,113,113,0.35);padding:3px 7px;font-size:10.5px;display:none;" title="从相册移除，保留本地文件">移除</button>
           </div>
           <div id="momDots" style="position:absolute;z-index:3;top:14px;left:12px;display:flex;gap:4px;"></div>
           <div class="mom-overlay">
@@ -2304,7 +2796,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
             <div style="display:flex;gap:4px;flex-shrink:0;">
               <button class="pill-btn icon-only" id="momPrev" title="上一张" aria-label="上一张" style="background:rgba(0,0,0,0.45);color:#fff;border-color:rgba(255,255,255,0.25);">${ico('chevronLeft', 13)}</button>
               <button class="pill-btn icon-only" id="momNext" title="下一张" aria-label="下一张" style="background:rgba(0,0,0,0.45);color:#fff;border-color:rgba(255,255,255,0.25);">${ico('chevronRight', 13)}</button>
-              <button class="pill-btn primary" id="momPick">+ 选图</button>
+              <button class="pill-btn primary" id="momPick" title="添加本地照片或视频">+ 添加</button>
             </div>
           </div>
         </div>`;
@@ -2312,44 +2804,62 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       document.getElementById('momNext').onclick = () => { momIndex++; renderMoments(root); };
       document.getElementById('momAuto').onclick = () => {
         momAutoPlay = !momAutoPlay;
-        clearInterval(momAutoTimer);
-        if (momAutoPlay) {
-          momAutoTimer = setInterval(() => {
-            if (KIND === 'moments') { momIndex++; renderMoments(root); }
-          }, 8000);
-        }
         renderMoments(root);
       };
-      document.getElementById('momDel').onclick = () => {
+      document.getElementById('momPause').onclick = () => {
+        if (momFailed) { momLastBgKey = ''; renderMoments(root); return; }
+        momPaused = !momPaused;
+        rpc('pauseMoment', {ticket:momTicket, paused:momPaused});
+        document.getElementById('momPause').textContent = momPaused ? '播放' : '暂停';
+      };
+      document.getElementById('momDel').onclick = async () => {
+        if (saving || draft.momentPhotos) return;
         const curPhotos = (STORE && STORE.momentPhotos) || [];
         const next = curPhotos.filter((_, idx) => idx !== momIndex);
         momIndex = Math.max(0, momIndex - 1);
-        saveStorePatch({ momentPhotos: next });
-        renderMoments(root);
+        await saveStorePatch({ momentPhotos: next });
+        if (!draft.momentPhotos) renderMoments(root);
       };
       document.getElementById('momPick').onclick = async () => {
+        if (saving || draft.momentPhotos) return;
         const res = await rpc('pickMomentPhoto');
-        if (res && res.widgetData) { STORE = res.widgetData; momIndex = Math.max(0, (STORE.momentPhotos || []).length - 1); renderMoments(root); }
+        if (res && res.widgetData && !draft.momentPhotos) {
+          STORE.momentPhotos = savedFields.momentPhotos = res.widgetData.momentPhotos;
+          momIndex = Math.max(0, STORE.momentPhotos.length - 1);
+          renderMoments(root);
+        }
       };
     }
     if (bgKey !== momLastBgKey) {
+      momFailed = false;
+      momPaused = false;
+      const frame = document.getElementById('momFrame');
+      document.getElementById('momCanvas').hidden = true;
+      const scale = momVideo ? 1 : 2;
+      rpc('selectMoment', {index:hasLocal ? momIndex : null, ticket:++momTicket,
+        width:frame.clientWidth * scale, height:frame.clientHeight * scale});
       const nextLayer = momLastBgKey ? (1 - momActiveLayer) : 0;
       const incoming = document.getElementById('momBg' + nextLayer);
       const outgoing = document.getElementById('momBg' + (1 - nextLayer));
-      if (incoming) {
+      if (incoming && !hasLocal) {
         incoming.classList.remove('active');
         incoming.style.backgroundImage = bgCss;
         void incoming.offsetWidth;
         incoming.classList.add('active');
       }
-      if (outgoing && momLastBgKey) outgoing.classList.remove('active');
+      if (outgoing) outgoing.classList.remove('active');
+      if (incoming && hasLocal) incoming.classList.remove('active');
       momActiveLayer = nextLayer;
       momLastBgKey = bgKey;
     }
     const momTitleEl = document.getElementById('momTitle');
     if (momTitleEl) momTitleEl.textContent = title;
     const momSubEl = document.getElementById('momSub');
-    if (momSubEl) momSubEl.textContent = sub;
+    if (momSubEl && !momFailed) { momSubEl.textContent = sub; momSubEl.title = ''; }
+    const pause = document.getElementById('momPause');
+    pause.hidden = !momVideo && !momFailed;
+    pause.textContent = momFailed ? '重试' : momPaused ? '播放' : '暂停';
+    scheduleMoment();
     const momAutoBtn = document.getElementById('momAuto');
     if (momAutoBtn) {
       momAutoBtn.classList.toggle('active', momAutoPlay);
@@ -2563,22 +3073,23 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     const g = Math.round(t.gpuPercent || 0);
     const cpuFreq = t.cpuFreqMhz ? (t.cpuFreqMhz >= 1000 ? (t.cpuFreqMhz / 1000).toFixed(2) + ' GHz' : t.cpuFreqMhz + ' MHz') : '';
     const cpuParts = [];
-    if (t.cpuLogicalCores) cpuParts.push(`${(t.cpuActiveCores || 0).toFixed(1)}/${t.cpuLogicalCores} 核`);
+    if (coreLabel(t)) cpuParts.push(coreLabel(t));
     if (cpuFreq) cpuParts.push(cpuFreq);
     if (typeof t.cpuPowerWatts === 'number') cpuParts.push(`${t.cpuPowerWatts.toFixed(0)}W`);
     const cpuDetail = cpuParts.join(' · ') || '处理器使用率';
-    const memDetail = `${(t.memoryUsedGb || 0).toFixed(1)} / ${(t.memoryTotalGb || 0).toFixed(1)} GB`;
+    const memDetail = memoryLabels(t).ratio;
     const gParts = [];
     if (t.gpuFreqMhz) gParts.push(`${t.gpuFreqMhz} MHz`);
     if (typeof t.gpuPowerWatts === 'number') gParts.push(`${t.gpuPowerWatts.toFixed(1)}W`);
     if (typeof t.gpuTempC === 'number') gParts.push(`${t.gpuTempC}°C`);
     const gpuDetail = gParts.join(' · ') || '显卡使用率';
-    const hasVram = (t.gpuVramTotalGb || 0) > 0;
+    const hasVram = t.gpuVramTotalGb > 0 && Number.isFinite(t.gpuVramUsedGb);
     const vramPct = hasVram ? Math.min(100, Math.round(((t.gpuVramUsedGb || 0) / t.gpuVramTotalGb) * 100)) : 0;
     const vramDetail = hasVram
       ? `${(t.gpuVramUsedGb || 0).toFixed(1)} / ${(t.gpuVramTotalGb || 0).toFixed(1)} GB`
-      : (typeof t.gpuTempC === 'number' ? `温度 ${t.gpuTempC}°C` : '共享显存');
+      : (typeof t.gpuTempC === 'number' ? `温度 ${t.gpuTempC}°C` : '--');
     const fmtRate = (kb) => {
+      if (!Number.isFinite(kb) || kb < 0) return '--';
       const v = Math.max(0, Number(kb) || 0);
       if (v >= 1024) return `${(v / 1024).toFixed(1)} MB/s`;
       if (v >= 10) return `${Math.round(v)} KB/s`;
@@ -2619,8 +3130,8 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         </div>
         <div class="perf-net-row">
           <span class="perf-net-rates">
-            <span id="perfNetDown"><span class="perf-net-down">↓</span> 0 KB/s</span>
-            <span id="perfNetUp"><span class="perf-net-up">↑</span> 0 KB/s</span>
+            <span id="perfNetDown"><span class="perf-net-down">↓</span> --</span>
+            <span id="perfNetUp"><span class="perf-net-up">↑</span> --</span>
           </span>
           <span id="perfSysPower"></span>
         </div>`;
@@ -2646,7 +3157,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     const paintMeters = (cpuV, gpuV, memV, vramV) => {
       setElText('perfCpuVal', t.cpuReady ? `${Math.round(cpuV)}%` : '--');
       setElText('perfGpuVal', t.gpuReady ? `${Math.round(gpuV)}%` : '--');
-      setElText('perfMemVal', `${Math.round(memV)}%`);
+      setElText('perfMemVal', Number.isFinite(t.memoryPercent) ? `${Math.round(memV)}%` : '--');
       setElText('perfVramVal', hasVram ? `${Math.round(vramV)}%` : '--');
       const cb = document.getElementById('perfCpuBar');
       if (cb) { cb.style.width = `${Math.max(0, Math.min(100, cpuV))}%`; cb.style.backgroundColor = loadTone(cpuV, '#38bdf8'); }
@@ -2676,6 +3187,21 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   }
 
   if (HOST) {
+    HOST.addEventListener('sharedbufferreceived', displayMoment);
+    document.addEventListener('visibilitychange', () => {
+      if (KIND !== 'moments') return;
+      if (momVideo) rpc('pauseMoment', {ticket:momTicket, paused:document.hidden || momPaused});
+      scheduleMoment();
+    });
+    window.addEventListener('online', () => { if (KIND === 'weather') refreshWeather(true); });
+    window.addEventListener('focus', () => {
+      if (KIND === 'weather' && !weatherRequest && !weatherSearchOpen && !weatherLocating) refreshWeather();
+      if (widgetDay !== todayKey()) refreshDay();
+      else if (isTodoView()) refreshTodos();
+    });
+    document.addEventListener('focusout', () => {
+      if (todoPending && isTodoView()) setTimeout(() => { if (todoPending && !editingTodo()) refreshTodos(); }, 0);
+    });
     HOST.addEventListener('message', (ev) => {
       const msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
       if (msg.replyTo && pending.has(msg.replyTo)) {
@@ -2684,8 +3210,19 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         fn(msg);
       }
       if (msg.type === 'widgetInit') {
+        setUiLanguage(msg.language);
+        if (saving || Object.keys(draft).length) return;
         KIND = msg.kind || 'clock';
+        todoEditId = null;
+        timerState = null;
+        weatherReady = false;
+        momLastBgKey = '';
+        clearInterval(dayTimer);
+        if (isTodoView() || ['recurring','countdown','almanac'].includes(KIND)) dayTimer = setInterval(refreshDay, 30000);
         STORE = msg.widgetData || {};
+        savedFields = { ...STORE };
+        canRestoreBackup = !!msg.canRestoreBackup;
+        showStoreNotice(msg.storeWarning);
         ORG_BOX = msg.organizerBox || null;
         if (Array.isArray(msg.allOrganizerBoxes)) ALL_ORG_BOXES = msg.allOrganizerBoxes;
         if (ORG_BOX && ORG_BOX.id && !activeOrgBoxId) activeOrgBoxId = ORG_BOX.id;
@@ -2693,13 +3230,25 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         syncChrome(msg.studioTheme, msg.material, msg.topmost, msg.locked, msg.scalePercent || 100, msg.materialOverride || '');
         render();
       } else if (msg.type === 'widgetRefresh') {
+        setUiLanguage(msg.language);
         if (msg.organizerBox !== undefined) ORG_BOX = msg.organizerBox;
         if (Array.isArray(msg.allOrganizerBoxes)) ALL_ORG_BOXES = msg.allOrganizerBoxes;
         syncChrome(msg.studioTheme, msg.material, msg.topmost, msg.locked, msg.scalePercent || 100, msg.materialOverride || '');
         if (KIND.startsWith('organizer:')) render();
+        else if (isTodoView()) refreshTodos();
       } else if (msg.type === 'telemetry') {
         TELEMETRY = msg.telemetry;
         if (KIND === 'performance') renderPerformance(document.getElementById('root'));
+      } else if (msg.type === 'momentError' && msg.ticket === momTicket) {
+        momFailed = true;
+        const status = document.getElementById('momSub');
+        if (status) {
+          status.title = msg.error;
+          status.textContent = msg.error.split('：')[0];
+        }
+        const retry = document.getElementById('momPause');
+        if (retry) { retry.hidden = false; retry.textContent = '重试'; }
+        scheduleMoment();
       } else if (msg.type === 'spectrumFrame') {
         if (Array.isArray(msg.levels) && msg.levels.length > 0) {
           specRawLevels = msg.levels;

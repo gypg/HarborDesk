@@ -13,6 +13,11 @@ pub struct Binding {
     source: String,
 }
 impl Binding {
+    pub fn default_tasks(profile: &Profile) -> Result<Self, String> {
+        let tasks = Store::open_default().map_err(|error| error.to_string())?;
+        Self::new(profile, tasks.directory(), DELIVERY_SOURCE)
+    }
+
     pub fn new(
         profile: &Profile,
         directory: impl AsRef<Path>,
@@ -56,6 +61,10 @@ impl Consumer {
         harbor_task_series::reminders::lease(&self.directory, &self.source, now)
             .map_err(|e| e.to_string())
     }
+    pub fn next_now(&self) -> Result<Option<DeliveryAttempt>, String> {
+        harbor_task_series::reminders::lease_now(&self.directory, &self.source)
+            .map_err(|error| error.to_string())
+    }
     pub fn refresh(&self, now: i64) -> Result<(), String> {
         harbor_task_series::reminders::pump(&self.directory, now).map_err(|e| e.to_string())?;
         Ok(())
@@ -81,7 +90,11 @@ impl Consumer {
                 .deliveries()
                 .map_err(|e| e.to_string())?
                 .iter()
-                .any(|d| d.key == attempt.key && d.task_revision == task.revision))
+                .any(|delivery| {
+                    delivery.key == attempt.key
+                        && delivery.task_revision == task.revision
+                        && (delivery.acknowledged || delivery.lease.as_ref().is_some_and(|lease| lease.token == attempt.token))
+                }))
     }
 }
 

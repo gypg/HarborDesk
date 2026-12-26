@@ -58,7 +58,7 @@ pub const PANELS: &[(u32, &str, Action)] = &[
     (158, "今日待办", Action::TodoToday),
     (159, "黄历", Action::Almanac),
     (160, "时光 · 照片与视频", Action::Moments),
-    (161, "重复待办", Action::TaskSeries),
+    (161, "重复日程与习惯", Action::TaskSeries),
     (162, "本地音乐队列", Action::Music),
     (163, "动态壁纸与多屏管理", Action::Wallpaper),
     (176, "桌面整理与收纳", Action::Organizer),
@@ -75,6 +75,25 @@ pub const PANELS: &[(u32, &str, Action)] = &[
 
 pub fn panel(id: u32) -> Option<Action> {
     PANELS.iter().find(|p| p.0 == id).map(|p| p.2)
+}
+
+pub(crate) fn widget_kind(action: Action) -> Option<&'static str> {
+    use Action::*;
+    Some(match action {
+        Weather => "weather",
+        Clock => "clock",
+        Calendar => "calendar",
+        CountdownDays => "countdown",
+        Pomodoro => "pomodoro",
+        TodoAll => "todo-all",
+        TodoToday => "todo",
+        Almanac => "almanac",
+        Moments => "moments",
+        TaskSeries => "recurring",
+        Performance => "performance",
+        Spectrum => "spectrum",
+        _ => return None,
+    })
 }
 
 fn launch_child(flag: &str, name: &str) -> Result<(), String> {
@@ -156,6 +175,12 @@ pub(crate) fn open_glass_widget_in_process(kind: &'static str) -> Result<(), Str
     })
 }
 
+pub(crate) fn show_tasks_in_process() -> Result<(), String> {
+    spawn_in_process("harbor-widget-todo-all", "全部待办", || {
+        harbor_studio::show_glass_widget("todo-all")
+    })
+}
+
 pub(crate) fn toggle_glass_widget_in_process(kind: &'static str) -> Result<bool, String> {
     if harbor_studio::is_glass_widget_running(kind) {
         let _ = harbor_studio::close_glass_widget(kind);
@@ -198,7 +223,7 @@ pub(crate) fn open_menubar_in_process() -> Result<(), String> {
 pub(crate) fn close_menubar_in_process() {
     unsafe {
         let existing = FindWindowW(wide(crate::window::menubar::WINDOW_CLASS).as_ptr(), null());
-        if existing != 0 {
+        if existing != 0 && harbor_studio::verify_running_copy(existing).is_ok() {
             let _ = PostMessageW(existing, WM_CLOSE, 0, 0);
             for _ in 0..30 {
                 if FindWindowW(wide(crate::window::menubar::WINDOW_CLASS).as_ptr(), null()) == 0 {
@@ -231,7 +256,7 @@ pub(crate) fn close_managed_windows() {
     ] {
         unsafe {
             let hwnd = FindWindowW(wide(cls).as_ptr(), null());
-            if hwnd != 0 {
+            if hwnd != 0 && harbor_studio::verify_running_copy(hwnd).is_ok() {
                 let _ = PostMessageW(hwnd, WM_CLOSE, 0, 0);
             }
         }
@@ -361,8 +386,6 @@ pub fn execute(
         Edge(p) => crate::edge::launch(p),
         EdgeHistory => crate::edge::open_history(),
         EdgeDocuments => launch_child("--edge-documents", "Edge 系统文档"),
-        Performance => open_glass_widget_in_process("performance"),
-        Spectrum => open_glass_widget_in_process("spectrum"),
         Updates => open_studio_page_in_process("settings"),
         Account => open_studio_page_in_process("settings"),
         Capture => launch_child("--capture", "截图与标注"),
@@ -374,16 +397,10 @@ pub fn execute(
         Taskbar => open_studio_page_in_process("taskbar"),
         Apps => open_launcher_in_process(),
         Music => open_studio_page_in_process("music"),
-        Clock => open_glass_widget_in_process("clock"),
-        Calendar => open_glass_widget_in_process("calendar"),
-        CountdownDays => open_glass_widget_in_process("countdown"),
-        Pomodoro => open_glass_widget_in_process("pomodoro"),
-        TodoAll => open_glass_widget_in_process("todo"),
-        TodoToday => open_glass_widget_in_process("todo"),
-        Almanac => open_glass_widget_in_process("almanac"),
-        Moments => open_glass_widget_in_process("moments"),
-        TaskSeries => open_glass_widget_in_process("recurring"),
-        Weather => open_glass_widget_in_process("weather"),
+        Clock | Calendar | CountdownDays | Pomodoro | TodoAll | TodoToday | Almanac | Moments
+        | TaskSeries | Weather | Performance | Spectrum => {
+            open_glass_widget_in_process(widget_kind(a).ok_or("未知桌面组件")?)
+        }
         Center => open_quick_center_in_process(anchor),
         Start => unsafe {
             let bar = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
@@ -431,9 +448,11 @@ pub(super) unsafe fn drop_paths(h: HDROP) -> Result<(POINT, Vec<PathBuf>), Strin
         return Err("拖入的路径无效".into());
     }
     use std::os::windows::ffi::OsStringExt;
-    let limit = count.min(64);
-    let mut out = Vec::with_capacity(limit as usize);
-    for idx in 0..limit {
+    if count > 64 {
+        return Err("一次最多拖入 64 个项目。".into());
+    }
+    let mut out = Vec::with_capacity(count as usize);
+    for idx in 0..count {
         let n = DragQueryFileW(h, idx, std::ptr::null_mut(), 0);
         if n == 0 || n > 32767 {
             continue;
@@ -443,7 +462,7 @@ pub(super) unsafe fn drop_paths(h: HDROP) -> Result<(POINT, Vec<PathBuf>), Strin
             out.push(std::ffi::OsString::from_wide(&s[..n as usize]).into());
         }
     }
-    if out.is_empty() {
+    if out.len() != count as usize {
         return Err("拖入的路径无效".into());
     }
     Ok((pt, out))

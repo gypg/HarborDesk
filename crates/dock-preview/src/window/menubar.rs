@@ -2,8 +2,11 @@
 //! Hosted in-process inside `HarborDock.exe` as an optional desktop style alongside
 //! the existing Harbor Fusion style (Dock + Activity Island).
 
+mod reminder;
+
 use super::{modern_menu, volume_flyout, wide};
-use harbor_app_preferences::{runtime::preferences_changed_message, shell_state};
+use reminder::Banner;
+use harbor_app_preferences::{runtime::preferences_changed_message, shell_state, tr, Language};
 use harbor_performance_panel::{shared_system_sampler, Metrics, SamplingSubscription, WindowsSampler};
 use std::{
     cell::RefCell,
@@ -46,9 +49,8 @@ use windows_sys::Win32::{
 
 pub const WINDOW_CLASS: &str = "HarborDesk.MacMenuBar.v1";
 pub const CMD_RELOAD_THEME: usize = 8101;
-pub const CMD_TOGGLE_TOPMOST: usize = 8102;
-pub const CMD_SET_TOPMOST_ON: usize = 8103;
-pub const CMD_TOGGLE_AUTO_HIDE: usize = 8104;
+pub const CMD_SYNC_TOPMOST: usize = 8102;
+pub const CMD_SYNC_AUTO_HIDE: usize = 8104;
 pub const CMD_OPEN_VOLUME_FLYOUT: usize = 8105;
 
 static WHEEL_BAR_HWND: AtomicIsize = AtomicIsize::new(0);
@@ -67,15 +69,10 @@ const MENU_APP_MINIMIZE: u32 = 9103;
 const MENU_APP_CLOSE: u32 = 9104;
 const MENU_BRAND_ABOUT_PERF: u32 = 9110;
 const MENU_BRAND_LOCK: u32 = 9111;
+const MENU_BRAND_WALLPAPER: u32 = 9112;
 const MENU_MEDIA_TOGGLE: u32 = 9130;
 const MENU_MEDIA_PREV: u32 = 9131;
 const MENU_MEDIA_NEXT: u32 = 9132;
-const MENU_WIDGET_CLOCK: u32 = 9140;
-const MENU_WIDGET_WEATHER: u32 = 9141;
-const MENU_WIDGET_TODO: u32 = 9142;
-const MENU_WIDGET_POMODORO: u32 = 9143;
-const MENU_WIDGET_SPECTRUM: u32 = 9144;
-const MENU_WIDGET_PERF: u32 = 9145;
 const MENU_WIDGET_STUDIO: u32 = 9146;
 const MENU_WIDGET_CLOSE_ALL: u32 = 9147;
 
@@ -118,6 +115,7 @@ enum BarAction {
     Appearance,
     Widgets,
     Performance,
+    Reminder,
     NowPlaying,
     Telemetry,
     Volume,
@@ -497,15 +495,15 @@ impl BarCanvas {
         media_playing: bool,
         eq_phase: f32,
         opacity: f32,
-    ) {
+    ) -> bool {
         let screen_dc = GetDC(0);
         if screen_dc == 0 {
-            return;
+            return false;
         }
         let mem_dc = CreateCompatibleDC(screen_dc);
         if mem_dc == 0 {
             ReleaseDC(0, screen_dc);
-            return;
+            return false;
         }
         let bmi = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
@@ -524,7 +522,7 @@ impl BarCanvas {
         if dib == 0 {
             DeleteDC(mem_dc);
             ReleaseDC(0, screen_dc);
-            return;
+            return false;
         }
         let old_bmp = SelectObject(mem_dc, dib);
         let bind_rect = WinRect {
@@ -533,7 +531,7 @@ impl BarCanvas {
             right: w_px,
             bottom: h_px,
         };
-        if self.rt.BindDC(WinHdc(mem_dc as *mut _), &bind_rect).is_ok() {
+        let drawn = if old_bmp != 0 && self.rt.BindDC(WinHdc(mem_dc as *mut _), &bind_rect).is_ok() {
             let w_dip = w_px as f32 / scale;
             let h_dip = h_px as f32 / scale;
             self.rt.BeginDraw();
@@ -715,12 +713,13 @@ impl BarCanvas {
                             0.94,
                         );
                     }
-                    BarAction::Telemetry => {
+                    BarAction::Reminder | BarAction::Telemetry => {
+                        let reminder = item.action == BarAction::Reminder;
                         let pill = DipRect::new(item.rect.x, 3.5, item.rect.w, h_dip - 7.0);
                         if !is_hovered {
                             self.brush.SetColor(&rgba(
-                                if dark { 0xFFFFFF } else { 0x0F172A },
-                                if dark { 0.06 } else { 0.05 },
+                                if reminder { accent_rgb } else if dark { 0xFFFFFF } else { 0x0F172A },
+                                if reminder { 0.22 } else if dark { 0.06 } else { 0.05 },
                             ));
                             self.rt.FillRoundedRectangle(
                                 &D2D1_ROUNDED_RECT {
@@ -733,7 +732,7 @@ impl BarCanvas {
                         }
                         self.draw_text(
                             &item.label,
-                            &self.fmt_telemetry,
+                            if reminder { &self.fmt_bold } else { &self.fmt_telemetry },
                             item.rect,
                             if dark { 0xE2E8F0 } else { 0x1E293B },
                             0.94,
@@ -755,8 +754,10 @@ impl BarCanvas {
                     }
                 }
             }
-            let _ = self.rt.EndDraw(None, None);
-        }
+            self.rt.EndDraw(None, None).is_ok()
+        } else {
+            false
+        };
 
         let dst = POINT {
             x: screen_x,
@@ -773,11 +774,12 @@ impl BarCanvas {
             SourceConstantAlpha: (opacity.clamp(0.0, 1.0) * 255.0).round() as u8,
             AlphaFormat: AC_SRC_ALPHA as u8,
         };
-        UpdateLayeredWindow(hwnd, screen_dc, &dst, &sz, mem_dc, &src, 0, &blend, ULW_ALPHA);
+        let presented = drawn && UpdateLayeredWindow(hwnd, screen_dc, &dst, &sz, mem_dc, &src, 0, &blend, ULW_ALPHA) != 0;
         SelectObject(mem_dc, old_bmp);
         DeleteObject(dib);
         DeleteDC(mem_dc);
         ReleaseDC(0, screen_dc);
+        presented
     }
 }
 
@@ -826,6 +828,7 @@ fn eq_bar_heights(phase: f32) -> [f32; 3] {
 
 struct BarState {
     canvas: Option<BarCanvas>,
+    banner: Option<Banner>,
     sampler: SamplingSubscription<WindowsSampler>,
     metrics: Metrics,
     active_app: String,
@@ -839,6 +842,7 @@ struct BarState {
     auto_hide_visible: bool,
     auto_hide_leave_since: Option<Instant>,
     hidden_for_fullscreen: bool,
+    session_locked: bool,
     slide_t: f32,
     slide_target: f32,
     hover_pill_x: f32,
@@ -857,8 +861,45 @@ struct BarState {
     tracking_leave: bool,
     items: Vec<HitItem>,
     dpi: u32,
+    interface_scale: u16,
+    language: Language,
     mon_rect: RECT,
     display_mode: String,
+}
+
+impl BarState {
+    fn has_reminder(&self) -> bool {
+        self.banner.as_ref().and_then(Banner::title).is_some()
+    }
+
+    fn pin_above_apps(&self) -> bool {
+        self.topmost || self.auto_hide || self.has_reminder()
+    }
+
+    fn set_fullscreen(&mut self, covered: bool) {
+        if covered && !self.hidden_for_fullscreen {
+            self.sampler.set_active(false);
+            if let Some(banner) = &mut self.banner {
+                banner.clear();
+            }
+            if self.auto_hide {
+                self.auto_hide_visible = false;
+                self.auto_hide_leave_since = None;
+                self.slide_t = 0.0;
+                self.slide_target = 0.0;
+            }
+        }
+        self.hidden_for_fullscreen = covered;
+    }
+
+    fn scale(&self) -> f32 {
+        bar_scale(self.dpi, self.interface_scale)
+    }
+}
+
+fn bar_scale(dpi: u32, percent: u16) -> f32 {
+    let scale = harbor_app_preferences::runtime::effective_dpi_scale(dpi, percent);
+    (BAR_H_DIP * scale).round().max(24.0) / BAR_H_DIP
 }
 
 thread_local! {
@@ -867,6 +908,14 @@ thread_local! {
 
 fn with_bar<T>(f: impl FnOnce(&mut BarState) -> T) -> Option<T> {
     BAR.with(|cell| cell.try_borrow_mut().ok()?.as_mut().map(f))
+}
+
+fn bar_language() -> Language {
+    with_bar(|state| state.language).unwrap_or(Language::SimplifiedChinese)
+}
+
+fn bar_text(cn: &'static str, tw: &'static str, en: &'static str) -> &'static str {
+    tr(bar_language(), cn, tw, en)
 }
 
 fn resolve_target_monitor(mode: &str) -> (RECT, u32) {
@@ -879,33 +928,8 @@ fn resolve_target_monitor(mode: &str) -> (RECT, u32) {
             } else {
                 MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
             }
-        } else if let Some(rest) = m.strip_prefix("monitor:") {
-            if let Ok(target_idx) = rest.parse::<usize>() {
-                unsafe extern "system" fn enum_cb(
-                    hmon: HMONITOR,
-                    _hdc: HDC,
-                    _rc: *mut RECT,
-                    data: LPARAM,
-                ) -> BOOL {
-                    let list = &mut *(data as *mut Vec<(i32, i32, HMONITOR)>);
-                    let mut mi: MONITORINFO = zeroed();
-                    mi.cbSize = size_of::<MONITORINFO>() as u32;
-                    if GetMonitorInfoW(hmon, &mut mi) != 0 {
-                        list.push((mi.rcMonitor.left, mi.rcMonitor.top, hmon));
-                    }
-                    1
-                }
-                let mut mons: Vec<(i32, i32, HMONITOR)> = Vec::new();
-                EnumDisplayMonitors(0, null(), Some(enum_cb), &mut mons as *mut _ as LPARAM);
-                mons.sort_by_key(|(l, t, _)| (*l, *t));
-                mons.get(target_idx)
-                    .map(|(_, _, h)| *h)
-                    .unwrap_or_else(|| {
-                        MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
-                    })
-            } else {
-                MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
-            }
+        } else if let Some(handle) = harbor_app_preferences::display::monitor_for_mode(&m) {
+            handle
         } else {
             MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
         };
@@ -933,28 +957,26 @@ fn resolve_target_monitor(mode: &str) -> (RECT, u32) {
     }
 }
 
-fn format_clock() -> String {
+fn format_clock(language: Language) -> String {
     let mut st: windows_sys::Win32::Foundation::SYSTEMTIME = unsafe { zeroed() };
     unsafe { GetLocalTime(&mut st) };
-    let weekday = match st.wDayOfWeek {
-        0 => "周日",
-        1 => "周一",
-        2 => "周二",
-        3 => "周三",
-        4 => "周四",
-        5 => "周五",
-        6 => "周六",
-        _ => "",
-    };
+    if language == Language::English {
+        let weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][st.wDayOfWeek as usize];
+        return format!("{weekday} {}/{} {:02}:{:02}", st.wMonth, st.wDay, st.wHour, st.wMinute);
+    }
+    let prefix = tr(language, "周", "週", "");
+    let weekday = ["日", "一", "二", "三", "四", "五", "六"][st.wDayOfWeek as usize];
     format!(
-        "{}月{}日 {} {:02}:{:02}",
-        st.wMonth, st.wDay, weekday, st.wHour, st.wMinute
+        "{}月{}日 {prefix}{weekday} {:02}:{:02}", st.wMonth, st.wDay, st.wHour, st.wMinute
     )
 }
 
 fn format_full_date_header() -> String {
     let mut st: windows_sys::Win32::Foundation::SYSTEMTIME = unsafe { zeroed() };
     unsafe { GetLocalTime(&mut st) };
+    if bar_language() == Language::English {
+        return format!("{}-{:02}-{:02}", st.wYear, st.wMonth, st.wDay);
+    }
     let weekday = match st.wDayOfWeek {
         0 => "星期日",
         1 => "星期一",
@@ -1037,7 +1059,7 @@ fn sample_foreground_app(prev: &str, prev_hwnd: HWND) -> (String, HWND) {
     }
 }
 
-fn format_telemetry_strip(m: &Metrics) -> String {
+fn format_telemetry_strip(m: &Metrics, language: Language) -> String {
     let mut parts = Vec::new();
     if let Some(cpu) = m.cpu_percent.filter(|v| v.is_finite()) {
         if let Some(mhz) = m.cpu_freq_mhz {
@@ -1061,10 +1083,10 @@ fn format_telemetry_strip(m: &Metrics) -> String {
         parts.push(format!("GPU {:.0}%", gpu.clamp(0.0, 100.0)));
     }
     if let Some(mem_pct) = m.memory_percent() {
-        parts.push(format!("内存 {:.0}%", mem_pct.clamp(0.0, 100.0)));
+        parts.push(format!("{} {:.0}%", tr(language, "内存", "記憶體", "RAM"), mem_pct.clamp(0.0, 100.0)));
     }
     if parts.is_empty() {
-        "性能采样中".to_string()
+        tr(language, "性能采样中", "效能取樣中", "Sampling…").to_string()
     } else {
         parts.join("  ·  ")
     }
@@ -1092,11 +1114,55 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
     };
 
     push_left(&mut items, &mut x, BarAction::Brand, String::new(), true, 8.0);
-    push_left(&mut items, &mut x, BarAction::ActiveApp, state.active_app.clone(), true, 9.0);
-    push_left(&mut items, &mut x, BarAction::Launcher, "启动台".to_string(), false, 8.0);
-    push_left(&mut items, &mut x, BarAction::Appearance, "外观".to_string(), false, 8.0);
-    push_left(&mut items, &mut x, BarAction::Widgets, "组件".to_string(), false, 8.0);
-    push_left(&mut items, &mut x, BarAction::Performance, "性能".to_string(), false, 8.0);
+    let language = state.language;
+    if let Some(title) = state.banner.as_ref().and_then(Banner::title) {
+        let clock_width = (unsafe { canvas.measure_width(&state.clock_text, false, false) } + 16.0).clamp(108.0, 190.0);
+        let mut right = w_dip - 10.0;
+        if right - x > clock_width + 190.0 {
+            right -= clock_width;
+            items.push(HitItem {
+                action: BarAction::Clock,
+                rect: DipRect::new(right, 0.0, clock_width, BAR_H_DIP),
+                label: state.clock_text.clone(),
+                bold: false,
+            });
+            right -= 8.0;
+        }
+        let available = right - x;
+        if available >= 48.0 {
+            let prefix = if available > 156.0 { tr(language, "待办提醒 · ", "待辦提醒 · ", "Reminder · ") } else { "" };
+            let budget = ((available - 24.0) / 14.0) as usize;
+            let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+            let label = format!("{prefix}{}", truncate_chars(&title, budget.saturating_sub(prefix.chars().count()).clamp(1, 40)));
+            let width = (unsafe { canvas.measure_width(&label, true, false) } + 24.0).clamp(48.0, available);
+            items.push(HitItem {
+                action: BarAction::Reminder,
+                rect: DipRect::new(((w_dip - width) * 0.5).clamp(x, (right - width).max(x)), 0.0, width, BAR_H_DIP),
+                label,
+                bold: true,
+            });
+        }
+        state.items = items;
+        return;
+    }
+    let app_name = match state.active_app.as_str() {
+        "访达 · 资源管理器" => tr(language, "访达 · 资源管理器", "Finder · 檔案總管", "Finder · Explorer"),
+        "桌面" => tr(language, "桌面", "桌面", "Desktop"),
+        "终端" => tr(language, "终端", "終端機", "Terminal"),
+        "命令提示符" => tr(language, "命令提示符", "命令提示字元", "Command Prompt"),
+        "记事本" => tr(language, "记事本", "記事本", "Notepad"),
+        name => name,
+    };
+    push_left(&mut items, &mut x, BarAction::ActiveApp, app_name.into(), true, 9.0);
+    for (action, label) in [
+        (BarAction::Launcher, tr(language, "启动台", "啟動台", "Launchpad")),
+        (BarAction::Appearance, tr(language, "外观", "外觀", "Appearance")),
+        (BarAction::Widgets, tr(language, "组件", "小工具", "Widgets")),
+        (BarAction::Performance, tr(language, "性能", "效能", "Performance")),
+    ] {
+        push_left(&mut items, &mut x, action, label.to_owned(), false, 8.0);
+    }
+    let left_items = items.len();
 
     let mut rx = w_dip - 10.0;
     let clock_w = (unsafe { canvas.measure_width(&state.clock_text, false, false) } + 16.0).clamp(108.0, 190.0);
@@ -1122,7 +1188,7 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
         || state.hover == Some(BarAction::Volume);
     let vol_label = if show_vol_label {
         if state.muted {
-            "静音".to_string()
+            tr(language, "静音", "靜音", "Mute").to_string()
         } else {
             format!("{}%", state.volume)
         }
@@ -1138,7 +1204,11 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
         bold: false,
     });
 
-    let telem = format_telemetry_strip(&state.metrics);
+    if x > rx - 8.0 {
+        let visible = items[..left_items].iter().take_while(|item| item.rect.x + item.rect.w <= rx - 8.0).count();
+        items.drain(visible..left_items);
+    }
+    let telem = format_telemetry_strip(&state.metrics, language);
     let telem_w = (unsafe { canvas.measure_width(&telem, false, true) } + 18.0).clamp(80.0, 340.0);
     if rx - telem_w - 8.0 > x + 12.0 {
         rx -= telem_w + 6.0;
@@ -1168,7 +1238,7 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
 
 fn render_bar(hwnd: HWND) {
     with_bar(|s| {
-        let scale = s.dpi as f32 / 96.0;
+        let scale = s.scale();
         let w_px = (s.mon_rect.right - s.mon_rect.left).max(640);
         let h_px = (BAR_H_DIP * scale).round().max(24.0) as i32;
         let w_dip = w_px as f32 / scale;
@@ -1204,7 +1274,7 @@ fn render_bar(hwnd: HWND) {
             .then_some((s.hover_pill_x, s.hover_pill_w, s.hover_pill_alpha));
         if let Some(canvas) = &s.canvas {
             unsafe {
-                canvas.present(
+                let presented = canvas.present(
                     hwnd,
                     s.mon_rect.left,
                     screen_y,
@@ -1222,13 +1292,22 @@ fn render_bar(hwnd: HWND) {
                     s.eq_phase,
                     opacity,
                 );
+                if presented && !s.session_locked && !s.hidden_for_fullscreen
+                    && screen_y == s.mon_rect.top && IsWindowVisible(hwnd) != 0
+                    && s.items.iter().any(|item| item.action == BarAction::Reminder)
+                {
+                    if let Some(banner) = &mut s.banner {
+                        banner.mark_presented();
+                        banner.acknowledge_visible(Instant::now());
+                    }
+                }
             }
         }
     });
 }
 
 fn needs_anim(s: &BarState) -> bool {
-    if s.hidden_for_fullscreen {
+    if s.hidden_for_fullscreen || s.session_locked {
         return false;
     }
     let slide_moving = s.auto_hide && (s.slide_t - s.slide_target).abs() > 0.004;
@@ -1244,7 +1323,7 @@ fn needs_anim(s: &BarState) -> bool {
         None => s.hover_pill_alpha > 0.015,
     };
     let visible = !s.auto_hide || s.auto_hide_visible || s.slide_t > 0.01;
-    let eq_playing = visible && s.media.as_ref().is_some_and(|m| m.playing);
+    let eq_playing = visible && !s.has_reminder() && s.media.as_ref().is_some_and(|m| m.playing);
     slide_moving || (visible && hover_moving) || eq_playing
 }
 
@@ -1274,21 +1353,21 @@ unsafe fn sync_anim_timer(hwnd: HWND) {
     }
 }
 
-fn bar_height_px(dpi: u32) -> i32 {
-    (BAR_H_DIP * dpi.max(96) as f32 / 96.0).round().max(24.0) as i32
+fn bar_height_px(scale: f32) -> i32 {
+    (BAR_H_DIP * scale).round() as i32
 }
 
 /// Reserve real desktop work-area space at the top of the primary monitor so
 /// maximized windows (Codex, browsers, Explorer) dock neatly below the menu bar
 /// and never have their caption buttons covered.
 unsafe fn sync_appbar_registration(hwnd: HWND) {
-    let Some((want_reserve, already_registered, mon_rect, dpi, topmost)) = with_bar(|s| {
+    let Some((want_reserve, already_registered, mon_rect, scale, topmost)) = with_bar(|s| {
         (
             !s.auto_hide && s.display_mode != "cursor",
             s.appbar_registered,
             s.mon_rect,
-            s.dpi,
-            s.topmost,
+            s.scale(),
+            s.pin_above_apps(),
         )
     }) else {
         return;
@@ -1298,7 +1377,7 @@ unsafe fn sync_appbar_registration(hwnd: HWND) {
             unregister_appbar(hwnd);
         }
         let w = (mon_rect.right - mon_rect.left).max(640);
-        let h = bar_height_px(dpi).max(24);
+        let h = bar_height_px(scale);
         let insert = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
         SetWindowPos(
             hwnd,
@@ -1320,7 +1399,7 @@ unsafe fn sync_appbar_registration(hwnd: HWND) {
             left: mon_rect.left,
             top: mon_rect.top,
             right: mon_rect.right,
-            bottom: mon_rect.top + bar_height_px(dpi),
+            bottom: mon_rect.top + bar_height_px(scale),
         },
         lparam: 0,
     };
@@ -1332,7 +1411,7 @@ unsafe fn sync_appbar_registration(hwnd: HWND) {
             return;
         }
     }
-    let h_px = bar_height_px(dpi);
+    let h_px = bar_height_px(scale);
     abd.edge = ABE_TOP;
     abd.rc = RECT {
         left: mon_rect.left,
@@ -1404,7 +1483,7 @@ fn send_dock_cmd(cmd: usize) {
 
 fn item_dropdown_anchor(action: BarAction) -> POINT {
     with_bar(|s| {
-        let scale = s.dpi as f32 / 96.0;
+        let scale = s.scale();
         let y = s.mon_rect.top + (BAR_H_DIP * scale).round() as i32 + 2;
         let x = s
             .items
@@ -1441,16 +1520,19 @@ unsafe fn show_brand_dropdown(hwnd: HWND) {
     let (topmost, auto_hide) = with_bar(|s| (s.topmost, s.auto_hide)).unwrap_or((true, false));
     let pt = item_dropdown_anchor(BarAction::Brand);
     let entries = vec![
-        modern_menu::Entry::Header("HarborDock · macOS 状态栏".into()),
-        modern_menu::Entry::action(MENU_BRAND_ABOUT_PERF, "关于本机与硬件状态", modern_menu::Icon::Open),
-        modern_menu::Entry::action(169, "系统偏好设置（Studio）", modern_menu::Icon::Settings),
+        modern_menu::Entry::Header(bar_text("HarborDock · macOS 状态栏", "HarborDock · macOS 狀態列", "HarborDock · macOS Menu Bar").into()),
+        modern_menu::Entry::action(MENU_BRAND_ABOUT_PERF, bar_text("关于本机与硬件状态", "關於本機與硬體狀態", "About This PC"), modern_menu::Icon::Open),
+        modern_menu::Entry::action(169, bar_text("系统偏好设置（Studio）", "系統偏好設定（Studio）", "Preferences (Studio)"), modern_menu::Icon::Settings),
+        modern_menu::Entry::action(MENU_BRAND_WALLPAPER, bar_text("壁纸与预览", "桌布與預覽", "Wallpaper & Preview"), modern_menu::Icon::Spark),
+        modern_menu::Entry::checked(195, bar_text("隐藏桌面图标", "隱藏桌面圖示", "Hide Desktop Icons"), modern_menu::Icon::Edge,
+            harbor_studio::desktop_tools::read_desktop_icons_status().hidden),
         modern_menu::Entry::Separator,
-        modern_menu::Entry::action(187, "切换至「海港融合风格」（灵动岛）", modern_menu::Icon::Spark),
-        modern_menu::Entry::checked(190, "自动隐藏（鼠标移至顶边滑出）", modern_menu::Icon::Edge, auto_hide),
-        modern_menu::Entry::checked(189, "状态栏始终置顶", modern_menu::Icon::Topmost, topmost),
+        modern_menu::Entry::action(187, bar_text("切换至「海港融合风格」（灵动岛）", "切換至海港融合（動態島）", "Use Harbor Fusion (Island)"), modern_menu::Icon::Spark),
+        modern_menu::Entry::checked(190, bar_text("自动隐藏（鼠标移至顶边滑出）", "自動隱藏（移至頂端顯示）", "Auto-hide Menu Bar"), modern_menu::Icon::Edge, auto_hide),
+        modern_menu::Entry::checked(189, bar_text("状态栏始终置顶", "狀態列永遠置頂", "Keep Menu Bar on Top"), modern_menu::Icon::Topmost, topmost),
         modern_menu::Entry::Separator,
-        modern_menu::Entry::action(MENU_BRAND_LOCK, "锁定屏幕", modern_menu::Icon::Pin),
-        modern_menu::Entry::action(186, "关闭顶部状态栏", modern_menu::Icon::Power),
+        modern_menu::Entry::action(MENU_BRAND_LOCK, bar_text("锁定屏幕", "鎖定螢幕", "Lock Screen"), modern_menu::Icon::Pin),
+        modern_menu::Entry::action(186, bar_text("关闭顶部状态栏", "關閉頂部狀態列", "Close Menu Bar"), modern_menu::Icon::Power),
     ];
     with_bar(|s| s.open_menu = Some(BarAction::Brand));
     render_bar(hwnd);
@@ -1462,6 +1544,9 @@ unsafe fn show_brand_dropdown(hwnd: HWND) {
         MENU_BRAND_ABOUT_PERF => {
             let _ = crate::actions::open_studio_page_in_process("performance");
         }
+        MENU_BRAND_WALLPAPER => {
+            let _ = crate::actions::open_studio_page_in_process("wallpapers");
+        }
         MENU_BRAND_LOCK => {
             let _ = LockWorkStation();
         }
@@ -1470,7 +1555,11 @@ unsafe fn show_brand_dropdown(hwnd: HWND) {
 }
 
 unsafe fn show_active_app_dropdown(hwnd: HWND) {
-    let (app_name, target) = with_bar(|s| (s.active_app.clone(), s.last_external_hwnd))
+    let (app_name, target) = with_bar(|state| {
+        let title = state.items.iter().find(|item| item.action == BarAction::ActiveApp)
+            .map(|item| item.label.clone()).unwrap_or_else(|| state.active_app.clone());
+        (title, state.last_external_hwnd)
+    })
         .unwrap_or_else(|| ("HarborDock".to_string(), 0));
     let valid_ext = target != 0 && IsWindow(target) != 0 && IsWindowVisible(target) != 0;
     let zoomed = valid_ext && IsZoomed(target) != 0;
@@ -1478,22 +1567,22 @@ unsafe fn show_active_app_dropdown(hwnd: HWND) {
     let entries = if valid_ext {
         vec![
             modern_menu::Entry::Header(app_name),
-            modern_menu::Entry::action(MENU_APP_CENTER, "居中摆放窗口", modern_menu::Icon::Edge),
+            modern_menu::Entry::action(MENU_APP_CENTER, bar_text("居中摆放窗口", "視窗置中", "Center Window"), modern_menu::Icon::Edge),
             modern_menu::Entry::action(
                 MENU_APP_MAX_RESTORE,
-                if zoomed { "还原窗口大小" } else { "最大化窗口" },
+                if zoomed { bar_text("还原窗口大小", "還原視窗大小", "Restore") } else { bar_text("最大化窗口", "最大化視窗", "Maximize") },
                 modern_menu::Icon::Open,
             ),
-            modern_menu::Entry::action(MENU_APP_MINIMIZE, "最小化窗口", modern_menu::Icon::Layers),
+            modern_menu::Entry::action(MENU_APP_MINIMIZE, bar_text("最小化窗口", "最小化視窗", "Minimize"), modern_menu::Icon::Layers),
             modern_menu::Entry::Separator,
-            modern_menu::Entry::danger(MENU_APP_CLOSE, "关闭当前窗口", modern_menu::Icon::Danger),
+            modern_menu::Entry::danger(MENU_APP_CLOSE, bar_text("关闭当前窗口", "關閉目前視窗", "Close Window"), modern_menu::Icon::Danger),
         ]
     } else {
         vec![
             modern_menu::Entry::Header(app_name),
-            modern_menu::Entry::action(180, "打开启动台", modern_menu::Icon::Spark),
-            modern_menu::Entry::action(169, "打开 HarborDock Studio", modern_menu::Icon::Settings),
-            modern_menu::Entry::action(164, "打开性能监控", modern_menu::Icon::Open),
+            modern_menu::Entry::action(180, bar_text("打开启动台", "開啟啟動台", "Launchpad"), modern_menu::Icon::Spark),
+            modern_menu::Entry::action(169, bar_text("打开 HarborDock Studio", "開啟 HarborDock Studio", "Open HarborDock Studio"), modern_menu::Icon::Settings),
+            modern_menu::Entry::action(164, bar_text("打开性能监控", "開啟效能監視器", "Performance Monitor"), modern_menu::Icon::Open),
         ]
     };
     with_bar(|s| s.open_menu = Some(BarAction::ActiveApp));
@@ -1538,12 +1627,13 @@ unsafe fn show_clock_dropdown(hwnd: HWND) {
     let pt = item_dropdown_anchor(BarAction::Clock);
     let entries = vec![
         modern_menu::Entry::Header(format_full_date_header()),
-        modern_menu::Entry::action(154, "打开桌面日历", modern_menu::Icon::Open),
-        modern_menu::Entry::action(158, "打开今日待办", modern_menu::Icon::Spark),
-        modern_menu::Entry::action(156, "打开番茄专注钟", modern_menu::Icon::Layers),
-        modern_menu::Entry::action(159, "打开传统黄历", modern_menu::Icon::Folder),
+        modern_menu::Entry::action(154, bar_text("打开桌面日历", "開啟桌面日曆", "Calendar"), modern_menu::Icon::Open),
+        modern_menu::Entry::action(158, bar_text("打开今日待办", "開啟今日待辦", "Today’s Tasks"), modern_menu::Icon::Spark),
+        modern_menu::Entry::action(157, bar_text("打开全部待办", "開啟全部待辦", "All Tasks"), modern_menu::Icon::Spark),
+        modern_menu::Entry::action(156, bar_text("打开番茄专注钟", "開啟番茄專注鐘", "Pomodoro"), modern_menu::Icon::Layers),
+        modern_menu::Entry::action(159, bar_text("打开传统黄历", "開啟傳統黃曆", "Almanac"), modern_menu::Icon::Folder),
         modern_menu::Entry::Separator,
-        modern_menu::Entry::action(151, "打开天气与地点", modern_menu::Icon::Palette),
+        modern_menu::Entry::action(151, bar_text("打开天气与地点", "開啟天氣與地點", "Weather & Location"), modern_menu::Icon::Palette),
     ];
     with_bar(|s| s.open_menu = Some(BarAction::Clock));
     render_bar(hwnd);
@@ -1616,37 +1706,30 @@ unsafe fn show_now_playing_dropdown(hwnd: HWND) {
         modern_menu::Entry::Header(header),
         modern_menu::Entry::action(
             MENU_MEDIA_TOGGLE,
-            if media.playing { "暂停播放" } else { "继续播放" },
+            if media.playing { bar_text("暂停播放", "暫停播放", "Pause") } else { bar_text("继续播放", "繼續播放", "Play") },
             modern_menu::Icon::Spark,
         ),
-        modern_menu::Entry::action(MENU_MEDIA_PREV, "上一曲", modern_menu::Icon::Open),
-        modern_menu::Entry::action(MENU_MEDIA_NEXT, "下一曲", modern_menu::Icon::Open),
+        modern_menu::Entry::action(MENU_MEDIA_PREV, bar_text("上一曲", "上一首", "Previous"), modern_menu::Icon::Open),
+        modern_menu::Entry::action(MENU_MEDIA_NEXT, bar_text("下一曲", "下一首", "Next"), modern_menu::Icon::Open),
         modern_menu::Entry::Separator,
-        modern_menu::Entry::action(162, "打开本地音乐播放器", modern_menu::Icon::Layers),
+        modern_menu::Entry::action(162, bar_text("打开本地音乐播放器", "開啟本機音樂播放器", "Local Music Player"), modern_menu::Icon::Layers),
     ];
     with_bar(|s| s.open_menu = Some(BarAction::NowPlaying));
     render_bar(hwnd);
     let cmd = modern_menu::show(hwnd, pt, entries);
     with_bar(|s| s.open_menu = None);
     match cmd {
-        MENU_MEDIA_TOGGLE => {
-            with_bar(|s| {
-                if let Some(obs) = &s.media_observer {
-                    obs.toggle_play_pause();
-                }
-            });
-        }
-        MENU_MEDIA_PREV => {
-            with_bar(|s| {
-                if let Some(obs) = &s.media_observer {
-                    obs.previous();
-                }
-            });
-        }
-        MENU_MEDIA_NEXT => {
-            with_bar(|s| {
-                if let Some(obs) = &s.media_observer {
-                    obs.next();
+        MENU_MEDIA_TOGGLE | MENU_MEDIA_PREV | MENU_MEDIA_NEXT => {
+            use harbor_activity_island::MusicAction;
+            let action = match cmd {
+                MENU_MEDIA_PREV => MusicAction::Previous,
+                MENU_MEDIA_NEXT => MusicAction::Next,
+                _ if media.playing => MusicAction::Pause,
+                _ => MusicAction::Resume,
+            };
+            with_bar(|state| {
+                if let Some(observer) = &state.media_observer {
+                    observer.control(media.target, action);
                 }
             });
         }
@@ -1658,56 +1741,23 @@ unsafe fn show_now_playing_dropdown(hwnd: HWND) {
 
 unsafe fn show_widgets_dropdown(hwnd: HWND) {
     let pt = item_dropdown_anchor(BarAction::Widgets);
-    let entries = vec![
-        modern_menu::Entry::Header("桌面玻璃小组件（点击开关）".into()),
-        modern_menu::Entry::checked(
-            MENU_WIDGET_CLOCK,
-            "数字时钟",
-            modern_menu::Icon::Open,
-            harbor_studio::is_glass_widget_running("clock"),
-        ),
-        modern_menu::Entry::checked(
-            MENU_WIDGET_WEATHER,
-            "实时天气",
-            modern_menu::Icon::Palette,
-            harbor_studio::is_glass_widget_running("weather"),
-        ),
-        modern_menu::Entry::checked(
-            MENU_WIDGET_TODO,
-            "今日待办",
-            modern_menu::Icon::Spark,
-            harbor_studio::is_glass_widget_running("todo"),
-        ),
-        modern_menu::Entry::checked(
-            MENU_WIDGET_POMODORO,
-            "番茄专注钟",
-            modern_menu::Icon::Layers,
-            harbor_studio::is_glass_widget_running("pomodoro"),
-        ),
-        modern_menu::Entry::checked(
-            MENU_WIDGET_SPECTRUM,
-            "音频频谱",
-            modern_menu::Icon::Spark,
-            harbor_studio::is_glass_widget_running("spectrum"),
-        ),
-        modern_menu::Entry::checked(
-            MENU_WIDGET_PERF,
-            "性能监控浮窗",
-            modern_menu::Icon::Edge,
-            harbor_studio::is_glass_widget_running("performance"),
-        ),
+    let mut entries = vec![
+        modern_menu::Entry::Header(bar_text("桌面玻璃小组件（点击开关）", "桌面玻璃小工具（點選切換）", "Toggle Glass Widgets").into()),
+    ];
+    entries.extend(modern_menu::widget_entries(bar_language()));
+    entries.extend([
         modern_menu::Entry::Separator,
         modern_menu::Entry::action(
             MENU_WIDGET_STUDIO,
-            "管理全部 11 款小组件（Studio）",
+            bar_text("管理全部小组件（Studio）", "管理所有小工具（Studio）", "Manage Widgets (Studio)"),
             modern_menu::Icon::Settings,
         ),
         modern_menu::Entry::danger(
             MENU_WIDGET_CLOSE_ALL,
-            "收起全部桌面小组件",
+            bar_text("收起全部桌面小组件", "收起所有桌面小工具", "Close All Widgets"),
             modern_menu::Icon::Power,
         ),
-    ];
+    ]);
     with_bar(|s| s.open_menu = Some(BarAction::Widgets));
     render_bar(hwnd);
     let cmd = modern_menu::show(hwnd, pt, entries);
@@ -1715,31 +1765,17 @@ unsafe fn show_widgets_dropdown(hwnd: HWND) {
     render_bar(hwnd);
     sync_anim_timer(hwnd);
     match cmd {
-        MENU_WIDGET_CLOCK => {
-            let _ = crate::actions::toggle_glass_widget_in_process("clock");
-        }
-        MENU_WIDGET_WEATHER => {
-            let _ = crate::actions::toggle_glass_widget_in_process("weather");
-        }
-        MENU_WIDGET_TODO => {
-            let _ = crate::actions::toggle_glass_widget_in_process("todo");
-        }
-        MENU_WIDGET_POMODORO => {
-            let _ = crate::actions::toggle_glass_widget_in_process("pomodoro");
-        }
-        MENU_WIDGET_SPECTRUM => {
-            let _ = crate::actions::toggle_glass_widget_in_process("spectrum");
-        }
-        MENU_WIDGET_PERF => {
-            let _ = crate::actions::toggle_glass_widget_in_process("performance");
-        }
         MENU_WIDGET_STUDIO => {
             let _ = crate::actions::open_studio_page_in_process("widgets");
         }
         MENU_WIDGET_CLOSE_ALL => {
             harbor_studio::close_all_glass_widgets();
         }
-        _ => {}
+        id => {
+            if let Some(kind) = crate::actions::panel(id).and_then(crate::actions::widget_kind) {
+                let _ = crate::actions::toggle_glass_widget_in_process(kind);
+            }
+        }
     }
 }
 
@@ -1758,10 +1794,24 @@ fn execute_bar_action(hwnd: HWND, action: BarAction) {
             let _ = crate::actions::open_studio_page_in_process("performance");
         }
         BarAction::NowPlaying => unsafe { show_now_playing_dropdown(hwnd) },
+        BarAction::Reminder => {
+            if crate::actions::show_tasks_in_process().is_ok() {
+                let pin = with_bar(|state| {
+                    if let Some(banner) = &mut state.banner {
+                        banner.clear();
+                    }
+                    state.pin_above_apps()
+                });
+                if let Some(pin) = pin {
+                    apply_z_order(hwnd, pin);
+                    render_bar(hwnd);
+                }
+            }
+        }
         BarAction::Volume => unsafe { show_volume_dropdown(hwnd) },
         BarAction::ControlCenter => {
             let anchor = with_bar(|s| {
-                let scale = s.dpi as f32 / 96.0;
+                let scale = s.scale();
                 let h_px = (BAR_H_DIP * scale).round() as i32;
                 harbor_control_center::Bounds {
                     left: s.mon_rect.right - 220,
@@ -1783,17 +1833,17 @@ fn show_context_menu(hwnd: HWND) {
     let mut pt: POINT = unsafe { zeroed() };
     unsafe { GetCursorPos(&mut pt) };
     let entries = vec![
-        modern_menu::Entry::Header("macOS 顶部状态栏".into()),
-        modern_menu::Entry::action(187, "切换至「海港融合风格」（灵动岛）", modern_menu::Icon::Spark),
-        modern_menu::Entry::checked(190, "自动隐藏（鼠标移至顶边滑出）", modern_menu::Icon::Edge, auto_hide),
-        modern_menu::Entry::checked(189, "状态栏始终置顶", modern_menu::Icon::Topmost, topmost),
+        modern_menu::Entry::Header(bar_text("macOS 顶部状态栏", "macOS 頂部狀態列", "macOS Menu Bar").into()),
+        modern_menu::Entry::action(187, bar_text("切换至「海港融合风格」（灵动岛）", "切換至海港融合（動態島）", "Use Harbor Fusion (Island)"), modern_menu::Icon::Spark),
+        modern_menu::Entry::checked(190, bar_text("自动隐藏（鼠标移至顶边滑出）", "自動隱藏（移至頂端顯示）", "Auto-hide Menu Bar"), modern_menu::Icon::Edge, auto_hide),
+        modern_menu::Entry::checked(189, bar_text("状态栏始终置顶", "狀態列永遠置頂", "Keep Menu Bar on Top"), modern_menu::Icon::Topmost, topmost),
         modern_menu::Entry::Separator,
-        modern_menu::Entry::action(152, "打开控制中心", modern_menu::Icon::Layers),
-        modern_menu::Entry::action(193, "后台运行程序（系统托盘）", modern_menu::Icon::Open),
-        modern_menu::Entry::action(164, "系统性能监控", modern_menu::Icon::Open),
-        modern_menu::Entry::action(169, "打开 HarborDock Studio", modern_menu::Icon::Settings),
+        modern_menu::Entry::action(152, bar_text("打开控制中心", "開啟控制中心", "Control Center"), modern_menu::Icon::Layers),
+        modern_menu::Entry::action(193, bar_text("后台运行程序（系统托盘）", "背景執行程式（系統匣）", "System Tray"), modern_menu::Icon::Open),
+        modern_menu::Entry::action(164, bar_text("系统性能监控", "系統效能監視器", "Performance Monitor"), modern_menu::Icon::Open),
+        modern_menu::Entry::action(169, bar_text("打开 HarborDock Studio", "開啟 HarborDock Studio", "Open HarborDock Studio"), modern_menu::Icon::Settings),
         modern_menu::Entry::Separator,
-        modern_menu::Entry::action(186, "关闭顶部状态栏", modern_menu::Icon::Power),
+        modern_menu::Entry::action(186, bar_text("关闭顶部状态栏", "關閉頂部狀態列", "Close Menu Bar"), modern_menu::Icon::Power),
     ];
     let cmd = unsafe { modern_menu::show(hwnd, pt, entries) };
     if cmd != 0 {
@@ -1803,6 +1853,33 @@ fn show_context_menu(hwnd: HWND) {
 
 unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
+        WM_WTSSESSION_CHANGE => {
+            if let Some(locked) = harbor_performance_panel::session_lock_change(wp) {
+                with_bar(|state| {
+                    state.session_locked = locked;
+                    if locked {
+                        state.sampler.set_active(false);
+                        state.metrics = Metrics::default();
+                        if let Some(banner) = &mut state.banner {
+                            banner.clear();
+                        }
+                    }
+                });
+                if locked {
+                    KillTimer(hwnd, TIMER_FS);
+                    KillTimer(hwnd, TIMER_POLL);
+                } else {
+                    SetTimer(hwnd, TIMER_FS, 140, None);
+                    SetTimer(hwnd, TIMER_POLL, 1000, None);
+                    if let Some(pin) = with_bar(|state| state.pin_above_apps()) {
+                        apply_z_order(hwnd, pin);
+                        render_bar(hwnd);
+                    }
+                }
+                sync_anim_timer(hwnd);
+            }
+            0
+        }
         WM_APPBAR_CALLBACK => {
             match wp {
                 ABN_POSCHANGED => {
@@ -1817,17 +1894,18 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 ABN_FULLSCREENAPP => {
                     let is_fs = lp != 0;
                     let state = with_bar(|s| {
-                        s.hidden_for_fullscreen = is_fs;
-                        (s.auto_hide, s.auto_hide_visible, s.topmost)
+                        s.set_fullscreen(is_fs);
+                        (s.auto_hide, s.auto_hide_visible, s.pin_above_apps())
                     });
                     if let Some((auto_hide, ah_vis, topmost)) = state {
                         if is_fs {
                             ShowWindow(hwnd, SW_HIDE);
                         } else if !auto_hide || ah_vis {
+                            render_bar(hwnd);
                             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                             apply_z_order(hwnd, topmost || auto_hide);
-                            render_bar(hwnd);
                         }
+                        sync_anim_timer(hwnd);
                     }
                 }
                 _ => {}
@@ -1858,28 +1936,30 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             let covered = super::fullscreen::covering(hwnd);
             let state_change = with_bar(|s| {
                 let prev = s.hidden_for_fullscreen;
-                s.hidden_for_fullscreen = covered;
+                s.set_fullscreen(covered);
                 (
                     prev,
-                    s.topmost,
+                    s.pin_above_apps(),
+                    s.has_reminder(),
                     s.auto_hide,
                     s.auto_hide_visible,
                     s.auto_hide_leave_since,
                     s.open_menu.is_some(),
                     s.mon_rect,
-                    s.dpi,
+                    s.scale(),
                     s.slide_target,
                 )
             });
             if let Some((
                 was_hidden,
                 topmost,
+                has_reminder,
                 auto_hide,
                 ah_vis,
                 leave_since,
                 menu_open,
                 mon,
-                dpi,
+                scale,
                 slide_target,
             )) = state_change
             {
@@ -1901,7 +1981,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                     } else {
                         let mut pt: POINT = zeroed();
                         if GetCursorPos(&mut pt) != 0 {
-                            let h_px = bar_height_px(dpi);
+                            let h_px = bar_height_px(scale);
                             let at_top_edge = pt.y <= mon.top + 2
                                 && pt.x >= mon.left
                                 && pt.x <= mon.right;
@@ -1909,8 +1989,8 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                                 && pt.y <= mon.top + h_px + 10
                                 && pt.x >= mon.left
                                 && pt.x <= mon.right;
-                            if !ah_vis || slide_target < 0.5 {
-                                if at_top_edge {
+                            if !ah_vis || slide_target < 0.5 || was_hidden {
+                                if at_top_edge || has_reminder || (was_hidden && ah_vis) {
                                     with_bar(|s| {
                                         s.auto_hide_visible = true;
                                         s.auto_hide_leave_since = None;
@@ -1921,7 +2001,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                                     apply_z_order(hwnd, true);
                                     sync_anim_timer(hwnd);
                                 }
-                            } else if inside_bar || menu_open {
+                            } else if inside_bar || menu_open || has_reminder {
                                 if leave_since.is_some() {
                                     with_bar(|s| s.auto_hide_leave_since = None);
                                 }
@@ -1943,9 +2023,9 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                         }
                     }
                 } else if !covered && was_hidden {
+                    render_bar(hwnd);
                     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                     apply_z_order(hwnd, topmost);
-                    render_bar(hwnd);
                     sync_anim_timer(hwnd);
                 } else if !covered && topmost && !menu_open {
                     let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
@@ -2015,7 +2095,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 }
 
                 let visible = !s.auto_hide || s.auto_hide_visible || s.slide_t > 0.01;
-                if visible && s.media.as_ref().is_some_and(|m| m.playing) {
+                if visible && !s.has_reminder() && s.media.as_ref().is_some_and(|m| m.playing) {
                     s.eq_phase = (s.eq_phase + dt * 4.4) % std::f32::consts::TAU;
                     should_paint = true;
                 }
@@ -2029,8 +2109,24 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_TIMER if wp == TIMER_POLL => {
+            let pin_change = with_bar(|state| {
+                if state.session_locked || state.hidden_for_fullscreen {
+                    return None;
+                }
+                let before = state.pin_above_apps();
+                if let Some(banner) = &mut state.banner {
+                    banner.poll(Instant::now());
+                }
+                let after = state.pin_above_apps();
+                (before != after).then_some(after)
+            });
+            if let Some(Some(pin)) = pin_change {
+                apply_z_order(hwnd, pin);
+            }
             let hidden = with_bar(|s| {
-                s.hidden_for_fullscreen || (s.auto_hide && !s.auto_hide_visible && s.slide_t <= 0.01)
+                let hidden = s.session_locked || s.hidden_for_fullscreen || (s.auto_hide && !s.auto_hide_visible && s.slide_t <= 0.01);
+                s.sampler.set_active(!hidden);
+                hidden
             })
             .unwrap_or(false);
             if hidden {
@@ -2045,7 +2141,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 let (next_app, next_hwnd) = sample_foreground_app(&s.active_app, s.last_external_hwnd);
                 s.active_app = next_app;
                 s.last_external_hwnd = next_hwnd;
-                s.clock_text = format_clock();
+                s.clock_text = format_clock(s.language);
                 s.dark = dark;
                 s.accent_rgb = accent_rgb;
                 s.volume = audio.volume;
@@ -2060,7 +2156,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             let px = (lp & 0xFFFF) as i16 as f32;
             let py = ((lp >> 16) & 0xFFFF) as i16 as f32;
             let hit = with_bar(|s| {
-                let scale = s.dpi as f32 / 96.0;
+                let scale = s.scale();
                 let dx = px / scale;
                 let dy = py / scale;
                 s.items
@@ -2070,9 +2166,11 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             })
             .flatten();
             if hit == Some(BarAction::NowPlaying) {
-                with_bar(|s| {
-                    if let Some(obs) = &s.media_observer {
-                        obs.toggle_play_pause();
+                with_bar(|state| {
+                    use harbor_activity_island::MusicAction;
+                    if let (Some(observer), Some(media)) = (&state.media_observer, &state.media) {
+                        let action = if media.playing { MusicAction::Pause } else { MusicAction::Resume };
+                        observer.control(media.target, action);
                     }
                 });
             }
@@ -2117,7 +2215,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                     TrackMouseEvent(&mut tme);
                     s.tracking_leave = true;
                 }
-                let scale = s.dpi as f32 / 96.0;
+                let scale = s.scale();
                 let dx = px / scale;
                 let dy = py / scale;
                 let next = s
@@ -2155,7 +2253,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             let px = (lp & 0xFFFF) as i16 as f32;
             let py = ((lp >> 16) & 0xFFFF) as i16 as f32;
             let hit = with_bar(|s| {
-                let scale = s.dpi as f32 / 96.0;
+                let scale = s.scale();
                 let dx = px / scale;
                 let dy = py / scale;
                 s.items
@@ -2182,34 +2280,25 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                     s.accent_rgb = accent_rgb;
                 });
                 render_bar(hwnd);
-            } else if cmd == CMD_TOGGLE_TOPMOST {
-                let next = with_bar(|s| {
-                    s.topmost = !s.topmost;
-                    s.topmost
-                })
-                .unwrap_or(false);
-                apply_z_order(hwnd, next);
-            } else if cmd == CMD_SET_TOPMOST_ON {
-                let hidden = with_bar(|s| {
-                    s.topmost = true;
-                    s.hidden_for_fullscreen || (s.auto_hide && !s.auto_hide_visible)
-                })
-                .unwrap_or(false);
-                if !hidden {
-                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-                    apply_z_order(hwnd, true);
-                    render_bar(hwnd);
+            } else if cmd == CMD_SYNC_TOPMOST {
+                let next = harbor_app_preferences::shell_state::load_from_env().menubar_topmost;
+                if let Some(pin) = with_bar(|state| {
+                    state.topmost = next;
+                    state.pin_above_apps()
+                }) {
+                    apply_z_order(hwnd, pin);
                 }
-            } else if cmd == CMD_TOGGLE_AUTO_HIDE {
+            } else if cmd == CMD_SYNC_AUTO_HIDE {
+                let auto_hide = harbor_app_preferences::shell_state::load_from_env().menubar_auto_hide;
                 let (next_auto_hide, topmost, covered) = with_bar(|s| {
-                    s.auto_hide = !s.auto_hide;
+                    s.auto_hide = auto_hide;
                     s.auto_hide_visible = true;
                     s.auto_hide_leave_since = None;
-                    s.slide_target = if s.auto_hide { 0.0 } else { 1.0 };
+                    s.slide_target = if s.auto_hide && !s.has_reminder() { 0.0 } else { 1.0 };
                     if !s.auto_hide {
                         s.slide_t = 1.0;
                     }
-                    (s.auto_hide, s.topmost, s.hidden_for_fullscreen)
+                    (s.auto_hide, s.pin_above_apps(), s.hidden_for_fullscreen)
                 })
                 .unwrap_or((false, true, false));
                 if next_auto_hide {
@@ -2245,6 +2334,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             DefWindowProcW(hwnd, msg, wp, lp)
         }
         WM_DISPLAYCHANGE | WM_DPICHANGED => {
+            harbor_app_preferences::display::invalidate();
             with_bar(|s| {
                 let (mr, dpi) = resolve_target_monitor(&s.display_mode);
                 s.mon_rect = mr;
@@ -2257,10 +2347,14 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         m if m != 0 && m == preferences_changed_message() => {
             let (dark, accent_rgb) = load_theme_visual();
             let next_mode = shell_state::load_from_env().shell_display_mode;
+            let prefs = harbor_app_preferences::load_from_env();
             let mode_changed = with_bar(|s| {
                 s.dark = dark;
                 s.accent_rgb = accent_rgb;
-                if s.display_mode != next_mode {
+                s.language = prefs.language;
+                s.clock_text = format_clock(s.language);
+                if s.display_mode != next_mode || s.interface_scale != prefs.interface_scale {
+                    s.interface_scale = prefs.interface_scale;
                     s.display_mode = next_mode;
                     let (mr, dpi) = resolve_target_monitor(&s.display_mode);
                     s.mon_rect = mr;
@@ -2283,6 +2377,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_DESTROY => {
+            harbor_performance_panel::watch_session(hwnd, false);
             KillTimer(hwnd, TIMER_POLL);
             KillTimer(hwnd, TIMER_FS);
             KillTimer(hwnd, TIMER_ANIM);
@@ -2329,12 +2424,12 @@ pub fn run() -> Result<()> {
         };
         RegisterClassW(&wc);
 
-        let saved = shell_state::load_from_env();
+        let saved = shell_state::migrate_display_modes();
+        let prefs = harbor_app_preferences::load_from_env();
         let (dark, accent_rgb) = load_theme_visual();
         let (mon_rect, init_dpi) = resolve_target_monitor(&saved.shell_display_mode);
         let mut sampler = shared_system_sampler().subscribe();
-        sampler.set_interval(Duration::from_secs(1));
-        sampler.set_active(true);
+        sampler.set_active(!saved.menubar_auto_hide);
         let initial_metrics = sampler.tick().unwrap_or_default();
 
         let (init_app, init_hwnd) = sample_foreground_app("HarborDock", 0);
@@ -2344,11 +2439,12 @@ pub fn run() -> Result<()> {
         BAR.with(|cell| {
             *cell.borrow_mut() = Some(BarState {
                 canvas: None,
+                banner: Banner::open().ok(),
                 sampler,
                 metrics: initial_metrics,
                 active_app: init_app,
                 last_external_hwnd: init_hwnd,
-                clock_text: format_clock(),
+                clock_text: format_clock(prefs.language),
                 dark,
                 accent_rgb,
                 topmost: saved.menubar_topmost,
@@ -2357,6 +2453,7 @@ pub fn run() -> Result<()> {
                 auto_hide_visible: !saved.menubar_auto_hide,
                 auto_hide_leave_since: None,
                 hidden_for_fullscreen: false,
+                session_locked: false,
                 slide_t: if saved.menubar_auto_hide { 0.0 } else { 1.0 },
                 slide_target: if saved.menubar_auto_hide { 0.0 } else { 1.0 },
                 hover_pill_x: 0.0,
@@ -2375,6 +2472,8 @@ pub fn run() -> Result<()> {
                 tracking_leave: false,
                 items: Vec::new(),
                 dpi: init_dpi.max(96),
+                interface_scale: prefs.interface_scale,
+                language: prefs.language,
                 mon_rect,
                 display_mode: saved.shell_display_mode.clone(),
             });
@@ -2417,15 +2516,18 @@ pub fn run() -> Result<()> {
             render_bar(hwnd);
             ShowWindow(hwnd, SW_HIDE);
         }
+        harbor_performance_panel::watch_session(hwnd, true);
         SetTimer(hwnd, TIMER_POLL, 1000, None);
         SetTimer(hwnd, TIMER_FS, 140, None);
         sync_anim_timer(hwnd);
+        harbor_studio::notify_studio_state_changed();
 
         let mut msg: MSG = zeroed();
         while GetMessageW(&mut msg, 0, 0, 0) > 0 {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        harbor_studio::notify_studio_state_changed();
         Ok(())
     }
 }
@@ -2433,6 +2535,15 @@ pub fn run() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scaled_bar_reserves_the_same_pixels_it_paints() {
+        for (dpi, percent, height) in [(96, 75, 24), (96, 125, 35), (144, 125, 53), (192, 200, 112)] {
+            let scale = bar_scale(dpi, percent);
+            assert_eq!(bar_height_px(scale), height);
+            assert!((height as f32 / scale - BAR_H_DIP).abs() < 0.01);
+        }
+    }
 
     #[test]
     fn friendly_app_names_map_known_windows_apps() {
@@ -2445,7 +2556,8 @@ mod tests {
     #[test]
     fn telemetry_strip_formats_available_hardware_concisely() {
         let mut m = Metrics::default();
-        assert_eq!(format_telemetry_strip(&m), "性能采样中");
+        assert_eq!(format_telemetry_strip(&m, Language::SimplifiedChinese), "性能采样中");
+        assert_eq!(format_telemetry_strip(&m, Language::English), "Sampling…");
         m.cpu_percent = Some(14.2);
         m.cpu_freq_mhz = Some(2970);
         m.gpu_power_watts = Some(24.1);
@@ -2454,7 +2566,7 @@ mod tests {
             used_bytes: 16,
             total_bytes: 32,
         });
-        let strip = format_telemetry_strip(&m);
+        let strip = format_telemetry_strip(&m, Language::SimplifiedChinese);
         assert!(strip.contains("CPU 14% 2.97GHz"));
         assert!(strip.contains("GPU 24W 23°C"));
         assert!(strip.contains("内存 50%"));
@@ -2483,6 +2595,7 @@ mod tests {
             title: "晴天".into(),
             artist: "周杰伦".into(),
             playing: true,
+            ..Default::default()
         };
         assert_eq!(format_now_playing_pill(&short), "晴天 · 周杰伦");
         let long = harbor_activity_island::SystemMediaInfo {
@@ -2490,6 +2603,7 @@ mod tests {
             title: "A Very Long Track Title That Should Truncate Cleanly".into(),
             artist: "Some Artist".into(),
             playing: false,
+            ..Default::default()
         };
         let formatted = format_now_playing_pill(&long);
         assert!(formatted.ends_with('…'));

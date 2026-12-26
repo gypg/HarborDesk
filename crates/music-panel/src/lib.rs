@@ -12,6 +12,8 @@ mod test_thread;
 mod win32;
 
 pub use queue::{AudioTransport, MusicQueue};
+#[cfg(windows)]
+pub use win32::{choose_files, play_from_studio};
 
 /// Stable native class name for Dock activation and external UI regression.
 pub const WINDOW_CLASS: &str = "HarborDesk.MusicPanel.v1";

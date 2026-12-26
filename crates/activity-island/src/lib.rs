@@ -20,24 +20,37 @@ pub use model::{MusicSnapshot, MusicState, Observation, SourceIssue, View};
 pub use profile::Profile;
 
 #[cfg(windows)]
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SystemMediaInfo {
+    pub target: u64,
     pub platform: String,
     pub title: String,
     pub artist: String,
     pub playing: bool,
+    pub position_secs: Option<u64>,
+    pub duration_secs: Option<u64>,
 }
 
 #[cfg(windows)]
 pub struct SystemMediaObserver {
-    monitor: gsmtc::GsmtcMonitor,
+    monitor: std::sync::Arc<gsmtc::GsmtcMonitor>,
     sender: gsmtc::GsmtcCommandSender,
 }
 
 #[cfg(windows)]
 impl SystemMediaObserver {
     pub fn start() -> Option<Self> {
-        let monitor = gsmtc::GsmtcMonitor::start()?;
+        use std::sync::{Arc, Mutex, Weak};
+        static SHARED: Mutex<Weak<gsmtc::GsmtcMonitor>> = Mutex::new(Weak::new());
+        let mut shared = SHARED.lock().unwrap_or_else(|error| error.into_inner());
+        let monitor = match shared.upgrade() {
+            Some(existing) => existing,
+            None => {
+                let monitor = Arc::new(gsmtc::GsmtcMonitor::start()?);
+                *shared = Arc::downgrade(&monitor);
+                monitor
+            }
+        };
         let sender = monitor.sender();
         Some(Self { monitor, sender })
     }
@@ -49,28 +62,19 @@ impl SystemMediaObserver {
             return None;
         }
         Some(SystemMediaInfo {
+            target: snap.target,
             platform: snap.platform,
             title: title.to_string(),
             artist: snap.artist.trim().to_string(),
             playing: snap.playing,
+            position_secs: snap.timeline.map(|clock| clock.current_position(snap.playing) as u64),
+            duration_secs: snap.timeline.map(|clock| clock.duration_secs as u64),
         })
     }
 
-    pub fn toggle_play_pause(&self) -> bool {
-        let action = if self.latest().is_some_and(|m| m.playing) {
-            MusicAction::Pause
-        } else {
-            MusicAction::Resume
-        };
-        self.sender.send(action)
-    }
-
-    pub fn previous(&self) -> bool {
-        self.sender.send(MusicAction::Previous)
-    }
-
-    pub fn next(&self) -> bool {
-        self.sender.send(MusicAction::Next)
+    pub fn control(&self, target: u64, action: MusicAction) -> bool {
+        self.monitor.latest().is_some_and(|current| current.target == target)
+            && self.sender.send(target, action)
     }
 }
 
@@ -130,12 +134,7 @@ pub fn run() -> Result<(), String> {
         let mut options = Options::new(Profile::default_profile()?);
         options.discover_music = true;
         options.discover_system_media = true;
-        let root = std::path::PathBuf::from(
-            std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA 未设置")?,
-        )
-        .join("HarborDesk")
-        .join("Todo");
-        options.reminders = Some(reminders::Binding::new(&options.profile, root, "tasks")?);
+        options.reminders = Some(reminders::Binding::default_tasks(&options.profile)?);
         run_with(options)
     }
     #[cfg(not(windows))]

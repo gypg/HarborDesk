@@ -112,11 +112,27 @@ pub fn lease(
     source: &str,
     now: i64,
 ) -> Result<Option<harbor_todo_core::delivery::DeliveryAttempt>, Error> {
+    lease_with_clock(dir, source, || now)
+}
+
+pub fn lease_now(
+    dir: &Path,
+    source: &str,
+) -> Result<Option<harbor_todo_core::delivery::DeliveryAttempt>, Error> {
+    lease_with_clock(dir, source, utc_now_ms)
+}
+
+fn lease_with_clock(
+    dir: &Path,
+    source: &str,
+    clock: impl FnOnce() -> i64,
+) -> Result<Option<harbor_todo_core::delivery::DeliveryAttempt>, Error> {
     if !dir.join(harbor_todo_core::STORE_FILE_NAME).exists() {
         return Ok(None);
     }
     let series = SeriesStore::open(dir)?;
     let _lock = SeriesLock::acquire(&series.lock_path())?;
+    let now = clock();
     let store = Store::open(dir).map_err(Error::Todo)?;
     pump_locked(&series, &store, now)?;
     store.lease_delivery(source, now).map_err(Error::Todo)

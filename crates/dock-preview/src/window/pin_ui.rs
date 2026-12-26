@@ -6,7 +6,7 @@ use std::path::PathBuf;
 pub(super) struct RunningDrag {
     pub handle: usize,
     pub path: PathBuf,
-    pub key: String,
+    pub key: Option<String>,
     pub origin: [i32; 2],
     pub slop: [i32; 2],
     pub active: bool,
@@ -21,7 +21,7 @@ pub(super) enum FinishOutcome {
 }
 
 fn is_drag_remove_zone(scene: &Scene, key: Key, x: f32, y: f32) -> bool {
-    if !matches!(key, Key::App(_)) {
+    if !matches!(key, Key::App(_) | Key::Folder(_)) {
         return false;
     }
     let top_bound = harbor_dock_core::surface::HEADROOM - harbor_dock_core::ICON * (harbor_dock_core::MAX_SCALE - 1.0);
@@ -99,6 +99,13 @@ unsafe fn edit(
     }
 }
 pub(super) unsafe fn pin(h: HWND, path: &Path, at: usize) -> Result<String, String> {
+    if path.is_dir() {
+        return edit(h, |layout| {
+            let key = layout.pin_folder(path, at)?;
+            let label = layout.title(key).ok_or("文件夹已移除")?;
+            Ok((Some(key), format!("已固定文件夹堆栈：{label}")))
+        });
+    }
     let item = Program::resolve(path)?;
     let label = item.title();
     edit(h, |l| {
@@ -108,7 +115,7 @@ pub(super) unsafe fn pin(h: HWND, path: &Path, at: usize) -> Result<String, Stri
 }
 pub(super) unsafe fn remove(h: HWND, k: Key) -> Result<String, String> {
     edit(h, |l| {
-        let label = l.program(k).ok_or("应用已移除")?.title();
+        let label = l.title(k).ok_or("固定项已移除")?;
         l.remove(k);
         Ok((None, format!("已移除：{label}")))
     })
@@ -141,11 +148,11 @@ pub(super) unsafe fn arm(h: HWND, handle: usize, l: LPARAM) {
         if let Some(k) = u.scene.key(handle) {
             u.gesture.begin(k, pt, slop);
             u.running_drag = None;
-        } else if let Some(path) = u.scene.running_path(handle).cloned() {
+        } else if let Some(path) = u.scene.app_path(handle).cloned() {
             u.running_drag = Some(RunningDrag {
                 handle,
                 path,
-                key: u.scene.running_key(handle).unwrap_or_default().to_string(),
+                key: u.scene.running_key(handle).map(str::to_owned),
                 origin: pt,
                 slop,
                 active: false,
@@ -187,6 +194,8 @@ pub(super) unsafe fn moved(h: HWND, l: LPARAM) -> bool {
                 "松开以固定到 Dock  ·  Esc 取消"
             } else if running.is_some() {
                 "松开以调整应用顺序  ·  Esc 取消"
+            } else if handle.is_some_and(|slot| u.scene.is_recent(slot)) {
+                "拖到固定区  ·  Esc 取消"
             } else {
                 "拖动排序，或拖到左侧固定  ·  Esc 取消"
             };
@@ -309,8 +318,8 @@ pub(super) unsafe fn finish(h: HWND, l: LPARAM, hit: Option<usize>) -> FinishOut
             if rd.active {
                 return if let Some((at, _)) = u.scene.left_segment_insertion(x, y) {
                     FinishOutcome::PinRunning { path: rd.path, at }
-                } else if let Some((at, _, _)) = u.scene.running_insertion(x, y, rd.handle) {
-                    FinishOutcome::MoveRunning { key: rd.key, at }
+                } else if let (Some(key), Some((at, _, _))) = (rd.key, u.scene.running_insertion(x, y, rd.handle)) {
+                    FinishOutcome::MoveRunning { key, at }
                 } else {
                     u.notice = Some("已取消拖动".into());
                     FinishOutcome::RunningCancelled

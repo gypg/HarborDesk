@@ -1,0 +1,229 @@
+use super::{AppWindow, Edge, WinRect, WinSize, WindowTarget};
+
+pub(super) const HEADER: f32 = 34.0;
+pub(super) const PAD: f32 = 8.0;
+pub(super) const FOOTER: f32 = 26.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Action {
+    Activate,
+    Minimize,
+    Restore,
+    Close,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Hit {
+    Window(WindowTarget, Action),
+    Page(usize),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Anchor {
+    pub work: WinRect,
+    pub icon: WinRect,
+    pub scale: f32,
+    pub edge: Edge,
+    pub macos: bool,
+}
+
+pub(super) struct Layout {
+    pub anchor: Anchor,
+    pub screen: WinRect,
+    pub cards: Vec<WinRect>,
+    pub page: usize,
+    pub pages: usize,
+    pub first: usize,
+}
+
+pub(super) fn contains(rect: WinRect, horizontal: i32, vertical: i32) -> bool {
+    (rect.left..rect.right).contains(&horizontal) && (rect.top..rect.bottom).contains(&vertical)
+}
+
+pub(super) fn buttons(width: f32, macos: bool) -> (f32, f32) {
+    if macos {
+        (40.0, 16.0)
+    } else {
+        (width - 42.0, width - 17.0)
+    }
+}
+
+impl Layout {
+    pub fn new(anchor: Anchor, total: usize, requested: usize) -> Option<Self> {
+        let Anchor {
+            work,
+            icon,
+            scale,
+            edge,
+            macos,
+        } = anchor;
+        let pixels = |dip: f32| (dip * scale).round() as i32;
+        let gap = pixels(8.0);
+        let mut space = WinRect {
+            left: work.left + gap,
+            top: work.top + gap,
+            right: work.right - gap,
+            bottom: work.bottom - gap,
+        };
+        match edge {
+            Edge::Bottom => space.bottom = space.bottom.min(icon.top - gap),
+            Edge::Top => space.top = space.top.max(icon.bottom + gap),
+            Edge::Left => space.left = space.left.max(icon.right + gap),
+            Edge::Right => space.right = space.right.min(icon.left - gap),
+        }
+        let available_width = space.right - space.left;
+        let available_height = space.bottom - space.top;
+        if total == 0 || available_width < pixels(124.0) || available_height < pixels(90.0) {
+            return None;
+        }
+        let horizontal = matches!(edge, Edge::Top | Edge::Bottom);
+        let width = pixels(if macos { 232.0 } else { 258.0 }).min(available_width);
+        let height = pixels(if macos { 164.0 } else { 182.0 }).min(available_height);
+        let capacity = if horizontal {
+            ((available_width + gap) / (width + gap)).clamp(1, 5)
+        } else {
+            ((available_height + gap) / (height + gap)).clamp(1, 4)
+        } as usize;
+        let pages = total.div_ceil(capacity);
+        let page = requested.min(pages - 1);
+        let first = page * capacity;
+        let count = (total - first).min(capacity) as i32;
+        let footer = if pages > 1 { pixels(FOOTER) } else { 0 };
+        let slots = total.min(capacity) as i32;
+        let rows = if horizontal { 1 } else { slots };
+        let cols = if horizontal { slots } else { 1 };
+        let height = height.min((available_height - footer - gap * (rows - 1)) / rows);
+        let panel_width = (width + gap) * cols - gap;
+        let panel_height = (height + gap) * rows - gap + footer;
+        let left = match edge {
+            Edge::Left => space.left,
+            Edge::Right => space.right - panel_width,
+            _ => ((icon.left + icon.right - panel_width) / 2)
+                .clamp(space.left, space.right - panel_width),
+        };
+        let top = match edge {
+            Edge::Top => space.top,
+            Edge::Bottom => space.bottom - panel_height,
+            _ => ((icon.top + icon.bottom - panel_height) / 2)
+                .clamp(space.top, space.bottom - panel_height),
+        };
+        let screen = WinRect {
+            left,
+            top,
+            right: left + panel_width,
+            bottom: top + panel_height,
+        };
+        let cards = (0..count)
+            .map(|index| {
+                let left =
+                    (index % cols) * (width + gap) + (cols - count).max(0) * (width + gap) / 2;
+                let top =
+                    (index / cols) * (height + gap) + (rows - count).max(0) * (height + gap) / 2;
+                WinRect {
+                    left,
+                    top,
+                    right: left + width,
+                    bottom: top + height,
+                }
+            })
+            .collect();
+        Some(Self {
+            anchor,
+            screen,
+            cards,
+            page,
+            pages,
+            first,
+        })
+    }
+
+    pub fn over_bridge(&self, horizontal: i32, vertical: i32) -> bool {
+        let mut bridge = self.screen;
+        let icon = self.anchor.icon;
+        let pad = (6.0 * self.anchor.scale).round() as i32;
+        match self.anchor.edge {
+            Edge::Top => bridge.top = icon.bottom - pad,
+            Edge::Bottom => bridge.bottom = icon.top + pad,
+            Edge::Left => bridge.left = icon.right - pad,
+            Edge::Right => bridge.right = icon.left + pad,
+        }
+        contains(bridge, horizontal, vertical) || contains(icon, horizontal, vertical)
+    }
+
+    pub fn hit(&self, windows: &[AppWindow], horizontal: i32, vertical: i32) -> Option<Hit> {
+        let scale = self.anchor.scale;
+        let width = self.screen.right - self.screen.left;
+        let height = self.screen.bottom - self.screen.top;
+        if !(0..width).contains(&horizontal) || !(0..height).contains(&vertical) {
+            return None;
+        }
+        if self.pages > 1 && vertical >= height - (FOOTER * scale).round() as i32 {
+            let button = (32.0 * scale).round() as i32;
+            if horizontal < button && self.page > 0 {
+                return Some(Hit::Page(self.page - 1));
+            }
+            if horizontal >= width - button && self.page + 1 < self.pages {
+                return Some(Hit::Page(self.page + 1));
+            }
+            return None;
+        }
+        let index = self
+            .cards
+            .iter()
+            .position(|&card| contains(card, horizontal, vertical))?;
+        let card = self.cards[index];
+        let window = windows.get(self.first + index)?;
+        let (minimize, close) = buttons((card.right - card.left) as f32 / scale, self.anchor.macos);
+        let local_x = (horizontal - card.left) as f32 / scale;
+        let local_y = (vertical - card.top) as f32 / scale;
+        let inside =
+            |center: f32| (local_y - HEADER / 2.0).abs() < 12.0 && (local_x - center).abs() < 12.0;
+        let action = if inside(close) {
+            Action::Close
+        } else if inside(minimize) {
+            if window.minimized {
+                Action::Restore
+            } else {
+                Action::Minimize
+            }
+        } else {
+            Action::Activate
+        };
+        Some(Hit::Window(window.target, action))
+    }
+}
+
+pub(super) fn thumbnail_rect(
+    card: WinRect,
+    source: WinSize,
+    scale: f32,
+    minimized: bool,
+) -> Option<WinRect> {
+    let pad = ((PAD + 2.0) * scale).round() as i32;
+    let top = card.top + ((HEADER + 2.0) * scale).round() as i32;
+    let bottom = card.bottom
+        - pad
+        - if minimized {
+            (21.0 * scale).round() as i32
+        } else {
+            0
+        };
+    let width = card.right - card.left - 2 * pad;
+    let height = bottom - top;
+    if source.cx < 1 || source.cy < 1 || width < 1 || height < 1 {
+        return None;
+    }
+    let ratio = (width as f32 / source.cx as f32)
+        .min(height as f32 / source.cy as f32)
+        .min(1.0);
+    let fitted_width = ((source.cx as f32 * ratio).round() as i32).max(1);
+    let fitted_height = ((source.cy as f32 * ratio).round() as i32).max(1);
+    let left = card.left + pad + (width - fitted_width) / 2;
+    let top = top + (height - fitted_height) / 2;
+    Some(WinRect {
+        left,
+        top,
+        right: left + fitted_width,
+        bottom: top + fitted_height,
+    })
+}

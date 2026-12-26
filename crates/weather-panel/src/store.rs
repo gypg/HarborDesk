@@ -169,12 +169,44 @@ impl Store {
     }
 
     pub(crate) fn share(&self, place: &Place, weather: &crate::WeatherNow, now: u64) -> Result<(), String> {
+        self.share_forecast(place, &json!({"current":{
+            "temperature_2m":weather.temperature_c, "weather_code":weather.code,
+            "apparent_temperature":weather.apparent_c, "relative_humidity_2m":weather.humidity_pct,
+            "wind_speed_10m":weather.wind_kmh, "is_day":u8::from(weather.is_day),
+        }}), now)
+    }
+
+    pub fn share_forecast(&self, place: &Place, forecast: &Value, now: u64) -> Result<(), String> {
         let (saved, identity) = self.selection().ok_or("地点尚未确认")?;
         if &saved != place {
             return Err("已切换地点".into());
         }
-        let data = json!({"selection": identity, "received": now,
-            "temperature": weather.temperature_c, "code": weather.code});
+        let measure = |value: &Value, low: f64, high: f64| value.as_f64().filter(|number| (low..=high).contains(number));
+        let code = |value: &Value| value.as_u64().filter(|number| *number <= 999);
+        let current = &forecast["current"];
+        let temperature = measure(&current["temperature_2m"], -90., 60.).ok_or("缺少有效的实况温度")?;
+        let forecast_days = &forecast["daily"];
+        let mut daily = Vec::new();
+        for index in 0..4 {
+            let Some(date) = forecast_days["time"][index].as_str() else { continue };
+            if date.len() != 10 || !date.bytes().enumerate().all(|(position, byte)| {
+                if matches!(position, 4 | 7) { byte == b'-' } else { byte.is_ascii_digit() }
+            }) { continue; }
+            daily.push(json!({
+                "date":date, "code":code(&forecast_days["weather_code"][index]),
+                "high":measure(&forecast_days["temperature_2m_max"][index], -90., 60.),
+                "low":measure(&forecast_days["temperature_2m_min"][index], -90., 60.),
+            }));
+        }
+        let data = json!({
+            "selection":identity,"received":now,"temperature":temperature,"code":code(&current["weather_code"]),
+            "feels":measure(&current["apparent_temperature"], -100., 70.),
+            "humidity":measure(&current["relative_humidity_2m"], 0., 100.),
+            "wind":measure(&current["wind_speed_10m"], 0., 500.),
+            "pressure":measure(&current["surface_pressure"], 100., 1200.),
+            "isDay":current["is_day"].as_u64().filter(|value| *value <= 1),
+            "daily":daily,
+        });
         let temporary = self.temporary_path();
         write_new(&temporary, data.to_string().as_bytes())?;
         let result = rename_replace(&temporary, &self.dir.join(SUMMARY));
@@ -186,19 +218,27 @@ impl Store {
         result
     }
 
-    pub fn compact_weather(&self, now: u64) -> Option<String> {
+    pub fn cached_weather(&self, now: u64) -> Option<Value> {
         let mut bytes = Vec::new();
-        File::open(self.dir.join(SUMMARY)).ok()?.take(1025).read_to_end(&mut bytes).ok()?;
-        if bytes.len() > 1024 {
+        File::open(self.dir.join(SUMMARY)).ok()?.take(MAX_BYTES + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > MAX_BYTES {
             return None;
         }
         let data: Value = serde_json::from_slice(&bytes).ok()?;
         let temperature = data["temperature"].as_f64()?;
-        let code = data["code"].as_u64()?;
-        if now.checked_sub(data["received"].as_u64()?)? > MAX_AGE
-            || !(-90.0..=60.0).contains(&temperature) || code > 999
+        if data["received"].as_u64()? > now || !(-90.0..=60.0).contains(&temperature)
             || data["selection"].as_str()? != self.selection()?.1
         {
+            return None;
+        }
+        Some(data)
+    }
+
+    pub fn compact_weather(&self, now: u64) -> Option<String> {
+        let data = self.cached_weather(now)?;
+        let temperature = data["temperature"].as_f64()?;
+        let code = data["code"].as_u64()?;
+        if now.checked_sub(data["received"].as_u64()?)? > MAX_AGE || code > 999 {
             return None;
         }
         Some(format!("{temperature:.0}°  {}", crate::describe_code(code as u32)))
@@ -457,6 +497,29 @@ mod tests {
 
     fn sample() -> Place {
         Place::local(1799489, "东兴区", "四川省", "内江市", 29.62419, 105.13662)
+    }
+
+    #[test]
+    fn partial_forecast_has_no_invented_numbers_and_survives_failed_refresh() {
+        let dir = temp_dir("partial");
+        let store = Store::at(&dir);
+        store.save(&sample()).unwrap();
+        let forecast = json!({"current":{"temperature_2m":12}, "daily":{"time":["2026-12-27"]}});
+        store.share_forecast(&sample(), &forecast, 20).unwrap();
+        let cached = store.cached_weather(20).unwrap();
+        assert_eq!(cached["temperature"], 12.0);
+        assert_eq!(cached["daily"][0]["date"], "2026-12-27");
+        assert!(cached["daily"][0]["high"].is_null());
+        assert!(cached["daily"][0]["low"].is_null());
+        assert!(cached["humidity"].is_null());
+        assert!(store.compact_weather(20).is_none());
+        assert!(store.share_forecast(&sample(), &json!({"current":{}}), 21).is_err());
+        assert_eq!(store.cached_weather(20 + MAX_AGE + 1).unwrap(), cached);
+        store.save(&Place::manual(51.5, 0.)).unwrap();
+        assert!(store.cached_weather(23).is_none());
+        assert!(store.share_forecast(&sample(), &forecast, 24).is_err());
+        store.clear().unwrap();
+        fs::remove_dir(dir).unwrap();
     }
 
     #[test]

@@ -196,6 +196,16 @@ pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     }
     result
 }
+pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
+    let temp = target.with_extension(format!("{}.tmp", nonce()));
+    write_new(&temp, bytes)?;
+    if let Err(error) = atomic_replace(&temp, target) {
+        let _ = fs::remove_file(temp);
+        return Err(error);
+    }
+    Ok(())
+}
+
 pub(crate) fn atomic_replace(temp: &Path, target: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {

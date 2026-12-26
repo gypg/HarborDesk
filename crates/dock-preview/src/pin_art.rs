@@ -76,6 +76,39 @@ pub(crate) fn load(program: &Program) -> PinArt {
     }
 }
 
+pub(crate) fn folder(macos: bool) -> PinArt {
+    use std::sync::OnceLock;
+    static CLASSIC: OnceLock<PinArt> = OnceLock::new();
+    static FUSION: OnceLock<PinArt> = OnceLock::new();
+    let cache = if macos { &CLASSIC } else { &FUSION };
+    cache.get_or_init(|| {
+        let mut pixels = vec![0; SIDE * SIDE];
+        let mut layer = |left: usize, top: usize, right: usize, bottom: usize, radius: f32, rgb: [u8; 3]| {
+            for row in top..bottom {
+                for column in left..right {
+                    let edge_x = (column - left).min(right - 1 - column) as f32 + 0.5;
+                    let edge_y = (row - top).min(bottom - 1 - row) as f32 + 0.5;
+                    let distance = (radius - edge_x).max(0.).hypot((radius - edge_y).max(0.));
+                    if distance < radius {
+                        let depth = (row - top) as u8;
+                        pixels[row * SIDE + column] = premultiply([
+                            rgb[2].saturating_sub(depth / 2), rgb[1].saturating_sub(depth), rgb[0].saturating_sub(depth / 2),
+                        ], 255);
+                    }
+                }
+            }
+        };
+        let back = if macos { [42, 148, 218] } else { [231, 147, 35] };
+        layer(4, 8, 30, 30, 5., back);
+        layer(4, 14, 60, 55, 6., back);
+        layer(10, 17, 54, 36, 3., [209, 226, 241]);
+        layer(8, 20, 56, 37, 3., [250, 252, 255]);
+        layer(3, 24, 61, 56, 6., if macos { [98, 206, 255] } else { [255, 209, 85] });
+        layer(23, 40, 41, 43, 1.5, [255, 255, 255]);
+        PinArt::new(pixels, false)
+    }).clone()
+}
+
 #[cfg(windows)]
 pub(crate) fn load_from_path_or_hwnd(
     path: &Path,

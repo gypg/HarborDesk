@@ -5,8 +5,12 @@
 //! delivering real release discovery, streaming downloads with live progress/speed,
 //! integrity verification, and atomic self-replacement on Windows.
 
+use harbor_update_catalog::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+mod install;
+#[cfg(all(windows, target_env = "msvc"))]
+pub(crate) use install::check_running_version;
 mod throughput;
 use std::{
     cmp::Ordering,
@@ -112,6 +116,13 @@ struct ChannelProbePlanItem {
 }
 
 #[derive(Clone, Debug)]
+struct StagedPackage {
+    executable: PathBuf,
+    package_sha256: String,
+    executable_sha256: String,
+}
+
+#[derive(Clone, Debug)]
 struct UpdaterRuntime {
     status: String,
     current_version: String,
@@ -122,8 +133,7 @@ struct UpdaterRuntime {
     total_bytes: u64,
     percent: u8,
     speed_bps: u64,
-    verified_sha256: Option<String>,
-    staged_exe: Option<PathBuf>,
+    staged: Option<StagedPackage>,
     error: String,
     source_manual: bool,
     cancel_flag: Option<Arc<AtomicBool>>,
@@ -145,8 +155,7 @@ impl Default for UpdaterRuntime {
             total_bytes: 0,
             percent: 0,
             speed_bps: 0,
-            verified_sha256: None,
-            staged_exe: None,
+            staged: None,
             error: String::new(),
             source_manual: false,
             cancel_flag: None,
@@ -155,6 +164,52 @@ impl Default for UpdaterRuntime {
             resumed_bytes: 0,
             probe: ChannelProbeState::default(),
         }
+    }
+}
+
+impl UpdaterRuntime {
+    fn newer_release(&self) -> Option<&ReleaseInfo> {
+        let current = Version::parse(&self.current_version).ok()?;
+        self.latest.as_ref().filter(|release| {
+            Version::parse(&release.version).is_ok_and(|version| version > current)
+        })
+    }
+
+    fn record_release(&mut self, latest: Option<ReleaseInfo>) {
+        if self.latest != latest {
+            self.staged = None;
+            self.downloaded_bytes = 0;
+            self.total_bytes = 0;
+            self.percent = 0;
+            self.resumed_bytes = 0;
+        }
+        self.latest = latest;
+        self.update_available = self.newer_release().is_some();
+        self.error.clear();
+        if !self.update_available {
+            self.staged = None;
+            self.status = "up_to_date".into();
+        } else if self.staged.as_ref().is_some_and(|package| package.executable.is_file()) {
+            self.status = "ready".into();
+        } else {
+            self.staged = None;
+            self.status = "available".into();
+        }
+    }
+
+    fn ready_package(&self) -> Option<&StagedPackage> {
+        self.newer_release()?;
+        self.staged.as_ref().filter(|package| self.status == "ready" && package.executable.is_file())
+    }
+
+    fn confirm_install(&self, version: &str, target: &str, actual: &str) -> Result<&StagedPackage, String> {
+        if target.is_empty() || target != actual {
+            return Err("更新目标与运行中的程序不一致，请重新确认路径".into());
+        }
+        if self.newer_release().is_none_or(|release| release.version != version) {
+            return Err("更新版本已变化，请重新检查更新".into());
+        }
+        self.ready_package().ok_or_else(|| "更新包尚未就绪，请重新下载".into())
     }
 }
 
@@ -330,11 +385,13 @@ pub fn state_json() -> Value {
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
+    let ready = st.ready_package();
+    let missing = st.status == "ready" && ready.is_none();
     let skipped = st
         .latest
         .as_ref()
         .is_some_and(|r| !ui.skipped_version.is_empty() && ui.skipped_version == r.version);
-    let should_auto_prompt = st.update_available
+    let should_auto_prompt = st.update_available && !missing
         && matches!(st.status.as_str(), "available" | "ready")
         && !skipped
         && ui.last_prompt_day != today;
@@ -343,7 +400,7 @@ pub fn state_json() -> Value {
         "repo": GITHUB_REPO,
         "releasesPage": GITHUB_RELEASES_PAGE,
         "currentVersion": cur,
-        "status": st.status,
+        "status": if missing { "error" } else { &st.status },
         "checkedAt": st.checked_at,
         "updateAvailable": st.update_available,
         "latest": st.latest,
@@ -351,9 +408,9 @@ pub fn state_json() -> Value {
         "totalBytes": st.total_bytes,
         "percent": st.percent,
         "speedBps": st.speed_bps,
-        "verifiedSha256": st.verified_sha256,
-        "readyToInstall": st.staged_exe.as_ref().is_some_and(|p| p.is_file()),
-        "error": st.error,
+        "verifiedSha256": ready.map(|package| &package.package_sha256),
+        "readyToInstall": ready.is_some(),
+        "error": if missing { "更新包已失效，请重新下载" } else { &st.error },
         "sourceManual": st.source_manual,
         "skippedVersion": ui.skipped_version,
         "shouldAutoPrompt": should_auto_prompt,
@@ -1071,28 +1128,9 @@ pub fn start_check(manual: bool) -> Value {
             let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
             st.checked_at = now_hm;
             match outcome {
-                Ok(Some(rel)) => {
-                    let newer = compare_versions(&rel.version, &current) == Ordering::Greater;
-                    st.update_available = newer;
-                    st.latest = Some(rel);
-                    st.error.clear();
-                    if newer {
-                        if st.staged_exe.as_ref().is_some_and(|p| p.is_file()) {
-                            st.status = "ready".to_string();
-                        } else {
-                            st.status = "available".to_string();
-                        }
-                    } else {
-                        st.status = "up_to_date".to_string();
-                    }
-                }
-                Ok(None) => {
-                    st.update_available = false;
-                    st.latest = None;
-                    st.error.clear();
-                    st.status = "up_to_date".to_string();
-                }
+                Ok(latest) => st.record_release(latest),
                 Err(err) => {
+                    st.record_release(None);
                     harbor_app_preferences::runtime_log::warn(
                         "updater",
                         format!("检查更新失败：{err}"),
@@ -1112,18 +1150,18 @@ pub fn start_check(manual: bool) -> Value {
 pub fn start_download() -> Result<Value, String> {
     let (release, cancel) = {
         let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
-        if matches!(st.status.as_str(), "downloading" | "verifying" | "installing") {
+        if matches!(st.status.as_str(), "checking" | "downloading" | "verifying" | "installing") {
             drop(st);
             return Ok(state_json());
         }
         if st.probe.running {
             return Err("更新线路正在测速，请稍后下载".into());
         }
-        let Some(rel) = st.latest.clone() else {
-            return Err("请先检查更新以获取可下载版本".into());
+        let Some(rel) = st.newer_release().cloned() else {
+            return Err("没有比当前程序更新的版本，请重新检查更新".into());
         };
-        if rel.asset_url.trim().is_empty() {
-            return Err("该 GitHub 版本未附带 Windows 可执行安装包，请前往发布页查看".into());
+        if rel.asset_url.trim().is_empty() || rel.sha256_url.as_deref().is_none_or(|url| url.trim().is_empty()) {
+            return Err("缺少 Windows 程序包或 SHA-256 校验清单，请前往发布页查看".into());
         }
         let cancel = Arc::new(AtomicBool::new(false));
         st.status = "downloading".to_string();
@@ -1131,8 +1169,7 @@ pub fn start_download() -> Result<Value, String> {
         st.total_bytes = rel.asset_size;
         st.percent = 0;
         st.speed_bps = 0;
-        st.verified_sha256 = None;
-        st.staged_exe = None;
+        st.staged = None;
         st.error.clear();
         st.cancel_flag = Some(cancel.clone());
         st.active_channel = "正在连接更新下载通道…".to_string();
@@ -1149,18 +1186,17 @@ pub fn start_download() -> Result<Value, String> {
             st.cancel_flag = None;
             st.speed_bps = 0;
             match res {
-                Ok((staged_exe, sha_hex)) => {
-                    st.staged_exe = Some(staged_exe);
-                    st.verified_sha256 = Some(sha_hex);
-                    st.percent = 100;
-                    st.error.clear();
-                    st.status = "ready".to_string();
-                }
-                Err(err) if err == "__CANCELLED__" => {
+                _ if cancel.load(AtomicOrdering::Relaxed) => {
                     st.downloaded_bytes = 0;
                     st.percent = 0;
                     st.error.clear();
-                    st.status = "available".to_string();
+                    st.status = "available".into();
+                }
+                Ok(package) => {
+                    st.staged = Some(package);
+                    st.percent = 100;
+                    st.error.clear();
+                    st.status = "ready".to_string();
                 }
                 Err(err) => {
                     harbor_app_preferences::runtime_log::error(
@@ -1188,92 +1224,22 @@ pub fn cancel_download() -> Value {
 }
 
 /// Launches the detached self-replacement script and returns Ok so the caller can exit cleanly.
-pub fn install_staged_update() -> Result<String, String> {
-    #[cfg(not(windows))]
-    {
-        Err("自动替换安装仅支持 Windows".into())
+pub fn install_staged_update(version: &str, target: &str) -> Result<String, String> {
+    let build = crate::build_info();
+    let package = {
+        let mut state = runtime().lock().unwrap_or_else(|error| error.into_inner());
+        let package = state.confirm_install(version, target, &build.executable_path)?.clone();
+        state.status = "installing".into();
+        package
+    };
+    if let Err(error) = install::launch(build, &package, version) {
+        let mut state = runtime().lock().unwrap_or_else(|error| error.into_inner());
+        state.staged = None;
+        state.status = "error".into();
+        state.error = error.clone();
+        return Err(error);
     }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-        let (staged, ver) = {
-            let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
-            let Some(path) = st.staged_exe.clone() else {
-                return Err("更新包尚未就绪，请先下载".into());
-            };
-            if !path.is_file() {
-                return Err("已下载的新版程序不存在，请重新下载".into());
-            }
-            st.status = "installing".to_string();
-            let v = st
-                .latest
-                .as_ref()
-                .map(|r| r.version.clone())
-                .unwrap_or_else(|| "latest".to_string());
-            (path, v)
-        };
-
-        let target_exe = std::env::current_exe()
-            .map_err(|e| format!("无法获取当前程序路径：{e}"))?;
-        let updates_root = updates_dir()?;
-        fs::create_dir_all(&updates_root).map_err(|e| format!("创建更新目录失败：{e}"))?;
-        let script_path = updates_root.join("apply_update.ps1");
-
-        let esc_ps = |p: &Path| p.to_string_lossy().replace('\'', "''");
-        let script = format!(
-            r#"$ErrorActionPreference = 'Stop'
-$target = '{target}'
-$staged = '{staged}'
-$backup = "$target.bak"
-Start-Sleep -Milliseconds 600
-for ($i = 0; $i -lt 32; $i++) {{
-  $running = Get-Process -Name 'HarborDock' -ErrorAction SilentlyContinue
-  if (-not $running) {{ break }}
-  if ($i -eq 4) {{
-    $running | Stop-Process -Force -ErrorAction SilentlyContinue
-  }}
-  Start-Sleep -Milliseconds 250
-}}
-try {{
-  if (Test-Path -LiteralPath $target) {{
-    Copy-Item -LiteralPath $target -Destination $backup -Force
-  }}
-  Copy-Item -LiteralPath $staged -Destination $target -Force
-  Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue
-  Start-Process -FilePath $target -ArgumentList '--edge-dock' -WindowStyle Hidden
-  Start-Sleep -Milliseconds 800
-  Start-Process -FilePath $target -ArgumentList '--studio','settings'
-}} catch {{
-  if (Test-Path -LiteralPath $backup) {{
-    Copy-Item -LiteralPath $backup -Destination $target -Force -ErrorAction SilentlyContinue
-  }}
-}}
-"#,
-            target = esc_ps(&target_exe),
-            staged = esc_ps(&staged),
-        );
-        fs::write(&script_path, script.as_bytes())
-            .map_err(|e| format!("写入更新安装脚本失败：{e}"))?;
-
-        std::process::Command::new("powershell.exe")
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-WindowStyle",
-                "Hidden",
-                "-File",
-            ])
-            .arg(&script_path)
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-            .map_err(|e| format!("启动自动更新安装器失败：{e}"))?;
-
-        Ok(format!("正在安装 HarborDock v{ver} 并自动重启…"))
-    }
+    Ok(format!("正在安装 HarborDock v{version} 并自动重启…"))
 }
 
 fn updates_dir() -> Result<PathBuf, String> {
@@ -1457,7 +1423,7 @@ fn fetch_expected_sha256(
 fn perform_download_and_stage(
     rel: &ReleaseInfo,
     cancel: &Arc<AtomicBool>,
-) -> Result<(PathBuf, String), String> {
+) -> Result<StagedPackage, String> {
     let mut state = shell_state::load_from_env();
     if normalize_update_channel_mode(&state.update_channel_mode) == "preferred-ip"
         && effective_update_preferred_ip(&state).is_none()
@@ -1487,6 +1453,7 @@ fn perform_download_and_stage(
     let root = updates_dir()?;
     let ver_dir = root.join(sanitize_dir_segment(&rel.version));
     fs::create_dir_all(&ver_dir).map_err(|e| format!("创建更新暂存目录失败：{e}"))?;
+    harbor_update_installer::safe_directory(&ver_dir)?;
 
     let safe_name = sanitize_file_name(&rel.asset_name);
     let part_path = ver_dir.join(format!("{safe_name}.part"));
@@ -1501,21 +1468,17 @@ fn perform_download_and_stage(
     } else {
         None
     };
-    let checksum = rel.sha256_url.as_deref().map(|url| {
-        let mut sources = build_checksum_candidates(url, &state);
-        if speed.is_some() {
-            sources.sort_by_key(|source| candidates.iter().position(|item| item.id == source.id).unwrap_or(usize::MAX));
-        }
-        fetch_expected_sha256(&sources, &rel.asset_name, cancel)
-    });
+    let url = rel.sha256_url.as_deref().ok_or("发布页缺少 SHA-256 校验清单")?;
+    let mut sources = build_checksum_candidates(url, &state);
+    if speed.is_some() {
+        sources.sort_by_key(|source| candidates.iter().position(|item| item.id == source.id).unwrap_or(usize::MAX));
+    }
+    let checksum = fetch_expected_sha256(&sources, &rel.asset_name, cancel);
     if cancel.load(AtomicOrdering::Relaxed) {
         let _ = fs::remove_file(&part_path);
         return Err("__CANCELLED__".into());
     }
-    let expected_sha = checksum.transpose()?;
-    if expected_sha.is_none() {
-        let _ = fs::remove_file(&part_path);
-    }
+    let expected_sha = checksum?;
 
     let mut failures = Vec::new();
     for (idx, candidate) in candidates.iter().enumerate() {
@@ -1604,29 +1567,31 @@ fn perform_download_and_stage(
                         continue;
                     }
                 };
-                if let Some(ref expected) = expected_sha {
-                    if !expected.eq_ignore_ascii_case(&actual_sha) {
-                        let _ = fs::remove_file(&part_path);
-                        let msg = format!(
-                            "SHA-256 校验失败（预期 {}…，实际 {}…）",
-                            &expected[..expected.len().min(12)],
-                            &actual_sha[..actual_sha.len().min(12)]
-                        );
-                        harbor_app_preferences::runtime_log::warn(
-                            "updater",
-                            format!("通道 [{}] 校验失败，切换下一通道：{msg}", candidate.label),
-                        );
-                        failures.push(format!("{}：{msg}", candidate.label));
-                        continue;
-                    }
+                if !expected_sha.eq_ignore_ascii_case(&actual_sha) {
+                    let _ = fs::remove_file(&part_path);
+                    let msg = format!(
+                        "SHA-256 校验失败（预期 {}…，实际 {}…）",
+                        &expected_sha[..expected_sha.len().min(12)],
+                        &actual_sha[..actual_sha.len().min(12)]
+                    );
+                    harbor_app_preferences::runtime_log::warn(
+                        "updater",
+                        format!("通道 [{}] 校验失败，切换下一通道：{msg}", candidate.label),
+                    );
+                    failures.push(format!("{}：{msg}", candidate.label));
+                    continue;
                 }
                 let _ = fs::remove_file(&final_path);
                 if let Err(err) = fs::rename(&part_path, &final_path) {
                     let _ = fs::remove_file(&part_path);
                     return Err(format!("保存下载包失败：{err}"));
                 }
-                match extract_or_validate_exe(&final_path, &ver_dir) {
+                match extract_or_validate_exe(&final_path, &ver_dir, &actual_sha) {
                     Ok(staged_exe) => {
+                        let executable_sha256 = install::verify_payload(&staged_exe, &rel.version)?;
+                        if staged_exe == final_path && executable_sha256 != actual_sha {
+                            return Err("暂存程序内容已变化，请重新下载".into());
+                        }
                         remember_working_channel(&candidate.id, &candidate.label, true);
                         if let Ok(mut st) = runtime().lock() {
                             st.active_channel = candidate.label.clone();
@@ -1636,7 +1601,11 @@ fn perform_download_and_stage(
                                 format!("通过 {} 下载并校验完成", candidate.label)
                             };
                         }
-                        return Ok((staged_exe, actual_sha));
+                        return Ok(StagedPackage {
+                            executable: staged_exe,
+                            package_sha256: actual_sha,
+                            executable_sha256,
+                        });
                     }
                     Err(err) => {
                         let _ = fs::remove_file(&final_path);
@@ -1675,8 +1644,7 @@ fn perform_download_and_stage(
         )
     };
     let saved = fs::metadata(&part_path).map(|meta| meta.len()).unwrap_or(0);
-    if expected_sha.is_some()
-        && saved > 0
+    if saved > 0
         && saved < MAX_PACKAGE_BYTES
         && (rel.asset_size == 0 || saved < rel.asset_size)
     {
@@ -1686,92 +1654,51 @@ fn perform_download_and_stage(
     Err(summary)
 }
 
-fn extract_or_validate_exe(downloaded: &Path, ver_dir: &Path) -> Result<PathBuf, String> {
+fn extract_or_validate_exe(downloaded: &Path, ver_dir: &Path, digest: &str) -> Result<PathBuf, String> {
     let ext = downloaded
         .extension()
         .and_then(|s| s.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
     if ext == "exe" {
-        validate_pe_binary(downloaded)?;
         return Ok(downloaded.to_path_buf());
     }
     if ext != "zip" {
         return Err(format!("不支持的更新包格式：.{ext}"));
     }
 
-    let extract_dir = ver_dir.join("extracted");
-    let _ = fs::remove_dir_all(&extract_dir);
-    fs::create_dir_all(&extract_dir).map_err(|e| format!("创建解压目录失败：{e}"))?;
-
-    #[cfg(windows)]
+    let locked = harbor_update_installer::regular_read(downloaded)?;
+    if harbor_update_installer::hash_file(downloaded)? != digest {
+        return Err("暂存的更新包已变化，请重新下载".into());
+    }
+    let mut archive = zip::ZipArchive::new(locked).map_err(|error| format!("读取压缩包失败：{error}"))?;
+    let name = {
+        let mut names = archive.file_names().filter(|name| {
+            Path::new(name).file_name().is_some_and(|file| file.eq_ignore_ascii_case("HarborDock.exe"))
+        });
+        let first = names.next().ok_or("更新压缩包中未找到 HarborDock.exe")?;
+        if names.next().is_some() {
+            return Err("更新压缩包中存在多份 HarborDock.exe，无法确认更新目标".into());
+        }
+        first.to_owned()
+    };
+    let entry = archive.by_name(&name).map_err(|error| error.to_string())?;
+    let expected = entry.size();
+    if !entry.is_file() || entry.encrypted() || entry.enclosed_name().is_none()
+        || !(512 * 1024..=MAX_PACKAGE_BYTES).contains(&expected)
     {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let esc = |p: &Path| p.to_string_lossy().replace('\'', "''");
-        let cmd = format!(
-            "Expand-Archive -LiteralPath '{}' -DestinationPath '{}' -Force",
-            esc(downloaded),
-            esc(&extract_dir)
-        );
-        let status = std::process::Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command", &cmd])
-            .creation_flags(CREATE_NO_WINDOW)
-            .status()
-            .map_err(|e| format!("解压更新包失败：{e}"))?;
-        if !status.success() {
-            return Err("解压更新压缩包失败，请重试或前往 GitHub 手动下载".into());
-        }
+        return Err("压缩包中的程序文件无效".into());
     }
-
-    let exe = find_exe_recursive(&extract_dir)
-        .ok_or_else(|| "更新压缩包中未找到 HarborDock.exe".to_string())?;
-    validate_pe_binary(&exe)?;
+    let pending = ver_dir.join(format!("{}.part", harbor_update_installer::nonce()));
+    let exe = ver_dir.join("HarborDock.unpacked.exe");
+    let mut output = fs::File::create_new(&pending).map_err(|error| error.to_string())?;
+    let copied = std::io::copy(&mut entry.take(expected + 1), &mut output);
+    drop(output);
+    if !matches!(copied, Ok(size) if size == expected) || fs::rename(&pending, &exe).is_err() {
+        let _ = fs::remove_file(&pending);
+        return Err("解压更新程序失败，请重试或前往发布页手动下载".into());
+    }
     Ok(exe)
-}
-
-fn find_exe_recursive(dir: &Path) -> Option<PathBuf> {
-    let mut fallback: Option<PathBuf> = None;
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(cur) = stack.pop() {
-        let Ok(rd) = fs::read_dir(&cur) else {
-            continue;
-        };
-        for entry in rd.flatten() {
-            let p = entry.path();
-            if p.is_dir() {
-                stack.push(p);
-            } else if p.is_file() {
-                let name = p
-                    .file_name()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("")
-                    .to_ascii_lowercase();
-                if name == "harbordock.exe" {
-                    return Some(p);
-                }
-                if name.ends_with(".exe") && fallback.is_none() {
-                    fallback = Some(p);
-                }
-            }
-        }
-    }
-    fallback
-}
-
-fn validate_pe_binary(path: &Path) -> Result<(), String> {
-    let meta = fs::metadata(path).map_err(|e| format!("无法读取新版程序：{e}"))?;
-    if meta.len() < 512 * 1024 {
-        return Err("下载的程序体积异常偏小，已中止安装".into());
-    }
-    let mut f = fs::File::open(path).map_err(|e| format!("无法打开新版程序：{e}"))?;
-    let mut magic = [0u8; 2];
-    f.read_exact(&mut magic)
-        .map_err(|e| format!("读取可执行文件头失败：{e}"))?;
-    if &magic != b"MZ" {
-        return Err("下载的文件不是有效的 Windows 可执行程序（PE 头校验失败）".into());
-    }
-    Ok(())
 }
 
 pub fn normalize_version_str(raw: &str) -> String {
@@ -1835,6 +1762,23 @@ pub fn compare_versions(a: &str, b: &str) -> Ordering {
     }
 }
 
+fn asset_score(lowercase: &str) -> i32 {
+    if lowercase == "harbordock.exe" {
+        return 100;
+    }
+    if !lowercase.ends_with(".zip")
+        || !lowercase.starts_with("harbordock")
+        || ["source", "-src", "symbols", "arm64"].iter().any(|part| lowercase.contains(part))
+    {
+        return 0;
+    }
+    if lowercase.contains("windows") || lowercase.contains("x64") || lowercase.contains("便携") {
+        85
+    } else {
+        70
+    }
+}
+
 pub fn parse_github_releases_json(
     raw: &str,
     _current_version: &str,
@@ -1869,10 +1813,10 @@ pub fn parse_github_releases_json_with_options(
             .trim()
             .to_string();
         let ver = normalize_version_str(&tag);
-        if ver.is_empty() {
+        let Ok(parsed) = Version::parse(&ver) else {
             continue;
-        }
-        let prerelease = item
+        };
+        let prerelease = parsed.preview().is_some() || item
             .get("prerelease")
             .and_then(Value::as_bool)
             .unwrap_or(false);
@@ -1929,22 +1873,7 @@ pub fn parse_github_releases_json_with_options(
                 sha256_url = Some(aurl.to_string());
                 continue;
             }
-            if low.contains("source") || low.contains("-src") {
-                continue;
-            }
-            let score = if low == "harbordock.exe" {
-                100
-            } else if low.ends_with(".exe") {
-                90
-            } else if low.ends_with(".zip")
-                && (low.contains("windows") || low.contains("x64") || aname.contains("便携"))
-            {
-                85
-            } else if low.ends_with(".zip") {
-                70
-            } else {
-                0
-            };
+            let score = asset_score(&low);
             if score > 0 && chosen.as_ref().is_none_or(|c| score > c.0) {
                 chosen = Some((score, aname.to_string(), aurl.to_string(), asize));
             }
@@ -2076,7 +2005,7 @@ pub fn parse_github_releases_atom_with_options(
             .unwrap_or(after_tag.len());
         let tag = after_tag[..tag_end].trim().to_string();
         let ver = normalize_version_str(&tag);
-        if ver.is_empty() {
+        if Version::parse(&ver).is_err() {
             continue;
         }
         let name = extract_xml_tag(entry, "title")
@@ -2148,22 +2077,7 @@ pub fn parse_github_expanded_assets_html(
             sha256_url = Some(full_url);
             continue;
         }
-        if low.contains("source") {
-            continue;
-        }
-        let score = if low == "harbordock.exe" {
-            100
-        } else if low.ends_with(".exe") {
-            90
-        } else if low.ends_with(".zip")
-            && (low.contains("windows") || low.contains("x64") || aname.contains("便携"))
-        {
-            85
-        } else if low.ends_with(".zip") {
-            70
-        } else {
-            0
-        };
+        let score = asset_score(&low);
         if score > 0 && chosen.as_ref().is_none_or(|c| score > c.0) {
             chosen = Some((score, aname.to_string(), full_url));
         }
@@ -3192,6 +3106,124 @@ fn parse_http_url(url: &str) -> Result<(bool, String, u16, String), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_release(version: &str) -> ReleaseInfo {
+        let sample = json!({
+            "tag_name": format!("v{version}"),
+            "assets": [
+                {"name":"HarborDock.exe", "browser_download_url":"https://example.invalid/HarborDock.exe"},
+                {"name":"SHA256SUMS.txt", "browser_download_url":"https://example.invalid/SHA256SUMS.txt"}
+            ]
+        });
+        parse_github_releases_json(&sample.to_string(), "0.7.3").unwrap().unwrap()
+    }
+
+    #[test]
+    fn stable_channel_ignores_unmarked_previews_and_invalid_tags() {
+        let sample = r#"[{"tag_name":"v0.7.4-preview.1","prerelease":false},
+            {"tag_name":"v999.0.0-local"},{"tag_name":"v0.7.3"}]"#;
+        let latest = parse_github_releases_json_with_options(sample, "0.7.3", false).unwrap().unwrap();
+        assert_eq!(latest.version, "0.7.3");
+        assert!(test_release("0.7.4-preview.1").prerelease);
+    }
+
+    #[test]
+    fn installer_helper_is_never_selected_as_the_dock() {
+        let sample = r#"{"tag_name":"v0.7.4","assets":[
+            {"name":"harbor-update-installer.exe","browser_download_url":"https://example.invalid/helper"},
+            {"name":"HarborDock-windows-x64.zip","browser_download_url":"https://example.invalid/portable"}
+        ]}"#;
+        let release = parse_github_releases_json(sample, "0.7.3").unwrap().unwrap();
+        assert_eq!(release.asset_name, "HarborDock-windows-x64.zip");
+        let prefix = format!("/{GITHUB_REPO}/releases/download/v0.7.4");
+        let helper = format!(r#"<a href="{prefix}/harbor-update-installer.exe">helper</a>"#);
+        assert!(parse_github_expanded_assets_html(&helper, "v0.7.4").0.is_empty());
+        let portable = format!(r#"{helper}<a href="{prefix}/HarborDock-windows-x64.zip">zip</a>"#);
+        assert_eq!(parse_github_expanded_assets_html(&portable, "v0.7.4").0, release.asset_name);
+    }
+
+    #[test]
+    fn portable_zip_requires_a_single_verified_dock_and_ignores_stale_files() {
+        let directory = std::env::temp_dir().join(format!("Harbor 更新 {}", harbor_update_installer::nonce()));
+        fs::create_dir(&directory).unwrap();
+        let archive = directory.join("HarborDock-windows-x64.zip");
+        let contents = vec![0x55; 512 * 1024];
+        let pack = |names: &[&str]| {
+            let mut writer = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+            for name in names {
+                writer.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+                writer.write_all(&contents).unwrap();
+            }
+            drop(writer.finish().unwrap());
+            harbor_update_installer::hash_file(&archive).unwrap()
+        };
+        let digest = pack(&["sub/HarborDock.exe", "harbor-update-installer.exe"]);
+        assert!(extract_or_validate_exe(&archive, &directory, &"00".repeat(32)).is_err());
+        let picked = extract_or_validate_exe(&archive, &directory, &digest).unwrap();
+        assert_eq!(fs::read(&picked).unwrap(), contents);
+        assert!(install::verify_payload(&picked, "0.7.4").is_err());
+        assert!(!directory.join("harbor-update-installer.exe").exists());
+        let helper_only = pack(&["harbor-update-installer.exe"]);
+        assert!(extract_or_validate_exe(&archive, &directory, &helper_only).is_err());
+        let ambiguous = pack(&["old/HarborDock.exe", "new/HarborDock.exe"]);
+        assert!(extract_or_validate_exe(&archive, &directory, &ambiguous).is_err());
+        fs::remove_file(picked).unwrap();
+        fs::remove_file(archive).unwrap();
+        fs::remove_dir(directory).unwrap();
+    }
+
+    #[test]
+    fn preview_can_upgrade_to_stable_but_not_reinstall_or_downgrade() {
+        let mut state = UpdaterRuntime {
+            current_version: "0.7.4-preview.1".into(),
+            ..Default::default()
+        };
+        for version in ["0.7.3", "0.7.4-preview.1"] {
+            state.record_release(Some(test_release(version)));
+            assert!(!state.update_available && state.newer_release().is_none());
+            assert_eq!(state.status, "up_to_date");
+        }
+        state.record_release(Some(test_release("0.7.4")));
+        assert!(state.update_available);
+        assert_eq!(state.status, "available");
+    }
+
+    #[test]
+    fn installation_requires_current_release_copy_and_ready_state() {
+        let release = test_release("0.7.4");
+        let mut state = UpdaterRuntime {
+            current_version: "0.7.3".into(),
+            ..Default::default()
+        };
+        let staged = StagedPackage {
+            executable: std::env::current_exe().unwrap(),
+            package_sha256: "11".repeat(32),
+            executable_sha256: "22".repeat(32),
+        };
+        let actual = r"F:\试用\HarborDock.exe";
+        for next in [Some(test_release("0.8.0")), Some(ReleaseInfo {
+            asset_url: "https://example.invalid/other.zip".into(), ..release.clone()
+        }), None] {
+            state.record_release(Some(release.clone()));
+            state.staged = Some(staged.clone());
+            state.record_release(Some(release.clone()));
+            assert!(state.confirm_install("0.7.4", actual, actual).is_ok());
+            assert!(state.confirm_install("0.7.4", "other", actual).is_err());
+            assert!(state.confirm_install("0.8.0", actual, actual).is_err());
+            state.status = "checking".into();
+            assert!(state.confirm_install("0.7.4", actual, actual).is_err());
+            state.record_release(next);
+            assert!(state.staged.is_none());
+            assert!(state.confirm_install("0.7.4", actual, actual).is_err());
+        }
+        state.record_release(Some(release));
+        state.staged = Some(StagedPackage {
+            executable: staged.executable.join("missing.exe"),
+            ..staged
+        });
+        state.status = "ready".into();
+        assert!(state.confirm_install("0.7.4", actual, actual).is_err());
+    }
 
     #[test]
     fn semver_comparison_handles_previews_and_stable_releases() {

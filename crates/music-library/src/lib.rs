@@ -235,10 +235,9 @@ pub struct MusicLibrary {
 }
 
 impl MusicLibrary {
-    /// Open `%LOCALAPPDATA%/HarborDesk/Music` without creating it.
     pub fn open_default() -> Result<Self, LibraryError> {
-        let root = std::env::var_os("LOCALAPPDATA").ok_or(LibraryError::Io)?;
-        Self::open_in(PathBuf::from(root).join("HarborDesk").join("Music"))
+        let root = harbor_app_preferences::resolve_data_root_from_env().ok_or(LibraryError::Io)?;
+        Self::open_in(root.join("Music"))
     }
 
     /// Open a profile directory without writing a default configuration.

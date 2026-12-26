@@ -240,13 +240,18 @@ impl<P: AudioTransport> MusicQueue<P> {
             self.status_text = "请先添加并选择一首曲目。".into();
             return Ok(());
         };
+        self.play_by_id(&id)
+    }
+
+    pub(crate) fn play_by_id(&mut self, id: &str) -> Result<(), String> {
         self.library
-            .select(&id)
+            .select(id)
             .map_err(|error| error.to_string())?;
+        self.selected_id = Some(id.to_owned());
         self.failure_count = 0;
         self.failed_ids.clear();
         self.failure_limit = self.library.tracks().len();
-        self.start_track(&id)
+        self.start_track(id)
     }
 
     pub fn toggle_pause(&mut self) -> Result<(), String> {
@@ -768,6 +773,23 @@ mod tests {
         fn queue(&self, player: FakeTransport) -> MusicQueue<FakeTransport> {
             MusicQueue::open_in(self.profile(), player).unwrap()
         }
+    }
+
+    #[test]
+    fn stable_play_request_survives_reordering_and_rejects_deleted_rows() {
+        let _guard = TEST_MUTEX.lock().unwrap();
+        let data = TestData::new();
+        let mut panel = data.queue(FakeTransport::default());
+        let mut studio = data.queue(FakeTransport::default());
+        studio.add_files([data.wav("a", "one.wav"), data.wav("b", "two.wav")]).unwrap();
+        let deleted = studio.tracks()[0].id().to_owned();
+        let requested = studio.tracks()[1].id().to_owned();
+        studio.select_index(0).unwrap();
+        studio.remove_selected().unwrap();
+        panel.play_by_id(&requested).unwrap();
+        assert_eq!(panel.active_id(), Some(requested.as_str()));
+        assert!(panel.play_by_id(&deleted).is_err());
+        assert_eq!(panel.selected_id(), panel.active_id());
     }
 
     #[test]

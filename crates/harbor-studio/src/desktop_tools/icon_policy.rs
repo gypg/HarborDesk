@@ -1,0 +1,294 @@
+use super::{should_restore_icons_on_shutdown, win_impl};
+use harbor_app_preferences::shell_state::{self, IconHideSource, ShellState};
+use harbor_desktop_icon_visibility::{
+    policy::{Action, Policy, Preferences},
+    policy_input::{self, Observer},
+};
+use std::{cell::RefCell, sync::Mutex};
+use windows_sys::Win32::{
+    Foundation::HWND,
+    System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED},
+    UI::Input::KeyboardAndMouse::GetDoubleClickTime,
+    UI::WindowsAndMessaging::{
+        GetSystemMetrics, IsWindowVisible, KillTimer, SetTimer,
+        SM_CXDOUBLECLK, SM_CYDOUBLECLK,
+    },
+};
+
+pub use policy_input::CLICK;
+pub const IDLE_TIMER: usize = 0x4849;
+static ICON_LOCK: Mutex<()> = Mutex::new(());
+
+#[derive(Clone, Copy)]
+enum Request {
+    Hide(IconHideSource),
+    Show,
+    Release(Option<IconHideSource>),
+}
+
+fn transition(
+    request: Request,
+    hidden: bool,
+    owner: Option<IconHideSource>,
+    handle: u64,
+) -> Option<(bool, Option<IconHideSource>)> {
+    use IconHideSource::{Idle, Manual, Organizer};
+    match request {
+        Request::Hide(Idle { list, .. }) if hidden || list != handle => None,
+        Request::Hide(_) if hidden && owner.is_none() => None,
+        Request::Hide(Organizer) if hidden && owner == Some(Manual) => None,
+        Request::Hide(source) => Some((true, Some(source))),
+        Request::Show => Some((false, None)),
+        Request::Release(expected) => {
+            let current = owner?;
+            if expected.is_some_and(|source| source != current) {
+                return None;
+            }
+            let replaced = matches!(current, Idle { list, .. } if list != handle);
+            Some((replaced && hidden, None))
+        }
+    }
+}
+
+fn owner(saved: &ShellState) -> Option<IconHideSource> {
+    should_restore_icons_on_shutdown(saved).then_some(saved.desktop_icons_hide_source)
+}
+
+fn apply(request: Request) -> Result<(), String> {
+    let _lock = ICON_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let saved = shell_state::load_from_env();
+    let previous = owner(&saved);
+    if matches!(request, Request::Release(_)) && previous.is_none() {
+        return Ok(());
+    }
+    let (view, list) = win_impl::find_desktop_shell_handles().ok_or("Explorer 桌面尚未就绪")?;
+    let hidden = unsafe { IsWindowVisible(list) == 0 };
+    let Some((next, source)) = transition(request, hidden, previous, list as u64) else {
+        return Ok(());
+    };
+    if next != hidden {
+        win_impl::change_icons(view, list, next, matches!(request, Request::Show))?;
+    }
+    if previous != source {
+        let result = shell_state::update_in_env(|state| {
+            state.owned_desktop_icons_original_hidden = source.map(|_| false);
+            state.desktop_icons_hide_source = source.unwrap_or_default();
+        });
+        if let Err(error) = result {
+            if next && !hidden {
+                let _ = win_impl::change_icons(view, list, false, false);
+            }
+            return Err(error);
+        }
+    }
+    if hidden != next {
+        crate::notify_studio_state_changed();
+    }
+    Ok(())
+}
+
+pub(super) fn hide(source: IconHideSource) -> Result<(), String> {
+    apply(Request::Hide(source))
+}
+
+pub(super) fn show() -> Result<(), String> {
+    apply(Request::Show)
+}
+
+pub(super) fn release(source: Option<IconHideSource>) -> Result<(), String> {
+    apply(Request::Release(source))
+}
+
+fn preferences(saved: &ShellState) -> Preferences {
+    Preferences {
+        enabled: saved.desktop_icons_auto_hide || saved.desktop_icons_double_click,
+        blank_double_click: saved.desktop_icons_double_click,
+        auto_hide: saved.desktop_icons_auto_hide,
+        delay_seconds: u32::from(saved.desktop_icons_idle_seconds.clamp(3, 60)),
+        ..Preferences::default()
+    }
+}
+
+fn idle_action(saved: &ShellState, list: u64, hidden: bool, sample: (u32, u32, bool)) -> Option<Request> {
+    let (now, input, fullscreen) = sample;
+    let prefs = preferences(saved);
+    let mut policy = Policy::default();
+    let source = owner(saved);
+    if let Some(IconHideSource::Idle { list: original, input: last }) = source {
+        if !hidden || list != original || !prefs.auto_hide {
+            return Some(Request::Release(source));
+        }
+        policy.confirm(Action::Hide, last);
+    }
+    match policy.tick(&prefs, hidden, now, input, fullscreen)? {
+        Action::Hide => Some(Request::Hide(IconHideSource::Idle { list, input })),
+        Action::Restore => Some(Request::Release(source)),
+    }
+}
+
+#[derive(Default)]
+struct Runtime {
+    observer: Option<Observer>,
+    clicks: Policy,
+    timer: bool,
+    last_error: Option<String>,
+}
+
+thread_local! {
+    static RUNTIME: RefCell<Runtime> = RefCell::default();
+}
+
+fn run(step: impl FnOnce(&mut Runtime) -> Result<(), String>) {
+    RUNTIME.with(|cell| {
+        let Ok(mut runtime) = cell.try_borrow_mut() else { return };
+        let error = step(&mut runtime).err();
+        if error != runtime.last_error {
+            if let Some(message) = &error {
+                harbor_app_preferences::runtime_log::error("desktop-icons", message);
+            }
+            runtime.last_error = error;
+        }
+    });
+}
+
+pub fn refresh(hwnd: HWND) {
+    run(|runtime| {
+        let saved = shell_state::load_from_env();
+        let prefs = preferences(&saved);
+        if !prefs.auto_hide {
+            if runtime.timer {
+                unsafe { KillTimer(hwnd, IDLE_TIMER); }
+                runtime.timer = false;
+            }
+            if let Some(source @ IconHideSource::Idle { .. }) = owner(&saved) {
+                release(Some(source))?;
+            }
+        } else if !runtime.timer {
+            runtime.timer = unsafe { SetTimer(hwnd, IDLE_TIMER, 300, None) != 0 };
+            if !runtime.timer {
+                return Err("无法启动桌面空闲计时".into());
+            }
+        }
+        if !prefs.blank_double_click {
+            runtime.observer = None;
+            runtime.clicks = Policy::default();
+        } else if runtime.observer.is_none() {
+            runtime.observer = Some(unsafe { Observer::start(hwnd)? });
+        }
+        Ok(())
+    });
+}
+
+pub fn stop(hwnd: HWND) {
+    run(|runtime| {
+        if runtime.timer {
+            unsafe { KillTimer(hwnd, IDLE_TIMER); }
+        }
+        *runtime = Runtime::default();
+        Ok(())
+    });
+}
+
+pub fn idle() {
+    run(|runtime| {
+        if !runtime.timer { return Ok(()); }
+        let Ok(sample) = (unsafe { policy_input::observation() }) else { return Ok(()) };
+        let saved = shell_state::load_from_env();
+        if owner(&saved).is_none() && sample.0.wrapping_sub(sample.1) < u32::from(saved.desktop_icons_idle_seconds) * 1000 {
+            return Ok(());
+        }
+        let Some((_, list)) = win_impl::find_desktop_shell_handles() else { return Ok(()) };
+        let hidden = unsafe { IsWindowVisible(list) == 0 };
+        if let Some(request) = idle_action(&saved, list as u64, hidden, sample) {
+            apply(request)?;
+        }
+        Ok(())
+    });
+}
+
+pub fn click(time: usize, packed: isize) {
+    run(|runtime| unsafe {
+        if runtime.observer.is_none() { return Ok(()); }
+        let Some((view, list)) = win_impl::find_desktop_shell_handles() else {
+            runtime.clicks = Policy::default();
+            return Ok(());
+        };
+        let left = packed as i32;
+        let top = ((packed as u64) >> 32) as i32;
+        let initialized = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) >= 0;
+        let blank = policy_input::hit_view(view, list, left, top).unwrap_or(false);
+        if initialized { CoUninitialize(); }
+        let prefs = Preferences { enabled: true, blank_double_click: true, ..Preferences::default() };
+        if runtime.clicks.press(&prefs, view as u64, blank, left, top, time as u32,
+            GetDoubleClickTime(), GetSystemMetrics(SM_CXDOUBLECLK) / 2, GetSystemMetrics(SM_CYDOUBLECLK) / 2) {
+            let saved = shell_state::load_from_env();
+            if saved.desktop_icons_double_click && owner(&saved) != Some(IconHideSource::Organizer) {
+                super::toggle_desktop_icons()?;
+            }
+        }
+        Ok(())
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use IconHideSource::{Idle, Manual, Organizer};
+
+    #[test]
+    fn both_styles_wait_for_idle_and_only_restore_their_own_hide() {
+        for style in ["fusion", "macos"] {
+            let mut saved = ShellState {
+                desktop_style: style.into(),
+                desktop_icons_auto_hide: true,
+                desktop_icons_idle_seconds: 5,
+                ..ShellState::default()
+            };
+            assert!(idle_action(&saved, 7, false, (5_009, 10, false)).is_none());
+            assert!(idle_action(&saved, 7, false, (5_010, 10, true)).is_none());
+            assert!(idle_action(&saved, 7, true, (5_010, 10, false)).is_none());
+            let request = idle_action(&saved, 7, false, (5_010, 10, false)).unwrap();
+            let (hidden, source) = transition(request, false, None, 7).unwrap();
+            assert!(hidden);
+            saved.owned_desktop_icons_original_hidden = Some(false);
+            saved.desktop_icons_hide_source = source.unwrap();
+            assert!(idle_action(&saved, 7, true, (5_310, 10, false)).is_none());
+            let restore = idle_action(&saved, 7, true, (5_310, 5_200, false)).unwrap();
+            assert_eq!(transition(restore, true, source, 7), Some((false, None)));
+            assert_eq!(transition(restore, true, source, 8), Some((true, None)));
+            for other in [Manual, Organizer] {
+                assert_eq!(transition(restore, true, Some(other), 7), None);
+                let mut changed = saved.clone();
+                changed.desktop_icons_hide_source = other;
+                assert!(idle_action(&changed, 7, true, (5_310, 5_200, false)).is_none());
+            }
+            saved.desktop_icons_auto_hide = false;
+            assert!(matches!(idle_action(&saved, 7, true, (5_310, 10, false)), Some(Request::Release(_))));
+        }
+    }
+
+    #[test]
+    fn organizer_never_claims_original_or_manual_hiding() {
+        assert_eq!(transition(Request::Hide(Organizer), true, None, 7), None);
+        assert_eq!(transition(Request::Hide(Organizer), true, Some(Manual), 7), None);
+        let idle = Idle { list: 7, input: 10 };
+        assert_eq!(transition(Request::Hide(Organizer), true, Some(idle), 7), Some((true, Some(Organizer))));
+        let close = Request::Release(Some(Organizer));
+        assert_eq!(transition(close, true, Some(Manual), 7), None);
+        assert_eq!(transition(close, true, Some(Organizer), 7), Some((false, None)));
+    }
+
+    #[test]
+    fn blank_double_click_ignores_icons_and_consumes_each_pair_once() {
+        let saved = ShellState { desktop_icons_double_click: true, ..ShellState::default() };
+        let prefs = preferences(&saved);
+        let mut policy = Policy::default();
+        let mut press = |blank, time| policy.press(&prefs, 7, blank, -180, 50, time, 500, 2, 2);
+        assert!(!press(true, 200));
+        assert!(!press(false, 220));
+        assert!(!press(true, 240));
+        assert!(press(true, 260));
+        assert!(!press(true, 280));
+        assert!(!press(true, 900));
+    }
+}

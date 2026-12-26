@@ -27,6 +27,30 @@ pub use sampler::{shared_system_sampler, WindowsSampler};
 pub use session::{snapshot_info, PerformanceFeed, Snapshot, SNAPSHOT_INFO, SNAPSHOT_READY};
 pub use shared::{SamplingStats, SamplingSubscription, SharedSampler};
 
+#[cfg(windows)]
+pub fn watch_session(hwnd: isize, enabled: bool) {
+    use windows_sys::Win32::System::RemoteDesktop::{
+        WTSRegisterSessionNotification, WTSUnRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
+    };
+    unsafe {
+        if enabled {
+            WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
+        } else {
+            WTSUnRegisterSessionNotification(hwnd);
+        }
+    }
+}
+
+#[cfg(windows)]
+pub fn session_lock_change(reason: usize) -> Option<bool> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{WTS_SESSION_LOCK, WTS_SESSION_UNLOCK};
+    match reason as u32 {
+        WTS_SESSION_LOCK => Some(true),
+        WTS_SESSION_UNLOCK => Some(false),
+        _ => None,
+    }
+}
+
 /// Opens the native Windows performance panel without activating it.
 pub fn run() -> Result<(), String> {
     #[cfg(windows)]

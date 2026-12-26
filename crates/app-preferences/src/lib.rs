@@ -1,5 +1,6 @@
 //! Shared, versioned preferences. Reading never writes files or startup entries.
 //! Hosts opt into consumption through `Consumer`; persistence alone is not application.
+pub mod display;
 pub mod migration;
 #[cfg(windows)]
 pub mod registry;
@@ -22,7 +23,7 @@ pub use runtime::{
     resolve_data_root_from_env, resolve_wallpaper_root_from_env, scale_dip, tr, UiThemePalette,
     PREFERENCES_CHANGED_MESSAGE,
 };
-pub use store::{PreparedSave, Store, FILE_NAME, MAX_BYTES};
+pub use store::{write_atomic, PreparedSave, Store, FILE_NAME, MAX_BYTES};
 pub use transaction::{SaveReceipt, Session};
 
 pub const VERSION: u32 = 2;

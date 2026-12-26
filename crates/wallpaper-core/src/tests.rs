@@ -306,6 +306,28 @@ fn external_wallpaper_change_is_never_overwritten_and_other_owned_components_rec
 }
 
 #[test]
+fn ending_preview_keeps_external_monitor_and_frees_the_next_preview() {
+    let root = TestDir::new();
+    let profile = root.path().join("profile");
+    let original = original_state();
+    let mut backend = MemoryBackend::new(original.clone());
+    store_at(&profile).apply(&mut backend, candidate_state()).unwrap();
+    let external = r"C:\Pictures\personal.jpg";
+    backend.externally_set_monitor("DISPLAY-A", Some(external));
+    let store = store_at(&profile);
+    assert_eq!(store.end_preview(&mut backend).unwrap(), 1);
+    assert_eq!(backend.state().monitor("DISPLAY-A").unwrap().path.as_deref(), Some(external));
+    assert_eq!(backend.state().monitor("DISPLAY-B"), original.monitor("DISPLAY-B"));
+    assert_eq!(backend.state().placement, original.placement);
+    assert!(store.pending().unwrap().is_none());
+    let before = backend.state();
+    store.apply(&mut backend, candidate_state()).unwrap();
+    assert_eq!(store.end_preview(&mut backend).unwrap(), 0);
+    assert_eq!(backend.state(), before);
+    assert_eq!(store.end_preview(&mut backend).unwrap(), 0);
+}
+
+#[test]
 fn corrupt_and_future_journals_are_read_only_byte_for_byte() {
     let root = TestDir::new();
     let profile = root.path().join("profile");

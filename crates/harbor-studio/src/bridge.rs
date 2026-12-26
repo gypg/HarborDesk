@@ -1,5 +1,4 @@
 use crate::apps::AppCatalog;
-use harbor_account_core::Config as AccountConfig;
 use harbor_app_preferences::{
     local_app_data_from_env, resolve_data_root_from_env, resolve_wallpaper_root_from_env,
     runtime::{broadcast_preferences_changed, resolve_theme_palette},
@@ -12,8 +11,7 @@ use harbor_dock_startup::{Mode as StartupMode, Store as StartupStore};
 use harbor_dock_theme::{
     Preferences as DockThemePrefs, Preset as DockThemePreset, Store as DockThemeStore,
 };
-use harbor_music_library::MusicLibrary;
-use harbor_performance_panel::{Metrics, SamplerState, WindowsSampler};
+use harbor_performance_panel::{shared_system_sampler, Metrics, SamplingSubscription, WindowsSampler};
 use harbor_wallpaper_core::{builtin_dynamic_catalog, LibraryStore as WallpaperLibraryStore};
 use harbor_weather_panel::Store as WeatherStore;
 use harbor_widget_style::{Kind as WidgetKind, Material as WidgetMaterial, Store as WidgetStyleStore};
@@ -28,17 +26,17 @@ use std::{
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TelemetryPayload {
-    pub cpu_percent: f64,
-    pub cpu_active_cores: f64,
+    pub cpu_percent: Option<f64>,
+    pub cpu_active_cores: Option<f64>,
     pub cpu_logical_cores: u32,
     pub cpu_freq_mhz: Option<u32>,
     pub cpu_base_freq_mhz: Option<u32>,
     pub cpu_power_watts: Option<f64>,
     pub cpu_temp_c: Option<u32>,
-    pub memory_percent: f64,
-    pub memory_used_gb: f64,
-    pub memory_total_gb: f64,
-    pub gpu_percent: f64,
+    pub memory_percent: Option<f64>,
+    pub memory_used_gb: Option<f64>,
+    pub memory_total_gb: Option<f64>,
+    pub gpu_percent: Option<f64>,
     pub gpu_vram_percent: Option<f64>,
     pub gpu_vram_used_gb: Option<f64>,
     pub gpu_vram_total_gb: Option<f64>,
@@ -49,8 +47,8 @@ pub struct TelemetryPayload {
     pub gpu_temp_c: Option<u32>,
     pub gpu_fan_percent: Option<u32>,
     pub system_power_watts: Option<f64>,
-    pub net_down_kbs: f64,
-    pub net_up_kbs: f64,
+    pub net_down_kbs: Option<f64>,
+    pub net_up_kbs: Option<f64>,
     pub cpu_ready: bool,
     pub gpu_ready: bool,
 }
@@ -73,7 +71,6 @@ struct StateCache {
     desktop_items: Option<(Instant, Vec<crate::desktop_tools::DesktopItem>)>,
     organizer_boxes: Option<(Instant, Vec<Value>)>,
     local_wallpapers: Option<(Instant, u64, String, LocalWallpaperCache)>,
-    music: Option<(Instant, Value)>,
     hardware_env: Option<(Instant, Value)>,
     radio: Option<(Instant, Value)>,
     telemetry_at: Option<Instant>,
@@ -96,7 +93,6 @@ impl StateCache {
                 self.desktop_items = None;
                 self.organizer_boxes = None;
                 self.local_wallpapers = None;
-                self.music = None;
                 self.hardware_env = None;
                 self.radio = None;
             }
@@ -131,6 +127,8 @@ impl StateCache {
             }
             "applyWallpaper"
             | "applyWallpaperFile"
+            | "previewWallpaperFile"
+            | "cancelWallpaperPreview"
             | "applySceneWallpaper"
             | "applyWallpaperScene"
             | "stopLiveWallpaper"
@@ -175,7 +173,8 @@ impl StateCache {
 }
 
 pub struct StudioBridge {
-    sampler: SamplerState<WindowsSampler>,
+    music: crate::music::Session,
+    sampler: SamplingSubscription<WindowsSampler>,
     last_telemetry: TelemetryPayload,
     dock_edge: String,
     dock_reflection: bool,
@@ -310,13 +309,17 @@ fn save_studio_theme_id(id: &str) -> Result<(), String> {
 
 impl StudioBridge {
     pub fn new(initial_page: &str) -> Self {
-        let mut sampler = SamplerState::new(WindowsSampler::default());
-        sampler.set_active(true);
-        let first = sampler.tick().unwrap_or_default();
-        let last_telemetry = metrics_to_payload(&first);
+        Self::with_telemetry(initial_page, true)
+    }
+
+    pub(crate) fn with_telemetry(initial_page: &str, enabled: bool) -> Self {
+        let mut sampler = shared_system_sampler().subscribe();
+        sampler.set_active(enabled);
+        let last_telemetry = metrics_to_payload(&Metrics::default());
         let studio_theme = load_studio_theme_id();
         let shell_state = harbor_app_preferences::shell_state::load_from_env();
         Self {
+            music: crate::music::Session::default(),
             sampler,
             last_telemetry,
             dock_edge: shell_state.dock_edge,
@@ -330,9 +333,17 @@ impl StudioBridge {
     }
 
     pub fn new_widget(kind: &str) -> Self {
-        let mut s = Self::new("widgets");
-        s.widget_kind = Some(crate::widget_store::canonical_widget_key(kind));
-        s
+        let key = crate::widget_store::canonical_widget_key(kind);
+        let mut bridge = Self::with_telemetry("widgets", key == "performance");
+        bridge.widget_kind = Some(key);
+        bridge
+    }
+
+    pub(crate) fn set_telemetry_active(&mut self, active: bool) {
+        if self.sampler.set_active(active) {
+            self.cache.telemetry_at = None;
+            self.last_telemetry = metrics_to_payload(&Metrics::default());
+        }
     }
 
     fn current_widget_material(&self, kind: &str) -> String {
@@ -365,7 +376,8 @@ impl StudioBridge {
     pub fn widget_init_json(&mut self) -> Value {
         let kind = self.widget_kind.clone().unwrap_or_else(|| "clock".to_string());
         let theme = load_studio_theme_id();
-        let store = crate::widget_store::load();
+        let snapshot = crate::widget_store::load_status();
+        let store = snapshot.data;
         let placement = store
             .placements
             .get(&kind)
@@ -441,6 +453,7 @@ impl StudioBridge {
             });
         json!({
             "type": "widgetInit",
+            "language": language_code(harbor_app_preferences::load_from_env().language),
             "kind": kind,
             "studioTheme": theme,
             "material": mat,
@@ -449,6 +462,8 @@ impl StudioBridge {
             "locked": placement.locked,
             "scalePercent": scale_percent,
             "widgetData": store,
+            "storeWarning": snapshot.warning,
+            "canRestoreBackup": snapshot.can_restore,
             "organizerBox": organizer_box,
             "allOrganizerBoxes": all_organizer_boxes,
             "telemetry": telemetry,
@@ -524,6 +539,7 @@ impl StudioBridge {
             });
         json!({
             "type": "widgetRefresh",
+            "language": language_code(harbor_app_preferences::load_from_env().language),
             "kind": kind,
             "studioTheme": theme,
             "material": mat,
@@ -541,6 +557,7 @@ impl StudioBridge {
         let apps = self.apps.to_json();
         json!({
             "type": "launcherInit",
+            "language": language_code(harbor_app_preferences::load_from_env().language),
             "studioTheme": theme,
             "apps": apps,
         })
@@ -585,9 +602,7 @@ impl StudioBridge {
                 })
             })
             .collect();
-        let data_dir = resolve_data_root_from_env()
-            .map(|p| p.display().to_string())
-            .unwrap_or_default();
+        let build = crate::build_info();
         let wallpaper_dir = resolve_wallpaper_root_from_env()
             .map(|p| p.display().to_string())
             .unwrap_or_default();
@@ -618,14 +633,6 @@ impl StudioBridge {
         let widgets = collect_widgets();
         let now_inst = Instant::now();
         let wallpapers = collect_wallpapers(&mut self.cache.local_wallpapers, &wallpaper_dir);
-        let music = match &self.cache.music {
-            Some((ts, val)) if ts.elapsed() < Duration::from_secs(15) => val.clone(),
-            _ => {
-                let fresh = collect_music();
-                self.cache.music = Some((now_inst, fresh.clone()));
-                fresh
-            }
-        };
         let weather = collect_weather();
         let account = collect_account();
         let dock_running = is_dock_running();
@@ -735,7 +742,11 @@ impl StudioBridge {
                 "onboardingVersion": shell_state.onboarding_version,
                 "onboardingStatus": shell_state.onboarding_status,
                 "minimalBeautyEnabled": shell_state.minimal_beauty_enabled,
-                "version": crate::app_version(),
+                "version": build.version,
+                "releaseChannel": build.release_channel,
+                "buildNumber": build.build_number,
+                "executablePath": build.executable_path,
+                "executableSha256": build.executable_sha256,
                 "webview2Version": crate::webview2_runtime_version().unwrap_or_default(),
                 "language": language_code(prefs.language),
                 "uiTheme": theme_code(prefs.ui_theme),
@@ -751,8 +762,9 @@ impl StudioBridge {
                 "balancedMode": prefs.balanced_mode,
                 "gameMode": prefs.game_mode,
                 "autoGameMode": prefs.auto_game_mode,
+                "gamePrograms": prefs.game_programs,
                 "updateReminders": prefs.update_reminders,
-                "dataDirectory": data_dir,
+                "dataDirectory": build.data_directory,
                 "wallpaperDirectory": wallpaper_dir,
             },
             "dock": {
@@ -763,7 +775,9 @@ impl StudioBridge {
                 "startupMode": startup_mode,
                 "running": dock_running,
                 "visible": dock_visible,
-                "topmost": is_dock_topmost(),
+                "topmost": shell_state.dock_topmost,
+                "mode": shell_state.dock_mode,
+                "recentApps": shell_state.dock_recent_apps,
             },
             "desktopStyle": shell_state.desktop_style,
             "desktopLayout": crate::quick_setup::layout_options(&shell_state),
@@ -810,7 +824,6 @@ impl StudioBridge {
             },
             "widgets": widgets,
             "wallpapers": wallpapers,
-            "music": music,
             "weather": weather,
             "account": account,
             "themes": themes_json,
@@ -917,20 +930,25 @@ impl StudioBridge {
             "applyMinimalBeauty" => {
                 match apply_minimal_beauty() {
                     Ok(()) => (None, json!({"type":"result", "replyTo":id, "ok":true,
-                        "toast":"极简桌面已就绪：Dock、灵动岛、任务栏隐藏与桌面收纳", "state":self.full_state_json()})),
+                        "toast": if is_menubar_running() { "macOS 经典已就绪：顶栏、Dock、任务栏隐藏与桌面收纳" } else { "海港融合已就绪：灵动岛、Dock、任务栏隐藏与桌面收纳" }, "state":self.full_state_json()})),
                     Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":e, "state":self.full_state_json()})),
                 }
             }
             "restoreSystemDesktop" => {
                 crate::close_all_organizer_widgets();
-                let result = crate::desktop_tools::set_desktop_icons_hidden(false).and_then(|_| {
+                let result = crate::desktop_tools::restore_desktop_icons_for_shutdown().and_then(|_| {
                     crate::desktop_tools::restore_taskbar_default()?;
-                    harbor_app_preferences::shell_state::update_in_env(|s| s.minimal_beauty_enabled = false)?;
+                    harbor_app_preferences::shell_state::update_in_env(|state| {
+                        state.minimal_beauty_enabled = false;
+                        state.desktop_icons_auto_hide = false;
+                        state.desktop_icons_double_click = false;
+                    })?;
+                    crate::static_wallpaper::end_preview()?;
                     Ok(())
                 });
                 match result {
                     Ok(()) => (None, json!({"type":"result", "replyTo":id, "ok":true,
-                        "toast":"已恢复 Windows 任务栏与桌面图标", "state":self.full_state_json()})),
+                        "toast":"已恢复任务栏和图标、关闭图标策略并结束壁纸预览", "state":self.full_state_json()})),
                     Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":e})),
                 }
             }
@@ -941,6 +959,7 @@ impl StudioBridge {
                 }
                 (None, payload)
             }
+            "getAccountStatus" => (None, json!({"type":"result", "replyTo":id, "ok":true, "account":collect_account()})),
             "getTelemetry" => {
                 let t = self.poll_telemetry();
                 (None, json!({ "type": "telemetry", "replyTo": id, "telemetry": t }))
@@ -1017,6 +1036,35 @@ impl StudioBridge {
                     ),
                 }
             }
+            "setDockRecentApps" => {
+                let Some(enabled) = req.payload.get("enabled").and_then(Value::as_bool) else {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"请选择是否显示最近应用"}));
+                };
+                if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|shell| {
+                    shell.dock_recent_apps = enabled;
+                }) {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
+                }
+                send_dock_command(SYNC_DOCK_BEHAVIOR);
+                (None, json!({"type":"result", "replyTo":id, "ok":true, "state":self.full_state_json()}))
+            }
+            "setDockMode" => {
+                use harbor_app_preferences::shell_state::DockMode;
+                let mode = match req.payload.get("mode").and_then(Value::as_str) {
+                    Some("desktop") => DockMode::Desktop,
+                    Some("smart") => DockMode::Smart,
+                    Some("auto") => DockMode::Auto,
+                    _ => return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"不支持的 Dock 显示方式"})),
+                };
+                if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|shell| {
+                    shell.dock_mode = mode;
+                    shell.dock_topmost = false;
+                }) {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
+                }
+                send_dock_command(SYNC_DOCK_BEHAVIOR);
+                (None, json!({"type":"result", "replyTo":id, "ok":true, "state":self.full_state_json()}))
+            }
             "setDockEdge" => {
                 let edge = req
                     .payload
@@ -1052,7 +1100,11 @@ impl StudioBridge {
                 }
             }
             "toggleDockReflection" => {
-                let next = !harbor_app_preferences::shell_state::load_from_env().dock_reflection;
+                let shell = harbor_app_preferences::shell_state::load_from_env();
+                if shell.desktop_style == "macos" {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"macOS 经典不使用图标倒影"}));
+                }
+                let next = !shell.dock_reflection;
                 self.dock_reflection = next;
                 if is_dock_running() {
                     send_dock_command(110);
@@ -1408,34 +1460,18 @@ impl StudioBridge {
                         );
                     }
                 };
-                let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
-                    s.desktop_style = normalized.to_string();
-                    s.menubar_enabled = normalized == "macos";
-                    s.island_enabled = normalized == "fusion";
-                    if normalized == "macos" {
-                        s.menubar_topmost = true;
-                    }
-                });
-                send_dock_command(cmd);
-                let mut state = self.full_state_json();
-                state["desktopStyle"] = json!(normalized);
-                if let Some(mb) = state.get_mut("menuBar").and_then(Value::as_object_mut) {
-                    mb.insert("enabled".into(), json!(normalized == "macos"));
-                    mb.insert("running".into(), json!(normalized == "macos"));
-                    if normalized == "macos" {
-                        mb.insert("topmost".into(), json!(true));
-                    }
+                if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|s| {
+                    s.set_desktop_style(normalized == "macos");
+                }) {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
                 }
-                if let Some(isl) = state.get_mut("activityIsland").and_then(Value::as_object_mut) {
-                    isl.insert("running".into(), json!(normalized == "fusion"));
-                }
-                if let Some(widgets) = state.get_mut("widgets").and_then(Value::as_array_mut) {
-                    for w in widgets {
-                        if w.get("key").and_then(Value::as_str) == Some("activity-island") {
-                            w["running"] = json!(normalized == "fusion");
-                        }
-                    }
-                }
+                let toast = if is_dock_running() {
+                    send_dock_command(cmd);
+                    toast
+                } else {
+                    "桌面风格已保存，启动 Dock 后生效"
+                };
+                let state = self.full_state_json();
                 let _ = std::thread::Builder::new()
                     .name("harbor-style-sync".to_string())
                     .spawn(|| {
@@ -1448,52 +1484,33 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": toast, "state": state }),
                 )
             }
-            "toggleMenuBar" => {
-                let next = !is_menubar_running();
-                let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
-                    s.menubar_enabled = next;
-                });
-                send_dock_command(186);
-                let mut state = self.full_state_json();
-                if let Some(mb) = state.get_mut("menuBar").and_then(Value::as_object_mut) {
-                    mb.insert("enabled".into(), json!(next));
-                    mb.insert("running".into(), json!(next));
-                }
+            action @ ("toggleMenuBar" | "toggleMenuBarTopmost" | "toggleMenuBarAutoHide") => {
+                let saved = match harbor_app_preferences::shell_state::update_in_env(|state| match action {
+                    "toggleMenuBar" => state.menubar_enabled = !state.menubar_enabled,
+                    "toggleMenuBarTopmost" => state.menubar_topmost = !state.menubar_topmost,
+                    _ => state.menubar_auto_hide = !state.menubar_auto_hide,
+                }) {
+                    Ok(saved) => saved,
+                    Err(error) => return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error})),
+                };
+                let toast = match action {
+                    "toggleMenuBar" if !is_dock_running() => "顶栏设置已保存，启动 Dock 后生效",
+                    "toggleMenuBar" => {
+                        send_dock_command(crate::quick_setup::APPLY_SAVED_MENUBAR);
+                        if saved.menubar_enabled { "正在开启 macOS 顶部状态栏" } else { "正在关闭 macOS 顶部状态栏" }
+                    }
+                    "toggleMenuBarTopmost" => {
+                        send_menubar_command(8102);
+                        if saved.menubar_topmost { "顶部状态栏已设为始终置顶" } else { "顶部状态栏已恢复桌面层模式" }
+                    }
+                    _ => {
+                        send_menubar_command(8104);
+                        if saved.menubar_auto_hide { "顶栏自动隐藏，移至顶边滑出" } else { "顶栏已恢复系统工作区占位" }
+                    }
+                };
                 (
                     None,
-                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "已开启 macOS 顶部状态栏" } else { "已关闭 macOS 顶部状态栏" }, "state": state }),
-                )
-            }
-            "toggleMenuBarTopmost" => {
-                let next = harbor_app_preferences::shell_state::update_in_env(|s| {
-                    s.menubar_topmost = !s.menubar_topmost;
-                })
-                .map(|s| s.menubar_topmost)
-                .unwrap_or(false);
-                send_menubar_command(8102);
-                let mut state = self.full_state_json();
-                if let Some(mb) = state.get_mut("menuBar").and_then(Value::as_object_mut) {
-                    mb.insert("topmost".into(), json!(next));
-                }
-                (
-                    None,
-                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "顶部状态栏已设为始终置顶" } else { "顶部状态栏已恢复桌面层模式" }, "state": state }),
-                )
-            }
-            "toggleMenuBarAutoHide" => {
-                let next = harbor_app_preferences::shell_state::update_in_env(|s| {
-                    s.menubar_auto_hide = !s.menubar_auto_hide;
-                })
-                .map(|s| s.menubar_auto_hide)
-                .unwrap_or(false);
-                send_menubar_command(8104);
-                let mut state = self.full_state_json();
-                if let Some(mb) = state.get_mut("menuBar").and_then(Value::as_object_mut) {
-                    mb.insert("autoHide".into(), json!(next));
-                }
-                (
-                    None,
-                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "状态栏已切换为自动隐藏（移至顶边滑出）" } else { "状态栏已恢复系统工作区占位（不遮挡窗口按钮）" }, "state": state }),
+                    json!({ "type": "result", "replyTo": id, "ok": true, "toast": toast, "state": self.full_state_json() }),
                 )
             }
             "getApps" => {
@@ -1590,6 +1607,7 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                 ),
             },
+            "pickGameProgram" => (None, pick_game_program(json!(id))),
             "savePreferences" => match apply_preferences_patch(&req.payload) {
                 Ok(theme_changed_dark) => {
                     if let Some(ui) = req.payload.get("uiTheme").and_then(Value::as_str) {
@@ -1656,7 +1674,7 @@ impl StudioBridge {
                     "--desktop-icons" => Some("desktop-icons"),
                     "--organizer" => Some("organizer"),
                     "--wallpaper" => Some("wallpapers"),
-                    "--updates" | "--account" | "--control-center" | "--settings" => Some("settings"),
+                    "--updates" | "--control-center" | "--settings" => Some("settings"),
                     "--music" => Some("music"),
                     _ => None,
                 };
@@ -1672,29 +1690,22 @@ impl StudioBridge {
                         json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已打开 HarborDock 主控台" }),
                     );
                 }
-                let glass_widget_kind: Option<&str> = match flag {
-                    "--clock" => Some("clock"),
-                    "--calendar" => Some("calendar"),
-                    "--weather" => Some("weather"),
-                    "--todo" | "--todo-today" => Some("todo"),
-                    "--pomodoro" => Some("pomodoro"),
-                    "--almanac" => Some("almanac"),
-                    "--countdown-days" => Some("countdown"),
-                    "--recurring" => Some("recurring"),
-                    "--moments" => Some("moments"),
-                    "--spectrum" => Some("spectrum"),
-                    "--performance" => Some("performance"),
-                    _ => None,
-                };
-                if let Some(wkind) = glass_widget_kind {
+                if let Some(wkind) = crate::widget_store::kind_for_flag(flag) {
                     let was_open = crate::is_glass_widget_running(wkind);
-                    let kind_owned = wkind.to_string();
-                    let _ = std::thread::Builder::new()
-                        .name(format!("harbor-widget-{kind_owned}"))
+                    let toggle = self.widget_kind.is_none();
+                    if let Err(error) = std::thread::Builder::new()
+                        .name(format!("harbor-widget-{wkind}"))
                         .spawn(move || {
-                            let _ = crate::run_glass_widget(&kind_owned);
-                        });
-                    let label = if was_open { "已关闭桌面玻璃组件" } else { "已开启桌面玻璃组件" };
+                            let _ = crate::open_glass_widget(wkind, toggle);
+                        })
+                    {
+                        return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error.to_string()}));
+                    }
+                    let label = match (was_open, toggle) {
+                        (true, true) => "已关闭桌面玻璃组件",
+                        (true, false) => "已切换到目标组件",
+                        (false, _) => "已开启桌面玻璃组件",
+                    };
                     return (
                         None,
                         json!({
@@ -1817,7 +1828,7 @@ impl StudioBridge {
                         "type": "result",
                         "replyTo": id,
                         "ok": true,
-                        "toast": if was_top { "Dock 已切回桌面层（不遮挡窗口，贴边自动浮起）" } else { "Dock 已切换为始终置顶" },
+                        "toast": if was_top { "Dock 已恢复所选显示方式" } else { "Dock 已切换为始终置顶" },
                         "state": state
                     }),
                 )
@@ -2355,7 +2366,7 @@ impl StudioBridge {
                             "type": "result",
                             "replyTo": id,
                             "ok": true,
-                            "message": "已保存桌面图标显隐偏好",
+                            "message": "图标显隐已更新，Dock 运行时关闭主控台仍然生效",
                             "state": self.full_state_json(),
                         }),
                     ),
@@ -2414,6 +2425,28 @@ impl StudioBridge {
                     ),
                 }
             }
+            "previewWallpaperFile" | "cancelWallpaperPreview" => {
+                let result = if req.action == "cancelWallpaperPreview" {
+                    crate::static_wallpaper::end_preview().map(|preserved| {
+                        if preserved > 0 { "已还原预览，保留了在其他程序中更换的壁纸".to_owned() }
+                        else { "已结束壁纸预览".to_owned() }
+                    })
+                } else {
+                    let selection = match req.payload["path"].as_str().filter(|path| !path.is_empty()) {
+                        Some(path) => Ok(Some(path.to_owned())),
+                        None => crate::desktop_tools::pick_wallpaper_file_dialog(),
+                    };
+                    selection.and_then(|selected| match selected {
+                        Some(path) => crate::static_wallpaper::preview(&path),
+                        None => Ok("已取消选择".into()),
+                    })
+                };
+                let state = self.full_state_json();
+                match result {
+                    Ok(message) => (None, json!({"type":"result","replyTo":id,"ok":true,"message":message,"state":state})),
+                    Err(error) => (None, json!({"type":"result","replyTo":id,"ok":false,"error":error,"state":state})),
+                }
+            }
             "applyWallpaperFile" => {
                 let path = req
                     .payload
@@ -2446,8 +2479,7 @@ impl StudioBridge {
                         ),
                     }
                 } else {
-                    let _ = crate::live_wallpaper::stop_live_wallpaper();
-                    match crate::desktop_tools::apply_wallpaper_file(path) {
+                    match crate::static_wallpaper::set_system(path) {
                         Ok(applied) => {
                             remember_imported_wallpaper(&applied);
                             (
@@ -2489,15 +2521,14 @@ impl StudioBridge {
                             ),
                         }
                     } else {
-                        let _ = crate::live_wallpaper::stop_live_wallpaper();
-                        match crate::desktop_tools::apply_wallpaper_file(&chosen) {
+                        match crate::static_wallpaper::set_system(&chosen) {
                             Ok(_) => (
                                 None,
                                 json!({
                                     "type": "result",
                                     "replyTo": id,
                                     "ok": true,
-                                    "message": "已导入并切换为所选本地壁纸",
+                                    "message": "已导入并设为系统壁纸，退出后保留",
                                     "state": self.full_state_json(),
                                 }),
                             ),
@@ -2618,10 +2649,13 @@ impl StudioBridge {
                     .get("mode")
                     .and_then(Value::as_str)
                     .unwrap_or("primary");
-                let st = crate::live_wallpaper::set_live_wallpaper_display_mode(mode);
+                let st = match crate::live_wallpaper::set_live_wallpaper_display_mode(mode) {
+                    Ok(status) => status,
+                    Err(error) => return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error})),
+                };
                 let msg = match st.display_mode.as_str() {
                     "span" => "动态壁纸已切换为跨屏全景铺满",
-                    m if m.starts_with("monitor:") => "已切换动态壁纸目标显示器",
+                    m if m.starts_with("monitor:") || m.starts_with("display:") => "已切换动态壁纸目标显示器",
                     _ => "动态壁纸已切换为仅主显示器",
                 };
                 (
@@ -2641,14 +2675,16 @@ impl StudioBridge {
                     .get("mode")
                     .and_then(Value::as_str)
                     .unwrap_or("primary");
-                let saved = harbor_app_preferences::shell_state::update_in_env(|s| {
-                    s.shell_display_mode = raw_mode.to_string();
-                })
-                .unwrap_or_default();
+                let mode = harbor_app_preferences::display::normalize_mode(raw_mode, "cursor");
+                let mode = harbor_app_preferences::display::upgrade_mode(&mode, &harbor_app_preferences::display::connected());
+                let saved = match harbor_app_preferences::shell_state::update_in_env(|s| s.shell_display_mode = mode) {
+                    Ok(saved) => saved,
+                    Err(error) => return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error})),
+                };
                 broadcast_preferences_changed();
                 let msg = match saved.shell_display_mode.as_str() {
                     "cursor" => "顶栏与灵动岛已设为跟随鼠标所在屏幕",
-                    m if m.starts_with("monitor:") => "顶栏与灵动岛已切换至指定显示器",
+                    m if m.starts_with("monitor:") || m.starts_with("display:") => "顶栏与灵动岛已切换至指定显示器",
                     _ => "顶栏与灵动岛已切换为仅主显示器",
                 };
                 (
@@ -2868,7 +2904,6 @@ impl StudioBridge {
                 }
             }
             "applyWallpaperScene" => {
-                let _ = crate::live_wallpaper::stop_live_wallpaper();
                 let scene_id = req
                     .payload
                     .get("sceneId")
@@ -3271,7 +3306,7 @@ impl StudioBridge {
                             "replyTo": id,
                             "ok": true,
                             "message": if dl.status == "done" {
-                                format!("《{}》已存在于本地机械盘并已应用", dl.title)
+                                crate::static_wallpaper::download_message(&dl.title, auto_apply, &dl.error)
                             } else {
                                 format!("开始下载《{}》至本地壁纸库", dl.title)
                             },
@@ -3352,7 +3387,7 @@ impl StudioBridge {
                             "replyTo": id,
                             "ok": true,
                             "message": if dl.status == "done" {
-                                format!("《{}》已存在于本地壁纸库并已应用", dl.title)
+                                crate::static_wallpaper::download_message(&dl.title, auto_apply, &dl.error)
                             } else {
                                 format!("开始从 {} 下载《{}》至本地壁纸库", dl.source_label, dl.title)
                             },
@@ -3395,6 +3430,14 @@ impl StudioBridge {
                     }
                 }
             }
+            "getMusicSession" | "controlMusicSession" | "releaseMusicSession" => {
+                let result = self.music.request(&req.action, &req.payload);
+                (None, crate::music::reply(&id, result))
+            }
+            "getMusicLibrary" | "importMusic" | "playMusicTrack" => {
+                let result = crate::music::library_request(&req.action, &req.payload, 0);
+                (None, crate::music::reply(&id, result))
+            }
             "mediaControl" => {
                 let action = req
                     .payload
@@ -3434,53 +3477,44 @@ impl StudioBridge {
                 ),
             },
             "getWidgetInit" => (None, self.widget_init_json()),
-            "saveWidgetData" => {
-                let patch = req.payload.get("patch").cloned().unwrap_or(Value::Null);
-                match crate::widget_store::update(|d| {
-                    if let Some(v) = patch.get("todos") {
-                        d.todos = v.clone();
+            "widgetTimer" | "getWidgetDates" | "getWidgetWeather" | "selectWidgetWeather" | "shareWidgetWeather" => {
+                let result = match req.action.as_str() {
+                    "widgetTimer" => crate::widget_store::timers::run(self.widget_kind.as_deref().unwrap_or_default(), &req.payload),
+                    "getWidgetDates" => crate::widget_store::almanac::dates(&req.payload),
+                    action => crate::widget_store::weather::run(action, &req.payload),
+                };
+                match result {
+                    Ok(data) => (None, json!({"type":"result","replyTo":id,"ok":true,"data":data})),
+                    Err(error) => (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                }
+            }
+            "getWidgetTodos" | "editWidgetTodo" => {
+                let editing = req.action == "editWidgetTodo";
+                let result = if editing {
+                    crate::widget_store::todos::edit(&req.payload)
+                } else {
+                    crate::widget_store::todos::list(&req.payload)
+                };
+                match result {
+                    Ok(data) => {
+                        if editing && req.payload["operation"] != "children" {
+                            crate::broadcast_glass_widgets_refresh();
+                        }
+                        (None, json!({"type":"result","replyTo":id,"ok":true,"data":data}))
                     }
-                    if let Some(v) = patch.get("countdowns") {
-                        d.countdowns = v.clone();
-                    }
-                    if let Some(v) = patch.get("habits") {
-                        d.habits = v.clone();
-                    }
-                    if let Some(v) = patch.get("calendarNotes").and_then(Value::as_object) {
-                        d.calendar_notes = v
-                            .iter()
-                            .filter_map(|(k, val)| val.as_str().map(|s| (k.clone(), s.to_string())))
-                            .collect();
-                    }
-                    if let Some(v) = patch.get("weatherCity").and_then(Value::as_str) {
-                        d.weather_city = v.to_string();
-                    }
-                    if let Some(v) = patch.get("weatherLat").and_then(Value::as_f64) {
-                        d.weather_lat = v;
-                    }
-                    if let Some(v) = patch.get("weatherLon").and_then(Value::as_f64) {
-                        d.weather_lon = v;
-                    }
-                    if let Some(v) = patch.get("pomodoroSessions").and_then(Value::as_u64) {
-                        d.pomodoro_sessions = v as u32;
-                    }
-                    if let Some(v) = patch.get("clockStyle").and_then(Value::as_str) {
-                        d.clock_style = v.to_string();
-                    }
-                    if let Some(v) = patch.get("spectrumStyle").and_then(Value::as_str) {
-                        d.spectrum_style = v.to_string();
-                    }
-                    if let Some(v) = patch.get("momentPhotos").and_then(Value::as_array) {
-                        d.moment_photos = v
-                            .iter()
-                            .filter_map(Value::as_str)
-                            .map(str::to_string)
-                            .collect();
-                    }
-                }) {
-                    Ok(saved) => (
+                    Err(error) => (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                }
+            }
+            "saveWidgetData" | "restoreWidgetBackup" => {
+                let result = if req.action == "restoreWidgetBackup" {
+                    crate::widget_store::restore_backup()
+                } else {
+                    crate::widget_store::save_patch(&req.payload["patch"], &req.payload["base"])
+                };
+                match result {
+                    Ok(()) => (
                         None,
-                        json!({ "type": "result", "replyTo": id, "ok": true, "widgetData": saved }),
+                        json!({ "type": "result", "replyTo": id, "ok": true }),
                     ),
                     Err(e) => (
                         None,
@@ -3497,13 +3531,14 @@ impl StudioBridge {
                     .unwrap_or("clock")
                     .to_string();
                 let key = crate::widget_store::canonical_widget_key(&kind);
-                let next = crate::widget_store::update(|d| {
+                let saved = crate::widget_store::update(|d| {
                     let entry = d.placements.entry(key.clone()).or_default();
                     entry.topmost = !entry.topmost;
-                })
-                .ok()
-                .and_then(|d| d.placements.get(&key).map(|p| p.topmost))
-                .unwrap_or(false);
+                });
+                let next = match saved {
+                    Ok(data) => data.placements[&key].topmost,
+                    Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                };
                 (
                     Some(WindowCommand::ToggleTopmost { topmost: next }),
                     json!({ "type": "result", "replyTo": id, "ok": true, "topmost": next }),
@@ -3524,10 +3559,12 @@ impl StudioBridge {
                     .unwrap_or(100) as u16;
                 let scale = crate::widget_store::clamp_widget_scale(raw_scale);
                 let key = crate::widget_store::canonical_widget_key(&kind);
-                let _ = crate::widget_store::update(|d| {
+                if let Err(error) = crate::widget_store::update(|d| {
                     let entry = d.placements.entry(key.clone()).or_default();
                     entry.scale_percent = scale;
-                });
+                }) {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error}));
+                }
                 let (width, height) = crate::widget_store::widget_scaled_size(&key, scale);
                 (
                     Some(WindowCommand::ResizeWidget { width, height }),
@@ -3548,13 +3585,14 @@ impl StudioBridge {
                     .unwrap_or("clock")
                     .to_string();
                 let key = crate::widget_store::canonical_widget_key(&kind);
-                let next = crate::widget_store::update(|d| {
+                let saved = crate::widget_store::update(|d| {
                     let entry = d.placements.entry(key.clone()).or_default();
                     entry.locked = !entry.locked;
-                })
-                .ok()
-                .and_then(|d| d.placements.get(&key).map(|p| p.locked))
-                .unwrap_or(false);
+                });
+                let next = match saved {
+                    Ok(data) => data.placements[&key].locked,
+                    Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                };
                 (
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": true, "locked": next }),
@@ -3580,10 +3618,12 @@ impl StudioBridge {
                     _ => None,
                 };
                 let key = crate::widget_store::canonical_widget_key(&kind);
-                let _ = crate::widget_store::update(|d| {
+                if let Err(error) = crate::widget_store::update(|d| {
                     let entry = d.placements.entry(key.clone()).or_default();
                     entry.material_override = clean.clone();
-                });
+                }) {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error}));
+                }
                 let effective = clean
                     .clone()
                     .unwrap_or_else(|| self.current_widget_material(&key));
@@ -3626,7 +3666,21 @@ impl StudioBridge {
                     ),
                 }
             }
+            "selectMoment" | "pauseMoment" if self.widget_kind.as_deref() == Some("moments") => {
+                let ticket = req.payload["ticket"].as_u64().unwrap_or_default();
+                let command = if req.action == "pauseMoment" {
+                    WindowCommand::PauseMoment { ticket, paused: req.payload["paused"] == true }
+                } else {
+                    let index = req.payload["index"].as_u64().and_then(|value| usize::try_from(value).ok());
+                    let dimension = |key: &str| req.payload[key].as_u64().unwrap_or(320).clamp(80, 768) as u32;
+                    WindowCommand::SelectMoment { index, ticket, size: [dimension("width"), dimension("height")] }
+                };
+                (Some(command), json!({"type":"result","replyTo":id,"ok":true}))
+            }
             "pickMomentPhoto" => match crate::desktop_tools::pick_wallpaper_file_dialog() {
+                Ok(Some(chosen)) if harbor_moments_library::MediaKind::from_path(std::path::Path::new(&chosen)).is_none() => (
+                    None, json!({"type":"result","replyTo":id,"ok":false,"error":"请选择支持的本地照片或视频"}),
+                ),
                 Ok(Some(chosen)) => match crate::widget_store::update(|d| {
                     if !d.moment_photos.iter().any(|p| p.eq_ignore_ascii_case(&chosen)) {
                         d.moment_photos.push(chosen);
@@ -3707,8 +3761,10 @@ impl StudioBridge {
                     .or(self.widget_kind.as_deref())
                     .unwrap_or("clock");
                 let key = crate::widget_store::canonical_widget_key(kind);
-                crate::widget_store::reset_placement_size(&key);
-                let scale = crate::widget_store::get_placement(&key).scale_percent;
+                if let Err(error) = crate::widget_store::reset_placement_size(&key) {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error}));
+                }
+                let scale = 100;
                 let (w, h) = crate::widget_store::widget_scaled_size(&key, scale);
                 (
                     Some(WindowCommand::ResizeWidget { width: w, height: h }),
@@ -3811,7 +3867,7 @@ impl StudioBridge {
             "toggleDesktopOrganizer" => {
                 if crate::is_any_organizer_running() {
                     crate::close_all_organizer_widgets();
-                    let _ = crate::desktop_tools::set_desktop_icons_hidden(false);
+                    let _ = crate::desktop_tools::restore_organizer_icons();
                     let state = self.full_state_json();
                     (
                         None,
@@ -3844,7 +3900,7 @@ impl StudioBridge {
                                 .map(|b| b.id.clone())
                                 .unwrap_or(primary_id);
                             let key = format!("organizer:{target_id}");
-                            let _ = crate::desktop_tools::set_desktop_icons_hidden(true);
+                            let _ = crate::desktop_tools::hide_organizer_icons();
                             let k = key.clone();
                             let _ = std::thread::Builder::new()
                                 .name(format!("harbor-org-{target_id}"))
@@ -3888,7 +3944,7 @@ impl StudioBridge {
                     Ok(_) => {
                         crate::close_all_organizer_widgets();
                         if hide_desktop {
-                            let _ = crate::desktop_tools::set_desktop_icons_hidden(true);
+                            let _ = crate::desktop_tools::hide_organizer_icons();
                         }
                         let key = format!("organizer:{primary_id}");
                         let k = key.clone();
@@ -3990,7 +4046,7 @@ impl StudioBridge {
                         .iter()
                         .any(|b| b.id != bid && crate::is_organizer_box_running(&b.id));
                     if !still_other {
-                        let _ = crate::desktop_tools::set_desktop_icons_hidden(false);
+                        let _ = crate::desktop_tools::restore_organizer_icons();
                     }
                 } else {
                     let k = key.clone();
@@ -4200,7 +4256,10 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": true, "update": upd, "toast": "已取消下载更新" }),
                 )
             }
-            "installAppUpdate" => match crate::updater::install_staged_update() {
+            "installAppUpdate" => match crate::updater::install_staged_update(
+                req.payload["version"].as_str().unwrap_or_default(),
+                req.payload["target"].as_str().unwrap_or_default(),
+            ) {
                 Ok(msg) => (
                     Some(WindowCommand::Close),
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": msg, "update": crate::updater::state_json() }),
@@ -4419,6 +4478,8 @@ pub enum WindowCommand {
     ToggleTopmost { topmost: bool },
     ResizeWidget { width: i32, height: i32 },
     SetSpectrumGate { enabled: bool },
+    SelectMoment { index: Option<usize>, ticket: u64, size: [u32; 2] },
+    PauseMoment { ticket: u64, paused: bool },
     SyncMaterial { blur: bool },
 }
 
@@ -4451,17 +4512,22 @@ fn apply_minimal_beauty() -> Result<(), String> {
         }
         if !is_dock_running() { return Err("Dock 启动尚未完成，请稍后重试".into()); }
         send_dock_command(192); // Show and ensure edge mode; repeated requests are safe.
-        send_dock_command(187); // Fusion style opens the island and closes the menu bar.
+        let macos = previous.desktop_style == "macos";
+        send_dock_command(crate::quick_setup::APPLY_SAVED_LAYOUT);
+        let top_ready = || if macos { is_menubar_running() } else { is_activity_island_running() };
         for _ in 0..150 {
-            if is_activity_island_running() && is_dock_visible() { break; }
+            if top_ready() && is_dock_visible() { break; }
             std::thread::sleep(Duration::from_millis(20));
         }
-        if !is_activity_island_running() || !is_dock_visible() {
-            return Err("Dock 或灵动岛尚未就绪，已保留系统桌面入口，请重试".into());
+        if !top_ready() || !is_dock_visible() {
+            let label = if macos { "macOS 顶栏" } else { "灵动岛" };
+            return Err(format!("Dock 或{label}尚未就绪，已保留系统桌面入口，请重试"));
         }
-        send_island_command(7456); // Explicitly show the island without toggling.
+        if !macos {
+            send_island_command(7456);
+        }
         crate::quick_setup::open_organizer(&key)?;
-        crate::desktop_tools::set_desktop_icons_hidden(true)?;
+        crate::desktop_tools::hide_organizer_icons()?;
         crate::desktop_tools::apply_taskbar_policy(true, "default", false, true)?;
         Ok(())
     })();
@@ -4479,6 +4545,7 @@ fn apply_minimal_beauty() -> Result<(), String> {
         );
         let _ = startup.set(previous_mode);
         let _ = harbor_app_preferences::shell_state::update_in_env(|s| *s = previous);
+        if is_dock_running() { send_dock_command(crate::quick_setup::APPLY_SAVED_LAYOUT); }
     }
     result
 }
@@ -4551,15 +4618,7 @@ pub fn studio_code_to_page(code: usize) -> &'static str {
 
 fn metrics_to_payload(m: &Metrics) -> TelemetryPayload {
     const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
-    let (used_gb, total_gb, mem_pct) = match m.memory {
-        Some(mem) if mem.total_bytes > 0 => {
-            let used = mem.used_bytes as f64 / GIB;
-            let total = mem.total_bytes as f64 / GIB;
-            let pct = (mem.used_bytes as f64 / mem.total_bytes as f64) * 100.0;
-            (used, total, pct)
-        }
-        _ => (0.0, 0.0, 0.0),
-    };
+    let memory = m.memory.filter(|reading| reading.total_bytes > 0 && reading.used_bytes <= reading.total_bytes);
     let (vram_used_gb, vram_total_gb, vram_pct) = match m.gpu_vram {
         Some(vram) if vram.total_bytes > 0 && vram.used_bytes <= vram.total_bytes => {
             let used = vram.used_bytes as f64 / GIB;
@@ -4573,28 +4632,22 @@ fn metrics_to_payload(m: &Metrics) -> TelemetryPayload {
         }
         _ => (None, None, None),
     };
-    let (down, up) = match m.network {
-        Some(n) => (
-            n.download_bytes_per_sec / 1024.0,
-            n.upload_bytes_per_sec / 1024.0,
-        ),
-        None => (0.0, 0.0),
-    };
-    let round1 = |v: f64| (v * 10.0).round() / 10.0;
-    let cpu_pct = m.cpu_percent.unwrap_or(0.0).clamp(0.0, 100.0);
-    let cpu_active_cores = m.cpu_active_cores().map(round1).unwrap_or(0.0);
+    let round1 = |value: f64| (value * 10.0).round() / 10.0;
+    let rate = |bytes: f64| (bytes.is_finite() && bytes >= 0.0).then(|| round1(bytes / 1024.0));
+    let cpu_percent = m.cpu_percent.filter(|value| (0.0..=100.0).contains(value));
+    let gpu_percent = m.gpu_percent.filter(|value| (0.0..=100.0).contains(value));
     TelemetryPayload {
-        cpu_percent: cpu_pct,
-        cpu_active_cores,
+        cpu_percent,
+        cpu_active_cores: cpu_percent.and_then(|_| m.cpu_active_cores()).map(round1),
         cpu_logical_cores: m.cpu_logical_cores,
         cpu_freq_mhz: m.cpu_freq_mhz,
         cpu_base_freq_mhz: m.cpu_base_freq_mhz,
         cpu_power_watts: m.cpu_power_watts.map(round1),
         cpu_temp_c: m.cpu_temp_c,
-        memory_percent: mem_pct.clamp(0.0, 100.0),
-        memory_used_gb: round1(used_gb),
-        memory_total_gb: round1(total_gb),
-        gpu_percent: m.gpu_percent.unwrap_or(0.0).clamp(0.0, 100.0),
+        memory_percent: m.memory_percent(),
+        memory_used_gb: memory.map(|reading| round1(reading.used_bytes as f64 / GIB)),
+        memory_total_gb: memory.map(|reading| round1(reading.total_bytes as f64 / GIB)),
+        gpu_percent,
         gpu_vram_percent: vram_pct,
         gpu_vram_used_gb: vram_used_gb,
         gpu_vram_total_gb: vram_total_gb,
@@ -4605,10 +4658,10 @@ fn metrics_to_payload(m: &Metrics) -> TelemetryPayload {
         gpu_temp_c: m.gpu_temp_c,
         gpu_fan_percent: m.gpu_fan_percent,
         system_power_watts: m.system_power_watts.map(round1),
-        net_down_kbs: round1(down),
-        net_up_kbs: round1(up),
-        cpu_ready: m.cpu_percent.is_some(),
-        gpu_ready: m.gpu_percent.is_some(),
+        net_down_kbs: m.network.and_then(|network| rate(network.download_bytes_per_sec)),
+        net_up_kbs: m.network.and_then(|network| rate(network.upload_bytes_per_sec)),
+        cpu_ready: cpu_percent.is_some(),
+        gpu_ready: gpu_percent.is_some(),
     }
 }
 
@@ -4684,6 +4737,13 @@ fn read_autostart_status(fallback: bool) -> (bool, bool, bool) {
     (fallback, fallback, false)
 }
 
+pub(crate) fn pick_game_program(id: Value) -> Value {
+    match crate::wallpaper_storage::pick_exe_dialog("选择要自动启用游戏模式的程序") {
+        Ok(path) => json!({"type":"result", "replyTo":id, "ok":true, "path":path}),
+        Err(error) => json!({"type":"result", "replyTo":id, "ok":false, "error":error}),
+    }
+}
+
 fn apply_patch_fields(next: &mut Preferences, payload: &Value) -> Result<(), String> {
     if let Some(lang) = payload.get("language").and_then(Value::as_str) {
         next.language = match lang {
@@ -4702,7 +4762,7 @@ fn apply_patch_fields(next: &mut Preferences, payload: &Value) -> Result<(), Str
         };
     }
     if let Some(scale) = payload.get("interfaceScale").and_then(Value::as_u64) {
-        let scale_val = scale as u16;
+        let scale_val = u16::try_from(scale).map_err(|_| "不支持的界面缩放挡位".to_owned())?;
         if harbor_app_preferences::INTERFACE_SCALES.contains(&scale_val) {
             next.interface_scale = scale_val;
         } else {
@@ -4720,6 +4780,19 @@ fn apply_patch_fields(next: &mut Preferences, payload: &Value) -> Result<(), Str
     }
     if let Some(val) = payload.get("autoGameMode").and_then(Value::as_bool) {
         next.auto_game_mode = val;
+    }
+    if let Some(path) = payload["addGameProgram"].as_str() {
+        if next.game_programs.len() >= 16 {
+            return Err("游戏名单最多可添加 16 个程序".into());
+        }
+        if next.game_programs.iter().any(|game| game.replace('/', "\\").eq_ignore_ascii_case(&path.replace('/', "\\"))) {
+            return Err("该程序已在游戏名单中".into());
+        }
+        next.game_programs.push(path.to_owned());
+        next.validate().map_err(|_| "请选择本机的 .exe 程序")?;
+    }
+    if let Some(path) = payload["removeGameProgram"].as_str() {
+        next.game_programs.retain(|game| game != path);
     }
     if let Some(val) = payload.get("updateReminders").and_then(Value::as_bool) {
         next.update_reminders = val;
@@ -4807,11 +4880,12 @@ fn parse_widget_material(s: &str) -> Option<WidgetMaterial> {
 const ALL_WIDGET_KINDS: &[(&str, WidgetKind, &str, &str, &str)] = &[
     ("clock", WidgetKind::Clock, "时钟与倒计时", "模拟/数字时钟与倒计时浮窗", "--clock"),
     ("calendar", WidgetKind::Calendar, "桌面日历", "月视图与日程联动卡片", "--calendar"),
-    ("todo", WidgetKind::TodoToday, "今日待办", "轻量桌面清单与提醒", "--todo-today"),
+    ("todo", WidgetKind::TodoToday, "今日待办", "今天的任务、子任务与提醒", "--todo-today"),
+    ("todo-all", WidgetKind::TodoAll, "全部待办", "管理全部日期和未排期的任务", "--todo"),
     ("pomodoro", WidgetKind::Pomodoro, "番茄钟", "专注计时与休息节奏", "--pomodoro"),
     ("almanac", WidgetKind::Almanac, "传统黄历", "农历节气与每日宜忌", "--almanac"),
     ("countdown", WidgetKind::CountdownDays, "倒数日", "重要日期进度与天数组件", "--countdown-days"),
-    ("recurring", WidgetKind::TaskSeries, "重复日程", "周期习惯与例行任务", "--recurring"),
+    ("recurring", WidgetKind::TaskSeries, "重复日程与习惯", "设置重复待办，按日期打卡", "--recurring"),
     ("moments", WidgetKind::Moments, "时光相册", "本地照片与视频轮播画框", "--moments"),
 ];
 
@@ -5227,6 +5301,7 @@ fn collect_wallpapers(
         "homeCarouselPaths": home_carousel_paths,
         "homeCarouselMax": crate::wallpaper_storage::HOME_CAROUSEL_MAX_COUNT,
         "currentPath": crate::desktop_tools::current_system_wallpaper(),
+        "staticPreview": crate::static_wallpaper::status(),
         "liveWallpaper": live,
         "categories": local.categories,
         "scenes": scenes,
@@ -5237,101 +5312,26 @@ fn collect_wallpapers(
     })
 }
 
-fn collect_music() -> Value {
-    match MusicLibrary::open_default() {
-        Ok(lib) => {
-            let current_id = lib.cursor_id().map(str::to_string);
-            let tracks: Vec<Value> = lib
-                .tracks()
-                .iter()
-                .take(40)
-                .map(|t| {
-                    json!({
-                        "id": t.id(),
-                        "title": t.title(),
-                        "path": t.path().display().to_string(),
-                        "active": current_id.as_deref() == Some(t.id()),
-                    })
-                })
-                .collect();
-            json!({
-                "count": lib.tracks().len(),
-                "currentTitle": lib.current().map(|t| t.title()).unwrap_or("尚未添加本地曲目"),
-                "tracks": tracks,
-            })
-        }
-        Err(_) => json!({
-            "count": 0,
-            "currentTitle": "尚未添加本地曲目",
-            "tracks": [],
-        }),
-    }
-}
-
 fn collect_weather() -> Value {
-    match WeatherStore::from_env() {
-        Ok(store) => {
-            let loaded = store.load();
-            if let Some(place) = loaded.place {
-                json!({
-                    "configured": true,
-                    "name": place.name,
-                    "latitude": place.latitude,
-                    "longitude": place.longitude,
-                })
-            } else {
-                let w = crate::widget_store::load();
-                json!({
-                    "configured": true,
-                    "name": w.weather_city,
-                    "latitude": w.weather_lat,
-                    "longitude": w.weather_lon,
-                })
-            }
-        }
-        Err(_) => {
-            let w = crate::widget_store::load();
-            json!({
-                "configured": true,
-                "name": w.weather_city,
-                "latitude": w.weather_lat,
-                "longitude": w.weather_lon,
-            })
-        }
-    }
+    WeatherStore::from_env().ok().and_then(|store| store.load().place)
+        .map(|place| json!({"configured":true,"name":place.name,"latitude":place.latitude,"longitude":place.longitude}))
+        .unwrap_or_else(|| json!({"configured":false}))
 }
 
 fn collect_account() -> Value {
-    let root = resolve_data_root_from_env()
-        .map(|p| p.join("Account"))
-        .unwrap_or_else(|| PathBuf::from("."));
-    let cfg = AccountConfig::load_from_storage_or_default(&root)
-        .map(|loaded| loaded.config)
-        .unwrap_or_else(|_| AccountConfig::harbordock_default());
-    json!({
-        "redirectUri": cfg.redirect_uri,
-        "issuerConfigured": !cfg.issuer.trim().is_empty(),
-    })
+    let status = resolve_data_root_from_env().map_or("unverified", |root| {
+        harbor_account_core::storage::login_status(&root.join("Account"), harbor_account_core::now())
+    });
+    json!({"status":status})
 }
 
 pub fn is_allowlisted_flag(flag: &str) -> bool {
-    matches!(
+    crate::widget_store::kind_for_flag(flag).is_some() || matches!(
         flag,
         "--edge-dock"
             | "--windowed"
             | "--launcher"
-            | "--clock"
-            | "--calendar"
-            | "--weather"
-            | "--todo"
-            | "--todo-today"
-            | "--pomodoro"
-            | "--almanac"
-            | "--countdown-days"
-            | "--recurring"
-            | "--moments"
             | "--activity-island"
-            | "--spectrum"
             | "--organizer"
             | "--capture"
             | "--wallpaper"
@@ -5340,7 +5340,6 @@ pub fn is_allowlisted_flag(flag: &str) -> bool {
             | "--taskbar"
             | "--updates"
             | "--account"
-            | "--performance"
             | "--settings"
             | "--control-center"
             | "--studio"
@@ -5393,16 +5392,20 @@ fn is_dock_running() -> bool {
     false
 }
 
+pub const SYNC_DOCK_BEHAVIOR: usize = 199;
+#[cfg(windows)]
+pub const DOCK_TEMPORARILY_HIDDEN: *const u16 = windows_sys::core::w!("HarborDock.TemporarilyHidden.v1");
+
 #[cfg(windows)]
 fn is_dock_visible() -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindowVisible};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, GetPropW, IsWindowVisible};
     let cls: Vec<u16> = "HarborDesk.IndependentDock.Interactive"
         .encode_utf16()
         .chain([0])
         .collect();
     unsafe {
         let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
-        hwnd != 0 && IsWindowVisible(hwnd) != 0
+        hwnd != 0 && (IsWindowVisible(hwnd) != 0 || GetPropW(hwnd, DOCK_TEMPORARILY_HIDDEN) != 0)
     }
 }
 
@@ -5589,6 +5592,7 @@ fn open_windows_settings(_page: &str) -> Result<(), String> {
 fn open_known_folder(target: &str) -> Result<(), String> {
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
     let path = match target {
+        "program" => std::env::current_exe().ok().and_then(|path| path.parent().map(std::path::Path::to_owned)),
         "data" => resolve_data_root_from_env(),
         "wallpaper" => resolve_wallpaper_root_from_env(),
         "wallpaperLibrary" => discover_wallpaper_library_dir().or_else(resolve_wallpaper_root_from_env),
@@ -5657,6 +5661,56 @@ mod tests {
     use super::*;
 
     #[test]
+    fn telemetry_does_not_replace_missing_samples_with_zero() {
+        let missing = json!(metrics_to_payload(&Metrics::default()));
+        for key in ["cpuPercent", "cpuActiveCores", "gpuPercent", "memoryPercent", "memoryTotalGb", "netDownKbs", "netUpKbs"] {
+            assert!(missing[key].is_null(), "{key}");
+        }
+        let idle = metrics_to_payload(&Metrics {
+            cpu_percent: Some(0.0), cpu_logical_cores: 8, gpu_percent: Some(0.0),
+            memory: Some(harbor_performance_panel::MemoryReading { used_bytes: 0, total_bytes: 1 << 30 }),
+            network: Some(harbor_performance_panel::NetworkRates {
+                download_bytes_per_sec: 0.0, upload_bytes_per_sec: -1.0, compared_interfaces: 1,
+            }),
+            ..Metrics::default()
+        });
+        assert!(idle.cpu_ready && idle.gpu_ready);
+        assert_eq!(idle.cpu_active_cores, Some(0.0));
+        assert_eq!(idle.memory_percent, Some(0.0));
+        assert_eq!(idle.net_down_kbs, Some(0.0));
+        assert_eq!(idle.net_up_kbs, None);
+    }
+
+    #[test]
+    fn telemetry_subscriptions_are_limited_to_consumers_and_pause_cleanly() {
+        let mut clock = StudioBridge::new_widget("clock");
+        let mut performance = StudioBridge::new_widget("performance");
+        assert!(!clock.sampler.is_active());
+        assert!(clock.poll_telemetry().memory_total_gb.is_none());
+        assert!(performance.sampler.is_active());
+        performance.set_telemetry_active(false);
+        assert!(performance.poll_telemetry().memory_total_gb.is_none());
+        performance.set_telemetry_active(true);
+        assert!(performance.sampler.is_active());
+    }
+
+    #[test]
+    fn game_list_edits_preserve_manual_mode_and_only_match_full_paths() {
+        let mut prefs = Preferences::default();
+        let game = r"C:\Games\Sample.exe";
+        apply_patch_fields(&mut prefs, &json!({"addGameProgram":game,"autoGameMode":true})).unwrap();
+        assert!(prefs.runtime_policy(&["c:/games/SAMPLE.exe"]).game_mode);
+        assert!(!prefs.runtime_policy(&[r"D:\Other\Sample.exe"]).game_mode);
+        assert!(apply_patch_fields(&mut prefs, &json!({"addGameProgram":"c:/games/sample.exe"})).is_err());
+        assert!(apply_patch_fields(&mut prefs.clone(), &json!({"addGameProgram":"sample.txt"})).is_err());
+        apply_patch_fields(&mut prefs, &json!({"removeGameProgram":game})).unwrap();
+        assert!(!prefs.runtime_policy(&[game]).game_mode);
+        assert!(prefs.auto_game_mode);
+        apply_patch_fields(&mut prefs, &json!({"gameMode":true})).unwrap();
+        assert!(prefs.runtime_policy(&[]).game_mode);
+    }
+
+    #[test]
     fn normalizes_studio_pages_safely() {
         assert_eq!(normalize_page("appearance"), "appearance");
         assert_eq!(normalize_page("DOCK"), "appearance");
@@ -5674,8 +5728,23 @@ mod tests {
     fn rejects_unknown_panel_flags() {
         assert!(is_allowlisted_flag("--clock"));
         assert!(is_allowlisted_flag("--studio"));
+        assert!(!is_allowlisted_flag("--todo-all"));
+        assert!(!is_allowlisted_flag("todo"));
+        assert!(!is_allowlisted_flag(" --clock"));
         assert!(!is_allowlisted_flag("--evil-exec"));
         assert!(!is_allowlisted_flag("cmd.exe"));
+    }
+
+    #[test]
+    fn catalog_rejects_missing_duplicate_and_misrouted_tasks() {
+        let mut entries = collect_widgets();
+        assert!(crate::check_widget_catalog(&entries[1..]).is_err());
+        entries.push(entries[0].clone());
+        assert!(crate::check_widget_catalog(&entries).is_err());
+        entries.pop();
+        let today = entries.iter_mut().find(|item| item["key"] == "todo").unwrap();
+        today["flag"] = json!("--todo");
+        assert!(crate::check_widget_catalog(&entries).is_err());
     }
 
     #[test]
@@ -5685,13 +5754,26 @@ mod tests {
         assert!(cmd.is_none());
         assert_eq!(resp["type"], "state");
         assert_eq!(resp["initialPage"], "appearance");
-        assert!(resp["widgets"].as_array().map(|a| a.len() >= 10).unwrap_or(false));
+        let identity = serde_json::to_value(crate::build_info()).unwrap();
+        for (key, value) in identity.as_object().unwrap() {
+            assert_eq!(resp["app"][key], *value, "{key}");
+        }
+        assert_eq!(resp["app"]["version"], resp["update"]["currentVersion"]);
+        let registered = resp["widgets"].as_array().unwrap();
+        assert_eq!(registered.len(), 14);
+        assert_eq!(crate::check_widget_catalog(registered).unwrap(), 12);
 
         let (cmd2, resp2) = bridge.handle_message(
             r#"{"id":"2","action":"launchPanel","payload":{"flag":"calc.exe"}}"#,
         );
         assert!(cmd2.is_none());
         assert_eq!(resp2["ok"], false);
+        let (command, result) = bridge.handle_message(
+            r#"{"id":"3","action":"installAppUpdate","payload":{"target":"another copy"}}"#,
+        );
+        assert!(command.is_none());
+        assert_eq!(result["ok"], false);
+        assert!(result["error"].as_str().unwrap().contains("目标"));
     }
 
     #[test]

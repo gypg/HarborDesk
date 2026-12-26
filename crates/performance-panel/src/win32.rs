@@ -50,6 +50,7 @@ struct Panel {
     snapshot: Option<Snapshot>,
     status: String,
     timer_active: bool,
+    session_locked: bool,
     post_quit_on_destroy: bool,
     theme: ThemeSurface,
     policy: RuntimePolicy,
@@ -85,6 +86,7 @@ impl Panel {
             snapshot: None,
             status,
             timer_active: false,
+            session_locked: false,
             post_quit_on_destroy,
             theme,
             policy,
@@ -722,7 +724,7 @@ fn stop_sampling(hwnd: HWND) {
 }
 
 fn set_sampling(hwnd: HWND, active: bool) {
-    if !active {
+    if !active || with(|panel| panel.session_locked).unwrap_or(true) {
         stop_sampling(hwnd);
         update_text(hwnd);
         return;
@@ -911,9 +913,19 @@ fn paint_dashboard(hwnd: HWND, dc: HDC) {
 unsafe extern "system" fn window_proc(hwnd: HWND, message: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match message {
         WM_CREATE => match create_controls(hwnd) {
-            Ok(()) => 0,
+            Ok(()) => {
+                crate::watch_session(hwnd, true);
+                0
+            }
             Err(_) => -1,
         },
+        WM_WTSSESSION_CHANGE => {
+            if let Some(locked) = crate::session_lock_change(wp) {
+                with(|panel| panel.session_locked = locked);
+                set_sampling(hwnd, !locked && IsIconic(hwnd) == 0 && IsWindowVisible(hwnd) != 0);
+            }
+            0
+        }
         WM_SHOWWINDOW => {
             let visible = wp != 0 && IsIconic(hwnd) == 0;
             set_sampling(hwnd, visible);
@@ -1020,6 +1032,7 @@ unsafe extern "system" fn window_proc(hwnd: HWND, message: u32, wp: WPARAM, lp: 
             0
         }
         WM_DESTROY => {
+            crate::watch_session(hwnd, false);
             stop_sampling(hwnd);
             let post_quit = with(|panel| panel.post_quit_on_destroy).unwrap_or(false);
             if post_quit {
@@ -1395,6 +1408,31 @@ mod tests {
         assert_eq!(with(|panel| panel.sampler.sample_count()), Some(0));
         unsafe { SendMessageW(hwnd, WM_CLOSE, 0, 0) };
         check_closed(hwnd, "repeated stop then close").unwrap();
+    }
+
+    #[test]
+    fn locked_session_ignores_show_and_timer_messages_until_unlocked() {
+        let hub = SharedSampler::new(WindowsSampler::default(), Duration::from_secs(1));
+        let window = HiddenWindow(create_window_with_hub(false, hub.clone()).unwrap());
+        let hwnd = window.0;
+        unsafe { SendMessageW(hwnd, WM_SHOWWINDOW, 1, 0) };
+        assert_eq!(hub.stats().active_consumers, 1);
+        let before = hub.stats().sample_count;
+        unsafe {
+            SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK as usize, 0);
+            SendMessageW(hwnd, WM_SHOWWINDOW, 1, 0);
+            SendMessageW(hwnd, WM_TIMER, SAMPLE_TIMER_ID, 0);
+        }
+        assert_eq!(hub.stats().active_consumers, 0);
+        assert_eq!(hub.stats().sample_count, before);
+        assert_eq!(hub.stats().backend_resources, 0);
+        assert_eq!(unsafe { KillTimer(hwnd, SAMPLE_TIMER_ID) }, 0);
+        unsafe { SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK as usize, 0) };
+        assert_eq!(hub.stats().active_consumers, 0);
+        unsafe { SendMessageW(hwnd, WM_SHOWWINDOW, 1, 0) };
+        assert_eq!(hub.stats().active_consumers, 1);
+        assert_eq!(hub.stats().sample_count, before + 1);
+        assert_eq!(unsafe { IsWindowVisible(hwnd) }, 0);
     }
 
     #[test]

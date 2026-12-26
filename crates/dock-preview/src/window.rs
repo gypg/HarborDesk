@@ -3,6 +3,7 @@ mod appearance_pref;
 mod display;
 mod drag_ghost;
 mod edge_host;
+mod folder_stack;
 mod fullscreen;
 mod hotkeys;
 mod hover_label;
@@ -11,6 +12,8 @@ pub(crate) mod menubar;
 mod modern_menu;
 mod pin_qa;
 mod pin_ui;
+#[cfg(test)]
+mod preview_qa;
 mod startup_pref;
 mod theme_pref;
 mod theme_qa;
@@ -111,7 +114,21 @@ struct Ui {
     running_art_cache: std::collections::HashMap<String, crate::pin_art::PinArt>,
     running_order: Vec<String>,
     running_signature: Vec<String>,
+    recent: crate::running_apps::RecentApps,
 }
+
+impl Ui {
+    fn set_style(&mut self, macos: bool) {
+        self.macos_style = macos;
+        self.scene.set_macos_style(macos);
+        self.running_signature.clear();
+    }
+
+    fn draw_reflections(&self) -> bool {
+        self.reflection && !self.macos_style && !self.policy.pause_background_effects
+    }
+}
+
 fn dock_title(prefs: &Preferences) -> &'static str {
     tr(
         prefs.language,
@@ -157,14 +174,18 @@ unsafe fn view(h: HWND) -> View {
 }
 
 unsafe fn sync_running_apps(h: HWND) {
-    if !edge_host::active() {
+    if !edge_host::active() || modern_menu::is_open() {
         return;
     }
     let mut mi: MONITORINFO = zeroed();
     mi.cbSize = size_of::<MONITORINFO>() as u32;
     let max_canvas_w = if GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut mi) != 0 {
         let dpi = GetDpiForWindow(h).max(96) as f32;
-        ((mi.rcWork.right - mi.rcWork.left) as f32 * 96.0 / dpi - 40.0).max(WIDTH as f32)
+        let span = match edge_host::current_edge() {
+            Edge::Left | Edge::Right => mi.rcWork.bottom - mi.rcWork.top,
+            _ => mi.rcWork.right - mi.rcWork.left,
+        };
+        (span as f32 * 96.0 / dpi - 40.0).max(WIDTH as f32)
     } else {
         1480.0
     };
@@ -173,25 +194,17 @@ unsafe fn sync_running_apps(h: HWND) {
         if u.pressed.is_some() {
             return None;
         }
-        let mut pinned_keys = std::collections::HashSet::new();
-        for &key in u.layout.order() {
-            if let Some(prog) = u.layout.program(key) {
-                pinned_keys.insert(crate::running_apps::path_key(prog.executable()));
-            }
-        }
-        let (apps, active_hwnds, edge_hwnd) = crate::running_apps::enumerate(
+        let pinned_keys = crate::running_apps::pinned_keys(&u.layout);
+        let (apps, windows) = crate::running_apps::enumerate(
             &mut u.running_art_cache,
             &mut u.running_order,
             &pinned_keys,
         );
-        let mut sig: Vec<String> = apps.iter().map(|a| format!("{}|{}", a.key, a.hwnd)).collect();
-        sig.push(format!("edge:{edge_hwnd:?}"));
-        let mut pin_sig: Vec<String> = active_hwnds
-            .iter()
-            .map(|(k, &w)| format!("{k}:{w}"))
-            .collect();
-        pin_sig.sort();
-        sig.extend(pin_sig);
+        u.recent.observe(&mut u.running_art_cache);
+        let recent = u.recent.visible(&pinned_keys, &windows);
+        let mut sig: Vec<String> = apps.iter().map(|app| app.key.clone()).collect();
+        sig.extend(recent.iter().map(|app| format!("recent:{}", app.key)));
+        sig.push(format!("width:{max_canvas_w}"));
         let trash_count = if u.macos_style {
             let (cnt, _) = crate::actions::query_recycle_bin();
             sig.push(format!("macos_trash:{cnt}"));
@@ -201,17 +214,12 @@ unsafe fn sync_running_apps(h: HWND) {
             0
         };
         if sig == u.running_signature {
-            return None;
+            return u.scene.update_windows(windows).then_some(false);
         }
         u.running_signature = sig;
         u.scene.set_trash_count(trash_count);
-        let changed_width = u.scene.sync_running(
-            &u.layout,
-            &apps,
-            &active_hwnds,
-            edge_hwnd,
-            max_canvas_w,
-        );
+        u.selected = u.selected.filter(|&slot| u.scene.is_layout_item(slot));
+        let changed_width = u.scene.sync_running(&u.layout, &apps, &recent, windows, max_canvas_w);
         u.scene.set_trash_count(trash_count);
         Some(changed_width)
     })
@@ -230,7 +238,7 @@ fn paint(dc: HDC, v: View, strict: bool) -> Result<(), String> {
         }
         u.engine.as_mut().unwrap().selection(u.selected);
         u.engine.as_mut().unwrap().palette(u.palette);
-        let reflection = u.reflection && !u.policy.pause_background_effects;
+        let reflection = u.draw_reflections();
         let frame = match u.engine.as_mut().unwrap().frame(
             &u.scene,
             v.dpi,
@@ -277,7 +285,7 @@ fn paint(dc: HDC, v: View, strict: bool) -> Result<(), String> {
 }
 fn live_paint(v: View, submit: bool) -> Option<Result<(), String>> {
     with(|u| {
-        let reflection = u.reflection && !u.policy.pause_background_effects;
+        let reflection = u.draw_reflections();
         u.live.as_mut().map(|l| {
             l.draw(
                 v,
@@ -350,7 +358,7 @@ unsafe fn refresh(h: HWND) {
 }
 unsafe fn animate(h: HWND) {
     let timer_ms = with(|u| {
-        if u.ticking || u.display.suspended || u.edge.as_ref().is_some_and(|s| s.yielded) {
+        if u.ticking || u.display.suspended || u.edge.as_ref().is_some_and(edge_host::State::hidden) {
             return None;
         }
         u.ticking = true;
@@ -440,11 +448,20 @@ unsafe fn command(h: HWND, id: u32) {
             });
         return;
     }
+    if id as usize == harbor_studio::bridge::SYNC_DOCK_BEHAVIOR {
+        let shell = harbor_app_preferences::shell_state::load_from_env();
+        edge_host::reload(h, &shell);
+        with(|ui| ui.recent.set_enabled(shell.dock_recent_apps));
+        sync_running_apps(h);
+        return;
+    }
     if id == 182 {
-        if IsWindowVisible(h) != 0 {
+        if edge_host::active() {
+            edge_host::toggle_enabled(h);
+        } else if IsWindowVisible(h) != 0 {
             ShowWindow(h, SW_HIDE);
         } else {
-            ShowWindow(h, if edge_host::active() { SW_SHOWNOACTIVATE } else { SW_SHOWNORMAL });
+            ShowWindow(h, SW_SHOWNORMAL);
         }
         return;
     }
@@ -471,6 +488,16 @@ unsafe fn command(h: HWND, id: u32) {
         pin_ui::reload_from_disk(h);
         return;
     }
+    if id as usize == harbor_studio::quick_setup::APPLY_SAVED_MENUBAR {
+        if with(|ui| ui.action_log.is_none()).unwrap_or(false) {
+            if harbor_app_preferences::shell_state::load_from_env().menubar_enabled {
+                let _ = crate::actions::open_menubar_in_process();
+            } else {
+                crate::actions::close_menubar_in_process();
+            }
+        }
+        return;
+    }
     if id == 186 {
         let interactive = with(|u| u.action_log.is_none()).unwrap_or(false);
         if let Ok(now_open) = crate::actions::toggle_menubar_in_process() {
@@ -486,24 +513,25 @@ unsafe fn command(h: HWND, id: u32) {
     let saved_layout = id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT;
     if matches!(id, 187 | 188) || saved_layout {
         let interactive = with(|u| u.action_log.is_none()).unwrap_or(false);
-        let (macos, menubar, island) = if saved_layout {
-            if !interactive {
-                return;
+        if !interactive {
+            if !saved_layout {
+                with(|ui| ui.set_style(id == 188));
+                update_menu(h);
             }
+            return;
+        }
+        let (macos, menubar, island) = if saved_layout {
             let state = harbor_app_preferences::shell_state::load_from_env();
             edge_host::set_edge(h, layout_edge(&state.dock_edge));
             (state.desktop_style == "macos", state.menubar_enabled, state.island_enabled)
         } else {
             let macos = id == 188;
-            if interactive {
-                let _ = harbor_app_preferences::shell_state::update_in_env(|state| {
-                    state.desktop_style = if macos { "macos" } else { "fusion" }.into();
-                    state.menubar_enabled = macos;
-                    state.island_enabled = !macos;
-                    if macos {
-                        state.menubar_topmost = true;
-                    }
-                });
+            if let Err(error) = harbor_app_preferences::shell_state::update_in_env(|state| {
+                state.set_desktop_style(macos);
+            }) {
+                with(|ui| ui.notice = Some(error));
+                refresh(h);
+                return;
             }
             (macos, macos, !macos)
         };
@@ -513,20 +541,12 @@ unsafe fn command(h: HWND, id: u32) {
         if !island {
             crate::actions::close_activity_island_in_process();
         }
-        with(|ui| {
-            ui.macos_style = macos;
-            ui.scene.set_macos_style(macos);
-            ui.running_signature.clear();
-        });
+        with(|ui| ui.set_style(macos));
         if island && FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null()) == 0 {
             let _ = crate::actions::open_activity_island_in_process();
         }
         if menubar {
             let _ = crate::actions::open_menubar_in_process();
-        }
-        let bar = FindWindowW(wide(menubar::WINDOW_CLASS).as_ptr(), null());
-        if id == 188 && bar != 0 {
-            let _ = PostMessageW(bar, WM_COMMAND, menubar::CMD_SET_TOPMOST_ON, 0);
         }
         sync_running_apps(h);
         edge_host::reanchor(h);
@@ -542,19 +562,14 @@ unsafe fn command(h: HWND, id: u32) {
     }
     if id == 189 {
         let interactive = with(|u| u.action_log.is_none()).unwrap_or(false);
-        let next = if interactive {
-            harbor_app_preferences::shell_state::update_in_env(|s| {
-                s.menubar_topmost = !s.menubar_topmost;
-            })
-            .map(|s| s.menubar_topmost)
-            .unwrap_or(false)
-        } else {
-            false
-        };
-        let _ = next;
+        if interactive {
+            let _ = harbor_app_preferences::shell_state::update_in_env(|state| {
+                state.menubar_topmost = !state.menubar_topmost;
+            });
+        }
         let bar = FindWindowW(wide(menubar::WINDOW_CLASS).as_ptr(), null());
         if bar != 0 {
-            let _ = PostMessageW(bar, WM_COMMAND, menubar::CMD_TOGGLE_TOPMOST, 0);
+            let _ = PostMessageW(bar, WM_COMMAND, menubar::CMD_SYNC_TOPMOST, 0);
         }
         return;
     }
@@ -567,7 +582,7 @@ unsafe fn command(h: HWND, id: u32) {
         }
         let bar = FindWindowW(wide(menubar::WINDOW_CLASS).as_ptr(), null());
         if bar != 0 {
-            let _ = PostMessageW(bar, WM_COMMAND, menubar::CMD_TOGGLE_AUTO_HIDE, 0);
+            let _ = PostMessageW(bar, WM_COMMAND, menubar::CMD_SYNC_AUTO_HIDE, 0);
         }
         return;
     }
@@ -579,11 +594,7 @@ unsafe fn command(h: HWND, id: u32) {
             }
         }
         if edge_host::active() {
-            if IsWindowVisible(h) == 0 {
-                ShowWindow(h, SW_SHOWNOACTIVATE);
-            }
-            edge_host::apply_z_order(h);
-            refresh(h);
+            edge_host::show(h);
         } else {
             if IsIconic(h) != 0 {
                 ShowWindow(h, SW_RESTORE);
@@ -698,7 +709,7 @@ unsafe fn command(h: HWND, id: u32) {
             u.mode = appearance_pref::preview_mode(id).unwrap();
             u.warning = None;
         }
-        110 => {
+        110 if !u.macos_style => {
             u.reflection = !u.reflection;
             if u.action_log.is_none() {
                 let next = u.reflection;
@@ -766,7 +777,7 @@ unsafe fn update_menu(h: HWND) {
     if menu == 0 {
         return;
     }
-    let Some((mode, dock_edge, checks, startup, appearance, theme)) = with(|u| {
+    let Some((mode, dock_edge, macos, checks, startup, appearance, theme)) = with(|u| {
         startup_pref::refresh(&mut u.startup);
         let before = u.appearance.notice();
         appearance_pref::refresh(&mut u.appearance);
@@ -780,8 +791,9 @@ unsafe fn update_menu(h: HWND) {
         (
             u.mode,
             u.dock_edge,
+            u.macos_style,
             [
-                (110, u.reflection),
+                (110, !u.macos_style && u.reflection),
                 (111, u.reduced),
                 (112, u.back == Backdrop::Grid),
                 (113, u.edge.is_some()),
@@ -820,6 +832,7 @@ unsafe fn update_menu(h: HWND) {
         },
         MF_BYCOMMAND,
     );
+    EnableMenuItem(o, 110, MF_BYCOMMAND | if macos { MF_GRAYED } else { MF_ENABLED });
     for (id, on) in checks {
         CheckMenuItem(
             o,
@@ -846,6 +859,7 @@ unsafe fn update_menu(h: HWND) {
     }
 }
 unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    use harbor_studio::desktop_tools::icon_policy;
     match msg {
         theme_qa::CAPTURE_FRAME => match theme_qa::capture_current(h, w) {
             Ok(()) => 1,
@@ -1025,6 +1039,9 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             if w != 0 {
                 harbor_studio::desktop_tools::keep_taskbar_effect_alive();
             } else {
+                if l != 0 && edge_host::active() {
+                    with(|ui| ui.recent.observe(&mut ui.running_art_cache));
+                }
                 edge_host::recheck(h);
             }
             0
@@ -1044,8 +1061,29 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_TIMER if w == RUNNING_POLL_TIMER => {
+            let changed = with(|ui| {
+                if ui.prefs.game_mode || !ui.prefs.auto_game_mode || ui.prefs.game_programs.is_empty() {
+                    return false;
+                }
+                let next = current_runtime_policy(&ui.prefs);
+                let changed = next != ui.policy;
+                ui.policy = next;
+                changed
+            });
+            if changed == Some(true) {
+                refresh(h);
+            }
             sync_running_apps(h);
             harbor_studio::desktop_tools::keep_taskbar_effect_alive();
+            icon_policy::refresh(h);
+            0
+        }
+        WM_TIMER if w == icon_policy::IDLE_TIMER => {
+            icon_policy::idle();
+            0
+        }
+        icon_policy::CLICK => {
+            icon_policy::click(w, l);
             0
         }
         WM_TIMER if w == EDGE_SUMMON_TIMER => {
@@ -1081,6 +1119,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_DISPLAYCHANGE => {
+            harbor_app_preferences::display::invalidate();
             display::queue(h, false);
             0
         }
@@ -1133,7 +1172,9 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         0x0016 => {
-            if w != 0 {
+            if w != 0 && with(|ui| ui.action_log.is_none()) == Some(true) {
+                icon_policy::stop(h);
+                harbor_studio::restore_preview_for_shutdown();
                 hotkeys::unregister_all(h);
                 let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
                 let _ = harbor_studio::desktop_tools::restore_taskbar_for_shutdown();
@@ -1142,11 +1183,15 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             DefWindowProcW(h, msg, w, l)
         }
         WM_DESTROY => {
-            hotkeys::unregister_all(h);
-            let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
-            let _ = harbor_studio::desktop_tools::restore_taskbar_for_shutdown();
-            let _ = harbor_studio::desktop_tools::restore_desktop_icons_for_shutdown();
-            crate::actions::close_managed_windows();
+            if with(|ui| ui.action_log.is_none()) == Some(true) {
+                icon_policy::stop(h);
+                harbor_studio::restore_preview_for_shutdown();
+                hotkeys::unregister_all(h);
+                let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
+                let _ = harbor_studio::desktop_tools::restore_taskbar_for_shutdown();
+                let _ = harbor_studio::desktop_tools::restore_desktop_icons_for_shutdown();
+                crate::actions::close_managed_windows();
+            }
             KillTimer(h, RUNNING_POLL_TIMER);
             KillTimer(h, EDGE_SUMMON_TIMER);
             hover_label::destroy();
@@ -1331,6 +1376,23 @@ unsafe fn hidden(h: HWND, shot: Option<&Path>) -> Result<(), String> {
             }
         }
     }
+    SendMessageW(h, WM_COMMAND, 188, 0);
+    SendMessageW(h, WM_KEYDOWN, 82, 0);
+    let options = GetSubMenu(edge_host::menu(h), 1);
+    let reflection_state = GetMenuState(options, 110, MF_BYCOMMAND);
+    if reflection_state & (MF_GRAYED | MF_DISABLED) == 0 || reflection_state & MF_CHECKED != 0
+        || with(|ui| ui.scene.macos_style && ui.reflection && !ui.draw_reflections()) != Some(true)
+    {
+        return Err("macOS 经典未禁用倒影或修改了海港融合设置".into());
+    }
+    chrome::offline(v.w, v.h, |dc| paint(dc, v, true))?;
+    SendMessageW(h, WM_COMMAND, 187, 0);
+    let reflection_state = GetMenuState(options, 110, MF_BYCOMMAND);
+    if reflection_state & (MF_GRAYED | MF_DISABLED) != 0 || reflection_state & MF_CHECKED == 0
+        || with(|ui| !ui.scene.macos_style && ui.reflection) != Some(true)
+    {
+        return Err("切回海港融合没有保留倒影设置".into());
+    }
     SendMessageW(h, WM_KEYDOWN, 82, 0);
     SendMessageW(h, WM_KEYDOWN, 66, 0);
     if with(|u| (!u.reflection, u.back)) != Some((true, Backdrop::Grid)) {
@@ -1362,7 +1424,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             appearance_pref::State::disabled()
         };
         let saved_shell = if is_interactive(&how) {
-            harbor_app_preferences::shell_state::load_from_env()
+            harbor_app_preferences::shell_state::migrate_display_modes()
         } else {
             harbor_app_preferences::ShellState::default()
         };
@@ -1447,6 +1509,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             running_art_cache: std::collections::HashMap::new(),
             running_order: initial_running_order,
             running_signature: Vec::new(),
+            recent: crate::running_apps::RecentApps::new(is_interactive(&how) && saved_shell.dock_recent_apps),
         };
         UI.with(|s| *s.borrow_mut() = Some(state));
         let h = create()?;
@@ -1471,7 +1534,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                     if let Err(e) = edge_host::toggle(h) {
                         with(|u| u.notice = Some(e));
                     }
-                    if with(|u| u.edge.as_ref().is_some_and(|s| s.yielded)) != Some(true) {
+                    if with(|u| u.edge.as_ref().is_some_and(edge_host::State::hidden)) != Some(true) {
                         ShowWindow(h, SW_SHOWNOACTIVATE);
                         sync_running_apps(h);
                         edge_host::apply_z_order(h);
@@ -1483,6 +1546,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                 SetTimer(h, RUNNING_POLL_TIMER, 1400, None);
                 SetTimer(h, EDGE_SUMMON_TIMER, 110, None);
                 harbor_studio::desktop_tools::apply_saved_taskbar_policy(&saved_shell);
+                harbor_studio::desktop_tools::icon_policy::refresh(h);
                 if saved_shell.menubar_enabled {
                     let _ = crate::actions::open_menubar_in_process();
                 } else if saved_shell.desktop_style != "macos" && saved_shell.island_enabled {

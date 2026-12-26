@@ -43,6 +43,33 @@ struct Session {
     epoch: u64,
     credentials: Option<Credentials>,
 }
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoginIndicator {
+    session_modified: std::time::SystemTime,
+    valid_until: Option<i64>,
+}
+
+const LOGIN_INDICATOR: &str = "login-indicator-v1.json";
+
+pub fn login_status(root: &Path, now: i64) -> &'static str {
+    let modified = match fs::metadata(root.join("session.dpapi")).and_then(|file| file.modified()) {
+        Ok(modified) => modified,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return "signed-out",
+        Err(_) => return "unverified",
+    };
+    let indicator = read_bounded(&root.join(LOGIN_INDICATOR), 512)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<LoginIndicator>(&bytes).ok())
+        .filter(|record| record.session_modified == modified);
+    match indicator.map(|record| record.valid_until) {
+        None => "unverified",
+        Some(None) => "signed-out",
+        Some(Some(expires)) if now >= expires => "expired",
+        Some(Some(_)) => "signed-in",
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reservation {
@@ -136,7 +163,25 @@ impl Store {
         let mut plain = serde_json::to_vec(s).map_err(|_| Error::StorageFailed)?;
         let encrypted = self.protect(&plain);
         plain.zeroize();
-        atomic_write(&self.root.join("session.dpapi"), &encrypted?)
+        atomic_write(&self.root.join("session.dpapi"), &encrypted?)?;
+        if s.credentials.is_none() {
+            let _ = self.write_indicator(None);
+        }
+        Ok(())
+    }
+    fn write_indicator(&self, valid_until: Option<i64>) -> Result<()> {
+        let session_modified = fs::metadata(self.root.join("session.dpapi"))?.modified()?;
+        let record = LoginIndicator { session_modified, valid_until };
+        let bytes = serde_json::to_vec(&record).map_err(|_| Error::StorageFailed)?;
+        atomic_write(&self.root.join(LOGIN_INDICATOR), &bytes)
+    }
+    pub(crate) fn record_verified_login(&self, epoch: u64, valid_until: i64) -> Result<()> {
+        let _lease = self.lock()?;
+        let session = self.session()?;
+        if session.epoch != epoch || session.credentials.is_none() {
+            return Err(Error::ConcurrentChange);
+        }
+        self.write_indicator(Some(valid_until))
     }
     pub fn load(&self) -> Result<(u64, Option<Credentials>)> {
         let _lease = self.lock()?;
@@ -511,6 +556,7 @@ mod tests {
     fn real_dpapi_epoch_logout_and_wrong_directory() {
         let s = own();
         let other = own();
+        assert_eq!(login_status(s.root(), 100), "signed-out");
         let epoch = s.begin().unwrap();
         let c = Credentials {
             refresh_token: "account44-owned-qa-refresh".into(),
@@ -520,6 +566,12 @@ mod tests {
             client_id: "owned-qa".into(),
         };
         s.commit(epoch, &c).unwrap();
+        assert_ne!(login_status(s.root(), 100), "signed-in");
+        s.record_verified_login(epoch, 200).unwrap();
+        assert_eq!(login_status(s.root(), 100), "signed-in");
+        assert_eq!(login_status(s.root(), 200), "expired");
+        let indicator = fs::read_to_string(s.root.join(LOGIN_INDICATOR)).unwrap();
+        assert!(!indicator.contains(&c.subject) && !indicator.contains(&c.refresh_token));
         let bytes = fs::read(s.root.join("session.dpapi")).unwrap();
         assert!(!bytes
             .windows(c.refresh_token.len())
@@ -527,6 +579,8 @@ mod tests {
         assert!(other.unprotect(&bytes).is_err());
         assert_eq!(s.load().unwrap().1.unwrap().subject, c.subject);
         s.clear().unwrap();
+        assert_eq!(login_status(s.root(), 100), "signed-out");
+        assert_eq!(s.record_verified_login(epoch, 300), Err(Error::ConcurrentChange));
         assert!(s.load().unwrap().1.is_none());
         assert_eq!(s.commit(epoch, &c), Err(Error::ConcurrentChange));
     }

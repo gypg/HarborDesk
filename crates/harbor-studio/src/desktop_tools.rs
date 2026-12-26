@@ -7,6 +7,8 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 #[cfg(windows)]
+pub mod icon_policy;
+#[cfg(windows)]
 mod taskbar_visibility;
 #[cfg(windows)]
 pub use taskbar_visibility::taskbar_needs_repair;
@@ -44,11 +46,20 @@ pub fn restore_taskbar_for_shutdown() -> Result<(), String> {
 }
 
 pub fn restore_desktop_icons_for_shutdown() -> Result<(), String> {
-    let saved = shell_state::load_from_env();
-    if !should_restore_icons_on_shutdown(&saved) {
-        return Ok(());
-    }
-    set_desktop_icons_hidden(false)?;
+    #[cfg(windows)]
+    icon_policy::release(None)?;
+    Ok(())
+}
+
+pub fn restore_organizer_icons() -> Result<(), String> {
+    #[cfg(windows)]
+    icon_policy::release(Some(shell_state::IconHideSource::Organizer))?;
+    Ok(())
+}
+
+pub fn hide_organizer_icons() -> Result<(), String> {
+    #[cfg(windows)]
+    icon_policy::hide(shell_state::IconHideSource::Organizer)?;
     Ok(())
 }
 
@@ -429,7 +440,7 @@ mod win_impl {
         apply_taskbar_policy(false, "default", false, false)
     }
 
-    fn find_desktop_shell_handles() -> Option<(HWND, HWND)> {
+    pub(super) fn find_desktop_shell_handles() -> Option<(HWND, HWND)> {
         unsafe {
             let defview_cls = wide("SHELLDLL_DefView");
             let listview_cls = wide("SysListView32");
@@ -484,49 +495,33 @@ mod win_impl {
     }
 
     pub fn set_desktop_icons_hidden(hide: bool) -> Result<DesktopIconsStatus, String> {
-        let Some((defview, listview)) = find_desktop_shell_handles() else {
-            return Err("未找到桌面图标层（Explorer 桌面尚未就绪）".into());
-        };
-        let currently_hidden = unsafe { IsWindowVisible(listview) == 0 };
-        if currently_hidden != hide {
-            if hide {
-                let _ = unsafe { ShowWindowAsync(listview, SW_HIDE) };
-                std::thread::sleep(std::time::Duration::from_millis(40));
-                let _ = shell_state::update_in_env(|state| {
-                    if state.owned_desktop_icons_original_hidden.is_none() {
-                        state.owned_desktop_icons_original_hidden = Some(false);
-                    }
-                });
-            } else {
-                let _ = unsafe { ShowWindowAsync(listview, SW_SHOWNOACTIVATE) };
-                std::thread::sleep(std::time::Duration::from_millis(40));
-                if unsafe { IsWindowVisible(listview) == 0 } {
-                    let mut result: usize = 0;
-                    let ok = unsafe {
-                        SendMessageTimeoutW(
-                            defview,
-                            WM_COMMAND,
-                            IDM_SHOWDESKTOPICONS as WPARAM,
-                            0,
-                            SMTO_ABORTIFHUNG,
-                            600,
-                            &mut result,
-                        )
-                    };
-                    if ok == 0 {
-                        return Err("切换桌面图标显隐超时，请重试".into());
-                    }
-                }
-                let _ = shell_state::update_in_env(|state| {
-                    state.owned_desktop_icons_original_hidden = None;
-                });
-            }
-        } else if !hide {
-            let _ = shell_state::update_in_env(|state| {
-                state.owned_desktop_icons_original_hidden = None;
-            });
+        if hide {
+            icon_policy::hide(shell_state::IconHideSource::Manual)?;
+        } else {
+            icon_policy::show()?;
         }
         Ok(read_desktop_icons_status())
+    }
+
+    pub(super) fn change_icons(defview: HWND, listview: HWND, hide: bool, explicit: bool) -> Result<(), String> {
+        unsafe { ShowWindowAsync(listview, if hide { SW_HIDE } else { SW_SHOWNOACTIVATE }); }
+        for _ in 0..10 {
+            if unsafe { IsWindow(listview) != 0 && (IsWindowVisible(listview) == 0) == hide } {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        if explicit && !hide && find_desktop_shell_handles() == Some((defview, listview)) {
+            let mut result = 0;
+            unsafe {
+                SendMessageTimeoutW(defview, WM_COMMAND, IDM_SHOWDESKTOPICONS as WPARAM,
+                    0, SMTO_ABORTIFHUNG, 600, &mut result);
+                if IsWindowVisible(listview) != 0 {
+                    return Ok(());
+                }
+            }
+        }
+        Err("桌面图标状态未改变，请重试".into())
     }
 
     pub fn current_system_wallpaper() -> String {
@@ -933,7 +928,7 @@ pub fn apply_builtin_scene_wallpaper(
         .collect();
     let out_path = wallpaper_dir.join(format!("harbor-scene-{safe_id}.bmp"));
     write_gradient_bmp(&out_path, 1920, 1080, palette)?;
-    apply_wallpaper_file(&out_path.display().to_string())
+    crate::static_wallpaper::set_system(&out_path.display().to_string())
 }
 
 fn write_gradient_bmp(

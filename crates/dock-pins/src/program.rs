@@ -114,7 +114,7 @@ pub struct Program {
     working_dir: Option<PathBuf>,
 }
 
-fn local_syntax(p: &Path) -> Result<u8, String> {
+pub(super) fn local_syntax(p: &Path) -> Result<u8, String> {
     let s = p.to_str().ok_or("路径包含无法保存的字符。")?;
     let mut parts = p.components();
     let Some(Component::Prefix(prefix)) = parts.next() else {
@@ -150,7 +150,7 @@ fn has_ext(p: &Path, ext: &str) -> bool {
         .and_then(|e| e.to_str())
         .is_some_and(|v| v.eq_ignore_ascii_case(ext))
 }
-fn local(p: &Path, directory: bool) -> Result<PathBuf, String> {
+pub(super) fn local(p: &Path, directory: bool) -> Result<PathBuf, String> {
     local_drive(p)?;
     let m = fs::symlink_metadata(p).map_err(|e| format!("无法访问 {}：{e}", p.display()))?;
     if m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0

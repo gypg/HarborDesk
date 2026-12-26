@@ -322,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "0.7.3"
+version = "0.8.0-preview.1"
 dependencies = [
  "harbor-account-panel",
  "harbor-activity-island",
@@ -459,6 +459,7 @@ dependencies = [
 name = "harbor-music-library"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "serde",
  "serde_json",
 ]
@@ -608,17 +609,30 @@ name = "harbor-studio"
 version = "0.1.0"
 dependencies = [
  "harbor-account-core",
+ "harbor-activity-island",
+ "harbor-almanac-core",
  "harbor-app-preferences",
  "harbor-audio-spectrum-panel",
+ "harbor-clock-widget",
+ "harbor-desktop-icon-visibility",
  "harbor-dock-appearance",
  "harbor-dock-pins",
  "harbor-dock-startup",
  "harbor-dock-theme",
+ "harbor-moments-library",
+ "harbor-moments-playback",
  "harbor-music-library",
+ "harbor-music-panel",
  "harbor-performance-panel",
  "harbor-places",
+ "harbor-pomodoro-widget",
+ "harbor-task-series",
+ "harbor-todo-core",
  "harbor-tray-bridge",
+ "harbor-update-catalog",
+ "harbor-update-installer",
  "harbor-wallpaper-core",
+ "harbor-wallpaper-windows",
  "harbor-weather-panel",
  "harbor-widget-style",
  "serde",
@@ -627,6 +641,7 @@ dependencies = [
  "windows 0.61.3",
  "windows-core 0.61.2",
  "windows-sys",
+ "zip",
 ]
 
 [[package]]
@@ -675,6 +690,7 @@ dependencies = [
 name = "harbor-todo-core"
 version = "0.1.0"
 dependencies = [
+ "harbor-app-preferences",
  "serde",
  "serde_json",
 ]

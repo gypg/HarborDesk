@@ -35,14 +35,14 @@ pub struct TimerState {
 /// A running timer has one UTC deadline; a paused one has only a frozen duration.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "phase", rename_all = "snake_case", deny_unknown_fields)]
-pub(crate) enum SavedTimer {
+pub enum SavedTimer {
     Idle {},
     Running { due_unix_ms: i64 },
     Paused { remaining_ms: i64 },
 }
 
 impl TimerState {
-    pub(crate) fn saved(&self) -> SavedTimer {
+    pub fn saved(&self) -> SavedTimer {
         match self.due_unix_ms {
             Some(due_unix_ms) => SavedTimer::Running { due_unix_ms },
             None if self.paused_ms > 0 => SavedTimer::Paused {
@@ -52,7 +52,7 @@ impl TimerState {
         }
     }
 
-    pub(crate) fn restore(s: &SavedTimer) -> Result<Self, String> {
+    pub fn restore(s: &SavedTimer) -> Result<Self, String> {
         match *s {
             SavedTimer::Idle {} => Ok(Self::new()),
             SavedTimer::Running {

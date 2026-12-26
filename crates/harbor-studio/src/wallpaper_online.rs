@@ -1720,14 +1720,7 @@ pub fn start_online_download(item_id: &str, auto_apply: bool) -> Result<OnlineDo
     if let Some(existing) = find_existing_local_path(&storage_root, &item) {
         let existing_str = existing.to_string_lossy().to_string();
         crate::wallpaper_storage::remember_downloaded_wallpaper(&existing_str);
-        if auto_apply {
-            if crate::live_wallpaper::is_live_wallpaper_path(&existing_str) {
-                let _ = crate::live_wallpaper::start_live_wallpaper(&existing_str, true);
-            } else {
-                let _ = crate::live_wallpaper::stop_live_wallpaper();
-                let _ = crate::desktop_tools::apply_wallpaper_file(&existing_str);
-            }
-        }
+        let apply_error = crate::static_wallpaper::apply_download(&existing_str, auto_apply);
         crate::notify_studio_state_changed();
         return Ok(OnlineDownloadStatus {
             active: false,
@@ -1742,7 +1735,7 @@ pub fn start_online_download(item_id: &str, auto_apply: bool) -> Result<OnlineDo
             connections: 0,
             resumed: false,
             target_path: existing_str,
-            error: String::new(),
+            error: apply_error.unwrap_or_default(),
         });
     }
 
@@ -1967,13 +1960,14 @@ fn spawn_download_task(
                         let final_path = saved_path.to_string_lossy().to_string();
                         let final_size = std::fs::metadata(&saved_path).map(|m| m.len()).unwrap_or(0);
                         crate::wallpaper_storage::remember_downloaded_wallpaper(&final_path);
+                        let apply_error = crate::static_wallpaper::apply_download(&final_path, rec.auto_apply);
                         crate::wallpaper_downloader::finish_task(
                             &rec.id,
                             "done",
                             Some(final_path.clone()),
                             Some(final_size),
                             Some(final_size),
-                            None,
+                            apply_error.clone(),
                         );
                         if let Ok(mut st) = runtime_state().lock() {
                             if let Some(found) = st.items.iter_mut().find(|i| i.id == rec.item_id) {
@@ -2003,15 +1997,7 @@ fn spawn_download_task(
                                     st.total_bytes = final_size;
                                 }
                                 st.target_path = final_path.clone();
-                                st.error.clear();
-                            }
-                        }
-                        if rec.auto_apply {
-                            if crate::live_wallpaper::is_live_wallpaper_path(&final_path) {
-                                let _ = crate::live_wallpaper::start_live_wallpaper(&final_path, true);
-                            } else {
-                                let _ = crate::live_wallpaper::stop_live_wallpaper();
-                                let _ = crate::desktop_tools::apply_wallpaper_file(&final_path);
+                                st.error = apply_error.unwrap_or_default();
                             }
                         }
                     }

@@ -953,8 +953,12 @@ pub fn set_mpv_path(path: &str) -> Result<WallpaperStorageInfo, String> {
     Ok(storage_info())
 }
 
-#[cfg(windows)]
 pub fn pick_mpv_exe_dialog() -> Result<Option<String>, String> {
+    pick_exe_dialog("选择 mpv.exe 解码器程序")
+}
+
+#[cfg(windows)]
+pub(crate) fn pick_exe_dialog(title: &str) -> Result<Option<String>, String> {
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
         COINIT_APARTMENTTHREADED,
@@ -980,12 +984,12 @@ pub fn pick_mpv_exe_dialog() -> Result<Option<String>, String> {
     unsafe {
         let opts = dlg.GetOptions().unwrap_or_default();
         let _ = dlg.SetOptions(opts | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM);
-        let title_w: Vec<u16> = "选择 mpv.exe 解码器程序"
+        let title_w: Vec<u16> = title
             .encode_utf16()
             .chain(Some(0))
             .collect();
         let _ = dlg.SetTitle(windows::core::PCWSTR(title_w.as_ptr()));
-        let name_w: Vec<u16> = "mpv 程序 (*.exe)".encode_utf16().chain(Some(0)).collect();
+        let name_w: Vec<u16> = "应用程序 (*.exe)".encode_utf16().chain(Some(0)).collect();
         let spec_w: Vec<u16> = "*.exe".encode_utf16().chain(Some(0)).collect();
         let filter = [COMDLG_FILTERSPEC {
             pszName: windows::core::PCWSTR(name_w.as_ptr()),
@@ -1012,7 +1016,7 @@ pub fn pick_mpv_exe_dialog() -> Result<Option<String>, String> {
 }
 
 #[cfg(not(windows))]
-pub fn pick_mpv_exe_dialog() -> Result<Option<String>, String> {
+pub(crate) fn pick_exe_dialog(_title: &str) -> Result<Option<String>, String> {
     Err("仅支持 Windows".into())
 }
 
@@ -2026,14 +2030,7 @@ pub fn start_cloud_download(item_id: &str, auto_apply: bool) -> Result<CloudDown
 
     if dest.is_file() {
         let dest_str = dest.to_string_lossy().to_string();
-        if auto_apply {
-            if crate::live_wallpaper::is_live_wallpaper_path(&dest_str) {
-                let _ = crate::live_wallpaper::start_live_wallpaper(&dest_str, true);
-            } else {
-                let _ = crate::live_wallpaper::stop_live_wallpaper();
-                let _ = crate::desktop_tools::apply_wallpaper_file(&dest_str);
-            }
-        }
+        let apply_error = crate::static_wallpaper::apply_download(&dest_str, auto_apply);
         return Ok(CloudDownloadStatus {
             active: false,
             item_id: item.id,
@@ -2042,7 +2039,7 @@ pub fn start_cloud_download(item_id: &str, auto_apply: bool) -> Result<CloudDown
             received_bytes: item.size_bytes,
             total_bytes: item.size_bytes,
             target_path: dest_str,
-            error: String::new(),
+            error: apply_error.unwrap_or_default(),
         });
     }
 
@@ -2089,19 +2086,12 @@ pub fn start_cloud_download(item_id: &str, auto_apply: bool) -> Result<CloudDown
                     Ok(()) => {
                         let final_path = dest_clone.to_string_lossy().to_string();
                         remember_downloaded_wallpaper(&final_path);
+                        let apply_error = crate::static_wallpaper::apply_download(&final_path, auto_apply);
                         if let Ok(mut st) = download_state().lock() {
                             st.active = false;
                             st.status = "done".into();
                             st.target_path = final_path.clone();
-                            st.error.clear();
-                        }
-                        if auto_apply {
-                            if crate::live_wallpaper::is_live_wallpaper_path(&final_path) {
-                                let _ = crate::live_wallpaper::start_live_wallpaper(&final_path, true);
-                            } else {
-                                let _ = crate::live_wallpaper::stop_live_wallpaper();
-                                let _ = crate::desktop_tools::apply_wallpaper_file(&final_path);
-                            }
+                            st.error = apply_error.unwrap_or_default();
                         }
                     }
                     Err(err) => {

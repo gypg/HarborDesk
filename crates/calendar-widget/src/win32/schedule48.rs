@@ -45,8 +45,8 @@ pub(super) struct Host {
 }
 impl Host {
     pub fn open_default() -> Result<Self, String> {
-        let root = std::env::var_os("LOCALAPPDATA").ok_or("找不到本地任务目录")?;
-        Self::open(&PathBuf::from(root).join("HarborDesk/Todo"))
+        let store = harbor_todo_core::Store::open_default().map_err(|error| error.to_string())?;
+        Self::open(store.directory())
     }
     pub fn open(dir: &Path) -> Result<Self, String> {
         if !dir.is_absolute() {

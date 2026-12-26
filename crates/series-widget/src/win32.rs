@@ -21,7 +21,7 @@ use instance_key::{date_instance_directory, stable_date_key, today};
 use std::{
     cell::RefCell,
     mem::zeroed,
-    path::{Path, PathBuf},
+    path::Path,
     ptr::null,
 };
 use windows_sys::Win32::{
@@ -1778,21 +1778,17 @@ fn run_with_date(input: Option<&str>) -> Result<(), String> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
-    let root = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .map(|path| path.join("HarborDesk"))
-        .ok_or_else(|| "找不到有效的 LOCALAPPDATA 配置目录".to_owned())?;
+    let tasks = TodoStore::open_default().map_err(|error| error.to_string())?;
+    let root = tasks.directory().parent().ok_or("找不到用户数据目录")?;
     let (date, date_text, date_status) = parse_requested_date(input)?;
     let key = stable_date_key(input.unwrap_or(&date_text));
-    let instance_dir = date_instance_directory(&root, &key);
+    let instance_dir = date_instance_directory(root, &key);
     let owner = match acquire(&instance_dir, "task-series.instance.lock", CLASS)? {
         Instance::Owner(file) => file,
         Instance::Existing => return Ok(()),
     };
-    let todo_dir = root.join("Todo");
     let hwnd = create_window(
-        open_widget(&todo_dir, date, date_text, date_status, &instance_dir),
+        open_widget(tasks.directory(), date, date_text, date_status, &instance_dir),
         true,
     )?;
     let result = message_loop(hwnd);

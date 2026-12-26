@@ -16,7 +16,7 @@ use harbor_widget_layout::{
 use std::{
     cell::RefCell,
     mem::zeroed,
-    path::{Path, PathBuf},
+    path::Path,
     ptr::{null, null_mut},
     sync::atomic::{AtomicU32, Ordering},
 };
@@ -968,16 +968,6 @@ fn create_window(widget: Widget, visible: bool) -> Result<HWND, String> {
     Ok(hwnd)
 }
 
-fn profile_directory() -> Result<PathBuf, String> {
-    let path = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .ok_or_else(|| "HarborDesk 用户配置目录不可用".to_owned())?;
-    if !path.is_absolute() {
-        return Err("HarborDesk 用户配置目录不可用".to_owned());
-    }
-    Ok(path.join("HarborDesk").join("Todo"))
-}
-
 fn message_loop(hwnd: HWND) -> Result<(), String> {
     unsafe {
         let mut message: MSG = zeroed();
@@ -1005,8 +995,8 @@ fn message_loop(hwnd: HWND) -> Result<(), String> {
 
 /// Enter the normal profile-local singleton and show the editor.
 pub(super) fn run_for(parent_id: &str) -> Result<(), String> {
-    let data_dir = profile_directory()?;
-    let store = Store::open(&data_dir).map_err(|error| error.to_string())?;
+    let store = Store::open_default().map_err(|error| error.to_string())?;
+    let data_dir = store.directory().to_path_buf();
     let parent = model::find_parent(&store, parent_id)?;
     let lock_name = format!("subtasks-{parent_id}.instance.lock");
     let _owner = match acquire(&data_dir, &lock_name, CLASS)? {

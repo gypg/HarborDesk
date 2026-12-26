@@ -376,6 +376,17 @@ impl Store {
         restore_journal(backend, &self.journal_path, &self.directory, &mut journal)?;
         Ok(RecoveryOutcome::Restored { transaction_id })
     }
+
+    pub fn end_preview<B: WallpaperBackend>(&self, backend: &mut B) -> Result<usize, Error> {
+        if !self.journal_path.try_exists()? {
+            return Ok(0);
+        }
+        let _lock = WriterLock::acquire(&self.directory.join(LOCK_FILE))?;
+        let Some(mut journal) = read_journal(&self.journal_path)? else {
+            return Ok(0);
+        };
+        restore_components(backend, &self.journal_path, &self.directory, &mut journal, true)
+    }
 }
 
 /// Storage, validation, ownership, or backend error.
@@ -509,6 +520,16 @@ fn restore_journal<B: WallpaperBackend>(
     directory: &Path,
     journal: &mut Journal,
 ) -> Result<(), Error> {
+    restore_components(backend, journal_path, directory, journal, false).map(|_| ())
+}
+
+fn restore_components<B: WallpaperBackend>(
+    backend: &mut B,
+    journal_path: &Path,
+    directory: &Path,
+    journal: &mut Journal,
+    keep_external: bool,
+) -> Result<usize, Error> {
     journal.phase = JournalPhase::Restoring;
     write_journal(directory, journal_path, journal)?;
 
@@ -527,7 +548,7 @@ fn restore_journal<B: WallpaperBackend>(
         }
     };
     if let Some(state) = initial.as_ref() {
-        if !state.same_topology(&journal.original) {
+        if !keep_external && !state.same_topology(&journal.original) {
             return Err(Error::MonitorTopologyChanged);
         }
     } else {
@@ -573,7 +594,9 @@ fn restore_journal<B: WallpaperBackend>(
                     continue;
                 }
                 if current != candidate {
-                    errors.push(format!("external_change:{monitor_id}"));
+                    if !keep_external {
+                        errors.push(format!("external_change:{monitor_id}"));
+                    }
                     continue;
                 }
                 if ownership.status == OwnershipStatus::Armed {
@@ -606,7 +629,9 @@ fn restore_journal<B: WallpaperBackend>(
                     continue;
                 }
                 if current != journal.candidate.placement {
-                    errors.push("external_change:placement".into());
+                    if !keep_external {
+                        errors.push("external_change:placement".into());
+                    }
                     continue;
                 }
                 if ownership.status == OwnershipStatus::Armed {
@@ -629,9 +654,10 @@ fn restore_journal<B: WallpaperBackend>(
         .snapshot()
         .map_err(|error| Error::Backend(error.to_string()))
         .and_then(normalize_backend_state)?;
-    if !final_state.same_topology(&journal.original) {
+    if !keep_external && !final_state.same_topology(&journal.original) {
         return Err(Error::MonitorTopologyChanged);
     }
+    let mut preserved = 0;
     for ownership in &journal.ownership {
         let claim = &ownership.component;
         match claim {
@@ -643,13 +669,23 @@ fn restore_journal<B: WallpaperBackend>(
                     .path;
                 let actual = &final_state
                     .monitor(monitor_id)
-                    .ok_or(Error::CorruptJournal)?
+                    .ok_or(Error::MonitorTopologyChanged)?
                     .path;
+                if keep_external && actual != expected && actual != &journal.candidate
+                    .monitor(monitor_id).ok_or(Error::CorruptJournal)?.path {
+                    preserved += 1;
+                    continue;
+                }
                 if actual != expected && !errors.iter().any(|error| error.contains(monitor_id)) {
                     errors.push(format!("external_change_after_restore:{monitor_id}"));
                 }
             }
             ComponentClaim::Placement => {
+                if keep_external && final_state.placement != journal.original.placement
+                    && final_state.placement != journal.candidate.placement {
+                    preserved += 1;
+                    continue;
+                }
                 if final_state.placement != journal.original.placement
                     && !errors.iter().any(|error| error.contains("placement"))
                 {
@@ -669,7 +705,7 @@ fn restore_journal<B: WallpaperBackend>(
     }
     #[cfg(unix)]
     File::open(directory)?.sync_all()?;
-    Ok(())
+    Ok(preserved)
 }
 
 fn claim_name(claim: &ComponentClaim) -> String {

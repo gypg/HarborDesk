@@ -1,8 +1,10 @@
 //! Owns the window-mode transition. The shell's taskbar, work area and
 //! desktop settings are read-only; only our own HWND changes geometry.
+mod visibility;
 use super::*;
+use harbor_studio::bridge::DOCK_TEMPORARILY_HIDDEN;
+use visibility::{Layer, Visibility};
 use harbor_dock_core::reflection::Edge;
-#[cfg(test)]
 use harbor_dock_core::{surface::HEADROOM, BAR_HEIGHT};
 
 use windows::Win32::{
@@ -99,34 +101,69 @@ pub(super) struct State {
     ex: i32,
     menu: HMENU,
     _events: fullscreen::Watch,
-    pub(super) yielded: bool,
-    pub(super) topmost: bool,
-    pub(super) summoned: bool,
-    leave_since: Option<Instant>,
+    visibility: Visibility,
+}
+
+impl State {
+    pub(super) fn hidden(&self) -> bool {
+        matches!(self.visibility.layer(), Layer::Disabled | Layer::Suppressed)
+    }
 }
 
 pub(super) fn is_topmost() -> bool {
-    with(|u| u.edge.as_ref().is_some_and(|s| s.topmost)).unwrap_or(false)
+    with(|ui| ui.edge.as_ref().is_some_and(|state| state.visibility.topmost)).unwrap_or(false)
 }
 
-pub(super) unsafe fn set_topmost(h: HWND, topmost: bool) {
-    let changed = with(|u| {
-        if let Some(s) = u.edge.as_mut() {
-            let prev = s.topmost;
-            s.topmost = topmost;
-            if topmost {
-                s.summoned = false;
-                s.leave_since = None;
-            }
-            prev != topmost
-        } else {
-            false
-        }
-    })
-    .unwrap_or(false);
-    if changed {
-        apply_z_order(h);
+unsafe fn reveal(hwnd: HWND) {
+    if IsWindowVisible(hwnd) == 0 {
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        refresh(hwnd);
     }
+    apply_z_order(hwnd);
+}
+
+unsafe fn transition(hwnd: HWND, mutate: impl FnOnce(&mut Visibility)) -> bool {
+    let Some((before, after)) = with(|ui| {
+        let policy = &mut ui.edge.as_mut()?.visibility;
+        let before = policy.layer();
+        mutate(policy);
+        Some((before, policy.layer()))
+    }).flatten() else { return false };
+    if before == after {
+        return false;
+    }
+    if after == Layer::Suppressed {
+        SetPropW(hwnd, DOCK_TEMPORARILY_HIDDEN, 1);
+    } else {
+        RemovePropW(hwnd, DOCK_TEMPORARILY_HIDDEN);
+    }
+    if matches!(after, Layer::Suppressed | Layer::Disabled) {
+        quiet(hwnd);
+        ShowWindow(hwnd, SW_HIDE);
+    } else {
+        reveal(hwnd);
+    }
+    true
+}
+
+pub(super) unsafe fn toggle_enabled(hwnd: HWND) {
+    transition(hwnd, |policy| policy.set_enabled(policy.layer() == Layer::Disabled));
+}
+
+pub(super) unsafe fn show(hwnd: HWND) {
+    if !transition(hwnd, |policy| policy.set_enabled(true))
+        && with(|ui| ui.edge.as_ref().is_some_and(|edge| !edge.hidden())) == Some(true)
+    {
+        reveal(hwnd);
+    }
+}
+
+pub(super) unsafe fn set_topmost(hwnd: HWND, topmost: bool) {
+    transition(hwnd, |policy| policy.set_policy(policy.mode, topmost));
+}
+
+pub(super) unsafe fn reload(hwnd: HWND, shell: &harbor_app_preferences::ShellState) {
+    transition(hwnd, |policy| policy.set_policy(shell.dock_mode, shell.dock_topmost));
 }
 
 unsafe fn find_application_ceiling(dock_hwnd: HWND) -> HWND {
@@ -210,19 +247,15 @@ unsafe fn find_application_ceiling(dock_hwnd: HWND) -> HWND {
 /// - Otherwise sit strictly below ordinary application windows (above wallpaper),
 ///   so browser/IDE/game windows naturally cover the Dock instead of being blocked.
 pub(super) unsafe fn apply_z_order(h: HWND) {
-    if !active() {
-        return;
-    }
-    let Some((topmost, summoned, yielded)) =
-        with(|u| u.edge.as_ref().map(|s| (s.topmost, s.summoned, s.yielded))).flatten()
+    let Some(layer) = with(|ui| ui.edge.as_ref().map(|state| state.visibility.layer())).flatten()
     else {
         return;
     };
-    if yielded {
+    if matches!(layer, Layer::Disabled | Layer::Suppressed) {
         return;
     }
     let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
-    if topmost || summoned {
+    if layer == Layer::Raised {
         SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, flags);
         return;
     }
@@ -238,27 +271,12 @@ pub(super) unsafe fn apply_z_order(h: HWND) {
 /// Edge-trigger summon: moving the pointer to the Dock's screen edge lifts the Dock
 /// temporarily above apps; leaving the Dock area restores desktop-layer placement.
 pub(super) unsafe fn poll_edge_summon(h: HWND) {
-    if !active() {
-        return;
-    }
-    let Some((topmost, summoned, yielded, edge, leave_since, dragging)) = with(|u| {
-        u.edge.as_ref().map(|s| {
-            (
-                s.topmost,
-                s.summoned,
-                s.yielded,
-                u.dock_edge,
-                s.leave_since,
-                u.pressed.is_some(),
-            )
-        })
-    })
-    .flatten() else {
-        return;
-    };
-    if topmost || yielded {
-        return;
-    }
+    let now = Instant::now();
+    let Some((edge, dragging, scan, layer)) = with(|ui| {
+        let policy = &ui.edge.as_ref()?.visibility;
+        (policy.pollable() && !ui.display.suspended).then(||
+            (ui.dock_edge, ui.pressed.is_some(), policy.needs_scan(now), policy.layer()))
+    }).flatten() else { return };
     let mut pt: POINT = zeroed();
     if GetCursorPos(&mut pt) == 0 {
         return;
@@ -273,58 +291,25 @@ pub(super) unsafe fn poll_edge_summon(h: HWND) {
     let mut dock_rc: RECT = zeroed();
     let _ = GetWindowRect(h, &mut dock_rc);
 
-    if !summoned {
-        let any_button_down =
-            (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) != 0
-                || (GetAsyncKeyState(VK_RBUTTON as i32) as u16 & 0x8000) != 0;
-        if !any_button_down
-            && cursor_at_summon_edge(pt, mon, work, dock_rc, edge)
-            && !is_cursor_over_taskbar(pt)
-        {
-            with(|u| {
-                if let Some(s) = u.edge.as_mut() {
-                    s.summoned = true;
-                    s.leave_since = None;
-                }
-            });
-            apply_z_order(h);
-        }
-    } else {
-        let inside = cursor_in_summon_keep_zone(pt, mon, work, dock_rc, edge);
-        if inside
-            || dragging
-            || super::modern_menu::is_open()
-            || super::window_preview::contains_cursor(pt)
-        {
-            if leave_since.is_some() {
-                with(|u| {
-                    if let Some(s) = u.edge.as_mut() {
-                        s.leave_since = None;
-                    }
-                });
-            }
-        } else {
-            match leave_since {
-                None => {
-                    with(|u| {
-                        if let Some(s) = u.edge.as_mut() {
-                            s.leave_since = Some(Instant::now());
-                        }
-                    });
-                }
-                Some(since) if since.elapsed() >= std::time::Duration::from_millis(450) => {
-                    with(|u| {
-                        if let Some(s) = u.edge.as_mut() {
-                            s.summoned = false;
-                            s.leave_since = None;
-                        }
-                    });
-                    apply_z_order(h);
-                }
-                _ => {}
-            }
-        }
-    }
+    let overlap = if scan {
+        let viewport = view(h);
+        let mut origin: POINT = zeroed();
+        ClientToScreen(h, &mut origin);
+        with(|ui| {
+            let scene = &ui.scene;
+            viewport.rect(scene.left, scene.bar_top(), scene.left + scene.width, HEADROOM + BAR_HEIGHT)
+        }).map(|mut bar| {
+            OffsetRect(&mut bar, origin.x, origin.y);
+            visibility::obstructed(bar)
+        })
+    } else { None };
+    let at_edge = cursor_at_summon_edge(pt, mon, work, dock_rc, edge)
+        && !is_cursor_over_taskbar(pt) && GetAsyncKeyState(VK_RBUTTON as i32) >= 0;
+    let inside = cursor_in_summon_keep_zone(pt, mon, work, dock_rc, edge)
+        && (layer == Layer::Raised || WindowFromPoint(pt) == h);
+    let keep = inside || dragging || modern_menu::is_open() || window_preview::is_open() || IsWindowEnabled(h) == 0;
+    let left_down = GetAsyncKeyState(VK_LBUTTON as i32) < 0;
+    transition(h, |policy| policy.step(now, overlap, at_edge, left_down, keep));
 }
 
 pub(super) fn active() -> bool {
@@ -418,7 +403,7 @@ pub(super) unsafe fn anchor(h: HWND) -> Result<(), String> {
     let [x, y, w, ht] =
         bounds_for_width(area, GetDpiForWindow(h).max(96), edge, cw, macos_style)
             .ok_or("工作区尺寸无效")?;
-    let topmost = is_topmost() || with(|u| u.edge.as_ref().is_some_and(|s| s.summoned)).unwrap_or(false);
+    let topmost = with(|ui| ui.edge.as_ref().is_some_and(|state| state.visibility.layer() == Layer::Raised)).unwrap_or(false);
     if SetWindowPos(
         h,
         if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST },
@@ -478,6 +463,8 @@ pub(super) unsafe fn reshape(h: HWND) -> Result<(), String> {
 }
 
 unsafe fn quiet(h: HWND) {
+    window_preview::hide();
+    hover_label::hide();
     pin_ui::cancel(h);
     if GetCapture() == h {
         ReleaseCapture();
@@ -499,24 +486,8 @@ pub(super) unsafe fn recheck(h: HWND) {
         return;
     }
     let covered = fullscreen::covering(h);
-    let changed = with(|u| {
-        u.edge
-            .as_mut()
-            .is_some_and(|s| std::mem::replace(&mut s.yielded, covered) != covered)
-    });
-    if changed != Some(true) {
-        if !covered {
-            apply_z_order(h);
-        }
-        return;
-    }
-    if covered {
-        quiet(h);
-        ShowWindow(h, SW_HIDE);
-    } else {
-        ShowWindow(h, SW_SHOWNOACTIVATE);
+    if !transition(h, |policy| policy.set_fullscreen(covered)) && !covered {
         apply_z_order(h);
-        refresh(h);
     }
 }
 
@@ -547,6 +518,7 @@ unsafe fn flags(h: HWND, index: i32, value: i32) -> Result<(), String> {
 }
 
 unsafe fn restore(h: HWND, s: State) -> Result<(), String> {
+    RemovePropW(h, DOCK_TEMPORARILY_HIDDEN);
     let was_visible = IsWindowVisible(h) != 0;
     let result = (|| {
         flags(
@@ -583,7 +555,7 @@ unsafe fn restore(h: HWND, s: State) -> Result<(), String> {
             ));
         }
         DrawMenuBar(h);
-        if s.yielded {
+        if s.visibility.layer() == Layer::Suppressed {
             ShowWindow(h, SW_SHOWNOACTIVATE);
         }
         // Preserve even a deliberate partial overhang. Only clamp if the
@@ -616,7 +588,7 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
     let work = monitor_work(h)?;
     let events = fullscreen::Watch::new(h)?;
     quiet(h);
-    let saved_topmost = harbor_app_preferences::shell_state::load_from_env().dock_topmost;
+    let saved = harbor_app_preferences::shell_state::load_from_env();
     with(|u| {
         u.edge = Some(State {
             rect,
@@ -625,10 +597,7 @@ pub(super) unsafe fn toggle(h: HWND) -> Result<(), String> {
             ex,
             menu: old_menu,
             _events: events,
-            yielded: false,
-            topmost: saved_topmost,
-            summoned: false,
-            leave_since: None,
+            visibility: Visibility::new(saved.dock_mode, saved.dock_topmost),
         })
     });
     let change = (|| {
@@ -735,6 +704,72 @@ mod tests {
             assert!(tip.left >= 0 && tip.top >= 0 && tip.right <= w && tip.bottom <= h);
         }
     }
+    #[test]
+    fn crowded_four_sections_keep_each_icon_clickable_on_both_styles_and_all_edges() {
+        use crate::running_apps::{RunningApp, WindowGroups, MAX_RUNNING_APPS};
+        use harbor_dock_pins::{Layout, Program, MAX_FOLDERS, MAX_PINS};
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("HarborDock-full-shelf-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let mut layout = Layout::default();
+        for index in 0..MAX_PINS {
+            let app = root.join(format!("app{index}.exe"));
+            fs::write(&app, []).unwrap();
+            layout.pin(Program::resolve(&app).unwrap(), 0).unwrap();
+        }
+        let mut folders = Vec::new();
+        for index in 0..MAX_FOLDERS {
+            let folder = root.join(format!("stack{index}"));
+            fs::create_dir(&folder).unwrap();
+            folders.push(layout.pin_folder(&folder, 0).unwrap());
+        }
+        let apps: Vec<_> = (0..MAX_RUNNING_APPS + 3).map(|index| RunningApp {
+            key: format!("app{index}"), exe_path: root.join(format!("live{index}.exe")),
+            title: format!("App {index}"), art: crate::pin_art::folder(false),
+        }).collect();
+        let (running, recent) = apps.split_at(MAX_RUNNING_APPS);
+        let work = RECT { left: -1280, top: -40, right: 0, bottom: 680 };
+        let mut scene = Scene::from_layout(&layout);
+        for classic in [false, true] {
+            scene.set_macos_style(classic);
+            scene.sync_running(&layout, running, recent, WindowGroups::new(), WIDTH as f32);
+            assert_eq!(scene.visible_running_keys().len(), MAX_RUNNING_APPS);
+            assert_eq!(scene.order.iter().filter(|&&slot| scene.is_separator(slot)).count(), 3);
+            assert_eq!(scene.order.iter().filter(|&&slot| scene.is_recent(slot)).count(), 3);
+            for key in &folders {
+                let slot = scene.handle(*key).unwrap();
+                assert_eq!(scene.pin_art(slot).unwrap().generation(), crate::pin_art::folder(classic).generation());
+                assert!(!scene.is_recent(slot) && scene.preview(slot).is_none());
+            }
+            for dpi in [96, 120, 144, 192] {
+                for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+                    let [_, _, width, height] = bounds_for_width(work, dpi, edge, scene.canvas_width, classic).unwrap();
+                    let view = View::strip_on_width(width, height, edge, scene.canvas_width);
+                    for slot in scene.order.clone() {
+                        if scene.is_separator(slot) { continue; }
+                        let rect = scene.slots[slot];
+                        let bounds = view.rect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
+                        assert!(bounds.left >= 0 && bounds.top >= 0 && bounds.right <= width && bounds.bottom <= height);
+                        let (along, depth) = view.pos((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
+                        assert_eq!(scene.hit(along, depth), Some(slot));
+                        if scene.is_recent(slot) {
+                            assert!(scene.preview(slot).is_none() && scene.running_key(slot).is_none());
+                            assert!(scene.running_insertion(scene.slots[4].x + 2., depth, slot).is_none());
+                        }
+                        scene.pointer(Some((along, depth)));
+                        scene.step(1. / 60., true);
+                        assert!(scene.left + scene.width <= scene.canvas_width + 0.1);
+                        scene.pointer(None);
+                        scene.step(1. / 60., true);
+                    }
+                }
+            }
+        }
+        for index in 0..MAX_PINS { fs::remove_file(root.join(format!("app{index}.exe"))).unwrap(); }
+        for index in 0..MAX_FOLDERS { fs::remove_dir(root.join(format!("stack{index}"))).unwrap(); }
+        fs::remove_dir(root).unwrap();
+    }
+
     #[test]
     fn summon_edge_ignores_windows_taskbar_and_never_oscillates() {
         let mon = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };

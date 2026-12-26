@@ -1,5 +1,7 @@
 #![cfg(windows)]
 
+mod moments;
+
 use crate::bridge::{find_studio_theme, load_studio_theme_id, StudioBridge, WindowCommand};
 use harbor_app_preferences::{
     local_app_data_from_env,
@@ -48,7 +50,7 @@ use windows::{
         UI::{
             Controls::MARGINS,
             HiDpi::{
-                GetDpiForWindow, SetProcessDpiAwarenessContext,
+                GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI, SetProcessDpiAwarenessContext,
                 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
             },
             Input::KeyboardAndMouse::{ReleaseCapture, SetFocus},
@@ -65,8 +67,8 @@ use windows::{
                 SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
                 SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WINDOWPLACEMENT, WM_ACTIVATE,
                 WM_CLOSE,
-                WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCHITTEST,
-                WM_NCLBUTTONDOWN, WM_SIZE, WM_TIMER, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_APPWINDOW,
+                WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCHITTEST,
+                WM_NCLBUTTONDOWN, WM_SHOWWINDOW, WM_SIZE, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_APPWINDOW,
                 WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP,
                 WS_SYSMENU, WS_THICKFRAME,
             },
@@ -80,13 +82,16 @@ const LAUNCHER_HTML: &str = include_str!("ui/launcher.html");
 const GLASS_WIDGET_HTML: &str = include_str!("ui/glass_widget.html");
 const TRAY_POPUP_HTML: &str = include_str!("ui/tray_popup.html");
 const ANIME_JS: &str = include_str!("ui/vendor/anime.min.js");
+const SURFACE_JS: &str = include_str!("ui/surface.js");
 
 fn inject_anime_js(html: &str) -> String {
     if let Some(pos) = html.find("</head>") {
-        let mut out = String::with_capacity(html.len() + ANIME_JS.len() + 32);
+        let mut out = String::with_capacity(html.len() + ANIME_JS.len() + SURFACE_JS.len() + 64);
         out.push_str(&html[..pos]);
         out.push_str("<script>\n");
         out.push_str(ANIME_JS);
+        out.push_str("\n</script>\n<script>\n");
+        out.push_str(SURFACE_JS);
         out.push_str("\n</script>\n");
         out.push_str(&html[pos..]);
         out
@@ -110,6 +115,7 @@ const WM_STUDIO_REFRESH_STATE: u32 = 0x8000 + 80;
 const WM_WIDGET_SNAP_EDGES: u32 = 0x8000 + 81;
 const WM_STUDIO_DOWNLOAD_PROGRESS: u32 = 0x8000 + 82;
 const WM_STUDIO_ASYNC_REPLY: u32 = 0x8000 + 83;
+const WM_MOMENT_FRAME: u32 = 0x8000 + 84;
 const WM_SIZING_MSG: u32 = 0x0214;
 const WM_ENTERSIZEMOVE_MSG: u32 = 0x0231;
 const WM_EXITSIZEMOVE_MSG: u32 = 0x0232;
@@ -426,7 +432,7 @@ pub fn close_all_glass_widgets() {
         guard.clear();
     }
     if had_organizer {
-        let _ = crate::desktop_tools::restore_desktop_icons_for_shutdown();
+        let _ = crate::desktop_tools::restore_organizer_icons();
     }
     notify_studio_state_changed();
 }
@@ -479,7 +485,7 @@ pub fn close_all_glass_widgets_preserve_session() {
         let cls_w = wide(&cls);
         unsafe {
             if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
-                if !hwnd.0.is_null() {
+                if !hwnd.0.is_null() && crate::verify_running_copy(hwnd.0 as isize).is_ok() {
                     let _ = PostMessageW(Some(hwnd), WM_WIDGET_SHUTDOWN, WPARAM(0), LPARAM(0));
                 }
             }
@@ -545,7 +551,7 @@ pub enum HostKind {
     Studio { initial_page: String },
     QuickCenter { anchor: Option<[i32; 4]> },
     Launcher,
-    Widget { kind: String },
+    Widget { kind: String, toggle: bool },
     TrayPopup { anchor: Option<[i32; 4]> },
 }
 
@@ -559,6 +565,10 @@ enum SurfaceMode {
 }
 
 impl SurfaceMode {
+    fn uses_telemetry(self, widget: Option<&str>) -> bool {
+        matches!(self, Self::Studio | Self::QuickCenter) || widget == Some("performance")
+    }
+
     fn is_overlay(self) -> bool {
         matches!(self, Self::QuickCenter | Self::Launcher | Self::TrayPopup)
     }
@@ -571,6 +581,7 @@ struct WindowState {
     hwnd: HWND,
     mode: SurfaceMode,
     widget_kind: Option<String>,
+    session_locked: bool,
     shutting_down: bool,
     topmost: bool,
     allow_z_reorder: bool,
@@ -584,6 +595,7 @@ struct WindowState {
     web_msg_token: Option<i64>,
     bridge: StudioBridge,
     spectrum: Option<harbor_audio_spectrum_panel::Controller>,
+    moments: Option<moments::Player>,
     spectrum_retry_after: Option<Instant>,
     spectrum_last_status: String,
     spectrum_last_gate: bool,
@@ -702,6 +714,10 @@ fn apply_round_rgn(hwnd: HWND, radius_dip: i32) {
 }
 
 fn sync_webview_background(controller: &ICoreWebView2Controller, mode: SurfaceMode, dark: bool) {
+    if matches!(mode, SurfaceMode::Studio | SurfaceMode::QuickCenter | SurfaceMode::Launcher) {
+        let zoom = f64::from(harbor_app_preferences::load_from_env().interface_scale) / 100.0;
+        unsafe { let _ = controller.SetZoomFactor(zoom); }
+    }
     if let Ok(c2) = controller.cast::<ICoreWebView2Controller2>() {
         let color = if mode.is_glass_surface() {
             COREWEBVIEW2_COLOR {
@@ -955,8 +971,32 @@ fn execute_window_command(hwnd: HWND, state_cell: &RefCell<WindowState>, cmd: Wi
                     }
                 }
             }
+            WindowCommand::SelectMoment { index, ticket, size } => {
+                moments::select(state_cell, index, ticket, size);
+            }
+            WindowCommand::PauseMoment { ticket, paused } => {
+                if let Ok(state) = state_cell.try_borrow() {
+                    if let Some(player) = &state.moments { player.pause(ticket, paused); }
+                }
+            }
         }
     }
+}
+
+fn surface_size(work: RECT, width: i32, height: i32, margin: i32) -> (i32, i32) {
+    let mut dpi_x = 96;
+    let mut dpi_y = 96;
+    unsafe {
+        let center = POINT { x: (work.left + work.right) / 2, y: (work.top + work.bottom) / 2 };
+        let monitor = MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST);
+        let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y);
+    }
+    let prefs = harbor_app_preferences::load_from_env();
+    let scale = harbor_app_preferences::runtime::effective_dpi_scale(dpi_x, prefs.interface_scale);
+    (
+        px(width, scale).min((work.right - work.left - margin * 2).max(1)),
+        px(height, scale).min((work.bottom - work.top - margin * 2).max(1)),
+    )
 }
 
 fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
@@ -978,15 +1018,12 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
         }
         match kind {
             HostKind::Studio { .. } => {
-                let w = 1180.min((work.right - work.left - 48).max(880));
-                let h = 750.min((work.bottom - work.top - 48).max(580));
+                let (w, h) = surface_size(work, 1180, 750, 24);
                 let x = work.left + ((work.right - work.left) - w) / 2;
                 let y = work.top + ((work.bottom - work.top) - h) / 2;
                 (x, y, w, h)
             }
             HostKind::QuickCenter { anchor } => {
-                let w = 396;
-                let h = 828.min((work.bottom - work.top - 24).max(580));
                 if let Some([al, at, ar, ab]) = *anchor {
                     let pt = POINT {
                         x: (al + ar) / 2,
@@ -1001,6 +1038,7 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
                         work = mi.rcWork;
                     }
                     let margin = 12;
+                    let (w, h) = surface_size(work, 396, 828, margin);
                     let cx = (al + ar) / 2;
                     let mut x = cx - w / 2;
                     x = x.clamp(work.left + margin, (work.right - w - margin).max(work.left + margin));
@@ -1016,19 +1054,19 @@ fn compute_initial_rect(kind: &HostKind) -> (i32, i32, i32, i32) {
                     (x, y, w, h)
                 } else {
                     let margin = 16;
+                    let (w, h) = surface_size(work, 396, 828, margin);
                     let x = (work.right - w - margin).max(work.left + margin);
                     let y = (work.bottom - h - margin).max(work.top + margin);
                     (x, y, w, h)
                 }
             }
             HostKind::Launcher => {
-                let w = 920.min((work.right - work.left - 48).max(680));
-                let h = 620.min((work.bottom - work.top - 64).max(460));
+                let (w, h) = surface_size(work, 920, 620, 32);
                 let x = work.left + ((work.right - work.left) - w) / 2;
                 let y = work.top + ((work.bottom - work.top) - h) / 2 - 12;
                 (x, y.max(work.top + 16), w, h)
             }
-            HostKind::Widget { kind } => {
+            HostKind::Widget { kind, .. } => {
                 let saved = crate::widget_store::get_placement(kind);
                 let (def_w, def_h) = crate::widget_store::widget_scaled_size(kind, saved.scale_percent);
                 let (min_w, min_h) = crate::widget_store::widget_min_size(kind);
@@ -1120,12 +1158,26 @@ unsafe extern "system" fn wnd_proc(
     }
     let state_cell = &*ptr;
 
+    use crate::desktop_tools::icon_policy;
+    if msg == icon_policy::CLICK || (msg == WM_TIMER && wparam.0 == icon_policy::IDLE_TIMER) {
+        if crate::bridge::is_dock_running() {
+            icon_policy::stop(hwnd.0 as isize);
+        } else if msg == icon_policy::CLICK {
+            icon_policy::click(wparam.0, lparam.0);
+        } else {
+            icon_policy::idle();
+        }
+        return LRESULT(0);
+    }
+
     let prefs_msg = state_cell.try_borrow().map(|s| s.prefs_msg).unwrap_or(0);
     if prefs_msg != 0 && msg == prefs_msg {
         let extracted = state_cell.try_borrow_mut().ok().map(|mut st| {
             let theme_id = load_studio_theme_id();
             st.dark = find_studio_theme(&theme_id).dark;
-            let payload = if st.mode == SurfaceMode::Widget {
+            let payload = if st.mode == SurfaceMode::Launcher {
+                st.bridge.launcher_init_json()
+            } else if st.mode == SurfaceMode::Widget {
                 let p = st.bridge.widget_refresh_json();
                 if let Some(m) = p.get("material").and_then(|v| v.as_str()) {
                     st.use_native_blur = material_uses_native_blur(m);
@@ -1266,7 +1318,26 @@ unsafe extern "system" fn wnd_proc(
             let _ = DeleteObject(brush.into());
             LRESULT(1)
         }
+        WM_WTSSESSION_CHANGE | WM_SHOWWINDOW => {
+            if let Ok(mut state) = state_cell.try_borrow_mut() {
+                if msg == WM_WTSSESSION_CHANGE {
+                    if let Some(locked) = harbor_performance_panel::session_lock_change(wparam.0) {
+                        state.session_locked = locked;
+                    }
+                }
+                let shown = if msg == WM_SHOWWINDOW { wparam.0 != 0 } else { IsWindowVisible(hwnd).as_bool() };
+                let active = state.mode.uses_telemetry(state.widget_kind.as_deref())
+                    && shown && !state.session_locked && !IsIconic(hwnd).as_bool();
+                state.bridge.set_telemetry_active(active);
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
         WM_SIZE => {
+            if let Ok(mut state) = state_cell.try_borrow_mut() {
+                let active = state.mode.uses_telemetry(state.widget_kind.as_deref())
+                    && !state.session_locked && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool();
+                state.bridge.set_telemetry_active(active);
+            }
             if let Ok(st) = state_cell.try_borrow() {
                 let mut rc = RECT::default();
                 if GetClientRect(hwnd, &mut rc).is_ok() {
@@ -1331,6 +1402,13 @@ unsafe extern "system" fn wnd_proc(
             }
             LRESULT(0)
         }
+        WM_DISPLAYCHANGE => {
+            harbor_app_preferences::display::invalidate();
+            if state_cell.try_borrow().is_ok_and(|state| state.mode == SurfaceMode::Studio) {
+                let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(0), LPARAM(0));
+            }
+            LRESULT(0)
+        }
         WM_DPICHANGED => {
             let suggested = lparam.0 as *const RECT;
             if !suggested.is_null() {
@@ -1359,8 +1437,21 @@ unsafe extern "system" fn wnd_proc(
                 }
             } else if wparam.0 == TIMER_TELEMETRY {
                 if let Ok(mut st) = state_cell.try_borrow_mut() {
-                    if st.mode == SurfaceMode::Studio && !crate::bridge::is_dock_running() {
-                        crate::desktop_tools::keep_taskbar_effect_alive();
+                    let visible = !st.session_locked && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool();
+                    st.bridge.set_telemetry_active(visible);
+                    if st.session_locked {
+                        return LRESULT(0);
+                    }
+                    if st.mode == SurfaceMode::Studio {
+                        if crate::bridge::is_dock_running() {
+                            icon_policy::stop(hwnd.0 as isize);
+                        } else {
+                            crate::desktop_tools::keep_taskbar_effect_alive();
+                            icon_policy::refresh(hwnd.0 as isize);
+                        }
+                    }
+                    if !visible {
+                        return LRESULT(0);
                     }
                     let t = st.bridge.poll_telemetry();
                     let msg_json = serde_json::json!({
@@ -1481,6 +1572,10 @@ unsafe extern "system" fn wnd_proc(
                     );
                 }
             }
+            LRESULT(0)
+        }
+        WM_MOMENT_FRAME => {
+            moments::present(state_cell);
             LRESULT(0)
         }
         WM_WIDGET_REFRESH => {
@@ -1798,6 +1893,13 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_DESTROY => {
             if let Ok(mut st) = state_cell.try_borrow_mut() {
+                if st.mode.uses_telemetry(st.widget_kind.as_deref()) {
+                    harbor_performance_panel::watch_session(hwnd.0 as isize, false);
+                    st.bridge.set_telemetry_active(false);
+                }
+                if st.mode == SurfaceMode::Studio {
+                    icon_policy::stop(hwnd.0 as isize);
+                }
                 clear_snap_highlights(&mut st, false);
             }
             let _ = ShowWindow(hwnd, SW_HIDE);
@@ -1831,7 +1933,7 @@ unsafe extern "system" fn wnd_proc(
                     && crate::widget_store::is_organizer_kind(closed_key)
                     && !is_any_organizer_running()
                 {
-                    let _ = crate::desktop_tools::restore_desktop_icons_for_shutdown();
+                    let _ = crate::desktop_tools::restore_organizer_icons();
                 }
                 notify_studio_state_changed();
             }
@@ -1884,6 +1986,9 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
             .map_err(|e| format!("初始化 COM 失败：{e}"))?;
     }
     let _com_guard = ComGuard;
+    if matches!(kind, HostKind::Studio { .. }) {
+        harbor_app_preferences::shell_state::migrate_display_modes();
+    }
 
     let mode = match &kind {
         HostKind::Studio { .. } => SurfaceMode::Studio,
@@ -1897,7 +2002,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         _ => "overview",
     };
     let widget_kind = match &kind {
-        HostKind::Widget { kind } => Some(kind.clone()),
+        HostKind::Widget { kind, .. } => Some(kind.clone()),
         _ => None,
     };
     let theme_id = load_studio_theme_id();
@@ -1907,7 +2012,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         HostKind::Studio { .. } => (STUDIO_CLASS.to_string(), "HarborDock Studio"),
         HostKind::QuickCenter { .. } => (QUICK_CENTER_CLASS.to_string(), "HarborDock · 控制中心"),
         HostKind::Launcher => (LAUNCHER_CLASS.to_string(), "HarborDock · 启动台"),
-        HostKind::Widget { kind } => (
+        HostKind::Widget { kind, .. } => (
             crate::widget_store::widget_window_class(kind),
             crate::widget_store::widget_display_title(kind),
         ),
@@ -1922,10 +2027,13 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     unsafe {
         if let Ok(existing) = FindWindowW(PCWSTR(class_w.as_ptr()), PCWSTR::null()) {
             if !existing.0.is_null() {
-                if mode.is_overlay() || mode == SurfaceMode::Widget {
+                crate::verify_running_copy(existing.0 as isize)?;
+                if mode.is_overlay() || matches!(kind, HostKind::Widget { toggle: true, .. }) {
                     let _ = PostMessageW(Some(existing), WM_CLOSE, WPARAM(0), LPARAM(0));
                 } else {
-                    if initial_page != "overview" {
+                    if mode == SurfaceMode::Widget {
+                        let _ = PostMessageW(Some(existing), WM_WIDGET_REFRESH, WPARAM(0), LPARAM(0));
+                    } else if initial_page != "overview" {
                         let _ = PostMessageW(
                             Some(existing),
                             WM_STUDIO_NAVIGATE,
@@ -1999,7 +2107,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
 
     let initial_bridge = match widget_kind.as_deref() {
         Some(wk) => StudioBridge::new_widget(wk),
-        None => StudioBridge::new(initial_page),
+        None => StudioBridge::with_telemetry(initial_page, mode.uses_telemetry(None)),
     };
     let initial_blur = if let Some(wk) = widget_kind.as_deref() {
         let p = crate::widget_store::get_placement(wk);
@@ -2015,6 +2123,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         hwnd,
         mode,
         widget_kind: widget_kind.clone(),
+        session_locked: false,
         shutting_down: false,
         topmost: saved_topmost,
         allow_z_reorder: false,
@@ -2027,6 +2136,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         webview: None,
         web_msg_token: None,
         bridge: initial_bridge,
+        moments: None,
         spectrum: if widget_kind.as_deref() == Some("spectrum") {
             let mut ctrl = harbor_audio_spectrum_panel::new_wasapi_controller();
             let _ = ctrl.start();
@@ -2160,6 +2270,10 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                 action_str,
                                 Some(
                                     "loadWallpaperThumb"
+                                        | "pickGameProgram"
+                                        | "getMusicLibrary"
+                                        | "importMusic"
+                                        | "playMusicTrack"
                                         | "loadImageDataUrl"
                                         | "refreshRadio"
                                         | "rescanWallpaperLibrary"
@@ -2181,6 +2295,34 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                         .cloned()
                                         .unwrap_or(serde_json::Value::Null);
                                     match action_str {
+                                        Some("pickGameProgram") => {
+                                            let id = reply_id.clone();
+                                            let request = std::thread::Builder::new()
+                                                .name("harbor-game-picker".into())
+                                                .spawn(move || enqueue_async_reply(hwnd_raw, crate::bridge::pick_game_program(id)));
+                                            if let Err(error) = request {
+                                                enqueue_async_reply(hwnd_raw, serde_json::json!({
+                                                    "type":"result", "replyTo":reply_id, "ok":false, "error":error.to_string(),
+                                                }));
+                                            }
+                                            return Ok(());
+                                        }
+                                        Some(action @ ("getMusicLibrary" | "importMusic" | "playMusicTrack")) => {
+                                            let action = action.to_owned();
+                                            let id = reply_id.as_str().unwrap_or_default().to_owned();
+                                            let request = std::thread::Builder::new()
+                                                .name("harbor-music-library".into())
+                                                .spawn(move || {
+                                                    let result = crate::music::library_request(&action, &req_payload, hwnd_raw);
+                                                    enqueue_async_reply(hwnd_raw, crate::music::reply(&id, result));
+                                                });
+                                            if let Err(error) = request {
+                                                enqueue_async_reply(hwnd_raw, crate::music::reply(
+                                                    reply_id.as_str().unwrap_or_default(), Err(error.to_string()),
+                                                ));
+                                            }
+                                            return Ok(());
+                                        }
                                         Some("loadWallpaperThumb") => {
                                             let path = req_payload
                                                 .get("path")
@@ -2411,6 +2553,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     if mode == SurfaceMode::Studio && !crate::bridge::is_dock_running() {
         let saved = harbor_app_preferences::shell_state::load_from_env();
         crate::desktop_tools::apply_saved_taskbar_policy(&saved);
+        crate::desktop_tools::icon_policy::refresh(hwnd.0 as isize);
     }
 
     // Push initial state immediately after DOM finishes loading
@@ -2430,10 +2573,8 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     drop(webview);
 
     unsafe {
-        if mode == SurfaceMode::Studio
-            || mode == SurfaceMode::QuickCenter
-            || widget_kind.as_deref() == Some("performance")
-        {
+        if mode.uses_telemetry(widget_kind.as_deref()) {
+            harbor_performance_panel::watch_session(hwnd.0 as isize, true);
             let _ = SetTimer(Some(hwnd), TIMER_TELEMETRY, 1200, None);
         }
         if widget_kind.as_deref() == Some("spectrum") {
@@ -2480,6 +2621,8 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         || (mode == SurfaceMode::QuickCenter
             && unsafe { FindWindowW(PCWSTR(wide(STUDIO_CLASS).as_ptr()), PCWSTR::null()).is_err() });
     if last_panel && !crate::bridge::is_dock_running() {
+        crate::restore_preview_for_shutdown();
+        crate::desktop_tools::restore_desktop_icons_for_shutdown()?;
         crate::desktop_tools::restore_taskbar_for_shutdown()?;
     }
 

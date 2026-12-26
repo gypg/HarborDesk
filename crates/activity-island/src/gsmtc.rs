@@ -34,6 +34,7 @@ impl MediaTimeline {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ExternalMediaSnapshot {
+    pub target: u64,
     pub source_id: String,
     pub platform: String,
     pub title: String,
@@ -56,7 +57,8 @@ impl PartialEq for ExternalMediaSnapshot {
             }
             _ => false,
         };
-        self.source_id == other.source_id
+        self.target == other.target
+            && self.source_id == other.source_id
             && self.platform == other.platform
             && self.title == other.title
             && self.artist == other.artist
@@ -70,6 +72,21 @@ impl PartialEq for ExternalMediaSnapshot {
 impl Eq for ExternalMediaSnapshot {}
 
 impl ExternalMediaSnapshot {
+    fn bind(&mut self, previous: Option<&Self>) {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT_TARGET: AtomicU64 = AtomicU64::new(1);
+        self.target = previous
+            .filter(|last| {
+                last.source_id == self.source_id
+                    && last.title == self.title
+                    && last.artist == self.artist
+                    && last.album == self.album
+                    && last.playing == self.playing
+            })
+            .map(|last| last.target)
+            .unwrap_or_else(|| NEXT_TARGET.fetch_add(1, Ordering::Relaxed));
+    }
+
     pub(crate) fn to_view(&self) -> View {
         let state_label = if self.playing { "播放中" } else { "已暂停" };
         let status = format!("{} · {}", self.platform, state_label);
@@ -329,7 +346,7 @@ mod native {
     }
 
     enum Command {
-        Action(MusicAction),
+        Action(u64, MusicAction),
         Stop,
     }
 
@@ -339,8 +356,8 @@ mod native {
     }
 
     impl GsmtcCommandSender {
-        pub(crate) fn send(&self, action: MusicAction) -> bool {
-            self.tx.send(Command::Action(action)).is_ok()
+        pub(crate) fn send(&self, target: u64, action: MusicAction) -> bool {
+            self.tx.send(Command::Action(target, action)).is_ok()
         }
     }
 
@@ -494,6 +511,7 @@ mod native {
             };
             let timeline = read_timeline(&session);
             let snap = ExternalMediaSnapshot {
+                target: 0,
                 platform: friendly_platform_name(&source_id).to_owned(),
                 source_id,
                 title,
@@ -513,11 +531,7 @@ mod native {
         paused_fallback
     }
 
-    fn dispatch_action(manager: &Manager, action: MusicAction) {
-        let mut unused_cache = None;
-        let Some((session, _)) = pick_session(manager, &mut unused_cache) else {
-            return;
-        };
+    fn dispatch_action(session: &Session, action: MusicAction) {
         let op = match action {
             MusicAction::Pause => session.TryPauseAsync(),
             MusicAction::Resume => session.TryPlayAsync(),
@@ -543,9 +557,23 @@ mod native {
             return;
         };
         let mut last: Option<ExternalMediaSnapshot> = None;
+        let mut last_session = None;
+        let mut pending = None;
         let mut art_cache: Option<(String, Option<Arc<AlbumArt>>)> = None;
         loop {
-            let current = pick_session(&manager, &mut art_cache).map(|(_, snap)| snap);
+            let current = pick_session(&manager, &mut art_cache).map(|(session, mut snap)| {
+                snap.bind(last.as_ref().filter(|_| last_session.as_ref() == Some(&session)));
+                if let Some((target, action)) = pending.take() {
+                    if snap.target == target {
+                        dispatch_action(&session, action);
+                    }
+                }
+                last_session = Some(session);
+                snap
+            });
+            if current.is_none() {
+                last_session = None;
+            }
             if current != last {
                 last = current.clone();
                 *shared.lock().unwrap_or_else(|e| e.into_inner()) = current;
@@ -555,10 +583,8 @@ mod native {
             }
             match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(Command::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                Ok(Command::Action(action)) => {
-                    dispatch_action(&manager, action);
-                }
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Ok(Command::Action(target, action)) => pending = Some((target, action)),
+                Err(mpsc::RecvTimeoutError::Timeout) => pending = None,
             }
         }
     }
@@ -597,6 +623,7 @@ mod tests {
         assert_eq!(friendly_platform_name("unknown-player"), "系统媒体");
 
         let snap = ExternalMediaSnapshot {
+            target: 0,
             source_id: "cloudmusic.exe".into(),
             platform: "网易云音乐".into(),
             title: "晴天".into(),
@@ -611,5 +638,40 @@ mod tests {
         assert_eq!(view.status, "网易云音乐 · 播放中");
         assert_eq!(view.title, "晴天");
         assert!(view.details.contains("周杰伦 · 叶惠美"));
+    }
+
+    #[test]
+    fn control_ticket_tracks_the_session_track_and_play_state_not_progress() {
+        let mut original = ExternalMediaSnapshot {
+            target: 0,
+            source_id: "player".into(),
+            platform: "player".into(),
+            title: "Song".into(),
+            artist: "Artist".into(),
+            album: String::new(),
+            playing: true,
+            artwork: None,
+            timeline: None,
+        };
+        original.bind(None);
+        let mut current = original.clone();
+        current.timeline = Some(MediaTimeline {
+            position_secs: 33.0,
+            duration_secs: 184.0,
+            captured_at: Instant::now(),
+        });
+        current.bind(Some(&original));
+        assert_eq!(current.target, original.target);
+        current.bind(None);
+        assert_ne!(current.target, original.target);
+        for mut changed in [
+            ExternalMediaSnapshot { source_id: "second".into(), ..original.clone() },
+            ExternalMediaSnapshot { title: "Song 2".into(), ..original.clone() },
+            ExternalMediaSnapshot { artist: "Another".into(), ..original.clone() },
+            ExternalMediaSnapshot { playing: false, ..original.clone() },
+        ] {
+            changed.bind(Some(&original));
+            assert_ne!(changed.target, original.target);
+        }
     }
 }

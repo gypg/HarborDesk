@@ -69,6 +69,9 @@ fn is_system_noise_name(name: &str) -> bool {
 }
 
 #[cfg(windows)]
+pub(crate) use win_tray::process_exe_path;
+
+#[cfg(windows)]
 mod win_tray {
     use super::*;
     use std::{
@@ -387,7 +390,7 @@ mod win_tray {
         s.encode_utf16().chain([0]).collect()
     }
 
-    fn process_exe_path(pid: u32) -> Option<PathBuf> {
+    pub(crate) fn process_exe_path(pid: u32) -> Option<PathBuf> {
         if pid == 0 {
             return None;
         }

@@ -1,6 +1,8 @@
 //! Enumerate real visible taskbar application windows for the middle segment
 //! of the three-segment Dock (pinned | running apps | system tools), modeled
 //! after Lume's `dock_sources.cpp::TaskbarWindow`.
+mod recent;
+pub(crate) use recent::RecentApps;
 use crate::pin_art::{self, PinArt};
 use std::{
     collections::{HashMap, HashSet},
@@ -15,13 +17,14 @@ use windows::Win32::{
 use windows_sys::Win32::{
     Foundation::{CloseHandle, BOOL, HWND, LPARAM},
     System::Threading::{
-        GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW,
+        GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
         PROCESS_QUERY_LIMITED_INFORMATION,
     },
-    UI::WindowsAndMessaging::*,
+    UI::{Input::KeyboardAndMouse::{IsWindowEnabled, SetActiveWindow}, WindowsAndMessaging::*},
 };
 
 pub(crate) const MAX_RUNNING_APPS: usize = 8;
+pub(crate) const EDGE_GROUP: &str = "builtin:edge";
 const MAX_PERSISTED_RUNNING_ORDER: usize = 64;
 const RUNNING_ORDER_FILE: &str = "running-order.json";
 
@@ -109,7 +112,44 @@ pub(crate) fn save_order(dir: &Path, order: &[String]) -> Result<(), String> {
 
 #[cfg(test)]
 mod order_tests {
-    use super::{load_order, move_in_order, move_in_visible_order, save_order};
+    use super::*;
+
+    #[test]
+    fn preview_groups_keep_pins_edge_and_distinct_hosted_windows() {
+        let candidates = [(1, "A"), (1, "B"), (2, "C"), (3, "D"), (3, "E"), (4, "Mail"), (4, "Photos"), (5, "Search")]
+            .into_iter()
+            .enumerate()
+            .map(|(index, (pid, title))| AppWindow {
+                target: WindowTarget { hwnd: index as HWND + 10, pid },
+                title: title.into(),
+                minimized: index == 1,
+            })
+            .collect();
+        let pinned = HashSet::from([r"c:\apps\code.exe".into(), r"c:\apps\msedge.exe".into()]);
+        let mut lookups = 0;
+        let (paths, groups) = group_windows(candidates, &pinned, |pid| {
+            lookups += 1;
+            Some(PathBuf::from(match pid {
+                1 => "C:/Apps/Code.exe",
+                2 => r"c:\apps\code.exe",
+                3 => "C:/Apps/msedge.exe",
+                4 => "C:/Apps/ApplicationFrameHost.exe",
+                _ => "C:/Apps/SearchHost.exe",
+            }))
+        });
+        assert_eq!(lookups, 5);
+        assert_eq!(paths.len(), 2);
+        assert!(paths.contains_key(r"c:\apps\applicationframehost.exe#mail"));
+        assert!(paths.contains_key(r"c:\apps\applicationframehost.exe#photos"));
+        let code = &groups[r"c:\apps\code.exe"];
+        assert_eq!(code.len(), 3);
+        assert_eq!(code[0].target.hwnd, 10);
+        assert!(code[1].minimized);
+        assert_eq!(code[2].target.pid, 2);
+        assert_eq!(groups[EDGE_GROUP].len(), 2);
+        assert_eq!(groups[EDGE_GROUP], groups[r"c:\apps\msedge.exe"]);
+        assert_eq!(groups.len(), 5);
+    }
 
     #[test]
     fn moving_running_apps_preserves_identity_and_both_directions() {
@@ -154,15 +194,48 @@ pub(crate) struct RunningApp {
     pub key: String,
     pub exe_path: PathBuf,
     pub title: String,
-    pub hwnd: HWND,
     pub art: PinArt,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct WindowTarget {
+    pub hwnd: HWND,
+    pub pid: u32,
+}
+
+impl WindowTarget {
+    pub fn is_current(self) -> bool {
+        let mut owner = 0;
+        unsafe {
+            self.pid != 0
+                && IsWindow(self.hwnd) != 0
+                && IsWindowVisible(self.hwnd) != 0
+                && GetWindowThreadProcessId(self.hwnd, &mut owner) != 0
+                && owner == self.pid
+                && !is_cloaked(self.hwnd)
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct AppWindow {
+    pub target: WindowTarget,
+    pub title: String,
+    pub minimized: bool,
+}
+
+pub(crate) type WindowGroups = HashMap<String, Vec<AppWindow>>;
+
+pub(crate) fn pinned_keys(layout: &harbor_dock_pins::Layout) -> HashSet<String> {
+    layout.order().iter().filter_map(|key| layout.program(*key))
+        .map(|program| path_key(program.executable())).collect()
 }
 
 pub(crate) fn path_key(path: &Path) -> String {
     path.to_string_lossy()
         .trim()
         .replace('/', "\\")
-        .to_ascii_lowercase()
+        .to_lowercase()
 }
 
 fn process_image_path(pid: u32) -> Option<PathBuf> {
@@ -266,7 +339,7 @@ fn is_shell_class(hwnd: HWND) -> bool {
     )
 }
 
-fn is_taskbar_window(hwnd: HWND, own_pid: u32) -> Option<(u32, String)> {
+pub(crate) fn application_pid(hwnd: HWND, own_pid: u32) -> Option<u32> {
     unsafe {
         if IsWindowVisible(hwnd) == 0 {
             return None;
@@ -280,10 +353,6 @@ fn is_taskbar_window(hwnd: HWND, own_pid: u32) -> Option<(u32, String)> {
             return None;
         }
         if is_cloaked(hwnd) || is_shell_class(hwnd) {
-            return None;
-        }
-        let title = window_title(hwnd);
-        if title.trim().is_empty() {
             return None;
         }
         let mut pid: u32 = 0;
@@ -301,48 +370,44 @@ fn is_taskbar_window(hwnd: HWND, own_pid: u32) -> Option<(u32, String)> {
                 return None;
             }
         }
-        Some((pid, title))
+        Some(pid)
     }
 }
 
-struct RawCandidate {
-    hwnd: HWND,
-    pid: u32,
-    title: String,
-}
-
 unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
-    let ctx = &mut *(lparam as *mut (u32, Vec<RawCandidate>));
-    if let Some((pid, title)) = is_taskbar_window(hwnd, ctx.0) {
-        ctx.1.push(RawCandidate { hwnd, pid, title });
+    let ctx = &mut *(lparam as *mut (u32, Vec<AppWindow>));
+    if let Some(pid) = application_pid(hwnd, ctx.0) {
+        let title = window_title(hwnd);
+        if title.trim().is_empty() {
+            return 1;
+        }
+        ctx.1.push(AppWindow {
+            target: WindowTarget { hwnd, pid },
+            title,
+            minimized: IsIconic(hwnd) != 0,
+        });
     }
     1
 }
 
-pub(crate) fn enumerate(
-    art_cache: &mut HashMap<String, PinArt>,
-    stable_order: &mut Vec<String>,
+fn system_overlay(name: &str) -> bool {
+    matches!(name, "textinputhost.exe" | "searchhost.exe" | "startmenuexperiencehost.exe" | "shellexperiencehost.exe" | "lockapp.exe")
+}
+
+fn group_windows(
+    candidates: Vec<AppWindow>,
     pinned_keys: &HashSet<String>,
-) -> (
-    Vec<RunningApp>,
-    HashMap<String, HWND>,
-    Option<HWND>,
-) {
-    let own_pid = unsafe { GetCurrentProcessId() };
-    let mut ctx = (own_pid, Vec::<RawCandidate>::new());
-    unsafe {
-        EnumWindows(Some(enum_proc), (&mut ctx as *mut _) as LPARAM);
-    }
-
-    let mut active_hwnds: HashMap<String, HWND> = HashMap::new();
-    let mut edge_hwnd: Option<HWND> = None;
-    let mut by_key: HashMap<String, (PathBuf, String, HWND)> = HashMap::new();
-
-    for cand in ctx.1 {
-        let Some(exe) = process_image_path(cand.pid) else {
+    mut resolve: impl FnMut(u32) -> Option<PathBuf>,
+) -> (HashMap<String, PathBuf>, WindowGroups) {
+    let mut images = HashMap::new();
+    let mut groups = WindowGroups::new();
+    let mut paths = HashMap::new();
+    for window in candidates {
+        let pid = window.target.pid;
+        let Some(exe) = images.entry(pid).or_insert_with(|| resolve(pid)).as_ref() else {
             continue;
         };
-        let key = path_key(&exe);
+        let key = path_key(exe);
         if key.is_empty() {
             continue;
         }
@@ -352,35 +417,43 @@ pub(crate) fn enumerate(
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        if matches!(
-            file_lower.as_str(),
-            "textinputhost.exe"
-                | "searchhost.exe"
-                | "startmenuexperiencehost.exe"
-                | "shellexperiencehost.exe"
-                | "lockapp.exe"
-        ) {
+        if system_overlay(&file_lower) {
             continue;
         }
         if file_lower == "msedge.exe" {
-            edge_hwnd.get_or_insert(cand.hwnd);
-            active_hwnds.entry(key).or_insert(cand.hwnd);
+            if pinned_keys.contains(&key) {
+                groups.entry(key).or_default().push(window.clone());
+            }
+            groups.entry(EDGE_GROUP.into()).or_default().push(window);
             continue;
         }
-        active_hwnds.entry(key.clone()).or_insert(cand.hwnd);
         if pinned_keys.contains(&key) {
+            groups.entry(key).or_default().push(window);
             continue;
         }
         // For ApplicationFrameHost UWP apps, differentiate by window title so multiple UWP apps stay distinct
         let dedup_key = if file_lower == "applicationframehost.exe" {
-            format!("{key}#{}", cand.title.to_ascii_lowercase())
+            format!("{key}#{}", window.title.to_ascii_lowercase())
         } else {
             key
         };
-        by_key
-            .entry(dedup_key)
-            .or_insert_with(|| (exe, cand.title, cand.hwnd));
+        paths.entry(dedup_key.clone()).or_insert_with(|| exe.clone());
+        groups.entry(dedup_key).or_default().push(window);
     }
+    (paths, groups)
+}
+
+pub(crate) fn enumerate(
+    art_cache: &mut HashMap<String, PinArt>,
+    stable_order: &mut Vec<String>,
+    pinned_keys: &HashSet<String>,
+) -> (Vec<RunningApp>, WindowGroups) {
+    let own_pid = unsafe { GetCurrentProcessId() };
+    let mut ctx = (own_pid, Vec::<AppWindow>::new());
+    unsafe {
+        EnumWindows(Some(enum_proc), (&mut ctx as *mut _) as LPARAM);
+    }
+    let (by_key, groups) = group_windows(ctx.1, pinned_keys, process_image_path);
 
     // Maintain stable display order (prevent reshuffling on every Alt+Tab!)
     let mut new_keys: Vec<String> = by_key
@@ -409,48 +482,58 @@ pub(crate) fn enumerate(
         if apps.len() >= MAX_RUNNING_APPS {
             break;
         }
-        if let Some((exe, raw_title, hwnd)) = by_key.get(key) {
-            let title = friendly_name(exe, raw_title);
+        if let Some(exe) = by_key.get(key) {
+            let primary = &groups[key][0];
+            let title = friendly_name(exe, &primary.title);
             let art = art_cache
                 .entry(key.clone())
-                .or_insert_with(|| pin_art::load_from_path_or_hwnd(exe, *hwnd, &title))
+                .or_insert_with(|| pin_art::load_from_path_or_hwnd(exe, primary.target.hwnd, &title))
                 .clone();
             apps.push(RunningApp {
                 key: key.clone(),
                 exe_path: exe.clone(),
                 title,
-                hwnd: *hwnd,
                 art,
             });
         }
     }
     art_cache.retain(|k, _| by_key.contains_key(k));
-    (apps, active_hwnds, edge_hwnd)
+    (apps, groups)
 }
 
-pub(crate) fn live_window_title(hwnd: HWND) -> Option<String> {
-    if hwnd == 0 || unsafe { IsWindow(hwnd) } == 0 {
-        return None;
+pub(crate) fn focus_window(target: WindowTarget) {
+    if !target.is_current() {
+        return;
     }
-    let t = window_title(hwnd);
-    if t.trim().is_empty() {
-        None
-    } else {
-        Some(t)
-    }
-}
-
-pub(crate) fn focus_window(hwnd: HWND) {
     unsafe {
-        if hwnd == 0 || IsWindow(hwnd) == 0 {
+        let mut focus = target;
+        if IsWindowEnabled(target.hwnd) == 0 {
+            focus.hwnd = GetLastActivePopup(target.hwnd);
+            if !focus.is_current() || IsWindowEnabled(focus.hwnd) == 0
+                || GetAncestor(focus.hwnd, GA_ROOTOWNER) != target.hwnd
+            {
+                return;
+            }
+        }
+        let local = GetWindowThreadProcessId(focus.hwnd, std::ptr::null_mut()) == GetCurrentThreadId();
+        if IsIconic(focus.hwnd) != 0 {
+            if local {
+                ShowWindow(focus.hwnd, SW_RESTORE);
+            } else {
+                SendMessageTimeoutW(focus.hwnd, WM_SYSCOMMAND, SC_RESTORE as usize, 0,
+                    SMTO_ABORTIFHUNG | SMTO_BLOCK, 180, std::ptr::null_mut());
+                if IsIconic(focus.hwnd) != 0 && focus.is_current() {
+                    ShowWindowAsync(focus.hwnd, SW_RESTORE);
+                }
+            }
+        }
+        if !focus.is_current() {
             return;
         }
-        if IsIconic(hwnd) != 0 {
-            ShowWindow(hwnd, SW_RESTORE);
-        } else {
-            ShowWindow(hwnd, SW_SHOW);
+        SetForegroundWindow(focus.hwnd);
+        if local {
+            SetActiveWindow(focus.hwnd);
         }
-        SetForegroundWindow(hwnd);
     }
 }
 

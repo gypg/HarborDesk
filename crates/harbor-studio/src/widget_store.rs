@@ -1,18 +1,21 @@
 //! Local atomic persistence for HarborDock glass desktop widgets
-//! (`%LOCALAPPDATA%\HarborDesk\glass-widgets-state.json`).
 
-use harbor_app_preferences::local_app_data_from_env;
+use harbor_app_preferences::{default_data_root, local_app_data_from_env, resolve_data_root};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
-    fs,
     path::{Path, PathBuf},
-    sync::Mutex,
 };
 
+mod persistence;
+pub(crate) mod almanac;
+pub(crate) mod timers;
+pub(crate) mod todos;
+pub(crate) mod weather;
+pub(crate) use persistence::{load_status, restore_backup, save_patch};
+
 const WIDGET_STORE_FILE: &str = "glass-widgets-state.json";
-static STORE_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -87,17 +90,23 @@ pub struct GlassWidgetStoreData {
     #[serde(default = "default_true")]
     pub auto_restore_widgets: bool,
     pub todos: Value,
+    pub todo_priorities: BTreeMap<String, String>,
     pub countdowns: Value,
     pub habits: Value,
     pub calendar_notes: BTreeMap<String, String>,
     pub weather_city: String,
     pub weather_lat: f64,
     pub weather_lon: f64,
+    pub weather_location_imported: bool,
     pub pomodoro_sessions: u32,
+    pub pomodoro_timer: Option<harbor_pomodoro_widget::Snapshot>,
+    pub clock_timer: Option<harbor_clock_widget::rules::SavedTimer>,
     pub clock_style: String,
     pub spectrum_style: String,
     pub moment_photos: Vec<String>,
     pub organizer_boxes: Vec<OrganizerBox>,
+    #[serde(flatten)]
+    extra: BTreeMap<String, Value>,
 }
 
 impl Default for GlassWidgetStoreData {
@@ -106,30 +115,23 @@ impl Default for GlassWidgetStoreData {
             placements: BTreeMap::new(),
             open_widgets: Vec::new(),
             auto_restore_widgets: true,
-            todos: json!([
-                { "id": "t1", "text": "整理本周工作与学习计划", "done": false, "priority": "high" },
-                { "id": "t2", "text": "完成 2 个专注番茄钟", "done": false, "priority": "normal" },
-                { "id": "t3", "text": "体验 HarborDock 玻璃桌面组件", "done": true, "priority": "low" }
-            ]),
-            countdowns: json!([
-                { "id": "c1", "title": "2027 元旦", "date": "2027-01-01", "accent": "#38bdf8" },
-                { "id": "c2", "title": "农历春节", "date": "2027-02-06", "accent": "#f43f5e" },
-                { "id": "c3", "title": "五一假期", "date": "2027-05-01", "accent": "#10b981" }
-            ]),
-            habits: json!([
-                { "id": "h1", "title": "早起喝一杯温水", "days": [true, true, true, true, false, true, true] },
-                { "id": "h2", "title": "深度专注 45 分钟", "days": [true, false, true, true, true, true, false] },
-                { "id": "h3", "title": "晚间拉伸与护眼", "days": [true, true, false, true, true, false, true] }
-            ]),
+            todos: json!([]),
+            todo_priorities: BTreeMap::new(),
+            countdowns: json!([]),
+            habits: json!([]),
             calendar_notes: BTreeMap::new(),
             weather_city: "上海".to_string(),
             weather_lat: 31.2304,
             weather_lon: 121.4737,
+            weather_location_imported: false,
             pomodoro_sessions: 0,
+            pomodoro_timer: None,
+            clock_timer: None,
             clock_style: "minimal".to_string(),
             spectrum_style: "bars".to_string(),
             moment_photos: Vec::new(),
             organizer_boxes: Vec::new(),
+            extra: BTreeMap::new(),
         }
     }
 }
@@ -165,20 +167,33 @@ pub fn canonical_widget_key(raw: &str) -> String {
     normalize_widget_kind(raw).to_string()
 }
 
+pub(crate) fn kind_for_flag(flag: &str) -> Option<&'static str> {
+    match flag {
+        "--clock" => Some("clock"),
+        "--calendar" => Some("calendar"),
+        "--weather" => Some("weather"),
+        "--todo-today" => Some("todo"),
+        "--todo" => Some("todo-all"),
+        "--pomodoro" => Some("pomodoro"),
+        "--almanac" => Some("almanac"),
+        "--countdown-days" => Some("countdown"),
+        "--recurring" => Some("recurring"),
+        "--moments" => Some("moments"),
+        "--spectrum" => Some("spectrum"),
+        "--performance" => Some("performance"),
+        _ => None,
+    }
+}
+
 pub fn normalize_widget_kind(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "clock" | "--clock" => "clock",
-        "calendar" | "--calendar" => "calendar",
-        "weather" | "--weather" => "weather",
-        "todo" | "todo-today" | "--todo" | "--todo-today" => "todo",
-        "pomodoro" | "--pomodoro" => "pomodoro",
-        "almanac" | "--almanac" => "almanac",
-        "countdown" | "countdown-days" | "--countdown-days" => "countdown",
-        "recurring" | "series" | "--recurring" => "recurring",
-        "moments" | "--moments" => "moments",
-        "spectrum" | "--spectrum" => "spectrum",
-        "performance" | "perf" | "--performance" => "performance",
-        _ => "clock",
+        "todo-today" => "todo",
+        "countdown-days" => "countdown",
+        "series" => "recurring",
+        "perf" => "performance",
+        key => kind_for_flag(key)
+            .or_else(|| all_widget_kinds().iter().copied().find(|&kind| kind == key))
+            .unwrap_or("clock"),
     }
 }
 
@@ -188,6 +203,7 @@ pub fn all_widget_kinds() -> &'static [&'static str] {
         "calendar",
         "weather",
         "todo",
+        "todo-all",
         "pomodoro",
         "almanac",
         "countdown",
@@ -212,10 +228,11 @@ pub fn widget_display_title(kind: &str) -> &'static str {
         "calendar" => "HarborDock · 日历",
         "weather" => "HarborDock · 天气",
         "todo" => "HarborDock · 今日待办",
+        "todo-all" => "HarborDock · 全部待办",
         "pomodoro" => "HarborDock · 番茄钟",
         "almanac" => "HarborDock · 传统黄历",
         "countdown" => "HarborDock · 倒数日",
-        "recurring" => "HarborDock · 习惯打卡",
+        "recurring" => "HarborDock · 重复日程与习惯",
         "moments" => "HarborDock · 时光相册",
         "spectrum" => "HarborDock · 音频频谱",
         "performance" => "HarborDock · 性能监控",
@@ -231,7 +248,7 @@ pub fn widget_default_size(kind: &str) -> (i32, i32) {
         "clock" => (264, 176),
         "calendar" => (332, 394),
         "weather" => (336, 316),
-        "todo" => (324, 362),
+        "todo" | "todo-all" => (324, 362),
         "pomodoro" => (300, 318),
         "almanac" => (322, 316),
         "countdown" => (322, 304),
@@ -506,6 +523,7 @@ pub fn widget_default_slot_offset(kind: &str) -> (i32, i32) {
         "moments" => (44, 576),
         "calendar" => (396, 52),
         "todo" => (396, 462),
+        "todo-all" => (1424, 504),
         "pomodoro" => (744, 52),
         "almanac" => (744, 386),
         "countdown" => (1082, 52),
@@ -517,41 +535,31 @@ pub fn widget_default_slot_offset(kind: &str) -> (i32, i32) {
 }
 
 fn store_path() -> Option<PathBuf> {
-    local_app_data_from_env().map(|root| root.join("HarborDesk").join(WIDGET_STORE_FILE))
+    let local = local_app_data_from_env()?;
+    Some(widget_path(&resolve_data_root(&local), &default_data_root(&local)))
+}
+
+fn widget_path(active_root: &Path, default_root: &Path) -> PathBuf {
+    let active = active_root.join(WIDGET_STORE_FILE);
+    if active_root == default_root { return active; }
+    let has_state = |path: &Path| {
+        ["json", "json.bak", "todos-before-v1.json"].iter().any(|extension| {
+            !matches!(path.with_extension(extension).symlink_metadata(), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+        })
+    };
+    let legacy = default_root.join(WIDGET_STORE_FILE);
+    if !has_state(&active) && has_state(&legacy) { legacy } else { active }
 }
 
 pub fn load() -> GlassWidgetStoreData {
-    let _guard = STORE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(path) = store_path() else {
-        return GlassWidgetStoreData::default();
-    };
-    load_from_path(&path)
-}
-
-fn load_from_path(path: &Path) -> GlassWidgetStoreData {
-    let Ok(bytes) = fs::read(path) else {
-        return GlassWidgetStoreData::default();
-    };
-    if bytes.len() > 262_144 {
-        return GlassWidgetStoreData::default();
-    }
-    serde_json::from_slice(&bytes).unwrap_or_default()
+    load_status().data
 }
 
 pub fn update(mutate: impl FnOnce(&mut GlassWidgetStoreData)) -> Result<GlassWidgetStoreData, String> {
-    let _guard = STORE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let path = store_path().ok_or("LOCALAPPDATA 未设置")?;
-    let mut data = load_from_path(&path);
-    mutate(&mut data);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("创建组件配置目录失败：{e}"))?;
-    }
-    let payload = serde_json::to_vec_pretty(&data).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, &payload).map_err(|e| format!("写入组件配置失败：{e}"))?;
-    let _ = fs::remove_file(&path);
-    fs::rename(&tmp, &path).map_err(|e| format!("保存组件配置失败：{e}"))?;
-    Ok(data)
+    persistence::update_in(&store_path().ok_or("LOCALAPPDATA 未设置")?, |data| {
+        mutate(data);
+        Ok(())
+    })
 }
 
 pub fn save_placement(kind: &str, x: i32, y: i32, topmost: Option<bool>) {
@@ -590,14 +598,15 @@ pub fn save_placement_bounds(kind: &str, x: i32, y: i32, width: i32, height: i32
     });
 }
 
-pub fn reset_placement_size(kind: &str) {
+pub fn reset_placement_size(kind: &str) -> Result<(), String> {
     let key = canonical_widget_key(kind);
-    let _ = update(|d| {
+    update(|d| {
         let entry = d.placements.entry(key).or_default();
         entry.width = None;
         entry.height = None;
         entry.scale_percent = 100;
-    });
+    })?;
+    Ok(())
 }
 
 pub fn get_placement(kind: &str) -> WidgetPlacement {
@@ -633,14 +642,52 @@ pub fn mark_widget_closed(kind: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+
+    #[test]
+    fn migrated_profile_uses_its_own_state_without_hiding_a_lone_legacy_copy() {
+        persistence::tests::isolated(|legacy| {
+            let default_root = legacy.parent().unwrap();
+            let active_root = default_root.join("moved");
+            let active = active_root.join(WIDGET_STORE_FILE);
+            assert_eq!(widget_path(&active_root, default_root), active);
+            fs::write(legacy, b"{}").unwrap();
+            assert_eq!(widget_path(&active_root, default_root), legacy);
+            fs::create_dir(&active_root).unwrap();
+            let backup = active.with_extension("json.bak");
+            fs::write(&backup, b"{}").unwrap();
+            assert_eq!(widget_path(&active_root, default_root), active);
+            assert!(persistence::read_status(&active).can_restore);
+            fs::remove_file(backup).unwrap();
+            fs::remove_dir(active_root).unwrap();
+        });
+    }
+
+    #[test]
+    fn legacy_oversized_store_keeps_real_records() {
+        let root = std::env::temp_dir().join(format!("harbor-widget-legacy-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let path = root.join(WIDGET_STORE_FILE);
+        let payload = json!({"todos":[{"text":"自己的任务"}], "calendarNotes":{"2026-12-25":"a".repeat(262_144)}});
+        fs::write(&path, payload.to_string()).unwrap();
+        let store = persistence::read_status(&path).data;
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(root).unwrap();
+        assert_eq!(store.todos, payload["todos"]);
+    }
 
     #[test]
     fn normalizes_all_widget_flags_and_kinds() {
         assert_eq!(normalize_widget_kind("--clock"), "clock");
         assert_eq!(normalize_widget_kind("--todo-today"), "todo");
+        assert_eq!(normalize_widget_kind("--todo"), "todo-all");
         assert_eq!(normalize_widget_kind("--countdown-days"), "countdown");
         assert_eq!(normalize_widget_kind("--performance"), "performance");
-        assert_eq!(all_widget_kinds().len(), 11);
+        assert_eq!(all_widget_kinds().len(), 12);
+        for &key in all_widget_kinds() {
+            assert_eq!(normalize_widget_kind(key), key);
+            assert_eq!(kind_for_flag(key), None);
+        }
     }
 
     #[test]

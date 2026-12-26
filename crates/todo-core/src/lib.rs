@@ -220,6 +220,20 @@ pub struct Task {
     pub reminder_claimed_at_ms: Option<i64>,
 }
 
+impl Task {
+    pub fn prepare_import(fields: TaskFields, completed: bool) -> Result<Self, Error> {
+        fields.validate()?;
+        Ok(Self {
+            id: new_id()?,
+            revision: 1,
+            fields,
+            completed,
+            deleted: false,
+            reminder_claimed_at_ms: None,
+        })
+    }
+}
+
 /// Read-only views. `Today` denotes the exact date supplied by the caller;
 /// `Date` selects any other exact calendar date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -318,15 +332,13 @@ pub struct Store {
 }
 
 impl Store {
-    /// Resolve `%LOCALAPPDATA%/HarborDesk/Todo` without creating files or folders.
+    pub fn directory(&self) -> &Path {
+        &self.directory
+    }
+
     pub fn open_default() -> Result<Self, Error> {
-        let root = std::env::var_os("LOCALAPPDATA").ok_or(Error::InvalidInput)?;
-        if root.is_empty() {
-            return Err(Error::InvalidInput);
-        }
-        Ok(Self {
-            directory: PathBuf::from(root).join("HarborDesk").join("Todo"),
-        })
+        let root = harbor_app_preferences::resolve_data_root_from_env().ok_or(Error::InvalidInput)?;
+        Self::open(root.join("Todo"))
     }
 
     /// Use an explicit profile data directory. Opening it performs no filesystem
@@ -386,22 +398,55 @@ impl Store {
 
     /// Create one task with revision 1.
     pub fn create(&self, fields: TaskFields) -> Result<Task, Error> {
-        fields.validate()?;
+        let task = Task::prepare_import(fields, false)?;
         self.with_latest(|document| {
             if document.tasks.len() >= MAX_TASKS {
                 return Err(Error::LimitExceeded);
             }
-            let id = new_id()?;
-            let task = Task {
-                id,
-                revision: 1,
-                fields,
-                completed: false,
-                deleted: false,
-                reminder_claimed_at_ms: None,
-            };
             document.tasks.push(task.clone());
             Ok(task)
+        })
+    }
+
+    pub fn import_prepared(&self, tasks: &[Task]) -> Result<(), Error> {
+        let mut ids = HashSet::new();
+        for task in tasks {
+            task.fields.validate()?;
+            if !valid_id(&task.id) || !ids.insert(&task.id) || task.revision != 1
+                || task.deleted || task.reminder_claimed_at_ms.is_some() {
+                return Err(Error::InvalidInput);
+            }
+        }
+        self.with_latest(|document| {
+            let found = document.tasks.iter().filter(|task| ids.contains(&task.id)).count();
+            if found == tasks.len() {
+                return Ok(());
+            }
+            if found != 0 { return Err(Error::InvalidInput); }
+            if document.tasks.len() + tasks.len() > MAX_TASKS {
+                return Err(Error::LimitExceeded);
+            }
+            document.tasks.extend_from_slice(tasks);
+            Ok(())
+        })
+    }
+
+    pub fn delete_completed(&self, rows: &[(String, u64)]) -> Result<(), Error> {
+        let selected: std::collections::HashMap<_, _> = rows.iter().cloned().collect();
+        if selected.is_empty() || selected.len() != rows.len() { return Err(Error::InvalidInput); }
+        self.with_latest(|document| {
+            let mut count = 0;
+            for task in &mut document.tasks {
+                if let Some(&revision) = selected.get(&task.id) {
+                    check_revision(task, revision)?;
+                    if task.deleted || !task.completed { return Err(Error::InvalidInput); }
+                    bump_revision(task)?;
+                    task.deleted = true;
+                    count += 1;
+                }
+            }
+            if count != selected.len() { return Err(Error::NotFound); }
+            Ok(())
         })
     }
 

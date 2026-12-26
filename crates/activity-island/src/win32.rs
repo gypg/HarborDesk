@@ -37,6 +37,7 @@ use windows_sys::Win32::{
 
 mod canvas;
 mod menu;
+mod notices;
 mod spring;
 mod tools;
 
@@ -45,6 +46,7 @@ use canvas::{
     IslandShape, RenderModel, StashPreview, BATTERY_EXTRA_H, PAD_BOTTOM, PAD_TOP, PAD_X,
     TAB_BAR_OFFSET,
 };
+use notices::{Kind as ToastKind, Notices, Toast};
 use spring::IslandMotion;
 use tools::{
     describe_payload, file_display_name, load_persisted_tools, open_stashed_file, read_drop_paths,
@@ -652,14 +654,6 @@ fn detect_audio_hw_event(
     None
 }
 
-#[derive(Clone, Debug)]
-struct Toast {
-    text: String,
-    accent: u32,
-    is_check: bool,
-    expires_at: std::time::Instant,
-}
-
 /// Read-only QA metrics: wParam 0=wakes, 1=samples, 2=text writes,
 /// 3=paints, 4=WM_TIMER received, 5=expanded, 6=component scale.
 const METRICS: u32 = WM_APP + 0x4d0;
@@ -690,6 +684,7 @@ struct State {
     status_override: Option<String>,
     reminder: Option<harbor_todo_core::delivery::DeliveryAttempt>,
     reminder_since: std::time::Instant,
+    reminder_acknowledged: bool,
     expanded: bool,
     active: bool,
     hovered: bool,
@@ -701,6 +696,8 @@ struct State {
     material: IslandMaterial,
     hide_fullscreen: bool,
     fullscreen_suppressed: bool,
+    session_locked: bool,
+    hover_interval_ms: u32,
     hover_expand: bool,
     show_battery: bool,
     hover_expanded: bool,
@@ -752,7 +749,7 @@ struct State {
     focus_running: bool,
     focus_last_tick: std::time::Instant,
     sec_tick_due: std::time::Instant,
-    toast: Option<Toast>,
+    notices: Notices,
     clip_history: Vec<ClipRecord>,
     clip_next_id: u64,
     clip_last_seq: u32,
@@ -771,9 +768,11 @@ type Slot = RefCell<State>;
 
 impl State {
     fn active_toast(&self) -> Option<&Toast> {
-        self.toast
-            .as_ref()
-            .filter(|t| std::time::Instant::now() < t.expires_at)
+        self.notices.active(std::time::Instant::now(), self.reminder.is_some())
+    }
+
+    fn suspended(&self) -> bool {
+        self.session_locked || self.fullscreen_suppressed
     }
 }
 
@@ -1282,29 +1281,8 @@ fn resolve_monitor_handle(hwnd: HWND, display_mode: &str) -> HMONITOR {
                     return mon;
                 }
             }
-        } else if let Some(rest) = mode.strip_prefix("monitor:") {
-            if let Ok(target_idx) = rest.parse::<usize>() {
-                unsafe extern "system" fn enum_cb(
-                    hmon: HMONITOR,
-                    _hdc: HDC,
-                    _rc: *mut RECT,
-                    data: LPARAM,
-                ) -> BOOL {
-                    let list = &mut *(data as *mut Vec<(i32, i32, HMONITOR)>);
-                    let mut mi: MONITORINFO = zeroed();
-                    mi.cbSize = size_of::<MONITORINFO>() as u32;
-                    if GetMonitorInfoW(hmon, &mut mi) != 0 {
-                        list.push((mi.rcMonitor.left, mi.rcMonitor.top, hmon));
-                    }
-                    1
-                }
-                let mut mons: Vec<(i32, i32, HMONITOR)> = Vec::new();
-                EnumDisplayMonitors(0, null(), Some(enum_cb), &mut mons as *mut _ as LPARAM);
-                mons.sort_by_key(|(l, t, _)| (*l, *t));
-                if let Some((_, _, hmon)) = mons.get(target_idx) {
-                    return *hmon;
-                }
-            }
+        } else if let Some(handle) = harbor_app_preferences::display::monitor_for_mode(&mode) {
+            return handle;
         }
         let primary = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
         if primary != 0 {
@@ -1377,24 +1355,29 @@ fn trigger_toast_kind(
     is_check: bool,
     duration_ms: u64,
 ) {
+    queue_toast(hwnd, ToastKind::Confirmation, text, accent, is_check, duration_ms);
+}
+
+fn queue_toast(
+    hwnd: HWND,
+    kind: ToastKind,
+    text: impl Into<String>,
+    accent: u32,
+    is_check: bool,
+    duration_ms: u64,
+) {
     let Some(cell) = (unsafe { slot(hwnd) }) else {
         return;
     };
     let should_show = {
         let mut s = cell.borrow_mut();
-        if s.expanded {
+        if s.expanded || s.suspended() {
             false
         } else {
-            s.toast = Some(Toast {
-                text: text.into(),
-                accent,
-                is_check,
-                expires_at: std::time::Instant::now()
-                    + std::time::Duration::from_millis(duration_ms),
-            });
+            s.notices.push(kind, text.into(), accent, is_check, duration_ms);
             s.tucked = false;
             s.last_activity = std::time::Instant::now();
-            true
+            s.reminder.is_none()
         }
     };
     if should_show {
@@ -1549,7 +1532,7 @@ fn start_anim(hwnd: HWND) {
     };
     let need = {
         let mut s = cell.borrow_mut();
-        if s.anim_running {
+        if s.anim_running || s.suspended() {
             false
         } else {
             s.anim_running = true;
@@ -1577,6 +1560,9 @@ fn present_now(hwnd: HWND) {
     let Some(cell) = (unsafe { slot(hwnd) }) else {
         return;
     };
+    if cell.borrow().suspended() {
+        return;
+    }
     let mode = cell.borrow().display_mode.clone();
     let (area, mon_dpi) = monitor_work_area_for_mode(hwnd, &mode);
     let mut s = cell.borrow_mut();
@@ -1608,11 +1594,7 @@ fn present_now(hwnd: HWND) {
         s.has_anchor = true;
     }
     let model = build_model(&s);
-    if model.has_reminder {
-        s.displayed_reminder_title = model.title_text.clone();
-    } else {
-        s.displayed_reminder_title.clear();
-    }
+    s.displayed_reminder_title.clear();
     let total_w_px = ((model.pill_w + PAD_X * 2.0) * scale).ceil().max(4.0) as i32;
     let total_h_px = ((model.pill_h + PAD_TOP + PAD_BOTTOM) * scale)
         .ceil()
@@ -1631,8 +1613,9 @@ fn present_now(hwnd: HWND) {
         s.canvas = unsafe { IslandCanvas::new().ok() };
     }
     if let Some(canvas) = s.canvas.as_mut() {
-        unsafe {
-            canvas.present(hwnd, screen_x, screen_y, scale, &model);
+        let presented = unsafe { canvas.present(hwnd, screen_x, screen_y, scale, &model) };
+        if presented && model.has_reminder && model.hide_t < 0.5 {
+            s.displayed_reminder_title = model.title_text.clone();
         }
         s.metrics[3] += 1;
     }
@@ -1733,14 +1716,8 @@ fn render(hwnd: HWND) {
             }
             None
         };
-        if let Some(msg) = track_toast {
-            s.toast = Some(Toast {
-                text: msg,
-                accent: 0x34D399,
-                is_check: false,
-                expires_at: std::time::Instant::now()
-                    + std::time::Duration::from_millis(TOAST_DURATION_MS),
-            });
+        if let Some(msg) = track_toast.filter(|_| !s.suspended()) {
+            s.notices.push(ToastKind::Track, msg, 0x34D399, false, TOAST_DURATION_MS);
             s.tucked = false;
             s.last_activity = std::time::Instant::now();
         }
@@ -1752,7 +1729,9 @@ fn render(hwnd: HWND) {
         s.metrics[2] += 1;
         (
             playing || prev_active != active_view || s.active_toast().is_some() || !s.expanded,
-            prev_active != active_view || s.reminder.is_some() || s.active_toast().is_some(),
+            prev_active != active_view || s.reminder.is_some() || s.active_toast().is_some()
+                || (!s.topmost && !s.summoned && !s.expanded
+                    && unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0 }),
         )
     };
     if z_changed {
@@ -1770,27 +1749,17 @@ fn step_animation(hwnd: HWND) {
     let Some(cell) = (unsafe { slot(hwnd) }) else {
         return;
     };
-    let (keep_running, toast_expired) = {
+    let keep_running = {
         let mut s = cell.borrow_mut();
+        if !s.anim_running || s.suspended() {
+            return;
+        }
         let now = std::time::Instant::now();
         let dt = now.duration_since(s.last_frame).as_secs_f32();
         s.last_frame = now;
-        let mut expired = false;
-        if s.toast.as_ref().is_some_and(|t| now >= t.expires_at) {
-            s.toast = None;
-            expired = true;
-            s.last_activity = now
-                .checked_sub(std::time::Duration::from_millis(2200))
-                .unwrap_or(now);
-            let (tw, th, tr) = target_geometry(&s);
-            let exp = s.expanded;
-            let hov = s.hovered;
-            let hidden = should_hide_idle(&s);
-            s.motion.set_targets(tw, th, tr, exp, hov, hidden);
-        }
         let reduced = reduced_motion_enabled(&s.policy);
         let moving = s.motion.step(dt, reduced);
-        let playing = s.reminder.is_none()
+        let playing = s.reminder.is_none() && s.active_toast().is_none()
             && if s.view.active {
                 s.music.as_ref().is_some_and(|m| m.playing)
             } else {
@@ -1799,13 +1768,8 @@ fn step_animation(hwnd: HWND) {
         if playing && !reduced {
             s.pulse_phase = (s.pulse_phase + dt * 4.8) % std::f32::consts::TAU;
         }
-        (moving || expired || s.active_toast().is_some() || (playing && !reduced), expired)
+        moving || (playing && !reduced)
     };
-    if toast_expired {
-        unsafe {
-            apply_island_z_order(hwnd);
-        }
-    }
     present_now(hwnd);
     if !keep_running {
         stop_anim(hwnd);
@@ -1912,7 +1876,7 @@ fn sync_performance(hwnd: HWND, visible: bool) {
     };
     {
         let mut state = cell.borrow_mut();
-        if !visible {
+        if !visible || state.suspended() || !state.expanded || state.tab != ExpandTab::Monitor {
             if let Some(snap) = state.snapshot {
                 state.cached_snapshot = Some((snap, std::time::Instant::now()));
             }
@@ -2021,6 +1985,7 @@ fn execute_action(hwnd: HWND, action: HitAction) {
                 s.sec_tick_due = std::time::Instant::now();
                 let _ = refresh_live_seconds(&mut s);
             }
+            sync_performance(hwnd, unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 });
             sync_targets(hwnd, false);
             return;
         }
@@ -2174,7 +2139,7 @@ fn execute_action(hwnd: HWND, action: HitAction) {
         let state = cell.borrow();
         (
             state.music.clone(),
-            state.external_media.as_ref().map(|ext| ext.playing),
+            state.external_media.as_ref().map(|ext| (ext.target, ext.playing)),
             state.gsmtc_sender.clone(),
             state.view.active,
             state.reminder.clone(),
@@ -2220,7 +2185,7 @@ fn execute_action(hwnd: HWND, action: HitAction) {
                 present_now(hwnd);
             }
         }
-    } else if let (Some(playing), Some(sender)) = (external_playing, gsmtc_sender) {
+    } else if let (Some((target, playing)), Some(sender)) = (external_playing, gsmtc_sender) {
         let cmd = match action {
             HitAction::Previous => MusicAction::Previous,
             HitAction::PlayPause if playing => MusicAction::Pause,
@@ -2228,7 +2193,7 @@ fn execute_action(hwnd: HWND, action: HitAction) {
             HitAction::Next => MusicAction::Next,
             _ => return,
         };
-        if !sender.send(cmd) {
+        if !sender.send(target, cmd) {
             cell.borrow_mut().status_override = Some("系统媒体会话已断开".into());
             present_now(hwnd);
         }
@@ -2248,7 +2213,7 @@ fn set_expanded(hwnd: HWND, expanded: bool) {
             s.hover_enter_since = None;
             s.hover_leave_collapse_since = None;
             if expanded {
-                s.toast = None;
+                s.notices.clear();
                 s.power = sample_power_status();
                 s.power_due = std::time::Instant::now() + std::time::Duration::from_secs(2);
             } else {
@@ -2369,11 +2334,61 @@ unsafe fn pill_screen_rect(hwnd: HWND, s: &State) -> RECT {
     }
 }
 
+fn poll_interval_ms(
+    locked: bool,
+    suppressed: bool,
+    interactive: bool,
+    edge_wake: bool,
+    deadline: Option<std::time::Duration>,
+) -> u32 {
+    if locked {
+        return 0;
+    }
+    if suppressed {
+        return 500;
+    }
+    let interval = if interactive { 65 } else if edge_wake { 140 } else { 320 };
+    deadline.map_or(interval, |remaining| {
+        remaining.as_millis().clamp(10, u128::from(interval)) as u32
+    })
+}
+
+unsafe fn sync_hover_timer(hwnd: HWND, pointer_event: bool) {
+    let Some(cell) = slot(hwnd) else {
+        return;
+    };
+    let mut state = cell.borrow_mut();
+    let now = std::time::Instant::now();
+    let mut deadline = state.active_toast().map(|toast| toast.expires_at);
+    if state.focus_running {
+        let tick = state.focus_last_tick + std::time::Duration::from_secs(1);
+        deadline = Some(deadline.map_or(tick, |due| due.min(tick)));
+    }
+    let delay = poll_interval_ms(
+        state.session_locked,
+        state.fullscreen_suppressed || IsIconic(hwnd) != 0 || IsWindowVisible(hwnd) == 0,
+        pointer_event || state.hovered || state.expanded || state.dragging || state.leave_since.is_some(),
+        state.tucked || !state.topmost,
+        deadline.map(|due| due.saturating_duration_since(now)),
+    );
+    if state.hover_interval_ms == delay
+        || (pointer_event && state.hover_interval_ms > 0 && state.hover_interval_ms < delay)
+    {
+        return;
+    }
+    if delay == 0 {
+        KillTimer(hwnd, HOVER_TIMER);
+    } else if SetTimer(hwnd, HOVER_TIMER, delay, None) == 0 {
+        return;
+    }
+    state.hover_interval_ms = delay;
+}
+
 unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
     let Some(cell) = slot(hwnd) else {
         return;
     };
-    if IsIconic(hwnd) != 0 {
+    if cell.borrow().session_locked || IsIconic(hwnd) != 0 {
         return;
     }
     let hide_fs = cell.borrow().hide_fullscreen;
@@ -2382,13 +2397,16 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
     if fs_now != prev_fs {
         cell.borrow_mut().fullscreen_suppressed = fs_now;
         if fs_now {
+            stop_anim(hwnd);
             set_expanded(hwnd, false);
+            sync_performance(hwnd, false);
             ShowWindow(hwnd, SW_HIDE);
             return;
         } else {
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             apply_island_z_order(hwnd);
-            present_now(hwnd);
+            sync_performance(hwnd, true);
+            render(hwnd);
         }
     }
     if fs_now || IsWindowVisible(hwnd) == 0 {
@@ -2434,10 +2452,8 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
             monitor_switched = true;
         }
         let now = std::time::Instant::now();
-        let mut toast_expired = false;
-        if s.toast.as_ref().is_some_and(|t| now >= t.expires_at) {
-            s.toast = None;
-            toast_expired = true;
+        let toast_expired = s.notices.expire(now);
+        if toast_expired && s.active_toast().is_none() {
             s.last_activity = now
                 .checked_sub(std::time::Duration::from_millis(2200))
                 .unwrap_or(now);
@@ -2606,17 +2622,17 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
         )
     };
     if focus_done {
-        trigger_toast(hwnd, "专注已完成 · 休息一下", 0x34D399);
+        queue_toast(hwnd, ToastKind::Focus, "专注已完成 · 休息一下", 0x34D399, false, TOAST_DURATION_MS);
         present_now(hwnd);
     }
     if let Some((text, accent, is_check, dur)) = power_toast {
-        trigger_toast_kind(hwnd, text, accent, is_check, dur);
+        queue_toast(hwnd, ToastKind::Power, text, accent, is_check, dur);
     }
     if let Some((text, accent, is_check, dur)) = audio_toast {
-        trigger_toast_kind(hwnd, text, accent, is_check, dur);
+        queue_toast(hwnd, ToastKind::Audio, text, accent, is_check, dur);
     }
     if let Some(msg) = care_toast {
-        trigger_toast_kind(hwnd, msg, 0xF59E0B, false, 4500);
+        queue_toast(hwnd, ToastKind::Care, msg, 0xF59E0B, false, 4500);
     }
     if need_hover_expand {
         set_expanded(hwnd, true);
@@ -3256,6 +3272,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             1
         }
         WM_MOUSEMOVE => {
+            sync_hover_timer(hwnd, true);
             let cx = l as i16 as i32;
             let cy = (l >> 16) as i16 as i32;
             let Some(cell) = slot(hwnd) else {
@@ -3314,6 +3331,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             0
         }
         WM_MOUSELEAVE => {
+            sync_hover_timer(hwnd, true);
             if let Some(cell) = slot(hwnd) {
                 let changed = cell.borrow_mut().hover_action.take().is_some();
                 if changed {
@@ -3385,13 +3403,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                     };
                     persist_shell_state(&s);
                     if snapped && !s.expanded {
-                        s.toast = Some(Toast {
-                            text: "已磁吸居中".into(),
-                            accent: 0x38BDF8,
-                            is_check: false,
-                            expires_at: std::time::Instant::now()
-                                + std::time::Duration::from_millis(1600),
-                        });
+                        s.notices.push(ToastKind::Confirmation, "已磁吸居中".into(), 0x38BDF8, false, 1600);
                     }
                 }
                 let pr = s.pressed_action.take();
@@ -3489,20 +3501,8 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                             HitAction::Next
                         };
                         execute_action(hwnd, act);
-                        let mut s = cell.borrow_mut();
-                        s.toast = Some(Toast {
-                            text: if delta > 0 {
-                                "上一首".into()
-                            } else {
-                                "下一首".into()
-                            },
-                            accent: media_accent,
-                            is_check: false,
-                            expires_at: std::time::Instant::now()
-                                + std::time::Duration::from_millis(1200),
-                        });
-                        drop(s);
-                        sync_targets(hwnd, false);
+                        let label = if delta > 0 { "上一首" } else { "下一首" };
+                        trigger_toast_kind(hwnd, label, media_accent, false, 1200);
                     } else if expanded {
                         let act = match next_tab {
                             ExpandTab::Monitor => HitAction::TabMonitor,
@@ -3517,16 +3517,8 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                         if let Some(out) =
                             crate::media_volume::adjust_source_volume(&media_src, &media_plat, steps)
                         {
-                            let mut s = cell.borrow_mut();
-                            s.toast = Some(Toast {
-                                text: format!("{} {}%", out.target_label, out.percent),
-                                accent: media_accent,
-                                is_check: false,
-                                expires_at: std::time::Instant::now()
-                                    + std::time::Duration::from_millis(1600),
-                            });
-                            drop(s);
-                            sync_targets(hwnd, false);
+                            let label = format!("{} {}%", out.target_label, out.percent);
+                            queue_toast(hwnd, ToastKind::Audio, label, media_accent, false, 1600);
                         }
                     }
                 }
@@ -3549,10 +3541,28 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             0
         }
         WM_DISPLAYCHANGE => {
+            harbor_app_preferences::display::invalidate();
             if let Some(cell) = slot(hwnd) {
                 cell.borrow_mut().has_anchor = false;
             }
             sync_targets(hwnd, true);
+            0
+        }
+        WM_WTSSESSION_CHANGE => {
+            if let (Some(cell), Some(locked)) = (slot(hwnd), harbor_performance_panel::session_lock_change(w)) {
+                cell.borrow_mut().session_locked = locked;
+                if locked {
+                    stop_anim(hwnd);
+                    sync_performance(hwnd, false);
+                    cell.borrow_mut().notices.clear();
+                } else {
+                    cell.borrow_mut().clock_due = std::time::Instant::now();
+                    poll_island_hover_and_summon(hwnd);
+                    sync_performance(hwnd, IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0);
+                    render(hwnd);
+                }
+                sync_hover_timer(hwnd, false);
+            }
             0
         }
         WM_POWERBROADCAST_MSG => {
@@ -3570,7 +3580,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             })
                 .unwrap_or((None, false, false));
             if let Some((text, accent, is_check, dur)) = ev {
-                trigger_toast_kind(hwnd, text, accent, is_check, dur);
+                queue_toast(hwnd, ToastKind::Power, text, accent, is_check, dur);
             } else if geom_changed {
                 render(hwnd);
             } else if visual_changed {
@@ -3599,6 +3609,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         }
         WM_TIMER if w == HOVER_TIMER => {
             poll_island_hover_and_summon(hwnd);
+            sync_hover_timer(hwnd, false);
             0
         }
         WM_TIMER if w == CLIP_RETRY_TIMER => {
@@ -3629,6 +3640,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             0
         }
         WM_DESTROY => {
+            harbor_performance_panel::watch_session(hwnd, false);
             stop_anim(hwnd);
             KillTimer(hwnd, HOVER_TIMER);
             KillTimer(hwnd, CLIP_RETRY_TIMER);
@@ -3746,7 +3758,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         .ok()
         .is_some_and(|p| p == options.profile);
     let saved_shell = if is_default_profile {
-        harbor_app_preferences::shell_state::load_from_env()
+        harbor_app_preferences::shell_state::migrate_display_modes()
     } else {
         harbor_app_preferences::ShellState::default()
     };
@@ -3781,7 +3793,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         feed: None,
         snapshot: None,
         cached_snapshot: None,
-        instant_mem: instant_memory_reading(),
+        instant_mem: None,
         weather: crate::Profile::default_profile()
             .ok()
             .filter(|profile| profile == &options.profile)
@@ -3799,6 +3811,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         status_override: None,
         reminder: None,
         reminder_since: std::time::Instant::now(),
+        reminder_acknowledged: false,
         expanded: false,
         active: false,
         hovered: false,
@@ -3810,6 +3823,8 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         material: initial_material,
         hide_fullscreen: saved_shell.island_hide_fullscreen,
         fullscreen_suppressed: false,
+        session_locked: false,
+        hover_interval_ms: 0,
         hover_expand: saved_shell.island_hover_expand,
         show_battery: saved_shell.island_show_battery,
         hover_expanded: false,
@@ -3868,7 +3883,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         focus_running: false,
         focus_last_tick: std::time::Instant::now(),
         sec_tick_due: std::time::Instant::now(),
-        toast: None,
+        notices: Notices::default(),
         clip_history: persisted_clips,
         clip_next_id: persisted_clip_next_id,
         clip_last_seq: unsafe { GetClipboardSequenceNumber() },
@@ -3930,7 +3945,8 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         unsafe {
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             apply_island_z_order(hwnd);
-            SetTimer(hwnd, HOVER_TIMER, 65, None);
+            harbor_performance_panel::watch_session(hwnd, true);
+            sync_hover_timer(hwnd, false);
             AddClipboardFormatListener(hwnd);
             DragAcceptFiles(hwnd, 1);
         }
@@ -3975,7 +3991,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         let mut reminder_due = std::time::Instant::now();
         while unsafe { IsWindow(hwnd) } != 0 {
             let mut timeout = INFINITE;
-            if unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 } {
+            if !state.borrow().suspended() && unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 } {
                 refresh_clock(hwnd, &state);
                 let mut due = state.borrow().clock_due;
                 if let Some(consumer) = &reminders {
@@ -4160,7 +4176,7 @@ fn refresh_reminder(hwnd: HWND, state: &Slot, consumer: &crate::reminders::Consu
             }
         }
     }
-    let a = match consumer.next(now) {
+    let a = match consumer.next_now() {
         Ok(Some(a)) => a,
         Ok(None) => return,
         Err(error) => {
@@ -4173,6 +4189,7 @@ fn refresh_reminder(hwnd: HWND, state: &Slot, consumer: &crate::reminders::Consu
         return;
     }
     state.borrow_mut().reminder = Some(a.clone());
+    state.borrow_mut().reminder_acknowledged = false;
     state.borrow_mut().reminder_since = std::time::Instant::now();
     render(hwnd);
     acknowledge_visible(hwnd, state, consumer, &a);
@@ -4184,10 +4201,12 @@ fn acknowledge_visible(
     consumer: &crate::reminders::Consumer,
     a: &harbor_todo_core::delivery::DeliveryAttempt,
 ) {
-    if unsafe { IsWindowVisible(hwnd) } != 0
+    if !state.borrow().reminder_acknowledged && unsafe { IsWindowVisible(hwnd) } != 0
         && state.borrow().displayed_reminder_title == a.notice.title
     {
-        if consumer.acknowledge(a) != Ok(true) {
+        if consumer.acknowledge(a) == Ok(true) {
+            state.borrow_mut().reminder_acknowledged = true;
+        } else {
             state.borrow_mut().status_override = Some("待办提醒已显示 · 确认待重试".into());
             present_now(hwnd);
         }
@@ -4197,6 +4216,20 @@ fn acknowledge_visible(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hover_poll_slows_down_when_idle_and_stops_on_lock() {
+        use std::time::Duration;
+        assert_eq!(poll_interval_ms(true, false, true, true, None), 0);
+        assert_eq!(poll_interval_ms(false, true, true, true, None), 500);
+        let active = poll_interval_ms(false, false, true, false, None);
+        let edge = poll_interval_ms(false, false, false, true, None);
+        let idle = poll_interval_ms(false, false, false, false, None);
+        assert_eq!((active, edge, idle), (65, 140, 320));
+        assert_eq!((60_000 / active, 60_000 / idle), (923, 187));
+        let deadline = Some(Duration::from_millis(38));
+        assert_eq!(poll_interval_ms(false, false, false, false, deadline), 38);
+    }
 
     fn sample_model(
         expanded: bool,

@@ -497,8 +497,14 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
         if name.is_empty() {
             return None;
         }
-        let running = u.scene.preview_hwnd(id).is_some();
-        Some((id, name.to_owned(), running))
+        let running = u.scene.is_running(id);
+        let text = if u.scene.is_recent(id) {
+            let recent = super::tr(u.prefs.language, "最近使用", "最近使用", "Recent");
+            format!("{recent} · {name}")
+        } else {
+            name.to_owned()
+        };
+        Some((id, text, running))
     })
     .flatten() else {
         hide();
