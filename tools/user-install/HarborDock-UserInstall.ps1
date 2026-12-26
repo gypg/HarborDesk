@@ -12,6 +12,10 @@ param(
     [ValidatePattern('^[a-fA-F0-9]{64}$')]
     [string]$ExpectedSHA256,
 
+    [string]$ExpectedActiveVersion,
+
+    [string]$ExpectedNextVersion,
+
     [switch]$VersionOnly,
 
     [switch]$RegisterStartup,
@@ -36,6 +40,20 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 public static class HarborDockAtomicStateFile {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string className, string title);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+    public static bool RequestDockExit(uint pid) {
+        IntPtr dock = FindWindow("HarborDesk.IndependentDock.Interactive", null);
+        uint owner;
+        return dock != IntPtr.Zero && GetWindowThreadProcessId(dock, out owner) != 0 &&
+            owner == pid && PostMessage(dock, 0x0010, IntPtr.Zero, IntPtr.Zero);
+    }
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "MoveFileExW")]
     private static extern bool MoveFileExW(string existingName, string newName, int flags);
 
@@ -196,10 +214,12 @@ function Get-SupportScope([string]$OverrideArch, [int]$OverrideBuild) {
         DetectedOsUbr = $osUbr
         DetectedProductName = $productName
         DetectedDisplayVersion = $displayVersion
+        DetectedWindowsGeneration = $(if ($osBuild -ge 22000) { 'Windows 11' } elseif ($osBuild -ge 10240) { 'Windows 10' } else { 'unknown' })
         UnsupportedReasons = @($reasons.ToArray())
         UnsupportedTargets = @('arm64', 'x86', 'windows-lt-19041', 'macos', 'linux')
         RuntimeDependencies = [pscustomobject]@{
             RequiresWebView2 = $false
+            FullUiRequiresWebView2 = $true
             RequiresDotNet = $false
             RequiresVcRedist = $false
             RequiresAdmin = $false
@@ -918,31 +938,20 @@ function Remove-OwnedRegistrations($Locations, $State, $ExplicitRegScope) {
 }
 
 function Stop-OwnedProcesses([string]$RootPath) {
-    $prefix = [IO.Path]::GetFullPath($RootPath).TrimEnd('\') + '\'
+    $prefix = [IO.Path]::GetFullPath($RootPath).TrimEnd('\') + '\versions\'
     $stopped = [Collections.Generic.List[int]]::new()
-    $owned = [Collections.Generic.List[Diagnostics.Process]]::new()
-    foreach ($proc in (Get-Process -ErrorAction SilentlyContinue)) {
+    foreach ($proc in (Get-Process -Name HarborDock -ErrorAction SilentlyContinue)) {
         try {
-            $exePath = $proc.MainModule.FileName
-            if ($exePath -and $exePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                $owned.Add($proc)
-            } else {
-                $proc.Dispose()
-            }
-        } catch {
-            $proc.Dispose()
-        }
-    }
-    foreach ($proc in $owned) {
-        try {
-            if (-not $proc.HasExited) {
+            if ($proc.HasExited) { continue }
+            $exePath = $proc.Path
+            if (!$exePath -or !$exePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            if (![HarborDockAtomicStateFile]::RequestDockExit($proc.Id) -and !$proc.HasExited) {
                 [void]$proc.CloseMainWindow()
-                if (-not $proc.WaitForExit(3000)) {
-                    $proc.Kill()
-                    [void]$proc.WaitForExit(5000)
-                }
-                $stopped.Add($proc.Id)
             }
+            if (!$proc.WaitForExit(10000)) {
+                throw 'HarborDock did not finish releasing the desktop. Exit it from the tray, then retry uninstall.'
+            }
+            $stopped.Add($proc.Id)
         } finally {
             $proc.Dispose()
         }
@@ -983,6 +992,7 @@ function Install-OrUpgrade($Locations, $State, [string]$Operation, [string]$Pack
         throw 'Upgrade requires an already installed active version'
     }
     $package = Get-VerifiedPackage $PackagePath $ExpectedHash
+    if ($ExpectedNextVersion -and $package.Version -cne $ExpectedNextVersion) { throw 'Unexpected upgrade package version' }
     if ($null -eq $State) { $State = New-InitialState $Locations.Root }
     $existing = Find-VersionRecord $State $package.Version
     if ($null -ne $existing) {
@@ -1151,6 +1161,12 @@ function Repair-ActiveVersion($Locations, $State, [string]$PackagePath, [string]
 }
 
 function Invoke-Installer {
+    if ($ExpectedActiveVersion -or $ExpectedNextVersion) {
+        if ($Action -notin @('Upgrade','Rollback') -or $ExpectedActiveVersion -cnotmatch $script:VersionPattern -or
+            $ExpectedNextVersion -cnotmatch $script:VersionPattern -or $ExpectedActiveVersion -ceq $ExpectedNextVersion) {
+            throw 'Expected versions must identify an upgrade or rollback between different versions'
+        }
+    }
     if ($Action -ceq 'SupportScope') {
         if ($VersionOnly -or $ZipPath -or $ExpectedSHA256 -or $RegisterStartup -or $RegisterProtocol -or $RegistryPrefix) {
             throw 'SupportScope accepts only optional -SimulateArch and -SimulateBuild'
@@ -1185,6 +1201,9 @@ function Invoke-Installer {
             Assert-OwnedRoot $locations
         }
         $integrations = $null
+        if ($ExpectedActiveVersion -and ($null -eq $state -or $state.ActiveVersion -cne $ExpectedActiveVersion)) {
+            throw 'The active installation has changed. Recheck the running version.'
+        }
         switch ($Action) {
             { $_ -in @('Install', 'Upgrade') } {
                 $outcome = Install-OrUpgrade $locations $state $Action $ZipPath $ExpectedSHA256 $regScope ([bool]$RegisterStartup) ([bool]$RegisterProtocol)
@@ -1236,6 +1255,7 @@ function Invoke-Installer {
                 $history = [Collections.Generic.List[string]]::new()
                 foreach ($prior in @($state.History)) { $history.Add([string]$prior) }
                 $target = $history[$history.Count - 1]
+                if ($ExpectedNextVersion -and $target -cne $ExpectedNextVersion) { throw 'Unexpected rollback target' }
                 $history.RemoveAt($history.Count - 1)
                 $current = [string]$state.ActiveVersion
                 if ($current) { $history.Add($current) }

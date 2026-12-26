@@ -75,6 +75,24 @@ class Packaging(unittest.TestCase):
             pack.package(commit, self.exe, self.out, candidate=True)
         self.assertFalse(self.out.exists())
 
+    def test_versioned_install_tools_come_from_the_exact_release_commit(self):
+        self.version = '1.0.0-preview.1'
+        manifest = self.repo / 'crates/dock-preview/Cargo.toml'
+        manifest.write_text(f'[package]\nversion="{self.version}"\n', encoding='utf-8')
+        for name in pack.INSTALL_TOOLS:
+            tool = self.repo / name
+            tool.parent.mkdir(parents=True, exist_ok=True)
+            tool.write_bytes(b'qualified script')
+        self.record(distribution='public')
+        tag = 'v' + self.version
+        self.git('tag', tag)
+        for name in pack.INSTALL_TOOLS:
+            (self.repo / name).write_bytes(b'working copy')
+        pack.package(tag, self.exe, self.out)
+        with ZipFile(next(self.out.glob('*-windows-x64-public.zip'))) as archive:
+            for name in pack.INSTALL_TOOLS:
+                self.assertEqual(archive.read(name), b'qualified script')
+
     def test_release_and_candidate_channels_cannot_be_interchanged(self):
         tag = 'v' + self.version
         self.record(distribution='candidate')

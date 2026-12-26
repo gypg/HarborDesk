@@ -1,10 +1,10 @@
 #requires -Version 5.1
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][string]$Release19Zip,
-    [Parameter(Mandatory=$true)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Release19SHA256,
-    [Parameter(Mandatory=$true)][string]$Release20Zip,
-    [Parameter(Mandatory=$true)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Release20SHA256
+    [Parameter(Mandatory=$true)][Alias('Release19Zip')][string]$PreviousZip,
+    [Parameter(Mandatory=$true)][Alias('Release19SHA256')][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$PreviousSHA256,
+    [Parameter(Mandatory=$true)][Alias('Release20Zip')][string]$NextZip,
+    [Parameter(Mandatory=$true)][Alias('Release20SHA256')][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$NextSHA256
 )
 
 Set-StrictMode -Version 3.0
@@ -24,7 +24,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
 }
 
 function Invoke-Installer([string]$LocalAppData, [string[]]$Arguments) {
-    $all = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script:Installer) + $Arguments
+    $all = @('-NoProfile', '-NonInteractive', '-File', $script:Installer) + $Arguments + @('-RegistryPrefix', "Software\HarborDock.InstallQA-$tempGuid")
     $psi = [Diagnostics.ProcessStartInfo]::new()
     $psi.FileName = $script:PowerShellExe
     $psi.Arguments = ($all | ForEach-Object { '"' + [string]$_ + '"' }) -join ' '
@@ -34,6 +34,10 @@ function Invoke-Installer([string]$LocalAppData, [string[]]$Arguments) {
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.EnvironmentVariables['LOCALAPPDATA'] = $LocalAppData
+    $psi.EnvironmentVariables['APPDATA'] = Join-Path (Split-Path -Parent $LocalAppData) 'Roaming'
+    $psi.EnvironmentVariables['HARBORDOCK_WALLPAPER_LIBRARY'] = Join-Path $LocalAppData 'wallpapers'
+    $psi.EnvironmentVariables['TMP'] = $temp
+    $psi.EnvironmentVariables['TEMP'] = $temp
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $psi
     try {
@@ -117,8 +121,14 @@ function Remove-TestJunction([string]$LinkPath, [string]$ExpectedTarget, [string
     }
 }
 
-$zip19 = (Resolve-Path -LiteralPath $Release19Zip).ProviderPath
-$zip20 = (Resolve-Path -LiteralPath $Release20Zip).ProviderPath
+$previous = (Resolve-Path -LiteralPath $PreviousZip).ProviderPath
+$next = (Resolve-Path -LiteralPath $NextZip).ProviderPath
+$verifier = Join-Path $script:Repo 'tools\verify-portable.ps1'
+$first = & $verifier $previous $PreviousSHA256
+$second = & $verifier $next $NextSHA256
+$original = $first.Version.Substring('HarborDesk Dock '.Length)
+$updated = $second.Version.Substring('HarborDesk Dock '.Length)
+Assert-True ($original -cne $updated) 'Two different versions are required'
 $tempGuid = [guid]::NewGuid().ToString('N')
 $tempParent = Get-NormalizedFullPath ([IO.Path]::GetTempPath())
 $temp = Join-Path $tempParent ('harbordock-user-install-test-' + $tempGuid)
@@ -131,6 +141,10 @@ try {
     [void][IO.Directory]::CreateDirectory($sentinelDir)
     $sentinel = Join-Path $sentinelDir 'user-config-sentinel.txt'
     [IO.File]::WriteAllText($sentinel, 'preserve-user-config-v1', [Text.Encoding]::UTF8)
+    $roaming = Join-Path (Split-Path -Parent $local) 'Roaming\HarborDesk'
+    [void][IO.Directory]::CreateDirectory($roaming)
+    $roamingSentinel = Join-Path $roaming 'user-config-sentinel.txt'
+    [IO.File]::WriteAllText($roamingSentinel, 'preserve-roaming-config', [Text.Encoding]::UTF8)
 
     $emptyStatus = Invoke-ExpectedSuccess $local @('Status')
     Assert-True ($emptyStatus.Action -eq 'Status' -and $emptyStatus.InstalledVersions.Count -eq 0) 'Empty status does not create an installation'
@@ -138,31 +152,39 @@ try {
     Assert-True (-not $emptyUninstall.Removed -and -not (Test-Path -LiteralPath (Get-InstallRoot $local))) 'Empty uninstall is a no-op'
 
     $badHash = '0' * 64
-    $null = Invoke-ExpectedFailure $local @('Install', $zip19, $badHash)
+    $null = Invoke-ExpectedFailure $local @('Install', $previous, $badHash)
     Assert-True (-not (Test-Path -LiteralPath (Get-InstallRoot $local))) 'Bad package hash creates no install directory'
 
-    $install19 = Invoke-ExpectedSuccess $local @('Install', $zip19, $Release19SHA256)
-    Assert-True ($install19.ActiveVersion -eq '0.6.0-preview.19') 'Version .19 installs as active'
-    Assert-True (@($install19.InstalledVersions).Count -eq 1) 'Initial install contains one version'
-    $version19 = Invoke-ExpectedSuccess $local @('Launch', '-VersionOnly')
-    Assert-True ($version19.Version -eq 'HarborDesk Dock 0.6.0-preview.19') 'Installed .19 starts and reports --version'
+    $installed = Invoke-ExpectedSuccess $local @('Install', $previous, $PreviousSHA256)
+    Assert-True ($installed.ActiveVersion -ceq $original) 'Previous version installs as active'
+    Assert-True (@($installed.InstalledVersions).Count -eq 1) 'Initial install contains one version'
+    $launch = Invoke-ExpectedSuccess $local @('Launch', '-VersionOnly')
+    Assert-True ($launch.Version -ceq $first.Version) 'Installed version reports --version'
 
-    $null = Invoke-ExpectedFailure $local @('Upgrade', $zip20, $badHash)
-    $still19 = Invoke-ExpectedSuccess $local @('Status')
-    Assert-True ($still19.ActiveVersion -eq '0.6.0-preview.19') 'Rejected upgrade leaves the active version unchanged'
-    $upgrade20 = Invoke-ExpectedSuccess $local @('Upgrade', $zip20, $Release20SHA256)
-    Assert-True ($upgrade20.ActiveVersion -eq '0.6.0-preview.20' -and @($upgrade20.InstalledVersions).Count -eq 2) 'Version .20 upgrades side-by-side'
-    $version20 = Invoke-ExpectedSuccess $local @('Launch', '-VersionOnly')
-    Assert-True ($version20.Version -eq 'HarborDesk Dock 0.6.0-preview.20') 'Upgraded .20 starts and reports --version'
-
-    $rollback19 = Invoke-ExpectedSuccess $local @('Rollback')
-    Assert-True ($rollback19.ActiveVersion -eq '0.6.0-preview.19') 'Rollback selects .19'
-    $rollback20 = Invoke-ExpectedSuccess $local @('Rollback')
-    Assert-True ($rollback20.ActiveVersion -eq '0.6.0-preview.20') 'Rollback history can switch back to .20'
+    $null = Invoke-ExpectedFailure $local @('Upgrade', $next, $badHash)
+    $forward = @('-ExpectedActiveVersion', $original, '-ExpectedNextVersion', $updated)
+    $reverse = @('-ExpectedActiveVersion', $updated, '-ExpectedNextVersion', $original)
+    $null = Invoke-ExpectedFailure $local (@('Upgrade', $next, $NextSHA256) + $reverse)
+    $null = Invoke-ExpectedFailure $local (@('Upgrade', $previous, $PreviousSHA256) + $forward)
+    $unchanged = Invoke-ExpectedSuccess $local @('Status')
+    Assert-True ($unchanged.ActiveVersion -ceq $original) 'Rejected upgrades leave the active version unchanged'
+    $upgraded = Invoke-ExpectedSuccess $local (@('Upgrade', $next, $NextSHA256) + $forward)
+    Assert-True ($upgraded.ActiveVersion -ceq $updated -and @($upgraded.InstalledVersions).Count -eq 2) 'Upgrade installs side-by-side'
+    $launch = Invoke-ExpectedSuccess $local @('Launch', '-VersionOnly')
+    Assert-True ($launch.Version -ceq $second.Version) 'Upgraded version reports --version'
+    $versions = Join-Path (Get-InstallRoot $local) 'versions'
+    Assert-True ((Get-FileHash -LiteralPath "$versions\$original\HarborDock.exe").Hash -eq $first.ExeSHA256) 'Original EXE remains unchanged'
+    Assert-True ((Get-FileHash -LiteralPath "$versions\$updated\HarborDock.exe").Hash -eq $second.ExeSHA256) 'New EXE matches the archive'
+    $null = Invoke-ExpectedFailure $local (@('Rollback') + $forward)
+    $rollback = Invoke-ExpectedSuccess $local (@('Rollback') + $reverse)
+    Assert-True ($rollback.ActiveVersion -ceq $original) 'Rollback selects the previous version'
+    $restored = Invoke-ExpectedSuccess $local (@('Rollback') + $forward)
+    Assert-True ($restored.ActiveVersion -ceq $updated) 'Rollback history can switch forward again'
     $null = Invoke-ExpectedSuccess $local @('Rollback')
     $removed = Invoke-ExpectedSuccess $local @('Uninstall')
     Assert-True ($removed.Removed -and -not (Test-Path -LiteralPath (Get-InstallRoot $local))) 'Uninstall removes only the owned install tree'
     Assert-True ([IO.File]::ReadAllText($sentinel) -eq 'preserve-user-config-v1') 'Application configuration sentinel survives uninstall'
+    Assert-True ([IO.File]::ReadAllText($roamingSentinel) -eq 'preserve-roaming-config') 'Roaming configuration survives uninstall'
 
     # A directory at the managed path without the protected owner state is never adopted.
     $foreignLocal = New-TestLocal $temp 'foreign'
@@ -170,7 +192,7 @@ try {
     [void][IO.Directory]::CreateDirectory($foreignRoot)
     $foreignMarker = Join-Path $foreignRoot 'keep.txt'
     [IO.File]::WriteAllText($foreignMarker, 'foreign-content')
-    $null = Invoke-ExpectedFailure $foreignLocal @('Install', $zip19, $Release19SHA256)
+    $null = Invoke-ExpectedFailure $foreignLocal @('Install', $previous, $PreviousSHA256)
     Assert-True ([IO.File]::ReadAllText($foreignMarker) -eq 'foreign-content') 'Foreign directory and contents remain unchanged'
 
     # Junctions are rejected before reading or deleting their target.
@@ -190,7 +212,7 @@ try {
 
     # A protected-state byte change must fail closed and preserve the damaged bytes.
     $tamperLocal = New-TestLocal $temp 'tamper'
-    $null = Invoke-ExpectedSuccess $tamperLocal @('Install', $zip19, $Release19SHA256)
+    $null = Invoke-ExpectedSuccess $tamperLocal @('Install', $previous, $PreviousSHA256)
     $statePath = Join-Path (Get-InstallRoot $tamperLocal) 'state.bin'
     $stateBytes = [IO.File]::ReadAllBytes($statePath)
     $stateBytes[0] = [byte]($stateBytes[0] -bxor 0x5a)
@@ -200,11 +222,15 @@ try {
     $damagedAfter = [Convert]::ToBase64String([IO.File]::ReadAllBytes($statePath))
     Assert-True ($damagedAfter -ceq $damagedBefore -and (Test-Path -LiteralPath (Get-InstallRoot $tamperLocal))) 'Tampered ownership state is refused and left byte-for-byte intact'
 
+    Assert-True ((Get-FileHash -LiteralPath $previous).Hash -eq $PreviousSHA256) 'Previous archive remains unchanged'
+    Assert-True ((Get-FileHash -LiteralPath $next).Hash -eq $NextSHA256) 'New archive remains unchanged'
     [pscustomobject]@{
         result = 'passed'
+        previous = $original
+        next = $updated
         powershell = $PSVersionTable.PSVersion.ToString()
         assertions = $script:Assertions
-        scenarios = @('install-version-check', 'side-by-side-upgrade', 'rollback-roundtrip', 'uninstall-config-preserved', 'bad-hash', 'failed-upgrade-keeps-active', 'foreign-directory', 'junction', 'tampered-state')
+        scenarios = @('install-version-check', 'side-by-side-upgrade', 'rollback-roundtrip', 'uninstall-config-preserved', 'bad-hash', 'failed-upgrade-keeps-active', 'stale-target', 'unexpected-package', 'foreign-directory', 'junction', 'tampered-state')
     } | ConvertTo-Json -Depth 4 -Compress
 } finally {
     $resolvedTemp = Get-NormalizedFullPath $temp

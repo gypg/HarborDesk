@@ -16,11 +16,58 @@ pub struct SupportVerdict {
 #[derive(Clone, Debug, Serialize)]
 pub struct RuntimeDependencies {
     pub requires_webview2: bool,
+    pub full_ui_requires_webview2: bool,
+    pub webview2_runtime_version: Option<String>,
     pub requires_dotnet: bool,
     pub requires_vc_redist: bool,
     pub requires_admin: bool,
     pub external_runtimes: Vec<&'static str>,
     pub builtin_windows_apis: Vec<&'static str>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct DisplayReport {
+    primary: bool,
+    width: i32,
+    height: i32,
+    scale_percent: Option<u32>,
+}
+
+fn connected_displays() -> Vec<DisplayReport> {
+    #[cfg(windows)]
+    use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+    harbor_app_preferences::display::connected()
+        .iter()
+        .map(|display| {
+            #[cfg(windows)]
+            let scale_percent = unsafe {
+                let (mut horizontal, mut vertical) = (0, 0);
+                let result = GetDpiForMonitor(
+                    display.handle,
+                    MDT_EFFECTIVE_DPI,
+                    &mut horizontal,
+                    &mut vertical,
+                );
+                (result == 0 && horizontal > 0).then(|| (horizontal * 100 + 48) / 96)
+            };
+            #[cfg(not(windows))]
+            let scale_percent = None;
+            DisplayReport {
+                primary: display.primary,
+                width: display.width,
+                height: display.height,
+                scale_percent,
+            }
+        })
+        .collect()
+}
+
+fn windows_generation(build: u32) -> &'static str {
+    match build {
+        22000.. => "Windows 11",
+        10240.. => "Windows 10",
+        _ => "unknown",
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -47,6 +94,8 @@ pub struct SupportScopeReport {
     pub detected_os_ubr: Option<u32>,
     pub detected_product_name: String,
     pub detected_display_version: String,
+    pub detected_windows_generation: &'static str,
+    pub displays: Vec<DisplayReport>,
     pub supported: bool,
     pub unsupported_reasons: Vec<String>,
     pub unsupported_targets: Vec<&'static str>,
@@ -231,11 +280,15 @@ pub fn collect_report(version: &'static str) -> SupportScopeReport {
         detected_os_ubr: ubr,
         detected_product_name: product_name,
         detected_display_version: display_version,
+        detected_windows_generation: windows_generation(os_build),
+        displays: connected_displays(),
         supported: verdict.supported,
         unsupported_reasons: verdict.reasons,
         unsupported_targets: vec!["arm64", "x86", "windows-lt-19041", "macos", "linux"],
         runtime_dependencies: RuntimeDependencies {
             requires_webview2: false,
+            full_ui_requires_webview2: true,
+            webview2_runtime_version: harbor_studio::webview2_runtime_version(),
             requires_dotnet: false,
             requires_vc_redist: false,
             requires_admin: false,
@@ -267,6 +320,13 @@ pub fn collect_report(version: &'static str) -> SupportScopeReport {
 }
 
 pub fn print_support_scope(version: &'static str) -> Result<(), String> {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::HiDpi::{
+            SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        };
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
     let report = collect_report(version);
     let json = serde_json::to_string(&report).map_err(|e| e.to_string())?;
     crate::write_stdout_line(&json)?;
@@ -315,9 +375,11 @@ mod tests {
     }
 
     #[test]
-    fn report_declares_zero_heavy_runtime_dependencies() {
+    fn distinguish_native_fallback_from_full_ui_requirements() {
         let report = collect_report("0.6.0-preview.27");
         assert!(!report.runtime_dependencies.requires_webview2);
+        assert!(report.runtime_dependencies.full_ui_requires_webview2);
+        assert_eq!(report.runtime_dependencies.webview2_runtime_version, harbor_studio::webview2_runtime_version());
         assert!(!report.runtime_dependencies.requires_dotnet);
         assert!(!report.runtime_dependencies.requires_vc_redist);
         assert!(!report.runtime_dependencies.requires_admin);
@@ -325,5 +387,14 @@ mod tests {
         assert_eq!(report.install_contract.startup_registry_value, "HarborDesk");
         assert_eq!(report.install_contract.callback_protocol_scheme, "harbordock");
         assert!(report.unsupported_targets.contains(&"arm64"));
+    }
+
+    #[test]
+    fn generations_use_the_build_even_with_legacy_product_names() {
+        assert_eq!(windows_generation(0), "unknown");
+        assert_eq!(windows_generation(19045), "Windows 10");
+        for build in [22000, 22631, 26100] {
+            assert_eq!(windows_generation(build), "Windows 11");
+        }
     }
 }

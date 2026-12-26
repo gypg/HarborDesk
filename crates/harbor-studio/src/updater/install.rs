@@ -83,6 +83,117 @@ pub(super) fn verify_payload(path: &Path, version: &str) -> Result<String, Strin
 }
 
 #[cfg(windows)]
+pub(super) fn requires_bundle(target: &Path) -> bool {
+    let Some(versions) = target.parent().and_then(Path::parent) else {
+        return false;
+    };
+    let Some(root) = versions.parent() else {
+        return false;
+    };
+    (versions
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("versions"))
+        && root
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("HarborDock"))
+        && root
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|name| name.eq_ignore_ascii_case("Programs")))
+        || root.join("state.bin").is_file() && root.join("versions").is_dir()
+}
+
+#[cfg(windows)]
+fn managed_update(
+    command: &mut std::process::Command,
+    local: &Path,
+    target: &Path,
+    current: &str,
+    version: &str,
+    package: &StagedPackage,
+) -> Result<(), String> {
+    use harbor_update_installer::{hash_bytes, hash_file, safe_directory};
+    let root = local.join(r"Programs\HarborDock");
+    let versions = root.join("versions");
+    let folder = target.parent().ok_or("无法确认正在更新的程序目录")?;
+    command.env("HD_UPDATE_MANAGED", "0");
+    if !requires_bundle(target) {
+        return Ok(());
+    }
+    if !folder.parent().is_some_and(|parent| {
+        parent
+            .as_os_str()
+            .eq_ignore_ascii_case(versions.as_os_str())
+    }) {
+        return Err("此安装目录不属于当前数据环境，请用对应用户的安装器启动".into());
+    }
+    safe_directory(folder)?;
+    if !root.join("state.bin").is_file()
+        || !target
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("HarborDock.exe"))
+        || folder.file_name().and_then(|name| name.to_str()) != Some(current)
+        || harbor_update_catalog::Version::parse(version).is_err()
+    {
+        return Err("安装目录与正在运行的版本不一致，请核对已安装的活动版本".into());
+    }
+    let archive = package
+        .archive
+        .as_ref()
+        .ok_or("安装版需要完整的 Windows ZIP，请重新检查更新")?;
+    if hash_file(archive)? != package.package_sha256 {
+        return Err("已下载的安装包已变化，请重新下载".into());
+    }
+    for (path, bytes, key) in [
+        (
+            "tools/user-install/HarborDock-UserInstall.ps1",
+            include_bytes!("../../../../tools/user-install/HarborDock-UserInstall.ps1").as_slice(),
+            "HD_UPDATE_TOOL_HASH",
+        ),
+        (
+            "tools/verify-portable.ps1",
+            include_bytes!("../../../../tools/verify-portable.ps1").as_slice(),
+            "HD_UPDATE_VERIFIER_HASH",
+        ),
+    ] {
+        let expected = hash_bytes(bytes);
+        if hash_file(&folder.join(path)).ok().as_deref() != Some(expected.as_str()) {
+            return Err("当前版本的安装工具不完整，请用原版 ZIP 修复后再更新".into());
+        }
+        command.env(key, expected);
+    }
+    let mut probe = std::process::Command::new(command.get_program());
+    use std::os::windows::process::CommandExt;
+    let status = probe
+        .env_remove("PSModulePath")
+        .env("LOCALAPPDATA", local)
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-File",
+        ])
+        .arg(folder.join("tools/user-install/HarborDock-UserInstall.ps1"))
+        .arg("Status")
+        .creation_flags(0x0800_0000)
+        .output()
+        .map_err(|error| format!("无法核对安装状态：{error}"))?;
+    if !status.status.success()
+        || !serde_json::from_slice::<serde_json::Value>(&status.stdout)
+            .is_ok_and(|state| state["ActiveVersion"] == current)
+    {
+        return Err("无法确认活动版本，请先用安装器核对 Status，再从当前活动版本更新".into());
+    }
+    command
+        .env("HD_UPDATE_MANAGED", "1")
+        .env("HD_UPDATE_ARCHIVE", archive)
+        .env("HD_UPDATE_ARCHIVE_HASH", &package.package_sha256)
+        .env("HD_UPDATE_VERSION", version);
+    Ok(())
+}
+
+#[cfg(windows)]
 pub(super) fn launch(
     build: &BuildInfo,
     package: &StagedPackage,
@@ -116,7 +227,21 @@ pub(super) fn launch(
             return Err("另一个 Dock 正在运行，请先从托盘退出该程序再更新".into());
         }
     }
-    let mut installer = std::process::Command::new("powershell.exe")
+    let system = std::env::var_os("SystemRoot").ok_or("找不到 Windows 系统目录")?;
+    let mut command = std::process::Command::new(
+        Path::new(&system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"),
+    );
+    let local = harbor_app_preferences::local_app_data_from_env().ok_or("未找到本地数据目录")?;
+    managed_update(
+        &mut command,
+        &local,
+        &target,
+        build.version,
+        version,
+        package,
+    )?;
+    let mut installer = command
+        .env_remove("PSModulePath")
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -144,4 +269,61 @@ pub(super) fn launch(
 #[cfg(not(windows))]
 pub(super) fn launch(_: &BuildInfo, _: &StagedPackage, _: &str) -> Result<(), String> {
     Err("自动替换安装仅支持 Windows".into())
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::{fs, process::Command};
+
+    #[test]
+    fn managed_locations_never_fall_back_to_portable_replacement() {
+        let local = std::env::temp_dir().join(harbor_update_installer::nonce());
+        let root = local.join(r"Programs\HarborDock");
+        let target = root.join(r"versions\1.0.0-preview.1\HarborDock.exe");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        assert!(requires_bundle(&target));
+        assert!(requires_bundle(Path::new(
+            r"C:\User\PROGRAMS\harbordock\VERSIONS\1.0.0\HarborDock.exe"
+        )));
+        let portable = local.join(r"trial\bin\HarborDock.exe");
+        assert!(!requires_bundle(&portable));
+        let archive = local.join("bundle.zip");
+        fs::write(&archive, b"bundle").unwrap();
+        let mut package = StagedPackage {
+            executable: local.join("ready.exe"),
+            executable_sha256: String::new(),
+            archive: Some(archive.clone()),
+            package_sha256: harbor_update_installer::hash_file(&archive).unwrap(),
+        };
+        let check = |path: &Path, package: &StagedPackage| {
+            let mut command = Command::new("unused");
+            managed_update(
+                &mut command,
+                &local,
+                path,
+                "1.0.0-preview.1",
+                "1.0.0",
+                package,
+            )
+        };
+        check(&portable, &package).unwrap();
+        assert!(check(&target, &package).unwrap_err().contains("安装目录"));
+        fs::write(root.join("state.bin"), b"isolated").unwrap();
+        assert!(check(&target, &package).unwrap_err().contains("安装工具"));
+        fs::write(&archive, b"changed").unwrap();
+        assert!(check(&target, &package).unwrap_err().contains("已变化"));
+        package.archive = None;
+        assert!(check(&target, &package).unwrap_err().contains("ZIP"));
+        fs::remove_file(root.join("state.bin")).unwrap();
+        fs::remove_file(archive).unwrap();
+        for path in target
+            .parent()
+            .unwrap()
+            .ancestors()
+            .take_while(|path| path.starts_with(&local))
+        {
+            fs::remove_dir(path).unwrap();
+        }
+    }
 }

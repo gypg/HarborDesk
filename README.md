@@ -23,7 +23,7 @@
 
 ## 为什么选择 HarborDock
 
-正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v0.9.5-preview.1](https://github.com/gypg/HarborDesk/releases/tag/v0.9.5-preview.1)。可切换工作、游戏和影音场景，导出配置、组件与待办，恢复到独立目录。点击主控台左上角「HarborDock · 试用版」核对程序和数据路径。操作见[使用说明](docs/使用说明.md)。
+正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.1](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.1)。Windows ZIP 可直接解压使用，或选择按用户安装、并排升级和回退。点击主控台左上角「HarborDock · 试用版」核对程序和数据路径。操作见[使用说明](docs/使用说明.md)。
 
 HarborDock 以 **Rust + Win32 / Direct3D / Direct2D** 打造低占用常驻核心（Dock、灵动岛、系统状态守护与窗口合成），搭配轻量按需拉起的 **HarborDock Studio 主控台**，在保留系统稳定性的前提下提供完整的桌面美学与日常效率体验：
 
@@ -90,7 +90,7 @@ HarborDock 以 **Rust + Win32 / Direct3D / Direct2D** 打造低占用常驻核�
 3. 点击 Dock 上的「主控台」或「控制中心」图标，按需开启灵动岛、动态壁纸、透明任务栏与桌面小组件。
 4. 在 **应用设置 → 数据与关于 → 检查更新** 查看新版，下载完成后点「立即重启并安装」。更新的是正在运行的那份程序。若同时保留安装版和便携版，请从任务管理器的「打开文件所在的位置」确认当前路径。
 
-要试用预览版，请先在同一页打开 **接收预览版更新**。从 0.8.2 起，即使只收到发布说明，也可以点「立即下载更新」，校验通过后点「立即重启并安装」。若更早的旧版只显示「前往 GitHub 下载」或反复提示重新检查，可手动过渡一次：[下载 0.9.5 预览版 ZIP](https://github.com/gypg/HarborDesk/releases/download/v0.9.5-preview.1/HarborDock-0.9.5-preview.1-windows-x64-public.zip)，从托盘退出旧版，完整解压到新目录并启动。保留原目录便于退回。
+要试用预览版，请先在同一页打开 **接收预览版更新**。从 0.8.2 起，即使只收到发布说明，也可以点「立即下载更新」，校验通过后点「立即重启并安装」。若更早的旧版只显示「前往 GitHub 下载」或反复提示重新检查，可从[预发布页](https://github.com/gypg/HarborDesk/releases)下载 Windows ZIP，校验后退出旧版，完整解压到新目录并启动。已使用用户安装器的 0.x 版本，请先按[安装说明](tools/user-install/README.md)用新版脚本升级一次。
 
 #### v0.7.3 更新内容
 

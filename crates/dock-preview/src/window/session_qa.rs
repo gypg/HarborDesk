@@ -132,7 +132,14 @@ pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {
         shell_state::load_from_env().owned_desktop_icons_original_hidden,
         None
     );
-    with(|ui| ui.action_log = Some(Vec::new()));
+    SendMessageW(dock, WM_ENDSESSION, 0, 0);
+    desktop_tools::set_desktop_icons_hidden(false)?;
+    desktop_tools::set_desktop_icons_hidden(true)?;
+    assert_eq!(IsWindowVisible(list), 0);
+    SendMessageW(dock, WM_CLOSE, 0, 0);
+    assert_eq!(IsWindow(dock), 0);
+    assert_ne!(IsWindowVisible(list), 0, "a normal exit must restore icons");
+    assert_eq!(shell_state::load_from_env().owned_desktop_icons_original_hidden, None);
     assert_ne!(PostThreadMessageW(thread, WM_QUIT, 0, 0), 0);
     explorer.join().unwrap();
     Ok(())

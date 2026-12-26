@@ -1,32 +1,34 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 0.9.5-preview.1",
-  "binary_sha256": "464efe2778b429cc9af07231d8afe6fea72c0380e4dea870297e6d11f589c7b5",
+  "version": "HarborDesk Dock 1.0.0-preview.1",
+  "binary_sha256": "35eaf56d6a28f12b5d6be91870962cafdeaf96c3782e1e54f2924976459eefcc",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "command": "tools/build-public.ps1 -Offline -PeakCGiB 15 -PeakFGiB 4",
+    "command": "tools/build-public.ps1 -Offline -PeakCGiB 15 -PeakFGiB 5",
     "cargo_arguments": ["build", "--release", "--locked", "--target", "x86_64-pc-windows-msvc", "-p", "harbor-dock-preview", "--offline"],
     "static_crt": true,
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_app_preferences": { "passed": 60, "failed": 0, "ignored": 0 },
-    "harbor_todo_core": { "passed": 21, "failed": 0, "ignored": 0 },
-    "harbor_studio": { "passed": 128, "failed": 0, "ignored": 7 },
-    "harbor_dock_preview": { "passed": 124, "failed": 0, "ignored": 2 },
-    "package_public": { "passed": 3, "failed": 0 }
+    "harbor_studio": { "passed": 130, "failed": 0, "ignored": 7 },
+    "harbor_dock_preview": { "passed": 125, "failed": 0, "ignored": 2 },
+    "package_public": { "passed": 4, "failed": 0 }
   },
   "validation": {
     "git_diff_check": true,
     "release_build": true,
     "studio_self_check": true,
-    "isolated_binary_checks": 11,
+    "isolated_binary_checks": 12,
     "backup_restore_and_rejection_checks": 4,
     "isolated_session_recovery": true,
-    "private_desktop_timer_sampling": true,
+    "portable_update_scenarios": 6,
+    "managed_install_switch_and_recovery_fixtures": 2,
+    "installer_090_to_095_assertions_per_host": 50,
+    "installer_hosts": ["Windows PowerShell 5.1", "PowerShell 7"],
+    "support_scope_windows_10_x64": true,
     "shell_style_replays": 12,
     "edge_widget_layout_and_progress_replays": 12,
     "isolated_trial_identity": true

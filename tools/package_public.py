@@ -11,6 +11,7 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+INSTALL_TOOLS = ('tools/user-install/HarborDock-UserInstall.ps1', 'tools/verify-portable.ps1')
 
 
 def digest(data):
@@ -48,6 +49,9 @@ def package(ref, executable, out, *, candidate=False):
         if proof['binary_sha256'] != digest(binary) or proof['version'] != 'HarborDesk Dock '+version:
             raise ValueError('The EXE does not match the verification record at this commit')
         files = {'HarborDock.exe':binary, '使用说明.md':src.read(prefix+'docs/使用说明.md')}
+        if int(version.split('.')[0]) >= 1:
+            for name in INSTALL_TOOLS:
+                files[name] = src.read(prefix + name)
         for info in src.infolist():
             name = info.filename.removeprefix(prefix)
             if not info.is_dir() and (name in {'LICENSE','NOTICE.md','docs/verification.json','desktop/lume/LICENSE','desktop/lume/SOURCE-REVISION.txt','desktop/lume/THIRD-PARTY.md'} or name.startswith('licenses/')):

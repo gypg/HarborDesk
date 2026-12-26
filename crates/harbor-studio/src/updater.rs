@@ -182,6 +182,7 @@ struct ChannelProbePlanItem {
 #[derive(Clone, Debug)]
 struct StagedPackage {
     executable: PathBuf,
+    archive: Option<PathBuf>,
     package_sha256: String,
     executable_sha256: String,
 }
@@ -1630,6 +1631,16 @@ fn perform_download_and_stage(
     } else {
         &ui.last_download_channel
     };
+    #[cfg(windows)]
+    let managed = install::requires_bundle(Path::new(&crate::build_info().executable_path));
+    #[cfg(not(windows))]
+    let managed = false;
+    let bundle = format!("HarborDock-{}-windows-x64-public.zip", rel.version);
+    if managed && rel.asset_name != bundle {
+        rel.asset_name.clear();
+        rel.asset_size = 0;
+        rel.asset_url.clear();
+    }
     let recovered = if rel.can_resolve_package() {
         let sources = build_download_candidates(&rel.manifest_url(), &state, remembered);
         let checksums = resolve_download(rel, &sources, cancel, |source, url| {
@@ -1647,6 +1658,9 @@ fn perform_download_and_stage(
     } else {
         None
     };
+    if managed && rel.asset_name != bundle {
+        return Err("安装版需要同版 Windows ZIP，暂未取得完整安装清单，请重试下载".into());
+    }
     let mut candidates = build_download_candidates(&rel.asset_url, &state, remembered);
 
     let root = updates_dir()?;
@@ -1811,6 +1825,7 @@ fn perform_download_and_stage(
                             };
                         }
                         return Ok(StagedPackage {
+                            archive: (staged_exe != final_path).then_some(final_path),
                             executable: staged_exe,
                             package_sha256: actual_sha,
                             executable_sha256,
@@ -3403,6 +3418,7 @@ mod tests {
         let mut runtime = UpdaterRuntime { current_version: "0.8.0-preview.1".into(), ..Default::default() };
         runtime.record_release(Some(pending.clone()));
         runtime.staged = Some(StagedPackage {
+            archive: None,
             executable: std::env::current_exe().unwrap(), package_sha256: hash, executable_sha256: exe,
         });
         runtime.record_release(Some(release));
@@ -3574,6 +3590,7 @@ mod tests {
         };
         let staged = StagedPackage {
             executable: std::env::current_exe().unwrap(),
+            archive: None,
             package_sha256: "11".repeat(32),
             executable_sha256: "22".repeat(32),
         };

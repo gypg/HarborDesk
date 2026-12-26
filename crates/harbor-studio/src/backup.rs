@@ -234,6 +234,82 @@ mod tests {
     use super::*;
 
     #[test]
+    fn daily_profiles_keep_shared_pins_and_widgets_but_independent_materials() {
+        use crate::widget_store::{decode_snapshot, GlassWidgetStoreData, WidgetPlacement};
+        use harbor_app_preferences::shell_state::{self, DesktopScene};
+        use harbor_dock_appearance::{Preferences, Preset, Store};
+        use harbor_dock_pins::{store, Layout, Program};
+        let local = std::env::temp_dir().join(format!("harbor-daily-{}", nonce()));
+        let root = default_data_root(&local);
+        let folder = local.join("常用文件夹");
+        fs::create_dir_all(&folder).unwrap();
+        let mut layout = Layout::default();
+        let program = Program::resolve(&std::env::current_exe().unwrap()).unwrap();
+        layout.pin(program, 1).unwrap();
+        layout.pin_folder(&folder, 2).unwrap();
+        store::commit(&root.join("InteractiveDock"), &Layout::default(), &layout).unwrap();
+        let mut widgets = GlassWidgetStoreData::default();
+        widgets.open_widgets = vec!["clock".into(), "weather".into()];
+        let placement = WidgetPlacement {
+            x: Some(-650),
+            y: Some(125),
+            scale_percent: 125,
+            ..Default::default()
+        };
+        widgets.placements.insert("clock".into(), placement.clone());
+        fs::write(
+            root.join("glass-widgets-state.json"),
+            serde_json::to_vec(&widgets).unwrap(),
+        )
+        .unwrap();
+        let profiles = [
+            (false, "", Preset::Liquid),
+            (true, "Alternate", Preset::Frosted),
+        ];
+        for (classic, suffix, preset) in profiles {
+            shell_state::update_in(&local, |state| {
+                state.set_desktop_style(classic);
+                state.desktop_scene = DesktopScene::Work;
+                state.owned_desktop_icons_original_hidden = Some(false);
+                state.owned_taskbar_original_auto_hide = Some(true);
+            })
+            .unwrap();
+            Store::open_in(root.join("Appearance").join(suffix))
+                .unwrap()
+                .save(Preferences(preset))
+                .unwrap();
+        }
+        let archive = local.join("日常备份.hdbak");
+        export(&local, &archive).unwrap();
+        let copy = local.join("recovered");
+        let recovered = restore(&archive, &copy).unwrap();
+        for (classic, suffix, preset) in profiles.into_iter().rev() {
+            shell_state::update_in(&copy, |state| state.set_desktop_style(classic)).unwrap();
+            let saved = shell_state::load_in(&copy);
+            assert_eq!(saved.alternate_dock_profile(), classic);
+            assert_eq!(
+                (saved.menubar_enabled, saved.island_enabled),
+                (classic, !classic)
+            );
+            assert_eq!(saved.desktop_scene, DesktopScene::Work);
+            assert_eq!(saved.owned_desktop_icons_original_hidden, None);
+            assert_eq!(saved.owned_taskbar_original_auto_hide, None);
+            let appearance = Store::open_in(recovered.join("Appearance").join(suffix)).unwrap();
+            assert_eq!(appearance.prefs(), Some(Preferences(preset)));
+            assert_eq!(
+                store::load(&recovered.join("InteractiveDock")).unwrap(),
+                layout
+            );
+            let data =
+                decode_snapshot(&fs::read(recovered.join("glass-widgets-state.json")).unwrap())
+                    .unwrap();
+            assert_eq!(data.open_widgets, widgets.open_widgets);
+            assert_eq!(data.placements["clock"], placement);
+        }
+        fs::remove_dir_all(local).unwrap();
+    }
+
+    #[test]
     fn recover_real_profile_and_reject_modified_packages() {
         let local = std::env::temp_dir().join(format!("harbor-backup-{}", nonce()));
         let root = default_data_root(&local);

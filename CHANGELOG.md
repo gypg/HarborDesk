@@ -2,6 +2,12 @@
 
 All notable changes to **HarborDock (HarborDesk)** are documented in this file.
 
+## [1.0.0-preview.1] - 2026-12-26
+
+- Windows ZIP 增加可选的用户安装工具。便携版保留原位更新；安装版核对活动版本后整包并排升级，保留旧版用于回退。
+- 卸载和修复时按安装路径核对程序并请求正常退出，等待桌面恢复。超时保留安装目录并提示重试。
+- `--support-scope` 增加 Windows 系统代际、屏幕尺寸和缩放、完整界面所需 WebView2 Runtime 的版本信息。
+
 ## [0.9.5-preview.1] - 2026-12-26
 
 - 「性能与游戏」可切换工作、游戏、影音场景，返回自定义时保留个人设置。

@@ -4,20 +4,18 @@
 
 ## 安装、升级、回退和卸载
 
-在 Windows PowerShell 5.1 或 PowerShell 7 中打开终端。先取得发行 ZIP 的 SHA-256，并与可信发布记录核对；将核对后的值作为 `ExpectedSHA256` 显式传入：
+先保存原版 Windows ZIP，核对同版发布清单中的 ZIP 文件名和 SHA-256。1.0 候选起，完整解压目录内有安装器及配套校验脚本。在此目录打开 Windows PowerShell 5.1 或 PowerShell 7，将核对后的值作为 `ExpectedSHA256` 显式传入：
 
 ```powershell
 $tool = '.\tools\user-install\HarborDock-UserInstall.ps1'
-$zip = 'D:\releases\HarborDock-0.6.0-preview.19-windows-x64-candidate.zip'
+$zip = 'D:\releases\HarborDock-1.0.0-preview.1-windows-x64-public.zip'
 $sha = '从可信发行记录复制的 64 位 SHA-256'
 & $tool Install -ZipPath $zip -ExpectedSHA256 $sha
 ```
 
-每次升级提供该新 ZIP 及其对应的可信散列：
+已用安装器安装 0.x 的用户，请先从托盘退出旧版，用 1.0 候选自带的脚本和 ZIP 执行一次 `Upgrade`，跳过 `Install`。后续可从活动版本内「检查更新」，或继续提供新 ZIP 及其对应的可信散列：
 
 ```powershell
-$zip = 'D:\releases\HarborDock-0.6.0-preview.20-windows-x64-candidate.zip'
-$sha = '该 ZIP 对应的 64 位 SHA-256'
 & $tool Upgrade -ZipPath $zip -ExpectedSHA256 $sha
 ```
 
@@ -31,21 +29,21 @@ $sha = '该 ZIP 对应的 64 位 SHA-256'
 & $tool Uninstall
 ```
 
-命令输出为单行 JSON；拒绝操作时返回非零退出码并将原因写到 stderr。卸载删除应用程序本体，不访问 `%LOCALAPPDATA%\HarborDesk` 配置。
+命令输出为单行 JSON；拒绝操作时返回非零退出码并将原因写到 stderr。切换后使用 `Launch` 从当前活动目录启动，旧快捷方式可能仍指向旧版。升级会检查受保护的文件清单，请勿单独覆盖安装目录中的 EXE。卸载前从托盘退出，确认系统桌面恢复。安装器不会强杀超时进程，卸载保留日常配置。
 
 ## 隔离集成测试
 
 测试在系统临时目录建立独立的 `LOCALAPPDATA`，实际安装并运行传入的发行 ZIP；随后检查并排升级、回退、卸载、错误散列、失败升级、外来目录、junction、损坏状态及配置哨兵。测试完成后只清理自己的临时目录。
 
 ```powershell
-$args = @(
-  '-Release19Zip', 'D:\releases\HarborDock-0.6.0-preview.19-windows-x64-candidate.zip',
-  '-Release19SHA256', '可信的 .19 ZIP SHA-256',
-  '-Release20Zip', 'D:\releases\HarborDock-0.6.0-preview.20-windows-x64-candidate.zip',
-  '-Release20SHA256', '可信的 .20 ZIP SHA-256'
+$pair = @(
+  '-PreviousZip', 'D:\releases\HarborDock-0.9.5-preview.1-windows-x64-public.zip',
+  '-PreviousSHA256', '旧版 ZIP SHA-256',
+  '-NextZip', 'D:\releases\HarborDock-1.0.0-preview.1-windows-x64-public.zip',
+  '-NextSHA256', '新版 ZIP SHA-256'
 )
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\user-install\test-user-install.ps1 @args
-pwsh.exe       -NoProfile -ExecutionPolicy Bypass -File .\tools\user-install\test-user-install.ps1 @args
+powershell.exe -NoProfile -File .\tools\user-install\test-user-install.ps1 @pair
+pwsh.exe       -NoProfile -File .\tools\user-install\test-user-install.ps1 @pair
 ```
 
 两种宿主均输出只含版本、断言数和用例名的 JSON 汇总。
