@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.0-preview.7",
-  "binary_sha256": "91985d88c8d55c8b76ae12cba565e6e1d5bdfd1e16a9c405cd0ba4c401b9ca80",
+  "version": "HarborDesk Dock 1.0.0-preview.8",
+  "binary_sha256": "12986f72baa0cb6e6f90e0f843a88bd0933cce96fbe66c4ff858a9c8d446b9c8",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,10 +13,8 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_studio": { "passed": 137, "failed": 0, "ignored": 9 },
-    "harbor_dock_preview": { "passed": 142, "failed": 0, "ignored": 4 },
-    "harbor_dock_theme": { "passed": 34, "failed": 0, "ignored": 1 },
-    "harbor_app_preferences": { "passed": 61, "failed": 0, "ignored": 0 },
+    "harbor_studio": { "passed": 138, "failed": 0, "ignored": 9 },
+    "harbor_dock_preview": { "passed": 146, "failed": 0, "ignored": 5 },
     "package_public": { "passed": 5, "failed": 0 }
   },
   "validation": {
@@ -30,16 +28,19 @@
     "private_desktop_show_desktop_dock_modes": 3,
     "private_desktop_coexist_styles": 2,
     "coexist_daily_profile_preserved": true,
-    "wallpaper_palette_rgb_samples": 4096,
-    "wallpaper_cache_image_change_restore_and_removal": true,
+    "private_desktop_show_desktop_widget_and_dock_without_desktop_focus": true,
+    "private_desktop_matching_explicit_app_id_grouping": true,
+    "private_desktop_hidden_owner_and_temporary_blank_title": true,
+    "private_desktop_choose_window_paging_and_stale_guard": true,
+    "private_desktop_real_edge_dual_window_replays": 4,
+    "private_desktop_real_edge_dwm_thumbnails_per_replay": 2,
     "wallpaper_preview_pixel_restoration_styles": 2,
     "manual_and_high_contrast_theme_precedence": true,
     "hidden_theme_check_scales": 5,
     "hidden_theme_check_materials": 4,
-    "private_desktop_uia_client_styles": 2,
-    "uia_window_actions_focus_and_stale_element_rejection": true,
-    "uia_simulated_player_button_availability": true,
-    "studio_and_control_center_language_style_replays": 12,
+    "updater_managed_archive_and_portable_exe_readiness": true,
+    "updater_installation_type_language_style_replays": 12,
+    "updater_partial_asset_retry_replays": 6,
     "support_scope_windows_10_x64": true,
     "isolated_trial_identity": true
   }

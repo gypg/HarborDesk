@@ -212,7 +212,7 @@ pub(super) unsafe fn reload(hwnd: HWND, shell: &harbor_app_preferences::ShellSta
     transition(hwnd, |policy| policy.set_policy(shell.dock_mode, shell.dock_topmost));
 }
 
-unsafe fn find_application_ceiling(dock_hwnd: HWND) -> HWND {
+unsafe fn find_application_ceiling(dock_hwnd: HWND, desktop: Option<Desktop>) -> HWND {
     let own_pid = windows_sys::Win32::System::Threading::GetCurrentProcessId();
     let mut shell_pid: u32 = 0;
     let shell = GetShellWindow();
@@ -221,12 +221,16 @@ unsafe fn find_application_ceiling(dock_hwnd: HWND) -> HWND {
     }
     struct Ctx {
         dock: HWND,
+        desktop: Option<Desktop>,
         own_pid: u32,
         shell_pid: u32,
         last: HWND,
     }
     unsafe extern "system" fn cb(w: HWND, lp: LPARAM) -> BOOL {
         let ctx = &mut *(lp as *mut Ctx);
+        if ctx.desktop.is_some_and(|desktop| desktop.is_host(w)) {
+            return 0;
+        }
         if w == ctx.dock || IsWindowVisible(w) == 0 || IsIconic(w) != 0 {
             return 1;
         }
@@ -280,6 +284,7 @@ unsafe fn find_application_ceiling(dock_hwnd: HWND) -> HWND {
     }
     let mut ctx = Ctx {
         dock: dock_hwnd,
+        desktop,
         own_pid,
         shell_pid,
         last: 0,
@@ -294,13 +299,13 @@ unsafe fn find_application_ceiling(dock_hwnd: HWND) -> HWND {
 ///   so browser/IDE/game windows naturally cover the Dock instead of being blocked.
 pub(super) unsafe fn apply_z_order(h: HWND) {
     if IsWindowVisible(h) != 0 {
-        place(h, Desktop::foreground());
+        place(h, Desktop::for_surface(h));
     }
 }
 
 pub(super) unsafe fn maintain_desktop(dock: HWND) {
     if active() {
-        if let Some(desktop) = Desktop::foreground() {
+        if let Some(desktop) = Desktop::for_surface(dock) {
             place(dock, Some(desktop));
         }
     }
@@ -332,7 +337,7 @@ pub(super) unsafe fn place(h: HWND, desktop: Option<Desktop>) {
     if (GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST) != 0 {
         SetWindowPos(h, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
     }
-    let ceiling = find_application_ceiling(h);
+    let ceiling = find_application_ceiling(h, Desktop::boundary());
     let after = if ceiling != 0 { ceiling } else { HWND_TOP };
     SetWindowPos(h, after, 0, 0, 0, 0, flags);
 }

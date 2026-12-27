@@ -138,7 +138,7 @@ fn managed_update(
         return Err("安装目录与正在运行的版本不一致，请核对已安装的活动版本".into());
     }
     let archive = package
-        .archive
+        .managed_archive
         .as_ref()
         .ok_or("安装版需要完整的 Windows ZIP，请重新检查更新")?;
     if hash_file(archive)? != package.package_sha256 {
@@ -294,7 +294,7 @@ mod tests {
         let mut package = StagedPackage {
             executable: local.join("ready.exe"),
             executable_sha256: String::new(),
-            archive: Some(archive.clone()),
+            managed_archive: Some(archive.clone()),
             package_sha256: harbor_update_installer::hash_file(&archive).unwrap(),
         };
         let check = |path: &Path, package: &StagedPackage| {
@@ -314,7 +314,7 @@ mod tests {
         assert!(check(&target, &package).unwrap_err().contains("安装工具"));
         fs::write(&archive, b"changed").unwrap();
         assert!(check(&target, &package).unwrap_err().contains("已变化"));
-        package.archive = None;
+        package.managed_archive = None;
         assert!(check(&target, &package).unwrap_err().contains("ZIP"));
         fs::remove_file(root.join("state.bin")).unwrap();
         fs::remove_file(archive).unwrap();

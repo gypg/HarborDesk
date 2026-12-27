@@ -2648,7 +2648,7 @@ svg { display: block; }
       <div class="upd-err-box" id="updErrBox"></div>
       <div class="upd-preserve-bar">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-        <span>原地平滑更新 · 你的设置、壁纸库与组件布局将完整继承</span>
+        <span id="updPreserve">更新会保留设置、壁纸库和组件布局</span>
       </div>
       <div class="upd-actions">
         <button class="upd-btn" id="updSecondaryBtn">稍后提醒</button>
@@ -3158,21 +3158,24 @@ svg { display: block; }
     const canResolve = Boolean(u.updateAvailable && rel.version && u.canResolvePackage);
     const canDownload = canResolve || Boolean(u.updateAvailable && rel.assetUrl?.trim() && rel.sha256Url?.trim());
     const target = document.getElementById('updTarget');
+    document.getElementById('updPreserve').textContent = uiText('更新会保留设置、壁纸库和组件布局','更新會保留設定、桌布庫和元件佈局','Your settings, wallpapers and widget layout will be kept.');
     target.textContent = targetPath
-      ? `${uiText('更新目标：','更新目標：','Update target: ')}${targetPath}`
+      ? `${uiText('当前程序：','目前程式：','Current program: ')}${targetPath}`
       : uiText('无法确认更新目标','無法確認更新目標','Update target unavailable');
     if (st === 'ready') title.textContent = canInstall
       ? uiText('更新已就绪，可立即安装','更新已就緒，可立即安裝','Ready to install')
       : uiText('更新包已失效，请重新下载','更新包已失效，請重新下載','Download the update again');
     else if (st === 'downloading') title.textContent = '正在下载新版本';
     else if (st === 'verifying') title.textContent = '正在校验安装包完整性';
-    else if (st === 'installing') title.textContent = '正在替换程序并自动重启…';
+    else if (st === 'installing') title.textContent = uiText('正在安装并重启 HarborDock…','正在安裝並重新啟動 HarborDock…','Installing and restarting HarborDock…');
     else if (st === 'checking') title.textContent = uiText('正在检查更新','正在檢查更新','Checking for updates');
     else if (st === 'error') title.textContent = u.updateAvailable ? uiText('更新未完成','更新未完成','Update incomplete') : uiText('检查更新失败','檢查更新失敗','Update check failed');
     else title.textContent = `发现新版本 ${rel.name || ('v' + (rel.version || ''))}`;
 
     if (subtitle) {
-      if (st === 'ready' && canInstall) subtitle.textContent = uiText('确认下方路径后安装，旧程序将保留在同一目录。','確認下方路徑後安裝，舊程式將保留在同一目錄。','Check the path below. A backup will be kept in the same folder.');
+      if (st === 'ready' && canInstall) subtitle.textContent = u.managedInstall
+        ? uiText('安装版：请核对当前路径。新版装入新目录，保留旧版供回退。','安裝版：請核對目前路徑。新版裝入新目錄，保留舊版供回復。','Check the current path. The new version installs in a new folder. The old one stays available for rollback.')
+        : uiText('便携版：请核对当前路径。旧程序将备份到同目录的 .bak 文件。','可攜版：請核對目前路徑。舊程式將備份至同目錄的 .bak 檔案。','Check the current path. A .bak copy of the old program stays in the same folder.');
       else if (st === 'downloading') subtitle.textContent = canResolve
         ? uiText('正在核对同版本更新包和校验清单…','正在核對同版本更新包和校驗清單…','Checking the package and checksums for this version…')
         : uiText('可在后台继续下载，完成后再安装。','可在背景繼續下載，完成後再安裝。','You can download in the background and install when ready.');
@@ -3188,7 +3191,7 @@ svg { display: block; }
     verRow.style.display = rel.version ? '' : 'none';
     verRow.innerHTML = `
       <span class="upd-ver-pill"><span class="upd-ver-old">v${esc(u.currentVersion || '')}</span><span class="upd-ver-arrow">→</span><span class="upd-ver-new">v${esc(rel.version || '')}</span></span>
-      ${rel.prerelease ? '<span class="upd-meta-pill">预览版</span>' : '<span class="upd-meta-pill">正式版</span>'}
+      <span class="upd-meta-pill">${rel.prerelease ? uiText('预览版','預覽版','Preview') : uiText('正式版','正式版','Stable')}</span>
       ${rel.publishedAt ? `<span class="upd-meta-pill">${esc(rel.publishedAt)}</span>` : ''}
       ${rel.assetSize ? `<span class="upd-meta-pill">${fmtBytes(rel.assetSize)}</span>` : ''}`;
 

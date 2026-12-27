@@ -23,7 +23,7 @@
 
 ## 为什么选择 HarborDock
 
-正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.7](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.7)。两套风格都可让 Dock 和预览跟随静态壁纸取色，也可用读屏软件查找和操作预览窗口。想先保留 Windows 桌面？退出已有副本，在解压目录运行 `HarborDock.exe --try`。试用设置与日常模式分开。应用内更新、安装和回退见[使用说明](docs/使用说明.md)。
+正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.8](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.8)。两套风格都可悬停查看同一应用的多扇窗口，或右键「选择窗口」按标题切换。本版改进了 `Win+D` 后 Dock 和组件的恢复。想先保留 Windows 桌面？退出已有副本，在解压目录运行 `HarborDock.exe --try`。试用设置与日常模式分开。应用内更新、安装和回退见[使用说明](docs/使用说明.md)。
 
 HarborDock 以 **Rust + Win32 / Direct3D / Direct2D** 打造低占用常驻核心（Dock、灵动岛、系统状态守护与窗口合成），搭配轻量按需拉起的 **HarborDock Studio 主控台**，在保留系统稳定性的前提下提供完整的桌面美学与日常效率体验：
 
@@ -124,8 +124,8 @@ HarborDock 以 **Rust + Win32 / Direct3D / Direct2D** 打造低占用常驻核�
 
 ### 3. 运行环境要求
 
-- **操作系统**：Windows 10（1903+）或 Windows 11 x64
-- **WebView2 Runtime**：Windows 11 默认内置；Windows 10 若未安装可从 Microsoft 官方获取 Evergreen WebView2 Runtime
+- **操作系统**：Windows 10 2004（内部版本 19041）及以上或 Windows 11，均需 x64。
+- **完整主控台和玻璃组件**：需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。运行 `HarborDock.exe --support-scope` 查看 `runtime_dependencies.webview2_runtime_version`，为空时请安装运行时并重启 HarborDock。原生 Dock 可独立运行。
 - **动态壁纸硬件加速（可选）**：如需使用 `mpv 硬解` 引擎，可在壁纸中心「指定 `mpv.exe`」；未配置时自动使用内置 `WebView2 兼容` 引擎
 
 ---

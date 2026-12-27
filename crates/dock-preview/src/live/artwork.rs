@@ -297,22 +297,23 @@ pub(super) unsafe fn dock(
             };
             p.rounded(map(center - half, depth - 2.3, center + half, depth + 2.3), 2.3, color, 1.0);
             any_running_dot = true;
-        } else if s.is_running(id) {
-            let r = s.slots[id];
-            let x = r.x + r.width / 2.;
-            if macos_style {
-                // Classic macOS Sonoma/Sequoia 4px circular indicator resting snugly at the bottom of the 64-DIP shelf
-                if is_light {
-                    p.rounded(map(x - 2.4, 164.3, x + 2.4, 169.1), 2.4, 0xffffff, 0.45);
-                    p.rounded(map(x - 1.9, 164.8, x + 1.9, 168.6), 1.9, 0x1e2430, 0.84);
+        } else {
+            let count = s.window_count(id).min(3);
+            let slot = s.slots[id];
+            let center = slot.x + slot.width * 0.5;
+            for index in 0..count {
+                let position = center + (index as f32 - (count as f32 - 1.0) * 0.5) * 6.5;
+                if !macos_style {
+                    p.rounded(map(position - 2.2, 157., position + 2.2, 161.4), 2.2, 0xffffff, 0.90);
+                } else if is_light {
+                    p.rounded(map(position - 2.4, 164.3, position + 2.4, 169.1), 2.4, 0xffffff, 0.45);
+                    p.rounded(map(position - 1.9, 164.8, position + 1.9, 168.6), 1.9, 0x1e2430, 0.84);
                 } else {
-                    p.rounded(map(x - 2.5, 164.2, x + 2.5, 169.2), 2.5, 0x000000, 0.42);
-                    p.rounded(map(x - 1.9, 164.8, x + 1.9, 168.6), 1.9, 0xf8fafc, 0.96);
+                    p.rounded(map(position - 2.5, 164.2, position + 2.5, 169.2), 2.5, 0x000000, 0.42);
+                    p.rounded(map(position - 1.9, 164.8, position + 1.9, 168.6), 1.9, 0xf8fafc, 0.96);
                 }
-            } else {
-                p.rounded(map(x - 2.2, 157., x + 2.2, 161.4), 2.2, 0xffffff, 0.90);
             }
-            any_running_dot = true;
+            any_running_dot |= count != 0;
         }
     }
     if !any_running_dot {

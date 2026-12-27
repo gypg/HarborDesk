@@ -1453,7 +1453,7 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_TIMER => {
             if wparam.0 == TIMER_DESKTOP_LEVEL {
-                if let Some(desktop) = Desktop::foreground() {
+                if let Some(desktop) = Desktop::for_surface(hwnd.0 as isize) {
                     place_widget_desktop_level(hwnd, state_cell, Some(desktop));
                 }
             } else if wparam.0 == TIMER_TELEMETRY {

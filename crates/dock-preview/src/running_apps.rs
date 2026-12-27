@@ -1,6 +1,9 @@
 //! Enumerate real visible taskbar application windows for the middle segment
 //! of the three-segment Dock (pinned | running apps | system tools), modeled
 //! after Lume's `dock_sources.cpp::TaskbarWindow`.
+mod identity;
+#[cfg(test)]
+mod identity_tests;
 mod recent;
 pub(crate) use recent::RecentApps;
 use crate::pin_art::{self, PinArt};
@@ -233,6 +236,19 @@ pub(crate) struct AppWindow {
     pub minimized: bool,
 }
 
+impl AppWindow {
+    fn identify(&mut self, program: &str) -> bool {
+        if self.title.trim().is_empty() {
+            if program == "applicationframehost.exe" {
+                return false;
+            }
+            self.title = friendly_name(Path::new(program), "");
+        }
+        self.program = program.to_owned();
+        true
+    }
+}
+
 pub(crate) type WindowGroups = HashMap<String, Vec<AppWindow>>;
 
 pub(crate) fn pinned_keys(layout: &harbor_dock_pins::Layout) -> HashSet<String> {
@@ -345,6 +361,9 @@ fn is_shell_class(hwnd: HWND) -> bool {
             | "Windows.UI.Core.CoreWindow"
             | "NotifyIconOverflowWindow"
             | "Xaml_WindowedPopupClass"
+            | "Default IME"
+            | "IME"
+            | "MSCTFIME UI"
     )
 }
 
@@ -355,7 +374,8 @@ pub(crate) fn application_pid(hwnd: HWND, own_pid: u32) -> Option<u32> {
         }
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         let app_win = (ex & WS_EX_APPWINDOW) != 0;
-        if GetWindow(hwnd, GW_OWNER) != 0 && !app_win {
+        let owner = GetWindow(hwnd, GW_OWNER);
+        if !app_win && owner != 0 && IsWindowVisible(owner) != 0 {
             return None;
         }
         if (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0 && !app_win {
@@ -388,7 +408,10 @@ unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
     if let Some(pid) = application_pid(hwnd, ctx.0) {
         let title = window_title(hwnd);
         if title.trim().is_empty() {
-            return 1;
+            let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            if style & (WS_EX_APPWINDOW | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) != WS_EX_APPWINDOW {
+                return 1;
+            }
         }
         ctx.1.push(AppWindow {
             target: WindowTarget { hwnd, pid },
@@ -427,10 +450,9 @@ fn group_windows(
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        if system_overlay(&file_lower) {
+        if system_overlay(&file_lower) || !window.identify(&file_lower) {
             continue;
         }
-        window.program = file_lower.clone();
         if file_lower == "msedge.exe" {
             if pinned_keys.contains(&key) {
                 groups.entry(key).or_default().push(window.clone());
@@ -473,8 +495,7 @@ pub(crate) fn overview_windows() -> Vec<AppWindow> {
             (!system_overlay(&name)).then_some(name)
         });
         let Some(name) = program else { return false };
-        window.program.clone_from(name);
-        true
+        window.identify(name)
     });
     windows
 }
@@ -484,7 +505,8 @@ pub(crate) fn enumerate(
     stable_order: &mut Vec<String>,
     pinned_keys: &HashSet<String>,
 ) -> (Vec<RunningApp>, WindowGroups) {
-    let (by_key, groups) = group_windows(candidates(), pinned_keys, process_image_path);
+    let (mut by_key, mut groups) = group_windows(candidates(), pinned_keys, process_image_path);
+    identity::link(&mut by_key, &mut groups, stable_order);
 
     // Maintain stable display order (prevent reshuffling on every Alt+Tab!)
     let mut new_keys: Vec<String> = by_key

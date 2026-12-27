@@ -182,9 +182,15 @@ struct ChannelProbePlanItem {
 #[derive(Clone, Debug)]
 struct StagedPackage {
     executable: PathBuf,
-    archive: Option<PathBuf>,
+    managed_archive: Option<PathBuf>,
     package_sha256: String,
     executable_sha256: String,
+}
+
+impl StagedPackage {
+    fn required_files_present(&self) -> bool {
+        self.executable.is_file() && self.managed_archive.as_deref().is_none_or(Path::is_file)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -275,7 +281,7 @@ impl UpdaterRuntime {
         if !self.update_available {
             self.staged = None;
             self.status = "up_to_date".into();
-        } else if self.staged.as_ref().is_some_and(|package| package.executable.is_file()) {
+        } else if self.staged.as_ref().is_some_and(StagedPackage::required_files_present) {
             self.status = "ready".into();
         } else {
             self.staged = None;
@@ -285,7 +291,7 @@ impl UpdaterRuntime {
 
     fn ready_package(&self) -> Option<&StagedPackage> {
         self.newer_release()?;
-        self.staged.as_ref().filter(|package| self.status == "ready" && package.executable.is_file())
+        self.staged.as_ref().filter(|package| self.status == "ready" && package.required_files_present())
     }
 
     fn confirm_install(&self, version: &str, target: &str, actual: &str) -> Result<&StagedPackage, String> {
@@ -496,6 +502,7 @@ pub fn state_json() -> Value {
         "speedBps": st.speed_bps,
         "verifiedSha256": ready.map(|package| &package.package_sha256),
         "readyToInstall": ready.is_some(),
+        "managedInstall": ready.is_some_and(|package| package.managed_archive.is_some()),
         "error": if missing { "更新包已失效，请重新下载" } else { &st.error },
         "sourceManual": st.source_manual,
         "skippedVersion": ui.skipped_version,
@@ -1662,7 +1669,7 @@ fn perform_download_and_stage(
     let candidates = build_download_candidates(&rel.asset_url, &state, remembered);
     let url = rel.sha256_url.as_deref().ok_or("发布页缺少 SHA-256 校验清单")?;
     let sources = build_checksum_candidates(url, &state);
-    download_from_candidates(rel, cancel, state.update_channel_mode == "auto", candidates, sources, recovered)
+    download_from_candidates(rel, cancel, state.update_channel_mode == "auto", candidates, sources, recovered, managed)
 }
 
 fn download_from_candidates(
@@ -1672,6 +1679,7 @@ fn download_from_candidates(
     mut candidates: Vec<DownloadCandidate>,
     mut sources: Vec<DownloadCandidate>,
     recovered: Option<portable::Checksums>,
+    managed: bool,
 ) -> Result<StagedPackage, String> {
     let root = updates_dir()?;
     let ver_dir = root.join(sanitize_dir_segment(&rel.version));
@@ -1869,7 +1877,7 @@ fn download_from_candidates(
                             };
                         }
                         return Ok(StagedPackage {
-                            archive: (staged_exe != final_path).then_some(final_path),
+                            managed_archive: managed.then_some(final_path),
                             executable: staged_exe,
                             package_sha256: actual_sha,
                             executable_sha256,
@@ -3463,7 +3471,8 @@ mod tests {
         let cancel = Arc::new(AtomicBool::new(false));
         runtime().lock().unwrap().cancel_flag = Some(cancel.clone());
         let started = Instant::now();
-        let staged = download_from_candidates(&release, &cancel, true, candidates, sources, None).unwrap();
+        let staged = download_from_candidates(&release, &cancel, true, candidates, sources, None, false).unwrap();
+        assert!(staged.managed_archive.is_none());
         let elapsed = started.elapsed();
         let current = runtime().lock().unwrap();
         println!("{} / resumed {} / {:.3}s / {:.2} KiB/s", current.active_channel, current.resumed_bytes,
@@ -3546,7 +3555,7 @@ mod tests {
         let mut runtime = UpdaterRuntime { current_version: "0.8.0-preview.1".into(), ..Default::default() };
         runtime.record_release(Some(pending.clone()));
         runtime.staged = Some(StagedPackage {
-            archive: None,
+            managed_archive: None,
             executable: std::env::current_exe().unwrap(), package_sha256: hash, executable_sha256: exe,
         });
         runtime.record_release(Some(release));
@@ -3710,6 +3719,42 @@ mod tests {
     }
 
     #[test]
+    fn missing_managed_zip_invalidates_install_even_when_executable_remains() {
+        let version = "1.0.0";
+        let target = r"C:\Test\Programs\HarborDock\versions\1.0.0-preview.7\HarborDock.exe";
+        let mut release = test_release(version);
+        release.asset_name = format!("HarborDock-{version}-windows-x64-public.zip");
+        release.asset_url = format!("https://example.invalid/{}", release.asset_name);
+        let mut state = UpdaterRuntime {
+            current_version: "1.0.0-preview.7".into(),
+            ..Default::default()
+        };
+        let archive = std::env::temp_dir().join(format!("harbor-{}.zip", harbor_update_installer::nonce()));
+        fs::File::create_new(&archive).unwrap();
+        state.record_release(Some(release.clone()));
+        state.staged = Some(StagedPackage {
+            executable: std::env::current_exe().unwrap(),
+            managed_archive: Some(archive.clone()),
+            package_sha256: "11".repeat(32),
+            executable_sha256: "22".repeat(32),
+        });
+        state.record_release(Some(release.clone()));
+        let mut portable = state.clone();
+        portable.staged.as_mut().unwrap().managed_archive = None;
+        let ready = state.confirm_install(version, target, target).is_ok();
+        fs::remove_file(archive).unwrap();
+        assert!(ready);
+        assert!(state.ready_package().is_none());
+        assert!(state.confirm_install(version, target, target).is_err());
+        state.record_release(Some(release.clone()));
+        assert_eq!(state.status, "available");
+        assert!(state.staged.is_none());
+        portable.record_release(Some(release));
+        let portable_path = r"C:\Test\Portable\HarborDock.exe";
+        assert!(portable.confirm_install(version, portable_path, portable_path).is_ok());
+    }
+
+    #[test]
     fn installation_requires_current_release_copy_and_ready_state() {
         let release = test_release("0.7.4");
         let mut state = UpdaterRuntime {
@@ -3718,7 +3763,7 @@ mod tests {
         };
         let staged = StagedPackage {
             executable: std::env::current_exe().unwrap(),
-            archive: None,
+            managed_archive: None,
             package_sha256: "11".repeat(32),
             executable_sha256: "22".repeat(32),
         };

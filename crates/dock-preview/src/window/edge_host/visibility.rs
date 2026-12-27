@@ -146,7 +146,7 @@ fn overlaps(bar: RECT, frame: RECT) -> bool {
 }
 
 pub(super) unsafe fn obstructed(bar: RECT) -> bool {
-    obstructed_above(bar, Desktop::foreground())
+    obstructed_above(bar, Desktop::boundary())
 }
 
 unsafe fn obstructed_above(bar: RECT, desktop: Option<Desktop>) -> bool {
@@ -287,8 +287,10 @@ mod tests {
             let desktop = Desktop::detect(host, host);
             assert!(desktop.is_some());
             assert!(!obstructed_above(bar, desktop));
+            assert_eq!(super::super::find_application_ceiling(0, desktop), 0);
             SetWindowPos(target, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             assert!(obstructed_above(bar, desktop));
+            assert_eq!(super::super::find_application_ceiling(0, desktop), target);
             DestroyWindow(host);
             assert_eq!(step(0), Layer::Desktop);
             assert_eq!(step(460), Layer::Suppressed);

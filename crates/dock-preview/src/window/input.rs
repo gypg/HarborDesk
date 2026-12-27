@@ -1,4 +1,5 @@
 //! Input capture, popup choices, and dispatch. All modal Win32 calls run outside a Ui borrow.
+mod selection;
 use super::*;
 use crate::actions::{self, Action};
 use harbor_dock_pins::{gesture::End, Key};
@@ -359,6 +360,7 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
     use modern_menu::{Entry, Icon};
     update_menu(h);
     let mut entries = Vec::new();
+    let windows = selection::WindowList::capture(i);
 
     match i {
         1 => {
@@ -478,7 +480,9 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
             } else if with(|u| u.scene.running_hwnd(i).is_some()).unwrap_or(false) {
                 let title = with(|u| u.scene.name(i).to_owned()).unwrap_or_default();
                 entries.push(Entry::Header(format!("{title} · 运行中")));
-                entries.push(Entry::action(201, "切换到窗口", Icon::Open));
+                if windows.is_none() {
+                    entries.push(Entry::action(201, "切换到窗口", Icon::Open));
+                }
                 entries.push(Entry::action(218, "固定到 Dock", Icon::Pin));
                 if with(|u| u.scene.app_path(i).is_some()).unwrap_or(false) {
                     entries.push(Entry::action(220, "打开所在位置", Icon::Folder));
@@ -559,6 +563,9 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
         }
     }
 
+    if let Some(list) = &windows {
+        entries.insert(1, list.entry());
+    }
     let menu_anchor = if edge_host::active() {
         if let Some(icon_rc) = anchor(h, i) {
             match edge_host::current_edge() {
@@ -579,7 +586,13 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
         pt
     };
     let id = modern_menu::show(h, menu_anchor, entries);
-    choice(h, i, id);
+    if id == selection::CHOOSE {
+        if let Some(target) = windows.and_then(|list| list.select(h, menu_anchor)) {
+            crate::running_apps::focus_window(target);
+        }
+    } else {
+        choice(h, i, id);
+    }
 }
 pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
     match (i, id) {
@@ -692,6 +705,9 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
 pub(super) unsafe fn context(h: HWND, l: LPARAM) {
     super::window_preview::hide();
     super::hover_label::hide();
+    if l != -1 {
+        super::sync_running_apps(h);
+    }
     let (i, pt) = if l == -1 {
         let Some(i) = with(|u| {
             u.selected

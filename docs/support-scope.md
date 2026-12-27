@@ -1,20 +1,21 @@
 # HarborDock 支持范围、运行库依赖与安装契约
 
-本文档明确 HarborDock 首发版本的运行支持边界、零重型运行库承诺，以及用户级安装/升级/修复/卸载和回调协议所有权契约。
+本文说明原生 Dock 和完整界面的运行要求，以及用户级安装、升级、修复、卸载和回调协议的管理规则。
 
 ## 1. 支持与不支持矩阵
 
-| 维度 | 首发支持范围 | 明确不支持 / 拒绝原因 |
+| 维度 | 支持范围 | 限制与处理方式 |
 | --- | --- | --- |
 | 操作系统 | Windows 10 x64（2004 / Build 19041 及以上）、Windows 11 x64 | Windows 7 / 8 / 8.1、Windows 10 Build < 19041、macOS、Linux |
 | CPU 架构 | `x86_64` / `AMD64`（PE32+ `0x8664`） | **Windows ARM64（不承诺）**、32 位 `x86` |
-| 外部重型运行库 | **零依赖**（静态链接 CRT `-Ctarget-feature=+crt-static`） | 不依赖 WebView2 Runtime、.NET Runtime / Desktop Runtime、VC++ Redistributable、Electron / Chromium |
-| 所需系统组件 | 仅 Windows 内置 API（Win32、D3D11、D2D1、DWrite、DXGI、DWM、WASAPI、WinHTTP、DPAPI、Shell32、ComCtl32） | 无第三方驱动或内核模块 |
+| 原生 Dock | 发行构建静态链接 CRT，使用 Windows 内置 API | 不要求另装 WebView2、.NET 桌面运行时或 VC++ 可再发行组件 |
+| 完整主控台和玻璃组件 | 需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | 未检测到运行时时，请安装后重启 HarborDock |
+| 系统组件 | Win32、D3D11、D2D1、DWrite、DXGI、DWM、WASAPI、WinHTTP、DPAPI、Shell32、ComCtl32 | 无第三方驱动或内核模块 |
 | 权限要求 | 仅当前用户级（`%LOCALAPPDATA%` 与 `HKCU`），无需管理员提权 | 不写入 `Program Files`、不写入 `HKLM` |
 
 自检入口：
-- 主程序：`HarborDock.exe --support-scope`（输出结构化 JSON；不满足 Win10 19041+ x64 时返回非零退出码并列明原因）
-- 安装器：`tools\user-install\HarborDock-UserInstall.ps1 SupportScope`（在 `Install` / `Upgrade` / `Repair` 前同样强制执行平台校验）
+- 主程序：`HarborDock.exe --support-scope` 输出 JSON。`supported` 反映系统版本和架构；不满足要求时返回非零退出码并列明原因。查看 `runtime_dependencies.webview2_runtime_version` 确认是否检测到完整界面所用的运行时。
+- 安装器：`tools\user-install\HarborDock-UserInstall.ps1 SupportScope` 通过 `RequiresWebView2` 和 `FullUiRequiresWebView2` 分别说明原生 Dock 与完整界面的依赖。`Install`、`Upgrade`、`Repair` 前都会校验平台。
 
 ## 2. 路径与数据保留契约
 

@@ -282,8 +282,8 @@ impl Scene {
     pub fn is_layout_item(&self, id: usize) -> bool {
         id < self.keys.len() && self.trash_id != Some(id)
     }
-    pub fn is_running(&self, id: usize) -> bool {
-        self.preview(id).is_some()
+    pub fn window_count(&self, id: usize) -> usize {
+        self.preview(id).map_or(0, |(_, windows)| windows.len())
     }
     pub fn running_hwnd(&self, id: usize) -> Option<HWND> {
         self.running_target(id).map(|target| target.hwnd)

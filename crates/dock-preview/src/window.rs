@@ -18,7 +18,7 @@ mod pin_qa;
 mod pin_ui;
 mod polling;
 #[cfg(test)]
-mod preview_qa;
+pub(crate) mod preview_qa;
 #[cfg(test)]
 mod session_qa;
 mod startup_pref;
@@ -80,6 +80,8 @@ pub enum Run<'a> {
     SessionCheck,
     #[cfg(test)]
     DesktopCheck,
+    #[cfg(test)]
+    HoverCheck(unsafe fn(HWND) -> Result<(), String>),
     #[cfg(test)]
     CadenceCheck,
     #[cfg(test)]
@@ -1756,6 +1758,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             Run::SessionCheck => session_qa::check(h),
             #[cfg(test)]
             Run::DesktopCheck => session_qa::show_desktop(h),
+            #[cfg(test)]
+            Run::HoverCheck(check) => check(h),
             #[cfg(test)]
             Run::CadenceCheck => cadence_qa::sweep(h),
             #[cfg(test)]

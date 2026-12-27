@@ -1,3 +1,4 @@
+mod hover;
 pub(super) mod reader;
 
 use super::*;

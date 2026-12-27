@@ -231,6 +231,9 @@ pub(super) unsafe fn show_desktop(dock: HWND) -> Result<(), String> {
     let flags = SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOMOVE;
     let host = shell_window("Progman", 0);
     let view = shell_window("SHELLDLL_DefView", host);
+    let tray = shell_window("Shell_TrayWnd", 0);
+    let unrelated = shell_window("WorkerW", 0);
+    SetWindowPos(tray, HWND_TOPMOST, 0, 0, 0, 0, flags);
     let app = preview_qa::test_windows(1)[0];
     assert!(Desktop::detect(host, app).is_none());
     assert!(Desktop::detect(0, view).is_none());
@@ -256,6 +259,16 @@ pub(super) unsafe fn show_desktop(dock: HWND) -> Result<(), String> {
                 SetWindowPos(host, HWND_TOP, 0, 0, 0, 0, flags);
                 assert!(above(host, app));
                 let foreground = GetForegroundWindow();
+                let focus = if coordinates == 0 { tray } else { 0 };
+                if let Some(cover) = Desktop::detect_for(host, focus, dock) {
+                    edge_host::place(dock, Some(cover));
+                }
+                assert!(above(dock, host), "{mode:?}: desktop covers Dock without desktop focus");
+                assert!(above(tray, dock));
+                assert!(Desktop::detect_for(host, focus, dock).is_none());
+                SetWindowPos(unrelated, HWND_TOP, 0, 0, 0, 0, flags);
+                assert!(Desktop::detect_for(host, app, dock).is_none());
+                SetWindowPos(host, HWND_TOP, 0, 0, 0, 0, flags);
                 edge_host::place(dock, desktop);
                 let covered = above(host, dock);
                 SendMessageW(dock, WM_SYSCOMMAND, SC_MINIMIZE as usize, coordinates);
@@ -293,6 +306,8 @@ pub(super) unsafe fn show_desktop(dock: HWND) -> Result<(), String> {
     ShowWindow(dock, SW_SHOWNOACTIVATE);
     SendMessageW(dock, WM_SYSCOMMAND, SC_MINIMIZE as usize, 0);
     assert_ne!(IsIconic(dock), 0);
+    DestroyWindow(unrelated);
+    DestroyWindow(tray);
     DestroyWindow(app);
     DestroyWindow(host);
     Ok(())

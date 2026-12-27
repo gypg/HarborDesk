@@ -725,6 +725,10 @@ pub(super) unsafe fn tick(dock: HWND) {
         hide();
         return;
     }
+    tick_at(dock, cursor);
+}
+
+unsafe fn tick_at(dock: HWND, cursor: POINT) {
     let current = STATE.with(|cell| {
         let state = cell.borrow();
         let gallery = state.gallery.as_ref()?;
@@ -765,8 +769,42 @@ pub(super) unsafe fn tick(dock: HWND) {
         STATE.with(|cell| cell.borrow_mut().leave_since = None);
         return;
     }
+    let opening = if current.is_none() {
+        let Some((item, key)) = with(|ui| {
+            let item = hot?;
+            let (key, _) = ui.scene.preview(item)?;
+            Some((item, key.to_owned()))
+        }).flatten() else {
+            hide();
+            return;
+        };
+        let ready = STATE.with(|cell| {
+            let mut state = cell.borrow_mut();
+            if let Some((slot, group, since)) = &state.pending {
+                if *slot == item && *group == key {
+                    return since.elapsed() >= HOVER_OPEN_DELAY;
+                }
+            }
+            state.pending = Some((item, key.clone(), Instant::now()));
+            false
+        });
+        if !ready {
+            return;
+        }
+        super::sync_running_apps(dock);
+        let mut client = cursor;
+        if ScreenToClient(dock, &mut client) == 0 {
+            hide();
+            return;
+        }
+        Some((key, super::view(dock).pos(client.x, client.y)))
+    } else {
+        None
+    };
     let source = with(|ui| {
-        let item = if keep {
+        let item = if let Some((_, (horizontal, vertical))) = &opening {
+            ui.scene.hit(*horizontal, *vertical).filter(|slot| Some(*slot) == ui.scene.hot)?
+        } else if keep {
             let (previous, key, ..) = current.as_ref()?;
             let matches = |slot| {
                 ui.scene
@@ -782,6 +820,9 @@ pub(super) unsafe fn tick(dock: HWND) {
             hot?
         };
         let (key, windows) = ui.scene.preview(item)?;
+        if opening.is_some_and(|(expected, _)| expected != key) {
+            return None;
+        }
         Some(Source {
             item,
             key: key.into(),
@@ -795,21 +836,6 @@ pub(super) unsafe fn tick(dock: HWND) {
         hide();
         return;
     };
-    if current.is_none() {
-        let ready = STATE.with(|cell| {
-            let mut state = cell.borrow_mut();
-            if let Some((item, key, since)) = &state.pending {
-                if *item == source.item && *key == source.key {
-                    return since.elapsed() >= HOVER_OPEN_DELAY;
-                }
-            }
-            state.pending = Some((source.item, source.key.clone(), Instant::now()));
-            false
-        });
-        if !ready {
-            return;
-        }
-    }
     let Some(mut next_anchor) = anchor(dock, source.item) else {
         hide();
         return;

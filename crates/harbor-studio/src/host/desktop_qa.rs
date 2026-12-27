@@ -103,6 +103,10 @@ unsafe fn check_widgets() {
     let flags = raw::SWP_NOACTIVATE | raw::SWP_NOSIZE | raw::SWP_NOMOVE;
     let app = window("HarborWidgetTestApp", 0);
     assert!(Desktop::detect(host, app).is_none());
+    let shell = window("Progman", 0);
+    let tray = window("Shell_TrayWnd", 0);
+    raw::SetWindowPos(tray, raw::HWND_TOPMOST, 0, 0, 0, 0, flags);
+    raw::SetWindowPos(shell, raw::HWND_BOTTOM, 0, 0, 0, 0, flags);
     for kind in ["clock", "weather"] {
         let handle = window(&crate::widget_store::widget_window_class(kind), 0);
         let hwnd = HWND(handle as _);
@@ -128,6 +132,24 @@ unsafe fn check_widgets() {
         raw::SetWindowPos(app, raw::HWND_TOP, 0, 0, 0, 0, flags);
         place_widget_desktop_level(hwnd, &state, desktop);
         assert_eq!(raw::GetWindow(handle, raw::GW_HWNDPREV), app);
+        for foreground in [tray, 0, app] {
+            raw::SetWindowPos(host, raw::HWND_TOP, 0, 0, 0, 0, flags);
+            if foreground == app {
+                raw::SetWindowPos(app, raw::HWND_TOP, 0, 0, 0, 0, flags);
+            }
+            let focus = raw::GetForegroundWindow();
+            if let Some(cover) = Desktop::detect_for(shell, foreground, handle) {
+                assert!(cover.is_host(host));
+                place_widget_desktop_level(hwnd, &state, Some(cover));
+            }
+            assert_eq!(raw::GetWindow(host, raw::GW_HWNDPREV), handle, "{kind}: desktop covers widget without desktop focus");
+            assert_eq!(raw::GetForegroundWindow(), focus);
+            assert_eq!(pinned(), 0);
+            if foreground == app {
+                assert_eq!(raw::GetWindow(handle, raw::GW_HWNDPREV), app);
+            }
+            assert!(Desktop::detect_for(shell, foreground, handle).is_none());
+        }
         let mut bounds = RECT::default();
         GetWindowRect(hwnd, &mut bounds).unwrap();
         raw::SendMessageW(handle, WM_ENTERSIZEMOVE_MSG, 0, 0);
@@ -144,6 +166,7 @@ unsafe fn check_widgets() {
             "after resize"
         );
         raw::ShowWindow(handle, raw::SW_HIDE);
+        assert!(Desktop::detect_for(shell, tray, handle).is_none());
         state.borrow_mut().session_locked = true;
         place_widget_desktop_level(hwnd, &state, desktop);
         assert_eq!(raw::IsWindowVisible(handle), 0);
@@ -163,6 +186,8 @@ unsafe fn check_widgets() {
         raw::DestroyWindow(handle);
         assert!(!minimized && !still_minimized);
     }
+    raw::DestroyWindow(tray);
+    raw::DestroyWindow(shell);
     raw::DestroyWindow(app);
     raw::DestroyWindow(host);
 }

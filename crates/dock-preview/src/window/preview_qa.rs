@@ -3,7 +3,7 @@ use crate::running_apps;
 use std::collections::{HashMap, HashSet};
 use windows_sys::Win32::System::{StationsAndDesktops::*, Threading::GetCurrentThreadId};
 
-pub(super) fn isolated_desktop(check: impl FnOnce() + Send + 'static) {
+pub(crate) fn isolated_desktop(check: impl FnOnce() + Send + 'static) {
     unsafe {
         let name = wide(&format!(
             "HarborPreview-{}-{}",
@@ -29,7 +29,7 @@ pub(super) fn isolated_desktop(check: impl FnOnce() + Send + 'static) {
     }
 }
 
-pub(super) unsafe fn test_windows(count: usize) -> Vec<HWND> {
+pub(crate) unsafe fn test_windows(count: usize) -> Vec<HWND> {
     let class = wide("HarborDesk.Studio.WebView2.v1");
     let module = GetModuleHandleW(null());
     let definition = WNDCLASSW {
@@ -61,6 +61,62 @@ pub(super) unsafe fn test_windows(count: usize) -> Vec<HWND> {
             hwnd
         })
         .collect()
+}
+
+#[test]
+fn independent_windows_survive_hidden_owner_and_delayed_title() {
+    isolated_desktop(|| unsafe {
+        let handles = test_windows(8);
+        let main = handles[0];
+        let owner = handles[1];
+        ShowWindow(owner, SW_HIDE);
+        let player = handles[2];
+        let untitled = handles[3];
+        for (index, parent, style) in [
+            (2, owner, 0),
+            (3, main, WS_EX_APPWINDOW),
+            (4, main, 0),
+            (5, owner, WS_EX_TOOLWINDOW),
+            (6, owner, WS_EX_NOACTIVATE),
+            (7, 0, 0),
+        ] {
+            SetWindowLongPtrW(handles[index], GWL_EXSTYLE, style as isize);
+            SetWindowLongPtrW(handles[index], GWLP_HWNDPARENT, parent);
+        }
+        SetWindowTextW(untitled, wide("").as_ptr());
+        SetWindowTextW(handles[7], wide(" ").as_ptr());
+        assert_eq!(GetWindow(player, GW_OWNER), owner);
+        assert_eq!(GetWindow(untitled, GW_OWNER), main);
+        let expected = HashSet::from([main, player, untitled]);
+        let key = running_apps::path_key(&std::env::current_exe().unwrap());
+        let mut cache = HashMap::new();
+        let mut order = Vec::new();
+        let mut scan = |pinned| running_apps::enumerate(&mut cache, &mut order, &pinned);
+        let (apps, groups) = scan(HashSet::new());
+        assert_eq!(apps.len(), 1);
+        let windows = &groups[&key];
+        println!("visible group: {} main={} player={} untitled={}", windows.len(), windows.iter().any(|item| item.target.hwnd == main), windows.iter().any(|item| item.target.hwnd == player), windows.iter().any(|item| item.target.hwnd == untitled));
+        let targets = |items: &[running_apps::AppWindow]| {
+            items.iter().map(|window| window.target.hwnd).collect::<HashSet<_>>()
+        };
+        assert_eq!(targets(windows), expected);
+        assert!(windows.iter().all(|item| !item.title.trim().is_empty()));
+        assert_eq!(targets(&running_apps::overview_windows()), expected);
+        let (apps, pinned) = scan(HashSet::from([key.clone()]));
+        assert!(apps.is_empty());
+        assert_eq!(targets(&pinned[&key]), expected);
+        SetWindowTextW(untitled, wide("Player").as_ptr());
+        ShowWindow(player, SW_SHOWMINNOACTIVE);
+        let updated = scan(HashSet::new()).1;
+        assert_eq!(targets(&updated[&key]), expected);
+        assert!(updated[&key].iter().any(|item| item.target.hwnd == untitled && item.title == "Player"));
+        assert!(updated[&key].iter().any(|item| item.target.hwnd == player && item.minimized));
+        for handle in handles {
+            if IsWindow(handle) != 0 {
+                DestroyWindow(handle);
+            }
+        }
+    });
 }
 
 #[test]

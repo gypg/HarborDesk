@@ -55,30 +55,54 @@ impl Desktop {
         unsafe { Self::detect(GetShellWindow(), GetForegroundWindow()) }
     }
 
+    pub fn for_surface(surface: HWND) -> Option<Self> {
+        unsafe { Self::detect_for(GetShellWindow(), GetForegroundWindow(), surface) }
+    }
+
+    pub fn boundary() -> Option<Self> {
+        unsafe { Self::find(GetShellWindow(), 0, None) }
+    }
+
     pub fn detect(shell: HWND, foreground: HWND) -> Option<Self> {
+        Self::detect_for(shell, foreground, 0)
+    }
+
+    pub fn detect_for(shell: HWND, foreground: HWND, surface: HWND) -> Option<Self> {
+        Self::find(shell, foreground, Some(surface))
+    }
+
+    fn find(shell: HWND, foreground: HWND, surface: Option<HWND>) -> Option<Self> {
         unsafe {
-            if shell == 0 || foreground == 0 {
-                return None;
-            }
-            let root = GetAncestor(foreground, GA_ROOT);
-            if root == 0 || !desktop_class(root) {
+            if shell == 0 || super::session::paused() {
                 return None;
             }
             let process = owner(shell);
-            if process == 0 || owner(root) != process || super::session::paused() {
+            if process == 0 {
                 return None;
             }
+            let root = if foreground == 0 { 0 } else { GetAncestor(foreground, GA_ROOT) };
+            let active = root != 0 && owner(root) == process && desktop_class(root);
+            let stop = match surface {
+                None => 0,
+                Some(_) if active => 0,
+                Some(window) if local(window) && IsWindowVisible(window) != 0 => window,
+                _ => return None,
+            };
             struct Search {
                 root: HWND,
                 shell: HWND,
+                stop: HWND,
                 process: u32,
                 host: HWND,
             }
             unsafe extern "system" fn visit(window: HWND, data: LPARAM) -> BOOL {
                 let search = &mut *(data as *mut Search);
-                if IsWindowVisible(window) != 0
+                if window == search.stop {
+                    return 0;
+                }
+                if owner(window) == search.process
+                    && IsWindowVisible(window) != 0
                     && IsIconic(window) == 0
-                    && owner(window) == search.process
                     && desktop_class(window)
                     && (window == search.root
                         || window == search.shell
@@ -92,6 +116,7 @@ impl Desktop {
             let mut search = Search {
                 root,
                 shell,
+                stop,
                 process,
                 host: 0,
             };
@@ -127,15 +152,23 @@ impl Desktop {
         order.covered
     }
 
-    unsafe fn insert(self, surface: HWND) {
-        let sibling = GetWindow(self.0, GW_HWNDPREV);
-        if sibling != surface {
-            let after = if sibling == 0 || topmost(sibling) {
-                HWND_TOP
-            } else {
-                sibling
-            };
-            SetWindowPos(surface, after, 0, 0, 0, 0, PLACE);
+    unsafe fn insert(self, surface: HWND, anchor: HWND) {
+        let mut sibling = GetWindow(self.0, GW_HWNDPREV);
+        for _ in 0..128 {
+            if sibling == surface {
+                return;
+            }
+            if sibling == 0 || topmost(sibling) {
+                if anchor == 0 {
+                    SetWindowPos(surface, HWND_TOP, 0, 0, 0, 0, PLACE);
+                }
+                return;
+            }
+            if anchor == 0 || sibling == anchor || IsWindowVisible(sibling) != 0 {
+                SetWindowPos(surface, sibling, 0, 0, 0, 0, PLACE);
+                return;
+            }
+            sibling = GetWindow(sibling, GW_HWNDPREV);
         }
     }
 
@@ -160,7 +193,7 @@ impl Desktop {
             } else if !restore && !self.covers(surface) {
                 return;
             }
-            self.insert(surface);
+            self.insert(surface, 0);
             if !self.covers(surface) {
                 return;
             }
@@ -181,7 +214,14 @@ impl Desktop {
             if anchor != 0 {
                 SetWindowPos(anchor, HWND_TOPMOST, 0, 0, 0, 0, PLACE);
                 SetWindowPos(anchor, HWND_NOTOPMOST, 0, 0, 0, 0, PLACE);
-                self.insert(surface);
+                if local(anchor)
+                    && !topmost(anchor)
+                    && IsWindowVisible(anchor) == 0
+                    && GetWindow(anchor, GW_OWNER) == 0
+                    && !self.covers(anchor)
+                {
+                    self.insert(surface, anchor);
+                }
                 DestroyWindow(anchor);
             }
         }
