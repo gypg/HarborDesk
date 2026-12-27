@@ -81,7 +81,7 @@ mod native {
         OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
     };
 
-    fn process_stem_for_pid(pid: u32) -> Option<String> {
+    pub(crate) fn process_image(pid: u32) -> Option<String> {
         if pid == 0 {
             return None;
         }
@@ -97,18 +97,38 @@ mod native {
             if ok == 0 || size == 0 {
                 return None;
             }
-            let path = String::from_utf16_lossy(&buf[..size as usize]);
-            let file_name = path.rsplit(['\\', '/']).next().unwrap_or("");
-            let stem = file_name
-                .strip_suffix(".exe")
-                .or_else(|| file_name.strip_suffix(".EXE"))
-                .unwrap_or(file_name)
-                .to_ascii_lowercase();
-            if stem.is_empty() {
-                None
-            } else {
-                Some(stem)
+            Some(String::from_utf16_lossy(&buf[..size as usize]).to_ascii_lowercase())
+        }
+    }
+
+    fn process_stem_for_pid(pid: u32) -> Option<String> {
+        let path = process_image(pid)?;
+        let name = path.rsplit(['\\', '/']).next()?;
+        let stem = name.strip_suffix(".exe").unwrap_or(name);
+        (!stem.is_empty()).then(|| stem.to_string())
+    }
+
+    pub(crate) fn active_cloudmusic() -> Option<(u32, String)> {
+        use windows::Win32::Media::Audio::AudioSessionStateActive;
+        unsafe {
+            let enumerator: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+            let device = enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia).ok()?;
+            let manager = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None).ok()?;
+            let list = manager.GetSessionEnumerator().ok()?;
+            let mut active = None;
+            for index in 0..list.GetCount().ok()?.min(128) {
+                let Ok(session) = list.GetSession(index) else { continue };
+                if session.GetState().ok() != Some(AudioSessionStateActive) { continue; }
+                let Ok(control) = session.cast::<IAudioSessionControl2>() else { continue };
+                let Ok(pid) = control.GetProcessId() else { continue };
+                let Some(image) = process_image(pid) else { continue };
+                if image.ends_with("\\cloudmusic.exe") {
+                    if active.as_ref().is_some_and(|(other, _)| *other != pid) { return None; }
+                    active = Some((pid, image));
+                }
             }
+            active
         }
     }
 
@@ -216,6 +236,9 @@ mod native {
         }
     }
 }
+
+#[cfg(windows)]
+pub(crate) use native::{active_cloudmusic, process_image};
 
 pub(crate) fn adjust_source_volume(
     source_id: &str,

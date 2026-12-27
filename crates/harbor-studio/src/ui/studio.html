@@ -1754,6 +1754,15 @@ svg { display: block; }
 .surface-editor button:disabled { opacity:.4; cursor:default; }
 .surface-editor select { padding: 0 10px; max-width: 160px; color: var(--text); border:1px solid var(--border); background:var(--control-bg); height:32px; border-radius:10px; }
 .surface-editor option { color:CanvasText; background:Canvas; }
+.music-session .setting-row { gap: 12px; flex-wrap: wrap; }
+.music-session .row-copy { min-width: 0; flex: 1 1 190px; overflow-wrap: anywhere; }
+.music-session [hidden] { display: none; }
+.music-session select { padding: 0 10px; max-width: min(248px,100%); color:var(--text); background:var(--control-bg); border:1px solid var(--border); height:32px; border-radius:10px; }
+.music-session option { color:CanvasText; background:Canvas; }
+#musicCover { width:54px; height:54px; border-radius:11px; object-fit:cover; }
+#musicControls { display:flex; flex-wrap:wrap; gap:6px; }
+#musicControls:empty { display:none; }
+#musicLyric.synced { color:var(--accent); font-weight:600; }
 .corner-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:10px; }
 .corner-control { display:flex; justify-content:space-between; gap:8px; align-items:center; background:var(--control-bg); padding:10px; border-radius:12px; font-size:13px; }
 .corner-control select { min-width:0; flex:1; font:inherit; }
@@ -5182,27 +5191,64 @@ svg { display: block; }
     clearTimeout(musicPoll);
     if (activeDetail !== 'music' || document.hidden) return;
     const ticket = ++musicRequest;
-    const result = await rpc('getMusicSession');
+    const cover = document.getElementById('musicCover');
+    const result = await rpc('getMusicSession', {coverTarget:Number(cover?.dataset.target || 0)});
     if (ticket !== musicRequest) return;
     const song = result?.data;
     const controls = document.getElementById('musicControls');
     if (!controls) return;
     const title = document.getElementById('musicNow');
     const subtitle = document.getElementById('musicProgress');
+    const player = document.getElementById('musicPlayer');
+    const source = document.getElementById('musicSource');
+    const lyric = document.getElementById('musicLyric');
+    player.hidden = !song?.players?.length;
+    lyric.classList.toggle('synced', !!song?.lyric);
+    if (song?.hasCover && song.cover?.startsWith('data:image/png;base64,')) {
+      cover.src = song.cover;
+      cover.dataset.target = String(song.target);
+    } else if (!song?.hasCover || cover.dataset.target !== String(song.target)) {
+      cover.removeAttribute('src');
+      delete cover.dataset.target;
+    }
+    cover.hidden = !cover.dataset.target;
     if (song) {
       title.textContent = [song.title, song.artist].filter(Boolean).join(' · ');
       const time = song.duration > 0 && Number.isFinite(song.position)
         ? `${trackTime(song.position)} / ${trackTime(song.duration)}` : '未提供进度';
-      subtitle.textContent = `${song.platform} · ${song.playing ? '播放中' : '已暂停'} · ${time}`;
-      if (controls.dataset.target !== String(song.target)) {
+      const state = song.audioOnly ? '检测到音频' : song.playing ? '播放中' : '已暂停';
+      subtitle.textContent = [song.untitled ? '' : song.platform,state,time].filter(Boolean).join(' · ');
+      const messages = {
+        track:'等待播放器提供曲名和歌手', clock:'等待播放进度，暂时无法同步歌词',
+        loading:'正在匹配同步歌词…', unavailable:'暂无匹配的同步歌词，稍后自动重试',
+        instrumental:'纯音乐', synced:'同步歌词已就绪'
+      };
+      lyric.textContent = song.lyric ? `♪ ${song.lyric}` : messages[song.lyricStatus] || '';
+      const origin = song.audioOnly ? '音频会话' : 'Windows 系统媒体会话';
+      source.textContent = `${origin}${song.caption ? ' + 网易云窗口曲名' : ''}。` + (song.audioOnly
+        ? '请在播放器设置中开启系统媒体控制（SMTC，如有），再切歌获取封面和快控。'
+        : '可指定一个播放器，或自动跟随正在播放的音乐。');
+      const choices = JSON.stringify([song.players, song.pinned ? song.target : 0]);
+      if (!player.hidden && player.dataset.choices !== choices) {
+        player.replaceChildren(new Option('自动跟随播放','0'), ...song.players.map(item =>
+          new Option(item.untitled ? item.platform : `${item.platform} · ${item.title}`, String(item.target))));
+        player.value = song.pinned ? String(song.target) : '0';
+        player.dataset.choices = choices;
+      }
+      if (song.audioOnly) {
+        delete controls.dataset.target;
+        controls.replaceChildren();
+      } else if (controls.dataset.target !== String(song.target)) {
         controls.dataset.target = String(song.target);
         controls.innerHTML = `<button class="action-pill" data-media-cmd="prev">上一首</button>
           <button class="action-pill primary" data-media-cmd="${song.playing ? 'pause' : 'resume'}">${song.playing ? '暂停' : '继续'}</button>
           <button class="action-pill" data-media-cmd="next">下一首</button>`;
       }
     } else {
-      title.textContent = result?.error || '当前没有可控制的系统音乐会话';
-      subtitle.textContent = '请在桌面音乐播放器中播放歌曲，或从本地曲库打开独立播放面板';
+      title.textContent = result?.error || '正在等待音乐播放器';
+      subtitle.textContent = '打开桌面音乐播放器并播放一首歌。浏览器和哔哩哔哩等视频来源会被过滤。';
+      source.textContent = '频谱和媒体快捷键可以独立工作。若没有曲名，请检查播放器是否已开启系统媒体控制（SMTC）。';
+      lyric.textContent = '';
       delete controls.dataset.target;
       controls.replaceChildren();
     }
@@ -6178,10 +6224,15 @@ svg { display: block; }
       body.innerHTML = `
         <h3 class="settings-page-title">音乐与音频频谱</h3>
         <div class="group-label">系统媒体实时控制（${esc(outDev)}）</div>
-        <div class="setting-group">
+        <div class="setting-group music-session">
           <div class="setting-row">
-            <div class="row-copy" style="min-width:0;overflow-wrap:anywhere"><div id="musicNow" class="row-title">正在读取系统音乐会话…</div><div id="musicProgress" class="row-desc"></div></div>
-            <div id="musicControls" style="display:flex;gap:8px;flex-shrink:0;"></div>
+            <img id="musicCover" alt="专辑封面" hidden>
+            <div class="row-copy"><div id="musicNow" class="row-title">正在读取系统音乐会话…</div><div id="musicProgress" class="row-desc"></div><div id="musicLyric" class="row-desc"></div></div>
+            <div id="musicControls"></div>
+          </div>
+          <div class="setting-row">
+            <div class="row-copy"><label class="row-title" for="musicPlayer">播放器来源</label><div id="musicSource" class="row-desc"></div></div>
+            <select id="musicPlayer" hidden></select>
           </div>
           <div class="setting-row">
             <div class="row-copy"><div class="row-title">桌面音频频谱</div><div class="row-desc">基于 WASAPI 系统音频环回，桌面实时呈现律动柱 / 液态波 / 霓虹块</div></div>
@@ -6197,18 +6248,18 @@ svg { display: block; }
           <div class="setting-row">
             <div class="row-copy">
               <div class="row-title">${uiText('正在播放','正在播放','Now Playing')}</div>
-              <div class="row-desc">${uiText('顶栏空间足够时，点击曲名可暂停、继续或切歌。','頂部空間足夠時，點選曲名可暫停、繼續或切歌。','When space allows, click the song in the menu bar to pause, resume or skip.')}</div>
+              <div class="row-desc">${uiText('顶栏「正在播放」显示曲名和可用的封面、进度。匹配到 LRCLIB 同步歌词后逐行显示。点击可选播放器和快控。','頂欄「正在播放」顯示曲名和可用的封面、進度。找到 LRCLIB 同步歌詞後逐行顯示。點選可切換播放器與控制播放。','Now Playing shows the track, available artwork and progress, and synced lines from LRCLIB. Click for players and controls.')}</div>
             </div>
             ${top.enabled ? `<button class="action-pill" data-detail="menubar">${uiText('顶栏设置','頂部狀態列設定','Menu Bar Settings')}</button>`
               : `<button class="action-pill primary" data-menubar-toggle="1">${uiText('开启顶栏','開啟頂部狀態列','Show Menu Bar')}</button>`}
           </div>
         </div>` : `
-        <div class="group-label">灵动岛歌词与快控（Melos 深度融合）</div>
+        <div class="group-label">灵动岛歌词与快控</div>
         <div class="setting-group">
           <div class="setting-row">
             <div class="row-copy">
-              <div class="row-title">自动实时滚动歌词（GSMTC + LRCLIB）</div>
-              <div class="row-desc">使用网易云、QQ 音乐、酷狗、酷我、汽水、波点、洛雪、Spotify、Apple Music、foobar2000 等桌面音乐播放器播放时（自动过滤浏览器与视频软件防误触），顶部灵动岛自动同步封面、进度条并滚动显示当前歌词（♪），无需额外外挂程序</div>
+              <div class="row-title">跟随播放逐行显示歌词</div>
+              <div class="row-desc">灵动岛显示曲名和播放器提供的封面、进度。曲名、歌手和进度齐全时，自动从 LRCLIB 匹配同步歌词；缺少歌词时保留曲目信息。</div>
             </div>
             <div style="display:flex;gap:8px;flex-shrink:0;">
               ${top.running
@@ -6219,9 +6270,9 @@ svg { display: block; }
           <div class="setting-row">
             <div class="row-copy">
               <div class="row-title">灵动岛滚轮独立调音与切歌</div>
-              <div class="row-desc">音乐播放时，光标悬停在缩略灵动岛上直接滚动滚轮 = 仅调节当前音乐软件独立音量；按住 Shift + 滚轮 = 切上一首 / 下一首；展开灵动岛后滚轮 = 切换标签页</div>
+              <div class="row-desc">在收起的灵动岛上滚动调节播放器音量，找不到对应音频会话时调节系统音量。播放器支持快控时，按住 Shift 滚动可切歌。展开后滚动切换标签页。</div>
             </div>
-            <span class="badge-tag">${top.running ? '灵动岛运行中' : '需开启灵动岛'}</span>
+            <span class="badge-tag" style="white-space:nowrap">${top.running ? '灵动岛运行中' : '需开启灵动岛'}</span>
           </div>
         </div>`}
         <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;">
@@ -6998,6 +7049,18 @@ svg { display: block; }
     }
   });
   document.addEventListener('change', async e => {
+    if (e.target.id === 'musicPlayer') {
+      const player = e.target;
+      ++musicRequest;
+      clearTimeout(musicPoll);
+      player.disabled = true;
+      const result = await rpc('selectMusicSession', {target:Number(player.value)});
+      player.disabled = false;
+      delete player.dataset.choices;
+      if (!result?.ok) toast(result?.error);
+      musicPoll = setTimeout(refreshMusicSession, 320);
+      return;
+    }
     if (e.target.matches('[data-size-field]')) {
       const field = e.target;
       if (!dockDraft || !field.value) return cancelDockSize();

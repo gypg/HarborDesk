@@ -198,6 +198,7 @@ struct BarCanvas {
     fmt_bold: IDWriteTextFormat,
     fmt_telemetry: IDWriteTextFormat,
     wp_bmp: Option<(u64, ID2D1Bitmap)>,
+    cover: Option<(String, ID2D1Bitmap)>,
 }
 
 impl BarCanvas {
@@ -248,7 +249,20 @@ impl BarCanvas {
             fmt_bold,
             fmt_telemetry,
             wp_bmp: None,
+            cover: None,
         })
+    }
+
+    unsafe fn sync_cover(&mut self, art: Option<&harbor_activity_island::AlbumArt>) {
+        let Some(art) = art else { self.cover = None; return };
+        if self.cover.as_ref().is_some_and(|(key, _)| key == &art.key) { return; }
+        let props = D2D1_BITMAP_PROPERTIES {
+            pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+            dpiX: 96.0, dpiY: 96.0,
+        };
+        self.cover = self.rt.CreateBitmap(
+            D2D_SIZE_U { width: art.width, height: art.height }, Some(art.bgra.as_ptr().cast()), art.width * 4, &props,
+        ).ok().map(|bitmap| (art.key.clone(), bitmap));
     }
 
     unsafe fn ensure_wallpaper_strip(&mut self, mon: RECT, h_px: i32) {
@@ -722,11 +736,17 @@ impl BarCanvas {
                             let track = media_track(item);
                             meter.paint(&self.rt, &self.brush, Some(&card), track.to_d2d(), 1.0);
                         }
+                        let mut inset = 7.0;
                         if let Some(playing) = media_playing {
-                            self.draw_now_playing_bars(item.rect.x + 8.0, cy, playing, eq_phase, dark,
+                            if let Some((_, cover)) = &self.cover {
+                                let dest = DipRect::new(item.rect.x + inset, cy - 7.5, 15.0, 15.0).to_d2d();
+                                self.rt.DrawBitmap(cover, Some(&dest), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+                                inset += 19.0;
+                            }
+                            self.draw_now_playing_bars(item.rect.x + inset + 1.0, cy, playing, eq_phase, dark,
                                 progress.map_or(accent_rgb, Gauge::tip));
+                            inset += 14.0;
                         }
-                        let inset = if media_playing.is_some() { 21.0 } else { 7.0 };
                         let text_rect = DipRect::new(
                             item.rect.x + inset,
                             item.rect.y,
@@ -934,12 +954,12 @@ impl BarState {
 
     fn poll_media(&mut self) {
         let system = self.media_observer.as_ref();
-        self.media = if system.is_some_and(|observer| observer.pinned()) {
-            system.and_then(|observer| observer.latest())
-        } else {
-            self.local_observer.as_mut().and_then(|observer| observer.poll())
-                .or_else(|| system.and_then(|observer| observer.latest()))
-        };
+        let external = system.and_then(|observer| observer.latest());
+        let local = self.local_observer.as_mut().and_then(|observer| observer.poll());
+        self.media = if harbor_activity_island::prefer_local(
+            local.as_ref().map(|track| track.playing), external.as_ref().map(|track| track.playing),
+            system.is_some_and(|observer| observer.pinned()),
+        ) { local } else { external };
         self.lyric_line = self.media.as_ref().filter(|track| track.playing && self.primary() == Some(Activity::Media))
             .and_then(|track| system?.lyric(track.target));
     }
@@ -1319,7 +1339,7 @@ fn rebuild_layout(state: &mut BarState, w_dip: f32) {
             BarAction::ControlCenter => 30.0,
             BarAction::Telemetry if !state.sampler.is_active() => 156.0,
             BarAction::Telemetry => (measure(true) + 18.0).clamp(156.0, 340.0),
-            BarAction::NowPlaying => (measure(true) + 30.0).clamp(76.0, 220.0),
+            BarAction::NowPlaying => (measure(true) + if canvas.cover.is_some() { 49.0 } else { 30.0 }).clamp(76.0, 220.0),
             _ => (measure(false) + 16.0).clamp(36.0, 170.0),
         };
         items.push(HitItem { action, rect: DipRect::new(0.0, 0.0, width, BAR_H_DIP), label, bold });
@@ -1336,9 +1356,12 @@ fn render_bar(hwnd: HWND) {
         if s.canvas.is_none() {
             s.canvas = unsafe { BarCanvas::new().ok() };
         }
+        let cover = s.media.as_ref().filter(|_| s.primary() == Some(Activity::Media) && !s.showing_focus_alert())
+            .and_then(|track| track.artwork.as_deref());
         if let Some(canvas) = s.canvas.as_mut() {
             unsafe {
                 canvas.ensure_wallpaper_strip(s.mon_rect, h_px);
+                canvas.sync_cover(cover);
             }
         }
         if let Some((_, label)) = s.seeking() {
@@ -1833,7 +1856,7 @@ unsafe fn show_now_playing_dropdown(hwnd: HWND) {
     let players = observer.as_ref().map(|observer| observer.players()).unwrap_or_default();
     if let Some(observer) = observer.as_ref().filter(|_| !players.is_empty()) {
         let mut options = vec![modern_menu::Entry::checked(MENU_SOURCE,
-            bar_text("自动选择 · 本地优先", "自動選擇 · 本機優先", "Auto · local first"), modern_menu::Icon::Spark, !observer.pinned())];
+            bar_text("自动跟随播放", "自動跟隨播放", "Follow playback"), modern_menu::Icon::Spark, !observer.pinned())];
         for (index, track) in players.iter().enumerate() {
             options.push(modern_menu::Entry::checked(MENU_SOURCE + 1 + index as u32,
                 format!("{} · {}", track.platform, truncate_chars(&track.title, 20)), modern_menu::Icon::Layers,
@@ -1852,16 +1875,19 @@ unsafe fn show_now_playing_dropdown(hwnd: HWND) {
                 truncate_chars(&media.artist, 12)
             )
         };
-        entries.extend([
-            modern_menu::Entry::Separator,
-            modern_menu::Entry::Header(header),
-            modern_menu::Entry::action(
+        entries.extend([modern_menu::Entry::Separator, modern_menu::Entry::Header(header)]);
+        if media.origin == harbor_activity_island::MediaOrigin::Audio {
+            entries.push(modern_menu::Entry::Header(bar_text("在播放器中开启系统媒体控制", "在播放器中開啟系統媒體控制", "Enable system media controls in the player").into()));
+        } else {
+            entries.extend([modern_menu::Entry::action(
                 MENU_MEDIA_TOGGLE,
                 if media.playing { bar_text("暂停播放", "暫停播放", "Pause") } else { bar_text("继续播放", "繼續播放", "Play") },
                 modern_menu::Icon::Spark,
             ),
             modern_menu::Entry::action(MENU_MEDIA_PREV, bar_text("上一曲", "上一首", "Previous"), modern_menu::Icon::Open),
-            modern_menu::Entry::action(MENU_MEDIA_NEXT, bar_text("下一曲", "下一首", "Next"), modern_menu::Icon::Open),
+            modern_menu::Entry::action(MENU_MEDIA_NEXT, bar_text("下一曲", "下一首", "Next"), modern_menu::Icon::Open)]);
+        }
+        entries.extend([
             modern_menu::Entry::Separator,
             modern_menu::Entry::action(162, bar_text("打开本地音乐播放器", "開啟本機音樂播放器", "Local Music Player"), modern_menu::Icon::Layers),
         ]);

@@ -63,13 +63,36 @@ pub(crate) struct Session {
     observer: Option<harbor_activity_island::SystemMediaObserver>,
 }
 
+#[cfg(windows)]
+fn artwork_url(cover: &harbor_activity_island::AlbumArt) -> String {
+    let mut rgba = cover.bgra.to_vec();
+    for pixel in rgba.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+        let alpha = pixel[3];
+        if alpha != 0 && alpha != 255 {
+            for channel in &mut pixel[..3] {
+                *channel = (u16::from(*channel) * 255 / u16::from(alpha)).min(255) as u8;
+            }
+        }
+    }
+    let png = crate::apps::encode_rgba_png(cover.width, cover.height, &rgba);
+    format!("data:image/png;base64,{}", crate::apps::base64_encode(&png))
+}
+
 impl Session {
     #[cfg(windows)]
     pub(crate) fn request(&mut self, name: &str, payload: &Value) -> Result<Value, String> {
-        use harbor_activity_island::{MusicAction, SystemMediaObserver};
+        use harbor_activity_island::{LyricStatus, MediaOrigin, MusicAction, SystemMediaObserver};
 
         if name == "releaseMusicSession" {
             self.observer = None;
+            return Ok(Value::Null);
+        }
+        if name == "selectMusicSession" {
+            let target = payload["target"].as_u64().ok_or("请选择播放器")?;
+            if !self.observer.as_ref().is_some_and(|observer| observer.select((target != 0).then_some(target))) {
+                return Err("播放器已变化，请重新选择".into());
+            }
             return Ok(Value::Null);
         }
         if name == "controlMusicSession" {
@@ -90,11 +113,27 @@ impl Session {
             self.observer = SystemMediaObserver::start();
         }
         let observer = self.observer.as_ref().ok_or("无法读取系统媒体会话")?;
-        Ok(observer.latest().map(|item| json!({
+        let Some(item) = observer.latest() else { return Ok(Value::Null) };
+        let players: Vec<_> = observer.players().into_iter().map(|player| json!({
+            "target":player.target, "platform":player.platform, "title":player.title, "untitled":player.untitled,
+        })).collect();
+        let (status, line) = match observer.lyric_status(item.target) {
+            Some(LyricStatus::MissingTrack) => ("track", None),
+            Some(LyricStatus::MissingClock) => ("clock", None),
+            Some(LyricStatus::Unavailable) => ("unavailable", None),
+            Some(LyricStatus::Instrumental) => ("instrumental", None),
+            Some(LyricStatus::Synced(line)) => ("synced", line),
+            _ => ("loading", None),
+        };
+        let cover = item.artwork.as_deref().filter(|_| payload["coverTarget"].as_u64() != Some(item.target)).map(artwork_url);
+        Ok(json!({
             "target":item.target, "title":item.title, "artist":item.artist,
             "platform":item.platform, "playing":item.playing,
             "position":item.position_secs, "duration":item.duration_secs,
-        })).unwrap_or(Value::Null))
+            "players":players, "pinned":observer.pinned(), "untitled":item.untitled,
+            "audioOnly":item.origin == MediaOrigin::Audio, "caption":item.origin != MediaOrigin::System && !item.untitled,
+            "hasCover":item.artwork.is_some(), "cover":cover, "lyricStatus":status, "lyric":line,
+        }))
     }
 
     #[cfg(not(windows))]
@@ -141,5 +180,7 @@ mod tests {
         let result = session.request("controlMusicSession", &json!({"target":2,"action":"next"}));
         #[cfg(windows)]
         assert!(result.is_err() && session.observer.is_none());
+        #[cfg(windows)]
+        assert!(session.request("selectMusicSession", &json!({"target":5})).is_err() && session.observer.is_none());
     }
 }

@@ -779,7 +779,12 @@ type Slot = RefCell<State>;
 
 impl State {
     fn local_active(&self) -> bool {
-        self.view.active && !(self.external_pinned && self.external_media.is_some())
+        crate::prefer_local(self.view.active.then(|| self.music.as_ref().is_some_and(|music| music.playing)),
+            self.external_media.as_ref().map(|media| media.playing), self.external_pinned)
+    }
+
+    fn read_only_media(&self) -> bool {
+        !self.local_active() && self.external_media.as_ref().is_some_and(|media| media.origin == crate::MediaOrigin::Audio)
     }
 
     fn update_music(&mut self, reader: Option<&MusicReader>, observation: &Observation) {
@@ -1051,8 +1056,9 @@ fn build_model(s: &State) -> RenderModel {
         };
     }
 
-    let has_media_controls = activity == Some(Activity::Media);
-    let playing = playing_opt == Some(true) && has_media_controls;
+    let is_media = activity == Some(Activity::Media);
+    let has_media_controls = is_media && !s.read_only_media();
+    let playing = playing_opt == Some(true) && is_media;
 
     let (cpu_pct, gpu_pct, mem_pct, cpu_ratio, cpu_meta, gpu_ratio, gpu_meta, mem_ratio, mem_meta, net_summary) =
         if let Some(msg) = &s.perf_status_override {
@@ -1240,7 +1246,7 @@ fn build_model(s: &State) -> RenderModel {
     let stash_copied_flash = s.stash_copied_until.is_some_and(|u| now_inst < u);
     let (album_art, media_progress) = if s.local_active() && has_media_controls {
         (None, s.local_progress.clone())
-    } else if has_media_controls {
+    } else if is_media {
         if let Some(ext) = &s.external_media {
             let prog = ext.timeline.and_then(|tl| {
                 if tl.duration_secs > 1.0 {
@@ -1757,7 +1763,7 @@ fn render(hwnd: HWND) {
             String::new()
         };
         let playing_opt = s.media_playing();
-        let has_media_controls = playing_opt.is_some() && s.reminder.is_none();
+        let has_media_controls = playing_opt.is_some() && s.reminder.is_none() && !s.read_only_media();
         let playing = playing_opt.unwrap_or(false) && s.reminder.is_none();
         let prev_active = s.active;
         s.active = active_view;
@@ -1913,7 +1919,7 @@ fn refresh_live_seconds(state: &mut State) -> bool {
         state.clock_week_label = format!("本周进度 {}%", (week_prog * 100.0).round() as u32);
         state.sec_tick_due = now + std::time::Duration::from_millis(250);
         repaint = true;
-    } else if state.expanded
+    } else if state.primary() == Some(Activity::Media)
         && !state.local_active()
         && state.reminder.is_none()
         && state.external_media.as_ref().is_some_and(|ext| {
@@ -3350,7 +3356,7 @@ unsafe fn show_context_menu(hwnd: HWND) {
     if let Some(observer) = observer.as_ref().filter(|_| !players.is_empty()) {
         let current = observer.latest().map(|track| track.target);
         let mut options = vec![menu::Entry::checked(PLAYER_MENU,
-            tr(lang, "自动选择 · 本地优先", "自動選擇 · 本機優先", "Auto · local first"), menu::Icon::Center, !observer.pinned())];
+            tr(lang, "自动跟随播放", "自動跟隨播放", "Follow playback"), menu::Icon::Center, !observer.pinned())];
         for (index, player) in players.iter().enumerate() {
             let title: String = player.title.chars().take(22).collect();
             options.push(menu::Entry::checked(PLAYER_MENU + index as u32 + 1,
@@ -3665,6 +3671,10 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                         (s.expanded, next, hm, src, plat, acc)
                     };
                     if shift_down && has_media {
+                        if cell.borrow().read_only_media() {
+                            trigger_toast_kind(hwnd, "请在播放器中开启系统媒体控制", media_accent, false, 1800);
+                            return 0;
+                        }
                         let act = if delta > 0 {
                             HitAction::Previous
                         } else {
@@ -4542,6 +4552,19 @@ mod tests {
             idle_footer: "暂无媒体或提醒".into(),
             hover_action: None,
             pressed_action: None,
+        }
+    }
+
+    #[test]
+    fn audio_only_keeps_activity_switching_without_transport_or_seek_targets() {
+        for expanded in [false, true] {
+            let mut model = sample_model(expanded, true, true, false, false, ExpandTab::Monitor);
+            model.has_media_controls = false;
+            model.activity_count = 2;
+            model.media_progress = Some((0.25, "0:30 / 2:00".into()));
+            let zones = hit_zones(&model);
+            assert!(zones.iter().any(|zone| zone.action == HitAction::CycleActivity));
+            assert!(!zones.iter().any(|zone| matches!(zone.action, HitAction::Previous | HitAction::Next | HitAction::PlayPause | HitAction::Seek)));
         }
     }
 

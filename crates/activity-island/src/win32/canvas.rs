@@ -1952,7 +1952,7 @@ impl IslandCanvas {
                 .SetColor(&rgba(if hovered { 0x38BDF8 } else { 0x0EA5E9 }, 0.95 * alpha));
             self.rt.FillRoundedRectangle(&btn_rr, &self.brush);
             self.draw_text(&m.complete_label, &self.fmt_pill_btn, btn, 0x081018, alpha);
-        } else if m.has_media_controls {
+        } else if m.activity == Some(Activity::Media) {
             let media_h = if m.media_progress.is_some() { 78.0 } else { 68.0 };
             let rr = D2D1_ROUNDED_RECT {
                 rect: DipRect::new(card_x, bot_y, card_w, media_h).to_d2d(),
@@ -1996,7 +1996,8 @@ impl IslandCanvas {
             );
 
             let txt_x = card_x + 66.0;
-            let txt_w = (px + pw - 134.0 - txt_x).max(60.0);
+            let trailing = if m.has_media_controls { 134.0 } else { 28.0 };
+            let txt_w = (px + pw - trailing - txt_x).max(60.0);
             self.draw_text(
                 &m.status_badge,
                 &self.fmt_caption,
@@ -2040,6 +2041,7 @@ impl IslandCanvas {
                 );
             }
 
+            if !m.has_media_controls { return; }
             // Transport controls: Prev / PlayPause / Next
             let prev_r = DipRect::new(px + pw - 122.0, by, 30.0, 30.0);
             let play_r = DipRect::new(px + pw - 86.0, by - 2.0, 34.0, 34.0);

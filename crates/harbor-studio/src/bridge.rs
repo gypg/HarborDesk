@@ -3583,7 +3583,7 @@ impl StudioBridge {
                     }
                 }
             }
-            "getMusicSession" | "controlMusicSession" | "releaseMusicSession" => {
+            "getMusicSession" | "controlMusicSession" | "selectMusicSession" | "releaseMusicSession" => {
                 let result = self.music.request(&req.action, &req.payload);
                 (None, crate::music::reply(&id, result))
             }

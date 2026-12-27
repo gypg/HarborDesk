@@ -3,17 +3,46 @@
 //! HarborDock's own local queue are excluded to prevent noise or duplicate display.
 
 use crate::{MusicAction, SeekDrag, SeekRange, View};
-use std::{sync::Arc, time::Instant};
+use std::{sync::Arc, time::{Duration, Instant}};
 
 mod confirmation;
+mod netease;
 
-#[derive(Clone, Debug)]
-pub(crate) struct AlbumArt {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AlbumArt {
     pub width: u32,
     pub height: u32,
     pub bgra: Arc<[u8]>,
     pub accent_rgb: u32,
     pub key: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MediaOrigin {
+    #[default]
+    System,
+    Caption,
+    Audio,
+}
+
+#[derive(Default)]
+struct ArtworkCache {
+    key: String,
+    image: Option<Arc<AlbumArt>>,
+    retry_at: Option<Instant>,
+}
+
+impl ArtworkCache {
+    fn load(&mut self, key: String, now: Instant, read: impl FnOnce(String) -> Option<Arc<AlbumArt>>) -> Option<Arc<AlbumArt>> {
+        if self.key != key {
+            *self = Self { key, ..Self::default() };
+        }
+        if self.image.is_none() && self.retry_at.is_none_or(|deadline| now >= deadline) {
+            self.image = read(self.key.clone());
+            self.retry_at = Some(now + Duration::from_secs(3));
+        }
+        self.image.clone()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -36,6 +65,7 @@ impl MediaTimeline {
 #[derive(Clone, Debug)]
 pub(crate) struct ExternalMediaSnapshot {
     pub target: u64,
+    pub origin: MediaOrigin,
     pub source_id: String,
     pub platform: String,
     pub title: String,
@@ -56,11 +86,12 @@ impl PartialEq for ExternalMediaSnapshot {
             (Some(a), Some(b)) => {
                 a.seek == b.seek && a.rate == b.rate && a.pending == b.pending
                     && (a.duration_secs - b.duration_secs).abs() < 0.5
-                    && (a.position_secs - b.position_secs).abs() < if self.playing { 1.5 } else { 0.05 }
+                    && (a.position_secs - b.position_secs).abs() < if self.playing && a.rate > 0.0 { 1.5 } else { 0.05 }
             }
             _ => false,
         };
         self.target == other.target
+            && self.origin == other.origin
             && self.source_id == other.source_id
             && self.platform == other.platform
             && self.title == other.title
@@ -82,6 +113,7 @@ impl ExternalMediaSnapshot {
         self.target = previous
             .filter(|last| {
                 last.source_id == self.source_id
+                    && last.origin == self.origin
                     && last.title == self.title
                     && last.artist == self.artist
                     && last.album == self.album
@@ -92,7 +124,7 @@ impl ExternalMediaSnapshot {
     }
 
     pub(crate) fn to_view(&self) -> View {
-        let state_label = if self.playing { "播放中" } else { "已暂停" };
+        let state_label = if self.origin == MediaOrigin::Audio { "音频活动" } else if self.playing { "播放中" } else { "已暂停" };
         let status = format!("{} · {}", self.platform, state_label);
         let mut details = Vec::new();
         match (self.artist.is_empty(), self.album.is_empty()) {
@@ -101,11 +133,17 @@ impl ExternalMediaSnapshot {
             (true, false) => details.push(self.album.clone()),
             (true, true) => {}
         }
-        details.push(format!("来源：{}", self.platform));
+        details.push(match self.origin {
+            MediaOrigin::Audio if self.title.is_empty() => "请在播放器中开启系统媒体控制".into(),
+            MediaOrigin::Audio => "窗口曲名 · 在播放器中控制".into(),
+            MediaOrigin::Caption => "窗口曲名 · 系统媒体控制".into(),
+            MediaOrigin::System if self.title.is_empty() => "等待播放器提供曲名".into(),
+            MediaOrigin::System => format!("来源：{}", self.platform),
+        });
         View {
             active: true,
             status,
-            title: self.title.clone(),
+            title: if self.title.is_empty() { self.platform.clone() } else { self.title.clone() },
             details: details.join("\r\n"),
         }
     }
@@ -188,11 +226,13 @@ pub fn is_external_music_source(source: &str) -> bool {
     if lower.is_empty() {
         return false;
     }
-    !EXCLUDED_SOURCES.iter().any(|key| lower.contains(key))
+    let program = lower.rsplit(['/', '\\']).next().unwrap_or_default();
+    !program.is_empty() && !EXCLUDED_SOURCES.iter().any(|key| program.contains(key))
 }
 
 pub fn friendly_platform_name(source: &str) -> &'static str {
     let lower = source.trim().to_ascii_lowercase();
+    if netease::source(&lower) { return "网易云音乐"; }
     for &(key, label) in KNOWN_PLATFORMS {
         if lower.contains(key) {
             return label;
@@ -213,6 +253,7 @@ pub fn player_program(source: &str) -> Option<&'static str> {
     if !is_external_music_source(&lower) { return None; }
     let file = lower.rsplit(['/', '\\']).next()?;
     let program = file.strip_suffix(".exe").unwrap_or(file);
+    if netease::source(program) { return Some("cloudmusic"); }
     match program {
         "spotifyab.spotifymusic_zpdnekdrzrea0!spotify" => Some("spotify"),
         "microsoft.zunemusic_8wekyb3d8bbwe!microsoft.zunemusic" => Some("microsoft.media.player"),
@@ -224,6 +265,7 @@ pub fn player_program(source: &str) -> Option<&'static str> {
 
 impl ExternalMediaSnapshot {
     pub(crate) fn controls(&self) -> Option<PlayerControls> {
+        if self.origin == MediaOrigin::Audio { return None; }
         let program = player_program(&self.source_id)?;
         (self.target != 0 && self.preview_actions.iter().any(Option::is_some)).then_some(PlayerControls {
             program, target: self.target, actions: self.preview_actions,
@@ -279,8 +321,18 @@ impl Roster {
             pinned = self.active.and_then(|old| previous.get(old))
                 .and_then(|identity| sessions.iter().position(|session| session == identity));
         }
-        let active = pinned.or_else(|| tracks.iter().position(|track| track.playing))
-            .or_else(|| (!tracks.is_empty()).then_some(0));
+        if pinned.is_none() && requested.is_none() && self.pinned {
+            if let Some(old) = self.current().filter(|track| netease::source(&track.source_id.to_ascii_lowercase())) {
+                let mut matches = tracks.iter().enumerate().filter(|(_, track)| {
+                    (old.origin == MediaOrigin::Audio) != (track.origin == MediaOrigin::Audio)
+                        && netease::source(&track.source_id.to_ascii_lowercase())
+                });
+                if let (Some((index, _)), None) = (matches.next(), matches.next()) { pinned = Some(index); }
+            }
+        }
+        let active = pinned.or_else(|| tracks.iter().enumerate()
+            .min_by_key(|(_, track)| (!track.playing, track.title.is_empty(), track.origin == MediaOrigin::Audio))
+            .map(|(index, _)| index));
         for (index, track) in tracks.iter_mut().enumerate() {
             let prior = previous.iter().position(|session| session == &sessions[index])
                 .filter(|old| (self.active == Some(*old)) == (active == Some(index)))
@@ -440,13 +492,21 @@ mod native {
             .and_then(|controls| controls.IsPlaybackPositionEnabled().ok()).unwrap_or(false)
             .then(|| SeekRange::from_ticks(start, end, tl.MinSeekTime().ok()?.Duration, tl.MaxSeekTime().ok()?.Duration))
             .flatten();
+        let reported_at = tl.LastUpdatedTime().map(|time| time.UniversalTime).unwrap_or(0);
+        let captured_at = if reported_at > 0 {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?;
+            let ticks = (now.as_nanos() / 100) as i64 + 116_444_736_000_000_000;
+            let elapsed = ticks.saturating_sub(reported_at);
+            let age = if (0..=dur_ticks).contains(&elapsed) { elapsed as u64 } else { 0 };
+            Instant::now().checked_sub(Duration::from_nanos(age.saturating_mul(100))).unwrap_or_else(Instant::now)
+        } else { Instant::now() };
         Some(MediaTimeline {
             seek,
             position_secs: pos_ticks as f64 / 10_000_000.0,
             duration_secs: dur_ticks as f64 / 10_000_000.0,
-            captured_at: Instant::now(),
+            captured_at,
             rate,
-            reported_at: tl.LastUpdatedTime().map(|time| time.UniversalTime).unwrap_or(0),
+            reported_at,
             pending: None,
         })
     }
@@ -550,10 +610,12 @@ mod native {
             self.latest.lock().is_ok_and(|roster| roster.pinned)
         }
 
-        pub(crate) fn lyric(&self, target: u64) -> Option<String> {
+        pub(crate) fn lyric_status(&self, target: u64) -> Option<crate::LyricStatus> {
             let roster = self.latest.lock().ok()?;
-            let track = roster.current().filter(|track| track.target == target && track.timeline.is_some())?;
-            self.lyrics.lock().ok()?.get_or_insert_with(LyricsSyncService::start).current_lyric(track)
+            let track = roster.current().filter(|track| track.target == target)?;
+            if track.title.is_empty() || track.artist.is_empty() { return Some(crate::LyricStatus::MissingTrack); }
+            if track.timeline.is_none() { return Some(crate::LyricStatus::MissingClock); }
+            self.lyrics.lock().ok()?.get_or_insert_with(LyricsSyncService::start).status(track)
         }
     }
 
@@ -597,7 +659,7 @@ mod native {
         op.GetResults()
     }
 
-    fn sample(session: &Session) -> Option<(ExternalMediaSnapshot, Option<IRandomAccessStreamReference>)> {
+    fn sample(session: &Session, verify: Option<&ExternalMediaSnapshot>) -> Option<(ExternalMediaSnapshot, Option<IRandomAccessStreamReference>)> {
         let source_id = session.SourceAppUserModelId().ok()?.to_string();
         if !is_external_music_source(&source_id) { return None; }
         let info = session.GetPlaybackInfo().ok()?;
@@ -606,9 +668,11 @@ mod native {
             PlaybackStatus::Paused => false,
             _ => return None,
         };
-        let props = bounded(session.TryGetMediaPropertiesAsync().ok()?, Duration::from_millis(450)).ok()?;
-        let title = props.Title().ok()?.to_string().trim().to_owned();
-        if title.is_empty() { return None; }
+        let props = session.TryGetMediaPropertiesAsync().ok()
+            .and_then(|op| bounded(op, Duration::from_millis(450)).ok());
+        let title = props.as_ref().and_then(|data| data.Title().ok()).unwrap_or_default().to_string().trim().to_owned();
+        let cloud = netease::source(&source_id.to_ascii_lowercase());
+        if title.is_empty() && !cloud { return None; }
         let preview_actions = player_program(&source_id).and_then(|_| info.Controls().ok()).map(|controls| {
             let toggle = if playing {
                 controls.IsPauseEnabled().unwrap_or(false).then_some(MusicAction::Pause)
@@ -618,18 +682,26 @@ mod native {
             [controls.IsPreviousEnabled().unwrap_or(false).then_some(MusicAction::Previous), toggle,
              controls.IsNextEnabled().unwrap_or(false).then_some(MusicAction::Next)]
         }).unwrap_or_default();
-        Some((ExternalMediaSnapshot {
+        let mut track = ExternalMediaSnapshot {
             target: 0,
+            origin: MediaOrigin::System,
             preview_actions,
             platform: friendly_platform_name(&source_id).to_owned(),
             source_id,
             title,
-            artist: props.Artist().unwrap_or_default().to_string().trim().to_owned(),
-            album: props.AlbumTitle().unwrap_or_default().to_string().trim().to_owned(),
+            artist: props.as_ref().and_then(|data| data.Artist().ok()).unwrap_or_default().to_string().trim().to_owned(),
+            album: props.as_ref().and_then(|data| data.AlbumTitle().ok()).unwrap_or_default().to_string().trim().to_owned(),
             playing,
             artwork: None,
             timeline: read_timeline(session),
-        }, props.Thumbnail().ok()))
+        };
+        if cloud {
+            netease::normalize(&mut track);
+            if verify.is_some_and(|previous| previous.origin == MediaOrigin::Caption) && !netease::confirm_caption(&mut track) {
+                return None;
+            }
+        }
+        Some((track, props.and_then(|data| data.Thumbnail().ok())))
     }
 
     fn dispatch_action(session: &Session, action: MusicAction) {
@@ -646,7 +718,7 @@ mod native {
 
     fn dispatch_preview(manager: &Manager, session: &Session, track: &ExternalMediaSnapshot, controls: PlayerControls, action: MusicAction, sent: Instant) {
         if sent.elapsed() >= Duration::from_secs(2) || !controls.actions.contains(&Some(action)) { return; }
-        let Some((mut live, _)) = sample(session) else { return };
+        let Some((mut live, _)) = sample(session, Some(track)) else { return };
         live.bind(Some(track));
         if live.controls() != Some(controls) { return; }
         let Ok(all) = manager.GetSessions() else { return };
@@ -672,7 +744,7 @@ mod native {
         sent: Instant,
     ) -> bool {
         if track.target != drag.target || sent.elapsed() >= Duration::from_secs(2) { return false; }
-        let Some((mut live, fresh_thumbnail)) = sample(session) else { return false };
+        let Some((mut live, fresh_thumbnail)) = sample(session, Some(track)) else { return false };
         live.bind(Some(track));
         *track = live;
         *thumbnail = fresh_thumbnail;
@@ -695,38 +767,58 @@ mod native {
         let Ok(_apartment) = Apartment::open() else {
             return;
         };
-        let Ok(manager) = Manager::RequestAsync()
-            .and_then(|op| bounded(op, Duration::from_secs(2)))
-        else {
-            return;
-        };
+        let mut manager = None;
+        let mut retry_manager = Instant::now();
+        let mut cloud = netease::Probe::default();
         let mut last = Roster::default();
         let mut previous = Vec::new();
         let mut pending = None;
         let mut requested = None;
         let mut pauses = 0usize;
-        let mut art_cache: Option<(String, Option<Arc<AlbumArt>>)> = None;
+        let mut art_cache = ArtworkCache::default();
         loop {
             let mut sessions = Vec::new();
             let mut tracks = Vec::new();
             let mut thumbnails = Vec::new();
             let mut programs = Vec::new();
             let mut complete = false;
-            if let Ok(all) = manager.GetSessions() {
+            if manager.is_none() && Instant::now() >= retry_manager {
+                manager = Manager::RequestAsync().and_then(|op| bounded(op, Duration::from_secs(2))).ok();
+                retry_manager = Instant::now() + Duration::from_secs(15);
+            }
+            if let Some(all) = manager.as_ref().and_then(|manager| manager.GetSessions().ok()) {
                 let started = Instant::now();
                 let count = all.Size().unwrap_or(0);
+                let preferred = manager.as_ref().and_then(|manager| manager.GetCurrentSession().ok());
+                let mut candidates = Vec::new();
                 complete = count <= 64;
                 for index in 0..count.min(64) {
-                    if sessions.len() == 8 || started.elapsed() >= Duration::from_millis(900) { complete = false; break; }
                     let Ok(session) = all.GetAt(index) else { complete = false; continue };
                     match session.SourceAppUserModelId() {
                         Ok(id) if !id.is_empty() => programs.extend(player_program(&id.to_string())),
                         _ => complete = false,
                     }
-                    let Some((track, thumbnail)) = sample(&session) else { continue };
-                    sessions.push(session);
+                    candidates.push(session);
+                }
+                candidates.sort_by_key(|session| preferred.as_ref() != Some(session));
+                for session in candidates {
+                    if sessions.len() == 8 || started.elapsed() >= Duration::from_millis(900) { complete = false; break; }
+                    let Some((track, thumbnail)) = sample(&session, None) else { continue };
+                    sessions.push(Some(session));
                     tracks.push(track);
                     thumbnails.push(thumbnail);
+                }
+            } else {
+                manager = None;
+            }
+            let mut netease_tracks = tracks.iter_mut().filter(|track| netease::source(&track.source_id.to_ascii_lowercase()));
+            if let Some(track) = netease_tracks.next() {
+                if netease_tracks.next().is_none() { cloud.supplement(track, None); }
+            } else if sessions.len() < 8 {
+                if let Some(track) = cloud.audio_track() {
+                    sessions.push(None);
+                    tracks.push(track);
+                    thumbnails.push(None);
                 }
             }
             let mut current = last.refresh(&previous, &sessions, tracks, requested.take());
@@ -735,32 +827,33 @@ mod native {
             if let Some(Command::Preview(controls, command, sent)) = action {
                 suppress_ambiguous(&mut current.tracks, &programs, complete);
                 if let Some(index) = current.tracks.iter().position(|track| track.controls() == Some(controls)) {
-                    dispatch_preview(&manager, &sessions[index], &current.tracks[index], controls, command, sent);
+                    if let (Some(manager), Some(session)) = (&manager, &sessions[index]) {
+                        dispatch_preview(manager, session, &current.tracks[index], controls, command, sent);
+                    }
                 }
             }
             if let Some(index) = current.active {
                 let track = &mut current.tracks[index];
-                let session = &sessions[index];
-                if let Some(Command::Seek(drag, sent)) = action {
-                    let latest = shared.lock().unwrap_or_else(|err| err.into_inner()).pending_since();
-                    if latest == Some(sent) {
-                        receipt = Some((sent, dispatch_seek(session, track, &mut thumbnails[index], drag, sent)));
+                match (&sessions[index], action) {
+                    (Some(session), Some(Command::Seek(drag, sent))) => {
+                        let latest = shared.lock().unwrap_or_else(|err| err.into_inner()).pending_since();
+                        if latest == Some(sent) {
+                            receipt = Some((sent, dispatch_seek(session, track, &mut thumbnails[index], drag, sent)));
+                        }
                     }
-                } else if let Some(Command::Action(target, action)) = action {
-                    if track.target == target {
-                        if let Some((mut live, _)) = sample(session) {
+                    (Some(session), Some(Command::Action(target, action))) if track.target == target => {
+                        if let Some((mut live, _)) = sample(session, Some(track)) {
                             live.bind(Some(track));
                             if live.target == target { dispatch_action(session, action); }
                         }
                     }
+                    _ => {}
                 }
-                let key = format!("{}|{}|{}|{}", track.source_id, track.title, track.artist, track.album);
-                if !art_cache.as_ref().is_some_and(|(cached, _)| cached == &key) {
-                    let art = thumbnails[index].as_ref().and_then(|thumb| decode_thumbnail_art(thumb, key.clone()));
-                    art_cache = Some((key, art));
-                }
-                track.artwork = art_cache.as_ref().and_then(|(_, art)| art.clone());
-            } else { art_cache = None; }
+                let key = format!("{:?}", (track.origin, &track.source_id, &track.title, &track.artist, &track.album));
+                track.artwork = art_cache.load(key, Instant::now(), |key| {
+                    decode_thumbnail_art(thumbnails[index].as_ref()?, key)
+                });
+            } else { art_cache = ArtworkCache::default(); }
             suppress_ambiguous(&mut current.tracks, &programs, complete);
             previous = sessions;
             let mut published = shared.lock().unwrap_or_else(|err| err.into_inner());
@@ -811,6 +904,7 @@ mod tests {
     fn seek_sample(position_secs: f64, playing: bool) -> ExternalMediaSnapshot {
         ExternalMediaSnapshot {
             target: 0,
+            origin: MediaOrigin::System,
             source_id: "player".into(),
             platform: "player".into(),
             title: "Song".into(),
@@ -932,6 +1026,73 @@ mod tests {
     }
 
     #[test]
+    fn late_art_retries_without_redecoding_or_showing_the_previous_cover() {
+        let start = Instant::now();
+        let mut cache = ArtworkCache::default();
+        assert!(cache.load("song".into(), start, |_| None).is_none());
+        assert!(cache.load("song".into(), start + Duration::from_secs(1), |_| panic!()).is_none());
+        let later = start + Duration::from_secs(3);
+        let first = cache.load("song".into(), later, |key| Some(Arc::new(AlbumArt {
+            width: 1, height: 1, bgra: Arc::from([10, 20, 30, 255]), accent_rgb: 0x1E140A, key,
+        }))).unwrap();
+        let again = cache.load("song".into(), later + Duration::from_secs(10), |_| panic!()).unwrap();
+        assert!(Arc::ptr_eq(&first, &again));
+        assert!(cache.load("next".into(), later, |_| None).is_none());
+    }
+
+    #[test]
+    fn paused_local_queue_yields_to_external_playback_but_never_overrides_a_pin() {
+        assert!(!crate::prefer_local(Some(false), Some(true), false));
+        assert!(!crate::prefer_local(Some(true), Some(false), true));
+        assert!(crate::prefer_local(Some(true), Some(true), false));
+        assert!(crate::prefer_local(Some(false), None, true));
+        assert!(!crate::prefer_local(None, Some(false), false));
+    }
+
+    #[test]
+    fn pinned_audio_upgrades_to_one_real_session_but_never_transfers_control_tickets() {
+        let mut track = seek_sample(14.0, true);
+        track.source_id = "cloudmusic.exe".into();
+        track.preview_actions[1] = Some(MusicAction::Pause);
+        let mut audio = track.clone();
+        audio.origin = MediaOrigin::Audio;
+        let mut pinned = Roster::default().refresh(&[], &[None::<u32>], vec![audio.clone()], None);
+        pinned.pinned = true;
+        let old = pinned.current().unwrap();
+        assert!(old.controls().is_none());
+        let other = seek_sample(8.0, true);
+        let current = pinned.refresh(&[None], &[Some(1), Some(2)], vec![other.clone(), track.clone()], None);
+        assert!(current.pinned && current.active == Some(1));
+        let live = current.current().unwrap().controls().unwrap();
+        assert_ne!(live.target, old.target);
+        let back = current.refresh(&[Some(1), Some(2)], &[Some(1), None], vec![other, audio], None);
+        assert!(back.pinned && back.current().unwrap().controls().is_none());
+        let ambiguous = pinned.refresh(&[None], &[Some(1), Some(2)], vec![track.clone(), track], None);
+        assert!(!ambiguous.pinned);
+    }
+
+    #[test]
+    fn netease_variants_resolve_to_one_player_without_accepting_browser_tabs() {
+        for source in ["163Music", "music.163", "NetEase", "NetEase.CloudMusic_123!CloudMusic", r"D:\Search\CloudMusic.exe"] {
+            assert!(is_external_music_source(source), "{source}");
+            assert_eq!(friendly_platform_name(source), "网易云音乐", "{source}");
+            assert_eq!(player_program(source), Some("cloudmusic"), "{source}");
+        }
+        for source in ["bilibili.exe", "msedge.cloudmusic", "chrome.music.163", "cloudmusic.exe.helper"] {
+            assert_eq!(player_program(source), None);
+        }
+    }
+
+    #[test]
+    fn automatic_follow_prefers_a_titled_player_over_empty_and_loading_sessions() {
+        let mut empty = seek_sample(0.0, true);
+        empty.title.clear();
+        let named = seek_sample(24.0, true);
+        let result = Roster::default().refresh(&[], &[1, 2], vec![empty, named], None);
+        assert_eq!(result.current().unwrap().title, "Song");
+    }
+
+    #[test]
     fn excludes_browsers_videos_and_harbordock_but_keeps_music_players() {
         assert!(is_external_music_source("cloudmusic.exe"));
         assert!(is_external_music_source("QQMusic.exe"));
@@ -957,6 +1118,7 @@ mod tests {
         assert_eq!(friendly_platform_name("unknown-player"), "系统媒体");
 
         let snap = ExternalMediaSnapshot {
+            origin: MediaOrigin::System,
             preview_actions: [None; 3],
             target: 0,
             source_id: "cloudmusic.exe".into(),
@@ -982,6 +1144,7 @@ mod tests {
         assert_eq!(player_program("browser-spotify.exe"), None);
         assert_eq!(player_program("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"), player_program("Spotify.exe"));
         let original = ExternalMediaSnapshot {
+            origin: MediaOrigin::System,
             target: 93, source_id: "CloudMusic.exe".into(), platform: "网易云音乐".into(),
             title: "一首歌".into(), artist: "歌手".into(), album: String::new(), playing: true,
             artwork: None, timeline: None, preview_actions: [None, Some(MusicAction::Pause), None],
@@ -1005,6 +1168,7 @@ mod tests {
     #[test]
     fn pinned_player_survives_reordering_but_old_commands_never_follow() {
         let song = |name: &str, playing| ExternalMediaSnapshot {
+            origin: MediaOrigin::System,
             preview_actions: [None; 3],
             target: 0, source_id: "same-player".into(), platform: "player".into(), title: name.into(),
             artist: "Artist".into(), album: "Album".into(), playing, artwork: None, timeline: None,
@@ -1033,6 +1197,7 @@ mod tests {
     #[test]
     fn control_ticket_tracks_the_session_track_and_play_state_not_progress() {
         let mut original = ExternalMediaSnapshot {
+            origin: MediaOrigin::System,
             preview_actions: [None; 3],
             target: 0,
             source_id: "player".into(),

@@ -3,12 +3,13 @@
 //! playback from a queue file, a wall-clock deadline, or a system media scan.
 
 mod gsmtc;
-pub use gsmtc::{player_program, PlayerControls};
+pub use gsmtc::{player_program, AlbumArt, MediaOrigin, PlayerControls};
 #[cfg(windows)]
 pub mod activities;
 #[cfg(windows)]
 pub mod progress;
 mod lyrics_sync;
+pub use lyrics_sync::LyricStatus;
 mod media_volume;
 mod model;
 mod profile;
@@ -32,6 +33,9 @@ pub use profile::Profile;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SystemMediaInfo {
     pub target: u64,
+    pub origin: MediaOrigin,
+    pub untitled: bool,
+    pub artwork: Option<std::sync::Arc<AlbumArt>>,
     pub platform: String,
     pub title: String,
     pub artist: String,
@@ -39,6 +43,11 @@ pub struct SystemMediaInfo {
     pub position_secs: Option<u64>,
     pub duration_secs: Option<u64>,
     pub seek: Option<SeekRange>,
+}
+
+pub fn prefer_local(local_playing: Option<bool>, external_playing: Option<bool>, pinned: bool) -> bool {
+    local_playing.is_some() && !(pinned && external_playing.is_some())
+        && (local_playing == Some(true) || external_playing != Some(true))
 }
 
 #[cfg(windows)]
@@ -92,18 +101,25 @@ impl SystemMediaObserver {
     }
 
     pub fn lyric(&self, target: u64) -> Option<String> {
-        self.monitor.lyric(target)
+        match self.lyric_status(target)? {
+            LyricStatus::Synced(line) => line,
+            _ => None,
+        }
+    }
+
+    pub fn lyric_status(&self, target: u64) -> Option<LyricStatus> {
+        self.monitor.lyric_status(target)
     }
 
     fn info(snap: gsmtc::ExternalMediaSnapshot) -> Option<SystemMediaInfo> {
         let title = snap.title.trim();
-        if title.is_empty() {
-            return None;
-        }
         Some(SystemMediaInfo {
             target: snap.target,
+            origin: snap.origin,
+            untitled: title.is_empty(),
+            artwork: snap.artwork,
+            title: if title.is_empty() { snap.platform.clone() } else { title.to_string() },
             platform: snap.platform,
-            title: title.to_string(),
             artist: snap.artist.trim().to_string(),
             playing: snap.playing,
             position_secs: snap.timeline.map(|clock| clock.current_position(snap.playing) as u64),
@@ -113,7 +129,7 @@ impl SystemMediaObserver {
     }
 
     pub fn control(&self, target: u64, action: MusicAction) -> bool {
-        self.monitor.latest().is_some_and(|current| current.target == target)
+        self.monitor.latest().is_some_and(|current| current.target == target && current.origin != MediaOrigin::Audio)
             && self.sender.send(target, action)
     }
 
@@ -153,6 +169,9 @@ impl LocalMediaObserver {
         self.controls = Some(controls);
         Some(SystemMediaInfo {
             target: self.target,
+            origin: MediaOrigin::System,
+            untitled: false,
+            artwork: None,
             platform: "HarborDock".into(),
             title: sample.title?,
             artist: String::new(),

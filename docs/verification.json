@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.0-preview.11",
-  "binary_sha256": "9587643b3fae38c3192f91daa0e98714571c3bd8645cda5dd0ad6219615e58ab",
+  "version": "HarborDesk Dock 1.0.0-preview.12",
+  "binary_sha256": "6aa722268446cac1ed163824c3e55293d3a80b2ede3c109021b6326add0685f8",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,6 +13,8 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
+    "harbor_activity_island": { "passed": 65, "failed": 0, "ignored": 0 },
+    "harbor_dock_preview_menubar": { "passed": 12, "failed": 0 },
     "harbor_studio": { "passed": 143, "failed": 0, "ignored": 9 },
     "package_public": { "passed": 5, "failed": 0 }
   },
@@ -22,12 +24,13 @@
     "studio_self_check": true,
     "isolated_binary_checks": 9,
     "backup_restore_and_rejection_checks": 4,
-    "organizer_edge_style_surface_replays": 4,
-    "organizer_private_desktop_webview2_style_surface_replays": 4,
-    "organizer_cdp_composition_and_committed_chinese_filter": true,
-    "organizer_drop_cancel_dedup_reopen_and_originals_unchanged": true,
-    "organizer_custom_boxes_retained_on_repeated_scan": true,
-    "organizer_missing_file_bridge_fallback_replay": true,
+    "music_edge_simulated_session_style_replays": 2,
+    "music_private_desktop_webview2_audio_fixture_style_replays": 2,
+    "music_no_system_session_caption_and_accessible_clock": true,
+    "music_active_pid_over_second_idle_player": true,
+    "music_cached_lyric_advance_track_change_and_audio_stop": true,
+    "music_native_island_resize_and_menubar_lifecycle": true,
+    "music_windows_11_real_cloudmusic": "pending",
     "hidden_theme_check_scales": 5,
     "hidden_theme_check_materials": 4,
     "support_scope_windows_10_x64": true,
