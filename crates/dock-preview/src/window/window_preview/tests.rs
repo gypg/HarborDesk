@@ -1,7 +1,7 @@
 use super::*;
 use crate::window::preview_qa::{isolated_desktop, test_windows};
 
-fn fixture(edge: Edge, scale: f32, macos: bool, width: i32, height: i32) -> Anchor {
+pub(super) fn fixture(edge: Edge, scale: f32, macos: bool, width: i32, height: i32) -> Anchor {
     let work = WinRect {
         left: -width,
         top: -40,
@@ -33,7 +33,7 @@ fn fixture(edge: Edge, scale: f32, macos: bool, width: i32, height: i32) -> Anch
     }
 }
 
-fn source(handles: &[HWND]) -> Source {
+pub(super) fn source(handles: &[HWND]) -> Source {
     let windows = handles
         .iter()
         .map(|&hwnd| AppWindow {
@@ -42,6 +42,7 @@ fn source(handles: &[HWND]) -> Source {
                 pid: std::process::id(),
             },
             title: format!("Window {hwnd}"),
+            program: "example.exe".into(),
             minimized: unsafe { IsIconic(hwnd) != 0 },
         })
         .collect();
@@ -194,6 +195,74 @@ fn overview_grid_reaches_every_window_across_monitors_and_scales() {
             }
         }
     }
+}
+
+#[test]
+fn overview_filters_unicode_and_numbered_selection_respects_ime_and_closed_windows() {
+    isolated_desktop(|| unsafe {
+        for macos in [false, true] {
+            let handles = test_windows(4);
+            let original = handles[3];
+            for handle in &handles[..2] {
+                SetWindowTextW(*handle, wide("海港 2026").as_ptr());
+            }
+            SetActiveWindow(original);
+            assert!(overview::show(macos, Language::English, true));
+            let host = STATE.with(|cell| cell.borrow().hwnd);
+            let input = |text: &str| {
+                for unit in text.encode_utf16() {
+                    SendMessageW(host, WM_CHAR, unit as usize, 0);
+                }
+            };
+            let targets = || {
+                STATE.with(|cell| {
+                    cell.borrow()
+                        .gallery
+                        .as_ref()
+                        .unwrap()
+                        .source
+                        .windows
+                        .iter()
+                        .map(|window| window.target.hwnd)
+                        .collect::<Vec<_>>()
+                })
+            };
+            let key = |key: u16| SendMessageW(host, WM_KEYDOWN, key as usize, 0);
+            input("harbordock 海港 2");
+            assert_eq!(targets().len(), 2);
+            SendMessageW(host, WM_IME_STARTCOMPOSITION, 0, 0);
+            key(VK_F1);
+            key(VK_1);
+            key(VK_RETURN);
+            assert_eq!(GetActiveWindow(), host);
+            SendMessageW(host, WM_IME_CHAR, '错' as usize, 0);
+            assert_eq!(targets().len(), 2);
+            SendMessageW(host, WM_IME_ENDCOMPOSITION, 0, 0);
+            assert!(targets().is_empty());
+            key(VK_RETURN);
+            input("\u{8}");
+            let matched = targets();
+            assert_eq!(matched.len(), 2);
+            DestroyWindow(matched[0]);
+            key(VK_F1);
+            assert_eq!(GetActiveWindow(), host);
+            assert_eq!(targets(), vec![matched[1]]);
+            SendMessageW(host, WM_KEYDOWN, VK_F1 as usize, 1 << 30);
+            assert_eq!(GetActiveWindow(), host);
+            key(VK_F1);
+            assert_eq!(GetActiveWindow(), matched[1]);
+            assert!(overview::show(macos, Language::English, true));
+            input("不存在");
+            key(VK_ESCAPE);
+            assert_eq!(GetActiveWindow(), matched[1]);
+            destroy();
+            for handle in handles {
+                if IsWindow(handle) != 0 {
+                    DestroyWindow(handle);
+                }
+            }
+        }
+    });
 }
 
 #[test]
@@ -377,6 +446,44 @@ fn disabled_window_activates_its_own_visible_modal_dialog() {
         DestroyWindow(dialog);
         for handle in handles {
             DestroyWindow(handle);
+        }
+    });
+}
+
+#[test]
+fn dragging_a_card_back_or_cancelling_never_invokes_click() {
+    isolated_desktop(|| unsafe {
+        for macos in [false, true] {
+            let handles = test_windows(2);
+            let anchor = fixture(Edge::Bottom, 1.0, macos, 960, 720);
+            present(0, anchor, source(&handles), false);
+            let host = STATE.with(|cell| cell.borrow().hwnd);
+            let press = position(0, Action::Activate);
+            let mut before = zeroed();
+            GetWindowRect(handles[0], &mut before);
+            for cancel in [0, WM_DISPLAYCHANGE, WM_CANCELMODE, WM_KEYDOWN] {
+                present(0, anchor, source(&handles), false);
+                SendMessageW(host, WM_LBUTTONDOWN, 1, press);
+                SendMessageW(host, WM_MOUSEMOVE, 1, press + 100);
+                if cancel != 0 {
+                    SendMessageW(host, cancel, VK_ESCAPE as usize, 0);
+                }
+                SendMessageW(host, WM_LBUTTONUP, 0, press);
+                if cancel == 0 {
+                    assert!(is_open());
+                }
+                assert_ne!(GetCapture(), host);
+                let mut after = zeroed();
+                GetWindowRect(handles[0], &mut after);
+                assert_eq!(rect(before), rect(after));
+            }
+            present(0, anchor, source(&handles), false);
+            click(host, 0, Action::Activate);
+            assert_eq!(GetActiveWindow(), handles[0]);
+            destroy();
+            for handle in handles {
+                DestroyWindow(handle);
+            }
         }
     });
 }

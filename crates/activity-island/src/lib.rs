@@ -3,6 +3,7 @@
 //! playback from a queue file, a wall-clock deadline, or a system media scan.
 
 mod gsmtc;
+pub use gsmtc::{player_program, PlayerControls};
 #[cfg(windows)]
 pub mod activities;
 #[cfg(windows)]
@@ -71,6 +72,15 @@ impl SystemMediaObserver {
 
     pub fn players(&self) -> Vec<SystemMediaInfo> {
         self.monitor.players().0.into_iter().filter_map(Self::info).collect()
+    }
+
+    pub fn preview_players(&self) -> Vec<PlayerControls> {
+        self.monitor.players().0.iter().filter_map(|track| track.controls()).collect()
+    }
+
+    pub fn preview_control(&self, controls: PlayerControls, action: MusicAction) -> bool {
+        controls.actions.contains(&Some(action)) && self.preview_players().contains(&controls)
+            && self.sender.preview(controls, action)
     }
 
     pub fn pinned(&self) -> bool {

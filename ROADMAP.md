@@ -2,7 +2,7 @@
 
 **公开版本：** [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3) 提供任务栏「自动隐藏 / 完全隐藏」互斥切换、可撤销布局和更新下载选线。
 
-**当前预览版：[1.0.0-preview.5](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.5)。** 灵动岛和经典顶栏可拖动系统媒体进度、拖出暂存文件。下一步扩展窗口总览、跨屏操作、预览播放器控制、配色与读屏。正式发布前按[实机清单](docs/field-validation.md)核验。操作见[使用说明](docs/使用说明.md)。
+**当前预览版：[1.0.0-preview.6](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.6)。** 新增窗口总览筛选和编号、跨屏拖动与预览播放器控制。下一步完善壁纸跟色、文字对比度和预览读屏操作。正式发布前按[实机清单](docs/field-validation.md)核验。操作见[使用说明](docs/使用说明.md)。
 
 | 目标版本 | 下一阶段的完成条件 |
 | --- | --- |

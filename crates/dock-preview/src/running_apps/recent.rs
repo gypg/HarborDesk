@@ -195,6 +195,7 @@ mod tests {
                 path_key(app),
                 vec![AppWindow {
                     target: WindowTarget { pid: 10, hwnd: 11 },
+                    program: "sample.exe".into(),
                     title: "Sample".into(),
                     minimized: true,
                 }],

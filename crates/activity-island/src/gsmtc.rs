@@ -44,6 +44,7 @@ pub(crate) struct ExternalMediaSnapshot {
     pub playing: bool,
     pub artwork: Option<Arc<AlbumArt>>,
     pub timeline: Option<MediaTimeline>,
+    preview_actions: [Option<MusicAction>; 3],
 }
 
 impl PartialEq for ExternalMediaSnapshot {
@@ -65,6 +66,7 @@ impl PartialEq for ExternalMediaSnapshot {
             && self.artist == other.artist
             && self.album == other.album
             && self.playing == other.playing
+            && self.preview_actions == other.preview_actions
             && art_eq
             && tl_eq
     }
@@ -196,6 +198,45 @@ pub fn friendly_platform_name(source: &str) -> &'static str {
         }
     }
     "系统媒体"
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlayerControls {
+    pub program: &'static str,
+    pub target: u64,
+    pub actions: [Option<MusicAction>; 3],
+}
+
+pub fn player_program(source: &str) -> Option<&'static str> {
+    let lower = source.trim().to_ascii_lowercase();
+    if !is_external_music_source(&lower) { return None; }
+    let file = lower.rsplit(['/', '\\']).next()?;
+    let program = file.strip_suffix(".exe").unwrap_or(file);
+    match program {
+        "spotifyab.spotifymusic_zpdnekdrzrea0!spotify" => Some("spotify"),
+        "microsoft.zunemusic_8wekyb3d8bbwe!microsoft.zunemusic" => Some("microsoft.media.player"),
+        "microsoft.media.player" => Some("microsoft.media.player"),
+        "lx-music-desktop" => Some("lx-music-desktop"),
+        _ => KNOWN_PLATFORMS.iter().find_map(|(key, _)| (*key == program).then_some(*key)),
+    }
+}
+
+impl ExternalMediaSnapshot {
+    pub(crate) fn controls(&self) -> Option<PlayerControls> {
+        let program = player_program(&self.source_id)?;
+        (self.target != 0 && self.preview_actions.iter().any(Option::is_some)).then_some(PlayerControls {
+            program, target: self.target, actions: self.preview_actions,
+        })
+    }
+}
+
+fn suppress_ambiguous(tracks: &mut [ExternalMediaSnapshot], programs: &[&str], complete: bool) {
+    for track in tracks {
+        let unique = complete && player_program(&track.source_id).is_some_and(|program| {
+            programs.iter().filter(|source| **source == program).count() == 1
+        });
+        if !unique { track.preview_actions = [None; 3]; }
+    }
 }
 
 #[derive(Default, Clone, PartialEq)]
@@ -405,6 +446,7 @@ mod native {
 
     enum Command {
         Action(u64, MusicAction),
+        Preview(PlayerControls, MusicAction, Instant),
         Seek(SeekDrag, Instant),
         Select(Option<u64>),
         Stop,
@@ -422,6 +464,10 @@ mod native {
 
         pub(crate) fn send(&self, target: u64, action: MusicAction) -> bool {
             self.tx.send(Command::Action(target, action)).is_ok()
+        }
+
+        pub(crate) fn preview(&self, controls: PlayerControls, action: MusicAction) -> bool {
+            self.tx.send(Command::Preview(controls, action, Instant::now())).is_ok()
         }
 
         pub(crate) fn seek(&self, drag: SeekDrag) -> bool {
@@ -532,7 +578,8 @@ mod native {
     fn sample(session: &Session) -> Option<(ExternalMediaSnapshot, Option<IRandomAccessStreamReference>)> {
         let source_id = session.SourceAppUserModelId().ok()?.to_string();
         if !is_external_music_source(&source_id) { return None; }
-        let playing = match session.GetPlaybackInfo().ok()?.PlaybackStatus().ok()? {
+        let info = session.GetPlaybackInfo().ok()?;
+        let playing = match info.PlaybackStatus().ok()? {
             PlaybackStatus::Playing => true,
             PlaybackStatus::Paused => false,
             _ => return None,
@@ -540,8 +587,18 @@ mod native {
         let props = bounded(session.TryGetMediaPropertiesAsync().ok()?, Duration::from_millis(450)).ok()?;
         let title = props.Title().ok()?.to_string().trim().to_owned();
         if title.is_empty() { return None; }
+        let preview_actions = player_program(&source_id).and_then(|_| info.Controls().ok()).map(|controls| {
+            let toggle = if playing {
+                controls.IsPauseEnabled().unwrap_or(false).then_some(MusicAction::Pause)
+            } else {
+                controls.IsPlayEnabled().unwrap_or(false).then_some(MusicAction::Resume)
+            };
+            [controls.IsPreviousEnabled().unwrap_or(false).then_some(MusicAction::Previous), toggle,
+             controls.IsNextEnabled().unwrap_or(false).then_some(MusicAction::Next)]
+        }).unwrap_or_default();
         Some((ExternalMediaSnapshot {
             target: 0,
+            preview_actions,
             platform: friendly_platform_name(&source_id).to_owned(),
             source_id,
             title,
@@ -563,6 +620,26 @@ mod native {
         if let Ok(op) = op {
             let _ = bounded(op, Duration::from_millis(600));
         }
+    }
+
+    fn dispatch_preview(manager: &Manager, session: &Session, track: &ExternalMediaSnapshot, controls: PlayerControls, action: MusicAction, sent: Instant) {
+        if sent.elapsed() >= Duration::from_secs(2) || !controls.actions.contains(&Some(action)) { return; }
+        let Some((mut live, _)) = sample(session) else { return };
+        live.bind(Some(track));
+        if live.controls() != Some(controls) { return; }
+        let Ok(all) = manager.GetSessions() else { return };
+        let Ok(count @ 1..=64) = all.Size() else { return };
+        let mut found = false;
+        for index in 0..count {
+            let Ok(candidate) = all.GetAt(index) else { return };
+            let Ok(source) = candidate.SourceAppUserModelId() else { return };
+            if source.is_empty() { return; }
+            if player_program(&source.to_string()) == Some(controls.program) {
+                if found || &candidate != session { return; }
+                found = true;
+            }
+        }
+        if found && sent.elapsed() < Duration::from_secs(2) { dispatch_action(session, action); }
     }
 
     fn dispatch_seek(session: &Session, track: &mut ExternalMediaSnapshot, drag: SeekDrag, sent: Instant) {
@@ -605,11 +682,19 @@ mod native {
             let mut sessions = Vec::new();
             let mut tracks = Vec::new();
             let mut thumbnails = Vec::new();
+            let mut programs = Vec::new();
+            let mut complete = false;
             if let Ok(all) = manager.GetSessions() {
                 let started = Instant::now();
-                for index in 0..all.Size().unwrap_or(0).min(64) {
-                    if sessions.len() == 8 || started.elapsed() >= Duration::from_millis(900) { break; }
-                    let Ok(session) = all.GetAt(index) else { continue };
+                let count = all.Size().unwrap_or(0);
+                complete = count <= 64;
+                for index in 0..count.min(64) {
+                    if sessions.len() == 8 || started.elapsed() >= Duration::from_millis(900) { complete = false; break; }
+                    let Ok(session) = all.GetAt(index) else { complete = false; continue };
+                    match session.SourceAppUserModelId() {
+                        Ok(id) if !id.is_empty() => programs.extend(player_program(&id.to_string())),
+                        _ => complete = false,
+                    }
                     let Some((track, thumbnail)) = sample(&session) else { continue };
                     sessions.push(session);
                     tracks.push(track);
@@ -619,6 +704,12 @@ mod native {
             let mut current = last.refresh(&previous, &sessions, tracks, requested.take());
             let action = pending.take();
             let seek_requested = matches!(&action, Some(Command::Seek(..)));
+            if let Some(Command::Preview(controls, command, sent)) = action {
+                suppress_ambiguous(&mut current.tracks, &programs, complete);
+                if let Some(index) = current.tracks.iter().position(|track| track.controls() == Some(controls)) {
+                    dispatch_preview(&manager, &sessions[index], &current.tracks[index], controls, command, sent);
+                }
+            }
             if let Some(index) = current.active {
                 let track = &mut current.tracks[index];
                 let session = &sessions[index];
@@ -639,6 +730,7 @@ mod native {
                 }
                 track.artwork = art_cache.as_ref().and_then(|(_, art)| art.clone());
             } else { art_cache = None; }
+            suppress_ambiguous(&mut current.tracks, &programs, complete);
             previous = sessions;
             if current != last || seek_requested {
                 let invalidate = current.current().map(|track| track.target) != last.current().map(|track| track.target);
@@ -657,7 +749,7 @@ mod native {
             }
             match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(Command::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                Ok(command @ (Command::Action(..) | Command::Seek(..))) => pending = Some(command),
+                Ok(command @ (Command::Action(..) | Command::Preview(..) | Command::Seek(..))) => pending = Some(command),
                 Ok(Command::Select(target)) => requested = Some(target),
                 Err(mpsc::RecvTimeoutError::Timeout) => pending = None,
             }
@@ -698,6 +790,7 @@ mod tests {
         assert_eq!(friendly_platform_name("unknown-player"), "系统媒体");
 
         let snap = ExternalMediaSnapshot {
+            preview_actions: [None; 3],
             target: 0,
             source_id: "cloudmusic.exe".into(),
             platform: "网易云音乐".into(),
@@ -716,8 +809,36 @@ mod tests {
     }
 
     #[test]
+    fn preview_controls_require_a_unique_complete_source_and_supported_commands() {
+        assert_eq!(player_program("msedge.exe"), None);
+        assert_eq!(player_program("qqmusic.exe.helper"), None);
+        assert_eq!(player_program("browser-spotify.exe"), None);
+        assert_eq!(player_program("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"), player_program("Spotify.exe"));
+        let original = ExternalMediaSnapshot {
+            target: 93, source_id: "CloudMusic.exe".into(), platform: "网易云音乐".into(),
+            title: "一首歌".into(), artist: "歌手".into(), album: String::new(), playing: true,
+            artwork: None, timeline: None, preview_actions: [None, Some(MusicAction::Pause), None],
+        };
+        let mut single = vec![original.clone()];
+        suppress_ambiguous(&mut single, &["cloudmusic", "spotify"], true);
+        let controls = single[0].controls().unwrap();
+        assert_eq!(controls.target, 93);
+        assert_eq!(controls.actions, [None, Some(MusicAction::Pause), None]);
+        for (programs, complete) in [(vec!["cloudmusic", "cloudmusic"], true), (vec!["cloudmusic"], false), (vec!["spotify"], true)] {
+            let mut sample = vec![original.clone()];
+            suppress_ambiguous(&mut sample, &programs, complete);
+            assert!(sample[0].controls().is_none());
+        }
+        let mut replacement = original.clone();
+        replacement.title = "下一首".into();
+        replacement.bind(Some(&original));
+        assert_ne!(replacement.controls(), Some(controls));
+    }
+
+    #[test]
     fn pinned_player_survives_reordering_but_old_commands_never_follow() {
         let song = |name: &str, playing| ExternalMediaSnapshot {
+            preview_actions: [None; 3],
             target: 0, source_id: "same-player".into(), platform: "player".into(), title: name.into(),
             artist: "Artist".into(), album: "Album".into(), playing, artwork: None, timeline: None,
         };
@@ -745,6 +866,7 @@ mod tests {
     #[test]
     fn control_ticket_tracks_the_session_track_and_play_state_not_progress() {
         let mut original = ExternalMediaSnapshot {
+            preview_actions: [None; 3],
             target: 0,
             source_id: "player".into(),
             platform: "player".into(),

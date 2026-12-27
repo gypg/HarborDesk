@@ -1019,6 +1019,7 @@ mod tests {
         }];
         let windows = vec![AppWindow {
             target: WindowTarget { hwnd: 0x1234, pid: 12 },
+            program: "sample.exe".into(),
             title: "Untitled".into(),
             minimized: false,
         }];
@@ -1113,7 +1114,7 @@ mod tests {
         let group = |targets: &[WindowTarget]| WindowGroups::from([(
             EDGE_GROUP.into(),
             targets.iter().copied().map(|target| AppWindow {
-                target, title: "Edge".into(), minimized: false,
+                target, program: "msedge.exe".into(), title: "Edge".into(), minimized: false,
             }).collect(),
         )]);
         for classic in [false, true] {

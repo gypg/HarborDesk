@@ -15,6 +15,7 @@ pub(super) enum Action {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Hit {
     Window(WindowTarget, Action),
+    Media(WindowTarget, u64, harbor_activity_island::MusicAction),
     Page(usize),
 }
 

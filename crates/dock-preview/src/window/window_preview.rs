@@ -1,6 +1,8 @@
 mod chrome;
 mod layout;
 mod overview;
+mod playback;
+mod transfer;
 
 pub(crate) use overview::run_standalone;
 pub(super) use overview::toggle_overview;
@@ -95,6 +97,7 @@ struct Gallery {
     opening: Option<Instant>,
     last_scan: Instant,
     navigation: Option<overview::Navigation>,
+    playback: playback::Playback,
 }
 
 impl Gallery {
@@ -125,15 +128,31 @@ impl Gallery {
             wheel: 0,
             last_scan: Instant::now(),
             navigation,
+            playback: playback::Playback::default(),
         }
     }
 
     fn hit(&self, position: LPARAM) -> Option<Hit> {
-        self.layout.hit(
-            &self.source.windows,
-            position as i16 as i32,
-            (position >> 16) as i16 as i32,
-        )
+        let horizontal = position as i16 as i32;
+        let vertical = (position >> 16) as i16 as i32;
+        let hit = self
+            .layout
+            .hit(&self.source.windows, horizontal, vertical)?;
+        if let Hit::Window(target, Action::Activate) = hit {
+            let card = self
+                .layout
+                .cards
+                .iter()
+                .find(|card| layout::contains(**card, horizontal, vertical))?;
+            if let Some(row) = self.playback.row(target, *card, self.layout.anchor.scale) {
+                if vertical >= card.bottom - row.height - 2 {
+                    return row.buttons().find_map(|(button, area)| {
+                        layout::contains(area, horizontal, vertical).then_some(button)
+                    });
+                }
+            }
+        }
+        Some(hit)
     }
 
     fn release(&mut self, position: LPARAM) -> Option<Hit> {
@@ -154,7 +173,13 @@ impl Gallery {
     }
 
     unsafe fn update_thumbnails(&mut self, host: HWND, opacity: u8) -> bool {
-        let mut changed = false;
+        let visible =
+            &self.source.windows[self.layout.first..self.layout.first + self.layout.cards.len()];
+        let all = self
+            .navigation
+            .as_ref()
+            .map_or(&self.source.windows, |nav| &nav.all);
+        let mut changed = self.playback.update(all, visible);
         for (index, card) in self.layout.cards.iter().enumerate() {
             let window = &self.source.windows[self.layout.first + index];
             let slot = &mut self.thumbnails[index];
@@ -163,8 +188,15 @@ impl Gallery {
                 *slot = Thumbnail::register(host, window.target);
             }
             if let Some(thumb) = slot {
+                let mut well = *card;
+                if let Some(row) = self
+                    .playback
+                    .row(window.target, *card, self.layout.anchor.scale)
+                {
+                    well.bottom -= row.height;
+                }
                 if thumb
-                    .place(*card, self.layout.anchor.scale, window.minimized, opacity)
+                    .place(well, self.layout.anchor.scale, window.minimized, opacity)
                     .is_none()
                 {
                     *slot = None;
@@ -298,6 +330,7 @@ unsafe fn change_page(hwnd: HWND, page: usize) {
 unsafe fn perform(hwnd: HWND, hit: Hit) {
     match hit {
         Hit::Page(page) => change_page(hwnd, page),
+        Hit::Media(target, ticket, action) => playback::perform(target, ticket, action),
         Hit::Window(target, action) => {
             if !target.is_current() {
                 if overview::active() {
@@ -331,11 +364,28 @@ unsafe extern "system" fn preview_proc(
     match message {
         WM_MOUSEACTIVATE if !overview::active() => return MA_NOACTIVATE as isize,
         WM_ACTIVATE if param & 0xffff == WA_INACTIVE as usize && overview::active() => hide(),
-        WM_KEYDOWN if overview::active() => overview::key(hwnd, param as u16),
-        WM_CLOSE if overview::active() => overview::dismiss(),
-        WM_DISPLAYCHANGE | WM_DPICHANGED if overview::active() => {
-            PostMessageW(hwnd, WM_TIMER, overview::TIMER, 0);
+        WM_KEYDOWN if param as u16 == VK_ESCAPE && transfer::cancel(hwnd) => {}
+        WM_IME_STARTCOMPOSITION | WM_IME_ENDCOMPOSITION if overview::active() => {
+            overview::composition(hwnd, message == WM_IME_STARTCOMPOSITION);
+            return DefWindowProcW(hwnd, message, param, position);
         }
+        WM_CHAR | WM_IME_CHAR if overview::active() => overview::edit(hwnd, Some(param as u16)),
+        WM_KEYDOWN if overview::active() && !overview::composing() => {
+            let key = param as u16;
+            if position & (1 << 30) == 0
+                || !matches!(key, VK_RETURN | VK_SPACE | VK_F1..=VK_F12 | VK_1..=VK_9)
+            {
+                overview::key(hwnd, key);
+            }
+        }
+        WM_CLOSE if overview::active() => overview::dismiss(),
+        WM_DISPLAYCHANGE | WM_DPICHANGED => {
+            transfer::cancel(hwnd);
+            if overview::active() {
+                PostMessageW(hwnd, WM_TIMER, overview::TIMER, 0);
+            }
+        }
+        WM_TIMER if param == transfer::TIMER => transfer::poll(hwnd),
         WM_TIMER if param == overview::TIMER => overview::refresh(hwnd),
         WM_ERASEBKGND => return 1,
         WM_TIMER if param == TIMER_PREVIEW_ANIM => update_frame(hwnd, false),
@@ -359,6 +409,9 @@ unsafe extern "system" fn preview_proc(
         }
         WM_MOUSEMOVE | WM_MOUSELEAVE => {
             if message == WM_MOUSEMOVE {
+                if param & 1 != 0 && transfer::update(hwnd, position) {
+                    return 0;
+                }
                 TrackMouseEvent(&mut TRACKMOUSEEVENT {
                     cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
                     dwFlags: TME_LEAVE,
@@ -391,9 +444,17 @@ unsafe extern "system" fn preview_proc(
             });
             if pressed.is_some() {
                 SetCapture(hwnd);
+                if let Some(Hit::Window(target, Action::Activate)) = pressed {
+                    if GetCapture() == hwnd {
+                        transfer::arm(hwnd, target, position);
+                    }
+                }
             }
         }
         WM_LBUTTONUP => {
+            if transfer::finish(hwnd, position) {
+                return 0;
+            }
             let action = STATE.with(|cell| cell.borrow_mut().gallery.as_mut()?.release(position));
             if GetCapture() == hwnd {
                 ReleaseCapture();
@@ -403,6 +464,7 @@ unsafe extern "system" fn preview_proc(
             }
         }
         WM_CANCELMODE | WM_CAPTURECHANGED => {
+            transfer::reset(hwnd);
             STATE.with(|cell| {
                 if let Some(gallery) = &mut cell.borrow_mut().gallery {
                     gallery.pressed = None;
@@ -420,6 +482,7 @@ unsafe extern "system" fn preview_proc(
             }
         }
         WM_NCDESTROY => {
+            transfer::reset(hwnd);
             STATE.with(|cell| *cell.borrow_mut() = PreviewState::default());
             return DefWindowProcW(hwnd, message, param, position);
         }
@@ -597,6 +660,7 @@ pub(super) unsafe fn hide() {
         state.gallery.take().map(|_| state.hwnd)
     });
     if let Some(hwnd) = hwnd {
+        transfer::reset(hwnd);
         if GetCapture() == hwnd {
             ReleaseCapture();
         }

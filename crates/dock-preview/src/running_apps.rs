@@ -121,6 +121,7 @@ mod order_tests {
             .enumerate()
             .map(|(index, (pid, title))| AppWindow {
                 target: WindowTarget { hwnd: index as HWND + 10, pid },
+                program: String::new(),
                 title: title.into(),
                 minimized: index == 1,
             })
@@ -227,6 +228,7 @@ impl WindowTarget {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AppWindow {
     pub target: WindowTarget,
+    pub program: String,
     pub title: String,
     pub minimized: bool,
 }
@@ -390,6 +392,7 @@ unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
         }
         ctx.1.push(AppWindow {
             target: WindowTarget { hwnd, pid },
+            program: String::new(),
             title,
             minimized: IsIconic(hwnd) != 0,
         });
@@ -409,7 +412,7 @@ fn group_windows(
     let mut images = HashMap::new();
     let mut groups = WindowGroups::new();
     let mut paths = HashMap::new();
-    for window in candidates {
+    for mut window in candidates {
         let pid = window.target.pid;
         let Some(exe) = images.entry(pid).or_insert_with(|| resolve(pid)).as_ref() else {
             continue;
@@ -427,6 +430,7 @@ fn group_windows(
         if system_overlay(&file_lower) {
             continue;
         }
+        window.program = file_lower.clone();
         if file_lower == "msedge.exe" {
             if pinned_keys.contains(&key) {
                 groups.entry(key).or_default().push(window.clone());
@@ -461,13 +465,16 @@ fn candidates() -> Vec<AppWindow> {
 
 pub(crate) fn overview_windows() -> Vec<AppWindow> {
     let mut windows = candidates();
-    let mut allowed = HashMap::new();
-    windows.retain(|window| {
-        *allowed.entry(window.target.pid).or_insert_with(|| {
-            process_image_path(window.target.pid).is_some_and(|path| {
-                path.file_name().is_some_and(|name| !system_overlay(&name.to_string_lossy().to_ascii_lowercase()))
-            })
-        })
+    let mut programs = HashMap::new();
+    windows.retain_mut(|window| {
+        let program = programs.entry(window.target.pid).or_insert_with(|| {
+            let path = process_image_path(window.target.pid)?;
+            let name = path.file_name()?.to_string_lossy().to_ascii_lowercase();
+            (!system_overlay(&name)).then_some(name)
+        });
+        let Some(name) = program else { return false };
+        window.program.clone_from(name);
+        true
     });
     windows
 }

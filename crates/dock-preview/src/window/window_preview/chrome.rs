@@ -214,24 +214,50 @@ impl ChromeRenderer {
         self.target.BindDC(dc, &panel)?;
         self.target.BeginDraw();
         self.target.Clear(Some(&color(base, 1.0)));
-        if gallery.navigation.is_some() {
+        if let Some(nav) = &gallery.navigation {
             self.target.SetTransform(&Matrix3x2::scale(scale, scale));
             let width = panel.right as f32 / scale;
             let title = tr(language, "窗口总览", "視窗總覽", "Window overview");
+            let count = gallery.source.windows.len();
+            let caption = if nav.query.is_empty() {
+                let hint = tr(
+                    language,
+                    "键入程序名或标题筛选",
+                    "輸入程式名或標題篩選",
+                    "Type an app or title to filter",
+                );
+                format!("{title}  ·  {count}     {hint}")
+            } else {
+                let suffix: String = nav
+                    .query
+                    .chars()
+                    .skip(nav.query.chars().count().saturating_sub(30))
+                    .collect();
+                format!("{count}   /   {suffix}▏")
+            };
             self.text(
-                &format!("{title}   ·   {}", gallery.source.windows.len()),
+                &caption,
                 &self.title,
                 rect(16.0, 4.0, width - 12.0, HEADER + 4.0),
                 ink,
             );
             if gallery.source.windows.is_empty() {
                 self.text(
-                    tr(
-                        language,
-                        "暂无可切换的窗口",
-                        "暫無可切換的視窗",
-                        "No windows to switch to",
-                    ),
+                    if nav.query.is_empty() {
+                        tr(
+                            language,
+                            "暂无可切换的窗口",
+                            "暫無可切換的視窗",
+                            "No windows to switch to",
+                        )
+                    } else {
+                        tr(
+                            language,
+                            "没有匹配的窗口 · 退格修改",
+                            "沒有符合的視窗 · 退格修改",
+                            "No matches · Backspace to edit",
+                        )
+                    },
                     &self.label,
                     rect(
                         8.0,
@@ -248,7 +274,7 @@ impl ChromeRenderer {
             let selected =
                 gallery.navigation.as_ref().and_then(|nav| nav.selected) == Some(window.target);
             let hot = selected
-                || matches!(gallery.hover, Some(Hit::Window(target, _)) if target == window.target);
+                || matches!(gallery.hover, Some(Hit::Window(target, _) | Hit::Media(target, ..)) if target == window.target);
             let width = (card.right - card.left) as f32 / scale;
             let height = (card.bottom - card.top) as f32 / scale;
             self.target.SetTransform(&Matrix3x2 {
@@ -310,9 +336,62 @@ impl ChromeRenderer {
                 );
                 rect(23.0, 0.0, width - 57.0, HEADER)
             };
-            self.text(&window.title, &self.title, title, ink);
+            if gallery.navigation.is_some() {
+                let number = format!("F{}", index + 1);
+                self.text(
+                    &number,
+                    &self.label,
+                    rect(title.left, 0.0, title.left + 28.0, HEADER),
+                    ink,
+                );
+                self.text(
+                    &window.title,
+                    &self.title,
+                    rect(title.left + 32.0, 0.0, title.right, HEADER),
+                    ink,
+                );
+            } else {
+                self.text(&window.title, &self.title, title, ink);
+            }
+            let mut content_height = height;
+            if let Some(row) = gallery.playback.row(window.target, *card, scale) {
+                use harbor_activity_island::MusicAction;
+                content_height -= row.height as f32 / scale;
+                for (hit, area) in row.buttons() {
+                    let Hit::Media(_, _, action) = hit else {
+                        continue;
+                    };
+                    let glyph = match action {
+                        MusicAction::Previous => "|◀",
+                        MusicAction::Pause => "Ⅱ",
+                        MusicAction::Resume => "▶",
+                        MusicAction::Next => "▶|",
+                    };
+                    let bounds = rect(
+                        (area.left - card.left) as f32 / scale + 2.0,
+                        (area.top - card.top) as f32 / scale,
+                        (area.right - card.left) as f32 / scale - 2.0,
+                        (area.bottom - card.top) as f32 / scale - 2.0,
+                    );
+                    let active = gallery.hover == Some(hit);
+                    let radius = if macos { 14.0 } else { 7.0 };
+                    self.brush.SetColor(&color(
+                        gallery.theme.accent,
+                        if active { 0.29 } else { 0.11 },
+                    ));
+                    self.target.FillRoundedRectangle(
+                        &D2D1_ROUNDED_RECT {
+                            rect: bounds,
+                            radiusX: radius,
+                            radiusY: radius,
+                        },
+                        &self.brush,
+                    );
+                    self.text(glyph, &self.label, bounds, ink);
+                }
+            }
             let well = D2D1_ROUNDED_RECT {
-                rect: rect(PAD, HEADER, width - PAD, height - PAD),
+                rect: rect(PAD, HEADER, width - PAD, content_height - PAD),
                 radiusX: 7.0,
                 radiusY: 7.0,
             };
@@ -336,11 +415,15 @@ impl ChromeRenderer {
                         "Switch to window",
                     )
                 };
-                let top = if live { height - PAD - 21.0 } else { HEADER };
+                let top = if live {
+                    content_height - PAD - 21.0
+                } else {
+                    HEADER
+                };
                 self.text(
                     message,
                     &self.label,
-                    rect(PAD, top, width - PAD, height - PAD),
+                    rect(PAD, top, width - PAD, content_height - PAD),
                     muted,
                 );
             }
@@ -355,9 +438,9 @@ impl ChromeRenderer {
             let caption = if gallery.navigation.is_some() {
                 let guide = tr(
                     language,
-                    "方向键选择 · Enter 切换 · Esc 返回",
-                    "方向鍵選擇 · Enter 切換 · Esc 返回",
-                    "Arrows to select · Enter to switch · Esc to return",
+                    "F1–F12 直达 · 方向键选择 · Enter 切换 · Esc 返回",
+                    "F1–F12 直達 · 方向鍵選擇 · Enter 切換 · Esc 返回",
+                    "F1–F12 select · Enter switch · Esc return",
                 );
                 if width < 360.0 {
                     format!("{pages}  ·  ↔  Enter  Esc")
