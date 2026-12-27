@@ -4,7 +4,7 @@ use harbor_app_preferences::{default_data_root, local_app_data_from_env, resolve
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     path::{Path, PathBuf},
 };
 
@@ -574,6 +574,62 @@ pub fn update(mutate: impl FnOnce(&mut GlassWidgetStoreData)) -> Result<GlassWid
     })
 }
 
+const MAX_ORGANIZER_DROP: usize = 256;
+
+fn organizer_path_key(path: &str) -> String {
+    path.replace('/', "\\").to_lowercase()
+}
+
+pub(crate) fn merge_auto_organizer_boxes(boxes: &mut Vec<OrganizerBox>, scanned: Vec<OrganizerBox>) {
+    let mut known: HashSet<_> = boxes.iter().flat_map(|entry| &entry.paths)
+        .map(|path| organizer_path_key(path)).collect();
+    for mut incoming in scanned {
+        incoming.paths.retain(|path| known.insert(organizer_path_key(path)));
+        if incoming.paths.is_empty() && !boxes.is_empty() {
+            continue;
+        }
+        if let Some(existing) = boxes.iter_mut().find(|entry| entry.id == incoming.id) {
+            existing.paths.extend(incoming.paths);
+        } else {
+            boxes.push(incoming);
+        }
+    }
+}
+
+pub(crate) fn check_organizer_count(count: usize) -> Result<(), String> {
+    if !(1..=MAX_ORGANIZER_DROP).contains(&count) {
+        return Err(format!("请一次拖入 1 至 {MAX_ORGANIZER_DROP} 个文件或文件夹"));
+    }
+    Ok(())
+}
+
+fn add_organizer_paths_in(store: &Path, box_id: &str, paths: Vec<String>) -> Result<usize, String> {
+    check_organizer_count(paths.len())?;
+    for raw in &paths {
+        let path = Path::new(raw);
+        if !path.is_absolute() || path.file_name().is_none()
+            || !path.metadata().is_ok_and(|meta| meta.is_file() || meta.is_dir())
+        {
+            return Err("有项目已移走或无法访问，请重新选择".into());
+        }
+    }
+    let mut added = 0;
+    persistence::update_in(store, |data| {
+        let target = data.organizer_boxes.iter_mut().find(|entry| entry.id == box_id)
+            .ok_or("目标收纳盒已删除，请重新选择")?;
+        let mut known: HashSet<_> = target.paths.iter().map(|path| organizer_path_key(path)).collect();
+        let previous = target.paths.len();
+        target.paths.extend(paths.into_iter().filter(|path| known.insert(organizer_path_key(path))));
+        added = target.paths.len() - previous;
+        Ok(())
+    })?;
+    Ok(added)
+}
+
+pub(crate) fn add_organizer_paths(box_id: &str, paths: Vec<String>) -> Result<usize, String> {
+    add_organizer_paths_in(&store_path().ok_or("LOCALAPPDATA 未设置")?, box_id, paths)
+}
+
 pub fn save_placement(kind: &str, x: i32, y: i32, topmost: Option<bool>) {
     let key = canonical_widget_key(kind);
     let _ = update(|d| {
@@ -657,6 +713,99 @@ pub fn mark_widget_closed(kind: &str) {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn organizer_rescan_only_adds_unfiled_items_and_preserves_personal_settings() {
+        let personal = OrganizerBox {
+            id: "work".into(), category: "custom".into(), title: "工作".into(),
+            paths: vec!["D:/Desktop/工具.lnk".into()], ..Default::default()
+        };
+        let apps = OrganizerBox {
+            title: "常用程序".into(), view_mode: "list".into(), collapsed: true,
+            expanded_height: Some(340), paths: vec!["F:/收藏/游戏.exe".into()], ..Default::default()
+        };
+        let mut boxes = vec![personal, apps];
+        let scanned = vec![
+            OrganizerBox {
+                paths: vec![r"d:\desktop\工具.LNK".into(), "D:/Desktop/App.exe".into()],
+                ..Default::default()
+            },
+            OrganizerBox {
+                id: "box-docs".into(), category: "docs".into(),
+                paths: vec!["D:/Desktop/计划.txt".into()], ..Default::default()
+            },
+        ];
+        for _ in 0..2 {
+            merge_auto_organizer_boxes(&mut boxes, scanned.clone());
+            assert_eq!(boxes.len(), 3);
+            assert_eq!(boxes[0].paths, ["D:/Desktop/工具.lnk"]);
+            assert_eq!(boxes[1].title, "常用程序");
+            assert_eq!(boxes[1].view_mode, "list");
+            assert!(boxes[1].collapsed);
+            assert_eq!(boxes[1].expanded_height, Some(340));
+            assert_eq!(boxes[1].paths, ["F:/收藏/游戏.exe", "D:/Desktop/App.exe"]);
+            assert_eq!(boxes[2].paths, ["D:/Desktop/计划.txt"]);
+        }
+    }
+
+    #[test]
+    fn organizer_empty_scan_keeps_empty_custom_boxes_and_previous_references() {
+        let mut boxes = Vec::new();
+        merge_auto_organizer_boxes(&mut boxes, vec![OrganizerBox::default()]);
+        assert_eq!(boxes[0].id, "box-apps");
+        boxes[0].id = "personal".into();
+        boxes[0].category = "custom".into();
+        boxes.push(OrganizerBox {
+            id: "box-docs".into(), paths: vec!["D:/Desktop/计划.txt".into()], ..Default::default()
+        });
+        let before = serde_json::to_value(&boxes).unwrap();
+        merge_auto_organizer_boxes(&mut boxes, vec![OrganizerBox::default()]);
+        assert_eq!(serde_json::to_value(&boxes).unwrap(), before);
+    }
+
+    #[test]
+    fn organizer_drop_persists_only_new_references_in_the_chosen_box() {
+        persistence::tests::isolated(|store| {
+            let shortcut = store.with_file_name("中文程序.lnk");
+            fs::write(&shortcut, b"original").unwrap();
+            let link = shortcut.display().to_string();
+            let folder = store.parent().unwrap().display().to_string();
+            persistence::update_in(store, |data| {
+                for id in ["work", "games"] {
+                    data.organizer_boxes.push(OrganizerBox { id: id.into(), ..Default::default() });
+                }
+                Ok(())
+            }).unwrap();
+            let drop_paths = vec![link.clone(), folder.clone(), link.clone()];
+            assert_eq!(add_organizer_paths_in(store, "games", drop_paths.clone()), Ok(2));
+            assert_eq!(add_organizer_paths_in(store, "games", drop_paths), Ok(0));
+            #[cfg(windows)]
+            assert_eq!(add_organizer_paths_in(store, "games", vec![link.to_uppercase()]), Ok(0));
+            let boxes = persistence::read_status(store).data.organizer_boxes;
+            assert!(boxes[0].paths.is_empty());
+            assert_eq!(boxes[1].paths, [link, folder]);
+            assert_eq!(fs::read(shortcut).unwrap(), b"original");
+        });
+    }
+
+    #[test]
+    fn organizer_drop_rejects_missing_box_or_invalid_batch_without_writing() {
+        persistence::tests::isolated(|store| {
+            let file = store.with_file_name("test.txt");
+            fs::write(&file, b"test").unwrap();
+            let item = file.display().to_string();
+            persistence::update_in(store, |data| {
+                data.organizer_boxes.push(OrganizerBox::default());
+                Ok(())
+            }).unwrap();
+            let before = fs::read(store).unwrap();
+            assert!(add_organizer_paths_in(store, "removed", vec![item.clone()]).is_err());
+            for batch in [vec![], vec![item.clone(), "missing.lnk".into()], vec![item; MAX_ORGANIZER_DROP + 1]] {
+                assert!(add_organizer_paths_in(store, "box-apps", batch).is_err());
+            }
+            assert_eq!(fs::read(store).unwrap(), before);
+        });
+    }
 
     #[test]
     fn migrated_profile_uses_its_own_state_without_hiding_a_lone_legacy_copy() {

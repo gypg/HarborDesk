@@ -24,7 +24,8 @@ use std::{
 use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
         CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2, ICoreWebView2Controller,
-        ICoreWebView2Controller2, COREWEBVIEW2_COLOR, COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC,
+        ICoreWebView2Controller2, ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs,
+        ICoreWebView2WebMessageReceivedEventArgs2, COREWEBVIEW2_COLOR, COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC,
     },
     CoTaskMemPWSTR, CreateCoreWebView2ControllerCompletedHandler,
     CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler,
@@ -172,27 +173,50 @@ fn place_widget_desktop_level(hwnd: HWND, state_cell: &RefCell<WindowState>, des
     }
 }
 
-fn extract_dropped_paths(hdrop: isize) -> Vec<String> {
+fn webview_drop_paths(args: &ICoreWebView2WebMessageReceivedEventArgs) -> Result<Vec<String>, String> {
+    let unavailable = "无法获取文件，请更新 WebView2 或从桌面整理列表添加";
+    unsafe {
+        let mut source = PWSTR::null();
+        args.Source(&mut source).map_err(|_| unavailable)?;
+        if CoTaskMemPWSTR::from(source).to_string() != "about:blank" {
+            return Err("请从本机收纳盒添加文件".into());
+        }
+        let files = args.cast::<ICoreWebView2WebMessageReceivedEventArgs2>()
+            .and_then(|message| message.AdditionalObjects()).map_err(|_| unavailable)?;
+        let mut count = 0;
+        files.Count(&mut count).map_err(|_| unavailable)?;
+        crate::widget_store::check_organizer_count(count as usize)?;
+        let mut paths = Vec::with_capacity(count as usize);
+        for index in 0..count {
+            let mut path = PWSTR::null();
+            files.GetValueAtIndex(index).and_then(|object| object.cast::<ICoreWebView2File>())
+                .and_then(|file| file.Path(&mut path)).map_err(|_| unavailable)?;
+            paths.push(CoTaskMemPWSTR::from(path).to_string());
+        }
+        Ok(paths)
+    }
+}
+
+fn extract_dropped_paths(hdrop: isize) -> Result<Vec<String>, String> {
     use windows_sys::Win32::UI::Shell::{DragFinish, DragQueryFileW};
-    let mut out = Vec::new();
     unsafe {
         let count = DragQueryFileW(hdrop, u32::MAX, ptr::null_mut(), 0);
-        for i in 0..count {
-            let len = DragQueryFileW(hdrop, i, ptr::null_mut(), 0);
-            if len > 0 && len < 4096 {
-                let mut buf = vec![0u16; (len + 1) as usize];
-                let copied = DragQueryFileW(hdrop, i, buf.as_mut_ptr(), buf.len() as u32);
-                if copied > 0 {
-                    let s = String::from_utf16_lossy(&buf[..copied as usize]).trim().to_string();
-                    if !s.is_empty() {
-                        out.push(s);
-                    }
+        let paths = crate::widget_store::check_organizer_count(count as usize).and_then(|_| {
+            (0..count).map(|index| {
+                let len = DragQueryFileW(hdrop, index, ptr::null_mut(), 0);
+                if !(1..32768).contains(&len) {
+                    return Err("文件路径无效".into());
                 }
-            }
-        }
+                let mut buf = vec![0u16; (len + 1) as usize];
+                if DragQueryFileW(hdrop, index, buf.as_mut_ptr(), len + 1) != len {
+                    return Err("无法读取拖入的文件".into());
+                }
+                String::from_utf16(&buf[..len as usize]).map_err(|_| "文件路径无效".into())
+            }).collect()
+        });
         DragFinish(hdrop);
+        paths
     }
-    out
 }
 
 static ACTIVE_WIDGET_KEYS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
@@ -551,6 +575,7 @@ struct WindowState {
     hwnd: HWND,
     mode: SurfaceMode,
     widget_kind: Option<String>,
+    organizer_target: Option<String>,
     session_watch: harbor_performance_panel::SessionWatch,
     shutting_down: bool,
     topmost: bool,
@@ -1401,32 +1426,14 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_DROPFILES_MSG => {
             let paths = extract_dropped_paths(wparam.0 as isize);
-            if !paths.is_empty() {
-                let maybe_box_id = state_cell
-                    .try_borrow()
-                    .ok()
-                    .and_then(|st| {
-                        st.widget_kind
-                            .as_deref()
-                            .and_then(crate::widget_store::organizer_box_id)
-                            .map(String::from)
-                    });
-                if let Some(bid) = maybe_box_id {
-                    let mut added = 0usize;
-                    let _ = crate::widget_store::update(|d| {
-                        if let Some(box_item) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {
-                            for p in &paths {
-                                if !box_item.paths.iter().any(|existing| existing.eq_ignore_ascii_case(p)) {
-                                    box_item.paths.push(p.clone());
-                                    added += 1;
-                                }
-                            }
-                        }
-                    });
-                    if added > 0 {
-                        broadcast_glass_widgets_refresh();
-                        notify_studio_state_changed();
-                    }
+            let target = state_cell.try_borrow().ok().and_then(|state| {
+                Some((state.organizer_target.clone()?, state.webview.clone()))
+            });
+            if let Some((box_id, view)) = target {
+                let mut result = crate::bridge::organizer_drop_result(serde_json::Value::Null, &box_id, paths);
+                if let Some(view) = view {
+                    result["type"] = "organizerDrop".into();
+                    post_json(&view, &result);
                 }
             }
             LRESULT(0)
@@ -2166,6 +2173,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         hwnd,
         mode,
         widget_kind: widget_kind.clone(),
+        organizer_target: widget_kind.as_deref().and_then(crate::widget_store::organizer_box_id).map(String::from),
         session_watch: Default::default(),
         shutting_down: false,
         topmost: saved_topmost,
@@ -2307,13 +2315,33 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     let mut msg_token = 0i64;
     unsafe {
         let _ = webview.add_WebMessageReceived(
-            &WebMessageReceivedEventHandler::create(Box::new(move |_sender, args| {
+            &WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
                 if let Some(args) = args {
                     let mut msg_ptr = PWSTR(ptr::null_mut());
                     if args.TryGetWebMessageAsString(&mut msg_ptr).is_ok() {
                         let text = CoTaskMemPWSTR::from(msg_ptr).to_string();
                         if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&text) {
                             let action_str = parsed.get("action").and_then(|v| v.as_str());
+                            if matches!(action_str, Some("dropOrganizerFiles" | "selectOrganizerBox")) {
+                                let box_id = parsed["payload"]["boxId"].as_str().unwrap_or_default();
+                                if action_str == Some("selectOrganizerBox") {
+                                    if let Ok(mut state) = state_for_msg.try_borrow_mut() {
+                                        if state.organizer_target.is_some() && !box_id.is_empty() {
+                                            state.organizer_target = Some(box_id.into());
+                                        }
+                                    }
+                                    return Ok(());
+                                }
+                                let allowed = state_for_msg.try_borrow().is_ok_and(|state| {
+                                    state.mode == SurfaceMode::Studio || state.organizer_target.is_some()
+                                });
+                                let paths = if allowed { webview_drop_paths(&args) } else { Err("请选择收纳盒".into()) };
+                                let result = crate::bridge::organizer_drop_result(parsed["id"].clone(), box_id, paths);
+                                if let Some(view) = sender {
+                                    post_json(&view, &result);
+                                }
+                                return Ok(());
+                            }
                             if matches!(
                                 action_str,
                                 Some(

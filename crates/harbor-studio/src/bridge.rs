@@ -115,6 +115,8 @@ impl StateCache {
             }
             "refreshDesktopItems"
             | "autoOrganizeDesktop"
+            | "toggleDesktopOrganizer"
+            | "toggleOrganizerBox"
             | "toggleOrganizerQuick"
             | "toggleDesktopIcons"
             | "showDesktopIconsNow"
@@ -4017,97 +4019,38 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": true, "places": hits }),
                 )
             }
-            "toggleDesktopOrganizer" => {
-                if crate::is_any_organizer_running() {
-                    crate::close_all_organizer_widgets();
-                    let _ = crate::desktop_tools::restore_organizer_icons();
-                    let state = self.full_state_json();
-                    (
-                        None,
-                        json!({
-                            "type": "result",
-                            "replyTo": id,
-                            "ok": true,
-                            "running": false,
-                            "toast": "已关闭桌面收纳盒并恢复原桌面图标",
-                            "state": state,
-                        }),
-                    )
-                } else {
-                    let boxes = crate::desktop_tools::build_auto_organizer_boxes();
-                    let primary_id = boxes
-                        .first()
-                        .map(|b| b.id.clone())
-                        .unwrap_or_else(|| "box-apps".to_string());
-                    match crate::widget_store::update(|d| {
-                        if d.organizer_boxes.is_empty()
-                            || d.organizer_boxes.iter().all(|b| b.paths.is_empty())
-                        {
-                            d.organizer_boxes = boxes;
-                        }
-                    }) {
-                        Ok(_) => {
-                            let target_id = crate::widget_store::load()
-                                .organizer_boxes
-                                .first()
-                                .map(|b| b.id.clone())
-                                .unwrap_or(primary_id);
-                            let key = format!("organizer:{target_id}");
-                            let _ = crate::desktop_tools::hide_organizer_icons();
-                            let k = key.clone();
-                            let _ = std::thread::Builder::new()
-                                .name(format!("harbor-org-{target_id}"))
-                                .spawn(move || {
-                                    let _ = crate::run_glass_widget(&k);
-                                });
-                            let state = self.full_state_json();
-                            (
-                                None,
-                                json!({
-                                    "type": "result",
-                                    "replyTo": id,
-                                    "ok": true,
-                                    "running": true,
-                                    "toast": "已开启桌面收纳盒（顶部可切换分类），并隐藏原桌面图标",
-                                    "state": state,
-                                }),
-                            )
-                        }
-                        Err(e) => (
-                            None,
-                            json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
-                        ),
-                    }
-                }
+            "toggleDesktopOrganizer" if crate::is_any_organizer_running() => {
+                crate::close_all_organizer_widgets();
+                let _ = crate::desktop_tools::restore_organizer_icons();
+                (None, json!({
+                    "type": "result", "replyTo": id, "ok": true, "running": false,
+                    "toast": "已关闭桌面收纳盒并恢复原桌面图标", "state": self.full_state_json(),
+                }))
             }
-            "autoOrganizeDesktop" => {
-                let hide_desktop = req
-                    .payload
-                    .get("hideDesktopIcons")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(true);
+            "toggleDesktopOrganizer" | "autoOrganizeDesktop" => {
+                let organize = req.action == "autoOrganizeDesktop";
+                let hide_desktop = req.payload["hideDesktopIcons"].as_bool().unwrap_or(true)
+                    && !harbor_app_preferences::trial::active();
                 let boxes = crate::desktop_tools::build_auto_organizer_boxes();
-                let primary_id = boxes
-                    .first()
-                    .map(|b| b.id.clone())
-                    .unwrap_or_else(|| "box-apps".to_string());
-                match crate::widget_store::update(|d| {
-                    d.organizer_boxes = boxes;
-                }) {
+                let result = crate::widget_store::update(|data| {
+                    if organize || data.organizer_boxes.is_empty() {
+                        crate::widget_store::merge_auto_organizer_boxes(&mut data.organizer_boxes, boxes);
+                    }
+                }).and_then(|saved| {
+                    if crate::is_any_organizer_running() {
+                        crate::broadcast_glass_widgets_refresh();
+                    } else {
+                        let first = saved.organizer_boxes.first().ok_or("无法创建桌面收纳分类")?;
+                        crate::quick_setup::open_organizer(&format!("organizer:{}", first.id))?;
+                    }
+                    if hide_desktop {
+                        crate::desktop_tools::hide_organizer_icons()?;
+                    }
+                    Ok(())
+                });
+                match result {
                     Ok(_) => {
-                        crate::close_all_organizer_widgets();
-                        if hide_desktop {
-                            let _ = crate::desktop_tools::hide_organizer_icons();
-                        }
-                        let key = format!("organizer:{primary_id}");
-                        let k = key.clone();
-                        let _ = std::thread::Builder::new()
-                            .name(format!("harbor-org-{primary_id}"))
-                            .spawn(move || {
-                                let _ = crate::run_glass_widget(&k);
-                            });
-                        #[cfg(windows)]
-                        crate::host::broadcast_glass_widgets_refresh();
+                        let toast = if organize { "已补充未归类的桌面项目，保留已有收纳盒" } else { "已开启桌面收纳盒" };
                         let state = self.full_state_json();
                         (
                             None,
@@ -4115,7 +4058,8 @@ impl StudioBridge {
                                 "type": "result",
                                 "replyTo": id,
                                 "ok": true,
-                                "toast": "已整理全部桌面分类并弹出单个多标签收纳盒",
+                                "running": true,
+                                "toast": toast,
                                 "state": state,
                             }),
                         )
@@ -4164,6 +4108,7 @@ impl StudioBridge {
                     });
                 }) {
                     Ok(_) => {
+                        crate::broadcast_glass_widgets_refresh();
                         let k = format!("organizer:{bid}");
                         let _ = std::thread::Builder::new()
                             .name(format!("harbor-org-{bid}"))
@@ -4230,16 +4175,14 @@ impl StudioBridge {
                     d.open_widgets.retain(|k| k != &key);
                     d.forget_layout(&key);
                 }) {
-                    Ok(_) => (
-                        None,
-                        json!({
-                            "type": "result",
-                            "replyTo": id,
-                            "ok": true,
+                    Ok(_) => {
+                        crate::broadcast_glass_widgets_refresh();
+                        (None, json!({
+                            "type": "result", "replyTo": id, "ok": true,
                             "toast": "已删除该收纳盒（原桌面文件保持不变）",
                             "state": self.full_state_json(),
-                        }),
-                    ),
+                        }))
+                    }
                     Err(e) => (
                         None,
                         json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
@@ -4316,38 +4259,7 @@ impl StudioBridge {
             "assignDesktopItemToBox" => {
                 let bid = req.payload.get("boxId").and_then(Value::as_str).unwrap_or("");
                 let path = req.payload.get("path").and_then(Value::as_str).unwrap_or("");
-                if bid.is_empty() || path.is_empty() {
-                    return (
-                        None,
-                        json!({ "type": "result", "replyTo": id, "ok": false, "error": "收纳盒或文件路径无效" }),
-                    );
-                }
-                match crate::widget_store::update(|d| {
-                    if let Some(b) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {
-                        if !b.paths.iter().any(|p| p.eq_ignore_ascii_case(path)) {
-                            b.paths.push(path.to_string());
-                        }
-                    }
-                }) {
-                    Ok(_) => {
-                        #[cfg(windows)]
-                        crate::host::broadcast_glass_widgets_refresh();
-                        (
-                            None,
-                            json!({
-                                "type": "result",
-                                "replyTo": id,
-                                "ok": true,
-                                "toast": "已加入收纳盒",
-                                "state": self.full_state_json(),
-                            }),
-                        )
-                    }
-                    Err(e) => (
-                        None,
-                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
-                    ),
-                }
+                (None, organizer_drop_result(id.into(), bid, Ok(vec![path.to_owned()])))
             }
             "removeItemFromBox" => {
                 let bid = req.payload.get("boxId").and_then(Value::as_str).unwrap_or("");
@@ -4725,6 +4637,21 @@ impl BridgeRequest {
             | "applyWallpaperScene" | "pickWallpaperStorageDir" => true,
             _ => false,
         }
+    }
+}
+
+pub(crate) fn organizer_drop_result(id: Value, box_id: &str, paths: Result<Vec<String>, String>) -> Value {
+    match paths.and_then(|items| crate::widget_store::add_organizer_paths(box_id, items)) {
+        Ok(added) => {
+            #[cfg(windows)]
+            if added > 0 {
+                crate::host::broadcast_glass_widgets_refresh();
+                crate::host::notify_studio_state_changed();
+            }
+            let toast = if added == 0 { "项目已在收纳盒中".into() } else { format!("已加入 {added} 项") };
+            json!({"type":"result", "replyTo":id, "ok":true, "toast":toast, "added":added})
+        }
+        Err(error) => json!({"type":"result", "replyTo":id, "ok":false, "error":error}),
     }
 }
 

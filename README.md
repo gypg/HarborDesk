@@ -23,7 +23,7 @@
 
 ## 为什么选择 HarborDock
 
-正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.10](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.10)。从资源管理器拖到 Dock，松手前就能看清操作。熄屏时暂停非必要采样。灵动岛和经典顶栏过滤拖动进度后迟到的旧位置。应用内更新卡片会区分下载、校验、就绪与准备重启。
+正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.11](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.11)。两种风格都可以把程序、快捷方式和文件拖进桌面收纳盒，用中文筛选盒内文件。重新整理时保留自建盒和手动归类，原文件留在原处。
 
 想先保留 Windows 桌面？退出已有副本，在解压目录运行 `HarborDock.exe --try`。试用设置与日常模式分开。应用内更新、安装和回退见[使用说明](docs/使用说明.md)。
 
