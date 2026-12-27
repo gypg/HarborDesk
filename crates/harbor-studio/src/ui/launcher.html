@@ -466,9 +466,13 @@ const PALETTE = [
   'linear-gradient(135deg,#64748b,#334155)',
 ];
 
+let pendingLaunch = null;
 function send(action, payload = {}) {
   if (window.chrome && window.chrome.webview) {
-    window.chrome.webview.postMessage(JSON.stringify({ id: String(req++), action, payload }));
+    if (pendingLaunch !== null && action === 'launchApp') return;
+    const id = String(req++);
+    if (action === 'launchApp') pendingLaunch = id;
+    window.chrome.webview.postMessage(JSON.stringify({ id, action, payload }));
   }
 }
 
@@ -842,6 +846,7 @@ if (window.chrome && window.chrome.webview) {
       filterApps();
       if (m.toast) showToast(m.toast);
     } else if (m.type === 'result') {
+      if (m.replyTo === pendingLaunch && !m.ok) pendingLaunch = null;
       if (m.toast) showToast(m.toast);
       else if (m.error) showToast(m.error);
     }

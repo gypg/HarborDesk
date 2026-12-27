@@ -184,6 +184,7 @@ pub struct StudioBridge {
     widget_kind: Option<String>,
     studio_theme: String,
     apps: AppCatalog,
+    tray: crate::tray_popup::TrayCatalog,
     spotlight: crate::spotlight::Catalog,
     spotlight_files: crate::spotlight::files::Search,
     cache: StateCache,
@@ -332,6 +333,7 @@ impl StudioBridge {
             widget_kind: None,
             studio_theme,
             apps: AppCatalog::new(),
+            tray: crate::tray_popup::TrayCatalog::default(),
             spotlight: crate::spotlight::Catalog::default(),
             spotlight_files: crate::spotlight::files::Search::default(),
             cache: StateCache::default(),
@@ -1675,8 +1677,10 @@ impl StudioBridge {
                 )
             }
             "launchApp" => {
-                let app_id = req.payload.get("id").and_then(Value::as_u64).unwrap_or(0) as usize;
-                match self.apps.launch(app_id) {
+                let Some(app_id) = req.payload.get("id").and_then(Value::as_u64) else {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"请重新选择应用。"}));
+                };
+                match self.apps.launch(app_id as usize) {
                     Ok(name) => (
                         Some(WindowCommand::Close),
                         json!({ "type": "result", "replyTo": id, "ok": true, "toast": format!("正在打开 {name}") }),
@@ -3927,7 +3931,11 @@ impl StudioBridge {
                 )
             }
             "getTrayItems" => {
-                let items = crate::tray_popup::refresh_tray_items();
+                let items = match self.tray.refresh() {
+                    Ok(Some(items)) => items,
+                    Ok(None) => return (None, json!({"type":"result","replyTo":id,"ok":true,"loading":true})),
+                    Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                };
                 let active = find_studio_theme(&load_studio_theme_id());
                 (
                     None,
@@ -3945,28 +3953,21 @@ impl StudioBridge {
                 )
             }
             "invokeTrayItem" => {
-                let idx = req.payload.get("id").and_then(Value::as_u64).unwrap_or(0) as usize;
-                let right_click = req
-                    .payload
-                    .get("rightClick")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
-                let cursor = crate::tray_popup::current_cursor_pos();
-                let _ = std::thread::Builder::new()
-                    .name("harbor-tray-invoke".to_string())
-                    .spawn(move || {
-                        std::thread::sleep(std::time::Duration::from_millis(75));
-                        let _ = crate::tray_popup::trigger_tray_item_at(idx, right_click, cursor);
-                    });
-                (
-                    Some(WindowCommand::Close),
-                    json!({
-                        "type": "result",
-                        "replyTo": id,
-                        "ok": true,
-                    }),
-                )
+                let Some(key) = req.payload.get("id").and_then(Value::as_u64) else {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请重新选择后台图标。"}));
+                };
+                let right_click = req.payload.get("rightClick").and_then(Value::as_bool).unwrap_or(false);
+                let result = self.tray.invoke(key as usize, right_click);
+                (None, json!({"type":"result","replyTo":id,"ok":result.is_ok(),"loading":result.is_ok(),"error":result.err()}))
             }
+            "showTrayOverflow" => {
+                let result = self.tray.show_overflow();
+                (None, json!({"type":"result","replyTo":id,"ok":result.is_ok(),"loading":result.is_ok(),"error":result.err()}))
+            }
+            "pollTrayAction" => match self.tray.poll_action() {
+                Ok(done) => (done.then_some(WindowCommand::Close), json!({"type":"result","replyTo":id,"ok":true,"loading":!done})),
+                Err(error) => (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+            },
             "openTrayPopup" => {
                 let cursor_anchor = crate::tray_popup::current_cursor_pos()
                     .map(|(x, y)| [x - 16, y - 16, x + 16, y + 16]);

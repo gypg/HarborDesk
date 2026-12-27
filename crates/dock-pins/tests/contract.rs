@@ -315,10 +315,24 @@ fn real_shortcuts_same_exe_keep_their_own_arguments_and_working_directories() {
             argv,
             format!("--profile=会话 {0}\n\nC:\\示例 目录\n--index={0}", i + 1)
         );
+        let receipt = cwd.join("pin-fixture.argv");
+        fs::remove_file(&receipt).unwrap();
+        fs::write(cwd.join("pin-fixture.count-enabled"), []).unwrap();
+        l.program(*key).unwrap().open_interactive().unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        while fs::read_to_string(&receipt).ok().as_ref() != Some(&argv) {
+            assert!(std::time::Instant::now() < deadline, "{receipt:?}");
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        let launches = fs::read_dir(cwd).unwrap().flatten().filter(|entry| {
+            entry.path().extension().is_some_and(|extension| extension == "launch")
+        });
+        assert_eq!(launches.count(), 1);
     }
     let (k, cwd, source) = &rows[0];
     fs::remove_file(cwd.join("pin-fixture.argv")).unwrap();
     write_link(source, &exe, "--list", cwd);
+    assert!(l.program(*k).unwrap().open_interactive().unwrap_err().contains("改变"));
     assert!(l
         .program(*k)
         .unwrap()

@@ -390,10 +390,9 @@ pub fn execute(
 ) -> Result<(), String> {
     use Action::*;
     match a {
-        Pinned(_) => program
-            .ok_or("这项应用已从 Dock 移除。")?
-            .activate_or_launch()
-            .map(|_| ()),
+        Pinned(_) => harbor_studio::apps::open_pinned(
+            hwnd, program.ok_or("这项应用已从 Dock 移除。")?,
+        ),
         Appearance => Err("外观菜单需要窗口".into()),
         Edge(p) => crate::edge::launch(p),
         EdgeHistory => crate::edge::open_history(),

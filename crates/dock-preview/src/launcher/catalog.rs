@@ -30,7 +30,7 @@ impl Entry {
     /// arguments, and working directory. `Program` revalidates the shortcut
     /// before starting it.
     pub(super) fn launch(&self) -> Result<(), String> {
-        self.program.launch().map(drop)
+        harbor_studio::apps::open_launcher_entry(&self.program)
     }
 }
 

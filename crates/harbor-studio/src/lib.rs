@@ -167,7 +167,8 @@ fn open_glass_widget(kind: &str, toggle: bool) -> Result<(), String> {
 pub fn run_tray_popup(anchor: Option<[i32; 4]>) -> Result<(), String> {
     #[cfg(windows)]
     {
-        if tray_popup::open_native_tray_overflow(anchor) {
+        if !harbor_app_preferences::shell_state::load_from_env().taskbar_fully_hidden
+            && tray_popup::open_native_tray_overflow(anchor) {
             return Ok(());
         }
         host::run_host(host::HostKind::TrayPopup { anchor })

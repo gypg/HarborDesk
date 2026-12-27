@@ -4,10 +4,15 @@ use std::time::{Duration, Instant};
 const VISIBLE: usize = 3;
 const HISTORY: usize = 12;
 
+pub(crate) struct RecentItem {
+    pub app: RunningApp,
+    pub target: Option<WindowTarget>,
+}
+
 pub(crate) struct RecentApps {
     enabled: bool,
     last: Option<WindowTarget>,
-    items: Vec<RunningApp>,
+    items: Vec<RecentItem>,
     launch: Option<(String, Instant)>,
 }
 
@@ -30,20 +35,19 @@ impl RecentApps {
     pub(crate) fn forget(&mut self, path: Option<&Path>) {
         let key = path.map(path_key);
         self.items
-            .retain(|app| key.as_ref().is_some_and(|key| *key != app.key));
+            .retain(|item| key.as_ref().is_some_and(|key| *key != item.app.key));
     }
 
-    pub(crate) fn begin_launch(&mut self, path: &Path) -> bool {
+    pub(crate) fn begin_launch(&mut self, path: &Path) -> Option<&RecentItem> {
         let key = path_key(path);
-        if !self.items.iter().any(|app| app.key == key)
-            || self.launch.as_ref().is_some_and(|(last, time)| {
-                last == &key && time.elapsed() < Duration::from_millis(1400)
-            })
-        {
-            return false;
+        let item = self.items.iter().find(|item| item.app.key == key)?;
+        if self.launch.as_ref().is_some_and(|(last, time)| {
+            last == &key && time.elapsed() < Duration::from_millis(1400)
+        }) {
+            return None;
         }
         self.launch = Some((key, Instant::now()));
-        true
+        Some(item)
     }
 
     pub(crate) fn observe(&mut self, cache: &mut HashMap<String, PinArt>) {
@@ -71,11 +75,15 @@ impl RecentApps {
             return;
         }
         if let Some(path) = process_image_path(pid) {
-            self.note(path, cache);
+            self.note_target(path, Some(target), cache);
         }
     }
 
     pub(crate) fn note(&mut self, path: PathBuf, cache: &mut HashMap<String, PinArt>) {
+        self.note_target(path, None, cache);
+    }
+
+    fn note_target(&mut self, path: PathBuf, target: Option<WindowTarget>, cache: &mut HashMap<String, PinArt>) {
         let key = path_key(&path);
         let name = key.rsplit('\\').next().unwrap_or_default();
         if !self.enabled
@@ -97,8 +105,9 @@ impl RecentApps {
         {
             return;
         }
-        if let Some(index) = self.items.iter().position(|app| app.key == key) {
+        if let Some(index) = self.items.iter().position(|item| item.app.key == key) {
             self.items[..=index].rotate_right(1);
+            self.items[0].target = target;
             return;
         }
         let Ok(exe_path) = harbor_dock_pins::checked_item(&path, false) else {
@@ -111,11 +120,9 @@ impl RecentApps {
             .clone();
         self.items.insert(
             0,
-            RunningApp {
-                key,
-                exe_path,
-                title,
-                art,
+            RecentItem {
+                app: RunningApp { key, exe_path, title, art },
+                target,
             },
         );
         self.items.truncate(HISTORY);
@@ -127,7 +134,8 @@ impl RecentApps {
         windows: &WindowGroups,
     ) -> Vec<RunningApp> {
         let mut visible = Vec::with_capacity(VISIBLE);
-        self.items.retain(|app| {
+        self.items.retain(|item| {
+            let app = &item.app;
             if pinned.contains(&app.key) {
                 return false;
             }
@@ -174,17 +182,17 @@ mod tests {
             state.note(path.clone(), &mut cache);
             fs::remove_file(path).unwrap();
         }
-        assert_eq!(state.items[0].exe_path, apps[14]);
+        assert_eq!(state.items[0].app.exe_path, apps[14]);
         state.note(
             PathBuf::from(apps[5].to_string_lossy().to_uppercase().replace('\\', "/")),
             &mut cache,
         );
-        assert_eq!(state.items[0].exe_path, apps[5]);
+        assert_eq!(state.items[0].app.exe_path, apps[5]);
         assert_eq!(
             state
                 .items
                 .iter()
-                .filter(|item| item.exe_path == apps[5])
+                .filter(|item| item.app.exe_path == apps[5])
                 .count(),
             1
         );
@@ -209,10 +217,13 @@ mod tests {
             .any(|item| windows.contains_key(&item.key) || pinned.contains(&item.key)));
         windows.remove(&path_key(&apps[5]));
         assert_eq!(state.visible(&pinned, &windows)[0].exe_path, apps[5]);
-        assert!(state.begin_launch(&apps[5]));
-        assert!(!state.begin_launch(&apps[5]));
+        let last = WindowTarget { hwnd: 99, pid: 100 };
+        state.note_target(apps[5].clone(), Some(WindowTarget { hwnd: 1, pid: 2 }), &mut cache);
+        state.note_target(apps[5].clone(), Some(last), &mut cache);
+        assert_eq!(state.begin_launch(&apps[5]).unwrap().target, Some(last));
+        assert!(state.begin_launch(&apps[5]).is_none());
         state.forget(Some(&apps[5]));
-        assert!(!state.begin_launch(&apps[5]));
+        assert!(state.begin_launch(&apps[5]).is_none());
         fs::remove_file(&apps[13]).unwrap();
         assert_eq!(state.visible(&pinned, &windows)[0].exe_path, apps[12]);
         state.forget(None);

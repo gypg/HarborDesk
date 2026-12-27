@@ -5,8 +5,8 @@
 use serde::Serialize;
 use std::{
     collections::HashSet,
-    path::PathBuf,
-    sync::{Mutex, OnceLock},
+    path::{Path, PathBuf},
+    thread::{Builder, JoinHandle},
 };
 
 #[derive(Clone, Debug, Serialize)]
@@ -37,10 +37,16 @@ struct LiveTrayEntry {
     raw_pid: u32,
 }
 
-static LIVE_TRAY: OnceLock<Mutex<Vec<LiveTrayEntry>>> = OnceLock::new();
-
-fn store() -> &'static Mutex<Vec<LiveTrayEntry>> {
-    LIVE_TRAY.get_or_init(|| Mutex::new(Vec::new()))
+impl LiveTrayEntry {
+    fn same_icon(&self, other: &Self) -> bool {
+        #[cfg(windows)]
+        if self.raw_hwnd != 0 || other.raw_hwnd != 0 {
+            return self.raw_hwnd == other.raw_hwnd && self.raw_uid == other.raw_uid
+                && self.raw_pid == other.raw_pid && self.raw_callback == other.raw_callback
+                && self.exe_name == other.exe_name;
+        }
+        self.uia_identity.is_some() && self.uia_identity == other.uia_identity
+    }
 }
 
 fn is_system_noise_name(name: &str) -> bool {
@@ -78,10 +84,10 @@ mod win_tray {
         ffi::{c_void, OsString},
         mem::{size_of, zeroed},
         os::windows::ffi::OsStringExt,
-        ptr::{null, null_mut},
+        ptr::null,
     };
     use windows_sys::Win32::{
-        Foundation::{CloseHandle, BOOL, HWND, LPARAM, POINT, RECT, WPARAM},
+        Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT, WPARAM},
         Graphics::{
             Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
             Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST},
@@ -95,14 +101,13 @@ mod win_tray {
             },
         },
         UI::WindowsAndMessaging::{
-            AllowSetForegroundWindow, EnumWindows, FindWindowExW, FindWindowW, GetCursorPos,
-            GetDlgCtrlID, GetForegroundWindow, GetLayeredWindowAttributes, GetWindowLongW,
+            AllowSetForegroundWindow, FindWindowExW, FindWindowW, GetCursorPos,
+            GetDlgCtrlID, GetLayeredWindowAttributes, GetWindowLongW,
             GetWindowRect, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindow,
             IsWindowVisible, PostMessageW, SendMessageTimeoutW, SetForegroundWindow, SetWindowPos,
-            ShowWindow, GWL_EXSTYLE, GWL_STYLE, LWA_ALPHA, SMTO_ABORTIFHUNG, SWP_NOACTIVATE,
-            SWP_NOSIZE, SW_HIDE, SW_RESTORE, SW_SHOW, WM_COMMAND, WM_LBUTTONDBLCLK,
-            WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP, WS_CHILD, WS_EX_LAYERED,
-            WS_EX_TOOLWINDOW,
+            ShowWindow, GWL_EXSTYLE, LWA_ALPHA, SMTO_ABORTIFHUNG, SWP_NOACTIVATE,
+            SWP_NOSIZE, SW_HIDE, WM_COMMAND, WM_LBUTTONDBLCLK,
+            WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP, WS_EX_LAYERED,
         },
     };
 
@@ -305,65 +310,6 @@ mod win_tray {
         ((((high & 0xFFFF) << 16) | (low & 0xFFFF)) as u32) as isize
     }
 
-    unsafe fn bring_pid_window_to_front(target_pid: u32) -> bool {
-        if target_pid == 0 {
-            return false;
-        }
-        struct Search {
-            pid: u32,
-            best_visible: HWND,
-            best_hidden: HWND,
-        }
-        unsafe extern "system" fn cb(hwnd: HWND, lp: LPARAM) -> BOOL {
-            let s = &mut *(lp as *mut Search);
-            let mut pid = 0u32;
-            GetWindowThreadProcessId(hwnd, &mut pid);
-            if pid != s.pid {
-                return 1;
-            }
-            let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
-            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-            if (style & WS_CHILD) != 0 || (ex & WS_EX_TOOLWINDOW) != 0 {
-                return 1;
-            }
-            let mut rc: RECT = zeroed();
-            if GetWindowRect(hwnd, &mut rc) == 0 {
-                return 1;
-            }
-            let w = rc.right - rc.left;
-            let h = rc.bottom - rc.top;
-            if w < 120 || h < 80 {
-                return 1;
-            }
-            if IsWindowVisible(hwnd) != 0 {
-                if s.best_visible == 0 {
-                    s.best_visible = hwnd;
-                }
-            } else if s.best_hidden == 0 {
-                s.best_hidden = hwnd;
-            }
-            1
-        }
-        let mut search = Search {
-            pid: target_pid,
-            best_visible: 0,
-            best_hidden: 0,
-        };
-        EnumWindows(Some(cb), (&mut search as *mut Search) as LPARAM);
-        let chosen = if search.best_visible != 0 {
-            search.best_visible
-        } else {
-            search.best_hidden
-        };
-        if chosen != 0 {
-            let _ = AllowSetForegroundWindow(target_pid);
-            let _ = ShowWindow(chosen, if IsIconic(chosen) != 0 { SW_RESTORE } else { SW_SHOW });
-            let _ = SetForegroundWindow(chosen);
-            return true;
-        }
-        false
-    }
-
     #[repr(C)]
     #[derive(Clone, Copy)]
     struct TbButton64 {
@@ -558,198 +504,286 @@ mod win_tray {
         out
     }
 
-    pub fn enumerate_all() -> Vec<LiveTrayEntry> {
+    pub(super) fn enumerate_all() -> Result<Vec<LiveTrayEntry>, String> {
         let mut combined: Vec<LiveTrayEntry> = Vec::new();
-        let mut seen: HashSet<String> = HashSet::new();
+        let mut seen = HashSet::new();
 
         // 1. Direct Win32 ToolbarWindow32 read (works even when Windows taskbar & overflow window are hidden!)
         unsafe {
+            let shell = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
+            let mut owner = 0;
+            if shell == 0 || GetWindowThreadProcessId(shell, &mut owner) == 0 {
+                return Err("Windows 通知区域尚未就绪，正在重试。".into());
+            }
             let overflow = FindWindowW(wide("NotifyIconOverflowWindow").as_ptr(), null());
-            if overflow != 0 {
+            let mut overflow_pid = 0;
+            if overflow != 0 && GetWindowThreadProcessId(overflow, &mut overflow_pid) != 0 && overflow_pid == owner {
                 let tb = FindWindowExW(overflow, 0, wide("ToolbarWindow32").as_ptr(), null());
                 for entry in read_toolbar_buttons(tb, "overflow") {
-                    let key = format!("{}|{}", entry.raw_hwnd, entry.raw_uid);
-                    if seen.insert(key) {
+                    if seen.insert((entry.raw_hwnd, entry.raw_uid)) {
                         combined.push(entry);
                     }
                 }
             }
-            let shell = FindWindowW(wide("Shell_TrayWnd").as_ptr(), null());
-            if shell != 0 {
-                let notify = FindWindowExW(shell, 0, wide("TrayNotifyWnd").as_ptr(), null());
-                if notify != 0 {
-                    let pager = FindWindowExW(notify, 0, wide("SysPager").as_ptr(), null());
-                    let tb = if pager != 0 {
-                        FindWindowExW(pager, 0, wide("ToolbarWindow32").as_ptr(), null())
-                    } else {
-                        FindWindowExW(notify, 0, wide("ToolbarWindow32").as_ptr(), null())
-                    };
-                    for entry in read_toolbar_buttons(tb, "tray") {
-                        let key = format!("{}|{}", entry.raw_hwnd, entry.raw_uid);
-                        if seen.insert(key) {
-                            combined.push(entry);
-                        }
+            let notify = FindWindowExW(shell, 0, wide("TrayNotifyWnd").as_ptr(), null());
+            if notify != 0 {
+                let pager = FindWindowExW(notify, 0, wide("SysPager").as_ptr(), null());
+                let parent = if pager != 0 { pager } else { notify };
+                let toolbar = FindWindowExW(parent, 0, wide("ToolbarWindow32").as_ptr(), null());
+                for entry in read_toolbar_buttons(toolbar, "tray") {
+                    if seen.insert((entry.raw_hwnd, entry.raw_uid)) {
+                        combined.push(entry);
                     }
                 }
             }
         }
 
         // 2. Supplement with UIA tray-bridge items (covers Win11 XAML taskbar notification area)
-        if let Ok(uia_items) = harbor_tray_bridge::read_items() {
-            let existing_names: HashSet<String> = combined
-                .iter()
-                .map(|e| e.name.to_ascii_lowercase())
-                .collect();
-            for item in uia_items {
-                if is_system_noise_name(&item.name) {
-                    continue;
-                }
-                let low = item.name.to_ascii_lowercase();
-                if existing_names.contains(&low) {
-                    // Attach UIA identity to matching raw entry for reliable fallback
-                    if let Some(slot) = combined
-                        .iter_mut()
-                        .find(|e| e.name.to_ascii_lowercase() == low && e.uia_identity.is_none())
-                    {
-                        slot.uia_identity = item.identity;
-                    }
-                    continue;
-                }
-                combined.push(LiveTrayEntry {
-                    name: item.name,
-                    exe_name: String::new(),
-                    icon: None,
-                    source: "uia".to_string(),
-                    uia_identity: item.identity,
-                    raw_hwnd: 0,
-                    raw_uid: 0,
-                    raw_callback: 0,
-                    raw_pid: 0,
-                });
+        let uia_items = match harbor_tray_bridge::read_items() {
+            Ok(items) => items,
+            Err(error) if combined.is_empty() => return Err(error.to_string()),
+            Err(_) => return Ok(combined),
+        };
+        for item in uia_items {
+            if is_system_noise_name(&item.name) || item.identity.is_none() { continue; }
+            let first_line = item.name.lines().next().unwrap_or_default().trim();
+            if let Some(slot) = combined.iter_mut().find(|entry| entry.raw_hwnd != 0
+                && entry.uia_identity.is_none() && entry.name.eq_ignore_ascii_case(first_line)) {
+                slot.uia_identity = item.identity;
+                continue;
             }
+            combined.push(LiveTrayEntry {
+                name: item.name,
+                exe_name: String::new(),
+                icon: None,
+                source: "uia".to_string(),
+                uia_identity: item.identity,
+                raw_hwnd: 0,
+                raw_uid: 0,
+                raw_callback: 0,
+                raw_pid: 0,
+            });
         }
-
-        let _ = null_mut::<c_void>();
-        combined
+        Ok(combined)
     }
 
     pub fn invoke_entry(entry: &LiveTrayEntry, right_click: bool, cursor: Option<(i32, i32)>) -> Result<(), String> {
         if entry.raw_hwnd != 0 && entry.raw_callback != 0 {
             unsafe {
-                if IsWindow(entry.raw_hwnd) != 0 {
+                let mut owner = 0;
+                if GetWindowThreadProcessId(entry.raw_hwnd, &mut owner) == 0 || owner != entry.raw_pid {
+                    return Err("后台应用已退出，请刷新列表。".into());
+                }
+                if right_click || entry.uia_identity.is_none() {
                     let (cx, cy) = cursor.unwrap_or_else(|| {
                         let mut pt = POINT { x: 0, y: 0 };
                         GetCursorPos(&mut pt);
                         (pt.x, pt.y)
                     });
                     let v4_wp = make_wparam(cx, cy);
-                    if entry.raw_pid != 0 {
-                        let _ = AllowSetForegroundWindow(entry.raw_pid);
-                    }
-                    let _ = SetForegroundWindow(entry.raw_hwnd);
-                    if right_click {
-                        let _ = PostMessageW(
+                    let _ = AllowSetForegroundWindow(entry.raw_pid);
+                    let posted = if right_click {
+                        let pressed = PostMessageW(
                             entry.raw_hwnd,
                             entry.raw_callback,
                             entry.raw_uid as WPARAM,
                             WM_RBUTTONDOWN as LPARAM,
                         );
-                        let _ = PostMessageW(
+                        let released = PostMessageW(
                             entry.raw_hwnd,
                             entry.raw_callback,
                             entry.raw_uid as WPARAM,
                             WM_RBUTTONUP as LPARAM,
                         );
-                        let _ = PostMessageW(
+                        let menu = PostMessageW(
                             entry.raw_hwnd,
                             entry.raw_callback,
                             v4_wp,
                             make_lparam(WM_CONTEXTMENU_MSG, entry.raw_uid),
                         );
-                        let _ = PostMessageW(
+                        let modern = PostMessageW(
                             entry.raw_hwnd,
                             entry.raw_callback,
                             v4_wp,
                             make_lparam(WM_RBUTTONUP, entry.raw_uid),
                         );
+                        pressed | released | menu | modern
                     } else {
-                        let _ = PostMessageW(
+                        let pressed = PostMessageW(
                             entry.raw_hwnd,
                             entry.raw_callback,
                             entry.raw_uid as WPARAM,
                             WM_LBUTTONDOWN as LPARAM,
                         );
-                        let _ = PostMessageW(
+                        let released = PostMessageW(
                             entry.raw_hwnd,
                             entry.raw_callback,
                             entry.raw_uid as WPARAM,
                             WM_LBUTTONUP as LPARAM,
                         );
-                        let _ = PostMessageW(
+                        let double_click = PostMessageW(
                             entry.raw_hwnd,
                             entry.raw_callback,
                             entry.raw_uid as WPARAM,
                             WM_LBUTTONDBLCLK as LPARAM,
                         );
-                        let _ = PostMessageW(
+                        let selected = PostMessageW(
                             entry.raw_hwnd,
                             entry.raw_callback,
                             v4_wp,
                             make_lparam(NIN_SELECT, entry.raw_uid),
                         );
-                        std::thread::sleep(std::time::Duration::from_millis(85));
-                        let fg = GetForegroundWindow();
-                        let mut fg_pid = 0u32;
-                        if fg != 0 {
-                            GetWindowThreadProcessId(fg, &mut fg_pid);
-                        }
-                        if entry.raw_pid != 0 && fg_pid != entry.raw_pid {
-                            let _ = bring_pid_window_to_front(entry.raw_pid);
-                        }
+                        pressed | released | double_click | selected
+                    };
+                    if posted == 0 {
+                        return Err(format!("Windows 未接受托盘操作：{}", std::io::Error::last_os_error()));
                     }
                     return Ok(());
                 }
             }
         }
         if let Some(id) = entry.uia_identity.as_ref() {
-            let op = if right_click {
-                harbor_tray_bridge::Operation::ContextMenu
+            return if right_click {
+                harbor_tray_bridge::operate(id, harbor_tray_bridge::Operation::ContextMenu)
             } else {
-                harbor_tray_bridge::Operation::Focus
-            };
-            return harbor_tray_bridge::operate(id, op).map_err(|e| e.to_string());
+                harbor_tray_bridge::invoke_default(id)
+            }.map_err(|error| error.to_string());
         }
         Err("该后台图标句柄已失效，请刷新列表。".into())
     }
 }
 
-pub fn refresh_tray_items() -> Vec<TrayAppItem> {
-    #[cfg(windows)]
-    let entries = win_tray::enumerate_all();
-    #[cfg(not(windows))]
-    let entries: Vec<LiveTrayEntry> = Vec::new();
-
-    let out: Vec<TrayAppItem> = entries
-        .iter()
-        .enumerate()
-        .map(|(idx, e)| TrayAppItem {
-            id: idx,
-            name: e.name.clone(),
-            exe_name: e.exe_name.clone(),
-            icon: e.icon.clone(),
-            source: e.source.clone(),
-            can_menu: true,
-        })
-        .collect();
-
-    if let Ok(mut guard) = store().lock() {
-        *guard = entries;
-    }
-    out
+#[cfg(windows)]
+fn matches_label(name: &str, aliases: &[&str]) -> bool {
+    let line = name.lines().next().unwrap_or_default().trim().to_ascii_lowercase();
+    aliases.iter().any(|alias| line.strip_prefix(alias).is_some_and(|tail| {
+        tail.is_empty() || tail.starts_with([',', '，', ':', '：', '(', '（'])
+            || tail.starts_with(" - ") || tail.starts_with(" (")
+    }))
 }
 
-pub fn trigger_tray_item(id: usize, right_click: bool) -> Result<String, String> {
-    trigger_tray_item_at(id, right_click, None)
+#[cfg(windows)]
+fn choose_resident<'items>(entries: &'items [LiveTrayEntry], pids: &[u32], last_pid: Option<u32>, aliases: &[&str]) -> Result<Option<&'items LiveTrayEntry>, String> {
+    let mut candidates: Vec<_> = entries.iter().filter(|entry| {
+        entry.raw_hwnd != 0 && entry.raw_pid != 0 && pids.contains(&entry.raw_pid)
+    }).collect();
+    if let Some(pid) = last_pid.filter(|pid| candidates.iter().any(|item| item.raw_pid == *pid)) {
+        candidates.retain(|item| item.raw_pid == pid);
+    }
+    if candidates.is_empty() && !pids.is_empty() && !aliases.is_empty() {
+        candidates.extend(entries.iter().filter(|entry| {
+            entry.raw_hwnd == 0 && matches_label(&entry.name, aliases)
+        }));
+    }
+    match candidates.as_slice() {
+        [] => Ok(None),
+        [only] => Ok(Some(only)),
+        _ => Err("有多个匹配的后台图标，请从「后台托盘」选择要打开的账号。".into()),
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn recall_program(path: &Path, pids: &[u32], last_pid: Option<u32>, aliases: &[&str]) -> Result<bool, String> {
+    let entries = win_tray::enumerate_all()?;
+    let Some(entry) = choose_resident(&entries, pids, last_pid, aliases)? else { return Ok(false) };
+    if !pids.iter().any(|pid| {
+        (entry.raw_hwnd == 0 || *pid == entry.raw_pid) && process_exe_path(*pid)
+            .is_some_and(|image| image.as_os_str().eq_ignore_ascii_case(path.as_os_str()))
+    }) {
+        return Err("后台应用状态已变化，请重新选择。".into());
+    }
+    win_tray::invoke_entry(entry, false, None)?;
+    Ok(true)
+}
+
+#[derive(Default)]
+pub(crate) struct TrayCatalog {
+    entries: Vec<(usize, LiveTrayEntry)>,
+    next_id: usize,
+    reading: Option<JoinHandle<Result<Vec<LiveTrayEntry>, String>>>,
+    invoking: Option<JoinHandle<Result<(), String>>>,
+}
+
+impl TrayCatalog {
+    fn update(&mut self, entries: Vec<LiveTrayEntry>) -> Vec<TrayAppItem> {
+        let mut previous = std::mem::take(&mut self.entries);
+        let mut items = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let id = if let Some(index) = previous.iter().position(|(_, known)| known.same_icon(&entry)) {
+                previous.swap_remove(index).0
+            } else {
+                self.next_id += 1;
+                self.next_id
+            };
+            items.push(TrayAppItem {
+                id,
+                name: entry.name.clone(),
+                exe_name: entry.exe_name.clone(),
+                icon: entry.icon.clone(),
+                source: entry.source.clone(),
+                can_menu: true,
+            });
+            self.entries.push((id, entry));
+        }
+        items
+    }
+
+    pub(crate) fn refresh(&mut self) -> Result<Option<Vec<TrayAppItem>>, String> {
+        if let Some(task) = &self.reading {
+            if !task.is_finished() { return Ok(None); }
+            let task = self.reading.take().unwrap();
+            let result = task.join().map_err(|_| "托盘读取线程已退出。".to_string()).and_then(|result| result);
+            if result.is_err() { self.entries.clear(); }
+            return result.map(|entries| Some(self.update(entries)));
+        }
+        #[cfg(windows)]
+        {
+            self.reading = Some(Builder::new().name("harbor-tray-read".into())
+                .spawn(win_tray::enumerate_all).map_err(|error| error.to_string())?);
+            Ok(None)
+        }
+        #[cfg(not(windows))]
+        Err("需要 Windows 通知区域。".into())
+    }
+
+    pub(crate) fn invoke(&mut self, id: usize, right_click: bool) -> Result<(), String> {
+        if self.invoking.is_some() { return Err("正在打开托盘项目。".into()); }
+        let entry = self.entries.iter().find(|(key, _)| *key == id)
+            .map(|(_, entry)| entry.clone()).ok_or("后台图标已变化，请刷新后重选。")?;
+        let cursor = current_cursor_pos();
+        self.invoking = Some(Builder::new().name("harbor-tray-invoke".into()).spawn(move || {
+            #[cfg(windows)]
+            {
+                if entry.raw_hwnd != 0 && !win_tray::enumerate_all()?.iter().any(|live| entry.same_icon(live)) {
+                    return Err("后台图标已失效，请重新选择。".into());
+                }
+                win_tray::invoke_entry(&entry, right_click, cursor)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = (entry, cursor, right_click);
+                Err("需要 Windows 通知区域。".into())
+            }
+        }).map_err(|error| error.to_string())?);
+        Ok(())
+    }
+
+    pub(crate) fn poll_action(&mut self) -> Result<bool, String> {
+        let task = self.invoking.as_ref().ok_or("没有待处理的托盘操作。")?;
+        if !task.is_finished() { return Ok(false); }
+        self.invoking.take().unwrap().join().map_err(|_| "托盘操作线程已退出。")??;
+        Ok(true)
+    }
+
+    pub(crate) fn show_overflow(&mut self) -> Result<(), String> {
+        if self.invoking.is_some() { return Err("正在打开托盘项目。".into()); }
+        let anchor = current_cursor_pos().map(|(left, top)| [left, top, left, top]);
+        self.invoking = Some(Builder::new().name("harbor-tray-overflow".into()).spawn(move || {
+            open_native_tray_overflow(anchor).then_some(())
+                .ok_or_else(|| "Windows 暂时无法展开隐藏区。".to_string())
+        }).map_err(|error| error.to_string())?);
+        Ok(())
+    }
 }
 
 pub fn current_cursor_pos() -> Option<(i32, i32)> {
@@ -763,24 +797,6 @@ pub fn current_cursor_pos() -> Option<(i32, i32)> {
     None
 }
 
-pub fn trigger_tray_item_at(
-    id: usize,
-    right_click: bool,
-    cursor: Option<(i32, i32)>,
-) -> Result<String, String> {
-    let entry = store()
-        .lock()
-        .ok()
-        .and_then(|g| g.get(id).cloned())
-        .ok_or_else(|| "后台图标索引已过期，请刷新。".to_string())?;
-    #[cfg(windows)]
-    {
-        win_tray::invoke_entry(&entry, right_click, cursor)?;
-    }
-    let _ = (right_click, cursor);
-    Ok(entry.name)
-}
-
 /// Opens the native Windows system-tray overflow popup positioned cleanly next to `anchor`.
 /// Returns `true` if the native Windows overflow popup was toggled/shown successfully.
 pub fn open_native_tray_overflow(anchor: Option<[i32; 4]>) -> bool {
@@ -792,5 +808,53 @@ pub fn open_native_tray_overflow(anchor: Option<[i32; 4]>) -> bool {
     {
         let _ = anchor;
         false
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    fn icon(name: &str, pid: u32, uid: u32) -> LiveTrayEntry {
+        LiveTrayEntry {
+            name: name.into(), exe_name: String::new(), icon: None, source: "tray".into(),
+            uia_identity: None, raw_hwnd: pid as isize, raw_uid: uid, raw_callback: 1024, raw_pid: pid,
+        }
+    }
+
+    #[test]
+    fn exact_notification_label_does_not_open_another_app() {
+        let entries = [icon("Steam++", 0, 0), icon("QQ音乐", 0, 0), icon("Steam\n在线", 0, 0)];
+        let selected = choose_resident(&entries, &[12], None, &["steam"]).unwrap().unwrap();
+        assert_eq!(selected.name, "Steam\n在线");
+        assert!(choose_resident(&entries, &[12], None, &["qq"]).unwrap().is_none());
+        assert!(choose_resident(&entries, &[], None, &["steam++"]).unwrap().is_none());
+        assert!(matches_label("微信：有新消息", &["微信"]));
+        assert!(!matches_label("Steam++", &["steam"]));
+        assert!(!matches_label("微信输入法", &["微信"]));
+    }
+
+    #[test]
+    fn last_verified_process_wins_and_ambiguous_icons_require_selection() {
+        let entries = [icon("QQ", 10, 1), icon("QQ", 11, 1), icon("QQ", 0, 0)];
+        assert!(choose_resident(&entries, &[10, 11], None, &["qq"]).is_err());
+        assert_eq!(choose_resident(&entries, &[10, 11], Some(11), &["qq"]).unwrap().unwrap().raw_pid, 11);
+        assert!(choose_resident(&entries, &[15], Some(10), &[]).unwrap().is_none());
+        let multi = [icon("QQ", 0, 0), icon("QQ (2)", 0, 0)];
+        assert!(choose_resident(&multi, &[10], None, &["qq"]).is_err());
+    }
+
+    #[test]
+    fn refresh_preserves_selection_without_reusing_removed_ids() {
+        let mut catalog = TrayCatalog::default();
+        let first = catalog.update(vec![icon("one", 10, 1), icon("two", 11, 1)]);
+        let next = catalog.update(vec![icon("new", 12, 1), icon("one", 10, 1)]);
+        assert_eq!(first[0].id, next[1].id);
+        assert_ne!(first[1].id, next[0].id);
+        assert!(catalog.invoke(first[1].id, true).is_err());
+        assert!(catalog.invoke(0, false).is_err());
+        catalog.update(Vec::new());
+        assert!(catalog.invoke(first[0].id, false).is_err());
+        assert_ne!(first[0].id, catalog.update(vec![icon("one", 10, 1)])[0].id);
     }
 }

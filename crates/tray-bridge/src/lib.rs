@@ -45,7 +45,7 @@ pub struct TrayItem {
 pub enum Operation { Focus, ContextMenu }
 
 #[cfg(windows)]
-pub use win::native::{invoke_overflow_chevron, operate, read_items};
+pub use win::native::{invoke_default, invoke_overflow_chevron, operate, read_items};
 #[cfg(not(windows))]
 pub fn invoke_overflow_chevron() -> bool {
     false

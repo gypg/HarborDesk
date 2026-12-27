@@ -121,13 +121,12 @@ pub(super) unsafe fn activate(h: HWND, i: usize) {
     }
     if with(|ui| ui.scene.is_recent(i)) == Some(true) {
         let next = with(|ui| {
-            let path = ui.scene.app_path(i)?.clone();
-            (ui.action_log.is_none() && ui.recent.begin_launch(&path)).then_some(path)
+            if ui.action_log.is_some() { return None; }
+            let item = ui.recent.begin_launch(ui.scene.app_path(i)?)?;
+            Some((item.app.exe_path.clone(), item.target.map(|target| (target.hwnd, target.pid))))
         }).flatten();
-        if let Some(path) = next {
-            let result = harbor_dock_pins::checked_item(&path, false)
-                .and_then(|exe| harbor_dock_pins::Program::resolve(&exe))
-                .and_then(|program| program.activate_or_launch());
+        if let Some((path, target)) = next {
+            let result = harbor_studio::apps::open_recent(h, path, target);
             if let Err(error) = result {
                 MessageBoxW(h, wide(&error).as_ptr(), wide("HarborDock").as_ptr(), MB_OK | MB_ICONWARNING);
             }

@@ -1,4 +1,6 @@
 use harbor_dock_pins::{store, Builtin, Key, Layout, Program};
+mod activation;
+pub use activation::{open_launcher_entry, open_pinned, open_recent};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -123,7 +125,7 @@ impl AppCatalog {
                 .iter()
                 .find(|e| e.id == id)
                 .ok_or_else(|| "未找到该应用条目".to_string())?;
-            entry.program.launch().map_err(|e| format!("启动失败：{e}"))?;
+            open_launcher_entry(&entry.program)?;
             (entry.name.clone(), recent_key(&entry.program))
         };
         record_recent_app(&key);
@@ -140,7 +142,6 @@ impl AppCatalog {
             .ok_or_else(|| "未找到该应用条目".to_string())?;
         let program = self.entries[idx].program.clone();
         let name = self.entries[idx].name.clone();
-        let exe_key = recent_key(&program);
 
         let dir = store::directory().map_err(|e| format!("无法访问 Dock 固定目录：{e}"))?;
         let previous = store::load(&dir).map_err(|e| format!("无法读取 Dock 布局：{e}"))?;
@@ -150,7 +151,7 @@ impl AppCatalog {
             matches!(k, Key::App(_))
                 && previous
                     .program(k)
-                    .is_some_and(|p| recent_key(p) == exe_key)
+                    .is_some_and(|p| same_entry(p, &program))
         });
 
         let now_pinned = if let Some(k) = existing_key {
@@ -913,18 +914,23 @@ fn is_local_directory(path: &Path) -> bool {
     }
 }
 
+fn same_entry(first: &Program, second: &Program) -> bool {
+    first.executable().as_os_str().eq_ignore_ascii_case(second.executable().as_os_str())
+        && first.arguments() == second.arguments()
+        && first.working_directory().or_else(|| first.executable().parent()).map(Path::as_os_str)
+            .zip(second.working_directory().or_else(|| second.executable().parent()).map(Path::as_os_str))
+            .is_some_and(|(left, right)| left.eq_ignore_ascii_case(right))
+}
+
 fn push_unique(
     out: &mut Vec<(String, String, bool, bool, Program)>,
     cand: (String, String, bool, bool, Program),
 ) {
-    if let Some(existing) = out.iter_mut().find(|existing| {
-        existing.0.eq_ignore_ascii_case(&cand.0)
-            || existing
-                .4
-                .executable()
-                .as_os_str()
-                .eq_ignore_ascii_case(cand.4.executable().as_os_str())
-    }) {
+    if let Some(existing) = out.iter_mut().find(|existing| same_entry(&existing.4, &cand.4)) {
+        if existing.4.source() == existing.4.executable() && cand.4.source() != cand.4.executable() {
+            existing.0 = cand.0;
+            existing.4 = cand.4;
+        }
         existing.2 |= cand.2;
         existing.3 |= cand.3;
         return;

@@ -23,7 +23,9 @@
 
 ## 为什么选择 HarborDock
 
-正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.12](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.12)。在「音乐与音频频谱」查看或切换播放器。网易云播放时，海港融合看灵动岛，macOS 经典看顶栏「正在播放」。系统未提供完整曲目信息时，尝试从网易云的音频会话和窗口补齐曲名与进度。
+正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.13](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.13)。两种风格下，Dock「最近使用」优先唤回已驻留的窗口或托盘应用。启动台按原快捷方式启动，授权由 Windows 处理。完全隐藏任务栏后，打开「后台托盘」可查看通知区和隐藏图标，面板持续刷新。
+
+在「音乐与音频频谱」查看或切换播放器。网易云播放时，海港融合看灵动岛，macOS 经典看顶栏「正在播放」。系统未提供完整曲目信息时，尝试从网易云的音频会话和窗口补齐曲名与进度。
 
 想先保留 Windows 桌面？退出已有副本，在解压目录运行 `HarborDock.exe --try`。试用设置与日常模式分开。应用内更新、安装和回退见[使用说明](docs/使用说明.md)。
 

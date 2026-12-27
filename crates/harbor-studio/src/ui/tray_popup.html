@@ -196,22 +196,23 @@
   <div class="head">
     <div class="title-wrap">
       <span class="dot"></span>
-      <span class="title">后台运行程序</span>
+      <span class="title">后台托盘</span>
       <span class="count" id="cnt">0</span>
     </div>
     <div class="actions">
+      <button class="icon-btn" id="btnOverflow" title="缺少图标时，尝试展开 Windows 原生隐藏图标面板">系统隐藏区</button>
       <button class="icon-btn" id="btnRefresh" title="刷新系统后台托盘">刷新</button>
       <button class="icon-btn" id="btnClose" title="关闭">×</button>
     </div>
   </div>
   <div class="search-wrap">
-    <input class="search" id="q" placeholder="搜索后台程序（方向键选择 · 左键打开 · 右键原生菜单）" />
+    <input class="search" id="q" placeholder="搜索托盘图标 · 方向键选择，回车打开" />
     <button type="button" class="search-clear" id="btnClearQ" aria-label="清空搜索" title="清空搜索">×</button>
   </div>
   <div class="grid" id="grid"><div class="empty">正在扫描 Windows 系统后台托盘…</div></div>
   <div class="foot">
     <span>左键唤起窗口 · 右键弹出原生菜单</span>
-    <span id="hint">支持隐藏任务栏使用</span>
+    <span id="hint" role="status">正在读取通知区域…</span>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -223,6 +224,10 @@
   let items = [];
   let query = '';
   let activeIdx = -1;
+  let loading = false;
+  let opening = false;
+  let timer;
+  const hint = document.getElementById('hint');
 
   function rpc(action, payload = {}) {
     return new Promise((resolve) => {
@@ -267,7 +272,7 @@
     document.getElementById('cnt').textContent = String(items.length);
     if (!shown.length) {
       activeIdx = -1;
-      g.innerHTML = `<div class="empty">${k ? '未找到匹配的后台程序' : '暂未检测到其他后台托盘程序<br/>点右上角「刷新」重新扫描'}</div>`;
+      g.innerHTML = `<div class="empty">${k ? '未找到匹配的后台程序' : '暂无可用的托盘图标<br/>仅显示 Windows 已公开的通知区域项目'}</div>`;
       return;
     }
     if (activeIdx >= shown.length) activeIdx = shown.length - 1;
@@ -284,11 +289,49 @@
       if (act) act.scrollIntoView({ block: 'nearest' });
     }
   }
+  function schedule(delay) {
+    clearTimeout(timer);
+    if (!document.hidden && !opening) timer = setTimeout(loadTray, delay);
+  }
   async function loadTray() {
+    if (loading || opening || document.hidden) return;
+    clearTimeout(timer);
+    loading = true;
     const res = await rpc('getTrayItems');
-    if (res && res.theme) applyTheme(res.theme);
-    if (res && Array.isArray(res.items)) items = res.items;
-    render();
+    loading = false;
+    if (opening) return;
+    if (res.loading) { schedule(150); return; }
+    if (res.theme) applyTheme(res.theme);
+    const next = Array.isArray(res.items) ? res.items : [];
+    const changed = next.length !== items.length || next.some((item, index) => {
+      const previous = items[index];
+      return previous.id !== item.id || previous.name !== item.name || previous.icon !== item.icon;
+    });
+    if (changed || !items.length) {
+      const activeId = filteredItems()[activeIdx]?.id;
+      items = next;
+      activeIdx = filteredItems().findIndex(item => item.id === activeId);
+      render();
+    }
+    hint.textContent = res.error ? '读取失败，正在重试' : '含隐藏图标 · 自动刷新';
+    if (res.error) document.querySelector('#grid .empty').textContent = res.error;
+    schedule(2200);
+  }
+  async function invoke(id, rightClick) {
+    if (opening || (id !== null && !items.some(item => item.id === id))) return;
+    opening = true;
+    clearTimeout(timer);
+    hint.textContent = rightClick ? '请求原生菜单…' : '正在打开…';
+    let result = id === null ? await rpc('showTrayOverflow') : await rpc('invokeTrayItem', { id, rightClick });
+    while (result.loading) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      result = await rpc('pollTrayAction');
+    }
+    if (!result.ok) {
+      opening = false;
+      toast(result.error || '项目已变化，请重新选择');
+      loadTray();
+    }
   }
 
   document.getElementById('q').oninput = (e) => { query = e.target.value; activeIdx = query.trim() ? 0 : -1; render(); };
@@ -300,23 +343,28 @@
     render();
     inp.focus();
   };
-  document.getElementById('btnRefresh').onclick = () => { loadTray(); toast('已刷新后台程序'); };
+  document.getElementById('btnOverflow').onclick = () => invoke(null, false);
+  document.getElementById('btnRefresh').onclick = () => {
+    if (opening) return;
+    hint.textContent = '正在刷新…';
+    loadTray();
+  };
   document.getElementById('btnClose').onclick = () => rpc('windowCommand', { cmd: 'close' });
 
   document.getElementById('grid').addEventListener('click', async (e) => {
     const tile = e.target.closest('.tile');
     if (!tile) return;
-    const res = await rpc('invokeTrayItem', { id: Number(tile.dataset.id), rightClick: false });
-    if (res && res.error) toast(res.error);
+    invoke(Number(tile.dataset.id), false);
   });
   document.getElementById('grid').addEventListener('contextmenu', async (e) => {
     const tile = e.target.closest('.tile');
     if (!tile) return;
     e.preventDefault();
-    const res = await rpc('invokeTrayItem', { id: Number(tile.dataset.id), rightClick: true });
-    if (res && res.error) toast(res.error);
+    invoke(Number(tile.dataset.id), true);
   });
   window.addEventListener('keydown', async (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter' && e.target.closest('button')) return;
     if (e.key === 'Escape') {
       if (query.trim()) {
         document.getElementById('btnClearQ').click();
@@ -346,12 +394,15 @@
       render();
     } else if (e.key === 'Enter' && activeIdx >= 0 && shown[activeIdx]) {
       e.preventDefault();
-      const res = await rpc('invokeTrayItem', { id: Number(shown[activeIdx].id), rightClick: false });
-      if (res && res.error) toast(res.error);
+      invoke(shown[activeIdx].id, false);
     }
   });
 
   if (HOST) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearTimeout(timer);
+      else loadTray();
+    });
     HOST.addEventListener('message', (ev) => {
       const msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
       if (msg.replyTo && pending.has(msg.replyTo)) {

@@ -15,12 +15,15 @@ use windows::{
 };
 use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, FILE_ATTRIBUTE_REPARSE_POINT};
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, BOOL, HWND, LPARAM},
+    Foundation::{CloseHandle, BOOL, ERROR_CANCELLED, HWND, LPARAM},
+    Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
     System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
+    UI::Shell::{ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW},
     UI::WindowsAndMessaging::{
-        EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowTextLengthW,
-        GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow,
-        GWL_EXSTYLE, GW_OWNER, SW_MINIMIZE, SW_RESTORE, SW_SHOW, WS_EX_TOOLWINDOW,
+        EnumWindows, GetForegroundWindow, GetLastActivePopup, GetWindow, GetWindowLongW,
+        GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+        SetForegroundWindow, ShowWindowAsync, GWL_EXSTYLE, GW_OWNER, SW_MINIMIZE, SW_RESTORE,
+        SW_SHOW, SW_SHOWNORMAL, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     },
 };
 
@@ -67,6 +70,18 @@ fn process_image_path(pid: u32) -> Option<PathBuf> {
     }
 }
 
+fn cloaked(hwnd: HWND) -> bool {
+    let mut value = 0u32;
+    unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED as u32,
+            (&mut value as *mut u32).cast(),
+            std::mem::size_of::<u32>() as u32,
+        ) >= 0 && value != 0
+    }
+}
+
 fn find_running_windows(target_exe: &Path) -> Vec<HWND> {
     struct Collect<'a> {
         target: &'a Path,
@@ -78,7 +93,7 @@ fn find_running_windows(target_exe: &Path) -> Vec<HWND> {
             return 1;
         }
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        if ex & WS_EX_TOOLWINDOW != 0 {
+        if ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) != 0 {
             return 1;
         }
         if GetWindowTextLengthW(hwnd) == 0 && IsIconic(hwnd) == 0 {
@@ -90,7 +105,7 @@ fn find_running_windows(target_exe: &Path) -> Vec<HWND> {
             return 1;
         }
         if let Some(image) = process_image_path(pid) {
-            if same(&image, ctx.target) {
+            if same(&image, ctx.target) && !cloaked(hwnd) {
                 ctx.found.push(hwnd);
             }
         }
@@ -179,14 +194,23 @@ fn read_str(v: &[u16]) -> Result<String, String> {
         .ok_or("快捷方式字段过长。")?;
     String::from_utf16(&v[..end]).map_err(|_| "快捷方式包含无效文字。".into())
 }
+struct Com;
+impl Drop for Com {
+    fn drop(&mut self) {
+        unsafe { CoUninitialize() }
+    }
+}
+
+fn shell_error(title: &str, error: std::io::Error) -> String {
+    if error.raw_os_error() == Some(ERROR_CANCELLED as i32) {
+        format!("已取消打开 {title}。")
+    } else {
+        format!("Windows 未能打开 {title}：{error}")
+    }
+}
+
 type Fields = (PathBuf, String, Option<PathBuf>);
 fn link_fields(path: &Path) -> Result<Fields, String> {
-    struct Com;
-    impl Drop for Com {
-        fn drop(&mut self) {
-            unsafe { CoUninitialize() }
-        }
-    }
     let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
     if hr == windows::Win32::Foundation::RPC_E_CHANGED_MODE {
         let path = path.to_owned();
@@ -322,12 +346,46 @@ impl Program {
                 _ => false,
             }
     }
-    /// Do not follow a changed shortcut, guess an executable, or dispatch through a shell.
-    pub fn launch(&self) -> Result<Child, String> {
+    pub fn revalidated(&self) -> Result<Self, String> {
         let live = Self::resolve(&self.source)?;
         if !live.same_launch(self) {
             return Err("快捷方式的目标、参数或启动目录已改变，请重新固定。".into());
         }
+        Ok(live)
+    }
+
+    pub fn open_interactive(&self) -> Result<(), String> {
+        let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+        if hr == windows::Win32::Foundation::RPC_E_CHANGED_MODE {
+            let program = self.clone();
+            return std::thread::Builder::new()
+                .name("dock-open-sta".into())
+                .spawn(move || program.open_interactive())
+                .map_err(|error| error.to_string())?
+                .join()
+                .map_err(|_| "系统启动线程已退出。".to_owned())?;
+        }
+        hr.ok().map_err(|error| error.to_string())?;
+        let _apartment = Com;
+        let live = self.revalidated()?;
+        let source = wide(&live.source);
+        let directory = live.working_directory().or_else(|| live.exe.parent()).map(wide);
+        let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+        info.cbSize = std::mem::size_of_val(&info) as u32;
+        info.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+        info.lpFile = source.as_ptr();
+        info.lpDirectory = directory.as_ref().map_or(std::ptr::null(), |dir| dir.as_ptr());
+        info.nShow = SW_SHOWNORMAL;
+        if unsafe { ShellExecuteExW(&mut info) } == 0 {
+            let error = std::io::Error::last_os_error();
+            return Err(shell_error(&live.title(), error));
+        }
+        Ok(())
+    }
+
+    /// Do not follow a changed shortcut, guess an executable, or dispatch through a shell.
+    pub fn launch(&self) -> Result<Child, String> {
+        let live = self.revalidated()?;
         let mut cmd = Command::new(&live.exe);
         if !live.arguments.is_empty() {
             cmd.raw_arg(&live.arguments);
@@ -339,31 +397,43 @@ impl Program {
             .map_err(|e| format!("未能打开 {}：{e}", self.title()))
     }
 
+    pub fn activate_visible(&self, toggle: bool) -> Result<Option<ActivateOutcome>, String> {
+        let live = self.revalidated()?;
+        let running = find_running_windows(&live.exe);
+        let foreground = if toggle { unsafe { GetForegroundWindow() } } else { 0 };
+        let Some(decision) = choose_window_action(&running, foreground) else {
+            return Ok(None);
+        };
+        let (WindowDecision::Minimize(hwnd) | WindowDecision::BringForward(hwnd)) = decision;
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        if !process_image_path(pid).is_some_and(|path| same(&path, &live.exe)) {
+            return Err("应用窗口已变化，请重新选择。".into());
+        }
+        unsafe {
+            if matches!(decision, WindowDecision::Minimize(_)) {
+                ShowWindowAsync(hwnd, SW_MINIMIZE);
+                return Ok(Some(ActivateOutcome::Minimized));
+            }
+            let popup = GetLastActivePopup(hwnd);
+            let mut popup_pid = 0;
+            let target = if popup != 0 && IsWindowVisible(popup) != 0
+                && GetWindowThreadProcessId(popup, &mut popup_pid) != 0 && popup_pid == pid
+            {
+                popup
+            } else {
+                hwnd
+            };
+            ShowWindowAsync(hwnd, if IsIconic(hwnd) != 0 { SW_RESTORE } else { SW_SHOW });
+            SetForegroundWindow(target);
+        }
+        Ok(Some(ActivateOutcome::Activated))
+    }
+
     /// Restore or cycle an already-running window of this pinned executable before spawning a new process.
     pub fn activate_or_launch(&self) -> Result<ActivateOutcome, String> {
-        let live = Self::resolve(&self.source)?;
-        if !live.same_launch(self) {
-            return Err("快捷方式的目标、参数或启动目录已改变，请重新固定。".into());
-        }
-        let running = find_running_windows(&live.exe);
-        if let Some(decision) = choose_window_action(&running, unsafe { GetForegroundWindow() }) {
-            match decision {
-                WindowDecision::Minimize(hwnd) => {
-                    unsafe { ShowWindow(hwnd, SW_MINIMIZE) };
-                    return Ok(ActivateOutcome::Minimized);
-                }
-                WindowDecision::BringForward(hwnd) => {
-                    unsafe {
-                        if IsIconic(hwnd) != 0 {
-                            ShowWindow(hwnd, SW_RESTORE);
-                        } else {
-                            ShowWindow(hwnd, SW_SHOW);
-                        }
-                        SetForegroundWindow(hwnd);
-                    }
-                    return Ok(ActivateOutcome::Activated);
-                }
-            }
+        if let Some(outcome) = self.activate_visible(true)? {
+            return Ok(outcome);
         }
         self.launch().map(ActivateOutcome::Launched)
     }
@@ -372,6 +442,14 @@ impl Program {
 #[cfg(test)]
 mod activate_tests {
     use super::*;
+
+    #[test]
+    fn shell_cancellation_is_distinct_from_an_open_failure() {
+        let cancelled = std::io::Error::from_raw_os_error(1223);
+        assert_eq!(shell_error("Steam++", cancelled), "已取消打开 Steam++。");
+        let denied = std::io::Error::from_raw_os_error(5);
+        assert!(shell_error("Steam", denied).starts_with("Windows 未能打开 Steam："));
+    }
 
     #[test]
     fn choose_window_action_restores_cycles_and_minimizes() {
