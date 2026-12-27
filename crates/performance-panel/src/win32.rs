@@ -50,7 +50,7 @@ struct Panel {
     snapshot: Option<Snapshot>,
     status: String,
     timer_active: bool,
-    session_locked: bool,
+    session: crate::SessionWatch,
     post_quit_on_destroy: bool,
     theme: ThemeSurface,
     policy: RuntimePolicy,
@@ -86,7 +86,7 @@ impl Panel {
             snapshot: None,
             status,
             timer_active: false,
-            session_locked: false,
+            session: Default::default(),
             post_quit_on_destroy,
             theme,
             policy,
@@ -724,7 +724,7 @@ fn stop_sampling(hwnd: HWND) {
 }
 
 fn set_sampling(hwnd: HWND, active: bool) {
-    if !active || with(|panel| panel.session_locked).unwrap_or(true) {
+    if !active || with(|panel| panel.session.paused()).unwrap_or(true) {
         stop_sampling(hwnd);
         update_text(hwnd);
         return;
@@ -914,17 +914,17 @@ unsafe extern "system" fn window_proc(hwnd: HWND, message: u32, wp: WPARAM, lp: 
     match message {
         WM_CREATE => match create_controls(hwnd) {
             Ok(()) => {
-                crate::watch_session(hwnd, true);
+                let watch = crate::SessionWatch::listen(hwnd);
+                with(|panel| panel.session = watch);
                 0
             }
             Err(_) => -1,
         },
-        WM_WTSSESSION_CHANGE => {
-            if let Some(locked) = crate::session_lock_change(wp) {
-                with(|panel| panel.session_locked = locked);
-                set_sampling(hwnd, !locked && IsIconic(hwnd) == 0 && IsWindowVisible(hwnd) != 0);
+        _ if crate::session_message(message, wp) => {
+            if let Some(paused) = with(|panel| panel.session.update(message, wp, lp)).flatten() {
+                set_sampling(hwnd, !paused && IsIconic(hwnd) == 0 && IsWindowVisible(hwnd) != 0);
             }
-            0
+            isize::from(message == WM_POWERBROADCAST)
         }
         WM_SHOWWINDOW => {
             let visible = wp != 0 && IsIconic(hwnd) == 0;
@@ -1032,7 +1032,7 @@ unsafe extern "system" fn window_proc(hwnd: HWND, message: u32, wp: WPARAM, lp: 
             0
         }
         WM_DESTROY => {
-            crate::watch_session(hwnd, false);
+            with(|panel| std::mem::take(&mut panel.session));
             stop_sampling(hwnd);
             let post_quit = with(|panel| panel.post_quit_on_destroy).unwrap_or(false);
             if post_quit {

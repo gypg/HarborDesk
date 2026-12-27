@@ -364,7 +364,7 @@ pub(super) unsafe fn poll_edge_summon(h: HWND) {
     let Some((edge, dragging, scan, layer)) = with(|ui| {
         let policy = &ui.edge.as_ref()?.visibility;
         (policy.pollable() && !ui.display.suspended).then(||
-            (ui.dock_edge, ui.pressed.is_some() || ui.scene.edit.is_some() || ui.sizing.draft.is_some(), policy.needs_scan(now), policy.layer()))
+            (ui.dock_edge, ui.pressed.is_some() || ui.drop_hint.is_some() || ui.scene.edit.is_some() || ui.sizing.draft.is_some(), policy.needs_scan(now), policy.layer()))
     }).flatten() else { return };
     let mut pt: POINT = zeroed();
     if GetCursorPos(&mut pt) == 0 {
@@ -595,6 +595,7 @@ pub(super) unsafe fn reshape(h: HWND) -> Result<(), String> {
 
 pub(super) unsafe fn quiet(h: HWND) {
     sizing::cancel(h);
+    file_drop::clear();
     window_preview::hide();
     hover_label::hide();
     pin_ui::cancel(h);

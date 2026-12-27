@@ -96,9 +96,23 @@ pub(super) unsafe fn measure(dock: HWND) -> Result<(), String> {
         };
         ticks(kernel) + ticks(user)
     };
+    #[repr(C)]
+    struct DisplayStatus(windows_core::GUID, u32, u32);
+    let display = |power: u32| {
+        let setting = windows_core::GUID::from_u128(0x2b84c20e_ad23_4ddf_93db_05ffbd7efca5);
+        let notification = DisplayStatus(setting, 4, power);
+        SendMessageW(
+            dock,
+            WM_POWERBROADCAST,
+            PBT_POWERSETTINGCHANGE as usize,
+            &notification as *const _ as LPARAM,
+        );
+    };
     start(dock);
-    for label in ["idle", "locked", "fullscreen", "resumed"] {
+    for label in ["idle", "display-off", "dim", "locked", "fullscreen", "resumed"] {
         match label {
+            "display-off" => display(0),
+            "dim" => display(2),
             "locked" => {
                 SendMessageW(dock, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK as usize, 0);
                 coverage(dock, true);
@@ -134,7 +148,7 @@ pub(super) unsafe fn measure(dock: HWND) -> Result<(), String> {
             began.elapsed().as_secs_f64()
         );
         match label {
-            "locked" => assert_eq!((edge_count, running_count), (0, 0)),
+            "locked" | "display-off" => assert_eq!((edge_count, running_count), (0, 0)),
             "fullscreen" => assert!(edge_count == 0 && running_count > 0),
             _ => assert!(edge_count > 0 && running_count > 0),
         }

@@ -71,7 +71,7 @@ use windows::{
                 SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WINDOWPLACEMENT, WM_ACTIVATE,
                 WM_CLOSE, WM_ENDSESSION, WM_QUERYENDSESSION,
                 WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCHITTEST,
-                WM_NCLBUTTONDOWN, WM_SHOWWINDOW, WM_SIZE, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_APPWINDOW,
+                WM_NCLBUTTONDOWN, WM_SHOWWINDOW, WM_SIZE, WM_TIMER, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_APPWINDOW,
                 WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP,
                 WS_SYSMENU, WS_THICKFRAME,
             },
@@ -149,7 +149,7 @@ fn place_widget_desktop_level(hwnd: HWND, state_cell: &RefCell<WindowState>, des
     let topmost = {
         let Ok(mut state) = state_cell.try_borrow_mut() else { return };
         if state.mode != SurfaceMode::Widget
-            || state.session_locked
+            || state.session_watch.paused()
             || state.shutting_down
             || state.move_anchored
             || state.resizing
@@ -551,7 +551,7 @@ struct WindowState {
     hwnd: HWND,
     mode: SurfaceMode,
     widget_kind: Option<String>,
-    session_locked: bool,
+    session_watch: harbor_performance_panel::SessionWatch,
     shutting_down: bool,
     topmost: bool,
     allow_z_reorder: bool,
@@ -1322,12 +1322,19 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_SYSCOMMAND if wparam.0 as u32 & 0xfff0 == SC_MINIMIZE
             && state_cell.try_borrow().is_ok_and(|state| state.mode == SurfaceMode::Widget) => LRESULT(0),
-        WM_WTSSESSION_CHANGE | WM_SHOWWINDOW => {
+        _ if msg == WM_SHOWWINDOW || harbor_performance_panel::session_message(msg, wparam.0) => {
             if let Ok(mut state) = state_cell.try_borrow_mut() {
-                if msg == WM_WTSSESSION_CHANGE {
-                    if let Some(locked) = harbor_performance_panel::session_lock_change(wparam.0) {
-                        if locked != state.session_locked && state.mode == SurfaceMode::Widget {
-                            if locked {
+                if msg != WM_SHOWWINDOW {
+                    if let Some(paused) = state.session_watch.update(msg, wparam.0, lparam.0) {
+                        if state.mode.uses_telemetry(state.widget_kind.as_deref()) {
+                            if paused {
+                                let _ = KillTimer(Some(hwnd), TIMER_TELEMETRY);
+                            } else {
+                                let _ = SetTimer(Some(hwnd), TIMER_TELEMETRY, 1200, None);
+                            }
+                        }
+                        if state.mode == SurfaceMode::Widget {
+                            if paused {
                                 let _ = KillTimer(Some(hwnd), TIMER_DESKTOP_LEVEL);
                                 let _ = KillTimer(Some(hwnd), TIMER_SPECTRUM);
                                 if let Some(spectrum) = state.spectrum.as_mut() {
@@ -1342,12 +1349,11 @@ unsafe extern "system" fn wnd_proc(
                                 }
                             }
                         }
-                        state.session_locked = locked;
                     }
                 }
                 let shown = if msg == WM_SHOWWINDOW { wparam.0 != 0 } else { IsWindowVisible(hwnd).as_bool() };
                 let active = state.mode.uses_telemetry(state.widget_kind.as_deref())
-                    && shown && !state.session_locked && !IsIconic(hwnd).as_bool();
+                    && shown && !state.session_watch.paused() && !IsIconic(hwnd).as_bool();
                 state.bridge.set_telemetry_active(active);
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
@@ -1355,7 +1361,7 @@ unsafe extern "system" fn wnd_proc(
         WM_SIZE => {
             if let Ok(mut state) = state_cell.try_borrow_mut() {
                 let active = state.mode.uses_telemetry(state.widget_kind.as_deref())
-                    && !state.session_locked && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool();
+                    && !state.session_watch.paused() && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool();
                 state.bridge.set_telemetry_active(active);
                 if state.mode == SurfaceMode::Widget && IsIconic(hwnd).as_bool() {
                     return LRESULT(0);
@@ -1458,9 +1464,9 @@ unsafe extern "system" fn wnd_proc(
                 }
             } else if wparam.0 == TIMER_TELEMETRY {
                 if let Ok(mut st) = state_cell.try_borrow_mut() {
-                    let visible = !st.session_locked && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool();
+                    let visible = !st.session_watch.paused() && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool();
                     st.bridge.set_telemetry_active(visible);
-                    if st.session_locked {
+                    if st.session_watch.paused() {
                         return LRESULT(0);
                     }
                     if st.mode == SurfaceMode::Studio {
@@ -1485,7 +1491,7 @@ unsafe extern "system" fn wnd_proc(
                 }
             } else if wparam.0 == TIMER_SPECTRUM {
                 if let Ok(mut st) = state_cell.try_borrow_mut() {
-                    if st.session_locked { return LRESULT(0); }
+                    if st.session_watch.paused() { return LRESULT(0); }
                     let mut frame_json = None;
                     let mut need_retry = false;
                     let mut next_interval_ms: Option<u32> = None;
@@ -1931,7 +1937,7 @@ unsafe extern "system" fn wnd_proc(
         WM_DESTROY => {
             if let Ok(mut st) = state_cell.try_borrow_mut() {
                 if st.mode == SurfaceMode::Widget || st.mode.uses_telemetry(st.widget_kind.as_deref()) {
-                    harbor_performance_panel::watch_session(hwnd.0 as isize, false);
+                    st.session_watch = Default::default();
                     st.bridge.set_telemetry_active(false);
                 }
                 if st.mode == SurfaceMode::Studio {
@@ -2160,7 +2166,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         hwnd,
         mode,
         widget_kind: widget_kind.clone(),
-        session_locked: false,
+        session_watch: Default::default(),
         shutting_down: false,
         topmost: saved_topmost,
         allow_z_reorder: false,
@@ -2624,7 +2630,8 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
 
     unsafe {
         if mode == SurfaceMode::Widget || mode.uses_telemetry(widget_kind.as_deref()) {
-            harbor_performance_panel::watch_session(hwnd.0 as isize, true);
+            let watch = harbor_performance_panel::SessionWatch::listen(hwnd.0 as isize);
+            state.borrow_mut().session_watch = watch;
         }
         if mode.uses_telemetry(widget_kind.as_deref()) {
             let _ = SetTimer(Some(hwnd), TIMER_TELEMETRY, 1200, None);

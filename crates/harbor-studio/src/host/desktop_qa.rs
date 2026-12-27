@@ -63,7 +63,7 @@ fn widget_state(hwnd: HWND, kind: &str) -> RefCell<WindowState> {
         hwnd,
         mode: SurfaceMode::Widget,
         widget_kind: Some(kind.into()),
-        session_locked: false,
+        session_watch: Default::default(),
         shutting_down: false,
         topmost: false,
         allow_z_reorder: false,
@@ -167,10 +167,10 @@ unsafe fn check_widgets() {
         );
         raw::ShowWindow(handle, raw::SW_HIDE);
         assert!(Desktop::detect_for(shell, tray, handle).is_none());
-        state.borrow_mut().session_locked = true;
+        state.borrow_mut().session_watch.update(raw::WM_WTSSESSION_CHANGE, raw::WTS_SESSION_LOCK as usize, 0);
         place_widget_desktop_level(hwnd, &state, desktop);
         assert_eq!(raw::IsWindowVisible(handle), 0);
-        state.borrow_mut().session_locked = false;
+        state.borrow_mut().session_watch.update(raw::WM_WTSSESSION_CHANGE, raw::WTS_SESSION_UNLOCK as usize, 0);
         state.borrow_mut().shutting_down = true;
         place_widget_desktop_level(hwnd, &state, desktop);
         assert_eq!(raw::IsWindowVisible(handle), 0);

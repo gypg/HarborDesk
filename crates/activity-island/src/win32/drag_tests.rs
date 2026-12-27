@@ -76,11 +76,11 @@ unsafe fn check_drag(hwnd: HWND) {
             WM_KEYDOWN => assert!(key(hwnd, VK_ESCAPE as usize)),
             WM_WTSSESSION_CHANGE => {
                 SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK as usize, 0);
-                assert!(cell.borrow().session_locked);
+                assert!(cell.borrow().session_watch.paused());
                 assert!(cell.borrow().movement.is_none());
                 assert_eq!(GetCapture(), 0);
                 SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK as usize, 0);
-                assert!(!cell.borrow().session_locked);
+                assert!(!cell.borrow().session_watch.paused());
             }
             WM_MOUSEMOVE => {
                 SendMessageW(hwnd, WM_MOUSEMOVE, 0, 0);
@@ -112,6 +112,61 @@ unsafe fn check_drag(hwnd: HWND) {
     send_pointer(hwnd, WM_LBUTTONUP, point);
     assert!(cell.borrow().expanded);
     SendMessageW(hwnd, WM_CLOSE, 0, 0);
+}
+
+unsafe fn check_display_power(hwnd: HWND) {
+    #[repr(C)]
+    struct DisplayStatus {
+        setting: windows_sys::core::GUID,
+        length: u32,
+        status: u32,
+    }
+    let display = |status| {
+        let event = DisplayStatus {
+            setting: windows_sys::core::GUID::from_u128(0x2b84c20e_ad23_4ddf_93db_05ffbd7efca5),
+            length: 4,
+            status,
+        };
+        SendMessageW(
+            hwnd,
+            WM_POWERBROADCAST,
+            PBT_POWERSETTINGCHANGE as usize,
+            &event as *const _ as isize,
+        );
+    };
+    let cell = slot(hwnd).unwrap();
+    {
+        let mut state = cell.borrow_mut();
+        state.compact_sampler.set_active(true);
+        state.session.command(Command::Preset(15));
+        state.activities = state.session.command(Command::Toggle);
+    }
+    assert_ne!(cell.borrow().hover_interval_ms, 0);
+    display(0);
+    assert_eq!(
+        cell.borrow().hover_interval_ms,
+        0,
+        "screen off without locking"
+    );
+    assert!(!cell.borrow().compact_sampler.is_active());
+    assert!(!cell.borrow().anim_running);
+    let due = cell.borrow().activity_due;
+    std::thread::sleep(std::time::Duration::from_millis(1120));
+    SendMessageW(hwnd, WM_TIMER, HOVER_TIMER, 0);
+    assert_eq!(cell.borrow().activity_due, due);
+    SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK as usize, 0);
+    display(1);
+    assert_eq!(cell.borrow().hover_interval_ms, 0);
+    SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK as usize, 0);
+    assert_ne!(cell.borrow().hover_interval_ms, 0);
+    assert!(cell.borrow().activities.focus.seconds < 900);
+    SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK as usize, 0);
+    display(0);
+    SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK as usize, 0);
+    assert_eq!(cell.borrow().hover_interval_ms, 0);
+    display(2);
+    assert_ne!(cell.borrow().hover_interval_ms, 0);
+    eprintln!("display off, both lock orders, dim, focus deadline passed");
 }
 
 #[test]
@@ -174,6 +229,7 @@ fn dragging_island_keeps_host_alive_and_persists_position() {
                         <= 2
                 );
                 drop(state);
+                check_display_power(hwnd);
                 SendMessageW(hwnd, WM_CLOSE, 0, 0);
             })
             .unwrap();

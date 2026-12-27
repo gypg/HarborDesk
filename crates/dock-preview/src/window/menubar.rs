@@ -873,7 +873,7 @@ struct BarState {
     auto_hide_visible: bool,
     auto_hide_leave_since: Option<Instant>,
     hidden_for_fullscreen: bool,
-    session_locked: bool,
+    session_watch: harbor_performance_panel::SessionWatch,
     slide_t: f32,
     slide_target: f32,
     hover_pill_x: f32,
@@ -1391,7 +1391,7 @@ fn render_bar(hwnd: HWND) {
                     s.eq_phase,
                     opacity,
                 );
-                if presented && !s.session_locked && !s.hidden_for_fullscreen
+                if presented && !s.session_watch.paused() && !s.hidden_for_fullscreen
                     && screen_y == s.mon_rect.top && IsWindowVisible(hwnd) != 0
                     && s.items.iter().any(|item| item.action == BarAction::Reminder)
                 {
@@ -1406,7 +1406,7 @@ fn render_bar(hwnd: HWND) {
 }
 
 fn needs_anim(s: &BarState) -> bool {
-    if s.hidden_for_fullscreen || s.session_locked {
+    if s.hidden_for_fullscreen || s.session_watch.paused() {
         return false;
     }
     let slide_moving = s.auto_hide && (s.slide_t - s.slide_target).abs() > 0.004;
@@ -2092,18 +2092,17 @@ fn show_context_menu(hwnd: HWND) {
 
 unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
-        WM_WTSSESSION_CHANGE => {
-            if let Some(locked) = harbor_performance_panel::session_lock_change(wp) {
+        _ if harbor_performance_panel::session_message(msg, wp) => {
+            if let Some(paused) = with_bar(|state| state.session_watch.update(msg, wp, lp)).flatten() {
                 with_bar(|state| {
-                    state.session_locked = locked;
-                    if locked {
+                    if paused {
                         state.set_sampling(false);
                         if let Some(banner) = &mut state.banner {
                             banner.clear();
                         }
                     }
                 });
-                if locked {
+                if paused {
                     KillTimer(hwnd, TIMER_FS);
                     KillTimer(hwnd, TIMER_POLL);
                 } else {
@@ -2116,7 +2115,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 }
                 sync_anim_timer(hwnd);
             }
-            0
+            isize::from(msg == WM_POWERBROADCAST)
         }
         WM_APPBAR_CALLBACK => {
             match wp {
@@ -2348,7 +2347,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         WM_TIMER if wp == TIMER_POLL => {
             let pin_change = with_bar(|state| {
-                if state.session_locked || state.hidden_for_fullscreen {
+                if state.session_watch.paused() || state.hidden_for_fullscreen {
                     return None;
                 }
                 let before = state.pin_above_apps();
@@ -2362,7 +2361,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 apply_z_order(hwnd, pin);
             }
             let hidden = with_bar(|s| {
-                let hidden = s.session_locked || s.hidden_for_fullscreen || (s.auto_hide && !s.auto_hide_visible && s.slide_t <= 0.01);
+                let hidden = s.session_watch.paused() || s.hidden_for_fullscreen || (s.auto_hide && !s.auto_hide_visible && s.slide_t <= 0.01);
                 s.set_sampling(!hidden);
                 hidden
             })
@@ -2507,7 +2506,9 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                         state.poll_media();
                         if state.primary() != Some(Activity::Media) || state.showing_focus_alert() { return; }
                         if let (Some(media), Some(observer)) = (&state.media, &state.media_observer) {
-                            if drag.preview(media.target, media.seek).is_some() { observer.seek(drag); }
+                            if drag.preview(media.target, media.seek).is_some() && observer.seek(drag) {
+                                state.media = observer.latest();
+                            }
                         }
                     });
                 }
@@ -2647,7 +2648,7 @@ unsafe extern "system" fn bar_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         WM_DESTROY => {
             DragAcceptFiles(hwnd, 0);
-            harbor_performance_panel::watch_session(hwnd, false);
+            with_bar(|state| std::mem::take(&mut state.session_watch));
             KillTimer(hwnd, TIMER_POLL);
             KillTimer(hwnd, TIMER_FS);
             KillTimer(hwnd, TIMER_ANIM);
@@ -2725,7 +2726,7 @@ pub fn run() -> Result<()> {
                 auto_hide_visible: !saved.menubar_auto_hide,
                 auto_hide_leave_since: None,
                 hidden_for_fullscreen: false,
-                session_locked: false,
+                session_watch: Default::default(),
                 slide_t: if saved.menubar_auto_hide { 0.0 } else { 1.0 },
                 slide_target: if saved.menubar_auto_hide { 0.0 } else { 1.0 },
                 hover_pill_x: 0.0,
@@ -2803,7 +2804,8 @@ pub fn run() -> Result<()> {
             render_bar(hwnd);
             ShowWindow(hwnd, SW_HIDE);
         }
-        harbor_performance_panel::watch_session(hwnd, true);
+        let watch = harbor_performance_panel::SessionWatch::listen(hwnd);
+        with_bar(|state| state.session_watch = watch);
         SetTimer(hwnd, TIMER_POLL, 1000, None);
         SetTimer(hwnd, TIMER_FS, 140, None);
         sync_anim_timer(hwnd);

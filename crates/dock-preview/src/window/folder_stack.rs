@@ -277,7 +277,7 @@ pub(super) unsafe fn activate(owner: HWND, slot: usize, root: &Path, explorer: b
     }
 }
 
-fn copy_sources(root: &Path, files: &[PathBuf]) -> Result<Vec<u16>, String> {
+pub(super) fn copy_sources(root: &Path, files: &[PathBuf]) -> Result<Vec<u16>, String> {
     let root = checked_folder(root)?;
     let mut sources = Vec::new();
     let mut names = HashSet::new();
@@ -354,9 +354,9 @@ pub(super) unsafe fn drop_onto(
     slot: usize,
     root: &Path,
     files: &[PathBuf],
-) -> Result<String, String> {
+) -> Result<(String, bool), String> {
     if files.len() == 1 && root.as_os_str().eq_ignore_ascii_case(files[0].as_os_str()) {
-        return Ok("文件夹已固定".into());
+        return Ok(("文件夹已固定".into(), false));
     }
     let prompt = tr(
         language(),
@@ -377,12 +377,12 @@ pub(super) unsafe fn drop_onto(
     })
     .inspect_err(|error| report(owner, error))?;
     if !copied {
-        return Ok("已取消复制".into());
+        return Ok(("已取消复制".into(), false));
     }
     if path(slot).as_deref() == Some(root) {
         feedback::launch(owner, slot);
     }
-    Ok(format!("已复制 {} 项到 {}", files.len(), root.display()))
+    Ok((format!("已复制 {} 项到 {}", files.len(), root.display()), true))
 }
 
 #[cfg(test)]

@@ -66,9 +66,13 @@ impl SeekDrag {
     }
 
     pub fn update(&mut self, pointer: f32) {
-        let fraction = ((pointer - self.left) / self.width).clamp(0.0, 1.0);
-        let offset = (f64::from(fraction) * self.range.duration as f64).round() as i64;
+        let fraction = (f64::from(pointer) - f64::from(self.left)) / f64::from(self.width);
+        let offset = (fraction.clamp(0.0, 1.0) * self.range.duration as f64).round() as i64;
         self.ticks = (self.range.start + offset).clamp(self.range.first, self.range.last);
+    }
+
+    pub(crate) fn relative_seconds(&self, target: u64, range: Option<SeekRange>) -> Option<f64> {
+        Some((self.position(target, range)? - self.range.start) as f64 / SECOND as f64)
     }
 
     pub(crate) fn position(&self, target: u64, range: Option<SeekRange>) -> Option<i64> {
@@ -91,6 +95,13 @@ impl SeekDrag {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selecting_a_whole_second_does_not_round_to_the_previous_label() {
+        let range = SeekRange::from_ticks(0, 120 * SECOND, 0, 120 * SECOND).unwrap();
+        let drag = SeekDrag::begin(1, range, 0.0, 120.0, 85.0).unwrap();
+        assert_eq!(drag.preview(1, Some(range)).unwrap().1, "1:25 / 2:00");
+    }
 
     #[test]
     fn preview_clamps_to_advertised_interval_and_uses_absolute_ticks() {

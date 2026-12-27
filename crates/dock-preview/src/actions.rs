@@ -455,11 +455,18 @@ pub(super) unsafe fn drop_paths(h: HDROP) -> Result<(POINT, Vec<PathBuf>), Strin
     }
     let _finish = DropHandle(h);
     let mut pt = POINT { x: 0, y: 0 };
-    let count = DragQueryFileW(h, u32::MAX, std::ptr::null_mut(), 0);
-    if DragQueryPoint(h, &mut pt) == 0 || count == 0 {
+    if DragQueryPoint(h, &mut pt) == 0 {
         return Err("拖入的路径无效".into());
     }
+    read_files(h).map(|files| (pt, files))
+}
+
+pub(super) unsafe fn read_files(h: HDROP) -> Result<Vec<PathBuf>, String> {
     use std::os::windows::ffi::OsStringExt;
+    let count = DragQueryFileW(h, u32::MAX, std::ptr::null_mut(), 0);
+    if count == 0 {
+        return Err("拖入的路径无效".into());
+    }
     if count > 64 {
         return Err("一次最多拖入 64 个项目。".into());
     }
@@ -477,7 +484,7 @@ pub(super) unsafe fn drop_paths(h: HDROP) -> Result<(POINT, Vec<PathBuf>), Strin
     if out.len() != count as usize {
         return Err("拖入的路径无效".into());
     }
-    Ok((pt, out))
+    Ok(out)
 }
 #[cfg(test)]
 mod tests {

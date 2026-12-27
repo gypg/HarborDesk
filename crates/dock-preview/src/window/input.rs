@@ -8,7 +8,7 @@ pub(super) enum Target {
     Item(usize),
     Button(u32),
 }
-unsafe fn target(h: HWND, x: i32, y: i32) -> Option<Target> {
+pub(super) unsafe fn target(h: HWND, x: i32, y: i32) -> Option<Target> {
     let (x, y) = view(h).pos(x, y);
     if (277.0..313.0).contains(&y) {
         BUTTONS
@@ -765,35 +765,13 @@ pub(super) unsafe fn context(h: HWND, l: LPARAM) {
 pub(super) unsafe fn drop_file(h: HWND, w: WPARAM) {
     window_preview::hide();
     hover_label::hide();
-    let msg = actions::drop_paths(w as isize)
-        .and_then(|(p, files)| {
-            if let Some(Target::Item(id)) = target(h, p.x, p.y) {
-                if with(|u| u.scene.is_trash(id)).unwrap_or(false) {
-                    let moved = actions::recycle_files(h, &files)?;
-                    feedback::launch(h, id);
-                    with(|u| u.running_signature.clear());
-                    super::sync_running_apps(h);
-                    return Ok(format!("已将 {moved} 个项目移入废纸篓。"));
-                }
-                if let Some(root) = folder_stack::path(id) {
-                    return folder_stack::drop_onto(h, id, &root, &files);
-                }
-            }
-            if files.len() != 1 {
-                return Err("每次固定一个本地文件夹、应用程序（.exe）或快捷方式（.lnk）。".into());
-            }
-            let file = &files[0];
-            if target(h, p.x, p.y) == Some(Target::Item(2)) {
-                return crate::edge::bind(file)
-                    .map_err(|e| format!("{e} 普通应用请放到其他图标或间隙。"));
-            }
-            let (x, y) = view(h).pos(p.x, p.y);
-            let at = with(|u| u.scene.insertion(x, y, None))
-                .flatten()
-                .ok_or("请把应用或文件夹放到 Dock 图标或间隙上。")?;
-            pin_ui::pin(h, file, at)
-        })
-        .unwrap_or_else(|e| e);
-    with(|u| u.notice = Some(msg));
-    refresh(h);
+    match actions::drop_paths(w as isize) {
+        Ok((point, files)) => {
+            file_drop::apply(h, point, &files);
+        }
+        Err(message) => {
+            with(|ui| ui.notice = Some(message));
+            refresh(h);
+        }
+    }
 }

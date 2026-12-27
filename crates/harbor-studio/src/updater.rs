@@ -239,6 +239,17 @@ impl Default for UpdaterRuntime {
 }
 
 impl UpdaterRuntime {
+    fn begin_transfer(&mut self, expected_size: u64, retained: u64) {
+        if self.status != "downloading" || retained == 0 || retained < self.downloaded_bytes {
+            self.downloaded_bytes = 0;
+            self.total_bytes = expected_size;
+            self.percent = 0;
+            self.resumed_bytes = 0;
+        }
+        self.status = "downloading".into();
+        self.speed_bps = 0;
+    }
+
     fn owns_download(&self, ticket: &Arc<AtomicBool>) -> bool {
         self.cancel_flag.as_ref().is_some_and(|active| Arc::ptr_eq(active, ticket))
             && !ticket.load(AtomicOrdering::Acquire)
@@ -1262,17 +1273,12 @@ pub fn start_download() -> Result<Value, String> {
             return Err("无法确认更新版本，请重新检查更新".into());
         }
         let cancel = Arc::new(AtomicBool::new(false));
-        st.status = "downloading".to_string();
-        st.downloaded_bytes = 0;
-        st.total_bytes = rel.asset_size;
-        st.percent = 0;
-        st.speed_bps = 0;
+        st.begin_transfer(rel.asset_size, 0);
         st.staged = None;
         st.error.clear();
         st.cancel_flag = Some(cancel.clone());
         st.active_channel = "正在连接更新下载通道…".to_string();
         st.attempt_summary.clear();
-        st.resumed_bytes = 0;
         (rel, cancel)
     };
 
@@ -1729,10 +1735,10 @@ fn download_from_candidates(
             ),
             None => (DownloadMode::Normal, rel.asset_size, None),
         };
+        let mut last_bytes = fs::metadata(&part_path).map(|metadata| metadata.len()).unwrap_or(0);
         if let Some(mut st) = active_download(cancel) {
-            st.status = "downloading".to_string();
+            st.begin_transfer(expected_size, last_bytes);
             st.active_channel = candidate.label.clone();
-            st.speed_bps = 0;
             st.attempt_summary = if let Some(message) = switch_message {
                 message
             } else if idx == 0 {
@@ -1755,7 +1761,6 @@ fn download_from_candidates(
         let mut first_byte = None;
         let mut received = 0;
         let mut last_tick = started;
-        let mut last_bytes = fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0);
         #[cfg(windows)]
         let mut activity = harbor_activity_island::activities::Download::start(
             harbor_activity_island::activities::Source::Update, last_bytes, rel.asset_size,
@@ -1775,7 +1780,7 @@ fn download_from_candidates(
                     first_byte = Some(now.duration_since(started));
                 }
                 let elapsed_ms = now.duration_since(last_tick).as_millis();
-                if elapsed_ms >= 140 || (total > 0 && done >= total) {
+                if done == resumed_from || done < last_bytes || elapsed_ms >= 140 || (total > 0 && done >= total) {
                     let dt = now.duration_since(last_tick).as_secs_f64().max(0.05);
                     let delta = done.saturating_sub(last_bytes);
                     let inst_speed = (delta as f64 / dt) as u64;
@@ -1831,6 +1836,7 @@ fn download_from_candidates(
                     st.speed_bps = 0;
                     st.resumed_bytes = resumed_from;
                 }
+                crate::notify_studio_state_changed();
                 let actual_sha = match sha256_file(&part_path) {
                     Ok(sha) => sha,
                     Err(err) => {
@@ -4119,6 +4125,27 @@ mod tests {
         let measured = throughput::measure(&plan, None, None);
         assert!(measured["ok"].speed_bps.is_some(), "{measured:?}");
         assert_eq!(measured.values().filter(|entry| entry.ok).count(), 1);
+    }
+
+    #[test]
+    fn transfer_keeps_the_saved_prefix_but_drops_rejected_progress_on_retry() {
+        let mut state = UpdaterRuntime {
+            status: "downloading".into(),
+            downloaded_bytes: 81920,
+            total_bytes: 163840,
+            speed_bps: 2048,
+            resumed_bytes: 65536,
+            percent: 50,
+            ..Default::default()
+        };
+        state.begin_transfer(163840, 81920);
+        assert_eq!((state.percent, state.downloaded_bytes, state.speed_bps), (50, 81920, 0));
+        state.status = "verifying".into();
+        state.begin_transfer(0, 0);
+        assert_eq!((state.percent, state.total_bytes, state.downloaded_bytes, state.resumed_bytes), (0, 0, 0, 0));
+        state.downloaded_bytes = 81920;
+        state.begin_transfer(163840, 0);
+        assert_eq!((state.downloaded_bytes, state.total_bytes), (0, 163840));
     }
 
     #[test]

@@ -5,6 +5,8 @@
 use crate::{MusicAction, SeekDrag, SeekRange, View};
 use std::{sync::Arc, time::Instant};
 
+mod confirmation;
+
 #[derive(Clone, Debug)]
 pub(crate) struct AlbumArt {
     pub width: u32,
@@ -20,16 +22,14 @@ pub(crate) struct MediaTimeline {
     pub position_secs: f64,
     pub duration_secs: f64,
     pub captured_at: Instant,
+    rate: f64,
+    reported_at: i64,
+    pending: Option<confirmation::Pending>,
 }
 
 impl MediaTimeline {
     pub(crate) fn current_position(&self, playing: bool) -> f64 {
-        let elapsed = if playing {
-            self.captured_at.elapsed().as_secs_f64()
-        } else {
-            0.0
-        };
-        (self.position_secs + elapsed).clamp(0.0, self.duration_secs.max(0.0))
+        self.position_at(playing, Instant::now())
     }
 }
 
@@ -54,7 +54,8 @@ impl PartialEq for ExternalMediaSnapshot {
         let tl_eq = match (self.timeline, other.timeline) {
             (None, None) => true,
             (Some(a), Some(b)) => {
-                a.seek == b.seek && (a.duration_secs - b.duration_secs).abs() < 0.5
+                a.seek == b.seek && a.rate == b.rate && a.pending == b.pending
+                    && (a.duration_secs - b.duration_secs).abs() < 0.5
                     && (a.position_secs - b.position_secs).abs() < if self.playing { 1.5 } else { 0.05 }
             }
             _ => false,
@@ -432,8 +433,11 @@ mod native {
             return None;
         }
         let pos_ticks = pos.saturating_sub(start).clamp(0, dur_ticks);
-        let seek = session.GetPlaybackInfo().and_then(|info| info.Controls())
-            .and_then(|controls| controls.IsPlaybackPositionEnabled()).unwrap_or(false)
+        let playback = session.GetPlaybackInfo().ok();
+        let rate = playback.as_ref().and_then(|info| info.PlaybackRate().ok()?.Value().ok())
+            .filter(|rate| rate.is_finite() && *rate > 0.0).unwrap_or(1.0);
+        let seek = playback.and_then(|info| info.Controls().ok())
+            .and_then(|controls| controls.IsPlaybackPositionEnabled().ok()).unwrap_or(false)
             .then(|| SeekRange::from_ticks(start, end, tl.MinSeekTime().ok()?.Duration, tl.MaxSeekTime().ok()?.Duration))
             .flatten();
         Some(MediaTimeline {
@@ -441,6 +445,9 @@ mod native {
             position_secs: pos_ticks as f64 / 10_000_000.0,
             duration_secs: dur_ticks as f64 / 10_000_000.0,
             captured_at: Instant::now(),
+            rate,
+            reported_at: tl.LastUpdatedTime().map(|time| time.UniversalTime).unwrap_or(0),
+            pending: None,
         })
     }
 
@@ -449,6 +456,7 @@ mod native {
         Preview(PlayerControls, MusicAction, Instant),
         Seek(SeekDrag, Instant),
         Select(Option<u64>),
+        PauseSampling(bool),
         Stop,
     }
 
@@ -458,6 +466,10 @@ mod native {
     }
 
     impl GsmtcCommandSender {
+        pub(crate) fn pause_sampling(&self, paused: bool) {
+            let _ = self.tx.send(Command::PauseSampling(paused));
+        }
+
         pub(crate) fn select(&self, target: Option<u64>) -> bool {
             self.tx.send(Command::Select(target)).is_ok()
         }
@@ -470,9 +482,6 @@ mod native {
             self.tx.send(Command::Preview(controls, action, Instant::now())).is_ok()
         }
 
-        pub(crate) fn seek(&self, drag: SeekDrag) -> bool {
-            self.tx.send(Command::Seek(drag, Instant::now())).is_ok()
-        }
     }
 
     pub(crate) struct GsmtcMonitor {
@@ -517,6 +526,19 @@ mod native {
 
         pub(crate) fn latest(&self) -> Option<ExternalMediaSnapshot> {
             self.latest.lock().unwrap_or_else(|err| err.into_inner()).current().cloned()
+        }
+
+        pub(crate) fn seek(&self, drag: SeekDrag) -> bool {
+            let mut roster = self.latest.lock().unwrap_or_else(|err| err.into_inner());
+            let sent = Instant::now();
+            if !roster.begin_seek(drag, sent) { return false; }
+            if self.tx.send(Command::Seek(drag, sent)).is_err() {
+                roster.cancel_seek();
+                return false;
+            }
+            drop(roster);
+            unsafe { SetEvent(self.event.0); }
+            true
         }
 
         pub(crate) fn players(&self) -> (Vec<ExternalMediaSnapshot>, bool) {
@@ -642,21 +664,26 @@ mod native {
         if found && sent.elapsed() < Duration::from_secs(2) { dispatch_action(session, action); }
     }
 
-    fn dispatch_seek(session: &Session, track: &mut ExternalMediaSnapshot, drag: SeekDrag, sent: Instant) {
-        if track.target != drag.target || sent.elapsed() >= Duration::from_secs(2) { return; }
-        let Some((mut live, _)) = sample(session) else { return };
+    fn dispatch_seek(
+        session: &Session,
+        track: &mut ExternalMediaSnapshot,
+        thumbnail: &mut Option<IRandomAccessStreamReference>,
+        drag: SeekDrag,
+        sent: Instant,
+    ) -> bool {
+        if track.target != drag.target || sent.elapsed() >= Duration::from_secs(2) { return false; }
+        let Some((mut live, fresh_thumbnail)) = sample(session) else { return false };
         live.bind(Some(track));
-        let Some(ticks) = drag.position(live.target, live.timeline.and_then(|clock| clock.seek)) else { return };
-        if sent.elapsed() >= Duration::from_secs(2) { return; }
+        *track = live;
+        *thumbnail = fresh_thumbnail;
+        let Some(ticks) = drag.position(track.target, track.timeline.and_then(|clock| clock.seek)) else { return false };
+        if sent.elapsed() >= Duration::from_secs(2) { return false; }
         let accepted = session.TryChangePlaybackPositionAsync(ticks)
             .and_then(|op| bounded(op, Duration::from_millis(900))).unwrap_or(false);
-        if accepted {
-            thread::sleep(Duration::from_millis(55));
-            if let Some((mut updated, _)) = sample(session) {
-                updated.bind(Some(track));
-                if updated.target == track.target { *track = updated; }
-            }
+        if let Some(timeline) = read_timeline(session) {
+            track.timeline = Some(timeline);
         }
+        accepted
     }
 
     fn worker_loop(
@@ -677,6 +704,7 @@ mod native {
         let mut previous = Vec::new();
         let mut pending = None;
         let mut requested = None;
+        let mut pauses = 0usize;
         let mut art_cache: Option<(String, Option<Arc<AlbumArt>>)> = None;
         loop {
             let mut sessions = Vec::new();
@@ -703,7 +731,7 @@ mod native {
             }
             let mut current = last.refresh(&previous, &sessions, tracks, requested.take());
             let action = pending.take();
-            let seek_requested = matches!(&action, Some(Command::Seek(..)));
+            let mut receipt = None;
             if let Some(Command::Preview(controls, command, sent)) = action {
                 suppress_ambiguous(&mut current.tracks, &programs, complete);
                 if let Some(index) = current.tracks.iter().position(|track| track.controls() == Some(controls)) {
@@ -714,7 +742,10 @@ mod native {
                 let track = &mut current.tracks[index];
                 let session = &sessions[index];
                 if let Some(Command::Seek(drag, sent)) = action {
-                    dispatch_seek(session, track, drag, sent);
+                    let latest = shared.lock().unwrap_or_else(|err| err.into_inner()).pending_since();
+                    if latest == Some(sent) {
+                        receipt = Some((sent, dispatch_seek(session, track, &mut thumbnails[index], drag, sent)));
+                    }
                 } else if let Some(Command::Action(target, action)) = action {
                     if track.target == target {
                         if let Some((mut live, _)) = sample(session) {
@@ -732,26 +763,39 @@ mod native {
             } else { art_cache = None; }
             suppress_ambiguous(&mut current.tracks, &programs, complete);
             previous = sessions;
-            if current != last || seek_requested {
+            let mut published = shared.lock().unwrap_or_else(|err| err.into_inner());
+            current.reconcile_seek(&published, receipt, Instant::now());
+            if current != *published {
                 let invalidate = current.current().map(|track| track.target) != last.current().map(|track| track.target);
                 last = current.clone();
-                let mut published = shared.lock().unwrap_or_else(|err| err.into_inner());
                 if invalidate {
                     if let Some(service) = lyrics.lock().unwrap_or_else(|err| err.into_inner()).as_ref() {
                         service.invalidate();
                     }
                 }
                 *published = current;
-                drop(published);
                 unsafe {
                     SetEvent(event_val as isize);
                 }
             }
-            match rx.recv_timeout(Duration::from_secs(1)) {
-                Ok(Command::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                Ok(command @ (Command::Action(..) | Command::Preview(..) | Command::Seek(..))) => pending = Some(command),
-                Ok(Command::Select(target)) => requested = Some(target),
-                Err(mpsc::RecvTimeoutError::Timeout) => pending = None,
+            drop(published);
+            loop {
+                let received = if pauses == 0 {
+                    rx.recv_timeout(Duration::from_secs(1))
+                } else {
+                    rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected)
+                };
+                match received {
+                    Ok(Command::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                    Ok(Command::PauseSampling(paused)) => {
+                        pauses = if paused { pauses.saturating_add(1) } else { pauses.saturating_sub(1) };
+                        if pauses != 0 { continue; }
+                    }
+                    Ok(command @ (Command::Action(..) | Command::Preview(..) | Command::Seek(..))) => pending = Some(command),
+                    Ok(Command::Select(target)) => requested = Some(target),
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                }
+                break;
             }
         }
     }
@@ -763,6 +807,129 @@ pub(crate) use native::{GsmtcCommandSender, GsmtcMonitor};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn seek_sample(position_secs: f64, playing: bool) -> ExternalMediaSnapshot {
+        ExternalMediaSnapshot {
+            target: 0,
+            source_id: "player".into(),
+            platform: "player".into(),
+            title: "Song".into(),
+            artist: "Artist".into(),
+            album: String::new(),
+            playing,
+            artwork: None,
+            preview_actions: [None; 3],
+            timeline: Some(MediaTimeline {
+                seek: SeekRange::from_ticks(0, 1_200_000_000, 0, 1_200_000_000),
+                position_secs,
+                duration_secs: 120.0,
+                captured_at: Instant::now(),
+                rate: 1.0,
+                reported_at: 100,
+                pending: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn late_position_after_seeking_does_not_replace_the_requested_time() {
+        let source = seek_sample(12.0, true);
+        let mut first = Roster::default().refresh(&[], &[10], vec![source.clone()], None);
+        let track = first.current().unwrap();
+        let range = track.timeline.unwrap().seek;
+        let drag = SeekDrag::begin(track.target, range.unwrap(), 0.0, 120.0, 90.0).unwrap();
+        assert_eq!(drag.preview(track.target, range).unwrap().1, "1:30 / 2:00");
+        let sent = Instant::now();
+        assert!(first.begin_seek(drag, sent));
+        let mut report = first.refresh(&[10], &[10], vec![source], None);
+        report.reconcile_seek(&first, Some((sent, true)), sent);
+        let timeline = report.current().unwrap().timeline.unwrap();
+        assert_eq!(timeline.position_at(true, sent), 90.0);
+        assert_eq!(timeline.position_at(true, sent + std::time::Duration::from_secs(2)), 92.0);
+    }
+
+    #[test]
+    fn fresh_matching_timeline_confirms_after_late_metadata_and_rejects_older_clocks() {
+        use std::time::Duration;
+        let sent = Instant::now();
+        let mut first = Roster::default().refresh(&[], &[17], vec![seek_sample(91.0, false)], None);
+        let track = first.current().unwrap();
+        let range = track.timeline.unwrap().seek.unwrap();
+        let drag = SeekDrag::begin(track.target, range, 0.0, 120.0, 16.0).unwrap();
+        assert!(first.begin_seek(drag, sent));
+        let mut early = first.refresh(&[17], &[17], vec![seek_sample(16.0, false)], None);
+        early.reconcile_seek(&first, Some((sent, true)), sent + Duration::from_secs(1));
+        assert_eq!(early.pending_since(), Some(sent));
+        let mut sample = seek_sample(16.2, false);
+        sample.timeline.as_mut().unwrap().reported_at += 1;
+        let mut confirmed = early.refresh(&[17], &[17], vec![sample], None);
+        confirmed.reconcile_seek(&early, None, sent + Duration::from_secs(2));
+        assert_eq!(confirmed.pending_since(), None);
+        let mut old = confirmed.refresh(&[17], &[17], vec![seek_sample(91.0, false)], None);
+        old.reconcile_seek(&confirmed, None, sent + Duration::from_secs(3));
+        assert_eq!(old.current().unwrap().timeline.unwrap().current_position(false), 16.2);
+        let mut reset = old.refresh(&[17], &[17], vec![seek_sample(91.0, false)], None);
+        reset.reconcile_seek(&old, None, sent + Duration::from_secs(6));
+        assert!(reset != old);
+        assert_eq!(reset.current().unwrap().timeline.unwrap().current_position(false), 91.0);
+    }
+
+    #[test]
+    fn latest_request_wins_and_rejection_timeout_track_or_range_change_restore_the_player() {
+        use std::time::Duration;
+        let start = Instant::now();
+        let sent = start + Duration::from_millis(150);
+        let sample = seek_sample(9.0, false);
+        let mut first = Roster::default().refresh(&[], &[5], vec![sample.clone()], None);
+        let target = first.current().unwrap().target;
+        let range = sample.timeline.unwrap().seek.unwrap();
+        let drag = |point| SeekDrag::begin(target, range, 0.0, 120.0, point).unwrap();
+        assert!(first.begin_seek(drag(25.0), start));
+        assert!(first.begin_seek(drag(70.0), sent));
+        let mut late = first.refresh(&[5], &[5], vec![sample.clone()], None);
+        late.reconcile_seek(&first, Some((start, false)), sent);
+        assert_eq!(late.pending_since(), Some(sent));
+        let clock = late.current().unwrap().timeline.unwrap();
+        assert_eq!(clock.position_at(false, sent + Duration::from_secs(3)), 70.0);
+        assert_eq!(clock.position_at(false, sent + Duration::from_secs(4)), 9.0);
+        for scenario in ["rejected", "timeout", "track", "window", "read-only"] {
+            let mut live = sample.clone();
+            let mut identity = 5;
+            let mut now = sent + Duration::from_secs(1);
+            match scenario {
+                "timeout" => now += Duration::from_secs(4),
+                "track" => live.title = "Next".into(),
+                "window" => identity = 6,
+                "read-only" => live.timeline.as_mut().unwrap().seek = None,
+                _ => {}
+            }
+            let mut current = late.refresh(&[5], &[identity], vec![live], None);
+            current.reconcile_seek(&late, Some((sent, scenario != "rejected")), now);
+            assert_eq!(current.pending_since(), None, "{scenario}");
+            assert_eq!(current.current().unwrap().timeline.unwrap().position_at(false, now), 9.0, "{scenario}");
+        }
+    }
+
+    #[test]
+    fn normal_playback_crossing_the_goal_is_not_a_confirmed_seek() {
+        let sent = Instant::now();
+        let mut sample = seek_sample(12.0, true);
+        let timeline = sample.timeline.as_mut().unwrap();
+        timeline.captured_at = sent;
+        timeline.rate = 1.5;
+        let range = timeline.seek.unwrap();
+        let mut first = Roster::default().refresh(&[], &[9], vec![sample.clone()], None);
+        let drag = SeekDrag::begin(first.current().unwrap().target, range, 0.0, 120.0, 13.5).unwrap();
+        assert!(first.begin_seek(drag, sent));
+        let clock = sample.timeline.as_mut().unwrap();
+        clock.position_secs = 13.5;
+        clock.reported_at += 1;
+        let mut later = first.refresh(&[9], &[9], vec![sample], None);
+        let now = sent + std::time::Duration::from_secs(1);
+        later.reconcile_seek(&first, Some((sent, true)), now);
+        assert_eq!(later.pending_since(), Some(sent));
+        assert_eq!(later.current().unwrap().timeline.unwrap().position_at(true, now), 15.0);
+    }
 
     #[test]
     fn excludes_browsers_videos_and_harbordock_but_keeps_music_players() {
@@ -884,6 +1051,9 @@ mod tests {
             position_secs: 33.0,
             duration_secs: 184.0,
             captured_at: Instant::now(),
+            rate: 1.0,
+            reported_at: 0,
+            pending: None,
         });
         current.bind(Some(&original));
         assert_eq!(current.target, original.target);

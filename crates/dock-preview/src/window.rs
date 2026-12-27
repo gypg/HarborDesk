@@ -6,6 +6,7 @@ mod display;
 mod drag_ghost;
 mod edge_host;
 mod feedback;
+mod file_drop;
 mod folder_stack;
 mod fullscreen;
 mod hot_corners;
@@ -107,6 +108,8 @@ struct Ui {
     clock: Option<FrameClock>,
     tracking: bool,
     pressed: Option<input::Target>,
+    drop_hint: Option<file_drop::Hint>,
+    drop_registered: bool,
     gesture: harbor_dock_pins::gesture::Gesture,
     running_drag: Option<pin_ui::RunningDrag>,
     layout: harbor_dock_pins::Layout,
@@ -136,6 +139,7 @@ struct Ui {
     last: Instant,
     ticking: bool,
     polling: polling::Mode,
+    session_watch: harbor_performance_panel::SessionWatch,
     running_art_cache: std::collections::HashMap<String, crate::pin_art::PinArt>,
     running_order: Vec<String>,
     running_signature: Vec<String>,
@@ -1035,6 +1039,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             telemetry::finish("gdi");
             0
         }
+        WM_MOUSEMOVE | LEAVE if with(|ui| ui.drop_hint.is_some()) == Some(true) => 0,
         WM_MOUSEMOVE => {
             if sizing::active() {
                 sizing::moved(h, l);
@@ -1095,6 +1100,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_CANCELMODE | WM_CAPTURECHANGED => {
+            file_drop::clear();
             sizing::lost_capture(h);
             pin_ui::cancel(h);
             if with(|u| u.scene.set_pressed(None)) == Some(true) {
@@ -1191,11 +1197,11 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             update_menu(h);
             0
         }
-        WM_WTSSESSION_CHANGE => {
-            if let Some(locked) = harbor_performance_panel::session_lock_change(w) {
-                polling::session(h, locked);
+        _ if harbor_performance_panel::session_message(msg, w) => {
+            if let Some(paused) = with(|ui| ui.session_watch.update(msg, w, l)).flatten() {
+                polling::session(h, paused);
             }
-            0
+            isize::from(msg == WM_POWERBROADCAST)
         }
         fullscreen::RECHECK if polling::locked() => 0,
         fullscreen::RECHECK => {
@@ -1390,8 +1396,9 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             result
         }
         WM_DESTROY => {
+            file_drop::detach(h);
             if with(|ui| ui.action_log.is_none()) == Some(true) {
-                harbor_performance_panel::watch_session(h, false);
+                with(|ui| std::mem::take(&mut ui.session_watch));
                 let _ = session::release(h);
                 harbor_studio::restore_preview_for_shutdown();
                 hotkeys::unregister_all(h);
@@ -1692,6 +1699,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             clock: None,
             tracking: false,
             pressed: None,
+            drop_hint: None,
+            drop_registered: false,
             gesture: Default::default(),
             running_drag: None,
             layout,
@@ -1725,6 +1734,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             last: Instant::now(),
             ticking: false,
             polling: polling::Mode::Idle,
+            session_watch: Default::default(),
             running_art_cache: std::collections::HashMap::new(),
             running_order: initial_running_order,
             running_signature: Vec::new(),
@@ -1757,7 +1767,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                     u.tray = Some(tray::TrayIcon::register(h));
                 });
                 feedback::register(h);
-                windows_sys::Win32::UI::Shell::DragAcceptFiles(h, 1);
+                let _file_drop = file_drop::register(h);
                 // Resolve placement before the first ShowWindow so a saved edge launch
                 // cannot flash its normal window or take focus from a fullscreen app.
                 let start_edge = matches!(how, Run::EdgeDock | Run::EdgeDockOn { .. })
@@ -1777,7 +1787,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                 } else {
                     ShowWindow(h, SW_SHOWNORMAL);
                 }
-                harbor_performance_panel::watch_session(h, true);
+                let watch = harbor_performance_panel::SessionWatch::listen(h);
+                with(|ui| ui.session_watch = watch);
                 polling::start(h);
                 harbor_studio::desktop_tools::apply_saved_taskbar_policy(&saved_shell);
                 harbor_studio::desktop_tools::icon_policy::refresh(h);

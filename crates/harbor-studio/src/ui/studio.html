@@ -1999,8 +1999,9 @@ svg { display: block; }
   box-shadow: 0 10px 24px rgba(244, 63, 94, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.38);
 }
 .upd-orb[data-state="error"]::after { border-color: rgba(251, 113, 133, 0.42); animation: none; }
-.upd-orb[data-state="verifying"] svg,
-.upd-orb[data-state="installing"] svg { animation: updSpin 1.1s linear infinite; }
+.upd-orb[data-state="verifying"] { background: linear-gradient(145deg, #0e7490, #1dcbbf); }
+.upd-orb[data-state="installing"] { background: linear-gradient(145deg, #4765db, #799af7); }
+.upd-orb:is([data-state="verifying"],[data-state="installing"])::after { animation: none; }
 @keyframes updOrbPulse {
   0%, 100% { transform: scale(1); opacity: 0.55; }
   50% { transform: scale(1.06); opacity: 0.16; }
@@ -2084,7 +2085,12 @@ svg { display: block; }
 [data-theme="warm-sand"] .upd-notes code {
   background: rgba(15, 23, 42, 0.08); color: #0369a1;
 }
+@property --progress-hue { syntax: '<number>'; inherits: true; initial-value: 212; }
+@property --progress-chroma { syntax: '<percentage>'; inherits: true; initial-value: 62%; }
 .upd-progress-box {
+  --progress-start: var(--accent); --progress-mid: #38bdf8;
+  --progress-color: hsl(var(--progress-hue),var(--progress-chroma),52%);
+  transition: --progress-hue 220ms ease-out, --progress-chroma 220ms ease-out;
   margin-top: 14px; padding: 13px 15px; border-radius: 17px;
   background: rgba(255, 255, 255, 0.065); border: 1px solid rgba(255, 255, 255, 0.12);
   display: none; flex-direction: column; gap: 9px;
@@ -2093,62 +2099,75 @@ svg { display: block; }
 [data-theme="warm-sand"] .upd-progress-box {
   background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.09);
 }
-.upd-progress-box.show { display: flex; }
-.upd-prog-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; font-weight: 660; font-variant-numeric: tabular-nums; }
-#updProgPct { font-size: 14px; font-weight: 760; color: #7dd3fc; }
+.upd-progress-box[data-style="macos"] { --progress-start: #546ef0; --progress-mid: #589fff; border-radius: 13px; }
+.upd-modal:has(.upd-progress-box.show) .upd-notes { max-height: clamp(80px, calc(100vh - 610px), 206px); }
+.upd-prog-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 660; font-variant-numeric: tabular-nums; }
+#updProgPct { font-size: 14px; font-weight: 760; color: hsl(var(--progress-hue),var(--progress-chroma),78%); }
 [data-theme="porcelain"] #updProgPct,
-[data-theme="warm-sand"] #updProgPct { color: var(--accent); }
+[data-theme="warm-sand"] #updProgPct { color: hsl(var(--progress-hue),var(--progress-chroma),28%); }
 .upd-prog-track { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 [data-theme="porcelain"] .upd-prog-track,
 [data-theme="warm-sand"] .upd-prog-track { background: rgba(15, 23, 42, 0.10); }
 .upd-progress-box.show {
-  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; position: relative; isolation: isolate; overflow: hidden;
   border-color: hsla(var(--progress-hue), var(--progress-chroma), 57%, .42);
 }
 .upd-progress-box::before {
   content: ''; position: absolute; inset: 0; z-index: -1; transform-origin: left;
-  transform: scaleX(var(--progress-fraction));
+  transform: scaleX(var(--progress-fraction, 1));
   background: linear-gradient(100deg, rgba(56,189,248,.04), hsla(var(--progress-hue),var(--progress-chroma),54%,.19));
   transition: transform 220ms ease-out;
 }
 .upd-progress-meter { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.upd-progress-meter svg { transform: rotate(-90deg); color: hsl(var(--progress-hue),var(--progress-chroma),52%); }
+.upd-progress-meter svg { transform: rotate(-90deg); color: var(--progress-color); }
 #updProgRing { transition: stroke-dashoffset 220ms ease-out; }
 #updProgLabel { min-width: 0; overflow-wrap: anywhere; }
 .upd-prog-fill {
   position: relative; height: 100%; width: 0%; border-radius: 999px; overflow: hidden;
-  background: linear-gradient(90deg, var(--accent), #38bdf8, hsl(var(--progress-hue),var(--progress-chroma),55%));
+  background: linear-gradient(90deg, var(--progress-start), var(--progress-mid), var(--progress-color));
   box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
-  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 220ms ease-out;
 }
-.upd-prog-fill::after {
+.upd-progress-box[data-stage="downloading"][aria-valuenow] .upd-prog-fill::after {
   content: ''; position: absolute; inset: 0;
   background: linear-gradient(105deg, transparent 22%, rgba(255, 255, 255, 0.52) 50%, transparent 78%);
   transform: translateX(-100%);
   animation: updShimmer 1.45s ease-in-out infinite;
 }
+.upd-progress-box:not([data-continuous]) :is(.upd-prog-fill, #updProgRing),
+.upd-progress-box:not([data-continuous])::before { transition: none; }
+.upd-progress-box:not([aria-valuenow]) #updProgRing { stroke-dasharray: 28 72; }
+.upd-progress-box:not([aria-valuenow]) .upd-progress-meter svg { animation: updSpin 1.2s linear infinite; }
+.upd-progress-box:not([aria-valuenow]) .upd-prog-fill {
+  width: 100%; transition: none; box-shadow: none;
+  background: linear-gradient(110deg, transparent 12%, var(--progress-color) 50%, transparent 88%) 50% 0 / 68% 100% no-repeat;
+  animation: updPending 1.8s ease-in-out infinite alternate;
+}
+@keyframes updPending { from { background-position-x: -85%; } to { background-position-x: 185%; } }
+#updateBackdrop[data-quiet], #updateBackdrop[data-quiet] *,
+#updateBackdrop[data-quiet] *::before, #updateBackdrop[data-quiet] *::after {
+  transition: none; animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .upd-progress-box::before, .upd-prog-fill, #updProgRing { transition: none; }
-  .upd-prog-fill::after, #updOrb::after, #updOrb svg { animation: none; }
+  #updateBackdrop, #updateBackdrop *, #updateBackdrop *::before, #updateBackdrop *::after { transition: none; animation: none; }
 }
 @keyframes updShimmer {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(160%); }
 }
-.upd-prog-sub { display: flex; justify-content: space-between; font-size: 11.5px; color: rgba(255, 255, 255, 0.65); font-variant-numeric: tabular-nums; }
+.upd-prog-sub { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; font-size: 11.5px; color: rgba(255, 255, 255, 0.76); font-variant-numeric: tabular-nums; }
+.upd-progress-box[data-stage="ready"] .upd-prog-sub { display: none; }
 [data-theme="porcelain"] .upd-prog-sub,
-[data-theme="warm-sand"] .upd-prog-sub { color: var(--muted); }
+[data-theme="warm-sand"] .upd-prog-sub { color: #334155; }
 .upd-ready-badge {
-  margin-top: 12px; padding: 10px 14px; border-radius: 14px;
-  background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.40);
-  color: #34d399; font-size: 12px; font-weight: 650;
+  color: #a7f3d0; font-size: 12px; font-weight: 650;
   display: none; align-items: center; gap: 8px;
 }
 [data-theme="porcelain"] .upd-ready-badge,
 [data-theme="warm-sand"] .upd-ready-badge {
-  background: rgba(16, 185, 129, 0.11); border-color: rgba(16, 185, 129, 0.32); color: #047857;
+  color: #065f46;
 }
-.upd-ready-badge.show { display: flex; }
+.upd-progress-box[data-stage="ready"] .upd-ready-badge { display: flex; }
 .upd-err-box {
   margin-top: 12px; padding: 9px 13px; border-radius: 13px;
   background: rgba(244, 63, 94, 0.15); border: 1px solid rgba(251, 113, 133, 0.42);
@@ -2191,8 +2210,10 @@ svg { display: block; }
 }
 .upd-btn.primary:hover:not(:disabled) { background: #ffffff; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28); }
 [data-theme="porcelain"] .upd-btn.primary,
-[data-theme="warm-sand"] .upd-btn.primary {
-  background: linear-gradient(135deg, var(--accent), #0284c7);
+[data-theme="warm-sand"] .upd-btn.primary,
+[data-theme="porcelain"] .upd-btn.primary:hover:not(:disabled),
+[data-theme="warm-sand"] .upd-btn.primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #145ccc, #03699d);
   border-color: transparent; color: #ffffff;
   box-shadow: 0 10px 24px var(--accent-glow);
 }
@@ -2319,6 +2340,7 @@ svg { display: block; }
   padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
   background: rgba(56, 189, 248, 0.18); color: #7dd3fc;
 }
+:is([data-theme="porcelain"], [data-theme="warm-sand"]) .upd-channel-pill { color: #075076; }
 .upd-mirror-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .upd-mirror-item {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
@@ -2650,16 +2672,16 @@ svg { display: block; }
       <div class="upd-notes" id="updNotes"></div>
       <div class="upd-channel-meta" id="updChannelMeta"></div>
       <div class="upd-progress-box" id="updProgBox" role="progressbar" aria-labelledby="updProgLabel" aria-valuemin="0" aria-valuemax="100">
-        <div class="upd-prog-top"><span id="updProgLabel">正在从 GitHub 下载更新…</span><span class="upd-progress-meter">
+        <div class="upd-prog-top"><span id="updProgLabel" aria-live="polite">正在从 GitHub 下载更新…</span><span class="upd-progress-meter">
           <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
             <circle cx="12" cy="12" r="9" opacity=".2"/><circle id="updProgRing" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/>
           </svg><span id="updProgPct">0%</span></span></div>
         <div class="upd-prog-track"><div class="upd-prog-fill" id="updProgFill"></div></div>
         <div class="upd-prog-sub"><span id="updProgBytes">0 MB</span><span id="updProgSpeed">-- MB/s</span></div>
-      </div>
-      <div class="upd-ready-badge" id="updReadyBadge">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
-        <span id="updReadyText">SHA-256 校验通过，更新包已就绪</span>
+        <div class="upd-ready-badge" id="updReadyBadge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
+          <span id="updReadyText">SHA-256 校验通过，更新包已就绪</span>
+        </div>
       </div>
       <div class="upd-err-box" id="updErrBox"></div>
       <div class="upd-preserve-bar">
@@ -2939,6 +2961,7 @@ svg { display: block; }
   let diagOverview = null;
   let updateState = null;
   let updatePollTimer = null;
+  let installRequested = false;
   let autoUpdateCheckedOnce = false;
   let updateModalManualPending = false;
   const ONLINE_CATEGORIES = ['动漫二次元', '游戏', '科幻赛博朋克', '自然风景', '汽车', '科技抽象', '其他'];
@@ -3132,45 +3155,101 @@ svg { display: block; }
     if (st === 'downloading') {
       return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
     }
-    if (st === 'verifying' || st === 'installing') {
-      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/></svg>';
+    if (st === 'verifying') {
+      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z"/><path d="M9 11v3m3-6v6m3-4v4"/></svg>';
+    }
+    if (st === 'installing') {
+      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L20 7M20 2v5h-5"/></svg>';
     }
     if (st === 'error') {
       return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
     }
     return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.7L19 9.5l-4.2 3.1 1.4 5-4.2-2.8-4.2 2.8 1.4-5L5 9.5l5.1-1.8L12 3z"/></svg>';
   }
+  function updateMotion() {
+    document.getElementById('updateBackdrop').toggleAttribute('data-quiet', document.hidden || !!S?.dock?.motion?.reduced);
+  }
+  document.addEventListener('visibilitychange', updateMotion);
+
+  function downloadPercent(update) {
+    const total = Number(update.totalBytes || update.latest?.assetSize);
+    if (!(total > 0)) return null;
+    const percent = Number(update.percent ?? Math.floor(100 * (update.downloadedBytes || 0) / total));
+    return Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : null;
+  }
+
+  function renderUpdateProgress(update, stage) {
+    const box = document.getElementById('updProgBox');
+    const visible = ['downloading','verifying','ready','installing'].includes(stage);
+    box.classList.toggle('show', visible);
+    const percent = stage === 'ready' ? 100 : stage === 'downloading' ? downloadPercent(update) : null;
+    const previous = box.getAttribute('aria-valuenow');
+    box.toggleAttribute('data-continuous', stage === 'downloading' && percent !== null && previous !== null && percent >= Number(previous));
+    box.dataset.stage = visible ? stage : '';
+    if (percent === null) box.removeAttribute('aria-valuenow');
+    else box.setAttribute('aria-valuenow', String(percent));
+    box.style.setProperty('--progress-fraction', percent === null ? '' : String(percent / 100));
+    document.getElementById('updProgRing').style.strokeDashoffset = percent === null ? '' : String(100 - percent);
+    document.getElementById('updProgFill').style.width = percent === null ? '' : `${percent}%`;
+    document.getElementById('updProgPct').textContent = percent === null ? '…' : `${percent}%`;
+    if (!visible) return;
+    box.dataset.style = S?.desktopStyle || 'fusion';
+    const amount = fmtBytes(update.downloadedBytes);
+    let label, detail, speed, hue, chroma;
+    if (stage === 'downloading') {
+      label = update.resumedBytes > 0 ? uiText('断点续传','斷點續傳','Resuming download') : uiText('下载更新包','下載更新包','Downloading update');
+      detail = percent === null ? amount : `${amount} / ${fmtBytes(update.totalBytes || update.latest.assetSize)}`;
+      speed = update.speedBps > 0 ? fmtSpeed(update.speedBps) : uiText('连接中…','連線中…','Connecting…');
+      hue = Math.round(212 - (percent ?? 0) * .56);
+      chroma = 62 + Math.round((percent ?? 0) * .26);
+    } else if (stage === 'verifying') {
+      label = uiText('校验更新包','校驗更新包','Verifying download');
+      detail = uiText('SHA-256 · 程序格式与版本','SHA-256 · 程式格式與版本','SHA-256 · Format and version');
+      speed = update.downloadedBytes ? amount : '';
+      hue = 182; chroma = 82;
+    } else if (stage === 'ready') {
+      label = uiText('下载和校验完成','下載與校驗完成','Download verified');
+      const digest = update.verifiedSha256 ? `SHA-256 · ${String(update.verifiedSha256).slice(0, 12)}…` : uiText('版本校验通过','版本校驗通過','Version verified');
+      document.getElementById('updReadyText').textContent = digest;
+      hue = 156; chroma = 88;
+    } else {
+      label = uiText('重启并安装','重新啟動並安裝','Restart and install');
+      detail = installRequested ? uiText('正在复核程序和路径…','正在複核程式和路徑…','Checking the executable and path…')
+        : uiText('正在交给安装程序…','正在交給安裝程式…','Handing off to the installer…');
+      speed = update.latest?.version ? `v${update.latest.version}` : '';
+      hue = 226; chroma = 84;
+    }
+    box.style.setProperty('--progress-hue', String(hue));
+    box.style.setProperty('--progress-chroma', `${chroma}%`);
+    const heading = document.getElementById('updProgLabel');
+    if (heading.textContent !== label) heading.textContent = label;
+    document.getElementById('updProgBytes').textContent = detail || '';
+    document.getElementById('updProgSpeed').textContent = speed || '';
+  }
   function renderUpdateModal() {
     const u = updateState;
     if (!u) return;
     const rel = u.latest || {};
-    const st = u.status || 'idle';
+    const st = installRequested && u.status === 'ready' ? 'installing' : u.status || 'idle';
     const orb = document.getElementById('updOrb');
     const title = document.getElementById('updTitle');
     const subtitle = document.getElementById('updSubtitle');
     const verRow = document.getElementById('updVerRow');
     const notes = document.getElementById('updNotes');
-    const progBox = document.getElementById('updProgBox');
-    const progLabel = document.getElementById('updProgLabel');
-    const progPct = document.getElementById('updProgPct');
-    const progFill = document.getElementById('updProgFill');
-    const progBytes = document.getElementById('updProgBytes');
-    const progSpeed = document.getElementById('updProgSpeed');
-    const readyBadge = document.getElementById('updReadyBadge');
-    const readyText = document.getElementById('updReadyText');
     const errBox = document.getElementById('updErrBox');
     const secBtn = document.getElementById('updSecondaryBtn');
     const priBtn = document.getElementById('updPrimaryBtn');
     const skipBtn = document.getElementById('updSkipBtn');
     if (!title || !verRow) return;
 
-    if (orb) {
-      orb.dataset.state = st;
-      orb.innerHTML = updOrbIcon(st);
-    }
-
     const targetPath = S?.app?.executablePath || '';
     const canInstall = u.updateAvailable && u.readyToInstall && targetPath && rel.version;
+    const stage = st === 'ready' && !canInstall ? 'error' : st;
+    updateMotion();
+    if (orb && orb.dataset.state !== stage) {
+      orb.dataset.state = stage;
+      orb.innerHTML = updOrbIcon(stage);
+    }
     const canResolve = Boolean(u.updateAvailable && rel.version && u.canResolvePackage);
     const canDownload = canResolve || Boolean(u.updateAvailable && rel.assetUrl?.trim() && rel.sha256Url?.trim());
     const target = document.getElementById('updTarget');
@@ -3181,9 +3260,9 @@ svg { display: block; }
     if (st === 'ready') title.textContent = canInstall
       ? uiText('更新已就绪，可立即安装','更新已就緒，可立即安裝','Ready to install')
       : uiText('更新包已失效，请重新下载','更新包已失效，請重新下載','Download the update again');
-    else if (st === 'downloading') title.textContent = '正在下载新版本';
-    else if (st === 'verifying') title.textContent = '正在校验安装包完整性';
-    else if (st === 'installing') title.textContent = uiText('正在安装并重启 HarborDock…','正在安裝並重新啟動 HarborDock…','Installing and restarting HarborDock…');
+    else if (st === 'downloading') title.textContent = uiText('正在下载新版本','正在下載新版本','Downloading update');
+    else if (st === 'verifying') title.textContent = uiText('正在校验安装包完整性','正在校驗安裝包完整性','Checking package integrity');
+    else if (st === 'installing') title.textContent = uiText('正在准备重启 HarborDock…','正在準備重新啟動 HarborDock…','Preparing to restart HarborDock…');
     else if (st === 'checking') title.textContent = uiText('正在检查更新','正在檢查更新','Checking for updates');
     else if (st === 'error') title.textContent = u.updateAvailable ? uiText('更新未完成','更新未完成','Update incomplete') : uiText('检查更新失败','檢查更新失敗','Update check failed');
     else title.textContent = `发现新版本 ${rel.name || ('v' + (rel.version || ''))}`;
@@ -3195,8 +3274,8 @@ svg { display: block; }
       else if (st === 'downloading') subtitle.textContent = canResolve
         ? uiText('正在核对同版本更新包和校验清单…','正在核對同版本更新包和校驗清單…','Checking the package and checksums for this version…')
         : uiText('可在后台继续下载，完成后再安装。','可在背景繼續下載，完成後再安裝。','You can download in the background and install when ready.');
-      else if (st === 'verifying') subtitle.textContent = '正在核对安装包 SHA-256、程序格式和版本';
-      else if (st === 'installing') subtitle.textContent = '请稍候，旧程序退出后将自动拉起新版本';
+      else if (st === 'verifying') subtitle.textContent = uiText('校验通过后，您可以选择安装时间。','校驗通過後，您可以選擇安裝時間。','You can choose when to install after verification.');
+      else if (st === 'installing') subtitle.textContent = uiText('当前程序退出后将安装并自动启动新版。','目前程式結束後會安裝並自動啟動新版。','The new version will install and start after this one exits.');
       else if (st === 'error') subtitle.textContent = '请按提示操作后重试';
       else if (st === 'checking') subtitle.textContent = u.attemptSummary || uiText('正在核对安装包和校验清单…','正在核對安裝包與校驗清單…','Checking package and checksums…');
       else if (canResolve) subtitle.textContent = uiText('点击下载后自动补查此版本的更新包并校验。','點擊下載後自動補查此版本的更新包並校驗。','Download will locate and verify the package for this version.');
@@ -3247,50 +3326,27 @@ svg { display: block; }
       }
     }
 
-    const showProg = st === 'downloading' || st === 'verifying';
-    progBox.classList.toggle('show', showProg);
-    if (showProg) {
-      const pct = st === 'verifying' ? 100 : Math.max(0, Math.min(100, Number(u.percent || 0)));
-      const chHint = u.activeChannel ? `（${u.activeChannel}）` : '';
-      progLabel.textContent = st === 'verifying'
-        ? `正在执行 SHA-256 校验与安全解包…${chHint}`
-        : (Number(u.resumedBytes || 0) > 0
-          ? `正在断点续传更新包…${chHint}`
-          : `正在下载更新包…${chHint}`);
-      const known = st === 'verifying' || Number(u.totalBytes || rel.assetSize) > 0;
-      if (known) progBox.setAttribute('aria-valuenow', String(pct));
-      else progBox.removeAttribute('aria-valuenow');
-      progBox.style.setProperty('--progress-fraction', String(pct / 100));
-      progBox.style.setProperty('--progress-hue', String(Math.round(212 - pct * .56)));
-      progBox.style.setProperty('--progress-chroma', (62 + Math.round(pct * .26)) + '%');
-      document.getElementById('updProgRing').style.strokeDashoffset = String(100 - pct);
-      progPct.textContent = known ? pct + '%' : '…';
-      progFill.style.width = pct + '%';
-      progBytes.textContent = known ? `${fmtBytes(u.downloadedBytes)} / ${fmtBytes(u.totalBytes || rel.assetSize || 0)}` : fmtBytes(u.downloadedBytes);
-      progSpeed.textContent = st === 'verifying' ? '校验中' : fmtSpeed(u.speedBps);
-    }
-
-    readyBadge.classList.toggle('show', st === 'ready' && !!canInstall);
-    if (st === 'ready') {
-      const shaShort = u.verifiedSha256 ? `（SHA-256: ${String(u.verifiedSha256).slice(0, 12)}…）` : '';
-      readyText.textContent = uiText('安装包与版本校验通过','安裝包與版本校驗通過','Package and version verified') + shaShort;
-    }
+    renderUpdateProgress(u, stage);
 
     const hasErr = st === 'error' && !!u.error;
     errBox.classList.toggle('show', hasErr);
     if (hasErr) errBox.textContent = u.error;
 
     skipBtn.style.visibility = (rel.version && st === 'available') ? 'visible' : 'hidden';
+    delete priBtn.dataset.updVersion;
+    delete priBtn.dataset.updTarget;
     if (st === 'downloading') {
-      secBtn.textContent = '取消下载';
+      secBtn.textContent = uiText('取消下载','取消下載','Cancel download');
       secBtn.dataset.updAct = 'cancel';
-      priBtn.textContent = '后台继续下载';
+      priBtn.textContent = uiText('后台继续下载','背景繼續下載','Download in background');
       priBtn.dataset.updAct = 'hide';
       priBtn.disabled = false;
     } else if (st === 'verifying' || st === 'installing' || st === 'checking') {
-      secBtn.textContent = '关闭窗口';
+      secBtn.textContent = uiText('关闭窗口','關閉視窗','Close');
       secBtn.dataset.updAct = 'hide';
-      priBtn.textContent = st === 'installing' ? '正在重启安装…' : st === 'checking' ? '正在检查…' : '正在校验…';
+      priBtn.textContent = st === 'installing' ? uiText('正在重启安装…','正在重新啟動安裝…','Restarting…')
+        : st === 'checking' ? uiText('正在检查…','正在檢查…','Checking…') : uiText('正在校验…','正在校驗…','Verifying…');
+      delete priBtn.dataset.updAct;
       priBtn.disabled = true;
     } else if (st === 'ready' && canInstall) {
       secBtn.textContent = uiText('稍后安装','稍後安裝','Install later');
@@ -4832,7 +4888,10 @@ svg { display: block; }
             <div class="row-desc">${(() => {
               const u = updateState || S.update || {};
               if (u.status === 'checking') return '正在连接 GitHub Releases 检查最新版本…';
-              if (u.status === 'downloading') return `正在后台下载 v${esc((u.latest && u.latest.version) || '')} · ${Number(u.percent || 0)}% (${fmtSpeed(u.speedBps)})`;
+              if (u.status === 'downloading') {
+                const percent = downloadPercent(u);
+                return `正在后台下载 v${esc(u.latest?.version || '')} · ${percent === null ? fmtBytes(u.downloadedBytes) : `${percent}%`} (${fmtSpeed(u.speedBps)})`;
+              }
               if (u.status === 'verifying') return '正在校验更新包 SHA-256 哈希与完整性…';
               if (u.status === 'ready' && u.readyToInstall) return `v${esc(u.latest?.version || '')} · ${uiText('已就绪，安装前请核对程序路径','已就緒，安裝前請核對程式路徑','Ready. Check the executable path before installing.')}`;
               if (u.status === 'error' && u.error) return `更新未完成：${esc(u.error)}`;
@@ -8104,9 +8163,13 @@ svg { display: block; }
       if (res && res.update) syncUpdateState(res.update);
       if (res && res.error) toast(res.error);
     } else if (act === 'install') {
+      if (installRequested) return;
       const {updVersion:version, updTarget:target} = e.currentTarget.dataset;
-      const res = await rpc('installAppUpdate', {version, target});
-      if (res && res.update) syncUpdateState(res.update);
+      installRequested = true;
+      renderUpdateModal();
+      const res = await rpc('installAppUpdate', {version, target}).finally(() => { installRequested = false; });
+      if (res?.update) syncUpdateState(res.update);
+      else renderUpdateModal();
       if (res && (res.toast || res.error)) toast(res.toast || res.error);
     } else if (act === 'retry') {
       updateModalManualPending = true;

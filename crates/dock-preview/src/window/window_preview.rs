@@ -715,7 +715,7 @@ pub(super) unsafe fn tick(dock: HWND) {
     if !edge_host::active()
         || modern_menu::is_open()
         || IsWindowVisible(dock) == 0
-        || with(|ui| ui.pressed.is_some()).unwrap_or(true)
+        || with(|ui| ui.pressed.is_some() || ui.drop_hint.is_some()).unwrap_or(true)
     {
         hide();
         return;

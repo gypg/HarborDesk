@@ -477,7 +477,8 @@ fn compute_anchor(
 }
 
 pub(super) unsafe fn sync(dock_hwnd: HWND) {
-    if !edge_host::active()
+    let drop_hint = with(|ui| ui.drop_hint.clone()).flatten();
+    if (!edge_host::active() && drop_hint.is_none())
         || modern_menu::is_open()
         || super::window_preview::is_open()
         || IsWindowVisible(dock_hwnd) == 0
@@ -486,6 +487,9 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
         return;
     }
     let Some(info) = with(|u| {
+        if let Some(hint) = &drop_hint {
+            return Some((hint.item, hint.title.clone(), true));
+        }
         if let Some(hint) = super::sizing::hint(u) {
             return Some((None, hint, false));
         }
@@ -520,6 +524,8 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
     let (id, name, running) = info;
     let anchor = if let Some(id) = id {
         super::input::item_screen_rect(dock_hwnd, id)
+    } else if let Some(hint) = &drop_hint {
+        Some(hint.anchor)
     } else {
         let viewport = super::view(dock_hwnd);
         let mut origin: POINT = zeroed();
@@ -574,7 +580,9 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
         let theme_id = harbor_studio::bridge::load_studio_theme_id();
         let theme_meta = harbor_studio::bridge::find_studio_theme(&theme_id);
         let clean_hex = theme_meta.accent.trim().trim_start_matches('#');
-        let accent_rgb = if clean_hex.len() == 6 {
+        let accent_rgb = if let Some(hint) = &drop_hint {
+            hint.color
+        } else if clean_hex.len() == 6 {
             u32::from_str_radix(clean_hex, 16).unwrap_or(0x0A84FF)
         } else {
             0x0A84FF
@@ -598,7 +606,7 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
             running,
             edge,
         };
-        let was_visible = s.visible;
+        let was_visible = s.visible || drop_hint.is_some();
         let (init_alpha, dx, dy) = if !was_visible {
             fade_progress_and_offset(0.0, edge, scale)
         } else {

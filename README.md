@@ -23,7 +23,7 @@
 
 ## 为什么选择 HarborDock
 
-正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.9](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.9)。本版修复灵动岛拖动松手时的闪退，日常 Dock 异常退出后会按接管记录恢复桌面。在「桌面美化 → Dock 栏 → 外观与材质」可整体缩放，也能单独拉长或加厚底板。两套风格分别保存尺寸。
+正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.10](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.10)。从资源管理器拖到 Dock，松手前就能看清操作。熄屏时暂停非必要采样。灵动岛和经典顶栏过滤拖动进度后迟到的旧位置。应用内更新卡片会区分下载、校验、就绪与准备重启。
 
 想先保留 Windows 桌面？退出已有副本，在解压目录运行 `HarborDock.exe --try`。试用设置与日常模式分开。应用内更新、安装和回退见[使用说明](docs/使用说明.md)。
 

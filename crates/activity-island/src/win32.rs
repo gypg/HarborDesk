@@ -704,7 +704,7 @@ struct State {
     material: IslandMaterial,
     hide_fullscreen: bool,
     fullscreen_suppressed: bool,
-    session_locked: bool,
+    session_watch: harbor_performance_panel::SessionWatch,
     hover_interval_ms: u32,
     hover_expand: bool,
     show_battery: bool,
@@ -821,7 +821,7 @@ impl State {
     }
 
     fn suspended(&self) -> bool {
-        self.session_locked || self.fullscreen_suppressed
+        self.session_watch.paused() || self.fullscreen_suppressed
     }
 
     fn show_monitor(&self) -> bool {
@@ -2460,7 +2460,7 @@ unsafe fn sync_hover_timer(hwnd: HWND, pointer_event: bool) {
         deadline = Some(deadline.map_or(tick, |due| due.min(tick)));
     }
     let delay = poll_interval_ms(
-        state.session_locked,
+        state.session_watch.paused(),
         state.fullscreen_suppressed || IsIconic(hwnd) != 0 || IsWindowVisible(hwnd) == 0,
         pointer_event || state.hovered || state.expanded || state.movement.is_some() || state.leave_since.is_some(),
         state.tucked || !state.topmost,
@@ -2483,7 +2483,7 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
     let Some(cell) = slot(hwnd) else {
         return;
     };
-    if cell.borrow().session_locked || IsIconic(hwnd) != 0 {
+    if cell.borrow().session_watch.paused() || IsIconic(hwnd) != 0 {
         return;
     }
     if cell.borrow().movement.is_some() && GetAsyncKeyState(VK_ESCAPE as i32) < 0 {
@@ -3550,9 +3550,11 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                 if GetCapture() == hwnd {
                     ReleaseCapture();
                     drag.update(cx as f32);
-                    let state = cell.borrow();
+                    let mut state = cell.borrow_mut();
                     if state.seek_target().is_some_and(|(target, range)| drag.position(target, Some(range)).is_some()) {
-                        if let Some(observer) = &state.media_observer { observer.seek(drag); }
+                        if let Some(observer) = state.media_observer.as_ref().filter(|observer| observer.seek(drag)) {
+                            state.external_media = observer.monitor.latest();
+                        }
                     }
                 }
                 present_now(hwnd);
@@ -3716,23 +3718,35 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             sync_targets(hwnd, true);
             0
         }
-        WM_WTSSESSION_CHANGE => {
-            if let (Some(cell), Some(locked)) = (slot(hwnd), harbor_performance_panel::session_lock_change(w)) {
-                cell.borrow_mut().session_locked = locked;
-                if locked {
+        _ if harbor_performance_panel::session_message(msg, w) => {
+            let change = slot(hwnd).and_then(|cell| {
+                let paused = cell.try_borrow_mut().ok()?.session_watch.update(msg, w, l)?;
+                Some((cell, paused))
+            });
+            if let Some((cell, paused)) = change {
+                if let Some(observer) = &cell.borrow().media_observer {
+                    observer.sender.pause_sampling(paused);
+                }
+                if paused {
                     SendMessageW(hwnd, WM_CANCELMODE, 0, 0);
                     stop_anim(hwnd);
                     sync_performance(hwnd, false);
                     cell.borrow_mut().notices.clear();
                 } else {
-                    cell.borrow_mut().clock_due = std::time::Instant::now();
+                    let now = std::time::Instant::now();
+                    {
+                        let mut state = cell.borrow_mut();
+                        state.clock_due = now;
+                        state.power_due = now;
+                        state.activity_due = now;
+                    }
                     poll_island_hover_and_summon(hwnd);
                     sync_performance(hwnd, IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0);
                     render(hwnd);
                 }
                 sync_hover_timer(hwnd, false);
             }
-            0
+            isize::from(msg == WM_POWERBROADCAST_MSG)
         }
         WM_POWERBROADCAST_MSG => {
             let (ev, geom_changed, visual_changed) = slot(hwnd)
@@ -3809,7 +3823,14 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             0
         }
         WM_DESTROY => {
-            harbor_performance_panel::watch_session(hwnd, false);
+            if let Some(cell) = slot(hwnd) {
+                let watch = std::mem::take(&mut cell.borrow_mut().session_watch);
+                if watch.paused() {
+                    if let Some(observer) = &cell.borrow().media_observer {
+                        observer.sender.pause_sampling(false);
+                    }
+                }
+            }
             stop_anim(hwnd);
             KillTimer(hwnd, HOVER_TIMER);
             KillTimer(hwnd, CLIP_RETRY_TIMER);
@@ -3996,7 +4017,7 @@ fn run_window(options: Options, ready: impl FnOnce(HWND)) -> Result<(), String> 
         material: initial_material,
         hide_fullscreen: saved_shell.island_hide_fullscreen,
         fullscreen_suppressed: false,
-        session_locked: false,
+        session_watch: Default::default(),
         hover_interval_ms: 0,
         hover_expand: saved_shell.island_hover_expand,
         show_battery: saved_shell.island_show_battery,
@@ -4122,7 +4143,8 @@ fn run_window(options: Options, ready: impl FnOnce(HWND)) -> Result<(), String> 
         unsafe {
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             apply_island_z_order(hwnd);
-            harbor_performance_panel::watch_session(hwnd, true);
+            let watch = harbor_performance_panel::SessionWatch::listen(hwnd);
+            state.borrow_mut().session_watch = watch;
             sync_hover_timer(hwnd, false);
             AddClipboardFormatListener(hwnd);
             DragAcceptFiles(hwnd, 1);

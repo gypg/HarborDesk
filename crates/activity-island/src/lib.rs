@@ -118,8 +118,7 @@ impl SystemMediaObserver {
     }
 
     pub fn seek(&self, drag: SeekDrag) -> bool {
-        self.monitor.latest().is_some_and(|live| drag.position(live.target, live.timeline.and_then(|clock| clock.seek)).is_some())
-            && self.sender.seek(drag)
+        self.monitor.seek(drag)
     }
 }
 
