@@ -133,6 +133,7 @@ pub(super) unsafe fn edit(hwnd: HWND, unit: Option<u16>) {
         if rebuild {
             update_frame(hwnd, true);
         } else {
+            accessibility::changed(hwnd);
             InvalidateRect(hwnd, null(), 0);
         }
     }
@@ -298,6 +299,7 @@ pub(super) unsafe fn refresh(hwnd: HWND) {
             update_frame(hwnd, true);
         }
         Some((false, true)) => {
+            accessibility::changed(hwnd);
             InvalidateRect(hwnd, null(), 0);
         }
         Some((false, false)) => {}
@@ -385,6 +387,7 @@ pub(super) unsafe fn key(hwnd: HWND, key: u16) {
         if relayout {
             update_frame(hwnd, true);
         } else {
+            accessibility::changed(hwnd);
             InvalidateRect(hwnd, null(), 0);
         }
     }

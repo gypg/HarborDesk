@@ -2,13 +2,14 @@
 //! Supplies real wallpaper-tinted frosted backdrop textures for the edge Dock
 //! and macOS top menu bar without DXGI SwapChains or screen-capture feedback loops.
 
+use harbor_dock_theme::Palette;
 use std::{
     ffi::c_void,
     fs,
     mem::zeroed,
     path::PathBuf,
     ptr::null_mut,
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
     time::{Instant, UNIX_EPOCH},
 };
 use windows_sys::Win32::{
@@ -62,14 +63,20 @@ extern "system" {
 
 struct CachedWallpaper {
     fingerprint: u64,
-    last_checked: Instant,
+    palette: Option<Palette>,
     width: usize,
     height: usize,
     /// Premultiplied opaque BGRA (`0xFF_RR_GG_BB` as u32 LE) already blurred + vibrancy boosted.
     pixels: Vec<u32>,
 }
 
-static CACHE: OnceLock<Mutex<Option<CachedWallpaper>>> = OnceLock::new();
+#[derive(Default)]
+struct WallpaperCache {
+    last_checked: Option<Instant>,
+    image: Option<Arc<CachedWallpaper>>,
+}
+
+static CACHE: OnceLock<Mutex<WallpaperCache>> = OnceLock::new();
 
 fn current_wallpaper_path() -> Option<PathBuf> {
     let mut buf = [0u16; 1024];
@@ -180,7 +187,7 @@ fn decode_and_downsample(path: &PathBuf) -> Option<(usize, usize, Vec<u32>)> {
                 let sx = (crop_x + (x as f32 + 0.5) / out_w as f32 * crop_w)
                     .clamp(0.0, (src_w - 1) as f32) as usize;
                 let px = *row_ptr.add(sx);
-                out[y * out_w + x] = 0xff00_0000 | (px & 0x00ff_ffff);
+                out[y * out_w + x] = px;
             }
         }
         GdipBitmapUnlockBits(img, &data);
@@ -263,76 +270,64 @@ pub(crate) fn blur_and_vibrancy(pixels: &mut [u32], w: usize, h: usize, radius: 
     }
 }
 
-fn ensure_cached() -> Option<(u64, usize, usize, Vec<u32>)> {
-    let lock = CACHE.get_or_init(|| Mutex::new(None));
-    let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-    let now = Instant::now();
-    if let Some(ref mut cached) = *guard {
-        if now.duration_since(cached.last_checked).as_millis() < POLL_INTERVAL_MS {
-            return Some((
-                cached.fingerprint,
-                cached.width,
-                cached.height,
-                cached.pixels.clone(),
-            ));
+impl WallpaperCache {
+    fn get(&mut self, path: impl FnOnce() -> Option<PathBuf>) -> Option<Arc<CachedWallpaper>> {
+        let now = Instant::now();
+        if self
+            .last_checked
+            .is_some_and(|last| now.duration_since(last).as_millis() < POLL_INTERVAL_MS)
+        {
+            return self.image.clone();
         }
-        cached.last_checked = now;
-        if let Some(path) = current_wallpaper_path() {
-            let fp = path_fingerprint(&path);
-            if fp == cached.fingerprint {
-                return Some((
-                    cached.fingerprint,
-                    cached.width,
-                    cached.height,
-                    cached.pixels.clone(),
-                ));
-            }
-            if let Some((w, h, mut px)) = decode_and_downsample(&path) {
-                blur_and_vibrancy(&mut px, w, h, 8, 1.38);
-                cached.fingerprint = fp;
-                cached.width = w;
-                cached.height = h;
-                cached.pixels = px.clone();
-                return Some((fp, w, h, px));
-            }
-        }
-        return Some((
-            cached.fingerprint,
-            cached.width,
-            cached.height,
-            cached.pixels.clone(),
-        ));
+        self.last_checked = Some(now);
+        let previous = self.image.take();
+        let path = path()?;
+        let fingerprint = path_fingerprint(&path);
+        self.image = if previous
+            .as_ref()
+            .is_some_and(|image| image.fingerprint == fingerprint)
+        {
+            previous
+        } else {
+            let (width, height, mut pixels) = decode_and_downsample(&path)?;
+            let palette = Palette::from_wallpaper(&pixels);
+            blur_and_vibrancy(&mut pixels, width, height, 8, 1.38);
+            Some(Arc::new(CachedWallpaper {
+                fingerprint,
+                palette,
+                width,
+                height,
+                pixels,
+            }))
+        };
+        self.image.clone()
     }
+}
 
-    let path = current_wallpaper_path()?;
-    let fp = path_fingerprint(&path);
-    let (w, h, mut px) = decode_and_downsample(&path)?;
-    blur_and_vibrancy(&mut px, w, h, 8, 1.38);
-    *guard = Some(CachedWallpaper {
-        fingerprint: fp,
-        last_checked: now,
-        width: w,
-        height: h,
-        pixels: px.clone(),
-    });
-    Some((fp, w, h, px))
+fn ensure_cached() -> Option<Arc<CachedWallpaper>> {
+    CACHE
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .get(current_wallpaper_path)
+}
+
+pub(crate) fn wallpaper_changed() {
+    if let Some(cache) = CACHE.get() {
+        cache
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .last_checked = None;
+    }
+}
+
+pub(crate) fn current_palette() -> Option<Palette> {
+    ensure_cached()?.palette
 }
 
 /// Returns the current wallpaper fingerprint (fast, throttled) so callers can reuse GPU bitmaps.
 pub(crate) fn current_fingerprint() -> Option<u64> {
-    let lock = CACHE.get_or_init(|| Mutex::new(None));
-    let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(ref cached) = *guard {
-        if Instant::now()
-            .duration_since(cached.last_checked)
-            .as_millis()
-            < POLL_INTERVAL_MS
-        {
-            return Some(cached.fingerprint);
-        }
-    }
-    drop(guard);
-    ensure_cached().map(|(fp, _, _, _)| fp)
+    Some(ensure_cached()?.fingerprint)
 }
 
 /// Samples the blurred wallpaper slice corresponding to `target` within `monitor`.
@@ -348,7 +343,13 @@ pub(crate) fn sample_region(
     if mw <= 1.0 || mh <= 1.0 || out_w == 0 || out_h == 0 {
         return None;
     }
-    let (fp, sw, sh, src) = ensure_cached()?;
+    let cached = ensure_cached()?;
+    let (fp, sw, sh, src) = (
+        cached.fingerprint,
+        cached.width,
+        cached.height,
+        &cached.pixels,
+    );
     let u0 = ((target.left - monitor.left) as f32 / mw).clamp(0.0, 1.0);
     let v0 = ((target.top - monitor.top) as f32 / mh).clamp(0.0, 1.0);
     let u1 = ((target.right - monitor.left) as f32 / mw).clamp(0.0, 1.0);
@@ -379,8 +380,7 @@ pub(crate) fn sample_region(
                 let bot = c01 + (c11 - c01) * tx;
                 (top + (bot - top) * ty).round().clamp(0.0, 255.0) as u32
             };
-            out[y * out_w + x] =
-                0xff00_0000 | (bilerp(16) << 16) | (bilerp(8) << 8) | bilerp(0);
+            out[y * out_w + x] = 0xff00_0000 | (bilerp(16) << 16) | (bilerp(8) << 8) | bilerp(0);
         }
     }
     Some((fp, out_w, out_h, out))
@@ -389,6 +389,65 @@ pub(crate) fn sample_region(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wallpaper_tint_reuses_the_decoder_and_restores_after_preview() {
+        let root =
+            std::env::temp_dir().join(format!("harbor-wallpaper-tint-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let image = |name: &str, pixel: u32| {
+            let path = root.join(name);
+            let mut bitmap = [0u8; 58];
+            bitmap[..2].copy_from_slice(b"BM");
+            for (offset, value) in [
+                (2, 58),
+                (10, 54),
+                (14, 40),
+                (18, 1),
+                (22, 1),
+                (26, 1),
+                (28, 24),
+            ] {
+                bitmap[offset] = value;
+            }
+            bitmap[54..].copy_from_slice(&pixel.to_le_bytes());
+            fs::write(&path, bitmap).unwrap();
+            path
+        };
+        let original = image("初始.bmp", 0x561822);
+        let preview = image("预览.bmp", 0xc8ebff);
+        let mut cache = WallpaperCache::default();
+        let before = cache.get(|| Some(original.clone())).unwrap();
+        assert!(before.palette.unwrap().dark_background());
+        assert!(Arc::ptr_eq(
+            &before,
+            &cache.get(|| panic!("unexpected poll")).unwrap()
+        ));
+        cache.last_checked = None;
+        assert!(Arc::ptr_eq(
+            &before,
+            &cache.get(|| Some(original.clone())).unwrap()
+        ));
+        cache.last_checked = None;
+        let during = cache.get(|| Some(preview.clone())).unwrap();
+        assert!(!during.palette.unwrap().dark_background());
+        cache.last_checked = None;
+        let after = cache.get(|| Some(original.clone())).unwrap();
+        assert_eq!(before.palette, after.palette);
+        assert_eq!(before.pixels, after.pixels);
+        fs::remove_file(&original).unwrap();
+        cache.last_checked = None;
+        assert!(cache.get(|| Some(original)).is_none());
+        assert!(cache
+            .get(|| panic!("missing image should be throttled"))
+            .is_none());
+        cache.last_checked = None;
+        assert!(cache.get(|| Some(preview.clone())).is_some());
+        cache.last_checked = None;
+        assert!(cache.get(|| None).is_none());
+        fs::remove_file(preview).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
 
     #[test]
     fn blur_and_vibrancy_smooths_edges_and_keeps_opaque_alpha() {

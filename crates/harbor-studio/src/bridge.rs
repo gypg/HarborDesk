@@ -790,6 +790,7 @@ impl StudioBridge {
                 "reflection": shell_state.dock_reflection,
                 "motion": shell_state.dock_motion(),
                 "theme": saved_dock_theme,
+                "wallpaperTint": shell_state.dock_wallpaper_tint(),
                 "startupMode": startup_mode,
                 "running": dock_running,
                 "visible": dock_visible,
@@ -1195,6 +1196,24 @@ impl StudioBridge {
                     None,
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "已开启 Dock 倒影" } else { "已关闭 Dock 倒影" }, "state": state }),
                 )
+            }
+            "setDockWallpaperTint" => {
+                let (Some(style @ ("fusion" | "macos")), Some(enabled)) = (
+                    req.payload["style"].as_str(), req.payload["enabled"].as_bool()
+                ) else {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请选择桌面风格和壁纸跟色状态"}));
+                };
+                let saved = harbor_app_preferences::shell_state::update_in_env(|shell| {
+                    shell.set_dock_wallpaper_tint(style, enabled);
+                });
+                match saved {
+                    Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                    Ok(shell) if shell.desktop_style != style => {
+                        return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"桌面风格已切换，请重新选择","state":self.full_state_json()}));
+                    }
+                    _ => send_dock_command(SYNC_DOCK_THEME),
+                }
+                (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()}))
             }
             "setDockTheme" => {
                 let preset_name = req

@@ -1,3 +1,4 @@
+mod accessibility;
 mod chrome;
 mod layout;
 mod overview;
@@ -291,6 +292,7 @@ unsafe fn update_frame(hwnd: HWND, reposition: bool) {
                 gallery.update_thumbnails(hwnd, opacity);
             }
         });
+        accessibility::changed(hwnd);
         InvalidateRect(hwnd, null(), 0);
         if animating {
             SetTimer(hwnd, TIMER_PREVIEW_ANIM, 16, None);
@@ -362,6 +364,15 @@ unsafe extern "system" fn preview_proc(
     position: LPARAM,
 ) -> LRESULT {
     match message {
+        WM_GETOBJECT => {
+            return accessibility::answer(hwnd, param, position)
+                .unwrap_or_else(|| DefWindowProcW(hwnd, message, param, position));
+        }
+        WM_SETFOCUS | WM_KILLFOCUS => {
+            accessibility::changed(hwnd);
+            return DefWindowProcW(hwnd, message, param, position);
+        }
+        accessibility::WAKE => accessibility::dispatch(hwnd),
         WM_MOUSEACTIVATE if !overview::active() => return MA_NOACTIVATE as isize,
         WM_ACTIVATE if param & 0xffff == WA_INACTIVE as usize && overview::active() => hide(),
         WM_KEYDOWN if param as u16 == VK_ESCAPE && transfer::cancel(hwnd) => {}
@@ -484,6 +495,7 @@ unsafe extern "system" fn preview_proc(
         WM_NCDESTROY => {
             transfer::reset(hwnd);
             STATE.with(|cell| *cell.borrow_mut() = PreviewState::default());
+            accessibility::retire(hwnd);
             return DefWindowProcW(hwnd, message, param, position);
         }
         _ => return DefWindowProcW(hwnd, message, param, position),
@@ -635,12 +647,28 @@ unsafe fn present(owner: HWND, anchor: Anchor, mut source: Source, rescan: bool)
         super::hover_label::hide();
         update_frame(hwnd, true);
     } else if repaint {
+        accessibility::changed(hwnd);
         InvalidateRect(hwnd, null(), 0);
     }
 }
 
 pub(super) fn is_open() -> bool {
     STATE.with(|cell| cell.try_borrow().is_ok_and(|state| state.gallery.is_some()))
+}
+
+pub(super) unsafe fn theme_changed() {
+    if !is_open() {
+        return;
+    }
+    let theme = Theme::load();
+    let host = STATE.with(|cell| {
+        let mut state = cell.borrow_mut();
+        state.gallery.as_mut()?.theme = theme;
+        Some(state.hwnd)
+    });
+    if let Some(hwnd) = host {
+        InvalidateRect(hwnd, null(), 0);
+    }
 }
 
 pub(super) fn contains_cursor(cursor: POINT) -> bool {
@@ -660,6 +688,7 @@ pub(super) unsafe fn hide() {
         state.gallery.take().map(|_| state.hwnd)
     });
     if let Some(hwnd) = hwnd {
+        accessibility::retire(hwnd);
         transfer::reset(hwnd);
         if GetCapture() == hwnd {
             ReleaseCapture();

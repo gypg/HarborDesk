@@ -350,6 +350,10 @@ pub struct ShellState {
     #[serde(deserialize_with = "optional_setting")]
     pub dock_original_macos: Option<bool>,
     #[serde(deserialize_with = "optional_setting")]
+    pub fusion_wallpaper_tint: bool,
+    #[serde(deserialize_with = "optional_setting")]
+    pub classic_wallpaper_tint: bool,
+    #[serde(deserialize_with = "optional_setting")]
     pub fusion_motion: DockMotion,
     #[serde(deserialize_with = "optional_setting")]
     pub classic_motion: DockMotion,
@@ -423,6 +427,8 @@ impl Default for ShellState {
             dock_edge: "bottom".to_string(),
             dock_reflection: true,
             dock_original_macos: None,
+            fusion_wallpaper_tint: false,
+            classic_wallpaper_tint: false,
             fusion_motion: DockMotion::default(),
             classic_motion: DockMotion::default(),
             island_enabled: true,
@@ -465,6 +471,24 @@ impl ShellState {
     pub fn alternate_dock_profile(&self) -> bool {
         self.dock_original_macos
             .is_some_and(|original| original != (self.desktop_style == "macos"))
+    }
+
+    pub fn dock_wallpaper_tint(&self) -> bool {
+        if self.desktop_style == "macos" {
+            self.classic_wallpaper_tint
+        } else {
+            self.fusion_wallpaper_tint
+        }
+    }
+
+    pub fn set_dock_wallpaper_tint(&mut self, style: &str, enabled: bool) {
+        if self.desktop_style == style {
+            match style {
+                "macos" => self.classic_wallpaper_tint = enabled,
+                "fusion" => self.fusion_wallpaper_tint = enabled,
+                _ => {}
+            }
+        }
     }
 
     pub fn dock_motion(&self) -> DockMotion {
@@ -806,6 +830,34 @@ fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wallpaper_tint_is_opt_in_and_round_trips_per_style() {
+        let root = temp_root("style-tint");
+        let mut state: ShellState = serde_json::from_value(serde_json::json!({
+            "desktopStyle":"macos", "dockReflection":false,
+            "fusionWallpaperTint":true, "classicWallpaperTint":"bad"
+        })).unwrap();
+        state.set_desktop_style(false);
+        save_in(&root, &state).unwrap();
+        let reopened = load_in(&root);
+        let _ = fs::remove_dir_all(&root);
+        let saved = serde_json::to_value(&reopened).unwrap();
+        assert_eq!(saved["fusionWallpaperTint"], true);
+        assert_eq!(saved["classicWallpaperTint"], false);
+        assert!(!reopened.dock_reflection);
+        assert!(!ShellState::default().dock_wallpaper_tint());
+        assert!(reopened.dock_wallpaper_tint());
+        state.set_desktop_style(true);
+        assert!(!state.dock_wallpaper_tint());
+        state.set_dock_wallpaper_tint("fusion", false);
+        assert!(state.fusion_wallpaper_tint);
+        state.set_dock_wallpaper_tint("macos", true);
+        state.set_desktop_style(false);
+        state.set_dock_wallpaper_tint("fusion", false);
+        assert!(!state.dock_wallpaper_tint());
+        assert!(state.classic_wallpaper_tint);
+    }
 
     #[test]
     fn dock_motion_keeps_both_profiles_across_style_changes() {

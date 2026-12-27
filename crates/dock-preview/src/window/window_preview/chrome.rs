@@ -14,10 +14,27 @@ use windows_numerics::{Matrix3x2, Vector2};
 pub(super) struct Theme {
     pub dark: bool,
     accent: u32,
+    palette: Option<harbor_dock_theme::Palette>,
 }
 
 impl Theme {
+    pub(super) fn from_palette(colors: harbor_dock_theme::Palette) -> Self {
+        Self {
+            dark: colors.dark_background(),
+            accent: colors.active,
+            palette: Some(colors),
+        }
+    }
+
     pub fn load() -> Self {
+        use super::super::theme_pref;
+        let palette = super::with(|ui| ui.palette).unwrap_or_else(|| {
+            let shell = harbor_app_preferences::shell_state::load_from_env();
+            theme_pref::State::open(&shell).palette(unsafe { theme_pref::system_colors() })
+        });
+        if let Some(colors) = palette {
+            return Self::from_palette(colors);
+        }
         let theme_id = harbor_studio::bridge::load_studio_theme_id();
         let meta = harbor_studio::bridge::find_studio_theme(&theme_id);
         let accent = u32::from_str_radix(meta.accent.trim().trim_start_matches('#'), 16)
@@ -25,6 +42,7 @@ impl Theme {
         Self {
             dark: meta.dark,
             accent,
+            palette: None,
         }
     }
 }
@@ -198,14 +216,20 @@ impl ChromeRenderer {
         let macos = layout.anchor.macos;
         let language = gallery.source.language;
         let dark = gallery.theme.dark;
-        let ink = if dark { 0xF2F5FA } else { 0x162136 };
-        let muted = if dark { 0xB2BDCE } else { 0x465872 };
-        let base = match (dark, macos) {
-            (true, true) => 0x2B2B2F,
-            (false, true) => 0xECECF0,
-            (true, false) => 0x111826,
-            (false, false) => 0xE9EFF7,
-        };
+        let palette = gallery.theme.palette;
+        let ink = palette.map_or(if dark { 0xF2F5FA } else { 0x162136 }, |colors| colors.text);
+        let muted = palette.map_or(if dark { 0xB2BDCE } else { 0x465872 }, |colors| {
+            colors.muted
+        });
+        let base = palette.map_or_else(
+            || match (dark, macos) {
+                (true, true) => 0x2B2B2F,
+                (false, true) => 0xECECF0,
+                (true, false) => 0x111826,
+                (false, false) => 0xE9EFF7,
+            },
+            |colors| colors.background,
+        );
         let panel = WinRect {
             right: layout.screen.right - layout.screen.left,
             bottom: layout.screen.bottom - layout.screen.top,
@@ -288,8 +312,10 @@ impl ChromeRenderer {
                 radiusX: radius,
                 radiusY: radius,
             };
-            self.brush
-                .SetColor(&color(0xFFFFFF, if dark { 0.065 } else { 0.66 }));
+            self.brush.SetColor(&palette.map_or_else(
+                || color(0xFFFFFF, if dark { 0.065 } else { 0.66 }),
+                |colors| color(colors.button, 1.0),
+            ));
             self.target.FillRoundedRectangle(&surface, &self.brush);
             self.brush.SetColor(&color(
                 if hot { gallery.theme.accent } else { muted },
@@ -375,10 +401,15 @@ impl ChromeRenderer {
                     );
                     let active = gallery.hover == Some(hit);
                     let radius = if macos { 14.0 } else { 7.0 };
-                    self.brush.SetColor(&color(
-                        gallery.theme.accent,
-                        if active { 0.29 } else { 0.11 },
-                    ));
+                    let (fill, glyph_ink) = match palette {
+                        Some(colors) if active => (color(colors.active, 1.0), colors.active_text),
+                        Some(colors) => (color(colors.background, 1.0), colors.text),
+                        None => (
+                            color(gallery.theme.accent, if active { 0.29 } else { 0.11 }),
+                            ink,
+                        ),
+                    };
+                    self.brush.SetColor(&fill);
                     self.target.FillRoundedRectangle(
                         &D2D1_ROUNDED_RECT {
                             rect: bounds,
@@ -387,7 +418,7 @@ impl ChromeRenderer {
                         },
                         &self.brush,
                     );
-                    self.text(glyph, &self.label, bounds, ink);
+                    self.text(glyph, &self.label, bounds, glyph_ink);
                 }
             }
             let well = D2D1_ROUNDED_RECT {
@@ -395,8 +426,10 @@ impl ChromeRenderer {
                 radiusX: 7.0,
                 radiusY: 7.0,
             };
-            self.brush
-                .SetColor(&color(if dark { 0x090D15 } else { 0xE4EAF2 }, 0.94));
+            self.brush.SetColor(&palette.map_or_else(
+                || color(if dark { 0x090D15 } else { 0xE4EAF2 }, 0.94),
+                |colors| color(colors.background, 1.0),
+            ));
             self.target.FillRoundedRectangle(&well, &self.brush);
             let live = gallery.thumbnails.get(index).is_some_and(Option::is_some);
             if window.minimized || !live {

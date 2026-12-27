@@ -215,22 +215,57 @@ impl Layout {
         contains(bridge, horizontal, vertical) || contains(icon, horizontal, vertical)
     }
 
-    pub fn hit(&self, windows: &[AppWindow], horizontal: i32, vertical: i32) -> Option<Hit> {
+    pub fn page_buttons(&self) -> impl Iterator<Item = (Hit, WinRect)> {
         let scale = self.anchor.scale;
+        let width = self.screen.right - self.screen.left;
+        let height = self.screen.bottom - self.screen.top;
+        let size = (32.0 * scale).round() as i32;
+        let bounds = |left| WinRect {
+            left,
+            top: height - (FOOTER * scale).round() as i32,
+            right: left + size,
+            bottom: height,
+        };
+        [
+            self.page
+                .checked_sub(1)
+                .map(|page| (Hit::Page(page), bounds(0))),
+            (self.page + 1 < self.pages).then(|| (Hit::Page(self.page + 1), bounds(width - size))),
+        ]
+        .into_iter()
+        .flatten()
+    }
+
+    pub fn window_buttons(&self, card: WinRect, window: &AppWindow) -> [(Hit, WinRect); 2] {
+        let scale = self.anchor.scale;
+        let (minimize, close) = buttons((card.right - card.left) as f32 / scale, self.anchor.macos);
+        let bounds = |center: f32| WinRect {
+            left: card.left + ((center - 12.0) * scale).floor() as i32 + 1,
+            right: card.left + ((center + 12.0) * scale).ceil() as i32,
+            top: card.top + ((HEADER / 2.0 - 12.0) * scale).floor() as i32 + 1,
+            bottom: card.top + ((HEADER / 2.0 + 12.0) * scale).ceil() as i32,
+        };
+        let action = if window.minimized {
+            Action::Restore
+        } else {
+            Action::Minimize
+        };
+        [
+            (Hit::Window(window.target, action), bounds(minimize)),
+            (Hit::Window(window.target, Action::Close), bounds(close)),
+        ]
+    }
+
+    pub fn hit(&self, windows: &[AppWindow], horizontal: i32, vertical: i32) -> Option<Hit> {
         let width = self.screen.right - self.screen.left;
         let height = self.screen.bottom - self.screen.top;
         if !(0..width).contains(&horizontal) || !(0..height).contains(&vertical) {
             return None;
         }
-        if self.pages > 1 && vertical >= height - (FOOTER * scale).round() as i32 {
-            let button = (32.0 * scale).round() as i32;
-            if horizontal < button && self.page > 0 {
-                return Some(Hit::Page(self.page - 1));
-            }
-            if horizontal >= width - button && self.page + 1 < self.pages {
-                return Some(Hit::Page(self.page + 1));
-            }
-            return None;
+        if self.pages > 1 && vertical >= height - (FOOTER * self.anchor.scale).round() as i32 {
+            return self
+                .page_buttons()
+                .find_map(|(hit, area)| contains(area, horizontal, vertical).then_some(hit));
         }
         let index = self
             .cards
@@ -238,23 +273,10 @@ impl Layout {
             .position(|&card| contains(card, horizontal, vertical))?;
         let card = self.cards[index];
         let window = windows.get(self.first + index)?;
-        let (minimize, close) = buttons((card.right - card.left) as f32 / scale, self.anchor.macos);
-        let local_x = (horizontal - card.left) as f32 / scale;
-        let local_y = (vertical - card.top) as f32 / scale;
-        let inside =
-            |center: f32| (local_y - HEADER / 2.0).abs() < 12.0 && (local_x - center).abs() < 12.0;
-        let action = if inside(close) {
-            Action::Close
-        } else if inside(minimize) {
-            if window.minimized {
-                Action::Restore
-            } else {
-                Action::Minimize
-            }
-        } else {
-            Action::Activate
-        };
-        Some(Hit::Window(window.target, action))
+        self.window_buttons(card, window)
+            .into_iter()
+            .find_map(|(hit, area)| contains(area, horizontal, vertical).then_some(hit))
+            .or(Some(Hit::Window(window.target, Action::Activate)))
     }
 }
 

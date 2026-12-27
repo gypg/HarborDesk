@@ -253,6 +253,7 @@ impl BarCanvas {
 
     unsafe fn ensure_wallpaper_strip(&mut self, mon: RECT, h_px: i32) {
         let Some(fp) = crate::wallpaper_blur::current_fingerprint() else {
+            self.wp_bmp = None;
             return;
         };
         if self.wp_bmp.as_ref().is_some_and(|(cfp, _)| *cfp == fp) {

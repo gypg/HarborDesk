@@ -1,3 +1,5 @@
+pub(super) mod reader;
+
 use super::*;
 use crate::window::preview_qa::{isolated_desktop, test_windows};
 
@@ -53,6 +55,58 @@ pub(super) fn source(handles: &[HWND]) -> Source {
         language: Language::English,
         reduced: true,
     }
+}
+
+#[test]
+fn wallpaper_tint_renders_both_previews_and_returns_to_the_same_pixels() {
+    use harbor_dock_theme::{palette, Palette, SystemColors};
+    isolated_desktop(|| unsafe {
+        let handle = test_windows(1)[0];
+        let dark = Palette::from_wallpaper(&[0xff501216]).unwrap();
+        let light = Palette::from_wallpaper(&[0xffd4f5ff]).unwrap();
+        let gray = Palette::from_wallpaper(&[0xff808080]).unwrap();
+        let contrast = palette(
+            None,
+            Some(SystemColors {
+                window: 0,
+                text: 0xffffff,
+                highlight: 0xffff00,
+                highlight_text: 0,
+            }),
+        )
+        .unwrap();
+        let renderer = ChromeRenderer::new().unwrap();
+        for macos in [false, true] {
+            let anchor = fixture(Edge::Bottom, 1.25, macos, 1280, 900);
+            let layout = Layout::new(anchor, 1, 0).unwrap();
+            let screen = layout.screen;
+            let mut gallery =
+                Gallery::new(ensure_window(0, false), source(&[handle]), layout, None);
+            let mut draw = |colors| {
+                gallery.theme = Theme::from_palette(colors);
+                let pixels = crate::chrome::offline(
+                    screen.right - screen.left,
+                    screen.bottom - screen.top,
+                    |dc| {
+                        renderer
+                            .paint(WinHdc(dc as _), &gallery)
+                            .map_err(|error| error.to_string())
+                    },
+                )
+                .unwrap();
+                assert_eq!(pixels[0] & 0xffffff, colors.background);
+                assert!(pixels.iter().any(|pixel| pixel & 0xffffff == colors.text));
+                pixels
+            };
+            let before = draw(dark);
+            for colors in [light, gray, contrast] {
+                assert!(draw(colors) != before);
+            }
+            assert!(draw(dark) == before);
+        }
+        destroy();
+        DestroyWindow(handle);
+    });
 }
 
 #[test]

@@ -312,6 +312,8 @@ impl Live {
                                 }
                             }
                         }
+                    } else {
+                        self.edge_wp = None;
                     }
                 }
             }

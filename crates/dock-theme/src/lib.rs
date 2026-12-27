@@ -5,6 +5,7 @@
 
 mod palette;
 mod storage;
+mod wallpaper;
 pub use palette::{palette, Palette, SystemColors};
 
 use serde::{Deserialize, Serialize};

@@ -164,7 +164,7 @@ impl Ui {
             self.notice = self.appearance.notice();
         }
         if theme {
-            self.theme = theme_pref::State::open(alternate);
+            self.theme = theme_pref::State::open(shell);
             self.palette = self.theme.palette(theme_pref::system_colors());
             if let Some(message) = self.theme.notice() {
                 self.notice = Some(message);
@@ -530,6 +530,9 @@ unsafe fn command(h: HWND, id: u32) {
             let shell = harbor_app_preferences::shell_state::load_from_env();
             let material = id as usize == harbor_studio::bridge::SYNC_DOCK_MATERIAL;
             with(|ui| ui.apply_look(&shell, material, !material));
+            if !material {
+                window_preview::theme_changed();
+            }
             update_menu(h);
             refresh(h);
             harbor_studio::notify_studio_state_changed();
@@ -632,6 +635,7 @@ unsafe fn command(h: HWND, id: u32) {
             ui.set_style(macos);
             ui.apply_behavior(&shell);
         });
+        window_preview::theme_changed();
         if island && FindWindowW(wide(harbor_activity_island::WINDOW_CLASS).as_ptr(), null()) == 0 {
             let _ = crate::actions::open_activity_island_in_process();
         }
@@ -787,6 +791,7 @@ unsafe fn command(h: HWND, id: u32) {
             u.notice = Some(u.theme.command(id));
             u.palette = u.theme.palette(system);
         });
+        window_preview::theme_changed();
         harbor_studio::notify_studio_state_changed();
         update_menu(h);
         refresh(h);
@@ -1190,6 +1195,16 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_TIMER if w == RUNNING_POLL_TIMER => {
             edge_host::maintain_desktop(h);
+            let tint_changed = with(|ui| {
+                if !ui.theme.follows_wallpaper() || ui.palette.is_some_and(|colors| colors.high_contrast) {
+                    return false;
+                }
+                let next = ui.theme.palette(None);
+                std::mem::replace(&mut ui.palette, next) != next
+            }) == Some(true);
+            if tint_changed {
+                window_preview::theme_changed();
+            }
             let changed = with(|ui| {
                 if ui.prefs.game_mode || !ui.prefs.auto_game_mode || ui.prefs.game_programs.is_empty() {
                     return false;
@@ -1199,7 +1214,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                 ui.policy = next;
                 changed
             });
-            if changed == Some(true) {
+            if tint_changed || changed == Some(true) {
                 refresh(h);
             }
             sync_running_apps(h);
@@ -1263,12 +1278,17 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
+            if msg == WM_SETTINGCHANGE && w == SPI_SETDESKWALLPAPER as usize {
+                crate::wallpaper_blur::wallpaper_changed();
+            }
             if msg == WM_THEMECHANGED
                 || msg == WM_SYSCOLORCHANGE
                 || w == SPI_SETHIGHCONTRAST as usize
+                || w == SPI_SETDESKWALLPAPER as usize
             {
                 let system = theme_pref::system_colors();
                 with(|u| u.palette = u.theme.palette(system));
+                window_preview::theme_changed();
             }
             reload_preferences(h);
             0
@@ -1580,7 +1600,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             });
         }
         let theme = if is_interactive(&how) {
-            theme_pref::State::open(alternate)
+            theme_pref::State::open(&saved_shell)
         } else {
             theme_pref::State::disabled()
         };

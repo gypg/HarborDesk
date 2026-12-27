@@ -19,6 +19,7 @@ pub(super) struct State {
     saved: Option<Preferences>,
     error: Option<String>,
     enabled: bool,
+    wallpaper_tint: bool,
     conflict: bool,
 }
 
@@ -29,6 +30,7 @@ impl State {
             saved: None,
             error: None,
             enabled: false,
+            wallpaper_tint: false,
             conflict: false,
         }
     }
@@ -39,6 +41,7 @@ impl State {
                 store: Some(store),
                 error: None,
                 enabled: true,
+                wallpaper_tint: false,
                 conflict: false,
             },
             Err(error) => Self {
@@ -51,16 +54,29 @@ impl State {
     pub(super) fn isolated(directory: &std::path::Path) -> Self {
         Self::from_store(Store::open_in(directory))
     }
-    pub(super) fn open(alternate: bool) -> Self {
-        Self::from_store(Store::open_profile(alternate))
+    pub(super) fn open(shell: &harbor_app_preferences::ShellState) -> Self {
+        let mut state = Self::from_store(Store::open_profile(shell.alternate_dock_profile()));
+        state.wallpaper_tint = shell.dock_wallpaper_tint();
+        state
     }
     pub(super) fn notice(&self) -> Option<String> {
         self.error
             .as_ref()
             .map(|error| format!("配色配置只读：{error}；本次使用原版"))
     }
-    pub(super) fn palette(&self, system: Option<SystemColors>) -> Option<Palette> {
+    pub(super) fn follows_wallpaper(&self) -> bool {
+        self.enabled && self.wallpaper_tint && self.saved.is_none() && self.error.is_none()
+    }
+    fn resolve(
+        &self,
+        system: Option<SystemColors>,
+        wallpaper: impl FnOnce() -> Option<Palette>,
+    ) -> Option<Palette> {
         harbor_dock_theme::palette(self.saved, system)
+            .or_else(|| self.follows_wallpaper().then(wallpaper).flatten())
+    }
+    pub(super) fn palette(&self, system: Option<SystemColors>) -> Option<Palette> {
+        self.resolve(system, crate::wallpaper_blur::current_palette)
     }
     pub(super) fn items(&self) -> [(u32, String, u32); 3] {
         LABELS.map(|(id, label)| {
@@ -73,6 +89,11 @@ impl State {
                 DARK => self.saved == Some(Preferences(Preset::DarkViolet)),
                 LIGHT => self.saved == Some(Preferences(Preset::LightBlue)),
                 _ => self.saved.is_none(),
+            };
+            let label = if id == ORIGINAL && self.wallpaper_tint {
+                "跟随壁纸（清除手动配色）"
+            } else {
+                label
             };
             let label = if let Some(error) = self.error.as_ref() {
                 format!(
@@ -110,6 +131,7 @@ impl State {
                 match id {
                     DARK => "深紫夜色已应用并保存；材质保持不变",
                     LIGHT => "浅蓝晨光已应用并保存；材质保持不变",
+                    ORIGINAL if self.wallpaper_tint => "已清除手动配色，恢复壁纸跟色",
                     _ => "已恢复原版配色；材质保持不变",
                 }
                 .into()
@@ -186,6 +208,45 @@ pub(crate) fn cli(value: Option<&str>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn wallpaper_tint_yields_to_explicit_color_and_system_contrast() {
+        let mut state = State {
+            enabled: true,
+            ..State::disabled()
+        };
+        let skip = || panic!("unexpected wallpaper read");
+        assert_eq!(state.resolve(None, skip), None);
+        state.wallpaper_tint = true;
+        let wallpaper = Palette::from_wallpaper(&[0xff1f526a]);
+        assert_eq!(state.resolve(None, || wallpaper), wallpaper);
+        let system = Some(SystemColors {
+            window: 0,
+            text: 0xffffff,
+            highlight: 0xffff00,
+            highlight_text: 0,
+        });
+        for saved in [
+            None,
+            Some(Preferences(Preset::LightBlue)),
+            Some(Preferences(Preset::DarkViolet)),
+        ] {
+            state.saved = saved;
+            assert_eq!(
+                state.resolve(system, skip),
+                harbor_dock_theme::palette(None, system)
+            );
+            if saved.is_some() {
+                assert_eq!(
+                    state.resolve(None, skip),
+                    harbor_dock_theme::palette(saved, None)
+                );
+            }
+        }
+        state.saved = None;
+        state.error = Some("unreadable".into());
+        assert_eq!(state.resolve(None, skip), None);
+    }
+
     #[test]
     fn inert_state_and_menu_mappings_do_not_touch_profile() {
         let mut state = State::disabled();

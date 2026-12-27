@@ -5351,6 +5351,12 @@ svg { display: block; }
                 ${[['original','默认哑光'],['light_blue','晴空浅蓝'],['dark_violet','深紫夜色']].map(([k,l]) => `<button class="seg-btn ${d.theme===k?'active':''}" data-dock-theme="${k}">${l}</button>`).join('')}
               </div>
             </div>
+            <div class="setting-row">
+              <div class="row-copy"><div class="row-title" id="dock-tint-label">${uiText('壁纸跟色','桌布跟色','Wallpaper tint')}</div><div class="row-desc">${d.theme && d.theme !== 'original'
+                ? uiText('手动配色优先。切回「默认哑光」后生效。','手動配色優先。切回「預設霧面」後生效。','Manual colors take priority. Switch back to the default palette to use wallpaper tint.')
+                : uiText('Dock 底板和窗口预览随静态壁纸变色。两种风格分别保存。','Dock 底板和視窗預覽隨靜態桌布變色。兩種風格分別儲存。','Tint the Dock and previews from your static wallpaper. Saved separately for each style.')}</div></div>
+              <button class="lume-switch" role="switch" aria-labelledby="dock-tint-label" aria-checked="${!!d.wallpaperTint}" data-dock-wallpaper-tint="1"></button>
+            </div>
           </div>${dockMotionHtml(d)}`;
       } else {
         body.innerHTML = `
@@ -7117,6 +7123,15 @@ svg { display: block; }
       const res = await rpc('resetIslandPosition');
       if (res && res.state) syncState(res.state);
       if (res && res.toast) toast(res.toast);
+      return;
+    }
+    const tint = e.target.closest('[data-dock-wallpaper-tint]');
+    if (tint) {
+      const res = await rpc('setDockWallpaperTint', {
+        style:S.desktopStyle || 'fusion', enabled:tint.getAttribute('aria-checked') !== 'true'
+      });
+      if (res?.state) syncState(res.state);
+      if (res?.error) toast(res.error);
       return;
     }
     const dt = e.target.closest('[data-dock-theme]');

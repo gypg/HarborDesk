@@ -183,6 +183,8 @@ mod tests {
                     });
                     InvalidateRect(hwnd, null(), 0);
                     UpdateWindow(hwnd);
+                    accessibility::changed(hwnd);
+                    super::super::tests::reader::check_player_buttons(hwnd);
                     SendMessageW(hwnd, WM_LBUTTONDOWN, 0, point);
                     STATE.with(|cell| {
                         let mut state = cell.borrow_mut();
