@@ -1,9 +1,10 @@
 //! Bottom Dock geometry. Built-in artwork keeps its logical handle as items move visually.
+pub(crate) mod sizing;
 use crate::pin_art::PinArt;
 use crate::running_apps::{AppWindow, RunningApp, WindowGroups, WindowTarget, EDGE_GROUP};
 use harbor_dock_core::surface::{bottom_surface, Surface, SurfaceInput, HEADROOM};
 use harbor_dock_core::{
-    self as dock, Motion, Rect, Spring, Tile, BAR_HEIGHT, GAP, ICON, ICON_BOTTOM, MAX_SCALE,
+    self as dock, Motion, Rect, Spring, Tile, BAR_HEIGHT, GAP, ICON, MAX_SCALE,
     PADDING,
 };
 use harbor_dock_pins::{Builtin, Key, Layout};
@@ -40,6 +41,8 @@ pub struct Scene {
     rest: Vec<Rect>,
     anchor: Spring,
     pub canvas_width: f32,
+    pub(crate) strip: sizing::Strip,
+    pub(crate) edit: Option<sizing::EditMode>,
     density: f32,
     running_divider_id: Option<usize>,
     recent_divider_id: Option<usize>,
@@ -64,7 +67,7 @@ impl Default for Scene {
 }
 impl Scene {
     fn icon_base(&self) -> f32 {
-        self.density * if self.macos_style { 46.0 } else { ICON }
+        self.density * self.full_icon_size()
     }
     fn gap_size(&self) -> f32 {
         self.density * if self.macos_style { 7.0 } else { GAP }
@@ -72,14 +75,11 @@ impl Scene {
     fn pad_size(&self) -> f32 {
         if self.macos_style { 12.0 } else { PADDING }
     }
-    fn bar_height(&self) -> f32 {
-        if self.macos_style { 64.0 } else { BAR_HEIGHT }
-    }
     pub(crate) fn bar_top(&self) -> f32 {
         HEADROOM + BAR_HEIGHT - self.bar_height()
     }
     fn icon_bottom(&self) -> f32 {
-        if self.macos_style { 11.0 + (46.0 - self.icon_base()) * 0.5 } else { ICON_BOTTOM + (ICON - self.icon_base()) * 0.5 }
+        self.icon_inset() + (self.full_icon_size() - self.icon_base()) * 0.5
     }
     fn max_scale(&self) -> f32 {
         if self.macos_style { 1.56 } else { MAX_SCALE }
@@ -131,24 +131,28 @@ impl Scene {
     fn fit_contents(&mut self, limit: f32) {
         self.density = 1.;
         let width = self.rest_width();
-        self.canvas_width = (width + 120.).clamp(WIDTH as f32, limit.max(WIDTH as f32));
+        let content_canvas = self.strip.content_canvas(width, limit);
+        self.canvas_width = content_canvas.max(self.strip.requested_length());
         let fixed = 2. * self.pad_size() + self.kinds.iter().filter(|tile| **tile == Tile::Separator).count() as f32;
-        self.density = ((self.canvas_width - 120. - fixed) / (width - fixed).max(1.)).min(1.);
+        self.density = ((content_canvas - 120. - fixed) / (width - fixed).max(1.)).clamp(0.05, 1.);
         self.rebuild_rest();
+        self.width = self.rest_width();
+        self.left = self.rest_left();
+        self.anchor = Spring::at(self.left);
+    }
+    fn refresh_folder_art(&mut self) {
         for (slot, key) in self.keys.iter().enumerate() {
             if matches!(key, Key::Folder(_)) {
                 self.pin_art[slot] = Some(crate::pin_art::folder(self.macos_style));
             }
         }
-        self.width = self.rest_width();
-        self.left = self.rest_left();
-        self.anchor = Spring::at(self.left);
     }
     pub fn set_macos_style(&mut self, enabled: bool) {
         if self.macos_style == enabled {
             return;
         }
         self.macos_style = enabled;
+        self.refresh_folder_art();
         self.fit_contents(self.canvas_width);
         self.layout();
         self.hot = self.pointer.and_then(|(x, y)| self.hit(x, y));
@@ -228,6 +232,8 @@ impl Scene {
             drag_source_id: None,
             anchor: Spring::at(0.),
             canvas_width: WIDTH as f32,
+            strip: sizing::Strip::default(),
+            edit: None,
             density: 1.,
             running_divider_id: None,
             recent_divider_id: None,
@@ -251,6 +257,7 @@ impl Scene {
             tray_id: None,
             trash_count: 0,
         };
+        s.refresh_folder_art();
         s.fit_contents(WIDTH as f32);
         s.layout();
         s
@@ -476,6 +483,8 @@ impl Scene {
         let cache = self.artwork_for(layout);
         let mut base = Self::from_cached_layout(layout, &cache);
         base.macos_style = was_macos;
+        base.strip = self.strip;
+        base.edit = self.edit;
         base.trash_count = prev_trash_count;
 
         // Preserve current running indicators on pinned segment (Edge & user pins)
@@ -496,6 +505,7 @@ impl Scene {
         base.order.extend(tools);
         base.tray_id = Some(base.add_slot("后台托盘", None, false));
         if base.macos_style {
+            base.refresh_folder_art();
             base.trash_id = Some(base.add_slot("废纸篓", None, false));
             base.set_trash_count(prev_trash_count);
         }
@@ -690,7 +700,7 @@ impl Scene {
                 if self.macos_style {
                     (bar_top + 10.0, bar_h - 22.0)
                 } else {
-                    (HEADROOM + 12., BAR_HEIGHT - 24.)
+                    (bar_top + 12., bar_h - 24.)
                 }
             } else {
                 let press = self.press_offsets.get(i).copied().unwrap_or(0.0);
@@ -857,10 +867,11 @@ impl Scene {
         moving
     }
     pub fn surface(&self, dpi: u32) -> Surface {
+        let plate = self.plate();
         let mut sf = bottom_surface(SurfaceInput {
             origin: [0, 0],
-            left: self.left,
-            width: self.width,
+            left: plate.x,
+            width: plate.width,
             dpi,
             radius: if self.macos_style { 17.5 } else { 34. },
             icon_scale: 100,
@@ -868,11 +879,7 @@ impl Scene {
             covered: false,
         })
         .expect("valid fixed scene");
-        if self.macos_style {
-            let scale = dpi as f32 / 96.0;
-            sf.bounds[1] = (self.bar_top() * scale).round() as i32;
-            sf.radius_dip = 17.5;
-        }
+        sf.bounds[1] = (plate.y * dpi as f32 / 96.0).round() as i32;
         sf
     }
 }

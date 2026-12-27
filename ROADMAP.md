@@ -2,7 +2,9 @@
 
 **公开版本：** [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3) 提供任务栏「自动隐藏 / 完全隐藏」互斥切换、可撤销布局和更新下载选线。
 
-**当前预览版：[1.0.0-preview.8](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.8)。** 两套风格改进显示桌面后的恢复、同图标多窗口预览与切换，安装版更新会检查整包。下一步按[实机清单](docs/field-validation.md)复核 `Win+D`、常用应用独立窗口、Windows 10 / 11、混合缩放与唤醒，再核对正式发行条件。操作见[使用说明](docs/使用说明.md)。
+**当前预览版：[1.0.0-preview.9](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.9)。** 修复灵动岛松手闪退，日常 Dock 增加异常退出后的独立恢复保护。支持整体缩放与独立调整底板长度、厚度，设置面板与贴边拖柄共用两套风格各自的尺寸。操作见[使用说明](docs/使用说明.md)。
+
+下一步完善文件投放提示、熄屏采样、慢播放器的定位反馈和更新进度。后续跟踪桌面收纳盒拖入与中文筛选、媒体会话与歌词、最近使用唤回、快捷方式启动和隐藏任务栏时的托盘同步。按[实机清单](docs/field-validation.md)复核桌面恢复、四边操作、`Win+D`、多窗口、混合缩放与唤醒，再核对正式发行条件。
 
 | 目标版本 | 下一阶段的完成条件 |
 | --- | --- |

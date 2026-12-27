@@ -314,6 +314,16 @@ unsafe fn build_style_submenu() -> Vec<modern_menu::Entry> {
     ]
 }
 
+fn sizing_actions() -> Vec<modern_menu::Entry> {
+    use harbor_studio::bridge::{EDIT_DOCK_PLATE, EDIT_DOCK_SCALE};
+    use modern_menu::{Entry, Icon};
+    let Some(language) = with(|ui| ui.prefs.language) else { return Vec::new() };
+    vec![
+        Entry::action(EDIT_DOCK_SCALE as u32, tr(language, "调整整体大小", "調整整體大小", "Resize Dock"), Icon::Edge),
+        Entry::action(EDIT_DOCK_PLATE as u32, tr(language, "单独调底板", "單獨調底板", "Resize background"), Icon::Layers),
+    ]
+}
+
 unsafe fn build_dock_quick_submenu(h: HWND) -> Vec<modern_menu::Entry> {
     use modern_menu::{Entry, Icon};
     let src = GetSubMenu(edge_host::menu(h), 0);
@@ -332,6 +342,7 @@ unsafe fn build_dock_quick_submenu(h: HWND) -> Vec<modern_menu::Entry> {
         Entry::Separator,
     ];
     if edge_host::active() {
+        items.extend(sizing_actions());
         items.push(Entry::checked(
             183,
             "始终置顶显示",
@@ -382,6 +393,9 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
                 Icon::Edge,
                 build_edge_submenu(),
             ));
+            if edge_host::active() {
+                entries.extend(sizing_actions());
+            }
             let themes = build_theme_submenu();
             if !themes.is_empty() {
                 entries.push(Entry::submenu("配色主题", Icon::Palette, themes));
@@ -595,6 +609,9 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
     }
 }
 pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
+    if matches!(id as usize, harbor_studio::bridge::EDIT_DOCK_PLATE | harbor_studio::bridge::EDIT_DOCK_SCALE) {
+        return command(h, id);
+    }
     match (i, id) {
         (
             _,

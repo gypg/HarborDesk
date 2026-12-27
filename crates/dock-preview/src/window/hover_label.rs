@@ -325,7 +325,7 @@ struct LabelState {
     hwnd: HWND,
     renderer: Option<LabelRenderer>,
     visible: bool,
-    last_key: Option<(usize, String, bool, i32, i32, u32, bool, u32)>,
+    last_key: Option<(Option<usize>, String, bool, i32, i32, u32, bool, u32)>,
     fade_started: Option<Instant>,
     fade_frame: Option<FadeFrame>,
 }
@@ -486,6 +486,9 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
         return;
     }
     let Some(info) = with(|u| {
+        if let Some(hint) = super::sizing::hint(u) {
+            return Some((None, hint, false));
+        }
         if u.pressed.is_some() {
             return None;
         }
@@ -507,7 +510,7 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
         } else {
             name.to_owned()
         };
-        Some((id, text, count != 0))
+        Some((Some(id), text, count != 0))
     })
     .flatten() else {
         hide();
@@ -515,7 +518,19 @@ pub(super) unsafe fn sync(dock_hwnd: HWND) {
     };
 
     let (id, name, running) = info;
-    let Some(icon_rc) = super::input::item_screen_rect(dock_hwnd, id) else {
+    let anchor = if let Some(id) = id {
+        super::input::item_screen_rect(dock_hwnd, id)
+    } else {
+        let viewport = super::view(dock_hwnd);
+        let mut origin: POINT = zeroed();
+        ClientToScreen(dock_hwnd, &mut origin);
+        with(|ui| ui.scene.grips().next()).flatten().map(|(_, grip)| {
+            let mut bounds = viewport.rect(grip.x, grip.y, grip.x + grip.width, grip.y + grip.height);
+            OffsetRect(&mut bounds, origin.x, origin.y);
+            bounds
+        })
+    };
+    let Some(icon_rc) = anchor else {
         hide();
         return;
     };

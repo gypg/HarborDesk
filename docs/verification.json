@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.0-preview.8",
-  "binary_sha256": "12986f72baa0cb6e6f90e0f843a88bd0933cce96fbe66c4ff858a9c8d446b9c8",
+  "version": "HarborDesk Dock 1.0.0-preview.9",
+  "binary_sha256": "6ec688d226bdc3429a3f5d0e3bb690e3538e0ff8c8c27c691160ad5d26953d34",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,8 +13,10 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
+    "harbor_activity_island": { "passed": 50, "failed": 0, "ignored": 0 },
+    "harbor_app_preferences": { "passed": 63, "failed": 0, "ignored": 0 },
     "harbor_studio": { "passed": 138, "failed": 0, "ignored": 9 },
-    "harbor_dock_preview": { "passed": 146, "failed": 0, "ignored": 5 },
+    "harbor_dock_preview": { "passed": 152, "failed": 0, "ignored": 5 },
     "package_public": { "passed": 5, "failed": 0 }
   },
   "validation": {
@@ -24,23 +26,22 @@
     "isolated_binary_checks": 9,
     "backup_restore_and_rejection_checks": 4,
     "isolated_session_recovery": true,
-    "private_desktop_show_desktop_dock_styles": 2,
-    "private_desktop_show_desktop_dock_modes": 3,
-    "private_desktop_coexist_styles": 2,
+    "private_desktop_island_drag_hosts": ["standalone", "dock", "coexist"],
+    "private_desktop_island_drag_releases_per_host_including_both_edges": 6,
+    "native_island_cancel_capture_loss_lock_fast_release_and_reopen": true,
+    "private_desktop_synthetic_icon_list_checks": ["crash", "originally_hidden", "restart", "clean_exit", "coexist"],
+    "isolated_desktop_job_empty_after_exit": true,
+    "synthetic_taskbar_visual_restoration": true,
+    "desktop_watch_rejects_missing_parent": true,
     "coexist_daily_profile_preserved": true,
-    "private_desktop_show_desktop_widget_and_dock_without_desktop_focus": true,
-    "private_desktop_matching_explicit_app_id_grouping": true,
-    "private_desktop_hidden_owner_and_temporary_blank_title": true,
-    "private_desktop_choose_window_paging_and_stale_guard": true,
+    "dock_sizing_layout_combinations": 864,
+    "native_dock_grip_style_edge_pairs": 8,
+    "studio_sizing_language_style_edge_replays": 24,
+    "studio_and_quick_center_language_style_replays": 12,
     "private_desktop_real_edge_dual_window_replays": 4,
     "private_desktop_real_edge_dwm_thumbnails_per_replay": 2,
-    "wallpaper_preview_pixel_restoration_styles": 2,
-    "manual_and_high_contrast_theme_precedence": true,
     "hidden_theme_check_scales": 5,
     "hidden_theme_check_materials": 4,
-    "updater_managed_archive_and_portable_exe_readiness": true,
-    "updater_installation_type_language_style_replays": 12,
-    "updater_partial_asset_retry_replays": 6,
     "support_scope_windows_10_x64": true,
     "isolated_trial_identity": true
   }

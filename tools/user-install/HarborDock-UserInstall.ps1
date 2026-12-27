@@ -940,21 +940,26 @@ function Remove-OwnedRegistrations($Locations, $State, $ExplicitRegScope) {
 function Stop-OwnedProcesses([string]$RootPath) {
     $prefix = [IO.Path]::GetFullPath($RootPath).TrimEnd('\') + '\versions\'
     $stopped = [Collections.Generic.List[int]]::new()
-    foreach ($proc in (Get-Process -Name HarborDock -ErrorAction SilentlyContinue)) {
-        try {
+    $owned = [Collections.Generic.List[Diagnostics.Process]]::new()
+    $processes = @(Get-Process -Name HarborDock -ErrorAction SilentlyContinue)
+    try {
+        foreach ($proc in $processes) {
             if ($proc.HasExited) { continue }
             $exePath = $proc.Path
             if (!$exePath -or !$exePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            $owned.Add($proc)
             if (![HarborDockAtomicStateFile]::RequestDockExit($proc.Id) -and !$proc.HasExited) {
                 [void]$proc.CloseMainWindow()
             }
+        }
+        foreach ($proc in $owned) {
             if (!$proc.WaitForExit(10000)) {
                 throw 'HarborDock did not finish releasing the desktop. Exit it from the tray, then retry uninstall.'
             }
             $stopped.Add($proc.Id)
-        } finally {
-            $proc.Dispose()
         }
+    } finally {
+        foreach ($proc in $processes) { $proc.Dispose() }
     }
     return @($stopped.ToArray())
 }

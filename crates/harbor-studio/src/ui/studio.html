@@ -1691,6 +1691,22 @@ svg { display: block; }
 .action-pill:active { transform: scale(0.96); }
 .action-pill.primary { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 4px 14px var(--accent-glow); }
 .action-pill.primary:hover { filter: brightness(1.08); }
+.dock-sizing { container-type:inline-size; }
+.dock-sizing summary { padding:12px 0; cursor:pointer; color:var(--text-2); font-size:13px; font-weight:620; }
+.dock-sizing summary:hover { color:var(--accent); }
+.dock-sizing .size-controls { display:grid; grid-template-columns:minmax(108px,25%) minmax(60px,1fr) auto; align-items:center; gap:10px; padding:12px 0; }
+.dock-sizing input[type=range] { width:100%; min-width:0; cursor:pointer; accent-color:var(--accent); }
+.dock-sizing .size-value { display:flex; align-items:center; padding:5px 8px; gap:2px; border:1px solid var(--border); border-radius:10px; color:var(--muted); background:var(--control-bg); font-size:12px; }
+.dock-sizing input[type=number] { width:52px; padding:0; background:none; color:var(--text); border:none; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
+.dock-sizing .size-value:focus-within { border-color:var(--accent); }
+.dock-sizing .size-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.dock-sizing .size-footer { justify-content:space-between; padding:12px 0; border-top:1px dotted var(--divider); }
+.dock-sizing .size-actions .action-pill { min-height:32px; height:auto; padding-block:6px; max-width:100%; }
+.dock-sizing .size-actions [aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+@container (max-width:390px) {
+  .dock-sizing .size-controls { grid-template-columns:minmax(70px,1fr) auto; gap:6px; }
+  .dock-sizing .size-controls .row-title { grid-column:1/-1; }
+}
 
 .mat-grid {
   display: grid;
@@ -3788,6 +3804,7 @@ svg { display: block; }
   }
 
   function switchTab(tab) {
+    cancelDockSize();
     if (activeDetail === 'music') stopMusic();
     activeDetail = null;
     activeTab = tab;
@@ -3805,6 +3822,7 @@ svg { display: block; }
   }
 
   function openDetail(moduleId, subIdx = 0) {
+    cancelDockSize();
     if (activeDetail === 'music' && moduleId !== 'music') stopMusic();
     const menuBar = moduleId === 'menubar' || (moduleId === 'island' && topSurface(S).mac);
     activeDetail = menuBar ? 'dock' : moduleId;
@@ -5254,6 +5272,105 @@ svg { display: block; }
     }
   }
 
+  const defaultDockSize = {scale:100, length:0, thickness:100};
+  let dockDraft = null;
+  let dockPreviewTimer = 0;
+  let dockSaveId = 0;
+
+  function dockSizeHtml(dock) {
+    const classic = S.desktopStyle === 'macos';
+    const vertical = ['left','right'].includes(dock.edge);
+    const style = classic ? uiText('macOS 经典','macOS 經典','macOS Classic') : uiText('海港融合','海港融合','Harbor Fusion');
+    const lengthLabel = vertical ? uiText('长度 · 上下','長度 · 上下','Length · vertical') : uiText('长度 · 左右','長度 · 左右','Length · horizontal');
+    const depthLabel = vertical ? uiText('厚度 · 左右','厚度 · 左右','Depth · horizontal') : uiText('厚度 · 上下','厚度 · 上下','Depth · vertical');
+    const expanded = document.querySelector('.dock-sizing details')?.open;
+    const row = (key, label, min, max) => {
+      const attrs = `data-size-field="${key}" min="${min}" max="${max}" step="1" aria-label="${label} (%)"`;
+      return `<div class="size-controls"><label class="row-title" for="size-${key}">${label}</label>
+        <input type="range" id="size-${key}" ${attrs}>
+        <label class="size-value"><input type="number" ${attrs}>%</label></div>`;
+    };
+    return `<div class="group-label">${uiText('Dock 大小','Dock 大小','Dock size')} · ${style}</div>
+      <div class="setting-group dock-sizing">
+        ${row('scale',uiText('整体大小','整體大小','Overall size'),70,140)}
+        <div class="row-desc">${uiText('图标与底板一起缩放，两套风格分别保存。','圖示與底板一起縮放，兩種風格分別儲存。','Scale icons and background together. Saved separately for each style.')}</div>
+        <details ${expanded ? 'open' : ''}><summary>${uiText('单独调底板','單獨調底板','Adjust background separately')}</summary>
+          <div class="row-desc">${uiText('只改变留白，图标大小不变。长度按可用屏幕空间计算，至少容纳现有图标。','只改變留白，圖示大小不變。長度依可用螢幕空間計算，至少容納目前的圖示。','Keep icon size. Length is a share of the work area and always fits your icons.')}</div>
+          ${row('length',lengthLabel,dock.minimumLength || 1,100)}
+          <div class="size-actions">
+            <button class="action-pill" data-size-action="auto">${uiText('随内容','隨內容','Fit contents')}</button>
+            <button class="action-pill" data-size-action="full">${uiText('铺满','鋪滿','Fill edge')}</button>
+            <span class="row-desc" data-size-minimum></span>
+          </div>
+          ${row('thickness',depthLabel,classic ? 91 : 70,classic ? 200 : 150)}
+        </details>
+        <div class="size-actions size-footer"><button class="action-pill" data-size-action="reset">${uiText('恢复默认大小','恢復預設大小','Reset size')}</button>
+          <button class="action-pill primary" data-size-action="drag">${uiText('在 Dock 上拖动','在 Dock 上拖曳','Resize on Dock')}</button></div>
+      </div>`;
+  }
+
+  function showDockSize(size, editing = null) {
+    const box = document.querySelector('.dock-sizing');
+    if (!box || !S?.dock) return;
+    const minimum = S.dock.minimumLength || 1;
+    for (const field of box.querySelectorAll('[data-size-field]')) {
+      if (field === editing) continue;
+      const key = field.dataset.sizeField;
+      if (key === 'length') field.min = minimum;
+      field.value = Math.max(Number(field.min), size[key]);
+    }
+    box.querySelector('[data-size-action=auto]').setAttribute('aria-pressed',size.length === 0);
+    box.querySelector('[data-size-action=full]').setAttribute('aria-pressed',size.length === 100);
+    box.querySelector('[data-size-minimum]').textContent = S.dock.minimumLength
+      ? `${uiText('当前最短','目前最短','Current minimum')} ${minimum}%` : '';
+  }
+
+  function cancelDockSize() {
+    if (!dockDraft) return;
+    clearTimeout(dockPreviewTimer);
+    dockPreviewTimer = 0;
+    dockDraft = null;
+    rpc('previewDockSize', {cancel:true});
+    showDockSize(S.dock.size || defaultDockSize);
+  }
+
+  async function saveDockSize(size) {
+    clearTimeout(dockPreviewTimer);
+    dockPreviewTimer = 0;
+    dockDraft = null;
+    const ticket = ++dockSaveId;
+    const style = S.desktopStyle || 'fusion';
+    const previous = S.dock.size || defaultDockSize;
+    S.dock.size = size;
+    showDockSize(size);
+    const result = await rpc('setDockSize', {style, size});
+    if (ticket !== dockSaveId || (S.desktopStyle || 'fusion') !== style) return;
+    if (result?.state?.desktopStyle === style) S.dock.size = result.state.dock.size;
+    else if (!result?.ok) S.dock.size = previous;
+    if (!result?.ok) {
+      if (!dockDraft) rpc('previewDockSize', {cancel:true});
+      toast(result?.error || uiText('未能保存大小','未能儲存大小','Could not save size'));
+    }
+    if (!dockDraft) showDockSize(S.dock.size || defaultDockSize);
+  }
+
+  document.addEventListener('input', event => {
+    const field = event.target;
+    if (!field.matches('[data-size-field]')) return;
+    dockDraft = {...(S.dock.size || defaultDockSize)};
+    if (!field.value || !field.validity.valid) return;
+    dockDraft[field.dataset.sizeField] = Number(field.value);
+    showDockSize(dockDraft, field);
+    if (!dockPreviewTimer) dockPreviewTimer = setTimeout(() => {
+      dockPreviewTimer = 0;
+      if (dockDraft) rpc('previewDockSize', {style:S.desktopStyle || 'fusion', size:dockDraft});
+    }, 40);
+  });
+  document.addEventListener('pointercancel', event => {
+    if (event.target.matches('[data-size-field]')) cancelDockSize();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDockSize(); });
+
   function dockMotionHtml(dock) {
     const style = S.desktopStyle === 'macos' ? uiText('macOS 经典','macOS 經典','macOS Classic') : uiText('海港融合','海港融合','Harbor Fusion');
     const motion = dock.motion || {launch:true, attention:true, edge:true, reduced:false};
@@ -5288,7 +5405,8 @@ svg { display: block; }
         body.innerHTML = surfaceEditorHtml(activeDetailSub === 2 ? 'menuBar' : 'quickCenter', tabs[activeDetailSub]);
       } else if (activeDetailSub === 0) {
         body.innerHTML = `
-          <h3 class="settings-page-title">外观与材质</h3>
+          <h3 class="settings-page-title">${tabs[0]}</h3>
+          ${dockSizeHtml(d)}
           <div class="group-label">桌面布局 · 调整贴边 Dock 的位置和顶部组件</div>
           <div class="setting-group layout-picker">
             <div class="layout-grid">
@@ -5361,6 +5479,7 @@ svg { display: block; }
               <button class="lume-switch" role="switch" aria-labelledby="dock-tint-label" aria-checked="${!!d.wallpaperTint}" data-dock-wallpaper-tint="1"></button>
             </div>
           </div>${dockMotionHtml(d)}`;
+        showDockSize(dockDraft || d.size || defaultDockSize);
       } else {
         body.innerHTML = `
           <h3 class="settings-page-title">位置与行为</h3>
@@ -6345,7 +6464,8 @@ svg { display: block; }
     if (activeDetail) {
       let slice = null;
       if (activeDetail === 'dock') {
-        slice = { dock: S.dock, desktopStyle: S.desktopStyle, layout: S.desktopLayout, menuBar: S.menuBar, quickCenter: S.quickCenter };
+        const {size, minimumLength, ...dock} = S.dock;
+        slice = { dock, desktopStyle: S.desktopStyle, layout: S.desktopLayout, menuBar: S.menuBar, quickCenter: S.quickCenter };
       } else if (activeDetail === 'island') {
         slice = { activityIsland: S.activityIsland };
       } else if (activeDetail === 'widgets') {
@@ -6440,6 +6560,10 @@ svg { display: block; }
     if (!state) return;
     const firstLoad = !S;
     const changedLanguage = firstLoad || S.app.language !== state.app.language;
+    if (S && (state.desktopStyle !== S.desktopStyle || state.dock?.edge !== S.dock?.edge)) {
+      ++dockSaveId;
+      cancelDockSize();
+    }
     S = state;
     if (changedLanguage) applyStudioLanguage(S.app.language);
     const channel = releaseLabel(S.app.releaseChannel);
@@ -6509,7 +6633,7 @@ svg { display: block; }
         if (activeDetail) {
           const detailBody = document.getElementById('detailBody');
           const keepPerfDom = activeDetail === 'performance' && detailBody && detailBody.children.length > 0 && lastSyncViewSig.startsWith('detail:performance:');
-          if (!keepPerfDom) renderDetail();
+          if (!keepPerfDom && !dockDraft) renderDetail();
         } else if (activeTab === 'beauty') {
           const grid = document.getElementById('beautyGrid');
           const sameBeautyQuery = lastSyncViewSig.startsWith(beautyGridKey()) && grid && grid.children.length > 0;
@@ -6539,9 +6663,10 @@ svg { display: block; }
         } else if (activeTab === 'settings') {
           renderAppSettings();
         }
-        lastSyncViewSig = viewSig;
+        if (!dockDraft) lastSyncViewSig = viewSig;
       }
     }
+    if (activeDetail === 'dock' && !dockDraft) showDockSize(S.dock.size || defaultDockSize);
     const homeSig = computeHomeWpSig();
     if (firstLoad || homeSig !== lastSyncHomeWpSig) {
       lastSyncHomeWpSig = homeSig;
@@ -6778,6 +6903,16 @@ svg { display: block; }
     if (scan && res.ok) watchNetworkScan();
   });
   document.addEventListener('keydown', async e => {
+    if (e.target.matches('[data-size-field]')) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelDockSize();
+      } else if (e.key === 'Enter' && e.target.type === 'number') {
+        e.preventDefault();
+        e.target.blur();
+      }
+      return;
+    }
     if (e.key === 'Enter' && e.target && e.target.id === 'customProxyInput') {
       e.preventDefault();
       const btn = document.querySelector('[data-save-custom-proxy]');
@@ -6800,6 +6935,12 @@ svg { display: block; }
     }
   });
   document.addEventListener('change', async e => {
+    if (e.target.matches('[data-size-field]')) {
+      const field = e.target;
+      if (!dockDraft || !field.value) return cancelDockSize();
+      dockDraft[field.dataset.sizeField] = Math.max(Number(field.min), Math.min(Number(field.max), Math.round(Number(field.value))));
+      return saveDockSize(dockDraft);
+    }
     if (e.target.matches('[data-hot-corner],[data-corner-delay]')) {
       const control = e.target;
       const edit = control.matches('[data-corner-delay]') ? { dwellMs:Number(control.value) } : { corner:Number(control.dataset.hotCorner),action:control.value };
@@ -6994,7 +7135,22 @@ svg { display: block; }
     const surfaceButton = e.target.closest('[data-surface-op],[data-surface] [data-step]');
     if (surfaceButton) { await editSurface(surfaceButton); return; }
     const dsub = e.target.closest('[data-dsub]');
-    if (dsub) { activeDetailSub = Number(dsub.dataset.dsub); renderDetail(); return; }
+    if (dsub) { cancelDockSize(); activeDetailSub = Number(dsub.dataset.dsub); renderDetail(); return; }
+
+    const sizeAction = e.target.closest('[data-size-action]')?.dataset.sizeAction;
+    if (sizeAction) {
+      if (sizeAction === 'drag') {
+        cancelDockSize();
+        const plate = document.querySelector('.dock-sizing details').open;
+        const result = await rpc('editDockSize', {plate});
+        const hint = plate ? uiText('拖两端调长度，拖内侧调厚度','拖兩端調長度，拖內側調厚度','Drag ends for length or the inner grip for depth')
+          : uiText('拖动内侧短柄调整整体大小','拖曳內側短柄調整整體大小','Drag the inner grip to resize the Dock');
+        toast(result?.error || hint + uiText(' · 松手保存，Esc 退出',' · 放開儲存，Esc 退出',' · Release to save, Esc to exit'));
+        return;
+      }
+      const size = {...(S.dock.size || defaultDockSize),length:sizeAction === 'full' ? 100 : 0};
+      return saveDockSize(sizeAction === 'reset' ? {...defaultDockSize} : size);
+    }
 
     const mat = e.target.closest('[data-dock-mat]');
     if (mat) {

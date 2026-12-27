@@ -7,7 +7,9 @@ use harbor_studio::bridge::DOCK_TEMPORARILY_HIDDEN;
 use harbor_studio::desktop_tools::desktop_layer::{self, Desktop};
 use visibility::{Layer, Visibility};
 use harbor_dock_core::reflection::Edge;
-use harbor_dock_core::{surface::HEADROOM, BAR_HEIGHT};
+use harbor_dock_core::BAR_HEIGHT;
+#[cfg(test)]
+use harbor_dock_core::surface::HEADROOM;
 
 use windows::Win32::{
     Foundation::HWND as WinHwnd,
@@ -204,6 +206,19 @@ pub(super) unsafe fn show(hwnd: HWND) {
     }
 }
 
+pub(super) unsafe fn reveal_for_edit(dock: HWND) {
+    transition(dock, |policy| {
+        if policy.pollable() {
+            policy.set_enabled(true);
+        }
+    });
+    with(|ui| {
+        if let Some(state) = &mut ui.edge {
+            state.slide.advance(0., true, ui.macos_style);
+        }
+    });
+}
+
 pub(super) unsafe fn set_topmost(hwnd: HWND, topmost: bool) {
     transition(hwnd, |policy| policy.set_policy(policy.mode, topmost));
 }
@@ -349,7 +364,7 @@ pub(super) unsafe fn poll_edge_summon(h: HWND) {
     let Some((edge, dragging, scan, layer)) = with(|ui| {
         let policy = &ui.edge.as_ref()?.visibility;
         (policy.pollable() && !ui.display.suspended).then(||
-            (ui.dock_edge, ui.pressed.is_some(), policy.needs_scan(now), policy.layer()))
+            (ui.dock_edge, ui.pressed.is_some() || ui.scene.edit.is_some() || ui.sizing.draft.is_some(), policy.needs_scan(now), policy.layer()))
     }).flatten() else { return };
     let mut pt: POINT = zeroed();
     if GetCursorPos(&mut pt) == 0 {
@@ -370,8 +385,8 @@ pub(super) unsafe fn poll_edge_summon(h: HWND) {
         let mut origin: POINT = zeroed();
         ClientToScreen(h, &mut origin);
         with(|ui| {
-            let scene = &ui.scene;
-            viewport.rect(scene.left, scene.bar_top(), scene.left + scene.width, HEADROOM + BAR_HEIGHT)
+            let plate = ui.scene.plate();
+            viewport.rect(plate.x, plate.y, plate.x + plate.width, plate.y + plate.height)
         }).map(|mut bar| {
             OffsetRect(&mut bar, origin.x, origin.y);
             visibility::obstructed(bar)
@@ -423,11 +438,23 @@ fn bounds_for(work: RECT, dpi: u32, edge: Edge) -> Option<[i32; 4]> {
     bounds_for_width(work, dpi, edge, WIDTH as f32, false)
 }
 
+#[cfg(test)]
 fn bounds_for_width(
     work: RECT,
     dpi: u32,
     edge: Edge,
     canvas_width: f32,
+    macos_style: bool,
+) -> Option<[i32; 4]> {
+    bounds_for_strip(work, dpi, edge, canvas_width, chrome::EDGE_H, macos_style)
+}
+
+fn bounds_for_strip(
+    work: RECT,
+    dpi: u32,
+    edge: Edge,
+    canvas_width: f32,
+    depth: i32,
     macos_style: bool,
 ) -> Option<[i32; 4]> {
     let (aw, ah) = (
@@ -439,16 +466,17 @@ fn bounds_for_width(
     }
     let vertical = matches!(edge, Edge::Left | Edge::Right);
     let (along_avail, depth_avail) = if vertical { (ah, aw) } else { (aw, ah) };
-    let cw = canvas_width.max(WIDTH as f32) as f64;
+    let cw = canvas_width.max(1.) as f64;
     let margin_dip = if macos_style { 6 } else { 8 };
     let scale = (dpi.clamp(48, 384) as f64 / 96.)
         .min(along_avail as f64 / cw)
-        .min(depth_avail as f64 / (chrome::EDGE_H + margin_dip) as f64);
+        .min(depth_avail as f64 / (depth + margin_dip) as f64);
     let px = |n: i32| (n as f64 * scale).round() as i32;
     let margin = px(margin_dip);
+    let length = (cw * scale).round() as i32;
     if vertical {
-        let w = px(chrome::EDGE_H).clamp(1, aw);
-        let h = px(cw.round() as i32).clamp(1, ah);
+        let w = px(depth).clamp(1, aw);
+        let h = length.clamp(1, ah);
         let x = match edge {
             Edge::Left => work.left + margin.min(aw - w),
             Edge::Right => work.right - w - margin.min(aw - w),
@@ -457,8 +485,8 @@ fn bounds_for_width(
         let y = work.top + (ah - h) / 2;
         Some([x, y, w, h])
     } else {
-        let w = px(cw.round() as i32).clamp(1, aw);
-        let h = px(chrome::EDGE_H).clamp(1, ah);
+        let w = length.clamp(1, aw);
+        let h = px(depth).clamp(1, ah);
         let x = work.left + (aw - w) / 2;
         let y = match edge {
             Edge::Top => work.top + margin.min(ah - h),
@@ -469,14 +497,42 @@ fn bounds_for_width(
     }
 }
 
+fn fit(
+    work: RECT,
+    dpi: u32,
+    edge: Edge,
+    scene: &mut Scene,
+    size: harbor_app_preferences::shell_state::DockSize,
+) -> Option<[i32; 4]> {
+    let available = match edge {
+        Edge::Left | Edge::Right => work.bottom.checked_sub(work.top)?,
+        _ => work.right.checked_sub(work.left)?,
+    };
+    if available < 1 {
+        return None;
+    }
+    let size = size.constrained(scene.macos_style);
+    let standard = (dpi as f32).min(available as f32 * 96. / WIDTH as f32);
+    let effective = (standard * size.scale as f32 / 100.).round().clamp(48., 384.);
+    let span = available as f32 * 96. / effective;
+    scene.fit_strip(crate::scene::sizing::Strip { size, span });
+    let depth = chrome::EDGE_H + (scene.bar_height() - BAR_HEIGHT).max(0.).ceil() as i32;
+    bounds_for_strip(work, effective as u32, edge, scene.canvas_width, depth, scene.macos_style)
+}
+
 pub(super) unsafe fn anchor(h: HWND) -> Result<(), String> {
+    position(h, false)
+}
+
+pub(super) unsafe fn position(h: HWND, resizing: bool) -> Result<(), String> {
     let area = monitor_work(h)?;
-    let edge = current_edge();
-    let (cw, macos_style) =
-        with(|u| (u.scene.canvas_width, u.macos_style)).unwrap_or((WIDTH as f32, false));
-    let [x, y, w, ht] =
-        bounds_for_width(area, GetDpiForWindow(h).max(96), edge, cw, macos_style)
-            .ok_or("工作区尺寸无效")?;
+    let dpi = GetDpiForWindow(h).max(96);
+    let [x, y, w, ht] = with(|ui| {
+        let size = ui.sizing.draft.unwrap_or(ui.dock_size);
+        let bounds = fit(area, dpi, ui.dock_edge, &mut ui.scene, size)?;
+        sizing::publish_minimum(h, &ui.scene);
+        Some(bounds)
+    }).flatten().ok_or("工作区尺寸无效")?;
     let topmost = with(|ui| ui.edge.as_ref().is_some_and(|state| state.visibility.layer() == Layer::Raised)).unwrap_or(false);
     if SetWindowPos(
         h,
@@ -485,12 +541,12 @@ pub(super) unsafe fn anchor(h: HWND) -> Result<(), String> {
         y,
         w,
         ht,
-        SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        SWP_NOACTIVATE | if resizing { SWP_NOZORDER } else { SWP_FRAMECHANGED },
     ) == 0
     {
         return Err(format!("贴边定位失败：{}", std::io::Error::last_os_error()));
     }
-    if !topmost {
+    if !topmost && !resizing {
         apply_z_order(h);
     }
     Ok(())
@@ -513,8 +569,9 @@ fn parts(v: View, scene: &Scene) -> Vec<Part> {
         [r.left, r.top, r.right + 1, r.bottom + 1, v.px(diam).max(1)]
     };
     let mut vec = Vec::with_capacity(5);
-    vec.push(part(scene.left, HEADROOM, scene.width, BAR_HEIGHT, 68.));
-    for r in scene.slots.iter().filter(|r| r.y < HEADROOM) {
+    let plate = scene.plate();
+    vec.push(part(plate.x, plate.y, plate.width, plate.height, 68.));
+    for r in scene.slots.iter().filter(|r| r.y < plate.y) {
         vec.push(part(r.x, r.y, r.width, r.height, r.width * 0.38));
     }
     if let Some(i) = scene.hot {
@@ -537,6 +594,7 @@ pub(super) unsafe fn reshape(h: HWND) -> Result<(), String> {
 }
 
 pub(super) unsafe fn quiet(h: HWND) {
+    sizing::cancel(h);
     window_preview::hide();
     hover_label::hide();
     pin_ui::cancel(h);
@@ -601,6 +659,8 @@ unsafe fn flags(h: HWND, index: i32, value: i32) -> Result<(), String> {
 }
 
 unsafe fn restore(h: HWND, s: State) -> Result<(), String> {
+    with(|ui| ui.scene.fit_strip(Default::default()));
+    RemovePropW(h, harbor_studio::bridge::DOCK_MIN_LENGTH);
     desktop_layer::exclude_from_peek(h, false);
     polling::coverage(h, false);
     RemovePropW(h, DOCK_TEMPORARILY_HIDDEN);
@@ -748,6 +808,66 @@ pub(super) unsafe fn check_desktop_auto_hide(dock: HWND, desktop: Option<Desktop
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sizing_fits_work_area_and_preserves_icon_shape_and_hits() {
+        use crate::scene::sizing::EditMode;
+        use harbor_app_preferences::shell_state::DockSize;
+        for (width, height) in [(1920, 1040), (1024, 728), (3840, 2120)] {
+            let work = RECT { left: -width, top: -280, right: 0, bottom: height - 280 };
+            for classic in [false, true] {
+                let mut scene = Scene::default();
+                scene.set_macos_style(classic);
+                scene.edit = Some(EditMode::Plate);
+                for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
+                    for dpi in [96, 120, 144, 192] {
+                        for scale in [70, 100, 140] {
+                            let base = DockSize { scale, ..DockSize::default() };
+                            fit(work, dpi, edge, &mut scene, base).unwrap();
+                            let icon = scene.slots[2];
+                            let gap = scene.slots[3].x - icon.x;
+                            for thickness in [70, 100, 200] {
+                                let size = DockSize { length: 100, thickness, ..base };
+                                let [left, top, across, down] = fit(work, dpi, edge, &mut scene, size).unwrap();
+                                assert!(left >= work.left && top >= work.top);
+                                assert!(left + across <= work.right && top + down <= work.bottom);
+                                let view = View::strip_on_width(across, down, edge, scene.canvas_width);
+                                let plate = scene.plate();
+                                let bounds = view.rect(plate.x, plate.y, plate.x + plate.width, plate.y + plate.height);
+                                if matches!(edge, Edge::Left | Edge::Right) {
+                                    assert!((bounds.bottom - bounds.top - height).abs() <= 1);
+                                } else {
+                                    assert!((bounds.right - bounds.left - width).abs() <= 1);
+                                }
+                                assert_eq!(scene.slots[2].width, icon.width);
+                                assert!((scene.slots[3].x - scene.slots[2].x - gap).abs() < 0.01);
+                                for (grip, area) in scene.grips() {
+                                    let bounds = view.rect(area.x, area.y, area.x + area.width, area.y + area.height);
+                                    assert!(bounds.left >= 0 && bounds.top >= 0);
+                                    assert!(bounds.right <= across && bounds.bottom <= down);
+                                    let (along, depth) = view.pos((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
+                                    assert_eq!(scene.grip_at(along, depth), Some(grip));
+                                }
+                                for &slot in &scene.order {
+                                    if scene.is_separator(slot) {
+                                        continue;
+                                    }
+                                    let tile = scene.slots[slot];
+                                    assert_eq!(tile.width, tile.height);
+                                    assert!(tile.y >= plate.y && tile.y + tile.height <= plate.y + plate.height);
+                                    let bounds = view.rect(tile.x, tile.y, tile.x + tile.width, tile.y + tile.height);
+                                    let (along, depth) = view.pos((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
+                                    assert_eq!(scene.hit(along, depth), Some(slot));
+                                    if slot == 0 {
+                                        assert!(scene.left_segment_insertion(along, depth).is_some());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     #[test]
     fn anchor_obeys_each_work_area_and_its_origin() {
         let work = RECT {

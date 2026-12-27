@@ -16,6 +16,7 @@ pub(super) unsafe fn dock(
         rect(dl, dt, dr, db)
     };
     let sf = s.surface((scale * 96.).round() as u32);
+    let reflection = s.reflection_start();
     let [l, t, r, b] = sf.bounds.map(|x| x as f32 / scale);
     p.rounded(map(l, t, r, b), sf.radius_dip, 0xffffff, 1. / 255.);
     for (n, i) in [1, 2, 3].into_iter().enumerate() {
@@ -32,7 +33,7 @@ pub(super) unsafe fn dock(
             if mirror {
                 p.icon(
                     n,
-                    map(r.x, 152., r.x + r.width, 152. + r.height),
+                    map(r.x, reflection, r.x + r.width, reflection + r.height),
                     Some(v.dock_edge),
                 );
             }
@@ -271,17 +272,19 @@ pub(super) unsafe fn dock(
             if mirror {
                 p.pin(
                     art.generation(),
-                    map(r.x, 152., r.x + r.width, 152. + r.height),
+                    map(r.x, reflection, r.x + r.width, reflection + r.height),
                     Some(v.dock_edge),
                 );
             }
         }
     }
     if let Some(x) = s.drag_marker {
-        p.rounded(map(x - 1.5, 74., x + 1.5, 151.), 1.5, 0x8de6ff, 0.96);
+        p.rounded(map(x - 1.5, s.bar_top() + 2., x + 1.5, reflection - 1.), 1.5, 0x8de6ff, 0.96);
     }
     // Draw crisp running indicator dots beneath every running app icon (both pinned and live-running segments)
     let mut any_running_dot = false;
+    let offset = s.indicator_offset();
+    let indicator = |left, top: f32, right, bottom: f32| map(left, top + offset, right, bottom + offset);
     for &id in &s.order {
         let attention = s.needs_attention(id);
         if attention || s.launching(id) {
@@ -295,7 +298,7 @@ pub(super) unsafe fn dock(
                 (false, true) => 0x0062bc,
                 (false, false) => 0x65d7ff,
             };
-            p.rounded(map(center - half, depth - 2.3, center + half, depth + 2.3), 2.3, color, 1.0);
+            p.rounded(indicator(center - half, depth - 2.3, center + half, depth + 2.3), 2.3, color, 1.0);
             any_running_dot = true;
         } else {
             let count = s.window_count(id).min(3);
@@ -304,13 +307,13 @@ pub(super) unsafe fn dock(
             for index in 0..count {
                 let position = center + (index as f32 - (count as f32 - 1.0) * 0.5) * 6.5;
                 if !macos_style {
-                    p.rounded(map(position - 2.2, 157., position + 2.2, 161.4), 2.2, 0xffffff, 0.90);
+                    p.rounded(indicator(position - 2.2, 157., position + 2.2, 161.4), 2.2, 0xffffff, 0.90);
                 } else if is_light {
-                    p.rounded(map(position - 2.4, 164.3, position + 2.4, 169.1), 2.4, 0xffffff, 0.45);
-                    p.rounded(map(position - 1.9, 164.8, position + 1.9, 168.6), 1.9, 0x1e2430, 0.84);
+                    p.rounded(indicator(position - 2.4, 164.3, position + 2.4, 169.1), 2.4, 0xffffff, 0.45);
+                    p.rounded(indicator(position - 1.9, 164.8, position + 1.9, 168.6), 1.9, 0x1e2430, 0.84);
                 } else {
-                    p.rounded(map(position - 2.5, 164.2, position + 2.5, 169.2), 2.5, 0x000000, 0.42);
-                    p.rounded(map(position - 1.9, 164.8, position + 1.9, 168.6), 1.9, 0xf8fafc, 0.96);
+                    p.rounded(indicator(position - 2.5, 164.2, position + 2.5, 169.2), 2.5, 0x000000, 0.42);
+                    p.rounded(indicator(position - 1.9, 164.8, position + 1.9, 168.6), 1.9, 0xf8fafc, 0.96);
                 }
             }
             any_running_dot |= count != 0;
@@ -319,7 +322,23 @@ pub(super) unsafe fn dock(
     if !any_running_dot {
         if let Some(r) = selected.and_then(|i| s.slots.get(i)) {
             let x = r.x + r.width / 2.;
-            p.rounded(map(x - 2., 157., x + 2., 161.), 2., 0xffffff, 0.85);
+            p.rounded(indicator(x - 2., 157., x + 2., 161.), 2., 0xffffff, 0.85);
+        }
+    }
+    if v.edge && s.edit.is_some() {
+        for (grip, area) in s.grips() {
+            let right = area.x + area.width;
+            let bottom = area.y + area.height;
+            let bounds = map(area.x, area.y, right, bottom);
+            let (pad_x, pad_y) = if grip.along() { (5., 7.) } else { (10., 6.) };
+            p.rounded(bounds, 7., 0x102039, 0.98);
+            p.rounded_stroke(bounds, 7., 0xffffff, 0.72, 1.);
+            p.rounded(
+                map(area.x + pad_x, area.y + pad_y, right - pad_x, bottom - pad_y),
+                2.,
+                if macos_style { 0xf7f8ff } else { 0x63dcff },
+                1.,
+            );
         }
     }
 }

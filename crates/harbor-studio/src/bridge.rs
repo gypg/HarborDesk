@@ -789,6 +789,8 @@ impl StudioBridge {
                 "edge": shell_state.dock_edge,
                 "reflection": shell_state.dock_reflection,
                 "motion": shell_state.dock_motion(),
+                "size": shell_state.dock_size(),
+                "minimumLength": dock_minimum_length(),
                 "theme": saved_dock_theme,
                 "wallpaperTint": shell_state.dock_wallpaper_tint(),
                 "startupMode": startup_mode,
@@ -1085,6 +1087,40 @@ impl StudioBridge {
                         (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()}))
                     }
                 }
+            }
+            "previewDockSize" | "setDockSize" => {
+                use harbor_app_preferences::shell_state::{save_dock_size, DockSize};
+                let preview = req.action == "previewDockSize";
+                if preview && req.payload["cancel"] == true {
+                    post_dock_command(PREVIEW_DOCK_SIZE, 0);
+                    return (None, json!({"type":"result","replyTo":id,"ok":true}));
+                }
+                let classic = match req.payload["style"].as_str() {
+                    Some("macos") => true,
+                    Some("fusion") => false,
+                    _ => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"未知的桌面风格"})),
+                };
+                let Some(size) = serde_json::from_value::<DockSize>(req.payload["size"].clone()).ok()
+                    .filter(|value| *value == value.constrained(classic)) else {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"Dock 尺寸无效"}));
+                };
+                if preview {
+                    post_dock_command(PREVIEW_DOCK_SIZE, size.preview_code(classic) as isize);
+                    return (None, json!({"type":"result","replyTo":id,"ok":true}));
+                }
+                let saved = save_dock_size(classic, size);
+                send_dock_command(SYNC_DOCK_SIZE);
+                match saved {
+                    Ok(()) => (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()})),
+                    Err(error) => (None, json!({"type":"result","replyTo":id,"ok":false,"error":error,"state":self.full_state_json()})),
+                }
+            }
+            "editDockSize" => {
+                let command = if req.payload["plate"] == true { EDIT_DOCK_PLATE } else { EDIT_DOCK_SCALE };
+                if dock_minimum_length() == 0 || !is_dock_visible() || !post_dock_command(command, 0) {
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请先显示贴边 Dock"}));
+                }
+                (None, json!({"type":"result","replyTo":id,"ok":true}))
             }
             "setDockMotion" => {
                 let (Some(kind), Some(enabled), Some(style)) = (
@@ -5569,13 +5605,14 @@ fn launch_allowlisted_panel(flag: &str, extra: Option<&str>) -> Result<(), Strin
 }
 
 #[cfg(windows)]
-pub(crate) fn is_dock_running() -> bool {
+fn dock_window() -> windows_sys::Win32::Foundation::HWND {
     use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
-    let cls: Vec<u16> = "HarborDesk.IndependentDock.Interactive"
-        .encode_utf16()
-        .chain([0])
-        .collect();
-    unsafe { FindWindowW(cls.as_ptr(), std::ptr::null()) != 0 }
+    unsafe { FindWindowW(windows_sys::core::w!("HarborDesk.IndependentDock.Interactive"), std::ptr::null()) }
+}
+
+#[cfg(windows)]
+pub(crate) fn is_dock_running() -> bool {
+    dock_window() != 0
 }
 
 #[cfg(not(windows))]
@@ -5588,18 +5625,31 @@ pub const SYNC_DOCK_MATERIAL: usize = 8190;
 pub const SYNC_DOCK_THEME: usize = 8191;
 pub const OPEN_SPOTLIGHT: usize = 8192;
 pub const OPEN_WINDOW_OVERVIEW: usize = 8193;
+pub const PREVIEW_DOCK_SIZE: usize = 8194;
+pub const SYNC_DOCK_SIZE: usize = 8195;
+pub const EDIT_DOCK_SCALE: usize = 8196;
+pub const EDIT_DOCK_PLATE: usize = 8197;
+#[cfg(windows)]
+pub const DOCK_MIN_LENGTH: *const u16 = windows_sys::core::w!("HarborDock.MinimumLengthPercent.v1");
 #[cfg(windows)]
 pub const DOCK_TEMPORARILY_HIDDEN: *const u16 = windows_sys::core::w!("HarborDock.TemporarilyHidden.v1");
 
+fn dock_minimum_length() -> u8 {
+    #[cfg(windows)]
+    unsafe {
+        let dock = dock_window();
+        if dock != 0 {
+            return windows_sys::Win32::UI::WindowsAndMessaging::GetPropW(dock, DOCK_MIN_LENGTH).clamp(0, 100) as u8;
+        }
+    }
+    0
+}
+
 #[cfg(windows)]
 fn is_dock_visible() -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, GetPropW, IsWindowVisible};
-    let cls: Vec<u16> = "HarborDesk.IndependentDock.Interactive"
-        .encode_utf16()
-        .chain([0])
-        .collect();
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetPropW, IsWindowVisible};
     unsafe {
-        let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
+        let hwnd = dock_window();
         hwnd != 0 && (IsWindowVisible(hwnd) != 0 || GetPropW(hwnd, DOCK_TEMPORARILY_HIDDEN) != 0)
     }
 }
@@ -5732,23 +5782,23 @@ fn close_activity_island() {
 #[cfg(not(windows))]
 fn close_activity_island() {}
 
-#[cfg(windows)]
 fn send_dock_command(cmd_id: usize) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_COMMAND};
-    let cls: Vec<u16> = "HarborDesk.IndependentDock.Interactive"
-        .encode_utf16()
-        .chain([0])
-        .collect();
+    post_dock_command(cmd_id, 0);
+}
+
+#[cfg(windows)]
+fn post_dock_command(cmd_id: usize, payload: isize) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_COMMAND};
     unsafe {
-        let hwnd = FindWindowW(cls.as_ptr(), std::ptr::null());
-        if hwnd != 0 {
-            let _ = PostMessageW(hwnd, WM_COMMAND, cmd_id, 0);
-        }
+        let hwnd = dock_window();
+        hwnd != 0 && PostMessageW(hwnd, WM_COMMAND, cmd_id, payload) != 0
     }
 }
 
 #[cfg(not(windows))]
-fn send_dock_command(_cmd_id: usize) {}
+fn post_dock_command(_cmd_id: usize, _payload: isize) -> bool {
+    false
+}
 
 #[cfg(windows)]
 fn open_windows_settings(page: &str) -> Result<(), String> {

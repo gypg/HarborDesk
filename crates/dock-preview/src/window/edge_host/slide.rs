@@ -41,7 +41,12 @@ impl Slide {
 
     pub fn view(&self, mut view: View) -> View {
         let progress = self.position;
-        let offset = view.px((1.0 - progress * progress * (3.0 - 2.0 * progress)) * 126.0);
+        let depth = match view.dock_edge {
+            Edge::Top | Edge::Bottom => view.h,
+            Edge::Left | Edge::Right => view.w,
+        };
+        let travel = (depth - view.px(18.)).max(view.px(126.));
+        let offset = ((1.0 - progress * progress * (3.0 - 2.0 * progress)) * travel as f32).round() as i32;
         match view.dock_edge {
             Edge::Bottom => view.oy += offset,
             Edge::Top => view.oy -= offset,

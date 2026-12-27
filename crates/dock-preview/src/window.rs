@@ -21,6 +21,7 @@ mod polling;
 pub(crate) mod preview_qa;
 #[cfg(test)]
 mod session_qa;
+mod sizing;
 mod startup_pref;
 mod theme_pref;
 mod theme_qa;
@@ -117,6 +118,8 @@ struct Ui {
     back: Backdrop,
     reflection: bool,
     macos_style: bool,
+    dock_size: harbor_app_preferences::shell_state::DockSize,
+    sizing: sizing::Editor,
     motion: harbor_app_preferences::shell_state::DockMotion,
     corners: hot_corners::State,
     shell_message: u32,
@@ -152,6 +155,7 @@ impl Ui {
 
     unsafe fn apply_behavior(&mut self, shell: &harbor_app_preferences::ShellState) {
         self.motion = shell.dock_motion();
+        self.dock_size = shell.dock_size();
         self.corners.configure(shell.hot_corners());
         self.reduced = self.motion.reduced || system_reduced();
         self.reflection = shell.dock_reflection;
@@ -228,21 +232,9 @@ unsafe fn sync_running_apps(h: HWND) {
     if !edge_host::active() || modern_menu::is_open() {
         return;
     }
-    let mut mi: MONITORINFO = zeroed();
-    mi.cbSize = size_of::<MONITORINFO>() as u32;
-    let max_canvas_w = if GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut mi) != 0 {
-        let dpi = GetDpiForWindow(h).max(96) as f32;
-        let span = match edge_host::current_edge() {
-            Edge::Left | Edge::Right => mi.rcWork.bottom - mi.rcWork.top,
-            _ => mi.rcWork.right - mi.rcWork.left,
-        };
-        (span as f32 * 96.0 / dpi - 40.0).max(WIDTH as f32)
-    } else {
-        1480.0
-    };
     let resized = with(|u| {
         // Never mutate scene slots mid-drag
-        if u.pressed.is_some() {
+        if u.pressed.is_some() || u.sizing.dragging() {
             return None;
         }
         let pinned_keys = crate::running_apps::pinned_keys(&u.layout);
@@ -255,7 +247,6 @@ unsafe fn sync_running_apps(h: HWND) {
         let recent = u.recent.visible(&pinned_keys, &windows);
         let mut sig: Vec<String> = apps.iter().map(|app| app.key.clone()).collect();
         sig.extend(recent.iter().map(|app| format!("recent:{}", app.key)));
-        sig.push(format!("width:{max_canvas_w}"));
         let trash_count = if u.macos_style {
             let (cnt, _) = crate::actions::query_recycle_bin();
             sig.push(format!("macos_trash:{cnt}"));
@@ -270,7 +261,8 @@ unsafe fn sync_running_apps(h: HWND) {
         u.running_signature = sig;
         u.scene.set_trash_count(trash_count);
         u.selected = u.selected.filter(|&slot| u.scene.is_layout_item(slot));
-        let changed_width = u.scene.sync_running(&u.layout, &apps, &recent, windows, max_canvas_w);
+        let changed_width = u.scene.sync_running(&u.layout, &apps, &recent, windows, WIDTH as f32);
+        sizing::publish_minimum(h, &u.scene);
         u.scene.set_trash_count(trash_count);
         Some(changed_width)
     })
@@ -485,6 +477,15 @@ fn layout_edge(edge: &str) -> Edge {
 }
 
 unsafe fn command(h: HWND, id: u32) {
+    use harbor_studio::bridge::{EDIT_DOCK_PLATE, EDIT_DOCK_SCALE, SYNC_DOCK_SIZE};
+    match id as usize {
+        EDIT_DOCK_SCALE | EDIT_DOCK_PLATE => return sizing::begin(h, id as usize),
+        SYNC_DOCK_SIZE => return sizing::reload(h),
+        _ => {}
+    }
+    if matches!(id, 113 | 121..=124 | 182 | 187 | 188) || id as usize == harbor_studio::quick_setup::APPLY_SAVED_LAYOUT {
+        sizing::cancel(h);
+    }
     if let Some(action) = crate::actions::panel(id) {
         input::dispatch(h, 6, action);
         return;
@@ -520,8 +521,13 @@ unsafe fn command(h: HWND, id: u32) {
     }
     if id as usize == harbor_studio::bridge::SYNC_DOCK_BEHAVIOR {
         let shell = harbor_app_preferences::shell_state::load_from_env();
+        sizing::cancel(h);
+        let changed = with(|ui| ui.dock_size != shell.dock_size()).unwrap_or(false);
         with(|ui| ui.apply_behavior(&shell));
         edge_host::reload(h, &shell);
+        if changed {
+            edge_host::reanchor(h);
+        }
         sync_running_apps(h);
         update_menu(h);
         refresh(h);
@@ -601,7 +607,11 @@ unsafe fn command(h: HWND, id: u32) {
         let interactive = with(|u| u.action_log.is_none()).unwrap_or(false);
         if !interactive {
             if !saved_layout {
-                with(|ui| ui.set_style(id == 188));
+                with(|ui| {
+                    ui.dock_size = Default::default();
+                    ui.set_style(id == 188);
+                });
+                edge_host::reanchor(h);
                 update_menu(h);
             }
             return;
@@ -1026,6 +1036,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_MOUSEMOVE => {
+            if sizing::active() {
+                sizing::moved(h, l);
+                return 0;
+            }
             if pin_ui::moved(h, l) {
                 hover_label::hide();
                 return 0;
@@ -1050,6 +1064,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         LEAVE => {
+            if sizing::active() {
+                with(|ui| ui.tracking = false);
+                return 0;
+            }
             if with(|u| {
                 u.tracking = false;
                 u.scene.pointer(None)
@@ -1060,15 +1078,24 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             hover_label::hide();
             0
         }
-        WM_LBUTTONDOWN => {
-            input::down(h, l);
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+            if sizing::active() {
+                sizing::down(h, l, msg == WM_LBUTTONDBLCLK);
+            } else {
+                input::down(h, l);
+            }
             0
         }
         WM_LBUTTONUP => {
-            input::up(h, l);
+            if sizing::active() {
+                sizing::up(h, l);
+            } else {
+                input::up(h, l);
+            }
             0
         }
         WM_CANCELMODE | WM_CAPTURECHANGED => {
+            sizing::lost_capture(h);
             pin_ui::cancel(h);
             if with(|u| u.scene.set_pressed(None)) == Some(true) {
                 animate(h);
@@ -1077,6 +1104,9 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             DefWindowProcW(h, msg, w, l)
         }
         WM_CONTEXTMENU => {
+            if sizing::cancel(h) {
+                return 0;
+            }
             if pin_ui::cancel(h) {
                 if GetCapture() == h {
                     ReleaseCapture();
@@ -1092,6 +1122,9 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_KEYDOWN => {
             let key = w as u32;
+            if key == 27 && sizing::cancel(h) {
+                return 0;
+            }
             if key == 27 && pin_ui::cancel(h) {
                 if GetCapture() == h {
                     ReleaseCapture();
@@ -1146,6 +1179,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             }
             0
         }
+        WM_COMMAND if w == harbor_studio::bridge::PREVIEW_DOCK_SIZE => {
+            sizing::preview(h, l as usize);
+            0
+        }
         WM_COMMAND => {
             command(h, (w & 0xffff) as u32);
             0
@@ -1173,6 +1210,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         edge_host::REANCHOR => {
+            sizing::cancel(h);
             edge_host::reanchor(h);
             0
         }
@@ -1184,6 +1222,13 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_TIMER if w == TICK => {
             advance(h);
+            0
+        }
+        WM_TIMER if w == sizing::TIMEOUT => {
+            if with(|ui| ui.sizing.dragging()) != Some(true) {
+                KillTimer(h, sizing::TIMEOUT);
+                sizing::cancel(h);
+            }
             0
         }
         WM_TIMER if w == feedback::CLEAR_LAUNCH => {
@@ -1234,8 +1279,13 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_TIMER if w == EDGE_SUMMON_TIMER && polling::covered() => 0,
         WM_TIMER if w == EDGE_SUMMON_TIMER => {
+            if sizing::active() && GetAsyncKeyState(VK_ESCAPE as i32) < 0 {
+                sizing::cancel(h);
+            }
             edge_host::poll_edge_summon(h);
-            window_preview::tick(h);
+            if !sizing::active() {
+                window_preview::tick(h);
+            }
             hover_label::sync(h);
             hot_corners::poll(h);
             0
@@ -1271,6 +1321,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_DISPLAYCHANGE => {
+            sizing::cancel(h);
             harbor_app_preferences::display::invalidate();
             display::queue(h, false);
             0
@@ -1310,6 +1361,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             1
         }
         WM_DPICHANGED => {
+            sizing::cancel(h);
             if l != 0 {
                 let r = *(l as *const RECT);
                 SetWindowPos(
@@ -1348,6 +1400,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             }
             KillTimer(h, RUNNING_POLL_TIMER);
             KillTimer(h, EDGE_SUMMON_TIMER);
+            KillTimer(h, sizing::TIMEOUT);
             feedback::release(h);
             hover_label::destroy();
             window_preview::destroy();
@@ -1378,7 +1431,7 @@ unsafe fn create() -> Result<HWND, String> {
     let inst = GetModuleHandleW(null());
     let cls = wide("HarborDesk.IndependentDock.Interactive");
     let wc = WNDCLASSW {
-        style: CS_HREDRAW | CS_VREDRAW,
+        style: CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS,
         lpfnWndProc: Some(proc_),
         hInstance: inst,
         lpszClassName: cls.as_ptr(),
@@ -1650,6 +1703,8 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             back: Backdrop::Harbor,
             reflection: saved_shell.dock_reflection,
             macos_style: is_interactive(&how) && saved_shell.desktop_style == "macos",
+            dock_size: saved_shell.dock_size(),
+            sizing: sizing::Editor::default(),
             reduced: system_reduced() || saved_shell.dock_motion().reduced,
             motion: saved_shell.dock_motion(),
             corners: hot_corners::State::new(saved_shell.hot_corners()),
@@ -1677,6 +1732,18 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         };
         UI.with(|s| *s.borrow_mut() = Some(state));
         let h = create()?;
+        let _desktop_guard = if is_interactive(&how) {
+            match crate::desktop_guard::start() {
+                Ok(guard) => guard,
+                Err(error) => {
+                    DestroyWindow(h);
+                    UI.with(|slot| slot.borrow_mut().take());
+                    return Err(format!("桌面恢复保护启动失败，已取消本次接管：{error}"));
+                }
+            }
+        } else {
+            None
+        };
         let live = Live::new(h);
         with(|u| match live {
             Ok(l) => u.live = Some(l),

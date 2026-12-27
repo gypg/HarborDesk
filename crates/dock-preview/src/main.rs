@@ -6,6 +6,7 @@ mod callback_handoff;
 mod reminders;
 mod capture;
 mod chrome;
+mod desktop_guard;
 mod desktop_icons;
 mod edge;
 mod foreground;
@@ -262,6 +263,11 @@ fn should_show_gui_error(args: &[OsString]) -> bool {
 }
 fn run(args: &[OsString]) -> Result<(), String> {
     use harbor_app_preferences::trial;
+    if let [flag, parameters @ ..] = args {
+        if flag == desktop_guard::MODE {
+            return desktop_guard::watch(parameters);
+        }
+    }
     if trial::active() && matches!(args.first().and_then(|flag| flag.to_str()),
         Some("--settings" | "--taskbar" | "--desktop-icons" | "--wallpaper" | "--recover-desktop" | "--updates")) {
         return Err(trial::READ_ONLY.into());
@@ -279,7 +285,13 @@ fn run(args: &[OsString]) -> Result<(), String> {
         _ => {}
     }
     let is_dock_host = is_dock_host_args(args);
-    if matches!(args, [flag] if flag == "--recover-desktop") {
+    let recovery = matches!(args, [flag] if flag == "--recover-desktop");
+    let _desktop_owner = if (is_dock_host || recovery) && !trial::active() {
+        Some(desktop_guard::claim()?)
+    } else {
+        None
+    };
+    if recovery {
         if verified_dock_window()? != 0 {
             return Err("请先退出正在运行的 HarborDock，再执行桌面恢复".into());
         }

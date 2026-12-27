@@ -49,12 +49,12 @@ impl View {
         let vertical = edge && matches!(dock_edge, Edge::Left | Edge::Right);
         let logical_h = if edge { EDGE_H } else { CLIENT_H };
         let (along_px, depth_px) = if vertical { (h, w) } else { (w, h) };
-        let dpi = ((96.0 * along_px as f64 / canvas_width.max(WIDTH as f32) as f64)
+        let dpi = ((96.0 * along_px as f64 / canvas_width.max(1.) as f64)
             .min(96.0 * depth_px as f64 / logical_h as f64)
             .round() as u32)
             .clamp(48, 384);
         let sw = if edge {
-            (canvas_width.max(WIDTH as f32) * dpi as f32 / 96.0).round() as usize
+            (canvas_width.max(1.) * dpi as f32 / 96.0).round() as usize
         } else {
             wh(dpi)[0]
         };

@@ -228,6 +228,48 @@ pub fn normalize_update_mirror_url(raw: &str) -> Result<String, String> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DockSize {
+    pub scale: u8,
+    pub length: u8,
+    pub thickness: u8,
+}
+
+impl Default for DockSize {
+    fn default() -> Self {
+        Self {
+            scale: 100,
+            length: 0,
+            thickness: 100,
+        }
+    }
+}
+
+impl DockSize {
+    pub fn constrained(self, classic: bool) -> Self {
+        Self {
+            scale: self.scale.clamp(70, 140),
+            length: self.length.min(100),
+            thickness: if classic {
+                self.thickness.clamp(91, 200)
+            } else {
+                self.thickness.clamp(70, 150)
+            },
+        }
+    }
+
+    pub fn preview_code(self, classic: bool) -> usize {
+        u32::from_le_bytes([self.scale, self.length, self.thickness, u8::from(classic)]) as usize
+    }
+
+    pub fn from_preview(code: usize, classic: bool) -> Option<Self> {
+        let [scale, length, thickness, style] = u32::try_from(code).ok()?.to_le_bytes();
+        let size = Self { scale, length, thickness };
+        (style == u8::from(classic) && size == size.constrained(classic)).then_some(size)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct DockMotion {
     pub launch: bool,
@@ -354,6 +396,10 @@ pub struct ShellState {
     #[serde(deserialize_with = "optional_setting")]
     pub classic_wallpaper_tint: bool,
     #[serde(deserialize_with = "optional_setting")]
+    pub fusion_dock_size: DockSize,
+    #[serde(deserialize_with = "optional_setting")]
+    pub classic_dock_size: DockSize,
+    #[serde(deserialize_with = "optional_setting")]
     pub fusion_motion: DockMotion,
     #[serde(deserialize_with = "optional_setting")]
     pub classic_motion: DockMotion,
@@ -429,6 +475,8 @@ impl Default for ShellState {
             dock_original_macos: None,
             fusion_wallpaper_tint: false,
             classic_wallpaper_tint: false,
+            fusion_dock_size: DockSize::default(),
+            classic_dock_size: DockSize::default(),
             fusion_motion: DockMotion::default(),
             classic_motion: DockMotion::default(),
             island_enabled: true,
@@ -488,6 +536,14 @@ impl ShellState {
                 "fusion" => self.fusion_wallpaper_tint = enabled,
                 _ => {}
             }
+        }
+    }
+
+    pub fn dock_size(&self) -> DockSize {
+        if self.desktop_style == "macos" {
+            self.classic_dock_size
+        } else {
+            self.fusion_dock_size
         }
     }
 
@@ -609,6 +665,8 @@ impl ShellState {
             _ => "fusion",
         };
         self.desktop_style = normalized_style.to_string();
+        self.fusion_dock_size = self.fusion_dock_size.constrained(false);
+        self.classic_dock_size = self.classic_dock_size.constrained(true);
         self.dock_original_macos.get_or_insert(normalized_style == "macos");
         let normalized_edge = match self.dock_edge.trim().to_ascii_lowercase().as_str() {
             "top" => "top",
@@ -790,6 +848,27 @@ pub fn update_in_env(mutate: impl FnOnce(&mut ShellState)) -> Result<ShellState,
     update_in(&root, mutate)
 }
 
+pub fn save_dock_size(classic: bool, size: DockSize) -> Result<(), String> {
+    if size != size.constrained(classic) {
+        return Err("Dock 尺寸超出可调范围".into());
+    }
+    let root = local_app_data_from_env().ok_or("LOCALAPPDATA 未设置")?;
+    let _guard = STATE_IO_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let mut current = load_in(&root);
+    if (current.desktop_style == "macos") != classic {
+        return Err("桌面风格已切换，请重新调整尺寸".into());
+    }
+    if current.dock_size() == size {
+        return Ok(());
+    }
+    if classic {
+        current.classic_dock_size = size;
+    } else {
+        current.fusion_dock_size = size;
+    }
+    save_in_locked(&root, &current)
+}
+
 #[cfg(windows)]
 fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
@@ -830,6 +909,46 @@ fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dock_size_preserves_old_profiles_and_validates_style_and_ranges() {
+        let mut state: ShellState = serde_json::from_value(serde_json::json!({
+            "classicDockSize":{"scale":220,"length":120,"thickness":12},
+            "fusionDockSize":{"scale":"large"}, "dockEdge":"top"
+        })).unwrap();
+        state = state.sanitized();
+        assert_eq!(state.dock_edge, "top");
+        assert_eq!(state.dock_size(), DockSize::default());
+        state.set_desktop_style(true);
+        let size = state.dock_size();
+        assert_eq!(size, DockSize { scale: 140, length: 100, thickness: 91 });
+        assert_eq!(DockSize::from_preview(size.preview_code(true), true), Some(size));
+        assert_eq!(DockSize::from_preview(size.preview_code(true), false), None);
+        assert_eq!(DockSize::from_preview(usize::MAX, true), None);
+        assert_eq!(DockSize::from_preview(0, false), None);
+        let legacy: ShellState = serde_json::from_str("{\"desktopStyle\":\"macos\"}").unwrap();
+        assert_eq!(legacy.dock_size(), DockSize::default());
+    }
+
+    #[test]
+    fn dock_size_round_trips_independently_across_styles() {
+        let root = temp_root("style-size");
+        let original = serde_json::json!({
+            "fusionDockSize":{"scale":120,"length":88,"thickness":80},
+            "classicDockSize":{"scale":85,"length":0,"thickness":125},
+            "dockEdge":"right", "dockReflection":false
+        });
+        let mut state: ShellState = serde_json::from_value(original.clone()).unwrap();
+        state.set_desktop_style(true);
+        save_in(&root, &state).unwrap();
+        let reopened = update_in(&root, |shell| shell.set_desktop_style(false)).unwrap();
+        let saved = serde_json::to_value(load_in(&root)).unwrap();
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(reopened.dock_edge, "right");
+        assert!(!reopened.dock_reflection);
+        assert_eq!(saved["fusionDockSize"], original["fusionDockSize"]);
+        assert_eq!(saved["classicDockSize"], original["classicDockSize"]);
+    }
 
     #[test]
     fn wallpaper_tint_is_opt_in_and_round_trips_per_style() {

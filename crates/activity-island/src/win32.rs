@@ -38,7 +38,10 @@ use windows_sys::Win32::{
 };
 
 mod canvas;
+#[cfg(test)]
+mod drag_tests;
 mod menu;
+mod movement;
 mod notices;
 mod spring;
 pub mod stash;
@@ -719,9 +722,7 @@ struct State {
     outside_lbtn_was_down: bool,
     expanded_at: std::time::Instant,
     expanded_fg: HWND,
-    dragging: bool,
-    drag_offset_x: i32,
-    drag_offset_y: i32,
+    movement: Option<movement::Press>,
     anchor_center_x: i32,
     anchor_top_y: i32,
     has_anchor: bool,
@@ -816,7 +817,7 @@ impl State {
     }
 
     fn active_toast(&self) -> Option<&Toast> {
-        self.notices.active(std::time::Instant::now(), self.reminder.is_some() || self.hovered || self.menu_open || self.dragging)
+        self.notices.active(std::time::Instant::now(), self.reminder.is_some() || self.hovered || self.menu_open || self.movement.is_some())
     }
 
     fn suspended(&self) -> bool {
@@ -939,7 +940,7 @@ fn should_hide_idle(s: &State) -> bool {
         && !s.active
         && s.primary().is_none()
         && !s.menu_open
-        && !s.dragging
+        && s.movement.is_none()
         && s.active_toast().is_none()
         && s.reminder.is_none()
 }
@@ -1319,7 +1320,7 @@ fn build_model(s: &State) -> RenderModel {
         album_art,
         media_progress,
         can_seek: s.seek_target().is_some(),
-        snap_center_guide: s.dragging && s.snap_center_guide,
+        snap_center_guide: s.movement.is_some() && s.snap_center_guide,
         toast_text,
         toast_accent,
         toast_is_check,
@@ -1647,7 +1648,7 @@ fn present_now(hwnd: HWND) {
         || s.last_monitor_area.bottom != area.bottom
     {
         s.last_monitor_area = area;
-        s.has_anchor = false;
+        s.has_anchor = s.movement.is_some_and(|press| press.moved);
     }
     s.scale = compute_scale(&s, &area);
     let scale = s.scale;
@@ -1674,18 +1675,25 @@ fn present_now(hwnd: HWND) {
     let pad_x_px = (PAD_X * scale).round() as i32;
     let pad_top_px = (PAD_TOP * scale).round() as i32;
     let pad_bot_px = (PAD_BOTTOM * scale).round() as i32;
+    let min_x = area.left - pad_x_px;
+    let min_y = area.top - pad_top_px;
     let screen_x = (s.anchor_center_x - total_w_px / 2)
-        .clamp(area.left - pad_x_px, area.right - total_w_px + pad_x_px);
+        .clamp(min_x, (area.right - total_w_px + pad_x_px).max(min_x));
     let base_screen_y = (s.anchor_top_y - pad_top_px)
-        .clamp(area.top - pad_top_px, area.bottom - total_h_px + pad_bot_px);
+        .clamp(min_y, (area.bottom - total_h_px + pad_bot_px).max(min_y));
+    if s.movement.is_some_and(|press| press.moved) {
+        s.anchor_center_x = screen_x + total_w_px / 2;
+        s.anchor_top_y = base_screen_y + pad_top_px;
+    }
     let hide_lift_px =
         ((model.pill_h + PAD_TOP + 16.0) * scale * model.hide_t.clamp(0.0, 1.0)).round() as i32;
     let screen_y = base_screen_y - hide_lift_px;
-    if s.canvas.is_none() {
-        s.canvas = unsafe { IslandCanvas::new().ok() };
-    }
-    if let Some(canvas) = s.canvas.as_mut() {
+    let canvas = s.canvas.take();
+    drop(s);
+    if let Some(mut canvas) = canvas.or_else(|| unsafe { IslandCanvas::new().ok() }) {
         let presented = unsafe { canvas.present(hwnd, screen_x, screen_y, scale, &model) };
+        let mut s = cell.borrow_mut();
+        s.canvas = Some(canvas);
         if presented && model.has_reminder && model.hide_t < 0.5 {
             s.displayed_reminder_title = model.title_text.clone();
         }
@@ -1925,7 +1933,7 @@ fn refresh_activities(hwnd: HWND, cell: &Slot) {
         let now = std::time::Instant::now();
         if now < state.activity_due { return; }
         state.activity_due = now + std::time::Duration::from_secs(1);
-        let can_present = !state.hovered && !state.expanded && !state.dragging && !state.menu_open && state.reminder.is_none();
+        let can_present = !state.hovered && !state.expanded && state.movement.is_none() && !state.menu_open && state.reminder.is_none();
         let (next, completed) = state.session.poll(can_present);
         let changed = state.activities != next;
         state.activities = next;
@@ -2454,7 +2462,7 @@ unsafe fn sync_hover_timer(hwnd: HWND, pointer_event: bool) {
     let delay = poll_interval_ms(
         state.session_locked,
         state.fullscreen_suppressed || IsIconic(hwnd) != 0 || IsWindowVisible(hwnd) == 0,
-        pointer_event || state.hovered || state.expanded || state.dragging || state.leave_since.is_some(),
+        pointer_event || state.hovered || state.expanded || state.movement.is_some() || state.leave_since.is_some(),
         state.tucked || !state.topmost,
         deadline.map(|due| due.saturating_duration_since(now)),
     );
@@ -2478,12 +2486,16 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
     if cell.borrow().session_locked || IsIconic(hwnd) != 0 {
         return;
     }
+    if cell.borrow().movement.is_some() && GetAsyncKeyState(VK_ESCAPE as i32) < 0 {
+        SendMessageW(hwnd, WM_CANCELMODE, 0, 0);
+    }
     let hide_fs = cell.borrow().hide_fullscreen;
     let fs_now = hide_fs && is_fullscreen_covering_monitor(hwnd);
     let prev_fs = cell.borrow().fullscreen_suppressed;
     if fs_now != prev_fs {
         cell.borrow_mut().fullscreen_suppressed = fs_now;
         if fs_now {
+            SendMessageW(hwnd, WM_CANCELMODE, 0, 0);
             stop_anim(hwnd);
             set_expanded(hwnd, false);
             sync_performance(hwnd, false);
@@ -2521,7 +2533,7 @@ unsafe fn poll_island_hover_and_summon(hwnd: HWND) {
         audio_toast,
     ) = {
         let mut s = cell.borrow_mut();
-        if s.dragging || s.seek.is_some() || s.stash_press.is_some() {
+        if s.movement.is_some() || s.seek.is_some() || s.stash_press.is_some() {
             return;
         }
         let mut monitor_switched = false;
@@ -2831,7 +2843,10 @@ fn hit_at_client(s: &State, client_x: i32, client_y: i32) -> (Option<HitAction>,
 fn key(hwnd: HWND, key_code: usize) -> bool {
     match key_code as u16 {
         VK_ESCAPE => {
-            if unsafe { slot(hwnd) }.is_some_and(|cell| cell.borrow().seek.is_some() || cell.borrow().stash_press.is_some()) {
+            if unsafe { slot(hwnd) }.is_some_and(|cell| {
+                let state = cell.borrow();
+                state.movement.is_some() || state.seek.is_some() || state.stash_press.is_some()
+            }) {
                 unsafe { SendMessageW(hwnd, WM_CANCELMODE, 0, 0); }
                 return true;
             }
@@ -3425,34 +3440,12 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                 present_now(hwnd);
                 return 0;
             }
-            let is_dragging = cell.borrow().dragging;
-            if is_dragging {
-                let mut pt: POINT = zeroed();
-                GetCursorPos(&mut pt);
-                let area = monitor_work_area(hwnd);
-                {
-                    let mut s = cell.borrow_mut();
-                    let scale = s.scale.max(0.25);
-                    let center_x = area.left + (area.right - area.left) / 2;
-                    let default_top = area.top + (8.0 * scale).round() as i32;
-                    let raw_cx = pt.x - s.drag_offset_x;
-                    let raw_top = pt.y - s.drag_offset_y;
-                    let snap_x_thresh = (18.0 * scale).round() as i32;
-                    let snap_y_thresh = (14.0 * scale).round() as i32;
-                    if (raw_cx - center_x).abs() <= snap_x_thresh {
-                        s.anchor_center_x = center_x;
-                        s.snap_center_guide = true;
-                    } else {
-                        s.anchor_center_x = raw_cx;
-                        s.snap_center_guide = false;
-                    }
-                    s.anchor_top_y = if (raw_top - default_top).abs() <= snap_y_thresh {
-                        default_top
-                    } else {
-                        raw_top.max(area.top)
-                    };
+            if cell.borrow().movement.is_some() {
+                if w & 1 != 0 && GetCapture() == hwnd {
+                    movement::update(hwnd, cell, cx, cy);
+                } else {
+                    SendMessageW(hwnd, WM_CANCELMODE, 0, 0);
                 }
-                present_now(hwnd);
                 return 0;
             }
             let mut tme = TRACKMOUSEEVENT {
@@ -3518,26 +3511,20 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             if !in_pill {
                 return 0;
             }
-            let mut pt: POINT = zeroed();
-            GetCursorPos(&mut pt);
-            if DragDetect(hwnd, pt) != 0 {
-                {
-                    let mut s = cell.borrow_mut();
-                    s.dragging = true;
-                    s.drag_offset_x = pt.x - s.anchor_center_x;
-                    s.drag_offset_y = pt.y - s.anchor_top_y;
-                }
-                SetCapture(hwnd);
-            } else if !expanded || (cy as f32 / scale.max(0.25)) <= PAD_TOP + 46.0 {
-                toggle(hwnd);
-            }
+            let can_toggle = !expanded || (cy as f32 / scale.max(0.25)) <= PAD_TOP + 46.0;
+            movement::begin(hwnd, cell, cx, cy, can_toggle);
             0
         }
         WM_CANCELMODE | WM_CAPTURECHANGED => {
             if let Some(cell) = slot(hwnd) {
                 let cancelled = {
                     let mut state = cell.borrow_mut();
-                    state.seek.take().is_some() | state.stash_press.take().is_some()
+                    let moving = state.movement.take().is_some();
+                    if moving {
+                        state.snap_center_guide = false;
+                        state.has_anchor = false;
+                    }
+                    moving | state.seek.take().is_some() | state.stash_press.take().is_some()
                 };
                 if cancelled {
                     cell.borrow_mut().pressed_action = None;
@@ -3552,6 +3539,10 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             let Some(cell) = slot(hwnd) else {
                 return 0;
             };
+            if cell.borrow().movement.is_some() {
+                movement::finish(hwnd, cell, cx, cy);
+                return 0;
+            }
             let seek = cell.borrow_mut().seek.take();
             let file_press = cell.borrow_mut().stash_press.take();
             if let Some(mut drag) = seek {
@@ -3570,28 +3561,8 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             if GetCapture() == hwnd {
                 ReleaseCapture();
             }
-            let (was_drag, pressed, hit) = {
+            let (pressed, hit) = {
                 let mut s = cell.borrow_mut();
-                let wd = s.dragging;
-                s.dragging = false;
-                if wd {
-                    let area = monitor_work_area(hwnd);
-                    let scale = s.scale.max(0.25);
-                    let center_x = area.left + (area.right - area.left) / 2;
-                    let default_top = area.top + (8.0 * scale).round() as i32;
-                    let snapped = s.snap_center_guide;
-                    s.snap_center_guide = false;
-                    s.saved_offset_x = ((s.anchor_center_x - center_x) as f32 / scale).round() as i32;
-                    s.saved_top_y = if (s.anchor_top_y - default_top).abs() <= 2 {
-                        None
-                    } else {
-                        Some(((s.anchor_top_y - area.top).max(0) as f32 / scale).round() as i32)
-                    };
-                    persist_shell_state(&s);
-                    if snapped && !s.expanded {
-                        s.notices.push(ToastKind::Confirmation, "已磁吸居中".into(), 0x38BDF8, false, 1600);
-                    }
-                }
                 let pr = s.pressed_action.take().filter(|action| match action {
                     HitAction::StashOpen(index) => file_press.as_ref().is_some_and(|press| {
                         !press.moved(cx, cy) && s.stash_files.get(s.stash_offset + *index as usize) == Some(&press.path)
@@ -3599,22 +3570,12 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                     _ => true,
                 });
                 let (h, _) = hit_at_client(&s, cx, cy);
-                (wd, pr, h)
+                (pr, h)
             };
-            if was_drag {
-                sync_targets(hwnd, false);
-                return 0;
-            }
-            if !was_drag {
-                if let (Some(a), Some(b)) = (pressed, hit) {
-                    if a == b {
-                        execute_action(hwnd, a);
-                        return 0;
-                    }
-                }
-                if pressed.is_some() {
-                    present_now(hwnd);
-                }
+            if let Some(action) = pressed.filter(|action| hit == Some(*action)) {
+                execute_action(hwnd, action);
+            } else if pressed.is_some() {
+                present_now(hwnd);
             }
             0
         }
@@ -3759,6 +3720,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
             if let (Some(cell), Some(locked)) = (slot(hwnd), harbor_performance_panel::session_lock_change(w)) {
                 cell.borrow_mut().session_locked = locked;
                 if locked {
+                    SendMessageW(hwnd, WM_CANCELMODE, 0, 0);
                     stop_anim(hwnd);
                     sync_performance(hwnd, false);
                     cell.borrow_mut().notices.clear();
@@ -3917,6 +3879,10 @@ impl Drop for WindowClass {
 }
 
 pub(crate) fn run(options: Options) -> Result<(), String> {
+    run_window(options, |_| {})
+}
+
+fn run_window(options: Options, ready: impl FnOnce(HWND)) -> Result<(), String> {
     if !SCALES.contains(&options.scale_percent) {
         return Err("活动小岛缩放必须为 75/100/125/150/200".into());
     }
@@ -4050,9 +4016,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         outside_lbtn_was_down: false,
         expanded_at: std::time::Instant::now(),
         expanded_fg: 0,
-        dragging: false,
-        drag_offset_x: 0,
-        drag_offset_y: 0,
+        movement: None,
         anchor_center_x: 960,
         anchor_top_y: 8,
         has_anchor: false,
@@ -4201,6 +4165,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
             }
         }
         sync_performance(hwnd, true);
+        ready(hwnd);
         let mut reminder_due = std::time::Instant::now();
         while unsafe { IsWindow(hwnd) } != 0 {
             let mut timeout = INFINITE;

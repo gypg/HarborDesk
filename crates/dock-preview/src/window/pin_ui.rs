@@ -24,12 +24,13 @@ fn is_drag_remove_zone(scene: &Scene, key: Key, x: f32, y: f32) -> bool {
     if !matches!(key, Key::App(_) | Key::Folder(_)) {
         return false;
     }
-    let top_bound = harbor_dock_core::surface::HEADROOM - harbor_dock_core::ICON * (harbor_dock_core::MAX_SCALE - 1.0);
+    let top_bound = scene.bar_top() - harbor_dock_core::ICON * (harbor_dock_core::MAX_SCALE - 1.0);
     let bottom_bound = harbor_dock_core::surface::HEADROOM + harbor_dock_core::BAR_HEIGHT;
+    let plate = scene.plate();
     y < top_bound - 72.0
         || y > bottom_bound + 72.0
-        || x < scene.left - 84.0
-        || x > scene.left + scene.width + 84.0
+        || x < plate.x - 84.0
+        || x > plate.x + plate.width + 84.0
 }
 
 pub(super) fn initial(read: bool) -> (Layout, Option<PathBuf>, Option<String>) {
@@ -53,6 +54,7 @@ unsafe fn install(h: HWND, layout: Layout, selected: Option<Key>) {
     let pick = selected.and_then(|k| scene.handle(k));
     with(|u| {
         u.layout = layout;
+        scene.fit_strip(u.scene.strip);
         u.scene = scene;
         u.selected = pick;
         u.running_signature.clear();

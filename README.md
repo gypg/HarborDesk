@@ -23,7 +23,9 @@
 
 ## 为什么选择 HarborDock
 
-正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.8](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.8)。两套风格都可悬停查看同一应用的多扇窗口，或右键「选择窗口」按标题切换。本版改进了 `Win+D` 后 Dock 和组件的恢复。想先保留 Windows 桌面？退出已有副本，在解压目录运行 `HarborDock.exe --try`。试用设置与日常模式分开。应用内更新、安装和回退见[使用说明](docs/使用说明.md)。
+正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.9](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.9)。本版修复灵动岛拖动松手时的闪退，日常 Dock 异常退出后会按接管记录恢复桌面。在「桌面美化 → Dock 栏 → 外观与材质」可整体缩放，也能单独拉长或加厚底板。两套风格分别保存尺寸。
+
+想先保留 Windows 桌面？退出已有副本，在解压目录运行 `HarborDock.exe --try`。试用设置与日常模式分开。应用内更新、安装和回退见[使用说明](docs/使用说明.md)。
 
 HarborDock 以 **Rust + Win32 / Direct3D / Direct2D** 打造低占用常驻核心（Dock、灵动岛、系统状态守护与窗口合成），搭配轻量按需拉起的 **HarborDock Studio 主控台**，在保留系统稳定性的前提下提供完整的桌面美学与日常效率体验：
 

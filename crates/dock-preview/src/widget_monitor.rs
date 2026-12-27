@@ -36,7 +36,7 @@ impl Drop for Ticket {
         while self.child.try_wait().ok().flatten().is_none() && Instant::now()<until {thread::sleep(Duration::from_millis(5));}
     }
 }
-fn parent_pid(pid:u32)->Result<u32,String>{
+pub(crate) fn parent_pid(pid:u32)->Result<u32,String>{
     use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
     unsafe{
         let handle=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);

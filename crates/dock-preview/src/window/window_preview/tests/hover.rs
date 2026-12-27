@@ -121,7 +121,13 @@ unsafe fn check_edge(dock: HWND) -> Result<(), String> {
     edge_host::toggle(dock)?;
     ShowWindow(dock, SW_SHOWNOACTIVATE);
     for classic in [false, true] {
-        with(|ui| ui.set_style(classic));
+        with(|ui| {
+            ui.set_style(classic);
+            ui.dock_size = harbor_app_preferences::shell_state::DockSize {
+                scale: if classic { 125 } else { 85 }, length: 93, thickness: 119,
+            };
+        });
+        edge_host::reanchor(dock);
         sync_running_apps(dock);
         open(dock, 2);
         check_cards(&handles);
