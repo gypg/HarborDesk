@@ -2,7 +2,7 @@ use super::{parse_sha256sums_for_file, ReleaseInfo, GITHUB_REPO, MAX_PACKAGE_BYT
 use serde_json::Value;
 
 impl ReleaseInfo {
-    pub(super) fn match_official_manifest(&self, assets: &[Value]) -> Option<Checksums> {
+    pub(super) fn match_official_manifest(&self, assets: &[Value], current: &str) -> Option<Checksums> {
         let tag = &self.tag_name;
         let archive = &self.asset_name;
         let base = format!("https://github.com/{GITHUB_REPO}/releases/download/{tag}");
@@ -30,7 +30,7 @@ impl ReleaseInfo {
             Some((size, digest.to_ascii_lowercase()))
         };
         let (size, package) = uploaded(archive)?;
-        let (_, executable) = uploaded("HarborDock.exe")?;
+        let (target_size, executable) = uploaded("HarborDock.exe")?;
         let (length, digest) = uploaded("SHA256SUMS.txt")?;
         let sums = format!("{executable}  HarborDock.exe\n{package}  {archive}\n");
         if size != self.asset_size
@@ -39,7 +39,21 @@ impl ReleaseInfo {
         {
             return None;
         }
-        Checksums::parse(&sums, archive)
+        let mut checksums = Checksums::parse(&sums, archive)?;
+        let name = format!("HarborDock-{current}-to-{}-windows-x64.hdelta", self.version);
+        if let Some((length, digest)) = uploaded(&name) {
+            if (64 * 1024..size).contains(&length)
+                && (512 * 1024..=super::delta::LIMIT).contains(&target_size)
+                && length <= super::delta::LIMIT
+                && super::Version::parse(current).is_ok()
+                && super::compare_versions(&self.version, current).is_gt()
+            {
+                checksums.delta = Some(super::delta::Asset {
+                    name, size: length, digest, target_size,
+                });
+            }
+        }
+        Some(checksums)
     }
 
     pub(super) fn prefer_smaller_portable(&mut self, assets: &[Value]) {
@@ -90,7 +104,8 @@ impl ReleaseInfo {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Checksums {
     pub package: String,
-    executable: Option<String>,
+    pub(super) executable: Option<String>,
+    pub(super) delta: Option<super::delta::Asset>,
 }
 
 impl Checksums {
@@ -98,6 +113,7 @@ impl Checksums {
         Some(Self {
             package: parse_sha256sums_for_file(raw, name)?,
             executable: parse_sha256sums_for_file(raw, "HarborDock.exe"),
+            delta: None,
         })
     }
 
@@ -118,6 +134,45 @@ impl Checksums {
 #[cfg(test)]
 mod tests {
     use super::super::*;
+
+    #[test]
+    fn patch_requires_official_exact_base_and_target_and_saves_bytes() {
+        let archive = "HarborDock-1.0.4-windows-x64-public.zip";
+        let patch = "HarborDock-1.0.3-to-1.0.4-windows-x64.hdelta";
+        let base = format!("https://github.com/{GITHUB_REPO}/releases/download/v1.0.4");
+        let entry = |name: &str, size: usize, digest: &str| json!({
+            "name": name, "size": size, "state": "uploaded", "digest": format!("sha256:{digest}"),
+            "browser_download_url": format!("{base}/{name}")
+        });
+        let sums = format!("{}  HarborDock.exe\n{}  {archive}\n", "ab".repeat(32), "cd".repeat(32));
+        let feed = json!({"tag_name":"v1.0.4", "assets":[
+            entry("HarborDock.exe", 25_000_000, &"ab".repeat(32)),
+            entry(archive, 9_000_000, &"cd".repeat(32)),
+            entry("SHA256SUMS.txt", sums.len(), &sha256_bytes(sums.as_bytes())),
+            entry(patch, 2_000_000, &"ef".repeat(32))
+        ]});
+        let mut release = parse_release_feed(&feed.to_string(), false, false).unwrap().unwrap();
+        assert_eq!(release.asset_name, archive);
+        assert!(release.official_checksums.is_none());
+        let mut assets = feed["assets"].as_array().unwrap().clone();
+        let check = |entries: &[Value], current| release.match_official_manifest(entries, current).unwrap().delta;
+        assert_eq!(check(&assets, "1.0.3").unwrap().name, patch);
+        assert!(check(&assets, "1.0.2").is_none());
+        for (key, value) in [
+            ("size", json!(9_000_000)), ("size", json!(0)), ("state", json!("new")),
+            ("digest", Value::Null), ("browser_download_url", json!("https://example.invalid/patch")),
+        ] {
+            let mut changed = assets.clone();
+            changed[3][key] = value;
+            assert!(check(&changed, "1.0.3").is_none());
+        }
+        assets.push(assets[3].clone());
+        assert!(check(&assets, "1.0.3").is_none());
+        assets.pop();
+        release.official_checksums = release.match_official_manifest(&assets, "1.0.3");
+        let saved: ReleaseInfo = serde_json::from_value(json!(release)).unwrap();
+        assert!(saved.official_checksums.is_none());
+    }
 
     #[test]
     fn reuse_requires_the_exact_official_zip_exe_and_manifest_digests() {

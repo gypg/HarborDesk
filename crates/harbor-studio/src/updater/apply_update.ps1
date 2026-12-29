@@ -8,6 +8,7 @@ $ownerId = [int]$env:HD_UPDATE_PID
 $managed = $env:HD_UPDATE_MANAGED -eq '1'
 $archive = $env:HD_UPDATE_ARCHIVE
 $archiveHash = $env:HD_UPDATE_ARCHIVE_HASH
+$previousVersion = $env:HD_UPDATE_CURRENT
 $nextVersion = $env:HD_UPDATE_VERSION
 $toolHash = $env:HD_UPDATE_TOOL_HASH
 $verifierHash = $env:HD_UPDATE_VERIFIER_HASH
@@ -18,7 +19,8 @@ $pending = $target + '.' + $ticket + '.tmp'
 $receipt = $source + '.install.txt'
 $swapped = $false
 $copied = $false
-foreach ($key in 'TARGET','SOURCE','OLD','NEW','DOCK','PID','MANAGED','ARCHIVE','ARCHIVE_HASH','VERSION','TOOL_HASH','VERIFIER_HASH') {
+$ready = $null
+foreach ($key in 'TARGET','SOURCE','OLD','NEW','DOCK','PID','MANAGED','ARCHIVE','ARCHIVE_HASH','CURRENT','VERSION','TOOL_HASH','VERIFIER_HASH') {
     [Environment]::SetEnvironmentVariable(('HD_UPDATE_' + $key), $null, 'Process')
 }
 
@@ -36,6 +38,26 @@ function Confirm-Image([string]$Path, [string]$Expected) {
 function Start-HarborDock {
     $launchArgs = if ($restartDock) { '--edge-dock' } else { '--studio','settings' }
     Start-Process -FilePath $target -ArgumentList $launchArgs -WindowStyle Hidden -PassThru
+}
+
+function Clear-InstalledPayload {
+    if ($nextVersion -notmatch '^\d+\.\d+\.\d+(-preview\.\d+)?$') { return }
+    $local = if ($env:HARBORDOCK_COEXIST_ROOT) { $env:HARBORDOCK_COEXIST_ROOT } else { $env:LOCALAPPDATA }
+    $stage = Join-Path (Join-Path $local 'HarborDesk\updates') $nextVersion
+    if ([IO.Path]::GetDirectoryName($source) -ne $stage -or $target -eq $source -or $target -eq $archive) { return }
+    for ($dir = [IO.DirectoryInfo]::new($stage); $dir; $dir = $dir.Parent) {
+        if (!$dir.Exists -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+    }
+    if ([IO.Path]::GetFileName($source) -cnotin 'HarborDock.unpacked.exe','HarborDock.exe') { return }
+    Confirm-Image $target $newHash
+    Confirm-Image $source $newHash
+    if ($archive) {
+        $allowed = @("HarborDock-$nextVersion-windows-x64-public.zip","HarborDock-$previousVersion-to-$nextVersion-windows-x64.hdelta")
+        if ([IO.Path]::GetDirectoryName($archive) -ne $stage -or [IO.Path]::GetFileName($archive) -cnotin $allowed) { return }
+        Confirm-Image $archive $archiveHash
+        Remove-Item -LiteralPath $archive
+    }
+    Remove-Item -LiteralPath $source
 }
 
 function Switch-Managed([string]$Action, [string]$From, [string]$To) {
@@ -79,10 +101,26 @@ try {
     }
     $swapped = $true
     Confirm-Image $target $newHash
-    $started = Start-HarborDock
-    if ($started.WaitForExit(1200) -and $started.ExitCode -ne 0) { throw 'New program failed to start' }
+    try {
+        $ready = [Threading.EventWaitHandle]::new($false, 'ManualReset', ('Local\HarborDock.Update.' + $ticket))
+        $env:HD_UPDATE_READY = $ticket
+    } catch { $ready = $null }
+    try { $started = Start-HarborDock }
+    finally { [Environment]::SetEnvironmentVariable('HD_UPDATE_READY', $null, 'Process') }
+    $null = $started.WaitForExit(1200)
+    $confirmed = $false
+    for ($attempt = 0; $ready -and !$started.HasExited -and $attempt -lt 150; $attempt++) {
+        if ($ready.WaitOne(200)) {
+            $confirmed = $started.Path -eq $target -and !$started.HasExited
+            break
+        }
+    }
+    if ($started.HasExited -and $started.ExitCode -ne 0) { throw 'New program failed to start' }
     $swapped = $false
     [IO.File]::WriteAllText($receipt, ('installed ' + $ticket))
+    if ($confirmed) {
+        try { Clear-InstalledPayload } catch { }
+    }
     if ($restartDock) {
         Start-Process -FilePath $target -ArgumentList '--studio','settings' -WindowStyle Hidden
     }
@@ -105,6 +143,7 @@ try {
     [IO.File]::WriteAllText($receipt, ('failed ' + $reason))
     exit 1
 } finally {
+    if ($ready) { $ready.Dispose() }
     if ($copied -and [IO.File]::Exists($pending)) {
         Remove-Item -LiteralPath $pending -Force
     }

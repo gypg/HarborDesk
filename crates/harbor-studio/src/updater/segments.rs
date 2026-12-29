@@ -163,17 +163,45 @@ pub(super) fn transfer(
             }
         }
     }
-    let result = transfer_asset(
-        &candidate.url, dest, expected_size, &candidate.transport, cancel, mode,
-        |done, total, retained| {
-            if !seeded || done != retained {
-                progress(done, total, if seeded { 0 } else { retained });
+    let mut remaining = if matches!(mode, DownloadMode::Last) { 2 } else { 0 };
+    let mut size = expected_size;
+    loop {
+        let mut prefix = None;
+        let result = transfer_asset(
+            &candidate.url, dest, size, &candidate.transport, cancel, mode,
+            |done, total, retained| {
+                prefix = (done > retained && done < total).then_some((done, total));
+                if !seeded || done != retained {
+                    progress(done, total, if seeded { 0 } else { retained });
+                }
+            },
+        );
+        match result {
+            Ok(Transfer::Complete(_)) if seeded => return Ok(Transfer::Complete(0)),
+            Err(error) if remaining > 0 && error != "__CANCELLED__" => {
+                let Some((saved, total)) = prefix else { return Err(error) };
+                if std::fs::metadata(dest).map(|file| file.len()).ok() != Some(saved) {
+                    return Err(error);
+                }
+                let message = format!("下载中断，保留 {saved} 字节，正在第 {} 次续传", 3 - remaining);
+                harbor_app_preferences::runtime_log::info("updater", &message);
+                if let Some(mut runtime) = super::active_download(cancel) {
+                    runtime.speed_bps = 0;
+                    runtime.attempt_summary = message;
+                }
+                for _ in 0..(3 - remaining) * 4 {
+                    if cancel.load(AtomicOrdering::Acquire) {
+                        return Err("__CANCELLED__".into());
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                remaining -= 1;
+                mode = DownloadMode::ResumeOnly(saved);
+                seeded = false;
+                size = total;
             }
-        },
-    )?;
-    match result {
-        Transfer::Complete(_) if seeded => Ok(Transfer::Complete(0)),
-        other => Ok(other),
+            other => return other,
+        }
     }
 }
 
@@ -182,6 +210,74 @@ mod tests {
     use super::*;
     use crate::updater::{tests::test_release, UpdateTransport};
     use std::{fs, io::Read, net::TcpListener, sync::Mutex, time::Duration};
+
+    #[test]
+    fn last_route_reconnects_twice_only_if_each_stream_advances() {
+        for (pieces, success) in [
+            (vec![65536, 32768, 65536], true),
+            (vec![65536, 0], false),
+            (vec![32768, 32768, 32768], false),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let candidate = DownloadCandidate {
+                id: "local".into(),
+                label: "local".into(),
+                url: format!("http://{}/app", listener.local_addr().unwrap()),
+                transport: UpdateTransport::DirectNoProxy,
+                mirror_prefix: None,
+            };
+            let file = std::env::temp_dir().join(format!("{}.part", harbor_update_installer::nonce()));
+            let data: Vec<u8> = (0..163840).map(|index| (index % 251) as u8).collect();
+            let total = data.len();
+            let stop = AtomicBool::new(false);
+            let cancel = Arc::new(AtomicBool::new(false));
+            let mut requests = Vec::new();
+            let result = std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    let mut offset = 0;
+                    while !stop.load(AtomicOrdering::Acquire) {
+                        let Ok((mut stream, _)) = listener.accept() else {
+                            std::thread::sleep(Duration::from_millis(1));
+                            continue;
+                        };
+                        stream.set_nonblocking(false).unwrap();
+                        stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+                        let mut buffer = [0; 4096];
+                        let count = stream.read(&mut buffer).unwrap();
+                        let text = String::from_utf8_lossy(&buffer[..count]).to_ascii_lowercase();
+                        let range = text.lines().find_map(|line| line.strip_prefix("range: bytes="));
+                        requests.push(range.map(str::to_owned));
+                        let Some(length) = pieces.get(requests.len() - 1) else {
+                            let _ = stream.write_all(b"HTTP/1.1 503 Stop\r\nContent-Length: 0\r\n\r\n");
+                            break;
+                        };
+                        let status = if offset == 0 { "200 OK".to_owned() } else {
+                            format!("206 Partial Content\r\nContent-Range: bytes {offset}-{}/{total}", total - 1)
+                        };
+                        write!(stream, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", total - offset).unwrap();
+                        stream.write_all(&data[offset..offset + length]).unwrap();
+                        offset += length;
+                    }
+                });
+                let result = transfer(&candidate, &file, total as u64, &cancel, DownloadMode::Last, None, |_, _, _| {});
+                stop.store(true, AtomicOrdering::Release);
+                result
+            });
+            let received = fs::read(&file).unwrap();
+            fs::remove_file(file).unwrap();
+            assert_eq!(received, data[..pieces.iter().sum::<usize>()]);
+            assert_eq!(requests.len(), pieces.len());
+            assert_eq!(requests[0], None);
+            for index in 1..requests.len() {
+                assert_eq!(requests[index], Some(format!("{}-", pieces[..index].iter().sum::<usize>())));
+            }
+            assert_eq!(result.is_ok(), success);
+            if success {
+                assert!(matches!(result, Ok(Transfer::Complete(98304))));
+            }
+        }
+    }
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Case {

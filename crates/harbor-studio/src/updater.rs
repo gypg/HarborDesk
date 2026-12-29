@@ -8,7 +8,10 @@
 use harbor_update_catalog::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+mod delta;
 mod install;
+#[cfg(windows)]
+pub(crate) use install::signal_ready;
 #[cfg(windows)]
 pub mod island;
 mod portable;
@@ -190,14 +193,15 @@ struct ChannelProbePlanItem {
 #[derive(Clone, Debug)]
 struct StagedPackage {
     executable: PathBuf,
-    managed_archive: Option<PathBuf>,
+    archive: Option<PathBuf>,
+    managed: bool,
     package_sha256: String,
     executable_sha256: String,
 }
 
 impl StagedPackage {
     fn required_files_present(&self) -> bool {
-        self.executable.is_file() && self.managed_archive.as_deref().is_none_or(Path::is_file)
+        self.executable.is_file() && (!self.managed || self.archive.as_deref().is_some_and(Path::is_file))
     }
 }
 
@@ -525,7 +529,7 @@ pub fn state_json() -> Value {
         "speedBps": st.speed_bps,
         "verifiedSha256": ready.map(|package| &package.package_sha256),
         "readyToInstall": ready.is_some(),
-        "managedInstall": ready.is_some_and(|package| package.managed_archive.is_some()),
+        "managedInstall": ready.is_some_and(|package| package.managed),
         "error": if missing { "更新包已失效，请重新下载" } else { &st.error },
         "sourceManual": st.source_manual,
         "startupManaged": startup_managed,
@@ -1472,25 +1476,16 @@ fn resolve_channel(
     Ok(ChannelCheck::Complete(Some(release)))
 }
 
-fn complete_tag_assets(
-    release: &mut ReleaseInfo,
+fn fetch_tag_assets(
+    release: &ReleaseInfo,
     candidate: &DownloadCandidate,
-    current_version: &str,
     include_prerelease: bool,
-) {
-    if !release.can_resolve_package() || compare_versions(&release.version, current_version) != Ordering::Greater {
-        return;
-    }
+) -> Option<ReleaseInfo> {
     let api = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/tags/{}", release.tag_name);
     let url = candidate.mirror_prefix.as_ref().map_or_else(|| api.clone(), |prefix| apply_mirror_prefix(prefix, &api));
-    let Ok(raw) = http_get_text_with_transport(&url, MAX_RELEASE_API_BYTES, &candidate.transport, 5_000) else {
-        return;
-    };
-    if let Ok(Some(full)) = parse_release_feed(&raw, include_prerelease, candidate.mirror_prefix.is_none()) {
-        if full.tag_name == release.tag_name && full.has_download() {
-            *release = full;
-        }
-    }
+    let raw = http_get_text_with_transport(&url, MAX_RELEASE_API_BYTES, &candidate.transport, 5_000).ok()?;
+    let full = parse_release_feed(&raw, include_prerelease, candidate.mirror_prefix.is_none()).ok()??;
+    (full.tag_name == release.tag_name && full.has_download()).then_some(full)
 }
 
 fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseInfo>, String> {
@@ -1526,7 +1521,11 @@ fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseIn
             )
         };
         if let Ok(Some(release)) = &mut attempt {
-            complete_tag_assets(release, candidate, current_version, include_prerelease);
+            if release.can_resolve_package() && compare_versions(&release.version, current_version).is_gt() {
+                if let Some(full) = fetch_tag_assets(release, candidate, include_prerelease) {
+                    *release = full;
+                }
+            }
         }
         match resolve_channel(current_version, incomplete.take(), attempt, candidate, |url| {
             http_get_text_with_transport(url, MAX_SUMS_BYTES, &candidate.transport, 5_000).ok()
@@ -1806,6 +1805,23 @@ fn perform_download_and_stage(
     let managed = install::requires_bundle(Path::new(&crate::build_info().executable_path));
     #[cfg(not(windows))]
     let managed = false;
+    let automatic = state.update_channel_mode == "auto";
+    if !managed && automatic && rel.official_checksums.is_none() && rel.tag_name == format!("v{}", rel.version) {
+        if let Some(official) = build_download_candidates(&rel.manifest_url(), &state, remembered)
+            .into_iter().find(|candidate| candidate.mirror_prefix.is_none())
+        {
+            if let Some(mut runtime) = active_download(cancel) {
+                runtime.attempt_summary = "正在核对同版本 GitHub 官方附件摘要".into();
+            }
+            if let Some(full) = fetch_tag_assets(rel, &official, state.update_include_prerelease)
+                .filter(|full| full.official_checksums.is_some())
+            {
+                *rel = full;
+                active_download(cancel).ok_or("__CANCELLED__")?.latest = Some(rel.clone());
+            }
+        }
+    }
+    if cancel.load(AtomicOrdering::Acquire) { return Err("__CANCELLED__".into()); }
     let bundle = format!("HarborDock-{}-windows-x64-public.zip", rel.version);
     if managed && rel.asset_name != bundle {
         rel.asset_name.clear();
@@ -1834,13 +1850,16 @@ fn perform_download_and_stage(
     if managed && rel.asset_name != bundle {
         return Err("安装版需要同版 Windows ZIP，暂未取得完整安装清单，请重试下载".into());
     }
-    let mut candidates = build_download_candidates(&rel.asset_url, &state, remembered);
-    if let Some(cdn) = release_cdn(option_env!("HARBORDOCK_RELEASE_CDN"), rel, &state) {
-        candidates.push(cdn);
-    }
-    let url = rel.sha256_url.as_deref().ok_or("发布页缺少 SHA-256 校验清单")?;
-    let sources = build_checksum_candidates(url, &state);
-    download_from_candidates(rel, cancel, state.update_channel_mode == "auto", candidates, sources, recovered, managed)
+    delta::prefer(rel, managed, cancel, |asset| {
+        let mut candidates = build_download_candidates(&asset.asset_url, &state, remembered);
+        if let Some(cdn) = release_cdn(option_env!("HARBORDOCK_RELEASE_CDN"), asset, &state) {
+            candidates.push(cdn);
+        }
+        let url = asset.sha256_url.as_deref().ok_or("发布页缺少 SHA-256 校验清单")?;
+        let sources = build_checksum_candidates(url, &state);
+        let pinned = asset.official_checksums.as_ref().filter(|sums| sums.delta.is_some());
+        download_from_candidates(asset, cancel, automatic, candidates, sources, pinned.cloned().or_else(|| recovered.clone()), managed)
+    })
 }
 
 fn download_from_candidates(
@@ -1860,11 +1879,17 @@ fn download_from_candidates(
     let safe_name = sanitize_file_name(&rel.asset_name);
     let part_path = ver_dir.join(format!("{safe_name}.part"));
     let final_path = ver_dir.join(&safe_name);
+    let is_delta = rel.delta_asset().is_some();
+    let kind = if is_delta { "增量包" } else { "完整包" };
+    if let Some(mut state) = active_download(cancel) {
+        state.begin_transfer(rel.asset_size, 0);
+        state.active_channel = format!("正在连接{kind}下载通道…");
+    }
     let compare = automatic && candidates.len() > 1;
     if compare {
         sources.sort_by_key(|source| source.mirror_prefix.is_some());
         if let Some(mut st) = active_download(cancel) {
-            st.active_channel = "正在比较安装包下载速度…".into();
+            st.active_channel = format!("正在比较{kind}下载速度…");
             st.attempt_summary = "同时核对校验清单和线路速度，新下载复用最快线路的前 64 KiB".into();
         }
         crate::notify_studio_state_changed();
@@ -1906,12 +1931,13 @@ fn download_from_candidates(
             None if can_switch && !candidates.is_empty() => (
                 DownloadMode::Compare(throughput::Watch::new(&candidates, rel)), rel.asset_size, None,
             ),
+            None if candidates.is_empty() => (DownloadMode::Last, rel.asset_size, None),
             None => (DownloadMode::Normal, rel.asset_size, None),
         };
         let mut last_bytes = fs::metadata(&part_path).map(|metadata| metadata.len()).unwrap_or(0);
         if let Some(mut st) = active_download(cancel) {
             st.begin_transfer(expected_size, last_bytes);
-            st.active_channel = candidate.label.clone();
+            st.active_channel = format!("{kind} · {}", candidate.label);
             st.attempt_summary = if let Some(message) = switch_message {
                 message
             } else if idx == 0 {
@@ -2040,7 +2066,12 @@ fn download_from_candidates(
                     let _ = fs::remove_file(&part_path);
                     return Err(format!("保存下载包失败：{err}"));
                 }
-                match timed_update("提取更新程序", || extract_or_validate_exe(&final_path, &ver_dir, &actual_sha)) {
+                let extracted = if is_delta {
+                    timed_update("还原增量更新程序", || delta::unpack(rel, &final_path, &ver_dir, crate::build_info()))
+                } else {
+                    timed_update("提取更新程序", || extract_or_validate_exe(&final_path, &ver_dir, &actual_sha))
+                };
+                match extracted {
                     Ok(staged_exe) => {
                         let executable_sha256 = timed_update("程序版本与摘要校验", || install::verify_payload(&staged_exe, &rel.version))?;
                         if staged_exe == final_path && executable_sha256 != actual_sha {
@@ -2050,15 +2081,16 @@ fn download_from_candidates(
                         {
                             let mut st = active_download(cancel).ok_or("__CANCELLED__")?;
                             remember_working_channel(&candidate.id, &candidate.label, true);
-                            st.active_channel = candidate.label.clone();
+                            st.active_channel = format!("{kind} · {}", candidate.label);
                             st.attempt_summary = if resumed_from > 0 {
-                                format!("通过 {} 断点续传并校验完成", candidate.label)
+                                format!("{kind}通过 {} 断点续传并校验完成", candidate.label)
                             } else {
-                                format!("通过 {} 下载并校验完成", candidate.label)
+                                format!("{kind}通过 {} 下载并校验完成", candidate.label)
                             };
                         }
                         return Ok(StagedPackage {
-                            managed_archive: managed.then_some(final_path),
+                            archive: (staged_exe != final_path).then_some(final_path),
+                            managed,
                             executable: staged_exe,
                             package_sha256: actual_sha,
                             executable_sha256,
@@ -2066,6 +2098,7 @@ fn download_from_candidates(
                     }
                     Err(err) => {
                         let _ = fs::remove_file(&final_path);
+                        if is_delta { return Err(err); }
                         harbor_app_preferences::runtime_log::warn(
                             "updater",
                             format!("通道 [{}] 安装包校验失败，切换下一通道：{err}", candidate.label),
@@ -2145,6 +2178,10 @@ fn extract_or_validate_exe(downloaded: &Path, ver_dir: &Path, digest: &str) -> R
     {
         return Err("压缩包中的程序文件无效".into());
     }
+    stage_program(ver_dir, entry, expected)
+}
+
+fn stage_program(ver_dir: &Path, entry: impl Read, expected: u64) -> Result<PathBuf, String> {
     let pending = ver_dir.join(format!("{}.part", harbor_update_installer::nonce()));
     let exe = ver_dir.join("HarborDock.unpacked.exe");
     let mut output = fs::File::create_new(&pending).map_err(|error| error.to_string())?;
@@ -2363,7 +2400,7 @@ fn parse_release_feed(
         };
         candidate.prefer_smaller_portable(&assets);
         if official_api {
-            candidate.official_checksums = candidate.match_official_manifest(&assets);
+            candidate.official_checksums = candidate.match_official_manifest(&assets, crate::app_version());
         }
         let take = match &best {
             None => true,
@@ -3331,6 +3368,7 @@ fn http_get_buffer(
 
 enum DownloadMode<'a> {
     Normal,
+    Last,
     Compare(throughput::Watch<'a>),
     ResumeOnly(u64),
 }
@@ -3693,7 +3731,7 @@ mod tests {
         runtime().lock().unwrap().cancel_flag = Some(cancel.clone());
         let started = Instant::now();
         let staged = download_from_candidates(&release, &cancel, true, candidates, sources, None, false).unwrap();
-        assert!(staged.managed_archive.is_none());
+        assert!(!staged.managed);
         let elapsed = started.elapsed();
         let current = runtime().lock().unwrap();
         println!("{} / resumed {} / {:.3}s / {:.2} KiB/s", current.active_channel, current.resumed_bytes,
@@ -3776,7 +3814,8 @@ mod tests {
         let mut runtime = UpdaterRuntime { current_version: "0.8.0-preview.1".into(), ..Default::default() };
         runtime.record_release(Some(pending.clone()));
         runtime.staged = Some(StagedPackage {
-            managed_archive: None,
+            archive: None,
+            managed: false,
             executable: std::env::current_exe().unwrap(), package_sha256: hash, executable_sha256: exe,
         });
         runtime.record_release(Some(release));
@@ -3955,13 +3994,14 @@ mod tests {
         state.record_release(Some(release.clone()));
         state.staged = Some(StagedPackage {
             executable: std::env::current_exe().unwrap(),
-            managed_archive: Some(archive.clone()),
+            archive: Some(archive.clone()),
+            managed: true,
             package_sha256: "11".repeat(32),
             executable_sha256: "22".repeat(32),
         });
         state.record_release(Some(release.clone()));
         let mut portable = state.clone();
-        portable.staged.as_mut().unwrap().managed_archive = None;
+        portable.staged.as_mut().unwrap().managed = false;
         let ready = state.confirm_install(version, target, target).is_ok();
         fs::remove_file(archive).unwrap();
         assert!(ready);
@@ -3984,7 +4024,8 @@ mod tests {
         };
         let staged = StagedPackage {
             executable: std::env::current_exe().unwrap(),
-            managed_archive: None,
+            archive: None,
+            managed: false,
             package_sha256: "11".repeat(32),
             executable_sha256: "22".repeat(32),
         };

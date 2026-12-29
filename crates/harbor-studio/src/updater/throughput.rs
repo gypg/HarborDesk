@@ -48,10 +48,18 @@ impl Selection {
     }
 }
 
+fn signature(asset: Option<&ReleaseInfo>) -> &'static [u8] {
+    match asset {
+        Some(release) if release.delta_asset().is_some() => super::delta::MAGIC,
+        Some(release) if release.asset_name.to_ascii_lowercase().ends_with(".zip") => b"PK\x03\x04",
+        _ => b"MZ",
+    }
+}
+
 fn sample(
     item: &ChannelProbePlanItem,
     size: u64,
-    zip: bool,
+    signature: &[u8],
     length: usize,
     stop: &AtomicBool,
 ) -> Result<(ChannelProbeEntry, Selection), String> {
@@ -69,7 +77,6 @@ fn sample(
         }),
     )?;
     let elapsed = started.elapsed().as_micros().max(1);
-    let signature: &[u8] = if zip { b"PK\x03\x04" } else { b"MZ" };
     if !response.body.starts_with(signature) {
         return Err("测速分段不是预期的安装包格式".into());
     }
@@ -105,8 +112,7 @@ fn race(
     download_cancel: Option<&AtomicBool>,
 ) -> (BTreeMap<String, ChannelProbeEntry>, BTreeMap<String, Selection>) {
     let size = asset.map_or(0, |release| release.asset_size);
-    let zip =
-        asset.is_some_and(|release| release.asset_name.to_ascii_lowercase().ends_with(".zip"));
+    let signature = signature(asset);
     let cancelled = || download_cancel.is_some_and(|flag| flag.load(AtomicOrdering::Relaxed));
     let mut results = BTreeMap::new();
     let mut samples = BTreeMap::new();
@@ -123,7 +129,7 @@ fn race(
             let _ = std::thread::Builder::new()
                 .name("harbor-update-sample".into())
                 .spawn(move || {
-                    let result = sample(&item, size, zip, SAMPLE_BYTES, &stop);
+                    let result = sample(&item, size, signature, SAMPLE_BYTES, &stop);
                     let _ = sender.send((item.key, result));
                 });
         }
@@ -236,7 +242,7 @@ impl Drop for Confirmation {
 
 pub(super) struct Watch<'a> {
     alternatives: &'a [DownloadCandidate],
-    zip: bool,
+    signature: &'static [u8],
     window: Option<(Instant, u64)>,
     confirmation: Option<Confirmation>,
     checks_left: u8,
@@ -250,7 +256,7 @@ impl<'a> Watch<'a> {
     pub(super) fn new(alternatives: &'a [DownloadCandidate], asset: &ReleaseInfo) -> Self {
         Self {
             alternatives,
-            zip: asset.asset_name.to_ascii_lowercase().ends_with(".zip"),
+            signature: signature(Some(asset)),
             window: None,
             confirmation: None,
             checks_left: 2,
@@ -260,7 +266,7 @@ impl<'a> Watch<'a> {
     fn confirm(&self, total: u64, offset: u64) -> Confirmation {
         let (sender, speeds) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
-        let zip = self.zip;
+        let signature = self.signature;
         let started = Instant::now();
         for (index, candidate) in self.alternatives.iter().take(3).enumerate() {
             let sender = sender.clone();
@@ -273,7 +279,7 @@ impl<'a> Watch<'a> {
             let _ = std::thread::Builder::new()
                 .name("harbor-update-confirm".into())
                 .spawn(move || {
-                    if let Ok((_, selection)) = sample(&item, total, zip, CONFIRM_BYTES, &stop) {
+                    if let Ok((_, selection)) = sample(&item, total, signature, CONFIRM_BYTES, &stop) {
                         let _ = sender.send((index, selection.speed_bps));
                     }
                 });
@@ -384,7 +390,7 @@ mod tests {
         let now = Instant::now();
         let mut watch = Watch {
             alternatives: &routes,
-            zip: true,
+            signature: b"PK\x03\x04",
             checks_left: 1,
             window: Some((now - Duration::from_secs(10), 0)),
             confirmation: Some(Confirmation {
@@ -413,7 +419,7 @@ mod tests {
         let (sender, speeds) = mpsc::channel();
         let mut watch = Watch {
             alternatives: &routes,
-            zip: true,
+            signature: b"PK\x03\x04",
             checks_left: 1,
             window: Some((now - SLOW_WINDOW - TIMEOUT, 0)),
             confirmation: Some(Confirmation {

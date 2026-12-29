@@ -1,8 +1,8 @@
 # HarborDock 开发计划
 
-**正式版：[v1.0.2](https://github.com/gypg/HarborDesk/releases/tag/v1.0.2)。** 自动收纳通过目录通知在后台识别新文件，支持批量移出和撤销上一次引用变更。操作见[使用说明](docs/使用说明.md)。
+**正式版：[v1.0.3](https://github.com/gypg/HarborDesk/releases/tag/v1.0.3)。** 便携版支持增量更新，改善断流续传，确认新程序启动后回收本次升级的暂存文件。操作见[使用说明](docs/使用说明.md)。
 
-**后续优化：** 验证慢速下载恢复、更新暂存回收、差分升级和轻量开发快照。历史版本的交付内容见[更新日志](CHANGELOG.md)。
+**后续优化：** 为下一版提供从 1.0.3 升级的增量包，复验应用内下载和安装，核对显示切换与轻量开发快照。历史版本的交付内容见[更新日志](CHANGELOG.md)。
 
 下一步按[实机清单](docs/field-validation.md)在 Windows 11 核对 Steam、Steam++、QQ、微信的驻留与退出、UAC 同意和取消、Explorer 隐藏区，再复核网易云与视频对照、收纳盒、桌面恢复、四边操作、`Win+D`、多窗口、混合缩放与唤醒。
 

@@ -8,6 +8,9 @@ static HOST: AtomicIsize = AtomicIsize::new(0);
 
 pub fn attach(dock: isize) {
     HOST.store(dock, Ordering::Release);
+    if dock != 0 {
+        super::signal_ready();
+    }
 }
 
 pub(super) fn attached() -> bool {
@@ -114,7 +117,8 @@ mod tests {
         assert_eq!(state.notice(false, ""), show(Phase::Failed));
         state.staged = Some(StagedPackage {
             executable: std::env::current_exe().unwrap(),
-            managed_archive: None,
+            archive: None,
+            managed: false,
             package_sha256: String::new(),
             executable_sha256: String::new(),
         });

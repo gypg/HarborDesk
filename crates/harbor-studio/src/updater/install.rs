@@ -138,8 +138,9 @@ fn managed_update(
         return Err("安装目录与正在运行的版本不一致，请核对已安装的活动版本".into());
     }
     let archive = package
-        .managed_archive
+        .archive
         .as_ref()
+        .filter(|_| package.managed)
         .ok_or("安装版需要完整的 Windows ZIP，请重新检查更新")?;
     if hash_file(archive)? != package.package_sha256 {
         return Err("已下载的安装包已变化，请重新下载".into());
@@ -185,12 +186,26 @@ fn managed_update(
     {
         return Err("无法确认活动版本，请先用安装器核对 Status，再从当前活动版本更新".into());
     }
-    command
-        .env("HD_UPDATE_MANAGED", "1")
-        .env("HD_UPDATE_ARCHIVE", archive)
-        .env("HD_UPDATE_ARCHIVE_HASH", &package.package_sha256)
-        .env("HD_UPDATE_VERSION", version);
+    command.env("HD_UPDATE_MANAGED", "1");
     Ok(())
+}
+
+#[cfg(windows)]
+pub(crate) fn signal_ready() {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenEventW, SetEvent, EVENT_MODIFY_STATE};
+    let Ok(ticket) = std::env::var("HD_UPDATE_READY") else { return };
+    if ticket.len() != 32 || !ticket.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return;
+    }
+    let name: Vec<_> = format!("Local\\HarborDock.Update.{ticket}\0").encode_utf16().collect();
+    unsafe {
+        let event = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
+        if event != 0 {
+            SetEvent(event);
+            CloseHandle(event);
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -256,6 +271,11 @@ pub(super) fn launch(
         .env("HD_UPDATE_SOURCE", &package.executable)
         .env("HD_UPDATE_OLD", original_hash)
         .env("HD_UPDATE_NEW", &package.executable_sha256)
+        .env("HD_UPDATE_CURRENT", build.version)
+        .env("HD_UPDATE_VERSION", version)
+        .env("HD_UPDATE_ARCHIVE", package.archive.as_deref().unwrap_or(Path::new("")))
+        .env("HD_UPDATE_ARCHIVE_HASH", &package.package_sha256)
+        .env_remove("HD_UPDATE_READY")
         .env("HD_UPDATE_DOCK", if dock == 0 { "0" } else { "1" })
         .creation_flags(0x0800_0000)
         .spawn()
@@ -294,7 +314,8 @@ mod tests {
         let mut package = StagedPackage {
             executable: local.join("ready.exe"),
             executable_sha256: String::new(),
-            managed_archive: Some(archive.clone()),
+            archive: Some(archive.clone()),
+            managed: true,
             package_sha256: harbor_update_installer::hash_file(&archive).unwrap(),
         };
         let check = |path: &Path, package: &StagedPackage| {
@@ -314,7 +335,7 @@ mod tests {
         assert!(check(&target, &package).unwrap_err().contains("安装工具"));
         fs::write(&archive, b"changed").unwrap();
         assert!(check(&target, &package).unwrap_err().contains("已变化"));
-        package.managed_archive = None;
+        package.archive = None;
         assert!(check(&target, &package).unwrap_err().contains("ZIP"));
         fs::remove_file(root.join("state.bin")).unwrap();
         fs::remove_file(archive).unwrap();

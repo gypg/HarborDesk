@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.2",
-  "binary_sha256": "80143ef5a85d8d55c63dcc5c2b3d4803736f8e544cd2c3ce973409fc7ca932f6",
+  "version": "HarborDesk Dock 1.0.3",
+  "binary_sha256": "26b7f6b08239fd610a5050858926944d5f81861e96b51a0af54f0a2dba5368ca",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,7 +13,8 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_studio": { "passed": 182, "failed": 0, "ignored": 13 },
+    "harbor_studio": { "passed": 186, "failed": 0, "ignored": 14 },
+    "separate_published_program_delta_test": { "passed": 1, "failed": 0 },
     "package_public": { "passed": 5, "failed": 0 }
   },
   "validation": {
@@ -22,15 +23,16 @@
     "studio_self_check": true,
     "isolated_binary_checks": 8,
     "backup_restore_and_rejection_checks": 4,
-    "isolated_organizer": {
-      "initial_desktop_items": 81,
-      "leader_closed_after_ms": 530,
-      "fusion": { "handover_ms": 1283, "filing_ms": [837, 610, 655] },
-      "macos_style": { "handover_ms": 1311, "filing_ms": [800, 614, 655] },
-      "original_files_unchanged": true,
-      "held_writer_skipped_until_close": true,
-      "reference_undo": ["add", "remove", "games", "rescan", "automatic"],
-      "reopened_offline_additions_and_exclusions": true
+    "isolated_update": {
+      "offline_delta_pair": ["1.0.1", "1.0.2"],
+      "delta_bytes": 2322783,
+      "target_zip_bytes": 9802666,
+      "restored_byte_exact": true,
+      "rejected": ["wrong_base", "damaged_patch", "wrong_output_size", "changed_staged_program"],
+      "loopback_resume_limit": 2,
+      "installer_pair": ["1.0.2", "1.0.3"],
+      "verified_cleanup_after_startup": true,
+      "preserved": ["backup", "receipt", "unrelated_files", "changed_archive", "unconfirmed_update", "preferences", "organizer", "original_files"]
     },
     "support_scope_windows_10_x64": true,
     "isolated_trial_identity": true

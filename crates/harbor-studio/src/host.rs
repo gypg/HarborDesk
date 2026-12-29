@@ -2796,6 +2796,9 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         }
         let _ = ShowWindow(hwnd, SW_SHOW);
         let _ = UpdateWindow(hwnd);
+        if mode == SurfaceMode::Studio {
+            crate::updater::signal_ready();
+        }
         if mode == SurfaceMode::Widget {
             if !saved_topmost {
                 place_widget_desktop_level(hwnd, &state, Desktop::foreground());
