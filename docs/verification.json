@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.1",
-  "binary_sha256": "975d54a871a70469b8b80c35c97b87d403184c093efdac118cff09599de7f996",
+  "version": "HarborDesk Dock 1.0.2",
+  "binary_sha256": "80143ef5a85d8d55c63dcc5c2b3d4803736f8e544cd2c3ce973409fc7ca932f6",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,8 +13,7 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_studio": { "passed": 177, "failed": 0, "ignored": 13 },
-    "harbor_tray_bridge": { "passed": 2, "failed": 0, "ignored": 0 },
+    "harbor_studio": { "passed": 182, "failed": 0, "ignored": 13 },
     "package_public": { "passed": 5, "failed": 0 }
   },
   "validation": {
@@ -24,13 +23,14 @@
     "isolated_binary_checks": 8,
     "backup_restore_and_rejection_checks": 4,
     "isolated_organizer": {
-      "fusion_items": 81,
-      "paths_per_box": 27,
-      "process_group_private_mib_with_webview2_debugging": {
-        "three_windows": 454.45, "single_window": 346.20, "idle_after_30_cycles": 312.24
-      },
-      "macos_style_1000_items_clear_search_p95_ms": 48.0,
-      "shortcut_retarget_icon_and_game_label": true
+      "initial_desktop_items": 81,
+      "leader_closed_after_ms": 530,
+      "fusion": { "handover_ms": 1283, "filing_ms": [837, 610, 655] },
+      "macos_style": { "handover_ms": 1311, "filing_ms": [800, 614, 655] },
+      "original_files_unchanged": true,
+      "held_writer_skipped_until_close": true,
+      "reference_undo": ["add", "remove", "games", "rescan", "automatic"],
+      "reopened_offline_additions_and_exclusions": true
     },
     "support_scope_windows_10_x64": true,
     "isolated_trial_identity": true

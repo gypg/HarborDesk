@@ -1,14 +1,68 @@
 use super::{enqueue_async_reply, CoInitializeEx, ComGuard, COINIT_APARTMENTTHREADED};
-use crate::desktop_tools::organizer::DesktopSnapshot;
+use crate::desktop_tools::organizer::{DesktopSnapshot, DesktopWatch};
 use serde_json::{json, Value};
 use std::{
     cell::OnceCell,
     collections::HashSet,
     path::Path,
-    sync::mpsc::{sync_channel, SyncSender},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::{sync_channel, SyncSender, TrySendError},
+        Arc,
+    },
 };
 
 const ICON_BATCH: usize = 24;
+
+pub(super) struct FilingWorker {
+    ticks: SyncSender<()>,
+    active: Arc<AtomicBool>,
+}
+
+impl FilingWorker {
+    pub(super) fn start(hwnd: isize) -> Result<Self, String> {
+        let (ticks, receiver) = sync_channel(0);
+        let active = Arc::new(AtomicBool::new(true));
+        let running = active.clone();
+        std::thread::Builder::new().name("harbor-auto-filing".into()).spawn(move || {
+            let _apartment = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok().map(|_| ComGuard);
+            let mut watch = DesktopWatch::default();
+            let mut reported = false;
+            let enabled = || running.load(Ordering::Acquire);
+            loop {
+                if enabled() && watch.needs_scan() {
+                    let store = crate::widget_store::load();
+                    if let Some(baseline) = &store.organizer_auto_new {
+                        match watch.poll(baseline, enabled) {
+                            Ok(changed) => {
+                                reported = false;
+                                if changed { super::publish_organizer_change(true); }
+                            }
+                            Err(error) if enabled() && !reported => {
+                                reported = true;
+                                harbor_app_preferences::runtime_log::error("organizer", &error);
+                                enqueue_async_reply(hwnd, json!({"type":"organizerDrop", "error":error}));
+                            }
+                            Err(_) => {}
+                        }
+                    }
+                }
+                if receiver.recv().is_err() { break; }
+            }
+        }).map_err(|error| error.to_string())?;
+        Ok(Self { ticks, active })
+    }
+
+    pub(super) fn tick(&self) -> bool {
+        !matches!(self.ticks.try_send(()), Err(TrySendError::Disconnected(_)))
+    }
+}
+
+impl Drop for FilingWorker {
+    fn drop(&mut self) {
+        self.active.store(false, Ordering::Release);
+    }
+}
 
 enum Request {
     Items(Option<u64>),

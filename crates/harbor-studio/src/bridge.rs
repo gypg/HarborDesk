@@ -481,6 +481,7 @@ impl StudioBridge {
         } else if initial {
             store.organizer_boxes.clear();
             store.organizer_auto_new = None;
+            store.clear_reference_undo(None);
             payload["widgetData"] = json!(store);
         }
         if initial {
@@ -630,6 +631,7 @@ impl StudioBridge {
         let taskbar = crate::desktop_tools::read_taskbar_status();
         let desktop_icons = crate::desktop_tools::read_desktop_icons_status();
         let widget_store_data = crate::widget_store::load();
+        let reference_undo = widget_store_data.reference_undo_summary();
         let boxes = widget_store_data.organizer_boxes;
         let games_target = crate::widget_store::games_target_title(&boxes).map(str::to_owned);
         let organizer_boxes_json: Vec<Value> = boxes.iter().map(|entry| {
@@ -763,6 +765,7 @@ impl StudioBridge {
             "organizerSingleWindow": widget_store_data.organizer_single_window,
             "organizerAutoNew": widget_store_data.organizer_auto_new.is_some(),
             "organizerGamesTarget": games_target,
+            "organizerReferenceUndo": reference_undo,
             "hotkeys": read_hotkeys_snapshot(shell_state.global_hotkeys_enabled && !build.coexist),
             "widgetPrefs": {
                 "autoRestore": widget_store_data.auto_restore_widgets,
@@ -2488,10 +2491,10 @@ impl StudioBridge {
                 }
             }
             "openDesktopFolder" => {
-                let target = std::env::var("USERPROFILE")
-                    .map(|p| PathBuf::from(p).join("Desktop").display().to_string())
-                    .unwrap_or_else(|_| "Desktop".to_string());
-                match crate::desktop_tools::open_shell_uri_or_path(&target) {
+                let result = crate::desktop_tools::organizer::desktop_folder()
+                    .ok_or_else(|| "无法定位桌面目录".to_owned())
+                    .and_then(|target| crate::desktop_tools::open_shell_uri_or_path(&target.to_string_lossy()));
+                match result {
                     Ok(()) => (
                         None,
                         json!({ "type": "result", "replyTo": id, "ok": true }),
@@ -3964,7 +3967,7 @@ impl StudioBridge {
                     let boxes = crate::desktop_tools::build_auto_organizer_boxes();
                     crate::widget_store::update(|data| {
                         if organize || data.organizer_boxes.is_empty() {
-                            crate::widget_store::merge_auto_organizer_boxes(&mut data.organizer_boxes, boxes);
+                            data.track_additions("补充未分类", |targets| crate::widget_store::merge_auto_organizer_boxes(targets, boxes));
                         }
                     })
                 } else {
@@ -4120,6 +4123,7 @@ impl StudioBridge {
                 let was_open = crate::is_glass_widget_running(&key);
                 match crate::widget_store::update(|d| {
                     d.organizer_boxes.retain(|b| b.id != bid);
+                    d.clear_reference_undo(Some(bid));
                     d.open_widgets.retain(|k| k != &key);
                     d.forget_layout(&key);
                 }) {
@@ -4234,20 +4238,29 @@ impl StudioBridge {
                 crate::host::publish_organizer_change(false);
                 (None, json!({"type":"result","replyTo":id,"ok":true}))
             }
-            "removeItemFromBox" => {
+            "removeItemFromBox" | "undoOrganizerReferences" => {
                 let bid = req.payload.get("boxId").and_then(Value::as_str).unwrap_or("");
-                let path = req.payload.get("path").and_then(Value::as_str).unwrap_or("");
-                match crate::widget_store::update(|d| {
-                    if let Some(b) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {
-                        b.paths.retain(|p| !p.eq_ignore_ascii_case(path));
+                let mut toast = String::new();
+                match crate::widget_store::try_update(|data| {
+                    if req.action == "undoOrganizerReferences" {
+                        data.undo_references(req.payload["token"].as_str().unwrap_or(""))?;
+                        toast = "已撤销上次收纳操作，原文件保留".into();
+                    } else {
+                        let paths = match req.payload.get("paths") {
+                            Some(value) => serde_json::from_value::<Vec<String>>(value.clone()).map_err(|_| "请选择要移出的项目")?,
+                            None => vec![req.payload["path"].as_str().ok_or("请选择要移出的项目")?.to_owned()],
+                        };
+                        let count = data.remove_references(bid, &paths)?;
+                        toast = format!("已从收纳盒移出 {count} 项，原文件保留");
                     }
+                    Ok(())
                 }) {
                     Ok(_) => {
                         #[cfg(windows)]
                         crate::host::publish_organizer_change(false);
                         (
                             None,
-                            json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已从收纳盒移出（原文件保留）" }),
+                            json!({ "type": "result", "replyTo": id, "ok": true, "toast": toast }),
                         )
                     }
                     Err(e) => (

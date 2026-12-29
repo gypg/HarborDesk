@@ -10,6 +10,7 @@ use std::{
 
 mod history;
 mod persistence;
+mod references;
 mod screens;
 pub(crate) mod almanac;
 pub(crate) mod timers;
@@ -118,6 +119,8 @@ pub struct GlassWidgetStoreData {
     pub organizer_single_window: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub organizer_auto_new: Option<BTreeSet<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    organizer_undo: Option<references::ReferenceUndo>,
     #[serde(flatten)]
     extra: BTreeMap<String, Value>,
 }
@@ -148,6 +151,7 @@ impl Default for GlassWidgetStoreData {
             organizer_boxes: Vec::new(),
             organizer_single_window: false,
             organizer_auto_new: None,
+            organizer_undo: None,
             extra: BTreeMap::new(),
         }
     }
@@ -731,10 +735,12 @@ fn add_organizer_paths_in(store: &Path, box_id: &str, paths: Vec<String>) -> Res
     }
     let mut added = 0;
     persistence::update_in(store, |data| {
-        let target = data.organizer_boxes.iter_mut().find(|entry| entry.id == box_id)
-            .ok_or("目标收纳盒已删除，请重新选择")?;
-        added = append_references(target, paths);
-        Ok(())
+        data.track_additions("加入", |boxes| {
+            let target = boxes.iter_mut().find(|entry| entry.id == box_id)
+                .ok_or("目标收纳盒已删除，请重新选择")?;
+            added = append_references(target, paths);
+            Ok(())
+        })
     })?;
     Ok(added)
 }

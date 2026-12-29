@@ -537,19 +537,23 @@ pub fn broadcast_glass_widgets_refresh() {
 
 #[derive(Default)]
 struct OrganizerWatch {
-    desktop: crate::desktop_tools::organizer::DesktopWatch,
-    delegated_to: Option<String>,
+    preceding: Vec<String>,
+    worker: Option<organizer::FilingWorker>,
 }
 
 fn sync_organizer_watch(hwnd: HWND, state: &mut WindowState, payload: &serde_json::Value) {
     let enabled = state.bridge.organizer_target().is_some() && payload["organizerAutoNew"] == true;
-    if enabled == state.organizer_watch.is_some() {
-        return;
-    }
     if enabled {
-        state.organizer_watch = Some(Default::default());
-        unsafe { SetTimer(Some(hwnd), TIMER_ORGANIZER, 2500, None); }
-    } else {
+        let home = state.widget_kind.as_deref().and_then(crate::widget_store::organizer_box_id);
+        let preceding = payload["allOrganizerBoxes"].as_array().into_iter().flatten()
+            .filter_map(|entry| entry["id"].as_str())
+            .take_while(|id| Some(*id) != home)
+            .map(|id| format!("organizer:{id}")).collect();
+        if state.organizer_watch.is_none() {
+            unsafe { SetTimer(Some(hwnd), TIMER_ORGANIZER, 400, None); }
+        }
+        state.organizer_watch.get_or_insert_with(Default::default).preceding = preceding;
+    } else if state.organizer_watch.is_some() {
         state.organizer_watch = None;
         unsafe { let _ = KillTimer(Some(hwnd), TIMER_ORGANIZER); }
     }
@@ -557,33 +561,15 @@ fn sync_organizer_watch(hwnd: HWND, state: &mut WindowState, payload: &serde_jso
 
 fn poll_organizer(hwnd: HWND, state: &mut WindowState) {
     let Some(watch) = &mut state.organizer_watch else { return };
-    if let Some(kind) = &watch.delegated_to {
-        if widget_hwnd(kind).is_some() {
-            return;
-        }
-        *watch = OrganizerWatch::default();
-    }
-    if !watch.desktop.needs_scan() {
+    if watch.preceding.iter().any(|kind| widget_hwnd(kind).is_some()) {
+        watch.worker = None;
         return;
     }
-    let store = crate::widget_store::load();
-    let Some(baseline) = store.organizer_auto_new.as_ref() else { return };
-    let Some((leader, kind)) = store.organizer_boxes.iter().find_map(|entry| {
-        let kind = format!("organizer:{}", entry.id);
-        widget_hwnd(&kind).map(|window| (window, kind))
-    }) else { return };
-    if leader != hwnd {
-        watch.delegated_to = Some(kind);
-        return;
-    }
-    match watch.desktop.poll(baseline) {
-        Ok(true) => publish_organizer_change(true),
-        Ok(false) => {}
-        Err(error) => {
-            harbor_app_preferences::runtime_log::error("organizer", &error);
-            if let Some(view) = state.webview.as_ref() {
-                post_json(view, &serde_json::json!({"type":"organizerDrop", "error":error}));
-            }
+    match &watch.worker {
+        Some(worker) if worker.tick() => {}
+        _ => match organizer::FilingWorker::start(hwnd.0 as isize) {
+            Ok(worker) => watch.worker = Some(worker),
+            Err(error) => harbor_app_preferences::runtime_log::error("organizer", error),
         }
     }
 }
@@ -2075,6 +2061,9 @@ unsafe extern "system" fn wnd_proc(
             let _ = KillTimer(Some(hwnd), TIMER_DESKTOP_LEVEL);
             let _ = KillTimer(Some(hwnd), TIMER_DEFERRED_REFRESH);
             let _ = KillTimer(Some(hwnd), TIMER_ORGANIZER);
+            if let Ok(mut state) = state_cell.try_borrow_mut() {
+                state.organizer_watch = None;
+            }
             let mut closed_widget_kind: Option<String> = None;
             let mut was_shutting_down = false;
             if let Ok(st) = state_cell.try_borrow() {

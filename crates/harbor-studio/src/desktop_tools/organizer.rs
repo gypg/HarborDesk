@@ -14,18 +14,65 @@ fn visible_entry(path: &Path) -> bool {
             .iter().any(|suffix| name.ends_with(suffix))
 }
 
-fn desktop_roots() -> impl Iterator<Item = PathBuf> {
-    ["USERPROFILE", "PUBLIC"].into_iter().filter_map(std::env::var_os)
-        .map(|root| PathBuf::from(root).join("Desktop"))
+#[cfg(windows)]
+mod notifications;
+
+#[cfg(windows)]
+fn known_desktop(public: bool) -> Option<PathBuf> {
+    use windows::Win32::{System::Com::CoTaskMemFree, UI::Shell::*};
+    let folder = if public { FOLDERID_PublicDesktop } else { FOLDERID_Desktop };
+    let raw = unsafe { SHGetKnownFolderPath(&folder, KF_FLAG_DONT_VERIFY, None) }.ok()?;
+    let text = unsafe { raw.to_string() };
+    unsafe { CoTaskMemFree(Some(raw.0.cast())); }
+    text.ok().map(PathBuf::from).filter(|path| path.is_absolute())
+}
+
+fn resolve_roots(
+    user: Option<PathBuf>,
+    public: Option<PathBuf>,
+    known: impl Fn(bool) -> Option<PathBuf>,
+) -> Vec<PathBuf> {
+    let Some(profile) = user else {
+        return public.map(|path| path.join("Desktop")).into_iter().collect();
+    };
+    let personal = known(false).unwrap_or_else(|| profile.join("Desktop"));
+    let mut roots = vec![personal];
+    if let Some(shared) = known(true).or_else(|| public.map(|path| path.join("Desktop"))) {
+        if organizer_path_key(&shared.to_string_lossy()) != organizer_path_key(&roots[0].to_string_lossy()) {
+            roots.push(shared);
+        }
+    }
+    roots
+}
+
+fn desktop_roots() -> Vec<PathBuf> {
+    #[cfg(not(windows))]
+    let known_desktop = |_| None;
+    resolve_roots(
+        std::env::var_os("USERPROFILE").map(PathBuf::from),
+        std::env::var_os("PUBLIC").map(PathBuf::from),
+        known_desktop,
+    )
+}
+
+pub(crate) fn desktop_folder() -> Option<PathBuf> {
+    desktop_roots().into_iter().next()
 }
 
 fn scan_paths(strict: bool) -> Result<BTreeMap<String, PathBuf>, String> {
+    scan_roots(&desktop_roots(), strict)
+}
+
+fn scan_roots(roots: &[PathBuf], strict: bool) -> Result<BTreeMap<String, PathBuf>, String> {
     let mut paths = BTreeMap::new();
     let unavailable = "桌面列表暂时无法完整读取，已保留原有收纳记录";
-    for root in desktop_roots() {
+    if strict && roots.is_empty() {
+        return Err(unavailable.into());
+    }
+    for (index, root) in roots.iter().enumerate() {
         let entries = match fs::read_dir(root) {
             Ok(entries) => entries,
-            Err(error) if !strict || error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) if !strict || (index > 0 && error.kind() == std::io::ErrorKind::NotFound) => continue,
             Err(_) => return Err(unavailable.into()),
         };
         for entry in entries {
@@ -198,7 +245,7 @@ pub(crate) fn collect_desktop_games() -> Result<String, String> {
         .find(|entry| entry.category == "games").ok_or("没有识别到桌面游戏或启动器")?;
     let mut message = String::new();
     widget_store::update(|data| {
-        let (title, added) = widget_store::collect_games(&mut data.organizer_boxes, incoming);
+        let (title, added) = data.track_additions("收纳游戏", |boxes| widget_store::collect_games(boxes, incoming));
         message = if added == 0 {
             format!("已识别的游戏都在「{title}」中")
         } else {
@@ -219,20 +266,16 @@ pub(crate) fn set_auto_new(enabled: bool) -> Result<(), String> {
 
 #[derive(Default)]
 pub(crate) struct DesktopWatch {
-    pending: BTreeMap<String, (u64, Option<SystemTime>)>,
-    last_scan: Option<(Instant, Vec<Option<SystemTime>>)>,
+    pending: BTreeMap<String, FileStamp>,
+    retry: Option<Instant>,
+    #[cfg(windows)]
+    changes: notifications::DirectoryChanges,
 }
 
 impl DesktopWatch {
+    #[cfg(windows)]
     pub(crate) fn needs_scan(&mut self) -> bool {
-        let stamps: Vec<_> = desktop_roots().map(|root| root.metadata().and_then(|meta| meta.modified()).ok()).collect();
-        if self.pending.is_empty() && self.last_scan.as_ref().is_some_and(|(when, last)| {
-            *last == stamps && when.elapsed() < Duration::from_secs(60)
-        }) {
-            return false;
-        }
-        self.last_scan = Some((Instant::now(), stamps));
-        true
+        self.changes.triggered() || (!self.pending.is_empty() && self.retry.is_none_or(|when| Instant::now() >= when))
     }
 
     fn changes(
@@ -243,14 +286,17 @@ impl DesktopWatch {
         let mut next = BTreeSet::new();
         let mut pending = BTreeMap::new();
         let mut additions = Vec::new();
+        let mut waiting_for_stamp = false;
         for (key, path) in current {
             if baseline.contains(&key) {
                 next.insert(key);
                 continue;
             }
             let Ok(meta) = path.metadata() else { continue };
-            let stamp = (meta.len(), meta.modified().ok());
-            if self.pending.get(&key) == Some(&stamp) {
+            let stamp = file_stamp(&meta);
+            if self.pending.get(&key) != Some(&stamp) {
+                waiting_for_stamp = true;
+            } else if ready_for_filing(&path, &meta) {
                 if let Some(item) = super::read_desktop_item(&path, &meta, true) {
                     additions.push(item);
                     next.insert(key);
@@ -259,21 +305,23 @@ impl DesktopWatch {
             }
             pending.insert(key, stamp);
         }
+        self.retry = (!waiting_for_stamp && !pending.is_empty()).then(|| Instant::now() + Duration::from_secs(2));
         self.pending = pending;
         (next, additions)
     }
 
     #[cfg(windows)]
-    pub(crate) fn poll(&mut self, baseline: &BTreeSet<String>) -> Result<bool, String> {
-        let (next, additions) = self.changes(baseline, scan_paths(true)?);
+    pub(crate) fn poll(&mut self, baseline: &BTreeSet<String>, active: impl Fn() -> bool) -> Result<bool, String> {
+        let current = scan_roots(&self.changes.roots, true)?;
+        let (next, additions) = self.changes(baseline, current);
         if &next == baseline {
             return Ok(false);
         }
         let incoming = super::organizer_boxes_for(additions);
         let mut changed = false;
         widget_store::update(|data| {
-            if data.organizer_auto_new.as_ref() == Some(baseline) {
-                widget_store::merge_auto_organizer_boxes(&mut data.organizer_boxes, incoming);
+            if active() && data.organizer_auto_new.as_ref() == Some(baseline) {
+                data.track_additions("自动收纳", |boxes| widget_store::merge_auto_organizer_boxes(boxes, incoming));
                 data.organizer_auto_new = Some(next);
                 changed = true;
             }
@@ -282,9 +330,61 @@ impl DesktopWatch {
     }
 }
 
+#[cfg(windows)]
+fn ready_for_filing(path: &Path, meta: &fs::Metadata) -> bool {
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
+        FILE_SHARE_DELETE, FILE_SHARE_READ,
+    };
+    if meta.is_dir() {
+        return true;
+    }
+    if meta.file_attributes() & (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN) != 0 {
+        return false;
+    }
+    fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE)
+        .open(path).and_then(|file| file.metadata()).is_ok_and(|current| file_stamp(&current) == file_stamp(meta))
+}
+
+#[cfg(not(windows))]
+fn ready_for_filing(_: &Path, _: &fs::Metadata) -> bool {
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn redirected_desktop_is_required_but_missing_public_desktop_is_optional() {
+        let root = std::env::temp_dir().join(harbor_update_installer::nonce());
+        let redirected = root.join("云端桌面");
+        let roots = resolve_roots(Some(root.clone()), None, |public| {
+            Some(if public { root.join("shared") } else { redirected.clone() })
+        });
+        assert_eq!(roots[0], redirected);
+        assert!(scan_roots(&roots, true).is_err());
+        fs::create_dir_all(&redirected).unwrap();
+        fs::write(redirected.join("工作.txt"), "data").unwrap();
+        assert_eq!(scan_roots(&roots, true).unwrap().len(), 1);
+        assert_eq!(resolve_roots(Some(root.clone()), None, |_| Some(redirected.clone())), [redirected.clone()]);
+        assert_eq!(resolve_roots(None, Some(root.clone()), |_| panic!()), [root.join("Desktop")]);
+        fs::remove_file(redirected.join("工作.txt")).unwrap();
+        fs::remove_dir(redirected).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn stable_length_does_not_file_an_open_writer() {
+        let path = std::env::temp_dir().join(harbor_update_installer::nonce());
+        let writer = fs::File::create_new(&path).unwrap();
+        assert!(!ready_for_filing(&path, &path.metadata().unwrap()));
+        drop(writer);
+        assert!(ready_for_filing(&path, &path.metadata().unwrap()));
+        fs::remove_file(path).unwrap();
+    }
 
     #[test]
     #[cfg(windows)]

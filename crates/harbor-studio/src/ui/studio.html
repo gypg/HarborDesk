@@ -1512,6 +1512,8 @@ svg { display: block; }
 }
 #orgSelected { font-weight: 650; }
 #orgClear { color: var(--accent); font-size: 12px; }
+.org-batch [hidden] { display: none; }
+.org-batch > .action-pill, #orgLastChange .action-pill { height: 29px; font-size: 12px; }
 #orgTargets { flex: 1 1 320px; max-height: 104px; overflow-y: auto; padding: 2px; gap: 6px; }
 #orgTargets .action-pill { height: 29px; font-size: 12px; padding: 0 11px; max-width: 100%; }
 #orgTargets.ready::before { content: '加入到'; margin: 0 2px; color: var(--muted); }
@@ -3804,13 +3806,14 @@ svg { display: block; }
     document.getElementById('orgSelected').textContent = count
       ? `已选 ${count} 项${visible < count ? `（含筛选外 ${count - visible} 项）` : ''}` : '勾选后点盒名加入';
     document.getElementById('orgClear').hidden = count === 0;
+    document.getElementById('orgRemoveSelected').hidden = count === 0 || !S.organizerBoxes.length;
     const targets = document.getElementById('orgTargets');
     targets.classList.toggle('ready', count > 0 && !!targets.querySelector('[data-add-selected]'));
   }
 
   function changeOrganizerSelection(paths, add) {
     if (add && new Set([...selectedDesktopPaths, ...paths]).size > 256) {
-      toast('每次最多加入 256 项，请先筛选或分批勾选');
+      toast('每次最多选择 256 项，请先筛选或分批勾选');
     } else {
       for (const path of paths) {
         if (add) selectedDesktopPaths.add(path);
@@ -3832,6 +3835,38 @@ svg { display: block; }
     dialog?.close();
     changeOrganizerSelection(paths, false);
     toast(box && result.added ? `已将 ${result.added} 项加入「${box.title}」` : result.toast);
+  }
+
+  function removeSelectedReferences() {
+    const paths = Array.from(selectedDesktopPaths);
+    const selected = new Set(paths.map(organizerPathKey));
+    if (organizerContents.revision !== S.organizerRevision) return toast('正在刷新收纳盒，请稍后重试');
+    const choices = S.organizerBoxes.map(box => {
+      const matches = pathsInBox(box).filter(path => selected.has(organizerPathKey(path))).length;
+      if (!matches) return '';
+      return `<button class="org-choice" data-remove-from="${esc(box.id)}">
+        <span class="org-dot" style="background:${esc(box.accent)}"></span>
+        <span class="org-ellipsis" title="${esc(box.title)}">${esc(box.title)}</span>
+        <small>移出 ${matches} 项</small></button>`;
+    }).join('');
+    if (!choices) return toast('选中的项目尚未加入收纳盒');
+    const dialog = organizerDialog('从哪个收纳盒移出？',
+      `<div class="row-desc">保留原文件和其他收纳盒中的引用。</div><div class="org-choices">${choices}</div>`);
+    dialog.querySelector('.org-choices').onclick = async event => {
+      const button = event.target.closest('[data-remove-from]');
+      if (!button || button.disabled) return;
+      button.disabled = true;
+      const result = await rpc('removeItemFromBox', {boxId: button.dataset.removeFrom, paths});
+      if (!result.ok) {
+        button.disabled = false;
+        dialog.querySelector('#orgDialogError').textContent = result.error;
+        return;
+      }
+      dialog.close();
+      changeOrganizerSelection(paths, false);
+      toast(result.toast);
+    };
+    dialog.showModal();
   }
 
   function chooseOrganizerBox(path) {
@@ -6402,7 +6437,9 @@ svg { display: block; }
               <label class="org-check"><input type="checkbox" id="orgPickAll" />全选当前</label>
               <span id="orgSelected" aria-live="polite"></span>
               <button id="orgClear" hidden>清空</button>
+              <button id="orgRemoveSelected" class="action-pill" hidden>移出收纳盒…</button>
               <div id="orgTargets"></div>
+              <span id="orgLastChange"></span>
             </div>
             <div class="setting-group" id="orgDesktopList"></div>
             <template id="orgDesktopRow">
@@ -6426,6 +6463,7 @@ svg { display: block; }
             const paths = desktopView.shown.map(row => row.path);
             changeOrganizerSelection(paths, event.target.checked);
           };
+          body.querySelector('#orgRemoveSelected').onclick = removeSelectedReferences;
           body.querySelector('#orgClear').onclick = () => {
             selectedDesktopPaths.clear();
             syncOrganizerSelection();
@@ -6448,6 +6486,10 @@ svg { display: block; }
         });
         syncOrganizerSection(body.querySelector('#orgCategories'), catLabels.map(([key, label]) =>
           `<button class="seg-btn ${desktopOrgCat===key?'active':''}" data-org-cat="${key}">${label}</button>`).join(''));
+        const undo = S.organizerReferenceUndo;
+        syncOrganizerSection(body.querySelector('#orgLastChange'), undo
+          ? `<button class="action-pill" data-undo-references="${esc(undo.token)}" title="只恢复上次操作涉及的引用，原文件和收纳盒保留">撤销${esc(undo.action)} · ${undo.count} 项</button>`
+          : '');
         syncOrganizerSection(body.querySelector('#orgTargets'), boxes.length ? boxes.map(box => `
           <button class="action-pill" data-add-selected="${esc(box.id)}" data-org-target="${esc(box.id)}" title="加入「${esc(box.title)}」或拖到这里">
             <span class="org-dot" style="background:${esc(box.accent)}"></span><span class="org-ellipsis">${esc(box.title)}</span>
@@ -7008,6 +7050,7 @@ svg { display: block; }
           desktopIcons: S.desktopIcons,
           organizer: S.organizerBoxes,
           organizerRevision: S.organizerRevision,
+          organizerReferenceUndo: S.organizerReferenceUndo,
           gamesTarget: S.organizerGamesTarget,
           desktopRevision: S.desktopRevision,
           organizerAutoNew: S.organizerAutoNew,
@@ -7994,6 +8037,12 @@ svg { display: block; }
     const assignItem = e.target.closest('[data-assign-path]');
     if (assignItem) {
       chooseOrganizerBox(assignItem.dataset.assignPath);
+      return;
+    }
+    const undoReferences = e.target.closest('[data-undo-references]');
+    if (undoReferences) {
+      const result = await rpc('undoOrganizerReferences', {token: undoReferences.dataset.undoReferences});
+      toast(result.toast || result.error);
       return;
     }
     const addSelected = e.target.closest('[data-add-selected]');
