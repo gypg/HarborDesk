@@ -115,18 +115,23 @@ impl StateCache {
             }
             "refreshDesktopItems"
             | "autoOrganizeDesktop"
+            | "setOrganizerAutoNew"
+            | "collectDesktopGames"
             | "toggleDesktopOrganizer"
             | "toggleOrganizerBox"
             | "toggleOrganizerQuick"
             | "toggleDesktopIcons"
-            | "showDesktopIconsNow"
-            | "createOrganizerBox"
+            | "showDesktopIconsNow" => {
+                self.desktop_items = None;
+                self.organizer_boxes = None;
+            }
+            "createOrganizerBox"
+            | "updateOrganizerBox"
             | "deleteOrganizerBox"
             | "assignDesktopItemToBox"
             | "moveOrganizerItem"
             | "undoOrganizerMove"
             | "removeItemFromBox" => {
-                self.desktop_items = None;
                 self.organizer_boxes = None;
             }
             "applyWallpaper"
@@ -475,6 +480,7 @@ impl StudioBridge {
             "locked": placement.locked,
             "scalePercent": scale_percent,
             "widgetData": store,
+            "organizerAutoNew": store.organizer_auto_new.is_some(),
             "storeWarning": snapshot.warning,
             "canRestoreBackup": snapshot.can_restore,
             "organizerBox": organizer_box,
@@ -561,6 +567,7 @@ impl StudioBridge {
             "topmost": placement.topmost,
             "locked": placement.locked,
             "scalePercent": crate::widget_store::clamp_widget_scale(placement.scale_percent),
+            "organizerAutoNew": store.organizer_auto_new.is_some(),
             "organizerBox": organizer_box,
             "allOrganizerBoxes": all_organizer_boxes,
         })
@@ -595,8 +602,11 @@ impl StudioBridge {
         self.last_telemetry.clone()
     }
 
-    pub fn invalidate_volatile_caches(&mut self) {
+    pub fn invalidate_volatile_caches(&mut self, desktop_changed: bool) {
         self.cache.invalidate_volatile();
+        if desktop_changed {
+            self.cache.desktop_items = None;
+        }
     }
 
     pub(crate) fn invalidate_wallpaper_cache(&mut self) {
@@ -853,6 +863,8 @@ impl StudioBridge {
             "desktopIcons": desktop_icons,
             "desktopItems": desktop_items,
             "organizerBoxes": organizer_boxes_json,
+            "organizerAutoNew": widget_store_data.organizer_auto_new.is_some(),
+            "organizerGamesTarget": crate::widget_store::games_target_title(&widget_store_data.organizer_boxes),
             "hotkeys": read_hotkeys_snapshot(shell_state.global_hotkeys_enabled && !build.coexist),
             "widgetPrefs": {
                 "autoRestore": widget_store_data.auto_restore_widgets,
@@ -4083,50 +4095,44 @@ impl StudioBridge {
                     ),
                 }
             }
+            "setOrganizerAutoNew" | "collectDesktopGames" => {
+                let result = if req.action == "setOrganizerAutoNew" {
+                    let enabled = req.payload["enabled"].as_bool().unwrap_or(false);
+                    crate::desktop_tools::organizer::set_auto_new(enabled).map(|_| {
+                        if enabled { "收纳盒打开时，将自动整理新增桌面项目" } else { "已停止自动收纳新项目" }.to_string()
+                    })
+                } else {
+                    crate::desktop_tools::organizer::collect_desktop_games()
+                };
+                match result {
+                    Ok(toast) => {
+                        crate::broadcast_glass_widgets_refresh();
+                        (None, json!({"type":"result", "replyTo":id, "ok":true,
+                            "toast":toast, "state":self.full_state_json()}))
+                    }
+                    Err(error) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error})),
+                }
+            }
             "createOrganizerBox" => {
-                let title = req
-                    .payload
-                    .get("title")
-                    .and_then(Value::as_str)
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or("新建收纳盒")
-                    .chars()
-                    .take(24)
-                    .collect::<String>();
+                let title = req.payload["title"].as_str().unwrap_or("");
                 let accent = req
                     .payload
                     .get("accent")
                     .and_then(Value::as_str)
                     .unwrap_or("#38bdf8")
                     .to_string();
-                let new_id = format!(
-                    "box-{}",
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map(|d| d.as_millis() % 10_000_000)
-                        .unwrap_or(1)
-                );
-                let bid = new_id.clone();
-                match crate::widget_store::update(|d| {
-                    d.organizer_boxes.push(crate::widget_store::OrganizerBox {
-                        id: new_id,
-                        title: title.clone(),
-                        category: "custom".to_string(),
-                        accent,
-                        paths: Vec::new(),
-                        view_mode: "icons".to_string(),
-                        collapsed: false,
-                        expanded_height: None,
-                    });
-                }) {
-                    Ok(_) => {
+                match crate::widget_store::try_update(|data| data.create_box(title, accent)) {
+                    Ok(saved) => {
+                        let Some(created) = saved.organizer_boxes.last() else {
+                            return (None, json!({"type":"result", "replyTo":id, "ok":false,"error":"未能创建收纳盒"}));
+                        };
+                        let bid = &created.id;
                         crate::broadcast_glass_widgets_refresh();
-                        let k = format!("organizer:{bid}");
+                        let key = format!("organizer:{bid}");
                         let _ = std::thread::Builder::new()
                             .name(format!("harbor-org-{bid}"))
                             .spawn(move || {
-                                let _ = crate::run_glass_widget(&k);
+                                let _ = crate::run_glass_widget(&key);
                             });
                         let state = self.full_state_json();
                         (
@@ -4135,7 +4141,7 @@ impl StudioBridge {
                                 "type": "result",
                                 "replyTo": id,
                                 "ok": true,
-                                "toast": format!("已创建收纳盒「{title}」"),
+                                "toast": format!("已创建收纳盒「{}」", created.title),
                                 "state": state,
                             }),
                         )
@@ -4204,7 +4210,7 @@ impl StudioBridge {
             }
             "updateOrganizerBox" => {
                 let bid = req.payload.get("id").and_then(Value::as_str).unwrap_or("");
-                let new_title = req.payload.get("title").and_then(Value::as_str).map(|s| s.trim().to_string());
+                let new_title = req.payload.get("title").and_then(Value::as_str);
                 let new_view = req.payload.get("viewMode").and_then(Value::as_str).map(String::from);
                 let new_collapsed = req.payload.get("collapsed").and_then(Value::as_bool);
                 let mut resize_cmd: Option<WindowCommand> = None;
@@ -4212,52 +4218,46 @@ impl StudioBridge {
                     .widget_kind
                     .clone()
                     .unwrap_or_else(|| format!("organizer:{bid}"));
-                match crate::widget_store::update(|d| {
-                    let prev_h = d
+                match crate::widget_store::try_update(|data| {
+                    let prev_h = data
                         .placements
                         .get(&key)
                         .and_then(|p| p.height)
                         .unwrap_or(372);
-                    let prev_w = d
+                    let prev_w = data
                         .placements
                         .get(&key)
                         .and_then(|p| p.width)
                         .unwrap_or(520);
-                    if let Some(b) = d.organizer_boxes.iter_mut().find(|b| b.id == bid) {
-                        if let Some(t) = new_title.filter(|s| !s.is_empty()) {
-                            b.title = t.chars().take(24).collect();
-                        }
-                        if let Some(v) = new_view.filter(|s| s == "icons" || s == "list") {
-                            b.view_mode = v;
-                        }
-                        if let Some(c) = new_collapsed {
-                            if c && !b.collapsed && prev_h >= 160 {
-                                b.expanded_height = Some(prev_h);
-                            }
-                            b.collapsed = c;
-                            let target_h = if c {
-                                50
-                            } else {
-                                b.expanded_height
-                                    .filter(|&h| h >= 180)
-                                    .unwrap_or_else(|| if prev_h >= 180 { prev_h } else { 372 })
-                            };
-                            let entry = d.placements.entry(key.clone()).or_default();
-                            entry.width = Some(prev_w.max(260));
-                            entry.height = Some(target_h);
-                            resize_cmd = Some(WindowCommand::ResizeWidget {
-                                width: prev_w.max(260),
-                                height: target_h,
-                            });
-                        }
+                    let target = data.edit_box(bid, new_title)?;
+                    if let Some(view) = new_view.filter(|mode| mode == "icons" || mode == "list") {
+                        target.view_mode = view;
                     }
+                    if let Some(collapsed) = new_collapsed {
+                        if collapsed && !target.collapsed && prev_h >= 160 {
+                            target.expanded_height = Some(prev_h);
+                        }
+                        target.collapsed = collapsed;
+                        let target_h = if collapsed {
+                            50
+                        } else {
+                            target.expanded_height
+                                .filter(|&height| height >= 180)
+                                .unwrap_or(if prev_h >= 180 { prev_h } else { 372 })
+                        };
+                        let entry = data.placements.entry(key.clone()).or_default();
+                        entry.width = Some(prev_w.max(260));
+                        entry.height = Some(target_h);
+                        resize_cmd = Some(WindowCommand::ResizeWidget {
+                            width: prev_w.max(260),
+                            height: target_h,
+                        });
+                    }
+                    Ok(())
                 }) {
                     Ok(_) => {
                         #[cfg(windows)]
-                        {
-                            crate::host::broadcast_glass_widgets_refresh();
-                            crate::host::notify_studio_state_changed();
-                        }
+                        crate::host::publish_organizer_change(false);
                         (
                             resize_cmd,
                             json!({ "type": "result", "replyTo": id, "ok": true }),
@@ -4271,8 +4271,13 @@ impl StudioBridge {
             }
             "assignDesktopItemToBox" => {
                 let bid = req.payload.get("boxId").and_then(Value::as_str).unwrap_or("");
-                let path = req.payload.get("path").and_then(Value::as_str).unwrap_or("");
-                (None, organizer_drop_result(id.into(), bid, Ok(vec![path.to_owned()])))
+                let paths = if let Some(paths) = req.payload.get("paths") {
+                    serde_json::from_value::<Vec<String>>(paths.clone())
+                        .map_err(|_| "请选择要加入的桌面项目".to_string())
+                } else {
+                    Ok(vec![req.payload["path"].as_str().unwrap_or("").to_owned()])
+                };
+                (None, organizer_drop_result(id.into(), bid, paths.and_then(crate::desktop_tools::organizer_selection)))
             }
             "moveOrganizerItem" | "undoOrganizerMove" => {
                 let request = if req.action == "undoOrganizerMove" {
@@ -4289,10 +4294,7 @@ impl StudioBridge {
                     Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
                 }
                 #[cfg(windows)]
-                {
-                    crate::host::broadcast_glass_widgets_refresh();
-                    crate::host::notify_studio_state_changed();
-                }
+                crate::host::publish_organizer_change(false);
                 (None, json!({"type":"result","replyTo":id,"ok":true}))
             }
             "removeItemFromBox" => {
@@ -4305,10 +4307,7 @@ impl StudioBridge {
                 }) {
                     Ok(_) => {
                         #[cfg(windows)]
-                        {
-                            crate::host::broadcast_glass_widgets_refresh();
-                            crate::host::notify_studio_state_changed();
-                        }
+                        crate::host::publish_organizer_change(false);
                         (
                             None,
                             json!({ "type": "result", "replyTo": id, "ok": true, "toast": "已从收纳盒移出（原文件保留）" }),
@@ -4679,8 +4678,7 @@ pub(crate) fn organizer_drop_result(id: Value, box_id: &str, paths: Result<Vec<S
         Ok(added) => {
             #[cfg(windows)]
             if added > 0 {
-                crate::host::broadcast_glass_widgets_refresh();
-                crate::host::notify_studio_state_changed();
+                crate::host::publish_organizer_change(false);
             }
             let toast = if added == 0 { "项目已在收纳盒中".into() } else { format!("已加入 {added} 项") };
             json!({"type":"result", "replyTo":id, "ok":true, "toast":toast, "added":added})

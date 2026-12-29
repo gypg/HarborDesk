@@ -4,7 +4,7 @@ use harbor_app_preferences::{default_data_root, local_app_data_from_env, resolve
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     path::{Path, PathBuf},
 };
 
@@ -115,6 +115,8 @@ pub struct GlassWidgetStoreData {
     pub spectrum_style: String,
     pub moment_photos: Vec<String>,
     pub organizer_boxes: Vec<OrganizerBox>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub organizer_auto_new: Option<BTreeSet<String>>,
     #[serde(flatten)]
     extra: BTreeMap<String, Value>,
 }
@@ -143,6 +145,7 @@ impl Default for GlassWidgetStoreData {
             spectrum_style: "bars".to_string(),
             moment_photos: Vec::new(),
             organizer_boxes: Vec::new(),
+            organizer_auto_new: None,
             extra: BTreeMap::new(),
         }
     }
@@ -568,16 +571,104 @@ pub fn load() -> GlassWidgetStoreData {
 }
 
 pub fn update(mutate: impl FnOnce(&mut GlassWidgetStoreData)) -> Result<GlassWidgetStoreData, String> {
-    persistence::update_in(&store_path().ok_or("LOCALAPPDATA 未设置")?, |data| {
+    try_update(|data| {
         mutate(data);
         Ok(())
     })
 }
 
+pub(crate) fn try_update(
+    mutate: impl FnOnce(&mut GlassWidgetStoreData) -> Result<(), String>,
+) -> Result<GlassWidgetStoreData, String> {
+    persistence::update_in(&store_path().ok_or("LOCALAPPDATA 未设置")?, mutate)
+}
+
 const MAX_ORGANIZER_DROP: usize = 256;
 
-fn organizer_path_key(path: &str) -> String {
+pub(crate) fn organizer_path_key(path: &str) -> String {
     path.replace('/', "\\").to_lowercase()
+}
+
+fn validate_box_title(boxes: &[OrganizerBox], id: &str, title: &str) -> Result<String, String> {
+    let title = title.trim();
+    if title.is_empty() || title.chars().count() > 24 || title.chars().any(char::is_control) {
+        return Err("收纳盒名称需为 1 至 24 个字符，不能包含换行".into());
+    }
+    let normalized = title.to_lowercase();
+    if boxes.iter().any(|entry| entry.id != id && entry.title.trim().to_lowercase() == normalized) {
+        return Err(format!("已有名为「{title}」的收纳盒，请换个名称"));
+    }
+    Ok(title.into())
+}
+
+fn unused_box_title(boxes: &[OrganizerBox], base: &str) -> String {
+    let mut title = base.to_owned();
+    let mut suffix = 2;
+    while boxes.iter().any(|entry| entry.title.trim() == title) {
+        title = format!("{base} {suffix}");
+        suffix += 1;
+    }
+    title
+}
+
+impl GlassWidgetStoreData {
+    pub(crate) fn create_box(&mut self, title: &str, accent: String) -> Result<(), String> {
+        let title = if title.trim().is_empty() {
+            unused_box_title(&self.organizer_boxes, "新建收纳盒")
+        } else {
+            validate_box_title(&self.organizer_boxes, "", title)?
+        };
+        self.organizer_boxes.push(OrganizerBox {
+            id: format!("box-{}", harbor_update_installer::nonce()),
+            category: "custom".into(),
+            title,
+            accent,
+            ..Default::default()
+        });
+        Ok(())
+    }
+
+    pub(crate) fn edit_box(&mut self, id: &str, title: Option<&str>) -> Result<&mut OrganizerBox, String> {
+        let title = title.map(|name| validate_box_title(&self.organizer_boxes, id, name)).transpose()?;
+        let target = self.organizer_boxes.iter_mut().find(|entry| entry.id == id)
+            .ok_or("收纳盒已经删除，请刷新后重试")?;
+        if let Some(name) = title {
+            target.title = name;
+        }
+        Ok(target)
+    }
+}
+
+fn games_box_index(boxes: &[OrganizerBox]) -> Option<usize> {
+    boxes.iter().position(|entry| entry.category == "games" || entry.id == "box-games")
+        .or_else(|| boxes.iter().position(|entry| {
+            entry.category == "custom" && matches!(entry.title.trim(), "游戏" | "游戏库" | "我的游戏")
+        }))
+}
+
+pub(crate) fn games_target_title(boxes: &[OrganizerBox]) -> Option<&str> {
+    games_box_index(boxes).map(|index| boxes[index].title.as_str())
+}
+
+fn append_references(target: &mut OrganizerBox, paths: Vec<String>) -> usize {
+    let mut known: HashSet<_> = target.paths.iter().map(|path| organizer_path_key(path)).collect();
+    let previous = target.paths.len();
+    target.paths.extend(paths.into_iter().filter(|path| known.insert(organizer_path_key(path))));
+    target.paths.len() - previous
+}
+
+pub(crate) fn collect_games(boxes: &mut Vec<OrganizerBox>, mut incoming: OrganizerBox) -> (String, usize) {
+    if let Some(index) = games_box_index(boxes) {
+        let target = &mut boxes[index];
+        target.category = incoming.category;
+        let added = append_references(target, incoming.paths);
+        (target.title.clone(), added)
+    } else {
+        incoming.title = unused_box_title(boxes, &incoming.title);
+        let result = (incoming.title.clone(), incoming.paths.len());
+        boxes.push(incoming);
+        result
+    }
 }
 
 pub(crate) fn merge_auto_organizer_boxes(boxes: &mut Vec<OrganizerBox>, scanned: Vec<OrganizerBox>) {
@@ -588,9 +679,12 @@ pub(crate) fn merge_auto_organizer_boxes(boxes: &mut Vec<OrganizerBox>, scanned:
         if incoming.paths.is_empty() && !boxes.is_empty() {
             continue;
         }
-        if let Some(existing) = boxes.iter_mut().find(|entry| entry.id == incoming.id) {
+        if incoming.category == "games" {
+            collect_games(boxes, incoming);
+        } else if let Some(existing) = boxes.iter_mut().find(|entry| entry.id == incoming.id) {
             existing.paths.extend(incoming.paths);
         } else {
+            incoming.title = unused_box_title(boxes, &incoming.title);
             boxes.push(incoming);
         }
     }
@@ -617,10 +711,7 @@ fn add_organizer_paths_in(store: &Path, box_id: &str, paths: Vec<String>) -> Res
     persistence::update_in(store, |data| {
         let target = data.organizer_boxes.iter_mut().find(|entry| entry.id == box_id)
             .ok_or("目标收纳盒已删除，请重新选择")?;
-        let mut known: HashSet<_> = target.paths.iter().map(|path| organizer_path_key(path)).collect();
-        let previous = target.paths.len();
-        target.paths.extend(paths.into_iter().filter(|path| known.insert(organizer_path_key(path))));
-        added = target.paths.len() - previous;
+        added = append_references(target, paths);
         Ok(())
     })?;
     Ok(added)
@@ -771,6 +862,54 @@ pub fn mark_widget_closed(kind: &str) {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn organizer_titles_are_distinct_and_renaming_keeps_identity_and_order() {
+        let mut data = GlassWidgetStoreData::default();
+        data.create_box("", "#34d399".into()).unwrap();
+        data.create_box("", "#38bdf8".into()).unwrap();
+        assert_eq!(data.organizer_boxes[0].title, "新建收纳盒");
+        assert_eq!(data.organizer_boxes[1].title, "新建收纳盒 2");
+        let id = data.organizer_boxes[1].id.clone();
+        assert_ne!(id, data.organizer_boxes[0].id);
+        assert_eq!(canonical_widget_key(&format!("organizer:{id}")), format!("organizer:{id}"));
+        data.organizer_boxes[1].paths = vec!["乙".into(), "甲".into()];
+        data.edit_box(&id, Some("  游戏库  ")).unwrap();
+        assert!(data.create_box("游戏库", String::new()).is_err());
+        for invalid in [" ", "新建收纳盒", "a\nb", &"长".repeat(25)] {
+            assert!(data.edit_box(&id, Some(invalid)).is_err());
+        }
+        assert!(data.edit_box("deleted", Some("新名字")).is_err());
+        let saved = &data.organizer_boxes[1];
+        assert_eq!(saved.title, "游戏库");
+        assert_eq!(saved.id, id);
+        assert_eq!(saved.paths, ["乙", "甲"]);
+        assert_eq!(saved.accent, "#38bdf8");
+    }
+
+    #[test]
+    fn organizer_games_can_be_collected_from_apps_without_moving_manual_items() {
+        let mut boxes = vec![
+            OrganizerBox { paths: vec!["C:/race.url".into()], ..Default::default() },
+            OrganizerBox {
+                id: "personal".into(), category: "custom".into(), title: "游戏".into(),
+                paths: vec!["C:/攻略.txt".into()], ..Default::default()
+            },
+        ];
+        let incoming = OrganizerBox {
+            id: "box-games".into(), category: "games".into(), title: "游戏".into(),
+            paths: vec![r"c:\Race.URL".into(), "C:/steam.exe".into()], ..Default::default()
+        };
+        assert_eq!(collect_games(&mut boxes, incoming.clone()), ("游戏".into(), 2));
+        boxes[1].title = "休闲时间".into();
+        assert_eq!(collect_games(&mut boxes, incoming.clone()), ("休闲时间".into(), 0));
+        merge_auto_organizer_boxes(&mut boxes, vec![OrganizerBox {
+            paths: vec!["C:/新游戏.url".into()], ..incoming
+        }]);
+        assert_eq!(boxes.len(), 2);
+        assert_eq!(boxes[0].paths, ["C:/race.url"]);
+        assert_eq!(boxes[1].paths, ["C:/攻略.txt", r"c:\Race.URL", "C:/steam.exe", "C:/新游戏.url"]);
+    }
 
     #[test]
     fn organizer_rescan_only_adds_unfiled_items_and_preserves_personal_settings() {

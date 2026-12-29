@@ -2,7 +2,7 @@
 
 **公开版本：** [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3) 提供任务栏「自动隐藏 / 完全隐藏」互斥切换、可撤销布局和更新下载选线。
 
-**当前预览版：[1.0.0-preview.14](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.14)。** 启动更新岛、收纳盒排序和撤销、两套风格独立的回收站开关已开放试用。改进了后台应用唤回、托盘同步、关机恢复、壁纸下载和更新选线。操作见[使用说明](docs/使用说明.md)。
+**当前预览版：[1.0.0-preview.15](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.15)。** 收纳盒支持改名、跨分类多选、批量拖入和一键收纳游戏。可按需开启桌面新增项目自动收纳。操作见[使用说明](docs/使用说明.md)。
 
 下一步按[实机清单](docs/field-validation.md)在 Windows 11 核对 Steam、Steam++、QQ、微信的驻留与退出、UAC 同意和取消、Explorer 隐藏区，再复核网易云与视频对照、收纳盒、桌面恢复、四边操作、`Win+D`、多窗口、混合缩放与唤醒。
 

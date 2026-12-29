@@ -110,6 +110,7 @@ const TIMER_TELEMETRY: usize = 101;
 const TIMER_SPECTRUM: usize = 102;
 const TIMER_DESKTOP_LEVEL: usize = 103;
 const TIMER_DEFERRED_REFRESH: usize = 104;
+const TIMER_ORGANIZER: usize = 105;
 const STUDIO_CLASS: &str = "HarborDesk.Studio.WebView2.v1";
 const QUICK_CENTER_CLASS: &str = "HarborDesk.QuickCenter.WebView2.v1";
 const LAUNCHER_CLASS: &str = "HarborDesk.Launcher.WebView2.v1";
@@ -275,21 +276,29 @@ pub fn notify_studio_state_changed() {
     if STUDIO_REFRESH_PENDING.swap(true, std::sync::atomic::Ordering::AcqRel) {
         return;
     }
+    if !post_studio_refresh(false) {
+        STUDIO_REFRESH_PENDING.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+fn post_studio_refresh(desktop_changed: bool) -> bool {
     let mut posted = false;
     for cls in [STUDIO_CLASS, QUICK_CENTER_CLASS] {
         let cls_w = wide(cls);
         unsafe {
             if let Ok(hwnd) = FindWindowW(PCWSTR(cls_w.as_ptr()), PCWSTR::null()) {
                 if !hwnd.0.is_null() {
-                    let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(0), LPARAM(0));
-                    posted = true;
+                    posted |= PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(desktop_changed as usize), LPARAM(0)).is_ok();
                 }
             }
         }
     }
-    if !posted {
-        STUDIO_REFRESH_PENDING.store(false, std::sync::atomic::Ordering::Release);
-    }
+    posted
+}
+
+pub(crate) fn publish_organizer_change(desktop_changed: bool) {
+    broadcast_glass_widgets_refresh();
+    post_studio_refresh(desktop_changed);
 }
 
 pub fn notify_studio_download_progress() {
@@ -499,6 +508,59 @@ pub fn broadcast_glass_widgets_refresh() {
     }
 }
 
+#[derive(Default)]
+struct OrganizerWatch {
+    desktop: crate::desktop_tools::organizer::DesktopWatch,
+    delegated_to: Option<String>,
+}
+
+fn sync_organizer_watch(hwnd: HWND, state: &mut WindowState, payload: &serde_json::Value) {
+    let enabled = state.organizer_target.is_some() && payload["organizerAutoNew"] == true;
+    if enabled == state.organizer_watch.is_some() {
+        return;
+    }
+    if enabled {
+        state.organizer_watch = Some(Default::default());
+        unsafe { SetTimer(Some(hwnd), TIMER_ORGANIZER, 2500, None); }
+    } else {
+        state.organizer_watch = None;
+        unsafe { let _ = KillTimer(Some(hwnd), TIMER_ORGANIZER); }
+    }
+}
+
+fn poll_organizer(hwnd: HWND, state: &mut WindowState) {
+    let Some(watch) = &mut state.organizer_watch else { return };
+    if let Some(kind) = &watch.delegated_to {
+        if widget_hwnd(kind).is_some() {
+            return;
+        }
+        *watch = OrganizerWatch::default();
+    }
+    if !watch.desktop.needs_scan() {
+        return;
+    }
+    let store = crate::widget_store::load();
+    let Some(baseline) = store.organizer_auto_new.as_ref() else { return };
+    let Some((leader, kind)) = store.organizer_boxes.iter().find_map(|entry| {
+        let kind = format!("organizer:{}", entry.id);
+        widget_hwnd(&kind).map(|window| (window, kind))
+    }) else { return };
+    if leader != hwnd {
+        watch.delegated_to = Some(kind);
+        return;
+    }
+    match watch.desktop.poll(baseline) {
+        Ok(true) => publish_organizer_change(true),
+        Ok(false) => {}
+        Err(error) => {
+            harbor_app_preferences::runtime_log::error("organizer", &error);
+            if let Some(view) = state.webview.as_ref() {
+                post_json(view, &serde_json::json!({"type":"organizerDrop", "error":error}));
+            }
+        }
+    }
+}
+
 fn restore_widget_layout(hwnd: HWND, state: &RefCell<WindowState>) {
     let Some((kind, topmost)) = state.try_borrow().ok().and_then(|window| {
         Some((window.widget_kind.clone()?, window.topmost))
@@ -576,6 +638,7 @@ struct WindowState {
     mode: SurfaceMode,
     widget_kind: Option<String>,
     organizer_target: Option<String>,
+    organizer_watch: Option<OrganizerWatch>,
     session_watch: harbor_performance_panel::SessionWatch,
     shutting_down: bool,
     topmost: bool,
@@ -1474,7 +1537,13 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_TIMER => {
-            if wparam.0 == TIMER_DESKTOP_LEVEL {
+            if wparam.0 == TIMER_ORGANIZER {
+                if let Ok(mut state) = state_cell.try_borrow_mut() {
+                    if !state.session_watch.paused() && !state.shutting_down {
+                        poll_organizer(hwnd, &mut state);
+                    }
+                }
+            } else if wparam.0 == TIMER_DESKTOP_LEVEL {
                 if let Some(desktop) = Desktop::for_surface(hwnd.0 as isize) {
                     place_widget_desktop_level(hwnd, state_cell, Some(desktop));
                 }
@@ -1598,7 +1667,7 @@ unsafe extern "system" fn wnd_proc(
             } else if wparam.0 == TIMER_DEFERRED_REFRESH {
                 let _ = KillTimer(Some(hwnd), TIMER_DEFERRED_REFRESH);
                 if STUDIO_REFRESH_PENDING.load(std::sync::atomic::Ordering::Acquire) {
-                    let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(0), LPARAM(0));
+                    let _ = PostMessageW(Some(hwnd), WM_STUDIO_REFRESH_STATE, WPARAM(1), LPARAM(0));
                 }
             }
             LRESULT(0)
@@ -1631,6 +1700,7 @@ unsafe extern "system" fn wnd_proc(
             let extracted = state_cell.try_borrow_mut().ok().map(|mut st| {
                 st.dark = dark;
                 let payload = st.bridge.widget_refresh_json();
+                sync_organizer_watch(hwnd, &mut st, &payload);
                 if let Some(m) = payload.get("material").and_then(|v| v.as_str()) {
                     st.use_native_blur = material_uses_native_blur(m);
                 }
@@ -1655,7 +1725,7 @@ unsafe extern "system" fn wnd_proc(
                 Ok(mut st) => {
                     STUDIO_REFRESH_PENDING.store(false, std::sync::atomic::Ordering::Release);
                     if matches!(st.mode, SurfaceMode::Studio | SurfaceMode::QuickCenter) {
-                        st.bridge.invalidate_volatile_caches();
+                        st.bridge.invalidate_volatile_caches(wparam.0 != 0);
                         let payload = st.bridge.full_state_json();
                         if let Some(wv) = st.webview.clone() {
                             post_json(&wv, &payload);
@@ -1966,6 +2036,7 @@ unsafe extern "system" fn wnd_proc(
             let _ = KillTimer(Some(hwnd), TIMER_SPECTRUM);
             let _ = KillTimer(Some(hwnd), TIMER_DESKTOP_LEVEL);
             let _ = KillTimer(Some(hwnd), TIMER_DEFERRED_REFRESH);
+            let _ = KillTimer(Some(hwnd), TIMER_ORGANIZER);
             let mut closed_widget_kind: Option<String> = None;
             let mut was_shutting_down = false;
             if let Ok(st) = state_cell.try_borrow() {
@@ -2183,6 +2254,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         mode,
         widget_kind: widget_kind.clone(),
         organizer_target: widget_kind.as_deref().and_then(crate::widget_store::organizer_box_id).map(String::from),
+        organizer_watch: None,
         session_watch: Default::default(),
         shutting_down: false,
         topmost: saved_topmost,
@@ -2658,8 +2730,11 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
             SurfaceMode::TrayPopup => None,
             SurfaceMode::Studio | SurfaceMode::QuickCenter => Some(st.bridge.full_state_json()),
         };
-        if let (Some(wv), Some(payload)) = (st.webview.as_ref(), init_state.as_ref()) {
-            post_json(wv, payload);
+        if let Some(payload) = init_state.as_ref() {
+            sync_organizer_watch(hwnd, &mut st, payload);
+            if let Some(wv) = st.webview.as_ref() {
+                post_json(wv, payload);
+            }
         }
         st.created_at = Instant::now();
     }

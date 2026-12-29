@@ -1472,11 +1472,21 @@ svg { display: block; }
 }
 .org-box-card:hover { border-color: rgba(56,189,248,0.38); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16); }
 .org-box-card.running { border-color: var(--accent); }
-.org-box-card.org-drop-here { outline: 2px dashed var(--accent); outline-offset: -3px; background: var(--accent-soft); }
+.org-box-card.org-drop-here, #orgTargets .org-drop-here { outline: 2px dashed var(--accent); outline-offset: -3px; background: var(--accent-soft); }
 [data-org-path] { cursor: grab; }
 [data-org-path] img { pointer-events: none; }
 .org-box-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.org-box-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; min-width: 0; }
+.org-box-title { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; min-width: 0; color: var(--text); }
+.org-box-title small { font-size: 11px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.org-box-title:hover small { color: var(--accent); }
+.org-box-status { flex: none; font-size: 11px; color: var(--muted); }
+.org-box-status .live-dot { display: inline-block; margin-right: 5px; color: #34d399; }
+.org-hero-actions, .org-batch, #orgTargets, .org-dialog-actions, .org-check {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.org-check { font-size: 12px; gap: 5px; cursor: pointer; color: var(--text-2); }
+.org-check input, #orgDesktopList input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+.org-hero-actions { gap: 12px; }
 .org-icons-preview {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
   padding: 8px; border-radius: 11px; background: var(--card-alt, rgba(127,127,127,0.08));
@@ -1494,11 +1504,44 @@ svg { display: block; }
   display: grid; place-items: center; overflow: hidden;
 }
 .org-item-ico img { width: 22px; height: 22px; object-fit: contain; }
-.org-assign-sel {
-  height: 30px; padding: 0 8px; border-radius: 999px;
-  border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  font: inherit; font-size: 11.5px; outline: none; cursor: pointer;
+.org-batch {
+  background: var(--panel-bg); border: 1px solid var(--border); border-radius: 16px;
+  padding: 10px 16px; margin: 0 0 8px; box-shadow: 0 4px 12px #0001;
+  position: sticky; top: -8px; z-index: 3; font-size: 12px;
 }
+#orgSelected { font-weight: 650; }
+#orgClear { color: var(--accent); font-size: 12px; }
+#orgTargets { flex: 1 1 320px; max-height: 104px; overflow-y: auto; padding: 2px; gap: 6px; }
+#orgTargets .action-pill { height: 29px; font-size: 12px; padding: 0 11px; max-width: 100%; }
+#orgTargets.ready::before { content: '加入到'; margin: 0 2px; color: var(--muted); }
+#orgTargets.ready .action-pill { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
+#orgTargets.ready .action-pill:hover { background: var(--accent); color: white; }
+#orgTargets .org-dot, .org-choice .org-dot { margin: 0; }
+#orgDesktopList .setting-row { gap: 12px; padding: 10px 0; }
+#orgDesktopList .setting-row:has(:checked) { background: var(--accent-soft); box-shadow: 12px 0 var(--accent-soft), -12px 0 var(--accent-soft); }
+#orgDesktopList .row-title, #orgDesktopList .row-desc, .org-ellipsis {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+#orgDesktopList input { flex: none; }
+#orgDesktopList .action-pill { height: 30px; padding: 0 12px; }
+.org-dialog {
+  margin: auto; width: min(370px, 90vw); max-height: 85vh; padding: 22px;
+  background: var(--panel-bg); border: 1px solid var(--border); color: var(--text);
+  border-radius: 20px; box-shadow: 0 16px 55px #0005;
+}
+.org-dialog::backdrop { background: #080e1866; backdrop-filter: blur(5px); }
+.org-dialog-actions { justify-content: flex-end; margin-top: 16px; }
+#orgRenameInput { margin-top: 15px; width: 100%; }
+#orgDialogError:not(:empty) { font-size: 12px; margin-top: 8px; color: #ee5566; }
+.org-choices { display: grid; gap: 6px; margin-top: 14px; max-height: 46vh; overflow-y: auto; }
+.org-choice {
+  display: flex; align-items: center; text-align: left; gap: 10px; padding: 12px;
+  font-size: 13px; color: var(--text); background: var(--control-bg); border: 1px solid var(--border);
+  border-radius: 12px; min-width: 0;
+}
+.org-choice:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.org-choice:disabled { cursor: default; color: var(--muted); }
+.org-choice small { margin-left: auto; white-space: nowrap; }
 .org-color-dot {
   width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
 }
@@ -2945,6 +2988,7 @@ svg { display: block; }
   let activeSettingsSec = 'themes';
   let desktopOrgCat = 'all';
   let desktopOrgQuery = '';
+  const selectedDesktopPaths = new Set();
   let widgetFilter = 'all';
   let orgHideDesktopCheck = true;
   let newBoxTitle = '';
@@ -3563,7 +3607,85 @@ svg { display: block; }
     });
   }
 
-  bindOrganizerDrop(() => activeDetail === 'desktop' && activeDetailSub === 2, rpc, toast);
+  function organizerPathKey(path) {
+    return path.replaceAll('/', '\\').toLowerCase();
+  }
+
+  const organizerSections = new WeakMap();
+  function syncOrganizerSection(container, markup) {
+    if (organizerSections.get(container) === markup) return;
+    container.innerHTML = markup;
+    organizerSections.set(container, markup);
+  }
+
+  function syncOrganizerSelection() {
+    const all = document.getElementById('orgPickAll');
+    if (!all) return;
+    const checks = document.querySelectorAll('[data-org-check]');
+    let visible = 0;
+    for (const check of checks) {
+      check.checked = selectedDesktopPaths.has(check.dataset.orgCheck);
+      if (check.checked) visible++;
+    }
+    const count = selectedDesktopPaths.size;
+    all.disabled = !checks.length;
+    all.checked = !!visible && visible === checks.length;
+    all.indeterminate = !!visible && visible < checks.length;
+    document.getElementById('orgSelected').textContent = count
+      ? `已选 ${count} 项${visible < count ? `（含筛选外 ${count - visible} 项）` : ''}` : '勾选后点盒名加入';
+    document.getElementById('orgClear').hidden = count === 0;
+    const targets = document.getElementById('orgTargets');
+    targets.classList.toggle('ready', count > 0 && !!targets.querySelector('[data-add-selected]'));
+  }
+
+  function changeOrganizerSelection(paths, add) {
+    if (add && new Set([...selectedDesktopPaths, ...paths]).size > 256) {
+      toast('每次最多加入 256 项，请先筛选或分批勾选');
+    } else {
+      for (const path of paths) {
+        if (add) selectedDesktopPaths.add(path);
+        else selectedDesktopPaths.delete(path);
+      }
+    }
+    syncOrganizerSelection();
+  }
+
+  async function assignOrganizerItems(boxId, paths, dialog) {
+    if (!paths.length) return toast('请先勾选桌面项目，或把文件拖到盒名上');
+    const box = S.organizerBoxes.find(entry => entry.id === boxId);
+    const result = await rpc('assignDesktopItemToBox', {boxId, paths});
+    if (!result.ok) {
+      if (dialog?.open) dialog.querySelector('#orgDialogError').textContent = result.error;
+      else toast(result.error);
+      return;
+    }
+    dialog?.close();
+    changeOrganizerSelection(paths, false);
+    toast(box && result.added ? `已将 ${result.added} 项加入「${box.title}」` : result.toast);
+  }
+
+  function chooseOrganizerBox(path) {
+    const item = S.desktopItems.find(entry => entry.path === path);
+    if (!item) return toast('请刷新桌面项目后重试');
+    const choices = S.organizerBoxes.map(box => {
+      const joined = box.paths.some(existing => organizerPathKey(existing) === organizerPathKey(path));
+      return `<button class="org-choice" data-org-choice="${esc(box.id)}" ${joined ? 'disabled' : ''}>
+        <span class="org-dot" style="background:${esc(box.accent)}"></span>
+        <span class="org-ellipsis" title="${esc(box.title)}">${esc(box.title)}</span>
+        <small>${joined ? '已加入' : `${box.count} 项 · 加入`}</small></button>`;
+    }).join('');
+    const dialog = organizerDialog('加入收纳盒',
+      `<div class="row-desc org-ellipsis" title="${esc(item.name)}">${esc(item.name)}</div>
+       <div class="org-choices">${choices}</div>`);
+    dialog.querySelector('.org-choices').onclick = event => {
+      const button = event.target.closest('[data-org-choice]');
+      if (button && !button.disabled) assignOrganizerItems(button.dataset.orgChoice, [path], dialog);
+    };
+    dialog.showModal();
+  }
+
+  bindOrganizerDrop(() => activeDetail === 'desktop' && activeDetailSub === 2,
+    rpc, toast, selectedDesktopPaths, paths => changeOrganizerSelection(paths, false));
   let toastTimer = null;
   function toast(msg) {
     if (!msg) return;
@@ -6063,11 +6185,13 @@ svg { display: block; }
         const items = S.desktopItems || [];
         const boxes = S.organizerBoxes || [];
         const anyOrgRunning = boxes.some(b => b.running);
+        const games = items.filter(item => item.isGame).length;
         const counts = { all: items.length, apps: 0, folders: 0, docs: 0, media: 0, other: 0 };
         items.forEach(it => { if (counts[it.category] != null) counts[it.category]++; });
         const catLabels = [
           ['all', `全部 (${counts.all})`],
           ['apps', `应用 (${counts.apps})`],
+          ['games', `游戏 (${games})`],
           ['folders', `文件夹 (${counts.folders})`],
           ['docs', `文档 (${counts.docs})`],
           ['media', `媒体 (${counts.media})`],
@@ -6076,7 +6200,7 @@ svg { display: block; }
         if (!body.querySelector('#orgSearchIn')) {
           body.innerHTML = `
             <h3 class="settings-page-title">桌面整理收纳</h3>
-            <div class="group-label">桌面玻璃收纳盒 · 拖入文件或快捷方式，原件保留在原处</div>
+            <div class="group-label">拖到收纳盒卡片、桌面窗口或标签上即可添加，原件留在原处</div>
             <div class="org-hero-card">
               <div class="org-hero-top"></div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border);">
@@ -6089,17 +6213,35 @@ svg { display: block; }
             </div>
             <div id="orgBoxes"></div>
             <div class="group-label" id="orgItemCount" style="margin-top:16px;"></div>
-            <div class="setting-group">
+            <div class="setting-group" style="margin-bottom:8px;">
               <div class="setting-row" style="flex-wrap:wrap;gap:10px;">
                 <div class="seg-group" id="orgCategories"></div>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                   <input class="mini-search" id="orgSearchIn" value="${esc(desktopOrgQuery)}" placeholder="搜索桌面文件或扩展名…" />
-                  <button class="action-pill" data-org-refresh="1">刷新列表</button>
-                  <button class="action-pill primary" data-open-desktop="1">打开桌面目录</button>
+                  <button class="action-pill" data-org-refresh="1">刷新</button>
+                  <button class="action-pill" data-open-desktop="1">桌面目录</button>
                 </div>
               </div>
             </div>
-            <div class="setting-group" id="orgDesktopList" style="margin-top:12px;"></div>`;
+            <div class="org-batch">
+              <label class="org-check"><input type="checkbox" id="orgPickAll" />全选当前</label>
+              <span id="orgSelected" aria-live="polite"></span>
+              <button id="orgClear" hidden>清空</button>
+              <div id="orgTargets"></div>
+            </div>
+            <div class="setting-group" id="orgDesktopList"></div>`;
+          body.querySelector('#orgPickAll').onchange = event => {
+            const paths = Array.from(body.querySelectorAll('[data-org-check]'), check => check.dataset.orgCheck);
+            changeOrganizerSelection(paths, event.target.checked);
+          };
+          body.querySelector('#orgClear').onclick = () => {
+            selectedDesktopPaths.clear();
+            syncOrganizerSelection();
+          };
+          body.querySelector('#orgDesktopList').onchange = event => {
+            const path = event.target.dataset.orgCheck;
+            if (path) changeOrganizerSelection([path], event.target.checked);
+          };
           bindOrganizerInput(body.querySelector('#orgSearchIn'), value => {
             if (value === desktopOrgQuery) return;
             desktopOrgQuery = value;
@@ -6112,37 +6254,55 @@ svg { display: block; }
         body.querySelectorAll('[data-box-color]').forEach(button => {
           button.classList.toggle('active', button.dataset.boxColor === newBoxAccent);
         });
-        body.querySelector('#orgCategories').innerHTML = catLabels.map(([key, label]) =>
-          `<button class="seg-btn ${desktopOrgCat===key?'active':''}" data-org-cat="${key}">${label}</button>`).join('');
-        body.querySelector('.org-hero-top').innerHTML = `
+        syncOrganizerSection(body.querySelector('#orgCategories'), catLabels.map(([key, label]) =>
+          `<button class="seg-btn ${desktopOrgCat===key?'active':''}" data-org-cat="${key}">${label}</button>`).join(''));
+        syncOrganizerSection(body.querySelector('#orgTargets'), boxes.length ? boxes.map(box => `
+          <button class="action-pill" data-add-selected="${esc(box.id)}" data-org-target="${esc(box.id)}" title="加入「${esc(box.title)}」或拖到这里">
+            <span class="org-dot" style="background:${esc(box.accent)}"></span><span class="org-ellipsis">${esc(box.title)}</span>
+          </button>`).join('') : '<span class="row-desc">请先在上方新建收纳盒</span>');
+        syncOrganizerSection(body.querySelector('.org-hero-top'), `
               <div class="row-copy">
-                <div class="row-title">单窗多标签玻璃收纳盒（${anyOrgRunning ? '运行中' : '未开启'}）</div>
-                <div class="row-desc">自动扫描桌面 ${items.length} 个项目并按类型归档，仅弹出 1 个收纳盒并在顶部标签一键切换全部分类；关闭收纳后自动恢复显示原桌面图标</div>
+                <div class="row-title">桌面收纳盒 · ${anyOrgRunning ? '运行中' : '未开启'}</div>
+                <div class="row-desc">自动收纳在任一盒子打开时生效，只整理新增项目，保留已有分类和顺序。</div>
               </div>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;">
+              <div class="org-hero-actions">
+                <label class="org-check" title="收纳盒打开时生效，首次开启只记录当前桌面">
+                  <input type="checkbox" id="orgAutoNewChk" ${S.organizerAutoNew ? 'checked' : ''} />
+                  自动收纳新增项目
+                </label>
+                <label class="org-check">
                   <input type="checkbox" id="orgHideDeskChk" ${orgHideDesktopCheck ? 'checked' : ''} />
                   同时隐藏原桌面图标
                 </label>
+                ${games ? `<button class="action-pill" data-collect-games title="把识别到的游戏和启动器加入「${esc(S.organizerGamesTarget || '游戏')}」，保留原分类">一键收纳游戏 (${games})</button>` : ''}
                 ${anyOrgRunning
-                  ? `<button class="action-pill" data-auto-organize="1" title="补充未归类的桌面项目，保留已有收纳盒与手动添加的内容">重新整理分类</button>
-                     <button class="action-pill primary" data-toggle-organizer="1">关闭收纳并恢复桌面图标</button>`
-                  : `<button class="action-pill primary" data-auto-organize="1">一键整理并开启收纳盒</button>`}
+                  ? `<button class="action-pill" data-auto-organize="1" title="补充未归类的桌面项目，保留已有收纳盒与手动添加的内容">补充未分类</button>
+                     <button class="action-pill primary" data-toggle-organizer="1">关闭收纳并恢复图标</button>`
+                  : `<button class="action-pill primary" data-auto-organize="1">整理并开启收纳盒</button>`}
               </div>
-            `;
+            `);
         body.querySelector('#orgHideDeskChk').onchange = event => { orgHideDesktopCheck = event.target.checked; };
-        body.querySelector('#orgBoxes').innerHTML = `
+        body.querySelector('#orgAutoNewChk').onchange = async event => {
+          const input = event.target;
+          input.disabled = true;
+          const result = await rpc('setOrganizerAutoNew', {enabled: input.checked});
+          if (!result.ok) input.checked = !!S.organizerAutoNew;
+          input.disabled = false;
+          if (result.state) syncState(result.state);
+          toast(result.toast || result.error);
+        };
+        syncOrganizerSection(body.querySelector('#orgBoxes'), `
           <div class="group-label" style="margin-top:14px;">已有收纳盒（${boxes.length} 个 · 运行中 ${boxes.filter(b=>b.running).length} 个）</div>
           ${boxes.length ? `
           <div class="org-box-grid">
             ${boxes.map(b => `
               <div class="org-box-card ${b.running ? 'running' : ''}" data-org-target="${esc(b.id)}">
                 <div class="org-box-head">
-                  <div class="org-box-title">
+                  <button class="org-box-title" data-rename-box="${esc(b.id)}" title="重命名「${esc(b.title)}」">
                     <span class="org-dot" style="background:${esc(b.accent || '#38bdf8')};margin-right:0;"></span>
-                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(b.title)}</span>
-                  </div>
-                  <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:${b.running ? '#34d399' : 'var(--muted)'};font-weight:650;">${b.running ? '<span class="live-dot" aria-hidden="true"></span>桌面已展开' : `${b.count} 项`}</span>
+                    <span class="org-ellipsis">${esc(b.title)}</span><small>改名</small>
+                  </button>
+                  <span class="org-box-status">${b.running ? '<span class="live-dot" aria-hidden="true"></span>已展开 · ' : ''}${b.count} 项</span>
                 </div>
                 <div class="org-icons-preview">
                   ${(b.previewIcons && b.previewIcons.length)
@@ -6157,9 +6317,9 @@ svg { display: block; }
           </div>` : `
           <div class="setting-group" style="margin-top:8px;">
             <div class="setting-row">
-              <div class="row-copy"><div class="row-title">尚未创建桌面收纳盒</div><div class="row-desc">点击上方「一键智能整理并弹出盒子」即可像 Lume 一样自动把桌面图标分装进玻璃格子</div></div>
+              <div class="row-copy"><div class="row-title">尚未创建桌面收纳盒</div><div class="row-desc">可先新建空白收纳盒，也可以点击「整理并开启收纳盒」按类型分类。</div></div>
             </div>
-          </div>`}`;
+          </div>`}`);
         renderDesktopList();
         return;
       }
@@ -6168,41 +6328,60 @@ svg { display: block; }
         const items = S.desktopItems || [];
         const boxes = S.organizerBoxes || [];
         const oq = desktopOrgQuery.trim().toLowerCase();
-        const shown = items.filter(item => (desktopOrgCat === 'all' || item.category === desktopOrgCat)
+        const available = new Set(items.map(item => item.path));
+        for (const path of selectedDesktopPaths) {
+          if (!available.has(path)) selectedDesktopPaths.delete(path);
+        }
+        const memberships = new Map();
+        for (const box of boxes) {
+          for (const path of box.paths) {
+            const key = organizerPathKey(path);
+            if (!memberships.has(key)) memberships.set(key, []);
+            memberships.get(key).push(box.title);
+          }
+        }
+        const shown = items.filter(item => (desktopOrgCat === 'all' || item.category === desktopOrgCat
+          || (desktopOrgCat === 'games' && item.isGame))
           && (!oq || matchesOrganizerQuery(item, oq)));
         const badgeMap = { apps: '应用', folders: '文件夹', docs: '文档', media: '媒体', other: '文件' };
         const dotMap = { apps: '#38bdf8', folders: '#f59e0b', docs: '#34d399', media: '#a78bfa', other: '#94a3b8' };
-        body.querySelector('#orgItemCount').textContent = `桌面全部文件（共 ${items.length} 项${oq ? ` · 筛选命中 ${shown.length} 项` : ''} · 可拖入上方收纳盒）`;
-        body.querySelector('#orgDesktopList').innerHTML = shown.length ? shown.slice(0, 48).map(it => `
+        body.querySelector('#orgItemCount').textContent = `桌面全部文件（共 ${items.length} 项${shown.length !== items.length ? ` · 当前 ${shown.length} 项` : ''} · 支持多选拖入收纳盒）`;
+        const describe = item => {
+          const names = memberships.get(organizerPathKey(item.path));
+          return [item.isGame ? '游戏' : badgeMap[item.category], item.extension && `.${item.extension}`,
+            names ? `已在：${names.join('、')}` : '未收纳'].filter(Boolean).join(' · ');
+        };
+        const list = body.querySelector('#orgDesktopList');
+        const rows = list.querySelectorAll('[data-org-path]');
+        if (shown.length && rows.length === shown.length && !!boxes.length === !!list.querySelector('[data-assign-path]')
+            && shown.every((item, index) => rows[index].dataset.orgPath === item.path)) {
+          shown.forEach((item, index) => {
+            const description = rows[index].querySelector('.row-desc');
+            description.title = description.textContent = describe(item);
+          });
+          syncOrganizerSelection();
+          return;
+        }
+        list.innerHTML = shown.length ? shown.map(it => {
+          const description = describe(it);
+          return `
               <div class="setting-row">
-                <div draggable="true" data-org-path="${esc(it.path)}" title="拖到上方收纳盒" style="display:flex;align-items:center;min-width:0;flex:1;">
+                <input type="checkbox" data-org-check="${esc(it.path)}" aria-label="选择 ${esc(it.name)}" />
+                <div draggable="true" data-org-path="${esc(it.path)}" title="${esc(it.name)} · 点击选择，拖到盒名、卡片或桌面收纳盒" style="display:flex;align-items:center;min-width:0;flex:1;">
                   <div class="org-item-ico">${it.icon ? `<img src="${it.icon}" alt="" />` : `<span class="org-dot" style="background:${dotMap[it.category] || '#94a3b8'};margin:0;"></span>`}</div>
                   <div class="row-copy">
                     <div class="row-title">${esc(it.name)}</div>
-                    <div class="row-desc">${badgeMap[it.category] || '文件'}${it.extension ? ` · .${esc(it.extension)}` : ''}</div>
+                    <div class="row-desc" title="${esc(description)}">${esc(description)}</div>
                   </div>
                 </div>
                 <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
-                  ${boxes.length ? `
-                  <select class="org-assign-sel" data-assign-path="${esc(it.path)}" title="放入指定桌面收纳盒">
-                    <option value="">放入收纳盒…</option>
-                    ${boxes.map(b => `<option value="${esc(b.id)}">${esc(b.title)}</option>`).join('')}
-                  </select>` : ''}
+                  ${boxes.length ? `<button class="action-pill" data-assign-path="${esc(it.path)}" title="选择此项目要加入的收纳盒">加入收纳盒…</button>` : ''}
                   <button class="action-pill" data-reveal-item="${esc(it.path)}">定位</button>
                   <button class="action-pill primary" data-open-item="${esc(it.path)}">打开</button>
                 </div>
-              </div>`).join('') : `<div class="setting-row"><div class="row-copy"><div class="row-title">${oq ? '未找到匹配的桌面项目' : '当前分类暂无桌面项目'}</div><div class="row-desc">${oq ? '换个关键词试试，或清空筛选条件' : '您的桌面十分整洁'}</div></div></div>`;
-        body.querySelectorAll('[data-assign-path]').forEach(sel => {
-          sel.onchange = async (ev) => {
-            const boxId = ev.target.value;
-            if (!boxId) return;
-            const path = sel.dataset.assignPath;
-            ev.target.value = '';
-            const res = await rpc('assignDesktopItemToBox', { boxId, path });
-            if (res && res.state) syncState(res.state);
-            if (res && (res.toast || res.error)) toast(res.toast || res.error);
-          };
-        });
+              </div>`;
+        }).join('') : `<div class="setting-row"><div class="row-copy"><div class="row-title">${oq ? '未找到匹配的桌面项目' : '当前分类暂无桌面项目'}</div><div class="row-desc">${oq ? '换个关键词试试，或清空筛选条件' : '也可以从资源管理器直接拖入收纳盒'}</div></div></div>`;
+        syncOrganizerSelection();
         return;
       }
 
@@ -6612,7 +6791,9 @@ svg { display: block; }
           desktop: S.desktop,
           desktopIcons: S.desktopIcons,
           organizer: S.organizerBoxes?.map(({id,title,paths,count,running}) => [id,title,paths,count,running]),
-          desktopItems: S.desktopItems?.map(item => item.path),
+          gamesTarget: S.organizerGamesTarget,
+          desktopItems: S.desktopItems?.map(item => [item.path, item.isGame]),
+          organizerAutoNew: S.organizerAutoNew,
           taskbar: S.taskbar,
           dock: S.dock,
           desktopOrgCat,
@@ -7581,6 +7762,33 @@ svg { display: block; }
       renderDetail();
       return;
     }
+    const renameBox = e.target.closest('[data-rename-box]');
+    if (renameBox) {
+      renameOrganizerBox(S.organizerBoxes.find(box => box.id === renameBox.dataset.renameBox), rpc, toast);
+      return;
+    }
+    const orgItem = e.target.closest('[data-org-path]');
+    if (orgItem) {
+      const path = orgItem.dataset.orgPath;
+      changeOrganizerSelection([path], !selectedDesktopPaths.has(path));
+      return;
+    }
+    const assignItem = e.target.closest('[data-assign-path]');
+    if (assignItem) {
+      chooseOrganizerBox(assignItem.dataset.assignPath);
+      return;
+    }
+    const addSelected = e.target.closest('[data-add-selected]');
+    if (addSelected) {
+      await assignOrganizerItems(addSelected.dataset.addSelected, Array.from(selectedDesktopPaths));
+      return;
+    }
+    if (e.target.closest('[data-collect-games]')) {
+      const result = await rpc('collectDesktopGames');
+      if (result.state) syncState(result.state);
+      toast(result.toast || result.error);
+      return;
+    }
     const wf = e.target.closest('[data-wfilter]');
     if (wf) {
       widgetFilter = wf.dataset.wfilter;
@@ -7618,7 +7826,7 @@ svg { display: block; }
       return;
     }
     if (e.target.closest('[data-create-box]')) {
-      const title = (newBoxTitle || '').trim() || '新建收纳盒';
+      const title = newBoxTitle.trim();
       const input = document.getElementById('newBoxTitleIn');
       const submitted = newBoxTitle;
       const res = await rpc('createOrganizerBox', { title, accent: newBoxAccent });

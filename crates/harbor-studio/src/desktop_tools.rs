@@ -6,6 +6,8 @@ use harbor_app_preferences::shell_state;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
+pub(crate) mod organizer;
+pub(crate) use organizer::organizer_selection;
 #[cfg(windows)]
 pub mod desktop_layer;
 #[cfg(windows)]
@@ -121,6 +123,7 @@ pub struct DesktopItem {
     pub category: String,
     pub extension: String,
     pub is_dir: bool,
+    pub is_game: bool,
     pub size_bytes: u64,
     pub icon: Option<String>,
 }
@@ -1058,81 +1061,28 @@ fn write_gradient_bmp(
 }
 
 pub fn scan_desktop_items() -> Vec<DesktopItem> {
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    if let Ok(profile) = std::env::var("USERPROFILE") {
-        dirs.push(PathBuf::from(profile).join("Desktop"));
+    let mut items = classified_items(organizer::desktop_paths().into_values());
+    for item in items.iter_mut().take(120) {
+        item.icon = crate::apps::file_icon_data_url(Path::new(&item.path));
     }
-    if let Ok(public) = std::env::var("PUBLIC") {
-        dirs.push(PathBuf::from(public).join("Desktop"));
-    }
+    items
+}
 
-    let mut out = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    for dir in dirs {
-        let Ok(rd) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in rd.flatten() {
-            let path = entry.path();
-            let raw_name = entry.file_name().to_string_lossy().to_string();
-            if raw_name.eq_ignore_ascii_case("desktop.ini") || raw_name.starts_with('.') {
-                continue;
-            }
-            let key = path.to_string_lossy().to_ascii_lowercase();
-            if !seen.insert(key) {
-                continue;
-            }
-            let meta = entry.metadata().ok();
-            let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
-            let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-            let ext = path
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            let display_name = if ext == "lnk" || ext == "url" {
-                path.file_stem()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or(&raw_name)
-                    .to_string()
-            } else {
-                raw_name
-            };
-            let category = if is_dir {
-                "folders"
-            } else {
-                match ext.as_str() {
-                    "lnk" | "url" | "exe" | "bat" | "cmd" | "appref-ms" => "apps",
-                    "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "mp4" | "mkv"
-                    | "mov" | "mp3" | "flac" | "wav" => "media",
-                    "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md"
-                    | "csv" | "json" | "zip" | "rar" | "7z" => "docs",
-                    _ => "other",
-                }
-            };
-            out.push(DesktopItem {
-                name: display_name,
-                path: path.display().to_string(),
-                category: category.to_string(),
-                extension: ext,
-                is_dir,
-                size_bytes,
-                icon: crate::apps::file_icon_data_url(&path),
-            });
-        }
-    }
-    out.sort_by(|a, b| {
-        a.category
-            .cmp(&b.category)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
-    out.truncate(120);
-    out
+fn classified_items(paths: impl Iterator<Item = PathBuf>) -> Vec<DesktopItem> {
+    let mut items: Vec<_> = paths.filter_map(|path| read_desktop_item(&path, true)).collect();
+    items.sort_by_cached_key(|item| (item.category.clone(), item.name.to_lowercase()));
+    items
 }
 
 pub fn desktop_item_from_path(raw: &str) -> Option<DesktopItem> {
-    let path = PathBuf::from(raw);
-    let meta = std::fs::metadata(&path).ok()?;
+    let path = Path::new(raw);
+    let mut item = read_desktop_item(path, false)?;
+    item.icon = crate::apps::file_icon_data_url(path);
+    Some(item)
+}
+
+fn read_desktop_item(path: &Path, detect_games: bool) -> Option<DesktopItem> {
+    let meta = std::fs::metadata(path).ok()?;
     let raw_name = path.file_name()?.to_string_lossy().to_string();
     let is_dir = meta.is_dir();
     let size_bytes = meta.len();
@@ -1165,21 +1115,31 @@ pub fn desktop_item_from_path(raw: &str) -> Option<DesktopItem> {
         name: display_name,
         path: path.display().to_string(),
         category: category.to_string(),
+        is_game: detect_games && category == "apps" && organizer::game_shortcut(path, &ext),
         extension: ext,
         is_dir,
         size_bytes,
-        icon: crate::apps::file_icon_data_url(&path),
+        icon: None,
     })
 }
 
 pub fn build_auto_organizer_boxes() -> Vec<crate::widget_store::OrganizerBox> {
-    let items = scan_desktop_items();
+    let mut boxes = organizer_boxes_for(classified_items(organizer::desktop_paths().into_values()));
+    if boxes.is_empty() {
+        boxes.push(crate::widget_store::OrganizerBox::default());
+    }
+    boxes
+}
+
+fn organizer_boxes_for(items: Vec<DesktopItem>) -> Vec<crate::widget_store::OrganizerBox> {
     let mut apps = Vec::new();
+    let mut games = Vec::new();
     let mut docs = Vec::new();
     let mut media = Vec::new();
     let mut folders = Vec::new();
     for it in items {
         match it.category.as_str() {
+            "apps" if it.is_game => games.push(it.path),
             "apps" => apps.push(it.path),
             "docs" => docs.push(it.path),
             "media" => media.push(it.path),
@@ -1188,6 +1148,7 @@ pub fn build_auto_organizer_boxes() -> Vec<crate::widget_store::OrganizerBox> {
     }
     let defs = [
         ("box-apps", "常用应用", "apps", "#38bdf8", apps),
+        ("box-games", "游戏", "games", "#fb7185", games),
         ("box-docs", "文档与资料", "docs", "#34d399", docs),
         ("box-media", "图片与媒体", "media", "#a78bfa", media),
         ("box-folders", "文件夹与其他", "folders", "#f59e0b", folders),
@@ -1206,9 +1167,6 @@ pub fn build_auto_organizer_boxes() -> Vec<crate::widget_store::OrganizerBox> {
                 expanded_height: None,
             });
         }
-    }
-    if boxes.is_empty() {
-        boxes.push(crate::widget_store::OrganizerBox::default());
     }
     boxes
 }

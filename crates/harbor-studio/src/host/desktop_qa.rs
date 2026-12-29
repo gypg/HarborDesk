@@ -64,6 +64,7 @@ fn widget_state(hwnd: HWND, kind: &str) -> RefCell<WindowState> {
         mode: SurfaceMode::Widget,
         widget_kind: Some(kind.into()),
         organizer_target: crate::widget_store::organizer_box_id(kind).map(String::from),
+        organizer_watch: None,
         session_watch: Default::default(),
         shutting_down: false,
         topmost: false,

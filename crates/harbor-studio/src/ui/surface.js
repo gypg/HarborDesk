@@ -39,7 +39,64 @@ function bindOrganizerInput(input, commit, submit) {
   });
 }
 
-function bindOrganizerDrop(enabled, rpc, notify) {
+function organizerDialog(title, content) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'org-dialog';
+  dialog.setAttribute('aria-labelledby', 'orgDialogTitle');
+  dialog.innerHTML = `<strong id="orgDialogTitle"></strong>${content}
+    <div id="orgDialogError" role="alert"></div>
+    <div class="org-dialog-actions">
+      <button class="action-pill pill-btn" data-org-cancel>取消</button>
+    </div>`;
+  dialog.querySelector('#orgDialogTitle').textContent = title;
+  dialog.querySelector('[data-org-cancel]').onclick = () => dialog.close();
+  dialog.onkeydown = event => event.stopPropagation();
+  dialog.onclose = () => dialog.remove();
+  dialog.onclick = event => {
+    if (event.target !== dialog) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+  };
+  document.body.append(dialog);
+  return dialog;
+}
+
+function renameOrganizerBox(box, rpc, notify) {
+  if (!box || document.querySelector('.org-dialog[open]')) return;
+  const dialog = organizerDialog('重命名收纳盒',
+    '<input class="mini-search txt-in" id="orgRenameInput" aria-label="新名称" placeholder="1 至 24 个字符" />');
+  const input = dialog.querySelector('input');
+  const error = dialog.querySelector('#orgDialogError');
+  const save = document.createElement('button');
+  save.className = 'action-pill pill-btn primary';
+  save.id = 'orgRenameSave';
+  save.textContent = '保存';
+  dialog.querySelector('.org-dialog-actions').append(save);
+  input.value = box.title;
+  save.onclick = async () => {
+    const title = input.value.trim();
+    if (title === box.title) return dialog.close();
+    if (!title || Array.from(title).length > 24) {
+      error.textContent = '请输入 1 至 24 个字符';
+      return input.focus();
+    }
+    save.disabled = true;
+    const result = await rpc('updateOrganizerBox', {id: box.id, title});
+    if (!result.ok) {
+      error.textContent = result.error || '保存失败，请重试';
+      save.disabled = false;
+      return input.focus();
+    }
+    dialog.close();
+    notify(`已改名为「${title}」`);
+  };
+  bindOrganizerInput(input, () => { error.textContent = ''; }, () => save.click());
+  dialog.showModal();
+  input.select();
+}
+
+function bindOrganizerDrop(enabled, rpc, notify, selected, onAssigned) {
   const itemType = 'application/x-harbor-organizer-item';
   let source = null;
   let order = null;
@@ -78,12 +135,14 @@ function bindOrganizerDrop(enabled, rpc, notify) {
       order = {group, items, from: items.indexOf(source), list: group.classList.contains('org-list')};
       source.classList.add('org-dragging');
     }
+    const path = source.dataset.orgPath;
+    const paths = selected?.has(path) ? Array.from(selected) : [path];
     event.dataTransfer.effectAllowed = order ? 'copyMove' : 'copy';
-    event.dataTransfer.setData(itemType, '1');
+    event.dataTransfer.setData(itemType, JSON.stringify(paths));
   });
   function targetFor(event) {
     const types = event.dataTransfer.types;
-    if (!types.includes('Files') && !(source?.isConnected && types.includes(itemType))) return null;
+    if (!types.includes('Files') && !types.includes(itemType)) return null;
     const target = event.target.closest('[data-org-target]');
     return order && target?.dataset.orgTarget === order.group.dataset.orgOrder ? null : target;
   }
@@ -176,8 +235,8 @@ function bindOrganizerDrop(enabled, rpc, notify) {
   document.addEventListener('drop', async event => {
     if (!enabled()) return finish();
     event.preventDefault();
-    const path = event.dataTransfer.types.includes(itemType) && source?.dataset.orgPath;
-    const move = path && placement(event);
+    const internal = event.dataTransfer.types.includes(itemType);
+    const move = internal && placement(event);
     const boxId = move ? order.group.dataset.orgOrder : targetFor(event)?.dataset.orgTarget;
     finish();
     if (!boxId) return;
@@ -190,9 +249,14 @@ function bindOrganizerDrop(enabled, rpc, notify) {
       if (result.error) notify(result.error);
       return;
     }
-    if (!files.length && !path) return;
+    let paths;
+    if (!files.length) {
+      try { paths = JSON.parse(event.dataTransfer.getData(itemType)); } catch { return; }
+      if (!Array.isArray(paths) || !paths.length || !paths.every(path => typeof path === 'string')) return;
+    }
     const result = files.length ? await rpc('dropOrganizerFiles', {boxId}, files)
-      : await rpc('assignDesktopItemToBox', {boxId, path});
+      : await rpc('assignDesktopItemToBox', {boxId, paths});
+    if (result.ok && paths) onAssigned?.(paths);
     notify(result.error || result.toast);
   });
 }
