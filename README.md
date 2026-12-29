@@ -2,52 +2,55 @@
 
 # HarborDock
 
-**给 Windows 10 / 11 配一个玻璃 Dock，用收纳盒整理桌面，用窗口总览找回正在做的事。**
+**用 Rust 打造的 Windows 桌面美化与效率套件**
 
-[![正式版](https://img.shields.io/github/v/release/gypg/HarborDesk?style=flat-square&color=087f73&label=Release)](https://github.com/gypg/HarborDesk/releases/latest)
-[![Windows x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078d4?style=flat-square)](#快速上手)
-[![Rust](https://img.shields.io/badge/Rust-Win32%20%2B%20Direct2D-b45309?style=flat-square)](#从源码构建)
-[![AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-5b57b6?style=flat-square)](LICENSE)
+液态玻璃 Dock · 灵动岛 · 动态壁纸 · 玻璃组件 · 桌面收纳 · 窗口总览 · 聚焦搜索
 
-**[下载 1.0.0 便携包 · 9.30 MiB](https://github.com/gypg/HarborDesk/releases/download/v1.0.0/HarborDock-1.0.0-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.0.0/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.0.0/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest)
+[![正式版](https://img.shields.io/github/v/release/gypg/HarborDesk?style=flat-square&color=10b981&label=Release)](https://github.com/gypg/HarborDesk/releases/latest) [![Windows x64](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square)](#快速上手) [![Rust](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Direct2D%2FD3D-f97316?style=flat-square)](#从源码构建) [![AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-6366f1?style=flat-square)](LICENSE)
 
-<img src="docs/images/showcase/dock-glass.png" alt="湖面壁纸上的液态玻璃 Dock，显示开始菜单、主控台、应用、启动台和控制中心" width="100%">
+**[下载 1.0.0 · 9.30 MiB](https://github.com/gypg/HarborDesk/releases/download/v1.0.0/HarborDock-1.0.0-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
 
-[桌面收纳](#桌面收纳) · [窗口与桌面风格](#窗口与桌面风格) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md) · [更新日志](CHANGELOG.md)
+<img src="docs/images/showcase/studio-starlight.webp" alt="HarborDock 1.0.0 主控台：星海之夜动态壁纸、半透明性能面板和六张自选壁纸，灵动岛、Dock、时钟和日历已开启" width="100%">
 
 </div>
 
-## 快速上手
+## 界面一览
 
-支持 **Windows 10 2004（内部版本 19041）及以上、Windows 11**，均需 x64。完整主控台和玻璃组件需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+在「桌面美化」里选好 Dock 和灵动岛，再从 **12 款玻璃组件**里挑几件常用的。把时钟和日历放在一起，给待办留一角，拖动边缘就能调整大小。
 
-把便携包完整解压到可写目录。如果已有 HarborDock 在运行，先从托盘退出，再选一种启动方式：
+<p align="center">
+  <a href="docs/images/showcase/studio-modules.webp"><img src="docs/images/showcase/studio-modules.webp" alt="桌面美化的六个模块，Dock 和灵动岛已开启" width="48%"></a>&nbsp;
+  <a href="docs/images/showcase/studio-cards.webp"><img src="docs/images/showcase/studio-cards.webp" alt="组件画廊里的时钟、日历、待办、番茄钟和黄历" width="48%"></a>
+</p>
 
-- **日常使用**：双击 `HarborDock.exe`，从 Dock 打开「主控台」。在「桌面美化」里选风格、设置壁纸，或把常用程序和文件夹拖到 Dock 上固定。
-- **保留原桌面试用**：在解压目录打开 PowerShell，运行 `.\HarborDock.exe --try`。试用设置独立保存，保留 Windows 任务栏、桌面图标和壁纸。此模式下从菜单打开搜索和窗口总览，不占用全局快捷键。
+**壁纸中心**可以导入本地照片和视频，也能在线挑选壁纸。把喜欢的几张放进首页轮播，单击预览，双击应用。动态壁纸支持 WebView2 和可选的 mpv 硬件解码。
+
+<img src="docs/images/showcase/wallpaper-library.webp" alt="壁纸中心的六张自选卡片：星空房间、落日列车、雪山湖畔、霓虹夜行、湖畔小镇和林间晨雾" width="100%">
+
+## 窗口与桌面风格
+
+**海港融合**用灵动岛显示音乐、专注计时和下载进度，空闲时自动贴顶隐去。**macOS 经典**把这些信息放在顶栏。两套风格分别记住 Dock 外观与动效，切换时保留固定应用、壁纸和组件。
+
+<img src="docs/images/showcase/desktop-tools.webp" alt="控制中心切换桌面风格与玻璃材质，启动台按分类查找应用，湖面壁纸上的液态玻璃 Dock" width="100%">
+
+- **切换窗口**：悬停 Dock 图标预览窗口，或按 `Alt+Shift+W` 打开总览，用方向键选择、回车切换。
+- **唤回后台应用**：从「最近使用」打开已缩到托盘的应用。登录多个账号时，可在「后台托盘」里选择对应图标。
+- **快速查找**：按 `Alt+Shift+S` 聚焦搜索应用、文件或设置。启动台还支持按拼音首字母找应用。
+- **控制音乐**：用灵动岛或顶栏切歌，在「音乐与音频频谱」选择播放器。本地曲库支持 LRC 桌面歌词。
 
 ## 桌面收纳
 
-打开 **桌面美化 → 任务栏与桌面整理 → 桌面收纳**，新建「常用工具」「工作资料」等收纳盒。收纳只保存引用，同一个文件可以出现在多个盒子里。移出项目或删除盒子，原文件仍在原处。
+在 **桌面美化 → 任务栏与桌面整理 → 桌面收纳** 新建收纳盒。把应用、文档或游戏拖进去，就能在桌面浮窗里直接打开。同一个文件可以放进多个盒子，删除盒子也会保留原件。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/showcase/organizer-dark.png">
-  <img src="docs/images/showcase/organizer-light.png" alt="主控台的桌面收纳页：跨分类勾选两个项目，选择常用工具、工作资料或游戏库" width="916">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/showcase/collections-dark.webp">
+  <img src="docs/images/showcase/collections-light.webp" alt="左侧在主控台批量勾选项目，右侧在桌面收纳盒切换常用工具、工作资料和游戏库" width="100%">
 </picture>
 
-- **批量整理**：切换分类或搜索时保留勾选。点目标盒名，或把选中的项目一起拖到卡片或桌面浮窗。
-- **整理游戏**：点「一键收纳游戏」，把识别到的游戏和启动器放进同一个盒子。点盒名即可改名。
-- **接收新文件**：开启「自动收纳新增项目」后，打开任一收纳盒即可归类新项目，包括盒子关闭期间新增的文件。
-- **排好顺序**：在浮窗里拖动图标或列表行，按 `Ctrl+Z` 撤销上一次排序。双击图标打开原件。
+切换分类或搜索时保留勾选，点盒名即可批量加入。用「一键收纳游戏」归拢游戏和启动器，或开启「自动收纳新增项目」，下次打开盒子就能收进新增文件。浮窗里拖动排序，按 `Ctrl+Z` 撤销。
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/showcase/box-dark.webp">
-    <img src="docs/images/showcase/box-light.webp" alt="桌面上的常用工具收纳盒，顶部可切换分类和搜索" width="520">
-  </picture>
-</p>
-
-### 1.0.0 的流畅度与体积
+<details>
+<summary>1.0.0 的流畅度与体积：千项列表实测与包体对比</summary>
 
 长列表只为可见区域附近的项目加载图标，筛选时复用已有行。打开常规设置不再扫描整个桌面。在一个窗口改盒名，其他窗口会保留已加载的图标和滚动位置。
 
@@ -58,17 +61,18 @@
 
 发布前在同一台 Windows 电脑上，用 1,000 份文档对比上个预览版和优化候选版。清空搜索时，从输入到列表布局完成的 P95 耗时，海港融合从 **392.9 ms 降到 34.1 ms**，macOS 经典从 **380.7 ms 降到 49.6 ms**。每组预热 2 次、测量 50 次。
 
-## 窗口与桌面风格
+</details>
 
-**海港融合**用灵动岛显示播放、专注和下载进度，空闲时可贴顶隐藏。**macOS 经典**把这些信息放在顶栏。两种风格分别记住 Dock 外观和动效，切换时保留固定应用、壁纸和组件。
+## 快速上手
 
-| 想做什么 | 操作 |
-| --- | --- |
-| 找到刚才的窗口 | 悬停 Dock 图标，预览同一应用的多个窗口。按 `Alt+Shift+W` 打开窗口总览，方向键选择，回车切换，`Esc` 返回。 |
-| 唤回后台应用 | 从「最近使用」点击已缩到托盘的应用。多账号时可在「后台托盘」里选择对应图标。 |
-| 搜应用、文件或设置 | 按 `Alt+Shift+S` 打开聚焦搜索。启动台还支持按拼音首字母找应用。 |
-| 显示歌词和进度 | 在「音乐与音频频谱」选播放器，通过灵动岛或顶栏控制播放。本地曲库支持 LRC 桌面歌词。 |
-| 换壁纸、摆组件 | 壁纸中心支持本地和在线图片、动态视频，提供 WebView2 和可选的 mpv 硬解。右键 Dock 可开关时钟、天气、待办、相册等 12 个玻璃组件视图。 |
+**[下载便携包](https://github.com/gypg/HarborDesk/releases/download/v1.0.0/HarborDock-1.0.0-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.0.0/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.0.0/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
+
+支持 **Windows 10 2004（内部版本 19041）及以上、Windows 11**，均需 x64。完整主控台和玻璃组件需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+
+把便携包完整解压到可写目录。如果已有 HarborDock 在运行，先从托盘退出，再选一种启动方式：
+
+- **日常使用**：双击 `HarborDock.exe`，从 Dock 打开「主控台」。选择[桌面风格](#窗口与桌面风格)，创建[收纳盒](#桌面收纳)，或直接把常用程序和文件夹拖到 Dock 上固定。
+- **保留原桌面试用**：在解压目录打开 PowerShell，运行 `.\HarborDock.exe --try`。试用设置独立保存，保留 Windows 任务栏、桌面图标和壁纸。此模式下从菜单打开搜索和窗口总览，不占用全局快捷键。
 
 ## 升级与回退
 
