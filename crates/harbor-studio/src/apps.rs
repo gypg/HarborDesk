@@ -1086,7 +1086,6 @@ pub(crate) fn file_icon_for_metadata(path: &Path, metadata: &fs::Metadata) -> Op
     Some(url)
 }
 
-/// Minimal zero-dependency stored-deflate PNG encoder for 32x32 RGBA icons.
 pub(crate) fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     let row_bytes = (width as usize) * 4;
     let mut raw = Vec::with_capacity((row_bytes + 1) * (height as usize));
@@ -1094,21 +1093,7 @@ pub(crate) fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
         raw.push(0); // filter type 0 (None)
         raw.extend_from_slice(&rgba[y * row_bytes..(y + 1) * row_bytes]);
     }
-    let mut zlib = Vec::with_capacity(raw.len() + 16);
-    zlib.push(0x78);
-    zlib.push(0x01);
-    let mut offset = 0;
-    while offset < raw.len() {
-        let len = (raw.len() - offset).min(65535);
-        let is_last = offset + len == raw.len();
-        zlib.push(if is_last { 0x01 } else { 0x00 });
-        let len16 = len as u16;
-        zlib.extend_from_slice(&len16.to_le_bytes());
-        zlib.extend_from_slice(&(!len16).to_le_bytes());
-        zlib.extend_from_slice(&raw[offset..offset + len]);
-        offset += len;
-    }
-    zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
+    let zlib = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 1);
 
     let mut out = Vec::with_capacity(zlib.len() + 64);
     out.extend_from_slice(&[137, 80, 78, 71, 13, 10, 26, 10]);
@@ -1138,16 +1123,6 @@ fn write_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
         }
     }
     out.extend_from_slice(&(!crc).to_be_bytes());
-}
-
-fn adler32(data: &[u8]) -> u32 {
-    let mut s1 = 1u32;
-    let mut s2 = 0u32;
-    for &b in data {
-        s1 = (s1 + b as u32) % 65521;
-        s2 = (s2 + s1) % 65521;
-    }
-    (s2 << 16) | s1
 }
 
 pub(crate) fn base64_encode(input: &[u8]) -> String {
@@ -1196,6 +1171,20 @@ mod tests {
         icons.insert("0".into(), modified, "updated".into());
         assert_eq!(icons.entries.len(), MAX_FILE_ICONS);
         assert_eq!(icons.get("0", modified).as_deref(), Some("updated"));
+    }
+
+    #[test]
+    fn compressed_icon_round_trips_transparent_pixels_and_scanlines() {
+        let pixels = [93, 87, 190, 0, 75, 220, 194, 255].repeat(512);
+        let png = encode_rgba_png(32, 32, &pixels);
+        assert!(png.len() < pixels.len() / 4);
+        let length = u32::from_be_bytes(png[33..37].try_into().unwrap()) as usize;
+        let rows = miniz_oxide::inflate::decompress_to_vec_zlib(&png[41..41 + length]).unwrap();
+        assert_eq!(rows.len(), 32 * 129);
+        for (row, original) in rows.chunks_exact(129).zip(pixels.chunks_exact(128)) {
+            assert_eq!(row[0], 0);
+            assert_eq!(&row[1..], original);
+        }
     }
 
     #[test]

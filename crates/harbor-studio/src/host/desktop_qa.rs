@@ -64,6 +64,7 @@ fn widget_state(hwnd: HWND, kind: &str) -> RefCell<WindowState> {
         mode: SurfaceMode::Widget,
         widget_kind: Some(kind.into()),
         organizer_watch: None,
+        studio_minimized: false,
         session_watch: Default::default(),
         shutting_down: false,
         topmost: false,

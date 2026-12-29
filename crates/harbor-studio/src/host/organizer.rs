@@ -12,6 +12,7 @@ const ICON_BATCH: usize = 24;
 
 enum Request {
     Items(Option<u64>),
+    Games(u64),
     Icons(Vec<String>),
 }
 
@@ -20,6 +21,9 @@ impl Request {
         let payload = &message["payload"];
         if message["action"] == "getDesktopItems" {
             return Ok(Self::Items(payload["generation"].as_u64()));
+        }
+        if message["action"] == "getDesktopGames" {
+            return Ok(Self::Games(payload["generation"].as_u64().ok_or("请刷新桌面列表")?));
         }
         let paths = payload["paths"]
             .as_array()
@@ -38,6 +42,7 @@ impl Request {
                 let items = snapshot.scan(known)?;
                 Ok(json!({"desktopItems": items, "generation": snapshot.generation}))
             }
+            Self::Games(generation) => Ok(json!({"games": snapshot.games(generation)})),
             Self::Icons(paths) => {
                 let previews = if paths.iter().any(|path| !snapshot.contains(path)) {
                     crate::widget_store::load()

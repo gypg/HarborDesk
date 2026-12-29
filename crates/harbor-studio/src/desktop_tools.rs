@@ -1062,7 +1062,7 @@ fn write_gradient_bmp(
 }
 
 pub fn scan_desktop_items() -> Vec<DesktopItem> {
-    classified_items(organizer::desktop_paths().into_values().filter_map(with_metadata))
+    classified_items(organizer::desktop_paths().into_values().filter_map(with_metadata), true)
 }
 
 fn with_metadata(path: PathBuf) -> Option<(PathBuf, std::fs::Metadata)> {
@@ -1070,9 +1070,9 @@ fn with_metadata(path: PathBuf) -> Option<(PathBuf, std::fs::Metadata)> {
     Some((path, metadata))
 }
 
-fn classified_items(entries: impl Iterator<Item = (PathBuf, std::fs::Metadata)>) -> Vec<DesktopItem> {
+fn classified_items(entries: impl Iterator<Item = (PathBuf, std::fs::Metadata)>, detect_games: bool) -> Vec<DesktopItem> {
     let mut items: Vec<_> = entries
-        .filter_map(|(path, metadata)| read_desktop_item(&path, &metadata, true))
+        .filter_map(|(path, metadata)| read_desktop_item(&path, &metadata, detect_games))
         .collect();
     items.sort_by_cached_key(|item| (item.category.clone(), item.name.to_lowercase()));
     items

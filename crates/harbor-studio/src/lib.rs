@@ -251,7 +251,7 @@ pub fn restore_saved_glass_widgets() {
         if !data.auto_restore_widgets || data.open_widgets.is_empty() {
             return;
         }
-        let kinds = data.open_widgets;
+        let kinds = data.restore_keys();
         let _ = std::thread::Builder::new()
             .name("harbor-widgets-restore".to_string())
             .spawn(move || {

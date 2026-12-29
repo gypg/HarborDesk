@@ -115,6 +115,7 @@ pub struct GlassWidgetStoreData {
     pub spectrum_style: String,
     pub moment_photos: Vec<String>,
     pub organizer_boxes: Vec<OrganizerBox>,
+    pub organizer_single_window: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub organizer_auto_new: Option<BTreeSet<String>>,
     #[serde(flatten)]
@@ -145,9 +146,30 @@ impl Default for GlassWidgetStoreData {
             spectrum_style: "bars".to_string(),
             moment_photos: Vec::new(),
             organizer_boxes: Vec::new(),
+            organizer_single_window: false,
             organizer_auto_new: None,
             extra: BTreeMap::new(),
         }
+    }
+}
+
+impl GlassWidgetStoreData {
+    pub(crate) fn retain_organizer_host(&mut self, host: Option<&str>) {
+        if self.organizer_single_window {
+            self.open_widgets.retain(|key| !is_organizer_kind(key) || Some(key.as_str()) == host);
+        }
+    }
+
+    pub(crate) fn saved_organizer_host(&self) -> Option<String> {
+        self.open_widgets.iter().find(|key| organizer_box_id(key).is_some_and(|id|
+            self.organizer_boxes.iter().any(|entry| entry.id == id)
+        )).cloned()
+    }
+
+    pub(crate) fn restore_keys(mut self) -> Vec<String> {
+        let host = self.saved_organizer_host();
+        self.retain_organizer_host(host.as_deref());
+        self.open_widgets
     }
 }
 
@@ -845,6 +867,9 @@ pub fn get_placement(kind: &str) -> WidgetPlacement {
 pub fn mark_widget_open(kind: &str) {
     let key = canonical_widget_key(kind);
     let _ = update(|d| {
+        if is_organizer_kind(&key) {
+            d.retain_organizer_host(Some(&key));
+        }
         if !d.open_widgets.iter().any(|k| k == &key) {
             d.open_widgets.push(key);
         }
@@ -862,6 +887,22 @@ pub fn mark_widget_closed(kind: &str) {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn single_window_restore_keeps_one_valid_host_and_other_widgets() {
+        let mut data: GlassWidgetStoreData = serde_json::from_str(r#"{"openWidgets":["clock","organizer:gone","organizer:box-apps","organizer:work"]}"#).unwrap();
+        data.organizer_boxes = vec![OrganizerBox::default(), OrganizerBox { id: "work".into(), ..Default::default() }];
+        assert!(!data.organizer_single_window);
+        assert_eq!(data.clone().restore_keys().len(), 4);
+        data.organizer_single_window = true;
+        assert_eq!(data.clone().restore_keys(), ["clock", "organizer:box-apps"]);
+        data.retain_organizer_host(Some("organizer:work"));
+        let saved = serde_json::to_vec(&data).unwrap();
+        let reloaded: GlassWidgetStoreData = serde_json::from_slice(&saved).unwrap();
+        assert!(reloaded.organizer_single_window);
+        assert_eq!(reloaded.organizer_boxes.len(), 2);
+        assert_eq!(reloaded.restore_keys(), ["clock", "organizer:work"]);
+    }
 
     #[test]
     fn organizer_titles_are_distinct_and_renaming_keeps_identity_and_order() {

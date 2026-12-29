@@ -2208,7 +2208,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     } else if (ORG_BOX?.id === current.id && ORG_BOX.revision === update.revision) {
       current.items = ORG_BOX.items;
     }
-    if (!tabs.some(tab => tab.id === activeOrgBoxId)) activeOrgBoxId = current.id;
+    if (message.selectTab || !tabs.some(tab => tab.id === activeOrgBoxId)) activeOrgBoxId = current.id;
     if (!current.items && current.id === activeOrgBoxId) requestOrganizerBox(current.id);
     ORG_BOX = current;
     ALL_ORG_BOXES = tabs;
@@ -2231,7 +2231,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       orgQuery = '';
       const search = root.querySelector('#orgBoxSearch');
       if (search) search.value = '';
-      requestOrganizerBox(box.id);
+      if (!box.items) requestOrganizerBox(box.id);
     }
     shell.dataset.orgTarget = box.id;
     const collapseChanged = orgWasCollapsed !== null && orgWasCollapsed !== !!box.collapsed;

@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.0",
-  "binary_sha256": "b1df3f8dd7111911d037dcc4b3aa5629317604e30aa146dfa9b5ab70a1a5a44c",
+  "version": "HarborDesk Dock 1.0.1",
+  "binary_sha256": "975d54a871a70469b8b80c35c97b87d403184c093efdac118cff09599de7f996",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -13,18 +13,7 @@
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
-    "harbor_activity_island": { "passed": 69, "failed": 0, "ignored": 1 },
-    "harbor_almanac_core": { "passed": 3, "failed": 0, "ignored": 0 },
-    "harbor_almanac_widget": { "passed": 18, "failed": 0, "ignored": 0 },
-    "harbor_app_preferences": { "passed": 65, "failed": 0, "ignored": 0 },
-    "harbor_calendar_widget": { "passed": 114, "failed": 0, "ignored": 0 },
-    "harbor_countdown_days": { "passed": 20, "failed": 0, "ignored": 0 },
-    "harbor_dock_pins": { "passed": 13, "failed": 0, "ignored": 0 },
-    "harbor_dock_preview": { "passed": 158, "failed": 0, "ignored": 5 },
-    "harbor_studio": { "passed": 174, "failed": 0, "ignored": 13 },
-    "harbor_studio_resident_recall_probe": { "passed": 2, "failed": 0 },
-    "harbor_studio_tray_source_counts": { "passed": 2, "failed": 0 },
-    "harbor_studio_loopback_update": { "passed": 1, "failed": 0 },
+    "harbor_studio": { "passed": 177, "failed": 0, "ignored": 13 },
     "harbor_tray_bridge": { "passed": 2, "failed": 0, "ignored": 0 },
     "package_public": { "passed": 5, "failed": 0 }
   },
@@ -34,20 +23,15 @@
     "studio_self_check": true,
     "isolated_binary_checks": 8,
     "backup_restore_and_rejection_checks": 4,
-    "private_desktop_webview2_resident_fixture_replays": 6,
-    "resident_fixture_styles": ["fusion", "macos"],
-    "resident_fixture_cases": ["tray_refresh_and_composition", "transient_missing_icon", "retired_icon_rejected"],
-    "private_desktop_webview2_organizer_replays": 8,
-    "organizer_fixture_styles": ["fusion", "macos"],
-    "organizer_fixture_cases": ["order_and_undo", "long_list", "rename_batch_drop_games_and_reopen", "multi_window_auto_collection"],
-    "organizer_fixture_original_entries_preserved": 83,
-    "organizer_multi_window_handover_ms": { "fusion": 7566, "macos": 7595 },
-    "stable_update_ui_simulations": 12,
-    "portable_update_and_rollback_probes": 6,
-    "private_desktop_webview2_startup_and_recycle_bin_replays": 2,
-    "windows_11_daily_shutdown_and_sign_in": "pending",
-    "shortcut_arguments_and_working_directory": true,
-    "windows_11_real_resident_apps_explorer_and_uac": "pending",
+    "isolated_organizer": {
+      "fusion_items": 81,
+      "paths_per_box": 27,
+      "process_group_private_mib_with_webview2_debugging": {
+        "three_windows": 454.45, "single_window": 346.20, "idle_after_30_cycles": 312.24
+      },
+      "macos_style_1000_items_clear_search_p95_ms": 48.0,
+      "shortcut_retarget_icon_and_game_label": true
+    },
     "support_scope_windows_10_x64": true,
     "isolated_trial_identity": true
   }

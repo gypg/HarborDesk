@@ -24,7 +24,8 @@ use std::{
 };
 use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
-        CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2, ICoreWebView2Controller,
+        CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2, ICoreWebView2_19, ICoreWebView2Controller,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
         ICoreWebView2Controller2, ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs,
         ICoreWebView2WebMessageReceivedEventArgs2, COREWEBVIEW2_COLOR, COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC,
     },
@@ -124,6 +125,7 @@ const WM_WIDGET_SNAP_EDGES: u32 = 0x8000 + 81;
 const WM_STUDIO_DOWNLOAD_PROGRESS: u32 = 0x8000 + 82;
 const WM_STUDIO_ASYNC_REPLY: u32 = 0x8000 + 83;
 const WM_MOMENT_FRAME: u32 = 0x8000 + 84;
+const WM_ORGANIZER_SELECT: u32 = 0x8000 + 85;
 const WM_SIZING_MSG: u32 = 0x0214;
 const WM_ENTERSIZEMOVE_MSG: u32 = 0x0231;
 const WM_EXITSIZEMOVE_MSG: u32 = 0x0232;
@@ -298,7 +300,9 @@ fn post_studio_refresh(desktop_changed: bool) -> bool {
 }
 
 pub(crate) fn publish_organizer_change(desktop_changed: bool) {
-    broadcast_glass_widgets_refresh();
+    for kind in all_known_widget_keys().iter().filter(|key| crate::widget_store::is_organizer_kind(key)) {
+        refresh_widget(kind, false);
+    }
     post_studio_refresh(desktop_changed);
 }
 
@@ -489,6 +493,28 @@ fn widget_hwnd(kind: &str) -> Option<HWND> {
     unsafe { FindWindowW(PCWSTR(class.as_ptr()), PCWSTR::null()).ok() }
 }
 
+pub(crate) fn reuse_organizer(key: &str) -> Result<bool, String> {
+    let data = crate::widget_store::load();
+    let id = crate::widget_store::organizer_box_id(key).ok_or("请选择收纳盒")?;
+    let index = data.organizer_boxes.iter().position(|entry| entry.id == id)
+        .ok_or("收纳盒已不存在，请刷新后重试")?;
+    if !data.organizer_single_window {
+        return Ok(false);
+    }
+    let Some(hwnd) = data.organizer_boxes.iter().find_map(|entry| {
+        widget_hwnd(&format!("organizer:{}", entry.id))
+    }) else { return Ok(false) };
+    crate::verify_running_copy(hwnd.0 as isize)?;
+    unsafe {
+        PostMessageW(Some(hwnd), WM_ORGANIZER_SELECT, WPARAM(index), LPARAM(0))
+            .map_err(|error| format!("切换收纳标签失败：{error}"))?;
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+    }
+    Ok(true)
+}
+
 pub(crate) fn widget_bounds(kind: &str) -> Option<[i32; 4]> {
     let mut rect = RECT::default();
     unsafe { GetWindowRect(widget_hwnd(kind)?, &mut rect).ok()?; }
@@ -639,6 +665,7 @@ struct WindowState {
     mode: SurfaceMode,
     widget_kind: Option<String>,
     organizer_watch: Option<OrganizerWatch>,
+    studio_minimized: bool,
     session_watch: harbor_performance_panel::SessionWatch,
     shutting_down: bool,
     topmost: bool,
@@ -1456,13 +1483,30 @@ unsafe extern "system" fn wnd_proc(
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         WM_SIZE => {
+            let minimized = IsIconic(hwnd).as_bool();
+            let mut changed = None;
             if let Ok(mut state) = state_cell.try_borrow_mut() {
                 let active = state.mode.uses_telemetry(state.widget_kind.as_deref())
-                    && !state.session_watch.paused() && IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool();
+                    && !state.session_watch.paused() && IsWindowVisible(hwnd).as_bool() && !minimized;
                 state.bridge.set_telemetry_active(active);
-                if state.mode == SurfaceMode::Widget && IsIconic(hwnd).as_bool() {
+                if state.mode == SurfaceMode::Widget && minimized {
                     return LRESULT(0);
                 }
+                if state.mode == SurfaceMode::Studio && minimized != state.studio_minimized {
+                    state.studio_minimized = minimized;
+                    changed = state.controller.clone().zip(state.webview.clone());
+                }
+            }
+            if let Some((controller, view)) = changed {
+                let _ = controller.SetIsVisible(!minimized);
+                if let Ok(target) = view.cast::<ICoreWebView2_19>() {
+                    let _ = target.SetMemoryUsageTargetLevel(if minimized {
+                        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                    } else {
+                        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                    });
+                }
+                if minimized { return LRESULT(0); }
             }
             if let Ok(st) = state_cell.try_borrow() {
                 let mut rc = RECT::default();
@@ -1689,6 +1733,20 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_MOMENT_FRAME => {
             moments::present(state_cell);
+            LRESULT(0)
+        }
+        WM_ORGANIZER_SELECT => {
+            let data = crate::widget_store::load();
+            if let Some(entry) = data.organizer_boxes.get(wparam.0).filter(|_| data.organizer_single_window) {
+                let selected = state_cell.try_borrow_mut().ok().and_then(|mut state| {
+                    let mut payload = state.bridge.select_organizer_box(&entry.id)?;
+                    payload["selectTab"] = true.into();
+                    Some((state.webview.clone()?, payload))
+                });
+                if let Some((view, payload)) = selected {
+                    post_json(&view, &payload);
+                }
+            }
             LRESULT(0)
         }
         WM_WIDGET_REFRESH => {
@@ -2234,6 +2292,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         mode,
         widget_kind: widget_kind.clone(),
         organizer_watch: None,
+        studio_minimized: false,
         session_watch: Default::default(),
         shutting_down: false,
         topmost: saved_topmost,
@@ -2384,7 +2443,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                         let text = CoTaskMemPWSTR::from(msg_ptr).to_string();
                         if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&text) {
                             let action_str = parsed.get("action").and_then(|v| v.as_str());
-                            if mode == SurfaceMode::Studio && matches!(action_str, Some("getDesktopItems" | "getDesktopIcons")) {
+                            if mode == SurfaceMode::Studio && matches!(action_str, Some("getDesktopItems" | "getDesktopIcons" | "getDesktopGames")) {
                                 if let Err(error) = desktop_worker.submit(desktop_hwnd, &parsed) {
                                     if let Some(view) = sender {
                                         post_json(&view, &serde_json::json!({

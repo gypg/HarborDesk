@@ -479,6 +479,8 @@ impl StudioBridge {
             }
             self.attach_organizer_boxes(&mut payload, &store.organizer_boxes, selected, initial);
         } else if initial {
+            store.organizer_boxes.clear();
+            store.organizer_auto_new = None;
             payload["widgetData"] = json!(store);
         }
         if initial {
@@ -758,6 +760,7 @@ impl StudioBridge {
             "desktopRevision": self.cache.desktop_revision,
             "organizerRevision": self.cache.organizer_revision,
             "organizerBoxes": organizer_boxes_json,
+            "organizerSingleWindow": widget_store_data.organizer_single_window,
             "organizerAutoNew": widget_store_data.organizer_auto_new.is_some(),
             "organizerGamesTarget": games_target,
             "hotkeys": read_hotkeys_snapshot(shell_state.global_hotkeys_enabled && !build.coexist),
@@ -3956,12 +3959,18 @@ impl StudioBridge {
                 let organize = req.action == "autoOrganizeDesktop";
                 let hide_desktop = req.payload["hideDesktopIcons"].as_bool().unwrap_or(true)
                     && !harbor_app_preferences::trial::active();
-                let boxes = crate::desktop_tools::build_auto_organizer_boxes();
-                let result = crate::widget_store::update(|data| {
-                    if organize || data.organizer_boxes.is_empty() {
-                        crate::widget_store::merge_auto_organizer_boxes(&mut data.organizer_boxes, boxes);
-                    }
-                }).and_then(|saved| {
+                let current = crate::widget_store::load();
+                let saved = if organize || current.organizer_boxes.is_empty() {
+                    let boxes = crate::desktop_tools::build_auto_organizer_boxes();
+                    crate::widget_store::update(|data| {
+                        if organize || data.organizer_boxes.is_empty() {
+                            crate::widget_store::merge_auto_organizer_boxes(&mut data.organizer_boxes, boxes);
+                        }
+                    })
+                } else {
+                    Ok(current)
+                };
+                let result = saved.and_then(|saved| {
                     if crate::is_any_organizer_running() {
                         crate::broadcast_glass_widgets_refresh();
                     } else {
@@ -3994,6 +4003,29 @@ impl StudioBridge {
                         json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
                     ),
                 }
+            }
+            "setOrganizerWindowMode" => {
+                let Some(single) = req.payload["single"].as_bool() else {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"请选择收纳窗口模式"}));
+                };
+                let mut opened = Vec::new();
+                let result = crate::widget_store::update(|data| {
+                    data.organizer_single_window = single;
+                    if single {
+                        opened = data.organizer_boxes.iter().map(|entry| format!("organizer:{}", entry.id))
+                            .filter(|key| crate::is_glass_widget_running(key)).collect();
+                        data.retain_organizer_host(opened.first().map(String::as_str));
+                    }
+                });
+                if let Err(error) = result {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
+                }
+                for key in opened.iter().skip(1) {
+                    crate::close_glass_widget(key);
+                }
+                (None, json!({"type":"result", "replyTo":id, "ok":true,
+                    "toast":if single { "收纳盒将在同一个窗口切换标签" } else { "可以独立打开和摆放各个收纳盒" },
+                    "state":self.full_state_json()}))
             }
             "setOrganizerAutoNew" | "collectDesktopGames" => {
                 let result = if req.action == "setOrganizerAutoNew" {
@@ -4029,11 +4061,7 @@ impl StudioBridge {
                         let bid = &created.id;
                         crate::broadcast_glass_widgets_refresh();
                         let key = format!("organizer:{bid}");
-                        let _ = std::thread::Builder::new()
-                            .name(format!("harbor-org-{bid}"))
-                            .spawn(move || {
-                                let _ = crate::run_glass_widget(&key);
-                            });
+                        let shown = crate::quick_setup::open_organizer(&key);
                         let state = self.full_state_json();
                         (
                             None,
@@ -4041,7 +4069,10 @@ impl StudioBridge {
                                 "type": "result",
                                 "replyTo": id,
                                 "ok": true,
-                                "toast": format!("已创建收纳盒「{}」", created.title),
+                                "toast": match shown {
+                                    Ok(()) => format!("已创建收纳盒「{}」", created.title),
+                                    Err(error) => format!("已创建收纳盒「{}」，{error}", created.title),
+                                },
                                 "state": state,
                             }),
                         )
@@ -4055,23 +4086,21 @@ impl StudioBridge {
             "toggleOrganizerBox" => {
                 let bid = req.payload.get("id").and_then(Value::as_str).unwrap_or("");
                 let key = format!("organizer:{bid}");
-                let was_open = crate::is_glass_widget_running(&key);
+                let data = crate::widget_store::load();
+                if !data.organizer_boxes.iter().any(|entry| entry.id == bid) {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":"收纳盒已不存在"}));
+                }
+                let was_open = !data.organizer_single_window && crate::is_glass_widget_running(&key);
                 if was_open {
                     crate::close_glass_widget(&key);
-                    let still_other = crate::widget_store::load()
-                        .organizer_boxes
+                    let still_other = data.organizer_boxes
                         .iter()
                         .any(|b| b.id != bid && crate::is_organizer_box_running(&b.id));
                     if !still_other {
                         let _ = crate::desktop_tools::restore_organizer_icons();
                     }
-                } else {
-                    let k = key.clone();
-                    let _ = std::thread::Builder::new()
-                        .name(format!("harbor-org-{bid}"))
-                        .spawn(move || {
-                            let _ = crate::run_glass_widget(&k);
-                        });
+                } else if let Err(error) = crate::quick_setup::open_organizer(&key) {
+                    return (None, json!({"type":"result", "replyTo":id, "ok":false, "error":error}));
                 }
                 let state = self.full_state_json();
                 (
@@ -4080,7 +4109,7 @@ impl StudioBridge {
                         "type": "result",
                         "replyTo": id,
                         "ok": true,
-                        "toast": if was_open { "已收起该桌面收纳盒" } else { "已在桌面展开收纳盒" },
+                        "toast": if was_open { "已收起该桌面收纳盒" } else if data.organizer_single_window { "已打开收纳标签" } else { "已在桌面展开收纳盒" },
                         "state": state,
                     }),
                 )
@@ -4088,13 +4117,21 @@ impl StudioBridge {
             "deleteOrganizerBox" => {
                 let bid = req.payload.get("id").and_then(Value::as_str).unwrap_or("");
                 let key = format!("organizer:{bid}");
-                crate::close_glass_widget(&key);
+                let was_open = crate::is_glass_widget_running(&key);
                 match crate::widget_store::update(|d| {
                     d.organizer_boxes.retain(|b| b.id != bid);
                     d.open_widgets.retain(|k| k != &key);
                     d.forget_layout(&key);
                 }) {
-                    Ok(_) => {
+                    Ok(saved) => {
+                        if was_open {
+                            if let Some(next) = saved.organizer_boxes.first().filter(|_| saved.organizer_single_window) {
+                                if let Err(error) = crate::quick_setup::open_organizer(&format!("organizer:{}", next.id)) {
+                                    harbor_app_preferences::runtime_log::error("organizer", error);
+                                }
+                            }
+                            crate::close_glass_widget(&key);
+                        }
                         crate::broadcast_glass_widgets_refresh();
                         (None, json!({
                             "type": "result", "replyTo": id, "ok": true,

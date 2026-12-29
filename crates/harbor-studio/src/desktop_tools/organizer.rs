@@ -109,7 +109,19 @@ impl DesktopSnapshot {
         }
         self.files = files;
         self.generation += 1;
-        Ok(Some(super::classified_items(entries.into_iter())))
+        Ok(Some(super::classified_items(entries.into_iter(), false)))
+    }
+
+    pub(crate) fn games(&self, generation: u64) -> Option<Vec<&str>> {
+        if generation == 0 || self.generation != generation {
+            return None;
+        }
+        Some(self.files.iter().filter_map(|(name, stamp)| {
+            if stamp.0 { return None; }
+            let path = Path::new(name);
+            let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+            game_shortcut(path, &extension).then_some(name.as_str())
+        }).collect())
     }
 }
 
@@ -273,6 +285,21 @@ impl DesktopWatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(windows)]
+    fn deferred_games_only_classifies_current_files() {
+        let snapshot = DesktopSnapshot {
+            generation: 3,
+            files: BTreeMap::from([
+                ("F:/Steam/Steam.exe".into(), (false, 512, None)),
+                ("F:/Other/Steam.exe".into(), (true, 0, None)),
+                ("F:/Other/Notes.exe".into(), (false, 42, None)),
+            ]),
+        };
+        assert!(snapshot.games(2).is_none());
+        assert_eq!(snapshot.games(3).unwrap(), ["F:/Steam/Steam.exe"]);
+    }
 
     #[test]
     fn organizer_game_detection_checks_protocol_and_local_target() {

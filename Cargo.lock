@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "harbor-account-panel",
  "harbor-activity-island",
@@ -646,6 +646,7 @@ dependencies = [
  "harbor-wallpaper-windows",
  "harbor-weather-panel",
  "harbor-widget-style",
+ "miniz_oxide",
  "serde",
  "serde_json",
  "webview2-com",

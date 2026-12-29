@@ -87,9 +87,17 @@ pub fn prepare_organizer(
     if data.organizer_boxes.is_empty() {
         data.organizer_boxes = auto_boxes;
     }
+    if data.organizer_single_window {
+        if let Some(host) = data.saved_organizer_host() {
+            data.auto_restore_widgets = true;
+            data.retain_organizer_host(Some(&host));
+            return Ok(host);
+        }
+    }
     let first = data.organizer_boxes.first().ok_or("无法创建桌面收纳分类")?;
     let key = format!("organizer:{}", first.id);
     data.auto_restore_widgets = true;
+    data.retain_organizer_host(Some(&key));
     if !data.open_widgets.contains(&key) {
         data.open_widgets.push(key.clone());
     }
@@ -97,12 +105,16 @@ pub fn prepare_organizer(
 }
 
 pub fn open_organizer(key: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    if crate::host::reuse_organizer(key)? {
+        return Ok(());
+    }
     if crate::is_glass_widget_running(key) {
         return Ok(());
     }
     let kind = key.to_string();
     std::thread::Builder::new().name("harbor-minimal-organizer".into()).spawn(move || {
-        if let Err(error) = crate::run_glass_widget(&kind) {
+        if let Err(error) = crate::show_glass_widget(&kind) {
             harbor_app_preferences::runtime_log::error("organizer", &error);
             if !crate::is_any_organizer_running() {
                 let _ = crate::desktop_tools::restore_organizer_icons();

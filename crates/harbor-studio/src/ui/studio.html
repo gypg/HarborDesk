@@ -3630,6 +3630,7 @@ svg { display: block; }
 
   function organizerIconLoader(root) {
     const slots = new WeakMap();
+    const previews = new Set();
     const waiting = new Set();
     const recent = new Map();
     let busy = false, closed = false;
@@ -3677,6 +3678,7 @@ svg { display: block; }
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         const slot = slots.get(entry.target);
+        if (!slot || closed) continue;
         slot.visible = entry.isIntersecting;
         if (slot.visible) {
           waiting.add(slot);
@@ -3693,9 +3695,22 @@ svg { display: block; }
         slots.set(target, {node, path});
         observer.observe(target);
       },
+      replacePreviews(nodes) {
+        for (const target of previews) {
+          observer.unobserve(target);
+          waiting.delete(slots.get(target));
+          slots.delete(target);
+        }
+        previews.clear();
+        for (const node of nodes) {
+          previews.add(node);
+          this.observe(node, node, node.dataset.previewPath);
+        }
+      },
       close() {
         closed = true;
         observer.disconnect();
+        previews.clear();
         waiting.clear();
         recent.clear();
       },
@@ -3742,7 +3757,8 @@ svg { display: block; }
       toast(view.error);
     } else {
       if (result.desktopItems) {
-        desktopSnapshot = {items: result.desktopItems, generation: result.generation, revision};
+        desktopSnapshot = {items: result.desktopItems, generation: result.generation, revision,
+          gamesPending: result.desktopItems.some(item => item.category === 'apps')};
         const available = new Set(result.desktopItems.map(item => item.path));
         for (const path of selectedDesktopPaths) {
           if (!available.has(path)) selectedDesktopPaths.delete(path);
@@ -3757,6 +3773,18 @@ svg { display: block; }
     }
     view.refreshing = false;
     renderDetail();
+    const snapshot = desktopSnapshot;
+    if (!result.ok || !snapshot.gamesPending) return;
+    const labels = await rpc('getDesktopGames', {generation: snapshot.generation});
+    if (desktopView !== view || view.revision !== revision || desktopSnapshot !== snapshot) return;
+    if (Array.isArray(labels.games)) {
+      const paths = new Set(labels.games);
+      for (const item of snapshot.items) item.isGame = paths.has(item.path);
+      snapshot.gamesPending = false;
+      renderDetail();
+    } else if (!labels.ok) {
+      toast(labels.error);
+    }
   }
 
   function syncOrganizerSelection() {
@@ -6338,7 +6366,7 @@ svg { display: block; }
         const catLabels = [
           ['all', `全部 (${counts.all})`],
           ['apps', `应用 (${counts.apps})`],
-          ['games', `游戏 (${games})`],
+          ['games', desktopSnapshot.gamesPending ? '游戏 (识别中)' : `游戏 (${games})`],
           ['folders', `文件夹 (${counts.folders})`],
           ['docs', `文档 (${counts.docs})`],
           ['media', `媒体 (${counts.media})`],
@@ -6430,6 +6458,10 @@ svg { display: block; }
                 <div class="row-desc">自动收纳在任一盒子打开时生效，只整理新增项目，保留已有分类和顺序。</div>
               </div>
               <div class="org-hero-actions">
+                <label class="org-check" title="共用一个收纳窗口，开启时合并已展开的窗口。取消后可再次独立摆放。">
+                  <input type="checkbox" id="orgSingleWindowChk" ${S.organizerSingleWindow ? 'checked' : ''} />
+                  单窗多标签
+                </label>
                 <label class="org-check" title="收纳盒打开时生效，首次开启只记录当前桌面">
                   <input type="checkbox" id="orgAutoNewChk" ${S.organizerAutoNew ? 'checked' : ''} />
                   自动收纳新增项目
@@ -6446,6 +6478,15 @@ svg { display: block; }
               </div>
             `);
         body.querySelector('#orgHideDeskChk').onchange = event => { orgHideDesktopCheck = event.target.checked; };
+        body.querySelector('#orgSingleWindowChk').onchange = async event => {
+          const input = event.target;
+          input.disabled = true;
+          const result = await rpc('setOrganizerWindowMode', {single: input.checked});
+          if (!result.ok) input.checked = !!S.organizerSingleWindow;
+          input.disabled = false;
+          if (result.state) syncState(result.state);
+          toast(result.toast || result.error);
+        };
         body.querySelector('#orgAutoNewChk').onchange = async event => {
           const input = event.target;
           input.disabled = true;
@@ -6456,17 +6497,17 @@ svg { display: block; }
           toast(result.toast || result.error);
         };
         const boxesChanged = syncOrganizerSection(body.querySelector('#orgBoxes'), `
-          <div class="group-label" style="margin-top:14px;">已有收纳盒（${boxes.length} 个 · 运行中 ${boxes.filter(b=>b.running).length} 个）</div>
+          <div class="group-label" style="margin-top:14px;">已有收纳盒（${boxes.length} 个 · ${S.organizerSingleWindow ? '共用一个窗口' : `运行中 ${boxes.filter(b=>b.running).length} 个`}）</div>
           ${boxes.length ? `
           <div class="org-box-grid">
             ${boxes.map(b => `
-              <div class="org-box-card ${b.running ? 'running' : ''}" data-org-target="${esc(b.id)}">
+              <div class="org-box-card ${b.running && !S.organizerSingleWindow ? 'running' : ''}" data-org-target="${esc(b.id)}">
                 <div class="org-box-head">
                   <button class="org-box-title" data-rename-box="${esc(b.id)}" title="重命名「${esc(b.title)}」">
                     <span class="org-dot" style="background:${esc(b.accent || '#38bdf8')};margin-right:0;"></span>
                     <span class="org-ellipsis">${esc(b.title)}</span><small>改名</small>
                   </button>
-                  <span class="org-box-status">${b.running ? '<span class="live-dot" aria-hidden="true"></span>已展开 · ' : ''}${b.count} 项</span>
+                  <span class="org-box-status">${b.running && !S.organizerSingleWindow ? '<span class="live-dot" aria-hidden="true"></span>已展开 · ' : ''}${b.count} 项</span>
                 </div>
                 <div class="org-icons-preview">
                   ${pathsInBox(b).length
@@ -6474,7 +6515,7 @@ svg { display: block; }
                     : `<div style="grid-column:1/-1;font-size:11px;color:var(--muted);">${b.count ? `共收纳 ${b.count} 个桌面项目` : '拖入文件或下方项目 · 原件不移动'}</div>`}
                 </div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                  <button class="action-pill ${b.running ? 'primary' : ''}" data-toggle-box="${esc(b.id)}" style="flex:1;">${b.running ? '收起此窗口' : '单独弹出此分类'}</button>
+                  <button class="action-pill ${b.running && !S.organizerSingleWindow ? 'primary' : ''}" data-toggle-box="${esc(b.id)}" style="flex:1;">${S.organizerSingleWindow ? (anyOrgRunning ? '切换到此标签' : '在共用窗口打开') : b.running ? '收起此窗口' : '单独弹出此分类'}</button>
                   <button class="action-pill" data-delete-box="${esc(b.id)}" style="color:#fb7185;">删除</button>
                 </div>
               </div>`).join('')}
@@ -6485,9 +6526,7 @@ svg { display: block; }
             </div>
           </div>`}`);
         if (boxesChanged) {
-          for (const slot of body.querySelectorAll('[data-preview-path]')) {
-            desktopView.icons.observe(slot, slot, slot.dataset.previewPath);
-          }
+          desktopView.icons.replacePreviews(body.querySelectorAll('[data-preview-path]'));
         }
         body.querySelector('[data-org-refresh]').disabled = desktopView.loading;
         body.querySelector('#orgDesktopList').setAttribute('aria-busy', String(desktopView.loading));
@@ -6972,6 +7011,7 @@ svg { display: block; }
           gamesTarget: S.organizerGamesTarget,
           desktopRevision: S.desktopRevision,
           organizerAutoNew: S.organizerAutoNew,
+          organizerSingleWindow: S.organizerSingleWindow,
           taskbar: S.taskbar,
           dock: S.dock,
           desktopOrgCat,
