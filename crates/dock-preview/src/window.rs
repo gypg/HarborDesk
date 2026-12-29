@@ -1346,7 +1346,6 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_DISPLAYCHANGE => {
             sizing::cancel(h);
-            harbor_app_preferences::display::invalidate();
             display::queue(h, false);
             0
         }
@@ -1386,6 +1385,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         }
         WM_DPICHANGED => {
             sizing::cancel(h);
+            harbor_app_preferences::display::invalidate();
             if l != 0 {
                 let r = *(l as *const RECT);
                 SetWindowPos(
@@ -1398,6 +1398,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 );
             }
+            display::reset_clocks(h);
             if edge_host::active() {
                 PostMessageW(h, edge_host::REANCHOR, 0, 0);
             }

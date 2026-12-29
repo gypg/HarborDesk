@@ -8,9 +8,65 @@ use windows::Win32::Graphics::{
     Dwm::DwmFlush,
     Dxgi::{CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput},
 };
-use windows_sys::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONULL};
-use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
+use windows_sys::Win32::{
+    Graphics::Gdi::{
+        EnumDisplaySettingsW, GetMonitorInfoW, MonitorFromWindow, DEVMODEW, ENUM_CURRENT_SETTINGS,
+        MONITORINFOEXW, MONITOR_DEFAULTTONULL,
+    },
+    UI::WindowsAndMessaging::{GetSystemMetrics, PostMessageW, SM_CMONITORS},
+};
 pub const FRAME: u32 = 0x8511;
+
+fn refresh_hz(monitor: isize) -> u32 {
+    unsafe {
+        let mut info: MONITORINFOEXW = std::mem::zeroed();
+        info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+        let mut mode: DEVMODEW = std::mem::zeroed();
+        mode.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+        if GetMonitorInfoW(monitor, &mut info.monitorInfo) == 0
+            || EnumDisplaySettingsW(info.szDevice.as_ptr(), ENUM_CURRENT_SETTINGS, &mut mode) == 0
+        {
+            return 0;
+        }
+        mode.dmDisplayFrequency
+    }
+}
+
+fn mixed_rates(rates: impl IntoIterator<Item = u32>) -> bool {
+    let mut slowest = u32::MAX;
+    let mut fastest = 0;
+    for rate in rates {
+        if rate > 1 {
+            slowest = slowest.min(rate);
+            fastest = fastest.max(rate);
+            if fastest - slowest > 1 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn prefer_output() -> bool {
+    if unsafe { GetSystemMetrics(SM_CMONITORS) } < 2 {
+        return false;
+    }
+    let targets = harbor_app_preferences::display::connected();
+    mixed_rates(targets.iter().map(|target| refresh_hz(target.handle)))
+}
+
+fn wait_for_refresh(mut wait: impl FnMut() -> Option<Duration>) -> bool {
+    for _ in 0..2 {
+        let Some(elapsed) = wait() else {
+            return false;
+        };
+        if elapsed >= Duration::from_millis(1) {
+            return true;
+        }
+    }
+    false
+}
+
 #[derive(Default)]
 struct Gate {
     generation: usize,
@@ -52,11 +108,18 @@ pub struct FrameClock {
 }
 impl FrameClock {
     pub fn new(hwnd: isize) -> std::io::Result<Self> {
-        let local = std::env::var_os("HARBORDOCK_FRAME_SYNC").as_deref()
-            == Some(std::ffi::OsStr::new("output"));
-        Self::with_output(hwnd, local)
+        let forced = match std::env::var("HARBORDOCK_FRAME_SYNC").as_deref() {
+            Ok("output") => Some(true),
+            Ok("dwm") => Some(false),
+            _ => None,
+        };
+        Self::spawn(hwnd, forced)
     }
+    #[cfg(test)]
     pub(crate) fn with_output(hwnd: isize, local: bool) -> std::io::Result<Self> {
+        Self::spawn(hwnd, Some(local))
+    }
+    fn spawn(hwnd: isize, forced: Option<bool>) -> std::io::Result<Self> {
         let gate = Arc::new((Mutex::new(Gate::default()), Condvar::new()));
         let pair = gate.clone();
         let worker = thread::Builder::new()
@@ -64,7 +127,8 @@ impl FrameClock {
             .spawn(move || {
                 let (lock, wake) = &*pair;
                 let mut sync = OutputClock::default();
-                let mut seen_epoch = 0;
+                let mut seen_epoch = None;
+                let mut local = false;
                 loop {
                     let state = wake
                         .wait_while(lock.lock().unwrap(), |s| !s.active && !s.quit)
@@ -73,11 +137,13 @@ impl FrameClock {
                         break;
                     }
                     let generation = state.generation;
-                    if seen_epoch != state.output_epoch {
-                        seen_epoch = state.output_epoch;
-                        sync = OutputClock::default();
-                    }
+                    let epoch = state.output_epoch;
                     drop(state);
+                    if seen_epoch != Some(epoch) {
+                        seen_epoch = Some(epoch);
+                        sync = OutputClock::default();
+                        local = forced.unwrap_or_else(prefer_output);
+                    }
                     sync.wait(hwnd, local);
                     let mut s = lock.lock().unwrap();
                     #[cfg(test)]
@@ -168,10 +234,11 @@ impl OutputClock {
             self.display = Self::resolve(monitor);
         }
         if let Some((_, _, output)) = &self.display {
-            let start = Instant::now();
-            if unsafe { output.WaitForVBlank() }.is_ok()
-                && start.elapsed() >= Duration::from_millis(1)
-            {
+            if wait_for_refresh(|| {
+                let start = Instant::now();
+                unsafe { output.WaitForVBlank() }.ok()?;
+                Some(start.elapsed())
+            }) {
                 return true;
             }
         }
@@ -193,6 +260,47 @@ impl OutputClock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_distinct_known_refresh_rates_need_an_output_clock() {
+        assert!(!mixed_rates([]));
+        assert!(!mixed_rates([144]));
+        assert!(!mixed_rates([60, 59, 0, 1]));
+        assert!(!mixed_rates([120, 120, 120]));
+        assert!(mixed_rates([60, 120]));
+        assert!(mixed_rates([144, 0, 60]));
+        assert!(mixed_rates([144, 165, 240]));
+    }
+
+    #[test]
+    fn one_short_vblank_wait_does_not_trigger_a_second_of_fallback() {
+        let short = Some(Duration::from_micros(400));
+        let normal = Some(Duration::from_millis(7));
+        for (samples, expected) in [
+            (vec![normal], true),
+            (vec![short, normal], true),
+            (vec![short, short], false),
+            (vec![short, None], false),
+            (vec![None], false),
+        ] {
+            let mut attempts = samples.into_iter();
+            assert_eq!(wait_for_refresh(|| attempts.next().unwrap()), expected);
+            assert!(attempts.next().is_none());
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a physical display reporting a refresh rate"]
+    fn current_display_modes_can_be_read_by_monitor_handle() {
+        let targets = harbor_app_preferences::display::connected();
+        let rates: Vec<_> = targets
+            .iter()
+            .map(|target| refresh_hz(target.handle))
+            .collect();
+        println!("refresh_hz={rates:?} output={}", prefer_output());
+        assert!(rates.first().is_some_and(|rate| *rate > 1));
+        assert_eq!(prefer_output(), mixed_rates(rates));
+    }
+
     #[test]
     fn stale_and_backlogged_frames_are_not_run() {
         let mut g = Gate::default();

@@ -63,9 +63,11 @@ pub(super) unsafe fn suspend(h: HWND) {
         }
     });
     KillTimer(h, TICK);
+    update_island::reposition(h, false);
 }
 
 pub(super) unsafe fn queue(h: HWND, resume: bool) {
+    harbor_app_preferences::display::invalidate();
     let post = with(|u| {
         if resume {
             u.display.suspended = false;
@@ -80,6 +82,16 @@ pub(super) unsafe fn queue(h: HWND, resume: bool) {
     if post && PostMessageW(h, RECOVER, 0, 0) == 0 {
         with(|u| u.display.queued = false);
     }
+}
+
+pub(super) unsafe fn reset_clocks(dock: HWND) {
+    with(|ui| {
+        if let Some(clock) = &ui.clock {
+            clock.reset_output();
+        }
+        ui.last = Instant::now();
+    });
+    update_island::reposition(dock, true);
 }
 
 pub(super) unsafe fn rebuild(h: HWND) {
@@ -100,10 +112,6 @@ pub(super) unsafe fn rebuild(h: HWND) {
     drop(with(|u| (u.live.take(), u.engine.take())));
     let fresh = Live::new(h);
     with(|u| {
-        if let Some(c) = &u.clock {
-            c.reset_output();
-        }
-        u.last = Instant::now();
         u.display.rebuilt += 1;
         match fresh {
             Ok(l) => {
@@ -113,6 +121,7 @@ pub(super) unsafe fn rebuild(h: HWND) {
             Err(e) => u.warning = Some(format!("兼容绘制：{e}")),
         }
     });
+    reset_clocks(h);
     refresh(h);
 }
 
@@ -174,6 +183,39 @@ pub(super) unsafe fn check(h: HWND) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use harbor_app_preferences::display::connected;
+    use std::sync::Arc;
+
+    #[test]
+    fn dpi_and_resume_without_display_change_refresh_cached_monitors() {
+        unsafe fn exercise(dock: HWND) -> Result<(), String> {
+            let initial = connected();
+            assert!(!initial.is_empty() && Arc::ptr_eq(&initial, &connected()));
+            let mut bounds = zeroed::<RECT>();
+            assert_ne!(GetWindowRect(dock, &mut bounds), 0);
+            SendMessageW(
+                dock,
+                WM_DPICHANGED,
+                120 | (120 << 16),
+                (&bounds as *const RECT) as isize,
+            );
+            let scaled = connected();
+            let dpi_changed = !Arc::ptr_eq(&initial, &scaled);
+            SendMessageW(dock, WM_POWERBROADCAST, PBT_APMSUSPEND as usize, 0);
+            SendMessageW(dock, WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC as usize, 0);
+            SendMessageW(dock, WM_POWERBROADCAST, PBT_APMRESUMESUSPEND as usize, 0);
+            let mut event = zeroed();
+            assert_ne!(PeekMessageW(&mut event, dock, RECOVER, RECOVER, PM_REMOVE), 0);
+            DispatchMessageW(&event);
+            assert_eq!(PeekMessageW(&mut event, dock, RECOVER, RECOVER, PM_REMOVE), 0);
+            assert_eq!(with(|ui| ui.display.rebuilt), Some(1));
+            assert!(dpi_changed);
+            assert!(!Arc::ptr_eq(&scaled, &connected()));
+            Ok(())
+        }
+        preview_qa::isolated_desktop(|| run(Run::HoverCheck(exercise)).unwrap());
+    }
+
     fn r(x: i32, y: i32, w: i32, h: i32) -> RECT {
         RECT {
             left: x,

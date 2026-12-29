@@ -49,6 +49,7 @@ pub(super) unsafe fn coverage(dock: HWND, fullscreen: bool) {
                 Mode::Idle
             },
         );
+        update_island::reposition(dock, false);
     }
 }
 

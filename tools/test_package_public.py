@@ -93,6 +93,58 @@ class Packaging(unittest.TestCase):
             for name in pack.INSTALL_TOOLS:
                 self.assertEqual(archive.read(name), b'qualified script')
 
+    def test_snapshot_excludes_only_direct_historical_zips_and_records_their_source(self):
+        downloads = self.repo / 'docs/downloads'
+        (downloads / 'nested').mkdir(parents=True)
+        retained = ['docs/downloads/rebuild.py', 'docs/downloads/nested/example.zip', 'other.zip']
+        historical = 'docs/downloads/旧 版.ZIP'
+        for name in [historical, *retained]:
+            (self.repo / name).write_bytes(name.encode('utf-8'))
+        commit = self.record(distribution='public')
+        tag = 'v' + self.version
+        self.git('tag', tag)
+        (self.repo / historical).write_bytes(b'working copy')
+        pack.package(tag, self.exe, self.out, snapshot=True)
+        source = next(self.out.glob('*-source-public.zip'))
+        light = next(self.out.glob('*-snapshot-public.zip'))
+        prefix = f'HarborDesk-{self.version}/'
+        index = prefix + 'HARBORDOCK-SNAPSHOT.json'
+        with ZipFile(source) as complete, ZipFile(light) as snapshot:
+            self.assertEqual(snapshot.comment, commit.encode())
+            self.assertEqual(complete.read(prefix + historical), historical.encode())
+            self.assertEqual(set(snapshot.namelist()) - {index}, set(complete.namelist()) - {prefix + historical})
+            for name in retained:
+                self.assertEqual(snapshot.read(prefix + name), name.encode())
+                self.assertEqual(snapshot.getinfo(prefix + name).external_attr,
+                                 complete.getinfo(prefix + name).external_attr)
+            proof = json.loads(snapshot.read(index))
+            self.assertEqual(proof['commit'], commit)
+            self.assertEqual(proof['source_archive'], source.name)
+            self.assertEqual(len(proof['omitted']), 1)
+            entry = proof['omitted'][0]
+            self.assertEqual(entry['path'], historical)
+            self.assertEqual(entry['size'], len(historical.encode()))
+            self.assertEqual(entry['sha256'], pack.digest(historical.encode()))
+            self.assertIn(f'/{commit}/docs/downloads/', entry['url'])
+            self.assertIn('%20', entry['url'])
+        sums = (self.out / 'SHA256SUMS.txt').read_text('ascii').splitlines()
+        self.assertEqual(len(sums), 3)
+        self.assertIn(f'{pack.digest(light.read_bytes())}  {light.name}', sums)
+
+    def test_candidate_snapshot_keeps_unpublished_commit_and_leaves_no_output_on_collision(self):
+        commit = self.record(distribution='candidate')
+        pack.package(commit, self.exe, self.out, candidate=True, snapshot=True)
+        with ZipFile(next(self.out.glob('*-snapshot-candidate.zip'))) as snapshot:
+            proof = json.loads(snapshot.read(f'HarborDesk-{self.version}/HARBORDOCK-SNAPSHOT.json'))
+            self.assertEqual(proof['commit'], commit)
+            self.assertEqual(proof['omitted'], [])
+        (self.repo / 'HARBORDOCK-SNAPSHOT.json').write_text('reserved')
+        conflict = self.record(distribution='candidate')
+        rejected = self.tmp / 'rejected'
+        with self.assertRaises(ValueError):
+            pack.package(conflict, self.exe, rejected, candidate=True, snapshot=True)
+        self.assertFalse(rejected.exists())
+
     def test_coexist_launcher_keeps_the_previous_updater_layout(self):
         self.version = '1.0.0-preview.3'
         manifest = self.repo / 'crates/dock-preview/Cargo.toml'

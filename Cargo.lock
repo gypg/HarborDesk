@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "harbor-account-panel",
  "harbor-activity-island",

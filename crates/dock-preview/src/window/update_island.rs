@@ -79,10 +79,18 @@ pub(super) unsafe fn refresh(dock: HWND) {
         dismiss(dock);
         return;
     }
+    reposition(dock, false);
+}
+
+pub(super) unsafe fn reposition(dock: HWND, reset_clock: bool) {
     popup(|window| {
-        let next = layout(dock);
-        window.place(next);
-        if polling::locked() {
+        if reset_clock {
+            if let Some(clock) = &window.clock {
+                clock.reset_output();
+            }
+        }
+        window.place(layout(dock));
+        if with(|ui| ui.display.suspended || ui.polling != polling::Mode::Idle) == Some(true) {
             KillTimer(dock, LAYOUT);
         } else {
             SetTimer(dock, LAYOUT, 650, None);
@@ -116,7 +124,7 @@ unsafe fn layout(dock: HWND) -> Option<Layout> {
         ui.prefs.language,
         ui.prefs.interface_scale,
         ui.reduced || ui.policy.pause_background_effects,
-        ui.policy.game_mode || ui.polling != polling::Mode::Idle,
+        ui.display.suspended || ui.policy.game_mode || ui.polling != polling::Mode::Idle,
     ))?;
     if quiet || fullscreen::foreground_fullscreen() {
         return None;
@@ -413,6 +421,8 @@ mod tests {
                 ui.set_style(classic);
                 ui.prefs.interface_scale = percent;
                 ui.policy.game_mode = false;
+                ui.policy.pause_background_effects = false;
+                ui.reduced = false;
                 ui.polling = polling::Mode::Idle;
             });
             let initial = layout(dock).unwrap();
@@ -449,6 +459,26 @@ mod tests {
                 window.place(Some(area));
                 assert!(window.animating);
             });
+            next_frame(hwnd);
+            polling::coverage(dock, true);
+            assert_eq!(popup(|window| window.animating), Some(false));
+            assert_eq!(IsWindowVisible(hwnd), 0);
+            polling::coverage(dock, false);
+            assert_eq!(popup(|window| window.animating), Some(true));
+            assert_ne!(IsWindowVisible(hwnd), 0);
+            SendMessageW(dock, WM_POWERBROADCAST, PBT_APMSUSPEND as usize, 0);
+            assert_eq!(popup(|window| window.animating), Some(false));
+            assert_eq!(IsWindowVisible(hwnd), 0);
+            assert!(layout(dock).is_none());
+            SendMessageW(dock, WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC as usize, 0);
+            let mut message = zeroed();
+            assert_ne!(
+                PeekMessageW(&mut message, dock, display::RECOVER, display::RECOVER, PM_REMOVE),
+                0
+            );
+            DispatchMessageW(&message);
+            assert_eq!(popup(|window| window.animating), Some(true));
+            assert_ne!(IsWindowVisible(hwnd), 0);
             next_frame(hwnd);
             SendMessageW(hwnd, WM_LBUTTONDOWN, 1, primary);
             assert_eq!(popup(|window| window.pressed), Some(Some(Button::Cancel)));
