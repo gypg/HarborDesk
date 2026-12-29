@@ -14,6 +14,7 @@ use windows_sys::Win32::{
 struct Resume {
     taskbar: bool,
     icons: Option<(HWND, IconHideSource)>,
+    needs_release: bool,
 }
 
 impl Resume {
@@ -28,6 +29,7 @@ impl Resume {
         Self {
             taskbar: saved.taskbar_enabled && super::should_restore_taskbar_on_shutdown(saved),
             icons,
+            needs_release: true,
         }
     }
 
@@ -110,13 +112,15 @@ pub fn handle(hwnd: HWND, message: u32, ending: bool, monitor_icons: bool) -> is
             let hidden = win_impl::find_desktop_shell_handles()
                 .map(|pair| pair.1)
                 .filter(|&list| unsafe { IsWindowVisible(list) == 0 });
-            let mut slot = pending();
-            if slot.is_some() {
-                return 1;
+            pending().get_or_insert_with(|| (hwnd, Resume::capture(&saved, hidden)));
+        }
+        let should_release = pending().as_mut().is_some_and(|(owner, resume)| {
+            *owner == hwnd && std::mem::take(&mut resume.needs_release)
+        });
+        if should_release && release(hwnd).is_err() {
+            if let Some((_, resume)) = pending().as_mut().filter(|(owner, _)| *owner == hwnd) {
+                resume.needs_release = true;
             }
-            *slot = Some((hwnd, Resume::capture(&saved, hidden)));
-            drop(slot);
-            let _ = release(hwnd);
         }
         return 1;
     }

@@ -530,7 +530,7 @@ unsafe fn recent_round(hwnd: HWND, fixture: &Fixture) -> Result<(), String> {
             ui.recent = RecentApps::new(true);
             ui.recent.note(exe.clone(), &mut ui.running_art_cache);
             let items = ui.recent.visible(&pinned_keys(&ui.layout), &WindowGroups::new());
-            ui.scene.sync_running(&ui.layout, &[], &items, WindowGroups::new(), WIDTH as f32);
+            ui.scene.sync_running(&ui.layout, &[], &items, WindowGroups::new(), None, WIDTH as f32);
             let slot = ui.scene.order.iter().copied().find(|&slot| ui.scene.is_recent(slot))?;
             let tile = ui.scene.slots[slot];
             let first = ui.scene.slots[ui.scene.order[0]];

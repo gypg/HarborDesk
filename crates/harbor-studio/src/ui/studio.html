@@ -2791,10 +2791,10 @@ svg { display: block; }
       dot: (n.enabled && readyCount > 0) ? '#34d399' : '#94a3b8',
       badge: (n.enabled && readyCount > 0)
         ? `智能自动 · 已直连提速 ${readyCount} 个源`
-        : '智能自动 · 优先系统网络，异常自动测速',
+        : '智能自动 · Bing 原图优先直连，其他来源优先系统网络',
       detail: n.message || (n.enabled && routeText
         ? `智能自动（已启用优选）：${routeText}（失败自动回退系统线路）`
-        : '智能自动（推荐）：默认跟随系统网络，若加载失败会自动在后台探测 Cloudflare 优选直连线路')
+        : '智能自动（推荐）：Bing 每日 4K 原图优先直连，失败后走系统网络。其他来源默认跟随系统网络，加载失败时为支持的源探测 Cloudflare 优选线路。')
     };
   }
   function renderNetworkStatus() {
@@ -4118,6 +4118,28 @@ svg { display: block; }
     return html;
   }
 
+  function fmtSize(bytes) {
+    const size = Number(bytes || 0);
+    if (size >= 1024 * 1024 * 1024) return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    if (size >= 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+    if (size >= 1024) return `${Math.round(size / 1024)} KB`;
+    return size > 0 ? `${size} B` : '';
+  }
+
+  function wallpaperTaskStats(task) {
+    const pct = task.totalBytes > 0 ? Math.min(100, Math.round(task.receivedBytes / task.totalBytes * 100)) : (task.status === 'done' ? 100 : 0);
+    const downloading = task.status === 'downloading';
+    const meta = [
+      task.sourceLabel || task.source,
+      task.totalBytes ? `${fmtSize(task.receivedBytes)} / ${fmtSize(task.totalBytes)} (${pct}%)` : fmtSize(task.receivedBytes),
+      downloading && task.speedBytesPerSec ? fmtSpeed(task.speedBytesPerSec) : '',
+      downloading && task.connections ? (task.connections > 1 ? `${task.connections} 路并发` : '单连接') : '',
+      task.resumed ? '断点续传' : '',
+      task.error ? (task.status === 'done' ? task.error : `错误：${task.error}`) : '',
+    ].filter(Boolean).join(' · ');
+    return { pct, meta };
+  }
+
   function renderWallpaperGrid() {
     const grid = document.getElementById('wallpaperGrid');
     const curBar = document.getElementById('wpCurrentBar');
@@ -4173,13 +4195,6 @@ svg { display: block; }
     const curLower = curPath.toLowerCase();
     const liveLower = (live.active && live.path) ? String(live.path).toLowerCase() : '';
     const curName = curPath ? curPath.split(/[\\/]/).pop() : '系统默认壁纸';
-    const fmtSize = (bytes) => {
-      const n = Number(bytes || 0);
-      if (n >= 1024 * 1024 * 1024) return `${(n / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-      if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-      if (n >= 1024) return `${Math.round(n / 1024)} KB`;
-      return n > 0 ? `${n} B` : '';
-    };
     const driveTag = storage.driveLetter
       ? `${storage.driveLetter} ${storage.isSystemDrive ? '系统盘' : '非系统盘'} · 可用 ${fmtSize(storage.freeBytes)}`
       : '';
@@ -4384,7 +4399,7 @@ svg { display: block; }
               <button class="seg-btn ${wpFilter==='all'?'active':''}" data-wp-filter="all">全部 (${allScenes.length + allLocals.length})</button>
               <button class="seg-btn ${wpFilter==='online'?'active':''}" data-wp-filter="online">在线壁纸</button>
               <button class="seg-btn ${wpFilter==='favorites'?'active':''}" data-wp-filter="favorites">我的收藏 (${onlineFavs.length})</button>
-              <button class="seg-btn ${wpFilter==='downloads'?'active':''}" data-wp-filter="downloads">下载中心${dlCenter.activeCount ? ` (${dlCenter.activeCount} 进行中)` : (dlTasks.length ? ` (${dlTasks.length})` : '')}</button>
+              <button id="wpDownloadsTab" class="seg-btn ${wpFilter==='downloads'?'active':''}" data-wp-filter="downloads">下载中心${dlCenter.activeCount ? ` (${dlCenter.activeCount} 进行中)` : (dlTasks.length ? ` (${dlTasks.length})` : '')}</button>
               <button class="seg-btn ${wpFilter==='live'?'active':''}" data-wp-filter="live">动态壁纸 (${liveCount})</button>
               <button class="seg-btn ${wpFilter==='static'?'active':''}" data-wp-filter="static">静态壁纸 (${staticCount})</button>
               ${(cloudItems.length > 0 || wpFilter === 'cloud') ? `<button class="seg-btn ${wpFilter==='cloud'?'active':''}" data-wp-filter="cloud">云端清单 (${cloudItems.length})</button>` : ''}
@@ -4408,7 +4423,7 @@ svg { display: block; }
       const staleParts = Number((S.wallpapers.scan && S.wallpapers.scan.stalePartFiles) || 0);
       const header = `
         <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;">
-          <div style="font-size:12.5px;color:var(--text-2);">内置 8 线程动态切块引擎 · 支持暂停/断点续传/重启恢复 · 下载目录：${esc(storage.path || '自动分配')}</div>
+          <div style="font-size:12.5px;color:var(--text-2);">按文件大小自动分段，最多 8 路并发 · 支持暂停、断点续传和重启恢复 · 下载目录：${esc(storage.path || '自动分配')}</div>
           <div style="display:flex;gap:8px;">
             ${staleParts > 0 ? `<button class="action-pill" data-cleanup-stale-parts="1">清理残留分片 (${staleParts})</button>` : ''}
             ${dlTasks.some(t => !['downloading','queued','paused'].includes(t.status)) ? `<button class="action-pill" data-dl-clear-done="1">清空已结束记录</button>` : ''}
@@ -4420,27 +4435,17 @@ svg { display: block; }
       }
       const stLabel = (s) => ({ downloading: '下载中', queued: '等待中', paused: '已暂停', done: '已完成', error: '失败', canceled: '已取消' }[s] || s);
       const rows = dlTasks.map(t => {
-        const pct = t.totalBytes > 0 ? Math.min(100, Math.round((t.receivedBytes / t.totalBytes) * 100)) : (t.status === 'done' ? 100 : 0);
-        const metaParts = [
-          t.sourceLabel || t.source,
-          t.totalBytes ? `${fmtSize(t.receivedBytes)} / ${fmtSize(t.totalBytes)} (${pct}%)` : fmtSize(t.receivedBytes),
-          t.status === 'downloading' && t.speedBytesPerSec ? fmtSpeed(t.speedBytesPerSec) : '',
-          t.status === 'downloading'
-            ? (t.connections > 1 ? `${t.connections} 线程并发` : '单线程（源站不支持分段）')
-            : '',
-          t.resumed ? '断点续传' : '',
-          t.error ? (t.status === 'done' ? t.error : `错误：${t.error}`) : '',
-        ].filter(Boolean);
+        const { pct, meta } = wallpaperTaskStats(t);
         const isLive = t.kind === 'video' || t.kind === 'gif';
         return `
-        <div class="wp-dl-row">
-          ${t.thumbnailUrl ? `<img class="wp-dl-thumb" src="${esc(t.thumbnailUrl)}" alt="" referrerpolicy="no-referrer" />` : `<div class="wp-dl-thumb"></div>`}
+        <div class="wp-dl-row" data-task-id="${esc(t.id)}" data-task-status="${esc(t.status)}">
+          ${t.thumbnailUrl ? `<img class="wp-dl-thumb" src="${esc(t.thumbnailUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />` : `<div class="wp-dl-thumb"></div>`}
           <div class="wp-dl-info">
             <div class="wp-dl-head">
               <span class="wp-dl-title" title="${esc(t.title)}">${esc(t.title || t.itemId)}</span>
               <span class="wp-dl-badge ${esc(t.status)}">${esc(stLabel(t.status))}</span>
             </div>
-            <div class="wp-dl-meta">${esc(metaParts.join(' · '))}</div>
+            <div class="wp-dl-meta">${esc(meta)}</div>
             ${(t.status === 'downloading' || t.status === 'paused') ? `<div class="wp-dl-bar"><div class="wp-dl-fill" style="width:${pct || 6}%"></div></div>` : ''}
           </div>
           <div class="wp-dl-ops">
@@ -4465,7 +4470,7 @@ svg { display: block; }
           <button class="wp-fav-btn fav" data-toggle-online-fav="${esc(it.id)}" title="取消收藏">♥</button>
           ${it.downloaded ? `<span class="wp-live-tag done" style="right:48px;">${isActive ? '当前使用中' : '已在本地'}</span>` : ''}
           <div class="wp-bg" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;background:${WP_GRADIENTS[(i + 1) % WP_GRADIENTS.length]}"></div>
-          ${it.thumbnailUrl ? `<img class="wp-bg-img" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;" src="${esc(it.thumbnailUrl)}" alt="${esc(it.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+          ${it.thumbnailUrl ? `<img class="wp-bg-img" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;" src="${esc(it.thumbnailUrl)}" alt="${esc(it.title)}" loading="lazy" decoding="async" fetchpriority="${i < 3 ? 'high' : 'auto'}" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
           <div class="wp-caption">
             <div>
               <div class="wp-name" title="${esc(it.title)}">${esc(it.title)}</div>
@@ -4517,7 +4522,7 @@ svg { display: block; }
           <button class="wp-fav-btn${it.favorite ? ' fav' : ''}" data-toggle-online-fav="${esc(it.id)}" title="${it.favorite ? '取消收藏' : '收藏壁纸'}">${it.favorite ? '♥' : '♡'}</button>
           ${it.downloaded ? `<span class="wp-live-tag done" style="right:48px;">${isActive ? '当前使用中' : '已在本地'}</span>` : ''}
           <div class="wp-bg" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;background:${WP_GRADIENTS[(i + 1) % WP_GRADIENTS.length]}"></div>
-          ${it.thumbnailUrl ? `<img class="wp-bg-img" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;" src="${esc(it.thumbnailUrl)}" alt="${esc(it.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+          ${it.thumbnailUrl ? `<img class="wp-bg-img" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;" src="${esc(it.thumbnailUrl)}" alt="${esc(it.title)}" loading="lazy" decoding="async" fetchpriority="${i < 3 ? 'high' : 'auto'}" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
           <div class="wp-caption">
             <div>
               <div class="wp-name" title="${esc(it.title)}">${esc(it.title)}</div>
@@ -4937,7 +4942,7 @@ svg { display: block; }
           <button class="action-pill" data-folder="program" ${a.executablePath ? '' : 'disabled'}>${uiText('打开目录','開啟資料夾','Open folder')}</button>
         </div>
         <div class="setting-row">
-          <div class="row-copy"><div class="row-title">启动时自动检查 GitHub 新版本</div><div class="row-desc">打开主控台时静默连接 GitHub 检查新版，发现新版本时每日仅弹出一次精美更新提示</div></div>
+          <div class="row-copy"><div class="row-title">${uiText('启动时检查更新','啟動時檢查更新','Check for updates at startup')}</div><div class="row-desc">${uiText('发现新版时，屏幕顶部会提示你选择立即更新或稍后再说。校验完成后，由你确认重启。','發現新版時，螢幕頂部會提示你選擇立即更新或稍後再說。驗證完成後，由你確認重新啟動。','A banner at the top offers to download a new version. You choose when to restart after verification.')}</div></div>
           <button class="lume-switch" role="switch" aria-checked="${!!a.updateReminders}" data-pref-toggle="updateReminders"></button>
         </div>
       </div>
@@ -4955,7 +4960,7 @@ svg { display: block; }
         const enabledCount = mirrors.filter(m => m && m.enabled !== false).length;
         const hasMirrorSpeed = mirrors.some(m => m.enabled !== false && probeResults[m.url]?.speedBps > 0);
         const modeDescMap = {
-          auto: `智能自动（推荐）：下载前比较同一安装包前 64 KiB 的下载速度，优先使用更快的线路。${cfg.proxyUrl ? '已保存的更新代理也会参加测速。' : ''}测速失败时沿用原顺序。`,
+          auto: `智能自动（推荐）：同时获取校验清单和比较线路速度。新下载复用最快线路的前 64 KiB，官方源传输较慢时自动分段。${cfg.proxyUrl ? '已保存的更新代理也会参加测速。' : ''}测速失败时沿用原顺序。`,
           mirror: '镜像加速优先：严格按下方镜像列表优先顺序与数量上限依次尝试，全部失败后自动回退默认网络兜底。',
           'preferred-ip': '优选 IP 通道：通过本地 CONNECT 隧道直连优选公网 IPv4（完整保留 TLS SNI 与证书校验），加速镜像或官方连接。',
           proxy: '代理下载：通过指定更新代理（或复用下方全局自定义代理）直连 GitHub 与镜像拉取更新。',
@@ -5081,7 +5086,7 @@ svg { display: block; }
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div class="row-copy">
               <div class="row-title">网络模式</div>
-              <div class="row-desc">普通用户保持“智能自动”即可；未开代理想加速可选“直连优选”，需访问受限源（如 Wallhaven）可选“自定义代理”。</div>
+              <div class="row-desc">智能自动会优先直连 Bing 每日 4K 原图，失败后走系统网络。需要固定代理时选“自定义代理”，希望所有源直连时选“直连优选”。</div>
             </div>
             <div class="seg-group">
               <button class="seg-btn ${(selectedNetworkModeDraft || (S.networkAcceleration && S.networkAcceleration.networkMode) || 'auto') === 'auto' ? 'active' : ''}" data-network-mode="auto">智能自动（推荐）</button>
@@ -5625,6 +5630,13 @@ svg { display: block; }
             <div class="setting-row">
               <div class="row-copy"><div class="row-title">${uiText('显示最近应用','顯示最近應用程式','Show recent apps')}</div><div class="row-desc">${uiText('最多显示 3 个本次用过且已关闭窗口的应用，跳过固定项。关闭开关或退出 Dock 即清空。','最多顯示 3 個本次用過且已關閉視窗的應用程式，略過固定項目。關閉開關或退出 Dock 即清空。','Show up to 3 recently used apps with no open windows. Pinned apps are excluded. Turn off or quit the Dock to clear.')}</div></div>
               <button class="lume-switch" role="switch" aria-checked="${d.recentApps !== false}" data-dock-recent="1"></button>
+            </div>
+            <div class="setting-row">
+              <div class="row-copy">
+                <div class="row-title" id="dock-bin-label">${uiText('显示回收站','顯示資源回收筒','Show Recycle Bin')}</div>
+                <div class="row-desc">${uiText('在贴边 Dock 末尾打开 Windows 回收站。两套风格分别记忆。','在貼邊 Dock 末端開啟 Windows 資源回收筒。兩種風格分別記憶。','Open the Windows Recycle Bin from the end of the edge Dock. Saved separately for each style.')}</div>
+              </div>
+              <button class="lume-switch" role="switch" aria-labelledby="dock-bin-label" aria-checked="${d.recycleBin ?? (S.desktopStyle === 'macos')}" data-dock-recycle-bin="1"></button>
             </div>
           </div>`;
       }
@@ -6545,14 +6557,26 @@ svg { display: block; }
     }
     const dc = S.wallpapers.downloadCenter || {};
     const tasks = Array.isArray(dc.tasks) ? dc.tasks : [];
-    const dlTabBtn = document.querySelector('[data-wp-filter="downloads"]');
+    const dlTabBtn = document.getElementById('wpDownloadsTab');
     if (dlTabBtn) {
       dlTabBtn.textContent = '下载中心' + (dc.activeCount ? ` (${dc.activeCount} 进行中)` : (tasks.length ? ` (${tasks.length})` : ''));
     }
     if (activeTab !== 'wallpapers' || activeDetail) return;
     if (wpFilter === 'downloads') {
-      lastSyncViewSig = '';
-      renderWallpaperGrid();
+      const rows = document.querySelectorAll('#wallpaperGrid .wp-dl-row');
+      if (rows.length !== tasks.length || tasks.some((task, index) =>
+        rows[index].dataset.taskId !== task.id || rows[index].dataset.taskStatus !== task.status)) {
+        renderWallpaperGrid();
+        return;
+      }
+      tasks.forEach((task, index) => {
+        const row = rows[index];
+        const { pct, meta } = wallpaperTaskStats(task);
+        const details = row.querySelector('.wp-dl-meta');
+        if (details.textContent !== meta) details.textContent = meta;
+        const bar = row.querySelector('.wp-dl-fill');
+        if (bar) bar.style.width = `${pct || 6}%`;
+      });
       return;
     }
     if (wpFilter === 'online') {
@@ -6726,7 +6750,18 @@ svg { display: block; }
       else if (page === 'widgets') openDetail('widgets', 0);
       else if (page === 'wallpapers') switchTab('wallpapers');
       else if (page === 'beauty') switchTab('beauty');
-      else if (page === 'about' || page === 'updates') { activeSettingsSec = 'about'; switchTab('settings'); }
+      else if (page === 'about' || page === 'updates') {
+        activeSettingsSec = 'about';
+        switchTab('settings');
+        if (page === 'updates') {
+          rpc('getAppUpdateState').then(result => {
+            const current = result?.update || S?.update;
+            if (current?.updateAvailable && current.latest && activeTab === 'settings' && activeSettingsSec === 'about') {
+              openUpdateModal(current);
+            }
+          });
+        }
+      }
       else if (page === 'settings') switchTab('settings');
       else if (page === 'performance') openDetail('performance', 0);
       else if (page === 'music') openDetail('music', 0);
@@ -6789,7 +6824,7 @@ svg { display: block; }
     renderNetworkStatus();
     if (firstLoad && !S.app.coexist && Number(S.app.onboardingVersion || 0) < 1) setTimeout(openSetup, 300);
     if (S.update) syncUpdateState(S.update);
-    if (firstLoad && !autoUpdateCheckedOnce && S.app && S.app.updateReminders !== false) {
+    if (firstLoad && !S.update?.startupManaged && !autoUpdateCheckedOnce && S.app && S.app.updateReminders !== false) {
       autoUpdateCheckedOnce = true;
       setTimeout(async () => {
         const res = await rpc('checkAppUpdate', { manual: false });
@@ -7410,10 +7445,11 @@ svg { display: block; }
       if (res && res.toast) toast(res.toast);
       return;
     }
-    const tint = e.target.closest('[data-dock-wallpaper-tint]');
-    if (tint) {
-      const res = await rpc('setDockWallpaperTint', {
-        style:S.desktopStyle || 'fusion', enabled:tint.getAttribute('aria-checked') !== 'true'
+    const styleSwitch = e.target.closest('[data-dock-wallpaper-tint],[data-dock-recycle-bin]');
+    if (styleSwitch) {
+      const action = styleSwitch.hasAttribute('data-dock-recycle-bin') ? 'setDockRecycleBin' : 'setDockWallpaperTint';
+      const res = await rpc(action, {
+        style:S.desktopStyle || 'fusion', enabled:styleSwitch.getAttribute('aria-checked') !== 'true'
       });
       if (res?.state) syncState(res.state);
       if (res?.error) toast(res.error);

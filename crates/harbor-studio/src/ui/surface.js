@@ -42,50 +42,154 @@ function bindOrganizerInput(input, commit, submit) {
 function bindOrganizerDrop(enabled, rpc, notify) {
   const itemType = 'application/x-harbor-organizer-item';
   let source = null;
+  let order = null;
+  let scroll = null;
   let highlighted = null;
+  let marker = '';
   let hoverTimeout;
-  function highlight(target) {
+  function highlight(target, nextMarker = 'org-drop-here') {
     clearTimeout(hoverTimeout);
-    if (target) hoverTimeout = setTimeout(() => highlight(null), 800);
-    if (highlighted === target) return;
-    highlighted?.classList.remove('org-drop-here');
+    if (target && !source) hoverTimeout = setTimeout(() => highlight(null), 800);
+    if (highlighted === target && marker === nextMarker) return;
+    highlighted?.classList.remove(marker);
     highlighted = target;
-    highlighted?.classList.add('org-drop-here');
+    marker = nextMarker;
+    highlighted?.classList.add(marker);
+  }
+  function stopScroll() {
+    if (scroll) cancelAnimationFrame(scroll.frame);
+    scroll = null;
+  }
+  function finish() {
+    stopScroll();
+    source?.classList.remove('org-dragging');
+    source = null;
+    order = null;
+    highlight(null);
   }
   document.addEventListener('dragstart', event => {
     if (!enabled()) return;
+    finish();
     source = event.target.closest('[data-org-path]');
     if (!source) return;
-    event.dataTransfer.effectAllowed = 'copy';
+    const group = source.parentElement;
+    if (group.hasAttribute('data-org-order')) {
+      const items = Array.from(group.children);
+      order = {group, items, from: items.indexOf(source), list: group.classList.contains('org-list')};
+      source.classList.add('org-dragging');
+    }
+    event.dataTransfer.effectAllowed = order ? 'copyMove' : 'copy';
     event.dataTransfer.setData(itemType, '1');
   });
   function targetFor(event) {
     const types = event.dataTransfer.types;
-    if (!types.includes('Files') && !(source && types.includes(itemType))) return null;
-    return event.target.closest('[data-org-target]');
+    if (!types.includes('Files') && !(source?.isConnected && types.includes(itemType))) return null;
+    const target = event.target.closest('[data-org-target]');
+    return order && target?.dataset.orgTarget === order.group.dataset.orgOrder ? null : target;
+  }
+  function placement({clientX, clientY}) {
+    if (!order || !source?.isConnected) return null;
+    const {group, items, from, list} = order;
+    const hit = document.elementFromPoint(clientX, clientY);
+    if (!group.contains(hit)) return null;
+    let target = hit.closest('[data-org-path]');
+    if (!target) {
+      target = items.find(item => {
+        const bounds = item.getBoundingClientRect();
+        return clientY < bounds.top || (clientY <= bounds.bottom && (list || clientX <= bounds.right));
+      }) || items.at(-1);
+    }
+    const bounds = target.getBoundingClientRect();
+    const index = items.indexOf(target);
+    const fraction = list ? (clientY - bounds.top) / bounds.height : (clientX - bounds.left) / bounds.width;
+    const after = clientY > bounds.bottom || (clientY >= bounds.top && fraction > (index > from ? 0.4 : 0.6));
+    const to = target === source ? from : index + Number(after) - Number(index > from);
+    return {items, from, to, target, after};
+  }
+  function showMove(move) {
+    highlight(move.to === move.from ? null : move.target, move.after ? 'org-insert-after' : 'org-insert-before');
+  }
+  function edgeSpeed(group, clientY) {
+    const bounds = group.getBoundingClientRect();
+    const margin = Math.min(36, bounds.height / 3);
+    const top = clientY - bounds.top;
+    const bottom = bounds.bottom - clientY;
+    if (top < margin && group.scrollTop > 0) return -840 * (1 - top / margin);
+    if (bottom < margin && group.scrollTop + group.clientHeight < group.scrollHeight - 0.5) {
+      return 840 * (1 - bottom / margin);
+    }
+    return 0;
+  }
+  function scrollStep(now) {
+    if (!enabled() || !source?.isConnected || document.hidden) return finish();
+    const {group} = order;
+    const speed = edgeSpeed(group, scroll.clientY);
+    if (!speed) return stopScroll();
+    const elapsed = Math.min(50, Math.max(0, now - scroll.last));
+    scroll.last = now;
+    const next = group.scrollTop + scroll.remainder + speed * elapsed / 1000;
+    group.scrollTop = next;
+    scroll.remainder = next - group.scrollTop;
+    const move = placement(scroll);
+    if (!move) {
+      stopScroll();
+      return highlight(null);
+    }
+    showMove(move);
+    scroll.frame = requestAnimationFrame(scrollStep);
+  }
+  function trackEdge({clientX, clientY}) {
+    if (!edgeSpeed(order.group, clientY)) return stopScroll();
+    if (!scroll) {
+      scroll = {last: performance.now(), remainder: 0, frame: requestAnimationFrame(scrollStep)};
+    }
+    scroll.clientX = clientX;
+    scroll.clientY = clientY;
   }
   function hover(event) {
     if (!enabled()) return;
     event.preventDefault();
+    const move = event.dataTransfer.types.includes(itemType) && placement(event);
+    if (move) {
+      showMove(move);
+      trackEdge(event);
+      event.dataTransfer.dropEffect = 'move';
+      return;
+    }
+    stopScroll();
     highlight(targetFor(event));
     event.dataTransfer.dropEffect = highlighted ? 'copy' : 'none';
   }
   document.addEventListener('dragenter', hover);
   document.addEventListener('dragover', hover);
-  window.addEventListener('blur', () => highlight(null));
   document.addEventListener('dragleave', event => {
+    if (order?.group.contains(event.relatedTarget)) return;
+    stopScroll();
     if (highlighted && !highlighted.contains(event.relatedTarget)) highlight(null);
   });
-  document.addEventListener('dragend', () => { source = null; highlight(null); });
+  document.addEventListener('dragend', finish);
+  window.addEventListener('blur', finish);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
+  document.addEventListener('keydown', event => {
+    if (source && event.key === 'Escape' && !event.isComposing) finish();
+  });
   document.addEventListener('drop', async event => {
-    if (!enabled()) return;
+    if (!enabled()) return finish();
     event.preventDefault();
-    const boxId = targetFor(event)?.dataset.orgTarget;
     const path = event.dataTransfer.types.includes(itemType) && source?.dataset.orgPath;
-    source = null;
-    highlight(null);
+    const move = path && placement(event);
+    const boxId = move ? order.group.dataset.orgOrder : targetFor(event)?.dataset.orgTarget;
+    finish();
     if (!boxId) return;
     const files = Array.from(event.dataTransfer.files);
+    if (move && !files.length) {
+      const {items, from, to} = move;
+      if (from === to) return;
+      const visible = items.map(item => item.dataset.orgPath);
+      const result = await rpc('moveOrganizerItem', {boxId, visible, from, to});
+      if (result.error) notify(result.error);
+      return;
+    }
     if (!files.length && !path) return;
     const result = files.length ? await rpc('dropOrganizerFiles', {boxId}, files)
       : await rpc('assignDesktopItemToBox', {boxId, path});

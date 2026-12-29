@@ -9,7 +9,10 @@ use harbor_update_catalog::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 mod install;
+#[cfg(windows)]
+pub mod island;
 mod portable;
+mod segments;
 #[cfg(all(windows, target_env = "msvc"))]
 pub(crate) use install::check_running_version;
 mod throughput;
@@ -58,6 +61,8 @@ pub struct ReleaseInfo {
     pub asset_url: String,
     pub asset_size: u64,
     pub sha256_url: Option<String>,
+    #[serde(skip)]
+    official_checksums: Option<portable::Checksums>,
 }
 
 impl ReleaseInfo {
@@ -85,6 +90,8 @@ impl ReleaseInfo {
             || (!self.asset_url.is_empty() && self.asset_url != known.asset_url)
             || (self.sha256_url.is_some() && self.sha256_url != known.sha256_url)
             || (self.asset_size != 0 && known.asset_size != 0 && self.asset_size != known.asset_size)
+            || self.official_checksums.as_ref().zip(known.official_checksums.as_ref())
+                .is_some_and(|(new, old)| new != old)
         {
             return false;
         }
@@ -112,6 +119,7 @@ impl ReleaseInfo {
                 let canonical = format!("https://github.com/{GITHUB_REPO}/releases/download/{}/{name}", self.tag_name);
                 if self.asset_name != name || self.asset_url != canonical {
                     self.asset_size = 0;
+                    self.official_checksums = None;
                 }
                 self.asset_name = name.to_owned();
                 self.asset_url = canonical;
@@ -479,6 +487,10 @@ fn local_hh_mm() -> String {
 
 /// Returns the current updater state snapshot for Studio UI (zero heavy I/O).
 pub fn state_json() -> Value {
+    #[cfg(windows)]
+    let startup_managed = island::attached();
+    #[cfg(not(windows))]
+    let startup_managed = false;
     let ui = load_ui_prefs();
     let shell = shell_state::load_from_env();
     let today = local_day_yyyymmdd();
@@ -493,7 +505,7 @@ pub fn state_json() -> Value {
         .latest
         .as_ref()
         .is_some_and(|r| !ui.skipped_version.is_empty() && ui.skipped_version == r.version);
-    let should_auto_prompt = st.update_available && !missing
+    let should_auto_prompt = !startup_managed && st.update_available && !missing
         && matches!(st.status.as_str(), "available" | "ready")
         && !skipped
         && ui.last_prompt_day != today;
@@ -516,6 +528,7 @@ pub fn state_json() -> Value {
         "managedInstall": ready.is_some_and(|package| package.managed_archive.is_some()),
         "error": if missing { "更新包已失效，请重新下载" } else { &st.error },
         "sourceManual": st.source_manual,
+        "startupManaged": startup_managed,
         "skippedVersion": ui.skipped_version,
         "shouldAutoPrompt": should_auto_prompt,
         "activeChannel": st.active_channel,
@@ -1205,14 +1218,60 @@ pub fn skip_version(version: &str) {
     prefs.skipped_version = clean;
     prefs.last_prompt_day = local_day_yyyymmdd();
     save_ui_prefs(&prefs);
+    wake_island(false);
+}
+
+fn wake_island(automatic: bool) {
+    #[cfg(windows)]
+    island::wake(automatic);
+    #[cfg(not(windows))]
+    let _ = automatic;
+}
+
+fn timed_update<Output>(stage: &'static str, operation: impl FnOnce() -> Output) -> Output {
+    let started = Instant::now();
+    let result = operation();
+    harbor_app_preferences::runtime_log::info(
+        "updater",
+        format!("{stage}耗时 {} ms", started.elapsed().as_millis()),
+    );
+    result
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Check {
+    Manual,
+    Startup,
+    Retry,
+}
+
+impl UpdaterRuntime {
+    fn can_check(&self, request: Check) -> bool {
+        match request {
+            Check::Manual => !matches!(self.status.as_str(), "checking" | "downloading" | "verifying" | "installing"),
+            Check::Startup => !self.probe.running && self.status == "idle",
+            Check::Retry => !self.probe.running && !self.source_manual && self.status == "error" && self.latest.is_none(),
+        }
+    }
 }
 
 /// Starts an asynchronous GitHub Releases check in a background thread.
 pub fn start_check(manual: bool) -> Value {
+    check_with(if manual { Check::Manual } else { Check::Startup }, fetch_latest_github_release)
+}
+
+fn check_with(
+    request: Check,
+    fetch: impl FnOnce(&str) -> Result<Option<ReleaseInfo>, String> + Send + 'static,
+) -> Value {
     let current = crate::app_version().to_string();
+    let manual = request == Check::Manual;
     {
         let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
-        if matches!(st.status.as_str(), "checking" | "downloading" | "verifying" | "installing") {
+        if manual && st.status == "checking" {
+            st.source_manual = true;
+        }
+        if !st.can_check(request) {
             drop(st);
             return state_json();
         }
@@ -1224,10 +1283,11 @@ pub fn start_check(manual: bool) -> Value {
         st.attempt_summary.clear();
     }
 
-    let _ = std::thread::Builder::new()
+    wake_island(false);
+    let worker = std::thread::Builder::new()
         .name("harbor-github-update-check".to_string())
         .spawn(move || {
-            let outcome = fetch_latest_github_release(&current);
+            let outcome = timed_update("检查版本", || fetch(&current));
             let now_hm = local_hh_mm();
             let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
             st.checked_at = now_hm;
@@ -1243,10 +1303,20 @@ pub fn start_check(manual: bool) -> Value {
                     st.status = "error".to_string();
                 }
             }
+            let automatic = !st.source_manual;
             drop(st);
+            wake_island(automatic);
             crate::notify_studio_state_changed();
         });
 
+    if let Err(error) = worker {
+        let mut state = runtime().lock().unwrap_or_else(|error| error.into_inner());
+        state.record_release(None);
+        state.status = "error".into();
+        state.error = error.to_string();
+        drop(state);
+        wake_island(!manual);
+    }
     state_json()
 }
 
@@ -1257,6 +1327,13 @@ fn active_download(ticket: &Arc<AtomicBool>) -> Option<std::sync::MutexGuard<'st
 
 /// Starts streaming download of the detected update asset in a background thread.
 pub fn start_download() -> Result<Value, String> {
+    download_with(None, perform_download_and_stage)
+}
+
+fn download_with(
+    expected_version: Option<&str>,
+    transfer: impl FnOnce(&mut ReleaseInfo, &Arc<AtomicBool>) -> Result<StagedPackage, String> + Send + 'static,
+) -> Result<Value, String> {
     let (mut release, cancel) = {
         let mut st = runtime().lock().unwrap_or_else(|e| e.into_inner());
         if matches!(st.status.as_str(), "checking" | "downloading" | "verifying" | "installing") {
@@ -1269,6 +1346,11 @@ pub fn start_download() -> Result<Value, String> {
         let Some(rel) = st.newer_release().cloned() else {
             return Err("没有比当前程序更新的版本，请重新检查更新".into());
         };
+        if expected_version.is_some_and(|version| rel.version != version
+            || !matches!(st.status.as_str(), "available" | "error"))
+        {
+            return Err("更新状态已变化，请查看当前版本".into());
+        }
         if !rel.has_download() && !rel.can_resolve_package() {
             return Err("无法确认更新版本，请重新检查更新".into());
         }
@@ -1282,6 +1364,8 @@ pub fn start_download() -> Result<Value, String> {
         (rel, cancel)
     };
 
+    wake_island(false);
+    crate::notify_studio_state_changed();
     let ticket = cancel.clone();
     let worker = std::thread::Builder::new()
         .name("harbor-github-update-download".to_string())
@@ -1289,7 +1373,7 @@ pub fn start_download() -> Result<Value, String> {
             static STAGING: Mutex<()> = Mutex::new(());
             let _writer = STAGING.lock().unwrap_or_else(|error| error.into_inner());
             if cancel.load(AtomicOrdering::Acquire) { return; }
-            let res = perform_download_and_stage(&mut release, &cancel);
+            let res = timed_update("下载及暂存总计", || transfer(&mut release, &cancel));
             let Some(mut st) = active_download(&cancel) else { return };
             st.cancel_flag = None;
             st.speed_bps = 0;
@@ -1310,6 +1394,7 @@ pub fn start_download() -> Result<Value, String> {
                 }
             }
             drop(st);
+            wake_island(false);
             crate::notify_studio_state_changed();
         });
 
@@ -1319,6 +1404,7 @@ pub fn start_download() -> Result<Value, String> {
             state.error = error.to_string();
             state.status = "error".into();
         }
+        wake_island(false);
         return Err(error.to_string());
     }
     Ok(state_json())
@@ -1326,6 +1412,7 @@ pub fn start_download() -> Result<Value, String> {
 
 pub fn cancel_download() -> Value {
     runtime().lock().unwrap_or_else(|error| error.into_inner()).cancel_active();
+    wake_island(false);
     crate::notify_studio_state_changed();
     state_json()
 }
@@ -1339,11 +1426,13 @@ pub fn install_staged_update(version: &str, target: &str) -> Result<String, Stri
         state.status = "installing".into();
         package
     };
+    wake_island(false);
     if let Err(error) = install::launch(build, &package, version) {
         let mut state = runtime().lock().unwrap_or_else(|error| error.into_inner());
         state.staged = None;
         state.status = "error".into();
         state.error = error.clone();
+        wake_island(false);
         return Err(error);
     }
     Ok(format!("正在安装 HarborDock v{version} 并自动重启…"))
@@ -1397,7 +1486,7 @@ fn complete_tag_assets(
     let Ok(raw) = http_get_text_with_transport(&url, MAX_RELEASE_API_BYTES, &candidate.transport, 5_000) else {
         return;
     };
-    if let Ok(Some(full)) = parse_github_releases_json_with_options(&raw, current_version, include_prerelease) {
+    if let Ok(Some(full)) = parse_release_feed(&raw, include_prerelease, candidate.mirror_prefix.is_none()) {
         if full.tag_name == release.tag_name && full.has_download() {
             *release = full;
         }
@@ -1485,11 +1574,11 @@ fn fetch_latest_github_release(current_version: &str) -> Result<Option<ReleaseIn
 fn fetch_latest_official_with_transport(
     transport: &UpdateTransport,
     include_prerelease: bool,
-    current_version: &str,
+    _current_version: &str,
 ) -> Result<Option<ReleaseInfo>, String> {
     match http_get_text_with_transport(GITHUB_RELEASES_API, MAX_RELEASE_API_BYTES, transport, 12_000)
         .and_then(|raw| {
-            parse_github_releases_json_with_options(&raw, current_version, include_prerelease)
+            parse_release_feed(&raw, include_prerelease, true)
         }) {
         Ok(rel) => Ok(rel),
         Err(api_err) => {
@@ -1573,12 +1662,83 @@ fn build_checksum_candidates(sums_url: &str, state: &ShellState) -> Vec<Download
     build_download_candidates(sums_url, state, "")
 }
 
+fn release_cdn(
+    public_base: Option<&str>,
+    release: &ReleaseInfo,
+    state: &ShellState,
+) -> Option<DownloadCandidate> {
+    let base = public_base?.trim();
+    let version = &release.version;
+    let tag = &release.tag_name;
+    let name = &release.asset_name;
+    if normalize_update_channel_mode(&state.update_channel_mode) != "auto"
+        || !state.update_mirrors_enabled
+        || !base.starts_with("https://")
+        || Version::parse(version).is_err()
+        || !version.bytes().all(|byte| byte.is_ascii_alphanumeric() || b".-".contains(&byte))
+        || tag != &format!("v{version}")
+        || (name != "HarborDock.exe" && name != &format!("HarborDock-{version}-windows-x64-public.zip"))
+        || release.asset_url != format!("https://github.com/{GITHUB_REPO}/releases/download/{tag}/{name}")
+    {
+        return None;
+    }
+    let base = normalize_update_mirror_url(base).ok()?;
+    if base.contains('%') || parse_http_url(&base).ok()?.2 != 443 {
+        return None;
+    }
+    Some(DownloadCandidate {
+        id: "release-cdn".into(),
+        label: "HarborDock 分发节点".into(),
+        url: format!("{base}{tag}/{name}"),
+        transport: base_official_transport(state),
+        mirror_prefix: None,
+    })
+}
+
 fn fetch_expected_sha256(
     candidates: &[DownloadCandidate],
     asset_name: &str,
     cancel: &AtomicBool,
+    automatic: bool,
 ) -> Result<portable::Checksums, String> {
-    for candidate in candidates {
+    let mut remaining = candidates;
+    if automatic && candidates.first().is_some_and(|source| source.mirror_prefix.is_none()) {
+        let count = candidates.iter().take(2).take_while(|source| source.mirror_prefix.is_none()).count();
+        remaining = &candidates[count..];
+        let (sender, receiver) = std::sync::mpsc::channel();
+        for source in candidates[..count].iter().chain((count == 1).then_some(&candidates[0])) {
+            if cancel.load(AtomicOrdering::Acquire) {
+                return Err("__CANCELLED__".into());
+            }
+            let source = source.clone();
+            let reply = sender.clone();
+            let _ = std::thread::Builder::new().name("harbor-update-checksums".into()).spawn(move || {
+                let text = http_get_text_with_transport(
+                    &source.url, MAX_SUMS_BYTES, &source.transport, 5_000,
+                ).ok();
+                let _ = reply.send(text);
+            });
+            if let Ok(Some(raw)) = receiver.recv_timeout(std::time::Duration::from_millis(900)) {
+                if let Some(sums) = portable::Checksums::parse(&raw, asset_name) {
+                    return Ok(sums);
+                }
+            }
+        }
+        drop(sender);
+        let started = Instant::now();
+        while !cancel.load(AtomicOrdering::Acquire) && started.elapsed().as_secs() < 6 {
+            match receiver.recv_timeout(std::time::Duration::from_millis(100)) {
+                Ok(Some(raw)) => {
+                    if let Some(sums) = portable::Checksums::parse(&raw, asset_name) {
+                        return Ok(sums);
+                    }
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                _ => {}
+            }
+        }
+    }
+    for candidate in remaining {
         if cancel.load(AtomicOrdering::Relaxed) {
             break;
         }
@@ -1654,12 +1814,14 @@ fn perform_download_and_stage(
     }
     let recovered = if rel.can_resolve_package() {
         let sources = build_download_candidates(&rel.manifest_url(), &state, remembered);
-        let checksums = resolve_download(rel, &sources, cancel, |source, url| {
-            if let Some(mut runtime) = active_download(cancel) {
-                runtime.active_channel = source.label.clone();
-                runtime.attempt_summary = "正在补查同版本 Windows 更新包与 SHA-256 校验清单".into();
-            }
-            http_get_text_with_transport(url, MAX_SUMS_BYTES, &source.transport, 10_000).ok()
+        let checksums = timed_update("补查同版清单", || {
+            resolve_download(rel, &sources, cancel, |source, url| {
+                if let Some(mut runtime) = active_download(cancel) {
+                    runtime.active_channel = source.label.clone();
+                    runtime.attempt_summary = "正在补查同版本 Windows 更新包与 SHA-256 校验清单".into();
+                }
+                http_get_text_with_transport(url, MAX_SUMS_BYTES, &source.transport, 10_000).ok()
+            })
         })?;
         if let Some(mut runtime) = active_download(cancel) {
             runtime.latest = Some(rel.clone());
@@ -1672,7 +1834,10 @@ fn perform_download_and_stage(
     if managed && rel.asset_name != bundle {
         return Err("安装版需要同版 Windows ZIP，暂未取得完整安装清单，请重试下载".into());
     }
-    let candidates = build_download_candidates(&rel.asset_url, &state, remembered);
+    let mut candidates = build_download_candidates(&rel.asset_url, &state, remembered);
+    if let Some(cdn) = release_cdn(option_env!("HARBORDOCK_RELEASE_CDN"), rel, &state) {
+        candidates.push(cdn);
+    }
     let url = rel.sha256_url.as_deref().ok_or("发布页缺少 SHA-256 校验清单")?;
     let sources = build_checksum_candidates(url, &state);
     download_from_candidates(rel, cancel, state.update_channel_mode == "auto", candidates, sources, recovered, managed)
@@ -1695,23 +1860,31 @@ fn download_from_candidates(
     let safe_name = sanitize_file_name(&rel.asset_name);
     let part_path = ver_dir.join(format!("{safe_name}.part"));
     let final_path = ver_dir.join(&safe_name);
-    let speed = if automatic && candidates.len() > 1 {
+    let compare = automatic && candidates.len() > 1;
+    if compare {
+        sources.sort_by_key(|source| source.mirror_prefix.is_some());
         if let Some(mut st) = active_download(cancel) {
             st.active_channel = "正在比较安装包下载速度…".into();
-            st.attempt_summary = "并发读取同一安装包的前 64 KiB，不计入下载进度".into();
+            st.attempt_summary = "同时核对校验清单和线路速度，新下载复用最快线路的前 64 KiB".into();
         }
         crate::notify_studio_state_changed();
-        throughput::select(&mut candidates, rel, cancel)
-    } else {
-        None
-    };
-    if speed.is_some() {
-        sources.sort_by_key(|source| candidates.iter().position(|item| item.id == source.id).unwrap_or(usize::MAX));
     }
-    let checksum = match recovered {
-        Some(checksums) => Ok(checksums),
-        None => fetch_expected_sha256(&sources, &rel.asset_name, cancel),
-    };
+    let (mut selection, checksum) = std::thread::scope(|scope| {
+        let probe = compare.then(|| scope.spawn(|| {
+            timed_update("下载线路测速", || throughput::select(&mut candidates, rel, cancel))
+        }));
+        let checksum = match (recovered, automatic, &rel.official_checksums) {
+            (Some(checksums), _, _) => Ok(checksums),
+            (None, true, Some(checksums)) => {
+                harbor_app_preferences::runtime_log::info("updater", "GitHub 官方附件摘要与同版校验清单一致，复用清单");
+                Ok(checksums.clone())
+            }
+            _ => timed_update("获取校验清单", || {
+                fetch_expected_sha256(&sources, &rel.asset_name, cancel, compare)
+            }),
+        };
+        (probe.and_then(|thread| thread.join().ok().flatten()), checksum)
+    });
     if cancel.load(AtomicOrdering::Acquire) {
         return Err("__CANCELLED__".into());
     }
@@ -1742,7 +1915,7 @@ fn download_from_candidates(
             st.attempt_summary = if let Some(message) = switch_message {
                 message
             } else if idx == 0 {
-                match speed {
+                match selection.as_ref().map(|sample| sample.speed_bps) {
                     Some(rate) => format!("分段实测 {} KiB/s，优先使用 {}", rate / 1024, candidate.label),
                     None => format!("正在使用 {} 下载", candidate.label),
                 }
@@ -1766,13 +1939,13 @@ fn download_from_candidates(
             harbor_activity_island::activities::Source::Update, last_bytes, rel.asset_size,
         );
 
-        let dl_result = transfer_asset(
-            &candidate.url,
+        let dl_result = segments::transfer(
+            &candidate,
             &part_path,
             expected_size,
-            &candidate.transport,
             cancel,
             mode,
+            selection.take(),
             |done, total, resumed_from| {
                 let now = Instant::now();
                 received = done.saturating_sub(resumed_from);
@@ -1804,6 +1977,7 @@ fn download_from_candidates(
                         st.percent = pct;
                         st.speed_bps = if inst_speed > 0 { inst_speed } else { avg_speed };
                         st.resumed_bytes = resumed_from;
+                        wake_island(false);
                     }
                     last_tick = now;
                     last_bytes = done;
@@ -1836,8 +2010,9 @@ fn download_from_candidates(
                     st.speed_bps = 0;
                     st.resumed_bytes = resumed_from;
                 }
+                wake_island(false);
                 crate::notify_studio_state_changed();
-                let actual_sha = match sha256_file(&part_path) {
+                let actual_sha = match timed_update("更新包校验", || sha256_file(&part_path)) {
                     Ok(sha) => sha,
                     Err(err) => {
                         let _ = fs::remove_file(&part_path);
@@ -1865,9 +2040,9 @@ fn download_from_candidates(
                     let _ = fs::remove_file(&part_path);
                     return Err(format!("保存下载包失败：{err}"));
                 }
-                match extract_or_validate_exe(&final_path, &ver_dir, &actual_sha) {
+                match timed_update("提取更新程序", || extract_or_validate_exe(&final_path, &ver_dir, &actual_sha)) {
                     Ok(staged_exe) => {
-                        let executable_sha256 = install::verify_payload(&staged_exe, &rel.version)?;
+                        let executable_sha256 = timed_update("程序版本与摘要校验", || install::verify_payload(&staged_exe, &rel.version))?;
                         if staged_exe == final_path && executable_sha256 != actual_sha {
                             return Err("暂存程序内容已变化，请重新下载".into());
                         }
@@ -2072,6 +2247,14 @@ pub fn parse_github_releases_json_with_options(
     _current_version: &str,
     include_prerelease: bool,
 ) -> Result<Option<ReleaseInfo>, String> {
+    parse_release_feed(raw, include_prerelease, false)
+}
+
+fn parse_release_feed(
+    raw: &str,
+    include_prerelease: bool,
+    official_api: bool,
+) -> Result<Option<ReleaseInfo>, String> {
     let val: Value =
         serde_json::from_str(raw).map_err(|e| format!("解析 GitHub 发布列表失败：{e}"))?;
     let list = if let Some(arr) = val.as_array() {
@@ -2176,8 +2359,12 @@ pub fn parse_github_releases_json_with_options(
             asset_url,
             asset_size,
             sha256_url,
+            official_checksums: None,
         };
         candidate.prefer_smaller_portable(&assets);
+        if official_api {
+            candidate.official_checksums = candidate.match_official_manifest(&assets);
+        }
         let take = match &best {
             None => true,
             Some(prev) => compare_versions(&candidate.version, &prev.version) == Ordering::Greater,
@@ -2316,6 +2503,7 @@ pub fn parse_github_releases_atom_with_options(
             asset_url: String::new(),
             asset_size: 0,
             sha256_url: None,
+            official_checksums: None,
         };
         let take = match &best {
             None => true,
@@ -2910,8 +3098,21 @@ fn http_get_text_with_transport(
     transport: &UpdateTransport,
     timeout_ms: i32,
 ) -> Result<String, String> {
-    let (body, _) = http_get_buffer(url, max_bytes, transport, timeout_ms, None)?;
-    Ok(String::from_utf8_lossy(&body).into_owned())
+    let response = http_get_buffer(url, max_bytes, transport, timeout_ms, None)?;
+    Ok(String::from_utf8_lossy(&response.body).into_owned())
+}
+
+struct ByteRange<'request> {
+    start: u64,
+    total: u64,
+    stopped: &'request dyn Fn() -> bool,
+    receive: Option<&'request dyn Fn(u64, &[u8])>,
+}
+
+struct BufferedResponse {
+    body: Vec<u8>,
+    first_byte_ms: u64,
+    total: u64,
 }
 
 #[cfg(windows)]
@@ -2920,8 +3121,8 @@ fn http_get_buffer(
     max_bytes: usize,
     transport: &UpdateTransport,
     timeout_ms: i32,
-    sample: Option<(u64, &AtomicBool)>,
-) -> Result<(Vec<u8>, u64), String> {
+    range: Option<ByteRange<'_>>,
+) -> Result<BufferedResponse, String> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::{
         WinHttpCloseHandle, WinHttpConnect, WinHttpOpenRequest, WinHttpQueryHeaders,
@@ -2952,11 +3153,16 @@ fn http_get_buffer(
     let original_host = parse_http_url(url)?.1;
     let effective_timeout = timeout_ms.clamp(2_000, 30_000);
     let started = Instant::now();
-    let stopped = || sample.is_some_and(|(_, stop)| stop.load(AtomicOrdering::Relaxed));
+    let stopped = || range.as_ref().is_some_and(|request| (request.stopped)());
+    let range_end = range.as_ref().map(|request| {
+        request.start.checked_add(max_bytes as u64)
+            .filter(|end| max_bytes > 0 && *end <= MAX_PACKAGE_BYTES)
+            .map(|end| end - 1).ok_or("下载分段越界")
+    }).transpose()?;
 
     for _hop in 0..=MAX_HTTP_REDIRECTS {
         if stopped() {
-            return Err("测速结束".into());
+            return Err("分段请求已停止".into());
         }
         let (https, host, port, path) = parse_http_url(&current_url)?;
         if matches!(current_transport, UpdateTransport::PreferredIp(_))
@@ -3011,11 +3217,11 @@ fn http_get_buffer(
                 effective_timeout,
                 effective_timeout,
                 effective_timeout,
-                if sample.is_some() { effective_timeout } else { effective_timeout + 5_000 },
+                if range.is_some() { effective_timeout } else { effective_timeout + 5_000 },
             );
         }
-        let hdr = if sample.is_some() {
-            wide(&format!("Accept: application/octet-stream, */*\r\nAccept-Encoding: identity\r\nRange: bytes=0-{}\r\n", max_bytes - 1))
+        let hdr = if let (Some(request), Some(end)) = (&range, range_end) {
+            wide(&format!("Accept: application/octet-stream, */*\r\nAccept-Encoding: identity\r\nRange: bytes={}-{end}\r\n", request.start))
         } else if host.eq_ignore_ascii_case("api.github.com") {
             wide("Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n")
         } else {
@@ -3057,49 +3263,57 @@ fn http_get_buffer(
             return Err("GitHub 请求频率受限（HTTP 403）".into());
         }
         let expected = response_length(req.0)?;
-        if let Some((asset_size, _)) = sample {
+        let mut total = expected.unwrap_or(0);
+        if let Some(request) = &range {
             if status != 206 {
-                return Err(format!("未返回测速分段（HTTP {status}）"));
+                return Err(format!("未返回请求的分段（HTTP {status}）"));
             }
-            let range = query_winhttp_header_string(req.0, WINHTTP_QUERY_CONTENT_RANGE)
+            let returned = query_winhttp_header_string(req.0, WINHTTP_QUERY_CONTENT_RANGE)
                 .and_then(|value| parse_content_range_header(&value));
-            let Some((0, end, Some(total))) = range else {
-                return Err("测速分段起点或总长度无效".into());
+            let Some((start, end, Some(size))) = returned else {
+                return Err("下载分段起点或总长度无效".into());
             };
-            if end != max_bytes as u64 - 1 || total > MAX_PACKAGE_BYTES
-                || (asset_size != 0 && total != asset_size)
+            if start != request.start || Some(end) != range_end || size > MAX_PACKAGE_BYTES
+                || (request.total != 0 && size != request.total)
                 || expected.is_some_and(|len| len != max_bytes as u64)
             {
-                return Err("测速分段与发布信息不符".into());
+                return Err("下载分段与发布信息不符".into());
             }
+            total = size;
         } else if status != 200 {
             return Err(format!("服务器返回 HTTP {status}"));
         }
         let mut out = Vec::new();
+        let mut received = 0;
         let mut first_byte_ms = 0;
         let mut chunk = vec![0u8; 65_536];
         loop {
             if stopped() {
-                return Err("测速结束".into());
+                return Err("分段请求已停止".into());
             }
             let read = read_response_chunk(req.0, &mut chunk)?;
             if read == 0 {
                 break;
             }
-            if out.is_empty() {
+            if received == 0 {
                 first_byte_ms = started.elapsed().as_millis() as u64;
             }
-            if out.len() + read > max_bytes {
+            if received + read > max_bytes {
                 return Err("响应体积超限".into());
             }
-            out.extend_from_slice(&chunk[..read]);
+            if let Some(ByteRange { start, receive: Some(send), .. }) = &range {
+                send(start + received as u64, &chunk[..read]);
+            } else {
+                out.extend_from_slice(&chunk[..read]);
+            }
+            received += read;
         }
-        if expected.is_some_and(|size| size != out.len() as u64)
-            || (sample.is_some() && out.len() != max_bytes)
+        if expected.is_some_and(|size| size != received as u64)
+            || (range.is_some() && received != max_bytes)
         {
             return Err("响应内容不完整".into());
         }
-        return Ok((out, first_byte_ms));
+        return Ok(BufferedResponse { body: out, first_byte_ms, total });
     }
     Err("重定向次数过多".into())
 }
@@ -3110,8 +3324,8 @@ fn http_get_buffer(
     _max_bytes: usize,
     _transport: &UpdateTransport,
     _timeout_ms: i32,
-    _sample: Option<(u64, &AtomicBool)>,
-) -> Result<(Vec<u8>, u64), String> {
+    _range: Option<ByteRange<'_>>,
+) -> Result<BufferedResponse, String> {
     Err("仅支持 Windows 平台检查更新".into())
 }
 
@@ -3250,7 +3464,8 @@ fn transfer_asset<F: FnMut(u64, u64, u64)>(
                     (&policy as *const u32).cast(),
                     std::mem::size_of::<u32>() as u32,
                 );
-                WinHttpSetTimeouts(req.0, 12_000, 12_000, 15_000, 15_000);
+                let receive_ms = if matches!(mode, DownloadMode::Compare(_)) { 8_000 } else { 15_000 };
+                WinHttpSetTimeouts(req.0, 12_000, 12_000, 15_000, receive_ms);
             }
             let hdr_str = if existing_len > 0 {
                 format!(
@@ -3441,7 +3656,7 @@ fn parse_http_url(url: &str) -> Result<(bool, String, u16, String), String> {
 mod tests {
     use super::*;
 
-    fn test_release(version: &str) -> ReleaseInfo {
+    pub(super) fn test_release(version: &str) -> ReleaseInfo {
         let sample = json!({
             "tag_name": format!("v{version}"),
             "assets": [
@@ -3460,7 +3675,7 @@ mod tests {
         let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
         assert!(local.is_absolute() && local.read_dir().unwrap().next().is_none());
         let feed = fs::read_to_string(fixture.join("releases.json")).unwrap();
-        let release = parse_github_releases_json(&feed, "0.7.3").unwrap().unwrap();
+        let release = parse_release_feed(&feed, true, true).unwrap().unwrap();
         assert_eq!(release.asset_name, format!("HarborDock-{}-windows-x64-public.zip", release.version));
         let sums = fs::read_to_string(fixture.join("SHA256SUMS.txt")).unwrap();
         let expected = portable::Checksums::parse(&sums, &release.asset_name).unwrap();
@@ -4105,6 +4320,115 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    #[ignore = "Requires a published HARBORDOCK_UPDATE_FIXTURE and empty LOCALAPPDATA; loopback only"]
+    fn loopback_update_records_staging_times_without_download_urls() {
+        use harbor_activity_island::update::Phase;
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+        let fixture = PathBuf::from(std::env::var_os("HARBORDOCK_UPDATE_FIXTURE").unwrap());
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
+        assert!(local.is_absolute() && local.read_dir().unwrap().next().is_none());
+        let feed = fs::read_to_string(fixture.join("releases.json")).unwrap();
+        let release = parse_github_releases_json(&feed, "0.7.3").unwrap().unwrap();
+        let sums = fs::read_to_string(fixture.join("SHA256SUMS.txt")).unwrap();
+        let package = fs::read(fixture.join(&release.asset_name)).unwrap();
+        let source = |bytes: &[u8]| DownloadCandidate {
+            id: "direct".into(),
+            label: "loopback".into(),
+            mirror_prefix: None,
+            url: serve_once(&format!("200 OK\r\nContent-Length: {}", bytes.len()), bytes),
+            transport: UpdateTransport::DirectNoProxy,
+        };
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        let dock = unsafe { CreateWindowExW(0, class.as_ptr(), std::ptr::null(), 0, 0, 0, 0, 0,
+            HWND_MESSAGE, 0, 0, std::ptr::null()) };
+        assert_ne!(dock, 0);
+        crate::set_app_version("0.7.3");
+        island::attach(dock);
+        let wait_for = |expected: Phase| {
+            let started = Instant::now();
+            while started.elapsed().as_secs() < 30 {
+                let mut message = unsafe { std::mem::zeroed() };
+                if unsafe { PeekMessageW(&mut message, dock, island::CHANGED, island::CHANGED, PM_REMOVE) } != 0 {
+                    if let island::Notice::Show(card) = island::current(message.wParam != 0) {
+                        assert_eq!(card.version, release.version);
+                        if card.phase == expected {
+                            return;
+                        }
+                        assert_ne!(card.phase, Phase::Failed, "{}", state_json()["error"]);
+                        assert_ne!(card.phase, Phase::Ready, "unexpected installation offer");
+                    }
+                } else {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+            }
+            panic!("waiting for {expected:?}: {}", state_json()["status"]);
+        };
+        let manifest = source(feed.as_bytes());
+        check_with(Check::Startup, move |current| {
+            let text = http_get_text_with_transport(&manifest.url, MAX_RELEASE_API_BYTES, &manifest.transport, 5000)?;
+            parse_github_releases_json(&text, current)
+        });
+        wait_for(Phase::Offer);
+        let offered = state_json();
+        assert_eq!(offered["startupManaged"], true);
+        assert_eq!(offered["shouldAutoPrompt"], false);
+        assert!(island::download("0.7.2").is_err());
+        assert!(!updates_dir().unwrap().exists());
+        let expected_zip = parse_sha256sums_for_file(&sums, &release.asset_name).unwrap();
+        let expected_exe = parse_sha256sums_for_file(&sums, "HarborDock.exe").unwrap();
+        let (started, ticket) = std::sync::mpsc::channel();
+        let (finish, blocked) = std::sync::mpsc::channel::<()>();
+        download_with(Some(&release.version), move |_, cancel| {
+            started.send(cancel.clone()).unwrap();
+            let _ = blocked.recv_timeout(std::time::Duration::from_secs(10));
+            Err("__CANCELLED__".into())
+        }).unwrap();
+        let active = ticket.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+        assert!(matches!(island::current(false), island::Notice::Show(
+            harbor_activity_island::update::Card { phase: Phase::Downloading { .. }, .. }
+        )));
+        assert_eq!(cancel_download()["status"], "available");
+        assert_eq!(island::current(false), island::Notice::Clear);
+        assert!(active.load(AtomicOrdering::Acquire));
+        drop(finish);
+        let invalid = "00".repeat(32);
+        for (zip, exe, reason) in [
+            (&invalid, &expected_exe, "SHA-256 校验失败"),
+            (&expected_zip, &invalid, "HarborDock.exe 校验值不一致"),
+        ] {
+            let wrong = format!("{zip}  {}\n{exe}  HarborDock.exe\n", release.asset_name);
+            let bytes = package.clone();
+            download_with(Some(&release.version), move |entry, cancel| {
+                download_from_candidates(entry, cancel, false, vec![source(&bytes)],
+                    vec![source(wrong.as_bytes())], None, false)
+            }).unwrap();
+            wait_for(Phase::Failed);
+            let failed = state_json();
+            assert_eq!(failed["readyToInstall"], false);
+            assert!(failed["error"].as_str().unwrap().contains(reason), "{}", failed["error"]);
+            assert!(runtime().lock().unwrap().staged.is_none());
+        }
+        download_with(Some(&release.version), move |entry, cancel| {
+            download_from_candidates(entry, cancel, false, vec![source(&package)],
+                vec![source(sums.as_bytes())], None, false)
+        }).unwrap();
+        wait_for(Phase::Ready);
+        let staged = runtime().lock().unwrap().ready_package().unwrap().clone();
+        assert_eq!(staged.package_sha256, expected_zip);
+        assert_eq!(staged.executable_sha256, expected_exe);
+        assert_eq!(state_json()["readyToInstall"], true);
+        island::attach(0);
+        unsafe { DestroyWindow(dock); }
+        let log = fs::read_to_string(harbor_app_preferences::runtime_log::log_file_path_in(&local)).unwrap();
+        for stage in ["获取校验清单耗时", "更新包首字节", "更新包校验耗时", "提取更新程序耗时", "程序版本与摘要校验耗时"] {
+            assert!(log.contains(stage), "{stage}");
+        }
+        assert!(!log.contains("127.0.0.1"));
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn range_samples_reject_ignored_misaligned_short_and_wrong_format_responses() {
         let headers = "206 Partial Content\r\nContent-Range: bytes 0-65535/131072";
         let mut executable = vec![0; 65536];
@@ -4384,10 +4708,32 @@ mod tests {
         let html = b"<html>Mirror Error</html>";
         let other = format!("{digest}  other.zip\n");
         let invalid = [source(html), source(other.as_bytes())];
-        assert!(fetch_expected_sha256(&invalid, name, &cancel).is_err());
+        assert!(fetch_expected_sha256(&invalid, name, &cancel, false).is_err());
         let manifest = format!("{digest}  {name}\n");
         let fallback = [source(html), source(manifest.as_bytes())];
-        assert_eq!(fetch_expected_sha256(&fallback, name, &cancel).unwrap().package, digest);
+        assert_eq!(fetch_expected_sha256(&fallback, name, &cancel, true).unwrap().package, digest);
+    }
+
+    #[test]
+    fn release_cdn_only_adds_the_canonical_asset_in_automatic_mode() {
+        let mut state = ShellState::default();
+        let mut release = test_release("1.0.0-preview.14");
+        let base = Some("https://downloads.example.com/harbor/");
+        assert!(release_cdn(base, &release, &state).is_none());
+        release.asset_url = format!("https://github.com/{GITHUB_REPO}/releases/download/{}/HarborDock.exe", release.tag_name);
+        let item = release_cdn(base, &release, &state).unwrap();
+        assert_eq!(item.url, "https://downloads.example.com/harbor/v1.0.0-preview.14/HarborDock.exe");
+        assert!(build_checksum_candidates(&release.manifest_url(), &state).iter().all(|source| source.id != item.id));
+        for invalid in [None, Some("http://downloads.example.com"), Some("https://127.0.0.1"),
+            Some("https://downloads.example.com/../"), Some("https://downloads.example.com/?key=1")]
+        {
+            assert!(release_cdn(invalid, &release, &state).is_none());
+        }
+        state.update_mirrors_enabled = false;
+        assert!(release_cdn(base, &release, &state).is_none());
+        state.update_mirrors_enabled = true;
+        state.update_channel_mode = "direct".into();
+        assert!(release_cdn(base, &release, &state).is_none());
     }
 
     #[cfg(windows)]

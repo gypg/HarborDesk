@@ -210,6 +210,7 @@ pub(crate) fn atomic_replace(temp: &Path, target: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::ERROR_ACCESS_DENIED;
         use windows_sys::Win32::Storage::FileSystem::*;
         let native_temp = fs::canonicalize(temp).map_err(|e| e.to_string())?;
         let native_parent = fs::canonicalize(
@@ -223,21 +224,29 @@ pub(crate) fn atomic_replace(temp: &Path, target: &Path) -> Result<(), String> {
                 .file_name()
                 .ok_or("atomic target missing filename")?,
         );
-        let w = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
+        let wide = |path: &Path| path.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
+        let source = wide(&native_temp);
+        let destination = wide(&native_path);
         if unsafe {
             MoveFileExW(
-                w(&native_temp).as_ptr(),
-                w(&native_path).as_ptr(),
+                source.as_ptr(),
+                destination.as_ptr(),
                 MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
             )
-        } == 0
+        } != 0
         {
-            return Err(format!(
-                "atomic file commit: {}",
-                std::io::Error::last_os_error()
-            ));
+            return Ok(());
         }
-        Ok(())
+        let error = std::io::Error::last_os_error();
+        if error.raw_os_error() == Some(ERROR_ACCESS_DENIED as i32)
+            && fs::symlink_metadata(&native_path).is_ok_and(|meta| {
+                meta.is_file() && !reparse(&meta) && !meta.permissions().readonly()
+            })
+        {
+            return fs::rename(&native_temp, &native_path)
+                .map_err(|failure| format!("atomic file commit: {failure}"));
+        }
+        Err(format!("atomic file commit: {error}"))
     }
     #[cfg(not(windows))]
     {
@@ -316,6 +325,24 @@ impl Drop for PreparedSave {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    #[test]
+    fn replacing_a_shared_file_still_respects_read_only() {
+        let path = std::env::temp_dir().join(format!("harbor-prefs-protected-{}", nonce()));
+        write_new(&path, b"original").unwrap();
+        let writable = fs::metadata(&path).unwrap().permissions();
+        let mut protected = writable.clone();
+        protected.set_readonly(true);
+        fs::set_permissions(&path, protected).unwrap();
+        let reader = File::open(&path).unwrap();
+        let result = write_atomic(&path, b"replacement");
+        drop(reader);
+        fs::set_permissions(&path, writable).unwrap();
+        assert!(result.is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"original");
+        fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn exclusive_create_failure_preserves_preexisting_file() {
         let path = std::env::temp_dir().join(format!("harbor-prefs43-collision-{}", nonce()));

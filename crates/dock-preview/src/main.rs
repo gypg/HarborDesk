@@ -306,10 +306,6 @@ fn run(args: &[OsString]) -> Result<(), String> {
     let _reminder_background = if is_dock_host {
         Some(reminders::background()?)
     } else { None };
-    #[cfg(windows)]
-    let _update_reminder_session = if is_dock_host {
-        reminders::update_session(VERSION).ok()
-    } else { None };
     if let Some(result)=widget_monitor::entry(args){return result;}
     let _browser_sessions = if is_dock_host {
         browser::start_service()?

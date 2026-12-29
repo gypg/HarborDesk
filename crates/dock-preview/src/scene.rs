@@ -274,18 +274,6 @@ impl Scene {
     pub fn is_tray(&self, id: usize) -> bool {
         self.tray_id == Some(id)
     }
-    pub fn set_trash_count(&mut self, count: u64) {
-        self.trash_count = count;
-        if let Some(tid) = self.trash_id {
-            if let Some(name) = self.names.get_mut(tid) {
-                *name = if count > 0 {
-                    format!("废纸篓 ({count})")
-                } else {
-                    "废纸篓".to_string()
-                };
-            }
-        }
-    }
     pub fn is_layout_item(&self, id: usize) -> bool {
         id < self.keys.len() && self.trash_id != Some(id)
     }
@@ -475,17 +463,16 @@ impl Scene {
         running: &[RunningApp],
         recent: &[RunningApp],
         windows: WindowGroups,
+        recycle_bin: Option<(&str, u64)>,
         max_canvas_width: f32,
     ) -> bool {
         let prev_canvas = self.canvas_width;
         let was_macos = self.macos_style;
-        let prev_trash_count = self.trash_count;
         let cache = self.artwork_for(layout);
         let mut base = Self::from_cached_layout(layout, &cache);
         base.macos_style = was_macos;
         base.strip = self.strip;
         base.edit = self.edit;
-        base.trash_count = prev_trash_count;
 
         // Preserve current running indicators on pinned segment (Edge & user pins)
         base.windows = windows;
@@ -506,8 +493,11 @@ impl Scene {
         base.tray_id = Some(base.add_slot("后台托盘", None, false));
         if base.macos_style {
             base.refresh_folder_art();
-            base.trash_id = Some(base.add_slot("废纸篓", None, false));
-            base.set_trash_count(prev_trash_count);
+        }
+        if let Some((label, count)) = recycle_bin {
+            let name = if count > 0 { format!("{label} ({count})") } else { label.to_owned() };
+            base.trash_id = Some(base.add_slot(&name, None, false));
+            base.trash_count = count;
         }
         base.kinds = base
             .order
@@ -1031,7 +1021,7 @@ mod tests {
             minimized: false,
         }];
         let groups = WindowGroups::from([(running[0].key.clone(), windows)]);
-        scene.sync_running(&layout, &running, &[], groups, 1400.0);
+        scene.sync_running(&layout, &running, &[], groups, None, 1400.0);
 
         let first_slot = scene.slots[scene.order[0]];
         let (idx_start, marker_start) = scene
@@ -1092,7 +1082,7 @@ mod tests {
                 ),
             },
         ];
-        scene.sync_running(&layout, &running, &[], WindowGroups::new(), 1400.0);
+        scene.sync_running(&layout, &running, &[], WindowGroups::new(), None, 1400.0);
         let div_center = scene.slots[4].x + scene.slots[4].width * 0.5;
         let running_ids: Vec<usize> = scene
             .order
@@ -1126,7 +1116,7 @@ mod tests {
         )]);
         for classic in [false, true] {
             scene.set_macos_style(classic);
-            scene.sync_running(&layout, &[], &[], group(&[first, second]), 1400.0);
+            scene.sync_running(&layout, &[], &[], group(&[first, second]), classic.then_some(("废纸篓", 0)), 1400.0);
             let rest = scene.slots[2].y;
             assert!(scene.mark_launch(2, false));
             assert!(scene.notify_window(second, false));
@@ -1139,7 +1129,7 @@ mod tests {
             assert!(scene.notify_window(second, true));
             scene.step(0.04, false);
             assert!(scene.slots[2].y < rest);
-            scene.sync_running(&layout, &[], &[], group(&[second]), 1024.0);
+            scene.sync_running(&layout, &[], &[], group(&[second]), classic.then_some(("废纸篓", 0)), 1024.0);
             assert!(scene.needs_attention(2));
             scene.update_windows(group(&[WindowTarget { pid: 78, ..second }]));
             assert!(!scene.needs_attention(2));
@@ -1222,7 +1212,7 @@ mod tests {
                 ),
             },
         ];
-        scene.sync_running(&layout, &running, &[], WindowGroups::new(), 1400.0);
+        scene.sync_running(&layout, &running, &[], WindowGroups::new(), None, 1400.0);
         let running_ids: Vec<usize> = scene
             .order
             .iter()
@@ -1284,20 +1274,24 @@ mod tests {
         assert_eq!(scene.name(0), "开始");
     }
     #[test]
-    fn macos_sync_running_appends_rightmost_trash_slot_with_item_count() {
+    fn recycle_bin_follows_tray_in_both_styles_and_is_not_a_pin() {
         let layout = Layout::default();
         let mut scene = Scene::from_layout(&layout);
-        scene.set_macos_style(true);
-        scene.set_trash_count(3);
-        scene.sync_running(&layout, &[], &[], WindowGroups::new(), 1400.0);
-        let last = *scene.order.last().unwrap();
-        assert!(scene.is_trash(last));
-        assert_eq!(scene.name(last), "废纸篓 (3)");
-        scene.set_trash_count(0);
-        assert_eq!(scene.name(last), "废纸篓");
-
-        scene.set_macos_style(false);
-        scene.sync_running(&layout, &[], &[], WindowGroups::new(), 1400.0);
-        assert!(scene.order.iter().all(|&id| !scene.is_trash(id)));
+        for (classic, label) in [(true, "废纸篓"), (false, "回收站")] {
+            scene.set_macos_style(classic);
+            for count in [3, 0] {
+                scene.sync_running(&layout, &[], &[], WindowGroups::new(), Some((label, count)), 1400.0);
+                let last = *scene.order.last().unwrap();
+                assert!(scene.is_tray(scene.order[scene.order.len() - 2]));
+                assert!(scene.is_trash(last));
+                assert!(!scene.is_layout_item(last) && !scene.is_recent(last));
+                assert_eq!(scene.trash_count, count);
+                let title = if count > 0 { format!("{label} (3)") } else { label.to_owned() };
+                assert_eq!(scene.name(last), title);
+            }
+            scene.sync_running(&layout, &[], &[], WindowGroups::new(), None, 1400.0);
+            assert!(scene.order.iter().all(|&slot| !scene.is_trash(slot)));
+            assert!(scene.is_tray(*scene.order.last().unwrap()));
+        }
     }
 }

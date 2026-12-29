@@ -97,22 +97,21 @@ pub(crate) fn winhttp_proxy_spec(raw: &str) -> Option<String> {
 }
 
 pub(crate) fn resolve_route(url: &str) -> RouteDecision {
+    resolve_route_and_mode(url).0
+}
+
+pub(crate) fn resolve_route_and_mode(url: &str) -> (RouteDecision, &'static str) {
     let force_direct = std::env::var_os("HARBORDOCK_NETWORK_DIRECT").is_some_and(|s| s == "1");
     let state = harbor_app_preferences::shell_state::load_from_env();
-    resolve_route_with_state(url, &state, force_direct)
+    let mode = if force_direct { "cloudflare-direct" } else { normalize_network_mode(&state.network_mode) };
+    (resolve_route_with_state(url, &state, mode), mode)
 }
 
 fn resolve_route_with_state(
     url: &str,
     state: &harbor_app_preferences::shell_state::ShellState,
-    force_direct: bool,
+    mode: &str,
 ) -> RouteDecision {
-    let mode = if force_direct {
-        "cloudflare-direct"
-    } else {
-        normalize_network_mode(&state.network_mode)
-    };
-
     if mode == "custom-proxy" {
         if let Some(proxy) = winhttp_proxy_spec(&state.custom_proxy_url) {
             return RouteDecision::CustomProxy { proxy };
@@ -752,27 +751,27 @@ mod tests {
 
         state.network_mode = "auto".into();
         assert_eq!(
-            resolve_route_with_state("https://motionbgs.com/", &state, false),
+            resolve_route_with_state("https://motionbgs.com/", &state, &state.network_mode),
             RouteDecision::CloudflareTunnel {
                 ip: "162.159.135.42".into(),
                 fallback_no_proxy: false,
             }
         );
         assert_eq!(
-            resolve_route_with_state("https://loopwalls.com/", &state, false),
+            resolve_route_with_state("https://loopwalls.com/", &state, &state.network_mode),
             RouteDecision::SystemProxy
         );
 
         state.network_mode = "cloudflare-direct".into();
         assert_eq!(
-            resolve_route_with_state("https://loopwalls.com/", &state, false),
+            resolve_route_with_state("https://loopwalls.com/", &state, &state.network_mode),
             RouteDecision::DirectNoProxy
         );
 
         state.network_mode = "custom-proxy".into();
         state.custom_proxy_url = "http://127.0.0.1:7897".into();
         assert_eq!(
-            resolve_route_with_state("https://wallhaven.cc/api/v1/search", &state, false),
+            resolve_route_with_state("https://wallhaven.cc/api/v1/search", &state, &state.network_mode),
             RouteDecision::CustomProxy {
                 proxy: "127.0.0.1:7897".into(),
             }

@@ -97,6 +97,15 @@ fn widget_state(hwnd: HWND, kind: &str) -> RefCell<WindowState> {
 }
 
 unsafe fn check_widgets() {
+    for (class, mode) in [
+        (STUDIO_CLASS, Some(SurfaceMode::Studio)),
+        (QUICK_CENTER_CLASS, Some(SurfaceMode::QuickCenter)),
+        ("HarborDesk.TestWidget", None),
+    ] {
+        let host = window(class, 0);
+        assert!(session_surface(HWND(host as _)) == mode);
+        raw::DestroyWindow(host);
+    }
     let host = window("WorkerW", 0);
     let view = window("SHELLDLL_DefView", host);
     let desktop = Desktop::detect(host, view);

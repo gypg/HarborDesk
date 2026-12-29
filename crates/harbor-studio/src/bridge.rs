@@ -123,6 +123,8 @@ impl StateCache {
             | "createOrganizerBox"
             | "deleteOrganizerBox"
             | "assignDesktopItemToBox"
+            | "moveOrganizerItem"
+            | "undoOrganizerMove"
             | "removeItemFromBox" => {
                 self.desktop_items = None;
                 self.organizer_boxes = None;
@@ -185,6 +187,7 @@ pub struct StudioBridge {
     studio_theme: String,
     apps: AppCatalog,
     tray: crate::tray_popup::TrayCatalog,
+    organizer_undo: Option<crate::widget_store::OrganizerMove>,
     spotlight: crate::spotlight::Catalog,
     spotlight_files: crate::spotlight::files::Search,
     cache: StateCache,
@@ -334,6 +337,7 @@ impl StudioBridge {
             studio_theme,
             apps: AppCatalog::new(),
             tray: crate::tray_popup::TrayCatalog::default(),
+            organizer_undo: None,
             spotlight: crate::spotlight::Catalog::default(),
             spotlight_files: crate::spotlight::files::Search::default(),
             cache: StateCache::default(),
@@ -454,6 +458,7 @@ impl StudioBridge {
                             "accent": b.accent,
                             "viewMode": b.view_mode,
                             "collapsed": b.collapsed,
+                            "canUndoOrder": self.organizer_undo.as_ref().is_some_and(|undo| undo.can_undo(&b)),
                             "items": items,
                         })
                     })
@@ -540,6 +545,7 @@ impl StudioBridge {
                             "accent": b.accent,
                             "viewMode": b.view_mode,
                             "collapsed": b.collapsed,
+                            "canUndoOrder": self.organizer_undo.as_ref().is_some_and(|undo| undo.can_undo(&b)),
                             "items": items,
                         })
                     })
@@ -803,6 +809,7 @@ impl StudioBridge {
                 "topmost": shell_state.dock_topmost,
                 "mode": shell_state.dock_mode,
                 "recentApps": shell_state.dock_recent_apps,
+                "recycleBin": shell_state.dock_recycle_bin(),
             },
             "desktopStyle": shell_state.desktop_style,
             "desktopLayout": crate::quick_setup::layout_options(&shell_state),
@@ -1237,21 +1244,26 @@ impl StudioBridge {
                     json!({ "type": "result", "replyTo": id, "ok": true, "toast": if next { "已开启 Dock 倒影" } else { "已关闭 Dock 倒影" }, "state": state }),
                 )
             }
-            "setDockWallpaperTint" => {
+            "setDockWallpaperTint" | "setDockRecycleBin" => {
+                let recycle_bin = req.action == "setDockRecycleBin";
                 let (Some(style @ ("fusion" | "macos")), Some(enabled)) = (
                     req.payload["style"].as_str(), req.payload["enabled"].as_bool()
                 ) else {
-                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请选择桌面风格和壁纸跟色状态"}));
+                    return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"请选择桌面风格和开关状态"}));
                 };
                 let saved = harbor_app_preferences::shell_state::update_in_env(|shell| {
-                    shell.set_dock_wallpaper_tint(style, enabled);
+                    if recycle_bin {
+                        shell.set_dock_recycle_bin(style, enabled);
+                    } else {
+                        shell.set_dock_wallpaper_tint(style, enabled);
+                    }
                 });
                 match saved {
                     Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
                     Ok(shell) if shell.desktop_style != style => {
                         return (None, json!({"type":"result","replyTo":id,"ok":false,"error":"桌面风格已切换，请重新选择","state":self.full_state_json()}));
                     }
-                    _ => send_dock_command(SYNC_DOCK_THEME),
+                    _ => send_dock_command(if recycle_bin { SYNC_DOCK_BEHAVIOR } else { SYNC_DOCK_THEME }),
                 }
                 (None, json!({"type":"result","replyTo":id,"ok":true,"state":self.full_state_json()}))
             }
@@ -4262,6 +4274,27 @@ impl StudioBridge {
                 let path = req.payload.get("path").and_then(Value::as_str).unwrap_or("");
                 (None, organizer_drop_result(id.into(), bid, Ok(vec![path.to_owned()])))
             }
+            "moveOrganizerItem" | "undoOrganizerMove" => {
+                let request = if req.action == "undoOrganizerMove" {
+                    let box_id = req.payload.get("boxId").and_then(Value::as_str).unwrap_or("");
+                    self.organizer_undo.take_if(|undo| undo.box_id == box_id)
+                        .ok_or_else(|| "当前收纳盒没有可撤销的排序".to_owned())
+                } else {
+                    serde_json::from_value::<crate::widget_store::OrganizerMove>(req.payload)
+                        .map_err(|_| "收纳盒排序参数无效".to_owned())
+                };
+                match request.and_then(crate::widget_store::OrganizerMove::save) {
+                    Ok(Some(undo)) => self.organizer_undo = Some(undo),
+                    Ok(None) => {}
+                    Err(error) => return (None, json!({"type":"result","replyTo":id,"ok":false,"error":error})),
+                }
+                #[cfg(windows)]
+                {
+                    crate::host::broadcast_glass_widgets_refresh();
+                    crate::host::notify_studio_state_changed();
+                }
+                (None, json!({"type":"result","replyTo":id,"ok":true}))
+            }
             "removeItemFromBox" => {
                 let bid = req.payload.get("boxId").and_then(Value::as_str).unwrap_or("");
                 let path = req.payload.get("path").and_then(Value::as_str).unwrap_or("");
@@ -4666,7 +4699,8 @@ pub fn normalize_page(raw: &str) -> &'static str {
         "wallpapers" | "wallpaper" => "wallpapers",
         "music" => "music",
         "performance" | "perf" => "performance",
-        "updates" | "about" => "about",
+        "updates" => "updates",
+        "about" => "about",
         "settings" | "general" | "account" => "settings",
         "taskbar" => "taskbar",
         "desktop-icons" | "icons" => "desktop-icons",
@@ -4692,6 +4726,7 @@ pub fn studio_page_to_code(page: &str) -> usize {
         "beauty" => 12,
         "about" => 13,
         "quick-center" => 14,
+        "updates" => 15,
         _ => 0,
     }
 }
@@ -4712,6 +4747,7 @@ pub fn studio_code_to_page(code: usize) -> &'static str {
         12 => "beauty",
         13 => "about",
         14 => "quick-center",
+        15 => "updates",
         _ => "overview",
     }
 }
@@ -5968,7 +6004,7 @@ mod tests {
             assert!(command.is_none());
             assert_eq!(response["ok"], false);
         }
-        for page in ["appearance", "quick-center", "settings", "widgets", "wallpapers", "taskbar", "desktop-icons", "organizer", "music", "island", "performance", "about"] {
+        for page in ["appearance", "quick-center", "settings", "widgets", "wallpapers", "taskbar", "desktop-icons", "organizer", "music", "island", "performance", "about", "updates"] {
             assert_eq!(studio_code_to_page(studio_page_to_code(page)), page);
         }
     }

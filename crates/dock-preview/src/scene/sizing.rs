@@ -180,7 +180,7 @@ mod tests {
             scene.fit_strip(strip);
             let initial = scene.minimum_length();
             scene.edit = Some(EditMode::Plate);
-            scene.sync_running(&layout, &apps, &[], Default::default(), WIDTH as f32);
+            scene.sync_running(&layout, &apps, &[], Default::default(), classic.then_some(("废纸篓", 0)), WIDTH as f32);
             assert_eq!(scene.strip, strip);
             assert_eq!(scene.edit, Some(EditMode::Plate));
             assert!(scene.minimum_length() >= initial);
@@ -196,7 +196,7 @@ mod tests {
             assert!(scene.left + scene.width <= scene.canvas_width);
             scene.pointer(None);
             scene.step(0.016, true);
-            scene.sync_running(&layout, &[], &[], Default::default(), WIDTH as f32);
+            scene.sync_running(&layout, &[], &[], Default::default(), classic.then_some(("废纸篓", 0)), WIDTH as f32);
             assert_eq!(scene.strip, strip);
             assert!(scene.plate().width + 0.01 >= scene.width);
         }

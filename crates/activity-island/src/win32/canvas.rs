@@ -26,6 +26,7 @@ use windows_sys::Win32::{
     Graphics::Gdi::*,
     UI::WindowsAndMessaging::{UpdateLayeredWindow, ULW_ALPHA},
 };
+pub mod update;
 
 pub(super) const PAD_X: f32 = 18.0;
 pub(super) const PAD_TOP: f32 = 6.0;
@@ -436,6 +437,14 @@ pub(super) fn pill_bounds(model: &RenderModel) -> DipRect {
     DipRect::new(PAD_X, PAD_TOP, model.pill_w, model.pill_h)
 }
 
+struct Layer {
+    width: f32,
+    height: f32,
+    radius: f32,
+    expand: f32,
+    notch: bool,
+}
+
 pub(super) struct IslandCanvas {
     d2d: ID2D1Factory,
     rt: ID2D1DCRenderTarget,
@@ -626,8 +635,27 @@ impl IslandCanvas {
         scale: f32,
         model: &RenderModel,
     ) -> bool {
-        let total_w_dip = model.pill_w + PAD_X * 2.0;
-        let total_h_dip = model.pill_h + PAD_TOP + PAD_BOTTOM;
+        let layer = Layer {
+            width: model.pill_w,
+            height: model.pill_h,
+            radius: model.radius,
+            expand: model.expand_t.clamp(0.0, 1.0),
+            notch: model.shape == IslandShape::Notch,
+        };
+        self.draw_layer(scale, layer, |canvas| {
+            canvas.sync_album_bitmap(model.album_art.as_deref());
+            canvas.paint_scene(model);
+        }) && self.upload_layer(hwnd, POINT { x: screen_x, y: screen_y }, model.hide_t)
+    }
+
+    unsafe fn draw_layer(
+        &mut self,
+        scale: f32,
+        layer: Layer,
+        paint: impl FnOnce(&mut Self),
+    ) -> bool {
+        let total_w_dip = layer.width + PAD_X * 2.0;
+        let total_h_dip = layer.height + PAD_TOP + PAD_BOTTOM;
         let px_w = (total_w_dip * scale).ceil().max(4.0) as i32;
         let px_h = (total_h_dip * scale).ceil().max(4.0) as i32;
         if !self.ensure_surface(px_w, px_h) {
@@ -652,18 +680,17 @@ impl IslandCanvas {
             a: 0.0,
         }));
 
-        self.sync_album_bitmap(model.album_art.as_deref());
-        self.paint_scene(model);
+        paint(self);
 
         if self.rt.EndDraw(None, None).is_err() {
             return false;
         }
 
         if !self.bits.is_null() {
-            let shadow_boost = 1.0 + 0.22 * model.expand_t.clamp(0.0, 1.0);
-            let pill_w = model.pill_w.max(24.0);
-            let pill_h = model.pill_h.max(8.0);
-            let radius = model.radius.clamp(2.0, pill_w.min(pill_h) * 0.5);
+            let shadow_boost = 1.0 + 0.22 * layer.expand;
+            let pill_w = layer.width.max(24.0);
+            let pill_h = layer.height.max(8.0);
+            let radius = layer.radius.clamp(2.0, pill_w.min(pill_h) * 0.5);
             composite_smooth_shadow(
                 self.bits,
                 px_w,
@@ -675,21 +702,20 @@ impl IslandCanvas {
                 pill_h,
                 radius,
                 shadow_boost,
-                model.expand_t.clamp(0.0, 1.0),
-                model.shape == IslandShape::Notch,
+                layer.expand,
+                layer.notch,
             );
         }
+        true
+    }
 
-        let dst = POINT {
-            x: screen_x,
-            y: screen_y,
-        };
+    unsafe fn upload_layer(&self, hwnd: HWND, destination: POINT, hide: f32) -> bool {
         let size = SIZE {
-            cx: px_w,
-            cy: px_h,
+            cx: self.surf_w,
+            cy: self.surf_h,
         };
         let src = POINT { x: 0, y: 0 };
-        let hide = model.hide_t.clamp(0.0, 1.0);
+        let hide = hide.clamp(0.0, 1.0);
         let alpha = ((1.0 - hide).powf(1.35) * 255.0).round().clamp(0.0, 255.0) as u8;
         let blend = BLENDFUNCTION {
             BlendOp: AC_SRC_OVER as u8,
@@ -700,7 +726,7 @@ impl IslandCanvas {
         UpdateLayeredWindow(
             hwnd,
             0,
-            &dst,
+            &destination,
             &size,
             self.mem_dc,
             &src,

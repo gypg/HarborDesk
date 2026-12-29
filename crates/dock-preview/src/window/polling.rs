@@ -70,6 +70,7 @@ pub(super) unsafe fn session(dock: HWND, lock: bool) {
             refresh(dock);
         }
     }
+    update_island::refresh(dock);
 }
 
 #[cfg(test)]

@@ -630,6 +630,64 @@ pub(crate) fn add_organizer_paths(box_id: &str, paths: Vec<String>) -> Result<us
     add_organizer_paths_in(&store_path().ok_or("LOCALAPPDATA 未设置")?, box_id, paths)
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OrganizerMove {
+    pub(crate) box_id: String,
+    visible: Vec<String>,
+    from: usize,
+    to: usize,
+    #[serde(skip)]
+    expected: Option<Vec<String>>,
+}
+
+impl OrganizerMove {
+    pub(crate) fn can_undo(&self, target: &OrganizerBox) -> bool {
+        self.box_id == target.id && self.expected.as_ref() == Some(&target.paths)
+    }
+
+    fn save_in(self, store: &Path) -> Result<Option<Self>, String> {
+        let Self { box_id, mut visible, from, to, expected } = self;
+        if from >= visible.len() || to >= visible.len() {
+            return Err("收纳盒内的拖放位置无效".into());
+        }
+        if from == to { return Ok(None); }
+        let mut undo = None;
+        persistence::update_in(store, |data| {
+            let target = data.organizer_boxes.iter_mut().find(|entry| entry.id == box_id)
+                .ok_or("目标收纳盒已删除，请重新选择")?;
+            if expected.as_ref().is_some_and(|paths| paths != &target.paths) {
+                return Err("收纳盒内容已变化，无法撤销上次排序".into());
+            }
+            let mut positions = Vec::with_capacity(visible.len());
+            for (index, path) in target.paths.iter().enumerate() {
+                if visible.get(positions.len()) == Some(path) {
+                    positions.push(index);
+                }
+            }
+            if positions.len() != visible.len() {
+                return Err("收纳盒内容已变化，请刷新后重新拖动".into());
+            }
+            let moved = visible.remove(from);
+            visible.insert(to, moved);
+            for (index, path) in positions.into_iter().zip(&visible) {
+                target.paths[index].clone_from(path);
+            }
+            if expected.is_none() {
+                undo = Some(Self {
+                    box_id, visible, from: to, to: from, expected: Some(target.paths.clone()),
+                });
+            }
+            Ok(())
+        })?;
+        Ok(undo)
+    }
+
+    pub(crate) fn save(self) -> Result<Option<Self>, String> {
+        self.save_in(&store_path().ok_or("LOCALAPPDATA 未设置")?)
+    }
+}
+
 pub fn save_placement(kind: &str, x: i32, y: i32, topmost: Option<bool>) {
     let key = canonical_widget_key(kind);
     let _ = update(|d| {
@@ -785,6 +843,98 @@ mod tests {
             assert!(boxes[0].paths.is_empty());
             assert_eq!(boxes[1].paths, [link, folder]);
             assert_eq!(fs::read(shortcut).unwrap(), b"original");
+        });
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn organizer_move_and_undo_preserve_open_read_snapshots() {
+        use std::{io::Read, os::windows::fs::OpenOptionsExt};
+        use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+
+        persistence::tests::isolated(|store| {
+            let visible = ["甲.txt", "乙.txt"].map(String::from).to_vec();
+            persistence::update_in(store, |data| {
+                data.organizer_boxes.push(OrganizerBox {
+                    id: "box-work".into(), paths: visible.clone(), ..Default::default()
+                });
+                Ok(())
+            }).unwrap();
+            let reorder = || OrganizerMove {
+                box_id: "box-work".into(), visible: visible.clone(), from: 0, to: 1, expected: None,
+            }.save_in(store);
+            let read_snapshot = |mut reader: fs::File| {
+                let mut bytes = Vec::new();
+                reader.read_to_end(&mut bytes).unwrap();
+                bytes
+            };
+            let backup = store.with_extension("json.bak");
+            let original = fs::read(store).unwrap();
+            let first_reader = fs::File::open(store).unwrap();
+            let undo = reorder().unwrap().unwrap();
+            assert_eq!(read_snapshot(first_reader), original);
+            let moved = fs::read(store).unwrap();
+            assert_eq!(persistence::decode(&moved).unwrap().organizer_boxes[0].paths, ["乙.txt", "甲.txt"]);
+            let current_reader = fs::File::open(store).unwrap();
+            let backup_reader = fs::File::open(&backup).unwrap();
+            undo.save_in(store).unwrap();
+            assert_eq!(read_snapshot(current_reader), moved);
+            assert_eq!(read_snapshot(backup_reader), original);
+            assert_eq!(fs::read(&backup).unwrap(), moved);
+            assert_eq!(fs::read(store).unwrap(), original);
+
+            let exclusive = fs::File::options().read(true).share_mode(FILE_SHARE_READ).open(store).unwrap();
+            assert!(reorder().is_err());
+            assert_eq!(read_snapshot(exclusive), original);
+            assert_eq!(fs::read(store).unwrap(), original);
+            assert!(reorder().unwrap().is_some());
+        });
+    }
+
+    #[test]
+    fn organizer_move_preserves_filtered_slots_other_boxes_and_rescan_order() {
+        persistence::tests::isolated(|store| {
+            let original = ["甲.txt", "未显示", "乙.txt", "丙.txt"];
+            let visible = ["甲.txt", "乙.txt", "丙.txt"];
+            persistence::update_in(store, |data| {
+                for id in ["box-work", "box-more"] {
+                    data.organizer_boxes.push(OrganizerBox {
+                        id: id.into(), paths: original.map(String::from).to_vec(), ..Default::default()
+                    });
+                }
+                Ok(())
+            }).unwrap();
+            let reorder = |items: [&str; 3], from, to| OrganizerMove {
+                box_id: "box-work".into(), visible: items.map(String::from).to_vec(), from, to, expected: None,
+            }.save_in(store);
+            assert!(reorder(visible, 0, 0).unwrap().is_none());
+            let undo = reorder(visible, 0, 2).unwrap().unwrap();
+            let mut boxes = persistence::read_status(store).data.organizer_boxes;
+            assert_eq!(boxes[0].paths, ["乙.txt", "未显示", "丙.txt", "甲.txt"]);
+            assert_eq!(boxes[1].paths, original);
+            assert!(undo.can_undo(&boxes[0]));
+            assert!(!undo.can_undo(&boxes[1]));
+            merge_auto_organizer_boxes(&mut boxes, vec![OrganizerBox {
+                id: "box-work".into(), paths: vec!["甲.txt".into(), "新增".into()], ..Default::default()
+            }]);
+            assert_eq!(boxes[0].paths, ["乙.txt", "未显示", "丙.txt", "甲.txt", "新增"]);
+            assert!(!undo.can_undo(&boxes[0]));
+            let before = fs::read(store).unwrap();
+            assert!(reorder(visible, 1, 0).is_err());
+            assert!(reorder(["乙.txt", "缺失", "甲.txt"], 1, 0).is_err());
+            assert!(reorder(["乙.txt", "乙.txt", "甲.txt"], 1, 0).is_err());
+            assert!(reorder(["乙.txt", "丙.txt", "甲.txt"], 0, 3).is_err());
+            assert_eq!(before, fs::read(store).unwrap());
+            assert!(undo.save_in(store).unwrap().is_none());
+            assert_eq!(persistence::read_status(store).data.organizer_boxes[0].paths, original);
+            let stale = reorder(visible, 2, 0).unwrap().unwrap();
+            persistence::update_in(store, |data| {
+                data.organizer_boxes[0].paths[1] = "筛选外的新引用".into();
+                Ok(())
+            }).unwrap();
+            let updated = fs::read(store).unwrap();
+            assert!(stale.save_in(store).is_err());
+            assert_eq!(fs::read(store).unwrap(), updated);
         });
     }
 

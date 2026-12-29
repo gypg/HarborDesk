@@ -22,7 +22,7 @@ mod channel;
 #[cfg(windows)]
 mod win32;
 #[cfg(windows)]
-pub use win32::stash;
+pub use win32::{stash, update};
 
 #[cfg(windows)]
 pub use channel::{MusicAction, MusicPublisher, MusicReader, MusicRegistration, SourceBinding, MUSIC_ACTION};

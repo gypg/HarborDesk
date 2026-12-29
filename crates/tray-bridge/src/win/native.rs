@@ -44,11 +44,17 @@ unsafe fn automation() -> Result<IUIAutomation, TrayIssue> {
     limits.SetTransactionTimeout(700).map_err(|e| failure("设置读取时限", e))?;
     Ok(automation)
 }
-unsafe fn elements(automation: &IUIAutomation, host: HWND) -> Result<Vec<IUIAutomationElement>, TrayIssue> {
+unsafe fn elements(automation: &IUIAutomation, host: HWND) -> Result<Vec<(Vec<i32>, IUIAutomationElement)>, TrayIssue> {
+    unsafe extern "system" fn descendant(window: HWND, context: isize) -> i32 {
+        let windows = &mut *(context as *mut Vec<HWND>);
+        windows.push(window);
+        i32::from(windows.len() < 128)
+    }
     let owner = process(host)?;
     let condition = automation.CreatePropertyCondition(UIA_ControlTypePropertyId,
         &VARIANT::from(UIA_ButtonControlTypeId.0)).map_err(|e| failure("创建托盘按钮条件", e))?;
     let mut buttons = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     let mut collect = |window: HWND, scope| -> Result<usize, TrayIssue> {
         let root = automation.ElementFromHandle(ComHwnd(window as *mut c_void))
             .map_err(|error| failure("取得通知区域宿主", error))?;
@@ -57,18 +63,25 @@ unsafe fn elements(automation: &IUIAutomation, host: HWND) -> Result<Vec<IUIAuto
         if !(0..=4096).contains(&count) {
             return Err(TrayIssue::Failed("托盘按钮数量无效。".into()));
         }
-        for index in 0..count.min(256 - buttons.len() as i32) {
-            if let Ok(element) = children.GetElement(index) { buttons.push(element); }
+        for index in 0..count.min(256) {
+            let Ok(element) = children.GetElement(index) else { continue };
+            let Ok(id) = runtime(&element) else { continue };
+            if seen.insert(id.clone()) {
+                buttons.push((id, element));
+                if buttons.len() == 256 { break; }
+            }
         }
         Ok(buttons.len())
     };
     let result = collect(host, TreeScope_Descendants);
-    if !matches!(result, Ok(1..)) && IsWindowVisible(host) == 0 {
-        let mut child = 0;
-        for _ in 0..64 {
-            child = FindWindowExW(host, child, null(), null());
-            if child == 0 { break; }
-            if process(child) == Ok(owner) && collect(child, TreeScope_Subtree) == Ok(256) { break; }
+    if IsWindowVisible(host) == 0 && !matches!(result, Ok(256)) {
+        let mut children = Vec::<HWND>::new();
+        EnumChildWindows(host, Some(descendant), (&mut children as *mut Vec<HWND>) as isize);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(700);
+        for child in children {
+            if std::time::Instant::now() >= deadline { break; }
+            if process(child) == Ok(owner) && IsChild(host, child) != 0
+                && collect(child, TreeScope_Subtree) == Ok(256) { break; }
         }
     }
     if buttons.is_empty() { result?; }
@@ -89,7 +102,7 @@ pub(super) unsafe fn read_host(host: HWND) -> Result<Vec<TrayItem>, TrayIssue> {
 
 unsafe fn host_items(automation: &IUIAutomation, host: HWND, pid: u32, taskbar_bridge: bool) -> Result<Vec<TrayItem>, TrayIssue> {
     let mut items = Vec::new();
-    for element in elements(automation, host)? {
+    for (runtime, element) in elements(automation, host)? {
         if taskbar_bridge && !element.CurrentClassName().is_ok_and(|class| class.to_string().starts_with("SystemTray.")) {
             continue;
         }
@@ -97,7 +110,6 @@ unsafe fn host_items(automation: &IUIAutomation, host: HWND, pid: u32, taskbar_b
         let name = name.to_string();
         let name = name.trim();
         if name.is_empty() { continue; }
-        let Ok(runtime) = runtime(&element) else { continue };
         let name: String = name.chars().take(256).collect();
         items.push(TrayItem { name: name.clone(), identity: Some(Identity {
             host: host as usize, process: pid, runtime, name,
@@ -162,8 +174,8 @@ fn operate_checked(identity: &Identity, operation: Option<Operation>) -> Result<
             return Err(TrayIssue::Unavailable("托盘宿主身份已改变，请刷新列表。".into()));
         }
         let automation = automation()?;
-        for element in elements(&automation, identity.host as HWND)? {
-            if !runtime(&element).is_ok_and(|current| current == identity.runtime) { continue; }
+        for (id, element) in elements(&automation, identity.host as HWND)? {
+            if id != identity.runtime { continue; }
             let current = element.CurrentName().map_err(|e| failure("核对托盘名称", e))?.to_string();
             if current.trim().chars().take(256).collect::<String>() != identity.name {
                 return Err(TrayIssue::Unavailable("托盘项目已更新，请刷新后重新选择。".into()));

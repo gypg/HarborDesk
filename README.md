@@ -23,7 +23,7 @@
 
 ## 为什么选择 HarborDock
 
-正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.13](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.13)。两种风格下，Dock「最近使用」优先唤回已驻留的窗口或托盘应用。启动台按原快捷方式启动，授权由 Windows 处理。完全隐藏任务栏后，打开「后台托盘」可查看通知区和隐藏图标，面板持续刷新。
+正式版为 [v0.7.3](https://github.com/gypg/HarborDesk/releases/tag/v0.7.3)，预览版为 [v1.0.0-preview.14](https://github.com/gypg/HarborDesk/releases/tag/v1.0.0-preview.14)。预览版支持在收纳盒里拖动排序、撤销和靠边滚动。两种风格都能在启动时通过屏幕上方的更新岛选择立即更新或稍后再说。
 
 在「音乐与音频频谱」查看或切换播放器。网易云播放时，海港融合看灵动岛，macOS 经典看顶栏「正在播放」。系统未提供完整曲目信息时，尝试从网易云的音频会话和窗口补齐曲名与进度。
 
@@ -102,6 +102,13 @@ HarborDock 以 **Rust + Win32 / Direct3D / Direct2D** 打造低占用常驻核�
 - **可撤销布局**：在「桌面美化 → Dock 栏 → 外观与材质」试选海港融合、macOS 经典、左侧 Dock 或右侧 Dock。连续切换后可一次撤销，回到首次试选前的布局。
 - **更新下载**：「智能自动」比较最多 6 条线路下载同一安装包前 64 KiB 的速度。断流后会尝试跨线路续传，测速不会改写镜像列表。详见[使用说明](docs/使用说明.md)。
 
+#### v1.0.0-preview.14 试用重点
+
+- **桌面操作**：在收纳盒里拖动图标或列表行，靠近边缘可滚动，按 `Ctrl+Z` 撤销。两套风格可分别设置 Dock 回收站。
+- **后台应用**：从「最近使用」唤回应用，避免快速双击误开补位图标。后台托盘合并更多通知区来源，短暂缺项时重查。
+- **启动更新**：确认下载后，更新岛周围显示连续流光。校验完成后变成绿色常亮线，再由你确认重启。
+- **下载**：壁纸复用首段和连接，进度刷新时保留缩略图。智能更新复用测速数据和已核对的官方清单，断流后从连续写入的位置恢复。
+
 ### 2. 常用命令行入口
 
 ```powershell
@@ -152,6 +159,8 @@ cargo build --release --locked -p harbor-dock-preview --bin HarborDock
 # 运行 Studio 自检
 .\target\release\HarborDock.exe --studio-check
 ```
+
+**可选分发节点（预览版源码）**：构建前可将 `HARBORDOCK_RELEASE_CDN` 设为自有 R2 或 CDN 的 HTTPS 公共目录（443 端口），默认留空。先把已校验的同名 ZIP 和 EXE 同步到 `<公共目录>/v<版本>/<附件名>`，按版本缓存，确认 `Range` 返回精确的 `206`、`Content-Range` 和长度。仅「智能自动」且开启镜像时，节点才参与更新包测速和下载。版本信息和校验清单沿用 GitHub 发布流程。壁纸源使用独立的壁纸目录配置。
 
 ---
 

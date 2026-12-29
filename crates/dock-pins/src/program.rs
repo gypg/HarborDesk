@@ -18,12 +18,13 @@ use windows_sys::Win32::{
     Foundation::{CloseHandle, BOOL, ERROR_CANCELLED, HWND, LPARAM},
     Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
     System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
+    UI::Input::KeyboardAndMouse::IsWindowEnabled,
     UI::Shell::{ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW},
     UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetLastActivePopup, GetWindow, GetWindowLongW,
-        GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+        GetWindowTextLengthW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindowVisible,
         SetForegroundWindow, ShowWindowAsync, GWL_EXSTYLE, GW_OWNER, SW_MINIMIZE, SW_RESTORE,
-        SW_SHOW, SW_SHOWNORMAL, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        SW_SHOWNORMAL, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     },
 };
 
@@ -82,6 +83,24 @@ fn cloaked(hwnd: HWND) -> bool {
     }
 }
 
+fn activation_target(hwnd: HWND, pid: u32) -> Option<HWND> {
+    unsafe {
+        if IsWindowVisible(hwnd) == 0 || cloaked(hwnd) {
+            return None;
+        }
+        let popup = GetLastActivePopup(hwnd);
+        let mut owner = 0;
+        if popup != 0 && popup != hwnd && IsWindowVisible(popup) != 0
+            && GetWindowThreadProcessId(popup, &mut owner) != 0 && owner == pid
+            && IsWindowEnabled(popup) != 0 && IsHungAppWindow(popup) == 0 && !cloaked(popup)
+            && GetWindowLongW(popup, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE == 0
+        {
+            return Some(popup);
+        }
+        (IsWindowEnabled(hwnd) != 0 && IsHungAppWindow(hwnd) == 0).then_some(hwnd)
+    }
+}
+
 fn find_running_windows(target_exe: &Path) -> Vec<HWND> {
     struct Collect<'a> {
         target: &'a Path,
@@ -105,7 +124,7 @@ fn find_running_windows(target_exe: &Path) -> Vec<HWND> {
             return 1;
         }
         if let Some(image) = process_image_path(pid) {
-            if same(&image, ctx.target) && !cloaked(hwnd) {
+            if same(&image, ctx.target) && activation_target(hwnd, pid).is_some() {
                 ctx.found.push(hwnd);
             }
         }
@@ -398,10 +417,28 @@ impl Program {
     }
 
     pub fn activate_visible(&self, toggle: bool) -> Result<Option<ActivateOutcome>, String> {
+        self.activate_visible_with_hint(toggle, None)
+    }
+
+    pub fn has_visible_window(&self) -> bool {
+        !find_running_windows(&self.exe).is_empty()
+    }
+
+    pub fn activate_visible_with_hint(
+        &self,
+        toggle: bool,
+        previous: Option<(HWND, u32)>,
+    ) -> Result<Option<ActivateOutcome>, String> {
         let live = self.revalidated()?;
         let running = find_running_windows(&live.exe);
         let foreground = if toggle { unsafe { GetForegroundWindow() } } else { 0 };
-        let Some(decision) = choose_window_action(&running, foreground) else {
+        let preferred = previous.filter(|&(window, expected)| {
+            let mut owner = 0;
+            running.contains(&window)
+                && unsafe { GetWindowThreadProcessId(window, &mut owner) } != 0
+                && owner == expected
+        }).map(|(window, _)| WindowDecision::BringForward(window));
+        let Some(decision) = preferred.or_else(|| choose_window_action(&running, foreground)) else {
             return Ok(None);
         };
         let (WindowDecision::Minimize(hwnd) | WindowDecision::BringForward(hwnd)) = decision;
@@ -410,21 +447,17 @@ impl Program {
         if !process_image_path(pid).is_some_and(|path| same(&path, &live.exe)) {
             return Err("应用窗口已变化，请重新选择。".into());
         }
+        let Some(target) = activation_target(hwnd, pid) else {
+            return Ok(None);
+        };
         unsafe {
-            if matches!(decision, WindowDecision::Minimize(_)) {
+            if matches!(decision, WindowDecision::Minimize(_)) && target == hwnd {
                 ShowWindowAsync(hwnd, SW_MINIMIZE);
                 return Ok(Some(ActivateOutcome::Minimized));
             }
-            let popup = GetLastActivePopup(hwnd);
-            let mut popup_pid = 0;
-            let target = if popup != 0 && IsWindowVisible(popup) != 0
-                && GetWindowThreadProcessId(popup, &mut popup_pid) != 0 && popup_pid == pid
-            {
-                popup
-            } else {
-                hwnd
-            };
-            ShowWindowAsync(hwnd, if IsIconic(hwnd) != 0 { SW_RESTORE } else { SW_SHOW });
+            if IsIconic(hwnd) != 0 && ShowWindowAsync(hwnd, SW_RESTORE) == 0 {
+                return Err("应用窗口暂时无法还原，请稍后重试。".into());
+            }
             SetForegroundWindow(target);
         }
         Ok(Some(ActivateOutcome::Activated))

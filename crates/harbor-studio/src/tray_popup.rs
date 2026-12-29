@@ -51,11 +51,10 @@ impl LiveTrayEntry {
 
 fn is_system_noise_name(name: &str) -> bool {
     let lower = name.trim().to_ascii_lowercase();
-    if lower.is_empty() || lower.chars().count() <= 1 {
+    if lower.is_empty() {
         return true;
     }
     lower.contains("harbordock")
-        || lower == "通知 V 形"
         || lower == "通知 v 形"
         || lower == "显示隐藏的图标"
         || lower == "show hidden icons"
@@ -66,7 +65,7 @@ fn is_system_noise_name(name: &str) -> bool {
         || lower == "快速设置"
         || lower.starts_with("托盘输入指示器")
         || lower.starts_with("输入指示器")
-        || lower.starts_with("输入")
+        || lower.starts_with("输入法模式图标")
         || lower.starts_with("系统时钟")
         || lower.starts_with("操作中心")
         || lower.contains("action center")
@@ -357,7 +356,7 @@ mod win_tray {
         }
     }
 
-    fn read_toolbar_buttons(toolbar: HWND, source_label: &str) -> Vec<LiveTrayEntry> {
+    fn read_toolbar_buttons(toolbar: HWND, shell_pid: u32, source_label: &str) -> Vec<LiveTrayEntry> {
         let mut out = Vec::new();
         if toolbar == 0 {
             return out;
@@ -365,7 +364,7 @@ mod win_tray {
         unsafe {
             let mut pid: u32 = 0;
             GetWindowThreadProcessId(toolbar, &mut pid);
-            if pid == 0 {
+            if pid == 0 || pid != shell_pid {
                 return out;
             }
             let mut count_res: usize = 0;
@@ -515,26 +514,30 @@ mod win_tray {
             if shell == 0 || GetWindowThreadProcessId(shell, &mut owner) == 0 {
                 return Err("Windows 通知区域尚未就绪，正在重试。".into());
             }
+            let toolbar_class = wide("ToolbarWindow32");
+            let mut collect = |parent: HWND, source: &str| {
+                if parent == 0 { return; }
+                let mut toolbar = 0;
+                for _ in 0..8 {
+                    toolbar = FindWindowExW(parent, toolbar, toolbar_class.as_ptr(), null());
+                    if toolbar == 0 { break; }
+                    for entry in read_toolbar_buttons(toolbar, owner, source) {
+                        if seen.insert((entry.raw_hwnd, entry.raw_uid)) {
+                            combined.push(entry);
+                        }
+                    }
+                }
+            };
             let overflow = FindWindowW(wide("NotifyIconOverflowWindow").as_ptr(), null());
             let mut overflow_pid = 0;
             if overflow != 0 && GetWindowThreadProcessId(overflow, &mut overflow_pid) != 0 && overflow_pid == owner {
-                let tb = FindWindowExW(overflow, 0, wide("ToolbarWindow32").as_ptr(), null());
-                for entry in read_toolbar_buttons(tb, "overflow") {
-                    if seen.insert((entry.raw_hwnd, entry.raw_uid)) {
-                        combined.push(entry);
-                    }
-                }
+                collect(overflow, "overflow");
             }
             let notify = FindWindowExW(shell, 0, wide("TrayNotifyWnd").as_ptr(), null());
             if notify != 0 {
                 let pager = FindWindowExW(notify, 0, wide("SysPager").as_ptr(), null());
-                let parent = if pager != 0 { pager } else { notify };
-                let toolbar = FindWindowExW(parent, 0, wide("ToolbarWindow32").as_ptr(), null());
-                for entry in read_toolbar_buttons(toolbar, "tray") {
-                    if seen.insert((entry.raw_hwnd, entry.raw_uid)) {
-                        combined.push(entry);
-                    }
-                }
+                collect(pager, "tray");
+                collect(notify, "tray");
             }
         }
 
@@ -701,6 +704,7 @@ pub(crate) struct TrayCatalog {
     entries: Vec<(usize, LiveTrayEntry)>,
     next_id: usize,
     reading: Option<JoinHandle<Result<Vec<LiveTrayEntry>, String>>>,
+    confirming_loss: bool,
     invoking: Option<JoinHandle<Result<(), String>>>,
 }
 
@@ -732,14 +736,23 @@ impl TrayCatalog {
         if let Some(task) = &self.reading {
             if !task.is_finished() { return Ok(None); }
             let task = self.reading.take().unwrap();
-            let result = task.join().map_err(|_| "托盘读取线程已退出。".to_string()).and_then(|result| result);
-            if result.is_err() { self.entries.clear(); }
-            return result.map(|entries| Some(self.update(entries)));
+            let confirming = std::mem::take(&mut self.confirming_loss);
+            let entries = task.join().map_err(|_| "托盘读取线程已退出。".to_string())??;
+            if !confirming && self.entries.iter().any(|(_, known)| {
+                !entries.iter().any(|entry| known.same_icon(entry))
+            }) {
+                self.confirming_loss = true;
+                return Ok(None);
+            }
+            return Ok(Some(self.update(entries)));
         }
         #[cfg(windows)]
         {
             self.reading = Some(Builder::new().name("harbor-tray-read".into())
-                .spawn(win_tray::enumerate_all).map_err(|error| error.to_string())?);
+                .spawn(win_tray::enumerate_all).map_err(|error| {
+                    self.confirming_loss = false;
+                    error.to_string()
+                })?);
             Ok(None)
         }
         #[cfg(not(windows))]
@@ -815,6 +828,34 @@ pub fn open_native_tray_overflow(anchor: Option<[i32; 4]>) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    #[ignore = "Read-only notification area counts on a Windows desktop"]
+    fn tray_source_counts() {
+        let accessible = harbor_tray_bridge::read_items().unwrap();
+        let entries = win_tray::enumerate_all().unwrap();
+        let count = |source: &str| entries.iter().filter(|entry| entry.source == source).count();
+        println!("UIA={} tray={} overflow={} accessible-only={} combined={}",
+            accessible.len(), count("tray"), count("overflow"), count("uia"), entries.len());
+        if let Some(directory) = std::env::var_os("HARBORDOCK_RESIDENT_FIXTURE") {
+            let root = PathBuf::from(directory);
+            assert_eq!(std::env::var_os("USERPROFILE").unwrap(), root.as_os_str());
+            assert!(root.join("Desktop/QQ.exe").is_file());
+            let mut names: Vec<_> = entries.iter().map(|entry| entry.name.as_str()).collect();
+            names.sort_unstable();
+            assert_eq!(names, ["ClassicApp", "NestedApp", "PrimaryApp", "QQ", "QQ音乐", "X", "输入助手"]);
+        }
+    }
+
+    #[test]
+    fn short_app_names_and_input_tools_are_not_system_controls() {
+        for name in ["X", "云", "输入助手", "输入法切换助手"] {
+            assert!(!is_system_noise_name(name), "{name}");
+        }
+        for name in ["", "显示隐藏的图标", "输入指示器", "输入法模式图标", "系统时钟", "HarborDock"] {
+            assert!(is_system_noise_name(name), "{name}");
+        }
+    }
+
     fn icon(name: &str, pid: u32, uid: u32) -> LiveTrayEntry {
         LiveTrayEntry {
             name: name.into(), exe_name: String::new(), icon: None, source: "tray".into(),
@@ -842,6 +883,48 @@ mod tests {
         assert!(choose_resident(&entries, &[15], Some(10), &[]).unwrap().is_none());
         let multi = [icon("QQ", 0, 0), icon("QQ (2)", 0, 0)];
         assert!(choose_resident(&multi, &[10], None, &["qq"]).is_err());
+    }
+
+    fn finish_read(catalog: &mut TrayCatalog, result: Result<Vec<LiveTrayEntry>, String>)
+        -> Result<Option<Vec<TrayAppItem>>, String>
+    {
+        catalog.reading = Some(std::thread::spawn(move || result));
+        while !catalog.reading.as_ref().unwrap().is_finished() {
+            std::thread::yield_now();
+        }
+        catalog.refresh()
+    }
+
+    #[test]
+    fn confirm_missing_icons_once_without_reassigning_old_ids() {
+        let mut catalog = TrayCatalog::default();
+        let both = || vec![icon("one", 10, 1), icon("two", 11, 1)];
+        let first = catalog.update(both());
+        assert!(finish_read(&mut catalog, Ok(vec![icon("one", 10, 1)])).unwrap().is_none());
+        assert_eq!(catalog.entries.len(), 2);
+        let restored = finish_read(&mut catalog, Ok(both())).unwrap().unwrap();
+        assert_eq!(restored[1].id, first[1].id);
+        let replaced = || vec![icon("one", 10, 1), icon("other", 12, 1)];
+        assert!(finish_read(&mut catalog, Ok(replaced())).unwrap().is_none());
+        let next = finish_read(&mut catalog, Ok(replaced())).unwrap().unwrap();
+        assert_eq!(next[0].id, first[0].id);
+        assert_ne!(next[1].id, first[1].id);
+        assert!(catalog.invoke(first[1].id, false).is_err());
+        assert!(finish_read(&mut catalog, Ok(vec![])).unwrap().is_none());
+        assert!(finish_read(&mut catalog, Ok(vec![])).unwrap().unwrap().is_empty());
+        assert!(catalog.entries.is_empty());
+    }
+
+    #[test]
+    fn failed_refresh_keeps_last_snapshot_until_a_successful_read() {
+        let mut catalog = TrayCatalog::default();
+        let first = catalog.update(vec![icon("X", 12, 1)]);
+        assert!(finish_read(&mut catalog, Ok(vec![])).unwrap().is_none());
+        assert_eq!(finish_read(&mut catalog, Err("暂时不可用".into())).unwrap_err(), "暂时不可用");
+        assert_eq!(catalog.entries[0].0, first[0].id);
+        assert!(finish_read(&mut catalog, Ok(vec![])).unwrap().is_none());
+        let next = finish_read(&mut catalog, Ok(vec![icon("X", 12, 1)])).unwrap().unwrap();
+        assert_eq!(next[0].id, first[0].id);
     }
 
     #[test]

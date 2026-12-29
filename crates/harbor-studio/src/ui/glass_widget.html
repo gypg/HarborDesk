@@ -291,6 +291,11 @@ html[data-studio-theme="warm-sand"] .org-tab.active {
 }
 .org-mini-btn:hover { background: rgba(255, 255, 255, 0.14); color: var(--text); }
 .org-mini-btn.active { background: var(--accent-soft); color: var(--accent); }
+#orgUndo {
+  display: flex; align-items: center; gap: 3px; width: auto; padding: 0 6px; white-space: nowrap;
+  background: var(--accent-soft); font-weight: 600;
+}
+#orgUndo:hover { border-color: var(--accent); }
 
 .content {
   position: relative; z-index: 2;
@@ -586,6 +591,27 @@ html[data-studio-theme="warm-sand"] .w-hot-pill:hover {
 .org-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 #orgItems { display: contents; }
 .org-drop-here { outline: 2px dashed var(--accent); outline-offset: -3px; box-shadow: inset 0 0 0 28px var(--accent-soft); }
+[data-org-order] > [data-org-path] { position: relative; cursor: grab; }
+.org-dragging { opacity: 0.42; }
+.org-insert-before::before, .org-insert-after::after {
+  content: ''; position: absolute; pointer-events: none; border-radius: 3px;
+  background: var(--accent); box-shadow: 0 0 5px var(--accent-soft);
+}
+.org-grid .org-insert-before::before { inset: 8px auto 8px -2px; width: 3px; }
+.org-grid .org-insert-after::after { inset: 8px -2px 8px auto; width: 3px; }
+.org-list .org-insert-before::before { inset: 0 5px auto; height: 2px; }
+.org-list .org-insert-after::after { inset: auto 5px 0; height: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-org-order] > [data-org-path] > * {
+    translate: var(--org-shift, none);
+    transition: translate 120ms ease-out, transform 180ms var(--spring);
+  }
+  .org-grid .org-insert-before { --org-shift: 4px 0; }
+  .org-grid .org-insert-after { --org-shift: -4px 0; }
+  .org-list .org-insert-before { --org-shift: 0 3px; }
+  .org-list .org-insert-after { --org-shift: 0 -3px; }
+}
+.content:has(.org-dragging) + #orgFeedback { visibility: hidden; }
 #orgFeedback {
   position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 32;
   width: max-content; max-width: 90%; padding: 6px 12px; border-radius: 12px;
@@ -2137,8 +2163,20 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     feedbackTimer = setTimeout(() => { notice.hidden = true; }, 2400);
   }
   bindOrganizerDrop(() => KIND.startsWith('organizer:'), rpc, organizerNotice);
+  document.addEventListener('keydown', event => {
+    if (!event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.key.toLowerCase() !== 'z') return;
+    if (event.isComposing || event.keyCode === 229 || event.repeat || event.defaultPrevented
+        || event.target.isContentEditable || event.target.closest?.('input,textarea,select')
+        || document.querySelector('.org-dragging')) return;
+    const undo = document.getElementById('orgUndo');
+    if (!undo || undo.disabled) return;
+    event.preventDefault();
+    undo.click();
+  });
 
   function renderOrganizerBox(root) {
+    const previousGroup = root.querySelector('[data-org-order]');
+    const previousScroll = previousGroup?.scrollTop;
     const allBoxes = Array.isArray(ALL_ORG_BOXES) && ALL_ORG_BOXES.length > 0
       ? ALL_ORG_BOXES
       : (ORG_BOX ? [ORG_BOX] : []);
@@ -2215,11 +2253,14 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     }
     root.querySelector('.org-head').innerHTML = `${headerLeft}
         <div class="org-hover-tools${orgSearchOpen ? ' force' : ''}">
+          ${box.canUndoOrder ? `<button class="org-mini-btn" id="orgUndo" title="撤销上次排序 (Ctrl+Z)" aria-label="撤销上次排序" aria-keyshortcuts="Control+Z">${ico('rotateCcw', 13)}撤销</button>` : ''}
           <button class="org-mini-btn org-extra-btn" id="orgToggleView" title="切换网格 / 列表视图" aria-label="切换网格 / 列表视图">${ico(box.viewMode === 'list' ? 'grid' : 'list', 13)}</button>
           <button class="org-mini-btn org-extra-btn" id="orgToggleCollapse" title="折叠为标题栏" aria-label="折叠为标题栏">${ico('chevronUp', 13)}</button>
           <button class="org-mini-btn${orgSearchOpen ? ' active' : ''}" id="orgToggleSearch" title="搜索盒内文件" aria-label="搜索盒内文件">${ico('search', 13)}</button>
         </div>`;
     renderOrganizerItems(root, box, collapseChanged);
+    const group = root.querySelector('[data-org-order]');
+    if (group && previousGroup?.dataset.orgOrder === box.id) group.scrollTop = previousScroll;
     bindOrganizerHeader(root, box);
   }
 
@@ -2233,17 +2274,17 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
              <div style="font-size:10.5px;opacity:0.78;">拖入文件或快捷方式 · 原件不移动 · 右键可改材质与尺寸</div>
            </div>`
         : (box.viewMode === 'list'
-            ? `<div class="org-list${collapseChanged ? ' org-reveal' : ''}">
+            ? `<div class="org-list${collapseChanged ? ' org-reveal' : ''}" data-org-order="${esc(box.id)}">
                 ${shown.map(it => `
-                  <div class="org-list-row" draggable="true" data-org-path="${esc(it.path)}" data-org-name="${esc(it.name)}" title="双击打开 · 拖至标签添加 · 右键更多操作">
+                  <div class="org-list-row" draggable="true" data-org-path="${esc(it.path)}" data-org-name="${esc(it.name)}" title="双击打开 · 拖动排序 · 拖至其他标签添加 · 右键更多操作">
                     <div class="org-icon-box">${it.icon ? `<img src="${it.icon}" alt="" />` : fallbackFileIconSvg(it.category)}</div>
                     <div class="org-list-title">${esc(it.name)}</div>
                     <div class="org-list-ext">${it.extension ? '.' + esc(it.extension) : (it.category === 'folders' ? '文件夹' : '')}</div>
                   </div>`).join('')}
                </div>`
-            : `<div class="org-grid${collapseChanged ? ' org-reveal' : ''}">
+            : `<div class="org-grid${collapseChanged ? ' org-reveal' : ''}" data-org-order="${esc(box.id)}">
                 ${shown.map(it => `
-                  <button class="org-tile" draggable="true" data-org-path="${esc(it.path)}" data-org-name="${esc(it.name)}" title="${esc(it.name)}（双击打开 · 拖至标签添加 · 右键定位/移出）">
+                  <button class="org-tile" draggable="true" data-org-path="${esc(it.path)}" data-org-name="${esc(it.name)}" title="${esc(it.name)}（双击打开 · 拖动排序 · 拖至其他标签添加 · 右键定位/移出）">
                     <div class="org-icon-box">${it.icon ? `<img src="${it.icon}" alt="" />` : fallbackFileIconSvg(it.category)}</div>
                     <div class="org-name">${esc(it.name)}</div>
                   </button>`).join('')}
@@ -2254,6 +2295,14 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   }
 
   function bindOrganizerHeader(root, box) {
+    const undo = root.querySelector('#orgUndo');
+    if (undo) undo.onclick = async () => {
+      undo.disabled = true;
+      const result = await rpc('undoOrganizerMove', {boxId: box.id});
+      box.canUndoOrder = false;
+      undo.remove();
+      if (result.ok && activeOrgBoxId === box.id) organizerNotice('已撤销排序');
+    };
     document.getElementById('orgToggleSearch').onclick = () => {
       orgSearchOpen = !orgSearchOpen;
       if (!orgSearchOpen) orgQuery = '';

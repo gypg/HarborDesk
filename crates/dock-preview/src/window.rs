@@ -27,6 +27,7 @@ mod startup_pref;
 mod theme_pref;
 mod theme_qa;
 mod tray;
+mod update_island;
 mod volume_flyout;
 mod window_preview;
 pub(crate) use window_preview::run_standalone as run_window_overview;
@@ -108,6 +109,7 @@ struct Ui {
     clock: Option<FrameClock>,
     tracking: bool,
     pressed: Option<input::Target>,
+    last_click_recent: bool,
     drop_hint: Option<file_drop::Hint>,
     drop_registered: bool,
     gesture: harbor_dock_pins::gesture::Gesture,
@@ -144,6 +146,8 @@ struct Ui {
     running_order: Vec<String>,
     running_signature: Vec<String>,
     recent: crate::running_apps::RecentApps,
+    show_recycle_bin: bool,
+    recycle_bin: crate::actions::RecycleBin,
 }
 
 impl Ui {
@@ -164,6 +168,7 @@ impl Ui {
         self.reduced = self.motion.reduced || system_reduced();
         self.reflection = shell.dock_reflection;
         self.recent.set_enabled(shell.dock_recent_apps);
+        self.show_recycle_bin = shell.dock_recycle_bin();
     }
 
     unsafe fn apply_look(&mut self, shell: &harbor_app_preferences::ShellState, material: bool, theme: bool) {
@@ -199,6 +204,7 @@ unsafe fn reload_preferences(h: HWND) {
     });
     if let Some(title) = title {
         SetWindowTextW(h, wide(title).as_ptr());
+        update_island::refresh(h);
         refresh(h);
     }
 }
@@ -251,23 +257,22 @@ unsafe fn sync_running_apps(h: HWND) {
         let recent = u.recent.visible(&pinned_keys, &windows);
         let mut sig: Vec<String> = apps.iter().map(|app| app.key.clone()).collect();
         sig.extend(recent.iter().map(|app| format!("recent:{}", app.key)));
-        let trash_count = if u.macos_style {
-            let (cnt, _) = crate::actions::query_recycle_bin();
-            sig.push(format!("macos_trash:{cnt}"));
-            cnt
+        let recycle_bin = if u.show_recycle_bin {
+            let label = tr(u.prefs.language, if u.macos_style { "废纸篓" } else { "回收站" }, "資源回收筒", "Recycle Bin");
+            let count = if u.action_log.is_none() { u.recycle_bin.poll() } else { 0 };
+            sig.push(format!("recycle:{label}:{count}"));
+            Some((label, count))
         } else {
-            sig.push("fusion".to_string());
-            0
+            sig.push("recycle:off".to_string());
+            None
         };
         if sig == u.running_signature {
             return u.scene.update_windows(windows).then_some(false);
         }
         u.running_signature = sig;
-        u.scene.set_trash_count(trash_count);
         u.selected = u.selected.filter(|&slot| u.scene.is_layout_item(slot));
-        let changed_width = u.scene.sync_running(&u.layout, &apps, &recent, windows, WIDTH as f32);
+        let changed_width = u.scene.sync_running(&u.layout, &apps, &recent, windows, recycle_bin, WIDTH as f32);
         sizing::publish_minimum(h, &u.scene);
-        u.scene.set_trash_count(trash_count);
         Some(changed_width)
     })
     .flatten();
@@ -1084,9 +1089,10 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             0
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+            let recent = with(|ui| std::mem::take(&mut ui.last_click_recent)).unwrap_or(false);
             if sizing::active() {
                 sizing::down(h, l, msg == WM_LBUTTONDBLCLK);
-            } else {
+            } else if msg != WM_LBUTTONDBLCLK || !recent {
                 input::down(h, l);
             }
             0
@@ -1224,6 +1230,18 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             if with(|u| u.clock.as_ref().is_some_and(|c| c.consume(w))) == Some(true) {
                 advance(h);
             }
+            0
+        }
+        harbor_studio::updater::island::CHANGED => {
+            update_island::changed(h, w != 0);
+            0
+        }
+        WM_TIMER if w == update_island::CHECK => {
+            update_island::check(h);
+            0
+        }
+        WM_TIMER if w == update_island::LAYOUT => {
+            update_island::refresh(h);
             0
         }
         WM_TIMER if w == TICK => {
@@ -1386,7 +1404,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             refresh(h);
             0
         }
-        WM_QUERYENDSESSION | WM_ENDSESSION if with(|ui| ui.action_log.is_none()) == Some(true) => {
+        WM_QUERYENDSESSION | WM_ENDSESSION if GetWindowLongPtrW(h, GWLP_USERDATA) != 0 => {
             let result = session::handle(h, msg, w != 0, true);
             if msg == WM_ENDSESSION && w != 0 {
                 harbor_studio::restore_preview_for_shutdown();
@@ -1396,8 +1414,9 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             result
         }
         WM_DESTROY => {
+            update_island::stop(h);
             file_drop::detach(h);
-            if with(|ui| ui.action_log.is_none()) == Some(true) {
+            if SetWindowLongPtrW(h, GWLP_USERDATA, 0) != 0 {
                 with(|ui| std::mem::take(&mut ui.session_watch));
                 let _ = session::release(h);
                 harbor_studio::restore_preview_for_shutdown();
@@ -1699,6 +1718,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             clock: None,
             tracking: false,
             pressed: None,
+            last_click_recent: false,
             drop_hint: None,
             drop_registered: false,
             gesture: Default::default(),
@@ -1739,9 +1759,12 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
             running_order: initial_running_order,
             running_signature: Vec::new(),
             recent: crate::running_apps::RecentApps::new(is_interactive(&how) && saved_shell.dock_recent_apps),
+            show_recycle_bin: saved_shell.dock_recycle_bin(),
+            recycle_bin: Default::default(),
         };
         UI.with(|s| *s.borrow_mut() = Some(state));
         let h = create()?;
+        SetWindowLongPtrW(h, GWLP_USERDATA, is_interactive(&how) as isize);
         let _desktop_guard = if is_interactive(&how) {
             match crate::desktop_guard::start() {
                 Ok(guard) => guard,
@@ -1798,6 +1821,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                     let _ = crate::actions::open_activity_island_in_process();
                 }
                 if with(|u| u.action_log.is_none()).unwrap_or(false) {
+                    update_island::start(h);
                     hotkeys::sync(h, saved_shell.global_hotkeys_enabled);
                     harbor_studio::restore_saved_glass_widgets();
                     harbor_studio::restore_saved_live_wallpaper_async();

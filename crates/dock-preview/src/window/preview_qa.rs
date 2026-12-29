@@ -64,6 +64,75 @@ pub(crate) unsafe fn test_windows(count: usize) -> Vec<HWND> {
 }
 
 #[test]
+fn running_click_restores_minimized_but_never_reopens_a_hidden_window() {
+    isolated_desktop(|| unsafe {
+        let hwnd = test_windows(1)[0];
+        let target = running_apps::WindowTarget::capture(hwnd).unwrap();
+        ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
+        assert_ne!(IsIconic(hwnd), 0);
+        running_apps::activate_or_toggle(target).unwrap();
+        assert_eq!(IsIconic(hwnd), 0);
+        ShowWindow(hwnd, SW_HIDE);
+        let result = running_apps::activate_or_toggle(target);
+        assert_eq!(IsWindowVisible(hwnd), 0);
+        assert!(result.is_err());
+        DestroyWindow(hwnd);
+    });
+}
+
+#[test]
+fn recent_double_click_does_not_activate_the_new_occupant_of_the_slot() {
+    unsafe fn check(dock: HWND) -> Result<(), String> {
+        let window = test_windows(1)[0];
+        let (running, windows) =
+            running_apps::enumerate(&mut HashMap::new(), &mut Vec::new(), &HashSet::new());
+        assert_eq!(running.len(), 1);
+        for classic in [false, true] {
+            for neighbor in [true, false] {
+                let mut recent = running.clone();
+                if neighbor {
+                    recent[0].exe_path.set_file_name("Other.exe");
+                    recent[0].key = running_apps::path_key(&recent[0].exe_path);
+                }
+                let center = with(|ui| {
+                    assert!(ui.action_log.is_some());
+                    ui.set_style(classic);
+                    ui.scene.sync_running(&ui.layout, &[], &recent, HashMap::new(), None, WIDTH as f32);
+                    let slot = ui.scene.order.iter().copied().find(|&slot| ui.scene.is_recent(slot)).unwrap();
+                    let bounds = ui.scene.slots[slot];
+                    bounds.x + bounds.width * 0.5
+                }).unwrap();
+                let viewport = view(dock);
+                let left = viewport.ox + viewport.px(center);
+                let top = viewport.oy + viewport.px(120.);
+                let position = left as u16 as LPARAM | (top as u16 as LPARAM) << 16;
+                SendMessageW(dock, WM_LBUTTONDOWN, 1, position);
+                SendMessageW(dock, WM_LBUTTONUP, 0, position);
+                with(|ui| {
+                    assert!(ui.scene.clear_launch());
+                    ui.scene.sync_running(&ui.layout, &running, &[], windows.clone(), None, WIDTH as f32);
+                });
+                let Some(input::Target::Item(slot)) = input::target(dock, left, top) else {
+                    panic!("the running app must occupy the former recent slot");
+                };
+                assert_eq!(with(|ui| ui.scene.running_hwnd(slot)), Some(Some(window)));
+                ShowWindow(window, SW_SHOWMINNOACTIVE);
+                SendMessageW(dock, WM_LBUTTONDBLCLK, 1, position);
+                SendMessageW(dock, WM_LBUTTONUP, 0, position);
+                assert_ne!(IsIconic(window), 0, "double click activated a running window");
+                assert_eq!(with(|ui| ui.scene.launching(slot)), Some(false));
+                SendMessageW(dock, WM_LBUTTONDOWN, 1, position);
+                SendMessageW(dock, WM_LBUTTONUP, 0, position);
+                assert_eq!(IsIconic(window), 0, "independent click must still restore");
+            }
+        }
+        DestroyWindow(window);
+        Ok(())
+    }
+    isolated_desktop(|| run(Run::HoverCheck(check)).unwrap());
+}
+
+#[test]
 fn independent_windows_survive_hidden_owner_and_delayed_title() {
     isolated_desktop(|| unsafe {
         let handles = test_windows(8);
@@ -136,7 +205,7 @@ fn closing_secondary_window_changes_snapshot_with_same_primary() {
             .find(|handle| *handle != primary)
             .unwrap();
         let mut scene = Scene::default();
-        scene.sync_running(&Default::default(), &apps, &[], before.clone(), 1440.0);
+        scene.sync_running(&Default::default(), &apps, &[], before.clone(), None, 1440.0);
         let item = scene
             .order
             .iter()

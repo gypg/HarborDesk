@@ -590,22 +590,23 @@ pub(crate) fn focus_window(target: WindowTarget) {
     }
 }
 
-pub(crate) fn activate_or_toggle(hwnd: HWND) -> Result<(), String> {
-    unsafe {
-        if hwnd == 0 || IsWindow(hwnd) == 0 {
-            return Err("该窗口已关闭".into());
-        }
-        if IsIconic(hwnd) != 0 {
-            ShowWindow(hwnd, SW_RESTORE);
-            SetForegroundWindow(hwnd);
-        } else if GetForegroundWindow() == hwnd {
-            ShowWindow(hwnd, SW_MINIMIZE);
-        } else {
-            ShowWindow(hwnd, SW_SHOW);
-            SetForegroundWindow(hwnd);
-        }
-        Ok(())
+pub(crate) fn activate_or_toggle(target: WindowTarget) -> Result<(), String> {
+    if !target.is_current() {
+        return Err("该窗口已关闭或收起".into());
     }
+    unsafe {
+        if IsHungAppWindow(target.hwnd) != 0 {
+            return Err("该窗口暂时没有响应".into());
+        }
+        if GetForegroundWindow() == target.hwnd && IsIconic(target.hwnd) == 0
+            && IsWindowEnabled(target.hwnd) != 0
+        {
+            ShowWindow(target.hwnd, SW_MINIMIZE);
+        } else {
+            focus_window(target);
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn close_window(hwnd: HWND) {

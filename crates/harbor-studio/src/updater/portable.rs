@@ -2,6 +2,46 @@ use super::{parse_sha256sums_for_file, ReleaseInfo, GITHUB_REPO, MAX_PACKAGE_BYT
 use serde_json::Value;
 
 impl ReleaseInfo {
+    pub(super) fn match_official_manifest(&self, assets: &[Value]) -> Option<Checksums> {
+        let tag = &self.tag_name;
+        let archive = &self.asset_name;
+        let base = format!("https://github.com/{GITHUB_REPO}/releases/download/{tag}");
+        if tag != &format!("v{}", self.version)
+            || archive != &format!("HarborDock-{}-windows-x64-public.zip", self.version)
+            || self.asset_url != format!("{base}/{archive}")
+            || self.sha256_url.as_ref() != Some(&self.manifest_url())
+        {
+            return None;
+        }
+        let uploaded = |name: &str| {
+            let mut matching = assets.iter().filter(|asset| asset["name"] == name);
+            let asset = matching.next()?;
+            let size = asset["size"].as_u64()?;
+            let digest = asset["digest"].as_str()?.strip_prefix("sha256:")?;
+            if matching.next().is_some()
+                || asset["state"] != "uploaded"
+                || asset["browser_download_url"] != format!("{base}/{name}")
+                || !(1..=MAX_PACKAGE_BYTES).contains(&size)
+                || digest.len() != 64
+                || !digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+            {
+                return None;
+            }
+            Some((size, digest.to_ascii_lowercase()))
+        };
+        let (size, package) = uploaded(archive)?;
+        let (_, executable) = uploaded("HarborDock.exe")?;
+        let (length, digest) = uploaded("SHA256SUMS.txt")?;
+        let sums = format!("{executable}  HarborDock.exe\n{package}  {archive}\n");
+        if size != self.asset_size
+            || length != sums.len() as u64
+            || super::sha256_bytes(sums.as_bytes()) != digest
+        {
+            return None;
+        }
+        Checksums::parse(&sums, archive)
+    }
+
     pub(super) fn prefer_smaller_portable(&mut self, assets: &[Value]) {
         if self.asset_name != "HarborDock.exe"
             || !(512 * 1024..=MAX_PACKAGE_BYTES).contains(&self.asset_size)
@@ -47,6 +87,7 @@ impl ReleaseInfo {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Checksums {
     pub package: String,
     executable: Option<String>,
@@ -77,6 +118,50 @@ impl Checksums {
 #[cfg(test)]
 mod tests {
     use super::super::*;
+
+    #[test]
+    fn reuse_requires_the_exact_official_zip_exe_and_manifest_digests() {
+        let tag = "v1.0.0-preview.13";
+        let archive = "HarborDock-1.0.0-preview.13-windows-x64-public.zip";
+        let executable = "ab".repeat(32);
+        let package = "cd".repeat(32);
+        let sums = format!("{executable}  HarborDock.exe\n{package}  {archive}\n");
+        let entry = |name: &str, size: usize, digest: &str| json!({
+            "name": name, "size": size, "state": "uploaded", "digest": format!("sha256:{digest}"),
+            "browser_download_url": format!("https://github.com/{GITHUB_REPO}/releases/download/{tag}/{name}")
+        });
+        let feed = json!({"tag_name": tag, "assets": [
+            entry(archive, 9_999_999, &package),
+            entry("HarborDock.exe", 25_000_000, &executable),
+            entry("SHA256SUMS.txt", sums.len(), &sha256_bytes(sums.as_bytes()))
+        ]});
+        let read = |raw: &Value, official| {
+            parse_release_feed(&raw.to_string(), true, official).unwrap().unwrap()
+        };
+        let release = read(&feed, true);
+        let checked = release.official_checksums.as_ref().unwrap();
+        assert_eq!(checked.package, package);
+        checked.verify_executable(&executable).unwrap();
+        assert!(checked.verify_executable(&package).is_err());
+        assert!(read(&feed, false).official_checksums.is_none());
+        let round_trip: ReleaseInfo = serde_json::from_value(json!(release)).unwrap();
+        assert!(round_trip.official_checksums.is_none());
+        for (index, field, value) in [
+            (0, "digest", Value::Null),
+            (1, "digest", json!(format!("sha256:{package}"))),
+            (2, "digest", json!("sha256:invalid")),
+            (2, "size", json!(123)),
+            (0, "state", json!("pending")),
+            (1, "browser_download_url", json!("https://example.invalid/HarborDock.exe")),
+        ] {
+            let mut changed = feed.clone();
+            changed["assets"][index][field] = value;
+            assert!(read(&changed, true).official_checksums.is_none());
+        }
+        let mut duplicate = feed.clone();
+        duplicate["assets"].as_array_mut().unwrap().push(feed["assets"][0].clone());
+        assert!(read(&duplicate, true).official_checksums.is_none());
+    }
 
     #[test]
     fn bundle_and_program_have_separate_checksums_when_both_are_published() {

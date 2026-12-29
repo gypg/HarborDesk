@@ -384,6 +384,10 @@ pub struct ShellState {
     pub dock_mode: DockMode,
     pub dock_recent_apps: bool,
     #[serde(deserialize_with = "optional_setting")]
+    pub fusion_recycle_bin: bool,
+    #[serde(deserialize_with = "optional_setting")]
+    pub classic_recycle_bin: bool,
+    #[serde(deserialize_with = "optional_setting")]
     pub fusion_corners: HotCorners,
     #[serde(deserialize_with = "optional_setting")]
     pub classic_corners: HotCorners,
@@ -468,6 +472,8 @@ impl Default for ShellState {
             desktop_scene: DesktopScene::Custom,
             dock_mode: DockMode::Desktop,
             dock_recent_apps: true,
+            fusion_recycle_bin: false,
+            classic_recycle_bin: true,
             fusion_corners: HotCorners::default(),
             classic_corners: HotCorners::default(),
             dock_edge: "bottom".to_string(),
@@ -519,6 +525,24 @@ impl ShellState {
     pub fn alternate_dock_profile(&self) -> bool {
         self.dock_original_macos
             .is_some_and(|original| original != (self.desktop_style == "macos"))
+    }
+
+    pub fn dock_recycle_bin(&self) -> bool {
+        if self.desktop_style == "macos" {
+            self.classic_recycle_bin
+        } else {
+            self.fusion_recycle_bin
+        }
+    }
+
+    pub fn set_dock_recycle_bin(&mut self, style: &str, enabled: bool) {
+        if self.desktop_style == style {
+            match style {
+                "fusion" => self.fusion_recycle_bin = enabled,
+                "macos" => self.classic_recycle_bin = enabled,
+                _ => {}
+            }
+        }
     }
 
     pub fn dock_wallpaper_tint(&self) -> bool {
@@ -948,6 +972,24 @@ mod tests {
         assert!(!reopened.dock_reflection);
         assert_eq!(saved["fusionDockSize"], original["fusionDockSize"]);
         assert_eq!(saved["classicDockSize"], original["classicDockSize"]);
+    }
+
+    #[test]
+    fn recycle_bin_keeps_legacy_layout_and_saves_each_style_independently() {
+        let root = temp_root("style-recycle");
+        let mut state: ShellState = serde_json::from_str(r#"{"desktopStyle":"fusion"}"#).unwrap();
+        assert!(!state.dock_recycle_bin());
+        state.set_dock_recycle_bin("fusion", true);
+        state.set_desktop_style(true);
+        assert!(state.dock_recycle_bin());
+        state.set_dock_recycle_bin("fusion", false);
+        state.set_dock_recycle_bin("macos", false);
+        save_in(&root, &state).unwrap();
+        let mut reopened = load_in(&root);
+        fs::remove_dir_all(&root).unwrap();
+        assert!(!reopened.dock_recycle_bin());
+        reopened.set_desktop_style(false);
+        assert!(reopened.dock_recycle_bin());
     }
 
     #[test]

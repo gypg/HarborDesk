@@ -272,6 +272,33 @@ pub(super) mod tests {
         });
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn concurrent_snapshots_do_not_report_missing_data_during_replacement() {
+        isolated(|path| {
+            let save = |index: usize| update_in(path, |data| {
+                data.moment_photos = vec![format!("{index}.png")];
+                Ok(())
+            }).unwrap();
+            save(0);
+            std::thread::scope(|scope| {
+                let writer = scope.spawn(|| {
+                    for index in 1..=24 {
+                        let reader = File::open(path).unwrap();
+                        save(index);
+                        drop(reader);
+                    }
+                });
+                while !writer.is_finished() {
+                    let snapshot = read_status(path);
+                    assert!(snapshot.warning.is_none(), "{:?}", snapshot.warning);
+                    assert_eq!(snapshot.data.moment_photos.len(), 1);
+                }
+            });
+            assert_eq!(read_status(path).data.moment_photos, ["24.png"]);
+        });
+    }
+
     #[test]
     fn concurrent_windows_merge_different_fields_reject_stale_same_field() {
         isolated(|path| {

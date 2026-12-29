@@ -4,7 +4,7 @@ use std::{path::PathBuf, process::Command, ptr::null};
 use windows_sys::Win32::{
     Foundation::{HWND, POINT},
     UI::{
-        Shell::{DragFinish, DragQueryFileW, DragQueryPoint, ShellExecuteW, HDROP},
+        Shell::{DragFinish, DragQueryFileW, DragQueryPoint, ShellExecuteW, HDROP, SHEmptyRecycleBinW, SHQueryRecycleBinW, SHQUERYRBINFO},
         WindowsAndMessaging::*,
     },
 };
@@ -277,35 +277,40 @@ pub(crate) fn close_managed_windows() {
     harbor_studio::close_all_glass_widgets_preserve_session();
 }
 
-#[repr(C)]
-struct ShQueryRbInfo {
-    cb_size: u32,
-    i64_size: i64,
-    i64_num_items: i64,
+#[derive(Default)]
+pub(crate) struct RecycleBin {
+    count: u64,
+    checked: Option<std::time::Instant>,
+    pending: Option<std::thread::JoinHandle<Option<u64>>>,
 }
 
-const _: () = assert!(std::mem::size_of::<ShQueryRbInfo>() == 24);
+impl RecycleBin {
+    pub(crate) fn invalidate(&mut self) {
+        self.checked = None;
+    }
 
-#[link(name = "shell32")]
-extern "system" {
-    fn SHQueryRecycleBinW(psz_root_path: *const u16, p_sh_query_rb_info: *mut ShQueryRbInfo) -> i32;
-    fn SHEmptyRecycleBinW(hwnd: windows_sys::Win32::Foundation::HWND, psz_root_path: *const u16, dw_flags: u32) -> i32;
-}
-
-/// Returns `(item_count, total_bytes)` currently in the Windows Recycle Bin.
-pub(crate) fn query_recycle_bin() -> (u64, u64) {
-    unsafe {
-        let mut info = ShQueryRbInfo {
-            cb_size: std::mem::size_of::<ShQueryRbInfo>() as u32,
-            i64_size: 0,
-            i64_num_items: 0,
-        };
-        let hr = SHQueryRecycleBinW(null(), &mut info);
-        if hr >= 0 {
-            (info.i64_num_items.max(0) as u64, info.i64_size.max(0) as u64)
-        } else {
-            (0, 0)
+    pub(crate) fn poll(&mut self) -> u64 {
+        if let Some(job) = self.pending.take_if(|job| job.is_finished()) {
+            if let Ok(Some(count)) = job.join() {
+                self.count = count;
+            }
         }
+        if self.pending.is_none() && self.checked.is_none_or(|time| time.elapsed().as_secs() >= 5) {
+            self.checked = Some(std::time::Instant::now());
+            self.pending = std::thread::Builder::new()
+                .name("harbor-bin-count".into())
+                .spawn(|| {
+                    let mut info = SHQUERYRBINFO {
+                        cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32,
+                        i64Size: 0,
+                        i64NumItems: 0,
+                    };
+                    let result = unsafe { SHQueryRecycleBinW(null(), &mut info) };
+                    (result >= 0).then_some(info.i64NumItems.max(0) as u64)
+                })
+                .ok();
+        }
+        self.count
     }
 }
 
@@ -317,6 +322,9 @@ pub(crate) fn open_recycle_bin() {
 
 /// Invokes Windows' native confirmation prompt to empty the Recycle Bin cleanly on a worker thread.
 pub(crate) fn empty_recycle_bin_async(dock_hwnd: windows_sys::Win32::Foundation::HWND) {
+    if harbor_app_preferences::trial::active() {
+        return;
+    }
     let hwnd_val = dock_hwnd as isize;
     let _ = std::thread::Builder::new()
         .name("harbor-empty-trash".into())
@@ -332,23 +340,19 @@ pub(crate) fn recycle_files(
 ) -> Result<usize, String> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::Shell::{
-        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_SILENT, FO_DELETE,
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NO_CONNECTED_ELEMENTS, FOF_NORECURSEREPARSE, FOF_WANTNUKEWARNING, FO_DELETE,
         SHFILEOPSTRUCTW,
     };
+    harbor_app_preferences::trial::require_daily()?;
     if paths.is_empty() {
-        return Err("没有可移入废纸篓的文件。".into());
+        return Err("没有可移入回收站的文件。".into());
     }
     let mut wide_list: Vec<u16> = Vec::new();
-    for p in paths {
-        let os = p.as_os_str();
-        if os.is_empty() {
-            continue;
-        }
-        wide_list.extend(os.encode_wide());
+    for path in paths {
+        let source = harbor_dock_pins::checked_item(path, path.is_dir())?;
+        source.file_name().ok_or("请勿移入整个磁盘。")?;
+        wide_list.extend(source.as_os_str().encode_wide());
         wide_list.push(0);
-    }
-    if wide_list.is_empty() {
-        return Err("拖入的文件路径无效。".into());
     }
     wide_list.push(0); // double NUL terminator required by SHFileOperationW
     let mut op = SHFILEOPSTRUCTW {
@@ -356,7 +360,7 @@ pub(crate) fn recycle_files(
         wFunc: FO_DELETE,
         pFrom: wide_list.as_ptr(),
         pTo: null(),
-        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT) as u16,
+        fFlags: (FOF_ALLOWUNDO | FOF_NO_CONNECTED_ELEMENTS | FOF_NORECURSEREPARSE | FOF_WANTNUKEWARNING) as u16,
         fAnyOperationsAborted: 0,
         hNameMappings: std::ptr::null_mut(),
         lpszProgressTitle: null(),
@@ -365,9 +369,9 @@ pub(crate) fn recycle_files(
     if code == 0 && op.fAnyOperationsAborted == 0 {
         Ok(paths.len())
     } else if op.fAnyOperationsAborted != 0 {
-        Err("已取消移入废纸篓。".into())
+        Err("已取消移入回收站。".into())
     } else {
-        Err(format!("移入废纸篓失败（错误码 {code}）。"))
+        Err(format!("移入回收站失败（错误码 {code}）。"))
     }
 }
 pub fn primary(i: usize) -> Option<Action> {
@@ -397,7 +401,7 @@ pub fn execute(
         Edge(p) => crate::edge::launch(p),
         EdgeHistory => crate::edge::open_history(),
         EdgeDocuments => launch_child("--edge-documents", "Edge 系统文档"),
-        Updates => open_studio_page_in_process("settings"),
+        Updates => open_studio_page_in_process("updates"),
         Account => open_studio_page_in_process("settings"),
         Capture => launch_child("--capture", "截图与标注"),
         ActivityIsland => open_activity_island_in_process(),

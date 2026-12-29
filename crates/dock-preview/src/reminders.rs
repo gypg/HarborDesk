@@ -10,13 +10,6 @@ pub fn background() -> Result<harbor_task_series::reminders::Background, String>
     ))
 }
 
-#[cfg(windows)]
-pub fn update_session(current_version: &str) -> Result<harbor_update_panel::session::HostSession, String> {
-    let local = harbor_app_preferences::local_app_data_from_env()
-        .ok_or("找不到选定的本地应用配置目录")?;
-    harbor_update_panel::session::HostSession::start(current_version, local)
-}
-
 pub fn check_store(directory: &Path) -> Result<usize, String> {
     if !directory.is_absolute() { return Err("待办检查需要绝对配置目录".into()); }
     let store = harbor_todo_core::Store::open(directory).map_err(|e| e.to_string())?;

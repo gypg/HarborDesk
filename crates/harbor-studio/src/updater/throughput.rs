@@ -1,6 +1,6 @@
 use super::{
-    http_get_buffer, AtomicBool, AtomicOrdering, BTreeMap, ChannelProbeEntry, ChannelProbePlanItem,
-    DownloadCandidate, ReleaseInfo,
+    http_get_buffer, AtomicBool, AtomicOrdering, BTreeMap, ByteRange, ChannelProbeEntry,
+    ChannelProbePlanItem, DownloadCandidate, ReleaseInfo,
 };
 use std::{
     cmp::Reverse,
@@ -32,33 +32,63 @@ fn failed(error: String) -> ChannelProbeEntry {
     }
 }
 
+pub(super) struct Selection {
+    pub(super) speed_bps: u64,
+    pub(super) body_bps: u64,
+    pub(super) total: u64,
+    pub(super) prefix: Vec<u8>,
+}
+
+impl Selection {
+    fn estimated_ms(&self) -> u64 {
+        let prefix = self.prefix.len() as u64;
+        let remaining = self.total.saturating_sub(prefix);
+        prefix * 1000 / self.speed_bps.max(1)
+            + remaining * 1000 / self.body_bps.clamp(1, 4 * 1024 * 1024)
+    }
+}
+
 fn sample(
     item: &ChannelProbePlanItem,
     size: u64,
     zip: bool,
     length: usize,
     stop: &AtomicBool,
-) -> Result<ChannelProbeEntry, String> {
+) -> Result<(ChannelProbeEntry, Selection), String> {
     let started = Instant::now();
-    let (bytes, first_byte) = http_get_buffer(
+    let response = http_get_buffer(
         &item.url,
         length,
         &item.transport,
         TIMEOUT.as_millis() as i32,
-        Some((size, stop)),
+        Some(ByteRange {
+            start: 0,
+            total: size,
+            stopped: &|| stop.load(AtomicOrdering::Relaxed),
+            receive: None,
+        }),
     )?;
     let elapsed = started.elapsed().as_micros().max(1);
     let signature: &[u8] = if zip { b"PK\x03\x04" } else { b"MZ" };
-    if !bytes.starts_with(signature) {
+    if !response.body.starts_with(signature) {
         return Err("测速分段不是预期的安装包格式".into());
     }
-    Ok(ChannelProbeEntry {
+    let rate = |micros: u128| (response.body.len() as u128 * 1_000_000 / micros.max(1)) as u64;
+    let speed_bps = rate(elapsed);
+    let body_bps = rate(elapsed.saturating_sub(u128::from(response.first_byte_ms) * 1000));
+    let entry = ChannelProbeEntry {
         ok: true,
         status: "ready".into(),
-        latency_ms: Some(first_byte),
-        speed_bps: Some((bytes.len() as u128 * 1_000_000 / elapsed) as u64),
+        latency_ms: Some(response.first_byte_ms),
+        speed_bps: Some(speed_bps),
         ..Default::default()
-    })
+    };
+    Ok((entry, Selection {
+        speed_bps,
+        body_bps,
+        total: response.total,
+        prefix: response.body,
+    }))
 }
 
 pub(super) fn measure(
@@ -66,11 +96,20 @@ pub(super) fn measure(
     asset: Option<&ReleaseInfo>,
     download_cancel: Option<&AtomicBool>,
 ) -> BTreeMap<String, ChannelProbeEntry> {
+    race(plan, asset, download_cancel).0
+}
+
+fn race(
+    plan: &[ChannelProbePlanItem],
+    asset: Option<&ReleaseInfo>,
+    download_cancel: Option<&AtomicBool>,
+) -> (BTreeMap<String, ChannelProbeEntry>, BTreeMap<String, Selection>) {
     let size = asset.map_or(0, |release| release.asset_size);
     let zip =
         asset.is_some_and(|release| release.asset_name.to_ascii_lowercase().ends_with(".zip"));
     let cancelled = || download_cancel.is_some_and(|flag| flag.load(AtomicOrdering::Relaxed));
     let mut results = BTreeMap::new();
+    let mut samples = BTreeMap::new();
     for batch in plan.chunks(PARALLEL_LIMIT) {
         if cancelled() {
             break;
@@ -84,8 +123,7 @@ pub(super) fn measure(
             let _ = std::thread::Builder::new()
                 .name("harbor-update-sample".into())
                 .spawn(move || {
-                    let result =
-                        sample(&item, size, zip, SAMPLE_BYTES, &stop).unwrap_or_else(failed);
+                    let result = sample(&item, size, zip, SAMPLE_BYTES, &stop);
                     let _ = sender.send((item.key, result));
                 });
         }
@@ -93,11 +131,16 @@ pub(super) fn measure(
         while !cancelled() && Instant::now() < deadline {
             let wait = deadline.saturating_duration_since(Instant::now());
             match receiver.recv_timeout(wait.min(Duration::from_millis(100))) {
-                Ok((key, entry)) => {
-                    if entry.ok && download_cancel.is_some() {
-                        deadline = deadline.min(Instant::now() + Duration::from_millis(350));
+                Ok((key, Ok((entry, selection)))) => {
+                    if download_cancel.is_some() {
+                        let grace = if selection.body_bps < 1024 * 1024 { 500 } else { 100 };
+                        deadline = deadline.min(Instant::now() + Duration::from_millis(grace));
+                        samples.insert(key.clone(), selection);
                     }
                     results.insert(key, entry);
+                }
+                Ok((key, Err(error))) => {
+                    results.insert(key, failed(error));
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => continue,
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -110,7 +153,7 @@ pub(super) fn measure(
                 .or_insert_with(|| failed("测速超时".into()));
         }
     }
-    results
+    (results, samples)
 }
 
 fn automatic_plan(candidates: &[DownloadCandidate]) -> Vec<ChannelProbePlanItem> {
@@ -132,14 +175,17 @@ pub(super) fn select(
     candidates: &mut [DownloadCandidate],
     asset: &ReleaseInfo,
     cancel: &AtomicBool,
-) -> Option<u64> {
+) -> Option<Selection> {
     if asset.asset_size != 0 && asset.asset_size < SAMPLE_BYTES as u64 {
         return None;
     }
     let plan = automatic_plan(candidates);
-    let results = measure(&plan, Some(asset), Some(cancel));
-    candidates.sort_by_key(|item| rank(results.get(&item.id)));
-    results.get(&candidates.first()?.id)?.speed_bps
+    let (results, mut samples) = race(&plan, Some(asset), Some(cancel));
+    candidates.sort_by_key(|item| {
+        let estimate = samples.get(&item.id).map_or(u64::MAX, Selection::estimated_ms);
+        (estimate, rank(results.get(&item.id)))
+    });
+    samples.remove(&candidates.first()?.id)
 }
 
 pub(super) struct Switch {
@@ -151,6 +197,14 @@ pub(super) struct Switch {
 }
 
 impl Switch {
+    pub(super) fn from_contiguous(mut self, committed: u64) -> Option<Self> {
+        if self.offset.saturating_sub(committed) > CONFIRM_BYTES as u64 {
+            return None;
+        }
+        self.offset = committed;
+        Some(self)
+    }
+
     pub(super) fn schedule(
         self,
         pending: &mut Vec<DownloadCandidate>,
@@ -185,6 +239,7 @@ pub(super) struct Watch<'a> {
     zip: bool,
     window: Option<(Instant, u64)>,
     confirmation: Option<Confirmation>,
+    checks_left: u8,
 }
 
 fn worth_checking(current: u64, remaining: u64) -> bool {
@@ -198,6 +253,7 @@ impl<'a> Watch<'a> {
             zip: asset.asset_name.to_ascii_lowercase().ends_with(".zip"),
             window: None,
             confirmation: None,
+            checks_left: 2,
         }
     }
 
@@ -217,10 +273,8 @@ impl<'a> Watch<'a> {
             let _ = std::thread::Builder::new()
                 .name("harbor-update-confirm".into())
                 .spawn(move || {
-                    if let Ok(entry) = sample(&item, total, zip, CONFIRM_BYTES, &stop) {
-                        if let Some(rate) = entry.speed_bps {
-                            let _ = sender.send((index, rate));
-                        }
+                    if let Ok((_, selection)) = sample(&item, total, zip, CONFIRM_BYTES, &stop) {
+                        let _ = sender.send((index, selection.speed_bps));
                     }
                 });
         }
@@ -246,7 +300,8 @@ impl<'a> Watch<'a> {
         }
         let mut current = (done.saturating_sub(offset) as f64 / elapsed.as_secs_f64()) as u64;
         let Some(check) = &self.confirmation else {
-            if worth_checking(current, remaining) {
+            if self.checks_left > 0 && worth_checking(current, remaining) {
+                self.checks_left -= 1;
                 self.confirmation = Some(self.confirm(total, done));
             } else {
                 self.window = Some((now, done));
@@ -254,16 +309,16 @@ impl<'a> Watch<'a> {
             return None;
         };
         let probing = now.duration_since(check.started);
-        if probing >= TIMEOUT {
-            self.alternatives = &[];
-            self.confirmation = None;
-            return None;
-        }
         if probing >= Duration::from_secs(1) {
             current = current
                 .max((done.saturating_sub(check.offset) as f64 / probing.as_secs_f64()) as u64);
         }
-        let (index, faster) = check.speeds.try_iter().max_by_key(|entry| entry.1)?;
+        let best = check.speeds.try_iter().max_by_key(|entry| entry.1);
+        if probing >= TIMEOUT {
+            self.window = Some((now, done));
+            self.confirmation = None;
+        }
+        let (index, faster) = best?;
         (worth_checking(current, remaining) && faster >= (current * 2).max(64 * 1024)).then_some(
             Switch {
                 index,
@@ -284,6 +339,34 @@ mod tests {
     };
 
     #[test]
+    fn large_packages_favor_sustained_body_speed_over_a_short_handshake() {
+        let sample = |total, speed_bps, body_bps| Selection {
+            total,
+            speed_bps,
+            body_bps,
+            prefix: vec![0; SAMPLE_BYTES],
+        };
+        for total in [SAMPLE_BYTES as u64, 10_056_398] {
+            let early = sample(total, 220_000, 400_000);
+            let sustained = sample(total, 90_000, 2_500_000);
+            assert_eq!(early.estimated_ms() < sustained.estimated_ms(), total == SAMPLE_BYTES as u64);
+        }
+    }
+
+    #[test]
+    fn route_change_does_not_throw_away_large_out_of_order_ranges() {
+        let change = || Switch {
+            index: 0,
+            current: 47_000,
+            faster: 157_000,
+            total: 10_056_398,
+            offset: 8_699_086,
+        };
+        assert!(change().from_contiguous(3_703_656).is_none());
+        assert_eq!(change().from_contiguous(8_699_000).unwrap().offset, 8_699_000);
+    }
+
+    #[test]
     fn fast_short_and_nearly_complete_downloads_keep_their_route() {
         assert!(!worth_checking(256 * 1024, 20 * 1024 * 1024));
         assert!(!worth_checking(12 * 1024, 1024 * 1024 - 1));
@@ -302,6 +385,7 @@ mod tests {
         let mut watch = Watch {
             alternatives: &routes,
             zip: true,
+            checks_left: 1,
             window: Some((now - Duration::from_secs(10), 0)),
             confirmation: Some(Confirmation {
                 started: now - Duration::from_secs(2),
@@ -319,6 +403,29 @@ mod tests {
         assert!(watch.observe(1_500_000, 10_000_000).is_none());
         drop(watch);
         assert!(stop.load(AtomicOrdering::Acquire));
+    }
+
+    #[test]
+    fn a_stalled_read_still_uses_a_completed_backup_measurement() {
+        let routes =
+            build_download_candidates("https://github.com/example", &ShellState::default(), "");
+        let now = Instant::now();
+        let (sender, speeds) = mpsc::channel();
+        let mut watch = Watch {
+            alternatives: &routes,
+            zip: true,
+            checks_left: 1,
+            window: Some((now - SLOW_WINDOW - TIMEOUT, 0)),
+            confirmation: Some(Confirmation {
+                started: now - TIMEOUT,
+                offset: 300_000,
+                stop: Arc::new(AtomicBool::new(false)),
+                speeds,
+            }),
+        };
+        sender.send((0, 500_000)).unwrap();
+        assert_eq!(watch.observe(350_000, 8_000_000).unwrap().offset, 350_000);
+        assert!(watch.confirmation.is_none());
     }
 
     #[test]
@@ -452,8 +559,10 @@ mod tests {
         ).unwrap().unwrap();
         asset.asset_size = 131072;
         asset.asset_name = "HarborDock.exe".into();
-        let speed = select(&mut candidates, &asset, &AtomicBool::new(false));
-        assert!(speed.is_some_and(|value| value > 0));
+        let selected = select(&mut candidates, &asset, &AtomicBool::new(false)).unwrap();
+        assert!(selected.speed_bps > 0);
+        assert_eq!(selected.prefix.len(), SAMPLE_BYTES);
+        assert_eq!(selected.total, 131072);
         assert_eq!(candidates.map(|item| item.id), ["fast", "slow", "cut"]);
     }
 }

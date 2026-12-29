@@ -4,19 +4,16 @@ use std::{
     mem::{size_of, zeroed},
     path::{Path, PathBuf},
     sync::Mutex,
+    time::Duration,
 };
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, INVALID_HANDLE_VALUE},
-    Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
     System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
         TH32CS_SNAPPROCESS,
     },
     UI::WindowsAndMessaging::{
-        GetLastActivePopup, GetWindow, GetWindowLongW, GetWindowTextLengthW,
-        GetWindowThreadProcessId, IsIconic, IsWindowVisible, MessageBoxW, SetForegroundWindow,
-        ShowWindowAsync, GWL_EXSTYLE, GW_OWNER, MB_ICONINFORMATION, MB_OK, SW_RESTORE, SW_SHOW,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        GetWindowThreadProcessId, IsWindowVisible, MessageBoxW, MB_ICONINFORMATION, MB_OK,
     },
 };
 
@@ -74,43 +71,19 @@ fn resident_pids(path: &Path) -> Result<(Vec<u32>, bool), String> {
     Ok((pids, ambiguous || inaccessible))
 }
 
-fn restore_previous(path: &Path, (hwnd, pid): PreviousWindow, allow_hidden: bool) -> bool {
-    let mut owner = 0;
-    let mut cloaked = 0u32;
-    unsafe {
-        if hwnd == 0 || GetWindowThreadProcessId(hwnd, &mut owner) == 0 || owner != pid
-            || (!allow_hidden && IsWindowVisible(hwnd) == 0)
-            || GetWindow(hwnd, GW_OWNER) != 0 || GetWindowTextLengthW(hwnd) == 0
-            || GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) != 0
-            || !matches_path(pid, path)
-        {
-            return false;
-        }
-        DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED as u32, (&mut cloaked as *mut u32).cast(), size_of::<u32>() as u32);
-        if cloaked != 0 {
-            return false;
-        }
-        let popup = GetLastActivePopup(hwnd);
-        let target = if popup != 0 && IsWindowVisible(popup) != 0
-            && GetWindowThreadProcessId(popup, &mut owner) != 0 && owner == pid
-        {
-            popup
-        } else {
-            hwnd
-        };
-        if ShowWindowAsync(hwnd, if IsIconic(hwnd) != 0 { SW_RESTORE } else { SW_SHOW }) == 0 {
-            return false;
-        }
-        SetForegroundWindow(target);
-        true
-    }
+enum LaunchSource {
+    Recent(Option<PreviousWindow>),
+    Pinned,
+    Launcher,
 }
 
-fn recall(program: &Program, previous: Option<PreviousWindow>, pinned: bool) -> Result<bool, String> {
+fn recall(program: &Program, source: LaunchSource) -> Result<bool, String> {
+    let previous = match source {
+        LaunchSource::Recent(target) => target,
+        _ => None,
+    };
     let path = program.executable();
-    if previous.is_some_and(|target| restore_previous(path, target, false))
-        || program.activate_visible(pinned)?.is_some()
-    {
+    if program.activate_visible_with_hint(matches!(source, LaunchSource::Pinned), previous)?.is_some() {
         return Ok(true);
     }
     let names = aliases(path);
@@ -123,11 +96,28 @@ fn recall(program: &Program, previous: Option<PreviousWindow>, pinned: bool) -> 
     if pids.is_empty() {
         return Ok(false);
     }
-    let outcome = recall_program(path, &pids, last_pid, if ambiguous { &[] } else { names });
-    if matches!(outcome, Ok(true)) || previous.is_some_and(|target| restore_previous(path, target, true)) {
+    let invoke = || recall_program(path, &pids, last_pid, if ambiguous { &[] } else { names });
+    let recent_resident = matches!(source, LaunchSource::Recent(_)) && !names.is_empty();
+    let mut invoked = invoke()?;
+    if !invoked && recent_resident {
+        std::thread::sleep(Duration::from_millis(280));
+        if program.activate_visible_with_hint(false, previous)?.is_some() {
+            return Ok(true);
+        }
+        invoked = invoke()?;
+    }
+    if invoked {
+        if recent_resident && names != ["steam"] {
+            for delay in [40, 100, 200, 350, 600] {
+                std::thread::sleep(Duration::from_millis(delay));
+                if program.has_visible_window() {
+                    return Ok(true);
+                }
+            }
+            return Err(format!("{} 暂未恢复可操作的窗口，请从「后台托盘」打开。", program.title()));
+        }
         return Ok(true);
     }
-    outcome?;
     if !names.is_empty() {
         return Err(format!("{} 仍在后台，请从「后台托盘」选择对应图标。", program.title()));
     }
@@ -156,8 +146,7 @@ fn open_recent_target(path: &Path, previous: Option<PreviousWindow>) -> Result<(
     let executable = harbor_dock_pins::checked_item(path, false)?;
     let program = Program::resolve(&executable)?;
     if executable.file_name().is_some_and(|name| name.eq_ignore_ascii_case("steamwebhelper.exe")) {
-        if previous.is_some_and(|target| restore_previous(&executable, target, false))
-            || program.activate_visible(false)?.is_some() {
+        if program.activate_visible_with_hint(false, previous)?.is_some() {
             return Ok(());
         }
         if let Some(client) = steam_client(&executable) {
@@ -165,13 +154,12 @@ fn open_recent_target(path: &Path, previous: Option<PreviousWindow>) -> Result<(
                 return open_launcher_entry(&shortcut);
             }
             if let Ok(running) = Program::resolve(&client) {
-                if recall(&running, None, false)? { return Ok(()); }
+                if recall(&running, LaunchSource::Recent(None))? { return Ok(()); }
             }
         }
-        if previous.is_some_and(|target| restore_previous(&executable, target, true)) { return Ok(()); }
         return Err("Steam 辅助窗口已关闭，请从启动台打开 Steam。".into());
     }
-    if recall(&program, previous, false)? {
+    if recall(&program, LaunchSource::Recent(previous))? {
         return Ok(());
     }
     matching_shortcut(&executable).unwrap_or(program).open_interactive()
@@ -179,7 +167,7 @@ fn open_recent_target(path: &Path, previous: Option<PreviousWindow>) -> Result<(
 
 pub fn open_launcher_entry(program: &Program) -> Result<(), String> {
     if program.arguments().is_empty() && !aliases(program.executable()).is_empty()
-        && recall(program, None, false)?
+        && recall(program, LaunchSource::Launcher)?
     {
         return Ok(());
     }
@@ -230,7 +218,7 @@ pub fn open_recent(host: HWND, path: PathBuf, previous: Option<PreviousWindow>) 
 pub fn open_pinned(host: HWND, program: &Program) -> Result<(), String> {
     let program = program.clone();
     dispatch(host, program.source().to_owned(), move || {
-        if recall(&program, None, true)? {
+        if recall(&program, LaunchSource::Pinned)? {
             return Ok(());
         }
         program.open_interactive()
@@ -256,14 +244,16 @@ mod tests {
     #[test]
     #[ignore = "Requires an owned resident window on an isolated desktop under HARBORDOCK_RESIDENT_FIXTURE"]
     fn resident_recall_probe() {
-        use std::{fs, time::{Duration, Instant}};
+        use std::{fs, time::Instant};
         let root = PathBuf::from(std::env::var_os("HARBORDOCK_RESIDENT_FIXTURE").unwrap());
         assert!(root.is_absolute());
         assert_eq!(std::env::var_os("LOCALAPPDATA").unwrap(), root.join("local").as_os_str());
         assert_eq!(std::env::var_os("USERPROFILE").unwrap(), root.as_os_str());
         let receipt = root.join("recent-result.log");
         assert!(!receipt.exists());
-        let path = root.join("Desktop").join("Steam++.exe");
+        let qq = root.join("Desktop").join("QQ.exe");
+        let test_qq = qq.is_file();
+        let path = if test_qq { qq } else { root.join("Desktop").join("Steam++.exe") };
         let log = fs::read_to_string(root.join("fixture.log")).unwrap();
         let ready = log.lines().find_map(|line| line.strip_prefix("ready=")).unwrap();
         let (owner, window) = ready.split_once(':').unwrap();
@@ -279,26 +269,65 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(20));
             }
         };
+        let command = |action: &str| {
+            let ack = format!("ack={action}");
+            let received = || fs::read_to_string(root.join("fixture.log")).unwrap().lines()
+                .filter(|line| *line == ack).count();
+            let before = received();
+            fs::write(root.join("command.txt"), action).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while received() == before {
+                assert!(Instant::now() < deadline, "{action}");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
         wait(false);
+        if test_qq {
+            assert!(matches_path(previous.1, &path));
+            assert_eq!(unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetShellWindow() }, 0);
+            let nested = harbor_tray_bridge::read_items().unwrap().into_iter()
+                .find(|item| item.name == "NestedApp").unwrap();
+            harbor_tray_bridge::invoke_default(nested.identity.as_ref().unwrap()).unwrap();
+        }
         open_recent_target(&path, Some(previous)).unwrap();
         wait(true);
+        if test_qq {
+            command("use");
+            assert!(fs::read_to_string(root.join("fixture.log")).unwrap().contains("input=accepted"));
+        }
         open_recent_target(&path, Some(previous)).unwrap();
         let log = fs::read_to_string(root.join("fixture.log")).unwrap();
         assert_eq!(log.matches("clicked=103").count(), 1);
-        fs::write(root.join("command.txt"), "hide").unwrap();
+        command("hide");
         wait(false);
-        fs::write(root.join("command.txt"), "replace").unwrap();
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !fs::read_to_string(root.join("fixture.log")).unwrap().contains("ack=replace") {
-            assert!(Instant::now() < deadline);
-            std::thread::sleep(Duration::from_millis(20));
+        command("replace");
+        let program = Program::resolve(&path).unwrap();
+        assert!(program.activate_visible_with_hint(false, Some((previous.0, 0))).unwrap().is_none());
+        let missing = open_recent_target(&path, Some(previous));
+        std::thread::sleep(Duration::from_millis(180));
+        assert_eq!(unsafe { IsWindowVisible(previous.0) }, 0, "{missing:?}");
+        assert!(missing.is_err());
+        if test_qq {
+            command("late");
+            open_recent_target(&path, Some(previous)).unwrap();
+            wait(true);
+            command("use");
+            assert_eq!(fs::read_to_string(root.join("fixture.log")).unwrap().matches("input=accepted").count(), 2);
+            command("hide");
+            wait(false);
+            command("ignore");
+            assert!(open_recent_target(&path, None).unwrap_err().contains("暂未恢复"));
+            assert_eq!(unsafe { IsWindowVisible(previous.0) }, 0);
+            command("second");
+            assert!(open_recent_target(&path, Some(previous)).unwrap_err().contains("多个"));
+            assert_eq!(unsafe { IsWindowVisible(previous.0) }, 0);
         }
-        assert!(!restore_previous(&path, (previous.0, 0), true));
-        open_recent_target(&path, Some(previous)).unwrap();
-        wait(true);
         let log = fs::read_to_string(root.join("fixture.log")).unwrap();
-        assert_eq!(log.matches("clicked=").count(), 1);
+        if test_qq {
+            assert_eq!(log.matches("clicked=105").count(), 1);
+        }
+        assert_eq!(log.matches("clicked=").count(), if test_qq { 4 } else { 1 });
         assert!(!log.contains("launched="));
-        fs::write(receipt, "recent: tray, visible, stale pid, preserved main window without icon = done").unwrap();
+        fs::write(receipt, "recent: tray, visible, stale pid, no forced hidden window = done").unwrap();
     }
 }

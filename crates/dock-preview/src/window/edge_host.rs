@@ -960,7 +960,7 @@ mod tests {
         let mut scene = Scene::from_layout(&layout);
         for classic in [false, true] {
             scene.set_macos_style(classic);
-            scene.sync_running(&layout, running, recent, WindowGroups::new(), WIDTH as f32);
+            scene.sync_running(&layout, running, recent, WindowGroups::new(), Some(("回收站", 1)), WIDTH as f32);
             assert_eq!(scene.visible_running_keys().len(), MAX_RUNNING_APPS);
             assert_eq!(scene.order.iter().filter(|&&slot| scene.is_separator(slot)).count(), 3);
             assert_eq!(scene.order.iter().filter(|&&slot| scene.is_recent(slot)).count(), 3);

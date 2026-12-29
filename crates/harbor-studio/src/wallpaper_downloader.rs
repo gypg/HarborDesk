@@ -32,7 +32,7 @@ impl Default for DownloadOptions {
         Self {
             max_connections: 8,
             chunk_min_bytes: 512 * 1024,
-            chunk_max_bytes: 2 * 1024 * 1024,
+            chunk_max_bytes: 4 * 1024 * 1024,
             target_chunks: 24,
             max_chunk_retries: 5,
             min_parallel_bytes: 512 * 1024,
@@ -333,6 +333,10 @@ mod win_impl {
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::fs::FileExt;
     use std::ptr::{null, null_mut};
+    use std::rc::Rc;
+    use std::sync::atomic::AtomicU8;
+    use std::sync::mpsc;
+    use crate::network_acceleration::{resolve_route_and_mode, RouteDecision};
     use windows_sys::Win32::Networking::WinHttp::{
         WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
         WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpQueryOption, WinHttpReadData,
@@ -444,11 +448,30 @@ mod win_impl {
         }
     }
 
-    struct OpenedResponse {
-        req: HNet,
-        _conn: HNet,
+    enum Access<'route> {
+        System,
+        Direct,
+        OriginOnly,
+        Proxy(&'route str),
+        Tunnel(&'route str),
+    }
+
+    struct Connection {
+        conn: HNet,
         _session: HNet,
         _tunnel: Option<crate::network_acceleration::PreferredConnectTunnel>,
+    }
+
+    struct Client<'url> {
+        url: &'url str,
+        route: RouteDecision,
+        prefer_origin: bool,
+        connection: Option<Rc<Connection>>,
+    }
+
+    struct OpenedResponse {
+        req: HNet,
+        _connection: Rc<Connection>,
         status: u32,
         final_url: String,
         content_type: String,
@@ -458,125 +481,104 @@ mod win_impl {
         etag: String,
     }
 
-    fn open_get_request(
-        url: &str,
-        referer: Option<&str>,
-        range_header: Option<&str>,
-        connect_ms: i32,
-        recv_ms: i32,
-    ) -> Result<OpenedResponse, String> {
-        use crate::network_acceleration::RouteDecision;
-        match crate::network_acceleration::resolve_route(url) {
-            RouteDecision::CloudflareTunnel { ip, fallback_no_proxy } => {
+    fn prefer_bing_origin(url: &str, mode: &str) -> bool {
+        mode == "auto" && url.strip_prefix("https://www.bing.com/th?id=OHR.")
+            .and_then(|name| name.strip_suffix("_UHD.jpg"))
+            .is_some_and(|name| !name.is_empty() && name.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
+            }))
+    }
+
+    impl<'url> Client<'url> {
+        fn new(url: &'url str) -> Self {
+            let (route, mode) = resolve_route_and_mode(url);
+            let prefer_origin = route == RouteDecision::SystemProxy && prefer_bing_origin(url, mode);
+            Self { url, route, prefer_origin, connection: None }
+        }
+
+        fn fallback_from_origin(&mut self) {
+            if self.prefer_origin {
+                self.connection = None;
+                self.prefer_origin = false;
+                harbor_app_preferences::runtime_log::info("wallpaper-download", "Bing 原图直连不可用，改用系统网络");
+            }
+        }
+
+        fn get(
+            &mut self,
+            referer: Option<&str>,
+            range_header: Option<&str>,
+            connect_ms: i32,
+            recv_ms: i32,
+        ) -> Result<OpenedResponse, String> {
+            if self.prefer_origin {
                 if let Ok(response) = open_request_at(
-                    url,
-                    referer,
-                    range_header,
-                    connect_ms.min(3500),
-                    recv_ms,
-                    Some(&ip),
-                    None,
-                    false,
-                    "GET",
+                    self.url, None, range_header, connect_ms.min(2000), recv_ms.min(4000),
+                    Access::OriginOnly, "GET", &mut self.connection,
                 ) {
-                    if (200..300).contains(&response.status) {
+                    if matches!(response.status, 200 | 206)
+                        && response.content_type.to_ascii_lowercase().starts_with("image/")
+                    {
                         return Ok(response);
                     }
                 }
-                open_request_at(
-                    url,
-                    referer,
-                    range_header,
-                    connect_ms,
-                    recv_ms,
-                    None,
-                    None,
-                    fallback_no_proxy,
-                    "GET",
-                )
+                self.fallback_from_origin();
             }
-            RouteDecision::CustomProxy { proxy } => open_request_at(
-                url,
-                referer,
-                range_header,
-                connect_ms,
-                recv_ms,
-                None,
-                Some(&proxy),
-                false,
-                "GET",
-            ),
-            RouteDecision::DirectNoProxy => {
-                let res = open_request_at(
-                    url,
-                    referer,
-                    range_header,
-                    connect_ms,
-                    recv_ms,
-                    None,
-                    None,
-                    true,
-                    "GET",
-                );
-                if res.is_err() {
-                    crate::network_acceleration::maybe_trigger_auto_scan(url);
+            let access = match &self.route {
+                RouteDecision::CloudflareTunnel { ip, fallback_no_proxy } => {
+                    if let Ok(response) = open_request_at(
+                        self.url, referer, range_header, connect_ms.min(3500), recv_ms,
+                        Access::Tunnel(ip), "GET", &mut None,
+                    ) {
+                        if (200..300).contains(&response.status) {
+                            return Ok(response);
+                        }
+                    }
+                    if *fallback_no_proxy { Access::Direct } else { Access::System }
                 }
-                res
-            }
-            RouteDecision::SystemProxy => {
-                let res = open_request_at(
-                    url,
-                    referer,
-                    range_header,
-                    connect_ms,
-                    recv_ms,
-                    None,
-                    None,
-                    false,
-                    "GET",
-                );
-                if res.is_err() {
-                    crate::network_acceleration::maybe_trigger_auto_scan(url);
+                RouteDecision::CustomProxy { proxy } => Access::Proxy(proxy),
+                RouteDecision::DirectNoProxy => Access::Direct,
+                RouteDecision::SystemProxy => Access::System,
+            };
+            let result = open_request_at(
+                self.url, referer, range_header, connect_ms, recv_ms,
+                access, "GET", &mut self.connection,
+            );
+            if result.is_err() {
+                self.connection = None;
+                if matches!(self.route, RouteDecision::DirectNoProxy | RouteDecision::SystemProxy) {
+                    crate::network_acceleration::maybe_trigger_auto_scan(self.url);
                 }
-                res
             }
+            result
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn open_request_at(
-        url: &str, referer: Option<&str>, range_header: Option<&str>,
-        connect_ms: i32, recv_ms: i32, preferred_ip: Option<&str>, custom_proxy: Option<&str>,
-        force_no_proxy: bool, method: &str,
-    ) -> Result<OpenedResponse, String> {
+    fn connect(
+        https: bool, host: &str, port: u16, connect_ms: i32, access: &Access<'_>,
+    ) -> Result<Connection, String> {
         use windows_sys::Win32::Networking::WinHttp::{
-            WinHttpSetOption, WINHTTP_ACCESS_TYPE_NAMED_PROXY, WINHTTP_ACCESS_TYPE_NO_PROXY,
-            WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
+            WINHTTP_ACCESS_TYPE_NAMED_PROXY, WINHTTP_ACCESS_TYPE_NO_PROXY,
         };
-        let (https, host, port, path) = parse_url(url)?;
         let ua = wide(BROWSER_UA);
-        let tunnel = match preferred_ip {
-            Some(ip) if https && port == 443 => Some(
+        let tunnel = match access {
+            Access::Tunnel(ip) if https && port == 443 => Some(
                 crate::network_acceleration::PreferredConnectTunnel::start(
-                    &host,
+                    host,
                     ip,
                     connect_ms.max(800) as u64,
                 )?,
             ),
-            Some(_) => return Err("优选线路仅支持标准 HTTPS 443 端口".into()),
-            None => None,
+            Access::Tunnel(_) => return Err("优选线路仅支持标准 HTTPS 443 端口".into()),
+            _ => None,
         };
-        let proxy_w = if let Some(item) = tunnel.as_ref() {
-            Some(wide(&item.proxy_spec()))
-        } else {
-            custom_proxy
-                .map(str::trim)
-                .filter(|spec| !spec.is_empty())
-                .map(wide)
+        let proxy_w = match access {
+            Access::Proxy(spec) => Some(wide(spec)),
+            _ => tunnel.as_ref().map(|item| wide(&item.proxy_spec())),
         };
         let (access_type, proxy_ptr) = match &proxy_w {
             Some(spec) => (WINHTTP_ACCESS_TYPE_NAMED_PROXY, spec.as_ptr()),
-            None if force_no_proxy => (WINHTTP_ACCESS_TYPE_NO_PROXY, null()),
+            None if matches!(access, Access::Direct | Access::OriginOnly) => (WINHTTP_ACCESS_TYPE_NO_PROXY, null()),
             None => (crate::network_acceleration::system_access_type(), null()),
         };
         let session = HNet(unsafe {
@@ -585,17 +587,36 @@ mod win_impl {
         if session.0.is_null() {
             return Err("初始化 WinHTTP 会话失败".into());
         }
-        let host_w = wide(&host);
+        let host_w = wide(host);
         let conn = HNet(unsafe { WinHttpConnect(session.0, host_w.as_ptr(), port, 0) });
         if conn.0.is_null() {
             return Err(format!("连接下载源失败：{host}"));
         }
+        Ok(Connection { conn, _session: session, _tunnel: tunnel })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn open_request_at(
+        url: &str, referer: Option<&str>, range_header: Option<&str>,
+        connect_ms: i32, recv_ms: i32, access: Access<'_>,
+        method: &str, cached: &mut Option<Rc<Connection>>,
+    ) -> Result<OpenedResponse, String> {
+        use windows_sys::Win32::Networking::WinHttp::{
+            WinHttpSetOption, WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
+        };
+        let (https, host, port, path) = parse_url(url)?;
+        if cached.is_none() {
+            *cached = Some(Rc::new(connect(
+                https, &host, port, connect_ms, &access,
+            )?));
+        }
+        let connection = cached.as_ref().unwrap();
         let verb = wide(method);
         let path_w = wide(&path);
         let flags = if https { WINHTTP_FLAG_SECURE } else { 0 };
         let req = HNet(unsafe {
             WinHttpOpenRequest(
-                conn.0,
+                connection.conn.0,
                 verb.as_ptr(),
                 path_w.as_ptr(),
                 null(),
@@ -607,7 +628,7 @@ mod win_impl {
         if req.0.is_null() {
             return Err("创建下载请求失败".into());
         }
-        if tunnel.is_some() {
+        if matches!(access, Access::Tunnel(_) | Access::OriginOnly) {
             let mut redirects = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
             if unsafe { WinHttpSetOption(req.0, WINHTTP_OPTION_REDIRECT_POLICY,
                 (&mut redirects as *mut u32).cast(), 4) } == 0 {
@@ -666,9 +687,7 @@ mod win_impl {
 
         Ok(OpenedResponse {
             req,
-            _conn: conn,
-            _session: session,
-            _tunnel: tunnel,
+            _connection: Rc::clone(connection),
             status,
             final_url,
             content_type,
@@ -719,7 +738,7 @@ mod win_impl {
     pub(super) fn probe_route(host: &str, ip: &str) -> Result<(u64, String), String> {
         let start = std::time::Instant::now();
         let response = open_request_at(&format!("https://{host}/"), None, None,
-            2500, 3000, Some(ip), None, false, "HEAD")?;
+            2500, 3000, Access::Tunnel(ip), "HEAD", &mut None)?;
         let status_ok = (200..300).contains(&response.status)
             || response.status == 301
             || response.status == 302;
@@ -751,12 +770,21 @@ mod win_impl {
         control: &DownloadControl,
         on_progress: &mut F,
     ) -> Result<DownloadOutcome, String> {
+        let total = match resp.status {
+            200 => resp.content_length,
+            206 => match resp.content_range.as_deref().and_then(parse_content_range_total) {
+                Some((0, end, size)) if end + 1 == size
+                    && (resp.content_length == 0 || resp.content_length == size) => size,
+                _ => return Err("源站未返回完整的壁纸文件".into()),
+            },
+            status => return Err(format!("下载失败：HTTP {status}")),
+        };
         let part_path = part_path_for(final_dest);
+        let _ = std::fs::remove_file(resume_meta_path_for(final_dest));
         let mut file = std::fs::File::create(&part_path)
             .map_err(|e| format!("创建临时下载文件失败：{e}"))?;
         let mut buf = vec![0u8; IO_BUF_SIZE];
         let mut received = 0u64;
-        let total = resp.content_length;
         let mut speed = SpeedEstimator::new();
         loop {
             if control.is_canceled() {
@@ -807,7 +835,7 @@ mod win_impl {
         }
         let _ = file.flush();
         drop(file);
-        if received == 0 || (total > 0 && received < total) {
+        if received == 0 || (total > 0 && received != total) {
             let _ = std::fs::remove_file(&part_path);
             return Err(format!("下载不完整（已接收 {received}/{total} 字节）"));
         }
@@ -825,6 +853,17 @@ mod win_impl {
         Ok(DownloadOutcome::Completed(final_dest.to_path_buf()))
     }
 
+    fn retry_wait(millis: u64, control: &DownloadControl, abort: Option<&AtomicBool>) {
+        let until = Instant::now() + Duration::from_millis(millis);
+        while !control.is_stopped() && !abort.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+            let remaining = until.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            std::thread::sleep(remaining.min(Duration::from_millis(50)));
+        }
+    }
+
     fn download_single_stream_with_retry<F: FnMut(DownloadProgress)>(
         url: &str,
         referer: Option<&str>,
@@ -835,6 +874,7 @@ mod win_impl {
     ) -> Result<DownloadOutcome, String> {
         let mut last_err = String::new();
         let max_attempts = opts.max_chunk_retries.clamp(1, 5);
+        let mut client = Client::new(url);
         for attempt in 1..=max_attempts {
             if control.is_canceled() {
                 return Ok(DownloadOutcome::Canceled);
@@ -845,7 +885,7 @@ mod win_impl {
                     total_bytes: 0,
                 });
             }
-            match open_get_request(url, referer, None, 12000, 45000) {
+            match client.get(referer, None, 12000, 30000) {
                 Ok(resp) => {
                     if !(200..300).contains(&resp.status) {
                         let err = format!("下载失败：HTTP {}", resp.status);
@@ -867,7 +907,10 @@ mod win_impl {
                         match stream_open_response_to_file(resp, &final_dest, control, on_progress)
                         {
                             Ok(outcome) => return Ok(outcome),
-                            Err(e) => last_err = e,
+                            Err(error) => {
+                                client.fallback_from_origin();
+                                last_err = error;
+                            }
                         }
                     }
                 }
@@ -875,7 +918,7 @@ mod win_impl {
             }
             if attempt < max_attempts && !control.is_stopped() {
                 let wait = (opts.retry_base_delay_ms * attempt as u64).min(3000);
-                std::thread::sleep(Duration::from_millis(wait));
+                retry_wait(wait, control, None);
             }
         }
         Err(if last_err.is_empty() {
@@ -902,11 +945,11 @@ mod win_impl {
         last_speed_check: Instant,
         last_speed_written: u64,
         started_at: Instant,
-        active: bool,
+        splittable: bool,
     }
 
     impl ActiveChunk {
-        fn new(task: &ChunkTask) -> Self {
+        fn new(task: &ChunkTask, splittable: bool) -> Self {
             let now = Instant::now();
             Self {
                 root_index: task.index,
@@ -918,7 +961,7 @@ mod win_impl {
                 last_speed_check: now,
                 last_speed_written: task.written,
                 started_at: now,
-                active: true,
+                splittable,
             }
         }
 
@@ -947,19 +990,22 @@ mod win_impl {
             let Some(slot) = slot_opt.as_ref() else {
                 continue;
             };
-            if !slot.active {
+            if !slot.splittable {
                 continue;
             }
             let remain = slot.remain();
             if remain < min_steal.saturating_mul(2) {
                 continue;
             }
+            let elapsed = slot.started_at.elapsed().as_millis() as u64;
             let est_ms = if slot.speed_bps > 0 {
                 remain.saturating_mul(1000) / slot.speed_bps
-            } else if slot.started_at.elapsed() >= Duration::from_millis(250) {
+            } else if elapsed >= 200 && slot.written > 0 {
+                remain.saturating_mul(elapsed) / slot.written
+            } else if elapsed >= threshold_ms {
                 threshold_ms.saturating_add(1000)
             } else {
-                threshold_ms.saturating_add(1)
+                continue;
             };
             if est_ms > threshold_ms
                 && (est_ms > best_remain_ms
@@ -998,9 +1044,36 @@ mod win_impl {
         })
     }
 
+    fn help_slow_worker(
+        slots: &Mutex<Vec<Option<ActiveChunk>>>,
+        root_parts: &Mutex<Vec<usize>>,
+        opts: &DownloadOptions,
+        control: &DownloadControl,
+        abort: &AtomicBool,
+    ) -> Option<ChunkTask> {
+        let minimum = opts.steal_min_chunk_bytes.max(16 * 1024).saturating_mul(2);
+        let started = Instant::now();
+        while !control.is_stopped() && !abort.load(Ordering::Relaxed) {
+            if let Some(chunk) = try_steal_slow_chunk(slots, root_parts, opts) {
+                return Some(chunk);
+            }
+            if started.elapsed() >= Duration::from_millis(250)
+                || !slots.lock().ok()?.iter().flatten().any(|slot| {
+                    slot.splittable && slot.remain() >= minimum && slot.started_at.elapsed() < Duration::from_millis(200)
+                })
+            {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        None
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn fetch_chunk_once(
-        url: &str,
+        client: &mut Client<'_>,
+        initial: Option<&OpenedResponse>,
+        etag: &str,
         referer: Option<&str>,
         file: &std::fs::File,
         slots: &Mutex<Vec<Option<ActiveChunk>>>,
@@ -1012,7 +1085,7 @@ mod win_impl {
         progress_cb: &Mutex<&mut (dyn FnMut(DownloadProgress) + Send)>,
         last_emit: &Mutex<Instant>,
         total_bytes: u64,
-        worker_count: u8,
+        connections: &AtomicU8,
         resumed: bool,
         allow_slow_reconnect: bool,
     ) -> Result<(), ChunkError> {
@@ -1032,9 +1105,15 @@ mod win_impl {
             }
             (slot.root_index, req_start, slot.end)
         };
-        let range_val = format!("bytes={req_start}-{req_end}");
-        let resp = open_get_request(url, referer, Some(&range_val), 10000, 15000)
-            .map_err(ChunkError::Transient)?;
+        let requested;
+        let resp = if let Some(response) = initial {
+            response
+        } else {
+            let range_val = format!("bytes={req_start}-{req_end}");
+            requested = client.get(referer, Some(&range_val), 8000, 12000)
+                .map_err(ChunkError::Transient)?;
+            &requested
+        };
 
         if resp.status == 200 {
             return Err(ChunkError::RangeIgnored);
@@ -1052,13 +1131,12 @@ mod win_impl {
                 resp.content_type
             )));
         }
-        if let Some(cr) = resp.content_range.as_deref() {
-            match parse_content_range_total(cr) {
-                Some((s, _, tot)) if s == req_start && tot == total_bytes => {}
-                _ => {
-                    return Err(ChunkError::RangeIgnored);
-                }
-            }
+        if initial.is_none() && (resp.content_range.as_deref().and_then(parse_content_range_total)
+            != Some((req_start, req_end, total_bytes))
+            || (resp.content_length != 0 && resp.content_length != req_end - req_start + 1)
+            || (!etag.is_empty() && !resp.etag.is_empty() && resp.etag != etag))
+        {
+            return Err(ChunkError::RangeIgnored);
         }
 
         let mut buf = vec![0u8; IO_BUF_SIZE];
@@ -1174,7 +1252,7 @@ mod win_impl {
             let should_emit = last_emit
                 .lock()
                 .map(|mut t| {
-                    if t.elapsed() >= Duration::from_millis(200) {
+                    if rec == effective || t.elapsed() >= Duration::from_millis(200) {
                         *t = Instant::now();
                         true
                     } else {
@@ -1188,7 +1266,7 @@ mod win_impl {
                         received_bytes: rec.min(total_bytes),
                         total_bytes,
                         speed_bytes_per_sec: cur_speed,
-                        connections: worker_count,
+                        connections: connections.load(Ordering::Relaxed),
                         resumed,
                     });
                 }
@@ -1240,7 +1318,8 @@ mod win_impl {
     #[allow(clippy::too_many_arguments)]
     fn download_parallel_chunks<F: FnMut(DownloadProgress) + Send>(
         original_url: &str,
-        final_url: &str,
+        client: Client<'_>,
+        first_range: Option<(u64, OpenedResponse)>,
         referer: Option<&str>,
         final_dest: &Path,
         total_bytes: u64,
@@ -1294,29 +1373,42 @@ mod win_impl {
             }
         }
 
-        let remaining_bytes = total_bytes.saturating_sub(already_bytes);
-        let steal_min = opts.steal_min_chunk_bytes.max(16 * 1024);
-        let max_useful_workers = pending
-            .len()
-            .max((remaining_bytes / steal_min).max(1) as usize);
-        let worker_count = opts
-            .max_connections
-            .min(max_useful_workers)
-            .clamp(1, 16) as u8;
+        let mut reserved = VecDeque::new();
+        let mut initial = first_range.and_then(|(end, response)| {
+            if resumed || pending.front()?.start != 0 {
+                return None;
+            }
+            while pending.front().is_some_and(|task| task.start <= end) {
+                let mut task = pending.pop_front()?;
+                if task.end > end {
+                    pending.push_front(ChunkTask { start: end + 1, ..task.clone() });
+                    task.end = end;
+                    initial_remaining_parts[task.index] += 1;
+                }
+                reserved.push_back(task);
+            }
+            Some(response)
+        });
+        let max_useful_workers = pending.len() + usize::from(initial.is_some());
+        let single_range = pending.is_empty() && reserved.len() > 1;
+        let limit = if single_range { reserved.len().min(3) } else { max_useful_workers };
+        let worker_count = opts.max_connections.min(limit).clamp(1, 16);
+        let connections = AtomicU8::new(if single_range { 1 } else { worker_count as u8 });
 
         on_progress(DownloadProgress {
             received_bytes: already_bytes,
             total_bytes,
             speed_bytes_per_sec: 0,
-            connections: worker_count,
+            connections: connections.load(Ordering::Relaxed),
             resumed,
         });
 
         let total_received = AtomicU64::new(already_bytes);
-        if !pending.is_empty() {
+        if max_useful_workers > 0 {
             let queue = Mutex::new(pending);
+            let reserved = Mutex::new(reserved);
             let active_slots: Mutex<Vec<Option<ActiveChunk>>> =
-                Mutex::new((0..worker_count as usize).map(|_| None).collect());
+                Mutex::new((0..worker_count).map(|_| None).collect());
             let root_remaining_parts = Mutex::new(initial_remaining_parts);
             let meta_guard = Mutex::new(&mut meta);
             let speed = Mutex::new(SpeedEstimator::new());
@@ -1327,9 +1419,16 @@ mod win_impl {
                 Mutex::new(on_progress);
             let last_emit = Mutex::new(Instant::now());
 
+            let final_url = client.url;
+            let route = client.route.clone();
+            let prefer_origin = client.prefer_origin;
+            let mut primary = Some(client);
             std::thread::scope(|scope| {
-                for worker_idx in 0..worker_count as usize {
+                let mut gates = Vec::new();
+                for worker_idx in (0..worker_count).rev() {
                     let queue_ref = &queue;
+                    let reserved_ref = &reserved;
+                    let connections_ref = &connections;
                     let active_slots_ref = &active_slots;
                     let root_parts_ref = &root_remaining_parts;
                     let meta_guard_ref = &meta_guard;
@@ -1342,7 +1441,32 @@ mod win_impl {
                     let total_received_ref = &total_received;
                     let part_path_ref = &part_path;
                     let meta_path_ref = &meta_path;
-                    scope.spawn(move || {
+                    let standby = single_range && worker_idx > 0;
+                    let gate = standby.then(|| {
+                        let (signal, receiver) = mpsc::channel::<()>();
+                        gates.push(signal);
+                        receiver
+                    });
+                    let worker = move |mut client: Client<'_>, mut response: Option<OpenedResponse>| {
+                        if let Some(gate) = gate {
+                            let window = opts.steal_threshold_ms.max(200);
+                            let mut last = 0;
+                            loop {
+                                if !matches!(gate.recv_timeout(Duration::from_millis(window)), Err(mpsc::RecvTimeoutError::Timeout))
+                                    || abort_ref.load(Ordering::Relaxed) || control.is_stopped()
+                                    || reserved_ref.lock().map_or(true, |tasks| tasks.is_empty())
+                                {
+                                    return;
+                                }
+                                let received = total_received_ref.load(Ordering::Relaxed);
+                                let rate = received.saturating_sub(last).saturating_mul(1000) / window;
+                                if rate < 512 * 1024 && total_bytes.saturating_sub(received) > rate * 3 {
+                                    break;
+                                }
+                                last = received;
+                            }
+                        }
+                        let mut assisting = false;
                         let file = match OpenOptions::new().write(true).open(part_path_ref) {
                             Ok(f) => f,
                             Err(e) => {
@@ -1360,15 +1484,37 @@ mod win_impl {
                             if control.is_stopped() || abort_ref.load(Ordering::Relaxed) {
                                 break;
                             }
-                            let task = match queue_ref
+                            let mut splittable = true;
+                            let next = if worker_idx == 0 || standby {
+                                reserved_ref.lock().ok().and_then(|mut tasks| {
+                                    if standby {
+                                        tasks.pop_back()
+                                    } else {
+                                        let task = tasks.pop_front();
+                                        splittable = tasks.is_empty() || response.is_none();
+                                        task
+                                    }
+                                })
+                            } else {
+                                None
+                            };
+                            if next.is_none() {
+                                response = None;
+                            } else if standby && !assisting {
+                                connections_ref.fetch_add(1, Ordering::Relaxed);
+                                assisting = true;
+                            }
+                            let task = match next.or_else(|| queue_ref
                                 .lock()
                                 .ok()
-                                .and_then(|mut q| q.pop_front())
+                                .and_then(|mut queue| queue.pop_front()))
                                 .or_else(|| {
-                                    try_steal_slow_chunk(
+                                    help_slow_worker(
                                         active_slots_ref,
                                         root_parts_ref,
                                         opts,
+                                        control,
+                                        abort_ref,
                                     )
                                 }) {
                                 Some(t) => t,
@@ -1377,7 +1523,7 @@ mod win_impl {
 
                             let root_index = task.index;
                             if let Ok(mut guard) = active_slots_ref.lock() {
-                                guard[worker_idx] = Some(ActiveChunk::new(&task));
+                                guard[worker_idx] = Some(ActiveChunk::new(&task, splittable));
                             }
 
                             let mut done = false;
@@ -1397,7 +1543,9 @@ mod win_impl {
                                     .and_then(|g| g[worker_idx].as_ref().map(|s| s.written))
                                     .unwrap_or(0);
                                 match fetch_chunk_once(
-                                    final_url,
+                                    &mut client,
+                                    response.as_ref(),
+                                    etag,
                                     referer,
                                     &file,
                                     active_slots_ref,
@@ -1409,7 +1557,7 @@ mod win_impl {
                                     progress_cb_ref,
                                     last_emit_ref,
                                     total_bytes,
-                                    worker_count,
+                                    connections_ref,
                                     resumed,
                                     stagnant_attempts + 1 < max_attempts
                                         && total_rounds < max_total_rounds,
@@ -1445,6 +1593,8 @@ mod win_impl {
                                         return;
                                     }
                                     Err(ChunkError::Transient(msg)) => {
+                                        response = None;
+                                        client.fallback_from_origin();
                                         last_chunk_err = msg;
                                         let written_after = active_slots_ref
                                             .lock()
@@ -1461,11 +1611,11 @@ mod win_impl {
                                             && !control.is_stopped()
                                             && !abort_ref.load(Ordering::Relaxed)
                                         {
-                                            let wait =
-                                                (opts.retry_base_delay_ms
-                                                    * (stagnant_attempts.max(1) as u64))
-                                                    .min(2500);
-                                            std::thread::sleep(Duration::from_millis(wait));
+                                            if total_rounds > 1 || written_after == written_before {
+                                                let wait = (opts.retry_base_delay_ms
+                                                    * stagnant_attempts.max(1) as u64).min(2500);
+                                                retry_wait(wait, control, Some(abort_ref));
+                                            }
                                         }
                                     }
                                 }
@@ -1503,7 +1653,15 @@ mod win_impl {
                                 break;
                             }
                         }
-                    });
+                    };
+                    if worker_idx == 0 {
+                        worker(primary.take().unwrap(), initial.take());
+                    } else {
+                        let route = route.clone();
+                        scope.spawn(move || {
+                            worker(Client { url: final_url, route, prefer_origin, connection: None }, None)
+                        });
+                    }
                 }
             });
 
@@ -1558,12 +1716,61 @@ mod win_impl {
             received_bytes: total_bytes,
             total_bytes,
             speed_bytes_per_sec: 0,
-            connections: worker_count,
+            connections: connections.load(Ordering::Relaxed),
             resumed,
         });
         Ok(ParallelOutcome::Outcome(DownloadOutcome::Completed(
             final_dest.to_path_buf(),
         )))
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn daily_origin_is_scoped_to_automatic_public_bing_images() {
+        let url = "https://www.bing.com/th?id=OHR.Example_ZH-CN123_UHD.jpg";
+        assert!(prefer_bing_origin(url, "auto"));
+        assert!(!prefer_bing_origin(url, "custom-proxy"));
+        assert!(!prefer_bing_origin(url, "cloudflare-direct"));
+        for other in [
+            url.replace("https:", "http:"),
+            url.replace(".com/", ".com.example/"),
+            url.replace("_UHD", "&extra=x_UHD"),
+            url.replace("_UHD", "_800x480"),
+            format!("{url}&token=123"),
+        ] {
+            assert!(!prefer_bing_origin(&other, "auto"));
+        }
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn origin_redirect_retries_original_url_on_a_fresh_connection() {
+        use std::{io::Read, net::TcpListener};
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/daily.jpg", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            for attempt in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut bytes = [0; 4096];
+                let length = stream.read(&mut bytes).unwrap();
+                let headers = String::from_utf8_lossy(&bytes[..length]).to_ascii_lowercase();
+                assert!(headers.starts_with("get /daily.jpg "));
+                assert!(headers.contains("range: bytes=0-7"));
+                assert_eq!(headers.contains("referer:"), attempt == 1);
+                if attempt == 0 {
+                    stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: /wrong\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                } else {
+                    stream.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-7/8\r\nContent-Type: image/jpeg\r\nContent-Length: 8\r\nConnection: close\r\n\r\n12345678").unwrap();
+                }
+            }
+        });
+        let mut client = Client {
+            url: &url, route: RouteDecision::DirectNoProxy, prefer_origin: true, connection: None,
+        };
+        let response = client.get(Some("https://www.bing.com/"), Some("bytes=0-7"), 2000, 2000).unwrap();
+        assert_eq!(response.status, 206);
+        assert!(!client.prefer_origin);
+        server.join().unwrap();
     }
 
     pub fn download_file_with_options<F: FnMut(DownloadProgress) + Send>(
@@ -1588,7 +1795,20 @@ mod win_impl {
                 .map_err(|e| format!("创建目标分类目录失败：{e}"))?;
         }
 
-        let probe = match open_get_request(url, referer, Some("bytes=0-0"), 12000, 30000) {
+        let started = Instant::now();
+        let mut client = Client::new(url);
+        let probe_end = if resume_meta_path_for(dest).is_file() && part_path_for(dest).is_file() {
+            0
+        } else {
+            opts.chunk_max_bytes.max(opts.chunk_min_bytes).max(16 * 1024) - 1
+        };
+        let range = format!("bytes=0-{probe_end}");
+        let probe = client.get(referer, Some(&range), 10000, 15000);
+        let status = probe.as_ref().map_or(0, |response| response.status);
+        harbor_app_preferences::runtime_log::info("wallpaper-download", format!(
+            "Range 探测耗时 {} ms，响应状态 {status}", started.elapsed().as_millis(),
+        ));
+        let probe = match probe {
             Ok(resp) => resp,
             Err(_) => {
                 return download_single_stream_with_retry(
@@ -1640,53 +1860,37 @@ mod win_impl {
             probe.content_disposition.as_deref(),
         );
 
+        let final_url = probe.final_url.clone();
         if probe.status == 206 {
-            let total_bytes = probe
-                .content_range
-                .as_deref()
-                .and_then(parse_content_range_total)
-                .map(|(_, _, tot)| tot)
-                .unwrap_or(0);
-            let final_url = probe.final_url.clone();
-            let etag = probe.etag.clone();
-            drop(probe);
-
-            if total_bytes >= opts.min_parallel_bytes && opts.max_connections > 1 {
-                match download_parallel_chunks(
-                    url,
-                    &final_url,
-                    referer,
-                    &final_dest,
-                    total_bytes,
-                    &etag,
-                    opts,
-                    control,
-                    &mut on_progress,
-                )? {
-                    ParallelOutcome::Outcome(out) => return Ok(out),
-                    ParallelOutcome::FallbackSingle => {
-                        return download_single_stream_with_retry(
-                            &final_url,
-                            referer,
-                            &final_dest,
-                            opts,
-                            control,
-                            &mut on_progress,
-                        );
+            let range = probe.content_range.as_deref().and_then(parse_content_range_total);
+            match range {
+                Some((0, end, total)) if end == probe_end.min(total - 1)
+                    && (probe.content_length == 0 || probe.content_length == end + 1)
+                    && total >= opts.min_parallel_bytes && opts.max_connections > 1 =>
+                {
+                    let etag = probe.etag.clone();
+                    let client = if final_url == url { client } else { Client::new(&final_url) };
+                    let outcome = download_parallel_chunks(
+                        url, client, (end > 0).then_some((end, probe)), referer,
+                        &final_dest, total, &etag, opts, control, &mut on_progress,
+                    )?;
+                    if let ParallelOutcome::Outcome(out) = outcome {
+                        return Ok(out);
                     }
+                    return download_single_stream_with_retry(
+                        &final_url, referer, &final_dest, opts, control, &mut on_progress,
+                    );
+                }
+                Some((0, end, total)) if end + 1 == total => {}
+                _ => {
+                    drop(probe);
+                    return download_single_stream_with_retry(
+                        &final_url, referer, &final_dest, opts, control, &mut on_progress,
+                    );
                 }
             }
-            return download_single_stream_with_retry(
-                &final_url,
-                referer,
-                &final_dest,
-                opts,
-                control,
-                &mut on_progress,
-            );
         }
 
-        let final_url = probe.final_url.clone();
         match stream_open_response_to_file(probe, &final_dest, control, &mut on_progress) {
             Ok(out) => Ok(out),
             Err(_) if !control.is_stopped() => download_single_stream_with_retry(
@@ -1718,17 +1922,32 @@ pub fn download_file_accelerated<F: FnMut(DownloadProgress) + Send>(
     let mut activity = harbor_activity_island::activities::Download::start(
         harbor_activity_island::activities::Source::Wallpaper, 0, 0,
     );
-    win_impl::download_file_with_options(
+    let started = Instant::now();
+    let mut connections = 0;
+    let mut resumed = false;
+    let outcome = win_impl::download_file_with_options(
         url,
         referer,
         dest,
         &DownloadOptions::default(),
         control,
         |progress| {
+            connections = connections.max(progress.connections);
+            resumed |= progress.resumed;
             activity.report(progress.received_bytes, progress.total_bytes);
             on_progress(progress);
         },
-    )
+    );
+    let status = match &outcome {
+        Ok(DownloadOutcome::Completed(_)) => "完成",
+        Ok(DownloadOutcome::Paused { .. }) => "暂停",
+        Ok(DownloadOutcome::Canceled) => "取消",
+        Err(_) => "失败",
+    };
+    harbor_app_preferences::runtime_log::info("wallpaper-download", format!(
+        "{status}，总耗时 {} ms，峰值连接数 {connections}，续传 {resumed}", started.elapsed().as_millis(),
+    ));
+    outcome
 }
 
 #[cfg(not(windows))]
@@ -2056,6 +2275,48 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Requires HARBORDOCK_WALLPAPER_SAMPLE and empty LOCALAPPDATA; downloads without applying"]
+    fn measure_wallpaper_transfer() {
+        let url = std::env::var("HARBORDOCK_WALLPAPER_SAMPLE").unwrap();
+        assert!(url.starts_with("https://www.bing.com/th?id=OHR.") || url.starts_with("http://127.0.0.1:"));
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
+        assert!(local.is_absolute() && local.read_dir().unwrap().next().is_none());
+        let mut first = None;
+        let mut connections = 0;
+        let started = Instant::now();
+        let referer = url.starts_with("https://").then_some("https://www.bing.com/");
+        let target = local.join("sample.jpg");
+        let control = DownloadControl::new();
+        let observe = |progress: DownloadProgress| {
+            connections = connections.max(progress.connections);
+            if progress.received_bytes > 0 {
+                first.get_or_insert(started.elapsed());
+            }
+        };
+        let outcome = if let Ok(schedule) = std::env::var("HARBORDOCK_WALLPAPER_TEST_PLAN") {
+            let (lanes, kib) = schedule.split_once(':').unwrap();
+            let bytes = kib.parse::<u64>().unwrap() * 1024;
+            let options = DownloadOptions {
+                max_connections: lanes.parse().unwrap(),
+                chunk_min_bytes: bytes,
+                chunk_max_bytes: bytes,
+                ..Default::default()
+            };
+            win_impl::download_file_with_options(&url, referer, &target, &options, &control, observe)
+        } else {
+            download_file_accelerated(&url, referer, &target, &control, observe)
+        }.unwrap();
+        let elapsed = started.elapsed().as_millis();
+        let DownloadOutcome::Completed(saved) = outcome else { panic!("{outcome:?}") };
+        let size = saved.metadata().unwrap().len();
+        let digest = crate::updater::sha256_file(&saved).unwrap();
+        println!("wallpaper bytes={size} elapsed_ms={elapsed} first_progress_ms={} connections={connections} sha256={digest}", first.unwrap().as_millis());
+        if let Ok(expected) = std::env::var("HARBORDOCK_WALLPAPER_SHA256") {
+            assert_eq!(digest, expected);
+        }
+    }
+
+    #[test]
     fn parses_content_range_and_builds_contiguous_chunk_plan() {
         assert_eq!(
             parse_content_range_total("bytes 0-0/10485760"),
@@ -2075,6 +2336,94 @@ mod tests {
         assert_eq!(plan.last().unwrap().end, 600 * 1024 + 12);
         for pair in plan.windows(2) {
             assert_eq!(pair[0].end + 1, pair[1].start);
+        }
+    }
+
+    #[test]
+    fn first_range_is_payload_and_workers_reuse_connections() {
+        for (size, first_limit, slow) in [
+            (32 * 1024, 64 * 1024, false),
+            (512 * 1024, 64 * 1024, false),
+            (3_690_742, 4 * 1024 * 1024, false),
+            (1_574_933, 375 * 1024, false),
+            (2 * 1024 * 1024, 4 * 1024 * 1024, true),
+        ] {
+            let payload = Arc::new(make_payload(size));
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let connections = AtomicUsize::new(0);
+            let ranges = Mutex::new(Vec::new());
+            let stop = AtomicBool::new(false);
+            let dir = temp_test_dir("keepalive");
+            let dest = dir.join("wall.jpg");
+            let options = DownloadOptions {
+                max_connections: 2,
+                chunk_min_bytes: 64 * 1024,
+                chunk_max_bytes: first_limit,
+                min_parallel_bytes: 64 * 1024,
+                steal_threshold_ms: if slow { 200 } else { 1500 },
+                ..Default::default()
+            };
+            let mut peak = 0;
+            std::thread::scope(|scope| {
+                listener.set_nonblocking(true).unwrap();
+                scope.spawn(|| {
+                    while !stop.load(Ordering::Relaxed) {
+                        let Ok((mut stream, _)) = listener.accept() else {
+                            std::thread::sleep(Duration::from_millis(2));
+                            continue;
+                        };
+                        connections.fetch_add(1, Ordering::Relaxed);
+                        stream.set_nonblocking(false).unwrap();
+                        let data = &payload;
+                        let observed = &ranges;
+                        scope.spawn(move || {
+                            while let (_, Some((start, end))) = parse_request_headers(&mut stream) {
+                                let end = end.min(size as u64 - 1);
+                                observed.lock().unwrap().push((start, end));
+                                let slice = &data[start as usize..=end as usize];
+                                write!(stream, "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{size}\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n", slice.len()).unwrap();
+                                if slow && start == 0 {
+                                    stream.write_all(&slice[..8192]).unwrap();
+                                    std::thread::sleep(Duration::from_millis(500));
+                                    let _ = stream.write_all(&slice[8192..]);
+                                    break;
+                                }
+                                stream.write_all(slice).unwrap();
+                            }
+                        });
+                    }
+                });
+                let outcome = win_impl::download_file_with_options(
+                    &format!("http://{address}/image"), None, &dest, &options,
+                    &DownloadControl::new(), |progress| peak = peak.max(progress.connections),
+                );
+                stop.store(true, Ordering::Relaxed);
+                assert!(matches!(outcome, Ok(DownloadOutcome::Completed(_))), "{outcome:?}");
+            });
+            let mut expected = vec![(0, first_limit.min(size as u64) - 1)];
+            for chunk in compute_chunk_plan(size as u64, &options).1 {
+                if chunk.end >= first_limit {
+                    expected.push((chunk.start.max(first_limit), chunk.end));
+                }
+            }
+            let mut observed = ranges.into_inner().unwrap();
+            observed.sort_unstable();
+            if slow {
+                assert_eq!(peak, 2);
+                assert_eq!(observed[0], expected[0]);
+                assert!(observed[1].0 > 0);
+                assert!(observed[1..].windows(2).all(|pair| pair[0].1 + 1 == pair[1].0));
+                assert_eq!(observed.last().unwrap().1, size as u64 - 1);
+            } else {
+                assert_eq!(observed, expected);
+                assert_eq!(peak as usize, expected.len().min(2));
+            }
+            let accepted = connections.load(Ordering::Relaxed);
+            println!("keep-alive: {size} bytes, {} ranges, {accepted} TCP connections", observed.len());
+            assert!(accepted <= peak as usize);
+            assert_eq!(std::fs::read(dest).unwrap(), *payload);
+            std::fs::remove_dir_all(dir).unwrap();
         }
     }
 

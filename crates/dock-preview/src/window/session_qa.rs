@@ -128,6 +128,7 @@ fn coexist_preserves_daily_profile_and_shell_across_relaunch() {
         assert!(harbor_studio::verify_running_copy(dock).is_err());
         trial::mark_window(dock).unwrap();
         harbor_studio::verify_running_copy(dock).unwrap();
+        assert_eq!(crate::actions::recycle_files(dock, &[]).unwrap_err(), trial::READ_ONLY);
         for macos in [false, true] {
             let saved = shell_state::update_in_env(|state| {
                 state.set_desktop_style(macos);
@@ -171,6 +172,18 @@ fn coexist_preserves_daily_profile_and_shell_across_relaunch() {
                 trial::READ_ONLY
             );
             let mut bridge = harbor_studio::bridge::StudioBridge::new("overview");
+            let style = if macos { "macos" } else { "fusion" };
+            let toggle = |style: &str| serde_json::json!({
+                "action": "setDockRecycleBin", "payload": {"style": style, "enabled": !macos}
+            }).to_string();
+            let (_, stale) = bridge.handle_message(&toggle(if macos { "fusion" } else { "macos" }));
+            assert_eq!(stale["ok"], false);
+            assert_eq!(shell_state::load_from_env().dock_recycle_bin(), macos);
+            let (_, applied) = bridge.handle_message(&toggle(style));
+            assert_eq!(applied["ok"], true);
+            assert_eq!(applied["state"]["dock"]["recycleBin"], !macos);
+            assert_eq!(shell_state::load_from_env().dock_recycle_bin(), !macos);
+            shell_state::update_in_env(|state| state.set_dock_recycle_bin(style, macos)).unwrap();
             for action in [
                 "applyMinimalBeauty",
                 "restoreSystemDesktop",
@@ -316,6 +329,10 @@ pub(super) unsafe fn show_desktop(dock: HWND) -> Result<(), String> {
 pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {
     assert_eq!(GetShellWindow(), 0);
     assert!(!desktop_tools::read_desktop_icons_status().shell_ready);
+    assert_eq!(SetWindowLongPtrW(dock, GWLP_USERDATA, 1), 0);
+    shell_state::update_in_env(|state| state.owned_desktop_icons_original_hidden = Some(false))?;
+    assert_eq!(SendMessageW(dock, WM_QUERYENDSESSION, 0, 0), 1);
+    assert_eq!(shell_state::load_from_env().owned_desktop_icons_original_hidden, Some(false));
     let isolated = GetThreadDesktop(GetCurrentThreadId());
     let (send, receive) = std::sync::mpsc::channel();
     let explorer = std::thread::spawn(move || {
@@ -332,7 +349,11 @@ pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {
     });
     let (list, thread) = receive.recv().unwrap();
     assert!(desktop_tools::read_desktop_icons_status().shell_ready);
-    with(|ui| ui.action_log = None);
+    ShowWindow(list, SW_HIDE);
+    assert_eq!(SendMessageW(dock, WM_QUERYENDSESSION, 0, 0), 1);
+    assert_ne!(IsWindowVisible(list), 0, "retry failed release when Explorer returns");
+    SendMessageW(dock, WM_ENDSESSION, 0, 0);
+    assert_ne!(IsWindowVisible(list), 0, "a new Explorer list must stay visible");
     desktop_tools::set_desktop_icons_hidden(true)?;
     assert_eq!(IsWindowVisible(list), 0);
     desktop_tools::session::recover_abandoned()?;
@@ -356,10 +377,15 @@ pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {
             shell_state::load_from_env().desktop_icons_hide_source,
             source
         );
-        with(|ui| ui.action_log = Some(Vec::new()));
+        SetWindowLongPtrW(dock, GWLP_USERDATA, 0);
         assert_eq!(SendMessageW(dock, WM_QUERYENDSESSION, 0, 0), 1);
+        assert_eq!(with(|_ui| SendMessageW(dock, WM_QUERYENDSESSION, 0, 0)), Some(1));
         assert_eq!(IsWindowVisible(list), 0);
-        with(|ui| ui.action_log = None);
+        SetWindowLongPtrW(dock, GWLP_USERDATA, 1);
+        assert_eq!(with(|_ui| SendMessageW(dock, WM_QUERYENDSESSION, 0, 0)), Some(1));
+        assert_ne!(IsWindowVisible(list), 0, "a nested session query must release the desktop while Dock is busy");
+        with(|_ui| SendMessageW(dock, WM_ENDSESSION, 0, 0));
+        assert_eq!(IsWindowVisible(list), 0, "a nested cancellation must resume the desktop");
         for _ in 0..2 {
             assert_eq!(SendMessageW(dock, WM_QUERYENDSESSION, 0, 0), 1);
             assert_ne!(

@@ -90,7 +90,30 @@ unsafe fn check_feedback(dock: HWND) -> Result<(), String> {
     for classic in [false, true] {
         for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
             SendMessageW(dock, WM_COMMAND, if classic { 188 } else { 187 }, 0);
+            let mut shell = harbor_app_preferences::ShellState::default();
+            shell.set_desktop_style(classic);
+            let style = if classic { "macos" } else { "fusion" };
+            shell.set_dock_recycle_bin(style, true);
+            with(|ui| ui.apply_behavior(&shell));
+            sync_running_apps(dock);
             edge_host::set_edge(dock, edge);
+            let bin = with(|ui| *ui.scene.order.last().unwrap()).unwrap();
+            assert_eq!(with(|ui| ui.scene.is_trash(bin)), Some(true));
+            let bin_center = center(dock, bin);
+            effect = allowed;
+            receiver.DragEnter(&document, Default::default(), bin_center, &mut effect).unwrap();
+            assert_eq!(effect, DROPEFFECT_NONE);
+            receiver.DragLeave().unwrap();
+            effect = DROPEFFECT_MOVE;
+            receiver.DragEnter(&document, Default::default(), bin_center, &mut effect).unwrap();
+            assert_eq!(effect, DROPEFFECT_MOVE);
+            assert_eq!(with(|ui| ui.drop_hint.as_ref().unwrap().color), Some(0xf28721));
+            receiver.DragLeave().unwrap();
+            assert!(!label_visible());
+            shell.set_dock_recycle_bin(style, false);
+            with(|ui| ui.apply_behavior(&shell));
+            sync_running_apps(dock);
+            assert_eq!(with(|ui| ui.scene.is_tray(*ui.scene.order.last().unwrap())), Some(true));
             let target = center(dock, with(|ui| ui.scene.handle(key)).flatten().unwrap());
             effect = allowed;
             receiver

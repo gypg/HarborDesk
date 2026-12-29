@@ -62,7 +62,7 @@ impl Zone {
         }
         let valid = match (self, files) {
             (Self::Folder(_, root), _) => folder_stack::copy_sources(root, files).is_ok(),
-            (Self::Trash(_), _) => files.iter().all(|file| {
+            (Self::Trash(_), _) => !harbor_app_preferences::trial::active() && files.iter().all(|file| {
                 file.file_name().is_some()
                     && harbor_dock_pins::checked_item(file, file.is_dir()).is_ok()
             }),
@@ -93,6 +93,9 @@ impl Zone {
         let lang = folder_stack::language();
         if effect == DROPEFFECT_NONE {
             let message = match self {
+                Self::Trash(_) if harbor_app_preferences::trial::active() => tr(
+                    lang, "共存试用只能打开回收站", "共存試用只能開啟資源回收筒", "Recycle Bin is read-only in trial mode",
+                ),
                 Self::Edge => tr(lang, "这里只接收 Edge", "這裡只接收 Edge", "Edge only"),
                 Self::Folder(..) => tr(
                     lang,
@@ -120,9 +123,9 @@ impl Zone {
                 return (
                     tr(
                         lang,
-                        "松开移入废纸篓",
-                        "放開移入垃圾桶",
-                        "Release to recycle",
+                        "确认后移入回收站",
+                        "確認後移入資源回收筒",
+                        "Confirm move to Recycle Bin",
                     )
                     .into(),
                     0xf28721,
@@ -137,11 +140,25 @@ impl Zone {
     unsafe fn execute(&self, dock: HWND, files: &[PathBuf]) -> Result<(String, bool), String> {
         match (self, files) {
             (Self::Trash(id), _) => {
+                if self.effect(files, DROPEFFECT_MOVE) != DROPEFFECT_MOVE {
+                    return Err(self.caption(DROPEFFECT_NONE).0);
+                }
+                let prompt = tr(folder_stack::language(), "将所选项目移入回收站？", "將所選項目移入資源回收筒？", "Move selected items to the Recycle Bin?");
+                let message = format!("{prompt}  × {}\n\n{}", files.len(), files[0].display());
+                if with(|ui| ui.action_log.is_none()) != Some(true)
+                    || MessageBoxW(
+                        dock, wide(&message).as_ptr(), wide("HarborDock").as_ptr(),
+                        MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2,
+                    ) != IDOK
+                    || with(|ui| ui.show_recycle_bin && ui.scene.is_trash(*id)) != Some(true)
+                {
+                    return Ok(("已取消移入回收站。".into(), false));
+                }
                 let moved = actions::recycle_files(dock, files)?;
                 feedback::launch(dock, *id);
-                with(|ui| ui.running_signature.clear());
+                with(|ui| ui.recycle_bin.invalidate());
                 super::sync_running_apps(dock);
-                Ok((format!("已将 {moved} 个项目移入废纸篓。"), true))
+                Ok((format!("已将 {moved} 个项目移入回收站。"), true))
             }
             (Self::Folder(id, root), _) => folder_stack::drop_onto(dock, *id, root, files),
             (Self::Edge, [file]) => crate::edge::bind(file)

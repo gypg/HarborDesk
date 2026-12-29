@@ -87,8 +87,9 @@ pub(super) unsafe fn up(h: HWND, l: LPARAM) {
             if let (Some(Target::Item(a)), Some(Target::Item(b))) = (down, hit) {
                 if a == b
                     && with(|u| {
-                        u.scene.running_hwnd(a).is_some()
-                            || u.scene.is_recent(a)
+                        u.last_click_recent = u.scene.is_recent(a);
+                        u.last_click_recent
+                            || u.scene.running_hwnd(a).is_some()
                             || u.scene.is_tray(a)
                             || u.scene.is_trash(a)
                     }) == Some(true)
@@ -135,12 +136,12 @@ pub(super) unsafe fn activate(h: HWND, i: usize) {
         return;
     }
     if let Some(target) = with(|ui| ui.scene.running_target(i)).flatten() {
-        if !target.is_current() {
-            super::sync_running_apps(h);
-            return;
-        }
-        if let Err(e) = crate::running_apps::activate_or_toggle(target.hwnd) {
-            with(|u| u.notice = Some(e));
+        if let Err(error) = crate::running_apps::activate_or_toggle(target) {
+            if !target.is_current() {
+                super::sync_running_apps(h);
+                return;
+            }
+            with(|ui| ui.notice = Some(error));
             refresh(h);
         }
         return;
@@ -451,21 +452,17 @@ unsafe fn popup(h: HWND, i: usize, pt: POINT) {
                     build_dock_quick_submenu(h),
                 ));
             } else if with(|u| u.scene.is_trash(i)).unwrap_or(false) {
+                let language = folder_stack::language();
                 let count = with(|u| u.scene.trash_count).unwrap_or(0);
-                let header = if count > 0 {
-                    format!("废纸篓 · {count} 项")
-                } else {
-                    "废纸篓 · 空".to_string()
-                };
-                entries.push(Entry::Header(header));
-                entries.push(Entry::action(221, "打开废纸篓", Icon::Open));
+                entries.push(Entry::Header(with(|ui| ui.scene.name(i).to_owned()).unwrap_or_default()));
+                entries.push(Entry::action(221, tr(language, "打开回收站", "開啟資源回收筒", "Open Recycle Bin"), Icon::Open));
                 entries.push(Entry::Action {
                     id: 222,
-                    label: "清倒废纸篓...".into(),
+                    label: tr(language, "清空回收站…", "清空資源回收筒…", "Empty Recycle Bin…").into(),
                     icon: Icon::Danger,
                     checked: false,
                     danger: true,
-                    enabled: count > 0,
+                    enabled: count > 0 && !harbor_app_preferences::trial::active(),
                 });
                 entries.push(Entry::Separator);
                 entries.push(Entry::submenu(
@@ -652,7 +649,7 @@ pub(super) unsafe fn choice(h: HWND, i: usize, id: u32) {
         (7.., 221) => {
             crate::actions::open_recycle_bin();
         }
-        (7.., 222) => {
+        (7.., 222) if with(|ui| ui.action_log.is_none() && ui.scene.is_trash(i)) == Some(true) => {
             crate::actions::empty_recycle_bin_async(h);
         }
         (7.., 223) => {

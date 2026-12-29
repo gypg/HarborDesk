@@ -60,7 +60,7 @@ use windows::{
             Input::KeyboardAndMouse::{ReleaseCapture, SetFocus},
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect,
-                FindWindowW, GetCursorPos, GetMessageW, GetWindowLongPtrW, GetWindowPlacement,
+                FindWindowW, GetClassNameW, GetCursorPos, GetMessageW, GetWindowLongPtrW, GetWindowPlacement,
                 GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
                 KillTimer, LoadCursorW, LoadIconW, PostMessageW, PostQuitMessage, RegisterClassW, SendMessageW,
                 SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
@@ -1161,6 +1161,16 @@ fn manages_desktop(mode: SurfaceMode) -> bool {
     owner && !crate::bridge::is_dock_running()
 }
 
+fn session_surface(hwnd: HWND) -> Option<SurfaceMode> {
+    let mut class = [0u16; 128];
+    let len = unsafe { GetClassNameW(hwnd, &mut class) } as usize;
+    match String::from_utf16_lossy(&class[..len]).as_str() {
+        STUDIO_CLASS => Some(SurfaceMode::Studio),
+        QUICK_CENTER_CLASS => Some(SurfaceMode::QuickCenter),
+        _ => None,
+    }
+}
+
 unsafe extern "system" fn wnd_proc(
     hwnd: HWND,
     msg: u32,
@@ -1174,8 +1184,7 @@ unsafe extern "system" fn wnd_proc(
     let state_cell = &*ptr;
 
     if matches!(msg, WM_QUERYENDSESSION | WM_ENDSESSION) {
-        let mode = state_cell.try_borrow().ok().map(|state| state.mode);
-        if let Some(mode) = mode.filter(|mode| manages_desktop(*mode)) {
+        if let Some(mode) = session_surface(hwnd).filter(|mode| manages_desktop(*mode)) {
             return LRESULT(crate::desktop_tools::session::handle(
                 hwnd.0 as isize, msg, wparam.0 != 0, mode == SurfaceMode::Studio,
             ));

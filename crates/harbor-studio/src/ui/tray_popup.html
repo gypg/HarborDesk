@@ -225,6 +225,9 @@
   let query = '';
   let activeIdx = -1;
   let loading = false;
+  let scanning = false;
+  let refreshQueued = false;
+  let lastSuccess = '';
   let opening = false;
   let timer;
   const hint = document.getElementById('hint');
@@ -300,8 +303,21 @@
     const res = await rpc('getTrayItems');
     loading = false;
     if (opening) return;
-    if (res.loading) { schedule(150); return; }
+    scanning = !!res.loading;
+    if (scanning) { schedule(150); return; }
+    const queued = refreshQueued;
+    refreshQueued = false;
     if (res.theme) applyTheme(res.theme);
+    if (res.error) {
+      hint.textContent = lastSuccess ? `读取失败 · 上次 ${lastSuccess}` : '读取失败，正在重试';
+      hint.title = res.error;
+      if (!items.length) {
+        render();
+        document.querySelector('#grid .empty').textContent = res.error;
+      }
+      schedule(queued ? 0 : 2200);
+      return;
+    }
     const next = Array.isArray(res.items) ? res.items : [];
     const changed = next.length !== items.length || next.some((item, index) => {
       const previous = items[index];
@@ -313,9 +329,11 @@
       activeIdx = filteredItems().findIndex(item => item.id === activeId);
       render();
     }
-    hint.textContent = res.error ? '读取失败，正在重试' : '含隐藏图标 · 自动刷新';
-    if (res.error) document.querySelector('#grid .empty').textContent = res.error;
-    schedule(2200);
+    const first = !lastSuccess;
+    lastSuccess = new Date().toTimeString().slice(0, 8);
+    hint.textContent = `自动刷新 · ${lastSuccess}`;
+    hint.title = '上次成功读取 Windows 通知区和隐藏区的时间';
+    schedule(queued ? 0 : first ? 450 : 2200);
   }
   async function invoke(id, rightClick) {
     if (opening || (id !== null && !items.some(item => item.id === id))) return;
@@ -347,6 +365,7 @@
   document.getElementById('btnRefresh').onclick = () => {
     if (opening) return;
     hint.textContent = '正在刷新…';
+    if (loading || scanning) { refreshQueued = true; return; }
     loadTray();
   };
   document.getElementById('btnClose').onclick = () => rpc('windowCommand', { cmd: 'close' });

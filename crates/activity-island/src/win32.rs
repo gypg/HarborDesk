@@ -38,6 +38,7 @@ use windows_sys::Win32::{
 };
 
 mod canvas;
+pub use canvas::update;
 #[cfg(test)]
 mod drag_tests;
 mod menu;
