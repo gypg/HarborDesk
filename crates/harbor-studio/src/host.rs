@@ -1,6 +1,7 @@
 #![cfg(windows)]
 
 mod moments;
+mod organizer;
 #[cfg(test)]
 mod desktop_qa;
 
@@ -515,7 +516,7 @@ struct OrganizerWatch {
 }
 
 fn sync_organizer_watch(hwnd: HWND, state: &mut WindowState, payload: &serde_json::Value) {
-    let enabled = state.organizer_target.is_some() && payload["organizerAutoNew"] == true;
+    let enabled = state.bridge.organizer_target().is_some() && payload["organizerAutoNew"] == true;
     if enabled == state.organizer_watch.is_some() {
         return;
     }
@@ -637,7 +638,6 @@ struct WindowState {
     hwnd: HWND,
     mode: SurfaceMode,
     widget_kind: Option<String>,
-    organizer_target: Option<String>,
     organizer_watch: Option<OrganizerWatch>,
     session_watch: harbor_performance_panel::SessionWatch,
     shutting_down: bool,
@@ -1499,7 +1499,7 @@ unsafe extern "system" fn wnd_proc(
         WM_DROPFILES_MSG => {
             let paths = extract_dropped_paths(wparam.0 as isize);
             let target = state_cell.try_borrow().ok().and_then(|state| {
-                Some((state.organizer_target.clone()?, state.webview.clone()))
+                Some((state.bridge.organizer_target()?.to_owned(), state.webview.clone()))
             });
             if let Some((box_id, view)) = target {
                 let mut result = crate::bridge::organizer_drop_result(serde_json::Value::Null, &box_id, paths);
@@ -1772,50 +1772,30 @@ unsafe extern "system" fn wnd_proc(
                 })
                 .unwrap_or_default();
             if !replies.is_empty() {
-                let needs_mut = replies
-                    .iter()
-                    .any(|r| r.attach_state || r.invalidate_wallpapers);
-                if needs_mut {
-                    match state_cell.try_borrow_mut() {
-                        Ok(mut st) => {
-                            if replies.iter().any(|r| r.invalidate_wallpapers) {
-                                st.bridge.invalidate_wallpaper_cache();
-                            }
-                            let shared_state = if replies.iter().any(|r| r.attach_state) {
-                                Some(st.bridge.full_state_json())
-                            } else {
-                                None
-                            };
-                            if let Some(wv) = st.webview.as_ref() {
-                                for mut item in replies {
-                                    if item.attach_state {
-                                        if let (Some(obj), Some(st_val)) =
-                                            (item.payload.as_object_mut(), shared_state.as_ref())
-                                        {
-                                            obj.insert("state".to_string(), st_val.clone());
-                                        }
-                                    }
-                                    post_json(wv, &item.payload);
-                                }
-                            }
-                        }
-                        Err(_) => {
-                            if let Ok(mut q) = async_replies().lock() {
-                                q.extend(replies);
-                            }
-                            let _ = PostMessageW(
-                                Some(hwnd),
-                                WM_STUDIO_ASYNC_REPLY,
-                                WPARAM(0),
-                                LPARAM(0),
-                            );
-                        }
+                let Ok(mut state) = state_cell.try_borrow_mut() else {
+                    if let Ok(mut queue) = async_replies().lock() {
+                        queue.extend(replies);
                     }
-                } else if let Ok(st) = state_cell.try_borrow() {
-                    if let Some(wv) = st.webview.as_ref() {
-                        for item in &replies {
-                            post_json(wv, &item.payload);
+                    let _ = PostMessageW(Some(hwnd), WM_STUDIO_ASYNC_REPLY, WPARAM(0), LPARAM(0));
+                    return LRESULT(0);
+                };
+                if replies.iter().any(|item| item.invalidate_wallpapers) {
+                    state.bridge.invalidate_wallpaper_cache();
+                }
+                let shared_state = replies.iter().any(|item| item.attach_state)
+                    .then(|| state.bridge.full_state_json());
+                let view = state.webview.clone();
+                drop(state);
+                if let Some(view) = view {
+                    for mut item in replies {
+                        if item.attach_state {
+                            if let (Some(object), Some(payload)) =
+                                (item.payload.as_object_mut(), shared_state.as_ref())
+                            {
+                                object.insert("state".to_string(), payload.clone());
+                            }
                         }
+                        post_json(&view, &item.payload);
                     }
                 }
             }
@@ -2253,7 +2233,6 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
         hwnd,
         mode,
         widget_kind: widget_kind.clone(),
-        organizer_target: widget_kind.as_deref().and_then(crate::widget_store::organizer_box_id).map(String::from),
         organizer_watch: None,
         session_watch: Default::default(),
         shutting_down: false,
@@ -2393,6 +2372,8 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
 
     // Wire JS -> Rust JSON RPC messages (avoid capturing webview clone to prevent COM reference cycles)
     let state_for_msg = Rc::clone(&state);
+    let desktop_worker = organizer::DesktopWorker::default();
+    let desktop_hwnd = hwnd.0 as isize;
     let mut msg_token = 0i64;
     unsafe {
         let _ = webview.add_WebMessageReceived(
@@ -2403,18 +2384,28 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                         let text = CoTaskMemPWSTR::from(msg_ptr).to_string();
                         if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&text) {
                             let action_str = parsed.get("action").and_then(|v| v.as_str());
+                            if mode == SurfaceMode::Studio && matches!(action_str, Some("getDesktopItems" | "getDesktopIcons")) {
+                                if let Err(error) = desktop_worker.submit(desktop_hwnd, &parsed) {
+                                    if let Some(view) = sender {
+                                        post_json(&view, &serde_json::json!({
+                                            "type": "result", "replyTo": parsed["id"], "ok": false, "error": error,
+                                        }));
+                                    }
+                                }
+                                return Ok(());
+                            }
                             if matches!(action_str, Some("dropOrganizerFiles" | "selectOrganizerBox")) {
                                 let box_id = parsed["payload"]["boxId"].as_str().unwrap_or_default();
                                 if action_str == Some("selectOrganizerBox") {
-                                    if let Ok(mut state) = state_for_msg.try_borrow_mut() {
-                                        if state.organizer_target.is_some() && !box_id.is_empty() {
-                                            state.organizer_target = Some(box_id.into());
-                                        }
+                                    let update = state_for_msg.try_borrow_mut().ok()
+                                        .and_then(|mut state| state.bridge.select_organizer_box(box_id));
+                                    if let (Some(view), Some(payload)) = (sender, update) {
+                                        post_json(&view, &payload);
                                     }
                                     return Ok(());
                                 }
                                 let allowed = state_for_msg.try_borrow().is_ok_and(|state| {
-                                    state.mode == SurfaceMode::Studio || state.organizer_target.is_some()
+                                    state.mode == SurfaceMode::Studio || state.bridge.organizer_target().is_some()
                                 });
                                 let paths = if allowed { webview_drop_paths(&args) } else { Err("请选择收纳盒".into()) };
                                 let result = crate::bridge::organizer_drop_result(parsed["id"].clone(), box_id, paths);

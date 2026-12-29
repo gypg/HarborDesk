@@ -4,16 +4,16 @@
 
 ## 安装、升级、回退和卸载
 
-先保存原版 Windows ZIP，核对同版发布清单中的 ZIP 文件名和 SHA-256。1.0 候选起，完整解压目录内有安装器及配套校验脚本。在此目录打开 Windows PowerShell 5.1 或 PowerShell 7，将核对后的值作为 `ExpectedSHA256` 显式传入：
+先保存原版 Windows ZIP，核对同版发布清单中的 ZIP 文件名和 SHA-256。1.0 系列的完整解压目录内有安装器及配套校验脚本。在此目录打开 Windows PowerShell 5.1 或 PowerShell 7，将核对后的值作为 `ExpectedSHA256` 显式传入：
 
 ```powershell
 $tool = '.\tools\user-install\HarborDock-UserInstall.ps1'
-$zip = 'D:\releases\HarborDock-1.0.0-preview.2-windows-x64-public.zip'
+$zip = Join-Path $HOME 'Downloads\HarborDock-1.0.0-windows-x64-public.zip'
 $sha = '从可信发行记录复制的 64 位 SHA-256'
 & $tool Install -ZipPath $zip -ExpectedSHA256 $sha
 ```
 
-已用安装器安装 0.x 的用户，请先从托盘退出旧版，用 1.0 候选自带的脚本和 ZIP 执行一次 `Upgrade`，跳过 `Install`。后续可从活动版本内「检查更新」，或继续提供新 ZIP 及其对应的可信散列：
+已用安装器安装 0.x 的用户，请先从托盘退出旧版，用 1.0 自带的脚本和 ZIP 执行一次 `Upgrade`，跳过 `Install`。后续可从活动版本内「检查更新」，或继续提供新 ZIP 及其对应的可信散列：
 
 ```powershell
 & $tool Upgrade -ZipPath $zip -ExpectedSHA256 $sha
@@ -37,9 +37,9 @@ $sha = '从可信发行记录复制的 64 位 SHA-256'
 
 ```powershell
 $pair = @(
-  '-PreviousZip', 'D:\releases\HarborDock-1.0.0-preview.1-windows-x64-public.zip',
+  '-PreviousZip', (Join-Path $HOME 'Downloads\HarborDock-1.0.0-preview.15-windows-x64-public.zip'),
   '-PreviousSHA256', '旧版 ZIP SHA-256',
-  '-NextZip', 'D:\releases\HarborDock-1.0.0-preview.2-windows-x64-public.zip',
+  '-NextZip', (Join-Path $HOME 'Downloads\HarborDock-1.0.0-windows-x64-public.zip'),
   '-NextSHA256', '新版 ZIP SHA-256'
 )
 powershell.exe -NoProfile -File .\tools\user-install\test-user-install.ps1 @pair

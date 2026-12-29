@@ -1,0 +1,166 @@
+use super::{enqueue_async_reply, CoInitializeEx, ComGuard, COINIT_APARTMENTTHREADED};
+use crate::desktop_tools::organizer::DesktopSnapshot;
+use serde_json::{json, Value};
+use std::{
+    cell::OnceCell,
+    collections::HashSet,
+    path::Path,
+    sync::mpsc::{sync_channel, SyncSender},
+};
+
+const ICON_BATCH: usize = 24;
+
+enum Request {
+    Items(Option<u64>),
+    Icons(Vec<String>),
+}
+
+impl Request {
+    fn parse(message: &Value) -> Result<Self, String> {
+        let payload = &message["payload"];
+        if message["action"] == "getDesktopItems" {
+            return Ok(Self::Items(payload["generation"].as_u64()));
+        }
+        let paths = payload["paths"]
+            .as_array()
+            .filter(|paths| (1..=ICON_BATCH).contains(&paths.len()))
+            .ok_or("图标请求数量无效")?;
+        let paths = paths
+            .iter()
+            .map(|path| path.as_str().map(str::to_owned).ok_or("图标路径无效"))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Self::Icons(paths))
+    }
+
+    fn execute(self, snapshot: &mut DesktopSnapshot) -> Result<Value, String> {
+        match self {
+            Self::Items(known) => {
+                let items = snapshot.scan(known)?;
+                Ok(json!({"desktopItems": items, "generation": snapshot.generation}))
+            }
+            Self::Icons(paths) => {
+                let previews = if paths.iter().any(|path| !snapshot.contains(path)) {
+                    crate::widget_store::load()
+                        .organizer_boxes
+                        .into_iter()
+                        .flat_map(|entry| entry.paths.into_iter().take(4))
+                        .collect()
+                } else {
+                    HashSet::new()
+                };
+                Ok(icon_batch(
+                    &paths,
+                    snapshot,
+                    &previews,
+                    crate::apps::file_icon_data_url,
+                ))
+            }
+        }
+    }
+}
+
+fn icon_batch(
+    paths: &[String],
+    snapshot: &DesktopSnapshot,
+    previews: &HashSet<String>,
+    mut extract: impl FnMut(&Path) -> Option<String>,
+) -> Value {
+    let mut icons = Vec::new();
+    let indices: Vec<_> = paths
+        .iter()
+        .map(|path| {
+            if !snapshot.contains(path) && !previews.contains(path) {
+                return None;
+            }
+            let icon = extract(Path::new(path))?;
+            if let Some(index) = icons.iter().position(|entry| *entry == icon) {
+                return Some(index);
+            }
+            icons.push(icon);
+            Some(icons.len() - 1)
+        })
+        .collect();
+    json!({"icons": icons, "indices": indices})
+}
+
+type Sender = SyncSender<(Value, Request)>;
+
+#[derive(Default)]
+pub(super) struct DesktopWorker(OnceCell<Result<Sender, String>>);
+
+impl DesktopWorker {
+    pub(super) fn submit(&self, hwnd: isize, message: &Value) -> Result<(), String> {
+        let request = Request::parse(message)?;
+        let sender = self
+            .0
+            .get_or_init(|| Self::start(hwnd))
+            .as_ref()
+            .map_err(Clone::clone)?;
+        sender
+            .try_send((message["id"].clone(), request))
+            .map_err(|_| "收纳列表繁忙，请稍后刷新".into())
+    }
+
+    fn start(hwnd: isize) -> Result<Sender, String> {
+        let (sender, jobs) = sync_channel::<(Value, Request)>(4);
+        std::thread::Builder::new()
+            .name("harbor-desktop-items".into())
+            .spawn(move || {
+                let apartment = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
+                    .ok()
+                    .map(|_| ComGuard)
+                    .map_err(|error| format!("初始化桌面图标服务失败：{error}"));
+                let mut snapshot = DesktopSnapshot::default();
+                for (id, request) in jobs {
+                    let response = apartment
+                        .as_ref()
+                        .map_err(Clone::clone)
+                        .and_then(|_| request.execute(&mut snapshot));
+                    let mut payload = match response {
+                        Ok(mut result) => {
+                            result["ok"] = json!(true);
+                            result
+                        }
+                        Err(error) => json!({"ok":false, "error":error}),
+                    };
+                    payload["type"] = json!("result");
+                    payload["replyTo"] = id;
+                    enqueue_async_reply(hwnd, payload);
+                }
+            })
+            .map_err(|error| format!("启动桌面读取服务失败：{error}"))?;
+        Ok(sender)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn icon_batches_are_bounded_and_only_resolve_known_paths() {
+        for paths in [json!([]), json!([42]), json!(vec!["one"; ICON_BATCH + 1])] {
+            assert!(
+                Request::parse(&json!({"action":"getDesktopIcons","payload":{"paths":paths}}))
+                    .is_err()
+            );
+        }
+        let paths = ["first", "unknown", "second", "missing", "third"].map(str::to_owned);
+        let previews = ["first", "second", "third", "missing"]
+            .map(str::to_owned)
+            .into();
+        let batch = icon_batch(
+            &paths,
+            &DesktopSnapshot::default(),
+            &previews,
+            |path| match path.to_str().unwrap() {
+                "first" | "second" => Some("shared".into()),
+                "third" => Some("unique".into()),
+                "missing" => None,
+                _ => panic!("unknown path reached icon extraction"),
+            },
+        );
+        assert_eq!(batch["icons"], json!(["shared", "unique"]));
+        assert_eq!(batch["indices"], json!([0, null, 0, null, 1]));
+    }
+}

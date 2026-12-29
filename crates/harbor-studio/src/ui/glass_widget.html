@@ -2192,6 +2192,28 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
     undo.click();
   });
 
+  function requestOrganizerBox(boxId) {
+    HOST?.postMessage(JSON.stringify({action:'selectOrganizerBox', payload:{boxId}}));
+  }
+
+  function syncOrganizerBox(message) {
+    const update = message.organizerBox;
+    if (!update) return;
+    const tabs = message.allOrganizerBoxes.map(tab => ({...tab}));
+    const current = tabs.find(tab => tab.id === update.id);
+    if (!current) return;
+    current.revision = update.revision;
+    if (Array.isArray(update.items)) {
+      current.items = update.items;
+    } else if (ORG_BOX?.id === current.id && ORG_BOX.revision === update.revision) {
+      current.items = ORG_BOX.items;
+    }
+    if (!tabs.some(tab => tab.id === activeOrgBoxId)) activeOrgBoxId = current.id;
+    if (!current.items && current.id === activeOrgBoxId) requestOrganizerBox(current.id);
+    ORG_BOX = current;
+    ALL_ORG_BOXES = tabs;
+  }
+
   function renderOrganizerBox(root) {
     const previousGroup = root.querySelector('[data-org-order]');
     const previousScroll = previousGroup?.scrollTop;
@@ -2209,7 +2231,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
       orgQuery = '';
       const search = root.querySelector('#orgBoxSearch');
       if (search) search.value = '';
-      HOST?.postMessage(JSON.stringify({action:'selectOrganizerBox', payload:{boxId:box.id}}));
+      requestOrganizerBox(box.id);
     }
     shell.dataset.orgTarget = box.id;
     const collapseChanged = orgWasCollapsed !== null && orgWasCollapsed !== !!box.collapsed;
@@ -2256,7 +2278,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
           ${gridSvg}
           <span class="org-title">${esc(box.title)}</span>
         </div>`;
-    if (!orgSearchOpen || !root.querySelector('#orgBoxSearch')) {
+    if (!root.querySelector('#orgItems') || orgSearchOpen !== !!root.querySelector('#orgBoxSearch')) {
       root.innerHTML = `<div class="org-head"></div>
         ${orgSearchOpen ? `<div class="org-bar">
           <input class="txt-in" id="orgBoxSearch" placeholder="筛选盒内文件…" value="${esc(orgQuery)}" style="padding:4px 9px;font-size:11.5px;" />
@@ -2283,10 +2305,18 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
   }
 
   function renderOrganizerItems(root, box, collapseChanged = false) {
-    const allItems = Array.isArray(box.items) ? box.items : [];
+    const panel = root.querySelector('#orgItems');
+    if (!panel) return;
     const q = orgQuery.trim().toLowerCase();
-    const shown = q ? allItems.filter(item => matchesOrganizerQuery(item, q)) : allItems;
-    root.querySelector('#orgItems').innerHTML = shown.length === 0
+    const signature = JSON.stringify([box.id, box.revision, box.viewMode, q]);
+    if (panel.dataset.content === signature) return;
+    panel.dataset.content = signature;
+    if (!Array.isArray(box.items)) {
+      panel.innerHTML = '<div class="org-empty">正在读取收纳盒…</div>';
+      return;
+    }
+    const shown = q ? box.items.filter(item => matchesOrganizerQuery(item, q)) : box.items;
+    panel.innerHTML = shown.length === 0
         ? `<div class="org-empty${collapseChanged ? ' org-reveal' : ''}">
              <div>${q ? '没有匹配的文件' : '此收纳盒还是空的'}</div>
              <div style="font-size:11px;opacity:0.85;">从桌面或收纳设置拖入文件 · 原件不移动 · 右键改名</div>
@@ -3379,9 +3409,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         savedFields = { ...STORE };
         canRestoreBackup = !!msg.canRestoreBackup;
         showStoreNotice(msg.storeWarning);
-        ORG_BOX = msg.organizerBox || null;
-        if (Array.isArray(msg.allOrganizerBoxes)) ALL_ORG_BOXES = msg.allOrganizerBoxes;
-        if (ORG_BOX && ORG_BOX.id && !activeOrgBoxId) activeOrgBoxId = ORG_BOX.id;
+        syncOrganizerBox(msg);
         TELEMETRY = msg.telemetry || null;
         syncChrome(msg.studioTheme, msg.material, msg.topmost, msg.locked, msg.scalePercent || 100, msg.materialOverride || '');
         render();
@@ -3389,8 +3417,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         organizerNotice(msg.error || msg.toast);
       } else if (msg.type === 'widgetRefresh') {
         setUiLanguage(msg.language);
-        if (msg.organizerBox !== undefined) ORG_BOX = msg.organizerBox;
-        if (Array.isArray(msg.allOrganizerBoxes)) ALL_ORG_BOXES = msg.allOrganizerBoxes;
+        syncOrganizerBox(msg);
         syncChrome(msg.studioTheme, msg.material, msg.topmost, msg.locked, msg.scalePercent || 100, msg.materialOverride || '');
         if (KIND.startsWith('organizer:')) render();
         else if (isTodoView()) refreshTodos();
@@ -3422,7 +3449,7 @@ html[data-studio-theme="warm-sand"] .ctx-menu {
         applySnapEdges(msg.edges, !!msg.linger);
       }
     });
-    rpc('getWidgetInit');
+    if (performance.getEntriesByType('navigation')[0]?.type === 'reload') rpc('getWidgetInit');
   }
 })();
 </script>

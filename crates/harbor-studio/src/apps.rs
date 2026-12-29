@@ -8,6 +8,7 @@ use std::{
     path::{Component, Path, PathBuf, Prefix},
     process::Command,
     sync::{Mutex, OnceLock},
+    time::SystemTime,
 };
 
 #[cfg(windows)]
@@ -1023,23 +1024,66 @@ pub(crate) fn extract_icon_data_url(_source: &Path, _executable: &Path) -> Optio
     None
 }
 
+const MAX_FILE_ICONS: usize = 512;
+type FileStamp = (u64, SystemTime);
+
+struct FileIcon {
+    stamp: FileStamp,
+    last_used: u64,
+    url: String,
+}
+
+#[derive(Default)]
+struct FileIconCache {
+    entries: HashMap<String, FileIcon>,
+    sequence: u64,
+}
+
+impl FileIconCache {
+    fn get(&mut self, key: &str, stamp: FileStamp) -> Option<String> {
+        let entry = self.entries.get_mut(key)?;
+        if entry.stamp != stamp {
+            return None;
+        }
+        self.sequence += 1;
+        entry.last_used = self.sequence;
+        Some(entry.url.clone())
+    }
+
+    fn insert(&mut self, key: String, stamp: FileStamp, url: String) {
+        if self.entries.len() >= MAX_FILE_ICONS && !self.entries.contains_key(&key) {
+            if let Some(oldest) = self.entries.iter()
+                .min_by_key(|(_, icon)| icon.last_used)
+                .map(|(name, _)| name.clone())
+            {
+                self.entries.remove(&oldest);
+            }
+        }
+        self.sequence += 1;
+        self.entries.insert(key, FileIcon { stamp, last_used: self.sequence, url });
+    }
+}
+
 pub(crate) fn file_icon_data_url(path: &Path) -> Option<String> {
-    static ICON_CACHE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
-    let key = path.to_string_lossy().to_ascii_lowercase();
-    let cache = ICON_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Ok(guard) = cache.lock() {
-        if let Some(cached) = guard.get(&key) {
-            return cached.clone();
-        }
+    file_icon_for_metadata(path, &path.metadata().ok()?)
+}
+
+pub(crate) fn file_icon_for_metadata(path: &Path, metadata: &fs::Metadata) -> Option<String> {
+    static ICON_CACHE: OnceLock<Mutex<FileIconCache>> = OnceLock::new();
+    let Ok(modified) = metadata.modified() else {
+        return extract_icon_data_url(path, path);
+    };
+    let stamp = (metadata.len(), modified);
+    let key = crate::widget_store::organizer_path_key(&path.to_string_lossy());
+    let cache = ICON_CACHE.get_or_init(Mutex::default);
+    if let Some(url) = cache.lock().ok().and_then(|mut icons| icons.get(&key, stamp)) {
+        return Some(url);
     }
-    let extracted = extract_icon_data_url(path, path);
-    if let Ok(mut guard) = cache.lock() {
-        if guard.len() > 512 {
-            guard.clear();
-        }
-        guard.insert(key, extracted.clone());
+    let url = extract_icon_data_url(path, path)?;
+    if let Ok(mut icons) = cache.lock() {
+        icons.insert(key, stamp, url.clone());
     }
-    extracted
+    Some(url)
 }
 
 /// Minimal zero-dependency stored-deflate PNG encoder for 32x32 RGBA icons.
@@ -1133,6 +1177,26 @@ pub(crate) fn base64_encode(input: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_icons_evict_only_the_oldest_and_recheck_changed_files() {
+        let mut icons = FileIconCache::default();
+        let stamp = (128, SystemTime::UNIX_EPOCH);
+        for index in 0..MAX_FILE_ICONS {
+            icons.insert(index.to_string(), stamp, "initial".into());
+        }
+        assert_eq!(icons.get("0", stamp).as_deref(), Some("initial"));
+        icons.insert("extra".into(), stamp, "added".into());
+        assert_eq!(icons.entries.len(), MAX_FILE_ICONS);
+        assert!(icons.get("1", stamp).is_none());
+        assert!(icons.get("0", stamp).is_some());
+        assert!(icons.get("0", (129, stamp.1)).is_none());
+        let modified = (128, stamp.1 + std::time::Duration::from_secs(1));
+        assert!(icons.get("0", modified).is_none());
+        icons.insert("0".into(), modified, "updated".into());
+        assert_eq!(icons.entries.len(), MAX_FILE_ICONS);
+        assert_eq!(icons.get("0", modified).as_deref(), Some("updated"));
+    }
 
     #[test]
     fn encodes_valid_png_and_base64() {

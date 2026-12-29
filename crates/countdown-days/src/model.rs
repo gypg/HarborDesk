@@ -1,4 +1,4 @@
-use harbor_calendar_widget::Date;
+use harbor_calendar_widget::{next_lunar_date, Date};
 
 pub const MAX_EVENTS: usize = 128;
 pub const MAX_TITLE_CHARS: usize = 120;
@@ -78,9 +78,9 @@ impl Preset {
             Self::LabourDay => fixed(today, 5, 1),
             Self::NationalDay => fixed(today, 10, 1),
             Self::Christmas => fixed(today, 12, 25),
-            Self::SpringFestival => crate::lunar::next(today, "正月初一"),
-            Self::DragonBoat => crate::lunar::next(today, "五月初五"),
-            Self::MidAutumn => crate::lunar::next(today, "八月十五"),
+            Self::SpringFestival => next_lunar_date(today, "正月初一"),
+            Self::DragonBoat => next_lunar_date(today, "五月初五"),
+            Self::MidAutumn => next_lunar_date(today, "八月十五"),
         }
     }
 }
@@ -564,6 +564,10 @@ mod tests {
     }
     #[test]
     fn lunar_festivals_include_today_and_roll_after_today() {
+        assert_eq!(
+            Preset::DragonBoat.target(d(2009, 6, 27)).unwrap(),
+            d(2010, 6, 16)
+        );
         for (p, dates) in [
             (
                 Preset::SpringFestival,

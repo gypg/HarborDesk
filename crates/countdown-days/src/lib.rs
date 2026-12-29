@@ -5,7 +5,6 @@
 //! date and displays each event as remaining, today, or passed; it never turns
 //! a date difference into seconds.
 
-mod lunar;
 mod model;
 mod store;
 

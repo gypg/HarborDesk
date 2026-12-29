@@ -18,6 +18,7 @@ use harbor_widget_style::{Kind as WidgetKind, Material as WidgetMaterial, Store 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
+    collections::BTreeMap,
     path::PathBuf,
     process::Command,
     time::{Duration, Instant},
@@ -68,8 +69,10 @@ struct StateCache {
     brightness: Option<(Instant, crate::audio::BrightnessState)>,
     audio_outputs: Option<(Instant, Vec<crate::audio::AudioOutputDevice>)>,
     audio_sessions: Option<(Instant, Vec<crate::audio::AppAudioSession>)>,
-    desktop_items: Option<(Instant, Vec<crate::desktop_tools::DesktopItem>)>,
-    organizer_boxes: Option<(Instant, Vec<Value>)>,
+    desktop_revision: u64,
+    organizer_revision: u64,
+    organizer_paths: BTreeMap<String, Vec<String>>,
+    widget_box: crate::desktop_tools::organizer::BoxSnapshot,
     local_wallpapers: Option<(Instant, u64, String, LocalWallpaperCache)>,
     hardware_env: Option<(Instant, Value)>,
     radio: Option<(Instant, Value)>,
@@ -81,7 +84,14 @@ impl StateCache {
         self.local_wallpapers = None;
         self.audio_outputs = None;
         self.audio_sessions = None;
-        self.organizer_boxes = None;
+    }
+
+    fn update_organizer_paths(&mut self, boxes: Vec<crate::widget_store::OrganizerBox>) {
+        let paths = boxes.into_iter().map(|entry| (entry.id, entry.paths)).collect();
+        if self.organizer_paths != paths {
+            self.organizer_paths = paths;
+            self.organizer_revision += 1;
+        }
     }
 
     fn invalidate_for_action(&mut self, action: &str) {
@@ -90,8 +100,6 @@ impl StateCache {
                 self.brightness = None;
                 self.audio_outputs = None;
                 self.audio_sessions = None;
-                self.desktop_items = None;
-                self.organizer_boxes = None;
                 self.local_wallpapers = None;
                 self.hardware_env = None;
                 self.radio = None;
@@ -116,23 +124,8 @@ impl StateCache {
             "refreshDesktopItems"
             | "autoOrganizeDesktop"
             | "setOrganizerAutoNew"
-            | "collectDesktopGames"
-            | "toggleDesktopOrganizer"
-            | "toggleOrganizerBox"
-            | "toggleOrganizerQuick"
-            | "toggleDesktopIcons"
-            | "showDesktopIconsNow" => {
-                self.desktop_items = None;
-                self.organizer_boxes = None;
-            }
-            "createOrganizerBox"
-            | "updateOrganizerBox"
-            | "deleteOrganizerBox"
-            | "assignDesktopItemToBox"
-            | "moveOrganizerItem"
-            | "undoOrganizerMove"
-            | "removeItemFromBox" => {
-                self.organizer_boxes = None;
+            | "collectDesktopGames" => {
+                self.desktop_revision += 1;
             }
             "applyWallpaper"
             | "applyWallpaperFile"
@@ -391,10 +384,68 @@ impl StudioBridge {
     }
 
     pub fn widget_init_json(&mut self) -> Value {
+        self.widget_payload(true, None)
+    }
+
+    pub fn widget_refresh_json(&mut self) -> Value {
+        self.widget_payload(false, None)
+    }
+
+    pub(crate) fn organizer_target(&self) -> Option<&str> {
+        let home = crate::widget_store::organizer_box_id(self.widget_kind.as_deref()?)?;
+        let active = &self.cache.widget_box.id;
+        Some(if active.is_empty() { home } else { active })
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn select_organizer_box(&mut self, id: &str) -> Option<Value> {
+        self.organizer_target()?;
+        if id.is_empty() {
+            return None;
+        }
+        Some(self.widget_payload(false, Some(id)))
+    }
+
+    fn attach_organizer_boxes(
+        &mut self,
+        payload: &mut Value,
+        boxes: &[crate::widget_store::OrganizerBox],
+        selected: Option<&str>,
+        initial: bool,
+    ) {
+        let Some(home) = self.widget_kind.as_deref().and_then(crate::widget_store::organizer_box_id) else {
+            return;
+        };
+        let target = selected.or_else(|| self.organizer_target()).unwrap_or(home);
+        let Some(active) = boxes.iter().find(|entry| entry.id == target)
+            .or_else(|| boxes.iter().find(|entry| entry.id == home))
+            .or_else(|| boxes.first())
+        else {
+            return;
+        };
+        let snapshot = &mut self.cache.widget_box;
+        let items = snapshot.refresh(active, initial || selected.is_some());
+        payload["organizerBox"] = json!({"id": active.id, "revision": snapshot.revision});
+        if let Some(items) = items {
+            payload["organizerBox"]["items"] = json!(items);
+        }
+        payload["allOrganizerBoxes"] = Value::Array(boxes.iter().map(|entry| {
+            json!({
+                "id": entry.id,
+                "title": entry.title,
+                "accent": entry.accent,
+                "viewMode": entry.view_mode,
+                "collapsed": entry.collapsed,
+                "canUndoOrder": self.organizer_undo.as_ref().is_some_and(|undo| undo.can_undo(entry)),
+            })
+        }).collect());
+    }
+
+    fn widget_payload(&mut self, initial: bool, selected: Option<&str>) -> Value {
         let kind = self.widget_kind.clone().unwrap_or_else(|| "clock".to_string());
         let theme = load_studio_theme_id();
         let snapshot = crate::widget_store::load_status();
-        let store = snapshot.data;
+        let mut store = snapshot.data;
         let placement = store
             .placements
             .get(&kind)
@@ -410,67 +461,8 @@ impl StudioBridge {
             .clone()
             .filter(|m| !m.is_empty())
             .unwrap_or_else(|| self.current_widget_material(&kind));
-        let telemetry = if kind == "performance" {
-            Some(self.poll_telemetry())
-        } else {
-            None
-        };
-        let organizer_box = crate::widget_store::organizer_box_id(&kind).map(|bid| {
-            let found = store
-                .organizer_boxes
-                .iter()
-                .find(|b| b.id == bid)
-                .cloned()
-                .unwrap_or_else(|| crate::widget_store::OrganizerBox {
-                    id: bid.to_string(),
-                    ..Default::default()
-                });
-            let resolved_items: Vec<Value> = found
-                .paths
-                .iter()
-                .filter_map(|p| crate::desktop_tools::desktop_item_from_path(p))
-                .map(|it| json!(it))
-                .collect();
-            json!({
-                "id": found.id,
-                "title": found.title,
-                "category": found.category,
-                "accent": found.accent,
-                "viewMode": found.view_mode,
-                "collapsed": found.collapsed,
-                "items": resolved_items,
-            })
-        });
-        let all_organizer_boxes: Option<Vec<Value>> =
-            crate::widget_store::organizer_box_id(&kind).map(|_| {
-                let list = if store.organizer_boxes.is_empty() {
-                    crate::desktop_tools::build_auto_organizer_boxes()
-                } else {
-                    store.organizer_boxes.clone()
-                };
-                list.into_iter()
-                    .map(|b| {
-                        let items: Vec<Value> = b
-                            .paths
-                            .iter()
-                            .filter_map(|p| crate::desktop_tools::desktop_item_from_path(p))
-                            .map(|it| json!(it))
-                            .collect();
-                        json!({
-                            "id": b.id,
-                            "title": b.title,
-                            "category": b.category,
-                            "accent": b.accent,
-                            "viewMode": b.view_mode,
-                            "collapsed": b.collapsed,
-                            "canUndoOrder": self.organizer_undo.as_ref().is_some_and(|undo| undo.can_undo(&b)),
-                            "items": items,
-                        })
-                    })
-                    .collect()
-            });
-        json!({
-            "type": "widgetInit",
+        let mut payload = json!({
+            "type": if initial { "widgetInit" } else { "widgetRefresh" },
             "language": language_code(harbor_app_preferences::load_from_env().language),
             "kind": kind,
             "studioTheme": theme,
@@ -479,98 +471,24 @@ impl StudioBridge {
             "topmost": placement.topmost,
             "locked": placement.locked,
             "scalePercent": scale_percent,
-            "widgetData": store,
             "organizerAutoNew": store.organizer_auto_new.is_some(),
-            "storeWarning": snapshot.warning,
-            "canRestoreBackup": snapshot.can_restore,
-            "organizerBox": organizer_box,
-            "allOrganizerBoxes": all_organizer_boxes,
-            "telemetry": telemetry,
-        })
-    }
-
-    pub fn widget_refresh_json(&self) -> Value {
-        let kind = self.widget_kind.clone().unwrap_or_else(|| "clock".to_string());
-        let theme = load_studio_theme_id();
-        let store = crate::widget_store::load();
-        let placement = store
-            .placements
-            .get(&crate::widget_store::canonical_widget_key(&kind))
-            .cloned()
-            .unwrap_or_default();
-        let mat = placement
-            .material_override
-            .clone()
-            .filter(|m| !m.is_empty())
-            .unwrap_or_else(|| self.current_widget_material(&kind));
-        let organizer_box = crate::widget_store::organizer_box_id(&kind).map(|bid| {
-            let found = store
-                .organizer_boxes
-                .iter()
-                .find(|b| b.id == bid)
-                .cloned()
-                .unwrap_or_else(|| crate::widget_store::OrganizerBox {
-                    id: bid.to_string(),
-                    ..Default::default()
-                });
-            let resolved_items: Vec<Value> = found
-                .paths
-                .iter()
-                .filter_map(|p| crate::desktop_tools::desktop_item_from_path(p))
-                .map(|it| json!(it))
-                .collect();
-            json!({
-                "id": found.id,
-                "title": found.title,
-                "category": found.category,
-                "accent": found.accent,
-                "viewMode": found.view_mode,
-                "collapsed": found.collapsed,
-                "items": resolved_items,
-            })
         });
-        let all_organizer_boxes: Option<Vec<Value>> =
-            crate::widget_store::organizer_box_id(&kind).map(|_| {
-                let list = if store.organizer_boxes.is_empty() {
-                    crate::desktop_tools::build_auto_organizer_boxes()
-                } else {
-                    store.organizer_boxes.clone()
-                };
-                list.into_iter()
-                    .map(|b| {
-                        let items: Vec<Value> = b
-                            .paths
-                            .iter()
-                            .filter_map(|p| crate::desktop_tools::desktop_item_from_path(p))
-                            .map(|it| json!(it))
-                            .collect();
-                        json!({
-                            "id": b.id,
-                            "title": b.title,
-                            "category": b.category,
-                            "accent": b.accent,
-                            "viewMode": b.view_mode,
-                            "collapsed": b.collapsed,
-                            "canUndoOrder": self.organizer_undo.as_ref().is_some_and(|undo| undo.can_undo(&b)),
-                            "items": items,
-                        })
-                    })
-                    .collect()
-            });
-        json!({
-            "type": "widgetRefresh",
-            "language": language_code(harbor_app_preferences::load_from_env().language),
-            "kind": kind,
-            "studioTheme": theme,
-            "material": mat,
-            "materialOverride": placement.material_override.unwrap_or_default(),
-            "topmost": placement.topmost,
-            "locked": placement.locked,
-            "scalePercent": crate::widget_store::clamp_widget_scale(placement.scale_percent),
-            "organizerAutoNew": store.organizer_auto_new.is_some(),
-            "organizerBox": organizer_box,
-            "allOrganizerBoxes": all_organizer_boxes,
-        })
+        if self.organizer_target().is_some() {
+            if store.organizer_boxes.is_empty() {
+                store.organizer_boxes = crate::desktop_tools::build_auto_organizer_boxes();
+            }
+            self.attach_organizer_boxes(&mut payload, &store.organizer_boxes, selected, initial);
+        } else if initial {
+            payload["widgetData"] = json!(store);
+        }
+        if initial {
+            payload["storeWarning"] = json!(snapshot.warning);
+            payload["canRestoreBackup"] = json!(snapshot.can_restore);
+            if kind == "performance" {
+                payload["telemetry"] = json!(self.poll_telemetry());
+            }
+        }
+        payload
     }
 
     pub fn spotlight_init_json(&self) -> Value {
@@ -605,7 +523,7 @@ impl StudioBridge {
     pub fn invalidate_volatile_caches(&mut self, desktop_changed: bool) {
         self.cache.invalidate_volatile();
         if desktop_changed {
-            self.cache.desktop_items = None;
+            self.cache.desktop_revision += 1;
         }
     }
 
@@ -709,46 +627,22 @@ impl StudioBridge {
         };
         let taskbar = crate::desktop_tools::read_taskbar_status();
         let desktop_icons = crate::desktop_tools::read_desktop_icons_status();
-        let desktop_items = match &self.cache.desktop_items {
-            Some((ts, val)) if ts.elapsed() < Duration::from_secs(10) => val.clone(),
-            _ => {
-                let fresh = crate::desktop_tools::scan_desktop_items();
-                self.cache.desktop_items = Some((now_inst, fresh.clone()));
-                fresh
-            }
-        };
         let widget_store_data = crate::widget_store::load();
-        let organizer_boxes_json: Vec<Value> = match &self.cache.organizer_boxes {
-            Some((ts, val)) if ts.elapsed() < Duration::from_secs(10) => val.clone(),
-            _ => {
-                let fresh: Vec<Value> = widget_store_data
-                    .organizer_boxes
-                    .iter()
-                    .map(|b| {
-                        let preview_icons: Vec<String> = b
-                            .paths
-                            .iter()
-                            .take(4)
-                            .filter_map(|p| crate::apps::file_icon_data_url(std::path::Path::new(p)))
-                            .collect();
-                        json!({
-                            "id": b.id,
-                            "title": b.title,
-                            "category": b.category,
-                            "accent": b.accent,
-                            "count": b.paths.len(),
-                            "paths": b.paths,
-                            "viewMode": b.view_mode,
-                            "collapsed": b.collapsed,
-                            "running": crate::is_organizer_box_running(&b.id),
-                            "previewIcons": preview_icons,
-                        })
-                    })
-                    .collect();
-                self.cache.organizer_boxes = Some((now_inst, fresh.clone()));
-                fresh
-            }
-        };
+        let boxes = widget_store_data.organizer_boxes;
+        let games_target = crate::widget_store::games_target_title(&boxes).map(str::to_owned);
+        let organizer_boxes_json: Vec<Value> = boxes.iter().map(|entry| {
+            json!({
+                "id": entry.id,
+                "title": entry.title,
+                "category": entry.category,
+                "accent": entry.accent,
+                "count": entry.paths.len(),
+                "viewMode": entry.view_mode,
+                "collapsed": entry.collapsed,
+                "running": crate::is_organizer_box_running(&entry.id),
+            })
+        }).collect();
+        self.cache.update_organizer_paths(boxes);
         let hardware_env = match &self.cache.hardware_env {
             Some((ts, val)) if ts.elapsed() < Duration::from_secs(30) => val.clone(),
             _ => {
@@ -861,10 +755,11 @@ impl StudioBridge {
             "radio": radio,
             "taskbar": taskbar,
             "desktopIcons": desktop_icons,
-            "desktopItems": desktop_items,
+            "desktopRevision": self.cache.desktop_revision,
+            "organizerRevision": self.cache.organizer_revision,
             "organizerBoxes": organizer_boxes_json,
             "organizerAutoNew": widget_store_data.organizer_auto_new.is_some(),
-            "organizerGamesTarget": crate::widget_store::games_target_title(&widget_store_data.organizer_boxes),
+            "organizerGamesTarget": games_target,
             "hotkeys": read_hotkeys_snapshot(shell_state.global_hotkeys_enabled && !build.coexist),
             "widgetPrefs": {
                 "autoRestore": widget_store_data.auto_restore_widgets,
@@ -1004,13 +899,18 @@ impl StudioBridge {
                     Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":e})),
                 }
             }
-            "getState" => {
+            "getState" | "refreshDesktopItems" => {
                 let mut payload = self.full_state_json();
                 if let Some(obj) = payload.as_object_mut() {
                     obj.insert("replyTo".into(), json!(id));
                 }
                 (None, payload)
             }
+            "getOrganizerPaths" => (None, json!({
+                "type": "result", "replyTo": id, "ok": true,
+                "organizerRevision": self.cache.organizer_revision,
+                "paths": self.cache.organizer_paths,
+            })),
             "getAccountStatus" => (None, json!({"type":"result", "replyTo":id, "ok":true, "account":collect_account()})),
             "getTelemetry" => {
                 let t = self.poll_telemetry();
@@ -6031,12 +5931,89 @@ mod tests {
     }
 
     #[test]
+    fn widget_only_sends_active_items_on_change_and_resync() {
+        let mut bridge = StudioBridge::new_widget("organizer:box-apps");
+        let path = std::env::temp_dir().join(format!("box-{}.txt", harbor_update_installer::nonce()));
+        std::fs::write(&path, "first").unwrap();
+        let mut boxes = vec![
+            crate::widget_store::OrganizerBox::default(),
+            crate::widget_store::OrganizerBox {
+                id: "box-docs".into(),
+                title: "文档".into(),
+                paths: vec![path.display().to_string()],
+                ..Default::default()
+            },
+        ];
+        let mut update = |boxes: &[_], selected: Option<&str>, initial| {
+            let mut payload = json!({});
+            bridge.attach_organizer_boxes(&mut payload, boxes, selected, initial);
+            assert_eq!(bridge.organizer_target(), payload["organizerBox"]["id"].as_str());
+            assert!(payload["allOrganizerBoxes"].as_array().unwrap().iter()
+                .all(|entry| entry.get("items").is_none() && entry.get("paths").is_none()));
+            payload["organizerBox"].take()
+        };
+        let first = update(&boxes, None, true);
+        assert_eq!(first["items"], json!([]));
+        let docs = update(&boxes, Some("box-docs"), false);
+        assert_eq!(docs["items"][0]["sizeBytes"], 5);
+        boxes[1].title = "资料".into();
+        let renamed = update(&boxes, None, false);
+        assert_eq!(renamed["id"], "box-docs");
+        assert_eq!(renamed["revision"], docs["revision"]);
+        assert!(renamed.get("items").is_none());
+        assert_eq!(update(&boxes, Some("box-docs"), false)["items"], docs["items"]);
+        std::fs::write(&path, "updated").unwrap();
+        assert_eq!(update(&boxes, None, false)["items"][0]["sizeBytes"], 7);
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(update(&boxes, None, false)["items"], json!([]));
+        assert_eq!(update(&boxes[..1], None, false)["id"], "box-apps");
+    }
+
+    #[test]
+    fn organizer_memberships_and_desktop_list_change_independently() {
+        let mut cache = StateCache::default();
+        let mut entry = crate::widget_store::OrganizerBox {
+            paths: vec!["first".into(), "second".into()],
+            ..Default::default()
+        };
+        cache.update_organizer_paths(vec![entry.clone()]);
+        for action in ["getState", "refresh", "updateOrganizerBox", "toggleOrganizerBox"] {
+            cache.invalidate_for_action(action);
+        }
+        entry.title = "新标题".into();
+        cache.update_organizer_paths(vec![entry.clone()]);
+        assert_eq!(cache.organizer_revision, 1);
+        entry.paths.reverse();
+        cache.update_organizer_paths(vec![entry.clone()]);
+        assert_eq!(cache.organizer_revision, 2);
+        assert_eq!(cache.organizer_paths[&entry.id], entry.paths);
+        assert_eq!(cache.desktop_revision, 0);
+        cache.invalidate_for_action("collectDesktopGames");
+        assert_eq!(cache.desktop_revision, 1);
+    }
+
+    #[test]
     fn bridge_returns_full_state_and_rejects_bad_action() {
         let mut bridge = StudioBridge::new("appearance");
         let (cmd, resp) = bridge.handle_message(r#"{"id":"1","action":"getState"}"#);
         assert!(cmd.is_none());
         assert_eq!(resp["type"], "state");
         assert_eq!(resp["initialPage"], "appearance");
+        assert!(resp.get("desktopItems").is_none());
+        assert!(resp["organizerBoxes"].as_array().unwrap().iter().all(|entry|
+            entry.get("previewIcons").is_none() && entry.get("paths").is_none()));
+        let (_, paths) = bridge.handle_message(r#"{"id":"paths","action":"getOrganizerPaths"}"#);
+        assert_eq!(paths["organizerRevision"], resp["organizerRevision"]);
+        assert!(paths["paths"].is_object());
+        bridge.invalidate_volatile_caches(false);
+        assert_eq!(bridge.cache.desktop_revision, 0);
+        bridge.invalidate_volatile_caches(true);
+        assert_eq!(bridge.cache.desktop_revision, 1);
+        let (_, refreshed) = bridge.handle_message(r#"{"id":"desktop","action":"refreshDesktopItems"}"#);
+        assert_eq!(refreshed["type"], "state");
+        assert_eq!(refreshed["replyTo"], "desktop");
+        assert_eq!(refreshed["desktopRevision"], 2);
+        assert!(refreshed.get("desktopItems").is_none());
         let identity = serde_json::to_value(crate::build_info()).unwrap();
         for (key, value) in identity.as_object().unwrap() {
             assert_eq!(resp["app"][key], *value, "{key}");

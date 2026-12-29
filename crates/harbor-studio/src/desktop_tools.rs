@@ -125,6 +125,7 @@ pub struct DesktopItem {
     pub is_dir: bool,
     pub is_game: bool,
     pub size_bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
 }
 
@@ -1061,28 +1062,34 @@ fn write_gradient_bmp(
 }
 
 pub fn scan_desktop_items() -> Vec<DesktopItem> {
-    let mut items = classified_items(organizer::desktop_paths().into_values());
-    for item in items.iter_mut().take(120) {
-        item.icon = crate::apps::file_icon_data_url(Path::new(&item.path));
-    }
-    items
+    classified_items(organizer::desktop_paths().into_values().filter_map(with_metadata))
 }
 
-fn classified_items(paths: impl Iterator<Item = PathBuf>) -> Vec<DesktopItem> {
-    let mut items: Vec<_> = paths.filter_map(|path| read_desktop_item(&path, true)).collect();
+fn with_metadata(path: PathBuf) -> Option<(PathBuf, std::fs::Metadata)> {
+    let metadata = path.metadata().ok()?;
+    Some((path, metadata))
+}
+
+fn classified_items(entries: impl Iterator<Item = (PathBuf, std::fs::Metadata)>) -> Vec<DesktopItem> {
+    let mut items: Vec<_> = entries
+        .filter_map(|(path, metadata)| read_desktop_item(&path, &metadata, true))
+        .collect();
     items.sort_by_cached_key(|item| (item.category.clone(), item.name.to_lowercase()));
     items
 }
 
 pub fn desktop_item_from_path(raw: &str) -> Option<DesktopItem> {
     let path = Path::new(raw);
-    let mut item = read_desktop_item(path, false)?;
-    item.icon = crate::apps::file_icon_data_url(path);
+    desktop_item_with_icon(path, &path.metadata().ok()?)
+}
+
+fn desktop_item_with_icon(path: &Path, metadata: &std::fs::Metadata) -> Option<DesktopItem> {
+    let mut item = read_desktop_item(path, metadata, false)?;
+    item.icon = crate::apps::file_icon_for_metadata(path, metadata);
     Some(item)
 }
 
-fn read_desktop_item(path: &Path, detect_games: bool) -> Option<DesktopItem> {
-    let meta = std::fs::metadata(path).ok()?;
+fn read_desktop_item(path: &Path, meta: &std::fs::Metadata, detect_games: bool) -> Option<DesktopItem> {
     let raw_name = path.file_name()?.to_string_lossy().to_string();
     let is_dir = meta.is_dir();
     let size_bytes = meta.len();
@@ -1124,7 +1131,7 @@ fn read_desktop_item(path: &Path, detect_games: bool) -> Option<DesktopItem> {
 }
 
 pub fn build_auto_organizer_boxes() -> Vec<crate::widget_store::OrganizerBox> {
-    let mut boxes = organizer_boxes_for(classified_items(organizer::desktop_paths().into_values()));
+    let mut boxes = organizer_boxes_for(scan_desktop_items());
     if boxes.is_empty() {
         boxes.push(crate::widget_store::OrganizerBox::default());
     }

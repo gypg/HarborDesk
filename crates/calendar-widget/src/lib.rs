@@ -24,6 +24,7 @@ pub fn calendar48_process(dir: &std::path::Path, seed: bool) -> Result<(), Strin
 pub mod civil;
 pub mod task_link;
 pub use civil::Date;
+pub use lunar::next as next_lunar_date;
 pub use preferences::{BoardView, CalendarPreferences, CalendarTheme};
 pub use state::{CalendarAction, CalendarState};
 

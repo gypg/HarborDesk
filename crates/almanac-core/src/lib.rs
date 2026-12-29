@@ -263,6 +263,13 @@ fn data() -> &'static Data {
     DATA.get_or_init(Data::embedded)
 }
 
+pub fn lunar_date(date: Date) -> Option<&'static str> {
+    let index = date.index()?;
+    let data = data();
+    let detail = data.u16(3, index, 0) as usize;
+    Some(data.text(data.u16(4, detail, 1) as usize))
+}
+
 /// Return the immutable original-source almanac record for a supported day.
 /// Invalid dates and Gregorian days outside 1900-01-01..2100-12-31 return `None`.
 pub fn lookup(date: Date) -> Option<Day> {
@@ -359,12 +366,13 @@ mod tests {
         assert!(Date::new(2100, 2, 29).is_none());
         assert!(Date::new(1899, 12, 31).is_none());
         assert!(Date::new(2101, 1, 1).is_none());
-        assert!(lookup(Date {
+        let invalid = Date {
             year: 2026,
             month: 2,
-            day: 30
-        })
-        .is_none());
+            day: 30,
+        };
+        assert!(lookup(invalid).is_none());
+        assert!(lunar_date(invalid).is_none());
         assert!(Date::new(1900, 1, 1).unwrap().weekday_sun0() == Some(1));
     }
 
@@ -397,6 +405,7 @@ mod tests {
         loop {
             let item = lookup(date).expect("each supported date must resolve");
             assert!(!item.lunar_date.is_empty());
+            assert_eq!(lunar_date(date), Some(item.lunar_date), "{date:?}");
             assert!((0..=6).contains(&item.weekday));
             count += 1;
             if date == Date::LAST {

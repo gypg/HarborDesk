@@ -47,6 +47,72 @@ pub(super) fn desktop_paths() -> BTreeMap<String, PathBuf> {
     scan_paths(false).unwrap_or_default()
 }
 
+type FileStamp = (bool, u64, Option<SystemTime>);
+
+fn file_stamp(metadata: &fs::Metadata) -> FileStamp {
+    (metadata.is_dir(), metadata.len(), metadata.modified().ok())
+}
+
+#[derive(Default)]
+pub(crate) struct BoxSnapshot {
+    pub(crate) id: String,
+    pub(crate) revision: u64,
+    files: Vec<(String, FileStamp)>,
+}
+
+impl BoxSnapshot {
+    pub(crate) fn refresh(
+        &mut self,
+        active: &widget_store::OrganizerBox,
+        force: bool,
+    ) -> Option<Vec<super::DesktopItem>> {
+        let entries: Vec<_> = active.paths.iter()
+            .filter_map(|path| super::with_metadata(PathBuf::from(path)))
+            .collect();
+        let files: Vec<_> = entries.iter()
+            .map(|(path, meta)| (path.display().to_string(), file_stamp(meta)))
+            .collect();
+        if !force && self.id == active.id && self.files == files
+            && files.iter().all(|(_, stamp)| stamp.2.is_some())
+        {
+            return None;
+        }
+        self.id.clone_from(&active.id);
+        self.files = files;
+        self.revision += 1;
+        Some(entries.iter().filter_map(|(path, meta)| super::desktop_item_with_icon(path, meta)).collect())
+    }
+}
+
+#[cfg(windows)]
+#[derive(Default)]
+pub(crate) struct DesktopSnapshot {
+    pub(crate) generation: u64,
+    files: BTreeMap<String, FileStamp>,
+}
+
+#[cfg(windows)]
+impl DesktopSnapshot {
+    pub(crate) fn contains(&self, path: &str) -> bool {
+        self.files.contains_key(path)
+    }
+
+    pub(crate) fn scan(&mut self, known: Option<u64>) -> Result<Option<Vec<super::DesktopItem>>, String> {
+        let entries: Vec<_> = scan_paths(true)?.into_values().filter_map(super::with_metadata).collect();
+        let files: BTreeMap<_, _> = entries.iter()
+            .map(|(path, meta)| (path.display().to_string(), file_stamp(meta)))
+            .collect();
+        if known == Some(self.generation) && self.generation != 0 && self.files == files
+            && files.values().all(|(_, _, modified)| modified.is_some())
+        {
+            return Ok(None);
+        }
+        self.files = files;
+        self.generation += 1;
+        Ok(Some(super::classified_items(entries.into_iter())))
+    }
+}
+
 pub(crate) fn organizer_selection(paths: Vec<String>) -> Result<Vec<String>, String> {
     widget_store::check_organizer_count(paths.len())?;
     let mut allowed: HashSet<_> = desktop_paths().into_values()
@@ -173,7 +239,7 @@ impl DesktopWatch {
             let Ok(meta) = path.metadata() else { continue };
             let stamp = (meta.len(), meta.modified().ok());
             if self.pending.get(&key) == Some(&stamp) {
-                if let Some(item) = super::read_desktop_item(&path, true) {
+                if let Some(item) = super::read_desktop_item(&path, &meta, true) {
                     additions.push(item);
                     next.insert(key);
                     continue;
