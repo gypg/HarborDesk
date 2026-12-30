@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-dock-preview"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "harbor-account-panel",
  "harbor-activity-island",
@@ -631,6 +631,7 @@ dependencies = [
  "harbor-dock-startup",
  "harbor-dock-theme",
  "harbor-moments-library",
+ "harbor-moments-media",
  "harbor-moments-playback",
  "harbor-music-library",
  "harbor-music-panel",

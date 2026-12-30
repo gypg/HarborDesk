@@ -4,8 +4,15 @@ use serde_json::Value;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, Once, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
+#[cfg(test)]
 use std::time::{SystemTime, UNIX_EPOCH};
+
+mod library;
+mod thumbnails;
+pub use library::scan_wallpaper_library_now;
+pub(crate) use library::wallpaper_page;
+pub(crate) use thumbnails::load_wallpaper_thumb_cached;
 
 static WALLPAPER_LIBRARY_REVISION: AtomicU64 = AtomicU64::new(1);
 
@@ -845,7 +852,6 @@ pub fn toggle_home_carousel_wallpaper(raw_path: &str) -> Result<(bool, Vec<Strin
         list.remove(pos);
         cfg.home_carousel_paths = list.clone();
         save_config(&cfg)?;
-        bump_wallpaper_library_revision();
         crate::notify_studio_state_changed();
         return Ok((false, list));
     }
@@ -857,7 +863,6 @@ pub fn toggle_home_carousel_wallpaper(raw_path: &str) -> Result<(bool, Vec<Strin
     list.push(cleaned);
     cfg.home_carousel_paths = list.clone();
     save_config(&cfg)?;
-    bump_wallpaper_library_revision();
     crate::notify_studio_state_changed();
     Ok((true, list))
 }
@@ -868,7 +873,6 @@ pub fn clear_home_carousel_wallpapers() -> Result<Vec<String>, String> {
         cfg.home_carousel_paths.clear();
         save_config(&cfg)?;
     }
-    bump_wallpaper_library_revision();
     crate::notify_studio_state_changed();
     Ok(Vec::new())
 }
@@ -895,7 +899,6 @@ pub fn move_home_carousel_wallpaper(raw_path: &str, delta: i32) -> Result<Vec<St
         list.insert(target, item);
         cfg.home_carousel_paths = list.clone();
         save_config(&cfg)?;
-        bump_wallpaper_library_revision();
         crate::notify_studio_state_changed();
     }
     Ok(list)
@@ -1684,6 +1687,8 @@ pub(crate) mod win_net {
     }
 }
 
+static IMPORT_WRITER: Mutex<()> = Mutex::new(());
+
 pub fn remember_downloaded_wallpaper(raw_path: &str) {
     let p = Path::new(raw_path);
     if !is_supported_wallpaper_path(p) {
@@ -1694,21 +1699,14 @@ pub fn remember_downloaded_wallpaper(raw_path: &str) {
     else {
         return;
     };
-    let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-    let cleaned = abs
-        .to_string_lossy()
-        .trim_start_matches(r"\\?\")
-        .to_string();
-    let key = cleaned.to_ascii_lowercase();
+    let cleaned = normalize_wallpaper_path_str(p);
+    let _writer = IMPORT_WRITER.lock().unwrap_or_else(|error| error.into_inner());
     let mut list: Vec<String> = std::fs::read_to_string(&store)
         .ok()
         .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
         .unwrap_or_default();
-    list.retain(|item| {
-        item.to_ascii_lowercase() != key && is_supported_wallpaper_path(Path::new(item))
-    });
+    list.retain(|item| !item.eq_ignore_ascii_case(&cleaned));
     list.insert(0, cleaned);
-    list.truncate(260);
     if let Some(parent) = store.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -1740,145 +1738,6 @@ fn collect_scan_roots() -> (PathBuf, Vec<PathBuf>) {
         push_root(app_wp);
     }
     (primary, roots)
-}
-
-fn walk_wallpaper_dir_stats(
-    dir: &Path,
-    depth: u8,
-    seen_files: &mut HashSet<String>,
-    live_count: &mut usize,
-    static_count: &mut usize,
-    stale_part_files: &mut usize,
-) {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in rd.flatten() {
-        let path = entry.path();
-        if path.is_dir() && depth < 4 {
-            walk_wallpaper_dir_stats(
-                &path,
-                depth + 1,
-                seen_files,
-                live_count,
-                static_count,
-                stale_part_files,
-            );
-        } else if path.is_file() {
-            let name_low = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if name_low.ends_with(".part") {
-                *stale_part_files += 1;
-                continue;
-            }
-            if !is_supported_wallpaper_path(&path) {
-                continue;
-            }
-            let abs = std::fs::canonicalize(&path).unwrap_or(path);
-            let cleaned = abs
-                .to_string_lossy()
-                .trim_start_matches(r"\\?\")
-                .to_string();
-            if seen_files.insert(cleaned.to_ascii_lowercase()) {
-                if crate::live_wallpaper::is_live_wallpaper_path(&cleaned) {
-                    *live_count += 1;
-                } else {
-                    *static_count += 1;
-                }
-            }
-        }
-    }
-}
-
-/// Scans configured wallpaper directories, removes broken/`.part` entries from
-/// `imported_wallpapers.json`, refreshes library revision, and updates scan status.
-pub fn scan_wallpaper_library_now() -> WallpaperLibraryScanStatus {
-    let (primary, roots) = collect_scan_roots();
-    let mut seen_files = HashSet::new();
-    let mut live_count = 0usize;
-    let mut static_count = 0usize;
-    let mut stale_part_files = 0usize;
-
-    for root in &roots {
-        walk_wallpaper_dir_stats(
-            root,
-            0,
-            &mut seen_files,
-            &mut live_count,
-            &mut static_count,
-            &mut stale_part_files,
-        );
-    }
-
-    let mut removed_stale_imported = 0usize;
-    if let Some(store) = resolve_data_root_from_env()
-        .map(|r| r.join("Wallpaper").join("imported_wallpapers.json"))
-    {
-        if let Ok(raw) = std::fs::read_to_string(&store) {
-            if let Ok(list) = serde_json::from_str::<Vec<String>>(&raw) {
-                let mut cleaned_list = Vec::with_capacity(list.len());
-                let mut seen_imported = HashSet::new();
-                for item in list {
-                    let p = Path::new(&item);
-                    if !is_supported_wallpaper_path(p) {
-                        removed_stale_imported += 1;
-                        continue;
-                    }
-                    let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-                    let cleaned = abs
-                        .to_string_lossy()
-                        .trim_start_matches(r"\\?\")
-                        .to_string();
-                    let key = cleaned.to_ascii_lowercase();
-                    if seen_imported.insert(key.clone()) {
-                        if seen_files.insert(key) {
-                            if crate::live_wallpaper::is_live_wallpaper_path(&cleaned) {
-                                live_count += 1;
-                            } else {
-                                static_count += 1;
-                            }
-                        }
-                        cleaned_list.push(cleaned);
-                    } else {
-                        removed_stale_imported += 1;
-                    }
-                }
-                if removed_stale_imported > 0 {
-                    if let Ok(text) = serde_json::to_string_pretty(&cleaned_list) {
-                        let _ = std::fs::write(&store, text);
-                    }
-                }
-            }
-        }
-    }
-
-    let status = WallpaperLibraryScanStatus {
-        scanned_at: SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0),
-        storage_dir: primary.to_string_lossy().to_string(),
-        scanned_roots: roots
-            .iter()
-            .map(|p| p.to_string_lossy().to_string())
-            .collect(),
-        total_count: live_count + static_count,
-        live_count,
-        static_count,
-        removed_stale_imported,
-        stale_part_files,
-    };
-
-    if let Ok(mut guard) = scan_status_state().lock() {
-        *guard = status.clone();
-    }
-    let _ = load_home_carousel_paths();
-    bump_wallpaper_library_revision();
-    crate::notify_studio_state_changed();
-    status
 }
 
 fn collect_active_protected_part_paths() -> HashSet<String> {
@@ -1978,18 +1837,6 @@ pub fn cleanup_stale_part_files() -> (usize, u64, WallpaperLibraryScanStatus) {
     }
     let status = scan_wallpaper_library_now();
     (removed_count, reclaimed_bytes, status)
-}
-
-/// Runs an automatic wallpaper library scan once per process startup on a background thread.
-pub fn scan_wallpaper_library_on_startup_async() {
-    static STARTUP_SCAN: Once = Once::new();
-    STARTUP_SCAN.call_once(|| {
-        let _ = std::thread::Builder::new()
-            .name("harbor-wp-startup-scan".into())
-            .spawn(|| {
-                let _ = scan_wallpaper_library_now();
-            });
-    });
 }
 
 pub fn refresh_cloud_manifest(override_url: Option<&str>) -> Result<CloudCatalogSnapshot, String> {
@@ -2224,14 +2071,10 @@ mod tests {
         std::fs::write(nested.join("broken.jpg.part"), b"partial").unwrap();
         std::fs::write(nested.join("empty.png"), b"").unwrap();
 
-        let mut seen = HashSet::new();
-        let mut live = 0;
-        let mut static_cnt = 0;
-        let mut stale_parts = 0;
-        walk_wallpaper_dir_stats(&base, 0, &mut seen, &mut live, &mut static_cnt, &mut stale_parts);
-        assert_eq!(live, 1);
-        assert_eq!(static_cnt, 1);
-        assert_eq!(stale_parts, 1);
+        let index = library::Index::scan(&base, std::slice::from_ref(&base), None, false);
+        assert_eq!(index.status.live_count, 1);
+        assert_eq!(index.status.static_count, 1);
+        assert_eq!(index.status.stale_part_files, 1);
         assert!(!is_supported_wallpaper_path(&nested.join("broken.jpg.part")));
         assert!(!is_supported_wallpaper_path(&nested.join("empty.png")));
         assert!(is_supported_wallpaper_path(&nested.join("a.jpg")));

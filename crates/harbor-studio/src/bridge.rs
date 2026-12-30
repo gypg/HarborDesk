@@ -54,16 +54,6 @@ pub struct TelemetryPayload {
     pub gpu_ready: bool,
 }
 
-#[derive(Clone)]
-struct LocalWallpaperCache {
-    library_dir: String,
-    categories: Vec<String>,
-    local_files: Vec<Value>,
-    favorites_count: usize,
-    history_count: usize,
-    active_count: usize,
-}
-
 #[derive(Default)]
 struct StateCache {
     brightness: Option<(Instant, crate::audio::BrightnessState)>,
@@ -73,7 +63,6 @@ struct StateCache {
     organizer_revision: u64,
     organizer_paths: BTreeMap<String, Vec<String>>,
     widget_box: crate::desktop_tools::organizer::BoxSnapshot,
-    local_wallpapers: Option<(Instant, u64, String, LocalWallpaperCache)>,
     hardware_env: Option<(Instant, Value)>,
     radio: Option<(Instant, Value)>,
     telemetry_at: Option<Instant>,
@@ -81,7 +70,6 @@ struct StateCache {
 
 impl StateCache {
     fn invalidate_volatile(&mut self) {
-        self.local_wallpapers = None;
         self.audio_outputs = None;
         self.audio_sessions = None;
     }
@@ -100,7 +88,6 @@ impl StateCache {
                 self.brightness = None;
                 self.audio_outputs = None;
                 self.audio_sessions = None;
-                self.local_wallpapers = None;
                 self.hardware_env = None;
                 self.radio = None;
             }
@@ -126,48 +113,6 @@ impl StateCache {
             | "setOrganizerAutoNew"
             | "collectDesktopGames" => {
                 self.desktop_revision += 1;
-            }
-            "applyWallpaper"
-            | "applyWallpaperFile"
-            | "previewWallpaperFile"
-            | "cancelWallpaperPreview"
-            | "applySceneWallpaper"
-            | "applyWallpaperScene"
-            | "stopLiveWallpaper"
-            | "toggleLiveWallpaperMute"
-            | "toggleLiveWallpaperPause"
-            | "setLiveWallpaperPausePolicy"
-            | "setLiveWallpaperDisplayMode"
-            | "setLiveWallpaperEngine"
-            | "pickWallpaper"
-            | "pickWallpaperFile"
-            | "pickWallpaperDir"
-            | "pickWallpaperStorageDir"
-            | "rescanWallpaperLibrary"
-            | "cleanupStaleWallpaperParts"
-            | "toggleHomeCarouselWallpaper"
-            | "clearHomeCarouselWallpapers"
-            | "moveHomeCarouselWallpaper"
-            | "deleteLocalWallpaper"
-            | "setWallpaperEngine"
-            | "pickMpvPath"
-            | "pickMpvExe"
-            | "installMpvRuntime"
-            | "cancelMpvRuntimeInstall"
-            | "clearCustomMpvPath"
-            | "browseOnlineWallpapers"
-            | "downloadOnlineWallpaper"
-            | "pauseWallpaperDownload"
-            | "resumeWallpaperDownload"
-            | "cancelWallpaperDownload"
-            | "removeWallpaperDownload"
-            | "clearFinishedWallpaperDownloads"
-            | "toggleOnlineWallpaperFavorite"
-            | "syncCloudManifest"
-            | "refreshCloudWallpapers"
-            | "downloadCloudWallpaper"
-            | "setPreferences" => {
-                self.local_wallpapers = None;
             }
             _ => {}
         }
@@ -530,10 +475,6 @@ impl StudioBridge {
         }
     }
 
-    pub(crate) fn invalidate_wallpaper_cache(&mut self) {
-        self.cache.local_wallpapers = None;
-    }
-
     pub fn full_state_json(&mut self) -> Value {
         let telemetry = match self.cache.telemetry_at {
             Some(ts) if ts.elapsed() < Duration::from_millis(900) => self.last_telemetry.clone(),
@@ -589,7 +530,7 @@ impl StudioBridge {
 
         let widgets = collect_widgets();
         let now_inst = Instant::now();
-        let wallpapers = collect_wallpapers(&mut self.cache.local_wallpapers, &wallpaper_dir);
+        let wallpapers = collect_wallpapers(&wallpaper_dir);
         let weather = collect_weather();
         let account = collect_account();
         let dock_running = is_dock_running();
@@ -2541,7 +2482,7 @@ impl StudioBridge {
                         .unwrap_or(true);
                     match crate::live_wallpaper::start_live_wallpaper(path, muted) {
                         Ok(status) => {
-                            remember_imported_wallpaper(&status.path);
+                            crate::wallpaper_storage::remember_downloaded_wallpaper(&status.path);
                             (
                                 None,
                                 json!({
@@ -2561,7 +2502,7 @@ impl StudioBridge {
                 } else {
                     match crate::static_wallpaper::set_system(path) {
                         Ok(applied) => {
-                            remember_imported_wallpaper(&applied);
+                            crate::wallpaper_storage::remember_downloaded_wallpaper(&applied);
                             (
                                 None,
                                 json!({
@@ -2582,7 +2523,7 @@ impl StudioBridge {
             }
             "pickWallpaperFile" => match crate::desktop_tools::pick_wallpaper_file_dialog() {
                 Ok(Some(chosen)) => {
-                    remember_imported_wallpaper(&chosen);
+                    crate::wallpaper_storage::remember_downloaded_wallpaper(&chosen);
                     if crate::live_wallpaper::is_live_wallpaper_path(&chosen) {
                         match crate::live_wallpaper::start_live_wallpaper(&chosen, true) {
                             Ok(status) => (
@@ -3053,7 +2994,6 @@ impl StudioBridge {
             },
             "rescanWallpaperLibrary" => {
                 let scan = crate::wallpaper_storage::scan_wallpaper_library_now();
-                self.cache.local_wallpapers = None;
                 let mut msg = format!(
                     "已扫描壁纸目录：共发现 {} 张壁纸（动态 {} · 静态 {}）",
                     scan.total_count, scan.live_count, scan.static_count
@@ -3076,7 +3016,6 @@ impl StudioBridge {
             "cleanupStaleWallpaperParts" => {
                 let (removed, reclaimed, scan) =
                     crate::wallpaper_storage::cleanup_stale_part_files();
-                self.cache.local_wallpapers = None;
                 let mb = (reclaimed as f64) / (1024.0 * 1024.0);
                 let msg = if removed > 0 {
                     if scan.stale_part_files > 0 {
@@ -3117,7 +3056,6 @@ impl StudioBridge {
                     .unwrap_or("");
                 match crate::wallpaper_storage::toggle_home_carousel_wallpaper(path) {
                     Ok((added, list)) => {
-                        self.cache.local_wallpapers = None;
                         let count = list.len();
                         let max_count = crate::wallpaper_storage::HOME_CAROUSEL_MAX_COUNT;
                         let default_count = crate::wallpaper_storage::HOME_CAROUSEL_DEFAULT_COUNT;
@@ -3165,7 +3103,6 @@ impl StudioBridge {
             "clearHomeCarouselWallpapers" => {
                 match crate::wallpaper_storage::clear_home_carousel_wallpapers() {
                     Ok(list) => {
-                        self.cache.local_wallpapers = None;
                         let default_count = crate::wallpaper_storage::HOME_CAROUSEL_DEFAULT_COUNT;
                         (
                             None,
@@ -3204,7 +3141,6 @@ impl StudioBridge {
                     .clamp(-8, 8) as i32;
                 match crate::wallpaper_storage::move_home_carousel_wallpaper(path, delta) {
                     Ok(list) => {
-                        self.cache.local_wallpapers = None;
                         (
                             None,
                             json!({
@@ -3828,23 +3764,8 @@ impl StudioBridge {
                     ),
                 }
             }
-            "loadWallpaperThumb" => {
-                let path = req
-                    .payload
-                    .get("path")
-                    .and_then(Value::as_str)
-                    .unwrap_or("");
-                let res = load_wallpaper_thumb_cached(path);
-                match res {
-                    Ok(data_url) => (
-                        None,
-                        json!({ "type": "result", "replyTo": id, "ok": true, "dataUrl": data_url }),
-                    ),
-                    Err(e) => (
-                        None,
-                        json!({ "type": "result", "replyTo": id, "ok": false, "error": e }),
-                    ),
-                }
+            "getWallpaperPage" | "loadWallpaperThumb" => {
+                (None, wallpaper_reply(json!(id), req.action == "getWallpaperPage", req.payload))
             }
             "closeAllWidgets" => {
                 crate::close_all_glass_widgets();
@@ -5124,36 +5045,15 @@ pub(crate) fn load_local_image_data_url(path: &str) -> Result<String, String> {
     ))
 }
 
-pub(crate) fn load_wallpaper_thumb_cached(path: &str) -> Result<String, String> {
-    use std::collections::HashMap;
-    use std::sync::{Mutex, OnceLock};
-
-    static THUMB_CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
-    let cache = THUMB_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let key = path.trim().to_ascii_lowercase();
-    if key.is_empty() {
-        return Err("壁纸路径为空".into());
+pub(crate) fn wallpaper_reply(id: Value, page: bool, payload: Value) -> Value {
+    if page {
+        return crate::wallpaper_storage::wallpaper_page(id, payload);
     }
-    if let Ok(guard) = cache.lock() {
-        if let Some(hit) = guard.get(&key) {
-            return Ok(hit.clone());
-        }
+    let path = payload["path"].as_str().unwrap_or_default();
+    match crate::wallpaper_storage::load_wallpaper_thumb_cached(path) {
+        Ok(data) => json!({"type":"result", "replyTo":id, "ok":true, "dataUrl":data}),
+        Err(error) => json!({"type":"result", "replyTo":id, "ok":false, "error":error}),
     }
-    let data_url = crate::desktop_tools::load_wallpaper_thumbnail_data_url(path, 360, 204)
-        .or_else(|_| {
-            if crate::live_wallpaper::is_live_wallpaper_path(path) {
-                Err("无法生成视频缩略图".to_string())
-            } else {
-                load_local_image_data_url(path)
-            }
-        })?;
-    if let Ok(mut guard) = cache.lock() {
-        if guard.len() >= 120 {
-            guard.clear();
-        }
-        guard.insert(key, data_url.clone());
-    }
-    Ok(data_url)
 }
 
 fn discover_wallpaper_library_dir() -> Option<std::path::PathBuf> {
@@ -5165,197 +5065,11 @@ fn discover_wallpaper_library_dir() -> Option<std::path::PathBuf> {
     }
 }
 
-fn imported_wallpapers_store_path() -> Option<std::path::PathBuf> {
-    resolve_data_root_from_env().map(|r| r.join("Wallpaper").join("imported_wallpapers.json"))
-}
-
-fn load_imported_wallpapers() -> Vec<String> {
-    let Some(path) = imported_wallpapers_store_path() else {
-        return Vec::new();
-    };
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
-        .unwrap_or_default()
-}
-
-fn remember_imported_wallpaper(raw_path: &str) {
-    let p = std::path::Path::new(raw_path);
-    if !crate::wallpaper_storage::is_supported_wallpaper_path(p) {
-        return;
-    }
-    let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-    let cleaned = abs
-        .to_string_lossy()
-        .trim_start_matches(r"\\?\")
-        .to_string();
-    let key = cleaned.to_ascii_lowercase();
-    let mut list = load_imported_wallpapers();
-    list.retain(|item| {
-        item.to_ascii_lowercase() != key
-            && crate::wallpaper_storage::is_supported_wallpaper_path(std::path::Path::new(item))
-    });
-    list.insert(0, cleaned);
-    list.truncate(200);
-    if let Some(store) = imported_wallpapers_store_path() {
-        if let Some(parent) = store.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(text) = serde_json::to_string_pretty(&list) {
-            let _ = std::fs::write(store, text);
-        }
-    }
-    crate::wallpaper_storage::bump_wallpaper_library_revision();
-}
-
-fn is_supported_wallpaper_ext(ext: &str) -> bool {
-    crate::wallpaper_storage::is_supported_wallpaper_ext(ext)
-}
-
-fn push_wallpaper_entry(
-    path: &std::path::Path,
-    category: &str,
-    seen: &mut std::collections::HashSet<String>,
-    out: &mut Vec<Value>,
-) {
-    let Ok(meta) = std::fs::metadata(path) else {
-        return;
-    };
-    if !meta.is_file() || meta.len() == 0 {
-        return;
-    }
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if !is_supported_wallpaper_ext(&ext) {
-        return;
-    }
-    let abs = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let cleaned = abs
-        .to_string_lossy()
-        .trim_start_matches(r"\\?\")
-        .to_string();
-    let dedupe_key = cleaned.to_ascii_lowercase();
-    if !seen.insert(dedupe_key) {
-        return;
-    }
-    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-        return;
-    };
-    let kind = crate::live_wallpaper::media_kind_for_path(&cleaned);
-    out.push(json!({
-        "name": name,
-        "path": cleaned,
-        "kind": kind,
-        "ext": ext.to_ascii_uppercase(),
-        "category": category,
-        "sizeBytes": meta.len(),
-    }));
-}
-
-fn scan_wallpaper_tree(
-    root: &std::path::Path,
-    default_category: &str,
-    seen: &mut std::collections::HashSet<String>,
-    out: &mut Vec<Value>,
-    limit: usize,
-) {
-    let mut discovered: Vec<(std::time::SystemTime, std::path::PathBuf, String)> = Vec::new();
-    fn walk_dir(
-        dir: &std::path::Path,
-        cat: &str,
-        depth: u8,
-        out: &mut Vec<(std::time::SystemTime, std::path::PathBuf, String)>,
-    ) {
-        let Ok(rd) = std::fs::read_dir(dir) else {
-            return;
-        };
-        for entry in rd.flatten() {
-            let path = entry.path();
-            if path.is_dir() && depth < 4 {
-                let next_cat = path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or(cat)
-                    .to_string();
-                walk_dir(&path, &next_cat, depth + 1, out);
-            } else if path.is_file() {
-                let mtime = entry
-                    .metadata()
-                    .and_then(|m| m.modified())
-                    .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
-                out.push((mtime, path, cat.to_string()));
-            }
-        }
-    }
-    walk_dir(root, default_category, 0, &mut discovered);
-    discovered.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-    for (_, path, cat) in discovered {
-        if out.len() >= limit {
-            break;
-        }
-        push_wallpaper_entry(&path, &cat, seen, out);
-    }
-}
-
-fn scan_local_wallpapers_snapshot(wallpaper_dir: &str) -> LocalWallpaperCache {
+fn collect_wallpapers(wallpaper_dir: &str) -> Value {
     let (favorites_count, history_count, active_count) = resolve_data_root_from_env()
         .and_then(|root| WallpaperLibraryStore::open_in(root.join("Wallpaper")).ok())
         .map(|s| (s.favorites().len(), s.history().len(), s.active_dynamic().len()))
         .unwrap_or((0, 0, 0));
-
-    let mut local_files = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    let library_dir = discover_wallpaper_library_dir();
-    if let Some(lib) = library_dir.as_ref() {
-        scan_wallpaper_tree(lib, "其他", &mut seen, &mut local_files, 400);
-    }
-    if !wallpaper_dir.is_empty() {
-        scan_wallpaper_tree(
-            std::path::Path::new(wallpaper_dir),
-            "本地壁纸",
-            &mut seen,
-            &mut local_files,
-            400,
-        );
-    }
-    for imported in load_imported_wallpapers() {
-        if local_files.len() >= 440 {
-            break;
-        }
-        push_wallpaper_entry(
-            std::path::Path::new(&imported),
-            "本地导入",
-            &mut seen,
-            &mut local_files,
-        );
-    }
-
-    let mut categories: Vec<String> = Vec::new();
-    for item in &local_files {
-        if let Some(cat) = item.get("category").and_then(Value::as_str) {
-            if !cat.is_empty() && !categories.iter().any(|c| c == cat) {
-                categories.push(cat.to_string());
-            }
-        }
-    }
-
-    LocalWallpaperCache {
-        library_dir: library_dir.map(|p| p.display().to_string()).unwrap_or_default(),
-        categories,
-        local_files,
-        favorites_count,
-        history_count,
-        active_count,
-    }
-}
-
-fn collect_wallpapers(
-    cache: &mut Option<(Instant, u64, String, LocalWallpaperCache)>,
-    wallpaper_dir: &str,
-) -> Value {
     let scenes: Vec<Value> = builtin_dynamic_catalog()
         .into_iter()
         .map(|entry| {
@@ -5369,21 +5083,6 @@ fn collect_wallpapers(
         .collect();
 
     let rev = crate::wallpaper_storage::wallpaper_library_revision();
-    let local = match cache {
-        Some((ts, cached_rev, dir, snap))
-            if *cached_rev == rev
-                && dir == wallpaper_dir
-                && ts.elapsed() < Duration::from_secs(8) =>
-        {
-            snap.clone()
-        }
-        _ => {
-            let fresh = scan_local_wallpapers_snapshot(wallpaper_dir);
-            *cache = Some((Instant::now(), rev, wallpaper_dir.to_string(), fresh.clone()));
-            fresh
-        }
-    };
-
     let live = crate::live_wallpaper::current_status();
     let live_active = live.active;
     let storage = crate::wallpaper_storage::storage_info();
@@ -5395,7 +5094,7 @@ fn collect_wallpapers(
 
     json!({
         "directory": wallpaper_dir,
-        "libraryDirectory": local.library_dir,
+        "libraryDirectory": storage.path,
         "storage": storage,
         "cloud": cloud,
         "online": online,
@@ -5406,12 +5105,12 @@ fn collect_wallpapers(
         "currentPath": crate::desktop_tools::current_system_wallpaper(),
         "staticPreview": crate::static_wallpaper::status(),
         "liveWallpaper": live,
-        "categories": local.categories,
+        "revision": rev,
         "scenes": scenes,
-        "localFiles": local.local_files,
-        "favoritesCount": local.favorites_count,
-        "historyCount": local.history_count,
-        "activeDynamicCount": local.active_count + usize::from(live_active),
+        "localCount": scan.total_count,
+        "favoritesCount": favorites_count,
+        "historyCount": history_count,
+        "activeDynamicCount": active_count + usize::from(live_active),
     })
 }
 

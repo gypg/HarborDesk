@@ -8,7 +8,7 @@
 
 [![正式版](https://img.shields.io/github/v/release/gypg/HarborDesk?style=flat-square&color=10b981&label=Release)](https://github.com/gypg/HarborDesk/releases/latest) [![Windows x64](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square)](#快速上手) [![Rust](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Direct2D%2FD3D-f97316?style=flat-square)](#从源码构建) [![AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-6366f1?style=flat-square)](LICENSE)
 
-**[下载 1.0.4 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.0.4/HarborDock-1.0.4-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
+**[下载 1.0.5 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.0.5/HarborDock-1.0.5-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
 
 <img src="docs/images/showcase/studio-starlight.webp" alt="HarborDock 1.0.0 主控台：星海之夜动态壁纸、半透明性能面板和六张自选壁纸，灵动岛、Dock、时钟和日历已开启" width="100%">
 
@@ -26,6 +26,8 @@
 **壁纸中心**可以导入本地照片和视频，也能在线挑选壁纸。把喜欢的几张放进首页轮播，单击预览，双击应用。动态壁纸支持 WebView2 和可选的 mpv 硬件解码。
 
 <img src="docs/images/showcase/wallpaper-library.webp" alt="壁纸中心的六张自选卡片：星空房间、落日列车、雪山湖畔、霓虹夜行、湖畔小镇和林间晨雾" width="100%">
+
+本地壁纸每页显示 96 项，搜索和分类覆盖整个图库。滚动时自动补上附近的缩略图。用同名文件换了图，点「重新扫描壁纸目录」即可刷新。
 
 ## 窗口与桌面风格
 
@@ -65,7 +67,7 @@
 
 ## 快速上手
 
-**[下载便携包](https://github.com/gypg/HarborDesk/releases/download/v1.0.4/HarborDock-1.0.4-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.0.4/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.0.4/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
+**[下载便携包](https://github.com/gypg/HarborDesk/releases/download/v1.0.5/HarborDock-1.0.5-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.0.5/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.0.5/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
 
 支持 **Windows 10 2004（内部版本 19041）及以上、Windows 11**，均需 x64。完整主控台和玻璃组件需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
@@ -84,7 +86,7 @@
   <sub>启动更新岛演示：进度按演示时间播放。实际下载时可取消，校验通过后边框变绿。</sub>
 </p>
 
-- **增量更新**：1.0.3 便携版升级到 1.0.4 时，程序会优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。更早的版本和安装版使用完整 ZIP。
+- **增量更新**：1.0.4 便携版升级到 1.0.5 时，程序会优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。更早的版本和安装版使用完整 ZIP。
 - **安装更新**：程序核对 SHA-256、文件格式和版本。点「重启更新」，确认程序路径，再点「立即重启并安装」。新版启动成功后清理本次升级的暂存文件，便携版在同目录保留上一个 EXE 的 `.bak` 备份。
 - **旧安装版**：用安装脚本安装的 0.x 用户，请先用新 ZIP 里的脚本执行 `Upgrade` 和 `Launch`。需要切回上一版时执行 `Rollback`，见[安装与回退](tools/user-install/README.md)。
 - **下载慢或中断**：「智能自动」会比较不同线路，断流时尝试续传。可在「数据与关于」调整 GitHub 镜像顺序和尝试数量。壁纸使用独立的下载设置，详见[使用说明](docs/使用说明.md)。
@@ -108,10 +110,10 @@
 
 ## 从源码构建
 
-在 Windows x64 上安装 Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。构建与 1.0.4 发布标签对应的源码：
+在 Windows x64 上安装 Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。构建与 1.0.5 发布标签对应的源码：
 
 ```powershell
-git clone --depth 1 --branch v1.0.4 https://github.com/gypg/HarborDesk.git
+git clone --depth 1 --branch v1.0.5 https://github.com/gypg/HarborDesk.git
 cd HarborDesk
 cargo test --locked -p harbor-dock-core --lib
 cargo build --release --locked -p harbor-dock-preview --bin HarborDock
@@ -120,7 +122,7 @@ cargo build --release --locked -p harbor-dock-preview --bin HarborDock
 
 原生 Dock 和窗口协作见 [dock-preview](crates/dock-preview)，灵动岛见 [activity-island](crates/activity-island)，主控台与更新器见 [harbor-studio](crates/harbor-studio)，偏好存储见 [app-preferences](crates/app-preferences)。
 
-**轻量开发快照**：用 Python 3.11+ 运行 `python tools/package_public.py --snapshot v1.0.4 <同版官方EXE> <新输出目录>`。除完整源码归档和便携包外，还会生成一个不含 `docs/downloads/` 直属历史 ZIP 的快照。快照内的 `HARBORDOCK-SNAPSHOT.json` 记录源码提交、原归档名和每个省略文件的路径、大小、SHA-256 与下载地址。
+**轻量开发快照**：用 Python 3.11+ 运行 `python tools/package_public.py --snapshot v1.0.5 <同版官方EXE> <新输出目录>`。除完整源码归档和便携包外，还会生成一个不含 `docs/downloads/` 直属历史 ZIP 的快照。快照内的 `HARBORDOCK-SNAPSHOT.json` 记录源码提交、原归档名和每个省略文件的路径、大小、SHA-256 与下载地址。
 
 <details>
 <summary>为自己的构建配置可选的下载节点</summary>

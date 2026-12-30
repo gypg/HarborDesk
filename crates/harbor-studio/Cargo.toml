@@ -18,6 +18,7 @@ harbor-dock-pins = { path = "../dock-pins" }
 harbor-dock-startup = { path = "../dock-startup" }
 harbor-dock-theme = { path = "../dock-theme" }
 harbor-moments-library = { path = "../moments-library" }
+harbor-moments-media = { path = "../moments-media" }
 harbor-moments-playback = { path = "../moments-playback" }
 harbor-music-library = { path = "../music-library" }
 harbor-performance-panel = { path = "../performance-panel" }

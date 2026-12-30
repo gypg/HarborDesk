@@ -1,25 +1,21 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.4",
-  "binary_sha256": "dac416b201fa5b50d6ad1423e69faffc57a8c5fc43908842ddbf9e0f050cff40",
+  "version": "HarborDesk Dock 1.0.5",
+  "binary_sha256": "918ecfbf9795e4857b2597fcd453bfd657839bd5865fdc5aa854c72c66d98582",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "command": "tools/build-public.ps1 -Offline -PeakCGiB 3 -PeakFGiB 25",
+    "command": "tools/build-public.ps1 -Offline -PeakCGiB 2 -PeakFGiB 15",
     "cargo_arguments": ["build", "--release", "--locked", "--target", "x86_64-pc-windows-msvc", "-p", "harbor-dock-preview", "--offline"],
     "static_crt": true,
     "reproducible_path_remapping": true
   },
   "workspace_tests": {
+    "harbor_moments_media": { "passed": 5, "failed": 0, "ignored": 0 },
+    "harbor_studio": { "passed": 189, "failed": 0, "ignored": 14 },
     "harbor_dock_preview": { "passed": 161, "failed": 0, "ignored": 6 },
-    "separate_display_and_power_tests": { "passed": 4, "failed": 0 },
-    "harbor_activity_island": { "passed": 69, "failed": 0, "ignored": 1 },
-    "harbor_app_preferences": { "passed": 65, "failed": 0, "ignored": 0 },
-    "harbor_studio": { "passed": 186, "failed": 0, "ignored": 14 },
-    "harbor_update_catalog": { "passed": 28, "failed": 0, "ignored": 0 },
-    "harbor_update_installer": { "passed": 11, "failed": 0, "ignored": 0 },
     "separate_published_program_delta_test": { "passed": 1, "failed": 0 },
     "package_public": { "passed": 7, "failed": 0 }
   },
@@ -29,54 +25,40 @@
     "studio_self_check": true,
     "isolated_binary_checks": 8,
     "backup_restore_and_rejection_checks": 4,
-    "isolated_dock_replay": {
-      "system": "Windows 10 19045, GTX 960, one 1920x1080 display, 60 Hz, 96 DPI",
+    "isolated_wallpapers": {
+      "system": "Windows 10 19045, WebView2 159.0.4402.78, 1180x750 studio at 96 DPI",
       "styles": ["fusion", "macos"],
-      "runs_per_style": 3,
-      "active_seconds_per_run": 6,
-      "submissions_per_second_range": [60.00, 60.03],
-      "interval_p95_ms_range": [17.587, 19.498],
-      "interval_count": 2150,
-      "intervals_over_25ms": 4,
-      "settled_seconds_per_run": 6,
-      "settled_submissions": 0,
-      "simulated": ["mixed_refresh_selection", "dpi_change", "suspend_resume", "fullscreen_coverage", "lock", "display_off"]
-    },
-    "isolated_organizer": {
-      "style": "fusion",
-      "documents": [81, 500, 1000],
-      "rounds_per_size": 50,
-      "clear_search_to_layout_p95_ms": [7.5, 18.5, 39.4],
-      "last_icon_loaded": true,
-      "mixed_81_process_group_private_mib_with_studio_and_cdp": {
-        "three_windows": 450.27,
-        "one_window_three_tabs": 356.27,
-        "settings_after_30_tab_window_cycles": 321.05
-      }
-    },
-    "isolated_auto_filing": {
-      "fusion": { "handover_ms": 1360, "new_file_ms": [751, 614, 628] },
-      "macos": { "handover_ms": 1253, "new_file_ms": [888, 566, 704] },
-      "waited_for_writer": true,
-      "undo_operations": ["assign", "remove", "games", "uncategorized", "auto"],
-      "original_files_unchanged_per_style": 83
+      "cases_per_style": ["empty", "80", "500", "leave_page", "mixed_media"],
+      "settings_get_state": {
+        "samples_per_size": 20,
+        "library_sizes": [0, 80, 500],
+        "fusion_p50_ms": [183.2, 171.1, 171.1],
+        "fusion_p95_ms": [206.5, 187.5, 187.7],
+        "macos_p50_ms": [170.6, 179.4, 171.3],
+        "macos_p95_ms": [186.7, 192.8, 187.8],
+        "initial_wallpaper_file_list_bytes": 0,
+        "initial_scans": 0,
+        "hidden_home_images": 0
+      },
+      "page_size": 96,
+      "unique_items_across_six_pages": 500,
+      "oldest_item_found": true,
+      "first_page_tail_visible_and_decoded": 7,
+      "last_page_visible_and_decoded": 6,
+      "decoded_home_cards": 6,
+      "same_path_rescan_rgb": [[218, 53, 38], [41, 93, 208]],
+      "additional_thumbnails_after_leave": 0,
+      "checked": ["4K JPEG", "GIF", "MP4", "import_deduplication", "categories", "favorites", "home_shuffle"]
     },
     "isolated_update": {
-      "offline_delta_pair": ["1.0.3", "1.0.4"],
-      "delta_bytes": 1940302,
-      "delta_sha256": "1ea9601b791f1fab54193db513e8b9f1621782c6b5aeace8b350d75e5c527e6a",
+      "offline_delta_pair": ["1.0.4", "1.0.5"],
+      "delta_bytes": 2023546,
+      "delta_sha256": "d6abf7f2b1e31ab1de8ecef7309a23be5aa0b623c2c6c93af71b15239000e95e",
       "restored_byte_exact": true,
-      "rejected": ["wrong_base", "damaged_patch", "wrong_output_size"],
-      "loopback_resume_limit": 2,
-      "installer_pair": ["1.0.3", "1.0.4"],
+      "rejected": ["wrong_base", "damaged_patch", "wrong_output_size", "changed_program_before_install"],
+      "installer_pair": ["1.0.4", "1.0.5"],
       "verified_cleanup_after_startup": true,
       "preserved": ["backup", "receipt", "unrelated_files", "preferences", "organizer", "original_files"]
-    },
-    "snapshot_regression": {
-      "source_version": "1.0.3",
-      "portable_reproduced_byte_exact": true,
-      "retained_files_verified": 3699,
-      "historical_zip_entries_verified": 60
     },
     "support_scope_windows_10_x64": true,
     "isolated_trial_identity": true

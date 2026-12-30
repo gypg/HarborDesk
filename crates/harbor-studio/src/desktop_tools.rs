@@ -695,8 +695,7 @@ mod win_impl {
         };
         use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
         use windows::Win32::UI::Shell::{
-            IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK,
-            SIIGBF_THUMBNAILONLY,
+            IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_THUMBNAILONLY,
         };
 
         let p = Path::new(path);
@@ -729,7 +728,7 @@ mod win_impl {
             cy: max_h.clamp(64, 320),
         };
         let hbmp = unsafe {
-            factory.GetImage(sz, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK)
+            factory.GetImage(sz, SIIGBF_THUMBNAILONLY)
         }
         .map_err(|e| format!("生成缩略图失败：{e}"))?;
 
@@ -741,7 +740,7 @@ mod win_impl {
                 Some(&mut bm as *mut _ as *mut c_void),
             )
         };
-        if got == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0 {
+        if got == 0 || !(1..=512).contains(&bm.bmWidth) || !(1..=512).contains(&bm.bmHeight) {
             unsafe {
                 let _ = DeleteObject(hbmp.into());
             }
@@ -781,12 +780,10 @@ mod win_impl {
         if lines == 0 {
             return Err("提取缩略图像素失败".into());
         }
-        let mut rgba = vec![0u8; w * h * 4];
-        for (src, dst) in bgra.chunks_exact(4).zip(rgba.chunks_exact_mut(4)) {
-            dst[0] = src[2];
-            dst[1] = src[1];
-            dst[2] = src[0];
-            dst[3] = 255;
+        let mut rgba = bgra;
+        for pixel in rgba.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+            pixel[3] = 255;
         }
         let png = crate::apps::encode_rgba_png(w as u32, h as u32, &rgba);
         Ok(format!(

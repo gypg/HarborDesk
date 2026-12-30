@@ -1325,8 +1325,12 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         let pause_label = live["pauseLabel"].as_str().unwrap_or("播放中");
         let mpv_inst_stage = storage["mpvInstall"]["stage"].as_str().unwrap_or("idle");
         let mpv_inst_err = storage["mpvInstall"]["error"].as_str().unwrap_or("");
-        let stale_parts = scan["stalePartCount"].as_u64().unwrap_or(0);
-        let local_cnt = wp["localFiles"].as_array().map(|a| a.len()).unwrap_or(0);
+        let stale_parts = scan["stalePartFiles"].as_u64().unwrap_or(0);
+        let local_label = if scan["scannedAt"].as_u64().unwrap_or(0) > 0 {
+            format!("本地 {} 项", wp["localCount"].as_u64().unwrap_or(0))
+        } else {
+            "待打开图库".to_string()
+        };
         let (errs, warns, latest) =
             log_summary_for(&log_by_comp, &["wallpaper-live", "wallpaper-storage"]);
         let mut st = "ok";
@@ -1383,7 +1387,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             name: "动态壁纸与本地库".into(),
             status: st.into(),
             summary: format!(
-                "偏好={pref_engine} · mpv可用={mpv_avail} · 播放={live_active}({actual_eng}/{pause_label}) · 本地 {local_cnt} 项 · {} 盘余 {free_gb:.1}GB{}",
+                "偏好={pref_engine} · mpv可用={mpv_avail} · 播放={live_active}({actual_eng}/{pause_label}) · {local_label} · {} 盘余 {free_gb:.1}GB{}",
                 storage["driveLetter"].as_str().unwrap_or("--"),
                 if warns + errs > 0 { format!(" · 日志告警/错 {warns}/{errs}") } else { String::new() }
             ),
@@ -1883,7 +1887,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             "storageIsCustom": storage["isCustom"],
             "storageIsSystemDrive": storage["isSystemDrive"],
             "storageFreeGB": (free_gb * 10.0).round() / 10.0,
-            "localCount": wp["localFiles"].as_array().map(|a| a.len()).unwrap_or(0),
+            "localCount": wp["localCount"],
             "scan": scan,
             "onlineLoadedCount": online["items"].as_array().map(|a| a.len()).unwrap_or(0),
             "onlineError": online["error"],
@@ -2103,7 +2107,7 @@ mod tests {
                     "freeBytes": 200_000_000_000u64
                 },
                 "liveWallpaper": { "active": false, "engine": "", "muted": true },
-                "localFiles": [],
+                "localCount": 0,
                 "online": { "items": [], "error": "", "download": { "status": "idle", "error": "" } }
             }
         });

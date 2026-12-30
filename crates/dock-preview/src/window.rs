@@ -1826,7 +1826,6 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                     hotkeys::sync(h, saved_shell.global_hotkeys_enabled);
                     harbor_studio::restore_saved_glass_widgets();
                     harbor_studio::restore_saved_live_wallpaper_async();
-                    harbor_studio::scan_wallpaper_library_on_startup_async();
                     if matches!(how, Run::Interactive)
                         && saved_shell.onboarding_version < harbor_studio::quick_setup::ONBOARDING_VERSION
                     {

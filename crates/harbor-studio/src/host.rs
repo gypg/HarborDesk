@@ -238,7 +238,6 @@ struct AsyncReply {
     hwnd_raw: isize,
     payload: serde_json::Value,
     attach_state: bool,
-    invalidate_wallpapers: bool,
 }
 
 static ASYNC_REPLIES: OnceLock<Mutex<Vec<AsyncReply>>> = OnceLock::new();
@@ -248,21 +247,19 @@ fn async_replies() -> &'static Mutex<Vec<AsyncReply>> {
 }
 
 fn enqueue_async_reply(hwnd_raw: isize, payload: serde_json::Value) {
-    enqueue_async_reply_opts(hwnd_raw, payload, false, false);
+    enqueue_async_reply_opts(hwnd_raw, payload, false);
 }
 
 fn enqueue_async_reply_opts(
     hwnd_raw: isize,
     payload: serde_json::Value,
     attach_state: bool,
-    invalidate_wallpapers: bool,
 ) {
     if let Ok(mut queue) = async_replies().lock() {
         queue.push(AsyncReply {
             hwnd_raw,
             payload,
             attach_state,
-            invalidate_wallpapers,
         });
     }
     unsafe {
@@ -1823,9 +1820,6 @@ unsafe extern "system" fn wnd_proc(
                     let _ = PostMessageW(Some(hwnd), WM_STUDIO_ASYNC_REPLY, WPARAM(0), LPARAM(0));
                     return LRESULT(0);
                 };
-                if replies.iter().any(|item| item.invalidate_wallpapers) {
-                    state.bridge.invalidate_wallpaper_cache();
-                }
                 let shared_state = replies.iter().any(|item| item.attach_state)
                     .then(|| state.bridge.full_state_json());
                 let view = state.webview.clone();
@@ -2466,6 +2460,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                 action_str,
                                 Some(
                                     "loadWallpaperThumb"
+                                        | "getWallpaperPage"
                                         | "pickGameProgram"
                                         | "getMusicLibrary"
                                         | "importMusic"
@@ -2519,31 +2514,20 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                             }
                                             return Ok(());
                                         }
-                                        Some("loadWallpaperThumb") => {
-                                            let path = req_payload
-                                                .get("path")
-                                                .and_then(|v| v.as_str())
-                                                .unwrap_or("")
-                                                .to_string();
-                                            let _ = std::thread::Builder::new()
-                                                .name("harbor-wp-thumb".into())
+                                        Some("loadWallpaperThumb" | "getWallpaperPage") => {
+                                            let page = action_str == Some("getWallpaperPage");
+                                            let id = reply_id.clone();
+                                            let request = std::thread::Builder::new()
+                                                .name("harbor-wp-query".into())
                                                 .spawn(move || {
-                                                    let payload = match crate::bridge::load_wallpaper_thumb_cached(&path) {
-                                                        Ok(data_url) => serde_json::json!({
-                                                            "type": "result",
-                                                            "replyTo": reply_id,
-                                                            "ok": true,
-                                                            "dataUrl": data_url,
-                                                        }),
-                                                        Err(e) => serde_json::json!({
-                                                            "type": "result",
-                                                            "replyTo": reply_id,
-                                                            "ok": false,
-                                                            "error": e,
-                                                        }),
-                                                    };
+                                                    let payload = crate::bridge::wallpaper_reply(id, page, req_payload);
                                                     enqueue_async_reply(hwnd_raw, payload);
                                                 });
+                                            if let Err(error) = request {
+                                                enqueue_async_reply(hwnd_raw, serde_json::json!({
+                                                    "type":"result", "replyTo":reply_id, "ok":false, "error":error.to_string(),
+                                                }));
+                                            }
                                             return Ok(());
                                         }
                                         Some("loadImageDataUrl") => {
@@ -2614,7 +2598,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                                         "message": msg,
                                                         "scan": scan,
                                                     });
-                                                    enqueue_async_reply_opts(hwnd_raw, payload, true, true);
+                                                    enqueue_async_reply_opts(hwnd_raw, payload, true);
                                                 });
                                             return Ok(());
                                         }
@@ -2637,7 +2621,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                                         "replyTo": reply_id,
                                                         "ok": true,
                                                     });
-                                                    enqueue_async_reply_opts(hwnd_raw, payload, true, false);
+                                                    enqueue_async_reply_opts(hwnd_raw, payload, true);
                                                 });
                                             return Ok(());
                                         }
@@ -2661,7 +2645,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                                                 "ok": true,
                                                                 "message": msg,
                                                             });
-                                                            enqueue_async_reply_opts(hwnd_raw, payload, true, done);
+                                                            enqueue_async_reply_opts(hwnd_raw, payload, true);
                                                         }
                                                         Err(e) => {
                                                             let payload = serde_json::json!({

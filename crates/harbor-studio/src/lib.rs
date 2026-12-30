@@ -48,9 +48,7 @@ pub use live_wallpaper::{
     current_status as current_live_wallpaper_status, restore_saved_live_wallpaper_async,
     stop_live_wallpaper, stop_live_wallpaper_for_shutdown, toggle_live_wallpaper_paused,
 };
-pub use wallpaper_storage::{
-    scan_wallpaper_library_now, scan_wallpaper_library_on_startup_async,
-};
+pub use wallpaper_storage::scan_wallpaper_library_now;
 
 #[cfg(windows)]
 pub use host::{notify_studio_download_progress, notify_studio_state_changed};
@@ -94,11 +92,6 @@ pub fn webview2_runtime_version() -> Option<String> {
 pub fn run_studio(initial_page: Option<&str>) -> Result<(), String> {
     #[cfg(windows)]
     {
-        let _ = std::thread::Builder::new()
-            .name("harbor-studio-wp-scan".into())
-            .spawn(|| {
-                let _ = wallpaper_storage::scan_wallpaper_library_now();
-            });
         let page = bridge::normalize_page(initial_page.unwrap_or("overview")).to_string();
         host::run_host(host::HostKind::Studio { initial_page: page })
     }
