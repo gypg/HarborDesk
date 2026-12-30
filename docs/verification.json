@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "distribution": "public",
-  "version": "HarborDesk Dock 1.0.5",
-  "binary_sha256": "918ecfbf9795e4857b2597fcd453bfd657839bd5865fdc5aa854c72c66d98582",
+  "version": "HarborDesk Dock 1.0.6",
+  "binary_sha256": "01f4c5dc34af539f3b8b35c3de5ef9be2afe33e98cb56f624304d2f16c0b76c0",
   "build": {
     "target": "x86_64-pc-windows-msvc",
     "profile": "release",
@@ -14,7 +14,7 @@
   },
   "workspace_tests": {
     "harbor_moments_media": { "passed": 5, "failed": 0, "ignored": 0 },
-    "harbor_studio": { "passed": 189, "failed": 0, "ignored": 14 },
+    "harbor_studio": { "passed": 190, "failed": 0, "ignored": 14 },
     "harbor_dock_preview": { "passed": 161, "failed": 0, "ignored": 6 },
     "separate_published_program_delta_test": { "passed": 1, "failed": 0 },
     "package_public": { "passed": 7, "failed": 0 }
@@ -25,17 +25,50 @@
     "studio_self_check": true,
     "isolated_binary_checks": 8,
     "backup_restore_and_rejection_checks": 4,
+    "isolated_organizer": {
+      "system": "Windows 10 19045, WebView2 159.0.4402.78, 1180x750 studio and 520x372 floating box at 96 DPI",
+      "styles": ["fusion", "macos"],
+      "comparison_versions": ["1.0.5", "1.0.6"],
+      "switch_to_first_box": {
+        "measurement": "tab click to synchronous row layout, excluding asynchronous icon loads",
+        "warmup_rounds": 1,
+        "rounds_per_case": 10,
+        "disjoint_boxes_256_256_p50_ms": { "fusion": [75.0, 35.0], "macos": [78.0, 35.3] },
+        "disjoint_boxes_257_256_p50_ms": { "fusion": [781.4, 35.3], "macos": [784.1, 34.7] },
+        "documents_1000_and_one_shared_p50_ms": { "fusion": [2951.9, 118.3], "macos": [2949.5, 114.1] },
+        "documents_1000_initial_reply_bytes": { "fusion": [1454673, 250673], "macos": [1454674, 250674] }
+      },
+      "clear_search_1000": {
+        "warmup_rounds": 2,
+        "rounds_per_view": 50,
+        "grid_p95_ms": { "fusion": [148.7, 16.6], "macos": [167.6, 18.5] },
+        "list_p95_ms": { "fusion": [160.8, 13.1], "macos": [175.0, 12.6] },
+        "studio_p95_ms": { "fusion": [40.7, 53.3], "macos": [35.5, 38.2] },
+        "row_reuse_rounds_per_view_1_0_6": 50,
+        "tail_icons_decoded": true
+      },
+      "stress_1_0_6": {
+        "documents": 1000,
+        "rounds_per_style": 120,
+        "visible_grid_icons": 15,
+        "max_grid_images": 25,
+        "layout_p95_ms": { "fusion": 128.6, "macos": 133.5 },
+        "visible_icons_decoded_p95_ms": { "fusion": 167.4, "macos": 167.4 }
+      },
+      "rapid_switch_per_style": { "clicks": 26, "list_replies": 2, "final_tab_correct": true },
+      "checked": ["81_mixed_items", "separate_windows", "tabbed_window", "minimize_restore", "icon_request_validation", "icon_deduplication", "chinese_input", "filtered_reorder_undo", "cross_box_add", "open_external_reference", "collapse_restore", "switch_while_collapsed", "auto_filing_after_write", "five_undo_cases"]
+    },
     "isolated_wallpapers": {
       "system": "Windows 10 19045, WebView2 159.0.4402.78, 1180x750 studio at 96 DPI",
       "styles": ["fusion", "macos"],
-      "cases_per_style": ["empty", "80", "500", "leave_page", "mixed_media"],
+      "cases_per_style": ["500"],
       "settings_get_state": {
         "samples_per_size": 20,
-        "library_sizes": [0, 80, 500],
-        "fusion_p50_ms": [183.2, 171.1, 171.1],
-        "fusion_p95_ms": [206.5, 187.5, 187.7],
-        "macos_p50_ms": [170.6, 179.4, 171.3],
-        "macos_p95_ms": [186.7, 192.8, 187.8],
+        "library_sizes": [500],
+        "fusion_p50_ms": [179.4],
+        "fusion_p95_ms": [191.2],
+        "macos_p50_ms": [173.1],
+        "macos_p95_ms": [187.6],
         "initial_wallpaper_file_list_bytes": 0,
         "initial_scans": 0,
         "hidden_home_images": 0
@@ -47,16 +80,15 @@
       "last_page_visible_and_decoded": 6,
       "decoded_home_cards": 6,
       "same_path_rescan_rgb": [[218, 53, 38], [41, 93, 208]],
-      "additional_thumbnails_after_leave": 0,
-      "checked": ["4K JPEG", "GIF", "MP4", "import_deduplication", "categories", "favorites", "home_shuffle"]
+      "checked": ["pagination", "search", "home_shuffle", "same_path_rescan", "preview"]
     },
     "isolated_update": {
-      "offline_delta_pair": ["1.0.4", "1.0.5"],
-      "delta_bytes": 2023546,
-      "delta_sha256": "d6abf7f2b1e31ab1de8ecef7309a23be5aa0b623c2c6c93af71b15239000e95e",
+      "offline_delta_pair": ["1.0.5", "1.0.6"],
+      "delta_bytes": 1535378,
+      "delta_sha256": "744ab9572351aedbe1793ac6fc932cd1edf770f209142996cba4063af450d864",
       "restored_byte_exact": true,
       "rejected": ["wrong_base", "damaged_patch", "wrong_output_size", "changed_program_before_install"],
-      "installer_pair": ["1.0.4", "1.0.5"],
+      "installer_pair": ["1.0.5", "1.0.6"],
       "verified_cleanup_after_startup": true,
       "preserved": ["backup", "receipt", "unrelated_files", "preferences", "organizer", "original_files"]
     },

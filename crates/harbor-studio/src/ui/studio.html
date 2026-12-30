@@ -3751,93 +3751,8 @@ svg { display: block; }
     return true;
   }
 
-  function organizerIconLoader(root) {
-    const slots = new WeakMap();
-    const previews = new Set();
-    const waiting = new Set();
-    const recent = new Map();
-    let busy = false, closed = false;
-
-    function show(slot, url) {
-      if (!url || !slot.visible || !slot.node.isConnected || slot.image) return;
-      const image = new Image();
-      image.alt = '';
-      image.draggable = false;
-      image.src = url;
-      slot.node.append(image);
-      slot.image = image;
-    }
-
-    async function load() {
-      if (busy || closed) return;
-      const batch = new Map();
-      for (const slot of waiting) {
-        waiting.delete(slot);
-        if (!slot.visible || !slot.node.isConnected) continue;
-        if (recent.has(slot.path)) {
-          show(slot, recent.get(slot.path));
-          continue;
-        }
-        if (!batch.has(slot.path)) batch.set(slot.path, []);
-        batch.get(slot.path).push(slot);
-        if (batch.size === 24) break;
-      }
-      if (!batch.size) return;
-      busy = true;
-      const paths = Array.from(batch.keys());
-      const result = await rpc('getDesktopIcons', { paths });
-      if (closed) return;
-      busy = false;
-      if (result.ok) paths.forEach((path, index) => {
-        const url = result.icons[result.indices[index]];
-        if (!url) return;
-        recent.set(path, url);
-        if (recent.size > 96) recent.delete(recent.keys().next().value);
-        for (const slot of batch.get(path)) show(slot, url);
-      });
-      if (waiting.size) load();
-    }
-
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const slot = slots.get(entry.target);
-        if (!slot || closed) continue;
-        slot.visible = entry.isIntersecting;
-        if (slot.visible) {
-          waiting.add(slot);
-        } else {
-          waiting.delete(slot);
-          slot.image?.remove();
-          slot.image = null;
-        }
-      }
-      load();
-    }, {root, rootMargin: '160px 0px'});
-    return {
-      observe(target, node, path) {
-        slots.set(target, {node, path});
-        observer.observe(target);
-      },
-      replacePreviews(nodes) {
-        for (const target of previews) {
-          observer.unobserve(target);
-          waiting.delete(slots.get(target));
-          slots.delete(target);
-        }
-        previews.clear();
-        for (const node of nodes) {
-          previews.add(node);
-          this.observe(node, node, node.dataset.previewPath);
-        }
-      },
-      close() {
-        closed = true;
-        observer.disconnect();
-        previews.clear();
-        waiting.clear();
-        recent.clear();
-      },
-    };
+  function desktopIconLoader(root) {
+    return organizerIconLoader(root, paths => rpc('getDesktopIcons', {paths}));
   }
 
   function leaveOrganizer() {
@@ -3887,7 +3802,7 @@ svg { display: block; }
           if (!available.has(path)) selectedDesktopPaths.delete(path);
         }
         view.icons.close();
-        view.icons = organizerIconLoader(document.getElementById('detailBody'));
+        view.icons = desktopIconLoader(document.getElementById('detailBody'));
         view.rows.clear();
         view.shown = [];
         organizerSections.delete(document.getElementById('orgBoxes'));
@@ -6507,7 +6422,7 @@ svg { display: block; }
       }
 
       if (activeDetailSub === 2) {
-        if (!desktopView) desktopView = {rows: new Map(), shown: [], icons: organizerIconLoader(body)};
+        if (!desktopView) desktopView = {rows: new Map(), shown: [], icons: desktopIconLoader(body)};
         if (desktopView.revision !== S.desktopRevision) loadDesktopItems(desktopView);
         if (desktopView.pathsRevision !== S.organizerRevision) loadOrganizerPaths(desktopView, S.organizerRevision);
         const items = desktopSnapshot.items;

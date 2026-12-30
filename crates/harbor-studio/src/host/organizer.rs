@@ -1,5 +1,5 @@
 use super::{enqueue_async_reply, CoInitializeEx, ComGuard, COINIT_APARTMENTTHREADED};
-use crate::desktop_tools::organizer::{DesktopSnapshot, DesktopWatch};
+use crate::desktop_tools::organizer::{BoxSnapshot, DesktopSnapshot, DesktopWatch};
 use serde_json::{json, Value};
 use std::{
     cell::OnceCell,
@@ -8,7 +8,7 @@ use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc::{sync_channel, SyncSender, TrySendError},
-        Arc,
+        Arc, Weak,
     },
 };
 
@@ -68,10 +68,11 @@ enum Request {
     Items(Option<u64>),
     Games(u64),
     Icons(Vec<String>),
+    BoxIcons(Vec<String>, Weak<()>),
 }
 
 impl Request {
-    fn parse(message: &Value) -> Result<Self, String> {
+    fn parse(message: &Value, active: Option<&BoxSnapshot>) -> Result<Self, String> {
         let payload = &message["payload"];
         if message["action"] == "getDesktopItems" {
             return Ok(Self::Items(payload["generation"].as_u64()));
@@ -87,7 +88,16 @@ impl Request {
             .iter()
             .map(|path| path.as_str().map(str::to_owned).ok_or("图标路径无效"))
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(Self::Icons(paths))
+        if message["action"] == "getDesktopIcons" {
+            return Ok(Self::Icons(paths));
+        }
+        if message["action"] != "getOrganizerIcons" {
+            return Err("图标请求无效".into());
+        }
+        let ticket = active.and_then(|snapshot| {
+            snapshot.icon_ticket(payload["boxId"].as_str()?, payload["revision"].as_u64()?, &paths)
+        }).ok_or("收纳盒内容已变更")?;
+        Ok(Self::BoxIcons(paths, ticket))
     }
 
     fn execute(self, snapshot: &mut DesktopSnapshot) -> Result<Value, String> {
@@ -109,10 +119,20 @@ impl Request {
                 };
                 Ok(icon_batch(
                     &paths,
-                    snapshot,
-                    &previews,
+                    |path| snapshot.contains(path) || previews.contains(path),
                     crate::apps::file_icon_data_url,
                 ))
+            }
+            Self::BoxIcons(paths, ticket) => {
+                let batch = icon_batch(
+                    &paths,
+                    |_| ticket.strong_count() != 0,
+                    crate::apps::file_icon_data_url,
+                );
+                if ticket.strong_count() == 0 {
+                    return Err("收纳盒内容已变更".into());
+                }
+                Ok(batch)
             }
         }
     }
@@ -120,15 +140,14 @@ impl Request {
 
 fn icon_batch(
     paths: &[String],
-    snapshot: &DesktopSnapshot,
-    previews: &HashSet<String>,
+    allowed: impl Fn(&str) -> bool,
     mut extract: impl FnMut(&Path) -> Option<String>,
 ) -> Value {
     let mut icons = Vec::new();
     let indices: Vec<_> = paths
         .iter()
         .map(|path| {
-            if !snapshot.contains(path) && !previews.contains(path) {
+            if !allowed(path) {
                 return None;
             }
             let icon = extract(Path::new(path))?;
@@ -148,8 +167,8 @@ type Sender = SyncSender<(Value, Request)>;
 pub(super) struct DesktopWorker(OnceCell<Result<Sender, String>>);
 
 impl DesktopWorker {
-    pub(super) fn submit(&self, hwnd: isize, message: &Value) -> Result<(), String> {
-        let request = Request::parse(message)?;
+    pub(super) fn submit(&self, hwnd: isize, message: &Value, active: Option<&BoxSnapshot>) -> Result<(), String> {
+        let request = Request::parse(message, active)?;
         let sender = self
             .0
             .get_or_init(|| Self::start(hwnd))
@@ -200,18 +219,17 @@ mod tests {
     fn icon_batches_are_bounded_and_only_resolve_known_paths() {
         for paths in [json!([]), json!([42]), json!(vec!["one"; ICON_BATCH + 1])] {
             assert!(
-                Request::parse(&json!({"action":"getDesktopIcons","payload":{"paths":paths}}))
+                Request::parse(&json!({"action":"getDesktopIcons","payload":{"paths":paths}}), None)
                     .is_err()
             );
         }
         let paths = ["first", "unknown", "second", "missing", "third"].map(str::to_owned);
-        let previews = ["first", "second", "third", "missing"]
+        let previews: HashSet<_> = ["first", "second", "third", "missing"]
             .map(str::to_owned)
             .into();
         let batch = icon_batch(
             &paths,
-            &DesktopSnapshot::default(),
-            &previews,
+            |path| previews.contains(path),
             |path| match path.to_str().unwrap() {
                 "first" | "second" => Some("shared".into()),
                 "third" => Some("unique".into()),
@@ -221,5 +239,48 @@ mod tests {
         );
         assert_eq!(batch["icons"], json!(["shared", "unique"]));
         assert_eq!(batch["indices"], json!([0, null, 0, null, 1]));
+    }
+
+    #[test]
+    fn box_icons_require_current_visible_members_and_cancel_on_change() {
+        let member = std::env::current_exe().unwrap().display().to_string();
+        let mut entry = crate::widget_store::OrganizerBox {
+            id: "box-docs".into(),
+            paths: vec![member.clone()],
+            ..Default::default()
+        };
+        let mut active = BoxSnapshot::default();
+        let items = active.refresh(&entry, true).unwrap();
+        assert_eq!(items.len(), 1);
+        assert!(items[0].icon.is_none());
+        let request = |id: &str, revision: u64, paths: Value| json!({
+            "action":"getOrganizerIcons", "payload":{"boxId":id,"revision":revision,"paths":paths}
+        });
+        let valid = request(&entry.id, active.revision, json!([member]));
+        assert!(Request::parse(&valid, None).is_err());
+        for invalid in [
+            request("box-other", active.revision, json!([member])),
+            request(&entry.id, active.revision - 1, json!([member])),
+            request(&entry.id, active.revision, json!([member, "other"])),
+            request(&entry.id, active.revision, json!([])),
+            request(&entry.id, active.revision, json!(vec![&member; ICON_BATCH + 1])),
+        ] {
+            assert!(Request::parse(&invalid, Some(&active)).is_err());
+        }
+        let queued = Request::parse(&valid, Some(&active)).unwrap();
+        entry.title = "资料".into();
+        assert!(active.refresh(&entry, false).is_none());
+        assert!(Request::parse(&valid, Some(&active)).is_ok());
+        active.refresh(&entry, true).unwrap();
+        assert!(queued.execute(&mut DesktopSnapshot::default()).is_err());
+        assert!(Request::parse(&valid, Some(&active)).is_err());
+
+        let current = request(&entry.id, active.revision, json!(vec![&member; ICON_BATCH]));
+        let pending = Request::parse(&current, Some(&active)).unwrap();
+        entry.collapsed = true;
+        assert!(active.refresh(&entry, false).is_none());
+        assert!(pending.execute(&mut DesktopSnapshot::default()).is_err());
+        let collapsed = request(&entry.id, active.revision, json!([member]));
+        assert!(Request::parse(&collapsed, Some(&active)).is_err());
     }
 }

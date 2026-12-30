@@ -343,6 +343,12 @@ impl StudioBridge {
     }
 
     #[cfg(windows)]
+    pub(crate) fn organizer_snapshot(&self) -> Option<&crate::desktop_tools::organizer::BoxSnapshot> {
+        self.organizer_target()?;
+        Some(&self.cache.widget_box)
+    }
+
+    #[cfg(windows)]
     pub(crate) fn select_organizer_box(&mut self, id: &str) -> Option<Value> {
         self.organizer_target()?;
         if id.is_empty() {
@@ -5705,12 +5711,17 @@ mod tests {
         assert_eq!(first["items"], json!([]));
         let docs = update(&boxes, Some("box-docs"), false);
         assert_eq!(docs["items"][0]["sizeBytes"], 5);
+        assert!(docs["items"][0].get("icon").is_none());
         boxes[1].title = "资料".into();
         let renamed = update(&boxes, None, false);
         assert_eq!(renamed["id"], "box-docs");
         assert_eq!(renamed["revision"], docs["revision"]);
         assert!(renamed.get("items").is_none());
         assert_eq!(update(&boxes, Some("box-docs"), false)["items"], docs["items"]);
+        boxes[1].collapsed = true;
+        assert!(update(&boxes, None, false).get("items").is_none());
+        boxes[1].collapsed = false;
+        assert_eq!(update(&boxes, None, false)["items"], docs["items"]);
         std::fs::write(&path, "updated").unwrap();
         assert_eq!(update(&boxes, None, false)["items"][0]["sizeBytes"], 7);
         std::fs::remove_file(path).unwrap();

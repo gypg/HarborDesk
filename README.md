@@ -8,7 +8,7 @@
 
 [![正式版](https://img.shields.io/github/v/release/gypg/HarborDesk?style=flat-square&color=10b981&label=Release)](https://github.com/gypg/HarborDesk/releases/latest) [![Windows x64](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square)](#快速上手) [![Rust](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Direct2D%2FD3D-f97316?style=flat-square)](#从源码构建) [![AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-6366f1?style=flat-square)](LICENSE)
 
-**[下载 1.0.5 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.0.5/HarborDock-1.0.5-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
+**[下载 1.0.6 · Windows x64](https://github.com/gypg/HarborDesk/releases/download/v1.0.6/HarborDock-1.0.6-windows-x64-public.zip)**　　[界面一览](#界面一览)　　[快速上手](#快速上手)　　[源码构建](#从源码构建)　　[更新日志](CHANGELOG.md)
 
 <img src="docs/images/showcase/studio-starlight.webp" alt="HarborDock 1.0.0 主控台：星海之夜动态壁纸、半透明性能面板和六张自选壁纸，灵动岛、Dock、时钟和日历已开启" width="100%">
 
@@ -49,7 +49,21 @@
   <img src="docs/images/showcase/collections-light.webp" alt="左侧在主控台批量勾选项目，右侧在桌面收纳盒切换常用工具、工作资料和游戏库" width="100%">
 </picture>
 
-收纳盒可以独立摆放，也可以开启「单窗多标签」，在同一个窗口切换分类。搜索时保留勾选，可批量加入、移出或撤销上一步。开启「自动收纳新增项目」后，只要有盒子打开，新文件写完就会自动归类。
+收纳盒可以独立摆放，也可以开启「单窗多标签」，在同一个窗口切换分类。切换后就能按文件名搜索，图标随滚动加载。主控台搜索时保留勾选，可批量加入、移出或撤销上一步。开启「自动收纳新增项目」后，只要有盒子打开，新文件写完就会自动归类。
+
+<details>
+<summary>1.0.6 收纳浮窗实测：切回 1,000 份文档的分类</summary>
+
+在同一台 Windows 10 电脑上，交替切换只有 1 份文档和包含 1,000 份文档的两个标签。预热后测量 10 轮，从点击标签到文件列表布局完成，中位耗时如下。
+
+| 风格 | 1.0.5 | 1.0.6 |
+| --- | ---: | ---: |
+| 海港融合 | 2,951.9 ms | **118.3 ms** |
+| macOS 经典 | 2,949.5 ms | **114.1 ms** |
+
+文件名先显示，图标在后台加载。另用 520 × 372 的网格浮窗各切换 120 轮，从点击到首屏 15 个图标全部解码，两种风格的 P95 均为 167.4 ms。[查看测试条件与筛选实测](docs/verification.json)
+
+</details>
 
 <details>
 <summary>1.0.0 的流畅度与体积：千项列表实测与包体对比</summary>
@@ -67,7 +81,7 @@
 
 ## 快速上手
 
-**[下载便携包](https://github.com/gypg/HarborDesk/releases/download/v1.0.5/HarborDock-1.0.5-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.0.5/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.0.5/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
+**[下载便携包](https://github.com/gypg/HarborDesk/releases/download/v1.0.6/HarborDock-1.0.6-windows-x64-public.zip)** · [单文件 EXE](https://github.com/gypg/HarborDesk/releases/download/v1.0.6/HarborDock.exe) · [SHA-256](https://github.com/gypg/HarborDesk/releases/download/v1.0.6/SHA256SUMS.txt) · [最新正式版](https://github.com/gypg/HarborDesk/releases/latest) · [升级与回退](#升级与回退) · [使用说明](docs/使用说明.md)
 
 支持 **Windows 10 2004（内部版本 19041）及以上、Windows 11**，均需 x64。完整主控台和玻璃组件需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
@@ -86,7 +100,7 @@
   <sub>启动更新岛演示：进度按演示时间播放。实际下载时可取消，校验通过后边框变绿。</sub>
 </p>
 
-- **增量更新**：1.0.4 便携版升级到 1.0.5 时，程序会优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。更早的版本和安装版使用完整 ZIP。
+- **增量更新**：1.0.5 便携版升级到 1.0.6 时，程序会优先下载匹配的 `.hdelta`，无需手动打开。无法核对官方摘要或还原失败时自动改用完整包。更早的版本和安装版使用完整 ZIP。
 - **安装更新**：程序核对 SHA-256、文件格式和版本。点「重启更新」，确认程序路径，再点「立即重启并安装」。新版启动成功后清理本次升级的暂存文件，便携版在同目录保留上一个 EXE 的 `.bak` 备份。
 - **旧安装版**：用安装脚本安装的 0.x 用户，请先用新 ZIP 里的脚本执行 `Upgrade` 和 `Launch`。需要切回上一版时执行 `Rollback`，见[安装与回退](tools/user-install/README.md)。
 - **下载慢或中断**：「智能自动」会比较不同线路，断流时尝试续传。可在「数据与关于」调整 GitHub 镜像顺序和尝试数量。壁纸使用独立的下载设置，详见[使用说明](docs/使用说明.md)。
@@ -110,10 +124,10 @@
 
 ## 从源码构建
 
-在 Windows x64 上安装 Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。构建与 1.0.5 发布标签对应的源码：
+在 Windows x64 上安装 Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。构建与 1.0.6 发布标签对应的源码：
 
 ```powershell
-git clone --depth 1 --branch v1.0.5 https://github.com/gypg/HarborDesk.git
+git clone --depth 1 --branch v1.0.6 https://github.com/gypg/HarborDesk.git
 cd HarborDesk
 cargo test --locked -p harbor-dock-core --lib
 cargo build --release --locked -p harbor-dock-preview --bin HarborDock
@@ -122,7 +136,7 @@ cargo build --release --locked -p harbor-dock-preview --bin HarborDock
 
 原生 Dock 和窗口协作见 [dock-preview](crates/dock-preview)，灵动岛见 [activity-island](crates/activity-island)，主控台与更新器见 [harbor-studio](crates/harbor-studio)，偏好存储见 [app-preferences](crates/app-preferences)。
 
-**轻量开发快照**：用 Python 3.11+ 运行 `python tools/package_public.py --snapshot v1.0.5 <同版官方EXE> <新输出目录>`。除完整源码归档和便携包外，还会生成一个不含 `docs/downloads/` 直属历史 ZIP 的快照。快照内的 `HARBORDOCK-SNAPSHOT.json` 记录源码提交、原归档名和每个省略文件的路径、大小、SHA-256 与下载地址。
+**轻量开发快照**：用 Python 3.11+ 运行 `python tools/package_public.py --snapshot v1.0.6 <同版官方EXE> <新输出目录>`。除完整源码归档和便携包外，还会生成一个不含 `docs/downloads/` 直属历史 ZIP 的快照。快照内的 `HARBORDOCK-SNAPSHOT.json` 记录源码提交、原归档名和每个省略文件的路径、大小、SHA-256 与下载地址。
 
 <details>
 <summary>为自己的构建配置可选的下载节点</summary>

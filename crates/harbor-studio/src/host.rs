@@ -2426,8 +2426,15 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                         let text = CoTaskMemPWSTR::from(msg_ptr).to_string();
                         if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&text) {
                             let action_str = parsed.get("action").and_then(|v| v.as_str());
-                            if mode == SurfaceMode::Studio && matches!(action_str, Some("getDesktopItems" | "getDesktopIcons" | "getDesktopGames")) {
-                                if let Err(error) = desktop_worker.submit(desktop_hwnd, &parsed) {
+                            if (mode == SurfaceMode::Studio && matches!(action_str, Some("getDesktopItems" | "getDesktopIcons" | "getDesktopGames")))
+                                || (mode == SurfaceMode::Widget && action_str == Some("getOrganizerIcons"))
+                            {
+                                let submitted = {
+                                    let state = state_for_msg.try_borrow().ok();
+                                    let active = state.as_ref().and_then(|state| state.bridge.organizer_snapshot());
+                                    desktop_worker.submit(desktop_hwnd, &parsed, active)
+                                };
+                                if let Err(error) = submitted {
                                     if let Some(view) = sender {
                                         post_json(&view, &serde_json::json!({
                                             "type": "result", "replyTo": parsed["id"], "ok": false, "error": error,

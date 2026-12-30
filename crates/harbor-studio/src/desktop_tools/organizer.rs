@@ -4,6 +4,7 @@ use std::{
     fs,
     io::Read,
     path::{Path, PathBuf},
+    sync::Arc,
     time::{Duration, Instant, SystemTime},
 };
 
@@ -105,21 +106,47 @@ pub(crate) struct BoxSnapshot {
     pub(crate) id: String,
     pub(crate) revision: u64,
     files: Vec<(String, FileStamp)>,
+    icon_scope: Option<Arc<()>>,
 }
 
 impl BoxSnapshot {
+    #[cfg(windows)]
+    pub(crate) fn icon_ticket(
+        &self,
+        id: &str,
+        revision: u64,
+        paths: &[String],
+    ) -> Option<std::sync::Weak<()>> {
+        let scope = self.icon_scope.as_ref()?;
+        if self.id != id || self.revision != revision
+            || paths.iter().any(|path| !self.files.iter().any(|(member, _)| member == path))
+        {
+            return None;
+        }
+        Some(Arc::downgrade(scope))
+    }
+
     pub(crate) fn refresh(
         &mut self,
         active: &widget_store::OrganizerBox,
         force: bool,
     ) -> Option<Vec<super::DesktopItem>> {
+        if active.collapsed {
+            if force || self.id != active.id || self.icon_scope.is_some() {
+                self.id.clone_from(&active.id);
+                self.files.clear();
+                self.icon_scope = None;
+                self.revision += 1;
+            }
+            return None;
+        }
         let entries: Vec<_> = active.paths.iter()
             .filter_map(|path| super::with_metadata(PathBuf::from(path)))
             .collect();
         let files: Vec<_> = entries.iter()
             .map(|(path, meta)| (path.display().to_string(), file_stamp(meta)))
             .collect();
-        if !force && self.id == active.id && self.files == files
+        if !force && self.icon_scope.is_some() && self.id == active.id && self.files == files
             && files.iter().all(|(_, stamp)| stamp.2.is_some())
         {
             return None;
@@ -127,7 +154,8 @@ impl BoxSnapshot {
         self.id.clone_from(&active.id);
         self.files = files;
         self.revision += 1;
-        Some(entries.iter().filter_map(|(path, meta)| super::desktop_item_with_icon(path, meta)).collect())
+        self.icon_scope = Some(Arc::new(()));
+        Some(entries.iter().filter_map(|(path, meta)| super::read_desktop_item(path, meta, false)).collect())
     }
 }
 
