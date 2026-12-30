@@ -22,6 +22,7 @@ const MAX_LOG_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_LINE_CHARS: usize = 1024;
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 static COMPONENT_ROLE: OnceLock<String> = OnceLock::new();
+static SESSION_START: OnceLock<String> = OnceLock::new();
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -201,6 +202,7 @@ pub fn error(component: &str, message: impl AsRef<str>) {
 /// Installs a global panic hook once per process that records crashes into the
 /// shared cross-process runtime log before chaining to the previous hook.
 pub fn install_panic_hook(component: &str) {
+    SESSION_START.get_or_init(current_timestamp);
     let role = sanitize_field(component, 40);
     let role = if role.is_empty() {
         "dock".to_string()
@@ -276,6 +278,10 @@ pub fn read_recent_entries(max_lines: usize) -> Vec<LogEntry> {
         return Vec::new();
     };
     read_recent_entries_from(&path, max_lines)
+}
+
+pub fn from_current_session(entry: &LogEntry) -> bool {
+    entry.pid == current_pid() && SESSION_START.get().is_none_or(|start| &entry.timestamp >= start)
 }
 
 pub fn summarize_by_component(entries: &[LogEntry]) -> BTreeMap<String, ComponentLogSummary> {

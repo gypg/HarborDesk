@@ -3,7 +3,8 @@ use harbor_app_preferences::{
     runtime_log,
     shell_state::{self, IconHideSource, ShellState},
 };
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{atomic::{AtomicBool, Ordering}, Mutex, MutexGuard};
+use std::time::Duration;
 use windows_sys::Win32::{
     Foundation::HWND,
     System::Threading::SetProcessShutdownParameters,
@@ -48,13 +49,19 @@ impl Resume {
 }
 
 static PENDING: Mutex<Option<(HWND, Resume)>> = Mutex::new(None);
+static CLOSING: AtomicBool = AtomicBool::new(false);
+static RECOVERY_NEEDED: AtomicBool = AtomicBool::new(false);
 
 fn pending() -> MutexGuard<'static, Option<(HWND, Resume)>> {
     PENDING.lock().unwrap_or_else(|error| error.into_inner())
 }
 
-pub(super) fn paused() -> bool {
-    pending().is_some()
+pub(crate) fn paused() -> bool {
+    CLOSING.load(Ordering::Acquire) || pending().is_some()
+}
+
+pub fn recovery_needed() -> bool {
+    RECOVERY_NEEDED.load(Ordering::Acquire)
 }
 
 pub fn request_early_shutdown() {
@@ -67,39 +74,59 @@ pub fn request_early_shutdown() {
     }
 }
 
-pub fn recover_abandoned() -> Result<(), String> {
+fn restore(delays: &[u64], wallpaper: bool) -> Result<(), String> {
     if harbor_app_preferences::trial::active() {
         return Ok(());
     }
-    let saved = shell_state::load_from_env();
-    let mut failures = Vec::new();
-    if super::should_restore_icons_on_shutdown(&saved) {
-        if let Err(error) = super::restore_desktop_icons_for_shutdown() {
-            failures.push(error);
+    let mut icons = super::restore_desktop_icons_for_shutdown();
+    let mut taskbar = super::restore_taskbar_for_shutdown();
+    let mut background = if wallpaper {
+        crate::static_wallpaper::restore_session()
+    } else {
+        Ok(())
+    };
+    for &delay in delays {
+        if icons.is_ok() && taskbar.is_ok() && background.is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(delay));
+        if icons.is_err() {
+            icons = super::restore_desktop_icons_for_shutdown();
+        }
+        if taskbar.is_err() {
+            taskbar = super::restore_taskbar_for_shutdown();
+        }
+        if background.is_err() {
+            background = crate::static_wallpaper::restore_session();
         }
     }
-    if super::should_restore_taskbar_on_shutdown(&saved) {
-        if let Err(error) = super::restore_taskbar_for_shutdown() {
-            failures.push(error);
-        }
-    }
-    if let Err(error) = crate::static_wallpaper::end_preview() {
-        failures.push(error);
-    }
+    let failures = [icons, taskbar, background].into_iter().filter_map(Result::err).collect::<Vec<_>>();
     if failures.is_empty() { Ok(()) } else { Err(failures.join("；")) }
 }
 
-pub fn release(hwnd: HWND) -> Result<(), String> {
+pub fn recover_abandoned() -> Result<(), String> {
+    restore(&[60, 140, 240, 400, 700, 900], true)
+}
+
+fn finish(hwnd: HWND) -> Result<(), String> {
     icon_policy::stop(hwnd);
-    let icons = super::restore_desktop_icons_for_shutdown();
-    let taskbar = super::restore_taskbar_for_shutdown();
-    if let Err(error) = &icons {
-        runtime_log::error("desktop-icons", error);
+    let result = restore(&[60, 140, 240], true);
+    RECOVERY_NEEDED.store(result.is_err(), Ordering::Release);
+    if let Err(error) = &result {
+        runtime_log::error("desktop-recovery", format!("退出时仍有待恢复项：{error}"));
     }
-    if let Err(error) = &taskbar {
-        runtime_log::error("taskbar", error);
+    if !harbor_app_preferences::trial::active() {
+        crate::stop_live_wallpaper_for_shutdown();
     }
-    icons.and(taskbar)
+    result
+}
+
+pub fn release(hwnd: HWND) -> Result<(), String> {
+    if harbor_app_preferences::trial::active() {
+        return Ok(());
+    }
+    CLOSING.store(true, Ordering::Release);
+    finish(hwnd)
 }
 
 pub fn handle(hwnd: HWND, message: u32, ending: bool, monitor_icons: bool) -> isize {
@@ -117,16 +144,19 @@ pub fn handle(hwnd: HWND, message: u32, ending: bool, monitor_icons: bool) -> is
         let should_release = pending().as_mut().is_some_and(|(owner, resume)| {
             *owner == hwnd && std::mem::take(&mut resume.needs_release)
         });
-        if should_release && release(hwnd).is_err() {
-            if let Some((_, resume)) = pending().as_mut().filter(|(owner, _)| *owner == hwnd) {
-                resume.needs_release = true;
+        if should_release {
+            icon_policy::stop(hwnd);
+            if restore(&[], false).is_err() {
+                if let Some((_, resume)) = pending().as_mut().filter(|(owner, _)| *owner == hwnd) {
+                    resume.needs_release = true;
+                }
             }
         }
         return 1;
     }
     if ending {
         pending().get_or_insert_with(|| (hwnd, Resume::default()));
-        let _ = release(hwnd);
+        let _ = finish(hwnd);
     } else {
         let resume = pending().take_if(|(owner, _)| *owner == hwnd);
         if let Some((_, resume)) = resume {

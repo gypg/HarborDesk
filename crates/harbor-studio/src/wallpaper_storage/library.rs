@@ -5,7 +5,7 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{hash_map::DefaultHasher, HashSet};
+use std::collections::{hash_map::DefaultHasher, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -69,12 +69,16 @@ impl Builder {
     }
 
     fn walk(&mut self, dir: &Path, category: &str, depth: u8) {
+        if !super::folders::can_walk(dir) {
+            return;
+        }
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.is_dir() {
+            let Some(metadata) = super::folders::plain_metadata(&path) else { continue };
+            if metadata.is_dir() {
                 if depth < 4 {
                     let next = path
                         .file_name()
@@ -148,6 +152,7 @@ struct Query {
 pub(super) struct Index {
     pub(super) status: WallpaperLibraryScanStatus,
     files: Vec<Entry>,
+    online: Arc<HashMap<String, PathBuf>>,
     categories: Vec<String>,
     revision: u64,
     created: Instant,
@@ -187,6 +192,15 @@ impl Index {
             }
             live_count += usize::from(entry.kind != "image");
         }
+        let mut online = HashMap::new();
+        for entry in &builder.files {
+            let path = Path::new(&entry.path);
+            if path.starts_with(primary) {
+                if let Some(id) = legacy_id(path) {
+                    online.entry(id).or_insert_with(|| path.to_path_buf());
+                }
+            }
+        }
         let status = WallpaperLibraryScanStatus {
             scanned_at: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -206,6 +220,7 @@ impl Index {
         Self {
             status,
             files: builder.files,
+            online: Arc::new(online),
             categories,
             revision,
             created: Instant::now(),
@@ -267,8 +282,29 @@ impl Index {
     }
 }
 
+static CACHE: Mutex<Option<Arc<Index>>> = Mutex::new(None);
+
+fn legacy_id(path: &Path) -> Option<String> {
+    let stem = path.file_stem()?.to_str()?.to_ascii_lowercase();
+    if let Some((_, number)) = stem.rsplit_once('#') {
+        if !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Some(format!("sb:{number}"));
+        }
+    }
+    let code = stem.strip_prefix("wallhaven-")
+        .or_else(|| stem.strip_suffix(')')?.rsplit_once('(').map(|pair| pair.1))
+        .or_else(|| stem.rsplit_once('#').map(|pair| pair.1))?;
+    (code.len() == 6 && code.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+        .then(|| format!("wh:{code}"))
+}
+
+pub(crate) fn cached_names(root: &Path) -> Arc<HashMap<String, PathBuf>> {
+    CACHE.try_lock().ok().and_then(|cache| cache.as_ref()
+        .filter(|current| current.status.storage_dir == root.to_string_lossy())
+        .map(|current| current.online.clone())).unwrap_or_default()
+}
+
 fn index(force: bool, recheck: bool) -> Arc<Index> {
-    static CACHE: Mutex<Option<Arc<Index>>> = Mutex::new(None);
     let mut cache = CACHE.lock().unwrap_or_else(|error| error.into_inner());
     let (primary, roots) = collect_scan_roots();
     if force {
@@ -290,7 +326,9 @@ fn index(force: bool, recheck: bool) -> Arc<Index> {
         .map(|root| root.join("Wallpaper/imported_wallpapers.json"));
     let next = Arc::new(Index::scan(&primary, &roots, store.as_deref(), force));
     if let Ok(mut status) = scan_status_state().lock() {
-        *status = next.status.clone();
+        if next.revision == wallpaper_library_revision() {
+            *status = next.status.clone();
+        }
     }
     *cache = Some(next.clone());
     next
@@ -328,6 +366,7 @@ mod tests {
             })
             .collect();
         let index = Index {
+            online: Default::default(),
             files,
             status: Default::default(),
             categories: vec![],

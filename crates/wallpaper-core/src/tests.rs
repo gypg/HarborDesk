@@ -306,6 +306,32 @@ fn external_wallpaper_change_is_never_overwritten_and_other_owned_components_rec
 }
 
 #[test]
+fn interrupted_session_unwinds_preview_before_restoring_owned_monitors() {
+    let root = TestDir::new();
+    let session = root.path().join("session");
+    let preview = root.path().join("preview");
+    let original = original_state();
+    let mut backend = MemoryBackend::new(original.clone());
+    let applied = candidate_state();
+    let mut temporary = applied.clone();
+    for monitor in &mut temporary.monitors {
+        monitor.path = Some(r"C:\Pictures\preview.jpg".into());
+    }
+    store_at(&session).apply(&mut backend, applied.clone()).unwrap();
+    store_at(&preview).apply(&mut backend, temporary).unwrap();
+    let external = r"C:\Pictures\personal.jpg";
+    backend.externally_set_monitor("DISPLAY-A", Some(external));
+    assert_eq!(store_at(&preview).end_preview(&mut backend).unwrap(), 1);
+    assert_eq!(backend.state().monitor("DISPLAY-B"), applied.monitor("DISPLAY-B"));
+    assert_eq!(store_at(&session).end_preview(&mut backend).unwrap(), 1);
+    assert_eq!(backend.state().monitor("DISPLAY-A").unwrap().path.as_deref(), Some(external));
+    assert_eq!(backend.state().monitor("DISPLAY-B"), original.monitor("DISPLAY-B"));
+    assert_eq!(backend.state().placement, original.placement);
+    assert!(store_at(&preview).pending().unwrap().is_none());
+    assert!(store_at(&session).pending().unwrap().is_none());
+}
+
+#[test]
 fn ending_preview_keeps_external_monitor_and_frees_the_next_preview() {
     let root = TestDir::new();
     let profile = root.path().join("profile");

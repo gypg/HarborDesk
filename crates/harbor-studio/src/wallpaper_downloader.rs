@@ -47,11 +47,27 @@ impl Default for DownloadOptions {
 pub struct DownloadControl {
     pub paused: AtomicBool,
     pub canceled: AtomicBool,
+    task_id: Option<String>,
 }
 
 impl DownloadControl {
     pub fn new() -> Arc<Self> {
         Arc::new(Self::default())
+    }
+
+    pub(super) fn for_task(id: &str) -> Arc<Self> {
+        Arc::new(Self { task_id: Some(id.to_string()), ..Self::default() })
+    }
+
+    fn set_stage(&self, stage: &str) {
+        let Some(id) = self.task_id.as_ref() else { return };
+        if let Ok(mut state) = center_state().lock() {
+            let Some(task) = state.tasks.iter_mut().find(|task| &task.id == id && task.status == "downloading") else { return };
+            task.stage = stage.to_string();
+            task.connections = 0;
+            task.speed_bytes_per_sec = 0;
+        }
+        crate::notify_studio_download_progress();
     }
 
     pub fn is_paused(&self) -> bool {
@@ -99,6 +115,8 @@ pub struct DownloadTaskRecord {
     pub connections: u8,
     pub resumed: bool,
     pub auto_apply: bool,
+    #[serde(default, skip_deserializing, skip_serializing_if = "String::is_empty")]
+    pub stage: String,
     pub error: String,
     pub updated_at: u64,
 }
@@ -502,6 +520,12 @@ mod win_impl {
                 self.prefer_origin = false;
                 harbor_app_preferences::runtime_log::info("wallpaper-download", "Bing 原图直连不可用，改用系统网络");
             }
+            if let RouteDecision::CloudflareTunnel { fallback_no_proxy, .. } = self.route {
+                self.connection = None;
+                self.route = if fallback_no_proxy { RouteDecision::DirectNoProxy } else { RouteDecision::SystemProxy };
+                let route = if fallback_no_proxy { "默认直连" } else { "系统网络" };
+                harbor_app_preferences::runtime_log::info("wallpaper-download", format!("优选线路未返回有效内容，本次连接改用{route}"));
+            }
         }
 
         fn get(
@@ -527,14 +551,16 @@ mod win_impl {
             let access = match &self.route {
                 RouteDecision::CloudflareTunnel { ip, fallback_no_proxy } => {
                     if let Ok(response) = open_request_at(
-                        self.url, referer, range_header, connect_ms.min(3500), recv_ms,
+                        self.url, referer, range_header, connect_ms.min(3000), recv_ms.min(5000),
                         Access::Tunnel(ip), "GET", &mut None,
                     ) {
-                        if (200..300).contains(&response.status) {
+                        if matches!(response.status, 200 | 206) && !is_html_or_text_page(&response.content_type) {
                             return Ok(response);
                         }
                     }
-                    if *fallback_no_proxy { Access::Direct } else { Access::System }
+                    let direct = *fallback_no_proxy;
+                    self.fallback_from_origin();
+                    if direct { Access::Direct } else { Access::System }
                 }
                 RouteDecision::CustomProxy { proxy } => Access::Proxy(proxy),
                 RouteDecision::DirectNoProxy => Access::Direct,
@@ -764,6 +790,23 @@ mod win_impl {
         matches!(status, 400 | 401 | 403 | 404 | 410 | 451)
     }
 
+    fn commit_download(part: &Path, target: &Path, control: &DownloadControl) -> Result<(), String> {
+        if control.task_id.is_none() {
+            return std::fs::rename(part, target).map_err(|error| format!("落盘重命名失败：{error}"));
+        }
+        use std::os::windows::ffi::OsStrExt;
+        let from: Vec<_> = part.as_os_str().encode_wide().chain(Some(0)).collect();
+        let to: Vec<_> = target.as_os_str().encode_wide().chain(Some(0)).collect();
+        if unsafe { windows_sys::Win32::Storage::FileSystem::MoveFileW(from.as_ptr(), to.as_ptr()) } != 0 {
+            return Ok(());
+        }
+        let error = std::io::Error::last_os_error();
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            return Err("同名文件已存在，原文件已保留，请换一个名称".into());
+        }
+        Err(format!("保存壁纸失败：{error}"))
+    }
+
     fn stream_open_response_to_file<F: FnMut(DownloadProgress)>(
         resp: OpenedResponse,
         final_dest: &Path,
@@ -839,10 +882,7 @@ mod win_impl {
             let _ = std::fs::remove_file(&part_path);
             return Err(format!("下载不完整（已接收 {received}/{total} 字节）"));
         }
-        if final_dest.exists() {
-            let _ = std::fs::remove_file(final_dest);
-        }
-        std::fs::rename(&part_path, final_dest).map_err(|e| format!("落盘重命名失败：{e}"))?;
+        commit_download(&part_path, final_dest, control)?;
         on_progress(DownloadProgress {
             received_bytes: received,
             total_bytes: total.max(received),
@@ -865,16 +905,16 @@ mod win_impl {
     }
 
     fn download_single_stream_with_retry<F: FnMut(DownloadProgress)>(
-        url: &str,
+        mut client: Client<'_>,
+        reason: &str,
         referer: Option<&str>,
         dest: &Path,
         opts: &DownloadOptions,
         control: &DownloadControl,
         on_progress: &mut F,
     ) -> Result<DownloadOutcome, String> {
-        let mut last_err = String::new();
-        let max_attempts = opts.max_chunk_retries.clamp(1, 5);
-        let mut client = Client::new(url);
+        let mut last_err = reason.to_string();
+        let max_attempts = opts.max_chunk_retries.clamp(1, 3);
         for attempt in 1..=max_attempts {
             if control.is_canceled() {
                 return Ok(DownloadOutcome::Canceled);
@@ -885,7 +925,10 @@ mod win_impl {
                     total_bytes: 0,
                 });
             }
-            match client.get(referer, None, 12000, 30000) {
+            let stage = format!("单连接尝试 {attempt}/{max_attempts}，等待响应 · {last_err}");
+            control.set_stage(&stage);
+            harbor_app_preferences::runtime_log::info("wallpaper-download", &stage);
+            match client.get(referer, None, 5000, 8000) {
                 Ok(resp) => {
                     if !(200..300).contains(&resp.status) {
                         let err = format!("下载失败：HTTP {}", resp.status);
@@ -904,6 +947,10 @@ mod win_impl {
                             &resp.content_type,
                             resp.content_disposition.as_deref(),
                         );
+                        if control.task_id.is_some() && final_dest.exists() {
+                            return Err("同名文件已存在，原文件已保留，请换一个名称".into());
+                        }
+                        control.set_stage(&format!("单连接尝试 {attempt}/{max_attempts}，等待首块数据"));
                         match stream_open_response_to_file(resp, &final_dest, control, on_progress)
                         {
                             Ok(outcome) => return Ok(outcome),
@@ -917,15 +964,19 @@ mod win_impl {
                 Err(e) => last_err = e,
             }
             if attempt < max_attempts && !control.is_stopped() {
+                client.connection = None;
                 let wait = (opts.retry_base_delay_ms * attempt as u64).min(3000);
+                control.set_stage(&format!("{last_err} · {wait} 毫秒后重试"));
                 retry_wait(wait, control, None);
             }
         }
-        Err(if last_err.is_empty() {
-            "单流下载失败".into()
-        } else {
-            last_err
-        })
+        if control.is_canceled() {
+            return Ok(DownloadOutcome::Canceled);
+        }
+        if control.is_paused() {
+            return Ok(DownloadOutcome::Paused { received_bytes: 0, total_bytes: 0 });
+        }
+        Err(format!("单连接尝试 {max_attempts} 次仍未完成：{last_err}"))
     }
 
     enum ChunkError {
@@ -1705,10 +1756,7 @@ mod win_impl {
             return Err(format!("文件体积校验不一致（{actual_len}/{total_bytes}）"));
         }
 
-        if final_dest.exists() {
-            let _ = std::fs::remove_file(final_dest);
-        }
-        std::fs::rename(&part_path, final_dest).map_err(|e| format!("落盘重命名失败：{e}"))?;
+        commit_download(&part_path, final_dest, control)?;
         let _ = std::fs::remove_file(&meta_path);
 
         let _ = total_received.load(Ordering::Relaxed);
@@ -1803,16 +1851,21 @@ mod win_impl {
             opts.chunk_max_bytes.max(opts.chunk_min_bytes).max(16 * 1024) - 1
         };
         let range = format!("bytes=0-{probe_end}");
-        let probe = client.get(referer, Some(&range), 10000, 15000);
-        let status = probe.as_ref().map_or(0, |response| response.status);
+        control.set_stage("检查分段下载支持，等待来源响应");
+        let probe = client.get(referer, Some(&range), 4000, 5000);
+        let status = match &probe {
+            Ok(response) => format!("HTTP {}", response.status),
+            Err(error) => error.clone(),
+        };
         harbor_app_preferences::runtime_log::info("wallpaper-download", format!(
-            "Range 探测耗时 {} ms，响应状态 {status}", started.elapsed().as_millis(),
+            "Range 探测耗时 {} ms，{status}", started.elapsed().as_millis(),
         ));
         let probe = match probe {
             Ok(resp) => resp,
-            Err(_) => {
+            Err(error) => {
                 return download_single_stream_with_retry(
-                    url,
+                    client,
+                    &error,
                     referer,
                     dest,
                     opts,
@@ -1822,24 +1875,14 @@ mod win_impl {
             }
         };
 
-        if probe.status == 416 {
-            drop(probe);
-            return download_single_stream_with_retry(
-                url,
-                referer,
-                dest,
-                opts,
-                control,
-                &mut on_progress,
-            );
-        }
         if !(200..300).contains(&probe.status) {
             if is_terminal_http_status(probe.status) {
                 return Err(format!("下载失败：HTTP {}", probe.status));
             }
             drop(probe);
             return download_single_stream_with_retry(
-                url,
+                client,
+                &format!("分段请求返回 {status}"),
                 referer,
                 dest,
                 opts,
@@ -1860,6 +1903,9 @@ mod win_impl {
             probe.content_disposition.as_deref(),
         );
 
+        if control.task_id.is_some() && final_dest.exists() {
+            return Err("同名文件已存在，原文件已保留，请换一个名称".into());
+        }
         let final_url = probe.final_url.clone();
         if probe.status == 206 {
             let range = probe.content_range.as_deref().and_then(parse_content_range_total);
@@ -1878,29 +1924,30 @@ mod win_impl {
                         return Ok(out);
                     }
                     return download_single_stream_with_retry(
-                        &final_url, referer, &final_dest, opts, control, &mut on_progress,
+                        Client::new(&final_url), "来源不再支持分段", referer, &final_dest, opts, control, &mut on_progress,
                     );
                 }
                 Some((0, end, total)) if end + 1 == total => {}
                 _ => {
                     drop(probe);
                     return download_single_stream_with_retry(
-                        &final_url, referer, &final_dest, opts, control, &mut on_progress,
+                        Client::new(&final_url), "来源返回的分段不完整", referer, &final_dest, opts, control, &mut on_progress,
                     );
                 }
             }
         }
 
+        control.set_stage("来源已响应，等待首块数据");
         match stream_open_response_to_file(probe, &final_dest, control, &mut on_progress) {
             Ok(out) => Ok(out),
-            Err(_) if !control.is_stopped() => download_single_stream_with_retry(
-                &final_url,
-                referer,
-                &final_dest,
-                opts,
-                control,
-                &mut on_progress,
-            ),
+            Err(error) if !control.is_stopped() => {
+                client.fallback_from_origin();
+                client.connection = None;
+                let retry = if final_url == url { client } else { Client::new(&final_url) };
+                download_single_stream_with_retry(
+                    retry, &error, referer, &final_dest, opts, control, &mut on_progress,
+                )
+            }
             Err(e) => Err(e),
         }
     }
@@ -2041,26 +2088,38 @@ pub fn download_center_snapshot() -> DownloadCenterSnapshot {
     }
 }
 
-pub fn register_or_update_task(record: DownloadTaskRecord, control: Option<Arc<DownloadControl>>) {
-    if let Ok(mut st) = center_state().lock() {
-        if let Some(ctrl) = control {
-            st.controls.insert(record.id.clone(), ctrl);
-        }
-        if let Some(existing) = st.tasks.iter_mut().find(|t| t.id == record.id) {
-            *existing = record;
-        } else {
-            st.tasks.insert(0, record);
-        }
-        if st.tasks.len() > 60 {
-            st.tasks.truncate(60);
-        }
-        persist_tasks(&st.tasks);
+pub fn register_or_update_task(record: DownloadTaskRecord, control: Option<Arc<DownloadControl>>) -> Result<(), String> {
+    let mut st = center_state().lock().map_err(|_| "下载中心状态锁异常")?;
+    if st.tasks.iter().any(|task| task.id != record.id
+        && matches!(task.status.as_str(), "downloading" | "queued" | "paused")
+        && (task.item_id == record.item_id || task.target_path.eq_ignore_ascii_case(&record.target_path)))
+    {
+        return Err("壁纸或保存名称已被其他任务使用，请查看下载中心".into());
     }
+    if let Some(ctrl) = control {
+        if st.controls.contains_key(&record.id) {
+            return Err("下载任务仍在收尾，请稍后重试".into());
+        }
+        st.controls.insert(record.id.clone(), ctrl);
+    } else if !st.controls.get(&record.id).is_some_and(|ctrl| !ctrl.is_stopped()) {
+        return Err("该任务已停止".into());
+    }
+    if let Some(existing) = st.tasks.iter_mut().find(|task| task.id == record.id) {
+        *existing = record;
+    } else {
+        st.tasks.insert(0, record);
+    }
+    if st.tasks.len() > 60 {
+        st.tasks.truncate(60);
+    }
+    persist_tasks(&st.tasks);
+    Ok(())
 }
 
 pub fn update_task_progress(task_id: &str, prog: &DownloadProgress) {
     if let Ok(mut st) = center_state().lock() {
         if let Some(t) = st.tasks.iter_mut().find(|t| t.id == task_id) {
+            t.stage.clear();
             t.received_bytes = prog.received_bytes;
             if prog.total_bytes > 0 {
                 t.total_bytes = prog.total_bytes;
@@ -2087,6 +2146,7 @@ pub fn finish_task(
         st.controls.remove(task_id);
         if let Some(t) = st.tasks.iter_mut().find(|t| t.id == task_id) {
             t.status = status.to_string();
+            t.stage.clear();
             t.speed_bytes_per_sec = 0;
             if let Some(p) = target_path {
                 t.target_path = p;

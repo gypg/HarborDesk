@@ -836,20 +836,25 @@ impl StudioBridge {
             }
             "restoreSystemDesktop" => {
                 crate::close_all_organizer_widgets();
-                let result = crate::desktop_tools::restore_desktop_icons_for_shutdown().and_then(|_| {
-                    crate::desktop_tools::restore_taskbar_default()?;
-                    harbor_app_preferences::shell_state::update_in_env(|state| {
-                        state.minimal_beauty_enabled = false;
-                        state.desktop_icons_auto_hide = false;
-                        state.desktop_icons_double_click = false;
-                    })?;
-                    crate::static_wallpaper::end_preview()?;
-                    Ok(())
+                let icons = crate::desktop_tools::restore_desktop_icons_for_shutdown();
+                let taskbar = crate::desktop_tools::restore_taskbar_default();
+                crate::stop_live_wallpaper_for_shutdown();
+                let wallpaper = crate::static_wallpaper::restore_session();
+                let preferences = harbor_app_preferences::shell_state::update_in_env(|state| {
+                    state.minimal_beauty_enabled = false;
+                    state.desktop_icons_auto_hide = false;
+                    state.desktop_icons_double_click = false;
+                    state.desktop_icons_manual_hidden = false;
+                    state.static_wallpaper_path.clear();
+                    state.live_wallpaper_path.clear();
                 });
-                match result {
-                    Ok(()) => (None, json!({"type":"result", "replyTo":id, "ok":true,
-                        "toast":"已恢复任务栏和图标、关闭图标策略并结束壁纸预览", "state":self.full_state_json()})),
-                    Err(e) => (None, json!({"type":"result", "replyTo":id, "ok":false, "error":e})),
+                let errors = [icons, taskbar.map(|_| ()), wallpaper, preferences.map(|_| ())]
+                    .into_iter().filter_map(Result::err).collect::<Vec<_>>();
+                if errors.is_empty() {
+                    (None, json!({"type":"result", "replyTo":id, "ok":true,
+                        "toast":"已恢复系统任务栏、桌面图标和壁纸，并关闭对应的启动设置", "state":self.full_state_json()}))
+                } else {
+                    (None, json!({"type":"result", "replyTo":id, "ok":false, "error":errors.join("；"), "state":self.full_state_json()}))
                 }
             }
             "getState" | "refreshDesktopItems" => {
@@ -2555,7 +2560,7 @@ impl StudioBridge {
                                     "type": "result",
                                     "replyTo": id,
                                     "ok": true,
-                                    "message": "已导入并设为系统壁纸，退出后保留",
+                                    "message": "已设为桌面壁纸，退出还原，下次启动重新应用",
                                     "state": self.full_state_json(),
                                 }),
                             ),
@@ -3384,8 +3389,9 @@ impl StudioBridge {
                     .get("force")
                     .and_then(Value::as_bool)
                     .unwrap_or(false);
+                let media_type = req.payload.get("mediaType").and_then(Value::as_str).unwrap_or("all");
                 let _ = crate::wallpaper_online::browse_online_wallpapers(
-                    source, query, category, resolution, sort, page, force,
+                    source, media_type, query, category, resolution, sort, page, force,
                 );
                 (
                     None,
@@ -3408,7 +3414,8 @@ impl StudioBridge {
                     .get("autoApply")
                     .and_then(Value::as_bool)
                     .unwrap_or(true);
-                match crate::wallpaper_online::start_online_download(item_id, auto_apply) {
+                let name = req.payload.get("name").and_then(Value::as_str).unwrap_or("");
+                match crate::wallpaper_online::start_online_download(item_id, auto_apply, name) {
                     Ok(dl) => (
                         None,
                         json!({
@@ -5055,8 +5062,12 @@ pub(crate) fn wallpaper_reply(id: Value, page: bool, payload: Value) -> Value {
     if page {
         return crate::wallpaper_storage::wallpaper_page(id, payload);
     }
-    let path = payload["path"].as_str().unwrap_or_default();
-    match crate::wallpaper_storage::load_wallpaper_thumb_cached(path) {
+    let thumb = match payload["onlineId"].as_str() {
+        #[cfg(windows)]
+        Some(item_id) => crate::wallpaper_online::load_online_cover(item_id),
+        _ => crate::wallpaper_storage::load_wallpaper_thumb_cached(payload["path"].as_str().unwrap_or_default()),
+    };
+    match thumb {
         Ok(data) => json!({"type":"result", "replyTo":id, "ok":true, "dataUrl":data}),
         Err(error) => json!({"type":"result", "replyTo":id, "ok":false, "error":error}),
     }

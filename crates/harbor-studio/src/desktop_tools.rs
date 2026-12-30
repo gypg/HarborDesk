@@ -401,6 +401,11 @@ mod win_impl {
                 return release_taskbar_visuals(Some(original));
             }
             let release_work_area = auto_hide || fully_hidden;
+            if fully_hidden {
+                for &hwnd in &handles {
+                    taskbar_visibility::remember(hwnd)?;
+                }
+            }
             set_system_taskbar_auto_hide(release_work_area)?;
             if fully_hidden {
                 for &hwnd in &handles {
@@ -455,10 +460,11 @@ mod win_impl {
         if handles.is_empty() {
             return Err("未检测到 Windows 系统任务栏窗口".into());
         }
+        let auto_hide = set_system_taskbar_auto_hide(original);
         let visibility = taskbar_visibility::restore_all(&handles);
-        set_system_taskbar_auto_hide(original)?;
-        verify_auto_hide(original, read_system_taskbar_auto_hide)?;
         let _ = apply_taskbar_accent_handles(&handles, "default");
+        auto_hide?;
+        verify_auto_hide(original, read_system_taskbar_auto_hide)?;
         visibility
     }
 
@@ -467,6 +473,9 @@ mod win_impl {
             return;
         }
         let Ok(_guard) = TASKBAR_LOCK.try_lock() else { return };
+        if session::paused() {
+            return;
+        }
         let saved = shell_state::load_from_env();
         if !saved.taskbar_enabled || saved.owned_taskbar_original_auto_hide.is_none() {
             return;
@@ -483,7 +492,20 @@ mod win_impl {
     }
 
     pub fn restore_taskbar_default() -> Result<TaskbarStatus, String> {
-        apply_taskbar_policy(false, "default", false, false)
+        harbor_app_preferences::trial::require_daily()?;
+        let _guard = restore_lock(&TASKBAR_LOCK)?;
+        let original = shell_state::load_from_env().owned_taskbar_original_auto_hide;
+        shell_state::update_in_env(|state| {
+            state.taskbar_enabled = false;
+            state.taskbar_effect = "default".into();
+            state.taskbar_auto_hide = false;
+            state.taskbar_fully_hidden = false;
+        })?;
+        release_taskbar_visuals(original)?;
+        if original.is_some() {
+            shell_state::update_in_env(|state| state.owned_taskbar_original_auto_hide = None)?;
+        }
+        Ok(read_taskbar_status())
     }
 
     pub(super) fn find_desktop_shell_handles() -> Option<(HWND, HWND)> {

@@ -1187,6 +1187,11 @@ svg { display: block; }
   transition: transform 320ms var(--ease);
 }
 .wp-card:hover .wp-bg-img { transform: scale(1.03); }
+.wp-cover-retry {
+  position: absolute; z-index: 2; left: 50%; top: 45%; transform: translate(-50%, -50%);
+  white-space: nowrap; background: rgba(15, 18, 26, .76); color: #fff;
+}
+.wp-cover-retry[hidden] { display: none; }
 .wp-source-tag {
   position: absolute; top: 12px; left: 12px; z-index: 2;
   display: inline-flex; align-items: center; gap: 5px;
@@ -1366,6 +1371,9 @@ svg { display: block; }
   width: 100%; height: 100%; object-fit: contain; display: block;
 }
 .wp-preview-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--text-2); }
+.wp-save-name { width: 100%; display: flex; align-items: center; gap: 8px; }
+.wp-save-name .mini-search { flex: 1; min-width: 0; max-width: none; }
+#wpNameError { color: var(--danger, #ff8888); }
 .wp-preview-chip { padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.09); }
 .wp-preview-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
 .wp-pager {
@@ -2567,7 +2575,7 @@ svg { display: block; }
             <button class="hero-btn-glass" id="heroGoBeauty">探索桌面美化</button>
           </div>
           <div class="hero-quick-links">
-            <button class="hero-btn-mini" id="homeRestoreDesktop" title="还原任务栏和图标，关闭图标自动显隐并结束临时壁纸预览">恢复系统桌面</button>
+            <button class="hero-btn-mini" id="homeRestoreDesktop" title="恢复任务栏、图标和壁纸，关闭这些美化的启动设置。普通退出会保留设置。">恢复系统桌面</button>
             <button class="hero-btn-mini" id="heroToggleStyle">切换为 macOS 经典</button>
             <button class="hero-btn-mini" id="heroToggleIsland">开启灵动岛</button>
             <button class="hero-btn-mini" data-launch="--quick-center">控制中心</button>
@@ -2797,6 +2805,8 @@ svg { display: block; }
     const readyCount = typeof n.readyCount === 'number'
       ? n.readyCount
       : Object.keys(n.routes || {}).length;
+    const total = n.supportedCount || n.supportedHosts?.length || 0;
+    const matched = total ? `优选匹配 ${readyCount}/${total} 组` : '尚无优选记录';
     if (n.running) {
       return {
         dot: '#f59e0b',
@@ -2810,7 +2820,7 @@ svg { display: block; }
         dot: '#38bdf8',
         badge: proxy ? `自定义代理 · ${proxy}` : '自定义代理 · 请先填写代理地址',
         detail: proxy
-          ? `当前已固定走自定义代理 ${proxy}（适用于裸网无法直连的源，如 Wallhaven）`
+          ? `当前使用自定义代理 ${proxy}。${matched}，使用代理时不启用优选。`
           : '已选择自定义代理，请填写本机或局域网代理地址（如 127.0.0.1:7897）后保存'
       };
     }
@@ -2823,25 +2833,26 @@ svg { display: block; }
       }
       return host;
     }).join(' · ');
-    if (mode === 'cloudflare-direct') {
-      return {
-        dot: readyCount > 0 ? '#34d399' : '#f59e0b',
-        badge: readyCount > 0
-          ? `直连优选 · 已提速 ${readyCount} 个源（不走系统代理）`
-          : '直连优选 · 尚未测出可用节点',
-        detail: n.message || (routeText
-          ? `直连优选（不走系统代理）：${routeText}`
-          : '当前为直连优选模式（不走系统代理），点击“检测优选节点”自动匹配最快 Cloudflare 边缘 IP')
-      };
-    }
+    const direct = mode === 'cloudflare-direct';
+    const active = n.activeCount ?? ((direct || n.enabled) ? readyCount : 0);
+    const missing = (n.missingHosts || []).map(host => {
+      const failures = n.results?.[host]?.failures;
+      const reason = failures?.[0]?.error;
+      return reason ? `${host}（${reason}）` : host;
+    });
+    const fallback = direct ? '默认直连，不走系统代理' : '系统网络';
     return {
-      dot: (n.enabled && readyCount > 0) ? '#34d399' : '#94a3b8',
-      badge: (n.enabled && readyCount > 0)
-        ? `智能自动 · 已直连提速 ${readyCount} 个源`
-        : '智能自动 · Bing 原图优先直连，其他来源优先系统网络',
-      detail: n.message || (n.enabled && routeText
-        ? `智能自动（已启用优选）：${routeText}（失败自动回退系统线路）`
-        : '智能自动（推荐）：Bing 每日 4K 原图优先直连，失败后走系统网络。其他来源默认跟随系统网络，加载失败时为支持的源探测 Cloudflare 优选线路。')
+      dot: active ? '#34d399' : '#94a3b8',
+      badge: `${direct ? '直连优选' : '智能自动'} · ${matched} · ${active ? '失败回退' : '使用'}${direct ? '直连' : '系统网络'}`,
+      detail: [
+        n.message?.startsWith('保存线路失败') ? n.message : '',
+        `${matched}，当前启用 ${active} 组。`,
+        routeText ? `已匹配：${routeText}。` : '',
+        missing.length ? `未匹配：${missing.join('、')}。` : '',
+        `未匹配或优选连接失败时使用${fallback}。`,
+        'Wallhaven 的多个域名合计一组。Bing 和 LoopWalls 不参与优选。',
+        direct ? '' : '自动模式下 Bing 原图优先直连，失败后使用系统网络。',
+      ].filter(Boolean).join(' ')
     };
   }
   function renderNetworkStatus() {
@@ -2855,7 +2866,10 @@ svg { display: block; }
     const badgeDot = document.getElementById('wallpaperNetworkDot');
     if (badgeDot) badgeDot.style.background = info.dot;
     const badgeText = document.getElementById('wallpaperNetworkBadgeText');
-    if (badgeText) badgeText.textContent = info.badge;
+    if (badgeText) {
+      badgeText.textContent = info.badge;
+      badgeText.title = info.detail;
+    }
     document.querySelectorAll('[data-network-mode]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.networkMode === activeMode);
       btn.disabled = !!n.running;
@@ -3003,7 +3017,8 @@ svg { display: block; }
   let wpFilter = 'all';
   let wpCategory = 'all';
   let wpCarouselOnly = false;
-  let onlineQueryState = { source: 'all', query: '', category: 'all', resolution: '2k', sort: 'popular', page: 1 };
+  let onlineQueryState = { source: 'all', mediaType: 'all', query: '', category: 'all', resolution: '2k', sort: 'popular', page: 1 };
+  let favoriteMediaType = 'all';
   let onlineAutoLoaded = false;
   let wpRescanBusy = false;
   let previewOnlineItem = null;
@@ -3055,6 +3070,51 @@ svg { display: block; }
     const favs = S.wallpapers.online.favorites || [];
     return list.find(i => i.id === id) || favs.find(i => i.id === id) || null;
   }
+  const coverCache = new Map();
+  const coverRequests = new Map();
+  const coverSlots = Array.from({length: 3}, () => Promise.resolve());
+  let coverSlot = 0;
+  function onlineCover(item, index) {
+    if (!item.thumbnailUrl) return '';
+    const cached = coverCache.get(item.thumbnailUrl);
+    const src = cached ?? item.thumbnailUrl;
+    return `<img class="wp-bg-img" data-preview-online-wp="${esc(item.id)}" style="cursor:pointer;${src ? '' : 'display:none'}" ${src ? `src="${esc(src)}"` : ''} alt="${esc(item.title)}" loading="lazy" decoding="async" fetchpriority="${index < 3 ? 'high' : 'auto'}" referrerpolicy="no-referrer" />
+      <button class="wp-pill wp-cover-retry" data-retry-cover="${esc(item.id)}" ${src ? 'hidden' : ''}>重新加载封面</button>`;
+  }
+  function rememberCover(url, data) {
+    coverCache.set(url, data);
+    while (coverCache.size > 24) coverCache.delete(coverCache.keys().next().value);
+  }
+  document.addEventListener('error', async event => {
+    const image = event.target;
+    if (!image.matches?.('img.wp-bg-img[data-preview-online-wp]')) return;
+    const item = findOnlineItemById(image.dataset.previewOnlineWp);
+    if (!item || !image.isConnected) return;
+    image.style.display = 'none';
+    const url = item.thumbnailUrl;
+    if (item.source === 'safebooru' && !image.src.startsWith('data:') && !coverCache.has(url)) {
+      if (!coverRequests.has(url)) {
+        const slot = coverSlot++ % coverSlots.length;
+        const request = coverSlots[slot].then(async () => {
+          if (activeTab !== 'wallpapers' || !findOnlineItemById(item.id)) return;
+          const reply = await rpc('loadWallpaperThumb', {onlineId:item.id});
+          rememberCover(url, reply?.dataUrl || '');
+        }).catch(() => rememberCover(url, '')).finally(() => coverRequests.delete(url));
+        coverRequests.set(url, request);
+        coverSlots[slot] = request;
+      }
+      await coverRequests.get(url);
+    }
+    if (!image.isConnected) return;
+    const fallback = coverCache.get(url);
+    if (fallback && image.src !== fallback) {
+      image.src = fallback;
+      image.style.display = '';
+    } else {
+      rememberCover(url, '');
+      image.nextElementSibling.hidden = false;
+    }
+  }, true);
   function openWpPreview(item) {
     if (!item) return;
     previewOnlineItem = item;
@@ -3091,6 +3151,11 @@ svg { display: block; }
       item.downloaded ? '已在本地壁纸库' : '按需高速下载',
     ].concat(Array.isArray(item.tags) ? item.tags.slice(0, 4).map(t => '#' + t) : []).filter(Boolean);
     meta.innerHTML = chips.map(c => `<span class="wp-preview-chip">${esc(c)}</span>`).join('');
+    if (!item.downloaded) {
+      meta.insertAdjacentHTML('beforeend', `<label class="wp-save-name">保存名称
+        <input class="mini-search" id="wpDownloadName" maxlength="92" placeholder="留空自动命名：${esc(item.title)}" />
+        <span>自动添加扩展名</span></label><span id="wpNameError" role="alert"></span>`);
+    }
     applyBtn.textContent = item.downloaded ? (isLive ? '设为动态桌面' : '设为系统壁纸') : (isLive ? '下载并设为动态桌面' : '下载并设为系统壁纸');
     document.getElementById('wpPrevTryBtn').style.display = !isLive && item.downloaded && item.localPath ? '' : 'none';
     dlBtn.style.display = item.downloaded ? 'none' : '';
@@ -3513,8 +3578,15 @@ svg { display: block; }
 
   async function fetchOnlineWallpapers(patch, force = false) {
     onlineQueryState = Object.assign({}, onlineQueryState, patch || {});
+    const {source, mediaType} = onlineQueryState;
+    const sourceIsLive = ['motionbgs', 'wallpaperwaves', 'loopwalls'].includes(source);
+    if (source !== 'all' && mediaType !== 'all' && sourceIsLive !== (mediaType === 'live')) {
+      if (patch?.source) onlineQueryState.mediaType = 'all';
+      else onlineQueryState.source = 'all';
+    }
     const res = await rpc('browseOnlineWallpapers', {
       source: onlineQueryState.source,
+      mediaType: onlineQueryState.mediaType,
       query: onlineQueryState.query,
       category: onlineQueryState.category,
       resolution: onlineQueryState.resolution,
@@ -4485,6 +4557,7 @@ svg { display: block; }
     const downloading = task.status === 'downloading';
     const meta = [
       task.sourceLabel || task.source,
+      downloading && task.stage ? task.stage : '',
       task.totalBytes ? `${fmtSize(task.receivedBytes)} / ${fmtSize(task.totalBytes)} (${pct}%)` : fmtSize(task.receivedBytes),
       downloading && task.speedBytesPerSec ? fmtSpeed(task.speedBytesPerSec) : '',
       downloading && task.connections ? (task.connections > 1 ? `${task.connections} 路并发` : '单连接') : '',
@@ -4528,7 +4601,7 @@ svg { display: block; }
         <div class="row-copy"><div class="row-title">${preview.needsRecovery ? '上次预览待还原' : '正在临时预览静态壁纸'}</div>
         <div class="row-desc">退出 HarborDock 时自动还原，保留你在其他程序中更换的壁纸。</div></div>
         <button class="action-pill" data-cancel-wp-preview="1">结束预览并还原</button>
-        ${preview.path && !preview.needsRecovery ? `<button class="action-pill primary" data-apply-wp="${esc(preview.path)}">设为系统壁纸 · 退出保留</button>` : ''}
+        ${preview.path && !preview.needsRecovery ? `<button class="action-pill primary" data-apply-wp="${esc(preview.path)}">设为桌面 · 退出还原，下次启动应用</button>` : ''}
       </div>` : '';
     const q = searchQuery.trim().toLowerCase();
     const allScenes = S.wallpapers.scenes || [];
@@ -4686,6 +4759,11 @@ svg { display: block; }
         </div>
         ${dlStatusText ? `<div class="setting-row" style="padding-top:6px;padding-bottom:8px;font-size:12px;color:var(--accent);">${esc(dlStatusText)}</div>` : ''}` : '';
       const oq = onlineQueryState;
+      const mediaType = wpFilter === 'favorites' ? favoriteMediaType : oq.mediaType;
+      const typeChips = `<div class="seg-group" aria-label="壁纸类型">
+        ${[['all','全部类型'], ['static','静态'], ['live','动态']].map(([kind, label]) =>
+          `<button class="seg-btn ${mediaType===kind?'active':''}" data-online-type="${kind}" aria-pressed="${mediaType===kind}">${label}</button>`).join('')}
+      </div>`;
       const odl = online.download || {};
       const onlineDlBanner = (!odl.active && odl.status === 'done' && odl.error) ? `
         <div class="setting-row"><span>${esc(odl.error)}</span>
@@ -4702,7 +4780,7 @@ svg { display: block; }
         <div class="setting-row" style="padding:7px 12px;margin-bottom:6px;border-radius:12px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);gap:10px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
             <span id="wallpaperNetworkDot" style="width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:${netInfo.dot};"></span>
-            <span id="wallpaperNetworkBadgeText" style="font-size:12.5px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(netInfo.badge)}</span>
+            <span id="wallpaperNetworkBadgeText" title="${esc(netInfo.detail)}" style="font-size:12.5px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(netInfo.badge)}</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <button class="action-pill primary" data-scan-network="1" data-scan-label="一键加速" ${S.networkAcceleration && S.networkAcceleration.running ? 'disabled' : ''}>${S.networkAcceleration && S.networkAcceleration.running ? '检测中…' : '一键加速'}</button>
@@ -4720,13 +4798,14 @@ svg { display: block; }
             <button class="seg-btn ${oq.source==='safebooru'?'active':''}" data-online-src="safebooru">Safebooru (二次元)</button>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1;min-width:260px;justify-content:flex-end;">
-            <input id="onlineSearchInput" class="mini-search" style="flex:1;max-width:280px;" placeholder="搜索在线壁纸（建议英文关键词，如 cyberpunk / anime）" value="${esc(preservedOnlineDraft !== null ? preservedOnlineDraft : (oq.query || ''))}" />
+            <input id="onlineSearchInput" class="mini-search" style="flex:1;max-width:280px;" placeholder="搜壁纸，如 星空、原神、cyberpunk" value="${esc(preservedOnlineDraft !== null ? preservedOnlineDraft : (oq.query || ''))}" />
             <button class="action-pill primary" data-online-search="1">搜索</button>
             <button class="action-pill" data-online-refresh="1">${online.loading ? '加载中...' : '刷新'}</button>
           </div>
         </div>
         <div class="setting-row" style="padding-top:8px;padding-bottom:8px;gap:8px;flex-wrap:wrap;justify-content:space-between;">
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            ${typeChips}
             <button class="seg-btn ${oq.category==='all'?'active':''}" data-online-cat="all">全部分类</button>
             ${ONLINE_CATEGORIES.map(c => `<button class="seg-btn ${oq.category===c?'active':''}" data-online-cat="${esc(c)}">${esc(c)}</button>`).join('')}
           </div>
@@ -4757,7 +4836,8 @@ svg { display: block; }
             <div class="row-desc">${esc(live.active ? live.path : (curPath || '支持直接导入并应用本地图片 / GIF / MP4 / WebM / MKV / MOV 壁纸'))}</div>
             ${storage.isCustom
               ? `<div class="row-desc" style="margin-top:3px;">壁纸存放目录：${esc(storage.path)}${driveTag ? `（${esc(driveTag)}）` : ''}</div>`
-              : (storage.path ? `<div class="row-desc" style="margin-top:3px;" title="${esc(storage.path)}">壁纸存放位置：自动分配（${esc(driveTag || '优先非系统盘')}）· 可点击“更改存放目录”自定义</div>` : '')}
+              : (storage.path ? `<div class="row-desc" style="margin-top:3px;overflow-wrap:anywhere">自动分配：${esc(storage.path)}（${esc(driveTag || '优先非系统盘')}）</div>` : '')}
+            ${storage.error ? `<div class="row-desc" role="alert">壁纸库未就绪：${esc(storage.error)}，请更改存放目录。</div>` : ''}
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <div class="seg-group">
@@ -4775,7 +4855,7 @@ svg { display: block; }
             ${live.active ? `<button class="action-pill" data-stop-live-wp="1">停止动态壁纸</button>` : ''}
             ${(live.active ? live.path : curPath) ? `<button class="action-pill" data-reveal-item="${esc(live.active ? live.path : curPath)}">定位文件</button>` : ''}
           </div>
-        </div>${engineBar}${stalePartsBanner}${homeCarouselBar}${catChips}${onlineBar}${cloudBar}`;
+        </div>${engineBar}${stalePartsBanner}${homeCarouselBar}${catChips}${onlineBar}${wpFilter === 'favorites' ? typeChips : ''}${cloudBar}`;
       if (onlineSearchFocused) {
         const inp = document.getElementById('onlineSearchInput');
         if (inp) {
@@ -4824,7 +4904,8 @@ svg { display: block; }
       return;
     }
     if (wpFilter === 'favorites') {
-      const favCards = onlineFavs.map((it, i) => {
+      const favCards = onlineFavs.filter(item => favoriteMediaType === 'all' ||
+        (favoriteMediaType === 'live') === ['video','gif'].includes(item.kind)).map((it, i) => {
         const isLiveMedia = it.kind === 'video' || it.kind === 'gif';
         const localLower = (it.localPath || '').toLowerCase();
         const isActive = it.downloaded && (isLiveMedia ? (liveLower && localLower === liveLower) : (!live.active && curLower && localLower === curLower));
@@ -4835,7 +4916,7 @@ svg { display: block; }
           <button class="wp-fav-btn fav" data-toggle-online-fav="${esc(it.id)}" title="取消收藏">♥</button>
           ${it.downloaded ? `<span class="wp-live-tag done" style="right:48px;">${isActive ? '当前使用中' : '已在本地'}</span>` : ''}
           <div class="wp-bg" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;background:${WP_GRADIENTS[(i + 1) % WP_GRADIENTS.length]}"></div>
-          ${it.thumbnailUrl ? `<img class="wp-bg-img" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;" src="${esc(it.thumbnailUrl)}" alt="${esc(it.title)}" loading="lazy" decoding="async" fetchpriority="${i < 3 ? 'high' : 'auto'}" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+          ${onlineCover(it, i)}
           <div class="wp-caption">
             <div>
               <div class="wp-name" title="${esc(it.title)}">${esc(it.title)}</div>
@@ -4852,7 +4933,7 @@ svg { display: block; }
       });
       grid.innerHTML = favCards.length
         ? favCards.join('')
-        : `<div style="color:var(--muted);padding:42px 0;grid-column:1/-1;text-align:center;">还没有收藏的在线壁纸。在「在线壁纸」卡片右上角点击 ♡ 即可收藏。</div>`;
+        : `<div style="color:var(--muted);padding:42px 0;grid-column:1/-1;text-align:center;">${onlineFavs.length ? '当前类型下没有收藏，试试「全部类型」。' : '还没有收藏的在线壁纸。在「在线壁纸」卡片右上角点击 ♡ 即可收藏。'}</div>`;
       return;
     }
     if (wpFilter === 'online') {
@@ -4887,7 +4968,7 @@ svg { display: block; }
           <button class="wp-fav-btn${it.favorite ? ' fav' : ''}" data-toggle-online-fav="${esc(it.id)}" title="${it.favorite ? '取消收藏' : '收藏壁纸'}">${it.favorite ? '♥' : '♡'}</button>
           ${it.downloaded ? `<span class="wp-live-tag done" style="right:48px;">${isActive ? '当前使用中' : '已在本地'}</span>` : ''}
           <div class="wp-bg" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;background:${WP_GRADIENTS[(i + 1) % WP_GRADIENTS.length]}"></div>
-          ${it.thumbnailUrl ? `<img class="wp-bg-img" data-preview-online-wp="${esc(it.id)}" style="cursor:pointer;" src="${esc(it.thumbnailUrl)}" alt="${esc(it.title)}" loading="lazy" decoding="async" fetchpriority="${i < 3 ? 'high' : 'auto'}" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+          ${onlineCover(it, i)}
           <div class="wp-caption">
             <div>
               <div class="wp-name" title="${esc(it.title)}">${esc(it.title)}</div>
@@ -4898,7 +4979,7 @@ svg { display: block; }
               ${it.downloaded && it.localPath
                 ? `<button class="wp-pill" data-apply-wp="${esc(it.localPath)}">${isActive ? '使用中' : (isLiveMedia ? '设为动态桌面' : '设为桌面')}</button>`
                 : (isDownloading
-                  ? `<button class="wp-pill" data-wp-filter="downloads" data-online-dl-btn="${esc(it.id)}" title="点击前往下载中心查看进度与暂停/取消">${taskPct > 0 ? `下载中 ${taskPct}%` : '下载中...'}</button>`
+                  ? `<button class="wp-pill" data-wp-filter="downloads" data-online-dl-btn="${esc(it.id)}" title="${esc(activeTask?.stage || '点击前往下载中心查看进度与暂停/取消')}">${taskPct > 0 ? `下载中 ${taskPct}%` : '连接中…'}</button>`
                   : `<button class="wp-pill" data-download-online-wp="${esc(it.id)}">设为桌面</button>`)}
             </div>
           </div>
@@ -7055,7 +7136,8 @@ svg { display: block; }
         const btn = document.querySelector(`[data-online-dl-btn="${CSS.escape(t.itemId || '')}"]`);
         if (btn) {
           const pct = t.totalBytes > 0 ? Math.min(99, Math.round((t.receivedBytes / t.totalBytes) * 100)) : 0;
-          btn.textContent = pct > 0 ? `下载中 ${pct}%` : '下载中...';
+          btn.title = t.stage || '点击前往下载中心查看进度与暂停/取消';
+          btn.textContent = t.stage ? (/尝试|重试/.test(t.stage) ? '重试中…' : '连接中…') : `下载中 ${pct}%`;
         }
       });
     }
@@ -8346,6 +8428,29 @@ svg { display: block; }
       if (res && (res.message || res.error)) toast(res.message || res.error);
       return;
     }
+    const coverRetry = e.target.closest('[data-retry-cover]');
+    if (coverRetry) {
+      const item = findOnlineItemById(coverRetry.dataset.retryCover);
+      if (item) {
+        const image = coverRetry.previousElementSibling;
+        coverCache.delete(item.thumbnailUrl);
+        coverRetry.hidden = true;
+        image.style.display = '';
+        image.src = item.thumbnailUrl;
+      }
+      return;
+    }
+    const typeButton = e.target.closest('[data-online-type]');
+    if (typeButton) {
+      const mediaType = typeButton.dataset.onlineType;
+      if (wpFilter === 'favorites') {
+        favoriteMediaType = mediaType;
+        renderWallpaperGrid();
+      } else {
+        await fetchOnlineWallpapers({mediaType, page:1});
+      }
+      return;
+    }
     const oSrc = e.target.closest('[data-online-src]');
     if (oSrc) {
       await fetchOnlineWallpapers({ source: oSrc.dataset.onlineSrc, page: 1 }, false);
@@ -8696,25 +8801,33 @@ svg { display: block; }
     }
     if (!previewOnlineItem) return;
     const it = previewOnlineItem;
-    closeWpPreview();
     if (it.downloaded && it.localPath) {
+      closeWpPreview();
       const res = await rpc('applyWallpaperFile', { path: it.localPath });
       if (res && res.state) syncState(res.state);
       if (res && (res.message || res.error)) toast(res.message || res.error);
     } else {
-      const res = await rpc('downloadOnlineWallpaper', { id: it.id, autoApply: true });
-      if (res && res.state) syncState(res.state);
-      if (res && (res.message || res.error)) toast(res.message || res.error);
+      await downloadPreviewItem(true);
     }
   });
-  document.getElementById('wpPrevDownloadOnlyBtn')?.addEventListener('click', async () => {
-    if (!previewOnlineItem) return;
-    const it = previewOnlineItem;
-    closeWpPreview();
-    const res = await rpc('downloadOnlineWallpaper', { id: it.id, autoApply: false });
+  async function downloadPreviewItem(autoApply) {
+    const item = previewOnlineItem;
+    if (!item) return;
+    const input = document.getElementById('wpDownloadName');
+    const name = input?.value.trim() || '';
+    const res = await rpc('downloadOnlineWallpaper', {id:item.id, autoApply, name});
+    if (previewOnlineItem === item) {
+      if (res?.error && input) {
+        document.getElementById('wpNameError').textContent = res.error;
+        input.focus();
+        return;
+      }
+      if (res?.ok) closeWpPreview();
+    }
     if (res && res.state) syncState(res.state);
     if (res && (res.message || res.error)) toast(res.message || res.error);
-  });
+  }
+  document.getElementById('wpPrevDownloadOnlyBtn')?.addEventListener('click', () => downloadPreviewItem(false));
   document.getElementById('wpPrevFavBtn')?.addEventListener('click', async () => {
     if (!previewOnlineItem) return;
     const res = await rpc('toggleOnlineWallpaperFavorite', { id: previewOnlineItem.id });

@@ -1408,9 +1408,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
         WM_QUERYENDSESSION | WM_ENDSESSION if GetWindowLongPtrW(h, GWLP_USERDATA) != 0 => {
             let result = session::handle(h, msg, w != 0, true);
             if msg == WM_ENDSESSION && w != 0 {
-                harbor_studio::restore_preview_for_shutdown();
                 hotkeys::unregister_all(h);
-                let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
             }
             result
         }
@@ -1420,9 +1418,7 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRES
             if SetWindowLongPtrW(h, GWLP_USERDATA, 0) != 0 {
                 with(|ui| std::mem::take(&mut ui.session_watch));
                 let _ = session::release(h);
-                harbor_studio::restore_preview_for_shutdown();
                 hotkeys::unregister_all(h);
-                let _ = harbor_studio::stop_live_wallpaper_for_shutdown();
                 crate::actions::close_managed_windows();
             }
             KillTimer(h, RUNNING_POLL_TIMER);
@@ -1766,7 +1762,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         UI.with(|s| *s.borrow_mut() = Some(state));
         let h = create()?;
         SetWindowLongPtrW(h, GWLP_USERDATA, is_interactive(&how) as isize);
-        let _desktop_guard = if is_interactive(&how) {
+        let mut desktop_guard = if is_interactive(&how) {
             match crate::desktop_guard::start() {
                 Ok(guard) => guard,
                 Err(error) => {
@@ -1815,6 +1811,7 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
                 with(|ui| ui.session_watch = watch);
                 polling::start(h);
                 harbor_studio::desktop_tools::apply_saved_taskbar_policy(&saved_shell);
+                harbor_studio::desktop_tools::icon_policy::restore_manual(&saved_shell);
                 harbor_studio::desktop_tools::icon_policy::refresh(h);
                 if saved_shell.menubar_enabled {
                     let _ = crate::actions::open_menubar_in_process();
@@ -1870,6 +1867,11 @@ pub fn run(how: Run<'_>) -> Result<(), String> {
         };
         if IsWindow(h) != 0 {
             DestroyWindow(h);
+        }
+        if harbor_studio::desktop_tools::session::recovery_needed() {
+            if let Some(guard) = &mut desktop_guard {
+                guard.handoff();
+            }
         }
         drag_ghost::hide();
         window_preview::destroy();

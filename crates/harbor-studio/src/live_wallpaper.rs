@@ -1670,7 +1670,7 @@ mod imp {
         if !is_live_wallpaper_path(path) {
             return Err("当前文件不是支持的动态壁纸格式（支持 MP4 / WebM / MKV / MOV / GIF）".into());
         }
-        crate::static_wallpaper::end_preview()?;
+        let change = crate::static_wallpaper::switch_to_live()?;
         let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
         let cleaned = abs
             .to_string_lossy()
@@ -1720,9 +1720,11 @@ mod imp {
         };
         let persist_path = status.path.clone();
         let _ = harbor_app_preferences::shell_state::update_in_env(|s| {
+            s.static_wallpaper_path.clear();
             s.live_wallpaper_path = persist_path;
             s.live_wallpaper_muted = muted;
         });
+        drop(change);
 
         if existing_hwnd != 0 {
             unsafe {
@@ -1892,16 +1894,24 @@ mod imp {
         }
         let saved = harbor_app_preferences::shell_state::load_from_env();
         let path = saved.live_wallpaper_path.trim().to_string();
-        let muted = saved.live_wallpaper_muted;
-        if path.is_empty() || !is_live_wallpaper_path(&path) || !Path::new(&path).is_file() {
+        let image = saved.static_wallpaper_path;
+        if path.is_empty() && image.is_empty() {
             return;
         }
         let _ = std::thread::Builder::new()
             .name("harbor-live-wp-restore".into())
             .spawn(move || {
                 std::thread::sleep(Duration::from_millis(900));
-                if !current_status().active {
-                    let _ = start_live_wallpaper(&path, muted);
+                if current_status().active || crate::desktop_tools::session::paused() {
+                    return;
+                }
+                let current = harbor_app_preferences::shell_state::load_from_env();
+                if path.is_empty() {
+                    if let Err(error) = crate::static_wallpaper::resume_saved(&image) {
+                        harbor_app_preferences::runtime_log::error("wallpaper-static", error);
+                    }
+                } else if current.live_wallpaper_path == path && is_live_wallpaper_path(&path) {
+                    let _ = start_live_wallpaper(&path, current.live_wallpaper_muted);
                 }
             });
     }

@@ -16,7 +16,6 @@ pub mod quick_setup;
 mod spotlight;
 mod static_wallpaper;
 mod surface_editor;
-pub use static_wallpaper::restore_preview_for_shutdown;
 pub mod tray_popup;
 pub mod updater;
 pub mod wallpaper_downloader;
@@ -250,6 +249,9 @@ pub fn restore_saved_glass_widgets() {
             .spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(750));
                 for kind in kinds {
+                    if desktop_tools::session::paused() {
+                        break;
+                    }
                     if widget_store::is_organizer_kind(&kind) {
                         match quick_setup::open_organizer(&kind) {
                             Ok(()) => { let _ = desktop_tools::hide_organizer_icons(); }

@@ -362,6 +362,12 @@ pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {
         shell_state::load_from_env().owned_desktop_icons_original_hidden,
         None
     );
+    let saved = shell_state::load_from_env();
+    assert!(saved.desktop_icons_manual_hidden);
+    desktop_tools::icon_policy::restore_manual(&saved);
+    assert_eq!(IsWindowVisible(list), 0);
+    desktop_tools::set_desktop_icons_hidden(false)?;
+    assert!(!shell_state::load_from_env().desktop_icons_manual_hidden);
     ShowWindow(list, SW_HIDE);
     desktop_tools::session::recover_abandoned()?;
     assert_eq!(IsWindowVisible(list), 0);
@@ -416,6 +422,9 @@ pub(super) unsafe fn check(dock: HWND) -> Result<(), String> {
     SendMessageW(dock, WM_CLOSE, 0, 0);
     assert_eq!(IsWindow(dock), 0);
     assert_ne!(IsWindowVisible(list), 0, "a normal exit must restore icons");
+    assert!(shell_state::load_from_env().desktop_icons_manual_hidden);
+    assert!(desktop_tools::hide_organizer_icons().is_err());
+    assert_ne!(IsWindowVisible(list), 0, "late widget must not hide icons after exit");
     assert_eq!(
         shell_state::load_from_env().owned_desktop_icons_original_hidden,
         None

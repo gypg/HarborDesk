@@ -79,6 +79,15 @@ fn apply(request: Request) -> Result<(), String> {
         shell_state::update_in_env(|state| {
             state.owned_desktop_icons_original_hidden = value.map(|_| false);
             state.desktop_icons_hide_source = value.unwrap_or_default();
+            if value == Some(IconHideSource::Manual) {
+                state.desktop_icons_manual_hidden = true;
+            } else if matches!(request, Request::Show) {
+                state.desktop_icons_manual_hidden = false;
+            } else if matches!(request, Request::Release(_)) && previous == Some(IconHideSource::Manual) {
+                state.desktop_icons_manual_hidden = true;
+            } else if value == previous {
+                state.desktop_icons_manual_hidden = saved.desktop_icons_manual_hidden;
+            }
         })
     };
     if previous != source && source.is_some() {
@@ -92,7 +101,8 @@ fn apply(request: Request) -> Result<(), String> {
             return Err(error);
         }
     }
-    if previous != source && source.is_none() {
+    if source.is_none() && (previous.is_some()
+        || (matches!(request, Request::Show) && saved.desktop_icons_manual_hidden)) {
         record(None)?;
     }
     if hidden != next && !super::session::paused() {
@@ -111,6 +121,14 @@ pub(super) fn show() -> Result<(), String> {
 
 pub(super) fn release(source: Option<IconHideSource>) -> Result<(), String> {
     apply(Request::Release(source))
+}
+
+pub fn restore_manual(saved: &ShellState) {
+    if saved.desktop_icons_manual_hidden && !harbor_app_preferences::trial::active() {
+        if let Err(error) = hide(IconHideSource::Manual) {
+            harbor_app_preferences::runtime_log::error("desktop-icons", error);
+        }
+    }
 }
 
 fn preferences(saved: &ShellState) -> Preferences {

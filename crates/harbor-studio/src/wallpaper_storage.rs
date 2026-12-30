@@ -8,8 +8,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 #[cfg(test)]
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod folders;
 mod library;
 mod thumbnails;
+pub(crate) use folders::{prepare_target, CATEGORIES};
+pub(crate) use library::cached_names;
 pub use library::scan_wallpaper_library_now;
 pub(crate) use library::wallpaper_page;
 pub(crate) use thumbnails::load_wallpaper_thumb_cached;
@@ -106,6 +109,7 @@ pub struct MpvInstallStatus {
 #[serde(rename_all = "camelCase")]
 pub struct WallpaperStorageInfo {
     pub path: String,
+    pub error: Option<String>,
     pub is_custom: bool,
     pub drive_letter: String,
     pub is_system_drive: bool,
@@ -909,15 +913,15 @@ pub fn set_storage_dir(dir: &str) -> Result<WallpaperStorageInfo, String> {
     if clean.is_empty() {
         return Err("目录路径不能为空".into());
     }
-    let p = PathBuf::from(clean);
-    if !p.is_absolute() {
-        return Err("请选择绝对路径目录".into());
-    }
-    std::fs::create_dir_all(&p).map_err(|e| format!("目标目录不可写或无法创建：{e}"))?;
+    harbor_app_preferences::trial::require_daily()?;
+    let chosen = folders::library_path(Path::new(clean))?;
+    folders::prepare(&chosen, true)?;
     let mut cfg = load_config();
-    cfg.storage_dir = p.to_string_lossy().to_string();
+    cfg.storage_dir = chosen.to_string_lossy().to_string();
     save_config(&cfg)?;
-    let _ = scan_wallpaper_library_now();
+    bump_wallpaper_library_revision();
+    *scan_status_state().lock().unwrap_or_else(|error| error.into_inner()) =
+        WallpaperLibraryScanStatus { storage_dir: cfg.storage_dir, ..Default::default() };
     Ok(storage_info())
 }
 
@@ -1067,7 +1071,6 @@ fn drive_space_bytes(_path: &Path) -> (u64, u64) {
 
 #[cfg(windows)]
 fn find_largest_non_system_drive() -> Option<PathBuf> {
-    const LIBRARY_DIR_NAME: &str = "HarborDock-壁纸库";
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
@@ -1093,8 +1096,8 @@ fn find_largest_non_system_drive() -> Option<PathBuf> {
         }
         let root_path = PathBuf::from(&root_str);
         let (avail, _) = drive_space_bytes(&root_path);
-        let candidate = root_path.join(LIBRARY_DIR_NAME);
-        if candidate.is_dir()
+        let candidate = root_path.join(folders::LIBRARY);
+        if folders::can_walk(&candidate)
             && existing_best
                 .as_ref()
                 .map(|(best_avail, _)| avail > *best_avail)
@@ -1118,8 +1121,8 @@ fn discover_existing_library_from_base(base: &Path, max_ascend: usize) -> Option
     let mut current = Some(base);
     for _ in 0..=max_ascend {
         let dir = current?;
-        let candidate = dir.join("HarborDock-壁纸库");
-        if candidate.is_dir() {
+        let candidate = dir.join(folders::LIBRARY);
+        if folders::can_walk(&candidate) {
             return Some(candidate);
         }
         current = dir.parent();
@@ -1134,8 +1137,8 @@ fn discover_library_from_imported_paths(paths: &[String]) -> Option<PathBuf> {
             if ancestor
                 .file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name == "HarborDock-壁纸库")
-                && ancestor.is_dir()
+                .is_some_and(|name| name == folders::LIBRARY)
+                && folders::can_walk(ancestor)
             {
                 return Some(ancestor.to_path_buf());
             }
@@ -1160,22 +1163,28 @@ fn discover_library_from_imported_store() -> Option<PathBuf> {
 /// 4) Largest writable non-system fixed drive (avoids C: SSD by default)
 /// 5) Fallback to per-user app data only if no non-system drive exists
 pub fn resolve_storage_dir() -> PathBuf {
+    resolve_library(&load_config()).0
+}
+
+fn resolve_library(cfg: &WallpaperStorageConfig) -> (PathBuf, Option<String>) {
     if harbor_app_preferences::trial::active() {
-        return harbor_app_preferences::resolve_wallpaper_root_from_env().expect("trial profile initialized");
+        let root = harbor_app_preferences::resolve_wallpaper_root_from_env().expect("trial profile initialized");
+        return (root, None);
     }
-    let cfg = load_config();
-    if !cfg.storage_dir.trim().is_empty() {
-        let chosen = PathBuf::from(cfg.storage_dir.trim());
-        if chosen.is_absolute() && (chosen.is_dir() || std::fs::create_dir_all(&chosen).is_ok()) {
-            return chosen;
-        }
-    }
-    if let Ok(env_dir) = std::env::var("HARBORDOCK_WALLPAPER_LIBRARY") {
-        let p = PathBuf::from(env_dir.trim());
-        if p.is_dir() {
-            return p;
-        }
-    }
+    static AUTO: OnceLock<PathBuf> = OnceLock::new();
+    let env_dir = std::env::var("HARBORDOCK_WALLPAPER_LIBRARY").unwrap_or_default();
+    let chosen = [cfg.storage_dir.trim(), env_dir.trim()].into_iter()
+        .find(|path| !path.is_empty()).map(PathBuf::from)
+        .unwrap_or_else(|| AUTO.get_or_init(discover_library).clone());
+    let dir = match folders::library_path(&chosen) {
+        Ok(path) => path,
+        Err(error) => return (chosen.join(folders::LIBRARY), Some(error)),
+    };
+    let error = folders::prepare(&dir, false).err();
+    (dir, error)
+}
+
+fn discover_library() -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(exe_dir) = exe.parent() {
             if let Some(found) = discover_existing_library_from_base(exe_dir, 2) {
@@ -1201,7 +1210,7 @@ pub fn resolve_storage_dir() -> PathBuf {
 pub fn storage_info() -> WallpaperStorageInfo {
     let cfg = load_config();
     let is_custom = !cfg.storage_dir.trim().is_empty();
-    let dir = resolve_storage_dir();
+    let (dir, error) = resolve_library(&cfg);
     let dir_str = dir.to_string_lossy().to_string();
     let drive_letter = dir_str
         .chars()
@@ -1218,6 +1227,7 @@ pub fn storage_info() -> WallpaperStorageInfo {
     let mpv_is_custom = !cfg.mpv_path.trim().is_empty();
     WallpaperStorageInfo {
         path: dir_str,
+        error,
         is_custom,
         drive_letter,
         is_system_drive,
@@ -1482,10 +1492,26 @@ pub(crate) mod win_net {
         connect_ms: i32,
         recv_ms: i32,
     ) -> Result<String, String> {
+        let result = http_get_bytes_with_timeout(url, referer, max_bytes, connect_ms, recv_ms);
+        if result.is_err() && matches!(crate::network_acceleration::resolve_route(url),
+            crate::network_acceleration::RouteDecision::DirectNoProxy | crate::network_acceleration::RouteDecision::SystemProxy)
+        {
+            crate::network_acceleration::maybe_trigger_auto_scan(url);
+        }
+        result.map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    pub fn http_get_bytes_with_timeout(
+        url: &str,
+        referer: Option<&str>,
+        max_bytes: usize,
+        connect_ms: i32,
+        recv_ms: i32,
+    ) -> Result<Vec<u8>, String> {
         use crate::network_acceleration::RouteDecision;
         match crate::network_acceleration::resolve_route(url) {
             RouteDecision::CloudflareTunnel { ip, fallback_no_proxy } => {
-                if let Ok(text) = http_get_text_at(
+                if let Ok(bytes) = http_get_bytes_at(
                     url,
                     referer,
                     max_bytes,
@@ -1495,34 +1521,22 @@ pub(crate) mod win_net {
                     None,
                     false,
                 ) {
-                    return Ok(text);
+                    return Ok(bytes);
                 }
-                http_get_text_at(url, referer, max_bytes, connect_ms, recv_ms, None, None, fallback_no_proxy)
+                http_get_bytes_at(url, referer, max_bytes, connect_ms, recv_ms, None, None, fallback_no_proxy)
             }
             RouteDecision::CustomProxy { proxy } => {
-                http_get_text_at(url, referer, max_bytes, connect_ms, recv_ms, None, Some(&proxy), false)
+                http_get_bytes_at(url, referer, max_bytes, connect_ms, recv_ms, None, Some(&proxy), false)
             }
-            RouteDecision::DirectNoProxy => {
-                let res = http_get_text_at(url, referer, max_bytes, connect_ms, recv_ms, None, None, true);
-                if res.is_err() {
-                    crate::network_acceleration::maybe_trigger_auto_scan(url);
-                }
-                res
-            }
-            RouteDecision::SystemProxy => {
-                let res = http_get_text_at(url, referer, max_bytes, connect_ms, recv_ms, None, None, false);
-                if res.is_err() {
-                    crate::network_acceleration::maybe_trigger_auto_scan(url);
-                }
-                res
-            }
+            RouteDecision::DirectNoProxy => http_get_bytes_at(url, referer, max_bytes, connect_ms, recv_ms, None, None, true),
+            RouteDecision::SystemProxy => http_get_bytes_at(url, referer, max_bytes, connect_ms, recv_ms, None, None, false),
         }
     }
 
-    fn http_get_text_at(
+    fn http_get_bytes_at(
         url: &str, referer: Option<&str>, max_bytes: usize,
         connect_ms: i32, recv_ms: i32, preferred_ip: Option<&str>, custom_proxy: Option<&str>, force_no_proxy: bool,
-    ) -> Result<String, String> {
+    ) -> Result<Vec<u8>, String> {
         use windows_sys::Win32::Networking::WinHttp::{
             WinHttpSetOption, WINHTTP_ACCESS_TYPE_NAMED_PROXY, WINHTTP_ACCESS_TYPE_NO_PROXY,
             WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_NEVER,
@@ -1577,7 +1591,7 @@ pub(crate) mod win_net {
         if req.0.is_null() {
             return Err("创建网络请求失败".into());
         }
-        if _tunnel.is_some() {
+        if _tunnel.is_some() || url.starts_with("https://safebooru.org/thumbnails/") {
             let mut redirects = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
             if unsafe { WinHttpSetOption(req.0, WINHTTP_OPTION_REDIRECT_POLICY,
                 (&mut redirects as *mut u32).cast(), 4) } == 0
@@ -1653,7 +1667,7 @@ pub(crate) mod win_net {
             }
             out.extend_from_slice(&chunk[..read as usize]);
         }
-        Ok(String::from_utf8_lossy(&out).into_owned())
+        Ok(out)
     }
 
     pub fn http_download_to_file<F: FnMut(u64, u64) + Send>(
@@ -1721,16 +1735,13 @@ fn collect_scan_roots() -> (PathBuf, Vec<PathBuf>) {
     let mut roots = Vec::new();
     let mut seen_roots = HashSet::new();
     let mut push_root = |dir: PathBuf| {
-        if !dir.is_dir() {
+        let Ok(dir) = folders::library_path(&dir) else { return };
+        if !folders::can_walk(&dir) {
             return;
         }
-        let abs = std::fs::canonicalize(&dir).unwrap_or(dir);
-        let cleaned = abs
-            .to_string_lossy()
-            .trim_start_matches(r"\\?\")
-            .to_string();
-        if seen_roots.insert(cleaned.to_ascii_lowercase()) {
-            roots.push(PathBuf::from(cleaned));
+        let Ok(abs) = std::fs::canonicalize(&dir) else { return };
+        if abs.file_name().is_some() && seen_roots.insert(abs.to_string_lossy().to_ascii_lowercase()) {
+            roots.push(dir);
         }
     };
     push_root(primary.clone());
@@ -1775,12 +1786,16 @@ fn remove_orphan_part_files_in_dir(
     removed_count: &mut usize,
     reclaimed_bytes: &mut u64,
 ) {
+    if !folders::can_walk(dir) {
+        return;
+    }
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in rd.flatten() {
         let path = entry.path();
-        if path.is_dir() && depth < 4 {
+        let Some(metadata) = folders::plain_metadata(&path) else { continue };
+        if metadata.is_dir() && depth < 4 {
             remove_orphan_part_files_in_dir(
                 &path,
                 depth + 1,
@@ -1788,15 +1803,16 @@ fn remove_orphan_part_files_in_dir(
                 removed_count,
                 reclaimed_bytes,
             );
-        } else if path.is_file() {
+        } else if metadata.is_file() {
             let name_low = path
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            let is_part_artifact = name_low.ends_with(".part")
-                || name_low.ends_with(".resume.json")
-                || name_low.ends_with(".resume.tmp");
+            let is_part_artifact = [".part", ".resume.json", ".resume.tmp"].iter()
+                .filter_map(|suffix| name_low.strip_suffix(suffix))
+                .any(|name| Path::new(name).extension().and_then(|ext| ext.to_str())
+                    .is_some_and(is_supported_wallpaper_ext));
             if !is_part_artifact {
                 continue;
             }
@@ -1877,6 +1893,7 @@ pub fn start_cloud_download(item_id: &str, auto_apply: bool) -> Result<CloudDown
         .ok_or_else(|| format!("云端清单中未找到壁纸：{item_id}"))?;
     let storage_root = resolve_storage_dir();
     let dest = target_path_for_cloud_item(&storage_root, &item);
+    prepare_target(&storage_root, &dest)?;
 
     if dest.is_file() {
         let dest_str = dest.to_string_lossy().to_string();

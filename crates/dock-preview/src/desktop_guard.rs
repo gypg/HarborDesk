@@ -101,11 +101,14 @@ pub(super) fn watch(parameters: &[OsString]) -> Result<(), String> {
         .map(|value| value.to_string_lossy().into_owned())
         .collect::<Vec<_>>();
     guardian::watch(&args, |root| {
-        let Some(_owner) = acquire(root, 0)? else {
-            return Ok(());
+        let Some(_owner) = acquire(root, 3000)? else {
+            if crate::verified_dock_window()? != 0 {
+                return Ok(());
+            }
+            return Err("桌面所有权尚未释放，保留待恢复记录".into());
         };
         if crate::verified_dock_window()? == 0 {
-            runtime_log::info("desktop-recovery", "Dock 异常退出，按原记录释放桌面");
+            runtime_log::info("desktop-recovery", "Dock 已退出，守护进程按原记录释放桌面");
             harbor_studio::desktop_tools::session::recover_abandoned()?;
         }
         Ok(())

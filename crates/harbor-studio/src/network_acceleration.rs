@@ -562,18 +562,40 @@ pub fn preferred_ip(url: &str) -> Option<String> {
     preferred_ip_in_state(url, &state, false)
 }
 
-pub fn state_json() -> Value {
-    let saved = harbor_app_preferences::shell_state::load_from_env();
-    let state = scan().lock().unwrap_or_else(|e| e.into_inner());
+fn routing_summary(saved: &harbor_app_preferences::shell_state::ShellState) -> Value {
+    let mode = normalize_network_mode(&saved.network_mode);
+    let mut matched = BTreeMap::new();
+    let mut missing = Vec::new();
+    for &host in HOSTS {
+        if let Some(ip) = preferred_ip_in_state(&format!("https://{host}/"), saved, true) {
+            matched.insert(host, ip);
+        } else {
+            missing.push(host);
+        }
+    }
+    let active = mode == "cloudflare-direct" || (mode == "auto" && saved.cloudflare_acceleration_enabled);
     json!({
-        "networkMode": normalize_network_mode(&saved.network_mode),
+        "networkMode": mode,
         "customProxyUrl": saved.custom_proxy_url,
-        "readyCount": saved.cloudflare_preferred_ips.len(),
+        "supportedCount": HOSTS.len(),
+        "supportedHosts": HOSTS,
+        "missingHosts": missing,
+        "readyCount": matched.len(),
+        "activeCount": if active { matched.len() } else { 0 },
         "enabled": saved.cloudflare_acceleration_enabled,
-        "routes": saved.cloudflare_preferred_ips,
-        "running":state.running, "completed":state.completed, "total":HOSTS.len() * CANDIDATES.len(),
-        "results":state.results, "message":state.message, "supportedHosts":HOSTS
+        "routes": matched,
     })
+}
+
+pub fn state_json() -> Value {
+    let mut summary = routing_summary(&harbor_app_preferences::shell_state::load_from_env());
+    let state = scan().lock().unwrap_or_else(|e| e.into_inner());
+    summary["running"] = json!(state.running);
+    summary["completed"] = json!(state.completed);
+    summary["total"] = json!(HOSTS.len() * CANDIDATES.len());
+    summary["results"] = json!(state.results);
+    summary["message"] = json!(state.message);
+    summary
 }
 
 pub fn start_scan() -> Result<(), String> {
@@ -661,8 +683,7 @@ fn run_scan() {
     let mut state = scan().lock().unwrap_or_else(|e| e.into_inner());
     state.running = false;
     state.message = match saved {
-        Ok(_) if count > 0 => format!("已为 {count} 个壁纸源启用直连优选；连接失败会自动回退系统线路"),
-        Ok(_) => "当前网络没有可用的优选线路，继续使用系统线路".into(),
+        Ok(_) => format!("已匹配 {count}/{} 组站点，未匹配的站点继续按当前网络设置连接", HOSTS.len()),
         Err(e) => format!("保存线路失败：{e}"),
     };
     drop(state);
@@ -733,6 +754,30 @@ mod tests {
         assert_eq!(&echoed, b"ping");
         drop(good_client);
         let _ = echo_thread.join();
+    }
+
+    #[test]
+    fn counts_valid_groups_separately_from_enabled_routes() {
+        let mut saved = harbor_app_preferences::shell_state::ShellState::default();
+        let address = Ipv4Addr::from(CANDIDATES[0]).to_string();
+        for host in HOSTS.iter().take(3) {
+            saved.cloudflare_preferred_ips.insert(host.to_string(), address.clone());
+        }
+        saved.cloudflare_preferred_ips.insert("th.wallhaven.cc".into(), address);
+        saved.cloudflare_preferred_ips.insert(HOSTS[3].into(), "invalid".into());
+        saved.network_mode = "auto".into();
+        saved.cloudflare_acceleration_enabled = false;
+        let report = routing_summary(&saved);
+        assert_eq!(report["readyCount"], 3);
+        assert_eq!(report["activeCount"], 0);
+        assert_eq!(report["supportedCount"], 4);
+        assert_eq!(report["missingHosts"], json!([HOSTS[3]]));
+        saved.cloudflare_acceleration_enabled = true;
+        assert_eq!(routing_summary(&saved)["activeCount"], 3);
+        saved.network_mode = "custom-proxy".into();
+        assert_eq!(routing_summary(&saved)["activeCount"], 0);
+        saved.network_mode = "cloudflare-direct".into();
+        assert_eq!(routing_summary(&saved)["activeCount"], 3);
     }
 
     #[test]

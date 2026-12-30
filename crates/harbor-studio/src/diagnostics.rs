@@ -577,7 +577,7 @@ fn probe_activity_island_runtime() -> Value {
         FindWindowW, IsWindowVisible, SendMessageTimeoutW, SMTO_ABORTIFHUNG, WM_APP,
     };
     const METRICS_MSG: u32 = WM_APP + 0x4d0;
-    let cls: Vec<u16> = OsStr::new("HarborDesk.ActivityIsland.Window")
+    let cls: Vec<u16> = OsStr::new("HarborDesk.ActivityIsland.v1")
         .encode_wide()
         .chain(Some(0))
         .collect();
@@ -819,19 +819,16 @@ fn inspect_config_files() -> Vec<Value> {
 
     let mut targets: Vec<(&str, PathBuf)> = Vec::new();
     if let Some(ref lr) = local_root {
-        targets.push(("shell-state.json", lr.join("shell-state.json")));
-        targets.push(("preferences.json", lr.join("preferences.json")));
-        targets.push(("widgets.json", lr.join("widgets.json")));
-        targets.push(("wallpaper-storage.json", lr.join("wallpaper-storage.json")));
-        targets.push(("wallpaper-downloads.json", lr.join("wallpaper-downloads.json")));
-        targets.push(("imported_wallpapers.json", lr.join("imported_wallpapers.json")));
-        targets.push(("island-tools.json", lr.join("island-tools.json")));
-        targets.push(("dock-pins.json", lr.join("dock-pins.json")));
+        for name in ["shell-state.json", "Preferences/application.json", "Preferences/data-root.json",
+            "island-tools.json", "InteractiveDock/dock-pins-v3.json"] {
+            targets.push((name, lr.join(name)));
+        }
+        targets.push(("glass-widgets-state.json", crate::widget_store::widget_path(data_root.as_ref().unwrap_or(lr), lr)));
     }
     if let Some(ref dr) = data_root {
-        if local_root.as_ref().is_none_or(|lr| lr != dr) {
-            targets.push(("data/preferences.json", dr.join("preferences.json")));
-            targets.push(("data/widgets.json", dr.join("widgets.json")));
+        for name in ["Wallpaper/storage_config.json", "Wallpaper/download_tasks.json",
+            "Wallpaper/imported_wallpapers.json", "Wallpaper/online_favorites.json", "Wallpaper/online_names.json"] {
+            targets.push((name, dr.join(name)));
         }
     }
 
@@ -1018,8 +1015,13 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
     } else {
         Vec::new()
     };
-    let log_by_comp = harbor_app_preferences::runtime_log::summarize_by_component(&recent_logs);
-    let recent_error_events = recent_logs
+    let session_logs: Vec<_> = recent_logs.iter()
+        .filter(|entry| harbor_app_preferences::runtime_log::from_current_session(entry))
+        .cloned().collect();
+    let other_panics = recent_logs.iter().filter(|entry| entry.level == "PANIC"
+        && !harbor_app_preferences::runtime_log::from_current_session(entry)).count();
+    let log_by_comp = harbor_app_preferences::runtime_log::summarize_by_component(&session_logs);
+    let recent_error_events = session_logs
         .iter()
         .filter(|e| matches!(e.level.as_str(), "ERROR" | "PANIC"))
         .count();
@@ -1119,13 +1121,18 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         let (errs, _, latest) = log_summary_for(&log_by_comp, &["activity-island"]);
         let mut st = if !running && !win_found {
             "off"
+        } else if running && !win_found {
+            "warn"
         } else if win_found && !responsive {
             "error"
         } else {
             "ok"
         };
         let mut advice = String::new();
-        if win_found && !responsive {
+        if running && !win_found {
+            advice = "灵动岛已启用，尚未找到窗口，请稍后重新检查。".into();
+            findings.push(("警告", "未检测到灵动岛窗口".into(), advice.clone()));
+        } else if win_found && !responsive {
             advice = "灵动岛窗口无响应（120ms 探测超时），建议在 Studio 关闭并重开灵动岛，并附底部日志反馈。".to_string();
             findings.push(("异常", "顶部灵动岛窗口无响应".to_string(), advice.clone()));
         } else if is_laptop && running && auto_hide && taskbar["fullyHidden"].as_bool().unwrap_or(false) {
@@ -1143,7 +1150,9 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             id: "activity-island".into(),
             name: "顶部灵动岛".into(),
             status: st.into(),
-            summary: if running || win_found {
+            summary: if running && !win_found {
+                "已启用 · 未找到窗口".into()
+            } else if win_found {
                 format!(
                     "运行中 · 响应={} · 形态={}/{} · 缩放={}% · 自动隐去={} · 电量胶囊={}{}",
                     responsive,
@@ -1322,7 +1331,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
     {
         let live_active = live["active"].as_bool().unwrap_or(false);
         let actual_eng = live["engine"].as_str().unwrap_or("none");
-        let pause_label = live["pauseLabel"].as_str().unwrap_or("播放中");
+        let pause_label = if live_active { live["pauseLabel"].as_str().unwrap_or("播放中") } else { "未播放" };
         let mpv_inst_stage = storage["mpvInstall"]["stage"].as_str().unwrap_or("idle");
         let mpv_inst_err = storage["mpvInstall"]["error"].as_str().unwrap_or("");
         let stale_parts = scan["stalePartFiles"].as_u64().unwrap_or(0);
@@ -1335,6 +1344,11 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             log_summary_for(&log_by_comp, &["wallpaper-live", "wallpaper-storage"]);
         let mut st = "ok";
         let mut advice = String::new();
+        if let Some(error) = storage["error"].as_str().filter(|error| !error.is_empty()) {
+            st = "warn";
+            advice = "请在壁纸中心重新选择可写的壁纸库目录。".into();
+            findings.push(("警告", redact_user_paths(error), advice.clone()));
+        }
         if pref_engine == "mpv" && !mpv_avail {
             st = worst_status(st, "info");
             let msg = "播放将自动回退至 WebView2（仅支持 H.264/WebM/GIF）。如需解码 H.265/MKV，请在壁纸中心点击「一键下载官方解码组件」或手动指定 mpv.exe。".to_string();
@@ -1404,7 +1418,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         let tasks = downloads["tasks"].as_array().cloned().unwrap_or_default();
         let failed_tasks: Vec<String> = tasks
             .iter()
-            .filter(|t| t["status"].as_str() == Some("failed"))
+            .filter(|task| matches!(task["status"].as_str(), Some("failed" | "error")))
             .map(|t| {
                 format!(
                     "{}: {}",
@@ -1417,9 +1431,16 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             .iter()
             .filter(|t| matches!(t["status"].as_str(), Some("downloading" | "queued")))
             .count();
-        let (errs, _, latest) = log_summary_for(&log_by_comp, &["wallpaper-online"]);
+        let waiting = tasks.iter().filter(|task| task["status"] == "downloading")
+            .filter_map(|task| task["stage"].as_str().filter(|stage| !stage.is_empty()).map(redact_user_paths))
+            .collect::<Vec<_>>();
+        let (errs, _, latest) = log_summary_for(&log_by_comp, &["wallpaper-online", "wallpaper-download"]);
         let mut st = "ok";
         let mut advice = String::new();
+        if !waiting.is_empty() {
+            st = "info";
+            advice = "正在等待来源响应，可在下载中心查看尝试次数、暂停或取消任务。".into();
+        }
         if !online_err.is_empty() {
             st = worst_status(st, "warn");
             let msg = "请检查网络连接或系统代理配置，并在「在线壁纸」页点击「刷新」重试。".to_string();
@@ -1435,7 +1456,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             let msg = "若提示返回网页或超时，说明源站临时限流或网络波动，可换一条壁纸或稍后重试。".to_string();
             findings.push((
                 "警告",
-                format!("最近一次在线壁纸下载失败：{}", redact_user_paths(dl_err)),
+                format!("最近一次壁纸任务：{}", redact_user_paths(dl_err)),
                 msg.clone(),
             ));
             if advice.is_empty() {
@@ -1462,14 +1483,17 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             name: "在线壁纸与下载中心".into(),
             status: st.into(),
             summary: format!(
-                "已加载 {online_cnt} 项 · 队列 {active_tasks} 活动中 / {} 失败 · 系统代理={}",
+                "已加载 {online_cnt} 项 · 队列 {active_tasks} 活动中 / {} 失败 · 系统代理={}{}",
                 failed_tasks.len(),
-                proxy["proxyEnabled"].as_bool().unwrap_or(false)
+                proxy["proxyEnabled"].as_bool().unwrap_or(false),
+                if waiting.is_empty() { String::new() } else { format!(" · {}", waiting.join("；")) }
             ),
             recent_error: if !online_err.is_empty() {
                 redact_user_paths(online_err)
             } else if !dl_err.is_empty() {
                 redact_user_paths(dl_err)
+            } else if let Some(task) = failed_tasks.first() {
+                task.clone()
             } else {
                 latest
             },
@@ -1757,7 +1781,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             findings.push(("异常", msg, advice.clone()));
         }
         if panic_cnt > 0 {
-            let msg = format!("运行日志记录到 {panic_cnt} 次组件崩溃（PANIC）");
+            let msg = format!("本次进程记录了 {panic_cnt} 条 PANIC 日志");
             findings.push(("异常", msg, "请将本诊断报告底部的 PANIC 日志行一并发回用于精准修复。".to_string()));
             if advice.is_empty() {
                 advice = "日志中存在组件崩溃记录，请查看底部日志详情。".to_string();
@@ -1775,17 +1799,17 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             name: "配置完整性与运行日志".into(),
             status: st.into(),
             summary: format!(
-                "已检 {} 个配置文件（损坏 {} 个）· 近期日志 {} 条（错误 {} / 崩溃 {}）",
+                "已检 {} 个配置文件（损坏 {} 个）· 本次进程 {} 条日志（错误及 PANIC {} 条 / PANIC {} 条）· 历史及其他进程 PANIC {other_panics} 条",
                 existing_cnt,
                 broken_configs.len(),
-                recent_logs.len(),
+                session_logs.len(),
                 recent_error_events,
                 panic_cnt
             ),
             recent_error: if !broken_configs.is_empty() {
                 broken_configs.join("；")
             } else {
-                recent_logs
+                session_logs
                     .iter()
                     .rev()
                     .find(|e| matches!(e.level.as_str(), "ERROR" | "PANIC"))
@@ -1892,9 +1916,19 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
             "onlineLoadedCount": online["items"].as_array().map(|a| a.len()).unwrap_or(0),
             "onlineError": online["error"],
             "onlineDownload": online["download"],
+            "routing": {
+                "mode": state["networkAcceleration"]["networkMode"],
+                "supportedGroups": state["networkAcceleration"]["supportedCount"],
+                "matchedGroups": state["networkAcceleration"]["readyCount"],
+                "enabledGroups": state["networkAcceleration"]["activeCount"],
+                "unmatched": state["networkAcceleration"]["missingHosts"],
+            },
             "downloadsSummary": {
                 "total": downloads["tasks"].as_array().map(|a| a.len()).unwrap_or(0),
-                "failed": downloads["tasks"].as_array().map(|a| a.iter().filter(|t| t["status"].as_str() == Some("failed")).count()).unwrap_or(0),
+                "failed": downloads["tasks"].as_array().map(|tasks| tasks.iter().filter(|task| matches!(task["status"].as_str(), Some("error" | "failed"))).count()).unwrap_or(0),
+                "waiting": downloads["tasks"].as_array().into_iter().flatten()
+                    .filter(|task| task["status"] == "downloading")
+                    .filter_map(|task| task["stage"].as_str().map(redact_user_paths)).collect::<Vec<_>>(),
             },
         },
         "audio": {
@@ -1937,7 +1971,7 @@ fn build_diagnostic_bundle(state: &Value, live_probe: bool) -> DiagnosticBundle 
         if is_laptop { "笔记本（含电池）" } else { "台式机" }
     ));
     md.push_str(&format!(
-        "- 体检汇总：正常 `{ok_count}` · 提示 `{info_count}` · 警告 `{warn_count}` · 异常 `{error_count}` · 未启用 `{off_count}` · 近期日志错误 `{recent_error_events}` 条\n\n"
+        "- 体检汇总：正常 `{ok_count}` · 提示 `{info_count}` · 警告 `{warn_count}` · 异常 `{error_count}` · 未启用 `{off_count}` · 本次进程错误及 PANIC `{recent_error_events}` 条\n\n"
     ));
 
     md.push_str("## 全组件健康诊断矩阵（14 项）\n\n");
@@ -2119,6 +2153,32 @@ mod tests {
         assert!(md.contains("未找到 mpv.exe"));
         assert!(md.contains("```json"));
         assert_eq!(issues, 1);
+    }
+
+    #[test]
+    fn download_health_uses_the_queue_even_after_a_later_success() {
+        let mut state = json!({"wallpapers": {
+            "online":{"items":[], "download":{"status":"done","error":""}},
+            "downloads":{"tasks":[
+                {"status":"done","title":"风景"},
+                {"status":"downloading","stage":"正在等待第 2 次连接"}
+            ]}
+        }});
+        let online = |state: &Value| {
+            build_diagnostic_bundle(state, false).overview.components
+                .into_iter().find(|item| item.id == "wallpaper-online").unwrap()
+        };
+        let waiting = online(&state);
+        assert_eq!(waiting.status, "info");
+        assert!(waiting.summary.contains("正在等待第 2 次连接"));
+        for status in ["error", "failed"] {
+            state["wallpapers"]["downloads"]["tasks"][1] =
+                json!({"status":status,"title":"烟花","error":"来源超时"});
+            let failed = online(&state);
+            assert_eq!(failed.status, "warn");
+            assert!(failed.summary.contains("0 活动中 / 1 失败"));
+            assert!(failed.recent_error.contains("来源超时"));
+        }
     }
 
     #[test]

@@ -2,9 +2,11 @@ use windows_sys::{
     core::w,
     Win32::{
         Foundation::{GetLastError, SetLastError, HWND},
+        System::Threading::GetCurrentThreadId,
         UI::WindowsAndMessaging::{
-            GetLayeredWindowAttributes, GetPropW, GetWindowLongW, IsWindowVisible, RemovePropW,
-            SetLayeredWindowAttributes, SetPropW, SetWindowLongW, ShowWindowAsync, GWL_EXSTYLE,
+            GetLayeredWindowAttributes, GetPropW, GetWindowLongW, GetWindowThreadProcessId,
+            IsWindow, IsWindowVisible, RemovePropW, SetLayeredWindowAttributes, SetPropW,
+            SetWindowLongW, ShowWindow, ShowWindowAsync, GWL_EXSTYLE,
             LWA_ALPHA, SW_HIDE, SW_SHOWNA, WS_EX_LAYERED, WS_EX_TRANSPARENT,
         },
     },
@@ -14,6 +16,7 @@ const MASK: u32 = WS_EX_LAYERED | WS_EX_TRANSPARENT;
 const ORIGINAL: *const u16 = w!("HarborDock.Taskbar.OriginalStyle.v1");
 const LAYER: *const u16 = w!("HarborDock.Taskbar.OriginalLayer.v1");
 const COLOR: *const u16 = w!("HarborDock.Taskbar.OriginalColor.v1");
+const VISIBILITY: *const u16 = w!("HarborDock.Taskbar.OriginalVisibility.v1");
 
 fn set_style(hwnd: HWND, style: u32) -> Result<(), String> {
     unsafe {
@@ -47,7 +50,7 @@ pub fn taskbar_needs_repair(hwnd: HWND) -> bool {
     }
 }
 
-fn remember(hwnd: HWND) -> Result<(), String> {
+pub(super) fn remember(hwnd: HWND) -> Result<(), String> {
     unsafe {
         if is_owned(hwnd) {
             return Ok(());
@@ -62,10 +65,26 @@ fn remember(hwnd: HWND) -> Result<(), String> {
                 return Err("无法保存原任务栏透明度".into());
             }
         }
-        if SetPropW(hwnd, ORIGINAL, (style & MASK) as isize + 1) == 0 {
+        let visibility = if IsWindowVisible(hwnd) == 0 { 1 } else { 2 };
+        if SetPropW(hwnd, VISIBILITY, visibility) == 0
+            || SetPropW(hwnd, ORIGINAL, (style & MASK) as isize + 1) == 0
+        {
+            RemovePropW(hwnd, VISIBILITY);
             RemovePropW(hwnd, COLOR);
             RemovePropW(hwnd, LAYER);
             return Err("无法保存原任务栏窗口样式".into());
+        }
+    }
+    Ok(())
+}
+
+fn set_visibility(hwnd: HWND, visible: bool) -> Result<(), String> {
+    let command = if visible { SW_SHOWNA } else { SW_HIDE };
+    unsafe {
+        if GetWindowThreadProcessId(hwnd, std::ptr::null_mut()) == GetCurrentThreadId() {
+            ShowWindow(hwnd, command);
+        } else if ShowWindowAsync(hwnd, command) == 0 {
+            return Err("无法调整任务栏窗口可见性".into());
         }
     }
     Ok(())
@@ -80,8 +99,8 @@ pub(super) fn hide(hwnd: HWND) -> Result<(), String> {
         {
             return Err("无法隐藏任务栏窗口".into());
         }
-        if IsWindowVisible(hwnd) != 0 && ShowWindowAsync(hwnd, SW_HIDE) == 0 {
-            return Err("无法收起任务栏窗口".into());
+        if IsWindowVisible(hwnd) != 0 {
+            set_visibility(hwnd, false)?;
         }
     }
     Ok(())
@@ -90,31 +109,41 @@ pub(super) fn hide(hwnd: HWND) -> Result<(), String> {
 fn restore(hwnd: HWND) -> Result<(), String> {
     unsafe {
         let saved = GetPropW(hwnd, ORIGINAL);
-        if saved != 0 {
-            let style = (saved - 1) as u32;
-            set_style(hwnd, style)?;
-            if style & WS_EX_LAYERED != 0 {
-                let color = GetPropW(hwnd, COLOR);
-                let layer = GetPropW(hwnd, LAYER);
-                if layer == 0 || color == 0 {
-                    return Err("任务栏透明度恢复记录不完整".into());
-                }
-                let values = (layer - 1) as u32;
-                if SetLayeredWindowAttributes(hwnd, (color - 1) as u32, values as u8, values >> 8)
-                    == 0
-                {
-                    return Err("无法恢复原任务栏透明度".into());
-                }
+        if saved == 0 {
+            return Ok(());
+        }
+        let style = (saved - 1) as u32;
+        set_style(hwnd, style)?;
+        if style & WS_EX_LAYERED != 0 {
+            let color = GetPropW(hwnd, COLOR);
+            let encoded = GetPropW(hwnd, LAYER);
+            if encoded == 0 || color == 0 {
+                return Err("任务栏透明度恢复记录不完整".into());
             }
-            RemovePropW(hwnd, ORIGINAL);
-            RemovePropW(hwnd, COLOR);
-            RemovePropW(hwnd, LAYER);
+            let values = (encoded - 1) as u32;
+            let original = ((color - 1) as u32, values as u8, values >> 8);
+            if SetLayeredWindowAttributes(hwnd, original.0, original.1, original.2) == 0
+                || layer(hwnd) != Some(original)
+            {
+                return Err("无法恢复原任务栏透明度".into());
+            }
         }
-        if (saved != 0 || IsWindowVisible(hwnd) == 0) && ShowWindowAsync(hwnd, SW_SHOWNA) == 0 {
-            return Err("无法重新显示任务栏窗口".into());
+        let visible = GetPropW(hwnd, VISIBILITY) != 1;
+        set_visibility(hwnd, visible)?;
+        for _ in 0..10 {
+            if IsWindow(hwnd) != 0 && (IsWindowVisible(hwnd) != 0) == visible
+                && GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & MASK == style
+            {
+                RemovePropW(hwnd, ORIGINAL);
+                RemovePropW(hwnd, COLOR);
+                RemovePropW(hwnd, LAYER);
+                RemovePropW(hwnd, VISIBILITY);
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
         }
+        Err("Windows 尚未确认任务栏窗口已恢复".into())
     }
-    Ok(())
 }
 
 pub(super) fn restore_all(handles: &[HWND]) -> Result<(), String> {
@@ -129,8 +158,31 @@ pub(super) fn restore_all(handles: &[HWND]) -> Result<(), String> {
 mod tests {
     use super::*;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, LWA_COLORKEY, WS_EX_TOOLWINDOW, WS_POPUP,
+        CreateWindowExW, DestroyWindow, DispatchMessageW, PeekMessageW, LWA_COLORKEY, PM_REMOVE,
+        WS_EX_TOOLWINDOW, WS_POPUP,
     };
+
+    #[test]
+    fn delayed_show_keeps_ownership_until_the_window_is_visible() {
+        unsafe {
+            let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, w!("STATIC"), std::ptr::null(),
+                WS_POPUP, -32000, -32000, 1, 1, 0, 0, 0, std::ptr::null());
+            assert_ne!(hwnd, 0);
+            ShowWindow(hwnd, SW_SHOWNA);
+            hide(hwnd).unwrap();
+            set_style(hwnd, 0).unwrap();
+            assert!(std::thread::spawn(move || restore(hwnd)).join().unwrap().is_err());
+            assert!(is_owned(hwnd));
+            let mut message = std::mem::zeroed();
+            while PeekMessageW(&mut message, hwnd, 0, 0, PM_REMOVE) != 0 {
+                DispatchMessageW(&message);
+            }
+            assert_ne!(IsWindowVisible(hwnd), 0);
+            restore(hwnd).unwrap();
+            assert!(!is_owned(hwnd));
+            DestroyWindow(hwnd);
+        }
+    }
 
     #[test]
     fn reapplying_after_a_reveal_restores_preexisting_layer_and_unrelated_style() {
@@ -164,6 +216,15 @@ mod tests {
             restore_all(&[hwnd]).unwrap();
             assert_eq!(layer(hwnd), saved);
             assert_eq!(GetWindowLongW(hwnd, GWL_EXSTYLE) as u32, original);
+            assert!(!is_owned(hwnd));
+            assert_eq!(IsWindowVisible(hwnd), 0);
+            restore_all(&[hwnd]).unwrap();
+            assert_eq!(IsWindowVisible(hwnd), 0);
+            ShowWindow(hwnd, SW_SHOWNA);
+            hide(hwnd).unwrap();
+            assert_eq!(IsWindowVisible(hwnd), 0);
+            restore_all(&[hwnd]).unwrap();
+            assert_ne!(IsWindowVisible(hwnd), 0);
             assert!(!is_owned(hwnd));
             DestroyWindow(hwnd);
         }

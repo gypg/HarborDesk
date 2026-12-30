@@ -2611,6 +2611,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                         }
                                         Some("browseOnlineWallpapers") => {
                                             let source = req_payload.get("source").and_then(|v| v.as_str()).unwrap_or("all").to_string();
+                                            let media_type = req_payload.get("mediaType").and_then(|v| v.as_str()).unwrap_or("all").to_string();
                                             let query = req_payload.get("query").and_then(|v| v.as_str()).unwrap_or("").to_string();
                                             let category = req_payload.get("category").and_then(|v| v.as_str()).unwrap_or("all").to_string();
                                             let resolution = req_payload.get("resolution").and_then(|v| v.as_str()).unwrap_or("2k").to_string();
@@ -2621,7 +2622,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                                 .name("harbor-wp-browse".into())
                                                 .spawn(move || {
                                                     let _ = crate::wallpaper_online::browse_online_wallpapers(
-                                                        &source, &query, &category, &resolution, &sort, page, force,
+                                                        &source, &media_type, &query, &category, &resolution, &sort, page, force,
                                                     );
                                                     let payload = serde_json::json!({
                                                         "type": "result",
@@ -2634,15 +2635,16 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
                                         }
                                         Some("downloadOnlineWallpaper") => {
                                             let item_id = req_payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                            let name = req_payload.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
                                             let auto_apply = req_payload.get("autoApply").and_then(|v| v.as_bool()).unwrap_or(true);
                                             let _ = std::thread::Builder::new()
                                                 .name("harbor-wp-dl".into())
                                                 .spawn(move || {
-                                                    match crate::wallpaper_online::start_online_download(&item_id, auto_apply) {
+                                                    match crate::wallpaper_online::start_online_download(&item_id, auto_apply, &name) {
                                                         Ok(dl) => {
                                                             let done = dl.status == "done";
                                                             let msg = if done {
-                                                                format!("《{}》已存在于本地壁纸库并已应用", dl.title)
+                                                                crate::static_wallpaper::download_message(&dl.title, auto_apply, &dl.error)
                                                             } else {
                                                                 format!("开始从 {} 下载《{}》至本地壁纸库", dl.source_label, dl.title)
                                                             };
@@ -2747,7 +2749,9 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     if mode == SurfaceMode::Studio && !crate::bridge::is_dock_running() {
         let saved = harbor_app_preferences::shell_state::load_from_env();
         crate::desktop_tools::apply_saved_taskbar_policy(&saved);
+        crate::desktop_tools::icon_policy::restore_manual(&saved);
         crate::desktop_tools::icon_policy::refresh(hwnd.0 as isize);
+        crate::restore_saved_live_wallpaper_async();
     }
 
     // Push initial state immediately after DOM finishes loading
@@ -2827,9 +2831,7 @@ pub fn run_host(kind: HostKind) -> Result<(), String> {
     }
 
     if manages_desktop(mode) {
-        let released = crate::desktop_tools::session::release(hwnd.0 as isize);
-        crate::restore_preview_for_shutdown();
-        released?;
+        crate::desktop_tools::session::release(hwnd.0 as isize)?;
     }
 
     // Suppress unused helper warnings when inspecting placement
